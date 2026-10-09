@@ -13,6 +13,17 @@
     "editor.formatOnSave": true
   },
 
+  "python.analysis.exclude": [
+    "**/build/**",
+    "**/tmp/**",
+    "**/.git/**",
+    "**/.code-review-graph/**",
+    "**/node_modules/**",
+    "**/__pycache__/**",
+    "clang/**",
+    "tests/fixtures/**"
+  ],
+
   // tests/fixtures is the cppl-lsp proving ground (tools/cppl-lsp/README.md):
   // its .cpp files are C++L, not ordinary C++, so they are routed to the
   // `cppl` language (cppl-vscode / cppl-lsp) instead of the C/C++ extension.
