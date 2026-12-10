@@ -314,10 +314,11 @@ The production architecture is divided into explicit semantic components.
 | Formal core             | kernel-facing terms, propositions, proof terms             |
 | Kernel/checkers         | independent evidence validation                            |
 | Erasure validation      | runtime correspondence checks                              |
-| Artifact/index service  | semantic metadata, summaries, caches                       |
+| Artifact/index service  | semantic metadata, summaries, caches, proof evidence       |
 | Diagnostics             | structured diagnostics/provenance                          |
 | Compiler services       | reusable API for CLI/LSP/tools                             |
 | `cppl-lsp`              | C++L editor protocol surface                               |
+| `cppl-recheck`          | rechecking written proof evidence with the kernel alone    |
 
 No component should own semantics already assigned to another component merely
 for convenience.
@@ -2752,6 +2753,51 @@ Artifacts should be:
 - deterministic;
 - independently validateable;
 - safe to discard and recompute.
+
+## 68.1 Proof evidence and independent rechecking
+
+The proof evidence of one compile is a checked proof artifact that a process
+holding only the kernel can validate again (`TRUST.md` 32.3).
+
+```text
+automation::verify ── each proof the kernel accepted, by obligation ──┐
+obligations::Program::proofs ── each proof of a law instance ─────────┤
+kernel::Context::definitions ── the definitions the kernel admitted ──┤
+                                                                      ▼
+            driver: record_evidence ── refuses an entry the kernel did not accept
+                                                                      │
+            artifact::write_evidence (canonical, versioned)           │
+                                                                      ▼
+            --cppl-emit-evidence=<file>  (written only when the compile verifies,
+                                          removed when it fails)
+                                                                      │
+            ═══════════════ another process: untrusted input ═════════╪════════
+                                                                      ▼
+            cppl-recheck: artifact::read_evidence (bounded, canonical, versioned)
+                          kernel::Context::define, for every definition
+                          kernel::check, for every proof, of the proposition
+                          the rechecker builds from the goal and its premises
+                                                                      │
+                                                                      ▼
+            PROVEN / TRUSTED / REJECTED, per entry; nonzero exit on any rejection
+```
+
+The evidence format lives in `compiler/artifact` beside the interface format
+and depends on the kernel alone, so the rechecker links the kernel and the
+format and nothing that produced the evidence: no front end, Clang bridge,
+elaboration, obligation generation or automation
+(`tests/architecture/recheck_boundary.sh`). The format is exhaustive over the
+kernel's terms, types, propositions, proof terms and certificates: a former
+the kernel gains fails to compile until the format writes and reads it.
+
+**[ARCH-EVIDENCE-001]** Evidence is written only for what the kernel accepted,
+and only by a compile that verified. A compile that fails leaves no evidence at
+the requested path.
+
+**[ARCH-EVIDENCE-002]** Reading evidence only ever refuses. Whether an entry is
+`PROVEN` is the kernel's answer, for a proposition the rechecker builds itself,
+so a reader fault, a premise left out or an assumption written as a proof cannot
+produce a `PROVEN`.
 
 ---
 
