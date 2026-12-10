@@ -35,3 +35,9 @@ Print Assumptions signed_and.
 Print Assumptions signed_or.
 Print Assumptions signed_xor.
 Print Assumptions signed_conjoined.
+Print Assumptions select_prims_agree.
+Print Assumptions select_count_clamp.
+Print Assumptions by_count_sound.
+Print Assumptions shl_by_count.
+Print Assumptions shl_by_count_exact.
+Print Assumptions shr_by_count.

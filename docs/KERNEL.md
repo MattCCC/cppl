@@ -936,7 +936,8 @@ re-check a build's evidence.
 (`compiler/obligations/src/bits.cpp`) states C++ shifts and bitwise operators
 with the primitives of section 4: a shift as the product with, or the
 truncating quotient by, the literal `wrap(2^k)` wherever the shift's
-obligations hold; `x & m` for a constant mask as the sum over the mask's runs
+obligations hold, at a constant count and at an unknown one, whose balanced
+selection among those literals picks the count's own; `x & m` for a constant mask as the sum over the mask's runs
 of `x mod 2^hi - x mod 2^lo`; `x & y` as the sum of `2^i` times the product of
 the two bits `i`; `x | y` and `x ^ y` as `x + y - (x & y)` and
 `x + y - 2(x & y)`; `x ^ ~0` as the greatest value less `x`; and a signed

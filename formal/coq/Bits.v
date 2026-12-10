@@ -14,8 +14,8 @@
    builds these formulas: it is tied to them by reading and by its tests only.
    A sum the C++ nests as a balanced tree is any tree here (sum_tree), the runs
    of a constant mask are computed by scan, and the selection by_count makes
-   on an unknown shift count is not modeled: the shift theorems hold at every
-   count below the width, which is what each arm of that selection states. *)
+   on an unknown shift count is its balanced Select tree (select_count), with
+   fuel that never runs out where the theorems use it. *)
 
 From Coq Require Import ZArith List Bool Lia.
 Import ListNotations.
@@ -673,4 +673,129 @@ Proof.
   intros w x y t Hw Hx Hy E.
   rewrite (conjoined_lowered w _ _ t Hw (unsigned_of_wrap w x) (unsigned_of_wrap w y) E).
   apply signed_and; assumption.
+Qed.
+
+(* ------------------------------------------------------------------------ *)
+(* An unknown shift count (select_count, by_count).                          *)
+
+Definition lt_z (a b : Z) : Z := if a <? b then 1 else 0.
+Definition select_z (c t f : Z) : Z := if c =? 1 then t else f.
+
+Lemma select_prims_agree : forall (Abs : Type) w s a b c,
+  prim_eval Abs OLt w s [VZ a; VZ b] = VZ (lt_z a b) /\
+  prim_eval Abs OSelect w s [VZ c; VZ a; VZ b] = VZ (select_z c a b).
+Proof.
+  intros. split; [reflexivity|]. unfold select_z. simpl. destruct (c =? 1); reflexivity.
+Qed.
+
+Lemma select_lt : forall c m t f, select_z (lt_z c m) t f = if c <? m then t else f.
+Proof. intros. unfold select_z, lt_z. destruct (c <? m); reflexivity. Qed.
+
+(* The arm among arm first .. arm last the count c selects: the halves split
+   at middle, the lower taken when c < middle, each a Select on a Less. fuel
+   bounds the recursion only: at least last - first, it never runs out. *)
+Fixpoint select_count (fuel : nat) (c : Z) (arm : nat -> Z) (first last : nat) : Z :=
+  match fuel with
+  | O => arm first
+  | S fuel' =>
+      if Nat.eqb first last then arm first
+      else
+        let middle := (first + (last - first + 1) / 2)%nat in
+        select_z (lt_z c (Z.of_nat middle))
+          (select_count fuel' c arm first (middle - 1))
+          (select_count fuel' c arm middle last)
+  end.
+
+(* The position a count selects: first below the range, last above it. *)
+Definition clamp (c : Z) (first last : nat) : nat :=
+  if c <? Z.of_nat first then first else if Z.of_nat last <? c then last else Z.to_nat c.
+
+Lemma clamp_point : forall c n, clamp c n n = n.
+Proof.
+  intros c n. unfold clamp.
+  destruct (Z.ltb_spec c (Z.of_nat n)); [reflexivity|].
+  destruct (Z.ltb_spec (Z.of_nat n) c); [reflexivity|].
+  replace c with (Z.of_nat n) by lia. apply Nat2Z.id.
+Qed.
+
+Theorem select_count_clamp : forall fuel c arm first last, (first <= last)%nat ->
+  (last - first <= fuel)%nat -> select_count fuel c arm first last = arm (clamp c first last).
+Proof.
+  induction fuel as [|fuel IH]; intros c arm first last Hfl Hf; cbn [select_count].
+  - replace last with first by lia. rewrite clamp_point. reflexivity.
+  - destruct (Nat.eqb_spec first last) as [<-|N]; cbv beta iota zeta.
+    + rewrite clamp_point. reflexivity.
+    + pose proof (Nat.div_mod (last - first + 1) 2 ltac:(lia)) as Hd.
+      pose proof (Nat.mod_upper_bound (last - first + 1) 2 ltac:(lia)) as Hu.
+      set (q := ((last - first + 1) / 2)%nat) in *.
+      set (r := ((last - first + 1) mod 2)%nat) in *.
+      rewrite select_lt. destruct (Z.ltb_spec c (Z.of_nat (first + q))) as [L|L].
+      * rewrite IH by lia. f_equal. unfold clamp.
+        destruct (Z.ltb_spec c (Z.of_nat first)); [reflexivity|].
+        destruct (Z.ltb_spec (Z.of_nat (first + q - 1)) c); [lia|].
+        destruct (Z.ltb_spec (Z.of_nat last) c); [lia|]. reflexivity.
+      * rewrite IH by lia. f_equal. unfold clamp.
+        destruct (Z.ltb_spec c (Z.of_nat (first + q))); [lia|].
+        destruct (Z.ltb_spec c (Z.of_nat first)); [lia|].
+        destruct (Z.ltb_spec (Z.of_nat last) c); reflexivity.
+Qed.
+
+(* by_count on a count that is not a constant: the selection over 0 .. reach,
+   reach the width less one or, below it, the greatest count the count's type
+   holds. A constant count takes its arm directly, which the theorems at a
+   fixed count above state. *)
+Definition reach (w cw : nat) (cs : bool) : nat :=
+  Z.to_nat (Z.min (Z.of_nat w - 1) (Z.max 0 (max_int cw cs))).
+
+Definition by_count (w cw : nat) (cs : bool) (c : Z) (arm : nat -> Z) : Z :=
+  select_count (reach w cw cs) c arm 0 (reach w cw cs).
+
+(* Every count of its type below the width selects its own arm. *)
+Theorem by_count_sound : forall w cw cs c arm, (1 <= w)%nat -> in_range cw cs c ->
+  0 <= c < Z.of_nat w -> by_count w cw cs c arm = arm (Z.to_nat c).
+Proof.
+  intros w cw cs c arm Hw Hc Hk. unfold by_count.
+  rewrite select_count_clamp by lia. f_equal.
+  assert (Hr : Z.of_nat (reach w cw cs) = Z.min (Z.of_nat w - 1) (Z.max 0 (max_int cw cs)))
+    by (unfold reach; apply Z2Nat.id; lia).
+  unfold clamp. unfold in_range in Hc. rewrite Hr.
+  destruct (Z.ltb_spec c (Z.of_nat 0)); [lia|].
+  destruct (Z.ltb_spec (Z.min (Z.of_nat w - 1) (Z.max 0 (max_int cw cs))) c); [lia|].
+  reflexivity.
+Qed.
+
+(* The arms shifted selects among: the literal wrap(2^p). *)
+Definition scale (w : nat) (s : bool) (p : nat) : Z := wrap w s (2 ^ Z.of_nat p).
+
+(* The arms of the overflow obligation at an unknown count: max >> p. *)
+Definition greatest_shifted (w : nat) (s : bool) (p : nat) : Z :=
+  Z.shiftr (max_int w s) (Z.of_nat p).
+
+(* A shift by an unknown count c of a count type, wherever the ShiftCount
+   obligation 0 <= c < w holds. *)
+Theorem shl_by_count : forall w s cw cs x c, (1 <= w)%nat -> in_range cw cs c ->
+  0 <= c < Z.of_nat w ->
+  mul_w w s x (by_count w cw cs c (scale w s)) = wrap w s (Z.shiftl x c).
+Proof.
+  intros w s cw cs x c Hw Hc Hk. rewrite by_count_sound by assumption. unfold scale.
+  rewrite Z2Nat.id by lia. apply shl_lowered. lia.
+Qed.
+
+Theorem shl_by_count_exact : forall w s cw cs x c, (1 <= w)%nat -> in_range cw cs c ->
+  0 <= c < Z.of_nat w -> 0 <= x -> x <= by_count w cw cs c (greatest_shifted w s) ->
+  mul_w w s x (by_count w cw cs c (scale w s)) = Z.shiftl x c.
+Proof.
+  intros w s cw cs x c Hw Hc Hk Hx Hb.
+  rewrite by_count_sound in Hb by assumption. rewrite by_count_sound by assumption.
+  unfold greatest_shifted, scale in *. rewrite Z2Nat.id in Hb by lia. rewrite Z2Nat.id by lia.
+  apply shl_exact; [exact Hw|lia|exact Hx|exact Hb].
+Qed.
+
+Theorem shr_by_count : forall w s cw cs x c, (1 <= w)%nat -> in_range cw cs c ->
+  0 <= c < Z.of_nat w -> 0 <= x -> in_range w s x ->
+  quot_w w s x (by_count w cw cs c (scale w s)) = Z.shiftr x c.
+Proof.
+  intros w s cw cs x c Hw Hc Hk Hx Hr. rewrite by_count_sound by assumption. unfold scale.
+  assert (Hn : (Z.to_nat c < w)%nat) by (apply Nat2Z.inj_lt; rewrite Z2Nat.id; lia).
+  rewrite (shr_lowered w s x (Z.to_nat c) Hw Hn Hx Hr). rewrite Z2Nat.id by lia. reflexivity.
 Qed.
