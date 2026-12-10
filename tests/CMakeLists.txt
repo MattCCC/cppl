@@ -453,6 +453,17 @@ set_tests_properties(conformance_guide_examples PROPERTIES
     TIMEOUT ${CPPL_TEST_TIMEOUT})
 
 cppl_add_script_test(e2e_valid_law e2e/valid_law.sh)
+
+# Every unit the compiler verifies leaves proof evidence that cppl-recheck puts
+# to the kernel again, and tampered evidence is rejected (TRUST.md "Independent
+# rechecking").
+add_test(NAME e2e_proof_evidence
+         COMMAND bash "${CPPL_BOUNDED}" bash "${CMAKE_CURRENT_SOURCE_DIR}/e2e/proof_evidence.sh"
+                 $<TARGET_FILE:cppl> "${CPPL_TEST_FIXTURES}" "${CPPL_TEST_WORK}" $<TARGET_FILE:cppl-recheck>)
+cppl_test_tier(e2e_proof_evidence proof_evidence_tier)
+set_tests_properties(e2e_proof_evidence PROPERTIES
+    LABELS "${proof_evidence_tier};script"
+    TIMEOUT ${CPPL_TEST_TIMEOUT})
 cppl_add_script_test(e2e_invalid_law e2e/invalid_law.sh)
 cppl_add_script_test(e2e_written_proof e2e/written_proof.sh)
 cppl_add_script_test(e2e_formal_equality e2e/formal_equality.sh)
