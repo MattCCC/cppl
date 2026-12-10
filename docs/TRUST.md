@@ -1079,6 +1079,38 @@ A summary is supposed at the call exactly as a verified callee's postcondition i
 
 TCB delta of the subset: kernel rules 0, axioms 0, term formers 0; trusted assumptions: the summaries and observations above; correspondence: recognition, the place and generation model, span liveness, the call-site disjointness check, the content invariant's crossings and refusals, and the split of a conjoined `expects` clause.
 
+## 28.2 The case-analysis models
+
+This implementation lets verified code operate on `std::optional<T>`, `std::variant<Ts...>` and `std::expected<T, E>` (`SPEC.md` J.3-J.5, STDMODEL-003 to STDMODEL-005) whose payloads are scalars: integers, `bool` and enumerations. A value of one of them is one modeled value whose projection 0 is its state and each later projection a payload, the signature the case-analysis providers split on (§19.1). Nothing of the library is verified; what is believed about it is listed here, and every claim that rests on it says so.
+
+**[TCB-LIB-012]** The **access summaries** are trusted assumptions, stated once in `compiler/obligations/src/library.cpp` (`Get`) as kernel propositions over that signature:
+
+```text
+*o, o.value()                   requires state(o) == 1;  result == payload1(o)
+*e, e.value()                   requires state(e) == 1;  result == payload1(e)
+e.error()                       requires state(e) == 0;  result == payload2(e)
+std::get<i>(v), std::get<T>(v)  requires index(v) == i;  result == payload(i+1)(v)
+```
+
+The precondition is an ordinary obligation where the path reads the payload, so neither the undefined behavior of `*o` nor the exception `value()`, `error()` or `std::get` throws without its state is reachable from a verified body. Only a scalar payload is read; a payload of another type is refused, and so is a payload read in a contract clause, which states the state it relies on with `has_value()`, `index()` or a case split instead.
+
+**[TCB-LIB-013]** The **state observations** extend the representation correspondence of §19.1: `has_value()` and the contextual conversion to `bool` of an optional or an expected are its state, `index()` is a variant's, and `std::holds_alternative<T>(v)` is `index(v) == i` for the one alternative `i` of type `T`. Each is recognized by Clang's resolved declaration in namespace `std` and the canonical type it operates on (`clang/src/sum_types.cpp`), never by a spelling. An alternative named by type is found by canonical type identity, and one whose type the alternatives repeat is refused rather than guessed. Like `has_value()` before them, the observations are representation correspondence: a claim resting only on them is not listed as library-model dependent.
+
+**[TCB-LIB-014]** The **construction and write summaries** are trusted assumptions, stated as `Emplace` and `Reset`:
+
+```text
+emplace of x at payload k   state(result) == state_k  and  payload_k(result) == x
+reset                        state(result) == 0                (std::optional only)
+```
+
+`state_k` is 1 for an optional's or an expected's value, 0 for an expected's error and `k - 1` for a variant's alternative. They state a construction from a payload, from `std::nullopt`, from `std::unexpected(e)` or from nothing (an empty optional; a variant's first alternative and an expected's value, each value-initialized, which for a scalar is zero); an assignment of a payload, of `std::nullopt` or of `std::unexpected(e)`; `emplace` with one argument; and `reset()`. A variant's converting construction or assignment is modeled only from exactly one alternative's type, which overload resolution selects by an identity conversion (C++ [variant.ctor], [variant.assign]); a payload given at another type is a conversion and is refused. A copy of a value whose payloads are all scalars is that value; a move, whose source the library leaves in the state it specifies, is refused. A call that throws never returns to the path its postcondition is supposed on, so a verified body never continues past a write that left a variant valueless.
+
+A write is a statement of its own, lowered through the one write of tracked storage (`write` in `clang/src/writes.cpp`): the summary's value is the place's new version, so a fact about the payload before it describes only the version it replaced; an alias of the place is invalidated by the common alias model; a loop that may write it carries a new version at its head (`clang/src/write_scan.cpp`); and a verified callee handed it by mutable reference leaves the value its postcondition states. A local or a parameter of one of these types is tracked as one whole place, as a scalar is (`clang/src/declarations.cpp`, `clang/src/lowering.cpp`). No reference or pointer into a payload is ever formed: a payload read is a value, and a write through it, a reference bound to it, or its use where a callee may write it, is refused where it stands. A write whose operand is a temporary, such as a `std::unexpected`, is lowered from inside the cleanup Clang wraps it in (`clang/src/control.cpp`), since each operand it models is a scalar or a value of its own type with scalar payloads, whose destruction runs no code of the program's.
+
+Every claim whose body reads or establishes a payload is reported under `Library-model-dependent claims` with the model it rests on and is never counted assumption-free, through the closure of TCB-LIB-010, across translation units included. Each summary's library symbol names its operation and payload projection, so two payloads never share one (`library_symbol` in `clang/src/sequences.cpp`). Regressions: `e2e_sum_type_operations` (accepted, with the trust report and erasure checked) and `negative_sum_type_operations` (each boundary crossed, and each unmodeled form).
+
+TCB delta of the subset: kernel rules 0, axioms 0, term formers 0; trusted assumptions: three summary forms (get, emplace, reset), each stated at every payload projection of every specialization it is used at; correspondence: the recognition of the operations, the state observations, the alternative an overload selects, whole-place tracking of locals and parameters, the cleanup of a write's temporary, and the write scan's treatment of these writes. The erasure TCB is unchanged: every operation reaches the runtime program exactly as written, and nothing is checked at run time.
+
 ---
 
 # 29. Erasure and lowering trust
@@ -1474,7 +1506,7 @@ No path turns a failure to prove into a site: an unproved refinement crossing is
 - Tests: `e2e_cross_tu`, `negative_cross_tu`, `negative_interface_integrity`, `negative_interface_fields`, `unit_interface_test`, `unit_cross_unit_contracts_test`, `e2e_provenance_matrix`, `lsp_interfaces_test`.
 - Mutation entries: `xtu-checksum-verified`, `xtu-configuration-compared`, `xtu-semantics-compared`, `xtu-verifier-digest-compared`, `xtu-stale-sources`, `xtu-conflicting-records`, `xtu-status-proven-only`, the `xtu-recursion-*` set, `xtu-import-not-assumption-free`, `xtu-provenance-stated`, `lsp-imported-contract-recorded`, `lsp-lens-names-imported-contract`.
 
-**Library model dependency.** A trusted library summary (TRUST.md 28.1) produces it. The closure carries the model to every claim through verified calls and imported records, and a claim that rests on a model is never assumption-free.
+**Library model dependency.** A trusted library summary (TRUST.md 28.1, 28.2) produces it. The closure carries the model to every claim through verified calls and imported records, and a claim that rests on a model is never assumption-free.
 
 - Tests: `e2e_containers`, `negative_containers`, `e2e_sequence_attacks`, `negative_sequence_attacks`, `e2e_sequence_generations`, `negative_sequence_generations`, `e2e_sequence_boundaries`, `negative_sequence_boundaries`.
 - Mutation entries: `library-model-closure-through-calls`, `library-model-not-assumption-free`, the `xtu-models-*` set, `lsp-models-recorded`, `lsp-lens-names-models`.
