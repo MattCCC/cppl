@@ -931,6 +931,21 @@ therefore stays in the logical TCB
 (TCB-META-002) until M5 runs an extracted checker beside it and M6 lets it
 re-check a build's evidence.
 
+`Bits.v` is not about the kernel. It proves, over the integers and the model's
+`wrap`, the identities by which the obligation generator
+(`compiler/obligations/src/bits.cpp`) states C++ shifts and bitwise operators
+with the primitives of section 4: a shift as the product with, or the
+truncating quotient by, the literal `wrap(2^k)` wherever the shift's
+obligations hold; `x & m` for a constant mask as the sum over the mask's runs
+of `x mod 2^hi - x mod 2^lo`; `x & y` as the sum of `2^i` times the product of
+the two bits `i`; `x | y` and `x ^ y` as `x + y - (x & y)` and
+`x + y - 2(x & y)`; `x ^ ~0` as the greatest value less `x`; and a signed
+operand reinterpreted as `w` bits and read back. `prims_agree` shows the
+primitives it states them with are the model's. These are correspondence
+lemmas: they model the identities, not the C++ that builds terms from them,
+and nothing the kernel checks rests on them. `Audit.v` prints their
+assumptions after the kernel's.
+
 The milestones as planned:
 
 **M1 — Syntax and semantics.** Types, terms, propositions and evidence of
