@@ -102,6 +102,14 @@ sed '/ 20:bound_after_identity /{s/(hyp 2)/(hyp swapped)/;s/(hyp 1)/(hyp 2)/;s/(
 ! cmp -s "$closure" "$run/swapped.evidence" || fail "the hypotheses to swap were not found"
 rejects "$run/swapped.evidence" "^REJECTED obligation [0-9a-f]+: law proposition 'bound_after_identity'"
 
+# A proof of one law instance has no obligation, but it is a claim the kernel checked, so it is rechecked.
+grep -q "^PROVEN obligation proof:identity_at_three: proof of a law instance 'identity_at_three' .*, relative to trusted 'sensor_identity'$" \
+    "$closure.out" || fail "the proof of a law instance is not rechecked: $(cat "$closure.out")"
+sed '/ 23:proof:identity_at_three /s/(lit 32 u 3)) (premises/(lit 32 u 4)) (premises/' "$closure" \
+    > "$run/instance.evidence"
+! cmp -s "$closure" "$run/instance.evidence" || fail "the law instance's claim to change was not found"
+rejects "$run/instance.evidence" "^REJECTED obligation proof:identity_at_three: proof of a law instance"
+
 # A truncated file, another format version, another kernel: refused unread.
 head -c "$(($(wc -c < "$induction") / 2))" "$induction" > "$run/truncated.evidence"
 rejects "$run/truncated.evidence" "rejected: .* is not proof evidence this rechecker reads"

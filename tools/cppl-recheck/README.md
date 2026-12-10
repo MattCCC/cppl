@@ -7,7 +7,9 @@ The compiler accepts an obligation only when its kernel accepts the evidence
 for it. `cppl --cppl-emit-evidence=<file>` writes that evidence out: the
 definitions the kernel admitted, and for every obligation its proposition, the
 trusted premises it was proven relative to and the proof term the kernel
-accepted, arithmetic certificates included. `cppl-recheck <file>` reads it,
+accepted, arithmetic certificates included. A proof of one law instance, which
+the kernel checks although it has no obligation of its own, is listed as one,
+under the id `proof:<name>`. `cppl-recheck <file>` reads it,
 rebuilds the definitions through the kernel, and puts every proof to
 `kernel::check` again.
 
@@ -21,7 +23,8 @@ TRUSTED obligation 1433267528d6f5c8: law proposition 'device_bound' at tests/fix
 ...
 PROVEN obligation ca04846424aa9f62: law proposition 'bound_after_identity' at tests/fixtures/trust_closure.cpp:74:5, relative to trusted 'sensor_identity', 'device_bound'
 ...
-cppl-recheck: 23 proven, 4 trusted, 0 rejected of 27 obligations, by cppl-kernel-0.9.0 (cppl-core-0.9.0)
+PROVEN obligation proof:identity_at_three: proof of a law instance 'identity_at_three' at tests/fixtures/trust_closure.cpp:173:7, relative to trusted 'sensor_identity'
+cppl-recheck: 24 proven, 4 trusted, 0 rejected of 28 obligations, by cppl-kernel-0.9.0 (cppl-core-0.9.0)
 ```
 
 It exits 0 only when the kernel accepts every proof; 1 when the file is not

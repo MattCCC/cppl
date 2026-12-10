@@ -57,6 +57,27 @@ std::expected<artifact::EvidenceDocument, std::string> record_evidence(
         recorded.goal = obligation.goal;
         document.obligations.push_back(std::move(recorded));
     }
+    // A proof of one law instance has no obligation of its own: the kernel
+    // checked it where it was lowered, and the trust report counts it as a
+    // claim, so its evidence is rechecked like an obligation's.
+    for (const obligations::WrittenProof& written : program.proofs) {
+        if (!written.law.has_value() || written.closes_law) {
+            continue;
+        }
+        artifact::EvidenceObligation recorded;
+        recorded.id = "proof:" + written.name;
+        recorded.origin = "proof of a law instance";
+        recorded.subject = written.name;
+        recorded.location =
+            artifact::EvidenceLocation{written.range.begin.file, written.range.begin.line, written.range.begin.column};
+        recorded.strategy = "written proof '" + written.name + "'";
+        recorded.goal = written.goal;
+        for (const obligations::TrustedPremise& premise : written.assumptions) {
+            recorded.premises.push_back(artifact::EvidencePremise{premise.name, premise.proposition});
+        }
+        recorded.proof = written.term;
+        document.obligations.push_back(std::move(recorded));
+    }
     return document;
 }
 
