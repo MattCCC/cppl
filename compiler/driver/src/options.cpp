@@ -329,6 +329,15 @@ Options parse(int argc, const char* const* argv) {
                 } else {
                     options.emit_trust_report = path;
                 }
+            } else if (argument.starts_with("--cppl-emit-evidence=")) {
+                const std::string path = argument.substr(std::string_view("--cppl-emit-evidence=").size());
+                if (path.empty()) {
+                    options.errors.emplace_back("'--cppl-emit-evidence=' names no file");
+                } else if (!options.emit_evidence.empty()) {
+                    options.errors.emplace_back("'--cppl-emit-evidence' is given more than once");
+                } else {
+                    options.emit_evidence = path;
+                }
             } else if (argument.starts_with("--cppl-import-interface=")) {
                 const std::string path = argument.substr(std::string_view("--cppl-import-interface=").size());
                 if (path.empty()) {
@@ -378,6 +387,14 @@ Options parse(int argc, const char* const* argv) {
     // The mode an interface is bound to and a trust report names, whichever
     // spelling Clang was given it in (SPEC.md TUBOUND-005).
     options.standard = selected_standard(options.arguments);
+
+    // Evidence is what the kernel accepted for one translation unit, so it is
+    // written for a command that compiles exactly one.
+    if (!options.emit_evidence.empty() && (options.passthrough || options.inputs.size() != 1)) {
+        options.errors.push_back("'--cppl-emit-evidence' records the proof evidence of one translation unit, and "
+                                 "this command compiles " +
+                                 (options.passthrough ? std::string("none") : std::to_string(options.inputs.size())));
+    }
     return options;
 }
 

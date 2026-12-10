@@ -1,6 +1,7 @@
 #include "pipeline.hpp"
 
 #include "cppl/analysis/analyze.hpp"
+#include "cppl/artifact/evidence.hpp"
 #include "cppl/artifact/interface.hpp"
 #include "cppl/automation/evidence.hpp"
 #include "cppl/clang/ast.hpp"
@@ -26,6 +27,7 @@
 #include "cppl/source/location.hpp"
 #include "cppl/source/representation.hpp"
 #include "cppl/vir/module.hpp"
+#include "evidence_io.hpp"
 #include "target.hpp"
 
 #include <algorithm>
@@ -187,9 +189,10 @@ std::optional<std::string> written_text(const std::string& path) {
     return buffer.str();
 }
 
-} // namespace
-
-PipelineOutcome run_pipeline(const PipelineRequest& request, diagnostics::Engine& engine) {
+// Every stage of the unit. `evidence` receives the text of the proof evidence
+// once verification succeeds, when the request asks for it.
+PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& engine,
+                           std::optional<std::string>& evidence) {
     PipelineOutcome outcome;
 
     frontend::TokenStream stream = frontend::lex(request.preprocessed_text, request.original_path);
@@ -460,7 +463,16 @@ PipelineOutcome run_pipeline(const PipelineRequest& request, diagnostics::Engine
     if (!engine.has_errors() && program.proofs.size() != syntax.proofs.size()) {
         report(engine, diagnostics::Category::Internal, "not every written proof produced explicit evidence");
     }
-    const std::vector<obligations::ObligationResult> results = automation::verify(program, engine);
+    std::vector<std::optional<kernel::ProofTerm>> accepted;
+    const std::vector<obligations::ObligationResult> results =
+        automation::verify(program, engine, nullptr, request.emit.evidence.empty() ? nullptr : &accepted);
+    if (!request.emit.evidence.empty() && !engine.has_errors()) {
+        if (auto recorded = record_evidence(program, results, accepted)) {
+            evidence = artifact::write_evidence(*recorded);
+        } else {
+            report(engine, diagnostics::Category::Internal, "could not record the proof evidence: " + recorded.error());
+        }
+    }
 
     // The verdicts in words, for editors. Taken from each verdict as the kernel
     // left it; nothing below reads them.
@@ -744,14 +756,43 @@ PipelineOutcome run_pipeline(const PipelineRequest& request, diagnostics::Engine
         return outcome;
     }
 
-    if (!request.emit_projection_path.empty() && !write_scratch_file(request.emit_projection_path, erased.runtime)) {
+    if (!request.emit.projection.empty() && !write_scratch_file(request.emit.projection, erased.runtime)) {
         report(engine, diagnostics::Category::Internal,
-               "could not write the runtime projection to '" + request.emit_projection_path + "'");
+               "could not write the runtime projection to '" + request.emit.projection + "'");
         outcome.failed = true;
         return outcome;
     }
 
     outcome.runtime_path = runtime_path.string();
+    return outcome;
+}
+
+} // namespace
+
+PipelineOutcome run_pipeline(const PipelineRequest& request, diagnostics::Engine& engine) {
+    if (request.emit.evidence.empty()) {
+        std::optional<std::string> unused;
+        return run_stages(request, engine, unused);
+    }
+    withdraw_evidence(request.emit.evidence);
+    std::optional<std::string> evidence;
+    PipelineOutcome outcome = run_stages(request, engine, evidence);
+    if (outcome.failed) {
+        return outcome;
+    }
+    // A unit with C++L in it that verified has its evidence recorded; one
+    // without has nothing to verify and an empty document says so.
+    if (outcome.has_cppl && !evidence.has_value()) {
+        report(engine, diagnostics::Category::Internal, "the unit verified and its proof evidence was not recorded");
+        outcome.failed = true;
+        return outcome;
+    }
+    const std::string text = evidence.value_or(artifact::write_evidence(no_evidence()));
+    if (!write_scratch_file(request.emit.evidence, text)) {
+        report(engine, diagnostics::Category::Internal,
+               "could not write the proof evidence to '" + request.emit.evidence + "'");
+        outcome.failed = true;
+    }
     return outcome;
 }
 

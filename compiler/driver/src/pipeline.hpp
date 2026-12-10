@@ -55,9 +55,13 @@ struct PipelineRequest {
     std::string clang;
     std::vector<std::string> clang_arguments;
 
-    // Whether the caller wants the runtime projection's text written out to
-    // `emit_projection_path` (CLI's --emit-projection). Empty means no.
-    std::string emit_projection_path;
+    // What the caller wants written of the unit, each to the path given and
+    // only once the unit is verified and erased. Empty means none.
+    struct Emission {
+        std::string projection; // the runtime projection's text (--cppl-emit-projection)
+        std::string evidence;   // the evidence the kernel accepted (--cppl-emit-evidence)
+    };
+    Emission emit;
 
     // A diagnostic a caller wants reported, with an explanatory note, when
     // recognition produces non-empty C++L syntax before projection proceeds.

@@ -1,0 +1,120 @@
+#pragma once
+
+#include "cppl/kernel/context.hpp"
+#include "cppl/kernel/proof.hpp"
+#include "cppl/kernel/proposition.hpp"
+
+#include <cstddef>
+#include <cstdint>
+#include <expected>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace cppl::artifact {
+
+// Proof evidence: everything the kernel needs to check again, in another
+// process and without the compiler, every obligation one compilation proved
+// (SPEC.md FFI-003, TRUST.md "Independent rechecking").
+//
+// A document holds the definitions the kernel admitted, in the order it
+// admitted them, and for each obligation the proposition it states, the trusted
+// premises the kernel checked it relative to and the proof term it accepted,
+// arithmetic certificates included. What names an obligation - its identity,
+// origin, subject and source location - and the strategy that found its proof
+// are carried for a reader's report and never decide anything.
+//
+// The text is a canonical S-expression. A form is `(tag item...)`; an item is a
+// form, a decimal integer with no leading zero and no `-0`, a bare symbol, or a
+// string written `<length>:<bytes>` with its length in bytes. Items are parted
+// by one space, and each definition and obligation starts a line of its own.
+// A given document has exactly one spelling, so two compilations that prove the
+// same obligations the same way write the same bytes.
+//
+// To a reader it is untrusted input. Reading establishes only that the bytes
+// are a well-formed document of this format version within the bounds below;
+// what the document claims is established by `recheck`, which puts every proof
+// to the kernel and nothing else.
+inline constexpr std::string_view kEvidenceMagic = "cppl-evidence";
+inline constexpr std::uint32_t kEvidenceVersion = 1;
+
+// Bounds on what a reader accepts. A reader never scans, nests or allocates
+// past them, whatever the input claims.
+inline constexpr std::size_t kMaxEvidenceBytes = std::size_t{64} << 20U;
+inline constexpr std::size_t kMaxEvidenceForms = std::size_t{1} << 22U;
+inline constexpr std::size_t kMaxEvidenceDepth = 1024;
+inline constexpr std::size_t kMaxEvidenceText = std::size_t{1} << 16U;
+inline constexpr std::size_t kMaxEvidenceDefinitions = std::size_t{1} << 16U;
+inline constexpr std::size_t kMaxEvidenceObligations = std::size_t{1} << 16U;
+
+// A trusted law an obligation was proven relative to: its name, for the
+// report, and the proposition the kernel supposed.
+struct EvidencePremise {
+    std::string name;
+    kernel::Proposition proposition;
+};
+
+struct EvidenceLocation {
+    std::string file;
+    std::uint32_t line = 0;
+    std::uint32_t column = 0;
+};
+
+struct EvidenceObligation {
+    std::string id;      // the obligation's identity as the compiler wrote it
+    std::string origin;  // what kind of obligation it is, in words
+    std::string subject; // what it is about, in words
+    EvidenceLocation location;
+    std::string strategy; // how its proof was found
+    kernel::Proposition goal;
+    // The proposition checked is `p1 -> (p2 -> ... goal)`, the first premise
+    // outermost. A reader builds it from these; it is never written out.
+    std::vector<EvidencePremise> premises;
+    // Absent for an explicit trusted assumption, which is assumed and has no
+    // proof (SPEC.md 27). It is reported as such and never as proven.
+    std::optional<kernel::ProofTerm> proof;
+};
+
+struct EvidenceDocument {
+    std::string kernel; // kernel::kKernelVersion of the kernel that accepted it
+    std::string core;   // kernel::kFormalCoreVersion
+    std::vector<kernel::Definition> definitions;
+    std::vector<EvidenceObligation> obligations;
+};
+
+[[nodiscard]] std::string write_evidence(const EvidenceDocument& document);
+
+// The document `text` holds, or why it is not one. Refuses anything this format
+// version would not have written byte for byte.
+[[nodiscard]] std::expected<EvidenceDocument, std::string> read_evidence(std::string_view text);
+
+// The proposition the kernel is asked to accept for `obligation`.
+[[nodiscard]] kernel::Proposition checked_proposition(const EvidenceObligation& obligation);
+
+enum class RecheckStatus : std::uint8_t {
+    Proven,   // the kernel accepted its proof, relative to its premises if any
+    Trusted,  // an explicit assumption: nothing was checked
+    Rejected, // the kernel refused it
+};
+
+struct RecheckedObligation {
+    RecheckStatus status = RecheckStatus::Rejected;
+    std::string detail; // why it was rejected
+};
+
+struct Recheck {
+    // Set when nothing in the document can be checked: it was written for
+    // another kernel or core, or the kernel refused one of its definitions.
+    std::optional<std::string> refused;
+    // One per obligation, in the document's order. Empty when refused.
+    std::vector<RecheckedObligation> obligations;
+
+    [[nodiscard]] bool passed() const;
+};
+
+// Rebuilds the definitions through kernel::Context::define and puts every
+// obligation's proof to kernel::check. Trusts nothing in the document.
+[[nodiscard]] Recheck recheck(const EvidenceDocument& document);
+
+} // namespace cppl::artifact

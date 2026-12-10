@@ -46,7 +46,7 @@ mkdir -p "$run/home" "$run/tmp" "$run/project"
 "$CMAKE" --install "$BUILD" --prefix "$run/staged" --strip > "$run/install.log"
 mv "$run/staged" "$run/prefix"
 prefix="$run/prefix"
-for tool in cppl cppl-lsp cppl-format; do
+for tool in cppl cppl-lsp cppl-format cppl-recheck; do
     [ -x "$prefix/bin/$tool" ] || fail "the install holds no executable '$tool'"
 done
 [ -f "$prefix/share/doc/cppl/INSTALL.md" ] || fail "the install holds no installation guide"
@@ -57,7 +57,7 @@ done
 # so an instrumented build names its tree by construction. It is never a
 # release artifact; every uninstrumented profile runs this check.
 if [ "$KIND" = plain ]; then
-    for tool in cppl cppl-lsp cppl-format; do
+    for tool in cppl cppl-lsp cppl-format cppl-recheck; do
         for tree in "$SOURCE" "$BUILD"; do
             if grep -aFq "$tree" "$prefix/bin/$tool"; then
                 fail "the installed $tool names '$tree', the tree it was built in"
@@ -128,6 +128,14 @@ grep -Eq '^Laws proven: +1$' "$run/report" || fail "the installed cppl did not p
 grep -Eq '^Function contracts proven: +1$' "$run/report" || fail "the installed cppl did not prove the contract"
 grep -Eq '^Unresolved obligations: +0$' "$run/report" || fail "the installed cppl left an obligation unresolved"
 [ "$(clean ./verified)" = '42 3 9' ] || fail "the verified program does not run as written"
+
+# Its proofs are checked again by the installed rechecker, with the kernel alone.
+clean "$prefix/bin/cppl" -std=c++20 -c verified.cpp -o verified.o --cppl-emit-evidence=verified.evidence ||
+    fail "the installed cppl did not write the proof evidence of a correct C++L program"
+clean "$prefix/bin/cppl-recheck" verified.evidence > "$run/recheck" 2>&1 ||
+    fail "the installed cppl-recheck did not accept the evidence: $(cat "$run/recheck")"
+grep -Eq ' 0 rejected of [1-9][0-9]* obligations' "$run/recheck" ||
+    fail "the installed cppl-recheck checked nothing: $(cat "$run/recheck")"
 
 # A false Law is refused, with the kernel's reason, and no program is written.
 cat > "$run/project/false_law.cpp" << 'EOF'

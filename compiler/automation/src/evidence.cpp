@@ -56,9 +56,13 @@ std::optional<Evidence> propose(const kernel::Context& context, const kernel::Pr
 }
 
 std::vector<obligations::ObligationResult> verify(const obligations::Program& program, diagnostics::Engine& engine,
-                                                  std::size_t* transitions) {
+                                                  std::size_t* transitions,
+                                                  std::vector<std::optional<kernel::ProofTerm>>* accepted) {
     std::vector<obligations::ObligationResult> results;
     results.reserve(program.obligations.size());
+    if (accepted != nullptr) {
+        accepted->assign(program.obligations.size(), std::nullopt);
+    }
     Composition composition(program);
 
     for (std::size_t index = 0; index < program.obligations.size(); ++index) {
@@ -173,6 +177,9 @@ std::vector<obligations::ObligationResult> verify(const obligations::Program& pr
                 }
             } else {
                 verdict = obligations::Verdict::unresolved(checked.error().detail);
+            }
+            if (accepted != nullptr && verdict.is_proven()) {
+                (*accepted)[index] = evidence->proof;
             }
         }
 

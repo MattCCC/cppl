@@ -344,7 +344,7 @@ UnitOutcome compile_unit(const Options& options, const Input& input, const std::
     request.stem = stem;
     request.clang = options.clang;
     request.clang_arguments = base_arguments(options);
-    request.emit_projection_path = options.emit_projection;
+    request.emit = {options.emit_projection, options.emit_evidence};
     request.imports = &imports;
     // A header or an explicit -x cannot be told apart from ordinary C++
     // containing no C++L until recognition has run, which the shared

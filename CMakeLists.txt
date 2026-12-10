@@ -468,6 +468,7 @@ add_subdirectory(clang)
 add_subdirectory(compiler)
 add_subdirectory(tools/cppl-lsp)
 add_subdirectory(tools/cppl-format)
+add_subdirectory(tools/cppl-recheck)
 add_subdirectory(tools/cppl-spec-rules)
 add_subdirectory(src/lsp)
 
@@ -496,8 +497,9 @@ endif()
 # Installation
 # -----------------------------------------------------------------------------
 #
-# The three tools a user runs: the compiler, the language server and the
-# formatter. Internal libraries, tests, VIR components and build-system
+# The four tools a user runs: the compiler, the language server, the formatter
+# and the rechecker, which checks a compilation's proof evidence again with the
+# kernel alone. Internal libraries, tests, VIR components and build-system
 # artifacts remain inside the build tree.
 #
 # An installed C++L is a client of the LLVM installation it was built against,
@@ -531,8 +533,9 @@ set_target_properties(
         INSTALL_RPATH "${CPPL_LIBCLANG_DIR}"
 )
 
+# cppl-recheck links neither libclang nor LLVM, so it records no search path.
 install(
-    TARGETS cppl cppl-lsp cppl-format
+    TARGETS cppl cppl-lsp cppl-format cppl-recheck
     RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
 )
 

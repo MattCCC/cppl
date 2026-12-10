@@ -32,8 +32,13 @@ struct Evidence {
 // same, on any machine. A search that cannot make progress stops rather than
 // continuing, so composition terminates on every input and never reads evidence
 // that was not established.
-[[nodiscard]] std::vector<obligations::ObligationResult> verify(const obligations::Program& program,
-                                                                diagnostics::Engine& engine,
-                                                                std::size_t* transitions = nullptr);
+//
+// `accepted`, when given, receives one entry per result: the proof term the
+// kernel accepted for a PROVEN result, exactly as it was submitted, and nothing
+// for any other, so that the evidence can be written out and checked again
+// (artifact::write_evidence).
+[[nodiscard]] std::vector<obligations::ObligationResult> verify(
+    const obligations::Program& program, diagnostics::Engine& engine, std::size_t* transitions = nullptr,
+    std::vector<std::optional<kernel::ProofTerm>>* accepted = nullptr);
 
 } // namespace cppl::automation

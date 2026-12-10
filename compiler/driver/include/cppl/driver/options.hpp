@@ -40,6 +40,10 @@ struct Options {
     // Where to write this unit's verification interface: the contracts it
     // proved, for other units to use (SPEC.md TUBOUND-002). Empty means none.
     std::string emit_interface;
+    // Where to write the proof evidence of this unit: what the kernel accepted,
+    // for `cppl-recheck` to check again with the kernel alone (SPEC.md FFI-003,
+    // TRUST.md "Independent rechecking"). Empty means none.
+    std::string emit_evidence;
     // Verification interfaces of other units whose contracts this compile may
     // use, each validated before any of it is believed (SPEC.md TUBOUND-003).
     std::vector<std::string> import_interfaces;
