@@ -14,6 +14,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <utility>
 #include <variant>
@@ -205,28 +206,39 @@ std::optional<vir::Expr> ExpressionElaborator::convert(const clangbridge::Expr& 
         result.node = std::move(converted);
         return result;
     }
-    if (const auto* quantified = std::get_if<clangbridge::Universal>(&expr.node)) {
-        if (quantified->binders.empty() || quantified->body.size() != 1) {
-            failure_ = Failure{"malformed universal proposition", expr.location};
-            return std::nullopt;
+    // A universal and an existential are converted alike, each to its own node.
+    const auto quantifier = [&]<typename Converted>(const auto& quantified, std::string_view kind) -> bool {
+        if (quantified.binders.empty() || quantified.body.size() != 1) {
+            failure_ = Failure{"malformed " + std::string(kind) + " proposition", expr.location};
+            return false;
         }
-        vir::Universal converted;
-        for (const auto& binder : quantified->binders) {
+        Converted converted;
+        for (const auto& binder : quantified.binders) {
             auto binder_type = convert_type(binder);
             // Quantification ranges over a modeled domain of values. A
             // structural value is a decomposition subject, not such a
             // domain: nothing states what its inhabitants are.
             if (!binder_type || binder_type->is_proposition() || binder_type->is_value()) {
                 failure_ = Failure{"quantifier binder type '" + binder.spelling + "' is not modeled", expr.location};
-                return std::nullopt;
+                return false;
             }
             converted.binders.push_back(*binder_type);
         }
-        auto body = convert(quantified->body[0]);
+        auto body = convert(quantified.body[0]);
         if (!body)
-            return std::nullopt;
+            return false;
         converted.body.push_back(std::move(*body));
         result.node = std::move(converted);
+        return true;
+    };
+    if (const auto* quantified = std::get_if<clangbridge::Existential>(&expr.node)) {
+        if (!quantifier.template operator()<vir::Existential>(*quantified, "existential"))
+            return std::nullopt;
+        return result;
+    }
+    if (const auto* quantified = std::get_if<clangbridge::Universal>(&expr.node)) {
+        if (!quantifier.template operator()<vir::Universal>(*quantified, "universal"))
+            return std::nullopt;
         return result;
     }
     if (const auto* connective = std::get_if<clangbridge::Connective>(&expr.node)) {

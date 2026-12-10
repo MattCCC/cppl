@@ -393,15 +393,15 @@ FormulaProjection formula(const TokenStream& stream, source::ByteSpan expression
         return paired(Kind::Implication, arrow, arrow + 1);
 
     if (quantifier_form(tokens, begin, end) == end) {
-        if (tokens[begin].is_identifier("exists"))
-            return {{}, {}, "existential quantification is not supported yet"};
+        const bool existential = tokens[begin].is_identifier("exists");
         const auto close = matching(tokens, begin + 1, end);
         if (close == begin + 2)
-            return {{}, {}, "forall requires at least one binder"};
+            return {
+                {}, {}, existential ? "exists requires at least one binder" : "forall requires at least one binder"};
         auto body = formula(stream, span_of(tokens, close + 2, end - 1), depth + 1);
         if (body.failure)
             return body;
-        return {{Kind::Universal, {body.shape}},
+        return {{existential ? Kind::Existential : Kind::Universal, {body.shape}},
                 "[=](" + copied(stream, span_of(tokens, begin + 2, close)) + ") { return (" + body.expression + "); }",
                 {}};
     }

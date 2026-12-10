@@ -109,13 +109,15 @@ std::expected<Expr, std::string> build_formal(CXCursor cursor, const source::Pro
     if (bodies.size() != 1)
         return std::unexpected("formal scope requires one body");
     const auto statements = children_of(bodies[0]);
-    if (shape.kind == Kind::Universal) {
+    if (shape.kind == Kind::Universal || shape.kind == Kind::Existential) {
+        const bool existential = shape.kind == Kind::Existential;
+        const std::string word = existential ? "exists" : "forall";
         if (binders.empty() || shape.children.size() != 1 || statements.size() != 1 ||
             clang_getCursorKind(statements[0]) != CXCursor_ReturnStmt)
-            return std::unexpected("forall requires binders and one proposition");
+            return std::unexpected(word + " requires binders and one proposition");
         const auto values = children_of(statements[0]);
         if (values.size() != 1)
-            return std::unexpected("forall has no proposition");
+            return std::unexpected(word + " has no proposition");
         Signature scope = signature;
         scope.parameters.insert(scope.parameters.end(), binders.begin(), binders.end());
         auto body = build_formal(values[0], shape.children[0], scope, depth + 1, locals);
@@ -123,19 +125,23 @@ std::expected<Expr, std::string> build_formal(CXCursor cursor, const source::Pro
             return body;
         // A binder ranges over the values of the type it is written with, so a
         // refinement is recovered from the written type exactly as a
-        // parameter's is (SPEC.md FORALL-001).
-        Universal quantified;
+        // parameter's is (SPEC.md FORALL-001, EXISTS-001).
+        std::vector<Type> quantified;
         for (const auto binder : binders) {
             Type binder_type = convert_type(clang_getCursorType(binder));
             auto refined = refinements_of(binder, clang_getCursorType(binder), signature.refinements);
             if (!refined)
-                return std::unexpected("forall binder '" + take(clang_getCursorSpelling(binder)) + "' has " +
+                return std::unexpected(word + " binder '" + take(clang_getCursorSpelling(binder)) + "' has " +
                                        refined.error().message);
             binder_type.refinements = std::move(*refined);
-            quantified.binders.push_back(std::move(binder_type));
+            quantified.push_back(std::move(binder_type));
         }
-        quantified.body.push_back(std::move(*body));
-        result.node = std::move(quantified);
+        std::vector<Expr> proposition;
+        proposition.push_back(std::move(*body));
+        if (existential)
+            result.node = Existential{std::move(quantified), std::move(proposition)};
+        else
+            result.node = Universal{std::move(quantified), std::move(proposition)};
         return result;
     }
     if (shape.kind == Kind::Implication || shape.kind == Kind::Conjunction || shape.kind == Kind::Disjunction ||

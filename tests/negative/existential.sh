@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+# SPEC: EXISTS-001, EXISTS-003
+#
+# Existentials that must not verify: one with no witness, one whose witness
+# would have to escape the scope that opens it, evidence for another
+# existential, an existential owed at a call where no witness is in scope, and
+# malformed ones. Each is refused with an error, writes no program, and is never
+# described as proven: failing to find a witness proves nothing.
+set -euo pipefail
+CPPL="$1"
+WORK="$3"
+mkdir -p "$WORK"
+run=$(mktemp -d "$WORK/existential-negative.XXXXXX")
+
+# reject <name> <diagnostic>: the program on standard input, refused with the
+# diagnostic.
+reject() {
+    local name="$1" diagnostic="$2"
+    cat > "$run/$name.cpp"
+    echo 'int main() { return 0; }' >> "$run/$name.cpp"
+    if "$CPPL" -std=c++20 "$run/$name.cpp" -o "$run/$name" > "$run/$name.log" 2>&1; then
+        echo "an existential that does not hold was accepted: $name" >&2
+        exit 1
+    fi
+    if [ -e "$run/$name" ]; then
+        echo "a refused existential wrote a program: $name" >&2
+        exit 1
+    fi
+    if grep -q 'PROVEN' "$run/$name.log"; then
+        echo "a refused existential was described as proven: $name" >&2
+        cat "$run/$name.log" >&2
+        exit 1
+    fi
+    if ! grep -Eq "$diagnostic" "$run/$name.log"; then
+        echo "$name was not refused with: $diagnostic" >&2
+        cat "$run/$name.log" >&2
+        exit 1
+    fi
+}
+
+# No value is one more than itself: no witness exists, so none is found, and
+# the obligation stays open rather than being decided either way.
+reject no_witness 'law .wrong. is not proven' <<'CPP'
+law wrong(unsigned x) proves (exists (unsigned y) { Eq<unsigned>(y + 1u, y) });
+CPP
+grep -q 'status UNRESOLVED' "$run/no_witness.log"
+
+# True, since three is invertible modulo 2^32, but its witness is `x` times
+# that inverse, which is no literal or term in scope: the search does not find
+# it, and not finding it proves nothing either way.
+reject unprovable 'law .hidden. is not proven' <<'CPP'
+law hidden(unsigned x) proves (exists (unsigned y) { Eq<unsigned>(y * 3u, x) });
+CPP
+grep -q 'status UNRESOLVED' "$run/unprovable.log"
+
+# The premise has a witness, three, but nothing ties it to `x`: concluding
+# something of `x` would need the witness to leave the scope that opens it.
+reject escaping_witness 'law .escape. is not proven' <<'CPP'
+law escape(unsigned x) proves ((exists (unsigned y) { Eq<unsigned>(y, 3u) }) -> Eq<unsigned>(x, 3u));
+CPP
+
+# Evidence for one existential is not evidence for another.
+reject other_existential "'h' does not prove what proof 'mismatch' claims" <<'CPP'
+proof mismatch(unsigned x)
+    proves ((exists (unsigned y) { Eq<unsigned>(x, y + 1u) }) -> exists (unsigned y) { Eq<unsigned>(x, y + 2u) })
+{
+    assume h : exists (unsigned y) { Eq<unsigned>(x, y + 1u) };
+    exact h;
+}
+CPP
+
+# A call owes the callee's existential precondition, and nothing about `x`
+# makes `x - 1u` below ten.
+reject call_without_witness "call-site precondition for 'caller -> predecessor' is not proven" <<'CPP'
+verified unsigned predecessor(unsigned x)
+    expects (exists (unsigned y) { Eq<unsigned>(x, y + 1u) && y < 10u })
+    ensures (result + 1u == x)
+{
+    return x - 1u;
+}
+verified unsigned caller(unsigned x) ensures (result + 1u == x) { return predecessor(x); }
+CPP
+
+# Malformed: no binder, and a binder over a type with no stated inhabitants.
+reject no_binder 'exists requires at least one binder' <<'CPP'
+law empty(unsigned x) proves (exists () { Eq<unsigned>(x, x) });
+CPP
+reject structured_binder "quantifier binder type 'P' is not modeled" <<'CPP'
+struct P { unsigned a; };
+law structured(unsigned x) proves (exists (P p) { Eq<unsigned>(p.a, x) });
+CPP
+
+# An existential in a loop invariant is refused, as a universal is.
+reject in_an_invariant 'not supported in a loop invariant yet' <<'CPP'
+verified unsigned wrong(unsigned x) ensures (result == x) {
+    while (x == 1u) invariant (exists (unsigned y) { Eq<unsigned>(y, y) }) { }
+    return x;
+}
+CPP
+
+echo 'existentials without a witness, with an escaping witness, or malformed are refused'

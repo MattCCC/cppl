@@ -66,7 +66,7 @@ bool fits_proposition(const vir::Expr& expression, std::size_t copies, std::size
                 for (const auto& argument : node.arguments)
                     if (!fits_proposition(argument, copies, remaining, depth + 1))
                         return false;
-            } else if constexpr (std::is_same_v<Node, vir::Universal>) {
+            } else if constexpr (std::is_same_v<Node, vir::Universal> || std::is_same_v<Node, vir::Existential>) {
                 if (node.binders.size() > remaining / copies)
                     return false;
                 remaining -= node.binders.size() * copies;
@@ -117,6 +117,29 @@ std::expected<kernel::Proposition, Failure> suppose_membership(const Program& pr
         }
         if (member->has_value())
             body = kernel::Proposition::implication(**member, std::move(body));
+    }
+    return body;
+}
+
+// States of each binder of an existential group, outermost first, that it is a
+// value of its type (SPEC.md EXISTS-001, 9): the witness of a binder of a
+// refinement type must satisfy the refinement's predicate, so that predicate,
+// stated of the binder, is a conjunct beside `body`. A group of unrefined
+// binders states exactly the body.
+std::expected<kernel::Proposition, Failure> state_membership(const Program& program,
+                                                             const std::vector<vir::Type>& binders,
+                                                             kernel::Proposition body,
+                                                             const source::SourceLocation& location) {
+    for (std::size_t index = binders.size(); index > 0; --index) {
+        const vir::Type& binder = binders[index - 1];
+        const auto member = detail::refinement_membership(
+            program, binder, kernel::Term::variable(kernel::parameter_reference(binders.size(), index - 1)));
+        if (!member)
+            return fail("a binder of type '" + vir::describe(binder) +
+                            "' has no stated range of values: " + member.error().reason,
+                        location);
+        if (member->has_value())
+            body = kernel::Proposition::conjunction(**member, std::move(body));
     }
     return body;
 }
@@ -189,6 +212,27 @@ std::expected<Specification, Failure> lowered(const vir::Expr& expression, const
             required = std::move(*every);
         }
         return Specification{std::move(*stated), std::move(required)};
+    }
+    // An existential states its body of some value of each binder's type, and
+    // nothing about which (SPEC.md 9). Its binders are lowered exactly as a
+    // universal's are, outermost first.
+    if (const auto* existential = std::get_if<vir::Existential>(&expression.node)) {
+        if (!expression.type.is_proposition() || existential->binders.empty() || existential->body.size() != 1)
+            return fail("malformed existential proposition", location);
+        auto body = lower_proposition(existential->body[0], program, definitions,
+                                      parameter_count + existential->binders.size());
+        if (!body)
+            return body;
+        body = state_membership(program, existential->binders, std::move(*body), location);
+        if (!body)
+            return body;
+        for (const auto& binder : std::views::reverse(existential->binders)) {
+            const auto type = lower_type(binder);
+            if (!type)
+                return fail("unsupported quantifier binder type", location);
+            *body = kernel::Proposition::exists(*type, std::move(*body));
+        }
+        return body;
     }
     // C++ `&&` between Boolean operands states the conjunction of what those
     // operands state (SPEC.md 7.6), and `||` their disjunction (7.8). Each

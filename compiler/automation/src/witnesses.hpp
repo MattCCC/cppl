@@ -15,9 +15,11 @@ namespace cppl::automation {
 inline constexpr std::size_t kMaxWitnessCandidates = 24;
 
 // Terms worth trying as the witness of `goal` where the binders `scope` (the
-// outermost first) are in scope and `premises` are stated: the terms the goal's
-// body already names that do not mention its own bound variable, the terms the
-// premises name, the variables in scope, and a few literals. Each candidate is
+// outermost first) are in scope and `premises` are stated: the value an
+// equality of the body fixes for the bound variable (`y + c == t` fixes
+// `t - c`), the terms the goal's body already names that do not mention its own
+// bound variable, the terms the premises name, the variables in scope, and a
+// few literals. Each candidate is
 // a term of the goal's binder type at this depth, and none appears twice.
 //
 // This proposes and decides nothing: a candidate is only a guess, which the

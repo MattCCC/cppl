@@ -514,6 +514,8 @@ cppl_add_script_test(negative_contradictions negative/contradictions.sh)
 # with their erasure, and the refused twin of each.
 cppl_add_script_test(e2e_induction e2e/induction.sh)
 cppl_add_script_test(negative_induction negative/induction.sh)
+cppl_add_script_test(e2e_existential e2e/existential.sh)
+cppl_add_script_test(negative_existential negative/existential.sh)
 cppl_add_script_test(e2e_impossible_path e2e/impossible_path.sh)
 cppl_add_script_test(negative_impossible_paths negative/impossible_paths.sh)
 cppl_add_script_test(negative_trusted_dependencies negative/trusted_dependencies.sh)

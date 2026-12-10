@@ -63,6 +63,38 @@ void stated_terms(const k::Proposition& proposition, std::vector<k::Term>& found
     }
 }
 
+// The value an equality of the body fixes for the bound variable, where one
+// side is the variable offset by a term that does not mention it: `v + c == t`
+// gives `t - c`, `v - c == t` gives `t + c`. Each such value is stated under
+// the binder still; the caller removes the binder.
+void solved_terms(const k::Proposition& proposition, std::vector<k::Term>& found) {
+    if (const auto* conjunction = std::get_if<k::And>(&proposition.node)) {
+        solved_terms(*conjunction->left, found);
+        solved_terms(*conjunction->right, found);
+        return;
+    }
+    const auto* equality = std::get_if<k::Eq>(&proposition.node);
+    if (equality == nullptr || !equality->type.is_integer())
+        return;
+    const k::Term* sides[] = {&equality->lhs, &equality->rhs};
+    for (std::size_t side = 0; side < 2; ++side) {
+        const k::Term& other = *sides[1 - side];
+        const auto* offset = std::get_if<k::Prim>(&sides[side]->node);
+        if (offset == nullptr || offset->arguments.size() != 2 || mentions(other, 0))
+            continue;
+        const bool sum = offset->op == k::PrimOp::AddWrap;
+        if (!sum && offset->op != k::PrimOp::SubWrap)
+            continue;
+        for (std::size_t at = 0; at < (sum ? 2u : 1u); ++at) {
+            const k::Term& variable = offset->arguments[at];
+            const k::Term& amount = offset->arguments[1 - at];
+            if (variable == k::Term::variable(k::VarIndex{0}) && !mentions(amount, 0))
+                found.push_back(
+                    k::Term::primitive(sum ? k::PrimOp::SubWrap : k::PrimOp::AddWrap, offset->type, {other, amount}));
+        }
+    }
+}
+
 } // namespace
 
 std::vector<k::Term> witness_candidates(const k::Context& context, const std::vector<k::Type>& scope,
@@ -72,6 +104,7 @@ std::vector<k::Term> witness_candidates(const k::Context& context, const std::ve
     // not mention it names a value at this depth once that binder is removed,
     // which instantiating the absent variable does.
     std::vector<k::Term> inner;
+    solved_terms(*goal.body, inner);
     stated_terms(*goal.body, inner);
     for (const k::Term& term : inner) {
         if (!mentions(term, 0))

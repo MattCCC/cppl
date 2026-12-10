@@ -23,6 +23,7 @@ twin	equivalence/contextual_words.cpp	negative/twins/equivalence_contextual_word
 twin	equivalence/contracts.cpp	negative/twins/equivalence_contracts.cpp	error \[proof-failure\]: verified function 'successor' does not satisfy its contract	-	-
 twin	equivalence/default_arguments.cpp	negative/twins/equivalence_default_arguments.cpp	error \[kernel-rejection\]: call-site precondition for 'caller -> need' is not proven	-	-
 twin	equivalence/disjunction.cpp	negative/twins/equivalence_disjunction.cpp	error \[kernel-rejection\]: proof 'from_the_left_holds' does not establish law 'from_the_left'	-	-
+twin	equivalence/existential.cpp	negative/twins/equivalence_existential.cpp	error \[kernel-rejection\]: law 'doubled_zero' is not proven	-	-
 twin	equivalence/formal_equality.cpp	negative/twins/equivalence_formal_equality.cpp	error \[kernel-rejection\]: proof 'explicit_identity_holds' does not establish law 'explicit_identity'	-	-
 twin	equivalence/ghost_state.cpp	negative/twins/equivalence_ghost_state.cpp	error \[kernel-rejection\]: return path 'count path [0-9]+' does not satisfy its contract	-	-
 twin	equivalence/instantiated_proof.cpp	negative/twins/equivalence_instantiated_proof.cpp	error \[proof-failure\]: 'identity_general' does not prove what proof 'identity_at_[0-9]+' claims	-	-

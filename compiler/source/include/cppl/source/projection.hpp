@@ -26,7 +26,10 @@ enum class ProjectionKind : std::uint8_t {
     // states one `expects` clause, so several capabilities reach it joined by
     // `&&`; the clause is still entirely a capability statement and still never
     // reaches the kernel.
-    Capabilities
+    Capabilities,
+    // `exists (parameters) { proposition }` (SPEC.md 9). Projected exactly as
+    // a universal is, and never confused with one.
+    Existential
 };
 
 struct ProjectionShape {

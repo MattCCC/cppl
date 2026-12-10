@@ -100,10 +100,12 @@ pure unsigned g(unsigned x) { return x; }
 law wrong(unsigned x) proves (g(forall (unsigned y) { Eq<unsigned>(y, y) }) == x);
 CPP
 
-# Stated but not implemented, and refused rather than approximated.
+# An existential with no witness (negative/existential.sh has the rest).
 reject existential <<'CPP'
-law wrong(unsigned x) proves (exists (unsigned y) { Eq<unsigned>(y, x) });
+law wrong(unsigned x) proves (exists (unsigned y) { Eq<unsigned>(y + 1u, y) });
 CPP
+
+# Stated but not implemented, and refused rather than approximated.
 reject invariant <<'CPP'
 verified unsigned wrong(unsigned x) ensures (result == x) {
     while (x == 1u) invariant (forall (unsigned y) { Eq<unsigned>(y, y) }) { }
@@ -130,7 +132,7 @@ reject deep_nesting < "$run/deep.in"
 } > "$run/deep_operands.in"
 reject deep_operands < "$run/deep_operands.in"
 
-grep -q 'existential quantification is not supported yet' "$run/existential.log"
+grep -q "law 'wrong' is not proven" "$run/existential.log"
 grep -q 'a quantifier, formal equality and a memory capability are not supported in a loop invariant yet' "$run/invariant.log"
 grep -q 'unsupported-semantics' "$run/no_block.log"
 grep -q 'forall requires at least one binder' "$run/no_binders.log"

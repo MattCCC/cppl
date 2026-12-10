@@ -177,6 +177,14 @@ struct Universal {
     std::vector<Expr> body;
     friend bool operator==(const Universal&, const Universal&) = default;
 };
+// Existential quantification (SPEC.md 9). Shaped as a universal, so a walk
+// that reads a quantifier's binders and body reads this one too; every
+// consumer that gives a quantifier a meaning names this node by itself.
+struct Existential {
+    std::vector<Type> binders;
+    std::vector<Expr> body;
+    friend bool operator==(const Existential&, const Existential&) = default;
+};
 struct Implication {
     std::vector<Expr> operands;
     friend bool operator==(const Implication&, const Implication&) = default;
@@ -381,7 +389,7 @@ struct Expr {
     std::variant<ParameterRef, IntLiteral, Call, Binary, Negation, Conditional, PlaceVersion, PlaceRef, Loop, Iterate,
                  Projection, Element, FormalEquality, Universal, Implication, Connective, ReturnState, UnknownVersion,
                  ElementBound, PathContradiction, CaseSplit, UnsafeRegion, Minus, Conversion, Aggregate,
-                 ExceptionalExit>
+                 ExceptionalExit, Existential>
         node;
 
     friend bool operator==(const Expr&, const Expr&) = default;
@@ -397,7 +405,7 @@ struct Expr {
 // alternative fail here first, so the author has to visit every dispatch site
 // and decide what the new node means to each (AGENTS.md 7 "exhaustive
 // handling"). Update the count only together with those sites.
-static_assert(std::variant_size_v<decltype(Expr::node)> == 26,
+static_assert(std::variant_size_v<decltype(Expr::node)> == 27,
               "a VIR expression alternative was added or removed: review every dispatch over Expr::node, "
               "including describe() in vir.cpp, lowering in obligations/generate.cpp, the walk in "
               "obligations/contracts.cpp, and conversion in elaboration/elaborate.cpp");

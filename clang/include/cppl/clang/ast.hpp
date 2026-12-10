@@ -211,6 +211,12 @@ struct Universal {
     std::vector<Type> binders;
     std::vector<Expr> body;
 };
+// `exists (binders) { body }` (SPEC.md 9): the same shape as a universal, kept a
+// distinct node so that nothing reads one as the other.
+struct Existential {
+    std::vector<Type> binders;
+    std::vector<Expr> body;
+};
 struct Implication {
     std::vector<Expr> operands;
 };
@@ -448,7 +454,7 @@ struct Expr {
     std::variant<ParameterRef, IntLiteral, Call, Binary, Negation, Conditional, PlaceVersion, PlaceRef, Loop, Iterate,
                  Projection, Element, FormalEquality, Universal, Implication, Connective, ReturnState, UnknownVersion,
                  ElementBound, PathContradiction, CaseSplit, CaseBinder, UnsafeRegion, Minus, Conversion, Aggregate,
-                 ExceptionalExit, Unsupported>
+                 ExceptionalExit, Unsupported, Existential>
         node;
 };
 

@@ -250,16 +250,18 @@ standards='c++17 c++20 c++23'
 group=providers
 equivalent providers '8 12 8 16 24 8 1' 'Laws proven: +1' 'Proof declarations proven: +44'
 
-# SPEC: ERASE-001
+# SPEC: ERASE-001, EXISTS-002
 # Proofs of every logical form over ordinary programs -- conditional proofs,
-# contradiction, disjunction, formal equality, instantiated and rewritten
-# proofs, their composition, omitted cases and quantified propositions -- erase
-# to the programs written by hand.
+# contradiction, disjunction, existentials, formal equality, instantiated and
+# rewritten proofs, their composition, omitted cases and quantified
+# propositions -- erase to the programs written by hand.
 group=programs
 equivalent conditional_proof '41' 'Laws proven: +8'
 equivalent contradiction '1' 'Laws proven: +5'
 equivalent disjunction '2 1' 'Laws proven: +9' 'Proof declarations proven: +1' 'Function contracts proven: +2' \
     'Call preconditions proven: +1'
+equivalent existential '6 41' 'Laws proven: +5' 'Proof declarations proven: +2' 'Function contracts proven: +2' \
+    'Call preconditions proven: +1' 'Assumption-free claims: +9'
 equivalent formal_equality '2 7' 'Laws proven: +2' 'Proof declarations proven: +6' 'Function contracts proven: +1'
 equivalent instantiated_proof '41' 'Laws proven: +7'
 equivalent logical_composition '7 1' 'Laws proven: +5' 'Proof declarations proven: +8' \
