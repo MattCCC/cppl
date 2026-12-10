@@ -224,6 +224,13 @@ target_link_libraries(unit_arithmetic_test PRIVATE cppl_automation)
 cppl_add_unit_test(unit_definedness_arithmetic_test unit/definedness_arithmetic_test.cpp)
 target_link_libraries(unit_definedness_arithmetic_test PRIVATE cppl_automation)
 
+# The shift and bitwise lowering against the host's operators. Its terms are
+# built by the obligation layer's own lowering, so the test reads that header.
+cppl_add_unit_test(unit_bit_operations_test unit/bit_operations_test.cpp)
+target_link_libraries(unit_bit_operations_test PRIVATE cppl_obligations)
+target_include_directories(unit_bit_operations_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../compiler/obligations/src)
+
 cppl_add_unit_test(unit_formal_equality_test unit/formal_equality_test.cpp)
 target_link_libraries(unit_formal_equality_test PRIVATE cppl_automation)
 
