@@ -45,7 +45,7 @@ law reversed(unsigned x)
 proof kept(unsigned x)
     proves ((exists (unsigned y) { Eq<unsigned>(x, y + 1u) }) -> exists (unsigned y) { Eq<unsigned>(x, y + 1u) })
 {
-    assume h : exists (unsigned y) { Eq<unsigned>(x, y + 1u) };
+    assume h : exists(unsigned y){Eq<unsigned>(x, y + 1u)};
     exact h;
 }
 

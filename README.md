@@ -402,7 +402,7 @@ law every_value_equals_itself()
 
 Existential quantification:
 
-```cpp cppl-planned
+```cpp cppl-example
 law some_value_is_zero()
     proves (exists (unsigned x) { x == 0u });
 ```
