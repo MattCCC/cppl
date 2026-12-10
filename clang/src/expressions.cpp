@@ -13,6 +13,7 @@
 #include "sequences.hpp"
 #include "signature.hpp"
 #include "statements.hpp"
+#include "sum_types.hpp"
 #include "types.hpp"
 #include "unsafe.hpp"
 
@@ -307,23 +308,12 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
             }
         }
     }
+    // A call of std::optional, std::variant or std::expected: a state
+    // observation, a payload owing its state, or a construction (SPEC.md
+    // Annex J.3-J.5).
     if (kind == CXCursor_CallExpr) {
-        const auto called = clang_getCursorReferenced(cursor);
-        const auto children = children_of(cursor);
-        if (clang_getCursorKind(called) == CXCursor_CXXMethod && clang_Cursor_getNumArguments(cursor) == 0 &&
-            !children.empty()) {
-            const auto member = children_of(children[0]);
-            if (member.size() == 1) {
-                Expr subject = build_expression(member[0], signature, locals, depth + 1);
-                const auto family = subject.type.representation.kind;
-                const auto name = take(clang_getCursorSpelling(called));
-                if ((family == source::RepresentationKind::Optional ||
-                     family == source::RepresentationKind::Expected) &&
-                    name == "has_value")
-                    return make_projection(std::move(subject), 0);
-                if (family == source::RepresentationKind::Variant && name == "index")
-                    return make_projection(std::move(subject), 0);
-            }
+        if (const std::optional<SumCall> call = sum_call(cursor)) {
+            return sum_expression(*call, cursor, signature, locals, depth);
         }
     }
 

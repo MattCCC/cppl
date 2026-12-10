@@ -43,6 +43,7 @@ add_library(cppl_clang STATIC
     src/sequences.cpp
     src/signature.cpp
     src/statements.cpp
+    src/sum_types.cpp
     src/switches.cpp
     src/types.cpp
     src/unsafe.cpp

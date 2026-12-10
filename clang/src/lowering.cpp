@@ -12,6 +12,7 @@
 #include "places.hpp"
 #include "refinements.hpp"
 #include "signature.hpp"
+#include "sum_types.hpp"
 #include "types.hpp"
 #include "unsafe.hpp"
 #include "write_scan.hpp"
@@ -475,7 +476,12 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
             candidates.push_back(std::move(root));
             continue;
         }
-        if (parameter.type.kind == TypeKind::Int || parameter.type.kind == TypeKind::Bool) {
+        // A std::optional, std::variant or std::expected is one modeled value,
+        // followed whole as a scalar is: a write replaces it whole (SPEC.md
+        // STDMODEL-003 to STDMODEL-005).
+        const bool whole_sum =
+            source::is_sum(parameter.type.representation.kind) && parameter.type.representation.rejection.empty();
+        if (parameter.type.kind == TypeKind::Int || parameter.type.kind == TypeKind::Bool || whole_sum) {
             candidates.push_back(Local{.declaration = parameters[index],
                                        .type = parameter.type,
                                        .external = source::aliases_storage(parameter.passing),
@@ -663,6 +669,9 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
     function.path_contradictions = std::move(lowering.consumed_contradictions);
     function.path_splits = std::move(lowering.consumed_splits);
     function.unsafe_regions = std::move(lowering.consumed_unsafe);
+    if (function.returned_value) {
+        note_sum_models(*function.returned_value, lowering.library_models);
+    }
     function.library_models.assign(lowering.library_models.begin(), lowering.library_models.end());
 }
 

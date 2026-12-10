@@ -10,6 +10,7 @@
 #include "lowering.hpp"
 
 #include <cstddef>
+#include <cstdint>
 #include <expected>
 #include <initializer_list>
 #include <optional>
@@ -72,6 +73,46 @@ class SummaryTerms {
 
 kernel::Proposition both(kernel::Proposition left, kernel::Proposition right) {
     return kernel::Proposition::conjunction(std::move(left), std::move(right));
+}
+
+// A case-analysis value's signature: projection 0 is its state, each later
+// one a payload (SPEC.md Annex J.3-J.5). The state a value holding payload
+// `projection` is in, at the state observation's type, when the model has
+// that payload: an optional's or an expected's value is state 1, an
+// expected's error state 0, a variant's alternative `i` state `i`.
+struct SumState {
+    kernel::IntType tag;
+    kernel::Wide state = 0;
+    kernel::IntType payload;
+};
+
+std::optional<SumState> sum_state(source::RepresentationKind kind, const kernel::Type& type, std::uint32_t projection) {
+    const auto* value = std::get_if<kernel::ValueType>(&type.node);
+    if (value == nullptr || projection == 0 || projection >= value->projections.size() ||
+        !value->projections.front().is_integer() || !value->projections[projection].is_integer()) {
+        return std::nullopt;
+    }
+    const std::size_t count = value->projections.size();
+    SumState found{value->projections.front().integer_type(), 0, value->projections[projection].integer_type()};
+    switch (kind) {
+        case source::RepresentationKind::Optional:
+            if (count != 2) {
+                return std::nullopt;
+            }
+            found.state = 1;
+            return found;
+        case source::RepresentationKind::Expected:
+            if (count != 3) {
+                return std::nullopt;
+            }
+            found.state = projection == 1 ? 1 : 0;
+            return found;
+        case source::RepresentationKind::Variant:
+            found.state = static_cast<kernel::Wide>(projection) - 1;
+            return found;
+        default:
+            return std::nullopt;
+    }
 }
 
 } // namespace
@@ -267,6 +308,57 @@ std::expected<LibrarySummary, Failure> library_summary(const vir::Call& call, co
             }
             summary.postcondition =
                 SummaryTerms::compare(kernel::PrimOp::Equal, *length, post.length(0), post.length(3));
+            break;
+        }
+        // A payload, of a value in its state: `*o`, `o.value()`, `e.error()`,
+        // `std::get<i>(v)`. The state is owed like any precondition, which
+        // also rules out the exception `value()` and `get` throw without it
+        // and the undefined behavior of `*o` (SPEC.md STDMODEL-003 to 005).
+        case Op::Get: {
+            const std::uint32_t projection = call.library->projection;
+            const std::optional<SumState> held =
+                count == 1 ? sum_state(call.library->container, summary.parameters[0], projection) : std::nullopt;
+            if (!held.has_value() || !summary.result.is_integer() ||
+                !(summary.result.integer_type() == held->payload)) {
+                return refuse("a payload is read of one value, and only a scalar payload is modeled");
+            }
+            summary.preconditions.push_back(SummaryTerms::compare(
+                kernel::PrimOp::Equal, held->tag, kernel::Term::project(summary.parameters[0], 0, pre.variable(0)),
+                kernel::Term::literal(held->tag, held->state)));
+            summary.postcondition =
+                SummaryTerms::compare(kernel::PrimOp::Equal, held->payload, post.variable(count),
+                                      kernel::Term::project(summary.parameters[0], projection, post.variable(0)));
+            break;
+        }
+        // A value holding one payload, in that payload's state: construction
+        // from a payload, assignment of one, `emplace`. A call that throws
+        // never returns to the path the postcondition is supposed on.
+        case Op::Emplace: {
+            const std::uint32_t projection = call.library->projection;
+            const std::optional<SumState> held = sum_state(call.library->container, summary.result, projection);
+            if (!held.has_value() || count != 1 || !summary.parameters[0].is_integer() ||
+                !(summary.parameters[0].integer_type() == held->payload)) {
+                return refuse("a value is given one scalar payload of its own type");
+            }
+            summary.postcondition =
+                both(SummaryTerms::compare(kernel::PrimOp::Equal, held->tag,
+                                           kernel::Term::project(summary.result, 0, post.variable(count)),
+                                           kernel::Term::literal(held->tag, held->state)),
+                     SummaryTerms::compare(kernel::PrimOp::Equal, held->payload,
+                                           kernel::Term::project(summary.result, projection, post.variable(count)),
+                                           post.variable(0)));
+            break;
+        }
+        // An optional holding nothing: default construction, `std::nullopt`,
+        // `reset()`.
+        case Op::Reset: {
+            const std::optional<SumState> held = sum_state(call.library->container, summary.result, 1);
+            if (call.library->container != source::RepresentationKind::Optional || !held.has_value() || count != 0) {
+                return refuse("only an optional is made to hold nothing");
+            }
+            summary.postcondition = SummaryTerms::compare(
+                kernel::PrimOp::Equal, held->tag, kernel::Term::project(summary.result, 0, post.variable(count)),
+                kernel::Term::literal(held->tag, 0));
             break;
         }
     }

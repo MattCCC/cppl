@@ -36,6 +36,14 @@ constexpr bool is_sequence(RepresentationKind kind) {
     return kind == RepresentationKind::Vector || kind == RepresentationKind::String || kind == RepresentationKind::Span;
 }
 
+// Whether a representation is one of the case-analysis types whose abstract
+// value is a state observation and one payload per state (SPEC.md Annex
+// J.3-J.5): projection 0 is the state, each later projection a payload.
+constexpr bool is_sum(RepresentationKind kind) {
+    return kind == RepresentationKind::Optional || kind == RepresentationKind::Variant ||
+           kind == RepresentationKind::Expected;
+}
+
 // An operation of a modeled standard sequence that changes or constructs its
 // abstract value, stated by a trusted library summary rather than verified
 // (SPEC.md STDMODEL-013, RFC 0020 §6). Observations -- the length, emptiness
@@ -53,6 +61,11 @@ enum class LibraryOperation : std::uint8_t {
     Append,     // another string's characters after its own
     Assign,     // a copy of another sequence's value in place of its own
     MoveAssign, // another sequence's storage in place of its own
+    // The case-analysis types (SPEC.md STDMODEL-003 to STDMODEL-005), each at
+    // the payload projection `LibraryCall::projection` names.
+    Get,     // the payload of one state, owing that state
+    Emplace, // a value holding one payload, in that payload's state
+    Reset,   // an optional holding nothing
 };
 
 constexpr std::string_view describe(LibraryOperation operation) {
@@ -81,6 +94,12 @@ constexpr std::string_view describe(LibraryOperation operation) {
             return "operator=";
         case LibraryOperation::MoveAssign:
             return "operator=(&&)";
+        case LibraryOperation::Get:
+            return "get";
+        case LibraryOperation::Emplace:
+            return "emplace";
+        case LibraryOperation::Reset:
+            return "reset";
     }
     return "operation";
 }
@@ -96,6 +115,12 @@ constexpr std::string_view describe_model(RepresentationKind kind) {
             return "std::basic_string<char>";
         case RepresentationKind::Span:
             return "std::span";
+        case RepresentationKind::Optional:
+            return "std::optional";
+        case RepresentationKind::Variant:
+            return "std::variant";
+        case RepresentationKind::Expected:
+            return "std::expected";
         case RepresentationKind::None:
         case RepresentationKind::ScopedEnum:
         case RepresentationKind::Pointer:
@@ -103,20 +128,20 @@ constexpr std::string_view describe_model(RepresentationKind kind) {
         case RepresentationKind::Array:
         case RepresentationKind::Pair:
         case RepresentationKind::Tuple:
-        case RepresentationKind::Variant:
-        case RepresentationKind::Optional:
-        case RepresentationKind::Expected:
             break;
     }
     return "";
 }
 
-// A call to a trusted library summary: which sequence it operates on and what
+// A call to a trusted library summary: which model it operates on and what
 // it does (RFC 0020 §6). The container kind is part of what is assumed, so the
 // trust report can name the model a claim rests on.
 struct LibraryCall {
     RepresentationKind container = RepresentationKind::None;
     LibraryOperation operation = LibraryOperation::Construct;
+    // For an operation of a case-analysis type, the payload projection it
+    // reads or establishes; 0 otherwise.
+    std::uint32_t projection = 0;
 
     friend bool operator==(const LibraryCall&, const LibraryCall&) = default;
 };

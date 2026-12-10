@@ -9,6 +9,7 @@
 #include "sequences.hpp"
 #include "signature.hpp"
 #include "statements.hpp"
+#include "sum_types.hpp"
 
 #include <clang-c/Index.h>
 #include <cstddef>
@@ -428,6 +429,9 @@ struct BodyLowering {
     // (sequence_statements.cpp).
     std::optional<Expr> lower_sequence_statement(const SequenceCall& call, CXCursor statement, const Continuation& next,
                                                  const Locals& locals, unsigned depth);
+    // A write of a std::optional, std::variant or std::expected (sum_types.cpp).
+    std::optional<Expr> lower_sum_statement(const SumCall& call, CXCursor statement, const Continuation& next,
+                                            const Locals& locals, unsigned depth);
     [[nodiscard]] static std::optional<CXCursor> moved_operand(CXCursor cursor);
     [[nodiscard]] static std::optional<std::string> refinement_gap(const Local& target, const Local& source);
     [[nodiscard]] Expr read_root(const Locals& state, std::size_t root, CXCursor at) const;

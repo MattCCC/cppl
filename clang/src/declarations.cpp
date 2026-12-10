@@ -287,10 +287,19 @@ std::optional<Expr> BodyLowering::lower_declaration(const std::vector<CXCursor>&
     // value, so an aggregate local is tracked as one place per member
     // instead (SPEC.md 12.10): each member is storage of its own, with its
     // own version, and writing one leaves the others alone.
-    if (type.kind == TypeKind::Value && !reference) {
+    // A std::optional, std::variant or std::expected is one modeled value:
+    // its state and payloads are projections of it, established and replaced
+    // whole by the summaries of its constructions and writes (SPEC.md
+    // STDMODEL-003 to STDMODEL-005).
+    const bool sum = source::is_sum(type.representation.kind);
+    if (sum && !type.representation.rejection.empty()) {
+        return reject("local '" + name + "' has type '" + type.spelling +
+                      "', which is not modeled: " + type.representation.rejection);
+    }
+    if (type.kind == TypeKind::Value && !reference && !sum) {
         return lower_aggregate(declaration, name, type, declared, index, next, locals, depth);
     }
-    if (type.kind == TypeKind::Unsupported || type.kind == TypeKind::Value) {
+    if (type.kind == TypeKind::Unsupported || (type.kind == TypeKind::Value && !sum)) {
         return reject("local '" + name + "' has type '" + type.spelling + "', which is not modeled");
     }
     if (refinements != nullptr) {

@@ -8,6 +8,7 @@
 #include "places.hpp"
 #include "sequences.hpp"
 #include "signature.hpp"
+#include "sum_types.hpp"
 
 #include <algorithm>
 #include <clang-c/Index.h>
@@ -64,6 +65,19 @@ void mark_write(CXCursor cursor, const WriteScan& scan) {
         const enum CXUnaryOperatorKind op = clang_getCursorUnaryOperatorKind(cursor);
         updates = op == CXUnaryOperator_PreInc || op == CXUnaryOperator_PostInc || op == CXUnaryOperator_PreDec ||
                   op == CXUnaryOperator_PostDec;
+    }
+    // A write of a std::optional, std::variant or std::expected writes its
+    // object whole (SPEC.md STDMODEL-003 to STDMODEL-005).
+    if (const std::optional<SumCall> call = sum_call(cursor); call && is_sum_write(*call)) {
+        const CXCursor object = strip_parens(call->object);
+        if (clang_getCursorKind(object) == CXCursor_DeclRefExpr) {
+            if (const auto local = written_storage(clang_getCursorReferenced(object), *scan.locals)) {
+                (*scan.written)[*local] = true;
+            }
+        }
+        if (const auto access = resolve_access(object); access && !access->dereferenced) {
+            mark_access(*access, scan);
+        }
     }
     if (kind == CXCursor_CallExpr) {
         const auto callee = clang_getCursorReferenced(cursor);

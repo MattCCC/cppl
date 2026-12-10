@@ -62,8 +62,13 @@ bool inert_allocator(CXCursor argument, unsigned depth) {
 // share one. The mark is analysis only: the program keeps its own call, and
 // nothing about it reaches the runtime translation unit (SPEC.md STDMODEL-022).
 std::string library_symbol(source::LibraryCall library, const Type& container) {
-    return "cppl-library:" + std::string(source::describe_model(library.container)) +
-           "::" + std::string(source::describe(library.operation)) + "#" + container.representation.identity;
+    std::string operation(source::describe(library.operation));
+    // An operation of a case-analysis type is one per payload projection.
+    if (source::is_sum(library.container)) {
+        operation += "@" + std::to_string(library.projection);
+    }
+    return "cppl-library:" + std::string(source::describe_model(library.container)) + "::" + operation + "#" +
+           container.representation.identity;
 }
 
 // A span of a whole tracked container, formed where a call converts the

@@ -12,6 +12,7 @@
 #include "sequences.hpp"
 #include "signature.hpp"
 #include "statements.hpp"
+#include "sum_types.hpp"
 #include "types.hpp"
 #include "unsafe.hpp"
 
@@ -250,6 +251,11 @@ std::optional<Expr> BodyLowering::evaluate(CXCursor cursor, Locals& state, std::
     Expr value = runtime_value(build_expression(cursor, signature, state, 0, true), signature.clause);
     auto* call = std::get_if<Call>(&value.node);
     if (!call)
+        return value;
+    // A payload read or a value constructed by a case-analysis summary has
+    // no effect on any storage: its object is read as a value (SPEC.md
+    // STDMODEL-003 to STDMODEL-005).
+    if (call->library.has_value() && source::is_sum(call->library->container))
         return value;
     const auto callee = clang_getCursorReferenced(cursor);
     const auto params = parameters_of(callee);
@@ -600,6 +606,9 @@ std::optional<Expr> BodyLowering::lower_call(CXCursor statement, const Continuat
                                              unsigned depth) {
     if (const std::optional<SequenceCall> call = sequence_call(statement)) {
         return lower_sequence_statement(*call, statement, next, locals, depth);
+    }
+    if (const std::optional<SumCall> call = sum_call(statement); call && is_sum_write(*call)) {
+        return lower_sum_statement(*call, statement, next, locals, depth);
     }
     if (aggregates::assigns_whole(statement)) {
         StructHooks hooks(*this);
