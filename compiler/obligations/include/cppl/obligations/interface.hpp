@@ -49,7 +49,12 @@ namespace cppl::obligations {
 // callee's, writes an element of a `std::array` through `operator[]`, so a
 // contract version 8 recorded may rest on that model without naming it
 // (TRUST.md 36.4, TCB-LIB-010).
-inline constexpr std::string_view kVerificationSemanticsVersion = "cppl-verification-9";
+// Version 10 gives a signed shift in C++20 and later the value C++20 defines,
+// owing only its count there, and records as an interface's language mode the
+// one the Clang driver compiles in, not how the arguments spell it, so a
+// contract version 9 stated of a C++20 shift owed what C++20 does not, and its
+// recorded mode may name none (SPEC.md ARITH-005, ARITH-014).
+inline constexpr std::string_view kVerificationSemanticsVersion = "cppl-verification-10";
 
 // A contract another translation unit proved, offered to this one by the
 // verification interface that recorded it (SPEC.md TUBOUND-003).
