@@ -13,6 +13,8 @@
 //
 // This header is a private implementation detail of cppl_driver.
 
+#include "cppl/clang/bridge.hpp"
+
 #include <cstdint>
 #include <expected>
 #include <filesystem>
@@ -49,6 +51,18 @@ struct LanguageMode {
 // is missing or names no standard Clang selects.
 [[nodiscard]] std::optional<LanguageMode> language_of(std::string_view dump);
 
+// `wchar_t` as a `-dM` dump of a C++ unit shows it: `__WCHAR_WIDTH__` bits,
+// unsigned where `__WCHAR_UNSIGNED__` is defined. Nothing when the width is
+// missing or no integer width.
+[[nodiscard]] std::optional<clangbridge::WideCharacter> wide_character_of(std::string_view dump);
+
+// What `clang` predefines for a C++ unit under `arguments` (`-E -dM`), asked
+// without writing the dependency file or database entry they may ask for.
+// Fails, saying why, when it cannot be asked, or when anything the arguments
+// give redefines `__cplusplus`.
+[[nodiscard]] std::expected<std::string, std::string> predefined_macros(const std::string& clang,
+                                                                        const std::vector<std::string>& arguments);
+
 // Asks `clang` which language mode it compiles C++ in under `arguments`.
 // Fails, saying why, when it cannot be asked or the answer names no standard,
 // or when anything the arguments give redefines `__cplusplus`, which would
@@ -70,6 +84,8 @@ struct CompileTarget {
     // The language mode the driver compiles in. The analysis is given it
     // explicitly, and every operation is given the meaning it has there.
     LanguageMode language;
+    // What the driver resolves `wchar_t` to, where it says.
+    std::optional<clangbridge::WideCharacter> wide_character;
 };
 
 // Asks `clang` what it compiles for, and in which language mode, under

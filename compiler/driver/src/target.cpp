@@ -1,5 +1,6 @@
 #include "target.hpp"
 
+#include "cppl/clang/bridge.hpp"
 #include "cppl/driver/options.hpp"
 #include "cppl/driver/process.hpp"
 #include "cppl/driver/scratch.hpp"
@@ -164,8 +165,19 @@ std::optional<LanguageMode> language_of(std::string_view dump) {
     return mode;
 }
 
-std::expected<LanguageMode, std::string> language_mode(const std::string& clang,
-                                                       const std::vector<std::string>& arguments) {
+std::optional<clangbridge::WideCharacter> wide_character_of(std::string_view dump) {
+    const std::optional<std::string> width = defined_value(dump, "__WCHAR_WIDTH__");
+    if (!width.has_value() || (*width != "8" && *width != "16" && *width != "32" && *width != "64")) {
+        return std::nullopt;
+    }
+    clangbridge::WideCharacter wide;
+    wide.width = static_cast<std::uint16_t>(std::stoi(*width));
+    wide.is_signed = !defined_value(dump, "__WCHAR_UNSIGNED__").has_value();
+    return wide;
+}
+
+std::expected<std::string, std::string> predefined_macros(const std::string& clang,
+                                                          const std::vector<std::string>& arguments) {
     const ScratchDirectory scratch;
     const std::filesystem::path probe = scratch.path() / "mode.cpp";
     if (scratch.path().empty() || !write_scratch_file(probe, "")) {
@@ -185,10 +197,19 @@ std::expected<LanguageMode, std::string> language_mode(const std::string& clang,
     // name a mode Clang does not compile in.
     asked.insert(asked.end(),
                  {"-Wno-everything", "-Werror=builtin-macro-redefined", "-x", "c++", "-E", "-dM", probe.string()});
-    const std::optional<std::string> dump = ask_driver(clang, asked, scratch.path() / "mode.macros");
+    std::optional<std::string> dump = ask_driver(clang, asked, scratch.path() / "mode.macros");
     if (!dump.has_value()) {
         return std::unexpected("the Clang driver '" + clang +
                                "' could not be asked which C++ language mode it compiles the program in");
+    }
+    return std::move(*dump);
+}
+
+std::expected<LanguageMode, std::string> language_mode(const std::string& clang,
+                                                       const std::vector<std::string>& arguments) {
+    const std::expected<std::string, std::string> dump = predefined_macros(clang, arguments);
+    if (!dump.has_value()) {
+        return std::unexpected(dump.error());
     }
     const std::optional<LanguageMode> mode = language_of(*dump);
     if (!mode.has_value()) {
@@ -230,14 +251,23 @@ std::expected<CompileTarget, std::string> compile_target(const std::string& clan
         return std::unexpected("the Clang driver '" + clang +
                                "' could not be asked which target it compiles the program for");
     }
-    std::expected<LanguageMode, std::string> language = language_mode(clang, arguments);
+    const std::expected<std::string, std::string> macros = predefined_macros(clang, arguments);
+    if (!macros.has_value()) {
+        return std::unexpected(macros.error());
+    }
+    const std::optional<LanguageMode> language = language_of(*macros);
     if (!language.has_value()) {
-        return std::unexpected(language.error());
+        const std::optional<std::string> value = defined_value(*macros, "__cplusplus");
+        return std::unexpected("the Clang driver '" + clang +
+                               "' compiles in a language mode this compiler does not know the meaning of "
+                               "(__cplusplus " +
+                               (value.has_value() ? *value : std::string("undefined")) + ")");
     }
     target.triple = *triple;
     target.effective = *effective;
     target.configuration_files = configuration_files(*version);
     target.language = *language;
+    target.wide_character = wide_character_of(*macros);
     return target;
 }
 

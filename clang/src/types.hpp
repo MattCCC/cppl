@@ -7,6 +7,7 @@
 
 #include <clang-c/Index.h>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -27,6 +28,22 @@ std::int64_t enumerator_value(CXCursor enumerator, bool underlying_is_signed);
 
 Type convert_type(CXType type, unsigned depth = 0, ReferenceModel references = ReferenceModel::Opaque,
                   const std::vector<Selection::Refinement>* known = nullptr);
+
+// While one lives, `wchar_t` is converted as `wide` resolves it, on this
+// thread; before and after, it is not modeled. One parse sets it for the types
+// it converts.
+class WideCharacterScope {
+  public:
+    explicit WideCharacterScope(const std::optional<WideCharacter>& wide);
+    ~WideCharacterScope();
+    WideCharacterScope(const WideCharacterScope&) = delete;
+    WideCharacterScope& operator=(const WideCharacterScope&) = delete;
+    WideCharacterScope(WideCharacterScope&&) = delete;
+    WideCharacterScope& operator=(WideCharacterScope&&) = delete;
+
+  private:
+    std::optional<WideCharacter> previous_;
+};
 
 std::string qualified_name_of(CXCursor cursor);
 

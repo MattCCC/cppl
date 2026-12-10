@@ -371,6 +371,7 @@ PipelineOutcome run_pipeline(const PipelineRequest& request, diagnostics::Engine
     clangbridge::ParseRequest parse_request;
     parse_request.path = analysis_path.string();
     parse_request.arguments = analysis_arguments(request.clang_arguments, *target);
+    parse_request.wide_character = target->wide_character;
     parse_request.arguments.emplace_back("-x");
     parse_request.arguments.emplace_back("c++-cpp-output");
     parse_request.arguments.emplace_back("-w");

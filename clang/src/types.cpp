@@ -34,6 +34,20 @@ using bridge::take;
 
 namespace {
 
+// How `wchar_t` is resolved for the parse converting types on this thread.
+thread_local std::optional<WideCharacter> wide_character;
+
+// The width of an integer type of `size` bytes, or 0 for none modeled.
+std::uint16_t integer_width(long long size) {
+    return size > 0 && size <= 8 ? static_cast<std::uint16_t>(size * 8) : std::uint16_t{0};
+}
+
+// Whether a builtin libclang does not name, `char8_t`, is the type.
+bool is_char8(CXType canonical) {
+    return canonical.kind == CXType_Unexposed &&
+           take(clang_getTypeSpelling(clang_getUnqualifiedType(canonical))) == "char8_t";
+}
+
 // Whether a record declares a destructor it neither defaults nor deletes: user
 // code that runs where an object's lifetime ends. An instantiation may not
 // expose its members as cursors, so the template it was instantiated from is
@@ -553,6 +567,12 @@ Type convert_type(CXType type, unsigned depth, ReferenceModel references,
         case CXType_UInt:
         case CXType_ULong:
         case CXType_ULongLong:
+        // C++ gives `char16_t` and `char32_t` the representation of the
+        // unsigned `uint_least16_t` and `uint_least32_t`, and `char8_t` that of
+        // `unsigned char`, on every target; Clang gives the width
+        // ([basic.fundamental]).
+        case CXType_Char16:
+        case CXType_Char32:
             size = clang_Type_getSizeOf(canonical);
             if (size > 0 && size <= 8) {
                 converted.kind = TypeKind::Int;
@@ -561,11 +581,34 @@ Type convert_type(CXType type, unsigned depth, ReferenceModel references,
             }
             break;
 
+        // Whether `wchar_t` is signed is the target's, and only the driver
+        // says it; the analysis must give it the width the driver does.
+        case CXType_WChar:
+            if (wide_character.has_value() && integer_width(clang_Type_getSizeOf(canonical)) != 0 &&
+                integer_width(clang_Type_getSizeOf(canonical)) == wide_character->width) {
+                converted.kind = TypeKind::Int;
+                converted.is_signed = wide_character->is_signed;
+                converted.width = wide_character->width;
+            }
+            break;
+
         default:
+            if (is_char8(canonical) && integer_width(clang_Type_getSizeOf(canonical)) != 0) {
+                converted.kind = TypeKind::Int;
+                converted.is_signed = false;
+                converted.width = integer_width(clang_Type_getSizeOf(canonical));
+            }
             break;
     }
 
     return converted;
+}
+
+WideCharacterScope::WideCharacterScope(const std::optional<WideCharacter>& wide)
+    : previous_(std::exchange(wide_character, wide)) {}
+
+WideCharacterScope::~WideCharacterScope() {
+    wide_character = previous_;
 }
 
 std::string qualified_name_of(CXCursor cursor) {

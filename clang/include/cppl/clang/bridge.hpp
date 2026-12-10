@@ -5,6 +5,7 @@
 #include "cppl/source/projection.hpp"
 
 #include <cstddef>
+#include <cstdint>
 #include <expected>
 #include <optional>
 #include <string>
@@ -81,6 +82,14 @@ struct Selection {
     std::vector<std::string> unsafe_symbols;
 };
 
+// `wchar_t` as Clang resolves it for the target and the arguments: its width
+// and whether it is signed, which the target decides and libclang does not
+// report of the type itself.
+struct WideCharacter {
+    std::uint16_t width = 0;
+    bool is_signed = false;
+};
+
 struct ParseRequest {
     std::string path;
     std::vector<std::string> arguments;
@@ -88,6 +97,10 @@ struct ParseRequest {
     std::optional<std::string> content;
     bool recover_bindings = false;
     bool recover_contract_types = false;
+    // What the Clang driver resolves `wchar_t` to for the same arguments. A
+    // `wchar_t` value is modeled only where it is given and the analysis gives
+    // the type the same width; otherwise it is refused.
+    std::optional<WideCharacter> wide_character;
 };
 
 // Parses with Clang and returns the resolved semantic facts.

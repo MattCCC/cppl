@@ -89,15 +89,15 @@ refuse arith_int16_unsigned_product \
 # SPEC: ARITH-003, ARITH-006
 # The operation's type is the common type after the integral promotions, read
 # from Clang: two `unsigned char` operands add as `int`, so the 8-bit wrapped
-# value is not the result. A type whose promotion is not modeled -- a character
-# type that may promote to `unsigned int`, a bit-field that promotes by its
-# width -- is refused where it is named, not given a promotion derived here.
+# value is not the result. A character type promotes as Clang records it, to
+# `int` or `unsigned int` as the target makes it. A bit-field, which promotes by
+# its width, is refused where it is named, not given a promotion derived here.
 refuse arith_unsigned_char_not_wrapped \
     "arith_unsigned_char_not_wrapped.cpp:11:12: error [kernel-rejection]: return path 'unsigned_char_wrapped path 1' does not satisfy its contract"
-refuse arith_character_types_not_modeled \
-    "'char32_sum' has a parameter of type 'char32_t', which is not modeled" \
-    "'char16_sum' has a parameter of type 'char16_t', which is not modeled" \
-    "'wide_sum' has a parameter of type 'wchar_t', which is not modeled"
+refuse arith_character_promotions \
+    "arith_character_promotions.cpp:10:12: error [proof-failure]: verified function 'char32_sum' does not satisfy its contract" \
+    "arith_character_promotions.cpp:16:12: error [kernel-rejection]: return path 'char16_sum path 1' does not satisfy its contract" \
+    "arith_character_promotions.cpp:22:12: error [proof-failure]: verified function 'narrow_wide' does not satisfy its contract"
 refuse arith_bit_field_not_modeled \
     "arith_bit_field_not_modeled.cpp:12:14: error [unsupported-semantics]: verified function 'low_successor'" \
     "bit-field 'low' is not modeled: its values and its promotion follow its width, not its declared type" \

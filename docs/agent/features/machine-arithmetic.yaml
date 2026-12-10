@@ -180,7 +180,7 @@ tests:
     - tests/fixtures/negative/arith_law_instance_argument.cpp
     - tests/fixtures/negative/arith_pure_signed_definition.cpp
     - tests/fixtures/negative/arith_unsigned_char_not_wrapped.cpp
-    - tests/fixtures/negative/arith_character_types_not_modeled.cpp
+    - tests/fixtures/negative/arith_character_promotions.cpp
     - tests/fixtures/negative/arith_bit_field_not_modeled.cpp
     - tests/fixtures/negative/arith_result_guard_too_late.cpp
     - tests/fixtures/negative/arith_postcondition_not_supposed.cpp
