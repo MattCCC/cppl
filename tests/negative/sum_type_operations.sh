@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# What operations of std::optional, std::variant and std::expected cannot let
+# through (SPEC.md Annex J.3-J.5, STDMODEL-003, STDMODEL-004, STDMODEL-005).
+#
+# A payload is read only in its state, which the path must establish where the
+# read stands; a write establishes a new version, so nothing known of the
+# payload before it describes the value after it, whether the write is direct,
+# through a reference, in a loop or in a callee. A form whose value the model
+# does not state is refused where it is written. Each program here is one step
+# past that boundary and must be refused for that reason; the accepted twins are
+# in fixtures/sum_type_operations.cpp and fixtures/expected_operations.cpp,
+# driven by e2e/sum_type_operations.sh.
+set -euo pipefail
+
+CPPL="$1"
+FIXTURES="$2/negative"
+WORK="$3"
+
+mkdir -p "$WORK"
+run=$(mktemp -d "$WORK/sum-type-operations.XXXXXX")
+
+refuse() {
+    local name="$1"
+    shift
+    local status=0
+    "$CPPL" -std=c++23 --cppl-trust-report "$FIXTURES/$name.cpp" -o "$run/$name" > "$run/$name.log" 2>&1 ||
+        status=$?
+
+    if [ "$status" -eq 0 ]; then
+        echo "$name was accepted" >&2
+        cat "$run/$name.log" >&2
+        exit 1
+    fi
+    if [ -e "$run/$name" ]; then
+        echo "a program was produced for $name" >&2
+        exit 1
+    fi
+    if grep -qE "PROVEN|C\+\+L Trust Report" "$run/$name.log"; then
+        echo "$name was described as proven" >&2
+        cat "$run/$name.log" >&2
+        exit 1
+    fi
+    local diagnostic
+    for diagnostic in "$@"; do
+        if ! grep -qF "$diagnostic" "$run/$name.log"; then
+            echo "$name did not fail for the stated reason: $diagnostic" >&2
+            cat "$run/$name.log" >&2
+            exit 1
+        fi
+    done
+}
+
+owed() {
+    echo "error [kernel-rejection]: call-site precondition for '$1 -> $2' is not proven"
+}
+
+# SPEC: STDMODEL-003
+# A payload read owes its state: with nothing establishing it, after `reset()`
+# replaced it, and after a write through a reference, in a loop or in a callee.
+refuse sum_payload_unknown_state "sum_payload_unknown_state.cpp:9:12: $(owed engaged_parameter 'std::optional::operator*')"
+refuse sum_payload_after_reset "sum_payload_after_reset.cpp:12:12: $(owed rewritten 'std::optional::value')"
+refuse sum_alias_write "sum_alias_write.cpp:12:12: $(owed through_reference 'std::optional::operator*')"
+refuse sum_loop_write "sum_loop_write.cpp:18:12: $(owed looped 'std::optional::operator*')"
+refuse sum_call_write "sum_call_write.cpp:18:12: $(owed filled 'std::optional::operator*')"
+
+# SPEC: STDMODEL-003
+# The payload a write establishes replaces the one before it, and the value a
+# reference parameter is left with is the last write's.
+refuse sum_stale_payload "error [kernel-rejection]: return path 'rewritten path 1' does not satisfy its contract"
+refuse sum_post_state "error [kernel-rejection]: return path 'fill path 1' does not satisfy its contract"
+
+# SPEC: STDMODEL-004
+refuse sum_wrong_alternative "sum_wrong_alternative.cpp:11:12: $(owed switched 'std::variant::get')"
+
+# SPEC: STDMODEL-005
+refuse sum_error_of_value "sum_error_of_value.cpp:10:12: $(owed failed 'std::expected::error')"
+refuse sum_value_of_error "sum_value_of_error.cpp:11:12: $(owed replaced 'std::expected::value')"
+
+# SPEC: STDMODEL-003
+# A clause states the state it relies on; it reads no payload. A write is a
+# statement of its own.
+refuse sum_payload_in_clause \
+    "'std::optional::operator*' reads a payload, which owes its state where it is read; a contract clause states the state it needs"
+refuse sum_write_as_value "'std::optional::emplace' is modeled only as a statement of its own"
+
+# SPEC: STDMODEL-003, STDMODEL-004
+# Forms whose value the model does not state.
+refuse sum_unmodeled_forms \
+    "moving from a value of 'std::optional<int>' is not modeled; copy it instead" \
+    "'std::optional::constructor' is given 'int' for a payload of type 'long', a conversion that is not modeled" \
+    "verified function 'written_through' has a body this implementation cannot state as a value: only a local variable is assigned" \
+    "'std::optional::operator*' reads a payload of type 'Point'; only a scalar payload is modeled" \
+    "the alternative 'std::variant::emplace' constructs is not one alternative of 'std::variant<int, int>'"
+
+echo 'std::optional, std::variant and std::expected operations refused past their boundaries'

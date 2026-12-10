@@ -541,6 +541,8 @@ cppl_add_script_test(negative_bit_operations_adversarial negative/bit_operations
 # Pins a known defect and fails until it is fixed: an undefined operand of a
 # specification's `||` is hidden by the other disjunct (SPEC.md EXPR-016).
 cppl_add_script_test(negative_specification_disjunct_definedness negative/specification_disjunct_definedness.sh)
+cppl_add_script_test(e2e_sum_type_operations e2e/sum_type_operations.sh)
+cppl_add_script_test(negative_sum_type_operations negative/sum_type_operations.sh)
 # A unit is verified for the target its program is compiled for, whatever
 # selects it: an option, the driver's name or a configuration file.
 cppl_add_script_test(negative_analysis_target negative/analysis_target.sh)
