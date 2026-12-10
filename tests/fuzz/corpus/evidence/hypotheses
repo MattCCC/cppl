@@ -1,0 +1,9 @@
+(cppl-evidence 1
+(kernel 17:cppl-kernel-0.9.0)
+(core 15:cppl-core-0.9.0)
+(definitions
+(define 0 4:five (params) (int 32 u) (lit 32 u 5)))
+(obligations
+(obligation 16:9d0bcf579fcf120f 17:function contract 4:five (at 35:tests/fixtures/post_state_calls.cpp 12 12) 25:verified-call-composition (eq (int 32 u) (lit 32 u 5) (lit 32 u 5)) (premises) (proof (refl)))
+(obligation 16:70137dc9b8123ea2 11:return path 24:writes_then_calls path 1 (at 35:tests/fixtures/post_state_calls.cpp 21 5) 66:partial-correctness condition by premise-and-definitional-equality (forall (int 32 u) (forall (int 32 u) (implies (eq (int 32 u) (var 0) (lit 32 u 5)) (and (eq (int 32 u) (lit 32 u 5) (lit 32 u 5)) (eq (int 32 u) (var 0) (lit 32 u 5)))))) (premises) (proof (forall_intro (int 32 u) (forall_intro (int 32 u) (implies_intro (eq (int 32 u) (var 0) (lit 32 u 5)) (and_intro (eq_elim (int 32 u) (lit 32 u 5) (var 0) (eq (int 32 u) (var 0) (var 0)) (eq_elim (int 32 u) (var 0) (lit 32 u 5) (eq (int 32 u) (lit 32 u 5) (var 0)) (hyp 0) (refl)) (refl)) (hyp 0)))))))
+(obligation 16:b00ba6ae9fec167f 11:return path 23:keeps_then_calls path 1 (at 35:tests/fixtures/post_state_calls.cpp 30 5) 66:partial-correctness condition by premise-and-definitional-equality (forall (int 32 u) (implies (eq (int 32 u) (var 0) (lit 32 u 2)) (forall (int 32 u) (implies (eq (int 32 u) (var 0) (lit 32 u 5)) (and (eq (int 32 u) (var 1) (lit 32 u 2)) (eq (int 32 u) (var 0) (lit 32 u 5))))))) (premises) (proof (forall_intro (int 32 u) (implies_intro (eq (int 32 u) (var 0) (lit 32 u 2)) (forall_intro (int 32 u) (implies_intro (eq (int 32 u) (var 0) (lit 32 u 5)) (and_intro (hyp 1) (hyp 0))))))))))

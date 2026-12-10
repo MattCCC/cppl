@@ -1,0 +1,7 @@
+(cppl-evidence 1
+(kernel 17:cppl-kernel-0.9.0)
+(core 15:cppl-core-0.9.0)
+(definitions)
+(obligations
+(obligation 16:8780291995843fa9 30:operation has defined behavior 5:probe (at 40:tests/fixtures/subset/x032_remainder.cpp 8 12) 54:partial-correctness condition by definitional-equality (forall (int 32 u) (eq (int 1 u) (prim equal 32 u (lit 32 u 3) (lit 32 u 0)) (lit 1 u 0))) (premises) (proof (forall_intro (int 32 u) (refl))))
+(obligation 16:56f23205b8bbe33f 11:return path 12:probe path 1 (at 40:tests/fixtures/subset/x032_remainder.cpp 8 12) 50:partial-correctness condition by linear-arithmetic (forall (int 32 u) (implies (eq (int 1 u) (prim equal 32 u (lit 32 u 3) (lit 32 u 0)) (lit 1 u 0)) (eq (int 1 u) (prim less 32 u (prim remainder 32 u (var 0) (lit 32 u 3)) (lit 32 u 3)) (lit 1 u 1)))) (premises) (proof (forall_intro (int 32 u) (implies_intro (eq (int 1 u) (prim equal 32 u (lit 32 u 3) (lit 32 u 0)) (lit 1 u 0)) (linear (farkas (by 8 1) (by 9 1)) (fact (eq (int 1 u) (prim equal 32 u (lit 32 u 3) (lit 32 u 0)) (lit 1 u 0)) (hyp 0)))))))))

@@ -1,0 +1,7 @@
+(cppl-evidence 2
+(kernel 17:cppl-kernel-0.9.0)
+(core 15:cppl-core-0.9.0)
+(definitions
+(define 0 8:identity (params (int 32 s)) (int 32 s) (var 0)))
+(obligations
+(obligation 16:7c6e1d768bcf7950 15:law proposition 22:identity_returns_input (at 31:tests/fixtures/identity_law.cpp 7 5) 21:definitional-equality (forall (int 32 s) (eq (int 32 s) (call 0 (var 0)) (var 0))) (premises) (proof (forall_intro (int 32 s) (refl))))))

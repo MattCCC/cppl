@@ -269,6 +269,26 @@ CPPL_TEST(a_document_past_its_bounds_is_refused_unread) {
     CPPL_CHECK(refused_saying("(cppl-evidence 1\n(kernel 5:ab)", "longer than"));
 }
 
+// The bound is chosen so that what the reader accepts, the writer, the reader
+// and the kernel all get through within the stack, in a sanitized build too.
+CPPL_TEST(a_document_nested_to_its_bound_is_read_and_checked) {
+    // The document, its obligations, the obligation and its proof enclose the
+    // proof's forms; the obligation, an equality and its terms enclose the goal's.
+    const std::size_t depth = artifact::kMaxEvidenceDepth - 5;
+    Proposition goal =
+        Proposition::equality(u32(), Term::variable(kernel::VarIndex{0}), Term::variable(kernel::VarIndex{0}));
+    ProofTerm proof = ProofTerm::reflexivity();
+    for (std::size_t level = 0; level < depth; ++level) {
+        goal = Proposition::for_all(u32(), std::move(goal));
+        proof = ProofTerm::forall_introduction(u32(), std::move(proof));
+    }
+    artifact::EvidenceDocument document = accepted();
+    document.obligations = {obligation("deep", std::move(goal), std::move(proof))};
+    const artifact::Recheck result = recheck_text(artifact::write_evidence(document));
+    CPPL_CHECK(result.passed());
+    CPPL_CHECK(result.obligations[0].status == artifact::RecheckStatus::Proven);
+}
+
 CPPL_TEST(only_the_canonical_spelling_is_read) {
     const std::string text = artifact::write_evidence(accepted());
     CPPL_CHECK(artifact::read_evidence(text).has_value());

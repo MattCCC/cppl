@@ -1,0 +1,7 @@
+(cppl-evidence 1
+(kernel 17:cppl-kernel-0.9.0)
+(core 15:cppl-core-0.9.0)
+(definitions
+(define 0 8:identity (params (int 32 s)) (int 32 s) (var 0)))
+(obligations
+(obligation 16:7c6e1d768bcf7950 15:law 

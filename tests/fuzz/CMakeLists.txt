@@ -101,6 +101,9 @@ cppl_add_fuzz_target(lsp_message LIBRARIES cppl_lsp MAX_LEN 65536 MALLOC_LIMIT_M
 cppl_add_fuzz_target(lsp_uri LIBRARIES cppl_lsp)
 cppl_add_fuzz_target(frontend LIBRARIES cppl_frontend cppl_erasure cppl_diagnostics MAX_LEN 16384)
 cppl_add_fuzz_target(interface LIBRARIES cppl_artifact MAX_LEN 16384 MALLOC_LIMIT_MB 64)
+# Proof evidence and its recheck (TRUST.md "Independent rechecking"): what the
+# reader accepts goes on to the kernel, so a search reaches both.
+cppl_add_fuzz_target(evidence LIBRARIES cppl_artifact MAX_LEN 16384)
 
 # The trusted kernel (docs/KERNEL.md, "Testing"): derivations, arithmetic
 # certificates, the term operations its rules rest on, and the certificate
