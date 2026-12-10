@@ -125,6 +125,10 @@ class Reader {
             k::Type binder = type();
             return k::Proposition::for_all(std::move(binder), proposition());
         }
+        if (token == "ex") {
+            k::Type binder = type();
+            return k::Proposition::exists(std::move(binder), proposition());
+        }
         if (token == "imp" || token == "and" || token == "or") {
             k::Proposition left = proposition();
             k::Proposition right = proposition();
@@ -254,6 +258,18 @@ class Reader {
         }
         if (token == "falsee") {
             return k::ProofTerm::falsity_elimination(evidence());
+        }
+        if (token == "exi") {
+            k::Type binder = type();
+            k::Term witness = term();
+            k::Proposition body = proposition();
+            return k::ProofTerm::existential_introduction(std::move(binder), std::move(witness), std::move(body),
+                                                          evidence());
+        }
+        if (token == "exe") {
+            k::Proposition existential = proposition();
+            k::ProofTerm inner = evidence();
+            return k::ProofTerm::existential_elimination(std::move(existential), std::move(inner), evidence());
         }
         CPPL_CHECK(token == "ind");
         k::Type binder = type();

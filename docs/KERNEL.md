@@ -898,19 +898,18 @@ kernel keeps it, its variables merged, in increasing order and with nonzero
 coefficients; either side disagreeing with a row fails.
 
 A third, `tests/kernel/check_edges.tsv`, ties the model's checker to the
-kernel's: 85 propositions, each with evidence and whether the checker accepts
-it. Every rule but the two of existential quantification has an acceptance and its near misses: a
-binder, hypothesis, side, restatement, motive, premise or certificate that is
-wrong in exactly one place, a hypothesis out of scope or shifted wrongly under
-a binder, reflexivity across a fold and against one, induction over a signed
-type or another width, linear arithmetic over a fact or goal it does not
-admit, Farkas sums, integer splits and disjunction cases that do and do not
-refute, and goals that are ill typed, open or at an unsupported width.
-`kernel_check_edges_test` checks each with the kernel, and
-`tools/formal/check.sh` states each verdict as an `Example` of the model's
-`check`, with its normalizer and its translation, proven by computation. The
-existential rules have no rows yet, so their transcription is tied to
-`check_under` by reading alone.
+kernel's: 106 propositions, each with evidence and whether the checker accepts
+it. Every rule has an acceptance and its near misses: a binder, hypothesis,
+side, restatement, motive, premise, witness or certificate that is wrong in
+exactly one place, a hypothesis out of scope or shifted wrongly under a binder
+or across the premise an existential elimination opens, reflexivity across a
+fold and against one, induction over a signed type or another width, linear
+arithmetic over a fact or goal it does not admit, Farkas sums, integer splits
+and disjunction cases that do and do not refute, and goals that are ill typed,
+open or at an unsupported width. `kernel_check_edges_test` checks each with
+the kernel, and `tools/formal/check.sh` states each verdict as an `Example` of
+the model's `check`, with its normalizer and its translation, proven by
+computation.
 
 The model omits the resource limits of section 14. They only reject, so the
 model accepts at least what the kernel accepts, and a bound on what it accepts

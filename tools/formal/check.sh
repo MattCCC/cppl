@@ -197,6 +197,7 @@ awk -F '\t' '
         token = tok[pos++]
         if (token == "eq") { name = tok[pos++]; a = term(); b = term(); return "(PEq " ty(name) " " a " " b ")" }
         if (token == "all") { name = tok[pos++]; a = prop(); return "(PAll " ty(name) " " a ")" }
+        if (token == "ex") { name = tok[pos++]; a = prop(); return "(PEx " ty(name) " " a ")" }
         if (token == "imp") { a = prop(); b = prop(); return "(PImp " a " " b ")" }
         if (token == "and") { a = prop(); b = prop(); return "(PAnd " a " " b ")" }
         if (token == "or") { a = prop(); b = prop(); return "(POr " a " " b ")" }
@@ -243,6 +244,8 @@ awk -F '\t' '
         if (token == "ore") { p = prop(); e1 = evid(); e2 = evid(); e3 = evid(); return "(EOrE " p " " e1 " " e2 " " e3 ")" }
         if (token == "falsee") { e1 = evid(); return "(EFalseE " e1 ")" }
         if (token == "ind") { name = tok[pos++]; e1 = evid(); e2 = evid(); return "(EInd " ty(name) " " e1 " " e2 ")" }
+        if (token == "exi") { name = tok[pos++]; a = term(); p = prop(); e1 = evid(); return "(EExI " ty(name) " " a " " p " " e1 ")" }
+        if (token == "exe") { p = prop(); e1 = evid(); e2 = evid(); return "(EExE " p " " e1 " " e2 ")" }
         fail("unknown evidence " token)
     }
     BEGIN {
@@ -260,6 +263,7 @@ awk -F '\t' '
         print "Arguments EImpI {cert}. Arguments EImpE {cert}. Arguments EEqE {cert}. Arguments ECond {cert}."
         print "Arguments ELin {cert}. Arguments EAndI {cert}. Arguments EAndE {cert}. Arguments EOrI {cert}."
         print "Arguments EOrE {cert}. Arguments EFalseE {cert}. Arguments EInd {cert}."
+        print "Arguments EExI {cert}. Arguments EExE {cert}."
         print "Definition closed_check : prop -> evid certificate -> bool :="
         print "  check (fun _ => None) (nf (fun _ => None) (fun _ => None)) certificate (lin_ok (fun _ => None) (fun _ => None))."
     }
