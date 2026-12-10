@@ -64,7 +64,8 @@ refuse throws_overflowing_value \
 
 # SPEC: EXCEPT-001
 # `ensures` describes normal return only, so a body that never returns
-# normally is refused rather than claimed with nothing proven.
+# normally and owes nothing else is refused rather than claimed with nothing
+# proven.
 refuse throws_never_returns \
     "throws_never_returns.cpp:4:14: error [unsupported-semantics]: verified function 'failing' cannot be stated to the formal core: no path of this body returns normally"
 

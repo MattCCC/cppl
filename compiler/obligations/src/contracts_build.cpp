@@ -524,16 +524,17 @@ std::expected<source::Digest, Failure> fill_conditions(const vir::Function& func
     if (auto run = generated.run(); !run) {
         return std::unexpected(run.error());
     }
-    // `ensures` describes normal return only (SPEC.md 33), so a body that never
-    // returns normally would hold its contract with nothing proven of it.
-    if (generated.returning_paths == 0) {
-        return std::unexpected(Failure{"no path of this body returns normally: every path throws or cannot be "
-                                       "reached, so its contract would be claimed with nothing proven of it",
+    // A contract proven of nothing is not proven. `ensures` describes normal
+    // return only (SPEC.md 33), so a body none of whose paths returns
+    // normally owes it nowhere, and is refused unless what it evaluates owes
+    // something of its own.
+    if (generated.obligations.empty()) {
+        return std::unexpected(Failure{generated.returning_paths == 0
+                                           ? "no path of this body returns normally and nothing it evaluates owes an "
+                                             "obligation, so its contract would be claimed with nothing proven of it"
+                                           : "the body produced no obligation",
                                        function.range.begin,
                                        {}});
-    }
-    if (generated.obligations.empty()) {
-        return std::unexpected(Failure{"the body produced no obligation", function.range.begin, {}});
     }
     source::Hasher hasher;
     hasher.update_field("partial-contract-v1");

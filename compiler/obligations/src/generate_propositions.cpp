@@ -138,86 +138,97 @@ bool carries_refinement(const vir::Type& type, unsigned depth = 0) {
 
 namespace detail::generation {
 
-std::expected<kernel::Proposition, Failure> lower_proposition(const vir::Expr& expression, const Program& program,
-                                                              const DefinitionMap& definitions,
-                                                              std::size_t parameter_count) {
-    const source::SourceLocation& location = expression.provenance.range.begin;
-    std::size_t expansion_budget = 16384;
-    if (!fits_proposition(expression, 1, expansion_budget))
-        return fail("logical proposition expansion exceeds the supported limit", location);
+namespace {
 
+using detail::Combination;
+using detail::Specification;
+
+// Lowers a proposition with its requirement beside it (`detail::combine`).
+std::expected<Specification, Failure> lowered(const vir::Expr& expression, const Program& program,
+                                              const DefinitionMap& definitions, std::size_t parameter_count) {
+    const source::SourceLocation& location = expression.provenance.range.begin;
+    const auto joined = [&](Combination combination, const vir::Expr& left,
+                            const vir::Expr& right) -> std::expected<Specification, Failure> {
+        auto first = lowered(left, program, definitions, parameter_count);
+        if (!first)
+            return first;
+        auto second = lowered(right, program, definitions, parameter_count);
+        if (!second)
+            return second;
+        return detail::combine(combination, std::move(*first), std::move(*second));
+    };
+
+    // A quantified proposition states its body of every value, and requires
+    // what the body requires of every value.
     if (const auto* quantified = std::get_if<vir::Universal>(&expression.node)) {
         if (!expression.type.is_proposition() || quantified->binders.empty() || quantified->body.size() != 1)
             return fail("malformed universal proposition", location);
-        auto body =
-            lower_proposition(quantified->body[0], program, definitions, parameter_count + quantified->binders.size());
+        auto body = lowered(quantified->body[0], program, definitions, parameter_count + quantified->binders.size());
         if (!body)
             return body;
-        body = suppose_membership(program, quantified->binders, std::move(*body), location);
-        if (!body)
-            return body;
-        for (const auto& binder : std::views::reverse(quantified->binders)) {
-            const auto type = lower_type(binder);
-            if (!type)
-                return fail("unsupported quantifier binder type", location);
-            *body = kernel::Proposition::for_all(*type, std::move(*body));
+        const auto quantify = [&](kernel::Proposition stated) -> std::expected<kernel::Proposition, Failure> {
+            auto supposed = suppose_membership(program, quantified->binders, std::move(stated), location);
+            if (!supposed)
+                return supposed;
+            for (const auto& binder : std::views::reverse(quantified->binders)) {
+                const auto type = lower_type(binder);
+                if (!type)
+                    return fail("unsupported quantifier binder type", location);
+                *supposed = kernel::Proposition::for_all(*type, std::move(*supposed));
+            }
+            return supposed;
+        };
+        auto stated = quantify(std::move(body->stated));
+        if (!stated)
+            return std::unexpected(stated.error());
+        std::optional<kernel::Proposition> required;
+        if (body->required.has_value()) {
+            auto every = quantify(std::move(*body->required));
+            if (!every)
+                return std::unexpected(every.error());
+            required = std::move(*every);
         }
-        return body;
+        return Specification{std::move(*stated), std::move(required)};
     }
     // C++ `&&` between Boolean operands states the conjunction of what those
-    // operands state (SPEC.md 7.6). Each operand is a
-    // side-effect-free specification expression, so short-circuiting changes
-    // which of them C++ evaluates and never what the statement means.
-    // `||` states the disjunction of its operands for the same reason (SPEC.md
-    // 7.8): both are pure specification expressions, so which of them C++ would
-    // evaluate does not enter into what the proposition says.
+    // operands state (SPEC.md 7.6), and `||` their disjunction (7.8). Each
+    // operand is a side-effect-free specification expression, so
+    // short-circuiting changes which of them C++ evaluates and never what the
+    // statement means. What it changes is where an operand's operations must
+    // be defined: the first operand's everywhere, so the other's outcome never
+    // hides it (EXPR-016), the second's where the first selects it
+    // (BOUNDARYEX-001, ARITH-010).
     if (const auto* binary = std::get_if<vir::Binary>(&expression.node);
         binary != nullptr && (binary->op == vir::BinaryOp::And || binary->op == vir::BinaryOp::Or)) {
         const bool conjunction = binary->op == vir::BinaryOp::And;
         if (!expression.type.is_boolean() || binary->operands.size() != 2 || !binary->operands[0].type.is_boolean() ||
             !binary->operands[1].type.is_boolean())
             return fail(conjunction ? "malformed conjunction" : "malformed disjunction", location);
-        auto left = lower_proposition(binary->operands[0], program, definitions, parameter_count);
-        if (!left)
-            return left;
-        auto right = lower_proposition(binary->operands[1], program, definitions, parameter_count);
-        if (!right)
-            return right;
-        return conjunction ? kernel::Proposition::conjunction(std::move(*left), std::move(*right))
-                           : kernel::Proposition::disjunction(std::move(*left), std::move(*right));
+        return joined(conjunction ? Combination::Conjunction : Combination::Disjunction, binary->operands[0],
+                      binary->operands[1]);
     }
 
     if (const auto* connective = std::get_if<vir::Connective>(&expression.node)) {
         if (!expression.type.is_proposition() || connective->operands.size() != 2)
             return fail("malformed logical connective", location);
-        auto left = lower_proposition(connective->operands[0], program, definitions, parameter_count);
-        if (!left)
-            return left;
-        auto right = lower_proposition(connective->operands[1], program, definitions, parameter_count);
-        if (!right)
-            return right;
         switch (connective->kind) {
             case vir::Connective::Kind::Conjunction:
-                return kernel::Proposition::conjunction(std::move(*left), std::move(*right));
+                return joined(Combination::Conjunction, connective->operands[0], connective->operands[1]);
             case vir::Connective::Kind::Disjunction:
-                return kernel::Proposition::disjunction(std::move(*left), std::move(*right));
+                return joined(Combination::Disjunction, connective->operands[0], connective->operands[1]);
             case vir::Connective::Kind::Equivalence:
-                return kernel::Proposition::conjunction(kernel::Proposition::implication(*left, *right),
-                                                        kernel::Proposition::implication(*right, *left));
+                return joined(Combination::Equivalence, connective->operands[0], connective->operands[1]);
         }
         return fail("unknown logical connective", location);
     }
 
+    // A premise's operations must be defined whatever it states, so that an
+    // undefined premise never makes the implication hold; the conclusion's
+    // where the premise holds (GRAMMAR.md 29, SPECEXPR-002).
     if (const auto* implication = std::get_if<vir::Implication>(&expression.node)) {
         if (!expression.type.is_proposition() || implication->operands.size() != 2)
             return fail("malformed implication proposition", location);
-        auto premise = lower_proposition(implication->operands[0], program, definitions, parameter_count);
-        if (!premise)
-            return premise;
-        auto conclusion = lower_proposition(implication->operands[1], program, definitions, parameter_count);
-        if (!conclusion)
-            return conclusion;
-        return kernel::Proposition::implication(std::move(*premise), std::move(*conclusion));
+        return joined(Combination::Implication, implication->operands[0], implication->operands[1]);
     }
 
     if (const auto* equality = std::get_if<vir::FormalEquality>(&expression.node)) {
@@ -247,8 +258,12 @@ std::expected<kernel::Proposition, Failure> lower_proposition(const vir::Expr& e
         auto rhs = lowering.lower(equality->operands[1]);
         if (!rhs)
             return std::unexpected(rhs.error());
-        return detail::specified(expression, kernel::Proposition::equality(*type, std::move(*lhs), std::move(*rhs)),
-                                 specification_terms(definitions, parameter_count));
+        auto required = detail::definedness_of(expression, specification_terms(definitions, parameter_count));
+        if (!required)
+            return std::unexpected(required.error());
+        return Specification{
+            detail::requiring(*required, kernel::Proposition::equality(*type, std::move(*lhs), std::move(*rhs))),
+            std::move(*required)};
     }
 
     // A C++ condition states that it evaluates to true, and that every
@@ -258,9 +273,22 @@ std::expected<kernel::Proposition, Failure> lower_proposition(const vir::Expr& e
     // alone, exactly as before.
     if (!expression.type.is_boolean())
         return fail("it does not state a comparison", location);
-    return detail::specified(expression, specification_terms(definitions, parameter_count));
+    return detail::specification(expression, specification_terms(definitions, parameter_count));
 }
 
+} // namespace
+
+std::expected<kernel::Proposition, Failure> lower_proposition(const vir::Expr& expression, const Program& program,
+                                                              const DefinitionMap& definitions,
+                                                              std::size_t parameter_count) {
+    std::size_t expansion_budget = 16384;
+    if (!fits_proposition(expression, 1, expansion_budget))
+        return fail("logical proposition expansion exceeds the supported limit", expression.provenance.range.begin);
+    auto proposition = lowered(expression, program, definitions, parameter_count);
+    if (!proposition)
+        return std::unexpected(proposition.error());
+    return std::move(proposition->stated);
+}
 // Closes a proposition over a declaration's parameters, outermost first. A
 // parameter is quantified as a binder is (SPEC.md 8), so a refined parameter
 // ranges over the values of its type and its membership is supposed of it

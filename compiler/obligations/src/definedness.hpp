@@ -91,6 +91,35 @@ using TermLowerer = std::function<std::expected<kernel::Term, Failure>(const vir
 [[nodiscard]] std::expected<kernel::Proposition, Failure> specified(const vir::Expr& condition,
                                                                     const TermLowerer& lower);
 
+// The conjunction of two requirements, either of which may be nothing.
+[[nodiscard]] std::optional<kernel::Proposition> conjoined(std::optional<kernel::Proposition> left,
+                                                           std::optional<kernel::Proposition> right);
+
+// `stated`, owed together with `requirement` when there is one.
+[[nodiscard]] kernel::Proposition requiring(std::optional<kernel::Proposition> requirement, kernel::Proposition stated);
+
+// What a specification states, and what it requires to be defined: that every
+// operation C++ would evaluate of it is, under the outcomes that select it
+// (SPEC.md ARITH-010, SPECEXPR-002). What it states always implies what it
+// requires.
+struct Specification {
+    kernel::Proposition stated;
+    std::optional<kernel::Proposition> required;
+};
+
+enum class Combination { Conjunction, Disjunction, Implication, Equivalence };
+
+// Two specifications joined by a connective. Its first operand's requirement
+// is owed whatever the outcome: a disjunction or implication owes it beside
+// what it states, so that a true second disjunct or a false premise never
+// hides an undefined first operand (EXPR-016). The second's is owed where the
+// first selects it: where a conjunct or premise holds, where a disjunct fails
+// (BOUNDARYEX-001); an equivalence owes both.
+[[nodiscard]] Specification combine(Combination combination, Specification left, Specification right);
+
+// `specified`, with its requirement beside it.
+[[nodiscard]] std::expected<Specification, Failure> specification(const vir::Expr& condition, const TermLowerer& lower);
+
 // The same, for a proposition already lowered from `expression`.
 [[nodiscard]] std::expected<kernel::Proposition, Failure> specified(const vir::Expr& expression,
                                                                     kernel::Proposition stated,

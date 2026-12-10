@@ -898,9 +898,9 @@ built from a string literal needs no model of its constructor (`TRUST.md` §23).
 A caller continues only on its callee's normal return. Refused in a verified
 body: `try` and handlers (Annex K.3), a rethrow, a `throw` inside an
 expression, an exception object whose construction is not modeled, a body
-none of whose paths returns normally, whose contract would be claimed with
-nothing proven of it, and a `pure` body that throws, which is never unfolded as
-a definition. Annex X CONSTRUCT-103 is verified in the subset matrix. Driven by
+none of whose paths returns normally and that evaluates nothing owing an
+obligation, whose contract would be claimed with nothing proven of it, and a
+`pure` body that throws, which is never unfolded as a definition. Annex X CONSTRUCT-103 is verified in the subset matrix. Driven by
 `e2e_exceptions`, `negative_exceptions` and `e2e_safety_subset`. `PARTIAL` because handlers, stack
 unwinding into a verified continuation (K.2) and exception-freedom claims
 (EXCEPTCONCUR-002) are not modeled.

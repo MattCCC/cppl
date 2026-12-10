@@ -4,14 +4,13 @@
 # EXPR-016): short-circuiting cannot hide an undefined operand, and neither
 # can the other disjunct's truth (SPECEXPR-002).
 #
-# KNOWN DEFECT, pinned: this test fails until it is fixed. A specification's
-# `A || B` is stated as `(defined(A) && A) || (defined(B) && B)`
-# (compiler/obligations/src/definedness.cpp, `specified`), so a body making B
-# true proves the clause however undefined A is. Each program below is
-# accepted today and must be refused. The programs are written here rather
-# than under fixtures/negative/, so that the sweeps over every refused fixture
-# (negative/erasure.sh) do not fail for the same defect a second time; once it
-# is fixed they belong there.
+# A specification's `A || B` owes A's operations defined whatever B states,
+# and B's where A fails (ARITH-010, BOUNDARYEX-001); an implication owes its
+# premise's defined whatever it concludes, so an undefined premise never makes
+# the implication hold vacuously (GRAMMAR.md 29). The accepted side, where
+# the route selects an operation, is fixtures/signed_arithmetic.cpp
+# (`predecessor_unless_least`). The programs are written here, so that the
+# sweeps over every refused fixture (negative/erasure.sh) stay as they were.
 set -euo pipefail
 
 CPPL="$1"
@@ -36,13 +35,22 @@ printf '%s\n' \
     '    return 0u;' \
     '}' > "$run/disjunct_division.cpp"
 
+# The premise divides by a value that may be zero, and is false wherever it
+# is defined.
+printf '%s\n' \
+    'verified unsigned in_clause(unsigned x, unsigned y)' \
+    '    ensures (x / y > x -> result == 0u)' \
+    '{' \
+    '    return 1u;' \
+    '}' > "$run/premise_division.cpp"
+
 refuse() {
     local name="$1"
     local status=0
     "$CPPL" -std=c++20 --cppl-trust-report "$run/$name.cpp" -o "$run/$name" > "$run/$name.log" 2>&1 ||
         status=$?
     if [ "$status" -eq 0 ] || grep -qE "PROVEN|C\+\+L Trust Report" "$run/$name.log"; then
-        echo "$name was proven though an operand of its '||' may be undefined" >&2
+        echo "$name was proven though an operand it must evaluate may be undefined" >&2
         cat "$run/$name.log" >&2
         exit 1
     fi
@@ -59,5 +67,6 @@ refuse() {
 
 refuse disjunct_shift
 refuse disjunct_division
+refuse premise_division
 
-echo 'an undefined operand of a specification disjunction is refused'
+echo 'an undefined first operand of a specification disjunction or implication is refused'
