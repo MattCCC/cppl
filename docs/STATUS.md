@@ -610,7 +610,7 @@ The project should not claim broad language implementation before the proof sema
 | `rewrite`                     | `PROTOTYPE`   |
 | `contradiction`               | `PROTOTYPE`   |
 | multi-statement proof bodies  | `PROTOTYPE`   |
-| proof `let`                   | `SPECIFIED`   |
+| proof `let`                   | `NOT PLANNED` |
 | proof case analysis `cases`   | `PROTOTYPE`   |
 | case splits in verified code  | `PROTOTYPE`   |
 | proposition types             | `PROTOTYPE`   |
@@ -939,15 +939,21 @@ module's entities so named builds as Clang builds it
 | VIR type representation        | `PROTOTYPE`   |
 | VIR expression representation  | `PROTOTYPE`   |
 | VIR provenance                 | `PROTOTYPE`   |
-| VIR proposition representation | `NOT STARTED` |
-| VIR control-flow model         | `NOT STARTED` |
-| VIR state model                | `NOT STARTED` |
+| VIR proposition representation | `PROTOTYPE`   |
+| VIR control-flow model         | `PROTOTYPE`   |
+| VIR state model                | `PROTOTYPE`   |
 | VIR contract model             | `PROTOTYPE`   |
 | VIR proof obligations          | `PROTOTYPE`   |
 | VIR unsafe/trust annotations   | `PROTOTYPE`   |
 | VIR serialization              | `NOT STARTED` |
 | VIR deterministic hashing      | `NOT STARTED` |
 
+Propositions (`Universal`, `Implication`, `Connective`, `FormalEquality`),
+control flow (`Conditional`, `Loop`, `Iterate`, `CaseSplit`,
+`PathContradiction`) and the storage state model (`PlaceVersion`, `PlaceRef`,
+`UnknownVersion`, `ReturnState`, call effects) are VIR nodes
+(`vir/include/cppl/vir/expr.hpp`) that obligation generation consumes; they are
+`PROTOTYPE` because the constructs they cover are the verified subset's.
 Obligation identities are content-derived today, but they are computed from the
 core representation rather than from VIR, so VIR hashing has no consumer yet and
 is not implemented. VIR marks a trusted law as trusted and an unsafe block as an
@@ -2260,14 +2266,21 @@ system it states itself. No external solver is involved or trusted.
 | Capability                   | Status        |
 | ---------------------------- | ------------- |
 | AI-oriented proof workflow   | `SPECIFIED`   |
-| Structured proof goals       | `SPECIFIED`   |
-| Machine-readable diagnostics | `SPECIFIED`   |
+| Structured proof goals       | `PARTIAL`     |
+| Machine-readable diagnostics | `PARTIAL`     |
 | Counterexample feedback      | `SPECIFIED`   |
 | AI patch loop                | `NOT STARTED` |
 | AI-generated proof checking  | `SPECIFIED`   |
 | AI as trusted authority      | `NOT PLANNED` |
 
-AI output must always be independently verified.
+AI output must always be independently verified. Each failed obligation's
+diagnostic states its goal, the kernel's reason for rejecting the evidence, the
+obligation's content-derived id and its status, and `cppl-lsp` publishes them as
+structured LSP diagnostics; the trust report has a JSON form
+(`--cppl-emit-trust-report=<file>`, `trust_report.cpp`). The command line prints
+text only, so both rows are `PARTIAL`. SPEC.md and GRAMMAR.md define no proof
+`let`, so the core language table lists it as `NOT PLANNED` until an RFC
+specifies one.
 
 ---
 
