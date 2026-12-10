@@ -236,7 +236,10 @@ result; afterwards the path supposes what was proven. Promotions and the usual
 arithmetic conversions are the ones Clang recorded, and each operation is
 performed in the common type they select, so two `unsigned char` values add as
 a signed `int`; explicit integral casts are the conversions they name.
-`char8_t`, `char16_t`, `char32_t`, `wchar_t` and bit-fields are refused. A specification's C++ condition holds only where its operations are
+`char8_t`, `char16_t` and `char32_t` are the unsigned integers C++ makes them,
+at the width Clang gives them, and `wchar_t` has the width and signedness the
+Clang driver reports for the target; bit-fields are refused. A specification's
+C++ condition holds only where its operations are
 defined, and a `pure` function, a total definition, refuses them. Quotient and
 remainder by a constant are exact in linear arithmetic; by an unknown divisor
 the remainder is bounded and the quotient is not. A product of two unknowns is
@@ -245,7 +248,7 @@ promoted from 8- or 16-bit types, except two `unsigned short` values, or two
 `int` values each converted to `long long` before they are multiplied
 (`fixtures/integration/ledger.cpp`, `Ledger::line_amount`); refinements and
 preconditions do not bound it. Shifts, bitwise operators and conversions to or
-from `bool` are rejected.
+from `bool` are verified as the machine-arithmetic section below states.
 
 A body may also declare locals and assign to them. Each write is a logical
 version of the declaration Clang resolved, a read denotes the version current
@@ -1878,10 +1881,20 @@ defines only under a condition owing it where it is evaluated (RFC 0019).
 Signed arithmetic and division are `PARTIAL` because a product of two unknowns
 is decided only where their types bound it, and a quotient by an unknown divisor
 is left unknown; conversions are `PARTIAL` because those to or from floating
-point, and from an integer to an enumeration, are refused, as is compound
-assignment of a
-promoted type, and `char8_t`, `char16_t`, `char32_t`, `wchar_t` and bit-fields,
-whose promotion is not modeled, are refused where they are named. Shifts and
+point are refused, as is a cast from an integer to an unscoped enumeration,
+whose values are fewer than its underlying type's unless that type is fixed,
+which libclang does not say, and a compound assignment of a promoted type, whose
+computation type libclang does not expose (ARITH-013); bit-fields, whose
+promotion is not modeled, are refused where they are named. An integer cast to
+a scoped enumeration is the integral conversion to its fixed underlying type,
+owing that a signed one holds the value (`e2e_enum_casts`,
+`negative_enum_casts`). `char8_t`, `char16_t` and `char32_t` are the unsigned
+integers C++ makes them, at the width Clang gives them; `wchar_t` has the width
+and signedness the Clang driver reports for the target (`__WCHAR_WIDTH__`,
+`__WCHAR_UNSIGNED__`), and is modeled only where the analysis gives it that
+width and a parse is given that answer. Each promotes and converts as Clang
+records it
+(`e2e_character_types`, `negative_character_types`). Shifts and
 bitwise operators are `PROTOTYPE` (implemented, awaiting exhaustive validation;
 no kernel change): `<<`, `>>`, `&`, `|`, `^`, `~` and the compound assignments
 `<<=`, `>>=`, `&=`, `|=`, `^=` are lowered exactly onto the existing ring,
@@ -1889,12 +1902,21 @@ quotient and remainder primitives (`compiler/obligations/src/bits.cpp`): a shift
 is the product with, or truncating quotient by, `2^count` (a selection over the
 counts where the count is not a constant), a constant mask is a sum of remainder
 runs, and two unknown operands are decomposed bit by bit. Every shift owes a
-count in `0..width-1` (DEFINEDBEHAVIOR-004); a signed shift owes a nonnegative
-operand and, shifting left, a result its type holds (DEFINEDBEHAVIOR-005). The
-language mode does not reach the verifier, so these are owed in every mode, as
-ARITH-008 owes a signed conversion: C++20 code that right-shifts a negative
-value or left-shifts into the sign bit is refused, which asks more and never
-less (`e2e_bit_operations`, `negative_bit_operations`). Outstanding: proofs
+count in `0..width-1` (DEFINEDBEHAVIOR-004). The language mode is the one the
+Clang driver compiles in, asked of it with the program's own arguments (its
+`__cplusplus` and `__STRICT_ANSI__` under `-E -dM`), whatever selects it: an
+option, a configuration file or the driver's default. The analysis is given it
+explicitly as `-std=`, a verification interface records it and is refused in
+another mode, and a unit whose mode cannot be established, or whose arguments
+define `__cplusplus` anew, is not verified (ARITH-014). Before C++20 a signed
+shift owes a nonnegative operand and, shifting left, a result its type holds
+(DEFINEDBEHAVIOR-005); from C++20 it owes its count alone, `<<` is the product
+reduced modulo `2^w` and `>>` the quotient rounded down
+(`e2e_shift_modes`, `e2e_bit_operations`, `negative_bit_operations`). An
+elaboration given no mode, which the driver never does, owes the conditions of
+every mode, which asks more and never less. Conversions to a signed type
+owe that the value fits in every mode, as ARITH-008 says. The verification
+semantics is `cppl-verification-10`. Outstanding: proofs
 about a shift by a non-constant count need about one case split per bit, more
 than the automation's budget (`kMaxCaseSplits`), so such a claim stays
 `UNRESOLVED` unless it restates the shift; a model of the lowering's identities
