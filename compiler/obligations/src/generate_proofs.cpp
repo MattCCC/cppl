@@ -33,6 +33,8 @@
 namespace cppl::obligations {
 
 using detail::generation::Body;
+using detail::generation::convert_equality;
+using detail::generation::convertible_equality;
 using detail::generation::instantiate_evidence;
 using detail::generation::Instantiation;
 using detail::generation::lower_proposition;
@@ -254,6 +256,86 @@ std::optional<kernel::ProofTerm> transport(Body& body, const vir::ProofStep& ste
                                                                      std::move(*rest)));
 }
 
+// `let h : P = e;` or `let h : P = { ... }` establishes `P`, then proves the
+// goal with `P` standing as a premise named `h` (RFC 0024).
+//
+// The goal's quantifiers are introduced first, as `assume` introduces them,
+// because `P` is stated of the proof's parameters. The evidence for `P` is
+// built like any other: `e` must prove exactly `P`, as `exact` requires, or the
+// body closes `P` as a goal of its own. What results is the implication
+// `P -> goal`, introduced over the rest of the body and eliminated at that
+// evidence, so the kernel checks both and nothing is supposed.
+std::optional<kernel::ProofTerm> establish(Body& body, const vir::ProofStep& step, const vir::LetStep& let,
+                                           const kernel::Proposition& goal, diagnostics::Engine& engine) {
+    std::vector<kernel::Type> binders;
+    const kernel::Proposition* inner = under_quantifiers(goal, binders);
+    const std::size_t depth = body.depth + binders.size();
+
+    auto written = lower_proposition(let.proposition, body.program, body.definitions, depth);
+    if (!written) {
+        report(engine, diagnostics::Category::UnsupportedSemantics, step.location,
+               "the proposition '" + let.name + "' names cannot be stated: " + written.error().reason);
+        return std::nullopt;
+    }
+
+    std::optional<kernel::ProofTerm> established;
+    std::optional<kernel::ProofTerm> rest;
+    {
+        const Underneath introduced(body, binders);
+        if (let.evidence.has_value()) {
+            std::optional<Instantiation> evidence = named_evidence(body, step, *let.evidence, engine);
+            if (!evidence.has_value()) {
+                return std::nullopt;
+            }
+            std::optional<Instantiation> instantiated = instantiate_evidence(
+                body.proof, let.evidence->name, std::move(*evidence), let.arguments, depth, body.definitions, engine);
+            if (!instantiated.has_value()) {
+                return std::nullopt;
+            }
+            if (instantiated->proposition == *written) {
+                established = std::move(instantiated->term);
+            } else if (convertible_equality(body.context, instantiated->proposition, *written)) {
+                established = convert_equality(instantiated->proposition, *written, std::move(instantiated->term));
+            } else {
+                report(engine, diagnostics::Category::ProofFailure, step.location,
+                       "'" + let.evidence->name + "' does not prove what '" + let.name + "' states",
+                       "it establishes " + kernel::describe(instantiated->proposition) + ", and '" + let.name +
+                           "' states " + kernel::describe(*written));
+                return std::nullopt;
+            }
+        } else {
+            // The body is a proof of `P` of its own. It sees every premise
+            // standing here; what it assumes goes out of scope with it.
+            Body nested = body;
+            nested.steps = &let.body;
+            nested.cursor = 0;
+            nested.body_location = step.location;
+            established = prove(nested, *written, engine);
+            if (!established.has_value()) {
+                return std::nullopt;
+            }
+            if (nested.cursor != let.body.size()) {
+                report(engine, diagnostics::Category::ProofFailure, (*nested.steps)[nested.cursor].location,
+                       "'" + let.name + "' is already established before this statement",
+                       "a 'let' body ends with the statement that closes its proposition");
+                return std::nullopt;
+            }
+        }
+
+        const std::uint32_t position = body.assumed++;
+        body.assumptions.emplace_back(position, *written);
+        rest = prove(body, *inner, engine);
+    }
+    if (!rest.has_value()) {
+        return std::nullopt;
+    }
+
+    kernel::Proposition used = kernel::Proposition::implication(*written, *inner);
+    kernel::ProofTerm introduced = kernel::ProofTerm::implication_introduction(*written, std::move(*rest));
+    return quantify(binders, kernel::ProofTerm::implication_elimination(std::move(used), std::move(introduced),
+                                                                        std::move(*established)));
+}
+
 } // namespace
 
 namespace detail::generation {
@@ -300,6 +382,10 @@ std::optional<kernel::ProofTerm> prove(Body& body, const kernel::Proposition& go
 
     if (const auto* assumed = std::get_if<vir::AssumeStep>(&step.node)) {
         return suppose(body, step, *assumed, goal, engine);
+    }
+
+    if (const auto* let = std::get_if<vir::LetStep>(&step.node)) {
+        return establish(body, step, *let, goal, engine);
     }
 
     if (const auto* rewritten = std::get_if<vir::RewriteStep>(&step.node)) {

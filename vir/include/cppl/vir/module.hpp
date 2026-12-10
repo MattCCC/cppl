@@ -286,9 +286,24 @@ struct InductionStep {
     source::SourceLocation successor_location;
 };
 
+// `let h : P = e;` or `let h : P = { ... }` - establishes `P`, then names it
+// for the steps that follow (RFC 0024). `P` is proved either by `evidence`,
+// instantiated at `arguments` exactly as `exact` would use it, or by `body`,
+// which closes `P` as a goal of its own. The steps after it prove the
+// enclosing goal with `P` standing as a premise: an implication introduction
+// under an implication elimination, so the kernel checks the evidence for `P`
+// and its use alike.
+struct LetStep {
+    std::string name;
+    Expr proposition;
+    std::optional<Reference> evidence;
+    std::vector<Expr> arguments;
+    std::vector<ProofStep> body;
+};
+
 struct ProofStep {
     std::variant<ReflexivityStep, ExactStep, ApplyStep, AssumeStep, RewriteStep, ContradictionStep, CasesStep,
-                 ProductStep, InductionStep>
+                 ProductStep, InductionStep, LetStep>
         node;
     source::SourceLocation location;
 };

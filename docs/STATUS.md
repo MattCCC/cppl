@@ -494,9 +494,8 @@ declaration so named as generated.
 This slice implements induction over unsigned machine integers only (see
 [Case analysis and induction status](#case-analysis-and-induction-status)). It
 does **not** implement induction over signed integers, structures, pointer
-structures or the `@` domains, structural recursion without a measure, proof
-`let`, solvers, proof caching, or a general model of C++ memory:
-what exists is the storage model of places, versions and capabilities
+structures or the `@` domains, structural recursion without a measure, solvers,
+proof caching, or a general model of C++ memory: what exists is the storage model of places, versions and capabilities
 (`SPEC.md` 12.10) and the storage generations of the standard container subset
 (RFC 0020), described below. The rest remains `SPECIFIED`. `trusted law` and `unsafe` are
 implemented and described under
@@ -610,7 +609,7 @@ The project should not claim broad language implementation before the proof sema
 | `rewrite`                     | `PROTOTYPE`   |
 | `contradiction`               | `PROTOTYPE`   |
 | multi-statement proof bodies  | `PROTOTYPE`   |
-| proof `let`                   | `NOT PLANNED` |
+| proof `let`                   | `PROTOTYPE`   |
 | proof case analysis `cases`   | `PROTOTYPE`   |
 | case splits in verified code  | `PROTOTYPE`   |
 | proposition types             | `PROTOTYPE`   |
@@ -649,6 +648,18 @@ The project should not claim broad language implementation before the proof sema
 | `trusted`                     | `IMPLEMENTED` |
 | `decreases`                   | `IMPLEMENTED` |
 | proof erasure                 | `PROTOTYPE`   |
+
+Proof `let` (RFC 0024): `let h : P = e;` and `let h : P = { ... }` establish
+`P` inside a proof body, by evidence used as `exact` uses it or by a nested
+body that closes `P`, and name it for the statements after it. It elaborates to
+an implication introduction eliminated at the evidence for `P`, so it adds no
+kernel rule and no trust; evidence resting on a trusted law makes the claim
+relative to it. Driven by `e2e_proof_let` and `negative_proof_let`. `SPEC.md`
+and `GRAMMAR.md` are frozen at 1.0.0, so RFC 0024 states the normative text
+that is merged into them when the next version is cut; until then `let` is not
+in the WORD-002 word table. `PROTOTYPE` because the construct is new: no
+mutation entries, no Coq statement of the derived rule (it needs none of its
+own, being two mechanized rules composed) and no property tests yet.
 
 ---
 
@@ -2278,9 +2289,7 @@ diagnostic states its goal, the kernel's reason for rejecting the evidence, the
 obligation's content-derived id and its status, and `cppl-lsp` publishes them as
 structured LSP diagnostics; the trust report has a JSON form
 (`--cppl-emit-trust-report=<file>`, `trust_report.cpp`). The command line prints
-text only, so both rows are `PARTIAL`. SPEC.md and GRAMMAR.md define no proof
-`let`, so the core language table lists it as `NOT PLANNED` until an RFC
-specifies one.
+text only, so both rows are `PARTIAL`.
 
 ---
 
@@ -3006,6 +3015,10 @@ silently count as verified:
 None of these is in the V1 release criteria. Each would enlarge the kernel or
 the trusted computing base, and a later RFC adds it with its kernel change and
 mutation-tested rules.
+
+Added since 1.0.0, each with its own status row: proof `let` (RFC 0024, no
+kernel change) and shifts and bitwise operators (lowered exactly onto the
+existing ring, quotient and remainder primitives, no kernel change).
 
 ## V1 closure: syntax (G1)
 

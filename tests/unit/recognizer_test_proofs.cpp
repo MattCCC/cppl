@@ -337,3 +337,49 @@ CPPL_TEST(a_cases_statement_reads_at_most_sixty_four_arms_counting_omissions) {
     CPPL_CHECK(accepted(statement(63, 1)));
     CPPL_CHECK(arm_count_refused(statement(64, 1)));
 }
+
+// RFC 0024: `let` names a proposition and the evidence for it, either a
+// reference instantiated at its arguments or a body of its own. The
+// proposition ends at the first `=` outside brackets, so `==` stays inside it.
+CPPL_TEST(a_let_statement_is_recognized_in_both_forms) {
+    const std::string text = "proof b(unsigned x)\n    proves (second(x))\n{\n"
+                             "    let h : f(x) == g(x, 1u) = lemma(x, 1u);\n"
+                             "    let k : x == x = { let j : x == x = { refl; } exact j; }\n"
+                             "    exact h;\n}\n";
+    Recognized result;
+    recognize(text, result);
+
+    CPPL_CHECK(!result.engine.has_errors());
+    const std::vector<cppl::frontend::ProofStatement>& statements = result.syntax.proofs[0].statements;
+    CPPL_CHECK_EQ(statements.size(), std::size_t{3});
+    const cppl::frontend::TokenStream stream = cppl::frontend::lex(text, "main.cpp");
+
+    const cppl::frontend::ProofStatement& named = statements[0];
+    CPPL_CHECK(named.kind == cppl::frontend::ProofStatementKind::Let);
+    CPPL_CHECK_EQ(named.reference, std::string("h"));
+    CPPL_CHECK_EQ(std::string(stream.spelling(named.proposition)), std::string("f(x) == g(x, 1u)"));
+    CPPL_CHECK_EQ(named.evidence, std::string("lemma"));
+    CPPL_CHECK_EQ(named.arguments.size(), std::size_t{2});
+    CPPL_CHECK(named.body.empty());
+
+    const cppl::frontend::ProofStatement& proven = statements[1];
+    CPPL_CHECK(proven.kind == cppl::frontend::ProofStatementKind::Let);
+    CPPL_CHECK(proven.evidence.empty());
+    CPPL_CHECK_EQ(proven.body.size(), std::size_t{2});
+    CPPL_CHECK(proven.body[0].kind == cppl::frontend::ProofStatementKind::Let);
+    CPPL_CHECK_EQ(proven.body[0].body.size(), std::size_t{1});
+    CPPL_CHECK(proven.body[1].kind == cppl::frontend::ProofStatementKind::Exact);
+    CPPL_CHECK_EQ(std::string(stream.spelling(proven.body_span)),
+                  std::string("{ let j : x == x = { refl; } exact j; }"));
+}
+
+CPPL_TEST(a_let_statement_without_its_evidence_is_refused) {
+    for (const char* text : {"proof b(unsigned x)\n    proves (second(x))\n{\n    let h : x == x;\n}\n",
+                             "proof b(unsigned x)\n    proves (second(x))\n{\n    let h : x == x = ;\n}\n",
+                             "proof b(unsigned x)\n    proves (second(x))\n{\n    let h : = lemma;\n}\n",
+                             "proof b(unsigned x)\n    proves (second(x))\n{\n    let h : x == x = lemma\n}\n"}) {
+        Recognized result;
+        recognize(text, result);
+        CPPL_CHECK(result.engine.has_errors());
+    }
+}

@@ -154,6 +154,8 @@ constexpr Statement kStatements[] = {
     {frontend::ProofStatementKind::Apply, "C++L: a proof's conclusion, applied", " ${1:proof};", ""},
     {frontend::ProofStatementKind::Rewrite, "C++L: rewrite the goal by an equality", " ${1:h};", ""},
     {frontend::ProofStatementKind::Assume, "C++L: name a premise", " ${1:h} : ${2:proposition};", ""},
+    {frontend::ProofStatementKind::Let, "C++L: establish and name a proposition",
+     " ${1:h} : ${2:proposition} = ${3:evidence};", ""},
     {frontend::ProofStatementKind::Contradiction, "C++L: the context cannot occur", " ${1:evidence};", ""},
     {frontend::ProofStatementKind::Cases, "C++L: one arm per state of a subject", " ${1:subject} {\n    $0\n}", ""},
     {frontend::ProofStatementKind::Decompose, "C++L: a subject's components", " ${1:subject} {\n    $0\n}", ""},

@@ -368,6 +368,8 @@ std::string describe(ProofStatementKind kind) {
             return "decompose";
         case ProofStatementKind::Induction:
             return "induction";
+        case ProofStatementKind::Let:
+            return "let";
         case ProofStatementKind::Unread:
             return "unread";
     }
@@ -378,7 +380,8 @@ std::optional<ProofStatementKind> statement_keyword(std::string_view word) {
     for (const ProofStatementKind kind :
          {ProofStatementKind::Reflexivity, ProofStatementKind::Exact, ProofStatementKind::Apply,
           ProofStatementKind::Assume, ProofStatementKind::Rewrite, ProofStatementKind::Contradiction,
-          ProofStatementKind::Cases, ProofStatementKind::Decompose, ProofStatementKind::Induction}) {
+          ProofStatementKind::Cases, ProofStatementKind::Decompose, ProofStatementKind::Induction,
+          ProofStatementKind::Let}) {
         if (describe(kind) == word) {
             return kind;
         }
@@ -402,6 +405,11 @@ std::optional<source::SourceLocation> unread_in(const ProofStatement& statement)
             if (std::optional<source::SourceLocation> unread = unread_in(inner)) {
                 return unread;
             }
+        }
+    }
+    for (const ProofStatement& inner : statement.body) {
+        if (std::optional<source::SourceLocation> unread = unread_in(inner)) {
+            return unread;
         }
     }
     return std::nullopt;

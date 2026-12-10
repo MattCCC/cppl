@@ -38,7 +38,8 @@ class Collector {
 
     void statement(const frontend::ProofStatement& statement) {
         keyword(statement.keyword);
-        if (statement.kind == frontend::ProofStatementKind::Assume) {
+        if (statement.kind == frontend::ProofStatementKind::Assume ||
+            statement.kind == frontend::ProofStatementKind::Let) {
             name(statement.reference_span, TokenType::Variable, kDeclaration | kReadonly);
         } else if (frontend::names_evidence(statement.kind)) {
             // What a name a proof statement uses is, the compile decided.
@@ -60,6 +61,9 @@ class Collector {
             for (const frontend::ProofStatement& inner : arm.statements) {
                 this->statement(inner);
             }
+        }
+        for (const frontend::ProofStatement& inner : statement.body) {
+            this->statement(inner);
         }
     }
 

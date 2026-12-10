@@ -343,7 +343,7 @@ void Projector::project_proofs(const FormalScopes& formal) {
                 }
                 for (const ProofArgument& argument : statement.arguments)
                     expression_probe(argument.span, argument.location, projected.argument_names, "argument_");
-                if (statement.kind != ProofStatementKind::Assume)
+                if (statement.kind != ProofStatementKind::Assume && statement.kind != ProofStatementKind::Let)
                     continue;
                 std::string name = options.generated_prefix + "assumption_" + suffix + "_" +
                                    std::to_string(projected.assumption_names.size());
@@ -356,6 +356,10 @@ void Projector::project_proofs(const FormalScopes& formal) {
                     replacement += line_directive(proof.end_line, proof.keyword_location.file);
                 }
                 projected.assumption_names.push_back(std::move(name));
+                // A `let` body is read after the proposition it proves, so its
+                // probes follow that proposition's in every list.
+                if (statement.kind == ProofStatementKind::Let)
+                    self(self, statement.body, parameters);
             }
         };
         emit_steps(emit_steps, proof.statements, proof_parameters);

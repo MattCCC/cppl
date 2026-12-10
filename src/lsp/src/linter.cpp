@@ -325,6 +325,12 @@ void Linter::check_proof_statements(const std::vector<frontend::ProofStatement>&
                 }
                 break;
 
+            case frontend::ProofStatementKind::Let:
+                // The recognizer refuses a `let` without a name, a proposition
+                // and its evidence, so only its body has anything left to check.
+                check_proof_statements(stmt.body, out, mapper);
+                break;
+
             case frontend::ProofStatementKind::Reflexivity:
             case frontend::ProofStatementKind::Rewrite:
             // Only a draft holds an unread statement; the linter reads what

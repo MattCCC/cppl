@@ -126,6 +126,12 @@ enum class ProofStatementKind : std::uint8_t {
     // rejects it exactly as it rejected the previously-unparsed spelling -
     // structural recognition here must never be read as semantic support.
     Induction,
+    // "let" identifier ":" specification-expression "=" (evidence-reference ";"
+    // | proof-body) (RFC 0024). Establishes an intermediate proposition, by
+    // named evidence or by a nested body that proves it, and names it for the
+    // statements that follow. It is a spelling for implication
+    // introduction and elimination, which the kernel checks; it adds no rule.
+    Let,
     // A statement the recognizer could not read, up to the `;` that ends it or
     // the `}` that closes a block it opened. Only a draft
     // (RecognitionMode::Draft) records one, so that what follows it is read
@@ -156,17 +162,28 @@ struct ProofArm;
 struct ProofStatement {
     ProofStatementKind kind = ProofStatementKind::Reflexivity;
 
-    // The proof named by `exact` or `apply`, or the name `assume` binds, and
-    // where that name is written.
+    // The proof named by `exact` or `apply`, or the name `assume` or `let`
+    // binds, and where that name is written.
     std::string reference;
     source::SourceLocation reference_location;
     source::ByteSpan reference_span;
     std::vector<ProofArgument> arguments;
 
-    // The proposition written after `assume h :`. Ordinary C++, delimited here
-    // and resolved by Clang through the projection, like every other expression.
+    // The proposition written after `assume h :` or `let h :`. Ordinary C++,
+    // delimited here and resolved by Clang through the projection, like every
+    // other expression.
     source::ByteSpan proposition;
     source::SourceLocation proposition_location;
+
+    // `let h : P = e;`: the evidence `e` names, where it is written, and its
+    // instantiation, which is `arguments`. Empty for `let h : P = { ... }`,
+    // whose `body` proves `P` instead.
+    std::string evidence;
+    source::SourceLocation evidence_location;
+    source::ByteSpan evidence_span;
+    std::vector<ProofStatement> body;
+    // The '{' ... '}' enclosing `body`, empty unless the statement has one.
+    source::ByteSpan body_span;
 
     source::ByteSpan keyword; // the statement's keyword itself, e.g. 'contradiction'
     source::SourceLocation location;

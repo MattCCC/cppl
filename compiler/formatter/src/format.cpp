@@ -20,6 +20,7 @@ namespace cppl::formatter {
 
 using detail::apply_expression_edits;
 using detail::ArmRegion;
+using detail::canonical_let_header;
 using detail::ClauseRegion;
 using detail::collect_arm_regions;
 using detail::collect_proof_regions;
@@ -35,6 +36,7 @@ using detail::line_start_column;
 using detail::make_arm_edit;
 using detail::make_clause_edit;
 using detail::make_proves_edit;
+using detail::nested_block;
 using detail::predicate_text;
 using detail::PredicateText;
 using detail::ProofRegion;
@@ -190,7 +192,7 @@ FormatResult format_ranges_once(const FormatRequest& request, const std::vector<
         cppl_spans.push_back(widen_over_whitespace(request.text, region.span));
     }
     for (const ArmRegion& region : all_arm_regions) {
-        if (!overlaps_request(region.statement->arms_span)) {
+        if (!overlaps_request(nested_block(*region.statement))) {
             continue;
         }
         if (std::optional<FormatEdit> edit = make_arm_edit(request.text, region); edit.has_value()) {
@@ -201,10 +203,49 @@ FormatResult format_ranges_once(const FormatRequest& request, const std::vector<
         // header as a statement it may join to the enclosing body's own '{'
         // ("{cases s {"). The mask therefore starts at the keyword's line, so
         // the whole C++L statement is withheld, as the clause path above does.
-        source::ByteSpan arms = region.statement->arms_span;
+        // A `let` header is laid out here, up to its body's '{', and its line
+        // indented when the keyword begins it and no edit already owns that
+        // indentation (one ending a block just before it lays it out itself).
+        if (region.statement->kind == frontend::ProofStatementKind::Let) {
+            const std::size_t keyword = region.statement->keyword.offset;
+            const std::size_t newline = request.text.rfind('\n', keyword);
+            const std::size_t start = newline == std::string::npos ? 0 : newline + 1;
+            const std::string_view leading = std::string_view(request.text).substr(start, keyword - start);
+            const bool owned = std::ranges::any_of(
+                edits, [&](const FormatEdit& edit) { return edit.span.offset < keyword && start < edit.span.end(); });
+            const bool indented = leading.find_first_not_of(" \t") == std::string_view::npos && !owned;
+            const std::size_t from = indented ? start : keyword;
+            const source::ByteSpan header{from, region.statement->body_span.offset - from};
+            std::string replacement = indented ? std::string(region.declaration_column, ' ') : std::string();
+            replacement += canonical_let_header(request.text, *region.statement);
+            if (stream.spelling(header) != replacement) {
+                edits.push_back({header, std::move(replacement)});
+            }
+        }
+        source::ByteSpan arms = nested_block(*region.statement);
         const std::size_t line_start = request.text.rfind('\n', arms.offset);
         const std::size_t keyword = line_start == std::string::npos ? 0 : line_start;
         cppl_spans.push_back(widen_over_whitespace(request.text, {keyword, arms.end() - keyword}));
+    }
+    // The proposition `assume` or `let` states is C++L syntax (`->`,
+    // `forall (T x) { P }`) that clang-format would respace as C++, so it is
+    // withheld byte for byte; the statement's line is still indented.
+    const auto withhold_propositions = [&](auto&& self,
+                                           const std::vector<frontend::ProofStatement>& statements) -> void {
+        for (const frontend::ProofStatement& statement : statements) {
+            if ((statement.kind == frontend::ProofStatementKind::Assume ||
+                 statement.kind == frontend::ProofStatementKind::Let) &&
+                statement.proposition.length != 0) {
+                cppl_spans.push_back(statement.proposition);
+            }
+            for (const frontend::ProofArm& arm : statement.arms) {
+                self(self, arm.statements);
+            }
+            self(self, statement.body);
+        }
+    };
+    for (const frontend::ProofDeclaration& proof : syntax.proofs) {
+        withhold_propositions(withhold_propositions, proof.statements);
     }
     // A split on a runtime path is a statement of the body, withheld from
     // clang-format with its keyword's line above, so its keyword is indented

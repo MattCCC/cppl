@@ -102,6 +102,15 @@ struct ArmRegion {
     std::optional<std::size_t> following_column = std::nullopt;
 };
 
+// The braces a statement's nested block spans: the arms of a case split or an
+// induction, or the body of a `let` (RFC 0024); empty for any other statement.
+// Defined in format_arms.cpp.
+source::ByteSpan nested_block(const frontend::ProofStatement& statement);
+
+// `let h : P = ` for a `let` with a body (RFC 0024): its words single-spaced,
+// its proposition as written. Defined in format_arms.cpp.
+std::string canonical_let_header(std::string_view text, const frontend::ProofStatement& statement);
+
 // Defined in format_arms.cpp.
 void collect_arm_regions(const frontend::TokenStream& stream, const std::vector<frontend::ProofStatement>& statements,
                          std::vector<ArmRegion>& regions);

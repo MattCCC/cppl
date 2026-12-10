@@ -7,6 +7,7 @@
 #include "cppl/source/location.hpp"
 #include "recognizer_state.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <optional>
 #include <string>
@@ -405,6 +406,94 @@ bool read_proof_statements(const TokenStream& stream, std::size_t body_open, std
             continue;
         }
 
+        // `let h : P = e;` or `let h : P = { ... }` establishes `P` and names
+        // it (RFC 0024). A proposition never holds a bare `=`, so the
+        // first one outside brackets ends it.
+        if (token.is_identifier("let") && cursor + 3 < body_close && tokens[cursor + 1].kind == TokenKind::Identifier &&
+            tokens[cursor + 2].is_punctuator(":")) {
+            std::size_t depth = 0;
+            std::size_t equals = cursor + 3;
+            for (; equals < body_close; ++equals) {
+                const Token& candidate = tokens[equals];
+                if (candidate.is_punctuator("(") || candidate.is_punctuator("[") || candidate.is_punctuator("{")) {
+                    ++depth;
+                } else if (candidate.is_punctuator(")") || candidate.is_punctuator("]") ||
+                           candidate.is_punctuator("}")) {
+                    if (depth == 0)
+                        break;
+                    --depth;
+                } else if (depth == 0 && (candidate.is_punctuator("=") || candidate.is_punctuator(";"))) {
+                    break;
+                }
+            }
+            if (equals + 1 >= body_close || !tokens[equals].is_punctuator("=") || equals == cursor + 3) {
+                report(engine, stream, token, diagnostics::Category::CpplSyntax,
+                       "'let' names a proposition and its evidence, as in 'let h : a == b = lemma(a);' or "
+                       "'let h : a == b = { ... }'");
+                return false;
+            }
+
+            ProofStatement statement;
+            statement.kind = ProofStatementKind::Let;
+            statement.reference = std::string(tokens[cursor + 1].text);
+            statement.reference_location = stream.location_of(tokens[cursor + 1]);
+            statement.reference_span = tokens[cursor + 1].span;
+            statement.proposition = source::ByteSpan{tokens[cursor + 3].span.offset,
+                                                     tokens[equals - 1].span.end() - tokens[cursor + 3].span.offset};
+            statement.proposition_location = stream.location_of(tokens[cursor + 3]);
+            statement.keyword = token.span;
+            statement.location = stream.location_of(token);
+
+            const std::size_t from = equals + 1;
+            if (tokens[from].is_punctuator("{")) {
+                const std::size_t close = matching_brace(tokens, from);
+                if (close >= body_close ||
+                    !read_block(stream, from, close, engine, statement.body, nesting + 1, draft)) {
+                    if (close >= body_close) {
+                        report(engine, stream, tokens[from], diagnostics::Category::CpplSyntax,
+                               "unterminated 'let' body");
+                    }
+                    return false;
+                }
+                statement.body_span = tokens_span(tokens[from], tokens[close]);
+                statement.span = tokens_span(token, tokens[close]);
+                statements.push_back(std::move(statement));
+                cursor = close + 1;
+                continue;
+            }
+
+            if (tokens[from].kind != TokenKind::Identifier || from + 1 >= body_close) {
+                report(engine, stream, tokens[from], diagnostics::Category::CpplSyntax,
+                       "'let h : P =' is followed by the evidence for 'P' or by a body that proves it");
+                return false;
+            }
+            statement.evidence = std::string(tokens[from].text);
+            statement.evidence_location = stream.location_of(tokens[from]);
+            statement.evidence_span = tokens[from].span;
+            std::size_t terminator = from + 1;
+            if (tokens[terminator].is_punctuator("(")) {
+                const std::size_t close = matching_parenthesis(tokens, terminator);
+                if (close >= body_close) {
+                    report(engine, stream, tokens[terminator], diagnostics::Category::CpplSyntax,
+                           "unterminated instantiation argument list");
+                    return false;
+                }
+                if (!read_proof_arguments(stream, terminator, close, engine, statement.arguments)) {
+                    return false;
+                }
+                terminator = close + 1;
+            }
+            if (terminator >= body_close || !tokens[terminator].is_punctuator(";")) {
+                report(engine, stream, tokens[std::min(terminator, body_close - 1)], diagnostics::Category::CpplSyntax,
+                       "a proof statement ends with ';'");
+                return false;
+            }
+            statement.span = tokens_span(token, tokens[terminator]);
+            statements.push_back(std::move(statement));
+            cursor = terminator + 1;
+            continue;
+        }
+
         // `assume h : P;` names a premise the goal already supposes. The
         // proposition is delimited here and read by Clang, like every other
         // expression a proof statement carries.
@@ -498,7 +587,8 @@ bool read_proof_statements(const TokenStream& stream, std::size_t body_open, std
                    "implementation supports",
                "the supported proof statements are 'refl;', 'exact <evidence>;', "
                "'apply <evidence>;', 'rewrite <evidence>;', 'contradiction <evidence>;', "
-               "'assume <name> : <proposition>;', and 'cases <subject> { ... }' and "
+               "'assume <name> : <proposition>;', 'let <name> : <proposition> = <evidence>;', "
+               "'let <name> : <proposition> = { ... }', and 'cases <subject> { ... }' and "
                "'decompose <subject> { ... }' with an arm for each state. Evidence may be "
                "instantiated at arguments, as in 'exact <proof>(<expression>);'");
         return false;

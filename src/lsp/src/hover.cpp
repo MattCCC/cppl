@@ -62,6 +62,22 @@ bool names_at(std::string_view text, const source::SourceLocation& location, con
 std::optional<CpplDeclaration> describe_assumption(const std::vector<frontend::ProofStatement>& statements,
                                                    std::string_view text, std::size_t offset) {
     for (const frontend::ProofStatement& statement : statements) {
+        if (statement.kind == frontend::ProofStatementKind::Let &&
+            names_at(text, statement.reference_location, statement.reference, offset)) {
+            CpplDeclaration declaration;
+            declaration.kind = CpplDeclaration::Kind::Assumption;
+            declaration.name = statement.reference;
+            declaration.name_location = statement.reference_location;
+            declaration.first_line = statement.location.line;
+            declaration.last_line = statement.location.line;
+            declaration.markdown =
+                "**established** `" + statement.reference + "`\n\n" +
+                code_block("let " + statement.reference + " : " +
+                           written(text, statement.proposition.offset, statement.proposition.end())) +
+                "\nA proposition this proof establishes, standing as a premise from here to the end of the block it "
+                "is written in.";
+            return declaration;
+        }
         if (statement.kind == frontend::ProofStatementKind::Assume &&
             names_at(text, statement.reference_location, statement.reference, offset)) {
             CpplDeclaration declaration;
@@ -81,6 +97,9 @@ std::optional<CpplDeclaration> describe_assumption(const std::vector<frontend::P
             if (std::optional<CpplDeclaration> found = describe_assumption(arm.statements, text, offset)) {
                 return found;
             }
+        }
+        if (std::optional<CpplDeclaration> found = describe_assumption(statement.body, text, offset)) {
+            return found;
         }
     }
     return std::nullopt;

@@ -44,16 +44,19 @@ std::optional<std::string> current_text(const DocumentManager& documents, const 
     return read_file(file);
 }
 
-// Every `assume` a proof body binds, in arms too.
+// Every name `assume` or `let` binds in a proof body, in arms and `let`
+// bodies too.
 void assumptions(const std::vector<frontend::ProofStatement>& statements,
                  std::vector<const frontend::ProofStatement*>& found) {
     for (const frontend::ProofStatement& statement : statements) {
-        if (statement.kind == frontend::ProofStatementKind::Assume) {
+        if (statement.kind == frontend::ProofStatementKind::Assume ||
+            statement.kind == frontend::ProofStatementKind::Let) {
             found.push_back(&statement);
         }
         for (const frontend::ProofArm& arm : statement.arms) {
             assumptions(arm.statements, found);
         }
+        assumptions(statement.body, found);
     }
 }
 

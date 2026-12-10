@@ -276,3 +276,54 @@ CPPL_TEST(formatter_never_rewrites_illegal_law_ensures_into_proves) {
         CPPL_CHECK(count_occurrences(formatted, "proves") == 0);
     }
 }
+
+// -----------------------------------------------------------------------------
+// Proof `let` (RFC 0024) and the propositions proof statements state
+// -----------------------------------------------------------------------------
+
+// A `let` body is laid out as an arm's body is, its header single-spaced and
+// its proposition kept as written, and the result is a fixed point.
+CPPL_TEST(a_let_body_is_laid_out_as_a_block_and_its_proposition_kept) {
+    const std::string input = "law l(unsigned x)\n"
+                              "    proves (x == x)\n"
+                              "{\n"
+                              "let   every : forall (unsigned y) { y == y } = {   refl;   }\n"
+                              "      let z : x == x -> x == x = {\n"
+                              "  assume k : x == x;\n"
+                              "     let w : x == x = { refl; }\n"
+                              "  exact w; }\n"
+                              "    exact every(x);\n"
+                              "}\n";
+    const std::string expected = "law l(unsigned x)\n"
+                                 "    proves (x == x)\n"
+                                 "{\n"
+                                 "    let every : forall (unsigned y) { y == y } = {\n"
+                                 "        refl;\n"
+                                 "    }\n"
+                                 "    let z : x == x -> x == x = {\n"
+                                 "        assume k : x == x;\n"
+                                 "        let w : x == x = {\n"
+                                 "            refl;\n"
+                                 "        }\n"
+                                 "        exact w;\n"
+                                 "    }\n"
+                                 "    exact every(x);\n"
+                                 "}\n";
+    const std::string output = format_text(input);
+    CPPL_CHECK_EQ(output, expected);
+    CPPL_CHECK_EQ(format_text(output), expected);
+}
+
+// `->` and a quantifier are C++L syntax that clang-format would respace as
+// C++ (`x->y`, `forall(T y){...}`), so the proposition `assume` or `let`
+// states is never handed to it.
+CPPL_TEST(the_proposition_of_assume_and_let_is_not_respaced_as_cpp) {
+    const std::string input = "proof p(unsigned x)\n"
+                              "    proves ((x == 0u -> x == 0u) -> x == x)\n"
+                              "{\n"
+                              "    assume h : x == 0u -> x == 0u;\n"
+                              "    let k : forall (unsigned y) { y == y } = lemma(x);\n"
+                              "    refl;\n"
+                              "}\n";
+    CPPL_CHECK_EQ(format_text(input), input);
+}

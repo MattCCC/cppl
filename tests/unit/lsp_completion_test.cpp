@@ -351,7 +351,7 @@ CPPL_TEST(every_snippet_is_what_the_compiler_reads_it_as) {
         CPPL_CHECK(reads_statement(compiled(head + instantiated(item.insertText, "State::one => { refl; }") + "\n}\n"),
                                    item.label));
     }
-    CPPL_CHECK_EQ(checked, std::size_t{8});
+    CPPL_CHECK_EQ(checked, std::size_t{9});
 
     Server law = make_server();
     checked = 0;

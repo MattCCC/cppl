@@ -136,6 +136,8 @@ void lower_proofs(const vir::Module& module, const elaboration::Result& elaborat
                         self(self, induction->zero);
                         self(self, induction->successor);
                     }
+                    if (const auto* let = std::get_if<vir::LetStep>(&step.node))
+                        self(self, let->body);
                 }
             };
             collect(collect, proof.steps);
@@ -150,6 +152,8 @@ void lower_proofs(const vir::Module& module, const elaboration::Result& elaborat
                     reference = &rewritten->evidence;
                 } else if (const auto* refuted = std::get_if<vir::ContradictionStep>(&step.node)) {
                     reference = &refuted->evidence;
+                } else if (const auto* let = std::get_if<vir::LetStep>(&step.node); let && let->evidence) {
+                    reference = &*let->evidence;
                 }
                 if (reference == nullptr) {
                     continue;

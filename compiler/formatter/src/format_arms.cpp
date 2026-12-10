@@ -15,10 +15,25 @@
 
 namespace cppl::formatter {
 
+using detail::canonical_let_header;
 using detail::is_horizontal_or_newline;
 using detail::kIndentWidth;
+using detail::nested_block;
 
 namespace detail {
+
+source::ByteSpan nested_block(const frontend::ProofStatement& statement) {
+    return statement.arms_span.length != 0 ? statement.arms_span : statement.body_span;
+}
+
+std::string canonical_let_header(std::string_view text, const frontend::ProofStatement& statement) {
+    std::string header = "let ";
+    header += statement.reference;
+    header += " : ";
+    header += text.substr(statement.proposition.offset, statement.proposition.length);
+    header += " = ";
+    return header;
+}
 
 // Every OUTERMOST Cases/Decompose/Induction statement directly in
 // `statements` (a proof body's own top-level statements, never an arm's -
@@ -33,9 +48,9 @@ namespace detail {
 void collect_arm_regions(const frontend::TokenStream& stream, const std::vector<frontend::ProofStatement>& statements,
                          std::vector<ArmRegion>& regions) {
     for (const frontend::ProofStatement& statement : statements) {
-        if (statement.arms_span.length != 0) {
+        if (nested_block(statement).length != 0) {
             regions.push_back(
-                ArmRegion{&statement, layout_depth_at(stream, statement.arms_span.offset) * kIndentWidth});
+                ArmRegion{&statement, layout_depth_at(stream, nested_block(statement).offset) * kIndentWidth});
         }
     }
 }
@@ -77,7 +92,8 @@ std::string canonical_arm_block(std::string_view text, const frontend::ProofStat
 // `primitive_proof_commands_remain_statements_not_call_syntax`): this layer
 // lays out arms, it does not reflow proof-statement text clang-format never
 // owned in the first place (C++L proof syntax, not C++).
-std::string canonical_arm_body(std::string_view text, const frontend::ProofArm& arm, std::size_t body_column) {
+std::string canonical_arm_body(std::string_view text, source::ByteSpan block,
+                               const std::vector<frontend::ProofStatement>& statements, std::size_t body_column) {
     const std::string indent(body_column, ' ');
     std::string body;
 
@@ -85,8 +101,8 @@ std::string canonical_arm_body(std::string_view text, const frontend::ProofArm& 
     // own already-canonical `arms_span` can be substituted into the copied
     // body text below instead of copied verbatim.
     std::vector<const frontend::ProofStatement*> nested;
-    for (const frontend::ProofStatement& statement : arm.statements) {
-        if (statement.arms_span.length != 0) {
+    for (const frontend::ProofStatement& statement : statements) {
+        if (nested_block(statement).length != 0) {
             nested.push_back(&statement);
         }
     }
@@ -126,22 +142,30 @@ std::string canonical_arm_body(std::string_view text, const frontend::ProofArm& 
         return out;
     };
 
-    std::size_t cursor = arm.body_span.offset + 1;   // past the arm's own '{'
-    const std::size_t end = arm.body_span.end() - 1; // before the arm's own '}'
+    std::size_t cursor = block.offset + 1;   // past the block's own '{'
+    const std::size_t end = block.end() - 1; // before the block's own '}'
     for (const frontend::ProofStatement* statement : nested) {
         // The nested statement's own `cases <subject> ` header is the tail of
         // the copied run, and `reindent` ends every line it emits with a
         // newline. The substituted block opens with its '{', which belongs on
         // that header's line, so the newline is removed before appending.
-        std::string leading = reindent(text.substr(cursor, statement->arms_span.offset - cursor));
+        const bool let = statement->kind == frontend::ProofStatementKind::Let;
+        const std::size_t header = let ? statement->keyword.offset : nested_block(*statement).offset;
+        std::string leading = reindent(text.substr(cursor, header - cursor));
         while (!leading.empty() && is_horizontal_or_newline(leading.back())) {
             leading.pop_back();
         }
         body += leading;
-        body += ' ';
+        if (let) {
+            body += leading.empty() ? "" : "\n";
+            body += indent;
+            body += canonical_let_header(text, *statement);
+        } else {
+            body += ' ';
+        }
         body += canonical_arm_block(text, *statement, body_column);
         body += '\n';
-        cursor = statement->arms_span.end();
+        cursor = nested_block(*statement).end();
     }
     body += reindent(text.substr(cursor, end - cursor));
 
@@ -211,6 +235,20 @@ GapComments comments_between(std::string_view text, std::size_t from, std::size_
 // the arms keep their place relative to them (`comments_between`).
 std::string canonical_arm_block(std::string_view text, const frontend::ProofStatement& statement,
                                 std::size_t declaration_column) {
+    // A `let` body is one block of statements, laid out as an arm's body is.
+    if (statement.kind == frontend::ProofStatementKind::Let) {
+        std::string block = "{";
+        const std::string body =
+            canonical_arm_body(text, statement.body_span, statement.body, declaration_column + kIndentWidth);
+        if (!body.empty()) {
+            block += '\n';
+            block += body;
+        }
+        block += '\n';
+        block += std::string(declaration_column, ' ');
+        block += '}';
+        return block;
+    }
     const std::string arm_indent(declaration_column + kIndentWidth, ' ');
     std::string block = "{";
     std::size_t previous = statement.arms_span.offset + 1; // just past the block's own '{'
@@ -237,7 +275,8 @@ std::string canonical_arm_block(std::string_view text, const frontend::ProofStat
             continue;
         }
         block += canonical_arm_header(text, arm);
-        const std::string arm_body = canonical_arm_body(text, arm, declaration_column + 2 * kIndentWidth);
+        const std::string arm_body =
+            canonical_arm_body(text, arm.body_span, arm.statements, declaration_column + 2 * kIndentWidth);
         if (!arm_body.empty()) {
             block += '\n';
             block += arm_body;
@@ -273,7 +312,7 @@ std::optional<FormatEdit> make_arm_edit(std::string_view text, const ArmRegion& 
     // `separator_after` owns a clause's trailing separator - most often
     // another '}' immediately closing the enclosing arm/proof body, which
     // needs its own line rather than sharing this block's closing line.
-    source::ByteSpan widened = region.statement->arms_span;
+    source::ByteSpan widened = nested_block(*region.statement);
     std::size_t end = widened.end();
     while (end < text.size() && is_horizontal_or_newline(text[end])) {
         ++end;

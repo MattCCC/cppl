@@ -64,8 +64,8 @@ bool finished(const std::vector<Token>& tokens, const ProofStatement& statement)
 }
 
 // The blocks of a proof body that hold `offset`, outermost first: the body,
-// then each arm body inside it. Each is its statements and the byte just
-// inside its `{`.
+// then each arm or `let` body inside it. Each is its statements and the byte
+// just inside its `{`.
 struct Block {
     const std::vector<ProofStatement>* statements = nullptr;
     std::size_t start = 0;
@@ -74,18 +74,21 @@ struct Block {
 std::vector<Block> blocks_at(const ProofDeclaration& proof, std::size_t offset) {
     std::vector<Block> blocks{Block{&proof.statements, proof.body.offset + 1}};
     while (true) {
-        const ProofArm* inner = nullptr;
+        std::optional<Block> inner;
         for (const ProofStatement& statement : *blocks.back().statements) {
             for (const ProofArm& arm : statement.arms) {
                 if (arm.body_span.length != 0 && holds(arm.body_span, offset)) {
-                    inner = &arm;
+                    inner = Block{&arm.statements, arm.body_span.offset + 1};
                 }
             }
+            if (statement.body_span.length != 0 && holds(statement.body_span, offset)) {
+                inner = Block{&statement.body, statement.body_span.offset + 1};
+            }
         }
-        if (inner == nullptr) {
+        if (!inner.has_value()) {
             return blocks;
         }
-        blocks.push_back(Block{&inner->statements, inner->body_span.offset + 1});
+        blocks.push_back(*inner);
     }
 }
 
@@ -199,7 +202,8 @@ std::vector<Evidence> evidence_at(const Syntax& draft, std::size_t proof, std::s
     const std::vector<Block> blocks = blocks_at(self, offset);
     for (const Block& block : std::views::reverse(blocks)) {
         for (const ProofStatement& statement : std::views::reverse(*block.statements)) {
-            if (statement.kind == ProofStatementKind::Assume && statement.span.end() <= offset) {
+            if ((statement.kind == ProofStatementKind::Assume || statement.kind == ProofStatementKind::Let) &&
+                statement.span.end() <= offset) {
                 offer(Evidence::Kind::Assumption, statement.reference);
             }
         }

@@ -256,6 +256,130 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
         relevel(relevel, expression);
         return expression;
     };
+    // The evidence a statement names and the terms it is instantiated at: a
+    // premise bound in this body, a trusted law or a proof declaration.
+    const auto resolve = [&](const frontend::ProofStatement& statement)
+        -> std::optional<std::pair<vir::Reference, std::vector<vir::Expr>>> {
+        // A premise bound in this body is the more local binding, so it is
+        // looked for first, and the innermost one of its name wins.
+        std::optional<vir::Reference> evidence;
+        std::vector<vir::Type> expected_arguments;
+        for (std::size_t position = assumed.size(); position > 0; --position) {
+            if (assumed[position - 1] == statement.reference) {
+                expected_arguments = assumed_types[position - 1];
+                evidence =
+                    vir::Reference{vir::HypothesisRef{static_cast<std::uint32_t>(position - 1)}, statement.reference};
+                note_resolution(ResolvedName::Kind::Assumption, statement, assumed_at[position - 1]);
+                break;
+            }
+        }
+
+        // A trusted law is named like a proof but has no evidence: naming it
+        // makes this proof relative to it (SPEC.md TRUSTED-006). A name that
+        // could mean more than one thing is refused, never resolved by
+        // preference, so which assumption a proof rests on is never a guess
+        // (TRUSTED-009).
+        const auto trusted = trusted_laws.find(statement.reference);
+        if (!evidence.has_value() && trusted != trusted_laws.end()) {
+            if (declared.contains(statement.reference) || trusted->second.size() != 1) {
+                report(engine, diagnostics::Category::Elaboration, statement.location,
+                       "'" + statement.reference + "' names more than one proof or trusted law",
+                       "rename one of them, so that the evidence a statement names is never chosen by "
+                       "preference");
+                return std::nullopt;
+            }
+            const vir::Law& law = *trusted->second.front();
+            evidence = vir::Reference{vir::TrustedLawRef{law.id}, statement.reference};
+            const auto written =
+                std::ranges::find_if(request.syntax.laws, [&law](const frontend::LawDeclaration& candidate) {
+                    return candidate.range == law.range;
+                });
+            if (written != request.syntax.laws.end()) {
+                note_resolution(ResolvedName::Kind::TrustedLaw, statement, written->name_location);
+            }
+            for (const auto& parameter : law.parameters)
+                expected_arguments.push_back(parameter.type);
+            if (!law.premise.has_value()) {
+                auto quantified = quantified_types(law.proposition);
+                expected_arguments.insert(expected_arguments.end(), quantified.begin(), quantified.end());
+            }
+        }
+
+        if (!evidence.has_value()) {
+            const auto target = declared.find(statement.reference);
+            // A trusted law admitting a memory proposition is an explicit
+            // assumption, but a capability is not a proposition any proof
+            // goal can be, so no statement can use it (SPEC.md TRUSTED-003,
+            // TRUSTED-008, RFC 0014 §10).
+            if (target == declared.end() && memory_laws.contains(statement.reference)) {
+                report(engine, diagnostics::Category::Elaboration, statement.location,
+                       "trusted law '" + statement.reference +
+                           "' admits a memory proposition, which no proof statement can use",
+                       "'readable' and 'writable' are not propositions the kernel checks, so no goal is one and "
+                       "no premise can be supposed for one");
+                return std::nullopt;
+            }
+            if (target == declared.end()) {
+                report(engine, diagnostics::Category::Elaboration, statement.location,
+                       "no proof or assumed premise named '" + statement.reference + "' is in scope here",
+                       "'" + describe(statement.kind) +
+                           "' names a proof declaration, a trusted law or a name bound by 'assume' or 'let'");
+                return std::nullopt;
+            }
+            if (statement.reference == declaration.name) {
+                report(engine, diagnostics::Category::ProofFailure, statement.location,
+                       "proof '" + declaration.name + "' uses itself as its own evidence",
+                       "a proof never obtains an induction hypothesis by naming itself; 'induction' supplies "
+                       "one from its principle (SPEC.md 21.4)");
+                return std::nullopt;
+            }
+            evidence = vir::Reference{vir::ProofRef{vir::ProofId{static_cast<std::uint32_t>(target->second)}},
+                                      statement.reference};
+            note_resolution(ResolvedName::Kind::Proof, statement, request.syntax.proofs[target->second].name_location);
+            const auto projected_target =
+                std::ranges::find_if(request.projection.proof_functions,
+                                     [&](const auto& candidate) { return candidate.proof_index == target->second; });
+            if (projected_target != request.projection.proof_functions.end()) {
+                const auto& target_declaration = request.syntax.proofs[target->second];
+                const auto* function =
+                    proposition_function(request, projected_target->name, target_declaration.keyword_location);
+                if (function) {
+                    for (const auto& parameter : function->parameters)
+                        if (auto type = convert_type(parameter.type))
+                            expected_arguments.push_back(*type);
+                    if (function->returned_value) {
+                        ExpressionElaborator reader(next_expression_id);
+                        if (auto proposition = reader.convert(*function->returned_value)) {
+                            auto quantified = quantified_types(*proposition);
+                            expected_arguments.insert(expected_arguments.end(), quantified.begin(), quantified.end());
+                        }
+                    }
+                }
+            }
+        }
+
+        std::vector<vir::Expr> arguments;
+        for (const frontend::ProofArgument& written : statement.arguments) {
+            auto argument = convert_probe(projected.argument_names, next_argument, written.location);
+            if (!argument.has_value()) {
+                return std::nullopt;
+            }
+            // Two values of one machine layout are not interchangeable when
+            // they stand for different C++ representations, so a proof is
+            // not instantiated at a value of the wrong one.
+            const auto index = arguments.size();
+            if (index < expected_arguments.size() &&
+                (argument->type.representation.is_known() || expected_arguments[index].representation.is_known()) &&
+                !(argument->type == expected_arguments[index])) {
+                report(engine, diagnostics::Category::Elaboration, written.location,
+                       "proof argument has type '" + describe(argument->type) +
+                           "', but its quantified parameter has type '" + describe(expected_arguments[index]) + "'");
+                return std::nullopt;
+            }
+            arguments.push_back(std::move(*argument));
+        }
+        return std::pair{std::move(*evidence), std::move(arguments)};
+    };
     const auto convert_steps =
         [&](auto&& self,
             const std::vector<frontend::ProofStatement>& statements) -> std::optional<std::vector<vir::ProofStep>> {
@@ -559,141 +683,68 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
                 continue;
             }
 
-            // A premise bound in this body is the more local binding, so it is
-            // looked for first, and the innermost one of its name wins.
-            std::optional<vir::Reference> evidence;
-            std::vector<vir::Type> expected_arguments;
-            for (std::size_t position = assumed.size(); position > 0; --position) {
-                if (assumed[position - 1] == statement.reference) {
-                    expected_arguments = assumed_types[position - 1];
-                    evidence = vir::Reference{vir::HypothesisRef{static_cast<std::uint32_t>(position - 1)},
-                                              statement.reference};
-                    note_resolution(ResolvedName::Kind::Assumption, statement, assumed_at[position - 1]);
-                    break;
-                }
-            }
-
-            // A trusted law is named like a proof but has no evidence: naming it
-            // makes this proof relative to it (SPEC.md TRUSTED-006). A name that
-            // could mean more than one thing is refused, never resolved by
-            // preference, so which assumption a proof rests on is never a guess
-            // (TRUSTED-009).
-            const auto trusted = trusted_laws.find(statement.reference);
-            if (!evidence.has_value() && trusted != trusted_laws.end()) {
-                if (declared.contains(statement.reference) || trusted->second.size() != 1) {
-                    report(engine, diagnostics::Category::Elaboration, statement.location,
-                           "'" + statement.reference + "' names more than one proof or trusted law",
-                           "rename one of them, so that the evidence a statement names is never chosen by "
-                           "preference");
+            // `let h : P = e;` or `let h : P = { ... }` (RFC 0024). `P`
+            // is read like an assumed proposition. A body's own premises are
+            // out of scope after it, and `h` is bound only once `P` is
+            // established, so neither the body nor `e` can name `h`.
+            if (statement.kind == frontend::ProofStatementKind::Let) {
+                auto proposition =
+                    convert_probe(projected.assumption_names, next_assumption, statement.proposition_location);
+                if (!proposition.has_value()) {
                     return std::nullopt;
                 }
-                const vir::Law& law = *trusted->second.front();
-                evidence = vir::Reference{vir::TrustedLawRef{law.id}, statement.reference};
-                const auto written =
-                    std::ranges::find_if(request.syntax.laws, [&law](const frontend::LawDeclaration& candidate) {
-                        return candidate.range == law.range;
-                    });
-                if (written != request.syntax.laws.end()) {
-                    note_resolution(ResolvedName::Kind::TrustedLaw, statement, written->name_location);
-                }
-                for (const auto& parameter : law.parameters)
-                    expected_arguments.push_back(parameter.type);
-                if (!law.premise.has_value()) {
-                    auto quantified = quantified_types(law.proposition);
-                    expected_arguments.insert(expected_arguments.end(), quantified.begin(), quantified.end());
-                }
-            }
-
-            if (!evidence.has_value()) {
-                const auto target = declared.find(statement.reference);
-                // A trusted law admitting a memory proposition is an explicit
-                // assumption, but a capability is not a proposition any proof
-                // goal can be, so no statement can use it (SPEC.md TRUSTED-003,
-                // TRUSTED-008, RFC 0014 §10).
-                if (target == declared.end() && memory_laws.contains(statement.reference)) {
-                    report(engine, diagnostics::Category::Elaboration, statement.location,
-                           "trusted law '" + statement.reference +
-                               "' admits a memory proposition, which no proof statement can use",
-                           "'readable' and 'writable' are not propositions the kernel checks, so no goal is one and "
-                           "no premise can be supposed for one");
-                    return std::nullopt;
-                }
-                if (target == declared.end()) {
-                    report(engine, diagnostics::Category::Elaboration, statement.location,
-                           "no proof or assumed premise named '" + statement.reference + "' is in scope here",
-                           "'" + describe(statement.kind) +
-                               "' names a proof declaration, a trusted law or a name bound by 'assume'");
-                    return std::nullopt;
-                }
-                if (statement.reference == declaration.name) {
-                    report(engine, diagnostics::Category::ProofFailure, statement.location,
-                           "proof '" + declaration.name + "' uses itself as its own evidence",
-                           "a proof never obtains an induction hypothesis by naming itself; 'induction' supplies "
-                           "one from its principle (SPEC.md 21.4)");
-                    return std::nullopt;
-                }
-                evidence = vir::Reference{vir::ProofRef{vir::ProofId{static_cast<std::uint32_t>(target->second)}},
-                                          statement.reference};
-                note_resolution(ResolvedName::Kind::Proof, statement,
-                                request.syntax.proofs[target->second].name_location);
-                const auto projected_target =
-                    std::ranges::find_if(request.projection.proof_functions, [&](const auto& candidate) {
-                        return candidate.proof_index == target->second;
-                    });
-                if (projected_target != request.projection.proof_functions.end()) {
-                    const auto& target_declaration = request.syntax.proofs[target->second];
-                    const auto* function =
-                        proposition_function(request, projected_target->name, target_declaration.keyword_location);
-                    if (function) {
-                        for (const auto& parameter : function->parameters)
-                            if (auto type = convert_type(parameter.type))
-                                expected_arguments.push_back(*type);
-                        if (function->returned_value) {
-                            ExpressionElaborator reader(next_expression_id);
-                            if (auto proposition = reader.convert(*function->returned_value)) {
-                                auto quantified = quantified_types(*proposition);
-                                expected_arguments.insert(expected_arguments.end(), quantified.begin(),
-                                                          quantified.end());
-                            }
-                        }
+                vir::LetStep let{statement.reference, std::move(*proposition), std::nullopt, {}, {}};
+                if (statement.evidence.empty()) {
+                    const auto outer_assumed = assumed.size();
+                    auto nested = self(self, statement.body);
+                    assumed.resize(outer_assumed);
+                    assumed_types.resize(outer_assumed);
+                    assumed_at.resize(outer_assumed);
+                    if (!nested.has_value()) {
+                        return std::nullopt;
                     }
+                    let.body = std::move(*nested);
+                } else {
+                    frontend::ProofStatement cited;
+                    cited.kind = frontend::ProofStatementKind::Let;
+                    cited.reference = statement.evidence;
+                    cited.reference_location = statement.evidence_location;
+                    cited.reference_span = statement.evidence_span;
+                    cited.location = statement.evidence_location;
+                    cited.arguments = statement.arguments;
+                    auto cited_evidence = resolve(cited);
+                    if (!cited_evidence.has_value()) {
+                        return std::nullopt;
+                    }
+                    let.evidence = std::move(cited_evidence->first);
+                    let.arguments = std::move(cited_evidence->second);
                 }
+                assumed_types.push_back(quantified_types(let.proposition));
+                assumed.push_back(statement.reference);
+                assumed_at.push_back(statement.reference_location);
+                step.node = std::move(let);
+                steps.push_back(std::move(step));
+                continue;
             }
 
-            std::vector<vir::Expr> arguments;
-            for (const frontend::ProofArgument& written : statement.arguments) {
-                auto argument = convert_probe(projected.argument_names, next_argument, written.location);
-                if (!argument.has_value()) {
-                    return std::nullopt;
-                }
-                // Two values of one machine layout are not interchangeable when
-                // they stand for different C++ representations, so a proof is
-                // not instantiated at a value of the wrong one.
-                const auto index = arguments.size();
-                if (index < expected_arguments.size() &&
-                    (argument->type.representation.is_known() || expected_arguments[index].representation.is_known()) &&
-                    !(argument->type == expected_arguments[index])) {
-                    report(engine, diagnostics::Category::Elaboration, written.location,
-                           "proof argument has type '" + describe(argument->type) +
-                               "', but its quantified parameter has type '" + describe(expected_arguments[index]) +
-                               "'");
-                    return std::nullopt;
-                }
-                arguments.push_back(std::move(*argument));
+            auto resolved = resolve(statement);
+            if (!resolved.has_value()) {
+                return std::nullopt;
             }
+            auto& [evidence, arguments] = *resolved;
 
             switch (statement.kind) {
                 case frontend::ProofStatementKind::Exact:
-                    step.node = vir::ExactStep{std::move(*evidence), std::move(arguments)};
+                    step.node = vir::ExactStep{std::move(evidence), std::move(arguments)};
                     break;
                 case frontend::ProofStatementKind::Rewrite:
-                    step.node = vir::RewriteStep{std::move(*evidence), std::move(arguments)};
+                    step.node = vir::RewriteStep{std::move(evidence), std::move(arguments)};
                     break;
                 case frontend::ProofStatementKind::Contradiction:
-                    step.node = vir::ContradictionStep{std::move(*evidence), std::move(arguments)};
+                    step.node = vir::ContradictionStep{std::move(evidence), std::move(arguments)};
                     break;
                 default:
-                    step.node = vir::ApplyStep{std::move(*evidence), std::move(arguments)};
+                    step.node = vir::ApplyStep{std::move(evidence), std::move(arguments)};
                     break;
             }
             steps.push_back(std::move(step));
