@@ -111,10 +111,23 @@ refusal of it on a `bool` names the spelling of an implication. A loop invariant
 states a condition, or an implication, an equivalence, a conjunction or a
 disjunction of them (`invariant (i <= n && (found -> i < n))`), each lowered as a
 contract clause's connective is (`e2e_conditions`, `negative_conditions`).
-Existential quantification, quantifiers and formal equality in loop invariants,
-and formal forms nested inside an ordinary C++ expression are refused. See `SPEC.md` 8, 8.1-8.2 and 9. Both forms
-lower onto the quantifier and implication the kernel already had, and added no
+Quantifiers and formal equality in loop invariants, and formal forms nested
+inside an ordinary C++ expression are refused. See `SPEC.md` 8, 8.1-8.2 and 9. `forall` and
+`->` lower onto the quantifier and implication the kernel already had, and added no
 kernel rule.
+`exists (T x) { P }` reaches the kernel as its own proposition, checked by
+existential introduction and elimination, the kernel's rules 16 and 17
+(RFC 0023, `SPEC.md` EXISTS-001 to EXISTS-005). Introduction needs a witness:
+automation tries terms solved from the body's equations, the body's and the
+premises' closed terms, variables in scope and a few literals, and the kernel
+checks the one it names. Failing to find one leaves the obligation `UNRESOLVED`.
+An existential premise is opened by elimination, whose premise the kernel
+states with the goal lifted past the witness, so nothing concluded can depend
+on it. `exact` uses a proof or an assumed premise that states the existential.
+A refined binder's membership is conjoined with the body. No source statement
+names or opens a witness (EXISTS-003), and the quantifier erases completely
+(EXISTS-002; `e2e_existential`, `negative_existential`,
+`kernel_existential_test`).
 A binder of a refinement type, and a Law's or proof's parameter of one, ranges
 over that refinement's values only (FORALL-001): `forall (Small s) { P }` is the
 kernel's `forall u32. s < 10 -> P`, each refined binder's membership stated after
@@ -626,7 +639,7 @@ The project should not claim broad language implementation before the proof sema
 | conjunction                   | `PROTOTYPE`   |
 | logical equivalence           | `PROTOTYPE`   |
 | disjunction                   | `PROTOTYPE`   |
-| existential quantification    | `SPECIFIED`   |
+| existential quantification    | `PROTOTYPE`   |
 | dependent types               | `PROTOTYPE`   |
 | refinement types              | `PROTOTYPE`   |
 | algebraic data types          | `NOT PLANNED` |
@@ -693,7 +706,7 @@ own, being two mechanized rules composed) and no property tests yet.
 | Conjunction introduction/elimination | `PROTOTYPE`   |
 | Disjunction introduction/elimination | `PROTOTYPE`   |
 | Falsity elimination                  | `PROTOTYPE`   |
-| Existential introduction/elimination | `NOT STARTED` |
+| Existential introduction/elimination | `PROTOTYPE`   |
 | Induction checking                   | `PARTIAL`     |
 | Dedicated refinement kernel rules    | `NOT PLANNED` |
 | Normalization engine                 | `PROTOTYPE`   |
@@ -860,10 +873,10 @@ This table records the mathematical theory as written down in `FOUNDATIONS.md`,
 `Inductive reasoning` here are the formal accounts, and the implemented
 capabilities of the same names are under Refinement status and Case analysis
 and induction status. The four exact-calculus rows are `SPECIFIED` for the core
-the kernel implements, `cppl-core-0.9.0`: `KERNEL.md` states its types, terms,
+the kernel implements, `cppl-core-0.10.0`: `KERNEL.md` states its types, terms,
 typing, substitution and shifting, normalization, rules, arithmetic translation
 and certificate checking exactly. The parts of `FOUNDATIONS.md` that core does
-not implement, such as existential quantification and the `@` domains, are
+not implement, such as the `@` domains, are
 stated mathematically but not as exact rules. The mechanized soundness model
 is `PARTIAL`: the checking judgment, normalization, the arithmetic translation
 and certificate checking are mechanized, and the checker is proven sound with
@@ -3069,7 +3082,6 @@ the one platform the release claims, and its attestation is produced only by
 Post-V1 by decision, each refused wherever it would be used, so none can
 silently count as verified:
 
-- existential quantification and its proof surface (`SPEC.md` 9);
 - proof `let`;
 - the proof-only `@` domains and conversions into them;
 - induction over them and over pointer structures;
