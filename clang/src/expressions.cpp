@@ -361,6 +361,34 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
                 expression.type = destination;
                 return expression;
             }
+            // An integer cast to a scoped enumeration, whose underlying type is
+            // always fixed, is the integral conversion to that type, whose value
+            // the enumeration then holds ([expr.static.cast], [dcl.enum]): a
+            // signed one owes the value fits, as every conversion to it does
+            // (SPEC.md ARITH-008). An unscoped enumeration's values may be fewer
+            // than its underlying type's, by whether that type is fixed, which
+            // libclang does not say, so a cast to one is refused below.
+            const CXType enumeration = clang_getCanonicalType(clang_getCursorType(cursor));
+            if (integral(source) && enumeration.kind == CXType_Enum && destination.kind == TypeKind::Int &&
+                !destination.representation.identity.empty() &&
+                clang_EnumDecl_isScoped(clang_getTypeDeclaration(enumeration)) != 0) {
+                const Type underlying =
+                    convert_type(clang_getEnumDeclIntegerType(clang_getTypeDeclaration(enumeration)));
+                if (integral(underlying) && underlying.width == destination.width &&
+                    underlying.is_signed == destination.is_signed) {
+                    Expr expression = build_expression(*operand, signature, locals, depth + 1);
+                    if (std::holds_alternative<Unsupported>(expression.node)) {
+                        return expression;
+                    }
+                    if (!same_modeled_value(underlying, source)) {
+                        expression = integral_conversion(std::move(expression), underlying, cursor, true);
+                    } else if (auto* conversion = std::get_if<Conversion>(&expression.node)) {
+                        conversion->written = true;
+                    }
+                    expression.type = destination;
+                    return expression;
+                }
+            }
             // Clang puts the conversion a cast to or from `bool` performs in an
             // implicit node beneath it, so a cast to `bool` reads a `bool`.
             if (destination.kind == TypeKind::Bool && source.kind == TypeKind::Bool) {
@@ -381,8 +409,9 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
             }
             return unsupported_expression(cursor, "an explicit conversion from '" + source.spelling + "' to '" +
                                                       destination.spelling +
-                                                      "' is not modeled: only a scoped enum cast to its exact "
-                                                      "underlying type and a cast between integer types are");
+                                                      "' is not modeled: only a cast between integer types, a "
+                                                      "scoped enum cast to its exact underlying type, and an "
+                                                      "integer cast to a scoped enum are");
         }
         return unsupported_expression(cursor, "an explicit conversion is not modeled");
     }

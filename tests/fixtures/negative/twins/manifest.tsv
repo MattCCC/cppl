@@ -78,6 +78,7 @@ covered	exceptions.cpp	negative/throws_returning_path_wrong.cpp	negative/excepti
 covered	bit_operations_adversarial.cpp	negative/bits_adv_top_width.cpp	negative/bit_operations_adversarial.sh	-	-
 covered	shift_modes.cpp	negative/bits_wrong_floor.cpp	negative/bit_operations.sh	-	-
 covered	character_types.cpp	negative/chars_narrowed.cpp	negative/character_types.sh	-	-
+covered	enum_casts.cpp	negative/enum_cast_wrong.cpp	negative/enum_casts.sh	-	-
 covered	contradiction.cpp	negative/contradiction_structured_goal_satisfiable.cpp	negative/contradictions.sh	-	-
 covered	cross_feature/buffers.cpp	negative/cross_feature_container_member.cpp	negative/cross_feature.sh	-	-
 covered	cross_feature/views.cpp	negative/cross_feature_alias_view_after_call.cpp	negative/cross_feature.sh	-	-
