@@ -104,3 +104,18 @@ CPPL_TEST(the_standard_is_never_read_from_a_value) {
     const Options options = read({"-std=c++20", "-Xanalyzer", "-std=c++11", "main.cpp"});
     CPPL_CHECK_EQ(options.standard, std::string("c++20"));
 }
+
+// Evidence is what the kernel accepted for one unit (TRUST.md "Independent
+// rechecking"), so it is written for a command that compiles exactly one.
+CPPL_TEST(evidence_is_written_for_exactly_one_unit) {
+    const Options one = read({"-c", "main.cpp", "--cppl-emit-evidence=main.evidence"});
+    CPPL_CHECK(one.errors.empty());
+    CPPL_CHECK_EQ(one.emit_evidence, std::string("main.evidence"));
+    CPPL_CHECK(one.arguments == (std::vector<std::string>{"-c", "main.cpp"}));
+
+    CPPL_CHECK_EQ(read({"-c", "a.cpp", "b.cpp", "--cppl-emit-evidence=x"}).errors.size(), 1U);
+    CPPL_CHECK_EQ(read({"--version", "--cppl-emit-evidence=x"}).errors.size(), 1U);
+    CPPL_CHECK_EQ(read({"main.o", "--cppl-emit-evidence=x"}).errors.size(), 1U);
+    CPPL_CHECK_EQ(read({"main.cpp", "--cppl-emit-evidence="}).errors.size(), 1U);
+    CPPL_CHECK_EQ(read({"main.cpp", "--cppl-emit-evidence=x", "--cppl-emit-evidence=y"}).errors.size(), 1U);
+}

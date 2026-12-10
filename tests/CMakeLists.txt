@@ -675,6 +675,15 @@ set_tests_properties(architecture_dependency_boundaries PROPERTIES
     LABELS "architecture;script"
     TIMEOUT ${CPPL_TEST_TIMEOUT})
 
+# The rechecker trusts the kernel and nothing else of the compiler (TRUST.md
+# "Independent rechecking").
+add_test(NAME architecture_recheck_boundary
+         COMMAND bash "${CPPL_BOUNDED}" bash "${CMAKE_CURRENT_SOURCE_DIR}/architecture/recheck_boundary.sh"
+                 "${CMAKE_SOURCE_DIR}" "$<TARGET_FILE:cppl-recheck>")
+set_tests_properties(architecture_recheck_boundary PROPERTIES
+    LABELS "architecture;script"
+    TIMEOUT ${CPPL_TEST_TIMEOUT})
+
 # The verifier semantics digest follows every semantic source and nothing else,
 # and every source is classified (cmake/VerifierSemanticsSources.cmake, TRUST.md
 # TCB-XTU-008).
