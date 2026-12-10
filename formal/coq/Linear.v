@@ -1482,7 +1482,7 @@ Lemma fact_sound : forall n S F S', value_ok n -> truth_ok n -> Good S -> valid 
   holds Abs I rho F -> fact sig body G n S F = Some S' -> Good S' /\ extends S S'.
 Proof.
   intros n S F S' Hv Ht HG VF HF E.
-  destruct F as [T a b|T Q|A B|A B|A B|]; try discriminate E.
+  destruct F as [T a b|T Q|T Q|A B|A B|A B|]; try discriminate E.
   destruct T as [w s|id obs|U k]; try discriminate E.
   cbn [valid] in VF. apply andb_true_iff in VF as [Va Vb]. apply teq_true in Va, Vb.
   cbn [holds] in HF.
@@ -1514,7 +1514,7 @@ Lemma refuted_sound : forall n S P S', value_ok n -> truth_ok n -> Good S -> val
   ~ holds Abs I rho P -> refuted sig body G n S P = Some S' -> Good S' /\ extends S S'.
 Proof.
   intros n S P S' Hv Ht HG VP HP E.
-  destruct P as [T a b|T Q|A B|A B|A B|]; try discriminate E.
+  destruct P as [T a b|T Q|T Q|A B|A B|A B|]; try discriminate E.
   2: { cbn [refuted] in E. injection E as <-. split; [exact HG|apply extends_refl]. }
   destruct T as [w s|id obs|U k]; try discriminate E.
   cbn [valid] in VP. apply andb_true_iff in VP as [Va Vb]. apply teq_true in Va, Vb.
@@ -1568,7 +1568,7 @@ Proof.
   destruct (refuted sig body G max_linear_depth S1 P) as [S2|] eqn:E2; [|discriminate].
   cbn beta iota in E.
   assert (Dec : holds Abs I rho P \/ ~ holds Abs I rho P).
-  { destruct P as [T a b|T Q|A B|A B|A B|]; try discriminate E2.
+  { destruct P as [T a b|T Q|T Q|A B|A B|A B|]; try discriminate E2.
     - destruct T as [w s|id obs|U k']; try discriminate E2.
       cbn [valid] in VP. apply andb_true_iff in VP as [Va Vb]. apply teq_true in Va, Vb.
       cbn [holds]. rewrite (typed_vz _ _ _ Va), (typed_vz _ _ _ Vb).
@@ -1628,7 +1628,7 @@ Qed.
 
 End Closed.
 
-(* G13 (ROADMAP.md, V1 release gates): the checker of all fifteen rules is
+(* G13 (ROADMAP.md, V1 release gates): the checker of every rule is
    sound with the acceptance of the evidence its only premise. A context is a
    set of definitions as Context::define admits them (KERNEL.md 6): each with a
    supported result type and a body of that type over its parameters. A model

@@ -80,7 +80,7 @@ Fixpoint type_of (G : list ty) (t : term) {struct t} : option ty :=
 Fixpoint valid (G : list ty) (P : prop) : bool :=
   match P with
   | PEq T x y => teq (type_of G x) T && teq (type_of G y) T
-  | PAll T Q => ty_ok T && valid (T :: G) Q
+  | PAll T Q | PEx T Q => ty_ok T && valid (T :: G) Q
   | PImp A B | PAnd A B | POr A B => valid G A && valid G B
   | PFalse => true
   end.
@@ -245,6 +245,7 @@ Proof.
   induction P; intros G1 D G2; simpl.
   - rewrite !type_of_shift. reflexivity.
   - f_equal. apply (IHP (t :: G1) D G2).
+  - f_equal. apply (IHP (t :: G1) D G2).
   - rewrite IHP1, IHP2. reflexivity.
   - rewrite IHP1, IHP2. reflexivity.
   - rewrite IHP1, IHP2. reflexivity.
@@ -257,6 +258,7 @@ Lemma valid_pinst : forall P G1 U G2 a,
 Proof.
   induction P; intros G1 U G2 a Ha; simpl.
   - rewrite !(type_of_inst _ G1 U G2 a Ha). reflexivity.
+  - f_equal. apply (IHP (t :: G1) U G2 a Ha).
   - f_equal. apply (IHP (t :: G1) U G2 a Ha).
   - rewrite (IHP1 G1 U G2 a Ha), (IHP2 G1 U G2 a Ha). reflexivity.
   - rewrite (IHP1 G1 U G2 a Ha), (IHP2 G1 U G2 a Ha). reflexivity.

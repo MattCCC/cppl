@@ -795,12 +795,24 @@ and shifting, the hypothesis context and its scope, the premises the kernel
 states for conditional elimination and for induction, and the goal staying well
 formed wherever the checker reaches it. `syntactic_consistency` discharges both
 premises for the checker whose reflexivity compares terms as written and which
-has no arithmetic step, which is rules 2 to 8 and 10 to 15 exactly: no
+has no arithmetic step, which is every rule but 1 and 9 exactly: no
 evidence, well formed or not, establishes `False` in it, unconditionally.
 `Normalize.v` discharges the M2 premise for the kernel's normalization and
 `Linear.v` the M3 premise for its arithmetic, both below: `check_sound_closed`
-is `check_sound` for the checker of all seventeen rules, with no premise about
+is `check_sound` for the checker of every rule, with no premise about
 either procedure left.
+
+`Exists(T, P)` (`PEx` in `Syntax.v`) holds when some value of the domain
+`Forall(T, P)` ranges over satisfies `P`. Its two rules are in `chk` as
+`check_under` states them. `exists_intro(T, t, P, e)` requires `Exists(T, P)`
+well formed and structurally equal to the goal and `t` of type exactly `T`,
+and checks `e` against `P[t]`. `exists_elim(Exists(T, P), e1, e2)` requires the
+existential well formed, checks `e1` against it and `e2` against
+`Forall(T, P -> shift(Q, 1, 0))`, which the checker states from the goal `Q`.
+The cases of `chk_sound` for them take the witness's value as the value
+`Exists` asks for, and apply the premise of elimination to whichever value
+`e1` provides, which the shifted goal cannot name. Every theorem below covers
+them with no new premise.
 
 `Normalize.v` models the normalization of section 9 (`normalize_impl` in
 `kernel/src/context.cpp`, `normalize_primitive` and the polynomial reader in
@@ -887,7 +899,7 @@ coefficients; either side disagreeing with a row fails.
 
 A third, `tests/kernel/check_edges.tsv`, ties the model's checker to the
 kernel's: 85 propositions, each with evidence and whether the checker accepts
-it. Every one of the seventeen rules has an acceptance and its near misses: a
+it. Every rule but the two of existential quantification has an acceptance and its near misses: a
 binder, hypothesis, side, restatement, motive, premise or certificate that is
 wrong in exactly one place, a hypothesis out of scope or shifted wrongly under
 a binder, reflexivity across a fold and against one, induction over a signed
@@ -896,7 +908,9 @@ admit, Farkas sums, integer splits and disjunction cases that do and do not
 refute, and goals that are ill typed, open or at an unsupported width.
 `kernel_check_edges_test` checks each with the kernel, and
 `tools/formal/check.sh` states each verdict as an `Example` of the model's
-`check`, with its normalizer and its translation, proven by computation.
+`check`, with its normalizer and its translation, proven by computation. The
+existential rules have no rows yet, so their transcription is tied to
+`check_under` by reading alone.
 
 The model omits the resource limits of section 14. They only reject, so the
 model accepts at least what the kernel accepts, and a bound on what it accepts

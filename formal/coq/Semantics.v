@@ -209,6 +209,7 @@ Fixpoint holds (rho : list val) (P : prop) : Prop :=
   match P with
   | PEq _ x y => eval rho x = eval rho y
   | PAll T Q => forall v, dom T v -> holds (v :: rho) Q
+  | PEx T Q => exists v, dom T v /\ holds (v :: rho) Q
   | PImp A B => holds rho A -> holds rho B
   | PAnd A B => holds rho A /\ holds rho B
   | POr A B => holds rho A \/ holds rho B
@@ -308,6 +309,9 @@ Proof.
   - split; intros H v Hv.
     + specialize (H v Hv). apply IHP in H; [|simpl; lia]. exact H.
     + apply IHP; [simpl; lia|]. exact (H v Hv).
+  - split; intros [v [Hv H]]; exists v; split; try exact Hv.
+    + apply IHP in H; [|simpl; lia]. exact H.
+    + apply IHP; [simpl; lia|]. exact H.
   - rewrite IHP1, IHP2 by lia. tauto.
   - rewrite IHP1, IHP2 by lia. tauto.
   - rewrite IHP1, IHP2 by lia. tauto.
@@ -324,6 +328,9 @@ Proof.
   - split; intros H v Hv.
     + specialize (H v Hv). apply IHP in H; [|simpl; lia]. exact H.
     + apply IHP; [simpl; lia|]. exact (H v Hv).
+  - split; intros [v [Hv H]]; exists v; split; try exact Hv.
+    + apply IHP in H; [|simpl; lia]. exact H.
+    + apply IHP; [simpl; lia|]. exact H.
   - rewrite IHP1, IHP2 by lia. tauto.
   - rewrite IHP1, IHP2 by lia. tauto.
   - rewrite IHP1, IHP2 by lia. tauto.

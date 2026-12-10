@@ -54,7 +54,9 @@ Inductive evid : Type :=
 | EOrI : evid -> bool -> evid                                    (* or_intro(e, side) *)
 | EOrE : prop -> evid -> evid -> evid -> evid                    (* or_elim(P, e, e1, e2) *)
 | EFalseE : evid -> evid                                         (* false_elim(e) *)
-| EInd : ty -> evid -> evid -> evid.                             (* unsigned_induction(T, e1, e2) *)
+| EInd : ty -> evid -> evid -> evid                              (* unsigned_induction(T, e1, e2) *)
+| EExI : ty -> term -> prop -> evid -> evid                      (* exists_intro(T, t, P, e) *)
+| EExE : prop -> evid -> evid -> evid.                           (* exists_elim(Exists(T, P), e1, e2) *)
 
 Section EvidInd.
   Variable Q : evid -> Prop.
@@ -73,6 +75,8 @@ Section EvidInd.
   Hypothesis HOrE : forall R e e1 e2, Q e -> Q e1 -> Q e2 -> Q (EOrE R e e1 e2).
   Hypothesis HFalseE : forall e, Q e -> Q (EFalseE e).
   Hypothesis HInd : forall T e1 e2, Q e1 -> Q e2 -> Q (EInd T e1 e2).
+  Hypothesis HExI : forall T t B e, Q e -> Q (EExI T t B e).
+  Hypothesis HExE : forall R e1 e2, Q e1 -> Q e2 -> Q (EExE R e1 e2).
 
   Fixpoint evid_ind' (e : evid) : Q e :=
     match e with
@@ -97,6 +101,8 @@ Section EvidInd.
     | EOrE P e e1 e2 => HOrE P e e1 e2 (evid_ind' e) (evid_ind' e1) (evid_ind' e2)
     | EFalseE e => HFalseE e (evid_ind' e)
     | EInd T e1 e2 => HInd T e1 e2 (evid_ind' e1) (evid_ind' e2)
+    | EExI T t B e => HExI T t B e (evid_ind' e)
+    | EExE R e1 e2 => HExE R e1 e2 (evid_ind' e1) (evid_ind' e2)
     end.
 End EvidInd.
 
@@ -164,6 +170,15 @@ Fixpoint chk (G : list ty) (H : list (prop * nat)) (P : prop) (e : evid) {struct
       | _ => false
       end
   | EFalseE e1 => chk G H PFalse e1
+  | EExI T t B e1 =>
+      valid sig G (PEx T B) && prop_eqb (PEx T B) P &&
+      teq (type_of sig G t) T && chk G H (pinst t 0 B) e1
+  | EExE R e1 e2 =>
+      valid sig G R &&
+      match R with
+      | PEx T B => chk G H R e1 && chk G H (PAll T (PImp B (pshift 1 0 P))) e2
+      | _ => false
+      end
   | EEqE T a b C e1 e2 =>
       valid sig G (PEq T a b) && chk G H (PEq T a b) e1 &&
       valid sig (T :: G) C && chk G H (pinst b 0 C) e2 &&
@@ -325,13 +340,13 @@ Theorem chk_sound : forall e G H P,
 Proof.
   induction e using evid_ind'; intros G Hs P E Hv rho Henv Hh; simpl in E.
   - (* refl *)
-    destruct P as [T a b| | | | |]; try discriminate.
+    destruct P as [T a b| | | | | |]; try discriminate.
     apply term_eqb_eq in E. simpl in Hv |- *. apply andb_true_iff in Hv as [Ta Tb].
     apply teq_true in Ta. apply teq_true in Tb.
     rewrite <- (nf_sound G rho a T Henv Ta), <- (nf_sound G rho b T Henv Tb), E.
     reflexivity.
   - (* forall_intro *)
-    destruct P as [| T' Q| | | |]; try discriminate.
+    destruct P as [| T' Q| | | | |]; try discriminate.
     apply andb_true_iff in E as [ET E]. apply ty_eqb_eq in ET. subst.
     simpl in Hv |- *. apply andb_true_iff in Hv as [_ Hv].
     intros v Hdv. eapply IHe; eauto.
@@ -339,7 +354,7 @@ Proof.
     + apply hyps_ok_binder. exact Hh.
   - (* forall_elim *)
     apply andb_true_iff in E as [VQ E].
-    destruct R as [| T B| | | |]; try discriminate.
+    destruct R as [| T B| | | | |]; try discriminate.
     repeat rewrite andb_true_iff in E. destruct E as [[E1 Et] EP].
     apply prop_eqb_eq in EP. subst P.
     apply teq_true in Et.
@@ -352,14 +367,14 @@ Proof.
     apply nth_error_In in N. specialize (Hh _ N) as [Hn HA]. simpl in Hn, HA.
     apply holds_pshift0. exact HA.
   - (* implies_intro *)
-    destruct P as [| |A' B| | |]; try discriminate.
+    destruct P as [| | |A' B| | |]; try discriminate.
     apply andb_true_iff in E as [EA E]. simpl in Hv |- *.
     apply andb_true_iff in Hv as [VA VB]. intros HA.
     eapply IHe; eauto. constructor; [|exact Hh]. simpl. split; [lia|].
     rewrite Nat.sub_diag. exact HA.
   - (* implies_elim *)
     apply andb_true_iff in E as [VQ E].
-    destruct R as [| |A B| | |]; try discriminate.
+    destruct R as [| | |A B| | |]; try discriminate.
     repeat rewrite andb_true_iff in E. destruct E as [[E1 E2] EP].
     apply prop_eqb_eq in EP. subst P.
     pose proof (IHe1 G Hs (PImp A B) E1 VQ rho Henv Hh) as HAB. simpl in HAB.
@@ -409,22 +424,22 @@ Proof.
       destruct (Efs _ Hin) as [VF CF]. simpl in VF, CF.
       exact (H _ Hin G Hs F' CF VF rho Henv Hh).
   - (* and_intro *)
-    destruct P as [| | |A B| |]; try discriminate.
+    destruct P as [| | | |A B| |]; try discriminate.
     apply andb_true_iff in E as [E1 E2]. simpl in Hv |- *.
     apply andb_true_iff in Hv as [VA VB]. split; eauto.
   - (* and_elim *)
     apply andb_true_iff in E as [VQ E].
-    destruct R as [| | |A B| |]; try discriminate.
+    destruct R as [| | | |A B| |]; try discriminate.
     apply andb_true_iff in E as [E1 EP]. apply prop_eqb_eq in EP. subst P.
     pose proof (IHe G Hs (PAnd A B) E1 VQ rho Henv Hh) as [HA HB].
     destruct b; assumption.
   - (* or_intro *)
-    destruct P as [| | | |A B|]; try discriminate.
+    destruct P as [| | | | |A B|]; try discriminate.
     simpl in Hv |- *. apply andb_true_iff in Hv as [VA VB].
     destruct b; [right|left]; eauto.
   - (* or_elim *)
     apply andb_true_iff in E as [VQ E].
-    destruct R as [| | | |A B|]; try discriminate.
+    destruct R as [| | | | |A B|]; try discriminate.
     repeat rewrite andb_true_iff in E. destruct E as [[E0 E1] E2].
     pose proof (IHe1 G Hs (POr A B) E0 VQ rho Henv Hh) as HAB. simpl in HAB.
     simpl in VQ. apply andb_true_iff in VQ as [VA VB].
@@ -436,7 +451,7 @@ Proof.
   - (* false_elim *)
     exfalso. exact (IHe G Hs PFalse E eq_refl rho Henv Hh).
   - (* unsigned_induction *)
-    destruct P as [| T' Q| | | |]; try discriminate.
+    destruct P as [| T' Q| | | | |]; try discriminate.
     apply andb_true_iff in E as [ET E]. apply ty_eqb_eq in ET. subst T.
     destruct T' as [w [|]| |]; try discriminate.
     apply andb_true_iff in E as [E1 E2].
@@ -499,6 +514,31 @@ Proof.
     apply (holds_pshift Abs I Q 1 1) in HS; [|simpl; lia].
     simpl in HS. rewrite wrap_small in HS; [exact HS|exact Hw|].
     unfold in_range, min_int; cbv beta iota; lia.
+  - (* exists_intro *)
+    change ((valid sig G (PEx T B) && prop_eqb (PEx T B) P && teq (type_of sig G t) T &&
+             chk G Hs (pinst t 0 B) e) = true) in E.
+    apply andb_true_iff in E as [E E1]. apply andb_true_iff in E as [E Et].
+    apply andb_true_iff in E as [VE EP].
+    apply prop_eqb_eq in EP. subst P.
+    apply teq_true in Et.
+    simpl in VE. apply andb_true_iff in VE as [_ VB].
+    assert (Vi : valid sig G (pinst t 0 B) = true) by (eapply valid_pinst0; eauto).
+    pose proof (IHe G Hs _ E1 Vi rho Henv Hh) as Hi.
+    apply holds_pinst0 in Hi.
+    simpl. exists (eval Abs I rho t). split; [eapply type_sound'; eauto|exact Hi].
+  - (* exists_elim *)
+    apply andb_true_iff in E as [VR E].
+    destruct R as [| | T B| | | |]; try discriminate.
+    cbv iota in E. apply andb_true_iff in E as [E1 E2].
+    pose proof (IHe1 G Hs (PEx T B) E1 VR rho Henv Hh) as HE. simpl in HE.
+    destruct HE as [v [Hdv HB]].
+    simpl in VR. apply andb_true_iff in VR as [OT VB].
+    assert (VP : valid sig G (PAll T (PImp B (pshift 1 0 P))) = true).
+    { simpl. rewrite OT, VB. simpl.
+      pose proof (valid_pshift sig P [] [T] G) as Hsh. simpl in Hsh. rewrite Hsh. exact Hv. }
+    pose proof (IHe2 G Hs _ E2 VP rho Henv Hh) as Hall. simpl in Hall.
+    specialize (Hall v Hdv HB).
+    apply holds_pshift0 in Hall. exact Hall.
 Qed.
 
 Theorem check_sound : forall P e, check P e = true -> holds Abs I [] P.

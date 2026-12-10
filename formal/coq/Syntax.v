@@ -1,4 +1,4 @@
-(* The syntax of the C++L formal core, cppl-core-0.9.0 (docs/KERNEL.md 2, 4, 7, 8).
+(* The syntax of the C++L formal core, cppl-core-0.10.0 (docs/KERNEL.md 2, 4, 7, 8).
 
    Each definition here restates one in kernel/src; the comment on it names
    which. De Bruijn indices are as in the kernel: #0 is the innermost binder.
@@ -11,7 +11,7 @@ Import ListNotations.
 (* The core this model states. tests/architecture/formal_model.sh requires it
    to be kFormalCoreVersion in kernel/include/cppl/kernel/version.hpp, and the
    term, primitive and evidence formers below to be as many as the kernel's. *)
-Definition core_version : string := "cppl-core-0.9.0".
+Definition core_version : string := "cppl-core-0.10.0".
 
 (* ------------------------------------------------------------------------ *)
 (* Types (KERNEL.md 2, kernel/include/cppl/kernel/types.hpp).               *)
@@ -211,6 +211,7 @@ Qed.
 Inductive prop : Type :=
 | PEq : ty -> term -> term -> prop       (* Eq(T, t, u) *)
 | PAll : ty -> prop -> prop              (* Forall(T, P) *)
+| PEx : ty -> prop -> prop               (* Exists(T, P) *)
 | PImp : prop -> prop -> prop            (* P -> Q *)
 | PAnd : prop -> prop -> prop
 | POr : prop -> prop -> prop
@@ -219,7 +220,7 @@ Inductive prop : Type :=
 Fixpoint prop_eqb (a b : prop) : bool :=
   match a, b with
   | PEq T x y, PEq T' x' y' => ty_eqb T T' && term_eqb x x' && term_eqb y y'
-  | PAll T P, PAll T' P' => ty_eqb T T' && prop_eqb P P'
+  | PAll T P, PAll T' P' | PEx T P, PEx T' P' => ty_eqb T T' && prop_eqb P P'
   | PImp P Q, PImp P' Q' | PAnd P Q, PAnd P' Q' | POr P Q, POr P' Q' =>
       prop_eqb P P' && prop_eqb Q Q'
   | PFalse, PFalse => true
@@ -232,6 +233,7 @@ Proof.
     repeat rewrite andb_true_iff in E; try reflexivity.
   - destruct E as [[E1 E2] E3]. apply ty_eqb_eq in E1.
     apply term_eqb_eq in E2. apply term_eqb_eq in E3. subst. reflexivity.
+  - destruct E as [E1 E2]. apply ty_eqb_eq in E1. subst. f_equal. auto.
   - destruct E as [E1 E2]. apply ty_eqb_eq in E1. subst. f_equal. auto.
   - destruct E as [E1 E2]. f_equal; auto.
   - destruct E as [E1 E2]. f_equal; auto.
@@ -272,6 +274,7 @@ Fixpoint pshift (n c : nat) (P : prop) : prop :=
   match P with
   | PEq T x y => PEq T (shift n c x) (shift n c y)
   | PAll T Q => PAll T (pshift n (S c) Q)
+  | PEx T Q => PEx T (pshift n (S c) Q)
   | PImp A B => PImp (pshift n c A) (pshift n c B)
   | PAnd A B => PAnd (pshift n c A) (pshift n c B)
   | POr A B => POr (pshift n c A) (pshift n c B)
@@ -282,6 +285,7 @@ Fixpoint pinst (a : term) (k : nat) (P : prop) : prop :=
   match P with
   | PEq T x y => PEq T (inst a k x) (inst a k y)
   | PAll T Q => PAll T (pinst a (S k) Q)
+  | PEx T Q => PEx T (pinst a (S k) Q)
   | PImp A B => PImp (pinst a k A) (pinst a k B)
   | PAnd A B => PAnd (pinst a k A) (pinst a k B)
   | POr A B => POr (pinst a k A) (pinst a k B)
