@@ -137,7 +137,7 @@ Term combined(BitOperation operation, const kernel::IntType& bits, const Term& l
         return apply(PrimOp::SubWrap, bits, std::move(total), std::move(both));
     }
     return apply(PrimOp::SubWrap, bits, std::move(total),
-                 apply(PrimOp::MulWrap, bits, Term::literal(bits, 2), std::move(both)));
+                 apply(PrimOp::MulWrap, bits, literal(bits, 2), std::move(both)));
 }
 
 kernel::Wide fold(BitOperation operation, kernel::Wide lhs, kernel::Wide rhs) {
