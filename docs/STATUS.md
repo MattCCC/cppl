@@ -3396,16 +3396,17 @@ Interface provenance stays TCB: authentication is not implemented
 `GRAMMAR.md` and `KERNEL.md` each state that they are frozen at it. This file's
 header says the language specification and the proof system are frozen at it.
 The kernel and formal-core versions change only with the calculus
-(`KERNEL.md` 18), so the freeze keeps `cppl-kernel-0.9.0` and
-`cppl-core-0.9.0`. `ci_frozendocuments` (`cmake/ci/CheckFrozenDocuments.cmake`)
+(`KERNEL.md` 18): 1.0.0 froze `cppl-kernel-0.9.0` and `cppl-core-0.9.0`,
+and existential quantification (RFC 0023) moves them to `cppl-kernel-0.10.0`
+and `cppl-core-0.10.0`. `ci_frozendocuments` (`cmake/ci/CheckFrozenDocuments.cmake`)
 fails on any change to a frozen document that does not change its digest
 below, and a change to a digest needs an RFC and a new version.
 
 | Frozen document | SHA-256 of its text, line endings as LF |
 | --- | --- |
-| `docs/SPEC.md` | `371273e8675c011ace4d3572408d3c3136269bf967714026200b637ec25006de` |
+| `docs/SPEC.md` | `e15ebdc5222bf444cbbf15ebff83b16eab6ce64190991226795354d4f89406ad` |
 | `docs/GRAMMAR.md` | `5a461616fae0361d2b53e4bc8c92c3e20bf0c6d8d3177795d445431cc0b25dc5` |
-| `docs/KERNEL.md` | `159d4ba4d73dff8c26db28859ca553d40e7e0bea7047a5d77fde6ac2fa91f09e` |
+| `docs/KERNEL.md` | `03292c7a6ea569173f96f3ab5698e9328b15198e1a0f19d4502639f5a942779b` |
 
 Toward 1.1.0, on `dev`: the frozen documents are amended by the RFCs and
 slices `CHANGELOG.md` lists under "Unreleased: 1.1.0", and the digests above

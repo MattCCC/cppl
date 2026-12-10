@@ -2,7 +2,7 @@
 
 **The core calculus the trusted proof kernel checks, as implemented**
 
-Formal core: `cppl-core-0.9.0` — Kernel: `cppl-kernel-0.9.0`
+Formal core: `cppl-core-0.10.0` — Kernel: `cppl-kernel-0.10.0`
 (`kernel/include/cppl/kernel/version.hpp`)
 
 **Frozen:** C++L 1.0.0. A change to this text needs an RFC and a new version
@@ -11,7 +11,7 @@ change only with the calculus (section 18).
 
 This document states exactly the calculus the kernel in `kernel/` decides: its
 types, terms, propositions and evidence, the typing and well-formedness
-judgments, substitution, normalization, the fifteen rules, the translation of
+judgments, substitution, normalization, the seventeen rules, the translation of
 arithmetic facts into integer constraints, certificate checking, and the limits
 under which all of it fails closed. It then describes how the kernel is tested
 and how the calculus is to be mechanized.
@@ -265,12 +265,14 @@ P, Q ::= Eq(T, t, u)       propositional equality at T
        | P && Q            conjunction
        | P || Q            disjunction
        | False             falsity
+       | Exists(T, P)      existential quantification; P under one more binder
 ```
 
-`Σ; Γ ⊢ P prop` (`validate_proposition`) holds when every `Forall` binder is a
-supported type and, for every `Eq(T, t, u)` in `P`, `Σ; Γ' ⊢ t : T` and
-`Σ; Γ' ⊢ u : T` under the binders `Γ'` enclosing it; it descends at most
-`max_term_depth` levels. `False` states nothing about any term.
+`Σ; Γ ⊢ P prop` (`validate_proposition`) holds when every `Forall` and `Exists`
+binder is a supported type and, for every `Eq(T, t, u)` in `P`, `Σ; Γ' ⊢ t : T`
+and `Σ; Γ' ⊢ u : T` under the binders `Γ'` enclosing it; it descends at most
+`max_term_depth` levels. `False` states nothing about any term. `Exists` binds
+its variable exactly as `Forall` does (RFC 0023).
 
 A Boolean condition `c` (a term of type `u1`) becomes a proposition by
 `pred(c, positive)`, which strips `not` (flipping `positive` each time) and then:
@@ -293,7 +295,8 @@ cannot capture (`TRUST.md` TCB-CORE-005).
 
 `shift(t, n, c)` raises every variable at or above the cutoff `c` by `n`; it is
 the restatement of `t` under `n` more binders inserted at depth `c`. On a
-proposition it passes under a `Forall` with `c + 1`, and leaves `False` alone.
+proposition it passes under a `Forall` or an `Exists` with `c + 1`, and leaves
+`False` alone.
 
 `t[a]_k` (`instantiate(t, a, k)`) replaces the binder `k` levels out with `a`
 and closes the gap it leaves:
@@ -304,7 +307,8 @@ and closes the gap it leaves:
         = #i                if i < k
 ```
 
-and structurally elsewhere, passing under a `Forall` with `k + 1`. The argument
+and structurally elsewhere, passing under a `Forall` or an `Exists` with
+`k + 1`. The argument
 is stated outside the binder it replaces, so it is shifted by the binders it
 descends through: a variable it mentions keeps denoting what it denoted. `P[a]`
 abbreviates `P[a]_0`.
@@ -315,7 +319,8 @@ is needed, and a variable that is not a parameter is rejected.
 
 Every rule that closes a goal rests on these operations: reflexivity on
 normalization, universal elimination, equality elimination, conditional
-elimination and induction on substitution, hypothesis use on shifting.
+elimination, induction and existential introduction on substitution, hypothesis
+use and existential elimination on shifting.
 
 ---
 
@@ -400,10 +405,12 @@ e ::= refl
     | or_intro(e, side)                      | or_elim(P, e, e1, e2)
     | false_elim(e)
     | unsigned_induction(T, e1, e2)
+    | exists_intro(T, t, P, e)               | exists_elim(P, e1, e2)
 ```
 
 An elimination restates the proposition it eliminates from (`P` in
-`forall_elim`, `implies_elim`, `and_elim` and `or_elim`), because nothing else in
+`forall_elim`, `implies_elim`, `and_elim`, `or_elim` and `exists_elim`), because
+nothing else in
 the evidence records it. A restatement is checked, never believed: it must be
 well formed, the evidence must establish it, and what the rule derives from it
 must be the goal.
@@ -499,13 +506,23 @@ other combination is rejected.
                                          -> Q -> shift(Q, 1, 1)[add_wrap(T, #0, lit(T, 1))])
 (15) unsigned_induction ---------------------------------------------------------
                  Γ; H ⊢ unsigned_induction(T, e1, e2) : Forall(T', Q)
+
+                 Γ ⊢ Exists(T, Q) prop    Exists(T, Q) = P
+                 Γ ⊢ t : T                Γ; H ⊢ e : Q[t]
+(16) exists_intro --------------------------------------
+                 Γ; H ⊢ exists_intro(T, t, Q, e) : P
+
+                 Γ ⊢ Exists(T, Q) prop    Γ; H ⊢ e1 : Exists(T, Q)
+                 Γ; H ⊢ e2 : Forall(T, Q -> shift(P, 1, 0))
+(17) exists_elim -----------------------------------------------
+                 Γ; H ⊢ exists_elim(Exists(T, Q), e1, e2) : P
 ```
 
 Notes on the rules:
 
 - **`=` between propositions is structural equality.** In rules 2, 4, 6, 7, 8,
-  11 the conclusion is derived by the kernel and then compared with the goal; a
-  producer that restates the wrong thing can only fail.
+  11 and 16 the conclusion is derived by the kernel and then compared with the
+  goal; a producer that restates the wrong thing can only fail.
 - **Hypotheses (7).** A hypothesis exists only because an enclosing
   `implies_intro` put it there, and it is restated for the binders introduced
   since. No rule admits a premise on its own.
@@ -528,10 +545,25 @@ Notes on the rules:
   finitely many successor steps below the maximum (`FOUNDATIONS.md` 74). A
   signed type, an abstract value and an indexed domain have no principle and
   are refused (`SPEC.md` INDUCT-004).
-- **Dispatch order.** Rules 2, 4, 6, 7, 8, 9, 11, 13, 14 and 15 are tried by the
-  form of the evidence; rules 3, 5, 10, 12 and 1 by the form of the goal
-  (`Forall`, `->`, `&&`, `||`, `Eq`). A goal of `False` reached with any other
-  evidence is rejected.
+- **Existential introduction (16).** The evidence names a concrete witness `t`;
+  there is no other way to establish `Exists(T, Q)` (`SPEC.md` EXISTS-003,
+  EXISTS-004). The
+  existential is rebuilt from the restated binder and body, checked well formed
+  and compared with the goal; the witness must have the binder's type; and `e`
+  must establish the body with the witness in place of its variable. A false
+  witness leaves `e` to establish a false instance, which it cannot.
+- **Existential elimination (17).** The premise the consequence `e2` owes is
+  stated by the kernel (`existential_premise` in `kernel/src/proof.cpp`) from
+  the restated existential and the goal, never taken from the evidence. The goal
+  is lifted past the new binder (`shift(P, 1, 0)`), so it cannot name the
+  witness: `e2` must establish `P` for every value of `T` satisfying `Q`, and
+  nothing that follows depends on which witness `e1` was built with. The rule
+  is sound because `e1` supplies some value satisfying `Q` and `e2` applies to
+  every such value (`FOUNDATIONS.md` 25, `SPEC.md` EXISTS-005).
+- **Dispatch order.** Rules 2, 4, 6, 7, 8, 9, 11, 13, 14, 15, 16 and 17 are tried
+  by the form of the evidence; rules 3, 5, 10, 12 and 1 by the form of the goal
+  (`Forall`, `->`, `&&`, `||`, `Eq`). A goal of `False` or `Exists` reached with
+  any other evidence is rejected.
 
 ---
 
@@ -666,9 +698,10 @@ and never an assumption. The compiler checks every obligation with the defaults.
 - **No solver and no search.** The kernel checks evidence; it never looks for
   it. The only procedures it runs are normalization, the arithmetic translation
   and certificate checking, each fully stated above.
-- **No existential quantifier, no induction over signed integers, structures or
-  the `@` domains, and no mathematical integers.** These are `SPECIFIED` or not
-  started (`STATUS.md`, Proof system status).
+- **No witness search, no induction over signed integers, structures or the
+  `@` domains, and no mathematical integers.** An existential is established
+  only from a witness the evidence names (rule 16); the others are `SPECIFIED`
+  or not started (`STATUS.md`, Proof system status).
 - **No classical principle.** Nothing grants `P || not P`.
 
 ---
@@ -680,13 +713,15 @@ proves nothing about soundness (`TRUST.md` TCB-TEST-001).
 
 - **Rejection tests.** `tests/kernel/check_test.cpp`,
   `adversarial_kernel_test.cpp`, `malformed_test.cpp`, `induction_test.cpp`,
-  `arithmetic_test.cpp`, `definedness_test.cpp`, `paths_test.cpp`,
+  `existential_test.cpp`, `arithmetic_test.cpp`, `definedness_test.cpp`,
+  `paths_test.cpp`,
   `value_model_test.cpp` and `evidence_regression_test.cpp` state, rule by rule,
   valid evidence that must be accepted and the nearest invalid evidence that
   must be rejected: wrong binders, wrong sides, forged hypotheses, capture,
   restatements that differ, malformed terms, overflowing certificates, a signed
   induction binder, and induction's premises pinned to exactly the ones the
-  kernel must state, range premise included.
+  kernel must state, range premise included, a false witness and a witness
+  escaping the scope that opens it.
 - **An independent model.** `tests/support/kernel/kernel_model` gives every
   well-formed term a value and every proposition a truth value by evaluation,
   never by the kernel's own normalization, substitution or arithmetic. Machine
@@ -732,7 +767,7 @@ generated derivations cover what the generator can build.
 
 The core is mechanized in part, in Coq 8.18.0, in `formal/coq`
 (`tools/formal/check.sh`, CTest `formal_kernel_model`, CI job *Formal model*).
-The model states `cppl-core-0.9.0` (`core_version` in `Syntax.v`), and
+The model states `cppl-core-0.10.0` (`core_version` in `Syntax.v`), and
 `tests/architecture/formal_model.sh` fails if the kernel's core version or its
 number of term formers, primitives or evidence formers differs from the model's,
 so a core change cannot leave the model describing another core
@@ -764,7 +799,7 @@ has no arithmetic step, which is rules 2 to 8 and 10 to 15 exactly: no
 evidence, well formed or not, establishes `False` in it, unconditionally.
 `Normalize.v` discharges the M2 premise for the kernel's normalization and
 `Linear.v` the M3 premise for its arithmetic, both below: `check_sound_closed`
-is `check_sound` for the checker of all fifteen rules, with no premise about
+is `check_sound` for the checker of all seventeen rules, with no premise about
 either procedure left.
 
 `Normalize.v` models the normalization of section 9 (`normalize_impl` in
@@ -852,7 +887,7 @@ coefficients; either side disagreeing with a row fails.
 
 A third, `tests/kernel/check_edges.tsv`, ties the model's checker to the
 kernel's: 85 propositions, each with evidence and whether the checker accepts
-it. Every one of the fifteen rules has an acceptance and its near misses: a
+it. Every one of the seventeen rules has an acceptance and its near misses: a
 binder, hypothesis, side, restatement, motive, premise or certificate that is
 wrong in exactly one place, a hypothesis out of scope or shifted wrongly under
 a binder, reflexivity across a fold and against one, induction over a signed
@@ -904,9 +939,9 @@ accepted certificate leaves no integer solution). Exit: rule 9 proven sound.
 
 **M4 — The rules.** The soundness theorem for the whole judgment: if
 `check(Σ, P, e)` accepts, then `⟦P⟧ρ` holds in every interpretation and every
-environment. Rule 15 needs finiteness of the unsigned type; rules 2, 4, 7, 8 need
-M2; rule 9 needs M3. Exit: consistency relative to the calculus — `False` has no
-closed evidence.
+environment. Rule 15 needs finiteness of the unsigned type; rules 2, 4, 7, 8,
+16 and 17 need M2; rule 9 needs M3. Exit: consistency relative to the calculus —
+`False` has no closed evidence.
 
 **M5 — An executable reference checker.** A checker extracted from M4 run
 beside the C++ kernel on the same inputs: the in-suite generator, every fuzz

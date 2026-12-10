@@ -853,6 +853,10 @@ Existential elimination may use a checked existential only by introducing a fres
 witness and its property locally; neither may escape a scope in a way that would
 make the result depend on the hidden witness.
 
+Multiple binders are permitted and nest from outermost to innermost, as in §8. A
+binder whose type is a refinement ranges over the values satisfying it, so a
+witness owes the refinement together with the body.
+
 [EXISTS-002] The witness is proof-domain evidence and has no runtime identity merely because it
 witnesses an existential proposition.
 
@@ -861,7 +865,24 @@ goal is closed either by `exact` evidence already establishing the existential o
 by proof automation that constructs a concrete witness together with
 valid existential-introduction evidence. Automation MUST expose enough
 proof evidence for independent checking; failure to find a witness proves
-nothing.
+nothing. Which witnesses automation tries is not part of the language: an
+existential no witness it constructs establishes stays `UNRESOLVED`, neither
+proven nor refuted.
+
+[EXISTS-004] Existential introduction (`KERNEL.md` rule 16) is decided on the
+evidence. The evidence names its witness `w` and restates the existential; the
+restatement is compared structurally with the goal, `w` must have exactly the
+binder's type, and the evidence for `P(w)` is checked against the checker's own
+substitution of `w` for the bound variable. A false witness leaves that evidence
+to establish a false instance, which it cannot.
+
+[EXISTS-005] Existential elimination (`KERNEL.md` rule 17) concludes a goal `Q`
+from checked evidence for `exists (T x) { P(x) }` and evidence for
+`forall (T x) { P(x) -> Q }`. The checker states that premise itself, with `Q`
+lifted past the binder so that `Q` cannot name the witness; evidence never
+states it. A premise holding an existential (an `expects` clause, a law premise
+or an assumed proof premise) is used only through this rule or, unopened, as
+evidence for itself.
 
 `exists` produces no runtime search or allocation and erases completely.
 

@@ -474,27 +474,27 @@ struct Assumption {
     // (existential_premise): the goal is lifted past the new binder, so it
     // cannot name the witness, and the consequence must hold for every
     // inhabitant of the binder that satisfies the body.
-    if (const auto* elimination = std::get_if<ExistentialElimination>(&proof.node)) {
-        if (auto well_formed = validate_proposition(context, locals, *elimination->existential, limits, depth + 1);
+    if (const auto* opening = std::get_if<ExistentialElimination>(&proof.node)) {
+        if (auto well_formed = validate_proposition(context, locals, *opening->existential, limits, depth + 1);
             !well_formed) {
             return well_formed;
         }
 
-        const auto* existential = std::get_if<Exists>(&elimination->existential->node);
+        const auto* existential = std::get_if<Exists>(&opening->existential->node);
         if (existential == nullptr) {
             return reject(RejectionKind::ProofShapeMismatch, "a witness was taken from evidence for " +
-                                                                 describe(*elimination->existential) +
+                                                                 describe(*opening->existential) +
                                                                  ", which is not an existential");
         }
 
-        if (auto evidence = check_under(context, locals, assumptions, *elimination->existential, *elimination->evidence,
-                                        limits, depth + 1);
+        if (auto evidence =
+                check_under(context, locals, assumptions, *opening->existential, *opening->evidence, limits, depth + 1);
             !evidence) {
             return evidence;
         }
 
         return check_under(context, locals, assumptions, existential_premise(*existential, proposition),
-                           *elimination->consequence, limits, depth + 1);
+                           *opening->consequence, limits, depth + 1);
     }
 
     if (const auto* quantified = std::get_if<Forall>(&proposition.node)) {

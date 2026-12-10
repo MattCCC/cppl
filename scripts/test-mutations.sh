@@ -47,6 +47,14 @@ verdict-goal-identity	compiler/obligations/src/status.cpp	!(acceptance.propositi
 conjunction-side-identity	kernel/src/check.cpp	!(side == proposition)	false && (!(side == proposition))	^kernel_
 conjunction-shape	kernel/src/check.cpp	const auto* conjunction = std::get_if<And>(&taken->conjunction->node);	const auto* conjunction = std::get_if<And>(&taken->conjunction->node); if (conjunction == nullptr) { return {}; }	^kernel_
 disjunction-shape	kernel/src/check.cpp	const auto* disjunction = std::get_if<Or>(&cases->disjunction->node);	const auto* disjunction = std::get_if<Or>(&cases->disjunction->node); if (disjunction == nullptr) { return {}; }	^kernel_
+existential-introduction-goal	kernel/src/check.cpp	!(existential == proposition)	false && (!(existential == proposition))	^kernel_
+existential-witness-type	kernel/src/check.cpp	!(*witness == introduction->binder)	false && (!(*witness == introduction->binder))	^kernel_
+existential-witness-instance	kernel/src/check.cpp	instantiate(*introduction->body, introduction->witness)	*introduction->body	^kernel_
+existential-elimination-shape	kernel/src/check.cpp	const auto* existential = std::get_if<Exists>(&opening->existential->node);	const auto* existential = std::get_if<Exists>(&opening->existential->node); if (existential == nullptr) { return {}; }	^kernel_
+existential-elimination-evidence	kernel/src/check.cpp	*opening->existential, *opening->evidence, limits, depth + 1);	*opening->existential, *opening->evidence, limits, depth + 1); false &&	^kernel_
+existential-premise-lift	kernel/src/proof.cpp	shift(goal, 1, 0)	goal	^kernel_
+existential-goal-refused	kernel/src/check.cpp	if (std::holds_alternative<Exists>(proposition.node)) {	if (std::holds_alternative<Exists>(proposition.node)) { return {};	^kernel_
+existential-binder-supported	kernel/src/check.cpp	if (!is_supported(existential->binder)) {	if (false && !is_supported(existential->binder)) {	^kernel_
 spend-dependency-proven	compiler/automation/src/composition.cpp	dependency.has_value() && !proven_.contains(*dependency)	false && (dependency.has_value() && !proven_.contains(*dependency))	^unit_contracts_test$
 erasure-span-blank	compiler/erasure/src/erase.cpp	spans_erased = false; // proof-only text left in the program	(void)spans_erased;	^unit_projection_test$
 erasure-lowering-canonical	compiler/erasure/src/erase.cpp	runtime.substr(runtime_offset, lowering.expected.size()) != lowering.expected	false && (runtime.substr(runtime_offset, lowering.expected.size()) != lowering.expected)	^unit_projection_test$
