@@ -7,6 +7,7 @@
 #include "sequences.hpp"
 #include "signature.hpp"
 #include "statements.hpp"
+#include "sum_types.hpp"
 #include "types.hpp"
 #include "unsafe.hpp"
 
@@ -184,6 +185,13 @@ std::optional<Expr> BodyLowering::lower_statement_form(CXCursor statement, const
     if (kind == CXCursor_UnexposedExpr) {
         const CXCursor inner = strip_parens(statement);
         if (clang_getCursorKind(inner) == CXCursor_CallExpr && sequence_call(inner).has_value()) {
+            return lower_call(inner, next, locals, depth);
+        }
+        // So does a write of a std::optional, std::variant or std::expected
+        // from a temporary such as a `std::unexpected`: each operand it
+        // models is a scalar or a value of its own type with scalar payloads,
+        // whose destruction runs no code of the program's.
+        if (const std::optional<SumCall> call = sum_call(inner); call && is_sum_write(*call)) {
             return lower_call(inner, next, locals, depth);
         }
         // A call whose temporaries are destroyed without running any code

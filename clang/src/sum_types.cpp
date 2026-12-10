@@ -158,6 +158,18 @@ bool scalar(const Type& type) {
     return type.kind == TypeKind::Int || type.kind == TypeKind::Bool;
 }
 
+// Whether every payload of a case-analysis type is a scalar, or the empty
+// value of `std::expected<void, E>`: a copy of such a value is that value.
+bool scalar_payloads(const Type& type) {
+    for (std::size_t position = 1; position < type.projections.size(); ++position) {
+        const Type& payload = type.projections[position];
+        if (!scalar(payload) && payload.representation.identity != "unit") {
+            return false;
+        }
+    }
+    return true;
+}
+
 } // namespace
 
 std::optional<SumCall> sum_call(CXCursor cursor) {
@@ -187,8 +199,10 @@ std::optional<SumCall> sum_call(CXCursor cursor) {
         }
         if (clang_getCursorKind(children.front()) == CXCursor_MemberRefExpr &&
             clang_equalCursors(clang_getCursorReferenced(children.front()), callee) != 0) {
+            // The object is the member reference's first child; an explicit
+            // template argument list, as in `emplace<0>`, follows it.
             const std::vector<CXCursor> member = children_of(children.front());
-            if (member.size() != 1) {
+            if (member.empty() || clang_isExpression(clang_getCursorKind(member.front())) == 0) {
                 return std::nullopt;
             }
             call.object = member.front();
@@ -399,6 +413,11 @@ Expr sum_value(const SumCall& call, CXCursor cursor, const Signature& signature,
         // its value (TRUST.md TCB-LIB-014). A move is not modeled, since
         // what it leaves in its source is the library's to say.
         if (clang_equalTypes(given, call.written) != 0) {
+            if (!scalar_payloads(call.type)) {
+                return unsupported_expression(cursor, "copying '" + call.type.spelling +
+                                                          "' is modeled only with scalar payloads (TRUST.md "
+                                                          "TCB-LIB-014)");
+            }
             if (moved_operand_of(argument).has_value()) {
                 return unsupported_expression(cursor, "moving from a value of '" + call.type.spelling +
                                                           "' is not modeled; copy it instead");
