@@ -68,8 +68,10 @@ enum class Rule : std::uint8_t {
     ConditionalElimination,
     LinearArithmetic,
     UnsignedInduction,
+    ExistentialIntroduction,
+    ExistentialElimination,
 };
-inline constexpr std::uint32_t kRuleCount = 17;
+inline constexpr std::uint32_t kRuleCount = 19;
 
 class Generator {
   public:
@@ -263,6 +265,11 @@ class Generator {
     static k::ProofTerm restate(const Scope& /*scope*/, const k::Proposition& premise, const k::Proposition& goal);
 
     Derivation linear_arithmetic(Scope& scope);
+
+    // Defined in kernel_generator_existentials.cpp.
+    Derivation existential_introduction(Scope& scope, unsigned depth);
+
+    Derivation existential_elimination(Scope& scope, unsigned depth);
 
     // ---- the arithmetic mode ------------------------------------------------
 

@@ -44,7 +44,7 @@ static_assert(std::variant_size_v<decltype(kernel::Type::node)> == 3,
               "a kernel type former was added or removed: encode it in CanonicalEncoder::type");
 static_assert(std::variant_size_v<decltype(kernel::Term::node)> == 6,
               "a kernel term former was added or removed: encode it in CanonicalEncoder::term");
-static_assert(std::variant_size_v<decltype(kernel::Proposition::node)> == 6,
+static_assert(std::variant_size_v<decltype(kernel::Proposition::node)> == 7,
               "a kernel proposition former was added or removed: encode it in CanonicalEncoder::proposition");
 
 // Encodes formal content so that its identity does not depend on the unit that
@@ -143,6 +143,10 @@ class CanonicalEncoder {
                     hasher_.update_u8(24);
                     this->proposition(*node.left);
                     this->proposition(*node.right);
+                } else if constexpr (std::is_same_v<Node, kernel::Exists>) {
+                    hasher_.update_u8(26);
+                    this->type(node.binder);
+                    this->proposition(*node.body);
                 } else {
                     static_assert(std::is_same_v<Node, kernel::Falsity>);
                     hasher_.update_u8(25);

@@ -93,6 +93,10 @@ Derivation Generator::derive(Scope& scope, unsigned depth) {
             return linear_arithmetic(scope);
         case Rule::UnsignedInduction:
             return unsigned_induction(scope);
+        case Rule::ExistentialIntroduction:
+            return existential_introduction(scope, depth);
+        case Rule::ExistentialElimination:
+            return existential_elimination(scope, depth);
     }
     return reflexivity(scope, 0);
 }

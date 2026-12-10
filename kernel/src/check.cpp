@@ -87,6 +87,17 @@ struct Assumption {
         return {};
     }
 
+    // An existential binds its variable exactly as a universal quantifier does.
+    if (const auto* existential = std::get_if<Exists>(&proposition.node)) {
+        if (!is_supported(existential->binder)) {
+            return reject(RejectionKind::MalformedProposition, "quantifier has an unsupported binder type");
+        }
+        locals.push_back(existential->binder);
+        auto body = validate_proposition(context, locals, *existential->body, limits, depth + 1);
+        locals.pop_back();
+        return body;
+    }
+
     const auto& equality = std::get<Eq>(proposition.node);
     for (const Term* side : {&equality.lhs, &equality.rhs}) {
         auto type = type_of(context, locals, *side, limits);
@@ -426,6 +437,66 @@ struct Assumption {
                            limits, depth + 1);
     }
 
+    // Existential introduction (SPEC.md 9, EXISTS-001, EXISTS-003) is decided on
+    // the evidence, which restates the existential and names its witness. The
+    // existential is rebuilt from that restatement, checked well formed and
+    // compared with the goal; the witness must inhabit the binder; and the
+    // evidence must establish the body with the witness in place of its bound
+    // variable. No witness is ever searched for or believed here.
+    if (const auto* introduction = std::get_if<ExistentialIntroduction>(&proof.node)) {
+        const Proposition existential = Proposition::exists(introduction->binder, *introduction->body);
+        if (auto well_formed = validate_proposition(context, locals, existential, limits, depth + 1); !well_formed) {
+            return well_formed;
+        }
+        if (!(existential == proposition)) {
+            return reject(RejectionKind::ProofShapeMismatch, "that witness establishes " + describe(existential) +
+                                                                 ", which is not the goal " + describe(proposition));
+        }
+
+        auto witness = type_of(context, locals, introduction->witness, limits);
+        if (!witness) {
+            return reject(RejectionKind::MalformedProofTerm,
+                          describe(witness.error().kind) + ": " + witness.error().detail);
+        }
+        if (!(*witness == introduction->binder)) {
+            return reject(RejectionKind::ProofShapeMismatch,
+                          "an existential over " + describe(introduction->binder) + " is witnessed by " +
+                              describe(context, introduction->witness) + ", which has type " + describe(*witness));
+        }
+
+        const Proposition instance = instantiate(*introduction->body, introduction->witness);
+        return check_under(context, locals, assumptions, instance, *introduction->evidence, limits, depth + 1);
+    }
+
+    // Existential elimination closes a goal of any shape. The existential is
+    // restated and its evidence checked against it, and the premise the
+    // consequence owes is derived here from that restatement and the goal
+    // (existential_premise): the goal is lifted past the new binder, so it
+    // cannot name the witness, and the consequence must hold for every
+    // inhabitant of the binder that satisfies the body.
+    if (const auto* elimination = std::get_if<ExistentialElimination>(&proof.node)) {
+        if (auto well_formed = validate_proposition(context, locals, *elimination->existential, limits, depth + 1);
+            !well_formed) {
+            return well_formed;
+        }
+
+        const auto* existential = std::get_if<Exists>(&elimination->existential->node);
+        if (existential == nullptr) {
+            return reject(RejectionKind::ProofShapeMismatch, "a witness was taken from evidence for " +
+                                                                 describe(*elimination->existential) +
+                                                                 ", which is not an existential");
+        }
+
+        if (auto evidence = check_under(context, locals, assumptions, *elimination->existential, *elimination->evidence,
+                                        limits, depth + 1);
+            !evidence) {
+            return evidence;
+        }
+
+        return check_under(context, locals, assumptions, existential_premise(*existential, proposition),
+                           *elimination->consequence, limits, depth + 1);
+    }
+
     if (const auto* quantified = std::get_if<Forall>(&proposition.node)) {
         const auto* introduction = std::get_if<ForallIntroduction>(&proof.node);
         if (introduction == nullptr) {
@@ -502,6 +573,14 @@ struct Assumption {
         return reject(RejectionKind::ProofShapeMismatch,
                       "False has no introduction; it is established only by a hypothesis, by eliminating evidence "
                       "for it, or by linear arithmetic refuting the facts alone");
+    }
+
+    // An existential is introduced only with a witness, which was tried above
+    // together with a hypothesis and every elimination.
+    if (std::holds_alternative<Exists>(proposition.node)) {
+        return reject(RejectionKind::ProofShapeMismatch,
+                      "an existential goal is established only by a witness, by a hypothesis, or by eliminating "
+                      "evidence for it");
     }
 
     const auto& equality = std::get<Eq>(proposition.node);

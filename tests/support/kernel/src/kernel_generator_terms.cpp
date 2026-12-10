@@ -470,6 +470,10 @@ k::Proposition Generator::abstract(const k::Proposition& proposition, const k::T
         return k::Proposition::equality(equality->type, abstract(equality->lhs, target, depth),
                                         abstract(equality->rhs, target, depth));
     }
+    if (const auto* existential = std::get_if<k::Exists>(&proposition.node)) {
+        return k::Proposition::exists(existential->binder,
+                                      abstract(*existential->body, k::shift(target, 1), depth + 1));
+    }
     return proposition;
 }
 

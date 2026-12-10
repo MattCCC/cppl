@@ -56,10 +56,12 @@ k::Proposition claim(Random& random) {
         goal = k::Proposition::conjunction(eq(random.below(4), random.below(4)), std::move(goal));
     if (random.below(3) == 0)
         goal = k::Proposition::disjunction(eq(random.below(4), random.below(4)), std::move(goal));
+    if (random.below(4) == 0)
+        goal = k::Proposition::exists(type, std::move(goal));
     return goal;
 }
 k::ProofTerm proof(Random& random, unsigned depth) {
-    const auto choice = random.below(depth == 0 ? 2 : 14);
+    const auto choice = random.below(depth == 0 ? 2 : 16);
     if (choice == 0)
         return k::ProofTerm::reflexivity();
     if (choice == 1)
@@ -89,6 +91,11 @@ k::ProofTerm proof(Random& random, unsigned depth) {
     if (choice == 11)
         return k::ProofTerm::disjunction_elimination(claim(random), proof(random, depth - 1), proof(random, depth - 1),
                                                      proof(random, depth - 1));
+    if (choice == 13)
+        return k::ProofTerm::existential_introduction(random.below(2) != 0 ? type : boolean, term(random),
+                                                      claim(random), proof(random, depth - 1));
+    if (choice == 14)
+        return k::ProofTerm::existential_elimination(claim(random), proof(random, depth - 1), proof(random, depth - 1));
     if (choice == 12)
         return k::ProofTerm::unsigned_induction(random.below(2) != 0 ? type : boolean, proof(random, depth - 1),
                                                 proof(random, depth - 1));

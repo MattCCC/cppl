@@ -26,6 +26,7 @@ add_library(cppl_kernel_testing STATIC
     support/kernel/src/kernel_generator.cpp
     support/kernel/src/kernel_generator_arithmetic.cpp
     support/kernel/src/kernel_generator_eliminations.cpp
+    support/kernel/src/kernel_generator_existentials.cpp
     support/kernel/src/kernel_generator_rules.cpp
     support/kernel/src/kernel_generator_terms.cpp
     support/kernel/src/kernel_model.cpp
@@ -138,6 +139,8 @@ target_link_libraries(kernel_adversarial_test PRIVATE cppl_kernel)
 
 cppl_add_unit_test(kernel_induction_test kernel/induction_test.cpp)
 target_link_libraries(kernel_induction_test PRIVATE cppl_kernel)
+cppl_add_unit_test(kernel_existential_test kernel/existential_test.cpp)
+target_link_libraries(kernel_existential_test PRIVATE cppl_kernel)
 
 # Whatever the kernel accepts is true in an independent finite model.
 cppl_add_unit_test(kernel_model_oracle_test kernel/model_oracle_test.cpp)

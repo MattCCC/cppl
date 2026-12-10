@@ -137,6 +137,12 @@ void encode(source::Hasher& hasher, const kernel::Proposition& proposition) {
         hasher.update_u8(25);
         return;
     }
+    if (const auto* existential = std::get_if<kernel::Exists>(&proposition.node)) {
+        hasher.update_u8(26);
+        encode(hasher, existential->binder);
+        encode(hasher, *existential->body);
+        return;
+    }
     const auto& equality = std::get<kernel::Eq>(proposition.node);
     hasher.update_u8(21);
     encode(hasher, equality.type);
@@ -179,6 +185,10 @@ void collect_dependencies(const kernel::Context& context, const kernel::Proposit
         return;
     }
     if (std::holds_alternative<kernel::Falsity>(proposition.node)) {
+        return;
+    }
+    if (const auto* existential = std::get_if<kernel::Exists>(&proposition.node)) {
+        collect_dependencies(context, *existential->body, reached);
         return;
     }
     const auto& equality = std::get<kernel::Eq>(proposition.node);

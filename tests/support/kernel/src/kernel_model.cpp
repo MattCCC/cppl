@@ -435,7 +435,28 @@ Truth Evaluator::truth(const k::Proposition& proposition, std::span<const Value>
         return left == Truth::False && right == Truth::False ? Truth::False : Truth::Unknown;
     }
 
-    static_assert(std::variant_size_v<decltype(k::Proposition::node)> == 6,
+    // An existential holds when some value of its binder satisfies the body,
+    // and fails only when every value is known to falsify it.
+    if (const auto* existential = std::get_if<k::Exists>(&proposition.node)) {
+        bool exhaustive = false;
+        const std::vector<Value> values = domain(existential->binder, exhaustive);
+        std::vector<Value> extended(environment.begin(), environment.end());
+        extended.push_back(0);
+        bool refuted = exhaustive;
+        for (const Value value : values) {
+            extended.back() = value;
+            const Truth body = truth(*existential->body, extended);
+            if (body == Truth::True) {
+                return Truth::True;
+            }
+            if (body == Truth::Unknown) {
+                refuted = false;
+            }
+        }
+        return refuted ? Truth::False : Truth::Unknown;
+    }
+
+    static_assert(std::variant_size_v<decltype(k::Proposition::node)> == 7,
                   "a proposition former was added: give it a meaning in the kernel model");
     if (std::holds_alternative<k::Falsity>(proposition.node)) {
         return Truth::False;

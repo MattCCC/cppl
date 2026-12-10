@@ -106,6 +106,24 @@ bool conclusion_is_applicable(const kernel::Proposition& available, const kernel
         return false;
     }
 
+    const auto* available_exists = std::get_if<kernel::Exists>(&available.node);
+    const auto* goal_exists = std::get_if<kernel::Exists>(&goal.node);
+
+    if (available_exists != nullptr && goal_exists != nullptr) {
+        if (!(available_exists->binder == goal_exists->binder)) {
+            reason = "it states a witness of '" + kernel::describe(available_exists->binder) +
+                     "' where the goal states one of '" + kernel::describe(goal_exists->binder) + "'";
+            return false;
+        }
+        return conclusion_is_applicable(*available_exists->body, *goal_exists->body, reason);
+    }
+
+    if (available_exists != nullptr || goal_exists != nullptr) {
+        reason = available_exists != nullptr ? "it states an existential the goal does not"
+                                             : "the goal states an existential it does not";
+        return false;
+    }
+
     const bool available_false = std::holds_alternative<kernel::Falsity>(available.node);
     const bool goal_false = std::holds_alternative<kernel::Falsity>(goal.node);
     if (available_false || goal_false) {
@@ -303,6 +321,10 @@ kernel::Proposition abstract_occurrences(const kernel::Proposition& proposition,
     }
     if (std::holds_alternative<kernel::Falsity>(proposition.node)) {
         return proposition;
+    }
+    if (const auto* existential = std::get_if<kernel::Exists>(&proposition.node)) {
+        return kernel::Proposition::exists(
+            existential->binder, abstract_occurrences(*existential->body, kernel::shift(target, 1), depth + 1, found));
     }
     const auto& equality = std::get<kernel::Eq>(proposition.node);
     return kernel::Proposition::equality(equality.type, abstract_occurrences(equality.lhs, target, depth, found),

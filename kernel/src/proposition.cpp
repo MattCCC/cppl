@@ -47,6 +47,9 @@ std::string describe(const Proposition& proposition) {
     if (std::holds_alternative<Falsity>(proposition.node)) {
         return "False";
     }
+    if (const auto* existential = std::get_if<Exists>(&proposition.node)) {
+        return "exists " + describe(existential->binder) + ". " + describe(*existential->body);
+    }
     const auto& equality = std::get<Eq>(proposition.node);
     return "Eq<" + describe(equality.type) + ">(" + describe(equality.lhs) + ", " + describe(equality.rhs) + ")";
 }

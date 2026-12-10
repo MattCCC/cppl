@@ -85,6 +85,10 @@ Proposition shift(const Proposition& proposition, std::uint32_t amount, std::uin
         return proposition; // it mentions no variable
     }
 
+    if (const auto* existential = std::get_if<Exists>(&proposition.node)) {
+        return Proposition::exists(existential->binder, shift(*existential->body, amount, cutoff + 1));
+    }
+
     const auto& equality = std::get<Eq>(proposition.node);
     return Proposition::equality(equality.type, shift(equality.lhs, amount, cutoff),
                                  shift(equality.rhs, amount, cutoff));
@@ -158,6 +162,10 @@ Proposition instantiate(const Proposition& body, const Term& argument, std::uint
 
     if (std::holds_alternative<Falsity>(body.node)) {
         return body;
+    }
+
+    if (const auto* existential = std::get_if<Exists>(&body.node)) {
+        return Proposition::exists(existential->binder, instantiate(*existential->body, argument, depth + 1));
     }
 
     const auto& equality = std::get<Eq>(body.node);

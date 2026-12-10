@@ -115,6 +115,13 @@ k::ProofTerm lift(const k::ProofTerm& proof, std::uint32_t amount, std::uint32_t
                 // the induction; neither introduces one.
                 copy.base = again(node.base, cutoff);
                 copy.step = again(node.step, cutoff);
+            } else if constexpr (std::is_same_v<Node, k::ExistentialIntroduction>) {
+                copy.evidence = again(node.evidence, cutoff);
+            } else if constexpr (std::is_same_v<Node, k::ExistentialElimination>) {
+                // The consequence's premise is introduced inside it, by the
+                // implication introduction it is checked against.
+                copy.evidence = again(node.evidence, cutoff);
+                copy.consequence = again(node.consequence, cutoff);
             } else {
                 static_assert(std::is_same_v<Node, k::Reflexivity>);
             }

@@ -10,6 +10,7 @@
 #include "cppl/kernel/types.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/refutation/refute.hpp"
+#include "witnesses.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -40,6 +41,9 @@ constexpr std::size_t kMaxSelectionSplits = 16;
 // Implications in scope whose premise is proven rather than found, which are
 // likewise attempted only where nothing else closed a goal.
 constexpr std::size_t kMaxImpliedPremises = 16;
+// Witnesses one proof search may try for existential goals, each by proving
+// the goal's instance at it, so a search for one that does not exist ends.
+constexpr std::size_t kMaxWitnessAttempts = 48;
 // The widest machine type whose values this search will enumerate side by side.
 //
 // A resource threshold, not a semantic boundary. Every machine type is finite
@@ -86,6 +90,9 @@ struct Premise {
     // Whether the selection this premise states something about is already
     // being taken cases on.
     bool selected = false;
+    // The existentials of this premise already being opened, by their position
+    // among `existentials_of` it, exactly as `opened` records disjunctions.
+    std::vector<std::size_t> witnessed = {};
 };
 
 // An equality usable for rewriting, with its evidence at the leaf.
@@ -131,10 +138,22 @@ class Prover {
                 return std::nullopt;
             return k::ProofTerm::conjunction_introduction(std::move(*left), std::move(*right));
         }
+        // An existential premise in scope is opened before the goal is
+        // approached, because its witness may be what closes it. Opening one
+        // loses nothing, so what the goal gets under it is the answer.
+        if (auto opened = by_premise_witness(goal)) {
+            return std::move(*opened);
+        }
         // A disjunctive premise in scope is taken apart before the goal is
         // approached, because each side may be what closes it.
         if (auto cases = by_premise_cases(goal)) {
             return cases;
+        }
+        if (const auto* existential = std::get_if<k::Exists>(&goal.node)) {
+            if (auto assumed = by_assumption(goal)) {
+                return assumed;
+            }
+            return by_witness(*existential);
         }
         if (std::holds_alternative<k::Or>(goal.node)) {
             if (auto chosen = by_disjunction(goal)) {
@@ -268,6 +287,88 @@ class Prover {
                 return k::ProofTerm::disjunction_elimination(found[position].first, found[position].second,
                                                              std::move(*left), std::move(*right));
             }
+        }
+        return std::nullopt;
+    }
+
+    // Evidence for `goal` by opening an existential a premise in scope states
+    // (SPEC.md 9): the goal, lifted past a fresh binder for the witness so it
+    // cannot name it, under the body's premise about it, as the kernel derives.
+    // Empty when there is nothing to open.
+    std::optional<std::optional<k::ProofTerm>> by_premise_witness(const k::Proposition& goal) {
+        for (std::size_t index = premises_.size(); index > 0; --index) {
+            const auto shifted = k::shift(premises_[index - 1].proposition,
+                                          static_cast<std::uint32_t>(binders_.size() - premises_[index - 1].binders));
+            std::vector<std::pair<k::Proposition, k::ProofTerm>> found;
+            existentials_of(
+                shifted,
+                k::ProofTerm::hypothesis(k::HypothesisIndex{static_cast<std::uint32_t>(premises_.size() - index)}),
+                found);
+            for (std::size_t position = 0; position < found.size(); ++position) {
+                if (std::ranges::contains(premises_[index - 1].witnessed, position)) {
+                    continue;
+                }
+                const auto& existential = std::get<k::Exists>(found[position].first.node);
+                premises_[index - 1].witnessed.push_back(position);
+                binders_.push_back(existential.binder);
+                auto inner = under_premise(*existential.body, [&] { return prove(k::shift(goal, 1)); });
+                binders_.pop_back();
+                premises_[index - 1].witnessed.pop_back();
+                if (!inner) {
+                    return std::optional<k::ProofTerm>{};
+                }
+                return k::ProofTerm::existential_elimination(
+                    found[position].first, found[position].second,
+                    k::ProofTerm::forall_introduction(existential.binder, std::move(*inner)));
+            }
+        }
+        return std::nullopt;
+    }
+
+    // Evidence for `goal` that a premise in scope, or a side of one, states
+    // exactly.
+    std::optional<k::ProofTerm> by_assumption(const k::Proposition& goal) const {
+        std::vector<std::pair<k::Proposition, k::ProofTerm>> available;
+        for (std::size_t index = 0; index < premises_.size(); ++index) {
+            offer(
+                k::shift(premises_[index].proposition,
+                         static_cast<std::uint32_t>(binders_.size() - premises_[index].binders)),
+                k::ProofTerm::hypothesis(k::HypothesisIndex{static_cast<std::uint32_t>(premises_.size() - 1 - index)}),
+                available);
+        }
+        const auto match = std::ranges::find_if(available, [&](const auto& entry) { return entry.first == goal; });
+        if (match == available.end()) {
+            return std::nullopt;
+        }
+        return match->second;
+    }
+
+    // Evidence for an existential goal by a concrete witness (SPEC.md
+    // EXISTS-003): each candidate is tried by proving the goal's body at it,
+    // and the first that is proven is introduced with that evidence, which the
+    // kernel checks whole. A witness is never assumed, and finding none proves
+    // nothing.
+    std::optional<k::ProofTerm> by_witness(const k::Exists& existential) {
+        std::vector<k::Proposition> stated;
+        for (const Premise& premise : premises_) {
+            stated.push_back(
+                k::shift(premise.proposition, static_cast<std::uint32_t>(binders_.size() - premise.binders)));
+        }
+        for (const k::Term& witness : witness_candidates(context_, binders_, existential, stated)) {
+            if (++witness_attempts_ > kMaxWitnessAttempts) {
+                return std::nullopt;
+            }
+            const k::Proposition instance = k::instantiate(*existential.body, witness);
+            const std::size_t spent = splits_;
+            auto proof = by_assumption(instance);
+            if (!proof) {
+                proof = prove(instance);
+            }
+            if (proof) {
+                return k::ProofTerm::existential_introduction(existential.binder, witness, *existential.body,
+                                                              std::move(*proof));
+            }
+            splits_ = spent;
         }
         return std::nullopt;
     }
@@ -871,6 +972,7 @@ class Prover {
     std::size_t splits_ = 0;
     std::size_t selection_splits_ = 0;
     std::size_t implied_premises_ = 0;
+    std::size_t witness_attempts_ = 0;
     std::vector<k::Proposition> implying_;
 };
 

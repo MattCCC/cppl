@@ -81,6 +81,11 @@ void count_rules(const k::ProofTerm& proof, std::array<bool, kRuleCount>& seen) 
             } else if constexpr (std::is_same_v<Node, k::UnsignedInduction>) {
                 into(node.base);
                 into(node.step);
+            } else if constexpr (std::is_same_v<Node, k::ExistentialIntroduction>) {
+                into(node.evidence);
+            } else if constexpr (std::is_same_v<Node, k::ExistentialElimination>) {
+                into(node.evidence);
+                into(node.consequence);
             }
         },
         proof.node);
@@ -146,8 +151,10 @@ std::string rule_name(std::size_t index) {
         "disjunction-elimination",
         "falsity-elimination",
         "unsigned-induction",
+        "existential-introduction",
+        "existential-elimination",
     };
-    static_assert(kRuleCount == 15, "a proof former was added: name it here and give the oracle a case for it");
+    static_assert(kRuleCount == 17, "a proof former was added: name it here and give the oracle a case for it");
     return index < names.size() ? names[index] : "invalid";
 }
 

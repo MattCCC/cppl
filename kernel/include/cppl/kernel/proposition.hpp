@@ -76,8 +76,19 @@ struct Falsity {
     friend bool operator==(const Falsity&, const Falsity&) = default;
 };
 
+// Existential quantification (SPEC.md 9, EXISTS-001). The bound variable is
+// referenced from the body as the innermost de Bruijn index, as under Forall.
+// It is established only by a concrete witness the kernel checks, and using it
+// proves a goal for an arbitrary witness, so the witness never escapes.
+struct Exists {
+    Type binder;
+    Box<Proposition> body;
+
+    friend bool operator==(const Exists&, const Exists&) = default;
+};
+
 struct Proposition {
-    std::variant<Eq, Forall, Implies, And, Or, Falsity> node;
+    std::variant<Eq, Forall, Implies, And, Or, Falsity, Exists> node;
 
     static Proposition equality(Type type, Term lhs, Term rhs) {
         return Proposition{Eq{std::move(type), std::move(lhs), std::move(rhs)}};
@@ -101,6 +112,10 @@ struct Proposition {
 
     static Proposition falsity() {
         return Proposition{Falsity{}};
+    }
+
+    static Proposition exists(Type binder, Proposition body) {
+        return Proposition{Exists{std::move(binder), Box<Proposition>{std::move(body)}}};
     }
 
     friend bool operator==(const Proposition&, const Proposition&) = default;

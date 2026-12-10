@@ -208,6 +208,47 @@ struct UnsignedInduction {
     friend bool operator==(const UnsignedInduction&, const UnsignedInduction&) = default;
 };
 
+// Introduction of an existential (SPEC.md 9, EXISTS-001, EXISTS-003).
+//
+//     t : T      e : P[t]
+//     -------------------
+//     exists x : T. P(x)
+//
+// The evidence names a concrete witness `t`; there is no other way to establish
+// an existential. The binder and body are restated, and the kernel checks the
+// witness inhabits the binder, checks `evidence` against the body with the
+// witness substituted for its bound variable, and compares the existential it
+// rebuilds from the restatement with the goal. A wrong witness therefore leaves
+// `evidence` to prove a false instance, which it cannot.
+struct ExistentialIntroduction {
+    Type binder;
+    Term witness;
+    Box<Proposition> body;
+    Box<ProofTerm> evidence;
+
+    friend bool operator==(const ExistentialIntroduction&, const ExistentialIntroduction&) = default;
+};
+
+// Elimination of an existential (SPEC.md 9).
+//
+//     e1 : exists x : T. P(x)      e2 : forall x : T. P(x) -> Q
+//     ---------------------------------------------------------
+//                               Q
+//
+// The existential is restated, as the other eliminations restate theirs, and
+// `evidence` is checked against it. The premise `consequence` owes is derived by
+// the kernel from that restatement and the goal (existential_premise below),
+// never supplied: Q is lifted past the new binder, so it cannot mention the
+// witness, and the consequence must hold for every inhabitant of T that
+// satisfies P. Nothing here learns which witness the evidence named.
+struct ExistentialElimination {
+    Box<Proposition> existential;
+    Box<ProofTerm> evidence;
+    Box<ProofTerm> consequence;
+
+    friend bool operator==(const ExistentialElimination&, const ExistentialElimination&) = default;
+};
+
 // Elimination of an equality: evidence transported through a proposition
 // context (SPEC.md 7.2).
 //
@@ -327,7 +368,7 @@ struct ProofTerm {
     std::variant<Reflexivity, ForallIntroduction, ForallElimination, Hypothesis, ImplicationIntroduction,
                  ImplicationElimination, EqualityElimination, ConditionalElimination, LinearArithmetic,
                  ConjunctionIntroduction, ConjunctionElimination, DisjunctionIntroduction, DisjunctionElimination,
-                 FalsityElimination, UnsignedInduction>
+                 FalsityElimination, UnsignedInduction, ExistentialIntroduction, ExistentialElimination>
         node;
 
     static ProofTerm reflexivity() {
@@ -406,6 +447,18 @@ struct ProofTerm {
             UnsignedInduction{std::move(binder), Box<ProofTerm>{std::move(base)}, Box<ProofTerm>{std::move(step)}}};
     }
 
+    static ProofTerm existential_introduction(Type binder, Term witness, Proposition body, ProofTerm evidence) {
+        return ProofTerm{ExistentialIntroduction{std::move(binder), std::move(witness),
+                                                 Box<Proposition>{std::move(body)},
+                                                 Box<ProofTerm>{std::move(evidence)}}};
+    }
+
+    static ProofTerm existential_elimination(Proposition existential, ProofTerm evidence, ProofTerm consequence) {
+        return ProofTerm{ExistentialElimination{Box<Proposition>{std::move(existential)},
+                                                Box<ProofTerm>{std::move(evidence)},
+                                                Box<ProofTerm>{std::move(consequence)}}};
+    }
+
     friend bool operator==(const ProofTerm&, const ProofTerm&) = default;
 };
 
@@ -414,7 +467,7 @@ struct ProofTerm {
 // (TRUST.md TCB-CORE-003). Adding one must fail here first; update the count
 // only together with check_under in check.cpp, describe in proof.cpp, the rule
 // lists in STATUS.md and TRUST.md, and tests/kernel/proof_fuzz_test.cpp.
-static_assert(std::variant_size_v<decltype(ProofTerm::node)> == 15,
+static_assert(std::variant_size_v<decltype(ProofTerm::node)> == 17,
               "a kernel proof constructor was added or removed: review check_under in check.cpp, describe in "
               "proof.cpp, the rule lists in STATUS.md and TRUST.md, and tests/kernel/proof_fuzz_test.cpp");
 
@@ -429,6 +482,16 @@ static_assert(std::variant_size_v<decltype(ProofTerm::node)> == 15,
 // Both require `binder` to be an unsigned integer type of a supported width.
 [[nodiscard]] Proposition induction_base(const IntType& binder, const Proposition& body);
 [[nodiscard]] Proposition induction_step(const IntType& binder, const Proposition& body);
+
+// The premise existential elimination owes for the existential `exists x : T.
+// P(x)` and the goal `goal`, both stated at the same depth:
+//
+//     forall x : T. P(x) -> goal
+//
+// with `goal` lifted past the new binder, so it cannot name the witness. The
+// checker derives it with this function, and a producer states it with the same
+// one.
+[[nodiscard]] Proposition existential_premise(const Exists& existential, const Proposition& goal);
 
 std::string describe(const ProofTerm& proof);
 

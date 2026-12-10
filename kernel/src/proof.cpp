@@ -66,6 +66,13 @@ std::string describe(const ProofTerm& proof) {
         return "unsigned_induction(" + describe(induction->binder) + ", " + describe(*induction->base) + ", " +
                describe(*induction->step) + ")";
     }
+    if (const auto* introduction = std::get_if<ExistentialIntroduction>(&proof.node)) {
+        return "exists_intro(" + describe(introduction->binder) + ", " + describe(introduction->witness) + ", " +
+               describe(*introduction->evidence) + ")";
+    }
+    if (const auto* elimination = std::get_if<ExistentialElimination>(&proof.node)) {
+        return "exists_elim(" + describe(*elimination->evidence) + ", " + describe(*elimination->consequence) + ")";
+    }
     return "refl";
 }
 
@@ -89,6 +96,10 @@ Proposition induction_step(const IntType& binder, const Proposition& body) {
     return Proposition::for_all(
         Type{binder},
         Proposition::implication(predicate(below_maximum, true), Proposition::implication(body, std::move(next))));
+}
+
+Proposition existential_premise(const Exists& existential, const Proposition& goal) {
+    return Proposition::for_all(existential.binder, Proposition::implication(*existential.body, shift(goal, 1, 0)));
 }
 
 } // namespace cppl::kernel
