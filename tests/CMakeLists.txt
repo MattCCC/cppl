@@ -533,6 +533,9 @@ cppl_add_script_test(e2e_exceptions e2e/exceptions.sh)
 cppl_add_script_test(negative_exceptions negative/exceptions.sh)
 cppl_add_script_test(e2e_bit_operations_adversarial e2e/bit_operations_adversarial.sh)
 cppl_add_script_test(negative_bit_operations_adversarial negative/bit_operations_adversarial.sh)
+# Pins a known defect and fails until it is fixed: an undefined operand of a
+# specification's `||` is hidden by the other disjunct (SPEC.md EXPR-016).
+cppl_add_script_test(negative_specification_disjunct_definedness negative/specification_disjunct_definedness.sh)
 # A unit is verified for the target its program is compiled for, whatever
 # selects it: an option, the driver's name or a configuration file.
 cppl_add_script_test(negative_analysis_target negative/analysis_target.sh)
