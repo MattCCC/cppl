@@ -1,0 +1,372 @@
+// Proof evidence: its writer, its reader and the recheck (SPEC.md FFI-003;
+// TRUST.md "Independent rechecking").
+//
+// Evidence reaches the rechecker from a file, so the reader treats it as
+// hostile: it accepts exactly the canonical text of a document of this format
+// version within its bounds, and refuses everything else. What a document
+// claims is decided by the kernel alone: a tampered proof, goal or premise list
+// is read without complaint and then refused by kernel::check.
+
+#include "cppl/artifact/evidence.hpp"
+#include "cppl/kernel/context.hpp"
+#include "cppl/kernel/proof.hpp"
+#include "cppl/kernel/proposition.hpp"
+#include "cppl/kernel/term.hpp"
+#include "cppl/kernel/types.hpp"
+#include "cppl/kernel/version.hpp"
+#include "cppl/testing/test.hpp"
+
+#include <cstddef>
+#include <cstdint>
+#include <expected>
+#include <limits>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace {
+
+namespace artifact = cppl::artifact;
+namespace kernel = cppl::kernel;
+
+using kernel::ProofTerm;
+using kernel::Proposition;
+using kernel::Term;
+using kernel::Type;
+
+const kernel::IntType kU32{32, kernel::Signedness::Unsigned};
+const kernel::IntType kS64{64, kernel::Signedness::Signed};
+
+Type u32() {
+    return Type::integer(32, kernel::Signedness::Unsigned);
+}
+
+Term number(kernel::Wide value) {
+    return Term::literal(kU32, value);
+}
+
+// add(x, y) = x + y, wrapping, over 32-bit unsigned values.
+kernel::Definition add() {
+    return kernel::Definition{
+        kernel::DefId{0},
+        "add",
+        {u32(), u32()},
+        u32(),
+        Term::primitive(kernel::PrimOp::AddWrap, kU32,
+                        {Term::variable(kernel::VarIndex{1}), Term::variable(kernel::VarIndex{0})})};
+}
+
+Proposition sum_is(kernel::Wide lhs, kernel::Wide rhs, kernel::Wide total) {
+    return Proposition::equality(u32(), Term::call(kernel::DefId{0}, {number(lhs), number(rhs)}), number(total));
+}
+
+artifact::EvidenceObligation obligation(std::string id, Proposition goal, ProofTerm proof) {
+    artifact::EvidenceObligation recorded;
+    recorded.id = std::move(id);
+    recorded.origin = "law proposition";
+    recorded.subject = "sample";
+    recorded.location = {"sample.cpp", 3, 5};
+    recorded.strategy = "definitional-equality";
+    recorded.goal = std::move(goal);
+    recorded.proof = std::move(proof);
+    return recorded;
+}
+
+// A document the kernel accepts: a closed sum by definitional equality, a goal
+// proven relative to two trusted premises by the second of them, and an
+// explicit assumption.
+artifact::EvidenceDocument accepted() {
+    artifact::EvidenceDocument document;
+    document.kernel = std::string(kernel::kKernelVersion);
+    document.core = std::string(kernel::kFormalCoreVersion);
+    document.definitions.push_back(add());
+    document.obligations.push_back(obligation("0000000000000001", sum_is(2, 3, 5), ProofTerm::reflexivity()));
+
+    // Both premises are false, which is why they are trusted: the kernel
+    // checks the goal relative to them and supposes nothing else.
+    const Proposition first = sum_is(1, 1, 3);
+    const Proposition second = sum_is(7, 7, 8);
+    artifact::EvidenceObligation relative = obligation(
+        "0000000000000002", second,
+        ProofTerm::implication_introduction(
+            first, ProofTerm::implication_introduction(second, ProofTerm::hypothesis(kernel::HypothesisIndex{0}))));
+    relative.premises = {{"first premise", first}, {"second premise", second}};
+    relative.strategy = "written proof 'by_second'";
+    document.obligations.push_back(std::move(relative));
+
+    artifact::EvidenceObligation assumed = obligation("0000000000000003", sum_is(1, 1, 3), ProofTerm::reflexivity());
+    assumed.proof.reset();
+    assumed.strategy = "explicit trusted assumption";
+    document.obligations.push_back(std::move(assumed));
+    return document;
+}
+
+// A document holding every type, term, proposition, proof and certificate
+// former, and the extreme value of every numeric field. Nothing in it need be
+// accepted by the kernel: it is what the format must carry unchanged.
+artifact::EvidenceDocument every_former() {
+    const kernel::Wide least = std::numeric_limits<kernel::Wide>::min();
+    const kernel::Wide greatest = std::numeric_limits<kernel::Wide>::max();
+    const std::uint32_t widest = std::numeric_limits<std::uint32_t>::max();
+    const Type pair =
+        Type::value("struct pair (with spaces) \n\"quoted\"", {u32(), Type::integer(64, kernel::Signedness::Signed)});
+    const Type array = Type::indexed(pair, greatest);
+    const Term x = Term::variable(kernel::VarIndex{widest});
+    const Term every_term = Term::primitive(
+        kernel::PrimOp::Select, kU32,
+        {Term::primitive(kernel::PrimOp::Less, kU32, {x, Term::literal(kS64, least)}),
+         Term::project(pair, widest, Term::element(array, Term::variable(kernel::VarIndex{0}), number(greatest))),
+         Term::call(kernel::DefId{widest}, {})});
+    const Proposition equal = Proposition::equality(u32(), every_term, number(0));
+    const Proposition every_proposition =
+        Proposition::for_all(array, Proposition::implication(Proposition::conjunction(equal, Proposition::falsity()),
+                                                             Proposition::disjunction(equal, Proposition::falsity())));
+
+    kernel::ArithmeticCertificate farkas{kernel::FarkasSum{{{0, least}, {widest, greatest}}}};
+    kernel::ArithmeticCertificate cases{kernel::DisjunctionCases{widest, kernel::Box(farkas), kernel::Box(farkas)}};
+    kernel::ArithmeticCertificate split{kernel::IntegerSplit{
+        {{1, std::numeric_limits<std::int64_t>::min()}, {widest, std::numeric_limits<std::int64_t>::max()}},
+        std::numeric_limits<std::int64_t>::min(),
+        kernel::Box(cases),
+        kernel::Box(farkas)}};
+
+    const ProofTerm hypothesis = ProofTerm::hypothesis(kernel::HypothesisIndex{widest});
+    std::vector<kernel::ArithmeticFact> facts;
+    facts.push_back(kernel::ArithmeticFact{equal, kernel::Box(hypothesis)});
+    facts.push_back(kernel::ArithmeticFact{every_proposition, kernel::Box(ProofTerm::reflexivity())});
+    const ProofTerm arithmetic = ProofTerm::linear_arithmetic(std::move(facts), split);
+    const ProofTerm every_proof = ProofTerm::forall_introduction(
+        array,
+        ProofTerm::conjunction_introduction(
+            ProofTerm::implication_introduction(
+                equal, ProofTerm::implication_elimination(
+                           every_proposition, ProofTerm::forall_elimination(every_proposition, hypothesis, x),
+                           ProofTerm::equality_elimination(u32(), x, every_term, equal, arithmetic, hypothesis))),
+            ProofTerm::disjunction_elimination(
+                Proposition::disjunction(equal, equal),
+                ProofTerm::conjunction_elimination(Proposition::conjunction(equal, equal), hypothesis, true),
+                ProofTerm::disjunction_introduction(hypothesis, false),
+                ProofTerm::falsity_elimination(ProofTerm::conditional_elimination(
+                    u32(), x, every_term, number(1), equal,
+                    ProofTerm::unsigned_induction(u32(), ProofTerm::reflexivity(), hypothesis), hypothesis)))));
+
+    artifact::EvidenceDocument document;
+    document.kernel = "a kernel (of no release)";
+    document.core = "";
+    document.definitions.push_back(kernel::Definition{kernel::DefId{widest}, "", {}, array, every_term});
+    document.definitions.push_back(add());
+    artifact::EvidenceObligation recorded = obligation(std::string("\0(\n) 12:", 8), every_proposition, every_proof);
+    recorded.location = {"", widest, 0};
+    recorded.premises = {{"", equal}, {"(premise)", every_proposition}};
+    document.obligations.push_back(std::move(recorded));
+    artifact::EvidenceObligation assumed = obligation("", Proposition::falsity(), ProofTerm::reflexivity());
+    assumed.proof.reset();
+    document.obligations.push_back(std::move(assumed));
+    return document;
+}
+
+std::string replaced(std::string text, std::string_view from, std::string_view to) {
+    const std::size_t at = text.find(from);
+    CPPL_CHECK(at != std::string::npos);
+    CPPL_CHECK(text.find(from, at + 1) == std::string::npos);
+    return text.replace(at, from.size(), to);
+}
+
+bool refused_saying(std::string_view text, std::string_view reason) {
+    const auto read = artifact::read_evidence(text);
+    return !read.has_value() && read.error().find(reason) != std::string::npos;
+}
+
+artifact::Recheck recheck_text(const std::string& text) {
+    const auto read = artifact::read_evidence(text);
+    CPPL_CHECK(read.has_value());
+    return artifact::recheck(*read);
+}
+
+} // namespace
+
+CPPL_TEST(every_former_reads_back_as_written) {
+    const artifact::EvidenceDocument document = every_former();
+    const std::string text = artifact::write_evidence(document);
+    const auto read = artifact::read_evidence(text);
+    CPPL_CHECK(read.has_value());
+    CPPL_CHECK_EQ(artifact::write_evidence(*read), text);
+    CPPL_CHECK_EQ(read->kernel, document.kernel);
+    CPPL_CHECK_EQ(read->core, document.core);
+    CPPL_CHECK_EQ(read->definitions.size(), document.definitions.size());
+    for (std::size_t index = 0; index < document.definitions.size(); ++index) {
+        CPPL_CHECK(read->definitions[index].id == document.definitions[index].id);
+        CPPL_CHECK_EQ(read->definitions[index].name, document.definitions[index].name);
+        CPPL_CHECK(read->definitions[index].parameters == document.definitions[index].parameters);
+        CPPL_CHECK(read->definitions[index].result == document.definitions[index].result);
+        CPPL_CHECK(read->definitions[index].body == document.definitions[index].body);
+    }
+    CPPL_CHECK_EQ(read->obligations.size(), document.obligations.size());
+    for (std::size_t index = 0; index < document.obligations.size(); ++index) {
+        const artifact::EvidenceObligation& expected = document.obligations[index];
+        const artifact::EvidenceObligation& actual = read->obligations[index];
+        CPPL_CHECK_EQ(actual.id, expected.id);
+        CPPL_CHECK_EQ(actual.origin, expected.origin);
+        CPPL_CHECK_EQ(actual.subject, expected.subject);
+        CPPL_CHECK_EQ(actual.location.file, expected.location.file);
+        CPPL_CHECK_EQ(actual.location.line, expected.location.line);
+        CPPL_CHECK_EQ(actual.location.column, expected.location.column);
+        CPPL_CHECK_EQ(actual.strategy, expected.strategy);
+        CPPL_CHECK(actual.goal == expected.goal);
+        CPPL_CHECK_EQ(actual.premises.size(), expected.premises.size());
+        for (std::size_t premise = 0; premise < expected.premises.size(); ++premise) {
+            CPPL_CHECK_EQ(actual.premises[premise].name, expected.premises[premise].name);
+            CPPL_CHECK(actual.premises[premise].proposition == expected.premises[premise].proposition);
+        }
+        CPPL_CHECK_EQ(actual.proof.has_value(), expected.proof.has_value());
+        CPPL_CHECK(!expected.proof.has_value() || *actual.proof == *expected.proof);
+    }
+}
+
+CPPL_TEST(writing_is_deterministic_and_one_item_per_line) {
+    const std::string text = artifact::write_evidence(accepted());
+    CPPL_CHECK_EQ(artifact::write_evidence(accepted()), text);
+    CPPL_CHECK(text.starts_with("(cppl-evidence 1\n(kernel "));
+    CPPL_CHECK(text.ends_with(")))\n"));
+    CPPL_CHECK(text.find("\n(define 0 3:add (params (int 32 u) (int 32 u)) (int 32 u) "
+                         "(prim add_wrap 32 u (var 1) (var 0))))\n") != std::string::npos);
+}
+
+CPPL_TEST(the_checked_proposition_puts_the_first_premise_outermost) {
+    const artifact::EvidenceObligation relative = accepted().obligations[1];
+    const Proposition expected = Proposition::implication(
+        relative.premises[0].proposition, Proposition::implication(relative.premises[1].proposition, relative.goal));
+    CPPL_CHECK(artifact::checked_proposition(relative) == expected);
+}
+
+CPPL_TEST(every_truncation_is_refused) {
+    const std::string text = artifact::write_evidence(accepted());
+    for (std::size_t size = 0; size < text.size(); ++size) {
+        CPPL_CHECK(!artifact::read_evidence(std::string_view(text).substr(0, size)).has_value());
+    }
+}
+
+CPPL_TEST(another_format_version_is_refused) {
+    const std::string text = artifact::write_evidence(accepted());
+    CPPL_CHECK(refused_saying(replaced(text, "(cppl-evidence 1\n", "(cppl-evidence 2\n"), "format version 2"));
+    CPPL_CHECK(refused_saying(replaced(text, "(cppl-evidence 1\n", "(cppl-evidence 0\n"), "format version 0"));
+    CPPL_CHECK(refused_saying(replaced(text, "(cppl-evidence 1\n", "(cppl-evidence 99999999999\n"), "range"));
+    CPPL_CHECK(refused_saying(replaced(text, "(cppl-evidence 1\n", "(cppl-proofs 1\n"), "not a C++L proof evidence"));
+    CPPL_CHECK(refused_saying("", "not a C++L proof evidence"));
+}
+
+CPPL_TEST(a_document_past_its_bounds_is_refused_unread) {
+    CPPL_CHECK(refused_saying(std::string(artifact::kMaxEvidenceBytes + 1, '('), "larger than"));
+
+    std::string deep = "(cppl-evidence 1\n(kernel 0:)\n(core 0:)\n(definitions\n(define 0 0: (params) (int 32 u) ";
+    for (std::size_t level = 0; level <= artifact::kMaxEvidenceDepth; ++level) {
+        deep += "(call 0 ";
+    }
+    CPPL_CHECK(refused_saying(deep, "nest deeper"));
+
+    CPPL_CHECK(refused_saying("(cppl-evidence 1\n(kernel 70000:", "longer than"));
+    CPPL_CHECK(refused_saying("(cppl-evidence 1\n(kernel 5:ab)", "longer than"));
+}
+
+CPPL_TEST(only_the_canonical_spelling_is_read) {
+    const std::string text = artifact::write_evidence(accepted());
+    CPPL_CHECK(artifact::read_evidence(text).has_value());
+    CPPL_CHECK(refused_saying(replaced(text, "(lit 32 u 5)", "(lit 32 u 05)"), "canonical"));
+    CPPL_CHECK(refused_saying(replaced(text, "(lit 32 u 5)", "(lit 32 u  5)"), "canonical"));
+    CPPL_CHECK(refused_saying(replaced(text, "(lit 32 u 5)", "(lit 32 u 5 )"), "canonical"));
+    CPPL_CHECK(refused_saying(replaced(text, "(lit 32 u 5)", "(lit 32 u -0)"), "canonical"));
+    CPPL_CHECK(refused_saying(text.substr(0, text.size() - 1), "canonical"));
+    CPPL_CHECK(refused_saying(text + "\n", "canonical"));
+    CPPL_CHECK(refused_saying(text + "(", "follow the end"));
+}
+
+CPPL_TEST(an_unknown_or_malformed_former_is_refused) {
+    const std::string text = artifact::write_evidence(accepted());
+    CPPL_CHECK(refused_saying(replaced(text, "(lit 32 u 5)", "(literal 32 u 5)"), "unknown term former 'literal'"));
+    CPPL_CHECK(refused_saying(replaced(text, "add_wrap", "add_wide"), "unknown primitive 'add_wide'"));
+    CPPL_CHECK(refused_saying(replaced(text, "(proof (refl))", "(proof (axiom))"), "unknown proof former 'axiom'"));
+    CPPL_CHECK(refused_saying(replaced(text, "(trusted)", "(admitted)"), "'proof' or 'trusted'"));
+    CPPL_CHECK(refused_saying(replaced(text, "(lit 32 u 5)", "(lit 32 x 5)"), "signedness"));
+    CPPL_CHECK(refused_saying(replaced(text, "(lit 32 u 5)", "(lit 32 u 5:abcde)"), "string was found"));
+    CPPL_CHECK(refused_saying(replaced(text, "(hyp 0)", "(hyp 4294967296)"), "range of its field"));
+    CPPL_CHECK(refused_saying(replaced(text, "(lit 32 u 5)", "(lit 32 u 170141183460469231731687303715884105728)"),
+                              "range of a 128-bit integer"));
+    CPPL_CHECK(refused_saying(replaced(text, "(lit 32 u 5)", "(lit 32 u 99999999999999999999999999999999999999999)"),
+                              "range of a 128-bit integer"));
+    CPPL_CHECK(
+        refused_saying(replaced(text, "(lit 32 u 5)", "(lit 32 u " + std::string(4096, '0') + "5)"), "more digits"));
+}
+
+CPPL_TEST(accepted_evidence_rechecks) {
+    const artifact::Recheck result = recheck_text(artifact::write_evidence(accepted()));
+    CPPL_CHECK(!result.refused.has_value());
+    CPPL_CHECK_EQ(result.obligations.size(), std::size_t{3});
+    CPPL_CHECK(result.obligations[0].status == artifact::RecheckStatus::Proven);
+    CPPL_CHECK(result.obligations[1].status == artifact::RecheckStatus::Proven);
+    CPPL_CHECK(result.obligations[2].status == artifact::RecheckStatus::Trusted);
+    CPPL_CHECK(result.passed());
+}
+
+CPPL_TEST(a_changed_literal_is_rejected_by_the_kernel) {
+    const std::string text = replaced(artifact::write_evidence(accepted()), "(lit 32 u 5)", "(lit 32 u 6)");
+    const artifact::Recheck result = recheck_text(text);
+    CPPL_CHECK(result.obligations[0].status == artifact::RecheckStatus::Rejected);
+    CPPL_CHECK(!result.obligations[0].detail.empty());
+    CPPL_CHECK(result.obligations[1].status == artifact::RecheckStatus::Proven);
+    CPPL_CHECK(!result.passed());
+}
+
+CPPL_TEST(a_swapped_hypothesis_is_rejected_by_the_kernel) {
+    const std::string text = replaced(artifact::write_evidence(accepted()), "(hyp 0)", "(hyp 1)");
+    const artifact::Recheck result = recheck_text(text);
+    CPPL_CHECK(result.obligations[1].status == artifact::RecheckStatus::Rejected);
+    CPPL_CHECK(!result.passed());
+}
+
+CPPL_TEST(a_withheld_or_reordered_premise_is_rejected_by_the_kernel) {
+    artifact::EvidenceDocument withheld = accepted();
+    withheld.obligations[1].premises.erase(withheld.obligations[1].premises.begin());
+    CPPL_CHECK(artifact::recheck(withheld).obligations[1].status == artifact::RecheckStatus::Rejected);
+
+    artifact::EvidenceDocument reordered = accepted();
+    std::swap(reordered.obligations[1].premises[0], reordered.obligations[1].premises[1]);
+    CPPL_CHECK(artifact::recheck(reordered).obligations[1].status == artifact::RecheckStatus::Rejected);
+}
+
+CPPL_TEST(a_proof_is_never_read_as_trusted_and_an_assumption_never_as_proven) {
+    artifact::EvidenceDocument document = accepted();
+    document.obligations[2].premises = document.obligations[1].premises;
+    const artifact::Recheck result = artifact::recheck(document);
+    CPPL_CHECK(result.obligations[2].status == artifact::RecheckStatus::Rejected);
+    CPPL_CHECK(!result.passed());
+}
+
+CPPL_TEST(evidence_for_another_kernel_or_core_is_refused_whole) {
+    artifact::EvidenceDocument kernel_mismatch = accepted();
+    kernel_mismatch.kernel = "cppl-kernel-0.0.0";
+    const artifact::Recheck refused = artifact::recheck(kernel_mismatch);
+    CPPL_CHECK(refused.refused.has_value() && refused.refused->find("kernel 'cppl-kernel-0.0.0'") != std::string::npos);
+    CPPL_CHECK(refused.obligations.empty());
+    CPPL_CHECK(!refused.passed());
+
+    artifact::EvidenceDocument core_mismatch = accepted();
+    core_mismatch.core = "cppl-core-0.0.0";
+    CPPL_CHECK(artifact::recheck(core_mismatch).refused.has_value());
+}
+
+CPPL_TEST(a_definition_the_kernel_refuses_refuses_the_document) {
+    artifact::EvidenceDocument duplicated = accepted();
+    duplicated.definitions.push_back(add());
+    CPPL_CHECK(artifact::recheck(duplicated).refused.has_value());
+
+    artifact::EvidenceDocument dangling = accepted();
+    dangling.definitions[0].body = Term::call(kernel::DefId{7}, {});
+    CPPL_CHECK(artifact::recheck(dangling).refused.has_value());
+
+    artifact::EvidenceDocument missing = accepted();
+    missing.definitions.clear();
+    const artifact::Recheck result = artifact::recheck(missing);
+    CPPL_CHECK(!result.refused.has_value());
+    CPPL_CHECK(result.obligations[0].status == artifact::RecheckStatus::Rejected);
+}
