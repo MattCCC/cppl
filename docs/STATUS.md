@@ -690,7 +690,7 @@ own, being two mechanized rules composed) and no property tests yet.
 | Trusted proof kernel architecture    | `PROTOTYPE`   |
 | Kernel implementation                | `PROTOTYPE`   |
 | Proof-term representation            | `PROTOTYPE`   |
-| Proof-term binary/serialized format  | `NOT STARTED` |
+| Proof-term binary/serialized format  | `IMPLEMENTED` |
 | Equality checking                    | `PROTOTYPE`   |
 | Substitution                         | `PROTOTYPE`   |
 | Dependent application of type families | `NOT STARTED` |
@@ -711,7 +711,7 @@ own, being two mechanized rules composed) and no property tests yet.
 | Dedicated refinement kernel rules    | `NOT PLANNED` |
 | Normalization engine                 | `PROTOTYPE`   |
 | Kernel termination checker (recursive kernel definitions) | `NOT STARTED` |
-| Serialized proof certificate format  | `NOT STARTED` |
+| Serialized proof certificate format  | `IMPLEMENTED` |
 | Kernel fuzzing (in-suite, structural) | `PROTOTYPE`  |
 | Kernel fuzzing (persistent fuzz target) | `PROTOTYPE` |
 | Kernel property testing              | `PARTIAL`     |
@@ -814,6 +814,31 @@ Written proof declarations added no rule of their own: `refl`, `exact`,
 `apply`, `assume`, `rewrite` and `contradiction`, and the arms and omissions of
 `cases` and `decompose`, elaborate into terms built from these rules.
 
+Proof terms, arithmetic certificates included, have a versioned canonical
+serialization: the proof evidence of one compile
+(`compiler/artifact/include/cppl/artifact/evidence.hpp`, format version 1).
+`cppl --cppl-emit-evidence=<file>` writes, for a compile that verifies, the
+definitions the kernel admitted and every obligation and proof of a law
+instance with its proposition, its trusted premises and the proof term the
+kernel accepted; a compile that fails leaves none. `cppl-recheck <file>`
+(`tools/cppl-recheck`) reads it as untrusted input, bounded and refused whole
+unless it is canonical and of this format, kernel and core version, and checks
+every proof again with the kernel alone (`TRUST.md` 32.3). A compile writes the
+same bytes every time. Tests: `tests/unit/evidence_test.cpp`,
+`tests/e2e/proof_evidence.sh` (the evidence of every verified fixture rechecks,
+written twice and compared; tampered, truncated, foreign and oversized evidence
+is rejected), the `evidence` fuzz target and its corpus,
+`tests/architecture/recheck_boundary.sh` and the installed-package test.
+Outstanding: a document nesting more than 256 forms is refused, since the
+kernel bounds the depth of a term but not of a proof term and the rechecker
+must stay within its stack; the trust report does not yet identify a claim by
+its evidence (`TRUST.md` 36.2); evidence does not cross units, so an imported
+contract is still trusted rather than rechecked (`TRUST.md` TCB-XTU-010); and a
+recheck cannot show that the file holds every obligation of its source, which
+remains the compile's claim (`TRUST.md` TCB-RECHECK-004). Existential formers
+the kernel gains must be added to the format, which fails to compile until
+they are.
+
 Several rows of this table name the kernel layer only, and a capability of the
 same name elsewhere in this file is a different layer:
 
@@ -836,10 +861,9 @@ Kernel termination checker             kernel       the kernel admits no recursi
                                                     checked by descent obligations the
                                                     kernel decides (Termination status,
                                                     IMPLEMENTED)
-Serialized proof certificate format    artifact     linear-arithmetic certificates exist
-                                                    in memory and are checked by the
-                                                    kernel (Automation status); none is
-                                                    written to or read from a file
+Serialized proof certificate format    artifact     a certificate is written and read as
+                                                    part of the proof term it belongs to,
+                                                    in the proof evidence below
 Kernel fuzzing                         test         tests/kernel/proof_fuzz_test.cpp
                                                     fuzzes every proof constructor from
                                                     a fixed seed inside the suite; the
@@ -2743,7 +2767,7 @@ Until concurrency semantics exist, concurrency must not be silently treated usin
 | Proof dependency graph                | `NOT STARTED` |
 | Content-addressed proof cache         | `NOT STARTED` |
 | Semantic invalidation                 | `NOT STARTED` |
-| Deterministic proof artifacts         | `NOT STARTED` |
+| Deterministic proof artifacts         | `IMPLEMENTED` |
 | Cross-build proof reuse               | `NOT STARTED` |
 
 ---
