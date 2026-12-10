@@ -139,17 +139,26 @@ refuse bits_adv_not_signed c++20 \
 refuse bits_adv_loop_doubles c++20 \
     "bits_adv_loop_doubles.cpp:7:5: error [kernel-rejection]: loop invariant 'loop_doubles loop at line 7 invariant 1' is not preserved by an iteration"
 
+# SPEC: ARITH-013, EXPR-018
+# A compound shift of a type promoted before the shift computes at a type the
+# update does not show.
+refuse bits_adv_promoted_update c++20 \
+    "bits_adv_promoted_update.cpp:4:24: error [unsupported-semantics]: verified function 'doubled' has a body this implementation cannot state as a value: updating 'y' of type 'unsigned char' is computed after promotion to a wider type and converted back, which is not modeled"
+
 # ---- before C++20 -----------------------------------------------------------
 
 # SPEC: DEFINEDBEHAVIOR-005, ARITH-008
 # Undefined in C++17: a signed result past even the unsigned type, and a
-# negative value shifted left, the promoted `short` included.
+# negative value shifted left, the promoted `short` included and -1, the
+# operand just below the bound.
 refuse bits_adv_signed_wide c++17 \
     "bits_adv_signed_wide.cpp:8:12: error [kernel-rejection]: $(defined past_wide "$(overflow 'x << 62' 'long long')")"
 refuse bits_adv_char_high c++17 \
     "bits_adv_char_high.cpp:7:12: error [kernel-rejection]: $(defined char_high "$(overflow '(int)c << 25' int)")"
 refuse bits_adv_short_left c++17 \
     "bits_adv_short_left.cpp:7:12: error [kernel-rejection]: $(defined short_doubled "$(negative '(int)s' '(int)s << 1')")"
+refuse bits_adv_minus_one_left c++17 \
+    "bits_adv_minus_one_left.cpp:8:12: error [kernel-rejection]: $(defined doubled "$(negative x 'x << 1')")"
 
 # ---- conservative -----------------------------------------------------------
 
