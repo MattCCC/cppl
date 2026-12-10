@@ -655,8 +655,9 @@ Manifest: `features/machine-arithmetic.yaml`
 
 Normative sources: `ARITH-001`–`ARITH-014` (SPEC §29), `EQ-002`, `EQ-009`
 (SPEC §7.1.1, §7.5), `UB-001`, `UB-002` (SPEC §31), `DEFINEDBEHAVIOR-001`–
-`DEFINEDBEHAVIOR-003` (Annex T), `ADMISSIBLE-005` (Annex U.5); FOUNDATIONS §33,
-§35–§37; `TRUST.md` §5.2, §17; RFC 0006, RFC 0019.
+`DEFINEDBEHAVIOR-005` (Annex T), `ADMISSIBLE-005` (Annex U.5), `CONSTRUCT-021`,
+`CONSTRUCT-033`–`CONSTRUCT-037` (RFC 0022); FOUNDATIONS §33, §35–§37;
+`TRUST.md` §5.2, §17; RFC 0006, RFC 0019.
 
 ### Components
 
@@ -664,9 +665,10 @@ Normative sources: `ARITH-001`–`ARITH-014` (SPEC §29), `EQ-002`, `EQ-009`
 | --- | --- | --- |
 | kernel | The total primitives `add_fits`, `sub_fits`, `mul_fits`, `quot`, `rem` and `convert`: typing, folding on literals, and the linear constraints each is stated by. A conversion's operand type is read from the binders the check stands under. | `kernel/src/term.cpp`, `kernel/src/context.cpp` (`type_of_impl`), `kernel/src/arithmetic.cpp` (`normalize_primitive`), `kernel/src/linear.cpp` (`Builder::truth`, `define_conversion`, `define_division`, `product_always_fits`) |
 | refutation | Examine a wide multiple of `2^width`, and a quotient by a constant, value by value over the integers the constraints leave it. Untrusted. | `compiler/refutation/src/refute.cpp` (`project`, `window_of`) |
-| bridge | Read each implicit conversion between modeled integer types and each explicit integral cast as a `Conversion`, `/` and `%` as operators, unary `-` as `Minus`, a negated literal and a character literal as literals, and `/=`, `%=` as updates. Every operation keeps the common type Clang gave it. Every other conversion stays refused, and so does a bit-field read. | `clang/src/expressions.cpp` (`build_expression`), `clang/src/conversions.cpp` (`integral_conversion`), `clang/src/writes.cpp` (`lower_update`) |
+| bridge | Read each implicit conversion between modeled integer types and each explicit integral cast as a `Conversion`, `/` and `%` as operators, unary `-` as `Minus`, a negated literal and a character literal as literals, `<<`, `>>`, `&`, `|`, `^` as operators, `~x` as `x ^ ~0` at the promoted type, and `/=`, `%=`, `<<=`, `>>=`, `&=`, `|=`, `^=` as updates, a shift's count keeping its own promoted type. Every operation keeps the common type Clang gave it; an update of a promoted type stays refused. Every other conversion stays refused, and so does a bit-field read. | `clang/src/expressions.cpp` (`build_expression`), `clang/src/conversions.cpp` (`integral_conversion`), `clang/src/writes.cpp` (`lower_update`) |
 | elaboration, VIR | Carry `Minus`, `Conversion`, `Div` and `Rem`. | `compiler/elaboration/src/elaborate_expressions.cpp`, `vir/include/cppl/vir/expr.hpp`, `vir/src/vir.cpp` |
 | obligations | State each operation with its total primitive; find the operations an expression evaluates and the `?:` outcomes guarding each (`&&` and `||` are routes or connectives, never values there); owe each condition on the path, supposing only the postconditions of calls sequenced before it; conjoin a specification's conditions into what it states; refuse such operations in a pure definition and in a claimed law's arguments. | `compiler/obligations/src/definedness.cpp`, `compiler/obligations/src/generate_terms.cpp` (`TermLowering`), `compiler/obligations/src/generate_propositions.cpp` (`lower_proposition`), `compiler/obligations/src/contracts_evaluation.cpp` (`Conditions::evaluate`, `owe_definedness`) |
+| obligations: shifts and bitwise operators | State `a << k` as `mul_wrap(a, 2^k)` and `a >> k` as `quot(a, 2^k)`, the power a literal for a constant count and otherwise selected by the count's value over every count below the width its type reaches; state `&`, `|` and `^` over the unsigned reading of the operands, a constant mask as remainder runs and two unknowns bit by bit, read back through `convert` at a signed type. No kernel primitive is added. Owe a count in range at its own type, and for a signed shift a nonnegative operand and, shifting left, `a <= max >> k`, in every C++ mode. | `compiler/obligations/src/bits.cpp` (`shifted`, `bitwise`, `by_count`, `greatest_shifted`), `compiler/obligations/src/definedness.cpp` (`own_sites`, `definedness_condition`) |
 | automation, driver | Pass binder types to the constraint builder; name the operation, the condition and the types in a failed obligation; count defined operations. | `compiler/automation/src/arithmetic.cpp`, `compiler/automation/src/evidence.cpp`, `compiler/driver/src/pipeline.cpp`, `compiler/driver/src/driver.cpp` |
 | driver, bridge | Ask the Clang driver which target triple it selects, which its compile job runs with and which configuration files it reads; give libclang that target and exactly those files; refuse the unit unless libclang reports having resolved it for the driver's effective triple. | `compiler/driver/src/target.cpp` (`compile_target`, `analysis_arguments`), `compiler/driver/src/pipeline.cpp` (`run_pipeline`), `clang/src/bridge.cpp` (`parse`) |
 | driver | Read which arguments are an option's values from Clang 22's option table; hand on the preprocessing, analysis and runtime compile commands cut only between one option with all its values and the next; give the analysis each configuration file where the driver found it, never the name again; refuse a unit with C++L whose command line names a response file, or while `CCC_OVERRIDE_OPTIONS` is set. | `compiler/driver/src/options.cpp` (`separate_values`, `parse`), `compiler/driver/src/driver.cpp` (`base_arguments`, `compile_arguments`, `response_file`, `compile_unit`), `compiler/driver/src/target.cpp` (`analysis_arguments`, `argument_editing_environment`), `compiler/driver/src/pipeline.cpp` (`run_pipeline`) |
@@ -676,6 +678,10 @@ Normative sources: `ARITH-001`–`ARITH-014` (SPEC §29), `EQ-002`, `EQ-009`
 ```text
 signed + - * and unary -     owe add_fits / sub_fits / mul_fits of their operands
 / and %                      owe a nonzero divisor; signed, not MIN over -1
+a << k and a >> k            owe 0 <= k for a signed count and k < width;
+                             signed, a nonnegative operand and, shifting
+                             left, a <= max >> k, in every C++ mode
+& | ^ ~                      owe nothing: each is exact over the bits
 a conversion to signed T     owes that the value fits T, in every C++ mode
 unsigned + - * and -, and a  owe nothing: C++ defines them modulo 2^width
   conversion to unsigned
@@ -697,9 +703,17 @@ tests/fixtures/signed_arithmetic.cpp       every accepted twin, run and checked
 tests/e2e/signed_arithmetic.sh             counts, runtime values, erasure in three standards
 tests/negative/signed_arithmetic.sh        every rejection, written out in tests/fixtures/negative/arith_*.cpp
 tests/e2e/arithmetic_properties.sh         the verifier's decision and value against the host, from a seed
+tests/unit/bit_operations_test.cpp         shift and bitwise terms against the host at widths 1..64, both signednesses
+tests/fixtures/bit_operations.cpp          shifts and bitwise operators, accepted twins, run and checked
+tests/fixtures/bit_operations_adversarial.cpp  64-bit, narrow-count, guarded, clause, invariant, promotion and mask edges
+tests/e2e/bit_operations*.sh               counts, runtime values, erasure in three standards
+tests/negative/bit_operations*.sh          every rejection, in tests/fixtures/negative/bits_*.cpp, by language mode
 ```
 
-Not built: shifts and bitwise operators, conversions to or from `bool`,
+Not built: a shift or any other operation in a pure definition, even one
+defined unconditionally; a claim about a shift by a variable count needing
+more case splits than the automation's budget, unless the contract restates
+the shift; the C++20 definitions of signed shifts; conversions to or from `bool`,
 enumerations and floating point, compound assignment of a promoted type,
 `char8_t`, `char16_t`, `char32_t`, `wchar_t` and bit-field values, whose
 promotion is not modeled, and nonlinear representability beyond products of
