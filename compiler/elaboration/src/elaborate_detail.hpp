@@ -98,10 +98,13 @@ using ResolvedSplits = std::map<std::string, const frontend::ProofStatement*, st
 
 class ExpressionElaborator {
   public:
-    explicit ExpressionElaborator(std::uint32_t& next_id, const ResolvedClaims* claims = nullptr,
-                                  const ResolvedSplits* splits = nullptr, diagnostics::Engine* engine = nullptr,
-                                  std::vector<SubjectStates>* states = nullptr)
+    // `cplusplus` is the language mode the unit is compiled in, as
+    // `Request::cplusplus` gives it: every operator is given its meaning there.
+    explicit ExpressionElaborator(std::uint32_t& next_id, std::uint32_t cplusplus,
+                                  const ResolvedClaims* claims = nullptr, const ResolvedSplits* splits = nullptr,
+                                  diagnostics::Engine* engine = nullptr, std::vector<SubjectStates>* states = nullptr)
         : next_id_(next_id),
+          cplusplus_(cplusplus),
           claims_(claims),
           splits_(splits),
           engine_(engine),
@@ -136,6 +139,7 @@ class ExpressionElaborator {
                                            vir::Expr result);
 
     std::uint32_t& next_id_;
+    std::uint32_t cplusplus_;
     const ResolvedClaims* claims_;
     const ResolvedSplits* splits_;
     diagnostics::Engine* engine_;
@@ -233,7 +237,7 @@ inline std::optional<vir::Expr> convert_projected(const Request& request, std::s
         return std::nullopt;
     }
 
-    ExpressionElaborator elaborator(next_expression_id);
+    ExpressionElaborator elaborator(next_expression_id, request.cplusplus);
     std::optional<vir::Expr> converted = elaborator.convert(*function->returned_value);
     if (!converted.has_value()) {
         const auto& failure = elaborator.failure();

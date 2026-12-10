@@ -421,8 +421,8 @@ std::expected<kernel::Term, Failure> TermLowering::lower(const vir::Expr& expr) 
             if (!count) {
                 return count;
             }
-            return detail::shifted(binary->op == vir::BinaryOp::ShiftLeft, type->integer_type(), *value,
-                                   count_type->integer_type(), *count);
+            return detail::shifted(binary->op == vir::BinaryOp::ShiftLeft, binary->every_operand, type->integer_type(),
+                                   *value, count_type->integer_type(), *count);
         }
         if (const std::optional<detail::BitOperation> bits = bit_operation(binary->op)) {
             if (binary->operands.size() != 2 || !type || !type->is_integer() || expr.type.is_boolean()) {

@@ -10,6 +10,7 @@
 #include "elaborate_detail.hpp"
 
 #include <cstddef>
+#include <cstdint>
 #include <map>
 #include <optional>
 #include <string>
@@ -368,6 +369,9 @@ std::optional<vir::Expr> ExpressionElaborator::convert(const clangbridge::Expr& 
         }
         vir::Binary converted;
         converted.op = convert_operator(binary->op);
+        constexpr std::uint32_t kCxx20 = 202002;
+        converted.every_operand = cplusplus_ >= kCxx20 && (converted.op == vir::BinaryOp::ShiftLeft ||
+                                                           converted.op == vir::BinaryOp::ShiftRight);
         for (const clangbridge::Expr& operand : binary->operands) {
             std::optional<vir::Expr> converted_operand = convert(operand);
             if (!converted_operand.has_value()) {

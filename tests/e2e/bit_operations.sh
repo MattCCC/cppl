@@ -28,7 +28,13 @@ for standard in c++17 c++20 c++23; do
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
     # SPEC: ARITH-005, DEFINEDBEHAVIOR-004, DEFINEDBEHAVIOR-005, EXPR-018
     expect '^Function contracts proven: +13$'
-    expect '^Defined operations proven: +12$'
+    # From C++20 a signed shift owes its count alone: the three conditions
+    # `scaled` and `halved` owe of their operand earlier are not owed.
+    if [ "$standard" = c++17 ]; then
+        expect '^Defined operations proven: +12$'
+    else
+        expect '^Defined operations proven: +9$'
+    fi
     expect '^Unresolved obligations: +0$'
     expect '^Trusted solvers: +0$'
     expect '^Trusted external axioms: +0$'

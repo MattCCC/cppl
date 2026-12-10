@@ -85,10 +85,10 @@ namespace {
 // here; empty when the clause states none.
 std::optional<std::vector<vir::Capability>> convert_stated_capabilities(
     const clangbridge::Function& function, const source::SourceLocation& written, vir::CapabilityOrigin origin,
-    const std::string& trusted_law, std::uint32_t& next_expression_id, const std::string& subject,
-    diagnostics::Engine& engine) {
+    const std::string& trusted_law, std::uint32_t& next_expression_id, std::uint32_t cplusplus,
+    const std::string& subject, diagnostics::Engine& engine) {
     std::vector<vir::Capability> converted_all;
-    ExpressionElaborator elaborator(next_expression_id);
+    ExpressionElaborator elaborator(next_expression_id, cplusplus);
     for (const clangbridge::Capability& stated : function.capabilities) {
         vir::Capability capability;
         capability.kind = stated.kind == clangbridge::Capability::Kind::Readable ? vir::CapabilityKind::Readable
@@ -127,7 +127,7 @@ std::optional<std::vector<vir::Capability>> convert_capabilities(
         return std::vector<vir::Capability>{};
     }
     return convert_stated_capabilities(*function, written, vir::CapabilityOrigin::Contract, {}, next_expression_id,
-                                       subject, engine);
+                                       request.cplusplus, subject, engine);
 }
 
 } // namespace
@@ -437,8 +437,9 @@ void elaborate_memory_assumption(const Request& request, const frontend::Specifi
         }
         assumption.premise = std::move(*premise);
     }
-    std::optional<std::vector<vir::Capability>> capabilities = convert_stated_capabilities(
-        function, stated, vir::CapabilityOrigin::TrustedLaw, declaration.name, next_expression_id, subject, engine);
+    std::optional<std::vector<vir::Capability>> capabilities =
+        convert_stated_capabilities(function, stated, vir::CapabilityOrigin::TrustedLaw, declaration.name,
+                                    next_expression_id, request.cplusplus, subject, engine);
     if (!capabilities.has_value()) {
         return;
     }
@@ -493,7 +494,7 @@ void elaborate_refinements(const Request& request, std::uint32_t& next_expressio
             continue;
         }
 
-        ExpressionElaborator elaborator(next_expression_id);
+        ExpressionElaborator elaborator(next_expression_id, request.cplusplus);
         std::optional<vir::Expr> predicate = elaborator.convert(*function->returned_value);
         if (!predicate.has_value()) {
             const auto& failure = elaborator.failure();
@@ -582,7 +583,7 @@ void elaborate_proofs(const Request& request, const std::map<std::string, vir::L
             continue;
         }
 
-        ExpressionElaborator elaborator(next_expression_id);
+        ExpressionElaborator elaborator(next_expression_id, request.cplusplus);
         std::optional<vir::Expr> proposition = elaborator.convert(*function->returned_value);
         if (!proposition.has_value()) {
             const auto& failure = elaborator.failure();

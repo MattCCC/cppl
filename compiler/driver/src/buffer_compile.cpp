@@ -2,7 +2,6 @@
 
 #include "cppl/artifact/interface.hpp"
 #include "cppl/diagnostics/diagnostic.hpp"
-#include "cppl/driver/options.hpp"
 #include "cppl/driver/process.hpp"
 #include "cppl/driver/scratch.hpp"
 #include "cppl/obligations/interface.hpp"
@@ -167,7 +166,7 @@ BufferCompileOutcome compile_buffer(const BufferCompileRequest& request, diagnos
         // verified in another is refused here as it is there (SPEC.md
         // TUBOUND-005).
         const std::expected<artifact::Configuration, std::string> configuration =
-            detail::compared_configuration(clang, request.clang_arguments, selected_standard(request.clang_arguments));
+            detail::compared_configuration(clang, request.clang_arguments);
         if (configuration) {
             imports = detail::read_imports(request.import_interfaces, *configuration, engine);
         } else {

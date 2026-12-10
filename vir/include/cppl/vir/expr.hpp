@@ -99,6 +99,13 @@ struct Call {
 struct Binary {
     BinaryOp op = BinaryOp::Add;
     std::vector<Expr> operands; // exactly two
+    // A shift as C++20 defines it, set only where the unit is compiled in
+    // C++20 or later: `x << k` is the value congruent to `x * 2^k` modulo
+    // `2^w`, and `x >> k` is `x / 2^k` rounded down, for every `x` whose count
+    // is in range. Unset, a signed operand owes to be nonnegative and, shifted
+    // left, to stay within its type, as every mode defines it (SPEC.md
+    // ARITH-005). The two agree wherever those conditions hold.
+    bool every_operand = false;
 
     friend bool operator==(const Binary&, const Binary&) = default;
 };

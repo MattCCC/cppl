@@ -869,7 +869,7 @@ int run_driver(int argc, const char* const* argv) {
     std::optional<artifact::Configuration> configuration;
     if (!options.emit_interface.empty() || !options.import_interfaces.empty() || !options.emit_trust_report.empty()) {
         std::expected<artifact::Configuration, std::string> current =
-            detail::current_configuration(options.clang, base_arguments(options), options.standard);
+            detail::current_configuration(options.clang, base_arguments(options));
         if (!current) {
             std::cerr << "cppl: error: " << current.error() << "\n";
             return fail_with(1);

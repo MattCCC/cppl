@@ -122,6 +122,12 @@ struct Request {
     const frontend::Syntax& syntax;
     const frontend::Projection& projection;
     const clangbridge::TranslationUnit& unit;
+    // The `__cplusplus` of the language mode the unit was analysed and is
+    // compiled in, or 0 where none was established. From C++20 (202002) a
+    // signed shift is defined for every operand its count is in range for;
+    // in an earlier mode, or none, it owes what every mode defines
+    // (SPEC.md ARITH-005, ARITH-014).
+    std::uint32_t cplusplus = 0;
 };
 
 [[nodiscard]] std::optional<vir::Type> resolved_type(const clangbridge::Type& type);

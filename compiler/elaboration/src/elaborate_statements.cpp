@@ -348,7 +348,7 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
                         if (auto type = convert_type(parameter.type))
                             expected_arguments.push_back(*type);
                     if (function->returned_value) {
-                        ExpressionElaborator reader(next_expression_id);
+                        ExpressionElaborator reader(next_expression_id, request.cplusplus);
                         if (auto proposition = reader.convert(*function->returned_value)) {
                             auto quantified = quantified_types(*proposition);
                             expected_arguments.insert(expected_arguments.end(), quantified.begin(), quantified.end());

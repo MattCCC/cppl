@@ -76,6 +76,7 @@ covered	bit_operations.cpp	negative/bits_wrong_shift.cpp	negative/bit_operations
 covered	proof_let.cpp	negative/let_wrong_evidence.cpp	negative/proof_let.sh	-	-
 covered	exceptions.cpp	negative/throws_returning_path_wrong.cpp	negative/exceptions.sh	-	-
 covered	bit_operations_adversarial.cpp	negative/bits_adv_top_width.cpp	negative/bit_operations_adversarial.sh	-	-
+covered	shift_modes.cpp	negative/bits_wrong_floor.cpp	negative/bit_operations.sh	-	-
 covered	contradiction.cpp	negative/contradiction_structured_goal_satisfiable.cpp	negative/contradictions.sh	-	-
 covered	cross_feature/buffers.cpp	negative/cross_feature_container_member.cpp	negative/cross_feature.sh	-	-
 covered	cross_feature/views.cpp	negative/cross_feature_alias_view_after_call.cpp	negative/cross_feature.sh	-	-

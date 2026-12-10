@@ -437,7 +437,7 @@ PipelineOutcome run_pipeline(const PipelineRequest& request, diagnostics::Engine
     }
 
     const elaboration::Result elaborated =
-        elaboration::elaborate(elaboration::Request{syntax, projection, unit}, engine);
+        elaboration::elaborate(elaboration::Request{syntax, projection, unit, target->language.standard}, engine);
     outcome.subject_states = elaborated.subject_states;
     outcome.names = elaborated.names;
     if (request.stop_after_elaboration) {

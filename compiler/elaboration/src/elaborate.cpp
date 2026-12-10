@@ -324,9 +324,9 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
         }
 
         if (rejection.empty()) {
-            ExpressionElaborator elaborator(next_expression_id, candidate.contract != nullptr ? &claims : nullptr,
-                                            candidate.contract != nullptr ? &splits : nullptr, &engine,
-                                            &result.subject_states);
+            ExpressionElaborator elaborator(
+                next_expression_id, request.cplusplus, candidate.contract != nullptr ? &claims : nullptr,
+                candidate.contract != nullptr ? &splits : nullptr, &engine, &result.subject_states);
             std::optional<vir::Expr> body = elaborator.convert(*function->returned_value);
             if (!body.has_value()) {
                 const auto& failure = elaborator.failure();
@@ -507,7 +507,7 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
             continue;
         }
 
-        ExpressionElaborator elaborator(next_expression_id);
+        ExpressionElaborator elaborator(next_expression_id, request.cplusplus);
         std::optional<vir::Expr> proposition = elaborator.convert(*function->returned_value);
         if (!proposition.has_value()) {
             const auto& failure = elaborator.failure();

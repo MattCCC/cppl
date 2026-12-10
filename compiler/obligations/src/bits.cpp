@@ -181,11 +181,38 @@ Term by_count(const kernel::IntType& result, const kernel::IntType& count_type, 
     return select_count(result, count_type, count, 0, reach, at);
 }
 
-Term shifted(bool left, const kernel::IntType& type, const Term& value, const kernel::IntType& count_type,
-             const Term& count) {
-    Term scale = by_count(type, count_type, count, type.width,
-                          [&](std::uint16_t position) { return literal(type, power(position)); });
-    return apply(left ? PrimOp::MulWrap : PrimOp::Quotient, type, value, std::move(scale));
+Term shifted(bool left, bool every_operand, const kernel::IntType& type, const Term& value,
+             const kernel::IntType& count_type, const Term& count) {
+    if (left || !every_operand || type.signedness != kernel::Signedness::Signed) {
+        Term scale = by_count(type, count_type, count, type.width,
+                              [&](std::uint16_t position) { return literal(type, power(position)); });
+        return apply(left ? PrimOp::MulWrap : PrimOp::Quotient, type, value, std::move(scale));
+    }
+    // `x >> k` rounded down: the truncated quotient where `x` is nonnegative,
+    // and `(x + 1) / 2^k - 1` where it is negative, since truncation rounds
+    // that one up. By `w - 1`, whose power the type cannot hold, every
+    // negative value gives -1 and every other 0.
+    const auto last = static_cast<std::uint16_t>(type.width - 1);
+    Term negative = apply(PrimOp::Less, type, value, Term::literal(type, 0));
+    Term sign = Term::primitive(PrimOp::Select, type, {negative, literal(type, -1), Term::literal(type, 0)});
+    const std::optional<kernel::Wide> constant = constant_value(count);
+    if (constant && *constant >= last) {
+        return sign;
+    }
+    Term below =
+        by_count(type, count_type, count, last, [&](std::uint16_t position) { return literal(type, power(position)); });
+    Term rounded =
+        apply(PrimOp::SubWrap, type,
+              apply(PrimOp::Quotient, type, apply(PrimOp::AddWrap, type, value, Term::literal(type, 1)), below),
+              Term::literal(type, 1));
+    Term general = Term::primitive(
+        PrimOp::Select, type, {std::move(negative), std::move(rounded), apply(PrimOp::Quotient, type, value, below)});
+    if (constant || kernel::maximum_value(count_type) < last) {
+        return general;
+    }
+    return Term::primitive(
+        PrimOp::Select, type,
+        {apply(PrimOp::Less, count_type, count, Term::literal(count_type, last)), std::move(general), std::move(sign)});
 }
 
 Term bitwise(BitOperation operation, const kernel::IntType& type, const Term& lhs, const Term& rhs) {

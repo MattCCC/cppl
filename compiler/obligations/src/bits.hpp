@@ -35,9 +35,12 @@ enum class BitOperation : std::uint8_t { And, Or, Xor };
 // the product with, or the truncating quotient by, `2^count` reduced into the
 // type. That is C++'s value wherever the shift's obligations hold: a count in
 // `0..width-1` and, for a signed type, a nonnegative operand and, shifting
-// left, a result the type holds.
-[[nodiscard]] kernel::Term shifted(bool left, const kernel::IntType& type, const kernel::Term& value,
-                                   const kernel::IntType& count_type, const kernel::Term& count);
+// left, a result the type holds. With `every_operand`, C++20's shift, the
+// count is all that is owed: the product reduced is C++20's left shift of
+// every operand, and a signed right shift is the quotient rounded down.
+[[nodiscard]] kernel::Term shifted(bool left, bool every_operand, const kernel::IntType& type,
+                                   const kernel::Term& value, const kernel::IntType& count_type,
+                                   const kernel::Term& count);
 
 // `lhs & rhs`, `lhs | rhs` or `lhs ^ rhs` at the common type `type`, of two
 // operands already converted to it. Each is exact for every operand value: the

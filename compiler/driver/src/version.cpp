@@ -33,76 +33,27 @@ std::string first_line(std::string_view text) {
     return line;
 }
 
-// The value a `-dM` dump gives `name`, or nothing when it defines none.
-std::optional<std::string> macro(std::string_view dump, std::string_view name) {
-    const std::string wanted = "#define " + std::string(name) + " ";
-    const std::string bare = "#define " + std::string(name);
-    std::size_t start = 0;
-    while (start < dump.size()) {
-        std::size_t end = dump.find('\n', start);
-        if (end == std::string_view::npos) {
-            end = dump.size();
-        }
-        const std::string_view line = dump.substr(start, end - start);
-        if (line.starts_with(wanted)) {
-            return std::string(line.substr(wanted.size()));
-        }
-        if (line == bare) {
-            return std::string{};
-        }
-        start = end + 1;
+// The language mode a macro dump shows, as `-std=` names it, or the value of
+// a `__cplusplus` that names none.
+std::string mode_of(std::string_view dump) {
+    if (const std::optional<LanguageMode> mode = language_of(dump)) {
+        return mode->name();
     }
-    return std::nullopt;
-}
-
-// The language mode a macro dump shows: the standard `__cplusplus` names, and
-// whether GNU extensions are on, which Clang says by leaving `__STRICT_ANSI__`
-// undefined.
-std::string language_mode(std::string_view dump) {
-    const std::optional<std::string> value = macro(dump, "__cplusplus");
-    if (!value.has_value()) {
-        return "not C++";
-    }
-    std::string digits;
-    for (const char character : *value) {
-        if (character < '0' || character > '9') {
-            break;
-        }
-        digits.push_back(character);
-    }
-    std::string standard;
-    if (digits == "199711") {
-        standard = "++98";
-    } else if (digits == "201103") {
-        standard = "++11";
-    } else if (digits == "201402") {
-        standard = "++14";
-    } else if (digits == "201703") {
-        standard = "++17";
-    } else if (digits == "202002") {
-        standard = "++20";
-    } else if (digits == "202302") {
-        standard = "++23";
-    } else if (digits.size() == 6 && digits > "202302") {
-        standard = "++2c";
-    } else {
-        return "__cplusplus " + *value;
-    }
-    const bool gnu = !macro(dump, "__STRICT_ANSI__").has_value();
-    return (gnu ? "gnu" : "c") + standard;
+    const std::optional<std::string> value = defined_value(dump, "__cplusplus");
+    return value.has_value() ? "__cplusplus " + *value : std::string("not C++");
 }
 
 // The C++ standard library a dump of `<cstddef>` shows, which decides the
 // layout and mangled names of every standard type a program passes.
 std::string standard_library(std::string_view dump) {
-    if (const std::optional<std::string> version = macro(dump, "_LIBCPP_VERSION")) {
+    if (const std::optional<std::string> version = defined_value(dump, "_LIBCPP_VERSION")) {
         return "libc++ " + *version;
     }
-    if (const std::optional<std::string> release = macro(dump, "_GLIBCXX_RELEASE")) {
-        const std::optional<std::string> date = macro(dump, "__GLIBCXX__");
+    if (const std::optional<std::string> release = defined_value(dump, "_GLIBCXX_RELEASE")) {
+        const std::optional<std::string> date = defined_value(dump, "__GLIBCXX__");
         return "libstdc++ " + *release + (date.has_value() ? " (" + *date + ")" : std::string{});
     }
-    if (const std::optional<std::string> version = macro(dump, "_MSVC_STL_VERSION")) {
+    if (const std::optional<std::string> version = defined_value(dump, "_MSVC_STL_VERSION")) {
         return "Microsoft STL " + *version;
     }
     return "none found for this configuration";
@@ -219,8 +170,8 @@ int print_version(const std::string& clang, const std::vector<std::string>& argu
         macros = ask_driver(clang, dump, scratch.path() / "probe.macros");
     }
     if (macros.has_value()) {
-        line("C++ mode:", language_mode(*macros) +
-                              (standard.empty() ? std::string(" (the Clang driver's default)") : std::string{}));
+        line("C++ mode:",
+             mode_of(*macros) + (standard.empty() ? std::string(" (the Clang driver's default)") : std::string{}));
         line("C++ standard library:", standard_library(*macros));
     } else {
         line("C++ mode:", unavailable("the language mode it selects"));

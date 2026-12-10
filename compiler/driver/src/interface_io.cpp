@@ -10,6 +10,7 @@
 #include "cppl/obligations/interface.hpp"
 #include "cppl/source/digest.hpp"
 #include "cppl/verifier_semantics.hpp"
+#include "target.hpp"
 
 #include <algorithm>
 #include <array>
@@ -254,8 +255,7 @@ std::optional<std::string> unknown_model(const artifact::Interface& recorded) {
 } // namespace
 
 std::expected<artifact::Configuration, std::string> compared_configuration(const std::string& clang,
-                                                                           const std::vector<std::string>& arguments,
-                                                                           const std::string& standard) {
+                                                                           const std::vector<std::string>& arguments) {
     artifact::Configuration configuration;
     configuration.compiler = CPPL_VERSION;
     configuration.semantics = obligations::kVerificationSemanticsVersion;
@@ -263,7 +263,14 @@ std::expected<artifact::Configuration, std::string> compared_configuration(const
     configuration.kernel = kernel::kKernelVersion;
     configuration.core = kernel::kFormalCoreVersion;
     configuration.clang = clangbridge::clang_version();
-    configuration.language = standard.empty() ? "default" : standard;
+    // The mode the driver compiles in, as it was established for the compile
+    // itself, and not how the arguments spell it: a configuration file or the
+    // driver's default may select it, and two spellings may name one mode.
+    const std::expected<LanguageMode, std::string> language = language_mode(clang, arguments);
+    if (!language.has_value()) {
+        return std::unexpected(language.error());
+    }
+    configuration.language = language->name();
 
     // The triple the same Clang selects for the same arguments, which is the
     // target the unit is analysed and compiled for.
@@ -298,16 +305,14 @@ std::expected<artifact::Configuration, std::string> compared_configuration(const
 }
 
 std::expected<artifact::Configuration, std::string> current_configuration(const std::string& clang,
-                                                                          const std::vector<std::string>& arguments,
-                                                                          const std::string& standard) {
+                                                                          const std::vector<std::string>& arguments) {
     const std::optional<std::filesystem::path> self = executable_path();
     const std::optional<source::Digest> build = self.has_value() ? digest_of_file(*self) : std::nullopt;
     if (!build.has_value()) {
         return std::unexpected("this compiler cannot identify its own build, which a verification interface "
                                "records");
     }
-    std::expected<artifact::Configuration, std::string> configuration =
-        compared_configuration(clang, arguments, standard);
+    std::expected<artifact::Configuration, std::string> configuration = compared_configuration(clang, arguments);
     if (configuration) {
         configuration->build = *build;
     }

@@ -77,7 +77,8 @@ void own_sites(const vir::Expr& expression, const Guards& guards, std::vector<De
             case vir::BinaryOp::ShiftRight:
                 if (expression.type.is_integer()) {
                     site(Definedness::ShiftCount);
-                    if (is_signed_integer(expression.type)) {
+                    // Since C++20 a count in range is all a shift owes.
+                    if (is_signed_integer(expression.type) && !binary->every_operand) {
                         site(Definedness::NegativeShift);
                         if (binary->op == vir::BinaryOp::ShiftLeft) {
                             site(Definedness::ShiftOverflow);
@@ -540,15 +541,15 @@ std::vector<std::string> explain(const DefinednessSite& site) {
             return {"negative shift operand: '" + shifted + "' of '" + written(operation) + "' on the signed type '" +
                         type + "' is not shown to be nonnegative",
                     "before C++20 a left shift of a negative value is undefined and a right shift of one "
-                    "implementation-defined; verification requires a nonnegative operand in every mode, as it "
-                    "requires a converted value to fit (SPEC.md ARITH-005, ARITH-008, DEFINEDBEHAVIOR-005)"};
+                    "implementation-defined; verification requires a nonnegative operand in those modes, and "
+                    "C++20 defines both (SPEC.md ARITH-005, DEFINEDBEHAVIOR-005)"};
         }
         case Definedness::ShiftOverflow:
             return {"signed left shift overflow: '" + written(operation) + "' on the signed type '" + type +
                         "' is not shown to stay within '" + type + "'",
                     "before C++20 a signed left shift whose result the type cannot hold is undefined or reduced "
-                    "by an implementation-defined conversion; verification requires it to fit in every mode "
-                    "(SPEC.md ARITH-005, ARITH-008, DEFINEDBEHAVIOR-005)"};
+                    "by an implementation-defined conversion; verification requires it to fit in those modes, and "
+                    "C++20 defines it as the reduced value (SPEC.md ARITH-005, DEFINEDBEHAVIOR-005)"};
     }
     return {"an operation is not shown to have defined behavior"};
 }

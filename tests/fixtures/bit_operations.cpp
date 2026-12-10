@@ -3,8 +3,9 @@
 // Each operator denotes the value C++ gives it, stated with the core's ring
 // operations, its truncating quotient and its remainder: no primitive of the
 // core is a bit operation. Every shift owes a count in range on the path that
-// evaluates it, and a signed shift a nonnegative operand and, shifting left, a
-// result its type holds. Each function is the accepted twin of a program in
+// evaluates it, and before C++20 a signed shift a nonnegative operand and,
+// shifting left, a result its type holds (fixtures/shift_modes.cpp shifts what
+// only C++20 defines). Each function is the accepted twin of a program in
 // tests/fixtures/negative/bits_*.cpp, refused by tests/negative/bit_operations.sh.
 // `main` runs every function and checks what it computes.
 
@@ -30,8 +31,8 @@ verified unsigned long long wide_shift(unsigned long long x)
 }
 
 // SPEC: DEFINEDBEHAVIOR-005
-// A signed operand owes to be nonnegative, and shifted left, to stay within
-// its type: 1000 times 4 does.
+// Before C++20 a signed operand owes to be nonnegative, and shifted left, to
+// stay within its type: 1000 times 4 does.
 verified int scaled(int x)
     expects (x >= 0 && x <= 1000)
     ensures (result == x * 4)

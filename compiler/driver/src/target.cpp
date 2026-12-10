@@ -5,7 +5,9 @@
 #include "cppl/driver/scratch.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
+#include <cstdint>
 #include <cstdlib>
 #include <expected>
 #include <filesystem>
@@ -14,6 +16,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace cppl::driver::detail {
@@ -87,7 +90,116 @@ std::vector<std::string> configuration_files(std::string_view version) {
     return files;
 }
 
+// The standards Clang names by `__cplusplus`, with the name `-std=` gives each.
+// A value not here is no mode this compiler knows the meaning of.
+constexpr auto kStandards = std::to_array<std::pair<std::uint32_t, std::string_view>>({
+    {199711, "98"},
+    {201103, "11"},
+    {201402, "14"},
+    {201703, "17"},
+    {202002, "20"},
+    {202302, "23"},
+    {202400, "2c"},
+});
+
+std::string_view standard_name(std::uint32_t standard) {
+    const auto* found = std::ranges::find(kStandards, standard, &std::pair<std::uint32_t, std::string_view>::first);
+    return found == kStandards.end() ? std::string_view{} : found->second;
+}
+
+// Whether `argument` asks for a dependency file or a compilation-database
+// entry: something written beside the answer, which a question must not do.
+bool writes_beside(std::string_view argument) {
+    return argument.starts_with("-M");
+}
+
 } // namespace
+
+std::string LanguageMode::name() const {
+    return (gnu ? "gnu++" : "c++") + std::string(standard_name(standard));
+}
+
+std::optional<std::string> defined_value(std::string_view dump, std::string_view name) {
+    const std::string wanted = "#define " + std::string(name) + " ";
+    const std::string bare = "#define " + std::string(name);
+    std::size_t start = 0;
+    while (start < dump.size()) {
+        std::size_t end = dump.find('\n', start);
+        if (end == std::string_view::npos) {
+            end = dump.size();
+        }
+        std::string_view line = dump.substr(start, end - start);
+        if (line.ends_with('\r')) {
+            line.remove_suffix(1);
+        }
+        if (line.starts_with(wanted)) {
+            return std::string(line.substr(wanted.size()));
+        }
+        if (line == bare) {
+            return std::string{};
+        }
+        start = end + 1;
+    }
+    return std::nullopt;
+}
+
+std::optional<LanguageMode> language_of(std::string_view dump) {
+    const std::optional<std::string> value = defined_value(dump, "__cplusplus");
+    if (!value.has_value() || value->size() != 7 || !value->ends_with('L')) {
+        return std::nullopt;
+    }
+    std::uint32_t standard = 0;
+    for (const char digit : std::string_view(*value).substr(0, 6)) {
+        if (digit < '0' || digit > '9') {
+            return std::nullopt;
+        }
+        standard = (standard * 10) + static_cast<std::uint32_t>(digit - '0');
+    }
+    if (standard_name(standard).empty()) {
+        return std::nullopt;
+    }
+    LanguageMode mode;
+    mode.standard = standard;
+    mode.gnu = !defined_value(dump, "__STRICT_ANSI__").has_value();
+    return mode;
+}
+
+std::expected<LanguageMode, std::string> language_mode(const std::string& clang,
+                                                       const std::vector<std::string>& arguments) {
+    const ScratchDirectory scratch;
+    const std::filesystem::path probe = scratch.path() / "mode.cpp";
+    if (scratch.path().empty() || !write_scratch_file(probe, "")) {
+        return std::unexpected("could not create a file to ask the Clang driver for its language mode");
+    }
+    std::vector<std::string> asked;
+    for (std::size_t index = 0; index < arguments.size();) {
+        const std::size_t end = std::min(arguments.size(), index + 1 + separate_values(arguments[index]));
+        if (!writes_beside(arguments[index])) {
+            asked.insert(asked.end(), arguments.begin() + static_cast<std::ptrdiff_t>(index),
+                         arguments.begin() + static_cast<std::ptrdiff_t>(end));
+        }
+        index = end;
+    }
+    // No warning the arguments enable fails the question, except one: a
+    // `__cplusplus` the arguments or a configuration file define anew would
+    // name a mode Clang does not compile in.
+    asked.insert(asked.end(),
+                 {"-Wno-everything", "-Werror=builtin-macro-redefined", "-x", "c++", "-E", "-dM", probe.string()});
+    const std::optional<std::string> dump = ask_driver(clang, asked, scratch.path() / "mode.macros");
+    if (!dump.has_value()) {
+        return std::unexpected("the Clang driver '" + clang +
+                               "' could not be asked which C++ language mode it compiles the program in");
+    }
+    const std::optional<LanguageMode> mode = language_of(*dump);
+    if (!mode.has_value()) {
+        const std::optional<std::string> value = defined_value(*dump, "__cplusplus");
+        return std::unexpected("the Clang driver '" + clang +
+                               "' compiles in a language mode this compiler does not "
+                               "know the meaning of (__cplusplus " +
+                               (value.has_value() ? *value : std::string("undefined")) + ")");
+    }
+    return *mode;
+}
 
 std::optional<std::string> ask_driver(const std::string& clang, const std::vector<std::string>& arguments,
                                       const std::filesystem::path& answer) {
@@ -118,9 +230,14 @@ std::expected<CompileTarget, std::string> compile_target(const std::string& clan
         return std::unexpected("the Clang driver '" + clang +
                                "' could not be asked which target it compiles the program for");
     }
+    std::expected<LanguageMode, std::string> language = language_mode(clang, arguments);
+    if (!language.has_value()) {
+        return std::unexpected(language.error());
+    }
     target.triple = *triple;
     target.effective = *effective;
     target.configuration_files = configuration_files(*version);
+    target.language = *language;
     return target;
 }
 
@@ -160,6 +277,9 @@ std::vector<std::string> analysis_arguments(const std::vector<std::string>& argu
     // The target the driver selects, whatever named it: an option, the prefix
     // of the driver's own name, or a configuration file.
     given.push_back("--target=" + target.triple);
+    // The language mode the driver compiles in, whatever selected it: an
+    // option, a configuration file, or the driver's own default.
+    given.push_back("-std=" + target.language.name());
     return given;
 }
 
