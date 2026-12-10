@@ -2,12 +2,9 @@
 
 ## Status
 
-Accepted for the next language version. Implemented as `PROTOTYPE`
-(`STATUS.md`, Core language status, "proof `let`"). `SPEC.md` and `GRAMMAR.md`
-are frozen at C++L 1.0.0 (`STATUS.md`, "V1 closure: stability"), so the text
-under "Normative text" below is merged into them when the version that carries
-this RFC is cut, together with their recorded digests. Until then this RFC is
-the normative statement of the construct, and the implementation follows it.
+Accepted for C++L 1.1.0. Implemented as `PROTOTYPE` (`STATUS.md`, Core
+language status, "proof `let`"). Normative text: `SPEC.md` WORD-002 and 15.6.7
+(`PROOF-012` to `PROOF-015`); syntax: `GRAMMAR.md` 5.10.
 
 ## Summary
 
@@ -135,7 +132,7 @@ error [cppl-syntax]: 'let' names a proposition and its evidence, as in
 
 ## Normative text
 
-Merged at the version cut:
+Merged into the 1.1.0 text:
 
 - `SPEC.md` WORD-002: add `let` to the list of proof-statement words.
 - `SPEC.md` 15.6, a new subsection 15.6.7 `let`:

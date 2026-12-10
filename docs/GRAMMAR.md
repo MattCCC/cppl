@@ -85,11 +85,12 @@ proof-statement ::= "refl" ";"
                   | "assume" identifier ":" specification-expression ";"
                   | "contradiction" evidence-reference ";"
                   | cases-statement | decompose-statement | induction-statement
+                  | let-statement
 evidence-reference ::= qualified-id ["(" [argument-expression-list] ")"]
 ```
 
-In a proof body, an evidence reference names a premise bound by `assume`, a proof
-declaration, or a trusted law (SPEC.md TRUSTED-006). A premise bound in the body
+In a proof body, an evidence reference names a premise bound by `assume` or
+`let`, a proof declaration, or a trusted law (SPEC.md TRUSTED-006). A premise bound in the body
 is the more local binding; a name that denotes more than one proof or trusted law
 is refused (TRUSTED-009). In a verified function's body, the evidence of a
 `contradiction` statement names a proof declaration only (§5.6).
@@ -200,6 +201,24 @@ controls binder arity and label meaning. Arm bodies may nest. Because a label is
 an `id-expression`, any part of its qualification may carry template arguments,
 as `Machine<int>::Mode::on` does for an enumerator of a class template's member
 enumeration.
+
+### 5.10 `let`
+
+```ebnf
+let-statement ::= "let" identifier ":" specification-expression "="
+                  (evidence-reference ";" | proof-body)
+```
+
+`let h : P = e;` establishes `P` by evidence used as `exact` uses it, and
+`let h : P = { ... }` by a body that closes `P` as a goal of its own, ending
+with the statement that closes it. Either way `h` then names `P` for the
+statements after it, to the end of the enclosing block, and the goal is
+unchanged; the goal's leading quantifiers are introduced first, as `assume`
+introduces them. `h` is not in scope in its own evidence or body, and a premise
+bound in the body is not in scope after it. A specification expression holds no
+bare `=`, so the first `=` outside brackets ends `P`. The statement elaborates
+to implication introduction and elimination and adds no rule (SPEC
+`PROOF-012` to `PROOF-015`, RFC 0024).
 
 ## 6. Function specification clauses
 

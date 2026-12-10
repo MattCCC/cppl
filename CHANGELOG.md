@@ -4,6 +4,35 @@ All notable changes to C++L are recorded here. A release's guarantees are
 stated in [`docs/INSTALL.md`](docs/INSTALL.md), "What a release claims", and its
 evidence in [`docs/STATUS.md`](docs/STATUS.md), "V1 closure".
 
+## Unreleased: 1.1.0
+
+In development on `dev`. Each entry names its normative text and its status
+row in `docs/STATUS.md`.
+
+### Language and proof system
+
+- Proof `let` (RFC 0024): `let h : P = e;` and `let h : P = { ... }` establish
+  and name an intermediate proposition. Elaborates to implication introduction
+  and elimination; no kernel change. `SPEC.md` WORD-002, 15.6.7 (`PROOF-012` to
+  `PROOF-015`); `GRAMMAR.md` 5.10.
+- Shifts and bitwise operators in verified code (`<<`, `>>`, `&`, `|`, `^`,
+  `~` and their compound assignments), lowered exactly onto the ring, quotient
+  and remainder primitives, with the shift-count, negative-operand and signed
+  left-shift obligations of `ARITH-005`, `DEFINEDBEHAVIOR-004` and
+  `DEFINEDBEHAVIOR-005`; no kernel change. RFC 0022's rows `CONSTRUCT-021` and
+  `CONSTRUCT-033` to `CONSTRUCT-037` move from refused to verified.
+- `throw` on a verified path (`SPEC.md` 33, Annex K.1): the path owes no
+  postcondition; the thrown value's evaluation owes its obligations. Handlers
+  stay refused. `docs/TRUST.md` §23.
+
+### Release preparation still owed
+
+- CMake `VERSION 1.1.0`; `**Frozen:** C++L 1.1.0` in `SPEC.md`, `GRAMMAR.md`
+  and `KERNEL.md`; the freeze statements in `docs/STATUS.md`.
+- Reseal `tests/fixtures/negative/xtu_*.cppli` for the new compiler version.
+- The verification-semantics version, if no slice has bumped it.
+- Release metadata table for 1.1.0.
+
 ## 1.0.0 — V1
 
 The first stable release. Gates G1 to G17 of `docs/ROADMAP.md`, "V1 release

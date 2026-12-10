@@ -16,7 +16,7 @@ constexpr auto kWords = std::to_array<std::string_view>(
      // WORD-001
      "result", "old", "self", "readable", "writable", "size", "at", "contains",
      // WORD-002
-     "refl", "exact", "apply", "assume", "rewrite", "contradiction", "cases", "decompose", "induction",
+     "refl", "exact", "apply", "assume", "rewrite", "contradiction", "cases", "decompose", "induction", "let",
      // WORD-010
      "omit", "by"});
 

@@ -197,6 +197,7 @@ contradiction
 cases
 decompose
 induction
+let
 ```
 
 [WORD-003] C++L does not define `data` or `match`. It introduces no algebraic data types and no runtime pattern matching (§19).
@@ -2013,6 +2014,32 @@ avoid capture. If no sound rewrite is available, the statement is rejected.
 `cases`, `decompose` and `induction` transform the proof state only according to
 the decomposition and induction rules in §§20–21. Their generated premises are
 available to `assume`; they do not become axioms.
+
+### 15.6.7 `let`
+
+```cpp
+let h : P = evidence;
+let h : P = { proof-statements }
+```
+
+[PROOF-012] `let h : P = evidence;` requires `evidence` to elaborate, after valid
+instantiation and definitional conversion, to `Proof<P>`, as `exact` requires of
+evidence for a goal `P`. `let h : P = { ... }` requires the statements of its
+body to close `P` as a goal of their own, the last of them closing it.
+
+[PROOF-013] After `let`, the current goal is unchanged and `h` names `P` in `Γ`
+to the end of the enclosing block. Where the current goal leads with
+quantifiers, `let` introduces them first, as `assume` does, so `P` may mention
+the proof's parameters.
+
+[PROOF-014] `let` MUST NOT manufacture `P`. It MUST elaborate to implication
+introduction and implication elimination: the evidence for `P` and the evidence
+for `P -> G` built from the statements that follow are both checked. It
+introduces no rule and no trust of its own; evidence for `P` that rests on a
+trusted law carries that dependency into the claim (TRUSTED-006).
+
+[PROOF-015] `h` is not in scope in its own evidence or body, and a premise bound
+inside the body is not in scope after it.
 
 ---
 

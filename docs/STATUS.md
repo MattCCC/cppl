@@ -654,10 +654,9 @@ Proof `let` (RFC 0024): `let h : P = e;` and `let h : P = { ... }` establish
 body that closes `P`, and name it for the statements after it. It elaborates to
 an implication introduction eliminated at the evidence for `P`, so it adds no
 kernel rule and no trust; evidence resting on a trusted law makes the claim
-relative to it. Driven by `e2e_proof_let` and `negative_proof_let`. `SPEC.md`
-and `GRAMMAR.md` are frozen at 1.0.0, so RFC 0024 states the normative text
-that is merged into them when the next version is cut; until then `let` is not
-in the WORD-002 word table. `PROTOTYPE` because the construct is new: no
+relative to it. Driven by `e2e_proof_let` and `negative_proof_let`; normative
+text `SPEC.md` 15.6.7 (`PROOF-012` to `PROOF-015`) and `GRAMMAR.md` 5.10, for
+C++L 1.1.0. `PROTOTYPE` because the construct is new: no
 mutation entries, no Coq statement of the derived rule (it needs none of its
 own, being two mechanized rules composed) and no property tests yet.
 
@@ -3353,9 +3352,14 @@ below, and a change to a digest needs an RFC and a new version.
 
 | Frozen document | SHA-256 of its text, line endings as LF |
 | --- | --- |
-| `docs/SPEC.md` | `f60bb085917f1b690efa187aa93ade05dd16635a7c2c1d0c576eab7949aa20a8` |
-| `docs/GRAMMAR.md` | `bc105eef6bdcc010875c32dfa2da4b46bba8a8931013d299a247a7211bc131fd` |
+| `docs/SPEC.md` | `371273e8675c011ace4d3572408d3c3136269bf967714026200b637ec25006de` |
+| `docs/GRAMMAR.md` | `5a461616fae0361d2b53e4bc8c92c3e20bf0c6d8d3177795d445431cc0b25dc5` |
 | `docs/KERNEL.md` | `159d4ba4d73dff8c26db28859ca553d40e7e0bea7047a5d77fde6ac2fa91f09e` |
+
+Toward 1.1.0, on `dev`: the frozen documents are amended by the RFCs and
+slices `CHANGELOG.md` lists under "Unreleased: 1.1.0", and the digests above
+track the amended text. The release moves the freeze statements, the project
+version and the verification-semantics version to 1.1.0 together.
 
 The verification semantics of 1.0.0 is `cppl-verification-9`, and the
 verification-interface format is version 3: an interface an earlier build
