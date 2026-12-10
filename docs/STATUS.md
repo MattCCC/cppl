@@ -469,9 +469,12 @@ be dropped. A split erases to an empty statement.
 
 What a split can reach is what verified bodies model. A local aggregate is
 tracked member by member and has no single value, so it is split through its
-members. Verified code cannot write a `std::optional`, `std::variant` or
-`std::expected` or reassign a pointer local, so splits over those read values
-that do not change within the body. A split's binders are declared once for the
+members. A `std::optional`, `std::variant` or `std::expected` local or
+parameter is one place: a construction, an assignment, `emplace` or `reset()`
+gives it a new version, so a split after a write reads the state the write
+established and nothing known of the payload before it (`e2e_sum_type_operations`).
+Verified code cannot reassign a pointer local, so a split over one reads a value
+that does not change within the body. A split's binders are declared once for the
 statement as written, so in a function template whose specializations bind
 values of different types, the specializations that disagree are refused.
 
@@ -1248,8 +1251,10 @@ subset (CONSTRUCT-144, CONSTRUCT-145). Still refused: a conditional expression
 choosing between two structs; a reference local of struct type, one bound to a
 temporary included; a struct-typed global; a constructor other than a copy or a
 move; a class with a base, a union, an unmodeled member or a user-provided
-destructor; a library type such as `std::pair` or `std::optional` (a
-`std::array` member is modeled); assigning a struct while an element of it is
+destructor; a library type such as `std::pair`, and a struct member of a
+`std::optional`, `std::variant` or `std::expected` type (a `std::array` member
+is modeled, and so is a local or parameter of those three types, as one place);
+assigning a struct while an element of it is
 selected at a term; `a.operator=(b)` spelled as a member call; and a `pure`
 function whose body assembles a struct value, which is not a definition a
 contract may unfold. `e2e_struct_values` runs each accepted flow and
@@ -2592,8 +2597,9 @@ not checked; the compile reports them.
 | Primitive types            | `NOT STARTED` |
 | `std::array`               | `PARTIAL`     |
 | `std::span`                | `PARTIAL`     |
-| `std::optional`            | `NOT STARTED` |
-| `std::variant`             | `NOT STARTED` |
+| `std::optional`            | `PARTIAL`     |
+| `std::variant`             | `PARTIAL`     |
+| `std::expected`            | `PARTIAL`     |
 | `std::vector`              | `PARTIAL`     |
 | `std::string`              | `PARTIAL`     |
 | Smart pointers             | `NOT STARTED` |
@@ -2633,6 +2639,29 @@ element it also passes by mutable reference beside a writable span or `data()`
 of the same container. `data()` is modeled only as such a capability argument,
 over the length; a capability over zero elements says nothing of its pointer,
 and `writable` of `const` elements is refused where it is stated.
+
+`std::optional`, `std::variant` and `std::expected` are `PARTIAL`: verified
+code operates on them when every payload is a scalar (an integer, `bool` or an
+enumeration), implemented and tested end to end, with no formal evidence for
+the summaries beyond what `TRUST.md` 28.2 assumes of the library. A value is
+one place whose projection 0 is its state, the signature the case providers
+split on. `has_value()`, the contextual conversion to `bool`, `index()` and
+`std::holds_alternative<T>` observe the state in a body and in a contract. `*o`,
+`o.value()`, `*e`, `e.value()`, `e.error()`, `std::get<i>` and `std::get<T>`
+read a payload through a trusted summary that owes its state where the path
+reads it, which the kernel proves or the function is refused; a contract clause
+reads no payload. Construction from a payload, `std::nullopt`,
+`std::unexpected(e)`, nothing or a copy, assignment of the same, `emplace` with
+one argument and `reset()` are trusted summaries giving the place a new version
+through the one write of tracked storage, so a stale payload fact, a write
+through a reference, a write in a loop and a write in a callee are all seen. A
+variant's alternative is chosen by an index or by exactly one alternative's
+type; a repeated type, a payload conversion, a move, `in_place` construction,
+`swap`, `value_or`, monadic operations, `operator->`, a payload that is not a
+scalar, a reference into a payload and a struct member of these types are
+refused (`negative_sum_type_operations`). Each claim that reads or establishes a
+payload is listed under `Library-model-dependent claims`; one that only
+observes a state is not, as before.
 
 Every claim resting on a function that uses a container, directly or through a
 call, is listed under `Library-model-dependent claims` and never counted
