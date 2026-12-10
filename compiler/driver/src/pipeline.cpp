@@ -774,7 +774,6 @@ PipelineOutcome run_pipeline(const PipelineRequest& request, diagnostics::Engine
         std::optional<std::string> unused;
         return run_stages(request, engine, unused);
     }
-    withdraw_evidence(request.emit.evidence);
     std::optional<std::string> evidence;
     PipelineOutcome outcome = run_stages(request, engine, evidence);
     if (outcome.failed) {

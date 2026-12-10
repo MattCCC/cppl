@@ -16,7 +16,8 @@ add_library(cppl_driver STATIC
     src/scratch.cpp
     src/target.cpp
     src/trust_report.cpp
-    src/version.cpp)
+    src/version.cpp
+    src/withdrawal.cpp)
 
 target_include_directories(cppl_driver PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)

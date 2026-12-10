@@ -19,6 +19,7 @@
 #include "interface_io.hpp"
 #include "pipeline.hpp"
 #include "version.hpp"
+#include "withdrawal.hpp"
 
 #include <algorithm>
 #include <array>
@@ -844,24 +845,18 @@ int run_driver(int argc, const char* const* argv) {
         return result.exit_code;
     }
 
+    // A unit that is not verified this time leaves no interface, trust report
+    // or proof evidence of an earlier compile behind claiming that it was.
+    const auto fail_with = [&options](int status) {
+        detail::withdraw_artifacts(options);
+        return status;
+    };
+
     const ScratchDirectory scratch;
     if (scratch.path().empty()) {
         std::cerr << "cppl: error: could not create an isolated compilation directory\n";
-        return 1;
+        return fail_with(1);
     }
-
-    // A unit that is not verified this time leaves no interface or trust
-    // report of an earlier compile behind claiming that it was (SPEC.md
-    // TUBOUND-005, TRUST.md 36.2).
-    const auto fail_with = [&options](int status) {
-        if (!options.emit_interface.empty()) {
-            detail::withdraw_interface(options.emit_interface);
-        }
-        if (!options.emit_trust_report.empty()) {
-            withdraw_trust_report(options.emit_trust_report);
-        }
-        return status;
-    };
 
     // The configuration an interface is bound to, needed only when one is
     // written or read (SPEC.md TUBOUND-005), and recorded by a trust report as
