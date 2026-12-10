@@ -5,6 +5,7 @@
 # the kernel does not depend on it.
 add_library(cppl_obligations STATIC
     src/aggregates.cpp
+    src/bits.cpp
     src/generate.cpp
     src/generate_cases.cpp
     src/generate_evidence.cpp

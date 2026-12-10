@@ -104,8 +104,9 @@ reject conditional_helper 'not admitted|not available' \
 reject result_parameter 'redefinition of parameter.*result' \
     'verified unsigned f(unsigned result) ensures (result == 0u) { return result; }'
 
-# Unsupported constructs are named as written, not by Clang's class for them.
-reject bitwise_not "operator '~' is not modeled" \
+# A modeled operator is refused for what it is claimed to compute: no value is
+# its own complement (SPEC.md CONSTRUCT-021).
+reject bitwise_not 'does not satisfy its contract' \
     'verified unsigned f(unsigned x) ensures (result == x) { return ~x; }'
 reject conditional_operator_false 'does not satisfy its contract' \
     'verified unsigned f(unsigned x) ensures (result == x) { return x == 0u ? 1u : x; }'
@@ -166,7 +167,7 @@ test "$status" -ne 0
 test ! -e "$run/after_error.o"
 grep -q "the postcondition of verified function 'halves' is not modeled" "$run/after_error.err"
 # And it is reported where the unmodeled expression was written.
-grep -q "contract_after_an_unrelated_error.cpp:6:24: error" "$run/after_error.err"
+grep -q "contract_after_an_unrelated_error.cpp:7:14: error" "$run/after_error.err"
 grep -q "verified function 'claims_zero' does not satisfy its contract" "$run/after_error.err"
 
 # SPEC: VERIFIED-018

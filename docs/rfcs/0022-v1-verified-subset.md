@@ -79,7 +79,7 @@ so a construct the specification adds is refused until it is classified.
 
 ## The subset
 
-At acceptance 84 constructs were verified and 67 refused. The manifest is the normative list, and this table follows it: 96 verified and 55 refused.
+At acceptance 84 constructs were verified and 67 refused. The manifest is the normative list, and this table follows it: 102 verified and 49 refused.
 
 | Construct | Name | V1 | Refused with |
 | --- | --- | --- | --- |
@@ -103,7 +103,7 @@ At acceptance 84 constructs were verified and 67 refused. The manifest is the no
 | CONSTRUCT-018 | unary plus | verified | -- |
 | CONSTRUCT-019 | unary minus | verified | -- |
 | CONSTRUCT-020 | logical not | verified | -- |
-| CONSTRUCT-021 | bitwise complement | refused | operator '~' is not modeled |
+| CONSTRUCT-021 | bitwise complement | verified | -- |
 | CONSTRUCT-022 | address-of | refused | local 'where' has type 'unsigned int *', which is not modeled |
 | CONSTRUCT-023 | dereference | verified | -- |
 | CONSTRUCT-024 | prefix increment | verified | -- |
@@ -115,11 +115,11 @@ At acceptance 84 constructs were verified and 67 refused. The manifest is the no
 | CONSTRUCT-030 | multiplication | verified | -- |
 | CONSTRUCT-031 | division | verified | -- |
 | CONSTRUCT-032 | remainder | verified | -- |
-| CONSTRUCT-033 | left shift | refused | operator '<<' is not modeled |
-| CONSTRUCT-034 | right shift | refused | operator '>>' is not modeled |
-| CONSTRUCT-035 | bitwise and | refused | operator '&' is not modeled |
-| CONSTRUCT-036 | bitwise or | refused | operator '\|' is not modeled |
-| CONSTRUCT-037 | bitwise xor | refused | operator '^' is not modeled |
+| CONSTRUCT-033 | left shift | verified | -- |
+| CONSTRUCT-034 | right shift | verified | -- |
+| CONSTRUCT-035 | bitwise and | verified | -- |
+| CONSTRUCT-036 | bitwise or | verified | -- |
+| CONSTRUCT-037 | bitwise xor | verified | -- |
 | CONSTRUCT-038 | less-than | verified | -- |
 | CONSTRUCT-039 | less-or-equal | verified | -- |
 | CONSTRUCT-040 | greater-than | verified | -- |

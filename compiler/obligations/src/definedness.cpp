@@ -1,5 +1,6 @@
 #include "definedness.hpp"
 
+#include "bits.hpp"
 #include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/term.hpp"
@@ -10,6 +11,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <expected>
 #include <optional>
 #include <ranges>
@@ -71,6 +73,18 @@ void own_sites(const vir::Expr& expression, const Guards& guards, std::vector<De
                     }
                 }
                 return;
+            case vir::BinaryOp::ShiftLeft:
+            case vir::BinaryOp::ShiftRight:
+                if (expression.type.is_integer()) {
+                    site(Definedness::ShiftCount);
+                    if (is_signed_integer(expression.type)) {
+                        site(Definedness::NegativeShift);
+                        if (binary->op == vir::BinaryOp::ShiftLeft) {
+                            site(Definedness::ShiftOverflow);
+                        }
+                    }
+                }
+                return;
             case vir::BinaryOp::Equal:
             case vir::BinaryOp::NotEqual:
             case vir::BinaryOp::Less:
@@ -79,6 +93,9 @@ void own_sites(const vir::Expr& expression, const Guards& guards, std::vector<De
             case vir::BinaryOp::GreaterEqual:
             case vir::BinaryOp::And:
             case vir::BinaryOp::Or:
+            case vir::BinaryOp::BitAnd:
+            case vir::BinaryOp::BitOr:
+            case vir::BinaryOp::BitXor:
                 return;
         }
         return;
@@ -361,6 +378,71 @@ std::expected<kernel::Proposition, Failure> definedness_condition(const Definedn
                 holds(kernel::PrimOp::NotEqual, integer, std::move(*divisor), kernel::Term::literal(integer, -1)));
             break;
         }
+        case Definedness::ShiftCount: {
+            const auto* binary = std::get_if<vir::Binary>(&operation.node);
+            if (binary == nullptr || binary->operands.size() != 2 || !binary->operands[1].type.is_integer()) {
+                return malformed(operation);
+            }
+            const vir::Expr& count = binary->operands[1];
+            const std::optional<kernel::Type> count_type = core_type(count.type);
+            if (!count_type || !count_type->is_integer()) {
+                return malformed(operation);
+            }
+            auto amount = lower(count);
+            if (!amount) {
+                return std::unexpected(amount.error());
+            }
+            // Each bound is stated at the count's own type, and only where
+            // the type reaches past it.
+            const kernel::IntType stated = count_type->integer_type();
+            if (count.type.integer_type().is_signed) {
+                condition = holds(kernel::PrimOp::LessEqual, stated, kernel::Term::literal(stated, 0), *amount);
+            }
+            if (kernel::maximum_value(stated) >= integer.width) {
+                kernel::Proposition below = holds(kernel::PrimOp::Less, stated, std::move(*amount),
+                                                  kernel::Term::literal(stated, integer.width));
+                condition = condition ? kernel::Proposition::conjunction(std::move(*condition), std::move(below))
+                                      : std::move(below);
+            }
+            if (!condition) {
+                condition = holds(kernel::PrimOp::Equal, stated, kernel::Term::literal(stated, 0),
+                                  kernel::Term::literal(stated, 0));
+            }
+            break;
+        }
+        case Definedness::NegativeShift: {
+            auto shifted = lowered(0);
+            if (!shifted) {
+                return std::unexpected(shifted.error());
+            }
+            condition =
+                holds(kernel::PrimOp::LessEqual, integer, kernel::Term::literal(integer, 0), std::move(*shifted));
+            break;
+        }
+        case Definedness::ShiftOverflow: {
+            const auto* binary = std::get_if<vir::Binary>(&operation.node);
+            if (binary == nullptr || binary->operands.size() != 2 || !binary->operands[1].type.is_integer()) {
+                return malformed(operation);
+            }
+            const std::optional<kernel::Type> count_type = core_type(binary->operands[1].type);
+            if (!count_type || !count_type->is_integer()) {
+                return malformed(operation);
+            }
+            auto shifted = lowered(0);
+            auto count = lowered(1);
+            if (!shifted || !count) {
+                return std::unexpected(!shifted ? shifted.error() : count.error());
+            }
+            // A nonnegative value shifted left by `k` stays within the type
+            // exactly when it is at most the type's greatest value shifted
+            // right by `k`.
+            kernel::Term bound =
+                by_count(integer, count_type->integer_type(), *count, integer.width, [&](std::uint16_t position) {
+                    return kernel::Term::literal(integer, greatest_shifted(integer, position));
+                });
+            condition = holds(kernel::PrimOp::LessEqual, integer, std::move(*shifted), std::move(bound));
+            break;
+        }
         case Definedness::Conversion: {
             const auto* conversion = std::get_if<vir::Conversion>(&operation.node);
             if (conversion == nullptr || conversion->operands.size() != 1) {
@@ -440,6 +522,33 @@ std::vector<std::string> explain(const DefinednessSite& site) {
                     "a value converted to a signed type that cannot hold it is implementation-defined before "
                     "C++20 and reduced since; verification requires it to fit in every mode (SPEC.md ARITH-008)"};
         }
+        case Definedness::ShiftCount: {
+            const auto* binary = std::get_if<vir::Binary>(&operation.node);
+            const bool counted = binary != nullptr && binary->operands.size() == 2;
+            const std::string count = counted ? written(binary->operands[1]) : "the count";
+            const std::string width =
+                operation.type.is_integer() ? std::to_string(operation.type.integer_type().width) : "its width";
+            return {"invalid shift count: the count '" + count + "' of '" + written(operation) +
+                        "' is not shown to be at least 0 and less than " + width + ", the width of '" + type + "'",
+                    "C++ leaves a shift by a negative count, or by the width of the promoted left operand or more, "
+                    "undefined, so every evaluation owes a count in range (SPEC.md ARITH-005, DEFINEDBEHAVIOR-004)"};
+        }
+        case Definedness::NegativeShift: {
+            const auto* binary = std::get_if<vir::Binary>(&operation.node);
+            const std::string shifted =
+                binary != nullptr && !binary->operands.empty() ? written(binary->operands[0]) : "the operand";
+            return {"negative shift operand: '" + shifted + "' of '" + written(operation) + "' on the signed type '" +
+                        type + "' is not shown to be nonnegative",
+                    "before C++20 a left shift of a negative value is undefined and a right shift of one "
+                    "implementation-defined; verification requires a nonnegative operand in every mode, as it "
+                    "requires a converted value to fit (SPEC.md ARITH-005, ARITH-008, DEFINEDBEHAVIOR-005)"};
+        }
+        case Definedness::ShiftOverflow:
+            return {"signed left shift overflow: '" + written(operation) + "' on the signed type '" + type +
+                        "' is not shown to stay within '" + type + "'",
+                    "before C++20 a signed left shift whose result the type cannot hold is undefined or reduced "
+                    "by an implementation-defined conversion; verification requires it to fit in every mode "
+                    "(SPEC.md ARITH-005, ARITH-008, DEFINEDBEHAVIOR-005)"};
     }
     return {"an operation is not shown to have defined behavior"};
 }

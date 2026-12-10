@@ -1,0 +1,226 @@
+#include "bits.hpp"
+
+#include "cppl/kernel/context.hpp"
+#include "cppl/kernel/term.hpp"
+#include "cppl/kernel/types.hpp"
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <optional>
+#include <utility>
+#include <variant>
+#include <vector>
+
+namespace cppl::obligations::detail {
+
+namespace {
+
+using kernel::PrimOp;
+using kernel::Term;
+
+Term literal(const kernel::IntType& type, kernel::Wide value) {
+    return Term::literal(type, kernel::wrap_into(type, value));
+}
+
+Term apply(PrimOp op, const kernel::IntType& type, Term lhs, Term rhs) {
+    return Term::primitive(op, type, {std::move(lhs), std::move(rhs)});
+}
+
+kernel::Wide power(std::uint16_t exponent) {
+    return kernel::Wide{1} << exponent;
+}
+
+// A sum of many terms, nested as a balanced tree so that its depth grows with
+// the logarithm of their number rather than with the number itself.
+Term sum(const kernel::IntType& type, const std::vector<Term>& terms, std::size_t first, std::size_t last) {
+    if (first == last) {
+        return terms[first];
+    }
+    const std::size_t middle = first + ((last - first) / 2);
+    return apply(PrimOp::AddWrap, type, sum(type, terms, first, middle), sum(type, terms, middle + 1, last));
+}
+
+Term sum(const kernel::IntType& type, const std::vector<Term>& terms) {
+    if (terms.empty()) {
+        return Term::literal(type, 0);
+    }
+    return sum(type, terms, 0, terms.size() - 1);
+}
+
+// The selection among `at(first)` to `at(last)` by the count's value, split in
+// halves so that it nests as deep as the logarithm of the counts it covers. A
+// count below `first` takes `at(first)`'s arm and one above `last` takes
+// `at(last)`'s; the shift's obligation excludes both.
+Term select_count(const kernel::IntType& result, const kernel::IntType& count_type, const Term& count,
+                  std::uint16_t first, std::uint16_t last, const std::function<Term(std::uint16_t)>& at) {
+    if (first == last) {
+        return at(first);
+    }
+    const auto middle = static_cast<std::uint16_t>(first + ((last - first + 1) / 2));
+    Term below = apply(PrimOp::Less, count_type, count, Term::literal(count_type, middle));
+    return Term::primitive(PrimOp::Select, result,
+                           {std::move(below), select_count(result, count_type, count, first, middle - 1, at),
+                            select_count(result, count_type, count, middle, last, at)});
+}
+
+// The bits of `value` (a term of the unsigned type `bits`) at positions below
+// `position`: its remainder by `2^position`. All `width` of them are the value
+// itself, and none of them is zero.
+Term low_bits(const kernel::IntType& bits, const Term& value, std::uint16_t position) {
+    if (position == 0) {
+        return Term::literal(bits, 0);
+    }
+    if (position >= bits.width) {
+        return value;
+    }
+    return apply(PrimOp::Remainder, bits, value, Term::literal(bits, power(position)));
+}
+
+// `value & mask` for a constant mask: the sum, over each maximal run of set
+// bits `lo..hi-1` of the mask, of the value's bits below `hi` less its bits
+// below `lo`. Each difference is the value's bits within the run, so the sum
+// is exactly the bits the mask keeps and never wraps.
+Term masked(const kernel::IntType& bits, const Term& value, kernel::Wide mask) {
+    std::vector<Term> runs;
+    std::uint16_t position = 0;
+    while (position < bits.width) {
+        if (((mask >> position) & 1) == 0) {
+            ++position;
+            continue;
+        }
+        const std::uint16_t first = position;
+        while (position < bits.width && ((mask >> position) & 1) != 0) {
+            ++position;
+        }
+        Term upper = low_bits(bits, value, position);
+        runs.push_back(first == 0 ? std::move(upper)
+                                  : apply(PrimOp::SubWrap, bits, std::move(upper), low_bits(bits, value, first)));
+    }
+    return sum(bits, runs);
+}
+
+// Bit `position` of `value`, a term of the unsigned type `bits`: 0 or 1.
+Term bit(const kernel::IntType& bits, const Term& value, std::uint16_t position) {
+    Term shifted_down =
+        position == 0 ? value : apply(PrimOp::Quotient, bits, value, Term::literal(bits, power(position)));
+    if (position + 1 == bits.width) {
+        return shifted_down;
+    }
+    return apply(PrimOp::Remainder, bits, std::move(shifted_down), Term::literal(bits, 2));
+}
+
+// `lhs & rhs` of two unknown values: the sum over every position of the
+// product of the two bits there, weighted by the position's power of two.
+Term conjoined(const kernel::IntType& bits, const Term& lhs, const Term& rhs) {
+    std::vector<Term> weighted;
+    weighted.reserve(bits.width);
+    for (std::uint16_t position = 0; position < bits.width; ++position) {
+        Term both = apply(PrimOp::MulWrap, bits, bit(bits, lhs, position), bit(bits, rhs, position));
+        weighted.push_back(position == 0
+                               ? std::move(both)
+                               : apply(PrimOp::MulWrap, bits, Term::literal(bits, power(position)), std::move(both)));
+    }
+    return sum(bits, weighted);
+}
+
+// `|` and `^` from `&`: over values of `w` bits, `a | b = a + b - (a & b)` and
+// `a ^ b = a + b - 2 (a & b)`, each result again of `w` bits, so the modular
+// sums state them exactly.
+Term combined(BitOperation operation, const kernel::IntType& bits, const Term& lhs, const Term& rhs, Term both) {
+    if (operation == BitOperation::And) {
+        return both;
+    }
+    Term total = apply(PrimOp::AddWrap, bits, lhs, rhs);
+    if (operation == BitOperation::Or) {
+        return apply(PrimOp::SubWrap, bits, std::move(total), std::move(both));
+    }
+    return apply(PrimOp::SubWrap, bits, std::move(total),
+                 apply(PrimOp::MulWrap, bits, Term::literal(bits, 2), std::move(both)));
+}
+
+kernel::Wide fold(BitOperation operation, kernel::Wide lhs, kernel::Wide rhs) {
+    const auto a = static_cast<kernel::WideUnsigned>(lhs);
+    const auto b = static_cast<kernel::WideUnsigned>(rhs);
+    switch (operation) {
+        case BitOperation::And:
+            return static_cast<kernel::Wide>(a & b);
+        case BitOperation::Or:
+            return static_cast<kernel::Wide>(a | b);
+        case BitOperation::Xor:
+            return static_cast<kernel::Wide>(a ^ b);
+    }
+    return 0;
+}
+
+} // namespace
+
+std::optional<kernel::Wide> constant_value(const Term& term) {
+    const kernel::Context none;
+    const auto normal = kernel::normalize(none, term);
+    if (!normal) {
+        return std::nullopt;
+    }
+    if (const auto* folded = std::get_if<kernel::Literal>(&normal->node)) {
+        return folded->value;
+    }
+    return std::nullopt;
+}
+
+Term by_count(const kernel::IntType& result, const kernel::IntType& count_type, const Term& count, std::uint16_t width,
+              const std::function<Term(std::uint16_t)>& at) {
+    const auto last = static_cast<std::uint16_t>(width - 1);
+    if (const auto constant = constant_value(count)) {
+        return *constant >= 0 && *constant < width ? at(static_cast<std::uint16_t>(*constant)) : at(last);
+    }
+    // A count type too narrow to hold every count is covered as far as it
+    // reaches; a count it cannot hold never occurs.
+    const auto reach = static_cast<std::uint16_t>(
+        std::min<kernel::Wide>(last, std::max<kernel::Wide>(0, kernel::maximum_value(count_type))));
+    return select_count(result, count_type, count, 0, reach, at);
+}
+
+Term shifted(bool left, const kernel::IntType& type, const Term& value, const kernel::IntType& count_type,
+             const Term& count) {
+    Term scale = by_count(type, count_type, count, type.width,
+                          [&](std::uint16_t position) { return literal(type, power(position)); });
+    return apply(left ? PrimOp::MulWrap : PrimOp::Quotient, type, value, std::move(scale));
+}
+
+Term bitwise(BitOperation operation, const kernel::IntType& type, const Term& lhs, const Term& rhs) {
+    const kernel::IntType bits{type.width, kernel::Signedness::Unsigned};
+    const bool reinterpreted = type.signedness == kernel::Signedness::Signed;
+    const auto as_bits = [&](const Term& operand) {
+        return reinterpreted ? Term::primitive(PrimOp::Convert, bits, {operand}) : operand;
+    };
+    const Term left = as_bits(lhs);
+    const Term right = as_bits(rhs);
+    const std::optional<kernel::Wide> left_constant = constant_value(left);
+    const std::optional<kernel::Wide> right_constant = constant_value(right);
+
+    Term result;
+    if (left_constant && right_constant) {
+        result = literal(bits, fold(operation, *left_constant, *right_constant));
+    } else if (left_constant || right_constant) {
+        const kernel::Wide mask = left_constant ? *left_constant : *right_constant;
+        const Term& value = left_constant ? right : left;
+        // `x ^ ~0` is `~x`, which over `w` bits is the greatest value less `x`.
+        if (operation == BitOperation::Xor && mask == kernel::maximum_value(bits)) {
+            result = apply(PrimOp::SubWrap, bits, Term::literal(bits, mask), value);
+        } else {
+            result = combined(operation, bits, value, Term::literal(bits, mask), masked(bits, value, mask));
+        }
+    } else {
+        result = combined(operation, bits, left, right, conjoined(bits, left, right));
+    }
+    // The bits read back as the signed type: two's-complement reduction, which
+    // is how C++ represents a signed value, never a C++ conversion of a value.
+    return reinterpreted ? Term::primitive(PrimOp::Convert, type, {std::move(result)}) : result;
+}
+
+kernel::Wide greatest_shifted(const kernel::IntType& type, std::uint16_t count) {
+    return kernel::maximum_value(type) >> count;
+}
+
+} // namespace cppl::obligations::detail

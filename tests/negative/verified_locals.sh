@@ -92,10 +92,10 @@ reject wrong_increment 'does not satisfy its contract' \
     'verified unsigned f(unsigned x) ensures (result == x) { unsigned y = x; ++y; return y; }'
 reject wrong_compound 'does not satisfy its contract' \
     'verified unsigned f(unsigned x) ensures (result == x) { unsigned y = x; y -= 1u; return y + 2u; }'
-reject bitwise_update "compound assignment '&=' is not modeled" \
-    'verified unsigned f(unsigned x) ensures (result == x) { unsigned y = x; y &= x; return y; }'
-reject shift_update "compound assignment '<<=' is not modeled" \
-    'verified unsigned f(unsigned x) ensures (result == x) { unsigned y = x; y <<= 0u; return y; }'
+reject bitwise_update 'does not satisfy its contract' \
+    'verified unsigned f(unsigned x) ensures (result == x) { unsigned y = x; y &= 1u; return y; }'
+reject shift_update 'does not satisfy its contract' \
+    'verified unsigned f(unsigned x) ensures (result == x) { unsigned y = x; y <<= 1u; return y; }'
 reject signed_increment 'signed type' \
     'verified int f(int x) ensures (result == x) { int y = x; ++y; return x; }'
 reject signed_compound 'signed type' \

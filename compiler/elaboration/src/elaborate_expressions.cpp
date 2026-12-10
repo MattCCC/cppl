@@ -147,6 +147,16 @@ vir::BinaryOp convert_operator(clangbridge::BinaryOp op) {
             return vir::BinaryOp::And;
         case clangbridge::BinaryOp::Or:
             return vir::BinaryOp::Or;
+        case clangbridge::BinaryOp::ShiftLeft:
+            return vir::BinaryOp::ShiftLeft;
+        case clangbridge::BinaryOp::ShiftRight:
+            return vir::BinaryOp::ShiftRight;
+        case clangbridge::BinaryOp::BitAnd:
+            return vir::BinaryOp::BitAnd;
+        case clangbridge::BinaryOp::BitOr:
+            return vir::BinaryOp::BitOr;
+        case clangbridge::BinaryOp::BitXor:
+            return vir::BinaryOp::BitXor;
         case clangbridge::BinaryOp::Unsupported:
             break;
     }

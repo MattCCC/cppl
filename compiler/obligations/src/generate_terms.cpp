@@ -1,5 +1,6 @@
 // Lowering VIR types and values into core types and terms.
 
+#include "bits.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
 #include "cppl/source/location.hpp"
@@ -119,9 +120,30 @@ std::optional<kernel::PrimOp> comparison(vir::BinaryOp op) {
         case vir::BinaryOp::Rem:
         case vir::BinaryOp::And:
         case vir::BinaryOp::Or:
+        case vir::BinaryOp::ShiftLeft:
+        case vir::BinaryOp::ShiftRight:
+        case vir::BinaryOp::BitAnd:
+        case vir::BinaryOp::BitOr:
+        case vir::BinaryOp::BitXor:
             return std::nullopt;
     }
     return std::nullopt;
+}
+
+// The bit operation a C++ `&`, `|` or `^` denotes, at the common type Clang
+// gave it after the usual arithmetic conversions (SPEC.md CONSTRUCT-035 to
+// CONSTRUCT-037). Each is defined for every operand value.
+std::optional<detail::BitOperation> bit_operation(vir::BinaryOp op) {
+    switch (op) {
+        case vir::BinaryOp::BitAnd:
+            return detail::BitOperation::And;
+        case vir::BinaryOp::BitOr:
+            return detail::BitOperation::Or;
+        case vir::BinaryOp::BitXor:
+            return detail::BitOperation::Xor;
+        default:
+            return std::nullopt;
+    }
 }
 
 // The total core primitive a C++ arithmetic operator is stated with, at the
@@ -160,6 +182,16 @@ std::string operation(vir::BinaryOp op) {
             return "division";
         case vir::BinaryOp::Rem:
             return "remainder";
+        case vir::BinaryOp::ShiftLeft:
+            return "left shift";
+        case vir::BinaryOp::ShiftRight:
+            return "right shift";
+        case vir::BinaryOp::BitAnd:
+            return "bitwise and";
+        case vir::BinaryOp::BitOr:
+            return "bitwise or";
+        case vir::BinaryOp::BitXor:
+            return "bitwise exclusive or";
         default:
             return "addition";
     }
@@ -367,6 +399,48 @@ std::expected<kernel::Term, Failure> TermLowering::lower(const vir::Expr& expr) 
             if (!lhs || !rhs)
                 return std::unexpected(!lhs ? lhs.error() : rhs.error());
             return kernel::Term::primitive(*op, left->integer_type(), {std::move(*lhs), std::move(*rhs)});
+        }
+        // A shift's count keeps its own promoted type; the shifted operand
+        // has the result's (SPEC.md ARITH-005, EXPR-011). The value is the
+        // operand times, or truncated over, `2^count`: C++'s wherever the
+        // shift's obligations hold (definedness.cpp), which are owed apart.
+        if (binary->op == vir::BinaryOp::ShiftLeft || binary->op == vir::BinaryOp::ShiftRight) {
+            if (binary->operands.size() != 2 || !type || !type->is_integer() || expr.type.is_boolean() ||
+                binary->operands[0].type.is_boolean() || lower_type(binary->operands[0].type) != type) {
+                return fail("a shift requires an integer operand of its own promoted type", location);
+            }
+            const std::optional<kernel::Type> count_type = lower_type(binary->operands[1].type);
+            if (!count_type || !count_type->is_integer() || binary->operands[1].type.is_boolean()) {
+                return fail("a shift count requires a modeled integer type", location);
+            }
+            auto value = lower(binary->operands[0]);
+            if (!value) {
+                return value;
+            }
+            auto count = lower(binary->operands[1]);
+            if (!count) {
+                return count;
+            }
+            return detail::shifted(binary->op == vir::BinaryOp::ShiftLeft, type->integer_type(), *value,
+                                   count_type->integer_type(), *count);
+        }
+        if (const std::optional<detail::BitOperation> bits = bit_operation(binary->op)) {
+            if (binary->operands.size() != 2 || !type || !type->is_integer() || expr.type.is_boolean()) {
+                return fail(operation(binary->op) + " at type '" + vir::describe(expr.type) + "' is not modeled",
+                            location);
+            }
+            std::vector<kernel::Term> operands;
+            for (const vir::Expr& operand : binary->operands) {
+                if (lower_type(operand.type) != type || operand.type.is_boolean()) {
+                    return fail("a bit operation requires operands of its own modeled type", location);
+                }
+                std::expected<kernel::Term, Failure> lowered = lower(operand);
+                if (!lowered) {
+                    return lowered;
+                }
+                operands.push_back(std::move(*lowered));
+            }
+            return detail::bitwise(*bits, type->integer_type(), operands[0], operands[1]);
         }
         const std::optional<kernel::PrimOp> primitive = arithmetic(binary->op);
         if (!primitive.has_value() || binary->operands.size() != 2) {

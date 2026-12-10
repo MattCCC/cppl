@@ -30,6 +30,17 @@ enum class Definedness : std::uint8_t {
     // A conversion to a signed type that cannot hold every value of the
     // source type: the value is one it holds (ARITH-008).
     Conversion,
+    // `<<` and `>>`: the count is at least 0 and below the width of the
+    // promoted left operand (ARITH-005, DEFINEDBEHAVIOR-004).
+    ShiftCount,
+    // A signed `<<` or `>>`: the shifted operand is nonnegative. Before
+    // C++20 a left shift of a negative value is undefined and a right shift
+    // of one implementation-defined; like a conversion to a signed type, it
+    // is required in every mode (ARITH-005, ARITH-008, DEFINEDBEHAVIOR-005).
+    NegativeShift,
+    // A signed `<<`: the result is a value of the type, so no set bit is
+    // shifted into or past the sign bit (DEFINEDBEHAVIOR-005).
+    ShiftOverflow,
 };
 
 // One operation an expression evaluates whose behavior is defined only under a

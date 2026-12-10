@@ -20,7 +20,7 @@ CONSTRUCT-017	temporary materialization	verified	x017_temporary_materialization.
 CONSTRUCT-018	unary plus	verified	x018_unary_plus.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-019	unary minus	verified	x019_unary_minus.cpp	error \[kernel-rejection\]: an operation in verified function 'probe' is not shown to have defined behavior: sig
 CONSTRUCT-020	logical not	verified	x020_logical_not.cpp	error \[proof-failure\]: return path 'probe path [0-9]+' does not satisfy its contract
-CONSTRUCT-021	bitwise complement	refused	x021_bitwise_complement.cpp	operator '~' is not modeled
+CONSTRUCT-021	bitwise complement	verified	x021_bitwise_complement.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-022	address-of	refused	x022_address_of.cpp	local 'where' has type 'unsigned int \*', which is not modeled
 CONSTRUCT-023	dereference	verified	x023_dereference.cpp	reading 'p' requires 'readable\(p\)', which was not established; 'p != nullptr' do
 CONSTRUCT-024	prefix increment	verified	x024_prefix_increment.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
@@ -32,11 +32,11 @@ CONSTRUCT-029	subtraction	verified	x029_subtraction.cpp	error \[kernel-rejection
 CONSTRUCT-030	multiplication	verified	x030_multiplication.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-031	division	verified	x031_division.cpp	error \[kernel-rejection\]: an operation in verified function 'probe' is not shown to have defined behavior: div
 CONSTRUCT-032	remainder	verified	x032_remainder.cpp	error \[kernel-rejection\]: return path 'probe path [0-9]+' does not satisfy its contract
-CONSTRUCT-033	left shift	refused	x033_left_shift.cpp	operator '<<' is not modeled
-CONSTRUCT-034	right shift	refused	x034_right_shift.cpp	operator '>>' is not modeled
-CONSTRUCT-035	bitwise and	refused	x035_bitwise_and.cpp	operator '&' is not modeled
-CONSTRUCT-036	bitwise or	refused	x036_bitwise_or.cpp	operator '\|' is not modeled
-CONSTRUCT-037	bitwise xor	refused	x037_bitwise_xor.cpp	operator '\^' is not modeled
+CONSTRUCT-033	left shift	verified	x033_left_shift.cpp	error \[kernel-rejection\]: return path 'probe path [0-9]+' does not satisfy its contract
+CONSTRUCT-034	right shift	verified	x034_right_shift.cpp	error \[kernel-rejection\]: return path 'probe path [0-9]+' does not satisfy its contract
+CONSTRUCT-035	bitwise and	verified	x035_bitwise_and.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
+CONSTRUCT-036	bitwise or	verified	x036_bitwise_or.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
+CONSTRUCT-037	bitwise xor	verified	x037_bitwise_xor.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-038	less-than	verified	x038_less_than.cpp	error \[proof-failure\]: return path 'probe path [0-9]+' does not satisfy its contract
 CONSTRUCT-039	less-or-equal	verified	x039_less_or_equal.cpp	error \[proof-failure\]: return path 'probe path [0-9]+' does not satisfy its contract
 CONSTRUCT-040	greater-than	verified	x040_greater_than.cpp	error \[proof-failure\]: return path 'probe path [0-9]+' does not satisfy its contract

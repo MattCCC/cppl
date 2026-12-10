@@ -101,8 +101,13 @@ enum class BinaryOp : std::uint8_t {
     LessEqual,
     Greater,
     GreaterEqual,
-    And, // C++ `&&` between Boolean operands
-    Or,  // C++ `||` between Boolean operands
+    And,        // C++ `&&` between Boolean operands
+    Or,         // C++ `||` between Boolean operands
+    ShiftLeft,  // C++ `<<` on integers; the count keeps its own promoted type
+    ShiftRight, // C++ `>>` on integers
+    BitAnd,     // C++ `&` on integers of one common type
+    BitOr,      // C++ `|`
+    BitXor,     // C++ `^`; `~x` is `x ^ ~0` at the promoted type
     Unsupported,
 };
 

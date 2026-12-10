@@ -1,9 +1,9 @@
 // SPEC: CONSTRUCT-034
-// RFC 0022, the V1 verified subset: a verified body that uses this construct,
-// right shift, is refused.
+// RFC 0022: the refused twin of subset/x034_right_shift.cpp (right shift), the same program
+// with one thing changed, so the construct is shown modeled rather than passed over.
 
 verified unsigned probe(unsigned x)
-    ensures (result == x / 2u)
+    ensures (result == x / 4u)
 {
     return x >> 1;
 }

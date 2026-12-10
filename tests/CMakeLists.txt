@@ -518,6 +518,8 @@ cppl_add_script_test(e2e_verified_locals e2e/verified_locals.sh)
 cppl_add_script_test(e2e_verified_arithmetic e2e/verified_arithmetic.sh)
 cppl_add_script_test(e2e_signed_arithmetic e2e/signed_arithmetic.sh)
 cppl_add_script_test(negative_signed_arithmetic negative/signed_arithmetic.sh)
+cppl_add_script_test(e2e_bit_operations e2e/bit_operations.sh)
+cppl_add_script_test(negative_bit_operations negative/bit_operations.sh)
 # A unit is verified for the target its program is compiled for, whatever
 # selects it: an option, the driver's name or a configuration file.
 cppl_add_script_test(negative_analysis_target negative/analysis_target.sh)

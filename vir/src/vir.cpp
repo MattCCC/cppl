@@ -108,6 +108,16 @@ std::string describe(BinaryOp op) {
             return "/";
         case BinaryOp::Rem:
             return "%";
+        case BinaryOp::ShiftLeft:
+            return "<<";
+        case BinaryOp::ShiftRight:
+            return ">>";
+        case BinaryOp::BitAnd:
+            return "&";
+        case BinaryOp::BitOr:
+            return "|";
+        case BinaryOp::BitXor:
+            return "^";
     }
     return "<unknown-operator>";
 }

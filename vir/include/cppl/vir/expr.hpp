@@ -37,6 +37,15 @@ enum class BinaryOp : std::uint8_t {
     Or,  // C++ `||` between Boolean operands
     Div, // C++ `/` on integers: the truncating quotient (SPEC.md ARITH-007)
     Rem, // C++ `%` on integers: the remainder of that quotient
+    // C++ `<<` and `>>` on integers (SPEC.md ARITH-005). The result has the
+    // left operand's promoted type; the count keeps its own promoted type.
+    ShiftLeft,
+    ShiftRight,
+    // C++ `&`, `|` and `^` on integers of one common type. `~x` is `x ^ ~0`
+    // at the promoted type, which is the value C++ gives it.
+    BitAnd,
+    BitOr,
+    BitXor,
 };
 
 std::string describe(BinaryOp op);

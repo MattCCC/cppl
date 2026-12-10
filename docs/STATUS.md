@@ -1742,7 +1742,7 @@ A theorem about C++ execution is not meaningful if undefined behavior or incorre
 | ------------------------------------- | ------------- |
 | Signed-overflow reasoning             | `PARTIAL`     |
 | Division-by-zero reasoning            | `PARTIAL`     |
-| Shift validity                        | `SPECIFIED`   |
+| Shift validity                        | `PROTOTYPE`   |
 | Bounds checking                       | `PROTOTYPE`   |
 | Nullability reasoning                 | `SPECIFIED`   |
 | Object lifetime model                 | `PARTIAL`     |
@@ -1830,7 +1830,7 @@ The exact formal memory calculus is not yet frozen.
 | Signed `+` `-` `*` and unary `-` | `PARTIAL`     |
 | Division, remainder              | `PARTIAL`     |
 | Integral conversions             | `PARTIAL`     |
-| Shifts, bitwise operators        | `NOT STARTED` |
+| Shifts, bitwise operators        | `PROTOTYPE`   |
 | Checked arithmetic               | `SPECIFIED`   |
 | Wrapping arithmetic              | `SPECIFIED`   |
 | Saturating arithmetic            | `SPECIFIED`   |
@@ -1850,7 +1850,23 @@ point, and from an integer to an enumeration, are refused, as is compound
 assignment of a
 promoted type, and `char8_t`, `char16_t`, `char32_t`, `wchar_t` and bit-fields,
 whose promotion is not modeled, are refused where they are named. Shifts and
-bitwise operators are refused. A conversion between `bool` and an integer
+bitwise operators are `PROTOTYPE` (implemented, awaiting exhaustive validation;
+no kernel change): `<<`, `>>`, `&`, `|`, `^`, `~` and the compound assignments
+`<<=`, `>>=`, `&=`, `|=`, `^=` are lowered exactly onto the existing ring,
+quotient and remainder primitives (`compiler/obligations/src/bits.cpp`): a shift
+is the product with, or truncating quotient by, `2^count` (a selection over the
+counts where the count is not a constant), a constant mask is a sum of remainder
+runs, and two unknown operands are decomposed bit by bit. Every shift owes a
+count in `0..width-1` (DEFINEDBEHAVIOR-004); a signed shift owes a nonnegative
+operand and, shifting left, a result its type holds (DEFINEDBEHAVIOR-005). The
+language mode does not reach the verifier, so these are owed in every mode, as
+ARITH-008 owes a signed conversion: C++20 code that right-shifts a negative
+value or left-shifts into the sign bit is refused, which asks more and never
+less (`e2e_bit_operations`, `negative_bit_operations`). Outstanding: proofs
+about a shift by a non-constant count need about one case split per bit, more
+than the automation's budget (`kMaxCaseSplits`), so such a claim stays
+`UNRESOLVED` unless it restates the shift; a model of the lowering's identities
+in Coq; property and differential tests against executed C++. A conversion between `bool` and an integer
 type, implicit or written, is what C++ defines it to be: an integer converts
 to `bool` as whether it is nonzero, and `bool` to an integer as 1 when true and
 0 when false (`negative_boolean_conversions`). An enumeration, scoped or not, is a value of

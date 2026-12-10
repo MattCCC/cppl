@@ -599,6 +599,35 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
         return negated;
     }
 
+    // `~x` on an integer operand C++ has already promoted is `x ^ ~0` at the
+    // promoted type: every bit of the value inverted, which for an unsigned
+    // type is its greatest value less `x` and for a signed one is `-1 - x`.
+    // It is defined for every operand (SPEC.md CONSTRUCT-021).
+    if (kind == CXCursor_UnaryOperator && clang_getCursorUnaryOperatorKind(cursor) == CXUnaryOperator_Not) {
+        const auto operands = children_of(cursor);
+        const Type type = convert_type(clang_getCursorType(cursor));
+        if (operands.size() != 1 || !integral(type)) {
+            return unsupported_expression(cursor, "operator '~' on '" + type.spelling + "' is not modeled");
+        }
+        Expr operand = build_expression(operands[0], signature, locals, depth + 1);
+        if (!std::holds_alternative<Unsupported>(operand.node) && !same_modeled_value(type, operand.type)) {
+            return unsupported_expression(cursor, "operator '~' of an operand of another type is not modeled");
+        }
+        Expr ones;
+        ones.type = type;
+        ones.location = presumed_location(clang_getCursorLocation(cursor));
+        // Every bit set, carried in the 64-bit literal the way an unsigned
+        // literal's bits are: -1 is every bit of every width.
+        ones.node = IntLiteral{type.is_signed || type.width >= 64
+                                   ? std::int64_t{-1}
+                                   : static_cast<std::int64_t>((std::uint64_t{1} << type.width) - 1u)};
+        Expr inverted;
+        inverted.type = type;
+        inverted.location = ones.location;
+        inverted.node = Binary{BinaryOp::BitXor, {std::move(operand), std::move(ones)}};
+        return inverted;
+    }
+
     if (kind == CXCursor_CallExpr) {
         const CXCursor referenced = clang_getCursorReferenced(cursor);
         if (clang_Cursor_isNull(referenced) != 0) {
@@ -779,6 +808,16 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
             mapped = BinaryOp::And;
         } else if (op == CXBinaryOperator_LOr) {
             mapped = BinaryOp::Or;
+        } else if (op == CXBinaryOperator_Shl) {
+            mapped = BinaryOp::ShiftLeft;
+        } else if (op == CXBinaryOperator_Shr) {
+            mapped = BinaryOp::ShiftRight;
+        } else if (op == CXBinaryOperator_And) {
+            mapped = BinaryOp::BitAnd;
+        } else if (op == CXBinaryOperator_Or) {
+            mapped = BinaryOp::BitOr;
+        } else if (op == CXBinaryOperator_Xor) {
+            mapped = BinaryOp::BitXor;
         }
         // As a statement, `a, b` is two statements. Inside an expression, the
         // effects and definedness of `a` would have to be modeled there.

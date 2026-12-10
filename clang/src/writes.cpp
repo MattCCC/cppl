@@ -261,11 +261,13 @@ std::optional<Expr> BodyLowering::lower_assignment(CXCursor statement, const Con
     return write(*local, std::move(value), statement, next, state, depth);
 }
 
-// `x += e`, `x -= e`, `x *= e`, `x /= e`, `x %= e`, `++x`, `x++`, `--x` and
-// `x--` as statements. Each is the assignment `x = x op e` (or `x op 1`) at
-// the local's own type, which C++ guarantees exactly when that type is not
-// promoted first and `e` is of that type after its own conversions; the
-// arithmetic then owes what it owes anywhere (SPEC.md ARITH-013, 12.8).
+// `x += e`, `x -= e`, `x *= e`, `x /= e`, `x %= e`, `x <<= e`, `x >>= e`,
+// `x &= e`, `x |= e`, `x ^= e`, `++x`, `x++`, `--x` and `x--` as statements.
+// Each is the assignment `x = x op e` (or `x op 1`) at the local's own type,
+// which C++ guarantees exactly when that type is not promoted first and `e` is
+// of that type after its own conversions, or is a shift's count, which keeps
+// its own type; the operation then owes what it owes anywhere (SPEC.md
+// ARITH-013, EXPR-018, 12.8).
 std::optional<Expr> BodyLowering::lower_update(CXCursor statement, const Continuation& next, const Locals& locals,
                                                unsigned depth) {
     const CXCursorKind kind = clang_getCursorKind(statement);
@@ -283,6 +285,16 @@ std::optional<Expr> BodyLowering::lower_update(CXCursor statement, const Continu
             op = BinaryOp::Div;
         } else if (written == CXBinaryOperator_RemAssign) {
             op = BinaryOp::Rem;
+        } else if (written == CXBinaryOperator_ShlAssign) {
+            op = BinaryOp::ShiftLeft;
+        } else if (written == CXBinaryOperator_ShrAssign) {
+            op = BinaryOp::ShiftRight;
+        } else if (written == CXBinaryOperator_AndAssign) {
+            op = BinaryOp::BitAnd;
+        } else if (written == CXBinaryOperator_OrAssign) {
+            op = BinaryOp::BitOr;
+        } else if (written == CXBinaryOperator_XorAssign) {
+            op = BinaryOp::BitXor;
         } else {
             return reject("compound assignment '" + take(clang_getBinaryOperatorKindSpelling(written)) +
                           "' is not modeled");
@@ -361,7 +373,15 @@ std::optional<Expr> BodyLowering::lower_update(CXCursor statement, const Continu
             return std::nullopt;
         }
         amount = build_expression(operands[1], signature, state, 0);
-        if (!std::holds_alternative<Unsupported>(amount.node) && !same_modeled_value(target.type, amount.type)) {
+        // A shift's count is never converted to the shifted type: it keeps
+        // its own promoted type, and the result has the target's (SPEC.md
+        // ARITH-005).
+        const bool shift = op == BinaryOp::ShiftLeft || op == BinaryOp::ShiftRight;
+        if (shift && !std::holds_alternative<Unsupported>(amount.node) && !integral(amount.type)) {
+            return reject("shifting '" + name + "' by '" + amount.type.spelling + "' is not modeled");
+        }
+        if (!shift && !std::holds_alternative<Unsupported>(amount.node) &&
+            !same_modeled_value(target.type, amount.type)) {
             return reject("updating '" + name + "' of type '" + target.type.spelling + "' by '" + amount.type.spelling +
                           "' is a conversion that is not modeled");
         }
