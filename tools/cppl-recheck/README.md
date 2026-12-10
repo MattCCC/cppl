@@ -1,0 +1,61 @@
+# cppl-recheck
+
+`cppl-recheck` checks the proofs one compilation of **C++L - C++ with Laws**
+produced again, in another process, with the proof kernel alone.
+
+The compiler accepts an obligation only when its kernel accepts the evidence
+for it. `cppl --cppl-emit-evidence=<file>` writes that evidence out: the
+definitions the kernel admitted, and for every obligation its proposition, the
+trusted premises it was proven relative to and the proof term the kernel
+accepted, arithmetic certificates included. `cppl-recheck <file>` reads it,
+rebuilds the definitions through the kernel, and puts every proof to
+`kernel::check` again.
+
+```sh
+cppl -std=c++20 -c tests/fixtures/trust_closure.cpp -o trust_closure.o --cppl-emit-evidence=trust_closure.evidence
+cppl-recheck trust_closure.evidence
+```
+
+```text
+TRUSTED obligation 1433267528d6f5c8: law proposition 'device_bound' at tests/fixtures/trust_closure.cpp:24:13
+...
+PROVEN obligation ca04846424aa9f62: law proposition 'bound_after_identity' at tests/fixtures/trust_closure.cpp:74:5, relative to trusted 'sensor_identity', 'device_bound'
+...
+cppl-recheck: 23 proven, 4 trusted, 0 rejected of 27 obligations, by cppl-kernel-0.9.0 (cppl-core-0.9.0)
+```
+
+It exits 0 only when the kernel accepts every proof; 1 when the file is not
+evidence it reads, was written for another kernel or core, or holds a proof
+or definition the kernel refuses; and 2 when it is used wrongly or the file
+cannot be read.
+
+---
+
+## What it trusts
+
+The kernel, and nothing else of the compiler. It links the kernel and the
+evidence format (`compiler/artifact`), and not the front end, the Clang bridge,
+elaboration, obligations or automation that produced the evidence;
+`tests/architecture/recheck_boundary.sh` holds it to that.
+
+The file is untrusted input. The reader refuses anything that is not, byte for
+byte, a document this format version writes, within its bounds on size,
+nesting, strings and counts. Reading only ever refuses: whether an obligation
+is PROVEN is the kernel's answer. The proposition put to the kernel is built by
+the rechecker from the obligation's goal and its listed premises, so a premise
+cannot be hidden, and an explicit assumption is reported TRUSTED, never
+PROVEN.
+
+What it establishes is that every obligation the file lists is proven, by
+this kernel, from the definitions the file lists. It does not establish that
+those are the obligations and definitions of a given program: that the file
+was written by a compile of that source is what the compile, and the trust
+report beside it, say (`docs/TRUST.md`, "Independent rechecking").
+
+---
+
+## The format
+
+`compiler/artifact/include/cppl/artifact/evidence.hpp` describes it: a
+canonical S-expression, versioned (`cppl-evidence 1`), with one definition or
+obligation per line, so a given compile writes the same bytes every time.
