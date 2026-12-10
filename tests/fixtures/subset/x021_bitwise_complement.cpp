@@ -8,4 +8,6 @@ verified unsigned probe(unsigned x)
     return ~x;
 }
 
-int main() { return probe(0u) == ~0u ? 0 : 1; }
+int main() {
+    return probe(0u) == ~0u ? 0 : 1;
+}

@@ -9,4 +9,6 @@ verified unsigned probe(unsigned x)
     return x << 1;
 }
 
-int main() { return probe(2u) == 4u ? 0 : 1; }
+int main() {
+    return probe(2u) == 4u ? 0 : 1;
+}
