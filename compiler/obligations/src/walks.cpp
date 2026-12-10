@@ -117,6 +117,8 @@ bool requires_conditions(const vir::Expr& expression) {
         std::holds_alternative<vir::ElementBound>(expression.node) ||
         // So does a path claimed not to occur, which also has no value.
         std::holds_alternative<vir::PathContradiction>(expression.node) ||
+        // A path that throws ends without a value, and only the walk knows it.
+        std::holds_alternative<vir::ExceptionalExit>(expression.node) ||
         // A case split is paths, one per state, and no value.
         std::holds_alternative<vir::CaseSplit>(expression.node) ||
         // An unsafe block is not modeled, so no term states what it does.

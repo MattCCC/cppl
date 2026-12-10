@@ -879,7 +879,7 @@ re-checkable evidence (M5, M6) are not started.
 | C++ overload-resolution reuse            | `PROTOTYPE` |
 | C++ template interoperability            | `PROTOTYPE` |
 | C++ `constexpr` interoperability         | `SPECIFIED` |
-| C++ exceptions model                     | `SPECIFIED` |
+| C++ exceptions model                     | `PARTIAL`   |
 | C++ RTTI model                           | `SPECIFIED` |
 | C++ ABI preservation                     | `SPECIFIED` |
 | libc++ interoperability                  | `SPECIFIED` |
@@ -889,6 +889,22 @@ re-checkable evidence (M5, M6) are not started.
 | JNI interoperability                     | `SPECIFIED` |
 | N-API interoperability                   | `SPECIFIED` |
 | WASM target compatibility                | `SPECIFIED` |
+
+A `throw` statement on a verified path ends that path (`SPEC.md` 33,
+EXCEPT-001, Annex K.1): it owes no postcondition, because `ensures` describes
+normal return only, while every returning path still owes it, a loop path that
+continues still owes the invariant, and evaluating a modeled thrown value owes
+its definedness obligations. A thrown object of a standard exception class
+built from a string literal needs no model of its constructor (`TRUST.md` §23).
+A caller continues only on its callee's normal return. Refused in a verified
+body: `try` and handlers (Annex K.3), a rethrow, a `throw` inside an
+expression, an exception object whose construction is not modeled, a body
+none of whose paths returns normally, whose contract would be claimed with
+nothing proven of it, and a `pure` body that throws, which is never unfolded as
+a definition. Annex X CONSTRUCT-103 is verified in the subset matrix. Driven by
+`e2e_exceptions`, `negative_exceptions` and `e2e_safety_subset`. `PARTIAL` because handlers, stack
+unwinding into a verified continuation (K.2) and exception-freedom claims
+(EXCEPTCONCUR-002) are not modeled.
 
 ---
 
@@ -1909,13 +1925,13 @@ same as C++ unsigned arithmetic.
 The constructs a verified body may use are listed, one row for each construct
 of `SPEC.md` Annex X, in `tests/fixtures/subset/manifest.tsv`, and
 `e2e_safety_subset` checks every row on every run (RFC 0022). Of the 151
-constructs, 96 are verified: each has a fixture that is proven with nothing
+constructs, 103 are verified: each has a fixture that is proven with nothing
 unresolved and runs, and a refused twin, the same program with one thing
 changed, that shows the construct is modeled rather than passed over. The other
-55 are refused wherever a verified body uses them, each with the diagnostic its
+48 are refused wherever a verified body uses them, each with the diagnostic its
 row pins, and never written to an object: among them floating point, pointers
-other than parameters read under `readable`, shifts and bitwise operators,
-a comma inside an expression, `goto`, exceptions, dynamic allocation, lambdas,
+other than parameters read under `readable`, a comma inside an expression,
+`goto`, `try` and `catch`, dynamic allocation, lambdas,
 virtual dispatch and virtual functions, casts between class types, unions,
 bit-fields, static and thread-local storage, globals, verified constructors and
 destructors, coroutines, variadic verified templates and modules. The manifest
@@ -3127,8 +3143,8 @@ and `negative_trusted_dependencies`, and the `unsafe-*` mutation entries.
 
 `IMPLEMENTED` for the explicit subset: RFC 0022 and
 [Verified C++ subset status](#verified-c-subset-status). All 151 constructs of
-Annex X are classified: 96 are verified, each with a refused twin, and 55 are
-refused, each with its diagnostic.
+Annex X are classified: 103 are verified, each with a refused twin, and 48 are
+refused, each with its diagnostic (96 and 55 at 1.0.0).
 
 Evidence:
 

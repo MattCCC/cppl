@@ -357,13 +357,24 @@ struct UnsafeRegion {
     friend bool operator==(const UnsafeRegion&, const UnsafeRegion&) = default;
 };
 
+// A path that ends by throwing (SPEC.md 33, EXCEPT-001, Annex K.1). `ensures`
+// describes normal return only, so the path owes no postcondition; evaluating
+// `operands`, the thrown value when it is modeled, is owed like any other
+// evaluation. It has no value, so no definition unfolds through it.
+struct ExceptionalExit {
+    std::vector<Expr> operands;
+
+    friend bool operator==(const ExceptionalExit&, const ExceptionalExit&) = default;
+};
+
 struct Expr {
     ExprId id;
     Type type;
     Provenance provenance;
     std::variant<ParameterRef, IntLiteral, Call, Binary, Negation, Conditional, PlaceVersion, PlaceRef, Loop, Iterate,
                  Projection, Element, FormalEquality, Universal, Implication, Connective, ReturnState, UnknownVersion,
-                 ElementBound, PathContradiction, CaseSplit, UnsafeRegion, Minus, Conversion, Aggregate>
+                 ElementBound, PathContradiction, CaseSplit, UnsafeRegion, Minus, Conversion, Aggregate,
+                 ExceptionalExit>
         node;
 
     friend bool operator==(const Expr&, const Expr&) = default;
@@ -379,7 +390,7 @@ struct Expr {
 // alternative fail here first, so the author has to visit every dispatch site
 // and decide what the new node means to each (AGENTS.md 7 "exhaustive
 // handling"). Update the count only together with those sites.
-static_assert(std::variant_size_v<decltype(Expr::node)> == 25,
+static_assert(std::variant_size_v<decltype(Expr::node)> == 26,
               "a VIR expression alternative was added or removed: review every dispatch over Expr::node, "
               "including describe() in vir.cpp, lowering in obligations/generate.cpp, the walk in "
               "obligations/contracts.cpp, and conversion in elaboration/elaborate.cpp");

@@ -159,6 +159,9 @@ class Conditions {
     // Every validation expression a path of the body evaluates, each once, in
     // the order the walk meets them (SPEC.md RUNTIMECHECK-011).
     std::vector<ValidationSite> validations;
+    // How many paths of the body return normally. A body none of whose paths
+    // does owes its contract on no path (SPEC.md 33).
+    std::size_t returning_paths = 0;
 
   private:
     // After the parameters, a path binds fresh values and supposes facts, in

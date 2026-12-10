@@ -385,6 +385,7 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
                            !std::holds_alternative<vir::Loop>(converted.returned_value->node) &&
                            !std::holds_alternative<vir::ReturnState>(converted.returned_value->node) &&
                            !std::holds_alternative<vir::PathContradiction>(converted.returned_value->node) &&
+                           !std::holds_alternative<vir::ExceptionalExit>(converted.returned_value->node) &&
                            !std::holds_alternative<vir::CaseSplit>(converted.returned_value->node) &&
                            !std::holds_alternative<vir::UnsafeRegion>(converted.returned_value->node)) {
                     converted.purity = vir::Purity::Pure;

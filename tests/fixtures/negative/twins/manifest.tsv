@@ -74,6 +74,7 @@ covered	containers.cpp	negative/container_array_out_of_bounds.cpp	negative/conta
 covered	contextual_old.cpp	negative/old_shadowed_by_function.cpp	negative/erasure.sh	-	-
 covered	bit_operations.cpp	negative/bits_wrong_shift.cpp	negative/bit_operations.sh	-	-
 covered	proof_let.cpp	negative/let_wrong_evidence.cpp	negative/proof_let.sh	-	-
+covered	exceptions.cpp	negative/throws_returning_path_wrong.cpp	negative/exceptions.sh	-	-
 covered	contradiction.cpp	negative/contradiction_structured_goal_satisfiable.cpp	negative/contradictions.sh	-	-
 covered	cross_feature/buffers.cpp	negative/cross_feature_container_member.cpp	negative/cross_feature.sh	-	-
 covered	cross_feature/views.cpp	negative/cross_feature_alias_view_after_call.cpp	negative/cross_feature.sh	-	-

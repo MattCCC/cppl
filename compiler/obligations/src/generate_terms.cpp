@@ -556,6 +556,12 @@ std::expected<kernel::Term, Failure> TermLowering::lower(const vir::Expr& expr) 
         return fail("a case split has no value: each of its arms is a path of its own, walked as one", location);
     }
 
+    if (std::holds_alternative<vir::ExceptionalExit>(expr.node)) {
+        return fail("a path that ends by throwing has no value, so a body that throws is verified path by path and "
+                    "never unfolded as a definition",
+                    location);
+    }
+
     if (std::holds_alternative<vir::UnsafeRegion>(expr.node)) {
         return fail("an unsafe block has no core term: what it does is not modeled, so a body crossing one is "
                     "verified path by path and never unfolded",

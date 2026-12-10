@@ -522,6 +522,8 @@ cppl_add_script_test(e2e_bit_operations e2e/bit_operations.sh)
 cppl_add_script_test(negative_bit_operations negative/bit_operations.sh)
 cppl_add_script_test(e2e_proof_let e2e/proof_let.sh)
 cppl_add_script_test(negative_proof_let negative/proof_let.sh)
+cppl_add_script_test(e2e_exceptions e2e/exceptions.sh)
+cppl_add_script_test(negative_exceptions negative/exceptions.sh)
 # A unit is verified for the target its program is compiled for, whatever
 # selects it: an option, the driver's name or a configuration file.
 cppl_add_script_test(negative_analysis_target negative/analysis_target.sh)

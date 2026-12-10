@@ -75,7 +75,7 @@ std::string unmodeled_expression(CXCursor cursor, CXCursorKind kind) {
         case CXCursor_CXXDeleteExpr:
             return "dynamic allocation is not modeled";
         case CXCursor_CXXThrowExpr:
-            return "exceptions are not modeled";
+            return "a 'throw' inside an expression is not modeled: a 'throw' is modeled as a statement of its own";
         default:
             return "'" + take(clang_getCursorKindSpelling(kind)) + "' is not modeled";
     }

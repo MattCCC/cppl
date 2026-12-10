@@ -46,9 +46,9 @@ std::string statement_name(CXCursorKind kind) {
         case CXCursor_LabelStmt:
             return "a label";
         case CXCursor_CXXTryStmt:
-            return "a 'try' block (exceptions are not modeled)";
+            return "a 'try' block (exception handlers are not modeled)";
         case CXCursor_CXXThrowExpr:
-            return "a 'throw' (exceptions are not modeled)";
+            return "a 'throw' that is not a statement of its own";
         case CXCursor_NullStmt:
             return "an empty statement";
         case CXCursor_GCCAsmStmt:
@@ -67,7 +67,8 @@ bool terminates(CXCursor statement, unsigned depth) {
         return false;
     }
     const CXCursorKind kind = clang_getCursorKind(statement);
-    if (kind == CXCursor_ReturnStmt || kind == CXCursor_BreakStmt || kind == CXCursor_ContinueStmt) {
+    if (kind == CXCursor_ReturnStmt || kind == CXCursor_BreakStmt || kind == CXCursor_ContinueStmt ||
+        clang_getCursorKind(strip_parens(statement)) == CXCursor_CXXThrowExpr) {
         return true;
     }
     if (kind == CXCursor_CompoundStmt) {
@@ -173,6 +174,9 @@ std::optional<Expr> BodyLowering::lower_statement_form(CXCursor statement, const
     }
     if (const auto selected = selection_to_split(statement))
         return lower_selected_statement(statement, *selected, next, locals, depth);
+    // `throw e;` ends the path (SPEC.md 33).
+    if (clang_getCursorKind(strip_parens(statement)) == CXCursor_CXXThrowExpr)
+        return lower_throw(strip_parens(statement), locals);
     if (kind == CXCursor_CallExpr)
         return lower_call(statement, next, locals, depth);
     // A container mutator whose argument is a temporary stands inside the

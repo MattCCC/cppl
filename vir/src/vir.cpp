@@ -228,6 +228,12 @@ std::string describe(const Expr& expr) {
                     text += (index != 0 ? ", " : "") + describe(node.operands[index]);
                 }
                 return text + ")";
+            } else if constexpr (std::is_same_v<Node, ExceptionalExit>) {
+                std::string text = "throw(";
+                for (std::size_t index = 0; index < node.operands.size(); ++index) {
+                    text += (index != 0 ? ", " : "") + describe(node.operands[index]);
+                }
+                return text + ")";
             } else if constexpr (std::is_same_v<Node, CaseSplit>) {
                 const std::size_t first_arm = 1 + node.discriminators;
                 if (node.operands.size() != first_arm + node.arms.size()) {

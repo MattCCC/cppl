@@ -429,6 +429,15 @@ struct UnknownVersion {
     bool confined = false;
 };
 
+// `throw e;` on a verified path (SPEC.md 33, Annex K.1): the path ends by an
+// exception rather than a normal return. `operands` holds the thrown value
+// when it is one the bridge models; it is empty for an object of a standard
+// exception class built from a string literal, whose construction reads and
+// writes nothing a claim states.
+struct ExceptionalExit {
+    std::vector<Expr> operands;
+};
+
 struct Unsupported {
     std::string reason;
 };
@@ -439,7 +448,7 @@ struct Expr {
     std::variant<ParameterRef, IntLiteral, Call, Binary, Negation, Conditional, PlaceVersion, PlaceRef, Loop, Iterate,
                  Projection, Element, FormalEquality, Universal, Implication, Connective, ReturnState, UnknownVersion,
                  ElementBound, PathContradiction, CaseSplit, CaseBinder, UnsafeRegion, Minus, Conversion, Aggregate,
-                 Unsupported>
+                 ExceptionalExit, Unsupported>
         node;
 };
 

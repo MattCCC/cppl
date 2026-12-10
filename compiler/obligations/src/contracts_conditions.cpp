@@ -154,6 +154,7 @@ std::expected<void, Failure> Conditions::walk(const vir::Expr& expression, Scope
         auto value = lower(result, scope);
         if (!value)
             return std::unexpected(value.error());
+        ++returning_paths;
         emit(scope, Origin::ReturnPath, function_.qualified_name + " path " + std::to_string(++paths_),
              expression.provenance.range, owed_at_return(plan_, std::move(arguments), *value));
         return {};
@@ -285,6 +286,19 @@ std::expected<void, Failure> Conditions::walk(const vir::Expr& expression, Scope
 
     if (const auto* split = std::get_if<vir::CaseSplit>(&expression.node)) {
         return split_path(*split, expression, std::move(scope), loops);
+    }
+
+    // A path that ends by throwing (SPEC.md 33, EXCEPT-001). `ensures`
+    // describes normal return only, so no postcondition is owed here; the
+    // thrown value is evaluated before the exception exists, so what that
+    // evaluation owes is owed on this path (Annex K.1, EXCEPTCONCUR-001).
+    if (const auto* thrown = std::get_if<vir::ExceptionalExit>(&expression.node)) {
+        for (const vir::Expr& operand : thrown->operands) {
+            if (auto evaluated = evaluate(operand, scope); !evaluated) {
+                return evaluated;
+            }
+        }
+        return {};
     }
 
     // An unsafe block (SPEC.md 26, INTERACT-018). It states no fact, so

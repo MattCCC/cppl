@@ -32,6 +32,7 @@ add_library(cppl_clang STATIC
     src/loops.cpp
     src/lowering.cpp
     src/path_markers.cpp
+    src/exceptions.cpp
     src/proof_instantiation.cpp
     src/proof_instantiation_cursors.cpp
     src/proof_instantiation_hazards.cpp

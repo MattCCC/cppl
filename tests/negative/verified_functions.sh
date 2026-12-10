@@ -40,7 +40,7 @@ reject mutation 'not modeled|cannot state' \
     'verified unsigned f(unsigned x) ensures (result == x) { return ++x; }'
 reject reference_false_post_state 'does not satisfy its contract' \
     'verified unsigned f(unsigned& x) ensures (result == x) { unsigned before = x; x = 0u; return before; }'
-reject throwing 'only if/else' \
+reject throwing 'no path of this body returns normally' \
     'verified unsigned f(unsigned x) ensures (result == x) { throw x; }'
 reject impure_call 'not available|not declared pure' \
     'unsigned g(unsigned x) { return x; } verified unsigned f(unsigned x) ensures (result == x) { return g(x); }'

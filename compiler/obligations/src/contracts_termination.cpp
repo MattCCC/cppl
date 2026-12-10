@@ -467,6 +467,7 @@ std::expected<void, Failure> Conditions::returned(const vir::Expr& expression, S
         return std::unexpected(value.error());
     }
     const auto fresh = static_cast<std::uint32_t>(scope.binders.size() - plan_.parameters.size());
+    ++returning_paths;
     emit(scope, Origin::ReturnPath, function_.qualified_name + " path " + std::to_string(++paths_),
          expression.provenance.range, kernel::instantiate(kernel::shift(plan_.postcondition, fresh, 1), *value));
     return {};

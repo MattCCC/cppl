@@ -472,6 +472,9 @@ struct BodyLowering {
     std::optional<Expr> lower_unsafe(CXCursor block, CXCursor marker, const Continuation& next, const Locals& locals,
                                      unsigned depth);
 
+    // `throw` on the path (exceptions.cpp).
+    std::optional<Expr> lower_throw(CXCursor thrown, const Locals& locals);
+
     // A claim that a path cannot occur, and a case split on it (path_markers.cpp).
     [[nodiscard]] std::optional<std::string> contradiction_marker(CXCursor statement) const;
     std::optional<Expr> lower_contradiction(const std::string& marker, const std::vector<CXCursor>& statements,

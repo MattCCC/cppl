@@ -534,6 +534,19 @@ std::optional<vir::Expr> ExpressionElaborator::convert(const clangbridge::Expr& 
     if (const auto* split = std::get_if<clangbridge::CaseSplit>(&expr.node)) {
         return convert_split(*split, expr, std::move(result));
     }
+    // A path that ends by throwing (SPEC.md 33): only the thrown value, when
+    // it is modeled, is converted, because its evaluation is still owed.
+    if (const auto* thrown = std::get_if<clangbridge::ExceptionalExit>(&expr.node)) {
+        vir::ExceptionalExit converted;
+        for (const auto& operand : thrown->operands) {
+            auto value = convert(operand);
+            if (!value)
+                return std::nullopt;
+            converted.operands.push_back(std::move(*value));
+        }
+        result.node = std::move(converted);
+        return result;
+    }
     // An unsafe block on this path (SPEC.md 26): no value and no fact, only
     // the rest of the path under the fresh versions the block leaves.
     if (const auto* region = std::get_if<clangbridge::UnsafeRegion>(&expr.node)) {

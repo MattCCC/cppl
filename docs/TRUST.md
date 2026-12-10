@@ -892,6 +892,19 @@ Templates are ordinary C++ mechanisms whose instantiated semantics are resolved 
 
 **[TCB-EXCEPT-004]** `noexcept` and exception specifications MUST be interpreted according to C++ semantics; they do not mean that the underlying code has been formally proved not to encounter every abnormal condition unless that is what the semantic rule establishes.
 
+What the implementation does (`STATUS.md`, "C++ exceptions model"): a `throw`
+statement on a verified path ends that path, which owes no postcondition
+(TCB-EXCEPT-001), while evaluating a modeled thrown value owes what any
+evaluation owes. No handler is modeled: a `try` block, a rethrow and a `throw`
+inside an expression are refused in a verified body, so no verified claim
+follows an exceptional path and TCB-EXCEPT-003 has no subsequent claim to
+reach; a caller continues only on its callee's normal return. A body that
+throws is never unfolded as a definition. One classification is trusted, as
+part of the bridge: an object of a standard exception class of
+[std.exceptions] built from one string literal is thrown without a model of
+its constructor, because that constructor has no precondition but a valid
+string and touches no storage a claim states.
+
 ---
 
 # 24. Concurrency and atomics
