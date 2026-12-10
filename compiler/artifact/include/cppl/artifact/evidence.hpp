@@ -43,7 +43,13 @@ inline constexpr std::uint32_t kEvidenceVersion = 1;
 // past them, whatever the input claims.
 inline constexpr std::size_t kMaxEvidenceBytes = std::size_t{64} << 20U;
 inline constexpr std::size_t kMaxEvidenceForms = std::size_t{1} << 22U;
-inline constexpr std::size_t kMaxEvidenceDepth = 1024;
+// The reader, the writer and the kernel each recurse once per form a document
+// nests, so the depth bounds their stack: at this depth the kernel's check
+// stays within a default 8 MiB stack even in a sanitized build, whose frames
+// are several times larger. The deepest document the compiler writes for any
+// fixture nests 133 forms; a document nesting deeper than this is refused,
+// even one the kernel would accept.
+inline constexpr std::size_t kMaxEvidenceDepth = 256;
 inline constexpr std::size_t kMaxEvidenceText = std::size_t{1} << 16U;
 inline constexpr std::size_t kMaxEvidenceDefinitions = std::size_t{1} << 16U;
 inline constexpr std::size_t kMaxEvidenceObligations = std::size_t{1} << 16U;

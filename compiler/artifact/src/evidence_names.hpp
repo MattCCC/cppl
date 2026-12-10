@@ -16,7 +16,7 @@ namespace cppl::artifact::detail {
 
 // A former the kernel gains is a former this format cannot yet write or read.
 // Each count below fails the build until it is serialized in
-// evidence_write.cpp, read in evidence_read.cpp and given a corpus seed in
+// evidence_write.cpp, read in evidence_read_formers.cpp and given a corpus seed in
 // tests/fuzz/corpus/evidence.
 static_assert(std::variant_size_v<decltype(kernel::Type::node)> == 3, "serialize the new type former as evidence");
 static_assert(std::variant_size_v<decltype(kernel::Term::node)> == 6, "serialize the new term former as evidence");

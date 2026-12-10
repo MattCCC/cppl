@@ -14,6 +14,7 @@
 # without the rest of the compiler, and the kernel never depends on it.
 add_library(cppl_artifact STATIC
     src/evidence_read.cpp
+    src/evidence_read_formers.cpp
     src/evidence_recheck.cpp
     src/evidence_write.cpp
     src/interface.cpp)
