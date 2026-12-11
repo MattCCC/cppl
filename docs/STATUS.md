@@ -2018,11 +2018,16 @@ bits. A local does not shorten the term, since its value is substituted where
 it is read. Outstanding: proofs
 about a shift by a non-constant count need about one case split per bit, more
 than the automation's budget (`kMaxCaseSplits`), so such a claim stays
-`UNRESOLVED` unless it restates the shift; property and differential tests of
-shifts and bitwise operators against executed C++, which the arithmetic oracle
-(`tests/property/arithmetic_oracle.cpp`) does not yet generate. The lowering's
-identities are proven over the model's integers in `formal/coq/Bits.v`, as
-correspondence lemmas outside the trusted base. A conversion between `bool` and an integer
+`UNRESOLVED` unless it restates the shift. The lowering's identities are proven
+over the model's integers in `formal/coq/Bits.v`, as correspondence lemmas
+outside the trusted base. The arithmetic property test runs every operator at
+the edges of eight types and seeded values, in C++17 and C++20, against the
+host's executed value and the standard's definedness for the mode
+(`e2e_arithmetic_properties`). Before C++20 a signed `>>` of a negative value,
+and a signed `<<` whose product only the unsigned type holds, are defined with a
+value the implementation chooses. Both are refused, by the nonnegative operand
+and the representable result a signed shift owes before C++20, as a conversion
+to a signed type owes that it keeps its value in every mode (ARITH-008). A conversion between `bool` and an integer
 type, implicit or written, is what C++ defines it to be: an integer converts
 to `bool` as whether it is nonzero, and `bool` to an integer as 1 when true and
 0 when false (`negative_boolean_conversions`). An enumeration, scoped or not, is a value of

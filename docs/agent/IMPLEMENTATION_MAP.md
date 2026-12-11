@@ -702,7 +702,7 @@ tests/unit/definedness_arithmetic_test.cpp constraints: every pinned 4-bit value
 tests/fixtures/signed_arithmetic.cpp       every accepted twin, run and checked
 tests/e2e/signed_arithmetic.sh             counts, runtime values, erasure in three standards
 tests/negative/signed_arithmetic.sh        every rejection, written out in tests/fixtures/negative/arith_*.cpp
-tests/e2e/arithmetic_properties.sh         the verifier's decision and value against the host, from a seed
+tests/e2e/arithmetic_properties.sh         the verifier's decision and value against the host, from a seed, C++17 and C++20
 tests/unit/bit_operations_test.cpp         shift and bitwise terms against the host at widths 1..64, both signednesses
 tests/fixtures/bit_operations.cpp          shifts and bitwise operators, accepted twins, run and checked
 tests/fixtures/bit_operations_adversarial.cpp  64-bit, narrow-count, guarded, clause, invariant, promotion and mask edges

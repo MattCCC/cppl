@@ -1,19 +1,31 @@
 // Writes C++L programs for the arithmetic property test
-// (e2e/arithmetic_properties.sh, SPEC.md ARITH-006 to ARITH-008).
+// (e2e/arithmetic_properties.sh, SPEC.md ARITH-005 to ARITH-008,
+// DEFINEDBEHAVIOR-004, DEFINEDBEHAVIOR-005).
 //
 // Each generated function performs one operation on values its precondition
 // pins, and states the value the operation computes. Whether the operation is
 // defined, and what it computes, is decided here by the host compiler itself:
 // the promotions are the host's own (`decltype(+x)`), overflow is its checked
-// builtins' verdict, and division is its own native division. Nothing is shared
-// with the verifier, whose decision the test then compares: every function this
-// oracle calls defined must verify and, run, return the stated value; every one
-// it calls undefined must be refused with a definedness diagnostic.
+// builtins' verdict, and division is its own native division. Shifts and
+// bitwise operators are the host's own operators on the promoted operands, and
+// which shifts the language mode defines is read from the standard's words for
+// that mode ([expr.shift]), never from the verifier. Nothing is shared with the
+// verifier, whose decision the test then compares: every function this oracle
+// calls defined must verify and, run, return the stated value; every one it
+// calls undefined must be refused with a definedness diagnostic.
+//
+// A third kind exists only before C++20: a shift whose behavior C++17 defines
+// but whose value it leaves to the implementation, a signed `>>` of a negative
+// value, and a signed `<<` whose product the unsigned type holds and the signed
+// one does not, converted back ([expr.shift]/2-3, [conv.integral]/3). Those are
+// written apart, each stating the host's value, for the test to judge.
 //
 // Operands are the edges of every type and values drawn from a seed, which is
 // printed so a failure reproduces.
 //
-// usage: arithmetic_oracle <seed> <defined.cpp> <undefined.cpp> <undefined-names>
+// usage: arithmetic_oracle <seed> <c++17|c++20> <directory>
+// writes defined.cpp, undefined.cpp, undefined.names, implementation.cpp and
+// implementation.names into the directory.
 
 #include <cstdint>
 #include <cstdlib>
@@ -106,7 +118,12 @@ template <typename T> T drawn(Random& random) {
 struct Result {
     bool defined = false;
     std::string value; // a literal of the result type, when defined
+    // Defined behavior whose value the implementation chooses; `value` is the
+    // host's choice.
+    bool implementation_defined = false;
 };
+
+enum class Standard { Cxx17, Cxx20 };
 
 // C++'s verdict on `a op b` and its value, from the host.
 template <typename T> Result evaluate(char op, T a, T b) {
@@ -152,6 +169,64 @@ template <typename T> Result negate(T a) {
     }
 }
 
+// C++'s verdict on `a & b`, `a | b` and `a ^ b`: defined for every operand, on
+// the promoted values.
+template <typename T> Result bitwise(char op, T a, T b) {
+    using P = decltype(+a);
+    const P x = +a;
+    const P y = +b;
+    const P result = op == '&' ? static_cast<P>(x & y) : op == '|' ? static_cast<P>(x | y) : static_cast<P>(x ^ y);
+    return {true, literal(result)};
+}
+
+template <typename T> Result complement(T a) {
+    using P = decltype(+a);
+    return {true, literal(static_cast<P>(~(+a)))};
+}
+
+// C++'s verdict on `a << count` (`op` '<') or `a >> count` (`op` '>') in a
+// language mode ([expr.shift]). In every mode a count outside 0..w-1, for `w`
+// the width of the promoted left operand, is undefined. From C++20 every other
+// shift is defined: `<<` is the product reduced modulo 2^w and `>>` rounds
+// down. Before C++20 a signed `<<` of a negative value is undefined, and of a
+// nonnegative one is defined where the product is representable in the
+// corresponding unsigned type, its value then converted to the signed type,
+// which the implementation defines where that type does not hold it; a signed
+// `>>` of a negative value has an implementation-defined value. The host's own
+// `<<` on the unsigned type and `>>` on the signed one give each value.
+template <typename T, typename C> Result shift(char op, T a, C count, Standard standard) {
+    using P = decltype(+a);
+    using U = std::make_unsigned_t<P>;
+    constexpr int width = std::numeric_limits<U>::digits;
+    const P x = +a;
+    const auto promoted = +count;
+    if (std::cmp_less(promoted, 0) || std::cmp_greater_equal(promoted, width)) {
+        return {};
+    }
+    const auto k = static_cast<unsigned>(promoted);
+    if (op == '<') {
+        const U product = static_cast<U>(static_cast<U>(x) << k);
+        if constexpr (std::is_signed_v<P>) {
+            if (standard == Standard::Cxx17) {
+                if (x < 0 || static_cast<U>(x) > (std::numeric_limits<U>::max() >> k)) {
+                    return {};
+                }
+                if (product > static_cast<U>(std::numeric_limits<P>::max())) {
+                    return {false, literal(static_cast<P>(product)), true};
+                }
+            }
+        }
+        return {true, literal(static_cast<P>(product))};
+    }
+    const P quotient = static_cast<P>(x >> k);
+    if constexpr (std::is_signed_v<P>) {
+        if (standard == Standard::Cxx17 && x < 0) {
+            return {false, literal(quotient), true};
+        }
+    }
+    return {true, literal(quotient)};
+}
+
 // A conversion to `To` is defined for every value when `To` is unsigned, and
 // otherwise, as C++L requires in every mode, only for a value it holds.
 template <typename To, typename From> Result convert(From value) {
@@ -174,9 +249,12 @@ class Writer {
     std::ostringstream defined;
     std::ostringstream undefined;
     std::ostringstream names;
+    std::ostringstream implementation;
+    std::ostringstream implementation_names;
     std::ostringstream calls;
     std::size_t defined_count = 0;
     std::size_t undefined_count = 0;
+    std::size_t implementation_count = 0;
 
     // One function: its parameters, its pins, and the operation it returns.
     void function(const std::string& result_type, const std::vector<std::pair<std::string, std::string>>& parameters,
@@ -202,15 +280,21 @@ class Writer {
                 pinned << name << " == " << pins[index];
             }
         }
-        std::ostringstream& out = outcome.defined ? defined : undefined;
-        const std::string name =
-            outcome.defined ? "d" + std::to_string(defined_count++) : "u" + std::to_string(undefined_count++);
+        std::ostringstream& out = outcome.defined                  ? defined
+                                  : outcome.implementation_defined ? implementation
+                                                                   : undefined;
+        const std::string name = outcome.defined                  ? "d" + std::to_string(defined_count++)
+                                 : outcome.implementation_defined ? "i" + std::to_string(implementation_count++)
+                                                                  : "u" + std::to_string(undefined_count++);
+        const bool stated = outcome.defined || outcome.implementation_defined;
         out << "verified " << result_type << " " << name << "(" << signature.str() << ")\n"
             << "    expects (" << pinned.str() << ")\n"
-            << "    ensures (result == " << (outcome.defined ? outcome.value : "result") << ")\n"
+            << "    ensures (result == " << (stated ? outcome.value : "result") << ")\n"
             << "{\n    return " << operation << ";\n}\n\n";
         if (outcome.defined) {
             calls << "    failures += " << name << "(" << arguments.str() << ") == " << outcome.value << " ? 0 : 1;\n";
+        } else if (outcome.implementation_defined) {
+            implementation_names << name << "\n";
         } else {
             names << name << "\n";
         }
@@ -248,6 +332,61 @@ template <typename T> void binary_cases(Writer& writer, Random& random) {
     }
 }
 
+// `&`, `|`, `^` and `~` on the same operands as the arithmetic, pinned by
+// equality: two operands pinned only by order are decomposed bit by bit, which
+// linear arithmetic does not decide.
+template <typename T> void bitwise_cases(Writer& writer, Random& random) {
+    using P = decltype(+T{});
+    std::vector<std::pair<T, T>> pairs;
+    for (const T a : edges<T>()) {
+        for (const T b : edges<T>()) {
+            pairs.emplace_back(a, b);
+        }
+    }
+    for (int index = 0; index < 8; ++index) {
+        pairs.emplace_back(drawn<T>(random), drawn<T>(random));
+    }
+    for (const char op : {'&', '|', '^'}) {
+        for (const auto& [a, b] : pairs) {
+            writer.function(type_name<P>(), {{type_name<T>(), "a"}, {type_name<T>(), "b"}}, {literal(a), literal(b)},
+                            std::string("a ") + op + " b", bitwise(op, a, b), false);
+        }
+    }
+    for (const T a : edges<T>()) {
+        writer.function(type_name<P>(), {{type_name<T>(), "a"}}, {literal(a)}, "~a", complement(a), false);
+    }
+}
+
+// `<<` and `>>` of the edges of a type and drawn values, by counts around both
+// ends of the range: each count written as an `int` literal, so the core
+// states a constant power, and passed as a parameter of the operand's own
+// type, so it states a selection among every count. A parameter is pinned by
+// equality, which rewriting substitutes; pinned by order, the selection would
+// need a case split per count.
+template <typename T> void shift_cases(Writer& writer, Random& random, Standard standard) {
+    using P = decltype(+T{});
+    constexpr int width = std::numeric_limits<std::make_unsigned_t<P>>::digits;
+    std::vector<T> values = edges<T>();
+    for (int index = 0; index < 3; ++index) {
+        values.push_back(drawn<T>(random));
+    }
+    std::vector<int> counts{-1, 0, 1, width / 2, width - 1, width, width + 1};
+    counts.push_back(static_cast<int>(random.next() % static_cast<std::uint64_t>(width)));
+    for (const char op : {'<', '>'}) {
+        const std::string spelled = op == '<' ? " << " : " >> ";
+        for (const T a : values) {
+            for (const int count : counts) {
+                writer.function(type_name<P>(), {{type_name<T>(), "a"}}, {literal(a)}, "a" + spelled + literal(count),
+                                shift(op, a, count, standard), false);
+                const auto passed = static_cast<T>(count);
+                writer.function(type_name<P>(), {{type_name<T>(), "a"}, {type_name<T>(), "k"}},
+                                {literal(a), literal(passed)}, "a" + spelled + "k", shift(op, a, passed, standard),
+                                false);
+            }
+        }
+    }
+}
+
 template <typename From, typename To> void conversion_cases(Writer& writer, Random& random) {
     std::vector<From> values = edges<From>();
     for (int index = 0; index < 3; ++index) {
@@ -277,12 +416,15 @@ template <typename From> void conversions_from(Writer& writer, Random& random) {
 }
 
 int generate(int argc, char** argv) {
-    if (argc != 5) {
-        std::cerr << "usage: arithmetic_oracle <seed> <defined.cpp> <undefined.cpp> <undefined-names>\n";
+    const std::string mode = argc == 4 ? argv[2] : "";
+    if (mode != "c++17" && mode != "c++20") {
+        std::cerr << "usage: arithmetic_oracle <seed> <c++17|c++20> <directory>\n";
         return 2;
     }
+    const Standard standard = mode == "c++17" ? Standard::Cxx17 : Standard::Cxx20;
+    const std::string directory = argv[3];
     const std::uint64_t seed = std::strtoull(argv[1], nullptr, 10);
-    std::cout << "arithmetic oracle seed " << seed << "\n";
+    std::cout << "arithmetic oracle seed " << seed << ", " << mode << "\n";
     Random random{seed == 0 ? 1u : seed};
     Writer writer;
     binary_cases<signed char>(writer, random);
@@ -297,19 +439,43 @@ int generate(int argc, char** argv) {
     conversions_from<unsigned>(writer, random);
     conversions_from<long long>(writer, random);
     conversions_from<unsigned long long>(writer, random);
+    bitwise_cases<signed char>(writer, random);
+    bitwise_cases<unsigned char>(writer, random);
+    bitwise_cases<short>(writer, random);
+    bitwise_cases<unsigned short>(writer, random);
+    bitwise_cases<int>(writer, random);
+    bitwise_cases<unsigned>(writer, random);
+    bitwise_cases<long long>(writer, random);
+    bitwise_cases<unsigned long long>(writer, random);
+    shift_cases<signed char>(writer, random, standard);
+    shift_cases<unsigned char>(writer, random, standard);
+    shift_cases<short>(writer, random, standard);
+    shift_cases<unsigned short>(writer, random, standard);
+    shift_cases<int>(writer, random, standard);
+    shift_cases<unsigned>(writer, random, standard);
+    shift_cases<long long>(writer, random, standard);
+    shift_cases<unsigned long long>(writer, random, standard);
 
-    std::ofstream defined(argv[2]);
+    std::ofstream defined(directory + "/defined.cpp");
     defined << "// Generated by arithmetic_oracle, seed " << seed << ". Every operation here is defined.\n\n"
             << writer.defined.str() << "int main() {\n    int failures = 0;\n"
             << writer.calls.str() << "    return failures == 0 ? 0 : 1;\n}\n";
-    std::ofstream undefined(argv[3]);
+    std::ofstream undefined(directory + "/undefined.cpp");
     undefined << "// Generated by arithmetic_oracle, seed " << seed
               << ". Every operation here is undefined, or converts a value its target does not hold.\n\n"
               << writer.undefined.str() << "int main() {\n    return 0;\n}\n";
-    std::ofstream names(argv[4]);
+    std::ofstream names(directory + "/undefined.names");
     names << writer.names.str();
-    std::cout << writer.defined_count << " defined and " << writer.undefined_count << " undefined operations\n";
-    return defined && undefined && names ? 0 : 1;
+    std::ofstream implementation(directory + "/implementation.cpp");
+    implementation << "// Generated by arithmetic_oracle, seed " << seed << ", " << mode
+                   << ". Every shift here is defined with a value the implementation chooses, stated as the "
+                      "host's.\n\n"
+                   << writer.implementation.str() << "int main() {\n    return 0;\n}\n";
+    std::ofstream implementation_names(directory + "/implementation.names");
+    implementation_names << writer.implementation_names.str();
+    std::cout << writer.defined_count << " defined, " << writer.undefined_count << " undefined and "
+              << writer.implementation_count << " implementation-defined operations\n";
+    return defined && undefined && names && implementation && implementation_names ? 0 : 1;
 }
 
 } // namespace
