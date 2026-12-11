@@ -104,6 +104,9 @@ cppl_add_fuzz_target(interface LIBRARIES cppl_artifact MAX_LEN 16384 MALLOC_LIMI
 # Proof evidence and its recheck (TRUST.md "Independent rechecking"): what the
 # reader accepts goes on to the kernel, so a search reaches both.
 cppl_add_fuzz_target(evidence LIBRARIES cppl_artifact MAX_LEN 16384)
+# Proof-search cache entries (TRUST.md 32.4): read from a directory anyone able
+# to write to it may have filled, and compared with what this compiler writes.
+cppl_add_fuzz_target(proof_cache LIBRARIES cppl_artifact MAX_LEN 16384)
 
 # The trusted kernel (docs/KERNEL.md, "Testing"): derivations, arithmetic
 # certificates, the term operations its rules rest on, and the certificate

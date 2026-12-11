@@ -1,0 +1,8 @@
+(cppl-evidence 1
+(kernel 18:cppl-kernel-0.10.0)
+(core 16:cppl-core-0.10.0)
+(definitions
+(define 0 4:base (params) (int 32 u) (lit 32 u 10))
+(define 1 5:bound (params) (int 32 u) (call 0)))
+(obligations
+(obligation 64:495f1cf823f1145c39e145dcfad437ebc8e2354828680bb601e16cc6fca90bbe 12:proof search 0: (at 0: 0 0) 17:linear-arithmetic (forall (int 32 u) (implies (eq (int 1 u) (prim less 32 u (var 0) (call 1)) (lit 1 u 1)) (eq (int 1 u) (prim less 32 u (var 0) (lit 32 u 11)) (lit 1 u 1)))) (premises) (proof (forall_intro (int 32 u) (implies_intro (eq (int 1 u) (prim less 32 u (var 0) (call 1)) (lit 1 u 1)) (linear (farkas (by 2 1) (by 3 1)) (fact (eq (int 1 u) (prim less 32 u (var 0) (call 1)) (lit 1 u 1)) (hyp 0)))))))))
