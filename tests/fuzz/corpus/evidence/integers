@@ -1,6 +1,6 @@
 (cppl-evidence 1
-(kernel 18:cppl-kernel-0.12.0)
-(core 16:cppl-core-0.12.0)
+(kernel 18:cppl-kernel-0.13.0)
+(core 16:cppl-core-0.13.0)
 (definitions)
 (obligations
 (obligation 16:0000000000000001 15:law proposition 6:sample (at 10:sample.cpp 3 5) 21:definitional-equality (forall (int 0 s) (eq (int 0 s) (prim sub_wrap 0 s (prim add_wrap 0 s (var 0) (lit 0 s 1267650600228229401496703205376)) (lit 0 s 1267650600228229401496703205376)) (var 0))) (premises) (proof (forall_intro (int 0 s) (refl))))

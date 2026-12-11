@@ -2,7 +2,7 @@
 
 **The core calculus the trusted proof kernel checks, as implemented**
 
-Formal core: `cppl-core-0.12.0` — Kernel: `cppl-kernel-0.12.0`
+Formal core: `cppl-core-0.13.0` — Kernel: `cppl-kernel-0.13.0`
 (`kernel/include/cppl/kernel/version.hpp`)
 
 **Frozen:** C++L 1.0.0. A change to this text needs an RFC and a new version
@@ -724,7 +724,8 @@ Notes on the rules:
   Each row is a closed proposition: its variables are bound by `Forall` and its
   premises are implications, so a proof instantiates it with `forall_elim` and
   discharges its premises with `implies_elim`. Each row transcribes one theorem
-  of `formal/coq/FloatOps.v`, and `formal/coq/FloatFacts.v` proves every row
+  of `formal/coq/FloatOps.v` or `formal/coq/FloatOrder.v`, and
+  `formal/coq/FloatFacts.v` proves every row
   true in every interpretation (`float_row_sound`). A row is added only with
   its proof, never because it is true of the reals.
 - **Dispatch order.** Rules 2, 4, 6, 7, 8, 9, 11, 13, 14, 15, 16, 17 and 18 are
@@ -740,8 +741,11 @@ three nested `Forall(float(F), ·)`, under which `x`, `y`, `z` are the binders
 from the outermost (`x` is `#1` under two, `#2` under three); `+0` is
 `flit(F, 0)`, `-0` is `flit(F, span)` and `ONE` is the literal of 1
 (`0x3F800000`, `0x3FF0000000000000`); `->` nests to the right. `ts` is
-`[float(F)]` for every row but 15 and 16, which take `[float(F), int(w, s)]`:
-any integer type for row 15, and a machine type with `w <= P` for row 16.
+`[float(F)]` for every row but 15, 16 and 50, which take
+`[float(F), int(w, s)]`: any integer type for row 15, a machine type with
+`w <= P` for row 16, and any machine type for row 50. There are 51 rows: no `k`
+of 51 or more has a row (`float_rows` and `float_row_beyond` in
+`FloatFacts.v`, `kFloatRows` in `kernel/include/cppl/kernel/floating.hpp`).
 
 | `k` | theorem | row |
 | --- | --- | --- |
@@ -766,9 +770,42 @@ any integer type for row 15, and a machine type with `w <= P` for row 16.
 | 20 | `feq_nan_l` | `∀2 T1(is_nan(x)) -> T0(feq(x, y))` |
 | 21 | `feq_nan_r` | `∀2 T1(is_nan(y)) -> T0(feq(x, y))` |
 | 22 | `feq_zeros` | `T1(feq(+0, -0))`, with no binder |
+| 23 | `finite_not_nan` | `∀1 T1(is_finite(x)) -> T0(is_nan(x))` |
+| 24 | `finite_not_inf` | `∀1 T1(is_finite(x)) -> T0(is_inf(x))` |
+| 25 | `not_nan_inf_finite` | `∀1 T0(is_nan(x)) -> T0(is_inf(x)) -> T1(is_finite(x))` |
+| 26 | `finite_between` | `∀3 T1(is_finite(x)) -> T1(is_finite(y)) -> T1(fle(x, z)) -> T1(fle(z, y)) -> T1(is_finite(z))` |
+| 27 | `fneg_is_nan` | `∀1 Eq(u1, is_nan(fneg(x)), is_nan(x))` |
+| 28, 29 | `fneg_is_inf`, `fneg_is_finite` | row 27 with `is_inf`, `is_finite` |
+| 30 | `fneg_antitone` | `∀2 T1(fle(x, y)) -> T1(fle(fneg(y), fneg(x)))` |
+| 31 | `flt_feq` | `∀2 T1(flt(x, y)) -> T0(feq(x, y))` |
+| 32 | `flt_feq_sym` | `∀2 T1(flt(x, y)) -> T0(feq(y, x))` |
+| 33 | `fle_trans` | `∀3 T1(fle(x, y)) -> T1(fle(y, z)) -> T1(fle(x, z))` |
+| 34 | `fle_flt_trans` | `∀3 T1(fle(x, y)) -> T1(flt(y, z)) -> T1(flt(x, z))` |
+| 35 | `flt_fle_trans` | `∀3 T1(flt(x, y)) -> T1(fle(y, z)) -> T1(flt(x, z))` |
+| 36 | `flt_fle` | `∀2 T1(flt(x, y)) -> T1(fle(x, y))` |
+| 37 | `fadd_monotone_r` | `MONO(; fadd(z, x), fadd(z, y))` |
+| 38 | `fsub_monotone_l` | `MONO(; fsub(x, z), fsub(y, z))` |
+| 39 | `fsub_antitone_r` | `MONO(; fsub(z, y), fsub(z, x))` |
+| 40 | `fmul_monotone_r` | `MONO(T1(fle(+0, z)); fmul(z, x), fmul(z, y))` |
+| 41 | `fmul_antitone_l` | `MONO(T1(fle(z, +0)); fmul(y, z), fmul(x, z))` |
+| 42 | `fmul_antitone_r` | `MONO(T1(fle(z, +0)); fmul(z, y), fmul(z, x))` |
+| 43 | `fdiv_monotone_l` | `MONO(T1(flt(+0, z)); fdiv(x, z), fdiv(y, z))` |
+| 44 | `fdiv_antitone_l` | `MONO(T1(flt(z, +0)); fdiv(y, z), fdiv(x, z))` |
+| 45 | `fdiv_antitone_r` | `MONO(T1(fle(+0, z)), T1(flt(+0, x)); fdiv(z, y), fdiv(z, x))` |
+| 46 | `fdiv_monotone_r` | `MONO(T1(fle(z, +0)), T1(flt(+0, x)); fdiv(z, x), fdiv(z, y))` |
+| 47 | `fdiv_antitone_r_neg` | `MONO(T1(fle(+0, z)), T1(flt(y, +0)); fdiv(z, y), fdiv(z, x))` |
+| 48 | `fdiv_monotone_r_neg` | `MONO(T1(fle(z, +0)), T1(flt(y, +0)); fdiv(z, x), fdiv(z, y))` |
+| 49 | `fsub_fadd` | `∀2 Eq(float(F), fsub(x, y), fadd(x, fneg(y)))` |
+| 50 | `of_int_finite` | `Forall(int(w, s), T1(is_finite(fof_int(#0))))` |
 
 Here `fof_int(t)` is `fprim(fof_int, float(F), [t])` and `le(T, a, b)` is
-`prim(le, T, a, b)`.
+`prim(le, T, a, b)`. `MONO(P1, ..., Pn; a, b)` is
+`∀3 T1(is_finite(x)) -> T1(is_finite(y)) -> T1(is_finite(z)) -> P1 -> ... -> Pn -> T1(fle(x, y)) -> T1(fle(a, b))`:
+the monotonicity rows hold of finite operands only, and the divisor of rows 45
+to 48 has one strict sign, since `z / +0` and `z / -0` are infinities of
+opposite signs. Row 50 holds because the largest machine integer, below
+`2^64`, is far below the largest finite binary32 value; it is not stated at
+`@Z`, whose integers can be large enough to round to an infinity.
 
 ---
 
@@ -1010,10 +1047,10 @@ generated derivations cover what the generator can build.
 
 The core is mechanized in part, in Coq 8.18.0, in `formal/coq`
 (`tools/formal/check.sh`, CTest `formal_kernel_model`, CI job *Formal model*).
-The model states `cppl-core-0.12.0` (`core_version` in `Syntax.v`), and
+The model states `cppl-core-0.13.0` (`core_version` in `Syntax.v`), and
 `tests/architecture/formal_model.sh` fails if the kernel's core version or its
-number of term formers, primitives, float primitives or evidence formers
-differs from the model's,
+number of term formers, primitives, float primitives, float lemma rows or
+evidence formers differs from the model's,
 so a core change cannot leave the model describing another core
 (`TRUST.md` TCB-META-001). Every theorem below is audited by `Print Assumptions`
 to rest on nothing but Coq's kernel: no axiom and no admitted proof
@@ -1024,7 +1061,7 @@ to rest on nothing but Coq's kernel: no axiom and no admitted proof
 | M1 syntax and semantics | done | `Syntax.v`, `Semantics.v`: types, terms, propositions, evidence; machine integers and `@Z`, every primitive, `wrap` in range and exact on representable values, `rem` in range; `Typing.v` (`z_exact`, `z_typing`); `Domains.v` (`@N` and the conversions between the machine integers and `@Z`); floats on `FloatRound.v`, `FloatOps.v` and `FloatEncode.v` |
 | M2 term operations | done | `Semantics.v` (`eval_shift`, `eval_inst`, `holds_pshift`, `holds_pinst`), `Typing.v` (typing preserved by both), `Normalize.v` (`nf_sound`: normalization keeps the type and the meaning of every typed term; `nfprim_sound` for the float folds, which compute with `FloatKernel.v`) |
 | M3 arithmetic | done | `Linear.v` (`lin_sound_model`: the translation of section 12), `Certificate.v` (`check_certificate_sound`: certificate checking, section 13) |
-| M4 the rules | done, with no premise about normalization or arithmetic left | `Checker.v` (`check_sound`, `check_consistent`), `FloatFacts.v` (`float_row_sound`, rule 18), `Consistency.v`, `Normalize.v` (`check_sound_normalized`), `Linear.v` (`check_sound_closed`, `check_consistent_closed`, `kernel_sound`, `kernel_consistent`); `Derived.v` (the compositions proof statements and automation build, each accepted exactly when its parts are, and the well-founded order termination measures descend in) |
+| M4 the rules | done, with no premise about normalization or arithmetic left | `Checker.v` (`check_sound`, `check_consistent`), `FloatFacts.v` (`float_row_sound`, rule 18, on `FloatOrder.v`), `Consistency.v`, `Normalize.v` (`check_sound_normalized`), `Linear.v` (`check_sound_closed`, `check_consistent_closed`, `kernel_sound`, `kernel_consistent`); `Derived.v` (the compositions proof statements and automation build, each accepted exactly when its parts are, and the well-founded order termination measures descend in) |
 | M5 reference checker | not started | |
 | M6 re-checkable evidence | not started | |
 
@@ -1085,7 +1122,8 @@ so computed is proven equal to the model's (`kadd_correct`, `ksub_correct`,
 `kmul_correct`, `kdiv_correct`, `kof_int_correct`, `kconvert_correct`,
 `kneg_correct`, `kcompare_correct`, `classify_correct`, `ktrunc_correct`);
 `nfprim_sound` rests on them. `float_row_sound` proves each row of rule 18
-from the theorem of `FloatOps.v` it transcribes. Every theorem below covers
+from the theorem of `FloatOps.v` or `FloatOrder.v` it transcribes, and
+`float_row_beyond` that no `k` of 51 or more has a row. Every theorem below covers
 floats with no new premise.
 
 `Domains.v` states `@N` and the conversions between the machine integers and

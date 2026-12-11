@@ -2,9 +2,9 @@
 # TRUST.md TCB-META-001, TCB-META-002
 #
 # The mechanized model (formal/coq, docs/KERNEL.md 17) states one version of the
-# core. A change to the kernel's term formers, primitives or evidence formers,
-# or to the core version, has to change the model too, or this fails: a model
-# of another core proves nothing about this one.
+# core. A change to the kernel's term formers, primitives, evidence formers or
+# float lemma rows, or to the core version, has to change the model too, or
+# this fails: a model of another core proves nothing about this one.
 #
 # usage: formal_model.sh <source root>
 set -euo pipefail
@@ -59,6 +59,11 @@ model_members() {
 model_ops=$(model_members "$MODEL/Syntax.v" op)
 model_fops=$(model_members "$MODEL/Syntax.v" fop)
 
+# The rows of the float lemma table: every row is below the count.
+kernel_rows=$(sed -n 's/.*kFloatRows = \([0-9]*\);.*/\1/p' "$KERNEL/floating.hpp")
+model_rows=$(sed -n 's/^Definition float_rows : nat := \([0-9]*\)\.$/\1/p' "$MODEL/FloatFacts.v")
+[[ -n "$kernel_rows" && -n "$model_rows" ]] || fail "no float lemma row count in floating.hpp or FloatFacts.v"
+
 [[ "$kernel_terms" == "$model_terms" ]] ||
     fail "the kernel has $kernel_terms term formers and the model $model_terms"
 [[ "$kernel_proofs" == "$model_proofs" ]] ||
@@ -67,5 +72,7 @@ model_fops=$(model_members "$MODEL/Syntax.v" fop)
     fail "the kernel has $kernel_ops primitives and the model $model_ops"
 [[ "$kernel_fops" == "$model_fops" ]] ||
     fail "the kernel has $kernel_fops float primitives and the model $model_fops"
+[[ "$kernel_rows" == "$model_rows" ]] ||
+    fail "the kernel has $kernel_rows float lemma rows and the model $model_rows"
 
-echo "formal model states $model_core: $model_terms term formers, $model_ops primitives, $model_fops float primitives, $model_proofs evidence formers"
+echo "formal model states $model_core: $model_terms term formers, $model_ops primitives, $model_fops float primitives, $model_rows float lemma rows, $model_proofs evidence formers"

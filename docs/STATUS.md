@@ -1095,7 +1095,7 @@ This table records the mathematical theory as written down in `FOUNDATIONS.md`,
 `Inductive reasoning` here are the formal accounts, and the implemented
 capabilities of the same names are under Refinement status and Case analysis
 and induction status. The four exact-calculus rows are `SPECIFIED` for the core
-the kernel implements, `cppl-core-0.12.0`: `KERNEL.md` states its types, terms,
+the kernel implements, `cppl-core-0.13.0`: `KERNEL.md` states its types, terms,
 typing, substitution and shifting, normalization, rules, arithmetic translation
 and certificate checking exactly, `@Z` among the types. The parts of
 `FOUNDATIONS.md` that core does not implement, such as the `@Seq`, `@Set` and
@@ -4038,14 +4038,17 @@ Evidence:
 
 `IMPLEMENTED`. Every PROVEN claim comes from a kernel acceptance of exactly its
 goal (`TRUST.md` 36.3). The kernel checks 18 rules and adds no axiom
-(cppl-kernel-0.12.0, cppl-core-0.12.0, `KERNEL.md`; 15 rules and 0.9.0 at
+(cppl-kernel-0.13.0, cppl-core-0.13.0, `KERNEL.md`; 15 rules and 0.9.0 at
 1.0.0). 0.11.0 adds the integers `@Z` as a type and no rule (RFC 0026).
 0.12.0 adds the IEEE 754 formats binary32 and binary64 as types, their
 literals and sixteen primitives as terms, and the rule `float_fact` (RFC
 0030): normalization folds a primitive on literals by an integer
 transcription of the proven evaluation, and `float_fact` concludes one of 23
-proven rows exactly. Verified code does not yet use floats: the bridge still
-refuses them by name.
+proven rows exactly. 0.13.0 adds rows 23 to 50 (51 in all): classification,
+a value between finite bounds is finite, negation, order and inequality, the
+monotonicity of `fadd`, `fsub`, `fmul` and `fdiv` in each finite operand, and
+the finiteness of a converted machine integer. Verified code does not yet use
+floats: the bridge still refuses them by name.
 
 Evidence:
 
@@ -4329,18 +4332,29 @@ point is to rest on (RFC 0030, draft; `SPEC.md` 30, COVERAGE-012). It uses
   encodings of IEEE 754's bit patterns, the kernel's evaluation on bit
   patterns against the values IEEE 754 hardware gives, and the model's
   normalization folding them (0.1 + 0.2 == 0.3 is false).
-- The model's core, at `cppl-core-0.12.0`, has the float sort: the type
+- `FloatOrder.v`: the facts of order and classification the rows of
+  `float_fact` from 23 on transcribe: a finite value is neither NaN nor
+  infinite, a value between finite bounds is finite (`finite_between`),
+  negation keeps the class and reverses the order (`fneg_antitone`), `fle`
+  and `flt` are transitive together (`fle_trans`, `fle_flt_trans`,
+  `flt_fle_trans`), `fadd`, `fsub`, `fmul` and `fdiv` are monotone in each
+  finite operand under the sign premises that make it so (`fadd_monotone_r`
+  to `fdiv_monotone_r_neg`), and a converted integer below the overflow
+  threshold is finite (`of_int_finite`).
+- The model's core, at `cppl-core-0.13.0`, has the float sort: the type
   `float(F)`, the literal `flit`, sixteen float primitives and the rule
   `float_fact`. `Normalize.v` folds a float primitive on literals with
   `FloatKernel.v`'s evaluation and orders the operands of `fadd` and `fmul`
-  (`nfprim_sound`). `FloatFacts.v` states the rule's 23 rows and proves each
-  in every interpretation (`float_row_sound`). `check_sound` and `nf_sound`
+  (`nfprim_sound`). `FloatFacts.v` states the rule's 51 rows and proves each
+  in every interpretation (`float_row_sound`), and that no other row exists
+  (`float_row_beyond`). `check_sound` and `nf_sound`
   are proven of the extended core.
 
-Its 59 audited theorems are among those `tools/formal/check.sh` requires to
-be closed. The C++ kernel implements `cppl-core-0.12.0`, float sort
+Its 88 audited theorems are among those `tools/formal/check.sh` requires to
+be closed. The C++ kernel implements `cppl-core-0.13.0`, float sort
 included, and `tests/architecture/formal_model.sh` checks that its formers,
-primitives, float primitives and evidence formers are the model's. The bridge
+primitives, float primitives, float lemma rows and evidence formers are the
+model's. The bridge
 still refuses every floating-point value, so no claim of a program rests on
 the float sort yet.
 
@@ -4449,8 +4463,9 @@ The kernel and formal-core versions change only with the calculus
 (`KERNEL.md` 18): 1.0.0 froze `cppl-kernel-0.9.0` and `cppl-core-0.9.0`,
 existential quantification (RFC 0023) moves them to `cppl-kernel-0.10.0`
 and `cppl-core-0.10.0`, the mathematical integers `@Z` (RFC 0026) to
-`cppl-kernel-0.11.0` and `cppl-core-0.11.0`, and floating point (RFC 0030) to
-`cppl-kernel-0.12.0` and `cppl-core-0.12.0`. `ci_frozendocuments`
+`cppl-kernel-0.11.0` and `cppl-core-0.11.0`, floating point (RFC 0030) to
+`cppl-kernel-0.12.0` and `cppl-core-0.12.0`, and its float lemma rows 23 to 50
+to `cppl-kernel-0.13.0` and `cppl-core-0.13.0`. `ci_frozendocuments`
 (`cmake/ci/CheckFrozenDocuments.cmake`) fails on any change to a frozen document that does not change its digest
 below, and a change to a digest needs an RFC and a new version.
 
@@ -4458,7 +4473,7 @@ below, and a change to a digest needs an RFC and a new version.
 | --- | --- |
 | `docs/SPEC.md` | `94d0298aeee381da28eed2e34b58df99022b9475493bad0679a5e3ad045768b5` |
 | `docs/GRAMMAR.md` | `7a82417a4c0baa894247dcbd699a75bf95a43add6f556536b5efe70de284b0c6` |
-| `docs/KERNEL.md` | `49963fb2a1daf9abf9a088c0baf755b8469c52e4ad908ea365fd40ec275b3302` |
+| `docs/KERNEL.md` | `25f422458a8de47849fd20d92a6ecd741b7de57ae034205f37bcf4933ee7abed` |
 
 Toward 1.1.0, on `dev`: the frozen documents are amended by the RFCs and
 slices `CHANGELOG.md` lists under "Unreleased: 1.1.0", and the digests above
@@ -4514,7 +4529,7 @@ in its own build tree.
 | `ci-ubsan` | native | 200 of 200 tests pass |
 | `ci-fuzz` | native | all 9 searches of 200000 inputs pass with no finding; `kernel_terms` took 593 s and `kernel_proof` 265 s |
 | Full mutation suite | native | all 349 entries caught, none equivalent, on `113c15a`. The candidate differs from it only in the fuzz searches' time limit and test preset, `CI.md` and the GitHub workflow, which no mutation build configures or runs |
-| Formal model | Ubuntu 24.04 image, Coq 8.18.0 (`tools/formal/check.sh`) | 142 theorems checked, none resting on an axiom; 197 normalization edges, 83 float edges, 96 translations and 178 verdicts computed; 2 rows at the kernel's limits not stated. Run on the model and edge tables of `@Z` and `@N` (RFC 0026, `Domains.v`), of the derived rules of proof statements and automation (`Derived.v`) and of IEEE 754 binary arithmetic, its literal encoding, the kernel's evaluation and the float sort of the core (RFC 0030, `FloatRound.v`, `FloatOps.v`, `FloatEncode.v`, `FloatCell.v`, `FloatKernel.v`, `FloatFacts.v`, `FloatExamples.v`); at 1.0.0, 12 theorems and 85 verdicts |
+| Formal model | Ubuntu 24.04 image, Coq 8.18.0 (`tools/formal/check.sh`) | 171 theorems checked, none resting on an axiom; 197 normalization edges, 83 float edges, 96 translations and 178 verdicts computed; 2 rows at the kernel's limits not stated. Run on the model and edge tables of `@Z` and `@N` (RFC 0026, `Domains.v`), of the derived rules of proof statements and automation (`Derived.v`) and of IEEE 754 binary arithmetic, its literal encoding, the kernel's evaluation and the float sort of the core (RFC 0030, `FloatRound.v`, `FloatOps.v`, `FloatEncode.v`, `FloatCell.v`, `FloatKernel.v`, `FloatFacts.v`, `FloatExamples.v`); at 1.0.0, 12 theorems and 85 verdicts |
 
 The native runs are on Fedora 44 x86_64 with Homebrew's LLVM 22.1.8, whose
 compiled programs use the libstdc++ of GCC 16.2. On the same host, GCC 16.2

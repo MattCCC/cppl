@@ -24,7 +24,7 @@ TRUSTED obligation 1433267528d6f5c8: law proposition 'device_bound' at tests/fix
 RELATIVE obligation ca04846424aa9f62: law proposition 'bound_after_identity' at tests/fixtures/trust_closure.cpp:74:5, proven relative to trusted 'sensor_identity', 'device_bound'
 ...
 RELATIVE obligation proof:identity_at_three: proof of a law instance 'identity_at_three' at tests/fixtures/trust_closure.cpp:173:7, proven relative to trusted 'sensor_identity'
-cppl-recheck: 6 proven assumption-free, 18 proven relative to trusted premises, 4 trusted, 0 rejected of 28 obligations, by cppl-kernel-0.12.0 (cppl-core-0.12.0)
+cppl-recheck: 6 proven assumption-free, 18 proven relative to trusted premises, 4 trusted, 0 rejected of 28 obligations, by cppl-kernel-0.13.0 (cppl-core-0.13.0)
 ```
 
 It exits 0 only when the kernel accepts every proof; 1 when the file is not

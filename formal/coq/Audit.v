@@ -7,7 +7,7 @@ From CppL Require Import Syntax Semantics Typing Checker Normalize Consistency C
 
 (* IEEE 754 binary arithmetic (RFC 0030), required without import: its names
    (eval, holds, valid) stay those of the kernel's model above. *)
-From CppL Require FloatRound FloatOps FloatEncode FloatCell FloatKernel FloatExamples FloatFacts.
+From CppL Require FloatRound FloatOps FloatEncode FloatCell FloatKernel FloatExamples FloatFacts FloatOrder.
 
 Print Assumptions check_sound.
 Print Assumptions check_consistent.
@@ -170,3 +170,37 @@ Print Assumptions FloatKernel.shift_wrap.
    the closed theorems above cover the extended core. *)
 Print Assumptions FloatFacts.float_row_sound.
 Print Assumptions nfprim_sound.
+
+(* The theorems rows 23 to 50 of the float lemma table transcribe (RFC 0030):
+   classification, negation, order and monotonicity of the IEEE 754 model,
+   and that no row lies beyond float_rows, the count the kernel's is compared
+   with. *)
+Print Assumptions FloatOrder.finite_not_nan.
+Print Assumptions FloatOrder.finite_not_inf.
+Print Assumptions FloatOrder.not_nan_inf_finite.
+Print Assumptions FloatOrder.finite_between.
+Print Assumptions FloatOrder.fneg_is_nan.
+Print Assumptions FloatOrder.fneg_is_inf.
+Print Assumptions FloatOrder.fneg_is_finite.
+Print Assumptions FloatOrder.fneg_antitone.
+Print Assumptions FloatOrder.flt_feq.
+Print Assumptions FloatOrder.flt_feq_sym.
+Print Assumptions FloatOrder.fle_trans.
+Print Assumptions FloatOrder.fle_flt_trans.
+Print Assumptions FloatOrder.flt_fle_trans.
+Print Assumptions FloatOrder.flt_fle.
+Print Assumptions FloatOrder.fadd_monotone_r.
+Print Assumptions FloatOrder.fsub_monotone_l.
+Print Assumptions FloatOrder.fsub_antitone_r.
+Print Assumptions FloatOrder.fmul_monotone_r.
+Print Assumptions FloatOrder.fmul_antitone_l.
+Print Assumptions FloatOrder.fmul_antitone_r.
+Print Assumptions FloatOrder.fdiv_monotone_l.
+Print Assumptions FloatOrder.fdiv_antitone_l.
+Print Assumptions FloatOrder.fdiv_antitone_r.
+Print Assumptions FloatOrder.fdiv_monotone_r.
+Print Assumptions FloatOrder.fdiv_antitone_r_neg.
+Print Assumptions FloatOrder.fdiv_monotone_r_neg.
+Print Assumptions FloatOrder.fsub_fadd.
+Print Assumptions FloatOrder.of_int_finite.
+Print Assumptions FloatFacts.float_row_beyond.

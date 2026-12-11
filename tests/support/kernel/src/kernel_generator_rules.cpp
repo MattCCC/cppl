@@ -108,9 +108,9 @@ Derivation Generator::derive(Scope& scope, unsigned depth) {
 // other format, a row that does not exist, or a goal the row does not state.
 Derivation Generator::float_fact(Scope& scope) {
     const k::FloatFormat format = one_in(2) ? k::FloatFormat::Binary32 : k::FloatFormat::Binary64;
-    const std::uint32_t row = below(23);
+    const std::uint32_t row = below(k::kFloatRows);
     std::vector<k::Type> types{k::Type::floating(format)};
-    if (row == 15 || row == 16) {
+    if (row == 15 || row == 16 || row == 50) {
         const auto width = static_cast<std::uint16_t>(1 + below(16));
         types.push_back(as_type(k::IntType{width, one_in(2) ? k::Signedness::Signed : k::Signedness::Unsigned}));
     }
@@ -124,7 +124,7 @@ Derivation Generator::float_fact(Scope& scope) {
                                                                                 : k::FloatFormat::Binary32);
                 break;
             case 1:
-                claimed = below(26);
+                claimed = below(k::kFloatRows + 3);
                 break;
             default:
                 goal = proposition(scope.locals, 2);

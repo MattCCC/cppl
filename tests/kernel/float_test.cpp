@@ -12,7 +12,9 @@
 #include "cppl/kernel/types.hpp"
 #include "cppl/testing/test.hpp"
 
+#include <cstddef>
 #include <cstdint>
+#include <initializer_list>
 #include <limits>
 #include <optional>
 #include <utility>
@@ -135,9 +137,9 @@ CPPL_TEST(reflexivity_proves_commutativity_and_nothing_more) {
 CPPL_TEST(every_float_row_concludes_itself_at_both_formats) {
     for (const k::FloatFormat format : {k32, k64}) {
         const k::Type floating = k::Type::floating(format);
-        for (std::uint32_t row = 0; row < 23; ++row) {
+        for (std::uint32_t row = 0; row < k::kFloatRows; ++row) {
             std::vector<k::Type> types{floating};
-            if (row == 15 || row == 16) {
+            if (row == 15 || row == 16 || row == 50) {
                 types.push_back(k::Type{k::IntType{16, k::Signedness::Signed}});
             }
             const std::optional<k::Proposition> stated = k::float_row(row, types);
@@ -145,16 +147,17 @@ CPPL_TEST(every_float_row_concludes_itself_at_both_formats) {
             CPPL_CHECK(accepted(*stated, k::ProofTerm::float_fact(row, types)));
             // Another row's statement, or the row at the other format, is not it.
             const std::vector<k::Type> other{k::Type::floating(format == k32 ? k64 : k32)};
-            if (row != 15 && row != 16) {
+            if (row != 15 && row != 16 && row != 50) {
                 CPPL_CHECK(!accepted(*stated, k::ProofTerm::float_fact(row, other)));
                 CPPL_CHECK(!accepted(*stated, k::ProofTerm::float_fact(row == 0 ? 1 : 0, types)));
             }
         }
-        CPPL_CHECK(!k::float_row(23, {{floating}}).has_value());
+        CPPL_CHECK(!k::float_row(k::kFloatRows, {{floating}}).has_value());
+        CPPL_CHECK(!k::float_row(k::kFloatRows, {{floating, k::Type{kI64}}}).has_value());
         CPPL_CHECK(!k::float_row(0, {{floating, floating}}).has_value());
         CPPL_CHECK(!k::float_row(15, {{floating}}).has_value());
         CPPL_CHECK(!accepted(k::float_row(0, {{floating}}).value_or(k::Proposition::falsity()),
-                             k::ProofTerm::float_fact(23, {floating})));
+                             k::ProofTerm::float_fact(k::kFloatRows, {floating})));
     }
     // The integer of of_int_monotone is any supported one; of_int_exact's fits
     // the precision and is a machine integer.
@@ -198,4 +201,218 @@ CPPL_TEST(a_float_row_is_instantiated_inside_its_primitives) {
     const k::Proposition wrong =
         k::Proposition::equality(k::Type{kBit}, prim(k::FloatOp::FLt, f64(), {one, lit(0)}), k::Term::literal(kBit, 0));
     CPPL_CHECK(!accepted(wrong, eliminated));
+}
+
+namespace {
+
+// Rows 23 to 50 written again from formal/coq/FloatFacts.v, apart from the
+// kernel's transcription, so that a row the kernel states otherwise fails here.
+k::Term f1(k::FloatOp op, k::FloatFormat f, k::Term a) {
+    return prim(op, k::Type::floating(f), {std::move(a)});
+}
+
+k::Term f2(k::FloatOp op, k::FloatFormat f, k::Term a, k::Term b) {
+    return prim(op, k::Type::floating(f), {std::move(a), std::move(b)});
+}
+
+k::Proposition bit(k::Term t, k::Wide value) {
+    return k::Proposition::equality(k::Type{kBit}, std::move(t), k::Term::literal(kBit, value));
+}
+
+k::Proposition imp(k::Proposition a, k::Proposition b) {
+    return k::Proposition::implication(std::move(a), std::move(b));
+}
+
+k::Proposition over(k::FloatFormat f, int binders, k::Proposition body) {
+    for (int i = 0; i < binders; ++i) {
+        body = k::Proposition::for_all(k::Type::floating(f), std::move(body));
+    }
+    return body;
+}
+
+k::Proposition finite(k::FloatFormat f, k::Term t) {
+    return bit(f1(k::FloatOp::IsFinite, f, std::move(t)), 1);
+}
+
+k::Proposition le(k::FloatFormat f, k::Term a, k::Term b) {
+    return bit(f2(k::FloatOp::FLe, f, std::move(a), std::move(b)), 1);
+}
+
+k::Proposition lt(k::FloatFormat f, k::Term a, k::Term b) {
+    return bit(f2(k::FloatOp::FLt, f, std::move(a), std::move(b)), 1);
+}
+
+// x (#2), y (#1) and z (#0) finite, then the side conditions, then x <= y.
+k::Proposition monotone(k::FloatFormat f, std::vector<k::Proposition> sides, k::Term a, k::Term b) {
+    k::Proposition body = imp(le(f, var(2), var(1)), le(f, std::move(a), std::move(b)));
+    while (!sides.empty()) {
+        body = imp(std::move(sides.back()), std::move(body));
+        sides.pop_back();
+    }
+    return over(f, 3, imp(finite(f, var(2)), imp(finite(f, var(1)), imp(finite(f, var(0)), std::move(body)))));
+}
+
+k::Proposition expected_row(std::uint32_t row, k::FloatFormat f) {
+    using Op = k::FloatOp;
+    const k::Term zero = lit(0, f);
+    const auto op = [f](Op o, std::uint32_t a, std::uint32_t b) {
+        return f2(o, f, var(a), var(b));
+    };
+    switch (row) {
+        case 23:
+            return over(f, 1, imp(finite(f, var(0)), bit(f1(Op::IsNan, f, var(0)), 0)));
+        case 24:
+            return over(f, 1, imp(finite(f, var(0)), bit(f1(Op::IsInf, f, var(0)), 0)));
+        case 25:
+            return over(
+                f, 1, imp(bit(f1(Op::IsNan, f, var(0)), 0), imp(bit(f1(Op::IsInf, f, var(0)), 0), finite(f, var(0)))));
+        case 26:
+            return over(
+                f, 3,
+                imp(finite(f, var(2)),
+                    imp(finite(f, var(1)), imp(le(f, var(2), var(0)), imp(le(f, var(0), var(1)), finite(f, var(0)))))));
+        case 27:
+        case 28:
+        case 29: {
+            const Op predicate = row == 27 ? Op::IsNan : row == 28 ? Op::IsInf : Op::IsFinite;
+            return over(f, 1,
+                        k::Proposition::equality(k::Type{kBit}, f1(predicate, f, f1(Op::FNeg, f, var(0))),
+                                                 f1(predicate, f, var(0))));
+        }
+        case 30:
+            return over(f, 2, imp(le(f, var(1), var(0)), le(f, f1(Op::FNeg, f, var(0)), f1(Op::FNeg, f, var(1)))));
+        case 31:
+            return over(f, 2, imp(lt(f, var(1), var(0)), bit(op(Op::FEq, 1, 0), 0)));
+        case 32:
+            return over(f, 2, imp(lt(f, var(1), var(0)), bit(op(Op::FEq, 0, 1), 0)));
+        case 33:
+            return over(f, 3, imp(le(f, var(2), var(1)), imp(le(f, var(1), var(0)), le(f, var(2), var(0)))));
+        case 34:
+            return over(f, 3, imp(le(f, var(2), var(1)), imp(lt(f, var(1), var(0)), lt(f, var(2), var(0)))));
+        case 35:
+            return over(f, 3, imp(lt(f, var(2), var(1)), imp(le(f, var(1), var(0)), lt(f, var(2), var(0)))));
+        case 36:
+            return over(f, 2, imp(lt(f, var(1), var(0)), le(f, var(1), var(0))));
+        case 37:
+            return monotone(f, {}, op(Op::FAdd, 0, 2), op(Op::FAdd, 0, 1));
+        case 38:
+            return monotone(f, {}, op(Op::FSub, 2, 0), op(Op::FSub, 1, 0));
+        case 39:
+            return monotone(f, {}, op(Op::FSub, 0, 1), op(Op::FSub, 0, 2));
+        case 40:
+            return monotone(f, {le(f, zero, var(0))}, op(Op::FMul, 0, 2), op(Op::FMul, 0, 1));
+        case 41:
+            return monotone(f, {le(f, var(0), zero)}, op(Op::FMul, 1, 0), op(Op::FMul, 2, 0));
+        case 42:
+            return monotone(f, {le(f, var(0), zero)}, op(Op::FMul, 0, 1), op(Op::FMul, 0, 2));
+        case 43:
+            return monotone(f, {lt(f, zero, var(0))}, op(Op::FDiv, 2, 0), op(Op::FDiv, 1, 0));
+        case 44:
+            return monotone(f, {lt(f, var(0), zero)}, op(Op::FDiv, 1, 0), op(Op::FDiv, 2, 0));
+        case 45:
+            return monotone(f, {le(f, zero, var(0)), lt(f, zero, var(2))}, op(Op::FDiv, 0, 1), op(Op::FDiv, 0, 2));
+        case 46:
+            return monotone(f, {le(f, var(0), zero), lt(f, zero, var(2))}, op(Op::FDiv, 0, 2), op(Op::FDiv, 0, 1));
+        case 47:
+            return monotone(f, {le(f, zero, var(0)), lt(f, var(1), zero)}, op(Op::FDiv, 0, 1), op(Op::FDiv, 0, 2));
+        case 48:
+            return monotone(f, {le(f, var(0), zero), lt(f, var(1), zero)}, op(Op::FDiv, 0, 2), op(Op::FDiv, 0, 1));
+        default:
+            return over(f, 2,
+                        k::Proposition::equality(k::Type::floating(f), op(Op::FSub, 1, 0),
+                                                 f2(Op::FAdd, f, var(1), f1(Op::FNeg, f, var(0)))));
+    }
+}
+
+// The proposition with premise `index` of its chain under the quantifiers
+// made false: its u1 literal turned from 1 to 0 or back. Nothing when there
+// is no such premise.
+std::optional<k::Proposition> flip_premise(const k::Proposition& p, std::size_t index) {
+    if (const auto* all = std::get_if<k::Forall>(&p.node)) {
+        auto body = flip_premise(*all->body, index);
+        return body ? std::optional{k::Proposition::for_all(all->binder, std::move(*body))} : std::nullopt;
+    }
+    const auto* implication = std::get_if<k::Implies>(&p.node);
+    if (implication == nullptr) {
+        return std::nullopt;
+    }
+    if (index > 0) {
+        auto rest = flip_premise(*implication->conclusion, index - 1);
+        return rest ? std::optional{imp(*implication->premise, std::move(*rest))} : std::nullopt;
+    }
+    const auto& premise = std::get<k::Eq>(implication->premise->node);
+    const auto& value = std::get<k::Literal>(premise.rhs.node);
+    return imp(bit(premise.lhs, 1 - value.value), *implication->conclusion);
+}
+
+// How many premises each row's chain has under its quantifiers.
+std::size_t premise_count(std::uint32_t row) {
+    if (row == 25 || (row >= 33 && row <= 35)) {
+        return 2;
+    }
+    if ((row >= 27 && row <= 29) || row == 49) {
+        return 0;
+    }
+    if (row == 26 || (row >= 37 && row <= 39)) {
+        return 4;
+    }
+    if (row >= 40 && row <= 44) {
+        return 5;
+    }
+    return row >= 45 ? 6 : 1;
+}
+
+} // namespace
+
+// Rows 23 to 50: classification, negation, order, monotonicity, fsub as fadd
+// of a negation, and of_int_finite. Each is the row the model proves, at
+// either format, and nothing else: not the row at the other format, not the
+// row with any premise false.
+CPPL_TEST(each_new_float_row_is_the_models_row_and_nothing_else) {
+    for (const k::FloatFormat format : {k32, k64}) {
+        const std::vector<k::Type> types{k::Type::floating(format)};
+        const std::vector<k::Type> other{k::Type::floating(format == k32 ? k64 : k32)};
+        for (std::uint32_t row = 23; row < 50; ++row) {
+            const k::Proposition expected = expected_row(row, format);
+            CPPL_CHECK(k::float_row(row, types) == std::optional{expected});
+            CPPL_CHECK(accepted(expected, k::ProofTerm::float_fact(row, types)));
+            CPPL_CHECK(!accepted(expected, k::ProofTerm::float_fact(row, other)));
+            std::size_t premises = 0;
+            for (auto flipped = flip_premise(expected, 0); flipped; flipped = flip_premise(expected, ++premises)) {
+                CPPL_CHECK(!accepted(*flipped, k::ProofTerm::float_fact(row, types)));
+            }
+            CPPL_CHECK(premises == premise_count(row));
+        }
+        // of_int_finite, at every machine integer type and no other.
+        for (const std::uint16_t width : std::initializer_list<std::uint16_t>{1, 16, 32, 53, 64}) {
+            for (const k::Signedness sign : {k::Signedness::Signed, k::Signedness::Unsigned}) {
+                const k::Type integer{k::IntType{width, sign}};
+                const std::vector<k::Type> named{types[0], integer};
+                const k::Proposition expected =
+                    k::Proposition::for_all(integer, finite(format, f1(k::FloatOp::FOfInt, format, var(0))));
+                CPPL_CHECK(k::float_row(50, named) == std::optional{expected});
+                CPPL_CHECK(accepted(expected, k::ProofTerm::float_fact(50, named)));
+                CPPL_CHECK(!accepted(expected, k::ProofTerm::float_fact(50, {other[0], integer})));
+            }
+        }
+        CPPL_CHECK(!k::float_row(50, {{types[0], k::Type{k::kMathInteger}}}).has_value());
+        CPPL_CHECK(!k::float_row(50, {{types[0], k::Type{k::IntType{65, k::Signedness::Signed}}}}).has_value());
+        CPPL_CHECK(!k::float_row(50, types).has_value());
+    }
+}
+
+// The use the rows are for: from 0 < y, row 32 at +0 and y discharges
+// feq(y, +0) = 0, the premise of fdiv_finite_not_nan (row 10).
+CPPL_TEST(a_positive_divisor_is_not_zero_by_a_row) {
+    const std::vector<k::Type> types{f64()};
+    const k::Proposition row = k::float_row(32, types).value_or(k::Proposition::falsity());
+    const k::Proposition at_zero = k::instantiate(*std::get<k::Forall>(row.node).body, lit(0));
+    const k::Proposition goal =
+        k::Proposition::for_all(f64(), imp(lt(k64, lit(0), var(0)), bit(f2(k::FloatOp::FEq, k64, var(0), lit(0)), 0)));
+    CPPL_CHECK(k::Proposition::for_all(f64(), *std::get<k::Forall>(at_zero.node).body) == goal);
+    const k::ProofTerm proof = k::ProofTerm::forall_introduction(
+        f64(),
+        k::ProofTerm::forall_elimination(
+            at_zero, k::ProofTerm::forall_elimination(row, k::ProofTerm::float_fact(32, types), lit(0)), var(0)));
+    CPPL_CHECK(accepted(goal, proof));
 }
