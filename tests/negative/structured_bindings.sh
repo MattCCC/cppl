@@ -63,6 +63,9 @@ for standard in c++17 c++20 c++23; do
     refuse structured_bindings_alias_kept "$standard" "error [proof-failure]: verified function 'alias_written' does not satisfy its contract"
     refuse structured_bindings_order "$standard" "error [proof-failure]: verified function 'second_of' does not satisfy its contract"
     refuse structured_bindings_element_order "$standard" "error [proof-failure]: verified function 'second_element' does not satisfy its contract"
+    # An object a verified constructor builds holds what its postcondition
+    # states, and no more.
+    refuse structured_bindings_constructed "$standard" "error [kernel-rejection]: return path 'made_sum path 1' does not satisfy its contract"
 
     # Only a class of the program's own or a built-in array, decomposed into
     # members or elements that are each one modeled value, is modeled.

@@ -254,8 +254,7 @@ std::optional<Expr> BodyLowering::lower_construction(const ConstructionPlan& pla
 // construction initializes is assigned afterwards, and every other one holds
 // an indeterminate value that a read owes a write before (DEFINEDBEHAVIOR-010).
 std::optional<Expr> BodyLowering::lower_constructed(CXCursor declaration, const std::string& name,
-                                                    CXCursor construction, const std::vector<CXCursor>& declared,
-                                                    std::size_t index, const Continuation& next, const Locals& locals,
+                                                    CXCursor construction, const Locals& locals, const Branch& rest,
                                                     unsigned depth) {
     const CXCursor constructor = clang_getCursorReferenced(construction);
     const CXCursor constructed =
@@ -369,7 +368,7 @@ std::optional<Expr> BodyLowering::lower_constructed(CXCursor declaration, const 
         declaring.push_back(std::move(flag));
     }
 
-    std::optional<Expr> body = lower_declaration(declared, index + 1, next, declaring, depth);
+    std::optional<Expr> body = rest(declaring);
     if (!body) {
         return std::nullopt;
     }

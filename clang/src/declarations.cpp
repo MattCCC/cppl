@@ -240,15 +240,15 @@ bool default_initializes(CXCursor declaration, CXCursor initializer) {
 std::optional<Expr> BodyLowering::lower_aggregate(CXCursor declaration, const std::string& name, const Type& type,
                                                   const std::vector<CXCursor>& declared, std::size_t index,
                                                   const Continuation& next, const Locals& locals, unsigned depth) {
-    return lower_object(declaration, name, type, locals, [&](const Locals& declaring) {
-        return lower_declaration(declared, index + 1, next, declaring, depth);
-    });
+    return lower_object(
+        declaration, name, type, locals,
+        [&](const Locals& declaring) { return lower_declaration(declared, index + 1, next, declaring, depth); }, depth);
 }
 
 // The aggregate object `declaration` declares, its leaves tracked from its
 // initializer, then `rest` with them in scope.
 std::optional<Expr> BodyLowering::lower_object(CXCursor declaration, const std::string& name, const Type& type,
-                                               const Locals& locals, const Branch& rest) {
+                                               const Locals& locals, const Branch& rest, unsigned depth) {
     // A local initialized from a whole value of its type -- a copy or a
     // move of another object, or a call's result -- takes each member from
     // that value rather than from an initializer per member (TRUST.md
@@ -257,7 +257,7 @@ std::optional<Expr> BodyLowering::lower_object(CXCursor declaration, const std::
     // A constructor the program provides initializes the local by its call
     // (SPEC.md CONTRACT-011).
     if (const std::optional<CXCursor> construction = provided_construction(initializer)) {
-        return lower_constructed(declaration, name, *construction, declared, index, next, locals, depth);
+        return lower_constructed(declaration, name, *construction, locals, rest, depth);
     }
     if (aggregates::initializes_whole(initializer)) {
         StructHooks hooks(*this);

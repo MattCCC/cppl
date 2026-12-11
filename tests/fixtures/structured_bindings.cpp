@@ -21,6 +21,17 @@ struct State {
     Level level;
 };
 
+class Made {
+  public:
+    unsigned low;
+    unsigned high;
+
+    verified Made(unsigned x)
+        expects (x < 100u)
+        ensures (low == x && high == x + 1u) : low(x),
+          high(x + 1u) {}
+};
+
 // Each name is the member in its declaration order.
 verified unsigned first_of(Pair pair)
     ensures (result == pair.first)
@@ -170,13 +181,23 @@ verified bool high_and_on(State state)
     return on && level == Level::high;
 }
 
+// An object a verified constructor builds is decomposed as the object its
+// postcondition describes.
+verified unsigned made_sum(unsigned x)
+    expects (x < 50u)
+    ensures (result == x + x + 1u)
+{
+    auto [a, b] = Made(x);
+    return a + b;
+}
+
 int main() {
     Pair pair{4u, 5u};
     const unsigned stored = caller_storage(pair);
-    std::printf("%u %u %u %u %u %u %u %u %u %u %u %u %u %u %u %d\n", first_of(Pair{1u, 2u}), second_of(Pair{1u, 2u}),
+    std::printf("%u %u %u %u %u %u %u %u %u %u %u %u %u %u %u %d %u\n", first_of(Pair{1u, 2u}), second_of(Pair{1u, 2u}),
                 copy_kept(Pair{1u, 2u}), copy_written(Pair{1u, 2u}), alias_written(Pair{1u, 2u}),
                 alias_read(Pair{1u, 2u}), stored, pair.second, incremented(4u), element_copy(5u, 6u),
                 element_alias(5u, 6u), nested_alias(8u), from_call(10u), from_temporary(10u), counted(0u),
-                high_and_on(State{true, Level::high}) ? 1 : 0);
+                high_and_on(State{true, Level::high}) ? 1 : 0, made_sum(6u));
     return 0;
 }

@@ -1508,7 +1508,9 @@ copy is, and `auto& [a, b] = e;`, `const auto& [a, b] = e;` and `auto&& [a, b]
 parameter, or a member or element of one at a fixed place. Each name is then a
 reference to the member or element its position selects, so every read, write,
 loop and call through it reaches exactly that place of the copy or of the
-original; a reference bound to a temporary names a new object, as a copy does.
+original; a reference bound to a temporary names a new object, as a copy does,
+and an object a verified constructor builds (`auto [a, b] = T(x);`) holds what
+the constructor's postcondition states, as a constructed local does.
 The write scans that decide which places a loop carries and which parameter
 members a body follows resolve a name to its member too. Refused by name: a
 class the standard library declares (`std::pair`, `std::tuple`, `std::array`)

@@ -586,7 +586,7 @@ struct BodyLowering {
                                         const std::vector<CXCursor>& declared, std::size_t index,
                                         const Continuation& next, const Locals& locals, unsigned depth);
     std::optional<Expr> lower_object(CXCursor declaration, const std::string& name, const Type& type,
-                                     const Locals& locals, const Branch& rest);
+                                     const Locals& locals, const Branch& rest, unsigned depth);
     std::optional<Expr> lower_declaration(const std::vector<CXCursor>& declared, std::size_t index,
                                           const Continuation& next, const Locals& locals, unsigned depth);
 
@@ -621,8 +621,7 @@ struct BodyLowering {
     std::optional<Expr> lower_construction(const ConstructionPlan& plan, std::size_t step,
                                            const std::vector<CXCursor>& statements, const Locals& locals);
     std::optional<Expr> lower_constructed(CXCursor declaration, const std::string& name, CXCursor construction,
-                                          const std::vector<CXCursor>& declared, std::size_t index,
-                                          const Continuation& next, const Locals& locals, unsigned depth);
+                                          const Locals& locals, const Branch& rest, unsigned depth);
 
     // Ghost state (ghost.cpp).
     std::optional<Expr> lower_ghost(const Continuation& from, const Locals& locals, unsigned depth);

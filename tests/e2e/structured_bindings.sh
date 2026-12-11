@@ -21,12 +21,12 @@ for standard in c++17 c++20 c++23; do
     report="$run/structured_bindings_$standard.report"
     "$CPPL" "-std=$standard" "$FIXTURES/structured_bindings.cpp" -o "$binary" --cppl-trust-report > "$report"
 
-    grep -Eq "^Function contracts proven: +16$" "$report"
+    grep -Eq "^Function contracts proven: +18$" "$report"
     grep -Eq "^Unresolved obligations: +0$" "$report"
     grep -Eq "^Trusted external axioms: +0$" "$report"
     grep -Eq "^Trusted solvers: +0$" "$report"
 
-    expected="1 2 1 7 7 2 9 9 9 5 9 8 11 10 3 1"
+    expected="1 2 1 7 7 2 9 9 9 5 9 8 11 10 3 1 13"
     output=$("$binary")
     if [ "$output" != "$expected" ]; then
         echo "expected the verified program to print '$expected', got '$output'" >&2

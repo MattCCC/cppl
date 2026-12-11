@@ -440,7 +440,7 @@ std::optional<Expr> BodyLowering::lower_decomposition(const std::vector<CXCursor
     if (const std::optional<CXCursor> source = copied_array(initializer)) {
         return lower_array_copy(decomposition, name, *source, locals, bound);
     }
-    return lower_object(decomposition, name, type, locals, bound);
+    return lower_object(decomposition, name, type, locals, bound, depth);
 }
 
 // The names from `position` on, each a reference to the member or element of
