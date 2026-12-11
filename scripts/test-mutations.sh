@@ -774,7 +774,7 @@ operator-call-static-object-first	clang/src/call_objects.cpp	const bool object_f
 operator-call-static-argument-count	clang/src/call_objects.cpp	return operator_form(call, callee) || static_operator_form(call, callee) ? count - 1 : count;	return operator_form(call, callee) ? count - 1 : count;	^(e2e|negative)_member_forms$
 operator-call-static-variadic	clang/src/call_objects.cpp	} else if (clang_Cursor_isVariadic(callee) != 0 && !names_callee(call, callee) &&	} else if (false && clang_Cursor_isVariadic(callee) != 0 && !names_callee(call, callee) &&	^negative_operator_calls$
 operator-call-static-lambda	clang/src/call_objects.cpp	if (!static_operator_form(call, callee)) {	if (true) {	^negative_operator_calls$
-member-static-object-evaluated	clang/src/call_objects.cpp	if (object.has_value() && !inert_object(*object)) {	if (false) {	^negative_(operator_calls|member_forms)$
+member-static-object-evaluated	clang/src/call_objects.cpp	if (object.has_value() && !inert_object(*object)) {	if (false && object.has_value() && !inert_object(*object)) {	^negative_(operator_calls|member_forms)$
 member-static-object-member-access	clang/src/call_objects.cpp	if (clang_getCursorKind(named) == CXCursor_MemberRefExpr) {	if (false) {	^negative_member_forms$
 member-static-object-thread-local	clang/src/call_objects.cpp	clang_getCursorTLSKind(declaration) == CXTLS_None);	true);	^negative_member_forms$
 member-explicit-object	clang/src/signature.cpp	const bool explicit_object = count > 0 && clang_getTokenKind(tokens[0]) == CXToken_Keyword &&	const bool explicit_object = false && count > 0 && clang_getTokenKind(tokens[0]) == CXToken_Keyword &&	^(e2e|negative)_member_forms$
@@ -785,6 +785,8 @@ member-specifier-pure-after	compiler/frontend/src/recognizer_functions.cpp	if (i
 member-specifier-unsafe-after	compiler/frontend/src/recognizer_functions.cpp	if (is_specifier(tokens, cursor, "unsafe") && specifier_introduces_declaration(tokens, cursor)) {	if (false) {	^unit_recognizer_test$|^negative_member_forms$
 member-specifier-deduced-return	compiler/frontend/src/recognizer_state.hpp	if (tokens[cursor].is_identifier("auto")) {	if (false) {	^negative_member_forms$
 unsafe-rebind-static-operator	clang/src/unsafe.cpp	const int skipped = as_operator || static_operator_form(root, callee) ? 1 : 0;	const int skipped = as_operator ? 1 : 0;	^negative_member_forms$
+member-trailing-return-result	compiler/frontend/src/projection_declarations.cpp	if (verified.trailing_return.length != 0) {	if (false) {	^e2e_member_forms$
+member-trailing-return-qualified	compiler/frontend/src/recognizer_functions.cpp	} else if (tokens[cursor].is_punctuator("->")) {	} else if (false) {	^unit_recognizer_test$|^e2e_member_forms$
 MUTATIONS
 )
 

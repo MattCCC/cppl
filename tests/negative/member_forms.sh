@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPEC: WORD-015, CLASS-003, CLASS-012, CLASS-015, CONSTRUCT-056, CONSTRUCT-061
+# SPEC: WORD-015, CLASS-003, CLASS-012, CLASS-015, CONSTRUCT-056, CONSTRUCT-061, UNSAFE-005
 # TRUST.md TCB-OPERATOR-001, TCB-OBJ-014
 #
 # Member function forms, refused (GRAMMAR.md 6, 7, SPEC.md CLASS-003,
@@ -16,7 +16,8 @@
 # refused like any other: an argument read at another parameter's position, a
 # write through a reference, in an unsafe block too, a default argument, a
 # false postcondition, a precondition the caller does not establish and a fact
-# about an object the call wrote. The accepted twins are in
+# about an object the call wrote; and an untracked parameter a static operator
+# may change in an unsafe block is refused. The accepted twins are in
 # tests/e2e/member_forms.sh; the static operators refused for their object are
 # in negative/operator_calls.sh.
 set -euo pipefail
@@ -430,6 +431,42 @@ verified unsigned stale(unsigned start)
     Counter c{start};
     c.set(start + 1u);
     return c.count;
+}
+
+CPP
+
+check c++23
+
+# SPEC: UNSAFE-005, CONSTRUCT-061
+# A static operator's arguments follow the object it is written on in an
+# unsafe block too, so a parameter handed to its reference parameter there may
+# be changed, and one the body does not track is refused rather than followed
+# by a stale value.
+begin unsafe_static
+
+shared <<'CPP'
+#include <span>
+
+unsigned other_storage[2] = {7u, 8u};
+
+struct Setter {
+    static void operator()(std::span<const unsigned>& out) {
+        out = std::span<const unsigned>(other_storage, 2);
+    }
+};
+
+CPP
+
+block=$(($(wc -l < "$run/$unit.cpp") + 5))
+case_of rebound 'rebound(' "$(body rebound "the unsafe block at unsafe_static.cpp:$block may change parameter 's' itself, which this body does not track, so what it holds afterwards could not be followed")" <<'CPP'
+verified unsigned rebound(std::span<const unsigned> s)
+    expects (s.size() == 1u)
+    ensures (result == 1u)
+{
+    unsafe {
+        Setter{}(s);
+    }
+    return static_cast<unsigned>(s.size());
 }
 
 CPP
