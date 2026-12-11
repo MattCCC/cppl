@@ -31,9 +31,11 @@ std::uint64_t mask(const IntType& type) {
     return type.width >= 64 ? ~std::uint64_t{0} : (std::uint64_t{1} << type.width) - 1u;
 }
 
-// 2^(width-1): the residues above it are the negative ones.
+// 2^(width-1): the residues above it are the negative ones. A machine notion:
+// `@Z` has no residues, and every caller decides it first; width 0 gives 0
+// rather than an undefined shift.
 std::uint64_t half(const IntType& type) {
-    return std::uint64_t{1} << (type.width - 1u);
+    return type.width == 0 ? 0 : std::uint64_t{1} << (type.width - 1u);
 }
 
 // A machine coefficient is a residue in 0..2^width-1 <= 2^64-1.
