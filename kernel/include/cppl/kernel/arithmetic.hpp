@@ -20,25 +20,28 @@ namespace cppl::kernel {
 //
 // A factor is a normal term of the polynomial's type that is not itself ring
 // arithmetic: a variable, a comparison, a selection. Factors are kept sorted by
-// compare(), with repetition for powers. The coefficient is a residue modulo
-// 2^width and is never zero.
+// compare(), with repetition for powers. At a machine type the coefficient is a
+// residue modulo 2^width, held as a value in 0..2^width-1; at `@Z` it is the
+// integer itself, of magnitude at most kUnboundedMagnitude. It is never zero.
 struct Monomial {
     std::vector<Term> factors;
-    std::uint64_t coefficient = 0;
+    Wide coefficient = 0;
 
     friend bool operator==(const Monomial&, const Monomial&) = default;
 };
 
-// An element of the ring of integers modulo 2^width, over opaque factors.
+// An element of the ring of integers modulo 2^width over opaque factors, or of
+// the ring of integers itself at `@Z`.
 //
 // Two's-complement addition, subtraction and multiplication of `type` are that
 // ring's operations whatever the signedness, so every identity of a commutative
-// ring holds of them exactly. Monomials are distinct and ordered by degree,
-// then by their factors; `constant` is a residue.
+// ring holds of them exactly; at `@Z` they are exact arithmetic. Monomials are
+// distinct and ordered by degree, then by their factors; `constant` is a
+// residue at a machine type and an integer at `@Z`, like a coefficient.
 struct Polynomial {
     IntType type;
     std::vector<Monomial> monomials;
-    std::uint64_t constant = 0;
+    Wide constant = 0;
 
     friend bool operator==(const Polynomial&, const Polynomial&) = default;
 };
@@ -61,10 +64,12 @@ struct Polynomial {
 [[nodiscard]] std::expected<Term, CoreError> normalize_primitive(PrimOp op, IntType type, std::vector<Term> operands,
                                                                  const CoreLimits& limits, std::uint64_t& steps);
 
-// The value `bits` denotes in `type`, read as an integer.
-[[nodiscard]] Wide value_of(const IntType& type, std::uint64_t bits);
+// The integer a coefficient or constant of `type` denotes as a value of the
+// type: a machine residue read in the type's range, or the `@Z` integer itself.
+[[nodiscard]] Wide value_of(const IntType& type, Wide coefficient);
 
-// The residue of `value` modulo 2^width, as the bits of `type`.
-[[nodiscard]] std::uint64_t bits_of(const IntType& type, Wide value);
+// The integer value of a literal, read at its own type: the residue of its
+// value read in a machine type's range, or its value at `@Z`.
+[[nodiscard]] Wide literal_integer(const Literal& literal);
 
 } // namespace cppl::kernel

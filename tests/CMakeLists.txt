@@ -141,6 +141,8 @@ cppl_add_unit_test(kernel_induction_test kernel/induction_test.cpp)
 target_link_libraries(kernel_induction_test PRIVATE cppl_kernel)
 cppl_add_unit_test(kernel_existential_test kernel/existential_test.cpp)
 target_link_libraries(kernel_existential_test PRIVATE cppl_kernel)
+cppl_add_unit_test(kernel_integer_domain_test kernel/integer_domain_test.cpp)
+target_link_libraries(kernel_integer_domain_test PRIVATE cppl_kernel)
 
 # Whatever the kernel accepts is true in an independent finite model.
 cppl_add_unit_test(kernel_model_oracle_test kernel/model_oracle_test.cpp)

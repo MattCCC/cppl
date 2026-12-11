@@ -36,6 +36,7 @@ std::unexpected<CoreError> fail(std::string detail) {
     return !__builtin_mul_overflow(lhs, rhs, &out);
 }
 
+// Machine types only: `@Z` has no modulus, and no least or greatest value.
 std::uint64_t mask(const IntType& type) {
     return type.width >= 64 ? ~std::uint64_t{0} : (std::uint64_t{1} << type.width) - 1u;
 }
@@ -53,9 +54,13 @@ Wide highest(const IntType& type) {
 }
 
 // The representative of a residue closest to zero, so a coefficient of -1 is
-// -1 rather than 2^width - 1, whichever signedness the type has.
-Wide centered(const IntType& type, std::uint64_t residue) {
-    const Wide value{residue & mask(type)};
+// -1 rather than 2^width - 1, whichever signedness the type has. A coefficient
+// of `@Z` is an integer already, and is its own representative.
+Wide centered(const IntType& type, Wide coefficient) {
+    if (is_unbounded(type)) {
+        return coefficient;
+    }
+    const Wide value{static_cast<std::uint64_t>(static_cast<WideUnsigned>(coefficient)) & mask(type)};
     return value > modulus(type) / 2 ? value - modulus(type) : value;
 }
 
@@ -260,12 +265,24 @@ class Builder {
         Expression expression;
         if (read->monomials.empty()) {
             expression.constant = value_of(type, read->constant);
-        } else if (read->monomials.size() == 1 && read->monomials.front().coefficient == 1u && read->constant == 0u) {
+        } else if (read->monomials.size() == 1 && read->monomials.front().coefficient == 1 && read->constant == 0) {
             auto factor = variable(type, read->monomials.front().factors);
             if (!factor) {
                 return std::unexpected(factor.error());
             }
             expression.terms.emplace(*factor, Wide{1});
+        } else if (is_unbounded(type)) {
+            // `@Z` arithmetic is exact: the polynomial read over the integers
+            // is the value, with no multiple of a modulus to account for and
+            // no range to bound it by.
+            for (const Monomial& monomial : read->monomials) {
+                auto factor = variable(type, monomial.factors);
+                if (!factor) {
+                    return std::unexpected(factor.error());
+                }
+                expression.terms.emplace(*factor, monomial.coefficient);
+            }
+            expression.constant = read->constant;
         } else {
             // The polynomial read over the integers differs from the machine
             // value by some multiple of 2^width. Which multiple is a fresh
@@ -439,9 +456,15 @@ class Builder {
             if (known.role != VariableRole::Value) {
                 return std::nullopt;
             }
-            Wide low = lowest(known.type);
-            Wide high = highest(known.type);
-            if (const auto narrowed = ranges_.find(variable); narrowed != ranges_.end()) {
+            const auto narrowed = ranges_.find(variable);
+            // A value of `@Z` is always within a range only where a conversion
+            // from a machine type recorded one.
+            if (is_unbounded(known.type) && narrowed == ranges_.end()) {
+                return std::nullopt;
+            }
+            Wide low = is_unbounded(known.type) ? Wide{0} : lowest(known.type);
+            Wide high = is_unbounded(known.type) ? Wide{0} : highest(known.type);
+            if (narrowed != ranges_.end()) {
                 low = narrowed->second.first;
                 high = narrowed->second.second;
             }
@@ -457,8 +480,11 @@ class Builder {
     }
 
     // The expression lies below the least value of `type` or above its
-    // greatest: one of two constraints holds.
+    // greatest: one of two constraints holds. No integer lies outside `@Z`.
     std::expected<void, CoreError> outside(const Expression& expression, const IntType& type) {
+        if (is_unbounded(type)) {
+            return constrain(Expression{}, Wide{1}); // 1 <= 0
+        }
         auto below = finish(expression, Wide{1} - lowest(type));
         if (!below) {
             return std::unexpected(below.error());
@@ -491,6 +517,24 @@ class Builder {
         }
         Expression converted;
         converted.terms.emplace(variable, Wide{1});
+        // Into `@Z` every integer is a value, so the conversion is exact; from
+        // a machine type the value stays within that type's range.
+        if (is_unbounded(target)) {
+            if (is_machine(from)) {
+                ranges_.try_emplace(variable, lowest(from), highest(from));
+            }
+            return equal(converted, *operand);
+        }
+        // From `@Z` into a machine type the value is reduced by some multiple
+        // of 2^width that no range of the source bounds, so the hint is empty.
+        if (is_unbounded(from)) {
+            const auto wrap = static_cast<std::uint32_t>(system_.variables.size());
+            system_.variables.push_back(ArithmeticVariable{
+                VariableRole::Wrap, target, Term::primitive(PrimOp::Convert, target, primitive.arguments), 1, 0});
+            Expression reduced = *operand;
+            reduced.terms.try_emplace(wrap, -modulus(target));
+            return equal(converted, reduced);
+        }
         if (lowest(from) >= lowest(target) && highest(from) <= highest(target)) {
             // The value is its operand's, so it is always within the source
             // type's range, which a product's range is judged from.
@@ -568,7 +612,7 @@ class Builder {
 
         const auto* literal = std::get_if<Literal>(&primitive.arguments[1].node);
         if (literal != nullptr && literal->type == type) {
-            const Wide divisor = value_of(type, bits_of(type, literal->value));
+            const Wide divisor = literal_integer(*literal);
             if (divisor >= -1 && divisor <= 1) {
                 return {};
             }
@@ -641,8 +685,12 @@ class Builder {
         return result;
     }
 
-    // lowest(type) <= expression <= highest(type)
+    // lowest(type) <= expression <= highest(type). Every integer is a value of
+    // `@Z`, so there it states nothing.
     std::expected<void, CoreError> bound(const Expression& expression, const IntType& type) {
+        if (is_unbounded(type)) {
+            return {};
+        }
         Expression below = negated(expression);
         if (auto lower = constrain(below, lowest(type)); !lower) {
             return lower;

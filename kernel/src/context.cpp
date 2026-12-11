@@ -135,6 +135,14 @@ std::unexpected<CoreError> fail(CoreErrorKind kind, std::string detail) {
                 if (node.op == PrimOp::Not && !(node.type == kBoolean)) {
                     return fail(CoreErrorKind::TypeMismatch, "negation requires a boolean");
                 }
+                // Every sum, difference and product of `@Z` is a value of it,
+                // so a representability test there would state nothing: it is
+                // not a primitive of `@Z` (KERNEL.md 4, 5).
+                if (is_representability(node.op) && is_unbounded(node.type)) {
+                    return fail(CoreErrorKind::TypeMismatch, describe(node.op) +
+                                                                 " is stated at a machine integer type, not at " +
+                                                                 describe(node.type));
+                }
                 const std::size_t required_arity = arity(node.op);
                 if (node.arguments.size() != required_arity) {
                     return fail(CoreErrorKind::ArityMismatch,

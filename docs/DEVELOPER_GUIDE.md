@@ -2428,8 +2428,8 @@ rests on, each kind apart:
   "build": {
     "compiler": "1.0.0",
     "verification_semantics": "cppl-verification-10",
-    "kernel": "cppl-kernel-0.10.0",
-    "formal_core": "cppl-core-0.10.0",
+    "kernel": "cppl-kernel-0.11.0",
+    "formal_core": "cppl-core-0.11.0",
     "target": "x86_64-unknown-linux-gnu",
     ...
   },

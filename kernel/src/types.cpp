@@ -58,9 +58,17 @@ Wide remainder(Wide numerator, Wide denominator) {
     return static_cast<Wide>(numerator < 0 ? ~rest + 1 : rest);
 }
 
-bool is_supported(const IntType& type) {
+bool is_machine(const IntType& type) {
     return is_supported_width(type) &&
            (type.signedness == Signedness::Signed || type.signedness == Signedness::Unsigned);
+}
+
+bool is_unbounded(const IntType& type) {
+    return type == kMathInteger;
+}
+
+bool is_supported(const IntType& type) {
+    return is_machine(type) || is_unbounded(type);
 }
 
 bool is_supported(const Type& type) {
@@ -90,14 +98,14 @@ bool is_supported(const Type& type) {
 }
 
 Wide minimum_value(const IntType& type) {
-    if (!is_supported(type) || type.signedness == Signedness::Unsigned) {
+    if (!is_machine(type) || type.signedness == Signedness::Unsigned) {
         return 0;
     }
     return -(Wide{1} << (type.width - 1));
 }
 
 Wide maximum_value(const IntType& type) {
-    if (!is_supported(type)) {
+    if (!is_machine(type)) {
         return 0;
     }
     if (type.signedness == Signedness::Signed) {
@@ -107,14 +115,20 @@ Wide maximum_value(const IntType& type) {
 }
 
 bool is_representable(const IntType& type, Wide value) {
-    if (!is_supported(type)) {
+    if (is_unbounded(type)) {
+        return value >= -kUnboundedMagnitude && value <= kUnboundedMagnitude;
+    }
+    if (!is_machine(type)) {
         return false;
     }
     return value >= minimum_value(type) && value <= maximum_value(type);
 }
 
 Wide wrap_into(const IntType& type, Wide value) {
-    if (!is_supported(type)) {
+    if (is_unbounded(type)) {
+        return value;
+    }
+    if (!is_machine(type)) {
         return 0;
     }
     const auto modulus = static_cast<Unsigned>(Wide{1} << type.width);
@@ -142,6 +156,11 @@ std::string describe(Wide value) {
 }
 
 std::string describe(const IntType& type) {
+    // No machine type prints as `z`, so the printed forms of distinct types
+    // stay distinct (KERNEL.md 2).
+    if (is_unbounded(type)) {
+        return "z";
+    }
     std::string text = type.signedness == Signedness::Signed ? "i" : "u";
     text += std::to_string(type.width);
     return text;

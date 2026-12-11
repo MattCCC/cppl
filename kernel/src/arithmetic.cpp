@@ -26,6 +26,7 @@ std::unexpected<CoreError> fail(CoreErrorKind kind, std::string detail) {
     return std::unexpected(CoreError{kind, std::move(detail)});
 }
 
+// Machine types only: `@Z` has no width to mask to and no half.
 std::uint64_t mask(const IntType& type) {
     return type.width >= 64 ? ~std::uint64_t{0} : (std::uint64_t{1} << type.width) - 1u;
 }
@@ -35,10 +36,80 @@ std::uint64_t half(const IntType& type) {
     return std::uint64_t{1} << (type.width - 1u);
 }
 
-Term literal_of(const IntType& type, std::uint64_t bits) {
-    return Term::literal(type, wrap_into(type, static_cast<Wide>(bits)));
+// A machine coefficient is a residue in 0..2^width-1 <= 2^64-1.
+std::uint64_t residue(Wide coefficient) {
+    return static_cast<std::uint64_t>(static_cast<WideUnsigned>(coefficient));
 }
 
+std::unexpected<CoreError> overflow() {
+    return fail(CoreErrorKind::NormalizationBudgetExhausted,
+                "an integer of @Z leaves the magnitude 2^127 - 1 the core holds");
+}
+
+// Coefficient arithmetic. At a machine type it is the ring of residues modulo
+// 2^width, computed in 64 bits and masked, exactly as two's complement
+// computes; at `@Z` it is exact, and an integer whose magnitude would leave
+// kUnboundedMagnitude rejects rather than wraps (KERNEL.md 14).
+std::expected<Wide, CoreError> ring_add(const IntType& type, Wide lhs, Wide rhs) {
+    if (is_unbounded(type)) {
+        Wide sum = 0;
+        if (__builtin_add_overflow(lhs, rhs, &sum) || !is_representable(type, sum)) {
+            return overflow();
+        }
+        return sum;
+    }
+    return Wide{(residue(lhs) + residue(rhs)) & mask(type)};
+}
+
+std::expected<Wide, CoreError> ring_multiply(const IntType& type, Wide lhs, Wide rhs) {
+    if (is_unbounded(type)) {
+        Wide product = 0;
+        if (__builtin_mul_overflow(lhs, rhs, &product) || !is_representable(type, product)) {
+            return overflow();
+        }
+        return product;
+    }
+    return Wide{(residue(lhs) * residue(rhs)) & mask(type)};
+}
+
+// Never overflows: a `@Z` coefficient's magnitude is at most 2^127 - 1.
+Wide ring_negate(const IntType& type, Wide coefficient) {
+    if (is_unbounded(type)) {
+        return -coefficient;
+    }
+    return Wide{(~residue(coefficient) + 1u) & mask(type)};
+}
+
+Wide minus_one(const IntType& type) {
+    return is_unbounded(type) ? Wide{-1} : Wide{mask(type)};
+}
+
+// The coefficient a literal's value contributes: its residue at a machine type,
+// the value itself at `@Z`.
+std::expected<Wide, CoreError> coefficient_of(const IntType& type, Wide value) {
+    if (is_unbounded(type)) {
+        if (!is_representable(type, value)) {
+            return overflow();
+        }
+        return value;
+    }
+    return Wide{residue(value) & mask(type)};
+}
+
+// The integer `value` denotes as a value of `type`: reduced into a machine
+// type and read in its range, or itself at `@Z`.
+Wide integer_at(const IntType& type, Wide value) {
+    if (is_unbounded(type)) {
+        return value;
+    }
+    return value_of(type, Wide{residue(value) & mask(type)});
+}
+
+Term literal_of(const IntType& type, Wide coefficient) {
+    return Term::literal(type, wrap_into(type, coefficient));
+}
+
+// Machine types only.
 Wide lowest(const IntType& type) {
     return type.signedness == Signedness::Signed ? -Wide{half(type)} : Wide{0};
 }
@@ -78,8 +149,8 @@ struct FactorOrder {
 // factors, so like terms combine as they are added.
 struct Work {
     IntType type;
-    std::map<std::vector<Term>, std::uint64_t, FactorOrder> terms;
-    std::uint64_t constant = 0;
+    std::map<std::vector<Term>, Wide, FactorOrder> terms;
+    Wide constant = 0;
 };
 
 class Reader {
@@ -99,7 +170,11 @@ class Reader {
 
         Work work{type_, {}, 0};
         if (const auto* literal = std::get_if<Literal>(&term.node); literal != nullptr && literal->type == type_) {
-            work.constant = bits_of(type_, literal->value);
+            auto constant = coefficient_of(type_, literal->value);
+            if (!constant) {
+                return std::unexpected(constant.error());
+            }
+            work.constant = *constant;
             return work;
         }
         if (const auto* primitive = std::get_if<Prim>(&term.node);
@@ -115,33 +190,45 @@ class Reader {
             }
             switch (primitive->op) {
                 case PrimOp::AddWrap:
-                    return sum(std::move(*lhs), *rhs, 1u);
+                    return sum(std::move(*lhs), *rhs, Wide{1});
                 case PrimOp::SubWrap:
                     // Subtracting is adding the additive inverse, -1 * rhs.
-                    return sum(std::move(*lhs), *rhs, mask(type_));
+                    return sum(std::move(*lhs), *rhs, minus_one(type_));
                 default:
                     return product(*lhs, *rhs);
             }
         }
         // Anything else of this type is opaque: a factor of degree one.
-        work.terms.emplace(std::vector<Term>{term}, 1u);
+        work.terms.emplace(std::vector<Term>{term}, Wide{1});
         return work;
     }
 
-    std::expected<Work, CoreError> sum(Work into, const Work& added, std::uint64_t scale) {
+    std::expected<Work, CoreError> sum(Work into, const Work& added, Wide scale) {
         for (const auto& [factors, coefficient] : added.terms) {
-            if (auto added_term = accumulate(into, factors, coefficient * scale); !added_term) {
+            auto scaled = ring_multiply(type_, coefficient, scale);
+            if (!scaled) {
+                return std::unexpected(scaled.error());
+            }
+            if (auto added_term = accumulate(into, factors, *scaled); !added_term) {
                 return std::unexpected(added_term.error());
             }
         }
-        into.constant = (into.constant + added.constant * scale) & mask(type_);
+        auto scaled = ring_multiply(type_, added.constant, scale);
+        if (!scaled) {
+            return std::unexpected(scaled.error());
+        }
+        auto constant = ring_add(type_, into.constant, *scaled);
+        if (!constant) {
+            return std::unexpected(constant.error());
+        }
+        into.constant = *constant;
         return into;
     }
 
     std::expected<Work, CoreError> product(const Work& lhs, const Work& rhs) {
         Work result{type_, {}, 0};
         const auto each = [](const Work& work) {
-            std::vector<std::pair<std::vector<Term>, std::uint64_t>> terms(work.terms.begin(), work.terms.end());
+            std::vector<std::pair<std::vector<Term>, Wide>> terms(work.terms.begin(), work.terms.end());
             if (work.constant != 0) {
                 terms.emplace_back(std::vector<Term>{}, work.constant);
             }
@@ -162,7 +249,11 @@ class Reader {
                 factors.reserve(left_factors.size() + right_factors.size());
                 std::ranges::merge(left_factors, right_factors, std::back_inserter(factors),
                                    [](const Term& a, const Term& b) { return std::is_lt(compare(a, b)); });
-                if (auto added = accumulate(result, factors, left_coefficient * right_coefficient); !added) {
+                auto coefficient = ring_multiply(type_, left_coefficient, right_coefficient);
+                if (!coefficient) {
+                    return std::unexpected(coefficient.error());
+                }
+                if (auto added = accumulate(result, factors, *coefficient); !added) {
                     return std::unexpected(added.error());
                 }
             }
@@ -179,17 +270,26 @@ class Reader {
         return {};
     }
 
-    std::expected<void, CoreError> accumulate(Work& into, const std::vector<Term>& factors, std::uint64_t coefficient) {
-        coefficient &= mask(type_);
+    // `coefficient` is already a coefficient of the type: ring arithmetic
+    // produced it.
+    std::expected<void, CoreError> accumulate(Work& into, const std::vector<Term>& factors, Wide coefficient) {
         if (coefficient == 0) {
             return {};
         }
         if (factors.empty()) {
-            into.constant = (into.constant + coefficient) & mask(type_);
+            auto constant = ring_add(type_, into.constant, coefficient);
+            if (!constant) {
+                return std::unexpected(constant.error());
+            }
+            into.constant = *constant;
             return {};
         }
-        auto [entry, inserted] = into.terms.try_emplace(factors, 0u);
-        entry->second = (entry->second + coefficient) & mask(type_);
+        auto [entry, inserted] = into.terms.try_emplace(factors, Wide{0});
+        auto combined = ring_add(type_, entry->second, coefficient);
+        if (!combined) {
+            return std::unexpected(combined.error());
+        }
+        entry->second = *combined;
         if (entry->second == 0) {
             into.terms.erase(entry);
         }
@@ -216,11 +316,10 @@ Polynomial finish(const Work& work) {
 
 Polynomial negated(const Polynomial& polynomial) {
     Polynomial result = polynomial;
-    const std::uint64_t modulus_mask = mask(polynomial.type);
     for (Monomial& monomial : result.monomials) {
-        monomial.coefficient = (~monomial.coefficient + 1u) & modulus_mask;
+        monomial.coefficient = ring_negate(polynomial.type, monomial.coefficient);
     }
-    result.constant = (~result.constant + 1u) & modulus_mask;
+    result.constant = ring_negate(polynomial.type, result.constant);
     return result;
 }
 
@@ -236,14 +335,14 @@ Term negate(Term condition) {
 }
 
 // Canonical `lhs < rhs`. Order is not cancellative under wrapping, so no
-// arithmetic is moved across it; it is decided only where the machine type
-// decides it: between literals, between identical terms, and at the bounds of
-// the type.
+// arithmetic is moved across it; it is decided only where the type decides it:
+// between literals, between identical terms, and at the bounds of a machine
+// type. `@Z` has no bounds, so at `@Z` only the first two fold.
 Term less(const IntType& type, Term lhs, Term rhs) {
     const auto* left = std::get_if<Literal>(&lhs.node);
     const auto* right = std::get_if<Literal>(&rhs.node);
     const auto value = [&type](const Literal& literal) {
-        return value_of(type, bits_of(type, literal.value));
+        return integer_at(type, literal.value);
     };
     if (left != nullptr && right != nullptr) {
         return Term::literal(kBoolean, value(*left) < value(*right) ? 1 : 0);
@@ -251,10 +350,10 @@ Term less(const IntType& type, Term lhs, Term rhs) {
     if (lhs == rhs) {
         return Term::literal(kBoolean, 0);
     }
-    if (right != nullptr && value(*right) == lowest(type)) {
+    if (is_machine(type) && right != nullptr && value(*right) == lowest(type)) {
         return Term::literal(kBoolean, 0);
     }
-    if (left != nullptr && value(*left) == highest(type)) {
+    if (is_machine(type) && left != nullptr && value(*left) == highest(type)) {
         return Term::literal(kBoolean, 0);
     }
     return Term::primitive(PrimOp::Less, type, {std::move(lhs), std::move(rhs)});
@@ -266,13 +365,19 @@ std::optional<Wide> literal_value(const Term& term, const IntType& type) {
     if (literal == nullptr || !(literal->type == type)) {
         return std::nullopt;
     }
-    return value_of(type, bits_of(type, literal->value));
+    return integer_at(type, literal->value);
 }
 
 // Whether the integer result of `op` on two literals is a value of `type`,
 // computed without a bound. An operation too large even for 128 bits is far
 // outside every supported type.
 Term representability(PrimOp op, const IntType& type, std::vector<Term> operands) {
+    // Representability is ill typed at `@Z`, whose every sum and product is a
+    // value; such a term never reaches here from the checker, and is left as
+    // it stands.
+    if (!is_machine(type)) {
+        return Term::primitive(op, type, std::move(operands));
+    }
     const auto lhs = literal_value(operands[0], type);
     const auto rhs = literal_value(operands[1], type);
     if (lhs && rhs) {
@@ -299,10 +404,14 @@ Term representability(PrimOp op, const IntType& type, std::vector<Term> operands
     return Term::primitive(op, type, std::move(operands));
 }
 
-// The value `operand` denotes, reduced into `type`, where it is a literal.
+// The value `operand` denotes, reduced into `type`, where it is a literal: into
+// a machine type by two's complement, and into `@Z` exactly.
 Term conversion(const IntType& type, Term operand) {
     if (const auto* literal = std::get_if<Literal>(&operand.node); literal != nullptr && is_supported(literal->type)) {
-        return Term::literal(type, wrap_into(type, value_of(literal->type, bits_of(literal->type, literal->value))));
+        const Wide converted = wrap_into(type, integer_at(literal->type, literal->value));
+        if (is_representable(type, converted)) {
+            return Term::literal(type, converted);
+        }
     }
     return Term::primitive(PrimOp::Convert, type, {std::move(operand)});
 }
@@ -357,16 +466,19 @@ std::strong_ordering compare(const Term& lhs, const Term& rhs) {
         lhs.node);
 }
 
-Wide value_of(const IntType& type, std::uint64_t bits) {
-    bits &= mask(type);
+Wide value_of(const IntType& type, Wide coefficient) {
+    if (is_unbounded(type)) {
+        return coefficient;
+    }
+    const std::uint64_t bits = residue(coefficient) & mask(type);
     if (type.signedness == Signedness::Signed && bits >= half(type)) {
         return Wide{bits} - (Wide{1} << type.width);
     }
     return Wide{bits};
 }
 
-std::uint64_t bits_of(const IntType& type, Wide value) {
-    return static_cast<std::uint64_t>(static_cast<WideUnsigned>(value)) & mask(type);
+Wide literal_integer(const Literal& literal) {
+    return integer_at(literal.type, literal.value);
 }
 
 std::expected<Polynomial, CoreError> polynomial(const Term& normal, IntType type, const CoreLimits& limits) {
@@ -392,15 +504,17 @@ Term render_factors(const IntType& type, const std::vector<Term>& factors) {
 
 Term render(const Polynomial& polynomial) {
     const IntType& type = polynomial.type;
-    const auto negative = [&type](std::uint64_t coefficient) {
-        return coefficient > half(type);
+    // At a machine type a residue above 2^(width-1) is a negative coefficient;
+    // at `@Z` a coefficient is negative when it is below zero.
+    const auto negative = [&type](Wide coefficient) {
+        return is_unbounded(type) ? coefficient < 0 : residue(coefficient) > half(type);
     };
-    const auto magnitude = [&type](std::uint64_t coefficient) {
-        return (~coefficient + 1u) & mask(type);
+    const auto magnitude = [&type](Wide coefficient) {
+        return ring_negate(type, coefficient);
     };
-    const auto scaled = [&type](const std::vector<Term>& factors, std::uint64_t coefficient) {
+    const auto scaled = [&type](const std::vector<Term>& factors, Wide coefficient) {
         Term product = render_factors(type, factors);
-        if (coefficient == 1u) {
+        if (coefficient == 1) {
             return product;
         }
         return Term::primitive(PrimOp::MulWrap, type, {literal_of(type, coefficient), std::move(product)});
@@ -422,10 +536,10 @@ Term render(const Polynomial& polynomial) {
             continue;
         }
         Term term = scaled(monomial.factors, magnitude(monomial.coefficient));
-        Term minuend = sum ? std::move(*sum) : literal_of(type, 0u);
+        Term minuend = sum ? std::move(*sum) : literal_of(type, 0);
         sum = Term::primitive(PrimOp::SubWrap, type, {std::move(minuend), std::move(term)});
     }
-    if (polynomial.constant != 0u) {
+    if (polynomial.constant != 0) {
         if (!sum) {
             return literal_of(type, polynomial.constant);
         }
@@ -435,7 +549,7 @@ Term render(const Polynomial& polynomial) {
         }
         return Term::primitive(PrimOp::AddWrap, type, {std::move(*sum), literal_of(type, polynomial.constant)});
     }
-    return sum ? std::move(*sum) : literal_of(type, 0u);
+    return sum ? std::move(*sum) : literal_of(type, 0);
 }
 
 std::expected<Term, CoreError> normalize_primitive(PrimOp op, IntType type, std::vector<Term> operands,
@@ -490,7 +604,7 @@ std::expected<Term, CoreError> normalize_primitive(PrimOp op, IntType type, std:
             if (!rhs) {
                 return std::unexpected(rhs.error());
             }
-            auto difference = reader.sum(std::move(*lhs), *rhs, mask(type));
+            auto difference = reader.sum(std::move(*lhs), *rhs, minus_one(type));
             if (!difference) {
                 return std::unexpected(difference.error());
             }
@@ -502,7 +616,7 @@ std::expected<Term, CoreError> normalize_primitive(PrimOp op, IntType type, std:
                 equal = Term::primitive(
                     PrimOp::Equal, type,
                     {std::is_lteq(compare(positive, opposite)) ? std::move(positive) : std::move(opposite),
-                     literal_of(type, 0u)});
+                     literal_of(type, 0)});
             }
             return op == PrimOp::Equal ? equal : negate(std::move(equal));
         }
@@ -533,8 +647,14 @@ std::expected<Term, CoreError> normalize_primitive(PrimOp op, IntType type, std:
                 return quotient ? Term::literal(type, 0) : std::move(operands[0]);
             }
             if (dividend && divisor) {
-                return Term::literal(type, quotient ? wrap_into(type, divide(*dividend, *divisor))
-                                                    : remainder(*dividend, *divisor));
+                // At `@Z` neither result can exceed the dividend's magnitude,
+                // so a well-typed literal folds to a well-typed literal.
+                const Wide value =
+                    quotient ? wrap_into(type, divide(*dividend, *divisor)) : remainder(*dividend, *divisor);
+                if (is_representable(type, value)) {
+                    return Term::literal(type, value);
+                }
+                return Term::primitive(op, type, std::move(operands));
             }
             if (dividend && *dividend == 0) {
                 return Term::literal(type, 0);

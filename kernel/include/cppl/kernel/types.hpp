@@ -30,9 +30,12 @@ __extension__ using WideUnsigned = unsigned __int128;
 [[nodiscard]] Wide divide(Wide numerator, Wide denominator);
 [[nodiscard]] Wide remainder(Wide numerator, Wide denominator);
 
-// A machine integer type: exactly `width` value bits with the stated
-// signedness. The formal core never exchanges these for unbounded mathematical
-// integers (SPEC.md 29 "Machine arithmetic").
+// An integer type: a machine integer type of exactly `width` value bits with
+// the stated signedness, width 1..64, or the unbounded integers of `@Z`
+// (`kMathInteger`, width 0, signed). The formal core never exchanges one for
+// the other: a machine value reaches `@Z` only through an explicit `convert`,
+// and a value of `@Z` reaches a machine type only through one that wraps
+// (SPEC.md 19.1, 29 "Machine arithmetic", KERNEL.md 3).
 struct IntType {
     std::uint16_t width = 0;
     Signedness signedness = Signedness::Signed;
@@ -40,23 +43,47 @@ struct IntType {
     friend bool operator==(const IntType&, const IntType&) = default;
 };
 
-// Whether this core can represent the type at all. Widths outside 1..64 bits
-// are not supported and are rejected rather than approximated.
+// The mathematical integers, `@Z` (SPEC.md 19.1): every integer is a value,
+// and wrapping into the type is the identity. `@N` is not a core type; the
+// elaborator states it as `@Z` with its nonnegativity (KERNEL.md 3).
+inline constexpr IntType kMathInteger{0, Signedness::Signed};
+
+// The magnitude no value of `@Z` the kernel holds exceeds: 2^127 - 1, so that
+// negating one never overflows. A literal beyond it is malformed, and a fold or
+// coefficient that would leave it rejects the evidence (KERNEL.md 14): the
+// bound limits what the kernel can state, never what a value of `@Z` is.
+inline constexpr Wide kUnboundedMagnitude = static_cast<Wide>((WideUnsigned{1} << 127U) - 1U);
+
+// Whether the type is a machine integer type: width 1..64, either signedness.
+bool is_machine(const IntType& type);
+
+// Whether the type is `@Z`.
+bool is_unbounded(const IntType& type);
+
+// Whether this core can represent the type at all: a machine type or `@Z`.
+// Any other width, and width 0 unsigned, is not supported and is rejected
+// rather than approximated.
 bool is_supported(const IntType& type);
 
-// The lowest representable value of the type.
+// The lowest representable value of a machine type.
 //
 // These are `Wide` because a 64-bit unsigned type's greatest value, 2^64-1,
 // does not fit an `int64_t`. Returning it narrowed would make the core's idea
 // of a type's range disagree with the machine's.
+//
+// `@Z` has no least or greatest value: for it, and for any unsupported type,
+// both return 0, and every caller that can meet `@Z` decides it first.
 Wide minimum_value(const IntType& type);
 
-// The highest representable value of the type.
+// The highest representable value of a machine type.
 Wide maximum_value(const IntType& type);
 
+// Whether `value` is a value of the type: within its range for a machine type,
+// within kUnboundedMagnitude for `@Z`.
 bool is_representable(const IntType& type, Wide value);
 
-// Two's-complement reduction of `value` into `type`.
+// Two's-complement reduction of `value` into a machine type; `value` itself
+// for `@Z`, whose range is every integer.
 Wide wrap_into(const IntType& type, Wide value);
 
 struct Type;
