@@ -14,6 +14,7 @@ run=$(mktemp -d "$WORK/proof.XXXXXX")
 binary="$run/written_proof"
 report="$run/written_proof.report"
 
+# SPEC: PROOF-003, PROOF-004
 "$CPPL" -std=c++17 "$FIXTURES/written_proof.cpp" -o "$binary" --cppl-trust-report > "$report"
 
 # refl, apply and exact each close a Law, and every one of them was closed by

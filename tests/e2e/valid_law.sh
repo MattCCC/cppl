@@ -11,6 +11,7 @@ run=$(mktemp -d "$WORK/valid.XXXXXX")
 
 binary="$run/identity_law"
 report="$run/identity_law.report"
+# SPEC: LAW-001
 "$CPPL" -std=c++17 "$FIXTURES/identity_law.cpp" -o "$binary" --cppl-trust-report > "$report"
 
 grep -Eq "^Laws proven: +1$" "$report"

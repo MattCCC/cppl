@@ -138,6 +138,7 @@ equivalent_in() {
     done
 }
 
+# SPEC: PROOFSRC-008
 # Laws, a trusted law, proofs with refl, exact, apply, assume and rewrite, cases
 # with omitted cases, decompose and contradiction erase to nothing, and `pure`
 # leaves its function as written.

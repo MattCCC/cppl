@@ -13,6 +13,7 @@ run=$(mktemp -d "$WORK/invalid.XXXXXX")
 binary="$run/false_law"
 log="$run/false_law.log"
 
+# SPEC: LAW-001, PROOFFAIL-001, PROOFFAIL-002
 status=0
 "$CPPL" -std=c++17 "$FIXTURES/false_law.cpp" -o "$binary" > "$log" 2>&1 || status=$?
 

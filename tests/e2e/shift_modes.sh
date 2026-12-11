@@ -70,7 +70,7 @@ for standard in c++17 gnu++17 c++14; do
     expect "shift_modes.cpp:47:12: error \\[kernel-rejection\\]: .*'sign_of' .*negative shift operand: 'x' of 'x >> 31'"
 done
 
-# SPEC: ARITH-014
+# SPEC: ARITH-014, TERM-001
 # The mode is the one the driver compiles in, whatever selects it: a
 # configuration file, or the driver's own default where nothing names one.
 printf -- '-std=c++20\n' > "$run/cxx20.cfg"

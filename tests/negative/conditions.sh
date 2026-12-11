@@ -290,7 +290,7 @@ verified unsigned count_up(unsigned n)
 int main() { return 0; }
 CPP
 
-# SPEC: VERIFIED-012
+# SPEC: VERIFIED-012, FORALL-002
 # A parenthesized `a -> b` with a name on each side is member access, as C++
 # reads it, and the diagnostic says how an implication is written there.
 refused parenthesized_names_member_access "keeps its C\+\+ meaning, member access \(GRAMMAR.md 29\)" <<'CPP'

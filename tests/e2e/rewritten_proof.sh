@@ -14,6 +14,7 @@ run=$(mktemp -d "$WORK/rewritten.XXXXXX")
 binary="$run/rewritten_proof"
 report="$run/rewritten_proof.report"
 
+# SPEC: EQ-007
 "$CPPL" -std=c++17 "$FIXTURES/rewritten_proof.cpp" -o "$binary" --cppl-trust-report > "$report"
 
 # Five laws, every one closed by the evidence the author wrote. Four of them

@@ -110,6 +110,7 @@ grep -q "law 'law_with_two_propositions' has 2 proves clauses" "$run/malformed_d
 grep -q "a runtime function postcondition uses 'ensures', never 'proves'" \
     "$run/malformed_declarations.log"
 
+# SPEC: LAW-001
 # A proof constructs evidence, so it has a body; a trusted Law is assumed, so it
 # cannot also carry a proof of itself.
 grep -q "a proof declaration has a body" "$run/malformed_declarations.log"

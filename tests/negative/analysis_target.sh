@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPEC: ARITH-014, ARITH-002
+# SPEC: ARITH-014, ARITH-002, DOMAIN-002
 # TRUST.md TCB-CLANG-006
 #
 # A unit is verified for the target its program is compiled for, and for no

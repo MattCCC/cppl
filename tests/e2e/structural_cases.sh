@@ -30,6 +30,7 @@ for standard in c++17 c++20 c++23; do
     "$CLANG" "-std=$standard" -x c++-cpp-output "$run/runtime.cpp" -o "$run/erased"
     test "$("$run/erased")" = "$("$run/program")"
 done
+# SPEC: CASE-001
 # 5/38. std::expected is feature-gated on the C++23 library.
 if "$CPPL" -std=c++23 -fsyntax-only "$FIXTURES/expected_cases.cpp" > /dev/null 2>&1; then
     "$CPPL" -std=c++23 "$FIXTURES/expected_cases.cpp" -o "$run/expected" \

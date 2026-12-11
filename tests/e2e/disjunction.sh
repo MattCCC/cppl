@@ -39,6 +39,7 @@ reject() {
     grep -q error "$run/$name.log"
 }
 
+# SPEC: PROOFSRC-004
 # Neither side holds, so the disjunction does not.
 reject no_side_holds <<'CPP'
 law wrong(unsigned x) proves (x == 0u || x == 1u);

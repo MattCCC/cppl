@@ -34,7 +34,7 @@ reject() {
     fi
     grep -q error "$run/$name.log"
 }
-# SPEC: ADMISSIBLE-007
+# SPEC: ADMISSIBLE-007, PROOFSRC-003
 reject false_conjunction <<'CPP'
 proof wrong(unsigned x) proves (Eq<unsigned>(x, x) && Eq<unsigned>(0u, 1u)) { refl; }
 CPP

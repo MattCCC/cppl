@@ -22,6 +22,7 @@ using namespace adversarial_kernel_test_detail;
 // 1. FORGED PROOF EVIDENCE ATTACKS
 // ============================================================================
 
+// SPEC: PROP-002
 CPPL_TEST(forged_proof_reflexivity_for_distinct_literals) {
     // Attempt: claim 1 = 2 using reflexivity
     cppl::kernel::Context ctx;

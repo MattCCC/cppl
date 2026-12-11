@@ -41,6 +41,7 @@ refuse() {
     grep -q "$name.cpp:" "$run/$name.log"
 }
 
+# SPEC: REFL-001
 # refl where the two sides are not definitionally equal. Only the kernel can
 # say so, and it is the kernel that says so.
 refuse false_proof
@@ -93,12 +94,14 @@ if grep -q "identity_returns_input_again.*is not proven" "$run/rejected_proofs.l
     exit 1
 fi
 
+# SPEC: PROOF-007
 # apply whose conclusion has exactly the goal's shape but does not close it:
 # nothing before the kernel can tell, and the kernel says which terms differ.
 refuse unsound_apply
 grep -q "kernel-rejection" "$run/unsound_apply.log"
 grep -q "definitionally equal" "$run/unsound_apply.log"
 
+# SPEC: PROOF-008, PROOF-010, PROOFSRC-002
 # Conditional laws that do not hold up. A premise is supposed, never granted:
 # naming the wrong one, naming one where none is supposed, concluding something
 # false underneath one, leaving one behind, and handing one evidence that does
@@ -123,6 +126,7 @@ if grep -q "Laws proven: *[1-9]" "$run/rejected_conditionals.log"; then
     exit 1
 fi
 
+# SPEC: PROOF-011
 # Rewrites that do not hold up. An equality that does not occur in the goal,
 # evidence that is not an equality at all, a transformed goal that is still
 # false, and a rewrite whose remaining goal nothing closes.

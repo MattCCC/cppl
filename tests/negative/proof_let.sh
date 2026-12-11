@@ -47,6 +47,7 @@ refuse() {
 
 kernel="error [kernel-rejection]: proof 'twice_at_zero_holds' does not establish law 'twice_at_zero'"
 
+# SPEC: PROOF-014
 # The evidence must prove exactly what the `let` states: an implication whose
 # premise still stands is not its conclusion.
 refuse let_wrong_evidence \
@@ -60,6 +61,7 @@ refuse let_open_body \
 refuse let_extra_statement \
     "let_extra_statement.cpp:27:77: error [proof-failure]: 'z' is already established before this statement"
 
+# SPEC: PROOF-015
 # A premise bound inside a body goes out of scope with it, and a `let` cannot
 # name itself while its proposition is being established.
 refuse let_body_scope \

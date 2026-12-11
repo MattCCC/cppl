@@ -301,6 +301,7 @@ CPPL_TEST(signed_16_add_wraps_at_maximum) {
     CPPL_CHECK_EQ(*value, -32768);
 }
 
+// SPEC: EQ-004
 CPPL_TEST(unsigned_comparison_uses_unsigned_order) {
     const auto value = normalized_literal(compare(k::PrimOp::Less, kU8, lit(kU8, 255), lit(kU8, 1)));
     CPPL_CHECK(value.has_value());

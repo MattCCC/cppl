@@ -27,6 +27,7 @@ reject wrong_evidence <<'CPP'
 proof first(int x) proves (Eq<int>(x, x)) { refl; }
 proof wrong(int x, int y) proves (Eq<int>(x, y)) { exact first(x); }
 CPP
+# SPEC: EQ-008
 # An operand whose conversion to the equality's type is not modeled is refused
 # where it is written. (A `bool` operand converts to `int` as 0 or 1.)
 reject wrong_type <<'CPP'

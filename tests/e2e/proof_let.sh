@@ -11,6 +11,7 @@ WORK="$3"
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/proof-let.XXXXXX")
 
+# SPEC: PROOF-013, PROOF-014
 for standard in c++17 c++20 c++23; do
     binary="$run/proof_let_$standard"
     report="$run/proof_let_$standard.report"

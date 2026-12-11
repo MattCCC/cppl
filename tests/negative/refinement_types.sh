@@ -277,6 +277,7 @@ verified int wrong(int x) ensures (result == x) {
 }
 CPP
 
+# SPEC: DEP-001
 # An index the value does not satisfy.
 reject index_out_of_range <<'CPP'
 type Index(unsigned n) = unsigned where (self < n);

@@ -14,6 +14,7 @@ run=$(mktemp -d "$WORK/instantiated.XXXXXX")
 binary="$run/instantiated_proof"
 report="$run/instantiated_proof.report"
 
+# SPEC: LAW-003
 "$CPPL" -std=c++17 "$FIXTURES/instantiated_proof.cpp" -o "$binary" --cppl-trust-report > "$report"
 
 # Seven laws: the general ones, and the instances reached only by instantiating

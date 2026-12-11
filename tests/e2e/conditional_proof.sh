@@ -15,6 +15,7 @@ run=$(mktemp -d "$WORK/conditional.XXXXXX")
 binary="$run/conditional_proof"
 report="$run/conditional_proof.report"
 
+# SPEC: PROOF-009
 "$CPPL" -std=c++17 "$FIXTURES/conditional_proof.cpp" -o "$binary" --cppl-trust-report > "$report"
 
 # Eight laws, six of them stating a premise, every one closed by the evidence the

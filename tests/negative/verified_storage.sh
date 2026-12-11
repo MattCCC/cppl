@@ -17,7 +17,7 @@ reject() {
         exit 1
     fi
 }
-# SPEC: VERIFIED-024, VERIFIED-028
+# SPEC: VERIFIED-024, VERIFIED-028, JUDGMENT-005
 reject stale_reference 'does not satisfy its contract' <<'CPP'
 verified int f(int& x) expects (x > 0) ensures (result > 0) { x = 0; return x; }
 CPP
