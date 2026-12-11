@@ -685,6 +685,7 @@ cppl_add_script_test(negative_fold_expressions negative/fold_expressions.sh)
 # Lambdas, each call verified where it stands with the lambda's body as Clang
 # resolved it (SPEC.md B.23 EXPR-029, X.78 CONSTRUCT-078).
 cppl_add_script_test(e2e_lambdas e2e/lambdas.sh)
+cppl_add_script_test(e2e_optional_annotations e2e/optional_annotations.sh)
 cppl_add_script_test(negative_lambdas negative/lambdas.sh)
 # A unit is verified for the target its program is compiled for, whatever
 # selects it: an option, the driver's name or a configuration file.
