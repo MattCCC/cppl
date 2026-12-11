@@ -227,9 +227,9 @@ std::string name_of(CXCursor scope) {
 }
 
 const Family* entity_family(const std::string& name) {
-    const auto* entity = std::ranges::find(kEntities, name, &Family::name);
+    const auto entity = std::ranges::find(kEntities, name, &Family::name);
     if (entity != kEntities.end()) {
-        return entity;
+        return &*entity;
     }
     if (name.starts_with(kAtomicOperation.name)) {
         return &kAtomicOperation;
@@ -270,8 +270,8 @@ std::optional<Use> family_of(CXCursor declaration) {
     const std::string top = name_of(path.front());
     const Family* family = nullptr;
     if (clang_getCursorKind(path.front()) == CXCursor_Namespace) {
-        const auto* found = std::ranges::find(kNamespaces, top, &Family::name);
-        family = found == kNamespaces.end() ? nullptr : found;
+        const auto found = std::ranges::find(kNamespaces, top, &Family::name);
+        family = found == kNamespaces.end() ? nullptr : &*found;
     } else {
         family = entity_family(top);
     }

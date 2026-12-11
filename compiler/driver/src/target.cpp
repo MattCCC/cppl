@@ -105,7 +105,7 @@ constexpr auto kStandards = std::to_array<std::pair<std::uint32_t, std::string_v
 });
 
 std::string_view standard_name(std::uint32_t standard) {
-    const auto* found = std::ranges::find(kStandards, standard, &std::pair<std::uint32_t, std::string_view>::first);
+    const auto found = std::ranges::find(kStandards, standard, &std::pair<std::uint32_t, std::string_view>::first);
     return found == kStandards.end() ? std::string_view{} : found->second;
 }
 
