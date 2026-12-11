@@ -253,6 +253,13 @@ cppl_add_unit_test(unit_arithmetic_test unit/arithmetic_test.cpp unit/arithmetic
                    unit/arithmetic_test_authority.cpp unit/arithmetic_test_obligations.cpp)
 target_link_libraries(unit_arithmetic_test PRIVATE cppl_automation)
 
+# The nonlinear automation's lemmas and their uses, each put to the kernel. The
+# test builds lemmas directly, so it reads the automation's own header.
+cppl_add_unit_test(unit_nonlinear_arithmetic_test unit/nonlinear_arithmetic_test.cpp)
+target_link_libraries(unit_nonlinear_arithmetic_test PRIVATE cppl_automation)
+target_include_directories(unit_nonlinear_arithmetic_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../compiler/automation/src)
+
 cppl_add_unit_test(unit_definedness_arithmetic_test unit/definedness_arithmetic_test.cpp)
 target_link_libraries(unit_definedness_arithmetic_test PRIVATE cppl_automation)
 

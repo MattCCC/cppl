@@ -130,6 +130,41 @@ verified unsigned hundredfold(unsigned x, unsigned y)
     return 100u * x * y;
 }
 
+// ---- bounds the path establishes otherwise -----------------------------------
+
+// A refinement, a guard and a loop invariant bound a factor as a precondition
+// does.
+type Small = int where (self >= -1000 && self <= 1000);
+
+verified int square_small(Small x)
+    ensures (result >= 0 && result <= 1000000)
+{
+    return x * x;
+}
+
+verified unsigned guarded_product(unsigned x, unsigned y)
+    ensures (result <= 998001u)
+{
+    if (x < 1000u && y < 1000u) {
+        return x * y;
+    }
+    return 0u;
+}
+
+verified int last_square(int n)
+    expects (n >= 0 && n <= 1000)
+    ensures (result >= 0 && result <= 998001)
+{
+    int last = 0;
+    for (int i = 0; i < n; ++i)
+        invariant (0 <= i && i <= n && last >= 0 && last <= 998001)
+        decreases (static_cast<unsigned>(n - i))
+    {
+        last = i * i;
+    }
+    return last;
+}
+
 // ---- division and remainder by a positive divisor ----------------------------
 
 // SPEC: ARITH-007, DEFINEDBEHAVIOR-002
@@ -174,6 +209,10 @@ int main() {
     check(scaled_in_order(3u, 7u, 5u));
     check(signed_scaled_in_order(-4, 6, 9));
     check(hundredfold(99u, 99u) == 980100u);
+    check(square_small(-1000) == 1000000);
+    check(guarded_product(999u, 999u) == 998001u);
+    check(guarded_product(1000u, 2u) == 0u);
+    check(last_square(1000) == 998001);
     check(halved(1000u) == 500u);
     check(quartered(-99) == -24);
     check(bucket(1234567u, 10u) == 7u);

@@ -40,6 +40,30 @@ verified int product_at_least_sum(int x, int y)
     return x * y;
 }
 
+// A guard and an invariant bound the factors no further than a precondition:
+// 999 * 999 is 998001, one past each bound claimed.
+verified unsigned guarded_too_tightly(unsigned x, unsigned y)
+    ensures (result <= 998000u)
+{
+    if (x < 1000u && y < 1000u) {
+        return x * y;
+    }
+    return 0u;
+}
+
+verified int last_square_too_tightly(int n)
+    expects (n >= 0 && n <= 1000)
+    ensures (result >= 0)
+{
+    int last = 0;
+    for (int i = 0; i < n; ++i)
+        invariant (0 <= i && i <= n && last >= 0 && last <= 998000)
+    {
+        last = i * i;
+    }
+    return last;
+}
+
 // SPEC: ARITH-007
 // The quotient truncates, so twice it is not `x` when `x` is odd; and a
 // remainder by a divisor up to 10 may be 9.

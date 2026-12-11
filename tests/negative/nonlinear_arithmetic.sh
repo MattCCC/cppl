@@ -50,23 +50,30 @@ refuse() {
 # SPEC: ARITH-003
 # The bound one past the greatest product.
 refuse nonlinear_false_bound \
-    "nonlinear_false_bound.cpp:8:12: error [proof-failure]: verified function 'product_bounded_too_tightly' does not satisfy its contract"
+    "nonlinear_false_bound.cpp:8:12: error [proof-failure]: verified function 'product_bounded_too_tightly' does not satisfy its contract" \
+    "nonlinear_false_bound.cpp:8:12: note: counterexample: the goal is false when x = 99, y = 99"
 
 # SPEC: ARITH-006, DEFINEDBEHAVIOR-001
 # A product the ranges let leave `int`.
 refuse nonlinear_overflowing_product \
     "nonlinear_overflowing_product.cpp:9:12: error [kernel-rejection]: an operation in verified function 'signed_product_too_wide' is not shown to have defined behavior: signed overflow: 'x * y' on the signed type 'int' is not shown to stay within 'int'" \
-    "C++ leaves a signed multiplication undefined"
+    "C++ leaves a signed multiplication undefined" \
+    "nonlinear_overflowing_product.cpp:9:12: note: counterexample: the goal is false when x = -100000, y = -50000"
 
 # SPEC: ARITH-003, ARITH-006, ARITH-007
 # A wrapped product, a square at zero, a factor that may be negative, a factor
-# that may be zero, a product of ones, a truncated quotient, and a remainder by
-# the largest divisor.
+# that may be zero, a product of ones, bounds one past under a guard and an
+# invariant, a truncated quotient, and a remainder by the largest divisor.
 refuse nonlinear_false_claims \
-    "error [proof-failure]: verified function 'wrapped_product' does not satisfy its contract" \
-    "nonlinear_false_claims.cpp:18:12: error [kernel-rejection]: return path 'square_above_zero path 1' does not satisfy its contract" \
-    "verified function 'scaled_by_any_sign' does not satisfy its contract" \
-    "verified function 'product_from_zero' does not satisfy its contract" \
-    "return path 'product_at_least_sum path 1' does not satisfy its contract" \
-    "verified function 'halved_exactly' does not satisfy its contract" \
-    "verified function 'bucket_below_nine' does not satisfy its contract"
+    "nonlinear_false_claims.cpp:12:12: error [proof-failure]: verified function 'wrapped_product' does not satisfy its contract" \
+    "nonlinear_false_claims.cpp:19:12: error [kernel-rejection]: return path 'square_above_zero path 1' does not satisfy its contract" \
+    "nonlinear_false_claims.cpp:19:12: note: counterexample: the goal is false when x = 0" \
+    "nonlinear_false_claims.cpp:26:12: error [kernel-rejection]: return path 'scaled_by_any_sign path 1' does not satisfy its contract" \
+    "nonlinear_false_claims.cpp:33:12: error [proof-failure]: verified function 'product_from_zero' does not satisfy its contract" \
+    "nonlinear_false_claims.cpp:33:12: note: counterexample: the goal is false when x = 2, y = 0" \
+    "nonlinear_false_claims.cpp:40:12: error [kernel-rejection]: return path 'product_at_least_sum path 1' does not satisfy its contract" \
+    "nonlinear_false_claims.cpp:49:16: error [proof-failure]: return path 'guarded_too_tightly path 1' does not satisfy its contract" \
+    "nonlinear_false_claims.cpp:49:16: note: counterexample: the goal is false when x = 999, y = 999" \
+    "nonlinear_false_claims.cpp:59:5: error [kernel-rejection]: loop invariant 'last_square_too_tightly loop at line 59 invariant 4' is not preserved by an iteration" \
+    "nonlinear_false_claims.cpp:74:12: error [kernel-rejection]: return path 'halved_exactly path 1' does not satisfy its contract" \
+    "nonlinear_false_claims.cpp:81:12: error [kernel-rejection]: return path 'bucket_below_nine path 1' does not satisfy its contract"

@@ -28,21 +28,24 @@ for standard in c++17 c++20 c++23; do
     "$CPPL" "-std=$standard" "$FIXTURES/nonlinear_arithmetic.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
     # SPEC: ARITH-003, ARITH-006, ARITH-007
-    expect '^Function contracts proven: +18$'
-    expect '^  assumption-free: +18$'
+    expect '^Function contracts proven: +21$'
+    expect '^  partial correctness only: +0$'
+    expect '^  assumption-free: +21$'
     expect '^Call preconditions proven: +1$'
-    expect '^Defined operations proven: +12$'
+    expect '^Defined operations proven: +15$'
+    expect '^Loop invariants proven: +8$'
+    expect '^Loop measures proven: +1$'
     expect '^Unresolved obligations: +0$'
     expect '^Trusted solvers: +0$'
     expect '^Trusted external axioms: +0$'
-    expect '^Formal core version: +cppl-core-0\.9\.0$'
+    expect '^Formal core version: +cppl-core-0\.11\.0$'
     "$run/program"
 
     # SPEC: RUNTIMECHECK-009, ERASE-003
     # The operations are the program's own, unchanged, and nothing checks them.
     for written in 'return x * y;' 'return width * height;' 'return area(width, height) * depth;' \
         'return x * x;' 'return x * x * x;' 'return x * y * z;' 'return a * c <= b * c;' \
-        'return 100u * x * y;' 'return x / 2u;' 'return x / 4;' 'return x % y;'; do
+        'return 100u * x * y;' 'last = i * i;' 'return x / 2u;' 'return x / 4;' 'return x % y;'; do
         if ! grep -Fq -e "$written" "$run/runtime.cpp"; then
             echo "the runtime program lost: $written" >&2
             exit 1
