@@ -49,6 +49,7 @@ implementation:
     - clang/src/places.hpp
     - clang/src/types.cpp
     - clang/src/expressions.cpp
+    - clang/src/base_upcasts.cpp
     - clang/src/calls.cpp
     - clang/src/declarations.cpp
     - clang/src/value_initialization.cpp

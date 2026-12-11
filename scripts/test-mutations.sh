@@ -455,7 +455,7 @@ base-prefix-data-only	clang/src/cursors.cpp	    if (!plain) {	    if (false) {	^
 base-prefix-virtual	clang/src/cursors.cpp	        if (clang_isVirtualBase(bases.front()) != 0) {	        if (false) {	^negative_base_conversion$
 base-prefix-single	clang/src/cursors.cpp	        if (bases.size() != 1) {	        if (false) {	^negative_base_conversion$
 base-prefix-refused-otherwise	clang/src/types.cpp	if (std::expected<CXType, std::string> base = bridge::prefix_base_of(canonical); !base) {	if (std::expected<CXType, std::string> base = bridge::prefix_base_of(canonical); false) {	^negative_base_conversion$
-base-prefix-upcast-members	clang/src/expressions.cpp	                    base.operands.push_back(assembled->operands[member]);	                    base.operands.push_back(assembled->operands[count - 1 - member]);	^e2e_base_conversion$
+base-prefix-upcast-members	clang/src/base_upcasts.cpp	            base.operands.push_back(assembled->operands[member]);	            base.operands.push_back(assembled->operands[count - 1 - member]);	^e2e_base_conversion$
 base-prefix-member-access	clang/src/expressions.cpp	        const CXCursor object = upcast_operand(children[0]).value_or(children[0]);	        const CXCursor object = children[0];	^e2e_base_conversion$
 base-prefix-reference-cast	clang/src/expressions.cpp	            if (kind != CXCursor_CXXFunctionalCastExpr && upcast_operand(*operand).has_value()) {	            if (kind != CXCursor_CXXFunctionalCastExpr && false) {	^e2e_base_conversion$
 base-prefix-initializer-offset	clang/src/declarations.cpp	        const std::size_t member = offset + element - first;	        const std::size_t member = element - first;	^e2e_base_conversion$
