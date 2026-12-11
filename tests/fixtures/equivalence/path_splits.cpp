@@ -29,12 +29,12 @@ proof same(unsigned x)
 
 // SPEC: CASE-017, CASE-018
 // A contract the split establishes and arithmetic alone does not: in each named
-// case the result is a constant, and the residual case contradicts the
-// precondition. Without the split the same function is refused
-// (`split_needed_for_contract.cpp`).
+// case the result, and so the divisor, is a constant, and the residual case
+// contradicts the precondition. Without the split the divisor is unknown, and
+// the same function is refused (`split_needed_for_contract.cpp`).
 verified unsigned settled(Mode m)
     expects (static_cast<unsigned>(m) <= 1u)
-    ensures (result * result == result)
+    ensures (result / (result + 1u) == 0u)
 {
     cases m {
         Mode::idle => {
