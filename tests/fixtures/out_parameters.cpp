@@ -183,6 +183,22 @@ verified unsigned correlated(unsigned x, bool c)
     return 0u;
 }
 
+// Assigned by the call on each iteration: the head knows it assigned exactly
+// where the invariant says so, which the call's write keeps true.
+verified unsigned last_set(unsigned n)
+    expects (n > 0u && n < 50u)
+    ensures (result == n)
+{
+    unsigned last;
+    for (unsigned i = 0u; i < n; ++i)
+        invariant (i <= n && (i > 0u -> last == i))
+        decreases (n - i)
+    {
+        set_out(last, i);
+    }
+    return last;
+}
+
 verified unsigned as_value(unsigned x)
     expects (x < 100u)
     ensures (result == x + x + 1u)
@@ -219,8 +235,8 @@ verified bool flagged(unsigned x)
 #include <cstdio>
 
 int main() {
-    std::printf("%u %u %u %u %u %u %u %u %d %d %u %u %u\n", handed(0u), after_loop(3u), out_parameter(4u),
+    std::printf("%u %u %u %u %u %u %u %u %d %d %u %u %u %u\n", handed(0u), after_loop(3u), out_parameter(4u),
                 branches(false), twice(4u), in_branch(4u, true), as_value(4u), returned_call(4u), painted() ? 1 : 0,
-                flagged(5u) ? 1 : 0, in_out(4u), through_unsafe(4u), correlated(4u, true));
+                flagged(5u) ? 1 : 0, in_out(4u), through_unsafe(4u), correlated(4u, true), last_set(3u));
     return 0;
 }
