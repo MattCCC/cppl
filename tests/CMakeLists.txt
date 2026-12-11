@@ -805,6 +805,8 @@ cppl_add_script_test(e2e_unsafe_routes_adversarial e2e/unsafe_routes_adversarial
 cppl_add_script_test(negative_unsafe_routes_adversarial negative/unsafe_routes_adversarial.sh)
 cppl_add_script_test(e2e_hidden_routes_adversarial e2e/hidden_routes_adversarial.sh)
 cppl_add_script_test(negative_hidden_routes_adversarial negative/hidden_routes_adversarial.sh)
+cppl_add_script_test(e2e_fold_adversarial e2e/fold_adversarial.sh)
+cppl_add_script_test(negative_fold_adversarial negative/fold_adversarial.sh)
 cppl_add_script_test(e2e_three_way e2e/three_way.sh)
 cppl_add_script_test(negative_three_way negative/three_way.sh)
 cppl_add_script_test(e2e_structured_bindings e2e/structured_bindings.sh)
