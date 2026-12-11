@@ -1,0 +1,8 @@
+(cppl-evidence 1
+(kernel 18:cppl-kernel-0.11.0)
+(core 16:cppl-core-0.11.0)
+(definitions)
+(obligations
+(obligation 16:0000000000000001 15:law proposition 6:sample (at 10:sample.cpp 3 5) 21:definitional-equality (forall (int 0 s) (eq (int 0 s) (prim sub_wrap 0 s (prim add_wrap 0 s (var 0) (lit 0 s 1267650600228229401496703205376)) (lit 0 s 1267650600228229401496703205376)) (var 0))) (premises) (proof (forall_intro (int 0 s) (refl))))
+(obligation 16:0000000000000002 15:law proposition 6:sample (at 10:sample.cpp 4 5) 21:definitional-equality (exists (int 0 s) (eq (int 0 s) (var 0) (lit 0 s 1267650600228229401496703205376))) (premises) (proof (exists_intro (int 0 s) (lit 0 s 1267650600228229401496703205376) (eq (int 0 s) (var 0) (lit 0 s 1267650600228229401496703205376)) (refl))))
+(obligation 16:0000000000000003 15:law proposition 6:sample (at 10:sample.cpp 5 5) 17:linear-arithmetic (forall (int 8 u) (eq (int 1 u) (prim less_equal 0 s (prim convert 0 s (var 0)) (lit 0 s 255)) (lit 1 u 1))) (premises) (proof (forall_intro (int 8 u) (linear (farkas (by 1 1) (by 2 1) (by 4 1))))))))

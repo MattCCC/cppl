@@ -330,6 +330,50 @@ CPPL_TEST(accepted_evidence_rechecks) {
     CPPL_CHECK(result.passed());
 }
 
+// `@Z` needs no former of its own: it is the integer type of width 0, written
+// `(int 0 s)`, and its literals are as wide as the core holds (KERNEL.md 3).
+CPPL_TEST(evidence_over_the_integers_reads_back_and_rechecks) {
+    const kernel::IntType z = kernel::kMathInteger;
+    const Type integers{z};
+    const kernel::Wide big = kernel::Wide{1} << 100;
+    const Term shifted = Term::primitive(
+        kernel::PrimOp::SubWrap, z,
+        {Term::primitive(kernel::PrimOp::AddWrap, z, {Term::variable(kernel::VarIndex{0}), Term::literal(z, big)}),
+         Term::literal(z, big)});
+    const Proposition identity =
+        Proposition::for_all(integers, Proposition::equality(integers, shifted, Term::variable(kernel::VarIndex{0})));
+    const Proposition body =
+        Proposition::equality(integers, Term::variable(kernel::VarIndex{0}), Term::literal(z, big));
+
+    artifact::EvidenceDocument document;
+    document.kernel = std::string(kernel::kKernelVersion);
+    document.core = std::string(kernel::kFormalCoreVersion);
+    document.obligations.push_back(
+        obligation("0000000000000001", identity, ProofTerm::forall_introduction(integers, ProofTerm::reflexivity())));
+    document.obligations.push_back(obligation(
+        "0000000000000002", Proposition::exists(integers, body),
+        ProofTerm::existential_introduction(integers, Term::literal(z, big), body, ProofTerm::reflexivity())));
+
+    const std::string text = artifact::write_evidence(document);
+    CPPL_CHECK(text.find("(forall (int 0 s)") != std::string::npos);
+    CPPL_CHECK(text.find("(lit 0 s 1267650600228229401496703205376)") != std::string::npos);
+    const auto read = artifact::read_evidence(text);
+    CPPL_CHECK(read.has_value());
+    CPPL_CHECK_EQ(artifact::write_evidence(*read), text);
+    const artifact::Recheck result = artifact::recheck(*read);
+    CPPL_CHECK(result.passed());
+
+    // The same evidence at width 0 unsigned names no type, and a witness one
+    // off is not the integer the body states.
+    const artifact::Recheck unsigned_width = recheck_text(replaced(text, "(forall (int 0 s)", "(forall (int 0 u)"));
+    CPPL_CHECK(unsigned_width.obligations[0].status == artifact::RecheckStatus::Rejected);
+    const artifact::Recheck off_by_one =
+        recheck_text(replaced(text, "(exists_intro (int 0 s) (lit 0 s 1267650600228229401496703205376)",
+                              "(exists_intro (int 0 s) (lit 0 s 1267650600228229401496703205377)"));
+    CPPL_CHECK(off_by_one.obligations[1].status == artifact::RecheckStatus::Rejected);
+    CPPL_CHECK(off_by_one.obligations[0].status == artifact::RecheckStatus::Proven);
+}
+
 CPPL_TEST(a_changed_literal_is_rejected_by_the_kernel) {
     const std::string text = replaced(artifact::write_evidence(accepted()), "(lit 32 u 5)", "(lit 32 u 6)");
     const artifact::Recheck result = recheck_text(text);
