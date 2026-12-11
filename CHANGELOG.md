@@ -58,7 +58,10 @@ row in `docs/STATUS.md`.
   conversions and updates are lowered onto the float primitives; each
   operation owes a nonzero divisor, no overflow or invalid result, and a
   truncation its integer type holds, decided on literals by the kernel's
-  evaluation and on unknown values from the `float_fact` rows. The default
+  evaluation and on unknown values from the `float_fact` rows, which bound an
+  operation from literal bounds in scope (a product of factors of either sign
+  by cases on one's sign), leaving it unproven where the bounds admit an
+  undefined evaluation. The default
   floating-point environment is reported beside each claim resting on it, in
   the text and JSON trust reports and through calls and interfaces, and never
   as a fact. `?:` on floats, `long double`, `<cmath>`, `<cfenv>` and

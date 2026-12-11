@@ -863,10 +863,15 @@ powers of two; a conversion from an integer of at most 64 bits, and a widening
 one, owe nothing. On literal operands the kernel's evaluation decides each. On
 anything else an obligation is proven only by a row of the float lemma table,
 instantiated by `compiler/automation/src/float_rows.cpp`, which reads the
-table from the kernel, and checked by the kernel like any evidence; with the 23
-rows of `cppl-core-0.12.0`, no obligation of an arithmetic operation or a
-conversion to an integer on a non-literal operand is provable, so such code is
-refused as unproven. The default environment (TCB-ARITH-009) is reported beside
+table from the kernel, and checked by the kernel like any evidence. Literal
+bounds in scope bound an operation on unknowns through the 51 rows of
+`cppl-core-0.13.0`, instantiated by `compiler/automation/src/float_bounds.cpp`:
+each operand's bounds bound the operation's value by its monotonicity rows,
+chained by the order rows, finiteness follows between finite bounds, and a
+product of factors of either sign is taken by cases on one's sign, by
+`fle_total`. Every step is a row instance the kernel checks, so an obligation
+whose bounds admit an undefined evaluation stays unproven and the code is
+refused. The default environment (TCB-ARITH-009) is reported beside
 every claim whose contract or body states a floating value, beside every claim
 that makes a verified call to one, and beside every claim resting on an
 imported contract recorded with it, in the text and JSON trust reports and in
@@ -875,7 +880,7 @@ floating-point environment`; no such claim is assumption-free, and the
 environment never enters the kernel. A verified body that calls into `<cfenv>`
 or `<cmath>` is refused as any call to a function not declared pure is. The
 target probe, the literal reading, the lowering, the obligations and the report
-are correspondence TCB (41); the row search is untrusted (6).
+are correspondence TCB (41); the row and bound searches are untrusted (6).
 
 ---
 

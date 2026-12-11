@@ -19,8 +19,9 @@ establishes the target assumption: literals, `+`, `-`, `*`, `/`, unary `-`,
 the six comparisons, conversions between the two formats and to and from
 integer types, and updates of a local, member or element. Each operation owes
 its FLOAT-003 condition where it is evaluated; one on literals is decided by
-the kernel's evaluation, and one on symbolic operands is left unproven, since
-the 23 rows of `float_fact` state no finiteness or range of a symbolic value.
+the kernel's evaluation, and one on symbolic operands is proven from the rows
+of `float_fact` where literal bounds in scope make it defined, and left
+unproven otherwise.
 `SPEC.md` 30, COVERAGE-012 and Annex X.2 (CONSTRUCT-002) are met
 (`e2e_floating_values`, `negative_floating_values`); `<=>` of floating values
 and `?:` selecting one stay refused by name
@@ -787,11 +788,13 @@ What the kernel step needs, in order:
    the edge table and mutation entries. Done.
 5. **The bridge**: the probe (items 1 to 3), the literal reading (item 5),
    the lowering, the obligations and the refusals, with fixtures. Done, with
-   `cppl-verification-12`; the `float-bridge-*` mutation entries. Rows that
-   bound a symbolic operation (finiteness from bounds, the classification of
-   `fneg`, `flt` against `feq`, monotonicity of `fadd` to `fdiv`, and
-   `fof_int` finite) are owed to the core before an operation on unknown
-   values is proven defined.
+   `cppl-verification-13`; the `float-bridge-*` mutation entries. The rows
+   that bound a symbolic operation (rows 23 to 50 of `cppl-core-0.13.0`:
+   finiteness from bounds, the classification of `fneg`, `flt` against
+   `feq`, monotonicity of `fadd` to `fdiv`, and `fof_int` finite) bound an
+   operation on unknowns from literal bounds in scope
+   (`compiler/automation/src/float_bounds.cpp`), so it is proven defined
+   where they make it so.
 6. **Documents**: `KERNEL.md` 2 to 5, 7, 9, 11, 12, 14 and 15 (no reals, no
    rounding mode but to nearest, no NaN payload) and 17; `TRUST.md` (the
    correspondence items and TCB-CORE-008); `SPEC.md` 30 where it states the

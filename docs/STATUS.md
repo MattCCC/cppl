@@ -2812,10 +2812,19 @@ a local, member or element are lowered onto the float primitives, and each
 operation owes what C++ leaves undefined of it where it is evaluated: a
 divisor other than +0 and -0, a result that is an infinity or a NaN only where
 an operand is one, and a truncation the integer type holds. On literals the
-kernel's evaluation decides it; on unknown values it stays unproven, since
-the core's 23 rows state no finiteness or range of a symbolic value, until the
-rows RFC 0030 owes land. Orders between unknowns follow from the rows
-(transitivity, irreflexivity, `<` to `<=`). The default floating-point
+kernel's evaluation decides it. On unknown values it is proven where literal
+bounds in scope make the operation defined: each operand's bounds bound the
+operation's value through the rows of `cppl-core-0.13.0` (the monotonicity of
+each operation in each operand, orders chained, finiteness between finite
+bounds), a product of factors of either sign is taken by cases on one's sign,
+and the kernel checks every step (`compiler/automation/src/float_bounds.cpp`).
+Where the bounds admit an overflow, a NaN, a zero divisor or a truncation the
+type does not hold, it stays unproven: a quotient by a divisor bounded below
+only by +0, which may be subnormal, among them. An operand converted from an
+integer or between the formats is bounded only by what a premise states of
+it, and a negation, a sum or a difference of unbounded unknowns stays
+unproven even where it is defined. Orders between unknowns follow from the
+rows (transitivity, irreflexivity, `<` to `<=`). The default floating-point
 environment is reported beside each claim that rests on it, never as a kernel
 fact, and travels through calls and verification interfaces
 (`e2e_floating_values`, `negative_floating_values`, `e2e_safety_subset`, the
