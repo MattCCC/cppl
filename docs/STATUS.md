@@ -726,7 +726,7 @@ The project should not claim broad language implementation before the proof sema
 | `rewrite`                     | `PROTOTYPE`   |
 | `contradiction`               | `PROTOTYPE`   |
 | multi-statement proof bodies  | `PROTOTYPE`   |
-| proof `let`                   | `PROTOTYPE`   |
+| proof `let`                   | `IMPLEMENTED` |
 | proof case analysis `cases`   | `PROTOTYPE`   |
 | case splits in verified code  | `PROTOTYPE`   |
 | proposition types             | `PROTOTYPE`   |
@@ -784,8 +784,9 @@ sound (`chk_let`, `chk_let_quantified`, `check_let`, `kernel_let`,
 kernel alike, `kernel_derived_rules_test` checks the same equation of the C++
 kernel over generated derivations, and five mutations break the elaboration's
 scope, evidence, body end and restated goal (`scripts/test-mutations.sh`
-`let-*`). That the generator builds the composition rests on reading. It stays
-`PROTOTYPE` with the proof statements it is written among.
+`let-*`). That the generator builds the composition rests on reading.
+`IMPLEMENTED`: its behavior is the derived rule above, covered by end-to-end,
+refusal, edge-table, generated-derivation and mutation tests.
 
 ---
 
