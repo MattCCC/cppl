@@ -127,6 +127,6 @@ refuse entry_constructor \
 refuse entry_destructor \
     "entry_destructor.cpp:11:52: error [kernel-rejection]: return path 'Counter::~Counter path 1' does not satisfy its contract"
 refuse entry_out_parameter \
-    "entry_out_parameter.cpp:16:10: error [kernel-rejection]: an operation in verified function 'fills' is not shown to have defined behavior: read of an uninitialized local: 'value', declared without an initializer, is not shown to have been assigned on every path that reaches this read"
+    "entry_out_parameter.cpp:16:10: error [kernel-rejection]: an operation in verified function 'fills' is not shown to have defined behavior: local 'value', declared without an initializer, is handed by reference to a call that is not shown to assign it before reading it, and is not shown to have been assigned before the call"
 
 echo 'entry values refused wherever their state is not modeled or the claim is wrong'
