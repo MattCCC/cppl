@@ -793,6 +793,8 @@ cppl_add_script_test(e2e_unsafe_exits_adversarial e2e/unsafe_exits_adversarial.s
 cppl_add_script_test(negative_unsafe_exits_adversarial negative/unsafe_exits_adversarial.sh)
 cppl_add_script_test(e2e_nonlinear_adversarial e2e/nonlinear_adversarial.sh)
 cppl_add_script_test(negative_nonlinear_adversarial negative/nonlinear_adversarial.sh)
+cppl_add_script_test(e2e_conditions_adversarial e2e/conditions_adversarial.sh)
+cppl_add_script_test(negative_conditions_adversarial negative/conditions_adversarial.sh)
 cppl_add_script_test(e2e_three_way e2e/three_way.sh)
 cppl_add_script_test(negative_three_way negative/three_way.sh)
 cppl_add_script_test(e2e_structured_bindings e2e/structured_bindings.sh)

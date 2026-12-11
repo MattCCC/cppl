@@ -92,6 +92,7 @@ covered	bit_operations.cpp	negative/bits_wrong_shift.cpp	negative/bit_operations
 covered	objects_adversarial.cpp	negative/objects_adv_destructor_exits.cpp	negative/objects_adversarial.sh	-	-
 covered	unsafe_exits_adversarial.cpp	negative/unsafe_exits_adv_returns.cpp	negative/unsafe_exits_adversarial.sh	-	-
 covered	nonlinear_adversarial.cpp	negative/nonlinear_adv_claims.cpp	negative/nonlinear_adversarial.sh	-	-
+covered	conditions_adversarial.cpp	negative/conditions_adv_claims.cpp	negative/conditions_adversarial.sh	-	-
 covered	proof_let.cpp	negative/let_wrong_evidence.cpp	negative/proof_let.sh	-	-
 covered	exceptions.cpp	negative/throws_returning_path_wrong.cpp	negative/exceptions.sh	-	-
 covered	bit_operations_adversarial.cpp	negative/bits_adv_top_width.cpp	negative/bit_operations_adversarial.sh	-	-
