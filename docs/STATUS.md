@@ -1607,7 +1607,10 @@ virtual tables, symbols and code.
 A constructor the program provides and marks `verified` is verified against its
 contract: its precondition reads only its parameters, and its postcondition
 describes the object it constructs (`SPEC.md` CONTRACT-011, CLASS-004,
-REFINEOBL-007, COVERAGE-055, `docs/rfcs/0027-constructors.md`). Its members are initialized in the order C++ runs
+REFINEOBL-007, COVERAGE-055, `docs/rfcs/0027-constructors.md`). One defined
+outside its class is verified against the contract its declaration in the
+class states, and `verified` on the out-of-line definition is refused as on any
+member function's (CONTRACT-005). Its members are initialized in the order C++ runs
 them, whatever order the mem-initializers are written in: each data member in
 declaration order from its mem-initializer, else from a default member
 initializer that is a constant of its type, else not at all; then the body.

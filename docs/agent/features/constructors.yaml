@@ -92,6 +92,7 @@ interactions:
   - refined members initialized by a mem-initializer and by the body
   - members the construction leaves indeterminate, read by the caller
   - direct, list, copy and default initialization of a local
+  - a constructor defined outside its class, under its declaration's contract
   - copies of a constructed object
   - erasure with constructors, mem-initializers and symbols unchanged
 
@@ -113,6 +114,7 @@ tests:
     - tests/fixtures/negative/constructor_caller_precondition.cpp
     - tests/fixtures/negative/constructor_precondition_member.cpp
     - tests/fixtures/negative/constructor_unverified.cpp
+    - tests/fixtures/negative/constructor_out_of_line.cpp
     - tests/fixtures/negative/constructor_delegating.cpp
     - tests/fixtures/negative/constructor_inherited.cpp
     - tests/fixtures/negative/constructor_base_initializer.cpp
