@@ -193,6 +193,97 @@ CPPL_TEST(a_return_type_after_ordinary_specifiers_still_follows_a_cppl_specifier
     CPPL_CHECK_EQ(result.syntax.verified_functions.size(), std::size_t{3});
 }
 
+// SPEC: WORD-015
+// Those specifiers belong to the declaration, wherever C++ lets them stand
+// among the return type: each is recorded apart from the type, which `result`
+// has without them, while `const` stays the type's own.
+CPPL_TEST(ordinary_specifiers_after_a_cppl_specifier_are_the_declarations_not_the_return_types) {
+    const std::string text = "struct S {\n"
+                             "    verified static unsigned f(unsigned x) ensures (result == x) { return x; }\n"
+                             "    verified unsigned static g(unsigned x) ensures (result == x) { return x; }\n"
+                             "    verified const static unsigned h(unsigned x) ensures (result == x) { return x; }\n"
+                             "    verified pure static unsigned k(unsigned x) ensures (result == x) { return x; }\n"
+                             "};\n"
+                             "verified inline constexpr unsigned m(unsigned x) ensures (result == x) { return x; }\n";
+    const cppl::frontend::TokenStream stream = cppl::frontend::lex(text, "main.cpp");
+    cppl::diagnostics::Engine engine;
+    const cppl::frontend::Syntax syntax = cppl::frontend::recognize(stream, engine);
+    CPPL_CHECK(!engine.has_errors());
+    CPPL_CHECK_EQ(syntax.verified_functions.size(), std::size_t{5});
+    const std::vector<std::pair<std::string, std::vector<std::string>>> expected = {
+        {"static unsigned ", {"static"}},
+        {"unsigned static ", {"static"}},
+        {"const static unsigned ", {"static"}},
+        {"static unsigned ", {"static"}},
+        {"inline constexpr unsigned ", {"inline", "constexpr"}}};
+    for (std::size_t index = 0; index < expected.size() && index < syntax.verified_functions.size(); ++index) {
+        const cppl::frontend::VerifiedFunction& verified = syntax.verified_functions[index];
+        CPPL_CHECK_EQ(std::string(stream.spelling(verified.return_type)), expected[index].first);
+        CPPL_CHECK_EQ(verified.declaration_specifiers.size(), expected[index].second.size());
+        for (std::size_t at = 0; at < verified.declaration_specifiers.size() && at < expected[index].second.size();
+             ++at) {
+            CPPL_CHECK_EQ(std::string(stream.spelling(verified.declaration_specifiers[at])),
+                          expected[index].second[at]);
+        }
+        CPPL_CHECK(verified.static_member == (index < 4));
+    }
+}
+
+// SPEC: WORD-015, UNSAFE-002
+// `verified pure` states both modifiers together, the one after the other
+// (GRAMMAR.md 6, 7), and an unsafe function is never verified: either word
+// after an ordinary specifier that follows `verified` is refused, never read as
+// part of the return type.
+CPPL_TEST(a_cppl_modifier_after_an_ordinary_specifier_following_verified_is_refused) {
+    for (const char* text : {"verified static pure unsigned f(unsigned x) ensures (result == x) { return x; }\n",
+                             "verified inline unsafe unsigned f(unsigned x) ensures (result == x) { return x; }\n"}) {
+        Recognized result;
+        recognize(text, result);
+        CPPL_CHECK(result.engine.has_errors());
+        CPPL_CHECK(result.syntax.verified_functions.empty());
+    }
+    // A type named `pure` after a specifier is the return type it names.
+    Recognized named;
+    recognize("verified const pure f(unsigned x) ensures (result.v == x) { return {x}; }\n", named);
+    CPPL_CHECK(!named.engine.has_errors());
+    CPPL_CHECK_EQ(named.syntax.verified_functions.size(), std::size_t{1});
+}
+
+// SPEC: CLASS-003, CLASS-012
+// A member function whose first parameter is an explicit object parameter,
+// `this C& self` (C++23), has no implicit object: the `this` opening it is
+// recorded, and the parameters are the list as written. One whose explicit
+// object's type is deduced is a member function template, and is refused.
+CPPL_TEST(an_explicit_object_parameter_is_recorded_and_a_deduced_one_refused) {
+    const std::string text =
+        "struct C {\n"
+        "    unsigned n;\n"
+        "    verified unsigned get(this const C& self) ensures (result == self.n) { return self.n; }\n"
+        "    verified unsigned at(unsigned k) const ensures (result == k) { return k; }\n"
+        "};\n";
+    const cppl::frontend::TokenStream stream = cppl::frontend::lex(text, "main.cpp");
+    cppl::diagnostics::Engine engine;
+    const cppl::frontend::Syntax syntax = cppl::frontend::recognize(stream, engine);
+    CPPL_CHECK(!engine.has_errors());
+    CPPL_CHECK_EQ(syntax.verified_functions.size(), std::size_t{2});
+    if (syntax.verified_functions.size() == 2) {
+        CPPL_CHECK_EQ(std::string(stream.spelling(syntax.verified_functions[0].explicit_object)), std::string("this"));
+        CPPL_CHECK_EQ(std::string(stream.spelling(syntax.verified_functions[0].parameters)),
+                      std::string("this const C& self"));
+        CPPL_CHECK_EQ(syntax.verified_functions[1].explicit_object.length, std::size_t{0});
+    }
+
+    for (const char* deduced : {"struct C { unsigned n; verified unsigned get(this auto&& self) ensures (result == "
+                                "self.n) { return self.n; } };\n",
+                                "struct C { unsigned n; verified unsigned get(this const auto& self, unsigned k) "
+                                "ensures (result == k) { return k; } };\n"}) {
+        Recognized result;
+        recognize(deduced, result);
+        CPPL_CHECK(result.engine.has_errors());
+        CPPL_CHECK(result.syntax.verified_functions.empty());
+    }
+}
+
 // SPEC: CONTRACT-011, CLASS-004, WORD-015
 // A constructor states no return type, so `verified` before it, after any
 // ordinary specifier, introduces it: it is recognized as a verified constructor
