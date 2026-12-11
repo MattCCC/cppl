@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPEC: TUBOUND-003, TUBOUND-004, TUBOUND-005, TUBOUND-006, TUBOUND-007, TUBOUND-009, TUBOUND-011, TUBOUND-012, TUBOUND-013, TUBOUND-014, TU-003, TU-004, TUBOUND-001, TEMPLATE-003, VERIFIED-017, ABI-004
+# SPEC: TUBOUND-003, TUBOUND-004, TUBOUND-005, TUBOUND-006, TUBOUND-007, TUBOUND-009, TUBOUND-011, TUBOUND-012, TUBOUND-013, TUBOUND-014, TU-003, TU-004, TUBOUND-001, TEMPLATE-003, VERIFIED-017, ABI-004, PURE-008
 # TRUST.md TCB-XTU-001, TCB-XTU-003, TCB-XTU-004, TCB-XTU-006, TCB-ARTIFACT-001, TCB-VERSION-001
 #
 # Every way a contract of another translation unit must not be used here.
@@ -286,6 +286,21 @@ identity_case() {
         "$NEGATIVE/xtu_measure_unrequested.cpp" --cppl-import-interface=identity.cppli
 }
 case_run identity_case
+
+# SPEC: TUBOUND-004, PURE-008 -- a verified pure definition a contract
+# reaches is part of its identity with the preconditions that guard it: a
+# consumer whose `scaled` states another precondition is refused for the
+# contract applying it directly, and for one reaching it only through
+# `wrapped`, whose definition is the same in both units.
+guarded_case() {
+    accept guarded guarded.cpp --cppl-emit-interface=guarded.cppli
+    accept guarded_client guarded_client.cpp --cppl-import-interface=guarded.cppli
+    refuse guard_differs "the contract this translation unit declares for 'tripled' is not the one 'guarded.cppli' records as verified" \
+        "$NEGATIVE/xtu_guard_differs.cpp" --cppl-import-interface=guarded.cppli
+    refuse nested_guard_differs "the contract this translation unit declares for 'relayed' is not the one 'guarded.cppli' records as verified" \
+        "$NEGATIVE/xtu_nested_guard_differs.cpp" --cppl-import-interface=guarded.cppli
+}
+case_run guarded_case
 
 # SPEC: TUBOUND-009 -- a record is identified by what it says was verified, not
 # how it says it: rewording clamp4's record leaves the middle unit's record,

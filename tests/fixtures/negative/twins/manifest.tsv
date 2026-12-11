@@ -201,3 +201,7 @@ twin	base_conversion.cpp	negative/twins/base_conversion.cpp	error \[kernel-rejec
 covered	braced_arguments.cpp	negative/braced_argument_claims.cpp	negative/braced_arguments.sh	-	-
 covered	indexed_calls.cpp	negative/indexed_call_claims.cpp	negative/indexed_calls.sh	-	-
 covered	out_parameters.cpp	negative/out_parameter_claims.cpp	negative/out_parameters.sh	-	-
+twin	verified_pure_applications.cpp	negative/twins/verified_pure_applications.cpp	error \[proof-failure\]: verified function 'use_twice' does not satisfy its contract	-	-
+twin	verified_pure_explicit_object.cpp	negative/twins/verified_pure_explicit_object.cpp	error \[proof-failure\]: verified function 'use_gauge' does not satisfy its contract	-	-
+covered	cross_tu/guarded.cpp	negative/xtu_guard_differs.cpp	negative/cross_tu.sh	-	-
+covered	cross_tu/guarded_client.cpp	negative/xtu_nested_guard_differs.cpp	negative/cross_tu.sh	-	-
