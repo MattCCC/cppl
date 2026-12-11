@@ -213,6 +213,16 @@ row in `docs/STATUS.md`.
 
 ### Fixes
 
+- An unsafe block that calls an operator on a parameter the body does not
+  track is now refused as one that may change it (`UNSAFE-005`,
+  `TRUST.md` TCB-UNSAFE-002). Before, the block was checked only for writes,
+  named member calls and reference arguments. It missed an operator called on
+  the parameter, such as `s = t` on a `std::span` (a call of its
+  `operator=`). It also read an operator call's arguments one parameter off, so
+  a parameter handed to an operator's reference parameter was missed. In both
+  cases the body read the view's old value after the block, and a false claim
+  about its size was PROVEN. A library's `const` subscript, `s[i]`, still leaves
+  its object as it was (`negative_unsafe_boundary`).
 - A C-style, static or functional cast to a reference to another type is now
   refused as the reinterpret_cast it is, and one that removes `const` as a
   const_cast (`DEFINEDBEHAVIOR-012`, `EDGECASE-022`, `EDGECASE-023`). Before,

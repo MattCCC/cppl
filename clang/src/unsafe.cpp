@@ -108,6 +108,39 @@ bool rooted_in(CXCursor cursor, CXCursor declaration) {
     return access.has_value() && !access->dereferenced && clang_equalCursors(access->declaration, declaration) != 0;
 }
 
+// Whether `call` runs member function `callee` written as an operator -- `s =
+// t`, `s += t`, `s[i]`, `s(x)` -- rather than named on its object: Clang passes
+// the object as the call's first argument, one more than the function has
+// parameters, and names no member of it (SPEC.md CLASS-011).
+bool called_as_operator(CXCursor call, CXCursor callee) {
+    if (clang_getCursorKind(callee) != CXCursor_CXXMethod || clang_CXXMethod_isStatic(callee) != 0 ||
+        clang_Cursor_getNumArguments(call) != clang_Cursor_getNumArguments(callee) + 1) {
+        return false;
+    }
+    const std::vector<CXCursor> children = children_of(call);
+    return !children.empty() && clang_getCursorKind(children.front()) != CXCursor_MemberRefExpr;
+}
+
+// Whether `callee` is a `const` subscript of a class of namespace `std`, as
+// `s[i]` of a `std::span` is: it selects an element and, as the library
+// defines it, leaves its object as it was.
+bool library_const_subscript(CXCursor callee) {
+    if (clang_CXXMethod_isConst(callee) == 0 || take(clang_getCursorSpelling(callee)) != "operator[]") {
+        return false;
+    }
+    std::string outermost;
+    CXCursor parent = clang_getCursorSemanticParent(callee);
+    for (unsigned depth = 0; depth < kMaxExpressionDepth && clang_getCursorKind(parent) != CXCursor_TranslationUnit &&
+                             clang_Cursor_isNull(parent) == 0;
+         ++depth) {
+        if (clang_getCursorKind(parent) == CXCursor_Namespace) {
+            outermost = take(clang_getCursorSpelling(parent));
+        }
+        parent = clang_getCursorSemanticParent(parent);
+    }
+    return outermost == "std" && clang_getCursorKind(parent) == CXCursor_TranslationUnit;
+}
+
 } // namespace
 
 UnsafeEffects::UnsafeEffects(std::string prefix, const std::vector<std::string>& imported)
@@ -287,9 +320,13 @@ bool may_rebind(CXCursor root, CXCursor declaration, unsigned depth) {
     if (kind == CXCursor_CallExpr) {
         const CXCursor callee = clang_getCursorReferenced(root);
         const std::vector<CXCursor> parameters = parameters_of(callee);
-        const int count = clang_Cursor_getNumArguments(root);
+        // An operator's object is its first operand, and the arguments of its
+        // own parameters follow it.
+        const bool as_operator = called_as_operator(root, callee);
+        const int skipped = as_operator ? 1 : 0;
+        const int count = clang_Cursor_getNumArguments(root) - skipped;
         for (int index = 0; index >= 0 && index < count; ++index) {
-            const CXCursor argument = clang_Cursor_getArgument(root, static_cast<unsigned>(index));
+            const CXCursor argument = clang_Cursor_getArgument(root, static_cast<unsigned>(index + skipped));
             const bool by_reference =
                 static_cast<std::size_t>(index) < parameters.size() &&
                 source::may_write(passing_of(clang_getCursorType(parameters[static_cast<std::size_t>(index)])));
@@ -299,7 +336,13 @@ bool may_rebind(CXCursor root, CXCursor declaration, unsigned depth) {
         }
         // A member function called on the object may write it through `this`,
         // whatever its qualifiers: a `const` one may still write a `mutable`
-        // member (SPEC.md CONTRACT-010).
+        // member (SPEC.md CONTRACT-010). An operator is a member function
+        // called on its first operand, `s = t` and `s += t` included, save a
+        // library's `const` subscript, which leaves its object as it was.
+        if (as_operator && rooted_in(clang_Cursor_getArgument(root, 0), declaration) &&
+            !library_const_subscript(callee)) {
+            return true;
+        }
         if (clang_getCursorKind(callee) == CXCursor_CXXMethod && clang_CXXMethod_isStatic(callee) == 0 &&
             !children.empty() && clang_getCursorKind(children.front()) == CXCursor_MemberRefExpr) {
             const std::vector<CXCursor> object = children_of(children.front());

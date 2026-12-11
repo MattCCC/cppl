@@ -89,6 +89,13 @@ refuse unsafe_pointer_rebound \
 # is left untracked.
 refuse unsafe_member_write \
     "the unsafe block at" "unsafe_member_write.cpp:22 may change parameter 's' itself, which this body does not track"
+# An operator called on the parameter is a member function called on it, `s =
+# t` included, and an operator's own arguments follow its object, so a
+# reference parameter of one is matched to the argument it is handed.
+refuse unsafe_view_reassigned \
+    "the unsafe block at" "unsafe_view_reassigned.cpp:15 may change parameter 's' itself, which this body does not track"
+refuse unsafe_operator_argument \
+    "the unsafe block at" "unsafe_operator_argument.cpp:21 may change parameter 's' itself, which this body does not track"
 refuse unsafe_capability_revoked_write \
     "writing through 'q' requires 'writable(q)', which no longer holds after the unsafe block at" \
     "unsafe_capability_revoked_write.cpp:8: what that block did to the storage was not checked"
