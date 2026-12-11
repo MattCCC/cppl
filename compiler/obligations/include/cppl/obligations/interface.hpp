@@ -69,7 +69,12 @@ namespace cppl::obligations {
 // refuses any other, so a contract version 11 recorded may rest on a call whose
 // object's evaluation wrote what the contract claims unchanged (SPEC.md
 // CLASS-012; TRUST.md TCB-OBJ-014).
-inline constexpr std::string_view kVerificationSemanticsVersion = "cppl-verification-12";
+// Version 13 pairs each specialization of a variadic template with the
+// contract instantiated at its own pack, and reads the comma folds, the folds
+// that are a whole `if` condition and the `sizeof...` Clang expanded, so a
+// contract version 12 left unresolved may be proven; nothing is stated
+// differently (SPEC.md G.9, G.10 TEMPLATE-004).
+inline constexpr std::string_view kVerificationSemanticsVersion = "cppl-verification-13";
 
 // A contract another translation unit proved, offered to this one by the
 // verification interface that recorded it (SPEC.md TUBOUND-003).
