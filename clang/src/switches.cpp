@@ -59,11 +59,12 @@ std::optional<Expr> BodyLowering::lower_switch(CXCursor statement, const Continu
     }
     // A condition variable is a local the condition's initializer
     // initializes, in scope through the whole body, and the condition is a
-    // read of it (C++ [stmt.pre]).
+    // read of it (C++ [stmt.pre]). It is lowered as a statement is, so the
+    // side effects inside its initializer are each a step of their own.
     const std::vector<CXCursor> variable{parts[0]};
     Continuation dispatched;
     dispatched.dispatch = &header;
-    return lower_declaration(variable, 0, dispatched, locals, depth);
+    return lower_statements(Continuation{&dispatched, &variable, 0}, locals, depth + 1);
 }
 
 // One `case` value, as a literal of the condition's type. It is a

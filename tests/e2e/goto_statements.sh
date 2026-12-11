@@ -19,12 +19,12 @@ for standard in c++17 c++20 c++23; do
     "$CPPL" "-std=$standard" "$FIXTURES/goto.cpp" -o "$binary" --cppl-trust-report > "$report"
 
     # SPEC: COVERAGE-040, EDGECASE-089
-    grep -Eq "^Function contracts proven: +4$" "$report"
+    grep -Eq "^Function contracts proven: +6$" "$report"
     grep -Eq "^Unresolved obligations: +0$" "$report"
     grep -Eq "^Trusted external axioms: +0$" "$report"
     grep -Eq "^Trusted solvers: +0$" "$report"
 
-    expected="4 10 0 0 1 4 5"
+    expected="4 10 0 0 1 4 5 5 62 2 1"
     output=$("$binary")
     if [ "$output" != "$expected" ]; then
         echo "expected the verified program to print '$expected', got '$output'" >&2

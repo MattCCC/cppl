@@ -520,13 +520,14 @@ verified unsigned comma_test(unsigned x)
 CPP
 
 # SPEC: EXPR-002, EXPR-020
-# A switch condition that declares its variable with an effect, and a switch
-# with an init-statement, are not lowered.
-refuse condition_forms "c++17 c++20" "$(body declared "operator '++' is not modeled")" \
+# A switch condition variable's initializer writes x before either arm reads
+# it, so a contract stated as if the increment were dropped fails on both
+# arms; a switch with an init-statement is not lowered.
+refuse condition_forms "c++17 c++20" "$(path declared 1)" "$(path declared 2)" \
     "$(body initialized "a 'switch' statement with an init-statement is not modeled")" <<'CPP'
 verified unsigned declared(unsigned x)
     expects (x < 10u)
-    ensures (result == (x == 0u ? 1u : x * 101u + 1001u))
+    ensures (result == (x == 0u ? 0u : x * 101u + 1000u))
 {
     switch (unsigned v = x++) {
         case 0u:
@@ -648,12 +649,13 @@ verified unsigned stalled(unsigned x)
 CPP
 
 # SPEC: COVERAGE-040, UNSAFE-005
-# A jump out of an unsafe block, which a verified body passes through, and a
-# label only a jump reaches after a return, are not lowered.
+# A jump out of an unsafe block, which a verified body passes through, is not
+# lowered; a label only a jump reaches after a return is, and its path must
+# meet the contract.
 refuse jumps "c++17 c++20" \
     "$(body escaped "control leaves the unsafe block at")" \
     "through a goto; a verified body passes through an unsafe block and goes on after it, so nothing in it may return or jump out of it" \
-    "$(body after_return "unreachable trailing statements are not modeled")" <<'CPP'
+    "$(path after_return 1)" <<'CPP'
 verified unsigned escaped(unsigned x)
     expects (x < 10u)
     ensures (result == 99u)

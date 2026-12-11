@@ -56,6 +56,11 @@ for standard in c++17 c++20; do
     # Only what holds on every path into a label holds after it.
     refuse goto_join_fact "$standard" "return path 'joined path 1' does not satisfy its contract"
     refuse goto_loop_exit "$standard" "return path 'leaves_early path 1' does not satisfy its contract"
+    # A labelled expression statement runs on every path into it, and a label
+    # after a return starts a path of its own.
+    refuse goto_label_expression "$standard" "return path 'labelled_once path 1' does not satisfy its contract" \
+        "return path 'labelled_once path 2' does not satisfy its contract"
+    refuse goto_after_return "$standard" "return path 'always_one path 1' does not satisfy its contract"
 
     # SPEC: COVERAGE-040
     # Jumps that are not a way forward through an enclosing statement list.

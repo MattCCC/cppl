@@ -294,13 +294,38 @@ struct Counter {
     }
 };
 
+// A condition variable's initializer is a declaration's: its effect is a step
+// of its own before the dispatch, or the test, reads the variable.
+verified unsigned switch_variable(unsigned x)
+    expects (x < 100u)
+    ensures (result == x + 1u)
+{
+    switch (unsigned v = x++) {
+        case 0u:
+            return 1u;
+        default:
+            return v + 1u;
+    }
+}
+
+verified unsigned if_variable(unsigned x)
+    expects (x < 100u)
+    ensures (result == x + 1u)
+{
+    if (unsigned v = x++) {
+        return v + 1u;
+    }
+    return x;
+}
+
 int main() {
     Counter counter{1u};
-    std::printf("%u %u %u %u %u %u %u %u %u %u %u %d %u %u %u %u %u %u %u %u %u %u %u %u %u %u %u\n", postfix(1u),
-                prefix(1u), decremented(4u), assigned(2u), chained(3u), compound(6u), narrowed(0u), returned(4u),
-                comma(5u), index_postfix(1u), element_value(2u), condition(7u) ? 1 : 0, argument(8u), pushed(3u),
-                two_effects(1u, 2u), counter.reset(5u), countdown(6u), counted(7u), do_countdown(5u), switched(3u),
-                listed(4u), listed_before(4u), listed_vector(4u), assigned_after(1u), index_after(1u), self_postfix(5u),
-                add_postfix(5u));
+    std::printf("%u %u %u %u %u %u %u %u %u %u %u %d %u %u %u %u %u %u %u %u %u %u %u %u %u %u %u %u %u %u %u\n",
+                postfix(1u), prefix(1u), decremented(4u), assigned(2u), chained(3u), compound(6u), narrowed(0u),
+                returned(4u), comma(5u), index_postfix(1u), element_value(2u), condition(7u) ? 1 : 0, argument(8u),
+                pushed(3u), two_effects(1u, 2u), counter.reset(5u), countdown(6u), counted(7u), do_countdown(5u),
+                switched(3u), listed(4u), listed_before(4u), listed_vector(4u), assigned_after(1u), index_after(1u),
+                self_postfix(5u), add_postfix(5u), switch_variable(0u), switch_variable(4u), if_variable(0u),
+                if_variable(7u));
     return 0;
 }

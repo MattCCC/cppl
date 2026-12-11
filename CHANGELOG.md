@@ -61,17 +61,20 @@ row in `docs/STATUS.md`.
   refused by name, as before.
 - `goto` (`COVERAGE-040`, `EDGECASE-089`): a jump forward to a label in a
   statement list that encloses it, out of loops and switches, with only what
-  every path into the label establishes used after it. A backward `goto`, a
-  jump into a statement or past a declaration, and a computed `goto` are
-  refused. RFC 0022's row `CONSTRUCT-099` moves from refused to verified.
+  every path into the label establishes used after it. The label may name an
+  expression statement, and may follow a `return`. A backward `goto`, a jump
+  into a statement or past a declaration, and a computed `goto` are refused.
+  RFC 0022's row `CONSTRUCT-099` moves from refused to verified.
 - Side effects inside an expression (`EXPR-002`, `EXPR-020`, `COVERAGE-019`):
   an assignment, a compound assignment, `++` and `--` whose value is read, and
   the comma operator inside another expression, `while`, `for`, `do` and
-  `switch` conditions included, the elements of a braced list in the order C++
-  gives them, and, from C++17, an assignment's right operand before its left
+  `switch` conditions included, the initializer of an `if` or `switch`
+  condition variable, the elements of a braced list in the order C++ gives
+  them, and, from C++17, an assignment's right operand before its left
   (`a[i] = i++`, `x = x++`, `x += x++`; still refused in C++14, where they are
   undefined). Each is lowered as a write of its own in the order C++ evaluates
-  it, and the expression reads the value it yields. A write another access to the same storage is not sequenced with is
+  it, and the expression reads the value it yields. A write another access to
+  the same storage is not sequenced with is
   refused, so no unsequenced modification is accepted, and so is an effect
   `&&`, `||` or `?:` evaluates only on some paths. No kernel change. RFC
   0022's row `CONSTRUCT-052` moves from refused to verified.

@@ -147,7 +147,7 @@ switch-default-entered	clang/src/switches.cpp	chain = std::move(entered[static_c
 switch-break-innermost	clang/src/loops.cpp	if (!switch_frames.empty() && switch_frames.back()->loops_outside == frames.size()) {	if (!switch_frames.empty()) {	^(e2e_switch_statements|negative_switch_statements)$
 switch-exit-closes-frame	clang/src/switches.cpp	switch_frames.resize(std::min(switch_frames.size(), frame.switches_outside));	(void)frame.switches_outside;	^e2e_switch_statements$
 switch-continue-closes-frames	clang/src/loops.cpp	leave_switches_inside(frame);	(void)frame;	^e2e_switch_statements$
-switch-label-reachable	clang/src/control.cpp	const bool labelled = next.labels != nullptr && std::ranges::contains(*next.labels, next.index);	const bool labelled = false;	^(e2e_switch_statements|e2e_safety_subset)$
+switch-label-reachable	clang/src/control.cpp	const bool labelled = (next.labels != nullptr && std::ranges::contains(*next.labels, next.index)) ||	const bool labelled = false ||	^(e2e_switch_statements|e2e_safety_subset)$
 switch-labels-propagate	clang/src/control.cpp	next.labels = from.labels;	(void)from.labels;	^e2e_switch_statements$
 comma-statement-left-operand	clang/src/control.cpp	return lower_statement(operands[0], then, locals, depth + 1);	return lower_statements(then, locals, depth + 1);	^(e2e_switch_statements|negative_switch_statements|negative_verified_locals)$
 comma-nested-refused-by-name	clang/src/expressions.cpp	if (op == CXBinaryOperator_Comma) {	if (false && op == CXBinaryOperator_Comma) {	^(negative_switch_statements|e2e_safety_subset)$
@@ -597,6 +597,9 @@ nested-effect-do-carried	clang/src/loops.cpp	                next.operands.push_
 nested-effect-switch-state	clang/src/switches.cpp	                         [&](const Locals& state) { return dispatch_switch(header, state, depth + 1); });	                         [&](const Locals&) { return dispatch_switch(header, locals, depth + 1); });	^e2e_nested_effects$
 nested-effect-list-capture	clang/src/nested_effects.cpp	        for (std::size_t index = last; index-- > 0;) {	        for (std::size_t index = last * 0; index-- > 0;) {	^(e2e_nested_effects|negative_nested_effects)$
 nested-effect-list-read	clang/src/nested_effects.cpp	        if (rest && event.kind == EffectEvent::Kind::Element && !read) {	        if (false) {	^negative_nested_effects$
+nested-effect-condition-variable	clang/src/nested_effects.cpp	    if (kind == CXCursor_DeclStmt || kind == CXCursor_VarDecl) {	    if (kind == CXCursor_DeclStmt) {	^e2e_nested_effects$
+goto-label-expression	clang/src/control.cpp	                                  clang_isExpression(clang_getCursorKind(parts[0])) == 0)) {	                                  true)) {	^e2e_goto_statements$
+goto-label-after-terminator	clang/src/control.cpp	                           clang_getCursorKind((*from.statements)[next.index]) == CXCursor_LabelStmt);	                           false);	^e2e_goto_statements$
 nested-effect-ordered-statement	clang/src/nested_effects.cpp	    const bool ordered = ordered_assignment_ && assigns(effect) && operands.size() == 2;	    const bool ordered = false;	^e2e_nested_effects$
 nested-effect-ordered-sides	clang/src/nested_effects.cpp	    here_.commas.back().second = 0;	    here_.commas.back().second = 1;	^e2e_nested_effects$
 nested-effect-ordered-mode	clang/src/bridge.cpp	            return std::ranges::contains(later, std::string_view(*standard).substr(prefix.size()));	            return !later.empty();	^negative_nested_effects$

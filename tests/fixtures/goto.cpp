@@ -78,8 +78,37 @@ next:;
     return c;
 }
 
+// To a label on an expression statement, which runs on both paths.
+verified unsigned labelled(unsigned x)
+    expects (x < 100u)
+    ensures (result == x + 2u)
+{
+    if (x > 50u) {
+        goto bump;
+    }
+    x = x + 1u;
+    x = x - 1u;
+bump:
+    x++;
+    return x + 1u;
+}
+
+// To a label after a return, which only the jump reaches.
+verified unsigned after_return(unsigned x)
+    expects (x < 100u)
+    ensures (result == (x > 5u ? 2u : 1u))
+{
+    if (x > 5u) {
+        goto big;
+    }
+    return 1u;
+big:
+    return 2u;
+}
+
 int main() {
-    std::printf("%u %u %u %u %u %u %u\n", clamp(4u), clamp(40u), first_pair(7u), first_pair(0u), classify(0u),
-                classify(3u), count_even(9u));
+    std::printf("%u %u %u %u %u %u %u %u %u %u %u\n", clamp(4u), clamp(40u), first_pair(7u), first_pair(0u),
+                classify(0u), classify(3u), count_even(9u), labelled(3u), labelled(60u), after_return(9u),
+                after_return(1u));
     return 0;
 }

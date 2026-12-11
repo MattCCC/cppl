@@ -710,9 +710,13 @@ std::optional<std::vector<BodyLowering::EffectEvent>> BodyLowering::nested_effec
     Walk walk(locals, chosen_arms, escaped, unconfined, signature.ordered_assignment);
     const CXCursorKind kind = clang_getCursorKind(statement);
     const std::vector<CXCursor> parts = children_of(statement);
-    if (kind == CXCursor_DeclStmt) {
+    // A condition variable of an `if` or a `switch` is a declaration of one
+    // local, as a declaration statement is.
+    if (kind == CXCursor_DeclStmt || kind == CXCursor_VarDecl) {
+        const std::vector<CXCursor> locals_declared =
+            kind == CXCursor_VarDecl ? std::vector<CXCursor>{statement} : parts;
         std::vector<CXCursor> initializers;
-        for (const CXCursor part : parts) {
+        for (const CXCursor part : locals_declared) {
             if (clang_getCursorKind(part) != CXCursor_VarDecl) {
                 continue;
             }
@@ -727,7 +731,7 @@ std::optional<std::vector<BodyLowering::EffectEvent>> BodyLowering::nested_effec
         for (const CXCursor initializer : initializers) {
             walk.visit(initializer, Use::Value, Evaluation::Always, false, 0);
         }
-        if (parts.size() != 1 && !walk.events.empty()) {
+        if (locals_declared.size() != 1 && !walk.events.empty()) {
             return reject("a declaration of more than one local with a side effect inside an initializer is not "
                           "modeled; declare each local on its own");
         }

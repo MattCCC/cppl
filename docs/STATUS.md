@@ -378,7 +378,9 @@ follows the switch, is where control enters the body, which then runs to its
 end through every later label, so fall-through is a path like any other. A
 `break` leaves the innermost loop or switch enclosing it, and a `continue` in a
 switch continues the loop around it. A condition variable is a local the
-condition initializes, and `[[fallthrough]];` is an empty statement. Refused by
+condition initializes, lowered as a declaration is, so a side effect inside its
+initializer is a step before the dispatch, and `[[fallthrough]];` is an empty
+statement. Refused by
 name: a `case` or `default` label anywhere but directly in its switch's body
 (Duff's device), a statement before the first label, a GNU case range, and an
 init-statement, which libclang does not expose as a part of the switch at all
@@ -392,9 +394,11 @@ CONSTRUCT-099): a jump to a label later in a statement list that encloses it,
 out of any loops and switches between them, continues at the label under the
 versions current at the `goto`, and what follows the label is lowered on each
 route into it, so only what every predecessor establishes is used after the
-join. Refused by name: a label before the `goto`, which forms a loop with no
-invariant, a label inside another statement, a jump past a declaration into
-its scope, and a computed `goto` (`clang/src/jumps.cpp`, `e2e_goto_statements`,
+join. A label may name any statement, an expression statement included, and
+may follow a `return`, where only the jump reaches it. Refused by name: a
+label before the `goto`, which forms a loop with no invariant, a label inside
+another statement, a jump past a declaration into its scope, and a computed
+`goto` (`clang/src/jumps.cpp`, `e2e_goto_statements`,
 `negative_goto_statements`). No kernel rule and no runtime change.
 
 Side effects inside an expression are `IMPLEMENTED` (SPEC.md EXPR-002,
@@ -425,15 +429,17 @@ before that effect; an object element there, an element the list is built
 from elsewhere than its recorded value, and a parenthesized aggregate
 initialization are refused
 (`clang/src/nested_effects.cpp`, `e2e_nested_effects`,
-`negative_nested_effects`, 33 refusals). No kernel rule and no runtime change.
+`negative_nested_effects`, 35 refusals). No kernel rule and no runtime change.
 
 An `if` may have an init-statement and a condition variable (C++ [stmt.if]):
 the init-statement runs first, in a scope around the whole statement, so what
 it declares is visible in the condition and both branches; a condition
-variable is a local the condition reads. libclang lists the init-statement
-where the condition otherwise stands, so which part is which is read from the
-tokens of the head: the parts written inside its parentheses, split at the `;`
-that ends the init-statement, and the branches after them. `if constexpr` runs
+variable is a local the condition reads, and a side effect inside its
+initializer is a step before the test, as in a declaration. libclang lists the
+init-statement where the condition otherwise stands, so which part is which is
+read from the tokens of the head: the parts written inside its parentheses,
+split at the `;` that ends the init-statement, and the branches after them.
+`if constexpr` runs
 only the branch its constant condition selects, as Clang evaluates it, which in
 a template specialization is the only one instantiated. `if consteval` is
 refused by name: which branch runs depends on whether the evaluation is a

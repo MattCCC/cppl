@@ -74,6 +74,13 @@ for standard in c++17 c++20; do
     refuse effect_unsequenced_index "$standard" "return path 'index_beside path 1' does not satisfy its contract"
     refuse effect_self_assignment "$standard" "error [proof-failure]: verified function 'self_assigned' does not satisfy its contract"
 done
+# A condition variable holds the value its initializer yields, read after the
+# initializer's effect.
+for standard in c++14 c++17 c++20; do
+    refuse effect_switch_variable "$standard" "return path 'switch_after path 1' does not satisfy its contract" \
+        "return path 'switch_after path 2' does not satisfy its contract"
+    refuse effect_if_variable "$standard" "return path 'if_after path 1' does not satisfy its contract"
+done
 refuse effect_two_writes c++20 "$(body written_twice "$unsequenced")"
 refuse effect_reference_alias c++20 "$(body through_alias "$unsequenced")"
 refuse effect_loop_unsequenced c++20 "$(body unsequenced_condition "$unsequenced")"

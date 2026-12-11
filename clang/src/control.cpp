@@ -136,8 +136,11 @@ std::optional<Expr> BodyLowering::lower_statements(const Continuation& from, con
     Continuation next{from.outer, from.statements, from.index + 1};
     next.labels = from.labels;
     // An unsafe block says for itself why a way out of it is refused. A
-    // statement a switch's label leads into is reached by that label.
-    const bool labelled = next.labels != nullptr && std::ranges::contains(*next.labels, next.index);
+    // statement a switch's label leads into is reached by that label, and a
+    // labelled statement by a `goto` to it, which lowers it on its own path.
+    const bool labelled = (next.labels != nullptr && std::ranges::contains(*next.labels, next.index)) ||
+                          (next.index != from.statements->size() &&
+                           clang_getCursorKind((*from.statements)[next.index]) == CXCursor_LabelStmt);
     if (next.index != from.statements->size() && !labelled &&
         !unsafe_marker_of(statement, invariant_prefix).has_value() && terminates(statement, 0)) {
         return reject("unreachable trailing statements are not modeled");
@@ -298,10 +301,11 @@ std::optional<Expr> BodyLowering::lower_statement_form(CXCursor statement, const
     if (kind == CXCursor_GotoStmt) {
         return lower_goto(statement, next, locals, depth);
     }
-    // A label names the statement it labels and does nothing itself; a
-    // `goto` to it continues from here.
+    // A label names the statement it labels, an expression statement
+    // included, and does nothing itself; a `goto` to it continues from here.
     if (kind == CXCursor_LabelStmt) {
-        if (parts.size() != 1 || clang_isStatement(clang_getCursorKind(parts[0])) == 0) {
+        if (parts.size() != 1 || (clang_isStatement(clang_getCursorKind(parts[0])) == 0 &&
+                                  clang_isExpression(clang_getCursorKind(parts[0])) == 0)) {
             return reject("the statement this label names could not be resolved");
         }
         return lower_statement(parts[0], next, locals, depth);
