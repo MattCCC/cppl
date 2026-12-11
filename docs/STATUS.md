@@ -1645,6 +1645,31 @@ refused whichever order they are written in. `extern template` is an
 instantiation declaration rather than a definition, so it instantiates nothing
 here and is still reported as uninstantiated (TEMPLATE-001).
 
+A variadic template is checked the same way, at each pack it is instantiated
+at (`SPEC.md` G.9). The body names its probes with each pack expanded,
+`&ensures_1<Values...>`, so C++ instantiates the contract at exactly the pack
+the function was. libclang reports that an argument is a pack and nothing of
+its elements, so a specialization is paired with its probes by the argument
+list Clang prints for it; a list that cannot be read pairs nothing, and the
+contract is refused as not resolved rather than read for another
+specialization. What is verified is what Clang expanded. A fold is the nested
+operations with C++ grouping, `(... - v)` being `(v0 - v1) - v2`, and an empty
+pack leaves the initial value, `true` for `&&`, `false` for `||` and `void()`
+for a comma (G.10 TEMPLATE-004); each expanded operation owes its own
+obligations, so a signed fold owes each addition and a fold of shifts each
+count. A comma fold is a sequence of statements, or, where its value is used,
+yields its last operand. An expansion in call arguments or a braced list is one
+argument or element per element of the pack, each owing what the callee or the
+element owes, and in a contract one argument per element of a `pure` call.
+`sizeof...` is the pack's length. A fold that is the whole condition of an `if`,
+which Clang instantiates without the fold's parentheses, is read as that
+condition. An element of an expanded parameter pack is named as C++26 indexes a
+pack, `values...[1]`, in diagnostics and counterexamples
+(`e2e_fold_expressions`, `negative_fold_expressions`; RFC 0022 rows
+CONSTRUCT-079 and CONSTRUCT-081). This moved the verification semantics to
+`cppl-verification-13`. Still refused: a member function of a class template,
+variadic or not (CLASS-015), and C++26 pack indexing, `values...[0]`, by name.
+
 Verified function templates are `PROTOTYPE`. An explicit specialization declared
 with its own contract crosses translation units through a verification interface
 like any function (TUBOUND-004); `f<4>`'s record never serves `f<5>`, even when
@@ -2620,7 +2645,7 @@ The rest of the test fixtures are held to the same standard. Every fixture the
 compiler accepts has a refused twin, the same program with one thing false,
 listed in `tests/fixtures/negative/twins/manifest.tsv` and checked by
 `negative_refused_twins`: 82 are written out there and compiled beside their
-fixture, units they import included; 76 are refused fixtures written out before
+fixture, units they import included; 80 are refused fixtures written out before
 and run by the negative script that owns them; 18 fixtures are exempt, each
 with its reason, because they state no claim (ordinary C++ clients, among them
 programs using C++L words as their own names, tampered erasures, a C++ type

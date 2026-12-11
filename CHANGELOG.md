@@ -378,6 +378,21 @@ row in `docs/STATUS.md`.
   floating-point environment as an assumption beside each claim that rests on
   it, never as a kernel fact. Nothing verifies differently yet: floating-point
   values stay refused.
+- Variadic verified templates, fold expressions and pack expansions (`SPEC.md`
+  42, G.9, G.10 TEMPLATE-004): a contract on a variadic template was refused as
+  not resolved, and is now instantiated at each specialization's own pack and
+  checked there. Each fold is verified as Clang expands it, with C++ grouping
+  and the empty-pack values `true`, `false` and `void()`, and every expanded
+  operation owes its own obligations; a comma fold runs as a sequence of
+  statements, an expansion in call arguments, braced lists and a contract's
+  `pure` call passes one argument or element per pack element, `sizeof...` is
+  the pack's length, and a fold may be a whole `if` condition. An element of an
+  expanded pack is shown as `values...[1]` in diagnostics and counterexamples.
+  C++26 pack indexing is refused by name. No kernel change. RFC 0022's rows
+  `CONSTRUCT-079` and `CONSTRUCT-081` move from refused to verified, and the
+  verification semantics moves to `cppl-verification-13`; status row "C++
+  template interoperability" (`e2e_fold_expressions`,
+  `negative_fold_expressions`).
 
 ### Tools
 
