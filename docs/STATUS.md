@@ -4291,10 +4291,11 @@ point is to rest on (RFC 0030, draft; `SPEC.md` 30, COVERAGE-012). It uses
   are proven of the extended core.
 
 Its 59 audited theorems are among those `tools/formal/check.sh` requires to
-be closed. The C++ kernel implements `cppl-core-0.11.0`, with no
-floating-point type yet, and the bridge refuses every floating-point value,
-so no claim rests on this model. `tests/architecture/formal_model.sh` fails
-until the kernel implements the model's core.
+be closed. The C++ kernel implements `cppl-core-0.12.0`, float sort
+included, and `tests/architecture/formal_model.sh` checks that its formers,
+primitives, float primitives and evidence formers are the model's. The bridge
+still refuses every floating-point value, so no claim of a program rests on
+the float sort yet.
 
 Beyond the gate, and open: M5, a reference checker, and M6, re-checkable
 evidence, through which trust would move from the C++ kernel to the model.
