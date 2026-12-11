@@ -674,17 +674,17 @@ proof-cache-entry-rewritten	compiler/artifact/src/proof_cache.cpp	if (*expected 
 three-way-zero-first-swap	clang/src/three_way.cpp	: ThreeWayTest{*op, operands->second, operands->first};	: ThreeWayTest{*op, operands->first, operands->second};	^e2e_three_way$|^negative_three_way$
 three-way-relation-table	clang/src/three_way.cpp	{"operator<=", BinaryOp::LessEqual},	{"operator<=", BinaryOp::Less},	^e2e_three_way$|^negative_three_way$
 three-way-named-table	clang/src/three_way.cpp	{"is_gteq", BinaryOp::GreaterEqual},	{"is_gteq", BinaryOp::Greater},	^e2e_three_way$|^negative_three_way$
-three-way-literal-zero	clang/src/three_way.cpp	if (!literal_zero(first_ordering ? second : first)) {	if (false) {	^negative_three_way$
+three-way-literal-zero	clang/src/three_way.cpp	if (!literal_zero(first_ordering ? second : first)) {	if (false && !literal_zero(first_ordering ? second : first)) {	^negative_three_way$
 three-way-orderings-pair	clang/src/three_way.cpp	if (first_ordering && second_ordering) {	if (false) {	^negative_three_way$
 three-way-operand-integral	clang/src/three_way.cpp	if (!integral(convert_type(clang_getCursorType(operand)))) {	if (false) {	^negative_three_way$
 binding-copy-is-alias	clang/src/decompositions.cpp	return Decomposed{reference && !is_prvalue(clang_Cursor_getVarDeclInitializer(decomposition)), type,	return Decomposed{!is_prvalue(clang_Cursor_getVarDeclInitializer(decomposition)), type,	^e2e_structured_bindings$|^negative_structured_bindings$
 binding-member-order	clang/src/decompositions.cpp	steps.push_back(PlaceStep{PlaceStep::Kind::Field, static_cast<std::uint32_t>(index)});	steps.push_back(PlaceStep{PlaceStep::Kind::Field, static_cast<std::uint32_t>(count - 1 - index)});	^e2e_structured_bindings$|^negative_structured_bindings$
 binding-element-order	clang/src/decompositions.cpp	steps.push_back(PlaceStep{PlaceStep::Kind::Element, static_cast<std::uint32_t>(index), 0});	steps.push_back(PlaceStep{PlaceStep::Kind::Element, static_cast<std::uint32_t>(count - 1 - index), 0});	^e2e_structured_bindings$|^negative_structured_bindings$
-binding-tuple-size	clang/src/decompositions.cpp	if (specializes_tuple_size(decomposition)) {	if (false) {	^negative_structured_bindings$
+binding-tuple-size	clang/src/decompositions.cpp	if (specializes_tuple_size(decomposition)) {	if (false && specializes_tuple_size(decomposition)) {	^negative_structured_bindings$
 binding-library-class	clang/src/decompositions.cpp	if (declared_in_std(record) || clang_Location_isInSystemHeader(clang_getCursorLocation(record)) != 0) {	if (false) {	^negative_structured_bindings$
 binding-bit-field	clang/src/decompositions.cpp	if (clang_getFieldDeclBitWidth(fields[index]) >= 0) {	if (false) {	^negative_structured_bindings$
 binding-unsequenced	clang/src/decompositions.cpp	if (std::ranges::none_of(operands, [](CXCursor operand) { return writes_anything(operand, 0); })) {	if (true) {	^negative_structured_bindings$
-binding-call-may-write	clang/src/decompositions.cpp	            return call_may_write(cursor);	            return false;	^negative_structured_bindings$
+binding-call-may-write	clang/src/decompositions.cpp	            return call_may_write(cursor);	            return false && call_may_write(cursor);	^negative_structured_bindings$
 binding-written-storage	clang/src/write_scan.cpp	if (const auto bound = binding_access(declaration))	if (const auto bound = std::optional<ResolvedAccess>{})	^e2e_structured_bindings$
 binding-parameter-followed	clang/src/lowering.cpp	if (is_decomposition(child)) {	if (false) {	^e2e_structured_bindings$
 MUTATIONS
