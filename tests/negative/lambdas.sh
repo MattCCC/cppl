@@ -72,60 +72,61 @@ refuse() {
 # precondition unmet, nested lambdas' copies confused, a template's lambda
 # owing its subtraction, an element written past a container's end, and calls
 # in branches, loops, a loop's condition and its increment claimed to do other
-# than they do.
+# than they do, and a vector a lambda grows in a loop claimed left empty.
 refuse lambda_false_claims \
-    "lambda_false_claims.cpp:17:12: error [kernel-rejection]: return path 'copied_before_write path 1' does not satisfy its contract" \
-    "lambda_false_claims.cpp:30:12: error [kernel-rejection]: return path 'referenced_after_write path 1' does not satisfy its contract" \
-    "lambda_false_claims.cpp:44:12: error [kernel-rejection]: return path 'written_twice path 1' does not satisfy its contract" \
-    "lambda_false_claims.cpp:61:12: error [kernel-rejection]: return path 'capture_defaults path 1' does not satisfy its contract" \
-    "lambda_false_claims.cpp:81:26: error [kernel-rejection]: return path 'mixed_defaults path 1' does not satisfy its contract" \
-    "lambda_false_claims.cpp:94:12: error [kernel-rejection]: return path 'init_captured path 1' does not satisfy its contract" \
-    "lambda_false_claims.cpp:105:12: error [kernel-rejection]: return path 'shadowing_init path 1' does not satisfy its contract" \
-    "lambda_false_claims.cpp:119:12: error [proof-failure]: verified function 'reference_to_copy' does not satisfy its contract" \
-    "lambda_false_claims.cpp:132:12: error [proof-failure]: verified function 'copy_beside_reference' does not satisfy its contract" \
-    "lambda_false_claims.cpp:146:12: error [proof-failure]: verified function 'aliased_capture' does not satisfy its contract" \
-    "lambda_false_claims.cpp:160:9: error [kernel-rejection]: return path 'Account::peek path 1' does not satisfy its contract" \
-    "lambda_false_claims.cpp:172:6: error [kernel-rejection]: return path 'Account::deposit path 1' does not satisfy its contract" \
-    "lambda_false_claims.cpp:180:16: error [kernel-rejection]: an operation in verified function 'generic' is not shown to have defined behavior: signed overflow: 'v#0 + v#0' on the signed type 'int' is not shown to stay within 'int'" \
-    "lambda_false_claims.cpp:193:12: error [kernel-rejection]: return path 'variadic path 1' does not satisfy its contract" \
-    "lambda_false_claims.cpp:201:12: error [kernel-rejection]: return path 'immediately_invoked path 1' does not satisfy its contract" \
-    "lambda_false_claims.cpp:214:12: error [kernel-rejection]: return path 'defaulted path 1' does not satisfy its contract" \
-    "lambda_false_claims.cpp:225:12: error [proof-failure]: verified function 'widened' does not satisfy its contract" \
-    "lambda_false_claims.cpp:238:17: error [kernel-rejection]: this value is not shown to satisfy refinement type 'Positive'" \
-    "lambda_false_claims.cpp:236:16: error [kernel-rejection]: this value is not shown to satisfy refinement type 'Positive'" \
-    "lambda_false_claims.cpp:238:12: error [proof-failure]: verified function 'refined' does not satisfy its contract" \
-    "lambda_false_claims.cpp:247:20: error [kernel-rejection]: an operation in verified function 'magnitude' is not shown to have defined behavior: signed overflow: '-v#0' on the signed type 'int' is not shown to stay within 'int'" \
-    "lambda_false_claims.cpp:267:12: error [proof-failure]: return path 'early_void path 1' does not satisfy its contract" \
-    "lambda_false_claims.cpp:257:5: error [proof-failure]: verified function 'early_void' does not satisfy its contract" \
-    "lambda_false_claims.cpp:279:2: error [kernel-rejection]: return path 'bumped path 1' does not satisfy its contract" \
-    "lambda_false_claims.cpp:293:12: error [kernel-rejection]: return path 'assigned_over path 1' does not satisfy its contract" \
-    "lambda_false_claims.cpp:304:12: error [kernel-rejection]: return path 'nested_calls path 1' does not satisfy its contract" \
-    "lambda_false_claims.cpp:320:16: error [proof-failure]: call-site precondition for 'through_callee -> positive' is not proven" \
-    "lambda_false_claims.cpp:322:12: error [proof-failure]: verified function 'through_callee' does not satisfy its contract" \
-    "lambda_false_claims.cpp:336:12: error [kernel-rejection]: return path 'nested_lambdas path 1' does not satisfy its contract" \
-    "lambda_false_claims.cpp:350:12: error [kernel-rejection]: return path 'parameter_captured path 1' does not satisfy its contract" \
-    "lambda_false_claims.cpp:366:12: error [kernel-rejection]: return path 'two_copies path 1' does not satisfy its contract" \
-    "lambda_false_claims.cpp:383:12: error [kernel-rejection]: return path 'read_through_another path 1' does not satisfy its contract" \
-    "lambda_false_claims.cpp:394:16: error [kernel-rejection]: an operation in verified function 'successor' is not shown to have defined behavior: signed overflow: 'x - 1' on the signed type 'int' is not shown to stay within 'int'" \
-    "lambda_false_claims.cpp:396:12: error [kernel-rejection]: return path 'successor path 1' does not satisfy its contract" \
-    "lambda_false_claims.cpp:410:12: error [proof-failure]: return path 'in_condition path 2' does not satisfy its contract" \
-    "lambda_false_claims.cpp:402:5: error [proof-failure]: verified function 'in_condition' does not satisfy its contract" \
-    "lambda_false_claims.cpp:430:12: error [kernel-rejection]: return path 'closure_in_branches path 1' does not satisfy its contract" \
-    "lambda_false_claims.cpp:430:12: error [kernel-rejection]: return path 'closure_in_branches path 2' does not satisfy its contract" \
-    "lambda_false_claims.cpp:442:5: error [kernel-rejection]: loop invariant 'counted loop at line 442 invariant 2' is not preserved by an iteration" \
-    "lambda_false_claims.cpp:461:5: error [kernel-rejection]: loop invariant 'copied_before_loop loop at line 461 invariant 3' is not preserved by an iteration" \
-    "lambda_false_claims.cpp:486:12: error [kernel-rejection]: return path 'created_in_loop path 1' does not satisfy its contract" \
-    "lambda_false_claims.cpp:496:15: error [kernel-rejection]: law 'marked_in_loop element index' is not proven" \
-    "lambda_false_claims.cpp:523:12: error [kernel-rejection]: return path 'stepped_condition path 1' does not satisfy its contract" \
-    "lambda_false_claims.cpp:535:5: error [kernel-rejection]: loop invariant 'stepped_increment loop at line 535 invariant 1' is not preserved by an iteration" \
-    "lambda_false_claims.cpp:537:20: error [kernel-rejection]: loop measure 'stepped_increment loop at line 535 measure' is not shown to decrease on every iteration" \
-    "lambda_false_claims.cpp:17:12: note: counterexample: the goal is false when x = 0" \
-    "lambda_false_claims.cpp:172:6: note: counterexample: the goal is false when this->balance = 0, amount = 1" \
-    "lambda_false_claims.cpp:180:16: note: counterexample: the goal is false when x = -2147483648" \
-    "lambda_false_claims.cpp:201:12: note: counterexample: the goal is false when x = 1" \
-    "lambda_false_claims.cpp:279:2: note: counterexample: the goal is false when out = 0" \
-    "lambda_false_claims.cpp:383:12: note: counterexample: the goal is false when x = 0" \
-    "lambda_false_claims.cpp:410:12: note: counterexample: the goal is false when x = 100"
+    "lambda_false_claims.cpp:19:12: error [kernel-rejection]: return path 'copied_before_write path 1' does not satisfy its contract" \
+    "lambda_false_claims.cpp:32:12: error [kernel-rejection]: return path 'referenced_after_write path 1' does not satisfy its contract" \
+    "lambda_false_claims.cpp:46:12: error [kernel-rejection]: return path 'written_twice path 1' does not satisfy its contract" \
+    "lambda_false_claims.cpp:63:12: error [kernel-rejection]: return path 'capture_defaults path 1' does not satisfy its contract" \
+    "lambda_false_claims.cpp:83:26: error [kernel-rejection]: return path 'mixed_defaults path 1' does not satisfy its contract" \
+    "lambda_false_claims.cpp:96:12: error [kernel-rejection]: return path 'init_captured path 1' does not satisfy its contract" \
+    "lambda_false_claims.cpp:107:12: error [kernel-rejection]: return path 'shadowing_init path 1' does not satisfy its contract" \
+    "lambda_false_claims.cpp:121:12: error [proof-failure]: verified function 'reference_to_copy' does not satisfy its contract" \
+    "lambda_false_claims.cpp:134:12: error [proof-failure]: verified function 'copy_beside_reference' does not satisfy its contract" \
+    "lambda_false_claims.cpp:148:12: error [proof-failure]: verified function 'aliased_capture' does not satisfy its contract" \
+    "lambda_false_claims.cpp:162:9: error [kernel-rejection]: return path 'Account::peek path 1' does not satisfy its contract" \
+    "lambda_false_claims.cpp:174:6: error [kernel-rejection]: return path 'Account::deposit path 1' does not satisfy its contract" \
+    "lambda_false_claims.cpp:182:16: error [kernel-rejection]: an operation in verified function 'generic' is not shown to have defined behavior: signed overflow: 'v#0 + v#0' on the signed type 'int' is not shown to stay within 'int'" \
+    "lambda_false_claims.cpp:195:12: error [kernel-rejection]: return path 'variadic path 1' does not satisfy its contract" \
+    "lambda_false_claims.cpp:203:12: error [kernel-rejection]: return path 'immediately_invoked path 1' does not satisfy its contract" \
+    "lambda_false_claims.cpp:216:12: error [kernel-rejection]: return path 'defaulted path 1' does not satisfy its contract" \
+    "lambda_false_claims.cpp:227:12: error [proof-failure]: verified function 'widened' does not satisfy its contract" \
+    "lambda_false_claims.cpp:240:17: error [kernel-rejection]: this value is not shown to satisfy refinement type 'Positive'" \
+    "lambda_false_claims.cpp:238:16: error [kernel-rejection]: this value is not shown to satisfy refinement type 'Positive'" \
+    "lambda_false_claims.cpp:240:12: error [proof-failure]: verified function 'refined' does not satisfy its contract" \
+    "lambda_false_claims.cpp:249:20: error [kernel-rejection]: an operation in verified function 'magnitude' is not shown to have defined behavior: signed overflow: '-v#0' on the signed type 'int' is not shown to stay within 'int'" \
+    "lambda_false_claims.cpp:269:12: error [proof-failure]: return path 'early_void path 1' does not satisfy its contract" \
+    "lambda_false_claims.cpp:259:5: error [proof-failure]: verified function 'early_void' does not satisfy its contract" \
+    "lambda_false_claims.cpp:281:2: error [kernel-rejection]: return path 'bumped path 1' does not satisfy its contract" \
+    "lambda_false_claims.cpp:295:12: error [kernel-rejection]: return path 'assigned_over path 1' does not satisfy its contract" \
+    "lambda_false_claims.cpp:306:12: error [kernel-rejection]: return path 'nested_calls path 1' does not satisfy its contract" \
+    "lambda_false_claims.cpp:322:16: error [proof-failure]: call-site precondition for 'through_callee -> positive' is not proven" \
+    "lambda_false_claims.cpp:324:12: error [proof-failure]: verified function 'through_callee' does not satisfy its contract" \
+    "lambda_false_claims.cpp:338:12: error [kernel-rejection]: return path 'nested_lambdas path 1' does not satisfy its contract" \
+    "lambda_false_claims.cpp:352:12: error [kernel-rejection]: return path 'parameter_captured path 1' does not satisfy its contract" \
+    "lambda_false_claims.cpp:368:12: error [kernel-rejection]: return path 'two_copies path 1' does not satisfy its contract" \
+    "lambda_false_claims.cpp:385:12: error [kernel-rejection]: return path 'read_through_another path 1' does not satisfy its contract" \
+    "lambda_false_claims.cpp:396:16: error [kernel-rejection]: an operation in verified function 'successor' is not shown to have defined behavior: signed overflow: 'x - 1' on the signed type 'int' is not shown to stay within 'int'" \
+    "lambda_false_claims.cpp:398:12: error [kernel-rejection]: return path 'successor path 1' does not satisfy its contract" \
+    "lambda_false_claims.cpp:412:12: error [proof-failure]: return path 'in_condition path 2' does not satisfy its contract" \
+    "lambda_false_claims.cpp:404:5: error [proof-failure]: verified function 'in_condition' does not satisfy its contract" \
+    "lambda_false_claims.cpp:432:12: error [kernel-rejection]: return path 'closure_in_branches path 1' does not satisfy its contract" \
+    "lambda_false_claims.cpp:432:12: error [kernel-rejection]: return path 'closure_in_branches path 2' does not satisfy its contract" \
+    "lambda_false_claims.cpp:444:5: error [kernel-rejection]: loop invariant 'counted loop at line 444 invariant 2' is not preserved by an iteration" \
+    "lambda_false_claims.cpp:463:5: error [kernel-rejection]: loop invariant 'copied_before_loop loop at line 463 invariant 3' is not preserved by an iteration" \
+    "lambda_false_claims.cpp:488:12: error [kernel-rejection]: return path 'created_in_loop path 1' does not satisfy its contract" \
+    "lambda_false_claims.cpp:498:15: error [kernel-rejection]: law 'marked_in_loop element index' is not proven" \
+    "lambda_false_claims.cpp:525:12: error [kernel-rejection]: return path 'stepped_condition path 1' does not satisfy its contract" \
+    "lambda_false_claims.cpp:537:5: error [kernel-rejection]: loop invariant 'stepped_increment loop at line 537 invariant 1' is not preserved by an iteration" \
+    "lambda_false_claims.cpp:539:20: error [kernel-rejection]: loop measure 'stepped_increment loop at line 537 measure' is not shown to decrease on every iteration" \
+    "lambda_false_claims.cpp:562:12: error [kernel-rejection]: return path 'pushed_in_loop path 1' does not satisfy its contract" \
+    "lambda_false_claims.cpp:19:12: note: counterexample: the goal is false when x = 0" \
+    "lambda_false_claims.cpp:174:6: note: counterexample: the goal is false when this->balance = 0, amount = 1" \
+    "lambda_false_claims.cpp:182:16: note: counterexample: the goal is false when x = -2147483648" \
+    "lambda_false_claims.cpp:203:12: note: counterexample: the goal is false when x = 1" \
+    "lambda_false_claims.cpp:281:2: note: counterexample: the goal is false when out = 0" \
+    "lambda_false_claims.cpp:385:12: note: counterexample: the goal is false when x = 0" \
+    "lambda_false_claims.cpp:412:12: note: counterexample: the goal is false when x = 100"
 
 # SPEC: CONSTRUCT-078, EXPR-029, EXPR-002, EXPR-015, CLASS-005, UNSAFE-003, R.16, COVERAGE-071, STDOBL-027, STDOBL-043
 # Each form this implementation does not model, refused by name, a lambda in a

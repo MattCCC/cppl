@@ -3,6 +3,8 @@
 // it by tests/negative/lambdas.sh (SPEC.md EXPR-029, CONSTRUCT-078).
 
 #include <array>
+#include <cstddef>
+#include <vector>
 
 // A copy claimed to see a later write.
 verified int copied_before_write(int x)
@@ -538,6 +540,26 @@ verified unsigned stepped_increment(unsigned n)
     {
     }
     return i;
+}
+
+// The vector the lambda grows claimed to be as empty as before the loop.
+verified std::size_t pushed_in_loop(unsigned n)
+    expects (n < 4u)
+    ensures (result == 0ul)
+{
+    std::vector<unsigned> values;
+    auto add = [&values]() {
+        values.push_back(1u);
+    };
+    unsigned i = 0u;
+    while (i < n)
+        invariant (i <= n)
+        decreases (n - i)
+    {
+        add();
+        ++i;
+    }
+    return values.size();
 }
 
 int main() {

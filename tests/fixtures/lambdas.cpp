@@ -17,6 +17,8 @@
 // computes.
 
 #include <array>
+#include <cstddef>
+#include <vector>
 
 // ---- captures ------------------------------------------------------------------
 
@@ -599,6 +601,28 @@ verified unsigned stepped_increment(unsigned n)
     return i;
 }
 
+// A container a lambda grows in a loop is one the loop carries: its length at
+// the head is the invariant's, not the length before the loop.
+// SPEC: CONSTRUCT-078, LOOP-005, STDMODEL-010
+verified std::size_t pushed_in_loop(unsigned n)
+    expects (n < 4u)
+    ensures (result == n)
+{
+    std::vector<unsigned> values;
+    auto add = [&values]() {
+        values.push_back(1u);
+    };
+    unsigned i = 0u;
+    while (i < n)
+        invariant (values.size() == i && i <= n)
+        decreases (n - i)
+    {
+        add();
+        ++i;
+    }
+    return values.size();
+}
+
 int main() {
     Account account{3};
     const int peeked = account.peek();
@@ -616,6 +640,7 @@ int main() {
                        read_through_another(3) == 16 && successor(3) == 4 && successor(3u) == 4u;
     const bool control = in_condition(3) == 1 && closure_in_branches(3) == 4 && closure_in_branches(60) == 61 &&
                          counted(3u) == 3u && copied_before_loop(3) == 3 && created_in_loop(3u) == 3 &&
-                         marked_in_loop(2u) == 2u && stepped_condition(3u) == 4u && stepped_increment(3u) == 3u;
+                         marked_in_loop(2u) == 2u && stepped_condition(3u) == 4u && stepped_increment(3u) == 3u &&
+                         pushed_in_loop(3u) == 3u;
     return captures && calls && control ? 0 : 1;
 }

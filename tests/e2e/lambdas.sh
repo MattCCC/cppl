@@ -30,20 +30,22 @@ for standard in c++17 c++20 c++23; do
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
     # SPEC: CONSTRUCT-078, COVERAGE-071, COVERAGE-072, TEMPLATE-001
     # One contract for each function, `successor` once for each of its two
-    # specializations; `marked_in_loop` rests on the std::array model, and
-    # every other is proven with no assumption.
-    expect '^Function contracts proven: +39$'
+    # specializations; `marked_in_loop` rests on the std::array model and
+    # `pushed_in_loop` on the std::vector model, and every other is proven
+    # with no assumption.
+    expect '^Function contracts proven: +40$'
     expect '^  partial correctness only: +0$'
     expect '^  assumption-free: +38$'
-    expect '^Library-model-dependent claims: +1$'
+    expect '^Library-model-dependent claims: +2$'
     expect '^  contract of marked_in_loop '
+    expect '^  contract of pushed_in_loop '
     # `through_callee`'s lambda owes `positive` its precondition.
     expect '^Call preconditions proven: +1$'
     # Each signed addition, subtraction, multiplication and negation the
     # lambdas' bodies and their callers perform.
     expect '^Defined operations proven: +39$'
-    expect '^Loop invariants proven: +20$'
-    expect '^Loop measures proven: +6$'
+    expect '^Loop invariants proven: +24$'
+    expect '^Loop measures proven: +7$'
     expect '^Unresolved obligations: +0$'
     expect '^Trusted solvers: +0$'
     expect '^Trusted external axioms: +0$'
@@ -58,7 +60,7 @@ for standard in c++17 c++20 c++23; do
         'auto next = [x = x + 1]() {' 'auto next = [this]() {' 'auto twice = [](auto v) {' \
         'auto sum = [](auto... values) {' 'return [x]() {' '}();' 'auto plus = [](int v, int w = 3) {' \
         'auto widen = [](int v) -> long {' 'auto second = [value, &first]() {' 'return next(next(x));' \
-        'while (step())' 'for (; i < n; i = next(i))'; do
+        'while (step())' 'for (; i < n; i = next(i))' 'auto add = [&values]() {'; do
         if ! grep -Fq -e "$written" "$run/own.cpp"; then
             echo "the runtime program lost: $written" >&2
             exit 1
