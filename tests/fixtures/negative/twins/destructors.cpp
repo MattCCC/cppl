@@ -84,6 +84,18 @@ verified unsigned listed(unsigned value)
     return value;
 }
 
+// A label does not open a scope, so the lock is the block's ([stmt.label]).
+verified unsigned labelled(unsigned value)
+    ensures (result == value)
+{
+    if (value == 0u) {
+        goto ready;
+    }
+ready:
+    Lock lock{0u};
+    return value;
+}
+
 verified unsigned nested(unsigned start)
     expects (start < 6u)
     ensures (result == start + 1u)
@@ -171,7 +183,7 @@ done:
 }
 
 int main() {
-    std::printf("%u %u %u %u\n", returned(3u), released(4u), nested(2u), listed(7u));
+    std::printf("%u %u %u %u %u\n", returned(3u), released(4u), nested(2u), listed(7u), labelled(9u));
     std::printf("%u %u %u %u\n", looped(8u), stopped(5u), switched(1u), jumped(6u));
     return 0;
 }

@@ -20,12 +20,12 @@ CLANG="$4"
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/destructors.XXXXXX")
 
-expected=$'4 5 3 7\n8 3 1 6'
+expected=$'4 5 3 7 9\n8 3 1 6'
 
 for standard in c++17 c++20 c++23; do
     "$CPPL" "-std=$standard" "$FIXTURES/destructors.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
-    for line in 'Function contracts proven: +14' '  partial correctness only: +0' 'Call preconditions proven: +27' \
+    for line in 'Function contracts proven: +15' '  partial correctness only: +0' 'Call preconditions proven: +29' \
         'Loop invariants proven: +10' 'Loop measures proven: +4' 'Unresolved obligations: +0' \
         'Trusted external axioms: +0' 'Unsafe regions: +0'; do
         if ! grep -Eq "^$line\$" "$run/report"; then
@@ -36,7 +36,7 @@ for standard in c++17 c++20 c++23; do
     done
     # Each destructor is a claim of its own, named by its class.
     for claim in Depth::~Depth Lock::~Lock Depth::Depth Depth::enter Depth::leave helper returned released \
-        listed nested looped stopped switched jumped; do
+        listed labelled nested looped stopped switched jumped; do
         grep -q "contract of $claim (" "$run/report"
     done
 

@@ -61,14 +61,16 @@ body="has a body this implementation cannot state as a value"
 # SPEC: CONTRACT-012, CLASS-005, STMT-008
 # The destructor's precondition is owed where each local ends: at a return
 # after its value is computed, at a break, a continue and a goto that leave its
-# block, at the end of its block and at a break out of a switch.
+# block, at the end of its block and at a break out of a switch, for a local a
+# labelled declaration declares too.
 refuse destructor_exits \
     "$(owed 24:5 returned)" \
     "$(owed 36:13 broken)" \
     "$(owed 54:13 continued)" \
     "$(owed 67:13 jumped)" \
     "$(owed 78:15 ended)" \
-    "$(owed 90:13 switched)"
+    "$(owed 90:13 switched)" \
+    "$(owed 108:5 labelled)"
 
 # SPEC: CLASS-005, DEFINEDBEHAVIOR-010, STORAGE-004
 # A destructor reads each member of its object, so one left indeterminate until

@@ -128,7 +128,17 @@ std::optional<std::string> BodyLowering::schedule_destruction(CXCursor declarati
          (next.outer->header != nullptr || next.outer->branch != nullptr || next.outer->dispatch != nullptr))) {
         return refusal();
     }
-    const CXCursor statement = (*next.statements)[next.index - 1];
+    // A label does not open a scope, so a local a labelled declaration declares
+    // is the block's ([stmt.label]).
+    CXCursor statement = (*next.statements)[next.index - 1];
+    for (unsigned depth = 0; depth < kMaxExpressionDepth && clang_getCursorKind(statement) == CXCursor_LabelStmt;
+         ++depth) {
+        const std::vector<CXCursor> labelled = children_of(statement);
+        if (labelled.size() != 1) {
+            return refusal();
+        }
+        statement = labelled.front();
+    }
     if (clang_getCursorKind(statement) != CXCursor_DeclStmt ||
         std::ranges::none_of(children_of(statement),
                              [&](CXCursor declared) { return clang_equalCursors(declared, declaration) != 0; })) {

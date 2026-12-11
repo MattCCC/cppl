@@ -790,6 +790,7 @@ member-trailing-return-qualified	compiler/frontend/src/recognizer_functions.cpp	
 brace-elision-direct	clang/src/value_initialization.cpp	        if (clang_getCursorKind(element) == CXCursor_InitListExpr ||	        if (true ||	^e2e_brace_elision$
 brace-elision-left-out	clang/src/value_initialization.cpp	    return left_out(object, type, written, prefix, member, false, refused, leaves);	    return std::nullopt;	^(e2e_brace_elision|e2e_member_storage)$
 brace-elision-constructor-refused	clang/src/value_initialization.cpp	        if (inner.kind == CXType_Record && (declares_constructor(inner) || bridge::prefix_base(inner).has_value())) {	        if (false) {	^negative_brace_elision$
+destruction-labelled-declaration	clang/src/destructions.cpp	    for (unsigned depth = 0; depth < kMaxExpressionDepth && clang_getCursorKind(statement) == CXCursor_LabelStmt;	    for (unsigned depth = 0; depth < kMaxExpressionDepth && clang_getCursorKind(statement) == CXCursor_Invalid;	^(e2e_destructors|negative_destructors)$
 MUTATIONS
 )
 

@@ -95,6 +95,20 @@ verified unsigned switched(unsigned value)
     return value;
 }
 
+// A label does not open a scope: the guard is the block's, and is destroyed
+// at the return ([stmt.label]).
+verified unsigned labelled(unsigned start)
+    ensures (result == start)
+{
+    if (start == 0u) {
+        goto ready;
+    }
+ready:
+    Guard guard(start);
+    return guard.depth;
+}
+
 int main() {
-    return static_cast<int>(returned(0u) + broken(0u) + continued(0u) + jumped(0u) + ended(0u) + switched(0u));
+    return static_cast<int>(returned(0u) + broken(0u) + continued(0u) + jumped(0u) + ended(0u) + switched(0u) +
+                            labelled(0u));
 }

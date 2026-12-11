@@ -417,6 +417,12 @@ row in `docs/STATUS.md`.
 
 ### Fixes
 
+- A local of a class whose destructor is verified, declared by a labelled
+  declaration (`ready: Lock lock{0u};`), was refused as one whose lifetime does
+  not end with a block. A label opens no scope ([stmt.label]), so the local is
+  the block's, destroyed where the block's other locals are, and owes the
+  destructor's precondition there (`SPEC.md` CLASS-005, STMT-008;
+  `e2e_destructors`, `negative_destructors`).
 - `T{a, b}` of a class with a destructor is read as its braced list beneath the
   temporary Clang marks for it, so a local of a class whose destructor is
   verified may be written `Lock lock = Lock{0u};` from C++17, where the list
