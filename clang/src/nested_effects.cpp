@@ -623,7 +623,8 @@ void Walk::visit(CXCursor cursor, Use use, Evaluation evaluation, bool early, un
 // where the call stands, sequenced after what its arguments read; a lambda
 // called where it is written copies what it captures by copy as it is created.
 void Walk::lambda_call(const ClosureCall& call, Evaluation evaluation, bool early, unsigned depth) {
-    if (evaluation != Evaluation::Always) {
+    const bool evaluated = evaluation == Evaluation::Always;
+    if (!evaluated) {
         refuse("a lambda called in an operand C++ evaluates only on some paths, the right operand of '&&' or '||' or "
                "an arm of '?:', or in one whose evaluation is not modeled, is not modeled; call it in a statement of "
                "its own (SPEC.md EXPR-015, CONSTRUCT-078)");

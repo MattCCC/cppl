@@ -224,12 +224,12 @@ std::optional<Expr> BodyLowering::lower_closure(const std::vector<CXCursor>& dec
             return reject(lambda_at(*lambda) + " initializes init-capture '" + spelled +
                           "' in a way that is not modeled (SPEC.md CONSTRUCT-078)");
         }
-        Local copy{.declaration = variable, .version = next_version++, .type = type, .spelling = spelled};
-        copy.capture = Local::Capture{declaration, variable, false};
-        copy.refinement_owed = copy.version;
-        valid_versions.insert(copy.version);
-        initialized.push_back(Initialized{copy.version, declaring.size(), std::move(*value), type});
-        declaring.push_back(std::move(copy));
+        Local member{.declaration = variable, .version = next_version++, .type = type, .spelling = spelled};
+        member.capture = Local::Capture{declaration, variable, false};
+        member.refinement_owed = member.version;
+        valid_versions.insert(member.version);
+        initialized.push_back(Initialized{member.version, declaring.size(), std::move(*value), type});
+        declaring.push_back(std::move(member));
     }
     std::optional<Expr> body = lower_declaration(declared, index + 1, next, declaring, depth);
     for (auto made = initialized.rbegin(); body && made != initialized.rend(); ++made) {
