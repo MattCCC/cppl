@@ -89,6 +89,12 @@ exposed() {
     unwound "$1" "$2" "it calls '$3' at line $4 while local 'lock' is alive, and that call is not shown not to end by an exception, which would run the destructor of 'lock' where nothing shows what it is handed (SPEC.md CLASS-005, TRUST.md TCB-EXCEPT-003)"
 }
 
+# hidden <line:column> <function> <what> <line>: what Clang runs there, which
+# no call in the block spells, may end by an exception while the lock is alive.
+hidden() {
+    echo "unsafe_exits_adv_hidden.cpp:$1: error [unsupported-semantics]: verified function '$2' has a body this implementation cannot state as a value: it calls '$3' at line $4 while local 'lock' is alive, and that call is not shown not to end by an exception"
+}
+
 # revoked <line:column> <function> <block line>: the read after the block
 # needs a capability the block revoked; the block is named by the path given.
 revoked() {
@@ -148,6 +154,19 @@ for standard in c++17 c++20; do
         "$(exposed 64:19 allocated 'operator new' 69)" \
         "$(unwound 78:14 Made::Made "it calls 'risky', which may end by an exception that would escape the construction; an exception escaping a constructor is not modeled (SPEC.md CLASS-004, EXCEPT-001)")" \
         "$(unwound 88:14 Blocked::Blocked "an unsafe block of it calls 'risky', which may end by an exception, at line 92, and an exception escaping a constructor is not modeled (SPEC.md CLASS-004, EXCEPT-001)")"
+
+    # SPEC: CLASS-005, EXCEPT-001
+    # What Clang runs that no call spells may throw: a cast, a typeid, a
+    # default argument or member initializer, a destruction, an override.
+    refuse unsafe_exits_adv_hidden "$standard" \
+        "$(hidden 74:19 cast_held dynamic_cast 80)" \
+        "$(hidden 86:19 typeid_held typeid 92)" \
+        "$(hidden 98:19 defaulted_held thrower 33)" \
+        "$(hidden 109:19 initialized_held thrower 38)" \
+        "$(hidden 121:19 temporary_held Raising::~Raising 126)" \
+        "$(hidden 132:19 local_held Raising::~Raising 137)" \
+        "$(hidden 144:19 dispatched_held Shape::sides 151)" \
+        "$(hidden 174:19 argued_held may_throw_value 168)"
 
     # SPEC: UNSAFE-003, CONTRACT-011, REFINEOBL-002
     # The block may write any member of the object, and its `return` leaves a

@@ -328,6 +328,29 @@ verified unsigned quietly(unsigned x)
     return q.a;
 }
 
+struct Calm {
+    unsigned v = 1u;
+};
+
+// A default argument and a default member initializer that cannot throw leave
+// the lock's scope by no exception.
+verified unsigned gentle(unsigned t, unsigned d = quiet(1u))
+    ensures (result == t)
+{
+    return t + d - d;
+}
+
+verified unsigned calm_held(unsigned v)
+    ensures (result == v)
+{
+    Lock lock{0u};
+    unsafe {
+        Calm c{};
+        static_cast<void>(c);
+    }
+    return gentle(v);
+}
+
 // A function declared not to throw, and a destructor, leave no caller by an
 // exception, whatever their blocks call: one reaching their end ends the
 // program.
@@ -406,6 +429,7 @@ int main() {
         check("held_quiet", x, held_quiet(x), held_quiet(x) == x);
         check("quietly", x, quietly(x), quietly(x) == x);
         check("hushedly", x, hushedly(x), hushedly(x) == x);
+        check("calm_held", x, calm_held(x), calm_held(x) == x);
     }
     std::printf("%u failures, digest %llu\n", failures, digest);
     return failures == 0u ? 0 : 1;

@@ -2806,7 +2806,11 @@ refused there, since nothing owes it of that value. A `break`, `continue` or
 which forms a loop that states no invariant (`clang/src/unsafe.cpp`,
 `e2e_unsafe_exits`, `negative_unsafe_boundary`). An exception may leave a block
 too, and since its statements are not lowered, what may raise one is read from
-them: a `throw`, a `new`, and a call to a function not declared not to throw. A
+them: a `throw`, a `new`, a `dynamic_cast` to a reference, a `typeid`, a call
+to a function not declared not to throw or to any override a virtual call may
+run, and what Clang runs there that no call spells, a default argument, a
+default member initializer and the destruction of an object or temporary whose
+destructor may throw; a default argument is read wherever a call stands. A
 `throw` there while a local whose destructor the body runs is alive is refused,
 as a `throw` the body states is, and a call or `new` then is refused unless
 shown not to end by an exception. A function whose block holds any of them,

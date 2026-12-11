@@ -443,7 +443,10 @@ row in `docs/STATUS.md`.
   could run during unwinding with its precondition false. A `throw` in an
   unsafe block while a local whose destructor the body runs is alive is now
   refused, a call or `new` there is refused unless shown not to end by an
-  exception, and a function whose unsafe block may throw, other than one
+  exception, as is a `dynamic_cast` to a reference, a `typeid`, an override a
+  virtual call may run, a default argument (wherever a call stands), a default
+  member initializer and a destruction that may throw, and a function whose
+  unsafe block may throw, other than one
   declared not to throw or a destructor, may end by an exception in the unit's
   fixpoint, so a caller holding such a local or a constructor cannot call it
   (`SPEC.md` CLASS-004, CLASS-005, EXCEPT-001; `TRUST.md` TCB-OBJ-012,

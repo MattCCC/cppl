@@ -458,6 +458,12 @@ unsafe-throwing-fixpoint	compiler/elaboration/src/throwing.cpp	                f
 unsafe-throwing-constructor	compiler/elaboration/src/elaborate.cpp	                           ? first_unshown_unsafe(*function, request.unit.functions, throwing)	                           ? nullptr	^negative_unsafe_exits_adversarial$
 unsafe-throwing-terminates	clang/src/destructions.cpp	    if (leaving && terminates) {	    if (leaving && terminates && false) {	^e2e_unsafe_exits_adversarial$
 exposed-new	clang/src/destructions.cpp	    if (kind == CXCursor_CXXNewExpr) {	    if (kind == CXCursor_CXXNewExpr && false) {	^negative_unsafe_exits_adversarial$
+throwing-dynamic-cast	clang/src/destructions.cpp	    if (kind == CXCursor_CXXDynamicCastExpr &&	    if (false && kind == CXCursor_CXXDynamicCastExpr &&	^negative_unsafe_exits_adversarial$
+throwing-typeid	clang/src/destructions.cpp	    if (kind == CXCursor_CXXTypeidExpr) {	    if (false) {	^negative_unsafe_exits_adversarial$
+throwing-dispatch-overrides	clang/src/destructions.cpp	                sites.push_back(Function::ExposedCall{target, site->callee, std::string(), at});	                static_cast<void>(target);	^negative_unsafe_exits_adversarial$
+throwing-default-arguments	clang/src/destructions.cpp	                    throwing_sites(part, throws, sites, depth + 1);	                    static_cast<void>(part);	^negative_unsafe_exits_adversarial$
+throwing-member-initializers	clang/src/destructions.cpp	            throwing_sites(initializer, throws, sites, depth + 1);	            static_cast<void>(initializer);	^negative_unsafe_exits_adversarial$
+throwing-destruction	clang/src/destructions.cpp	    if (destruction_may_throw(type, 0)) {	    if (false && destruction_may_throw(type, 0)) {	^negative_unsafe_exits_adversarial$
 destructor-postcondition-old-only	compiler/elaboration/src/elaborate_contracts.cpp	reads_parameter(*ensured, a_destroyed_member, Read::OutsideEntryState);	reads_parameter(*ensured, a_destroyed_member, Read::InEntryState);	^negative_verified_methods$
 destructor-virtual-refused	clang/src/signature.cpp	    if (destructor && clang_CXXMethod_isVirtual(cursor) != 0) {	    if (false && destructor && clang_CXXMethod_isVirtual(cursor) != 0) {	^negative_destructors$
 destructor-member-destructor-refused	clang/src/signature.cpp	        if (std::optional<std::string> part = destroyed_part(clang_getCursorSemanticParent(cursor))) {	        if (std::optional<std::string> part = std::optional<std::string>{}) {	^negative_destructors$
