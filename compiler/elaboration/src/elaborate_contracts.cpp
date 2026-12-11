@@ -501,6 +501,17 @@ void elaborate_refinements(const Request& request, std::uint32_t& next_expressio
             report_conjoined_capabilities(engine, declaration.predicate_location, "the predicate of " + subject);
             continue;
         }
+        // A capability on its own states storage permission, which holds of
+        // storage for as long as the storage does and of no value: a refinement
+        // restricts values (SPEC.md REFINE-001, REFINE-022).
+        if (function != nullptr && !function->capabilities.empty()) {
+            report(engine, diagnostics::Category::UnsupportedSemantics, declaration.predicate_location,
+                   "the predicate of " + subject +
+                       " states a memory capability, which is storage permission and not a property of a value",
+                   "a refinement restricts the values of its base type (SPEC.md REFINE-001); 'readable' and "
+                   "'writable' are read only on a verified function's capability channel (SPEC.md 12.10)");
+            continue;
+        }
         if (function == nullptr || !function->returned_value.has_value()) {
             report(engine, diagnostics::Category::Elaboration, declaration.predicate_location,
                    "the predicate of " + subject + " was not resolved",

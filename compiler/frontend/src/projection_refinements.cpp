@@ -93,9 +93,16 @@ void Projector::project_refinements() {
         replacement += lowering.substr(0, lowering.find(';') + 1); // the alias alone
         replacement += "\n";
         replacement += line_directive(refinement.predicate_location.line, refinement.keyword_location.file);
-        replacement += "[[maybe_unused]] static bool " + probe.probe + "(" + parameters + ")";
 
         const auto formula = detail::project_formula(stream, refinement.predicate);
+        // A formal predicate -- a quantifier, a formal equality, an implication
+        // or an equivalence -- is a proposition, not a C++ value, and projects
+        // to a form Clang resolves but that is no `bool`. Its probe is read as
+        // a proposition probe, as a law's is (GRAMMAR.md 14, 28; SPEC.md
+        // REFINE-001), so it is declared `auto` like one.
+        const bool formal = formula.shape.kind != source::ProjectionKind::Expression;
+        replacement +=
+            "[[maybe_unused]] static " + std::string(formal ? "auto " : "bool ") + probe.probe + "(" + parameters + ")";
         if (formula.failure) {
             diagnostics::Diagnostic diagnostic;
             diagnostic.severity = diagnostics::Severity::Error;
@@ -106,14 +113,21 @@ void Projector::project_refinements() {
         }
         probe.shape = formula.shape;
         // A plain predicate is the author's own text, so it is copied where it
-        // was written; a formal one is rewritten and has no such position.
-        replacement += " { return (";
+        // was written; a formal one is rewritten and has no such position. A
+        // memory capability is a statement, as in a law's probe, so Clang
+        // resolves its operands and elaboration finds it and refuses it by name.
+        const bool capability = formula.shape.kind == source::ProjectionKind::Readable ||
+                                formula.shape.kind == source::ProjectionKind::Writable ||
+                                formula.shape.kind == source::ProjectionKind::Capabilities;
         if (formula.shape.kind == source::ProjectionKind::Expression) {
+            replacement += " { return (";
             replacement += at_written_position(stream, refinement.predicate);
+            replacement += "); }\n";
+        } else if (capability) {
+            replacement += " { " + formula.expression + "; }\n";
         } else {
-            replacement += formula.expression;
+            replacement += " { return (" + formula.expression + "); }\n";
         }
-        replacement += "); }\n";
         replacement += directives_within(stream, refinement.range.span);
         replacement += resume_at(stream, refinement.range.span.end());
 
