@@ -1059,7 +1059,9 @@ control flow (`Conditional`, `Loop`, `Iterate`, `CaseSplit`,
 `PROTOTYPE` because the constructs they cover are the verified subset's.
 Obligation identities are content-derived today, but they are computed from the
 core representation rather than from VIR, so VIR hashing has no consumer yet and
-is not implemented. VIR marks a trusted law as trusted and an unsafe block as an
+is not implemented. The proof-search cache is not one either: it keys a search
+by the kernel's goal and definitions, which every compile generates again, and
+the search never sees VIR (`ARCHITECTURE.md` 71.1). VIR marks a trusted law as trusted and an unsafe block as an
 `UnsafeRegion` node on the path that passes through it; both are read by
 obligation generation and the trust closure, never by the kernel.
 
@@ -2864,12 +2866,52 @@ Until concurrency semantics exist, concurrency must not be silently treated usin
 
 | Capability                            | Status        |
 | ------------------------------------- | ------------- |
-| Incremental verification architecture | `SPECIFIED`   |
-| Proof dependency graph                | `NOT STARTED` |
-| Content-addressed proof cache         | `NOT STARTED` |
-| Semantic invalidation                 | `NOT STARTED` |
+| Incremental verification architecture | `PROTOTYPE`   |
+| Proof dependency graph                | `PROTOTYPE`   |
+| Content-addressed proof cache         | `PROTOTYPE`   |
+| Semantic invalidation                 | `PROTOTYPE`   |
 | Deterministic proof artifacts         | `IMPLEMENTED` |
-| Cross-build proof reuse               | `NOT STARTED` |
+| Cross-build proof reuse               | `PROTOTYPE`   |
+
+`--cppl-proof-cache=<dir>` keeps what automation's proof search found, keyed
+by the goal and everything its answer depends on, and offers it to a later
+search for the same question (`TRUST.md` 32.4, `ARCHITECTURE.md` 71.1). It
+saves the search and never the check: every compile still generates every
+obligation, and every proof, recalled or found, is put to the kernel for the
+goal now asked. A stale, corrupt, foreign or forged entry is refused or
+rejected and costs a search. Over every fixture, a compile given the cache it
+filled itself writes the same verdicts, diagnostics, trust report, interface,
+evidence and object file as without one, and answers from it every search the
+first compile recorded (`tests/e2e/proof_cache_corpus.sh`).
+`--cppl-proof-cache-stats=<file>` writes how the cache was used; nothing else
+mentions it, and the trust report has no cache category. Tests:
+`tests/unit/proof_cache_test.cpp`, `tests/unit/proof_cache_invalidation_test.cpp`,
+`tests/e2e/proof_cache.sh`, `tests/e2e/proof_cache_corpus.sh`, the
+`proof_cache` fuzz target and its corpus, and three mutation-suite entries.
+
+The rows are `PROTOTYPE` for what they do not yet do:
+
+- Incremental verification architecture: only the search is reused. Every
+  obligation is still generated and every proof still checked by every
+  compile, so the time a hit saves is the search's alone, small beside Clang's
+  and elaboration's.
+- Proof dependency graph: the dependencies of a search are the closure of the
+  kernel definitions its goal calls, and the trust report names the proven
+  claims each claim's proof uses (`TRUST.md` 36.2). There is no graph over
+  source entities, VIR or units.
+- Content-addressed proof cache and semantic invalidation: a key names a
+  definition by its position in the kernel context, so a definition admitted
+  before others renumbers those after it and their searches miss once (a miss,
+  never a reuse). An edit to a callee's contract changes the keys of its
+  callers' searches that use it, and an edit to an unrelated function changes
+  none (`proof_cache_invalidation_test`); invalidation is a change of key, and
+  nothing is evicted.
+- Cross-build proof reuse: a directory may be shared by builds and by
+  concurrent compiles, and is used by those of one compiler version and
+  verifier semantics digest. There is no remote cache and no bound on the
+  directory's size, and a cache someone else filled can hold a proof the kernel
+  accepts for a goal this compiler's search does not prove, so such a build is
+  reproduced only with that cache (`TRUST.md` TCB-CACHE-009).
 
 ---
 

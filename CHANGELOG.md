@@ -77,6 +77,18 @@ row in `docs/STATUS.md`.
   a diagnostic and never evidence: finding one, or not finding one, changes no
   verdict (`docs/TRUST.md` §6). Status rows Counterexample extraction,
   Counterexample feedback, Counterexample UI.
+- Proof-search cache: `--cppl-proof-cache=<dir>` keeps what automation's proof
+  search found, keyed by SHA-256 over the goal, the definitions it calls and
+  the compiler's identity, as one-obligation proof evidence `cppl-recheck`
+  reads. A later search for the same question is offered the proof, which the
+  kernel checks again for the goal asked; a stale, corrupt, foreign or rejected
+  entry costs a search. Verdicts, diagnostics, trust reports, interfaces,
+  evidence and object files are the same with and without it, the trust report
+  does not mention it, and `--cppl-proof-cache-stats=<file>` writes how it was
+  used. Outside the TCB (`docs/TRUST.md` 32.4, TCB-CACHE-006 to
+  TCB-CACHE-010; `docs/ARCHITECTURE.md` 71.1). `docs/STATUS.md` "Proof caching
+  status": the architecture, dependency graph, cache, invalidation and
+  cross-build reuse rows move to `PROTOTYPE`.
 
 ### Fixes
 

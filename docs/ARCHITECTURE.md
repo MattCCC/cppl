@@ -2866,6 +2866,72 @@ compatibility and dependency identity is never sufficient.
 **[ARCH-CACHE-002]** Corrupt or incompatible cache entries are misses/errors, not
 reasons to weaken proof requirements.
 
+## 71.1 The proof-search cache
+
+`--cppl-proof-cache=<dir>` keeps what automation's proof search found, so that a
+later compile asking the same question is given the answer instead of searching
+for it (`TRUST.md` 32.4). It saves the search and never the check: every
+compile still generates every obligation from its source and puts every proof
+to the kernel.
+
+```text
+obligations::generate ── every obligation, by every compile ─────────────┐
+                                                                         ▼
+automation::propose(context, goal, cache)
+    definitional equality ── accepted: done, with no cache consulted
+    cache->recall(context, goal)
+        key: SHA-256 over the format, the compiler's identity, the kernel and
+             core versions, and the canonical text of the goal and of the
+             definitions it calls, transitively (artifact::search_key)
+        <dir>/<key>.evidence ── a bounded read of a regular file, no links
+        artifact::read_search_entry ── refused unless written again it is
+                                       the same bytes
+    ══════════════ untrusted above: a refusal costs a search ═══════════════
+    kernel::check(context, goal, recalled proof) ── refused: search anew
+    the remaining strategies, each candidate put to the kernel
+    cache->remember ── a proof the kernel accepted, to a partial file renamed
+                       over the entry once written whole
+                                                                         │
+                                                                         ▼
+automation::verify ── kernel::check of each obligation's evidence, as without a cache
+```
+
+Automation asks for answers through an interface it declares
+(`automation::SearchCache`), so it gains no dependency: the driver implements
+it over the directory (`compiler/driver/src/proof_cache_io.cpp`), and the entry
+format lives in `compiler/artifact` beside the evidence format it is an
+instance of, an evidence document of one obligation that `cppl-recheck` checks
+like any other. The composition gates of a verified body, which decide whether
+a callee's contract may be used at all, run as they do without a cache, and
+only the search inside them is answered from it.
+
+The dependencies of a search are the closure of the kernel definitions its goal
+calls (69): the search sees nothing else. A callee's contract reaches its
+callers' searches as the premise their goals state, so an edit to it changes
+those keys and no other; an edit to a function nothing depends on changes none.
+Invalidation is a change of key, and nothing is evicted: an entry whose
+question is no longer asked is never consulted. VIR is not hashed (70), since
+the search does not see it and every compile generates its obligations from the
+source again.
+
+**[ARCH-CACHE-003]** A cache answers a search and never decides a verdict. What
+it recalls is a candidate the kernel checks for the goal asked, and the
+evidence of every obligation is checked again when the obligation is verified,
+whether a search found it or a cache recalled it.
+
+**[ARCH-CACHE-004]** Reuse is observable only in time and in the statistics a
+compile is asked to write. With a cache it filled itself, a compile's verdicts,
+diagnostics, trust report, interface, evidence and object file are the bytes it
+writes without one, and the trust report does not mention a cache
+(`tests/e2e/proof_cache_corpus.sh`).
+
+Owed: a definition's key names it by its position in the kernel context, so a
+definition admitted before others renumbers those after it, and their searches
+miss once (a miss, never a reuse); there is no remote cache, eviction or bound
+on the directory's size; and the cache saves searches only, not the generation
+of obligations, the kernel's checks or Clang's own work, so what a hit saves
+is the search's time alone.
+
 ---
 
 # 72. Parallel verification
