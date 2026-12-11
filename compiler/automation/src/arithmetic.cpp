@@ -1,5 +1,6 @@
 #include "arithmetic.hpp"
 
+#include "boolean_cases.hpp"
 #include "cppl/kernel/box.hpp"
 #include "cppl/kernel/context.hpp"
 #include "cppl/kernel/linear.hpp"
@@ -19,6 +20,7 @@
 #include <optional>
 #include <ranges>
 #include <set>
+#include <tuple>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -53,32 +55,6 @@ constexpr std::size_t kMaxWitnessAttempts = 48;
 // constructing well before 2^32 of them. Raising this changes what the search
 // spends, never what is true.
 constexpr std::uint16_t kMaxEnumeratedWidth = 4;
-
-bool occurs(const k::Term& inside, const k::Term& target) {
-    if (inside == target) {
-        return true;
-    }
-    if (const auto* call = std::get_if<k::Call>(&inside.node)) {
-        return std::ranges::any_of(call->arguments, [&](const k::Term& argument) { return occurs(argument, target); });
-    }
-    if (const auto* primitive = std::get_if<k::Prim>(&inside.node)) {
-        return std::ranges::any_of(primitive->arguments,
-                                   [&](const k::Term& argument) { return occurs(argument, target); });
-    }
-    return false;
-}
-
-void variables_of(const k::Term& term, std::set<std::uint32_t>& found) {
-    if (const auto* variable = std::get_if<k::Var>(&term.node)) {
-        found.insert(variable->index.value);
-    } else if (const auto* call = std::get_if<k::Call>(&term.node)) {
-        for (const auto& argument : call->arguments)
-            variables_of(argument, found);
-    } else if (const auto* primitive = std::get_if<k::Prim>(&term.node)) {
-        for (const auto& argument : primitive->arguments)
-            variables_of(argument, found);
-    }
-}
 
 struct Premise {
     k::Proposition proposition;
@@ -349,17 +325,24 @@ class Prover {
         return match->second;
     }
 
+    // The premises in scope, each stated under the binders opened since.
+    [[nodiscard]] std::vector<k::Proposition> premises_in_scope() const {
+        std::vector<k::Proposition> stated;
+        stated.reserve(premises_.size());
+        for (const Premise& premise : premises_) {
+            stated.push_back(
+                k::shift(premise.proposition, static_cast<std::uint32_t>(binders_.size() - premise.binders)));
+        }
+        return stated;
+    }
+
     // Evidence for an existential goal by a concrete witness (SPEC.md
     // EXISTS-003): each candidate is tried by proving the goal's body at it,
     // and the first that is proven is introduced with that evidence, which the
     // kernel checks whole. A witness is never assumed, and finding none proves
     // nothing.
     std::optional<k::ProofTerm> by_witness(const k::Exists& existential) {
-        std::vector<k::Proposition> stated;
-        for (const Premise& premise : premises_) {
-            stated.push_back(
-                k::shift(premise.proposition, static_cast<std::uint32_t>(binders_.size() - premise.binders)));
-        }
+        const std::vector<k::Proposition> stated = premises_in_scope();
         for (const k::Term& witness : witness_candidates(context_, binders_, existential, stated)) {
             if (++witness_attempts_ > kMaxWitnessAttempts) {
                 return std::nullopt;
@@ -419,7 +402,23 @@ class Prover {
         if (auto implied = by_implied_premise(goal)) {
             return implied;
         }
-        return by_premise_selection(goal);
+        if (auto selected = by_premise_selection(goal)) {
+            return selected;
+        }
+        // Then cases on a comparison a premise states as a value.
+        const BooleanSearch search{
+            [this] { return premises_in_scope(); },
+            [this](k::Proposition premise, const auto& body) { return under_premise(std::move(premise), body); },
+            [this](const k::Proposition& next) { return prove(next); },
+            [this](const k::Proposition& next) { return by_arithmetic(next); }};
+        // A failed attempt gives back what its cases spent of the budgets
+        // above; its own are bounded apart (`BooleanBudget`).
+        const auto spent = std::tuple{splits_, selection_splits_, implied_premises_, witness_attempts_};
+        auto split = boolean_case_split(goal, search, boolean_budget_);
+        if (!split) {
+            std::tie(splits_, selection_splits_, implied_premises_, witness_attempts_) = spent;
+        }
+        return split;
     }
 
     // Evidence for `goal` from an implication in scope, a premise or a side of
@@ -980,6 +979,7 @@ class Prover {
     std::size_t implied_premises_ = 0;
     std::size_t witness_attempts_ = 0;
     std::vector<k::Proposition> implying_;
+    BooleanBudget boolean_budget_;
 };
 
 } // namespace

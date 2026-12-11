@@ -250,7 +250,8 @@ target_include_directories(unit_counterexample_test PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/../compiler/automation/src)
 
 cppl_add_unit_test(unit_arithmetic_test unit/arithmetic_test.cpp unit/arithmetic_test_reasoning.cpp
-                   unit/arithmetic_test_authority.cpp unit/arithmetic_test_obligations.cpp)
+                   unit/arithmetic_test_authority.cpp unit/arithmetic_test_obligations.cpp
+                   unit/arithmetic_test_booleans.cpp)
 target_link_libraries(unit_arithmetic_test PRIVATE cppl_automation)
 
 # The nonlinear automation's lemmas and their uses, each put to the kernel. The
@@ -609,6 +610,8 @@ cppl_add_script_test(negative_integer_domains negative/integer_domains.sh)
 cppl_add_script_test(e2e_entry_values e2e/entry_values.sh)
 cppl_add_script_test(negative_entry_values negative/entry_values.sh)
 cppl_add_script_test(e2e_bit_fields e2e/bit_fields.sh)
+cppl_add_script_test(e2e_bool_call_conditions e2e/bool_call_conditions.sh)
+cppl_add_script_test(negative_bool_call_conditions negative/bool_call_conditions.sh)
 cppl_add_script_test(negative_bit_fields negative/bit_fields.sh)
 cppl_add_script_test(e2e_bit_operations e2e/bit_operations.sh)
 cppl_add_script_test(e2e_shift_modes e2e/shift_modes.sh)

@@ -288,11 +288,12 @@ verified unsigned f(unsigned x, unsigned y)
 }
 CPP
 
-# Nor one under an implication's antecedent.
+# Nor one under an implication's antecedent, which supposes it only where the
+# antecedent holds.
 refuse implication_callee \
     "verified function 'f' does not satisfy its contract" <<'CPP'
 verified unsigned f(unsigned x, unsigned y)
-    expects (x < y -> @N(x) - @N(y) >= 0)
+    expects (y <= x -> @N(x) - @N(y) >= 0)
     ensures (result >= y)
 {
     return x;
@@ -303,7 +304,7 @@ CPP
 refuse conditional_callee \
     "verified function 'f' does not satisfy its contract" <<'CPP'
 verified unsigned f(unsigned x, unsigned y)
-    expects ((x < y ? true : @N(x) - @N(y) >= 0) && (x < y ? @N(x) - @N(y) >= 0 : true))
+    expects ((x < y ? true : @N(x) - @N(y) >= 0) && (y <= x ? @N(x) - @N(y) >= 0 : true))
     ensures (result >= y)
 {
     return x;
@@ -366,9 +367,9 @@ CPP
 # SPEC: CXXTYPE-004, CXXTYPE-011, CXXTYPE-012, CONTRACTCOMP-003
 # The true claims: the wrapped values stated exactly, truncating division and
 # remainder, a negation short of the least value, a precondition whose owed
-# subtraction the caller shows, a divisor owed in a disjunct, and the entry
-# value of a reference, each value printed as it runs and again by the erased
-# program.
+# subtraction the caller shows, preconditions an owed subtraction makes say
+# `y <= x`, a divisor owed in a disjunct, and the entry value of a reference,
+# each value printed as it runs and again by the erased program.
 cat > "$run/accepted.cpp" <<'CPP'
 #include <cstdio>
 
@@ -426,6 +427,22 @@ verified unsigned difference(unsigned x, unsigned y)
     return x;
 }
 
+// An antecedent or an arm that puts the subtraction where it is negative is
+// false: these preconditions say `y <= x`, and the caller owes it.
+verified unsigned implied(unsigned x, unsigned y)
+    expects (x < y -> @N(x) - @N(y) >= 0)
+    ensures (result >= y)
+{
+    return x;
+}
+
+verified unsigned arm(unsigned x, unsigned y)
+    expects ((x < y ? true : @N(x) - @N(y) >= 0) && (x < y ? @N(x) - @N(y) >= 0 : true))
+    ensures (result >= y)
+{
+    return x;
+}
+
 verified unsigned quotient_or(unsigned x, unsigned y)
     expects (@Z(x) / @Z(y) >= 0 || y == 0u)
     ensures (result == x / y)
@@ -460,7 +477,8 @@ int main() {
     std::printf("%d %d %d %lld %u %u\n", quotient(-7), remainder(-7, 2), remainder(7, -2),
                 negate_wide(-9223372036854775807), probe(), at_least());
     return successor(4294967295u) == 0u && negate(1u) == 4294967295u && remainder(-7, 2) == -1 &&
-                   remainder(7, -2) == 1 && probe() == 7u && at_least() >= 1u
+                   remainder(7, -2) == 1 && probe() == 7u && at_least() >= 1u && implied(5u, 1u) == 5u &&
+                   arm(5u, 1u) == 5u
                ? 0
                : 1;
 }
@@ -473,7 +491,7 @@ for standard in c++17 c++20; do
     "$CPPL" "-std=$standard" --cppl-trust-report "--cppl-emit-projection=$run/accepted.$standard.runtime.cpp" \
         "$run/accepted.cpp" -o "$run/accepted.$standard" > "$log" 2>&1 ||
         fail "the true claims were refused in $standard" "$log"
-    grep -Eq '^Function contracts proven: +12$' "$log" ||
+    grep -Eq '^Function contracts proven: +14$' "$log" ||
         fail "the true claims were not all proven in $standard" "$log"
     grep -Eq '^Unresolved obligations: +0$' "$log" ||
         fail "the true claims left obligations unresolved in $standard" "$log"

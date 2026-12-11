@@ -1,0 +1,284 @@
+#include "boolean_cases.hpp"
+
+#include "cppl/kernel/proof.hpp"
+#include "cppl/kernel/proposition.hpp"
+#include "cppl/kernel/substitution.hpp"
+#include "cppl/kernel/term.hpp"
+#include "cppl/kernel/types.hpp"
+#include "cppl/obligations/obligation.hpp"
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <set>
+#include <utility>
+#include <variant>
+#include <vector>
+
+namespace cppl::automation {
+
+namespace {
+
+namespace k = kernel;
+
+// Case analyses one proof search may open on comparisons. Each one doubles the
+// work below it, and they are attempted only where nothing else closed a goal,
+// so a failing search spends a bounded amount on them.
+constexpr std::size_t kMaxBooleanSplits = 8;
+// Of those, how many may be open around one goal at once.
+constexpr std::size_t kMaxOpenBooleanSplits = 3;
+// Premises one proof search may restate with a comparison's value in its place.
+constexpr std::size_t kMaxRestatedPremises = 16;
+
+using Available = std::vector<std::pair<k::Proposition, k::ProofTerm>>;
+
+// A premise and each side of a conjunction of it, with the evidence that
+// reaches it.
+void offer(const k::Proposition& proposition, k::ProofTerm evidence, Available& available) {
+    available.emplace_back(proposition, evidence);
+    if (const auto* conjunction = std::get_if<k::And>(&proposition.node)) {
+        offer(*conjunction->left, k::ProofTerm::conjunction_elimination(proposition, evidence, false), available);
+        offer(*conjunction->right, k::ProofTerm::conjunction_elimination(proposition, std::move(evidence), true),
+              available);
+    }
+}
+
+Available in_scope(const BooleanSearch& search) {
+    const std::vector<k::Proposition> premises = search.premises();
+    Available available;
+    for (std::size_t index = 0; index < premises.size(); ++index) {
+        offer(premises[index],
+              k::ProofTerm::hypothesis(k::HypothesisIndex{static_cast<std::uint32_t>(premises.size() - 1 - index)}),
+              available);
+    }
+    return available;
+}
+
+bool is_compared(const k::Term& term) {
+    const auto* primitive = std::get_if<k::Prim>(&term.node);
+    return primitive != nullptr && k::is_comparison(primitive->op) && primitive->arguments.size() == 2;
+}
+
+// The comparisons `term` computes as values, leftmost first. The condition of
+// a selection is not one: a case analysis on the selection takes it apart.
+void comparisons_in(const k::Term& term, std::vector<k::Term>& found) {
+    if (is_compared(term)) {
+        if (std::ranges::find(found, term) == found.end()) {
+            found.push_back(term);
+        }
+        return;
+    }
+    if (const auto* call = std::get_if<k::Call>(&term.node)) {
+        for (const k::Term& argument : call->arguments) {
+            comparisons_in(argument, found);
+        }
+    } else if (const auto* primitive = std::get_if<k::Prim>(&term.node)) {
+        for (std::size_t index = 0; index < primitive->arguments.size(); ++index) {
+            if (primitive->op != k::PrimOp::Select || index != 0) {
+                comparisons_in(primitive->arguments[index], found);
+            }
+        }
+    }
+}
+
+// The truth `c == true` or `c == false` of a comparison, possibly negated, is
+// what arithmetic already reads as the comparison holding or failing.
+bool states_truth(const k::Eq& equality) {
+    if (!(equality.type == k::Type{k::kBoolean})) {
+        return false;
+    }
+    const bool literal_right = std::holds_alternative<k::Literal>(equality.rhs.node);
+    if (!literal_right && !std::holds_alternative<k::Literal>(equality.lhs.node)) {
+        return false;
+    }
+    const k::Term* side = literal_right ? &equality.lhs : &equality.rhs;
+    while (const auto* primitive = std::get_if<k::Prim>(&side->node)) {
+        if (primitive->op != k::PrimOp::Not || primitive->arguments.size() != 1) {
+            break;
+        }
+        side = &primitive->arguments[0];
+    }
+    return is_compared(*side);
+}
+
+// The comparisons an equality states something about as values.
+std::vector<k::Term> compared_values(const k::Proposition& premise) {
+    std::vector<k::Term> found;
+    const auto* equality = std::get_if<k::Eq>(&premise.node);
+    if (equality != nullptr && !states_truth(*equality)) {
+        comparisons_in(equality->lhs, found);
+        comparisons_in(equality->rhs, found);
+    }
+    return found;
+}
+
+// The comparison an implication is premised on the outcome of: its premise is
+// the comparison's truth exactly as a case analysis on it supposes.
+std::optional<k::Term> premised_comparison(const k::Proposition& premise) {
+    const auto* implication = std::get_if<k::Implies>(&premise.node);
+    const auto* equality = implication != nullptr ? std::get_if<k::Eq>(&implication->premise->node) : nullptr;
+    if (equality == nullptr || !equality->type.is_integer()) {
+        return std::nullopt;
+    }
+    for (const k::Term* side : {&equality->lhs, &equality->rhs}) {
+        if (is_compared(*side)) {
+            for (const bool holds : {true, false}) {
+                if (k::predicate(*side, holds) == *implication->premise) {
+                    return *side;
+                }
+            }
+        }
+    }
+    // An equality of integers is the truth of their comparison.
+    if (!(equality->type == k::Type{k::kBoolean})) {
+        return k::Term::primitive(k::PrimOp::Equal, equality->type.integer_type(), {equality->lhs, equality->rhs});
+    }
+    return std::nullopt;
+}
+
+// The outcome of `condition` a premise in scope states, as a case analysis on
+// it would suppose it.
+std::optional<bool> decided(const k::Term& condition, const Available& available) {
+    for (const bool holds : {true, false}) {
+        const k::Proposition stated = k::predicate(condition, holds);
+        if (std::ranges::any_of(available, [&](const auto& entry) { return entry.first == stated; })) {
+            return holds;
+        }
+    }
+    return std::nullopt;
+}
+
+// Evidence that `condition` has the value `holds`: a premise stating exactly
+// that, or arithmetic over the premise that decides it otherwise.
+std::optional<k::ProofTerm> valued(const k::Term& condition, bool holds, const Available& available,
+                                   const BooleanSearch& search) {
+    const k::Proposition stated =
+        k::Proposition::equality(k::Type{k::kBoolean}, condition, k::Term::literal(k::kBoolean, holds ? 1 : 0));
+    const auto found = std::ranges::find_if(available, [&](const auto& entry) { return entry.first == stated; });
+    if (found != available.end()) {
+        return found->second;
+    }
+    return search.arithmetic(stated);
+}
+
+// Evidence for the premise `motive` yields at `value`, from evidence for the
+// one it yields at `condition` and for `condition == value`: the equality is
+// turned around at the context `value == -`, then the premise is transported
+// along it. Both steps are the kernel's equality elimination.
+k::ProofTerm restated_evidence(const k::Proposition& motive, k::ProofTerm premise, const k::Term& condition,
+                               const k::Term& value, k::ProofTerm equality) {
+    const k::Type boolean{k::kBoolean};
+    k::ProofTerm turned = k::ProofTerm::equality_elimination(
+        boolean, condition, value,
+        k::Proposition::equality(boolean, k::shift(value, 1), k::Term::variable(k::VarIndex{0})), std::move(equality),
+        k::ProofTerm::reflexivity());
+    return k::ProofTerm::equality_elimination(boolean, value, condition, motive, std::move(turned), std::move(premise));
+}
+
+// Evidence for `goal` from a premise restated with the value of a comparison a
+// premise in scope decides. Empty where no premise is left to restate; a
+// premise restated already is in scope and is not restated again.
+std::optional<std::optional<k::ProofTerm>> by_restated_premise(const k::Proposition& goal, const BooleanSearch& search,
+                                                               BooleanBudget& budget, const Available& available) {
+    for (const auto& [premise, evidence] : available) {
+        for (const k::Term& condition : compared_values(premise)) {
+            const std::optional<bool> holds = decided(condition, available);
+            const auto motive = holds ? obligations::rewrite_context(premise, condition) : std::nullopt;
+            if (!motive) {
+                continue;
+            }
+            const k::Term value = k::Term::literal(k::kBoolean, *holds ? 1 : 0);
+            k::Proposition restated = k::instantiate(*motive, value);
+            if (std::ranges::any_of(available, [&](const auto& entry) { return entry.first == restated; })) {
+                continue;
+            }
+            if (++budget.restated > kMaxRestatedPremises) {
+                return std::optional<k::ProofTerm>{};
+            }
+            std::optional<k::ProofTerm> equality = valued(condition, *holds, available, search);
+            if (!equality) {
+                continue;
+            }
+            auto body = search.supposing(restated, [&] { return search.prove(goal); });
+            if (!body) {
+                return std::optional<k::ProofTerm>{};
+            }
+            return std::optional{k::ProofTerm::implication_elimination(
+                k::Proposition::implication(restated, goal), std::move(*body),
+                restated_evidence(*motive, evidence, condition, value, std::move(*equality)))};
+        }
+    }
+    return std::nullopt;
+}
+
+} // namespace
+
+bool occurs(const k::Term& inside, const k::Term& target) {
+    if (inside == target) {
+        return true;
+    }
+    if (const auto* call = std::get_if<k::Call>(&inside.node)) {
+        return std::ranges::any_of(call->arguments, [&](const k::Term& argument) { return occurs(argument, target); });
+    }
+    if (const auto* primitive = std::get_if<k::Prim>(&inside.node)) {
+        return std::ranges::any_of(primitive->arguments,
+                                   [&](const k::Term& argument) { return occurs(argument, target); });
+    }
+    return false;
+}
+
+void variables_of(const k::Term& term, std::set<std::uint32_t>& found) {
+    if (const auto* variable = std::get_if<k::Var>(&term.node)) {
+        found.insert(variable->index.value);
+    } else if (const auto* call = std::get_if<k::Call>(&term.node)) {
+        for (const auto& argument : call->arguments)
+            variables_of(argument, found);
+    } else if (const auto* primitive = std::get_if<k::Prim>(&term.node)) {
+        for (const auto& argument : primitive->arguments)
+            variables_of(argument, found);
+    }
+}
+
+std::optional<k::ProofTerm> boolean_case_split(const k::Proposition& goal, const BooleanSearch& search,
+                                               BooleanBudget& budget) {
+    const Available available = in_scope(search);
+    if (auto restated = by_restated_premise(goal, search, budget, available)) {
+        return std::move(*restated);
+    }
+    std::vector<k::Term> conditions;
+    for (const auto& entry : available) {
+        for (k::Term& condition : compared_values(entry.first)) {
+            conditions.push_back(std::move(condition));
+        }
+        if (std::optional<k::Term> premised = premised_comparison(entry.first)) {
+            conditions.push_back(std::move(*premised));
+        }
+    }
+    std::vector<k::Term> tried;
+    for (const k::Term& condition : conditions) {
+        if (budget.open >= kMaxOpenBooleanSplits || std::ranges::contains(tried, condition) ||
+            decided(condition, available).has_value()) {
+            continue;
+        }
+        if (++budget.splits > kMaxBooleanSplits) {
+            return std::nullopt;
+        }
+        tried.push_back(condition);
+        ++budget.open;
+        auto when_true = search.supposing(k::predicate(condition, true), [&] { return search.prove(goal); });
+        auto when_false = when_true
+                              ? search.supposing(k::predicate(condition, false), [&] { return search.prove(goal); })
+                              : std::nullopt;
+        --budget.open;
+        if (!when_true || !when_false) {
+            continue;
+        }
+        return k::ProofTerm::conditional_elimination(k::Type{k::kBoolean}, condition, k::Term::literal(k::kBoolean, 1),
+                                                     k::Term::literal(k::kBoolean, 0), k::shift(goal, 1),
+                                                     std::move(*when_true), std::move(*when_false));
+    }
+    return std::nullopt;
+}
+
+} // namespace cppl::automation

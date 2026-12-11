@@ -1,0 +1,105 @@
+// Arithmetic evidence tests (unit_arithmetic_test): a premise that states a
+// comparison as a value, `int(r) == int(x > 0)`, the promoted equality a `bool`
+// postcondition `result == (x > 0)` states. Arithmetic reads the comparison
+// there as an unknown zero or one, so the search takes cases on it and
+// restates the premise with its value; every step is put to the kernel.
+// arithmetic_test.cpp states the trust invariant under test.
+
+#include "arithmetic_test_support.hpp"
+#include "cppl/kernel/proposition.hpp"
+#include "cppl/kernel/term.hpp"
+#include "cppl/testing/test.hpp"
+
+#include <utility>
+#include <vector>
+
+using namespace arithmetic_test_detail;
+
+namespace {
+
+k::Term promoted(k::Term boolean) {
+    return k::Term::primitive(k::PrimOp::Convert, kI32, {std::move(boolean)});
+}
+
+// `int(r) == int(comparison)`, as a postcondition `result == (comparison)`
+// states it of a call's result `r`.
+k::Proposition result_is(const k::Term& result, k::Term comparison) {
+    return equal(kI32, promoted(result), promoted(std::move(comparison)));
+}
+
+k::Proposition is(const k::Term& boolean, bool value) {
+    return k::Proposition::equality(type(k::kBoolean), boolean, lit(k::kBoolean, value ? 1 : 0));
+}
+
+// forall x: u32. forall r: bool. premises -> conclusion, with x = #1, r = #0.
+k::Proposition over_result(std::vector<k::Proposition> premises, k::Proposition conclusion) {
+    return quantify({type(kU32), type(k::kBoolean)}, imply_all(std::move(premises), std::move(conclusion)));
+}
+
+const k::Term kResult = var(0);
+const k::Term kX = var(1);
+
+} // namespace
+
+CPPL_TEST(promoted_boolean_result_true_gives_its_comparison) {
+    CPPL_CHECK(
+        proven(over_result({result_is(kResult, compare(k::PrimOp::Greater, kU32, kX, lit(kU32, 0))), is(kResult, true)},
+                           holds(k::PrimOp::Greater, kU32, kX, lit(kU32, 0)))));
+}
+
+CPPL_TEST(promoted_boolean_result_false_gives_the_comparison_failing) {
+    CPPL_CHECK(proven(
+        over_result({result_is(kResult, compare(k::PrimOp::Greater, kU32, kX, lit(kU32, 0))), is(kResult, false)},
+                    equal(kU32, kX, lit(kU32, 0)))));
+}
+
+CPPL_TEST(promoted_boolean_result_decides_a_selection_on_its_comparison) {
+    const k::Term positive = compare(k::PrimOp::Greater, kU32, kX, lit(kU32, 0));
+    CPPL_CHECK(proven(over_result({result_is(kResult, positive), is(kResult, true)},
+                                  equal(kU32, lit(kU32, 1), select(kU32, positive, lit(kU32, 1), lit(kU32, 0))))));
+    CPPL_CHECK(proven(over_result({result_is(kResult, positive), is(kResult, false)},
+                                  equal(kU32, lit(kU32, 0), select(kU32, positive, lit(kU32, 1), lit(kU32, 0))))));
+}
+
+CPPL_TEST(promoted_boolean_result_of_an_equality_gives_it) {
+    const k::Term zero = compare(k::PrimOp::Equal, kU32, kX, lit(kU32, 0));
+    CPPL_CHECK(proven(over_result({result_is(kResult, zero), is(kResult, true)}, equal(kU32, kX, lit(kU32, 0)))));
+    CPPL_CHECK(proven(over_result({result_is(kResult, zero), is(kResult, false)},
+                                  holds(k::PrimOp::NotEqual, kU32, kX, lit(kU32, 0)))));
+}
+
+// A loop's exit: the condition's call is false, and the invariant bounds the
+// local, which is then exactly the bound.
+CPPL_TEST(promoted_boolean_result_false_at_loop_exit_gives_the_bound) {
+    CPPL_CHECK(
+        proven(over_result({holds(k::PrimOp::LessEqual, kU32, kX, lit(kU32, 10)),
+                            result_is(kResult, compare(k::PrimOp::Less, kU32, kX, lit(kU32, 10))), is(kResult, false)},
+                           equal(kU32, kX, lit(kU32, 10)))));
+}
+
+// The same exit, from a postcondition stated as an equivalence: the comparison
+// it is premised on is taken cases on.
+CPPL_TEST(equivalent_boolean_result_false_at_loop_exit_gives_the_bound) {
+    const k::Proposition below = holds(k::PrimOp::Less, kU32, kX, lit(kU32, 10));
+    const k::Proposition equivalence = k::Proposition::conjunction(
+        k::Proposition::implication(is(kResult, true), below), k::Proposition::implication(below, is(kResult, true)));
+    CPPL_CHECK(
+        proven(over_result({holds(k::PrimOp::LessEqual, kU32, kX, lit(kU32, 10)), equivalence, is(kResult, false)},
+                           equal(kU32, kX, lit(kU32, 10)))));
+}
+
+CPPL_TEST(promoted_boolean_result_gives_no_more_than_its_comparison) {
+    CPPL_CHECK(not_accepted_from_automation(
+        over_result({result_is(kResult, compare(k::PrimOp::Greater, kU32, kX, lit(kU32, 0))), is(kResult, true)},
+                    holds(k::PrimOp::Greater, kU32, kX, lit(kU32, 5)))));
+    CPPL_CHECK(not_accepted_from_automation(
+        over_result({result_is(kResult, compare(k::PrimOp::Greater, kU32, kX, lit(kU32, 5))), is(kResult, false)},
+                    equal(kU32, kX, lit(kU32, 0)))));
+}
+
+// Without the result's value nothing follows about the comparison.
+CPPL_TEST(promoted_boolean_result_unknown_gives_nothing) {
+    CPPL_CHECK(not_accepted_from_automation(
+        over_result({result_is(kResult, compare(k::PrimOp::Greater, kU32, kX, lit(kU32, 0)))},
+                    holds(k::PrimOp::Greater, kU32, kX, lit(kU32, 0)))));
+}

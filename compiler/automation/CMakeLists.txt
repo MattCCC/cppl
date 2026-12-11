@@ -5,6 +5,7 @@
 # here, behind the same boundary (ARCHITECTURE.md 54).
 add_library(cppl_automation STATIC
     src/arithmetic.cpp
+    src/boolean_cases.cpp
     src/evidence.cpp
     src/nonlinear.cpp
     src/nonlinear_lemmas.cpp

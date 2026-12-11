@@ -761,6 +761,10 @@ nonlinear-square-split	compiler/automation/src/nonlinear.cpp	if (u == v && first
 nonlinear-defined	compiler/automation/src/nonlinear.cpp	return leaf.defined(goal);	return std::nullopt;	^(e2e_nonlinear_arithmetic|unit_nonlinear_arithmetic_test)$
 nonlinear-ordering	compiler/automation/src/nonlinear.cpp	leaf.order(products);	static_cast<void>(products);	^e2e_nonlinear_arithmetic$
 nonlinear-degree	compiler/automation/src/nonlinear.cpp	constexpr std::size_t kMaxDegree = 4;	constexpr std::size_t kMaxDegree = 2;	^e2e_nonlinear_arithmetic$
+boolean-case-split-hook	compiler/automation/src/arithmetic.cpp	auto split = boolean_case_split(goal, search, boolean_budget_);	std::optional<k::ProofTerm> split = std::nullopt;	^(e2e_bool_call_conditions|unit_arithmetic_test|negative_integer_domains_adversarial)$
+boolean-case-restated	compiler/automation/src/boolean_cases.cpp	if (auto restated = by_restated_premise(goal, search, budget, available)) {	if (auto restated = false ? by_restated_premise(goal, search, budget, available) : std::nullopt) {	^(e2e_bool_call_conditions|unit_arithmetic_test)$
+boolean-case-restated-value	compiler/automation/src/boolean_cases.cpp	const k::Term value = k::Term::literal(k::kBoolean, *holds ? 1 : 0);	const k::Term value = k::Term::literal(k::kBoolean, *holds ? 0 : 1);	^(e2e_bool_call_conditions|unit_arithmetic_test)$
+boolean-case-premised	compiler/automation/src/boolean_cases.cpp	if (std::optional<k::Term> premised = premised_comparison(entry.first)) {	if (std::optional<k::Term> premised = false ? premised_comparison(entry.first) : std::nullopt) {	^(e2e_bool_call_conditions|unit_arithmetic_test|negative_integer_domains_adversarial)$
 MUTATIONS
 )
 

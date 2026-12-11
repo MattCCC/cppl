@@ -63,7 +63,8 @@ namespace cppl::obligations {
 // Version 12 relates a product of unknowns to its factors by lemmas the kernel
 // checks, so a contract or a signed product's representability that version 11
 // left unproven may be proven; nothing is stated differently (SPEC.md
-// ARITH-003, ARITH-006; KERNEL.md 12).
+// ARITH-003, ARITH-006; KERNEL.md 12). It also proves a goal about a `bool`
+// that holds the value of a comparison by splitting on that comparison.
 inline constexpr std::string_view kVerificationSemanticsVersion = "cppl-verification-12";
 
 // A contract another translation unit proved, offered to this one by the
