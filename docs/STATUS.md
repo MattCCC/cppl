@@ -3651,7 +3651,7 @@ below, and a change to a digest needs an RFC and a new version.
 | --- | --- |
 | `docs/SPEC.md` | `fddf737e21c4ef8297df0641fc8c57d1137b14337b37182c06849531ed82e60f` |
 | `docs/GRAMMAR.md` | `5a461616fae0361d2b53e4bc8c92c3e20bf0c6d8d3177795d445431cc0b25dc5` |
-| `docs/KERNEL.md` | `78fd98c125fa27bd27d8c93494ac8e7fd1463e06e489e2d1077dd79b401df5ea` |
+| `docs/KERNEL.md` | `08a95fc770e87236d138ea54ff1dc8097610a028ba8a549e46f9b3a77d0045db` |
 
 Toward 1.1.0, on `dev`: the frozen documents are amended by the RFCs and
 slices `CHANGELOG.md` lists under "Unreleased: 1.1.0", and the digests above
