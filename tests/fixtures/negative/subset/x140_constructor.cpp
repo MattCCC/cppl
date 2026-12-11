@@ -1,4 +1,4 @@
-// SPEC: CONSTRUCT-140, COVERAGE-055
+// SPEC: CONSTRUCT-140, COVERAGE-055, EDGECASE-036
 // RFC 0022, the V1 verified subset: a verified body that uses this construct,
 // constructor, is refused.
 

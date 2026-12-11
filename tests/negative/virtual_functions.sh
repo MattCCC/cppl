@@ -60,7 +60,7 @@ refuse virtual_precondition_strengthened \
     "virtual_precondition_strengthened.cpp:31:5: error [proof-failure]: return path 'call path 1' does not satisfy its contract" \
     "virtual_precondition_strengthened.cpp:31:5: note: the kernel did not accept the evidence: callee 'Derived::f' is not proven"
 
-# SPEC: CONTRACT-014, CLASS-006, CLASS-017, CORPUS-030
+# SPEC: CONTRACT-014, CLASS-006, CLASS-017, CORPUS-030, INTERACT-006
 refuse virtual_postcondition_weakened \
     "virtual_postcondition_weakened.cpp:21:9: error [kernel-rejection]: override 'Square::sides' does not guarantee the postcondition of 'Polygon::sides', which it overrides" \
     "virtual_postcondition_weakened.cpp:21:9: note: a call through 'Polygon::sides' supposes its postcondition, so under its precondition the override must guarantee it (SPEC.md CONTRACT-014)" \
@@ -104,7 +104,7 @@ refuse virtual_pointer_unreadable \
 refuse virtual_base_with_members \
     "virtual_base_with_members.cpp:19:23: error [unsupported-semantics]: verified member function 'Derived::get' is not verified by this implementation: its implicit object is not one this implementation models: its class has a base subobject '(anonymous namespace)::Base' with data members, whose storage the receiver model does not follow (SPEC.md CLASS-015)"
 
-# SPEC: CONTRACT-015, CLASS-018, TERMINATION-006, INTERACT-036
+# SPEC: CONTRACT-015, CLASS-018, TERMINATION-006, INTERACT-036, INTERACT-037
 refuse virtual_effects \
     "virtual_effects.cpp:13:27: error [unsupported-semantics]: verified member function 'Counter::bump' is not verified by this implementation: it is a virtual function that may write its object: an override could write storage of a derived class that a caller through the base contract does not know it may, and this implementation does not compare what overrides write (SPEC.md CONTRACT-015, CLASS-018)" \
     "virtual_effects.cpp:24:31: error [unsupported-semantics]: verified member function 'Cached::get' is not verified by this implementation: it is a virtual function whose object has mutable member 'this->cache', which it may write though it is const; what overrides write is not compared (SPEC.md CONTRACT-015, CLASS-018)" \
