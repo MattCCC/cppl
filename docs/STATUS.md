@@ -487,6 +487,13 @@ an equality of structured values such as two records included, because falsity
 elimination looks only at the evidence for `False`. Automation closes a goal
 from contradictory premises the same way, so a path whose premises cannot hold
 is proven whatever its goal equates. No axiom or trusted mechanism is added.
+`formal/coq/Derived.v` states the composition as a derived rule: the checker's
+verdict on it does not depend on the goal, and what it is accepted for is that
+the context cannot occur (`chk_contradiction`, `contradiction_goal_free`,
+`contradiction_sound`; `KERNEL.md` 17). Three rows of
+`tests/kernel/check_edges.tsv` and `kernel_derived_rules_test` check the same of
+the C++ kernel, and a mutation that drops the named evidence from the refuted
+facts is caught (`contradiction-names-its-evidence`).
 
 Omitting a case is `PROTOTYPE`: `omit label by contradiction e;` inside a
 `cases` statement accounts for a case without an arm (`GRAMMAR.md` 5.7,
@@ -549,6 +556,13 @@ no provider are still refused at the provider boundary by name, and arm syntax
 does not make a class a sum. A statement is read with at most 64 arms, omissions
 included, and arms nest at most 32 deep. See `SPEC.md` 20.1 and 20.4 for the
 boundary, and `TRUST.md` 19 for what each provider does and does not state.
+Each split elaborates to conditional elimination at a boolean discriminator;
+`formal/coq/Derived.v` proves that it is accepted exactly when each case proves
+the goal with its discriminator's truth or falsity supposed, and that it is
+sound (`chk_split`, `split_sound`; `KERNEL.md` 17). Three rows of
+`tests/kernel/check_edges.tsv` and `kernel_derived_rules_test` check the same
+of the C++ kernel, and mutations that drop a case's premise or leave the goal
+unshifted past the split's hole are caught (`cases-*`).
 
 `cases` and `decompose` are also `IMPLEMENTED` as statements of a verified
 function's body (`SPEC.md` 20.7, `CASE-017` to `CASE-020`), over values that can
@@ -760,9 +774,18 @@ an implication introduction eliminated at the evidence for `P`, so it adds no
 kernel rule and no trust; evidence resting on a trusted law makes the claim
 relative to it. Driven by `e2e_proof_let` and `negative_proof_let`; normative
 text `SPEC.md` 15.6.7 (`PROOF-012` to `PROOF-015`) and `GRAMMAR.md` 5.10, for
-C++L 1.1.0. `PROTOTYPE` because the construct is new: no
-mutation entries, no Coq statement of the derived rule (it needs none of its
-own, being two mechanized rules composed) and no property tests yet.
+C++L 1.1.0. The derived rule is stated and proven in `formal/coq/Derived.v`:
+the composition is accepted exactly when the evidence proves `P` in the
+context standing at the `let`, without `h`, and the rest proves the goal with
+`P` supposed, at the top and underneath the goal's quantifiers, and it is
+sound (`chk_let`, `chk_let_quantified`, `check_let`, `kernel_let`,
+`let_sound`, `kernel_let_sound`; `KERNEL.md` 17). Six rows of
+`tests/kernel/check_edges.tsv` pin its verdicts in the model and the C++
+kernel alike, `kernel_derived_rules_test` checks the same equation of the C++
+kernel over generated derivations, and five mutations break the elaboration's
+scope, evidence, body end and restated goal (`scripts/test-mutations.sh`
+`let-*`). That the generator builds the composition rests on reading. It stays
+`PROTOTYPE` with the proof statements it is written among.
 
 ---
 
@@ -841,7 +864,9 @@ premise, that rules 2 to 8 and 10 to 15 cannot establish `False`. It covers
 the mathematical integers `@Z` of `cppl-core-0.11.0`, exact where a machine
 type wraps, with no new premise (`z_exact`, `z_typing`), and states `@N` and
 the conversions between the machine integers and `@Z` as obligations lower
-them (`Domains.v`). It rests on no axiom.
+them (`Domains.v`), and the compositions of rules proof statements elaborate
+to as derived rules, each accepted exactly when its parts are (`Derived.v`).
+It rests on no axiom.
 The C++ kernel is not proven to implement the model, so it stays in the logical
 TCB (`TRUST.md` 41).
 
@@ -902,6 +927,11 @@ and neither is inferred.
 Written proof declarations added no rule of their own: `refl`, `exact`,
 `apply`, `assume`, `rewrite` and `contradiction`, and the arms and omissions of
 `cases` and `decompose`, elaborate into terms built from these rules.
+`formal/coq/Derived.v` states the compositions of proof `let`, `assume`,
+`rewrite`, `apply`, proof instantiation, a split of `cases`, `contradiction`
+and `induction` with written arms as derived rules, and proves each accepted
+exactly when its parts are, and the `let`, the split, the contradiction and
+the induction sound (`KERNEL.md` 17).
 
 Proof terms, arithmetic certificates included, have a versioned canonical
 serialization: the proof evidence of one compile
@@ -1925,7 +1955,10 @@ automation must prove, and explicit `zero` and `successor(pred)` arms, where the
 successor arm supposes `pred < max` and the claim at `pred`. The kernel states
 both cases and checks them with its unsigned induction rule (core/kernel 0.9.0,
 `TRUST.md` 5.1), so no assumption is added, and each accepted proof has a
-refused twin (`e2e_induction`, `negative_induction`); it erases whole
+refused twin (`e2e_induction`, `negative_induction`). With written arms it is
+accepted exactly when the zero arm proves the base and the successor arm the
+successor's case with those two supposed, and it is sound (`chk_induction`,
+`induction_sound` in `formal/coq/Derived.v`, `KERNEL.md` 17); it erases whole
 (`fixtures/equivalence/induction.cpp`). A signed integer, an enumeration, a
 refinement, a pointer and a class have no principle and are refused (INDUCT-004),
 and induction over pointer structures and the `@` domains is not started, so
@@ -3637,6 +3670,26 @@ and `%` owe nothing), `nat_sub_defined` and `nat_of_defined` (the obligations of
 `z_narrow` (a value of `@Z` survives a conversion into a machine type exactly
 within its range) and `z_no_induction` (no induction at `@Z`, so none over
 `@N`). That the generator states what `Domains.v` names rests on reading.
+`Derived.v` states the compositions of rules proof statements elaborate to as
+the rules they are used as, and proves each accepted exactly when its parts
+are and sound: proof `let` is accepted exactly when its evidence proves its
+proposition without naming `h` and its rest proves the goal with the
+proposition supposed (`chk_let`, `chk_quantify`, `chk_let_quantified`,
+`check_let`, `kernel_let`, `let_sound`, `kernel_let_sound`); `assume` adds
+exactly the premise the goal supposes and `rewrite` checks the rest against the
+motive at the equality's right side (`chk_assume`, `chk_rewrite`); a split of
+`cases` is accepted exactly when each case proves the goal with its
+discriminator's truth or falsity supposed (`chk_split`, `split_sound`); a
+contradiction's verdict does not depend on the goal, and what it is accepted
+for is that the context cannot occur (`chk_contradiction`,
+`contradiction_goal_free`, `contradiction_sound`); and induction with written
+arms is accepted exactly when its zero arm proves the base and its successor
+arm the step (`chk_induction`, `induction_sound`); `apply` and proof
+instantiation are accepted exactly when the evidence proves the chain or the
+quantified proposition and each premise's evidence, or each argument's type,
+fits (`chk_apply`, `chk_instantiate`). That the
+generator builds those compositions rests on reading too, and
+`kernel_derived_rules_test` checks the same equations of the C++ kernel.
 
 Evidence: `formal/coq/Linear.v`; `formal/coq/Audit.v` prints the assumptions
 of `lin_sound_model`, `check_sound_closed`, `check_consistent_closed`,
@@ -3759,7 +3812,7 @@ below, and a change to a digest needs an RFC and a new version.
 | --- | --- |
 | `docs/SPEC.md` | `fddf737e21c4ef8297df0641fc8c57d1137b14337b37182c06849531ed82e60f` |
 | `docs/GRAMMAR.md` | `5a461616fae0361d2b53e4bc8c92c3e20bf0c6d8d3177795d445431cc0b25dc5` |
-| `docs/KERNEL.md` | `5e6250be66bba89bd4e342e85018f1e22678dff731ac2d129198c0c54a35abb7` |
+| `docs/KERNEL.md` | `be061ab8976ff6e996fbb128d3827ba3916513f33ea6b49abbfdcadc26cbc7d6` |
 
 Toward 1.1.0, on `dev`: the frozen documents are amended by the RFCs and
 slices `CHANGELOG.md` lists under "Unreleased: 1.1.0", and the digests above
@@ -3815,7 +3868,7 @@ in its own build tree.
 | `ci-ubsan` | native | 200 of 200 tests pass |
 | `ci-fuzz` | native | all 9 searches of 200000 inputs pass with no finding; `kernel_terms` took 593 s and `kernel_proof` 265 s |
 | Full mutation suite | native | all 349 entries caught, none equivalent, on `113c15a`. The candidate differs from it only in the fuzz searches' time limit and test preset, `CI.md` and the GitHub workflow, which no mutation build configures or runs |
-| Formal model | Ubuntu 24.04 image, Coq 8.18.0 (`tools/formal/check.sh`) | 42 theorems checked, none resting on an axiom; 197 normalization edges, 96 translations and 137 verdicts computed; 2 rows at the kernel's limits not stated. Run on the model and edge tables of `@Z` and `@N` (RFC 0026, `Domains.v`); at 1.0.0, 12 theorems and 85 verdicts |
+| Formal model | Ubuntu 24.04 image, Coq 8.18.0 (`tools/formal/check.sh`) | 60 theorems checked, none resting on an axiom; 197 normalization edges, 96 translations and 153 verdicts computed; 2 rows at the kernel's limits not stated. Run on the model and edge tables of `@Z` and `@N` (RFC 0026, `Domains.v`) and of the derived rules of proof statements (`Derived.v`); at 1.0.0, 12 theorems and 85 verdicts |
 
 The native runs are on Fedora 44 x86_64 with Homebrew's LLVM 22.1.8, whose
 compiled programs use the libstdc++ of GCC 16.2. On the same host, GCC 16.2

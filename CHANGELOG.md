@@ -263,6 +263,32 @@ row in `docs/STATUS.md`.
   This adds 8 audited theorems (42 in all, none resting on an axiom), 4
   translation rows and 7 verdict rows in the kernel/model edge tables
   (`docs/KERNEL.md` 17; `docs/TRUST.md` 41).
+- Coq: proof `let` (RFC 0024) as a derived rule (`formal/coq/Derived.v`). The
+  composition it elaborates to, an implication introduction over the rest of
+  the body eliminated at the evidence for its proposition, is accepted exactly
+  when the evidence proves the proposition without naming `h` and the rest
+  proves the goal with it supposed, at the top and underneath the goal's
+  quantifiers, and is sound. This adds 7 audited theorems (49 in all, none
+  resting on an axiom) and 6 verdict rows. `kernel_derived_rules_test` checks
+  the same equation of the C++ kernel over generated derivations, and five
+  mutations break the elaboration's scope, evidence, body end and restated
+  goal (`scripts/test-mutations.sh`).
+- Coq: `assume`, `rewrite`, `apply`, proof instantiation, a split of
+  `cases`, `contradiction` and `induction` with written arms as derived rules
+  (`formal/coq/Derived.v`). `assume` adds exactly the premise the goal
+  supposes and `rewrite` checks the rest at the equality's right side; `apply`
+  and instantiation are accepted exactly when the evidence and each premise's
+  evidence, or each argument's type, are; a split is accepted exactly when
+  each case proves the goal with its discriminator's truth or falsity
+  supposed; a contradiction's verdict does not depend on the goal and
+  establishes that its context cannot occur; induction is accepted exactly
+  when its arms prove the base and the step. The split, the contradiction and
+  the induction are sound read on their own. This adds 11 audited theorems
+  (60 in all, none resting on an axiom) and 10 verdict rows;
+  `kernel_derived_rules_test` checks splits, contradictions and instantiations
+  of the C++ kernel over generated derivations, and five mutations break a
+  split's case premise and motive, a contradiction's named evidence, an
+  application's discharges and an instantiation's substitution.
 
 ### Release preparation still owed
 

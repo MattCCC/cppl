@@ -843,7 +843,7 @@ to rest on nothing but Coq's kernel: no axiom and no admitted proof
 | M1 syntax and semantics | done | `Syntax.v`, `Semantics.v`: types, terms, propositions, evidence; machine integers and `@Z`, every primitive, `wrap` in range and exact on representable values, `rem` in range; `Typing.v` (`z_exact`, `z_typing`); `Domains.v` (`@N` and the conversions between the machine integers and `@Z`) |
 | M2 term operations | done | `Semantics.v` (`eval_shift`, `eval_inst`, `holds_pshift`, `holds_pinst`), `Typing.v` (typing preserved by both), `Normalize.v` (`nf_sound`: normalization keeps the type and the meaning of every typed term) |
 | M3 arithmetic | done | `Linear.v` (`lin_sound_model`: the translation of section 12), `Certificate.v` (`check_certificate_sound`: certificate checking, section 13) |
-| M4 the rules | done, with no premise about normalization or arithmetic left | `Checker.v` (`check_sound`, `check_consistent`), `Consistency.v`, `Normalize.v` (`check_sound_normalized`), `Linear.v` (`check_sound_closed`, `check_consistent_closed`, `kernel_sound`, `kernel_consistent`) |
+| M4 the rules | done, with no premise about normalization or arithmetic left | `Checker.v` (`check_sound`, `check_consistent`), `Consistency.v`, `Normalize.v` (`check_sound_normalized`), `Linear.v` (`check_sound_closed`, `check_consistent_closed`, `kernel_sound`, `kernel_consistent`); `Derived.v` (the compositions proof statements elaborate to, each accepted exactly when its parts are) |
 | M5 reference checker | not started | |
 | M6 re-checkable evidence | not started | |
 
@@ -918,6 +918,54 @@ facts about the model's semantics and checker. That
 `compiler/obligations` states what `Domains.v` names (`membership` in
 `contracts_build.cpp`, `Definedness::Natural` in `definedness.cpp`) rests on
 reading, as for `Bits.v`.
+
+`Derived.v` states the compositions of rules that proof statements elaborate
+to (`compiler/obligations/src/generate_proofs.cpp`, `generate_cases.cpp` and
+`generate_evidence.cpp`) as the rules they are used as. A proof statement adds no rule: the kernel checks its composition rule by
+rule, and `check_sound` covers it already. What these theorems add is that the
+composition is accepted exactly when its parts are, so the statement is
+neither weaker nor stronger than its specification says. Proof `let`
+(RFC 0024) elaborates to `implies_elim(P -> Q, implies_intro(P, rest), e)`,
+closed over the goal's quantifiers. `chk_let` shows that the checker accepts
+it exactly when `P` and the goal `Q` are well formed, `e` proves `P` in the
+context standing at the `let`, without `h`, and `rest` proves `Q` with `P`
+added as the newest hypothesis (`SPEC.md` PROOF-012 to PROOF-015).
+`chk_quantify` shows that evidence closed over a goal's quantifiers is checked
+underneath them, and `chk_let_quantified` restates `chk_let` there.
+`check_let` and `kernel_let` show that at the top a `let` is accepted exactly
+when `e` proves `P` and `implies_intro(P, rest)` proves `P -> Q`, and
+`let_sound` and `kernel_let_sound` that the rule is sound read on its own.
+`assume` and `rewrite` are one rule each under the goal's quantifiers:
+`chk_assume` shows that the rest is checked with exactly the premise the goal
+supposes added, and `chk_rewrite` that it is checked against the motive at the
+equality's right side. One split of `cases` is conditional elimination at a
+boolean discriminator whose two arms are both 1, under the goal shifted past
+the hole; `chk_split` shows that it is accepted exactly when the discriminator
+is a boolean, the goal is well formed and each case proves the goal with the
+discriminator's truth, or its falsity, supposed, and `split_sound` that it is
+sound. The last case of a split, where every discriminator is false, is a `let`
+of their conjunction. A contradiction, and an omitted case, is falsity
+elimination from linear arithmetic refuting the named evidence and the
+premises standing there: `chk_contradiction` and `contradiction_goal_free`
+show that the goal takes no part, so the same evidence closes every goal or
+none, and `contradiction_sound` that what it is accepted for is that the
+context cannot occur. Induction with written arms is unsigned induction whose
+step introduces the binder, the range premise and the hypothesis in that
+order: `chk_induction` shows that it is accepted exactly when the zero arm
+proves the base and the successor arm proves the successor's case with those
+two supposed, and `induction_sound` that it is sound. `apply` eliminates the
+evidence for a chain of premises at each in turn, outermost first:
+`chk_apply` shows that it is accepted exactly when the chain is well formed,
+its evidence proves it and each premise's evidence proves that premise.
+Instantiating a proof eliminates its quantifiers at each argument in turn:
+`chk_instantiate` shows that, where every definition has a supported result
+type, it is accepted exactly when the quantified proposition is well formed,
+its evidence proves it and each argument has the type its quantifier binds.
+That the generator builds these compositions rests on reading; `kernel_derived_rules_test` checks the
+same equations of the C++ kernel over the derivations of section 16, each put
+as a `let`'s evidence and as its rest, as a split's cases, beside a premise
+refuting it, and instantiated at an argument of its binder's type and of
+another.
 
 `Normalize.v` models the normalization of section 9 (`normalize_impl` in
 `kernel/src/context.cpp`, `normalize_primitive` and the polynomial reader in
@@ -1017,7 +1065,7 @@ kernel keeps it, its variables merged, in increasing order and with nonzero
 coefficients; either side disagreeing with a row fails.
 
 A third, `tests/kernel/check_edges.tsv`, ties the model's checker to the
-kernel's: 138 propositions, each with evidence and whether the checker accepts
+kernel's: 154 propositions, each with evidence and whether the checker accepts
 it. Every rule has an acceptance and its near misses: a binder, hypothesis,
 side, restatement, motive, premise, witness or certificate that is wrong in
 exactly one place, a hypothesis out of scope or shifted wrongly under a binder
@@ -1027,7 +1075,15 @@ arithmetic over a fact or goal it does not admit, Farkas sums, integer splits
 and disjunction cases that do and do not refute, goals that are ill typed,
 open or at an unsupported width, reflexivity, induction, linear arithmetic
 and existentials at `@Z`, and `@N`'s obligations discharged and not, with an
-existential over `@N` witnessed by a natural and by a negative integer. `kernel_check_edges_test` checks each with
+existential over `@N` witnessed by a natural and by a negative integer, and
+proof `let`'s composition accepted at the top and under a binder and a
+premise, refused where its evidence does not prove what it states or names
+`h`, and where its rest names another premise in `h`'s place; a split of
+`cases` accepted, and refused with its cases' bodies traded and with the goal
+not shifted past the hole; a contradiction closing an equality and `False`
+alike, and refused where the premises can hold; and an application and an
+instantiation of two steps each, refused with the premises' evidence and with
+the arguments traded. `kernel_check_edges_test` checks each with
 the kernel, and `tools/formal/check.sh` states each verdict as an `Example` of
 the model's `check`, with its normalizer and its translation, proven by
 computation.
