@@ -290,6 +290,12 @@ bool Composition::established(std::size_t contract) const {
     if (function.imported.has_value()) {
         return true;
     }
+    // An abstract function's contract owes nothing of its own: it is
+    // established once it is checked against what it overrides, at once when
+    // it overrides nothing (SPEC.md CLASS-016).
+    if (function.abstract && function.conditions.empty()) {
+        return true;
+    }
     return function.partial ? partial_established_.contains(contract) : callees_.contains(function.function.value);
 }
 

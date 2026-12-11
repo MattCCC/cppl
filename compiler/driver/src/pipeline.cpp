@@ -585,6 +585,11 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
             ++outcome.counters.contracts_imported;
             continue;
         }
+        // An abstract function's contract is a statement its overrides are
+        // checked against, not a claim (SPEC.md CLASS-016).
+        if (contract.abstract) {
+            continue;
+        }
         if (conditions_proven(contract) && std::ranges::all_of(contract.recursion, [&](std::size_t member) {
                 return conditions_proven(program.contracts[member]);
             })) {

@@ -199,6 +199,14 @@ struct ContractVerification {
     // false, it states partial correctness: what holds if the function returns.
     bool total = false;
 
+    // A pure virtual function with no body in this unit (SPEC.md CLASS-016).
+    // Its contract is a statement, never a claim: a call through it is
+    // verified from it because each override the call may run is checked
+    // against it, and the call relies on each of those contracts. Its
+    // conditions are only those checking it against the functions it
+    // overrides in turn, and with none it is established as stated.
+    bool abstract = false;
+
     source::Digest identity; // content identity of the conditions, for callers
 
     // The canonical identity of what the contract states, the same in every

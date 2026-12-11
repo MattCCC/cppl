@@ -152,6 +152,14 @@ struct Call {
     // as if written there (SPEC.md R.16), so it changes nothing about what is
     // verified; it only says where a call nobody wrote at the call comes from.
     std::string default_argument = {};
+
+    // A call whose target is decided by dynamic dispatch (SPEC.md CLASS-006,
+    // CLASS-016): every override of the function it names that the call may
+    // run instead, transitively, by Clang's USR. The call is verified from
+    // the named function's contract, which holds of each of these only
+    // because each was checked substitutable for the function it overrides.
+    // Empty for a call whose target is statically determined.
+    std::vector<std::string> dispatch = {};
 };
 
 struct Binary {
@@ -540,6 +548,19 @@ struct Function {
     // body is not lowered, and elaboration refuses it by name.
     std::optional<std::string> member_rejection;
 
+    // What Clang resolved about a virtual member function's dispatch (SPEC.md
+    // CONTRACT-014, CLASS-016): the functions it directly overrides, by USR,
+    // and whether it is abstract -- pure virtual and defined nowhere in this
+    // unit, so its contract describes its overrides and no body of its own --
+    // and how many of `parameters`, first, are its implicit object's leaves.
+    // Absent for a function that is not virtual.
+    struct Dispatch {
+        bool abstract = false;
+        std::vector<std::string> overridden;
+        std::size_t receiver = 0;
+    };
+    std::optional<Dispatch> dispatch;
+
     // The generated invariant declarations the body lowering attached to a
     // loop. Every one the projector emitted for this function must be here.
     std::vector<std::string> loop_invariants;
@@ -614,8 +635,20 @@ struct Diagnostic {
     source::SourceLocation location;
 };
 
+// A virtual member function of the unit that overrides another, verified or
+// not, as Clang resolved it (SPEC.md CLASS-006, CLASS-017). A call through the
+// base interface may run it, so an override of a verified function is owed
+// verification of its own wherever it is declared.
+struct Override {
+    std::string usr;
+    std::string qualified_name;
+    source::SourceLocation location;
+    std::vector<std::string> overridden; // the functions it directly overrides
+};
+
 struct TranslationUnit {
     std::vector<Function> functions;
+    std::vector<Override> overrides;
     std::vector<Diagnostic> diagnostics;
     bool has_errors = false;
     // The target triple Clang resolved the unit for: the one whose integer

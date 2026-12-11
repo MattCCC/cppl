@@ -9,6 +9,7 @@
 #include "cppl/source/representation.hpp"
 #include "cppl/source/storage.hpp"
 #include "default_arguments.hpp"
+#include "dispatch.hpp"
 #include "places.hpp"
 #include "sequences.hpp"
 #include "signature.hpp"
@@ -676,14 +677,14 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
         // implicit object (SPEC.md CLASS-011). A static one has no object.
         std::optional<Receiver> callee_receiver;
         std::optional<CallObject> object;
+        std::vector<std::string> dispatched;
         if (member && clang_CXXMethod_isStatic(referenced) == 0) {
             if (clang_CXXMethod_isVirtual(referenced) != 0) {
-                return unsupported_expression(
-                    cursor, std::string(clang_Cursor_isDynamicCall(cursor) != 0 ? "a virtual call dispatches on"
-                                                                                : "a call to a virtual function names "
-                                                                                  "one whose overrides depend on") +
-                                " the object's dynamic type, and override substitutability is not checked by this "
-                                "implementation (SPEC.md CLASS-006, CLASS-014)");
+                auto targets = dispatch_of(cursor, referenced, signature);
+                if (!targets) {
+                    return unsupported_expression(cursor, targets.error());
+                }
+                dispatched = std::move(*targets);
             }
             auto receiver = receiver_of(referenced, nullptr);
             if (!receiver) {
@@ -724,6 +725,7 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
         Call call;
         call.callee_usr = take(clang_getCursorUSR(referenced));
         call.callee_name = qualified_name_of(referenced);
+        call.dispatch = std::move(dispatched);
         // A validation expression reaches the analysis text as a call of its
         // refinement's predicate probe, a declaration only the projector can
         // name (SPEC.md RUNTIMECHECK-018, WORD-013).

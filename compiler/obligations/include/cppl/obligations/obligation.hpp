@@ -61,7 +61,13 @@ enum class Origin : std::uint8_t {
     // signed division is not the least value over -1, a value converted to a
     // signed type fits it (SPEC.md ARITH-009, DEFINEDBEHAVIOR-001 to
     // DEFINEDBEHAVIOR-003).
-    DefinedBehavior
+    DefinedBehavior,
+    // An override's precondition follows from that of the function it
+    // overrides, and under that precondition its postcondition implies the
+    // overridden function's (SPEC.md CONTRACT-014, CLASS-006): what makes a
+    // call through the overridden function sound for whatever override it runs.
+    OverridePrecondition,
+    OverridePostcondition
 };
 
 std::string describe(Origin origin);

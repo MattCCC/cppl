@@ -191,6 +191,48 @@ std::optional<std::string> collect_receiver_leaves(CXType written, CXCursor fiel
     return std::nullopt;
 }
 
+// Why the base subobjects of class `record` hold storage the receiver model
+// does not follow, or nothing when they hold none (SPEC.md CLASS-008,
+// CLASS-015). A base with no data member, as an interface class is, adds no
+// place to the object: its only storage is what dispatch reads, which no
+// statement of C++ names. A base with a data member would need places of its
+// own projected through the base, and a virtual base is shared between
+// subobjects, so either refuses the object.
+std::optional<std::string> base_storage(CXType record, unsigned depth) {
+    if (depth > kMaxPlaceDepth) {
+        return "its class derives through more bases than places are tracked to";
+    }
+    std::vector<CXCursor> bases;
+    clang_visitCXXBaseClasses(
+        clang_getCanonicalType(record),
+        [](CXCursor base, CXClientData data) {
+            static_cast<std::vector<CXCursor>*>(data)->push_back(base);
+            return CXVisit_Continue;
+        },
+        &bases);
+    for (const CXCursor base : bases) {
+        const CXType type = clang_getCanonicalType(clang_getCursorType(base));
+        const std::string name = take(clang_getTypeSpelling(type));
+        if (clang_isVirtualBase(base) != 0) {
+            return "its class has a virtual base '" + name +
+                   "', a subobject shared with every other path to it, which the receiver model does not follow";
+        }
+        const CXCursor declaration = clang_getTypeDeclaration(type);
+        if (clang_Cursor_isNull(clang_getCursorDefinition(declaration)) != 0 ||
+            clang_getCursorKind(declaration) == CXCursor_UnionDecl) {
+            return "its class has a base '" + name + "' that is not a class this implementation models";
+        }
+        if (!record_fields(type).empty()) {
+            return "its class has a base subobject '" + name +
+                   "' with data members, whose storage the receiver model does not follow";
+        }
+        if (auto refused = base_storage(type, depth + 1)) {
+            return refused;
+        }
+    }
+    return std::nullopt;
+}
+
 // Why an access rooted in the implicit object names no leaf of the receiver
 // `signature` has, or nothing when it names one.
 std::optional<std::string> receiver_gap(const ResolvedAccess& access, const Signature& signature) {
@@ -258,9 +300,8 @@ std::expected<Receiver, std::string> receiver_of(CXCursor method, const std::vec
     if (clang_Cursor_isNull(clang_getCursorDefinition(receiver.record)) != 0) {
         return std::unexpected("its class is incomplete");
     }
-    if (record_has_base(type)) {
-        return std::unexpected("its class has a base subobject, whose storage and dispatch the receiver model does not "
-                               "follow");
+    if (auto refused = base_storage(type, 0)) {
+        return std::unexpected(*refused);
     }
     receiver.constant = clang_CXXMethod_isConst(method) != 0;
     if (auto refused =
@@ -397,11 +438,19 @@ MemberStanding member_standing(CXCursor cursor, const std::vector<Selection::Ref
         return standing;
     }
     // Checked on the declaration rather than read off its spelling: a function
-    // overriding a virtual one is virtual whether or not it says so.
-    if (clang_CXXMethod_isVirtual(cursor) != 0) {
-        standing.rejection = "it is virtual: a call through its base interface runs whichever override the dynamic "
-                             "type selects, and override substitutability is not checked by this implementation "
-                             "(SPEC.md CONTRACT-014, CLASS-006, CLASS-014)";
+    // overriding a virtual one is virtual whether or not it says so. A virtual
+    // function is verified against its own contract like any member function,
+    // and each override is checked substitutable for what it overrides
+    // (CONTRACT-014). What an override may write is not compared with what the
+    // function it overrides may write, so only a function that writes none of
+    // its object is verified virtual: then no override can write storage a
+    // caller through the base believes untouched (CONTRACT-015).
+    const bool virtual_member = clang_CXXMethod_isVirtual(cursor) != 0;
+    if (virtual_member && clang_CXXMethod_isConst(cursor) == 0) {
+        standing.rejection = "it is a virtual function that may write its object: an override could write storage of "
+                             "a derived class that a caller through the base contract does not know it may, and "
+                             "this implementation does not compare what overrides write (SPEC.md CONTRACT-015, "
+                             "CLASS-014)";
         return standing;
     }
     if (volatile_member_function(cursor)) {
@@ -428,6 +477,16 @@ MemberStanding member_standing(CXCursor cursor, const std::vector<Selection::Ref
         standing.rejection =
             "its implicit object is not one this implementation models: " + receiver.error() + " (SPEC.md CLASS-015)";
         return standing;
+    }
+    if (virtual_member) {
+        const auto written =
+            std::ranges::find_if(receiver->leaves, [](const ReceiverLeaf& leaf) { return leaf.mutable_member; });
+        if (written != receiver->leaves.end()) {
+            standing.rejection = "it is a virtual function whose object has mutable member '" + written->spelling +
+                                 "', which it may write though it is const; what overrides write is not compared "
+                                 "(SPEC.md CONTRACT-015, CLASS-014)";
+            return standing;
+        }
     }
     standing.receiver = std::move(*receiver);
     return standing;

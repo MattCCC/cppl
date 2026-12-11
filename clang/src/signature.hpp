@@ -87,6 +87,8 @@ struct Receiver {
 
 class UnsafeEffects;
 
+class DispatchIndex;
+
 struct ChosenArm;
 
 // What a body or a clause is lowered against: the parameters Clang resolved for
@@ -116,6 +118,10 @@ struct Signature {
     // so a selection standing anywhere in a statement's value is read as the
     // arm its route takes. None for a clause, which takes no route.
     const std::vector<ChosenArm>* chosen = nullptr;
+    // The unit's virtual member functions and their overrides, so a call
+    // dispatched on the object's dynamic type names every function it may run
+    // (SPEC.md CLASS-016). Set for a body that runs; a clause calls none.
+    const DispatchIndex* dispatch = nullptr;
 
     [[nodiscard]] std::uint32_t leaves() const {
         return receiver.has_value() ? static_cast<std::uint32_t>(receiver->leaves.size()) : 0;

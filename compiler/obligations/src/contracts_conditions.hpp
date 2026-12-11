@@ -379,6 +379,22 @@ std::expected<void, std::pair<const vir::Function*, Failure>> build_group(
     const std::vector<const vir::Function*>& members, const Contracts& contracts, const DefinitionMap& pure_definitions,
     std::map<std::string, std::size_t>& established, Program& program);
 
+// Defined in contracts_overrides.cpp.
+//
+// Appends to `plan`, the contract of `function`, a condition for each
+// obligation checking it against a verified function it overrides: the
+// override's precondition follows from the overridden function's, and under
+// that precondition its postcondition implies the overridden function's
+// (SPEC.md CONTRACT-014). Nothing when `function` is not virtual.
+std::expected<void, Failure> check_overrides(const vir::Function& function, ContractVerification& plan,
+                                             const Contracts& contracts, const DefinitionMap& pure_definitions,
+                                             Program& program);
+
+// The contract of an abstract function: stated, with only the conditions that
+// check it against what it overrides (SPEC.md CLASS-016).
+std::expected<ContractVerification, Failure> build_abstract(const vir::Function& function, const Contracts& contracts,
+                                                            const DefinitionMap& pure_definitions, Program& program);
+
 // Defined in contracts_termination.cpp.
 std::vector<std::vector<std::size_t>> recursion_groups(
     std::size_t count, const std::function<const std::vector<std::size_t>&(std::size_t)>& callees);

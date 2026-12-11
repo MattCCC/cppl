@@ -8,6 +8,7 @@
 #include "cppl/vir/ids.hpp"
 #include "cppl/vir/types.hpp"
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -80,6 +81,22 @@ struct Function {
     // is outside the modeled fragment; such a function cannot be admitted as a
     // formal definition.
     std::optional<Expr> returned_value;
+
+    // A virtual member function's dispatch (SPEC.md CONTRACT-014, CLASS-016):
+    // the functions it directly overrides, each owed a check that this one is
+    // substitutable for it, and whether it is abstract -- pure virtual with no
+    // body in this unit, whose contract holds of a call through it only
+    // because every override is checked against it -- and how many of
+    // `parameters`, first, are its implicit object's leaves. Absent for a
+    // function that is not virtual.
+    struct Dispatch {
+        bool abstract = false;
+        std::vector<SymbolId> overridden;
+        std::size_t receiver = 0;
+
+        friend bool operator==(const Dispatch&, const Dispatch&) = default;
+    };
+    std::optional<Dispatch> dispatch;
 
     // A verified function this unit declares and does not define. Its contract is
     // stated from the declaration, and it is established here only by a validated

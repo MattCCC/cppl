@@ -11,6 +11,7 @@
 #include "cppl/source/digest.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/vir/expr.hpp"
+#include "cppl/vir/ids.hpp"
 #include "cppl/vir/module.hpp"
 #include "cppl/vir/types.hpp"
 #include "definedness.hpp"
@@ -33,8 +34,10 @@
 namespace cppl::obligations::detail {
 
 using contracts::build;
+using contracts::build_abstract;
 using contracts::build_group;
 using contracts::build_partial;
+using contracts::check_overrides;
 using contracts::membership;
 using contracts::recursion_groups;
 using contracts::report;
@@ -209,18 +212,25 @@ void generate_contracts(const vir::Module& module, const DefinitionMap& pure_def
     struct Candidate {
         const vir::Function* function;
         const vir::Expr* returned_value;
-        std::vector<const vir::Expr*> calls;            // every verified call the body makes
-        std::vector<std::size_t> callees;               // the candidates those calls reach, each once
-        std::vector<std::string> external = {};         // the functions defined elsewhere they reach, each once
-        bool library = false;                           // whether the body calls a library summary
-        bool validates = false;                         // whether the body holds a validation expression
-        std::optional<Failure> unstated = std::nullopt; // a library call no summary could be stated for
+        std::vector<const vir::Expr*> calls;                // every verified call the body makes
+        std::vector<std::size_t> callees;                   // the candidates those calls reach, each once
+        std::vector<std::string> external = {};             // the functions defined elsewhere they reach, each once
+        bool library = false;                               // whether the body calls a library summary
+        bool validates = false;                             // whether the body holds a validation expression
+        std::optional<Failure> unstated = std::nullopt;     // a library call no summary could be stated for
+        std::vector<std::string> abstract = {};             // the abstract functions they reach, each once
+        bool dispatches = false;                            // whether a call is dispatched on a dynamic type
+        std::optional<Failure> undispatched = std::nullopt; // an override such a call may run, unverified here
     };
     std::vector<Candidate> candidates;
     // A verified function declared here and defined in another unit states a
     // contract too, which a caller may use once an interface establishes it
     // (SPEC.md TUBOUND-003). It has no body, so it is never a candidate.
     std::vector<const vir::Function*> externals;
+    // An abstract virtual function states a contract and has no body: a call
+    // through it relies on its overrides, each checked against it (SPEC.md
+    // CLASS-016). It is never a candidate either.
+    std::vector<const vir::Function*> abstracts;
     for (const auto& function : module.functions) {
         if (!restatements_agree(function, pure_definitions, program, engine)) {
             continue; // refused, so no caller relies on either statement
@@ -231,8 +241,15 @@ void generate_contracts(const vir::Module& module, const DefinitionMap& pure_def
         } else if (function.contract.has_value() && function.defined_elsewhere) {
             contracts.emplace(function.symbol.usr, &function);
             externals.push_back(&function);
+        } else if (function.contract.has_value() && function.dispatch.has_value() && function.dispatch->abstract) {
+            contracts.emplace(function.symbol.usr, &function);
+            abstracts.push_back(&function);
         }
     }
+    const auto is_abstract = [&abstracts](const std::string& usr) {
+        return std::ranges::any_of(abstracts,
+                                   [&usr](const vir::Function* function) { return function->symbol.usr == usr; });
+    };
     std::map<std::string, std::size_t> position_of;
     for (std::size_t position = 0; position < candidates.size(); ++position) {
         position_of.emplace(candidates[position].function->symbol.usr, position);
@@ -265,14 +282,42 @@ void generate_contracts(const vir::Module& module, const DefinitionMap& pure_def
             }
             return true;
         });
-        for (const vir::Expr* site : candidate.calls) {
-            const std::string& usr = std::get<vir::Call>(site->node).callee.usr;
+        const auto reach = [&](const std::string& usr) {
             if (const auto callee = position_of.find(usr); callee != position_of.end()) {
                 if (std::ranges::find(candidate.callees, callee->second) == candidate.callees.end()) {
                     candidate.callees.push_back(callee->second);
                 }
+            } else if (is_abstract(usr)) {
+                if (std::ranges::find(candidate.abstract, usr) == candidate.abstract.end()) {
+                    candidate.abstract.push_back(usr);
+                }
             } else if (std::ranges::find(candidate.external, usr) == candidate.external.end()) {
                 candidate.external.push_back(usr);
+            }
+        };
+        for (const vir::Expr* site : candidate.calls) {
+            const auto& call = std::get<vir::Call>(site->node);
+            reach(call.callee.usr);
+            // A call dispatched on the object's dynamic type reaches every
+            // override it may run, each verified from a body here and checked
+            // against the function it overrides (SPEC.md CLASS-016). One
+            // another unit defines was checked there against nothing this
+            // unit can see, so the call is refused.
+            for (const vir::SymbolId& target : call.dispatch) {
+                candidate.dispatches = true;
+                if (position_of.contains(target.usr) || is_abstract(target.usr)) {
+                    reach(target.usr);
+                } else if (!candidate.undispatched.has_value()) {
+                    const auto named = contracts.find(target.usr);
+                    candidate.undispatched = Failure{
+                        "its call to '" + call.callee_name +
+                            "' is dispatched on the object's dynamic type and may run '" +
+                            (named != contracts.end() ? named->second->qualified_name : target.usr) +
+                            "', which is not verified from a body in this translation unit, so it is not checked "
+                            "against the function it overrides here (SPEC.md CLASS-016, TUBOUND-001)",
+                        site->provenance.range.begin,
+                        {}};
+                }
             }
         }
     }
@@ -299,6 +344,34 @@ void generate_contracts(const vir::Module& module, const DefinitionMap& pure_def
                                     candidates[group.front()].callees.end();
         if (!recursive) {
             pending.push_back(Unit{group, false});
+            continue;
+        }
+        // A call dispatched into the group may run any override, and the
+        // measures that make recursion sound are compared only along calls
+        // whose target is known (SPEC.md TERMINATION-007, CLASS-016).
+        const vir::Expr* dispatched = nullptr;
+        const vir::Function* through = nullptr;
+        for (const std::size_t member : group) {
+            for (const vir::Expr* site : candidates[member].calls) {
+                const auto& call = std::get<vir::Call>(site->node);
+                if (dispatched == nullptr && std::ranges::any_of(call.dispatch, [&](const vir::SymbolId& target) {
+                        const auto found = position_of.find(target.usr);
+                        return found != position_of.end() && std::ranges::find(group, found->second) != group.end();
+                    })) {
+                    dispatched = site;
+                    through = candidates[member].function;
+                }
+            }
+        }
+        if (dispatched != nullptr) {
+            report_termination(engine, *through,
+                               "its call to '" + std::get<vir::Call>(dispatched->node).callee_name +
+                                   "' is dispatched on the object's dynamic type and may run a function that reaches "
+                                   "it again",
+                               dispatched->provenance.range.begin,
+                               "recursion through a virtual function is not verified: a recursive call is verified "
+                               "only at a smaller measure, and none is compared across the overrides a call through a "
+                               "virtual function may run (SPEC.md TERMINATION-007, CLASS-016)");
             continue;
         }
         bool admitted = true;
@@ -568,9 +641,24 @@ void generate_contracts(const vir::Module& module, const DefinitionMap& pure_def
         }
     }
 
+    // The contract of each abstract function, stated before any body that
+    // calls through it is built, with the conditions checking it against what
+    // it overrides (SPEC.md CLASS-016).
+    for (const vir::Function* function : abstracts) {
+        auto plan = build_abstract(*function, contracts, pure_definitions, program);
+        if (!plan) {
+            report(engine, *function, plan.error(), explain);
+            continue;
+        }
+        established.emplace(function->symbol.usr, program.contracts.size());
+        program.contracts.push_back(std::move(*plan));
+    }
+
     const auto ready = [&](const Unit& unit) {
         return std::ranges::all_of(unit.members, [&](std::size_t member) {
             return !recursing.contains(member) &&
+                   std::ranges::all_of(candidates[member].abstract,
+                                       [&](const std::string& usr) { return established.contains(usr); }) &&
                    std::ranges::all_of(candidates[member].callees,
                                        [&](std::size_t callee) {
                                            return std::ranges::find(unit.members, callee) != unit.members.end() ||
@@ -602,8 +690,9 @@ void generate_contracts(const vir::Module& module, const DefinitionMap& pure_def
             }
             const Candidate& candidate = candidates[unit->members.front()];
             const vir::Function& function = *candidate.function;
-            if (candidate.unstated.has_value()) {
-                report(engine, function, *candidate.unstated, explain);
+            if (candidate.unstated.has_value() || candidate.undispatched.has_value()) {
+                report(engine, function, candidate.unstated.has_value() ? *candidate.unstated : *candidate.undispatched,
+                       explain);
                 unit = pending.erase(unit);
                 progress = true;
                 continue;
@@ -621,9 +710,13 @@ void generate_contracts(const vir::Module& module, const DefinitionMap& pure_def
             // validation, whose test is supposed the same way, and a verified
             // call a condition makes, whose postcondition is a fact of the
             // path it selects. So does a struct value assembled from its
-            // members, which has no term (TRUST.md TCB-AGGREGATE-001).
-            const bool partial = candidate.library || candidate.validates ||
-                                 requires_conditions(*candidate.returned_value) ||
+            // members, which has no term (TRUST.md TCB-AGGREGATE-001). So
+            // does a virtual function, whose contract is checked against what
+            // it overrides by conditions of its own, and a call dispatched on
+            // a dynamic type, which relies on every override it may run
+            // (SPEC.md CONTRACT-014, CLASS-016).
+            const bool partial = candidate.library || candidate.validates || candidate.dispatches ||
+                                 function.dispatch.has_value() || requires_conditions(*candidate.returned_value) ||
                                  contains_aggregate(*candidate.returned_value) ||
                                  calls_in_condition(*candidate.returned_value, contracts) ||
                                  first_definedness_site(*candidate.returned_value).has_value() ||
@@ -633,8 +726,20 @@ void generate_contracts(const vir::Module& module, const DefinitionMap& pure_def
                                      return program.contracts[established.at(callee)].partial ||
                                             (declared.contract.has_value() && !declared.contract->capabilities.empty());
                                  });
+            const std::size_t first_obligation = program.obligations.size();
+            const std::size_t first_claim = program.path_claims.size();
             auto plan = partial ? build_partial(function, contracts, pure_definitions, established, program)
                                 : build(function, contracts, pure_definitions, definitions, established, program);
+            if (plan) {
+                if (auto checked = check_overrides(function, *plan, contracts, pure_definitions, program); !checked) {
+                    program.obligations.erase(program.obligations.begin() +
+                                                  static_cast<std::ptrdiff_t>(first_obligation),
+                                              program.obligations.end());
+                    program.path_claims.erase(program.path_claims.begin() + static_cast<std::ptrdiff_t>(first_claim),
+                                              program.path_claims.end());
+                    plan = std::unexpected(checked.error());
+                }
+            }
             if (plan) {
                 established.emplace(function.symbol.usr, program.contracts.size());
                 program.contracts.push_back(std::move(*plan));
@@ -658,6 +763,17 @@ void generate_contracts(const vir::Module& module, const DefinitionMap& pure_def
                 if (!established.contains(call.callee.usr)) {
                     location = site->provenance.range.begin;
                     reason = "its callee '" + call.callee_name + "' has no established contract";
+                    break;
+                }
+                const auto target = std::ranges::find_if(
+                    call.dispatch, [&](const vir::SymbolId& symbol) { return !established.contains(symbol.usr); });
+                if (target != call.dispatch.end()) {
+                    location = site->provenance.range.begin;
+                    reason =
+                        "its call to '" + call.callee_name +
+                        "' is dispatched on the object's dynamic type and may run '" +
+                        (contracts.contains(target->usr) ? contracts.at(target->usr)->qualified_name : target->usr) +
+                        "', which has no established contract";
                     break;
                 }
             }

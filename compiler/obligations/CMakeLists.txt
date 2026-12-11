@@ -17,6 +17,7 @@ add_library(cppl_obligations STATIC
     src/contracts_build.cpp
     src/contracts_conditions.cpp
     src/contracts_evaluation.cpp
+    src/contracts_overrides.cpp
     src/contracts_routes.cpp
     src/contracts_termination.cpp
     src/contradiction.cpp

@@ -13,6 +13,7 @@
 #include "cppl/source/representation.hpp"
 #include "cppl/vir/capability.hpp"
 #include "cppl/vir/expr.hpp"
+#include "cppl/vir/ids.hpp"
 #include "cppl/vir/module.hpp"
 #include "cppl/vir/place.hpp"
 #include "cppl/vir/types.hpp"
@@ -358,6 +359,21 @@ std::expected<void, Failure> Conditions::evaluate_calls(const vir::Expr& express
         posts.push_back(Supposed{site, scope.events.size() - 1});
         if (std::ranges::find(scope.relied_on, found->second) == scope.relied_on.end()) {
             scope.relied_on.push_back(found->second);
+        }
+        // A call dispatched on the object's dynamic type is verified from the
+        // callee's contract, which holds of whatever override runs only
+        // because each was checked against it: the path relies on each of
+        // their contracts too (SPEC.md CONTRACT-014, CLASS-016).
+        for (const vir::SymbolId& target : call.dispatch) {
+            const auto overriding = established_.find(target.usr);
+            if (overriding == established_.end()) {
+                return fail("its call to '" + call.callee_name +
+                                "' may run an override that has no established contract",
+                            site->provenance.range.begin);
+            }
+            if (std::ranges::find(scope.relied_on, overriding->second) == scope.relied_on.end()) {
+                scope.relied_on.push_back(overriding->second);
+            }
         }
     }
     return {};

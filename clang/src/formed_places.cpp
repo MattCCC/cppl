@@ -473,8 +473,7 @@ bool BodyLowering::is_sequence_subscript(CXCursor cursor) {
 // reason in `rejection`, when a place cannot be formed.
 std::optional<bool> BodyLowering::form_pointee_receiver(CXCursor call, Locals& state) {
     const CXCursor callee = clang_getCursorReferenced(call);
-    if (clang_getCursorKind(callee) != CXCursor_CXXMethod || clang_CXXMethod_isStatic(callee) != 0 ||
-        clang_CXXMethod_isVirtual(callee) != 0) {
+    if (clang_getCursorKind(callee) != CXCursor_CXXMethod || clang_CXXMethod_isStatic(callee) != 0) {
         return false;
     }
     const auto object = call_object(call, callee);
@@ -492,6 +491,14 @@ std::optional<bool> BodyLowering::form_pointee_receiver(CXCursor call, Locals& s
     const auto at = std::ranges::find_if(
         parameters, [&](CXCursor candidate) { return clang_equalCursors(candidate, object->declaration) != 0; });
     const std::uint32_t position = signature.position(static_cast<std::size_t>(at - parameters.begin()));
+    // A call made on what the pointer designates reads that object even when
+    // the callee has no place of it to read: a virtual call reads what its
+    // dispatch selects by, and C++ defines a member call only on a live
+    // object (SPEC.md CLASS-011, CLASS-016).
+    if (receiver->leaves.empty() && !granted(position, Capability::Kind::Readable)) {
+        rejection = capability_refusal(pointer, Capability::Kind::Readable);
+        return std::nullopt;
+    }
     for (const ReceiverLeaf& leaf : receiver->leaves) {
         std::vector<Capability::Kind> required{Capability::Kind::Readable};
         if (source::may_write(receiver->passing(leaf))) {

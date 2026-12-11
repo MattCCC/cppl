@@ -19,6 +19,7 @@ add_library(cppl_clang STATIC
     src/cursors.cpp
     src/declarations.cpp
     src/default_arguments.cpp
+    src/dispatch.cpp
     src/editor.cpp
     src/editor_completion.cpp
     src/editor_description.cpp

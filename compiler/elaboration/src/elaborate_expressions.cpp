@@ -385,6 +385,9 @@ std::optional<vir::Expr> ExpressionElaborator::convert(const clangbridge::Expr& 
                 return std::nullopt;
             converted.effects.push_back({effect.argument, effect.version, *declared});
         }
+        for (const std::string& target : call->dispatch) {
+            converted.dispatch.push_back(vir::SymbolId{target});
+        }
         result.node = std::move(converted);
         return result;
     }

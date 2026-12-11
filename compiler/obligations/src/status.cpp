@@ -70,6 +70,10 @@ std::string describe(Origin origin) {
             return "runtime path is unreachable";
         case Origin::DefinedBehavior:
             return "operation has defined behavior";
+        case Origin::OverridePrecondition:
+            return "override precondition is no stronger";
+        case Origin::OverridePostcondition:
+            return "override postcondition is no weaker";
     }
     return "obligation";
 }

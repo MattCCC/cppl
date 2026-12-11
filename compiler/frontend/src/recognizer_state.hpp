@@ -142,8 +142,8 @@ bool written_between(const std::vector<Token>& tokens, std::size_t from, std::si
 
 void refuse_lifetime_member(const TokenStream& stream, const Token& at, bool destructor, diagnostics::Engine& engine);
 
-bool refused_member(const TokenStream& stream, std::size_t index, std::size_t name, std::size_t close,
-                    std::string_view class_name, diagnostics::Engine& engine);
+bool refused_member(const TokenStream& stream, std::size_t index, std::size_t name, std::string_view class_name,
+                    diagnostics::Engine& engine);
 
 // `verified` marks a function whose contract this implementation has to
 // discharge. The clauses are delimited here; what they mean is settled once
@@ -210,7 +210,7 @@ inline bool try_verified(const TokenStream& stream, std::size_t index, diagnosti
     if (close >= tokens.size()) {
         return false;
     }
-    if (member && refuse_unsupported && refused_member(stream, index, *name, close, class_name, engine)) {
+    if (member && refuse_unsupported && refused_member(stream, index, *name, class_name, engine)) {
         return false;
     }
 
@@ -263,7 +263,16 @@ inline bool try_verified(const TokenStream& stream, std::size_t index, diagnosti
                "a verified function has exactly one ensures clause");
         return false;
     }
-    const bool declaration_only = cursor < tokens.size() && tokens[cursor].is_punctuator(";");
+    // A pure virtual member function's pure-specifier, `= 0`, stands after
+    // the clauses and before the `;`: the declaration states its contract
+    // and has no body (GRAMMAR.md 45, SPEC.md CLASS-016). Whether the
+    // function is virtual, and so whether `= 0` is C++, is Clang's to say.
+    std::size_t terminator = cursor;
+    if (member && cursor + 2 < tokens.size() && tokens[cursor].is_punctuator("=") && tokens[cursor + 1].text == "0" &&
+        tokens[cursor + 2].is_punctuator(";")) {
+        terminator = cursor + 2;
+    }
+    const bool declaration_only = terminator < tokens.size() && tokens[terminator].is_punctuator(";");
     if (cursor >= tokens.size() || (!tokens[cursor].is_punctuator("{") && !declaration_only)) {
         report(engine, stream, tokens[index], diagnostics::Category::UnsupportedSemantics,
                "verified function '" + declarator_name_text(tokens, *name) + "' is declared but not defined here",
@@ -271,7 +280,7 @@ inline bool try_verified(const TokenStream& stream, std::size_t index, diagnosti
                "function where it is defined");
         return false;
     }
-    const std::size_t body_close = declaration_only ? cursor : matching_brace(tokens, cursor);
+    const std::size_t body_close = declaration_only ? terminator : matching_brace(tokens, cursor);
     if (body_close >= tokens.size()) {
         return false;
     }
@@ -317,7 +326,7 @@ inline bool try_verified(const TokenStream& stream, std::size_t index, diagnosti
 
     // The body is walked as usual, so anything inside it is recognized exactly
     // as it would be in an ordinary function.
-    next_index = declaration_only ? cursor + 1 : cursor;
+    next_index = declaration_only ? terminator + 1 : cursor;
     return true;
 }
 

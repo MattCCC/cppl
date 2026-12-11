@@ -33,11 +33,14 @@ namespace detail::elaborator {
 // `modeled` does not admit, for a diagnostic to name: the function, and the
 // default argument it stands in when it stands in one a call relies on, since
 // no call there shows it (SPEC.md R.16). A library summary and a validation's
-// probe are no function of this unit, as in `collect_callees`.
+// probe are no function of this unit, as in `collect_callees`. A call
+// dispatched on the object's dynamic type is found when an override it may
+// run is not admitted, though its callee is.
 const clangbridge::Call* first_unmodeled_call(const clangbridge::Expr& expr,
                                               const std::function<bool(const std::string&)>& modeled) {
     if (const auto* call = std::get_if<clangbridge::Call>(&expr.node);
-        call != nullptr && !call->library.has_value() && !call->validation.has_value() && !modeled(call->callee_usr)) {
+        call != nullptr && !call->library.has_value() && !call->validation.has_value() &&
+        (!modeled(call->callee_usr) || !std::ranges::all_of(call->dispatch, modeled))) {
         return call;
     }
     const clangbridge::Call* found = nullptr;

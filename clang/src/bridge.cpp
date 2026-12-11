@@ -8,6 +8,7 @@
 #include "cppl/source/location.hpp"
 #include "cppl/source/projection.hpp"
 #include "cppl/source/storage.hpp"
+#include "dispatch.hpp"
 #include "formal.hpp"
 #include "lowering.hpp"
 #include "places.hpp"
@@ -83,15 +84,18 @@ Place anonymous_place(std::string spelling) {
 
 // What the bridge's entry points use of its internals.
 namespace {
+using detail::abstract_member;
 using detail::collect;
 using detail::collect_specializations;
 using detail::Collector;
 using detail::convert_type;
+using detail::DispatchIndex;
 using detail::extract_body;
 using detail::extract_formal;
 using detail::member_standing;
 using detail::MemberStanding;
 using detail::mixes_capabilities;
+using detail::overridden_of;
 using detail::parameters_of;
 using detail::passing_of;
 using detail::physical_offset;
@@ -477,6 +481,31 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
     // to, so a body may rely only on its own contract.
     std::unordered_map<std::size_t, std::vector<StatedCapability>> stated_capabilities;
     UnsafeEffects unsafe_effects(request.selection.specification_prefix, request.selection.unsafe_symbols);
+    // Every virtual member function of the unit with what overrides it, and
+    // every override with what it overrides, whether verified or not: a call
+    // through a base may run any of them (SPEC.md CLASS-006, CLASS-017).
+    const DispatchIndex dispatch_index(collector.functions);
+    for (const CXCursor& method : collector.functions) {
+        if (clang_getCursorKind(method) != CXCursor_CXXMethod || clang_CXXMethod_isVirtual(method) == 0) {
+            continue;
+        }
+        const CXCursor canonical = clang_getCanonicalCursor(method);
+        Override found;
+        found.usr = take(clang_getCursorUSR(canonical));
+        if (found.usr.empty() ||
+            std::ranges::any_of(result.overrides, [&found](const Override& known) { return known.usr == found.usr; })) {
+            continue;
+        }
+        for (const CXCursor overridden : overridden_of(canonical)) {
+            found.overridden.push_back(take(clang_getCursorUSR(overridden)));
+        }
+        if (found.overridden.empty()) {
+            continue;
+        }
+        found.qualified_name = qualified_name_of(canonical);
+        found.location = presumed_location(clang_getCursorLocation(canonical));
+        result.overrides.push_back(std::move(found));
+    }
     for (const auto& probe : request.selection.proposition_probes) {
         if (probe.shape.kind != source::ProjectionKind::Readable &&
             probe.shape.kind != source::ProjectionKind::Writable &&
@@ -588,6 +617,14 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
         // not lowered as though it were verified without its object.
         const bool executable = std::ranges::find(request.selection.verified_offsets, function.analysis_offset) !=
                                 request.selection.verified_offsets.end();
+        if (clang_getCursorKind(cursor) == CXCursor_CXXMethod && clang_CXXMethod_isVirtual(cursor) != 0) {
+            Function::Dispatch dispatch;
+            dispatch.abstract = abstract_member(cursor);
+            for (const CXCursor overridden : overridden_of(clang_getCanonicalCursor(cursor))) {
+                dispatch.overridden.push_back(take(clang_getCursorUSR(overridden)));
+            }
+            function.dispatch = std::move(dispatch);
+        }
         MemberStanding standing = member_standing(cursor, request.selection.refinements);
         if (standing.rejection.has_value()) {
             if (executable) {
@@ -603,6 +640,9 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
             for (const ReceiverLeaf& leaf : standing.receiver->leaves) {
                 function.parameters.push_back(Parameter{leaf.spelling, leaf.type, standing.receiver->passing(leaf)});
             }
+        }
+        if (function.dispatch.has_value()) {
+            function.dispatch->receiver = function.parameters.size();
         }
 
         const std::vector<CXCursor> parameter_cursors = parameters_of(cursor);
@@ -646,9 +686,10 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
             // else selected here is a clause or a definition the formal core
             // may use, which reads a member of the implicit object as the
             // parameter it is.
-            extract_body(function, body_cursor,
-                         Signature{parameters_of(body_cursor), std::move(standing.receiver), !executable,
-                                   request.selection.refinements, executable ? &unsafe_effects : nullptr},
+            Signature lowered{parameters_of(body_cursor), std::move(standing.receiver), !executable,
+                              request.selection.refinements, executable ? &unsafe_effects : nullptr};
+            lowered.dispatch = executable ? &dispatch_index : nullptr;
+            extract_body(function, body_cursor, std::move(lowered),
                          request.selection.specification_prefix.empty() ? std::string()
                                                                         : request.selection.specification_prefix,
                          request.selection.refinements, executable,

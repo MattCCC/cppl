@@ -158,7 +158,11 @@ void elaborate_contract(const Request& request, const frontend::VerifiedFunction
                "unit's proof of it can be used here, or define the template where it is declared");
         return;
     }
-    if (!converted.defined_elsewhere && (!body_rejection.empty() || !converted.returned_value.has_value())) {
+    // An abstract virtual function has no body: its contract is a statement
+    // each override is checked against (SPEC.md CONTRACT-014, CLASS-016).
+    const bool abstract = converted.dispatch.has_value() && converted.dispatch->abstract;
+    if (!converted.defined_elsewhere && !abstract &&
+        (!body_rejection.empty() || !converted.returned_value.has_value())) {
         if (!rejection_reported) {
             report(engine, diagnostics::Category::UnsupportedSemantics, declaration.function_location,
                    "verified function '" + function.qualified_name +
@@ -340,6 +344,16 @@ void elaborate_contract(const Request& request, const frontend::VerifiedFunction
         if (!capabilities.has_value()) {
             return;
         }
+        // What an override may require of storage is not compared with what
+        // the function it overrides requires, so neither may state any.
+        if (!capabilities->empty() && converted.dispatch.has_value()) {
+            report(engine, diagnostics::Category::UnsupportedSemantics, preconditions[index]->location,
+                   "a memory capability in the contract of virtual function '" + function.qualified_name +
+                       "' is not verified by this implementation",
+                   "an override's precondition must be implied by the overridden function's, and this "
+                   "implementation does not compare capabilities between them (SPEC.md CONTRACT-014, CLASS-016)");
+            return;
+        }
         if (!capabilities->empty()) {
             contract.capabilities.insert(contract.capabilities.end(), std::make_move_iterator(capabilities->begin()),
                                          std::make_move_iterator(capabilities->end()));
@@ -367,6 +381,17 @@ void elaborate_contract(const Request& request, const frontend::VerifiedFunction
     // at every specialization, which nothing forces yet, so it is refused rather
     // than dropped.
     if (const frontend::Clause* measure = declaration.measure(); measure != nullptr) {
+        // Termination through a virtual function would be owed by every
+        // override, across calls whose measures nothing compares here.
+        if (converted.dispatch.has_value()) {
+            report(engine, diagnostics::Category::UnsupportedSemantics, measure->location,
+                   "a 'decreases' clause on virtual function '" + function.qualified_name +
+                       "' is not verified by this implementation",
+                   "a call through it may run any override, and termination is not checked across them; the "
+                   "requested termination obligation must not be accepted unchecked (SPEC.md TERMINATION-006, "
+                   "CLASS-016)");
+            return;
+        }
         if (declaration.template_header.length != 0 && !declaration.explicit_specialization) {
             report(engine, diagnostics::Category::UnsupportedSemantics, measure->location,
                    "a 'decreases' clause on function template '" + function.qualified_name +

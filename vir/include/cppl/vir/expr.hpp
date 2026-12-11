@@ -93,6 +93,14 @@ struct Call {
     // RUNTIMECHECK-012).
     std::optional<std::string> validation = std::nullopt;
 
+    // A call dispatched on the object's dynamic type (SPEC.md CLASS-006,
+    // CLASS-016): every override of `callee` the call may run in its place,
+    // transitively. The call is verified from `callee`'s contract, which holds
+    // of each of these only because each was checked substitutable for the
+    // function it overrides; the claim rests on all of them. Empty for a call
+    // whose target is statically determined.
+    std::vector<SymbolId> dispatch = {};
+
     friend bool operator==(const Call&, const Call&) = default;
 };
 

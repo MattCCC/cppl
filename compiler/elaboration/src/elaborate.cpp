@@ -263,12 +263,39 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
                        *function->member_rejection);
             continue;
         }
+        // A pure function is one definition the formal core unfolds, and a
+        // call through a virtual function may run another (SPEC.md PURE-005,
+        // CLASS-016).
+        if (candidate.pure && function->dispatch.has_value()) {
+            report(engine, diagnostics::Category::UnsupportedSemantics, function->location,
+                   "pure function '" + function->qualified_name + "' is virtual",
+                   "the formal core unfolds a pure function's one body, and a call through a virtual function may "
+                   "run an override instead; state a contract with 'verified' (SPEC.md PURE-005, CLASS-016)");
+            continue;
+        }
         vir::Function converted;
         converted.id = vir::FunctionId{next_function_id++};
         converted.symbol = vir::SymbolId{function->usr};
         converted.qualified_name = function->qualified_name;
         converted.range.begin = function->location;
         converted.external_linkage = function->external_linkage;
+        // A virtual function's dispatch, as Clang resolved it (SPEC.md
+        // CONTRACT-014, CLASS-016). An abstract one has no body: its contract
+        // is a statement every override is checked against, and it never
+        // crosses a unit, since no other unit can supply the body it lacks.
+        const bool abstract = function->dispatch.has_value() && function->dispatch->abstract;
+        if (function->dispatch.has_value()) {
+            vir::Function::Dispatch dispatch;
+            dispatch.abstract = abstract;
+            dispatch.receiver = function->dispatch->receiver;
+            for (const std::string& overridden : function->dispatch->overridden) {
+                dispatch.overridden.push_back(vir::SymbolId{overridden});
+            }
+            converted.dispatch = std::move(dispatch);
+            if (abstract) {
+                converted.external_linkage = false;
+            }
+        }
 
         const std::optional<vir::Type> result_type = convert_type(function->result);
         const std::optional<std::vector<vir::Parameter>> parameters =
@@ -289,7 +316,9 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
 
         std::string rejection;
         bool rejection_reported = false;
-        if (!function->has_body) {
+        if (abstract) {
+            // Nothing to lower: what a call through it runs is an override.
+        } else if (!function->has_body) {
             rejection = "it is declared but not defined in this translation unit";
             // A verified declaration whose body another unit defines still
             // states a contract. A caller may rely on it only once a validated
@@ -323,7 +352,7 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
             }
         }
 
-        if (rejection.empty()) {
+        if (rejection.empty() && !abstract) {
             ExpressionElaborator elaborator(
                 next_expression_id, request.cplusplus, candidate.contract != nullptr ? &claims : nullptr,
                 candidate.contract != nullptr ? &splits : nullptr, &engine, &result.subject_states);
@@ -372,7 +401,23 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
                                 return pure_symbols.contains(usr) ||
                                        (candidate.contract != nullptr && verified_symbols.contains(usr));
                             });
-                        unmodeled != nullptr) {
+                        unmodeled != nullptr && verified_symbols.contains(unmodeled->callee_usr) &&
+                        candidate.contract != nullptr) {
+                        // Its callee is verified; an override the call may
+                        // run in its place is not (SPEC.md CLASS-016).
+                        const auto target = std::ranges::find_if(unmodeled->dispatch, [&](const std::string& usr) {
+                            return !pure_symbols.contains(usr) && !verified_symbols.contains(usr);
+                        });
+                        const auto named =
+                            target == unmodeled->dispatch.end()
+                                ? request.unit.overrides.end()
+                                : std::ranges::find(request.unit.overrides, *target, &clangbridge::Override::usr);
+                        rejection = "its call to '" + unmodeled->callee_name +
+                                    "' is dispatched on the object's dynamic type and may run '" +
+                                    (named != request.unit.overrides.end() ? named->qualified_name
+                                                                           : std::string("an override")) +
+                                    "', which is not verified (SPEC.md CLASS-016)";
+                    } else if (unmodeled != nullptr) {
                         rejection += ": '" + unmodeled->callee_name + "'";
                         if (!unmodeled->default_argument.empty()) {
                             rejection += ", called by the default argument of " + unmodeled->default_argument +
@@ -420,6 +465,7 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
                 restated.qualified_name = converted.qualified_name;
                 restated.defined_elsewhere = converted.defined_elsewhere;
                 restated.returned_value = converted.returned_value;
+                restated.dispatch = converted.dispatch;
                 elaborate_contract(request, *declaration, *projected, *function, rejection, true, next_expression_id,
                                    restated, engine);
                 if (!restated.contract.has_value()) {
@@ -448,6 +494,28 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
         converted.library_models.assign(models.begin(), models.end());
 
         result.module.functions.push_back(std::move(converted));
+    }
+
+    // A call through a verified virtual function is verified from its
+    // contract, for whatever override it runs, so every override of one must
+    // be verified and checked substitutable for it, implicit ones included: an
+    // override written without 'verified' is refused where it is declared
+    // (SPEC.md CONTRACT-014, CLASS-017).
+    for (const clangbridge::Override& override : request.unit.overrides) {
+        if (verified_symbols.contains(override.usr)) {
+            continue;
+        }
+        const auto overridden = std::ranges::find_if(
+            override.overridden, [&](const std::string& usr) { return verified_symbols.contains(usr); });
+        if (overridden == override.overridden.end()) {
+            continue;
+        }
+        const clangbridge::Function* base = request.unit.find_by_usr(*overridden);
+        report(engine, diagnostics::Category::UnsupportedSemantics, override.location,
+               "'" + override.qualified_name + "' overrides verified function '" +
+                   (base != nullptr ? base->qualified_name : *overridden) + "' and is not verified",
+               "a call through a verified virtual function relies on its contract for every override it may run, "
+               "so each override states a contract checked against it (SPEC.md CONTRACT-014, CLASS-017)");
     }
 
     // Laws, and the C++ identity Clang gave each of them. A proof names a law

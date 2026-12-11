@@ -66,6 +66,8 @@ std::optional<ClaimKind> claim_of(Origin origin) {
         case Origin::RefinementIntroduction:
         case Origin::ElementBounds:
         case Origin::DefinedBehavior:
+        case Origin::OverridePrecondition:
+        case Origin::OverridePostcondition:
             return std::nullopt;
     }
     return std::nullopt;
@@ -462,6 +464,11 @@ TrustClosure close_trust(const Program& program, const std::vector<ObligationRes
         // interface, and every claim of this unit that rests on it names it.
         if (contract.imported.has_value()) {
             closure.imports.push_back(imported_dependency(index, false));
+            continue;
+        }
+        // An abstract function's contract is a statement about its overrides,
+        // each a claim of its own; it has no body to be a claim about.
+        if (contract.abstract) {
             continue;
         }
         const bool proven = contract.partial

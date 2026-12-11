@@ -273,12 +273,27 @@ std::vector<obligations::ObligationResult> verify(const obligations::Program& pr
                 diagnostic.message = "an operation in verified function '" + obligation.subject +
                                      "' is not shown to have defined behavior" +
                                      (obligation.explanation.empty() ? "" : ": " + obligation.explanation.front());
+            } else if (obligation.origin == obligations::Origin::OverridePrecondition ||
+                       obligation.origin == obligations::Origin::OverridePostcondition) {
+                // The function it overrides is the first line of the
+                // explanation (SPEC.md CONTRACT-014).
+                const std::string overridden =
+                    obligation.explanation.empty() ? std::string("the function") : obligation.explanation.front();
+                diagnostic.message =
+                    obligation.origin == obligations::Origin::OverridePrecondition
+                        ? "override '" + obligation.subject + "' requires more than '" + overridden +
+                              "', which it overrides: its precondition is not shown to follow from the overridden "
+                              "function's"
+                        : "override '" + obligation.subject + "' does not guarantee the postcondition of '" +
+                              overridden + "', which it overrides";
             } else {
                 diagnostic.message = "law '" + obligation.subject + "' is not proven";
             }
             diagnostic.location = location;
-            const bool headline =
-                obligation.origin == obligations::Origin::DefinedBehavior && !obligation.explanation.empty();
+            const bool headline = (obligation.origin == obligations::Origin::DefinedBehavior ||
+                                   obligation.origin == obligations::Origin::OverridePrecondition ||
+                                   obligation.origin == obligations::Origin::OverridePostcondition) &&
+                                  !obligation.explanation.empty();
             for (std::size_t line = headline ? 1 : 0; line < obligation.explanation.size(); ++line) {
                 diagnostic.notes.push_back(diagnostics::Note{obligation.explanation[line], location});
             }

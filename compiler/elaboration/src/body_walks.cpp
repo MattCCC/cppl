@@ -23,9 +23,12 @@ void collect_callees(const vir::Expr& expr, std::vector<vir::SymbolId>& callees)
     // Nor is a validation's predicate probe: the program tests the value, and
     // what that establishes is RUNTIME-CHECKED, never a contract (SPEC.md
     // RUNTIMECHECK-011).
+    // A call dispatched on the object's dynamic type may run any override of
+    // its callee, so each is a function it calls (SPEC.md CLASS-016).
     if (const auto* call = std::get_if<vir::Call>(&expr.node);
         call != nullptr && !call->library.has_value() && !call->validation.has_value()) {
         callees.push_back(call->callee);
+        callees.insert(callees.end(), call->dispatch.begin(), call->dispatch.end());
     }
     std::visit(
         [&callees](const auto& node) {

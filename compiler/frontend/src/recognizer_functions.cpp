@@ -237,13 +237,9 @@ bool written_between(const std::vector<Token>& tokens, std::size_t from, std::si
 }
 
 // A member function this implementation does not verify, refused where it is
-// written rather than recognized and left unchecked. A virtual function's body
-// is not what a call through its base interface runs, so a contract proved
-// from it would say nothing about the call (SPEC.md CONTRACT-014, CLASS-014).
-// A constructor and a destructor begin and end an object's lifetime, which the
-// receiver model does not follow (SPEC.md CONTRACT-011, CONTRACT-012,
-// CLASS-015). A member function template's probes would have to be forced at
-// every specialization of a member, which nothing here does (CLASS-015).
+// written rather than recognized and left unchecked. A constructor and a destructor begin and end an object's lifetime,
+// which the receiver model does not follow (SPEC.md CONTRACT-011, CONTRACT-012, CLASS-015). A member function
+// template's probes would have to be forced at every specialization of a member, which nothing here does (CLASS-015).
 // Whether `verified` on the member at `index`, whose declarator name is `name`,
 // is one of those, and if so the diagnostic has been reported.
 void refuse_lifetime_member(const TokenStream& stream, const Token& at, bool destructor, diagnostics::Engine& engine) {
@@ -255,8 +251,8 @@ void refuse_lifetime_member(const TokenStream& stream, const Token& at, bool des
            "CONTRACT-012, CLASS-015)");
 }
 
-bool refused_member(const TokenStream& stream, std::size_t index, std::size_t name, std::size_t close,
-                    std::string_view class_name, diagnostics::Engine& engine) {
+bool refused_member(const TokenStream& stream, std::size_t index, std::size_t name, std::string_view class_name,
+                    diagnostics::Engine& engine) {
     const std::vector<Token>& tokens = stream.tokens();
     const std::size_t declaration_start = specifiers_start(tokens, index);
     if (template_header_start(tokens, declaration_start).has_value()) {
@@ -275,17 +271,10 @@ bool refused_member(const TokenStream& stream, std::size_t index, std::size_t na
         refuse_lifetime_member(stream, tokens[index], destructor, engine);
         return true;
     }
-    const std::size_t suffix_end = skip_ordinary_declarator_suffix(tokens, close + 1);
-    if (written_between(tokens, declaration_start, name, "virtual") ||
-        written_between(tokens, close + 1, suffix_end, "override") ||
-        written_between(tokens, close + 1, suffix_end, "final")) {
-        report(engine, stream, tokens[index], diagnostics::Category::UnsupportedSemantics,
-               "a verified virtual function is not verified by this implementation",
-               "a call through the base interface runs whichever override the dynamic type selects, so a contract "
-               "proved from one body says nothing about the call; override substitutability is not checked here "
-               "(SPEC.md CONTRACT-014, CLASS-006, CLASS-014)");
-        return true;
-    }
+    // A virtual function is recognized like any other member: whether it is
+    // one, what it overrides and whether its overrides are checked against it
+    // is Clang's resolution, read by the bridge, never this spelling (SPEC.md
+    // CONTRACT-014, CLASS-014, CLASS-016).
     return false;
 }
 
