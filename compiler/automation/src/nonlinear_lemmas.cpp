@@ -85,13 +85,13 @@ void drawn_on(const k::ArithmeticCertificate& certificate, std::size_t stated, s
 
 std::optional<k::ArithmeticCertificate> refuted(const k::Context& context, std::span<const k::Type> binders,
                                                 std::span<const k::Proposition> facts, const k::Proposition& goal,
-                                                std::optional<k::ArithmeticSystem>& system) {
+                                                k::ArithmeticSystem& system) {
     auto built = k::arithmetic_system(context, facts, goal, k::CoreLimits{}, binders);
     if (!built) {
         return std::nullopt;
     }
     system = std::move(*built);
-    return refutation::refute(*system);
+    return refutation::refute(system);
 }
 
 } // namespace
@@ -117,14 +117,14 @@ std::optional<k::ProofTerm> linear(const k::Context& context, std::span<const k:
     if (offered.size() > k::CoreLimits{}.max_arithmetic_facts) {
         return std::nullopt;
     }
-    std::optional<k::ArithmeticSystem> system;
+    k::ArithmeticSystem system;
     auto certificate = refuted(context, binders, propositions, goal, system);
     if (!certificate) {
         return std::nullopt;
     }
-    std::vector<bool> constraints(system->constraints.size(), false);
-    std::vector<bool> disjunctions(system->disjunctions.size(), false);
-    drawn_on(*certificate, system->constraints.size(), constraints, disjunctions);
+    std::vector<bool> constraints(system.constraints.size(), false);
+    std::vector<bool> disjunctions(system.disjunctions.size(), false);
+    drawn_on(*certificate, system.constraints.size(), constraints, disjunctions);
     std::vector<std::size_t> needed;
     std::size_t constraint_end = 0;
     std::size_t disjunction_end = 0;
@@ -147,12 +147,14 @@ std::optional<k::ProofTerm> linear(const k::Context& context, std::span<const k:
     }
     if (!needed.empty() && needed.size() < propositions.size()) {
         std::vector<k::Proposition> narrowed;
+        narrowed.reserve(needed.size());
         for (const std::size_t index : needed) {
             narrowed.push_back(propositions[index]);
         }
-        std::optional<k::ArithmeticSystem> smaller;
+        k::ArithmeticSystem smaller;
         if (auto fewer = refuted(context, binders, narrowed, goal, smaller)) {
             std::vector<k::ArithmeticFact> used;
+            used.reserve(needed.size());
             for (const std::size_t index : needed) {
                 used.push_back(
                     k::ArithmeticFact{offered[index]->proposition, k::Box<k::ProofTerm>{offered[index]->evidence}});
@@ -161,6 +163,7 @@ std::optional<k::ProofTerm> linear(const k::Context& context, std::span<const k:
         }
     }
     std::vector<k::ArithmeticFact> used;
+    used.reserve(offered.size());
     for (const Known* fact : offered) {
         used.push_back(k::ArithmeticFact{fact->proposition, k::Box<k::ProofTerm>{fact->evidence}});
     }
@@ -525,11 +528,11 @@ std::optional<Known> monotone_at(const Frame& frame, const Monotone& lemma, cons
                                                     std::move(used->evidence))};
 }
 
-k::Proposition rectangle_statement(const Rectangle& lemma) {
+k::Proposition rectangle_statement(const Rectangle& lemma, const std::pair<Wide, Wide>& ends) {
     const k::IntType& type = lemma.type;
     const k::Term u = variable(1);
     const k::Term v = variable(0);
-    const auto [least, greatest] = *corners(lemma);
+    const auto& [least, greatest] = ends;
     const k::Term product = times(type, u, v);
     const k::Term shifted = minus(type, u, literal(type, lemma.low1));
     const k::Term reflected = minus(type, literal(type, lemma.high1), u);
@@ -592,10 +595,11 @@ const Lemma* Lemmas::rectangle(const Rectangle& lemma) {
     }
     std::optional<Lemma> built;
     const Monotone used{lemma.type, lemma.low2, lemma.high2, lemma.high1 - lemma.low1};
-    const Lemma* monotonicity = covers(lemma) ? monotone(used) : nullptr;
-    if (monotonicity != nullptr) {
+    const auto ends = covers(lemma) ? corners(lemma) : std::nullopt;
+    const Lemma* monotonicity = ends ? monotone(used) : nullptr;
+    if (ends && monotonicity != nullptr) {
         const k::IntType& type = lemma.type;
-        k::Proposition statement = rectangle_statement(lemma);
+        k::Proposition statement = rectangle_statement(lemma, *ends);
         const Peeled peeled = peel(statement, 2);
         Frame frame(context_);
         frame.bind(type);

@@ -66,7 +66,9 @@ void add_product(Product product, std::vector<Product>& found) {
 // The products of unknowns a normal term mentions, wherever it mentions them.
 void collect(const k::Term& term, std::vector<Product>& found) {
     if (const auto* primitive = std::get_if<k::Prim>(&term.node)) {
-        if (k::is_arithmetic(primitive->op)) {
+        // Only a machine type's products are related here: the lemmas count in
+        // a machine type, and `@Z` has no range to bound a factor by.
+        if (k::is_arithmetic(primitive->op) && k::is_machine(primitive->type)) {
             const auto read = k::polynomial(term, primitive->type, k::CoreLimits{});
             if (!read) {
                 return;
@@ -149,7 +151,9 @@ std::vector<Bound> propagate(const k::ArithmeticSystem& system, bool unwrapped) 
     for (std::size_t index = 0; index < system.variables.size(); ++index) {
         const k::ArithmeticVariable& known = system.variables[index];
         if (known.role == k::VariableRole::Value) {
-            bounds[index] = Bound{k::minimum_value(known.type), k::maximum_value(known.type)};
+            if (k::is_machine(known.type)) {
+                bounds[index] = Bound{k::minimum_value(known.type), k::maximum_value(known.type)};
+            }
         } else if (unwrapped) {
             bounds[index] = Bound{Wide{0}, Wide{0}};
         } else if (known.lowest <= known.highest) {
@@ -203,7 +207,7 @@ std::vector<Bound> propagate(const k::ArithmeticSystem& system, bool unwrapped) 
 
 // The representative of a residue closest to zero, as the kernel reads a
 // coefficient (KERNEL.md 12).
-Wide centered(const k::IntType& type, std::uint64_t residue) {
+Wide centered(const k::IntType& type, Wide residue) {
     const Wide modulus = Wide{1} << type.width;
     const Wide value = Wide{residue} & (modulus - 1);
     return value > modulus / 2 ? value - modulus : value;
@@ -347,9 +351,9 @@ class Leaf {
         }
         // A range already established stays true as facts are added, so only
         // what was guessed from the facts is guessed again.
-        system_.reset();
-        unwrapped_.reset();
-        wrapped_.reset();
+        system_built_ = false;
+        unwrapped_.built = false;
+        wrapped_.built = false;
     }
 
     void compare(const k::IntType& type, const k::Term& common, const k::Term& lhs, const k::Term& rhs) {
@@ -384,22 +388,24 @@ class Leaf {
     // Either way these are guesses: every bound used is then established by a
     // linear step the kernel checks.
     const std::vector<Bound>* bounds(bool unwrapped) {
-        auto& cached = unwrapped ? unwrapped_ : wrapped_;
-        if (!cached) {
-            if (!system_) {
-                std::vector<k::Proposition> propositions;
-                for (const Known& fact : facts_) {
-                    if (std::holds_alternative<k::Eq>(fact.proposition.node)) {
-                        propositions.push_back(fact.proposition);
-                    }
+        if (!system_built_) {
+            std::vector<k::Proposition> propositions;
+            for (const Known& fact : facts_) {
+                if (std::holds_alternative<k::Eq>(fact.proposition.node)) {
+                    propositions.push_back(fact.proposition);
                 }
-                auto built =
-                    k::arithmetic_system(context_, propositions, k::Proposition::falsity(), k::CoreLimits{}, binders_);
-                system_ = built ? std::move(*built) : k::ArithmeticSystem{};
             }
-            cached = propagate(*system_, unwrapped);
+            auto built =
+                k::arithmetic_system(context_, propositions, k::Proposition::falsity(), k::CoreLimits{}, binders_);
+            system_ = built ? std::move(*built) : k::ArithmeticSystem{};
+            system_built_ = true;
         }
-        return cached->empty() && !system_->variables.empty() ? nullptr : &*cached;
+        Guess& cached = unwrapped ? unwrapped_ : wrapped_;
+        if (!cached.built) {
+            cached.bounds = propagate(system_, unwrapped);
+            cached.built = true;
+        }
+        return cached.bounds.empty() && !system_.variables.empty() ? nullptr : &cached.bounds;
     }
 
     // Where the facts put a monomial's value, as `bounds` guesses it.
@@ -410,8 +416,8 @@ class Leaf {
             return result;
         }
         const k::Term key = k::render_factors(type, factors);
-        for (std::size_t index = 0; index < system_->variables.size(); ++index) {
-            const k::ArithmeticVariable& known = system_->variables[index];
+        for (std::size_t index = 0; index < system_.variables.size(); ++index) {
+            const k::ArithmeticVariable& known = system_.variables[index];
             if (known.role == k::VariableRole::Value && known.type == type && known.term == key) {
                 result = {(*found)[index].low.value_or(result.first), (*found)[index].high.value_or(result.second)};
                 break;
@@ -441,6 +447,9 @@ class Leaf {
     // The range of `term`, each end established by a linear step: the tightest
     // guess that is, and otherwise the end of its type, which always holds.
     std::optional<Range> range(const k::Term& term, const k::IntType& type) {
+        if (!k::is_machine(type)) {
+            return std::nullopt;
+        }
         const auto normal = k::normalize(context_, term, k::CoreLimits{});
         if (!normal) {
             return std::nullopt;
@@ -452,7 +461,7 @@ class Leaf {
         }
         Range result{k::minimum_value(type), k::maximum_value(type)};
         if (const auto* literal = std::get_if<k::Literal>(&normal->node)) {
-            result = Range{literal->value, literal->value};
+            result = Range{k::literal_integer(*literal), k::literal_integer(*literal)};
         } else if (const auto read = k::polynomial(*normal, type, k::CoreLimits{})) {
             bool low_found = false;
             bool high_found = false;
@@ -485,9 +494,16 @@ class Leaf {
     std::span<const k::Type> binders_;
     std::vector<Known> facts_;
     detail::Lemmas lemmas_;
-    std::optional<k::ArithmeticSystem> system_;
-    std::optional<std::vector<Bound>> unwrapped_;
-    std::optional<std::vector<Bound>> wrapped_;
+    // The system the equalities among the facts state, and the bounds guessed
+    // from it, each built when first asked for after a fact is added.
+    struct Guess {
+        bool built = false;
+        std::vector<Bound> bounds;
+    };
+    k::ArithmeticSystem system_;
+    bool system_built_ = false;
+    Guess unwrapped_;
+    Guess wrapped_;
     std::vector<std::pair<std::pair<k::IntType, k::Term>, Range>> ranges_;
 };
 
