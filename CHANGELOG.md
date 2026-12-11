@@ -254,6 +254,25 @@ row in `docs/STATUS.md`.
   argument that may alias it, are refused by name. `docs/TRUST.md` TCB-OBJ-013;
   RFC 0022's row `CONSTRUCT-148` moves from refused to verified; status row
   "Derived-to-base conversion (prefix bases)" is `PARTIAL`. No kernel change.
+- Member function calls under another spelling, on the program's own
+  classes: a subscript `o[i]` calling a verified `operator[]`, a call `o(x)`
+  calling a verified `operator()`, and a conversion of `o` by a verified
+  `operator T()` to an integer, `bool` or an enumeration, implicit, cast or
+  a condition (`SPEC.md` CONSTRUCT-056, CONSTRUCT-061, CONSTRUCT-063). Each is
+  the member call it runs, through the same path: contract composition, the
+  implicit object, default arguments and the callee's writes to its object.
+  A conversion function may now be verified, its `result` a value of the type
+  it converts to, with `explicit` before or after `verified`; `SPEC.md`
+  WORD-015 and `GRAMMAR.md` 7 and 12 say so. Refused by name: other
+  overloaded operators, operators of library types, a lambda's call operator
+  (CONSTRUCT-078 stays refused), `std::function`, a reference result, and a
+  conversion to any type but a scalar or by a virtual function. RFC 0022's
+  rows `CONSTRUCT-056`, `CONSTRUCT-061` and `CONSTRUCT-063` move from refused to
+  verified. No kernel change. `docs/TRUST.md` TCB-OPERATOR-001 (`e2e_operator_calls`,
+  `negative_operator_calls`).
+- A side effect written in a law's proposition, in either form, or in a
+  proof's is refused by name (`SPEC.md` DOMAIN-004). Before, it was refused as
+  a proposition the implementation did not resolve.
 
 ### Tools
 

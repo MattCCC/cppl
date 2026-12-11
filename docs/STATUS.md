@@ -1627,6 +1627,28 @@ A lambda spelled to resemble the text a capability probe is projected to grants
 no capability either, because a capability comes from the recognized
 `readable`/`writable` form and never from what the projection happens to emit.
 
+A subscript `o[i]`, a call `o(x)` and a conversion of `o` to an integer, `bool`
+or an enumeration -- implicit, written as a cast, or the condition of an `if` --
+that Clang resolves to a verified member function of the program's own class is
+verified as that member function called on `o` (CONSTRUCT-056, CONSTRUCT-061,
+CONSTRUCT-063; `TRUST.md` TCB-OPERATOR-001). The operator call's first argument
+is the implicit object and the rest are the function's own arguments, and from
+there the call takes the path a named member call takes: the callee's contract
+composed at the call, its default arguments, the object's members as the
+arguments of its implicit object, and what it may write of the object left at
+the post-state its contract states. A conversion function is a verified member
+function whose `result` is a value of the type it converts to, whichever of
+`explicit` and `verified` is written first (WORD-015). Refused by name: any
+other overloaded operator; an operator of a library type the model lacks
+(STDMODEL-001); a lambda's call operator (CONSTRUCT-078) and `std::function`
+(STDOBL-027); a subscript or call operator returning a reference
+(CONTRACTCOMP-012); a conversion to any other type, a virtual conversion
+function and a deduced one; a call through an operator that writes its object
+inside a larger expression; and an object that is a temporary rather than a
+place the body names. `e2e_operator_calls` proves the accepted forms at C++17,
+C++20 and C++23 and runs the program and its erased text against each other,
+and `negative_operator_calls` refuses each false claim and each unmodeled form.
+
 A value crossing from one refinement into another owes the target's predicate
 like any other crossing, and the implication is proved rather than read off the
 names: a stronger refinement enters a weaker one, the converse is refused with
@@ -2472,10 +2494,10 @@ literal 0; and `<=>` of floating-point values or pointers
 The constructs a verified body may use are listed, one row for each construct
 of `SPEC.md` Annex X, in `tests/fixtures/subset/manifest.tsv`, and
 `e2e_safety_subset` checks every row on every run (RFC 0022). Of the 151
-constructs, 115 are verified: each has a fixture that is proven with nothing
+constructs, 118 are verified: each has a fixture that is proven with nothing
 unresolved and runs, and a refused twin, the same program with one thing
 changed, that shows the construct is modeled rather than passed over. The other
-36 are refused wherever a verified body uses them, each with the diagnostic its
+33 are refused wherever a verified body uses them, each with the diagnostic its
 row pins, and never written to an object: among them floating point, pointers
 other than parameters read under `readable`,
 `try` and `catch`, dynamic allocation, lambdas,
@@ -3828,7 +3850,7 @@ and `negative_trusted_dependencies`, and the `unsafe-*` mutation entries.
 
 `IMPLEMENTED` for the explicit subset: RFC 0022 and
 [Verified C++ subset status](#verified-c-subset-status). All 151 constructs of
-Annex X are classified: 115 are verified, each with a refused twin, and 36 are
+Annex X are classified: 118 are verified, each with a refused twin, and 33 are
 refused, each with its diagnostic (96 and 55 at 1.0.0).
 
 Evidence:
