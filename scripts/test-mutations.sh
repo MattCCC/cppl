@@ -273,7 +273,7 @@ template-specializations-indexed	clang/src/bridge.cpp	collector.specializations.
 template-index-resolves-specialization	clang/src/bridge.cpp	const CXCursor referenced = clang_getCursorReferenced(reference->cursor);	const CXCursor referenced = reference->referencedEntity->cursor;	^negative_template_identity$
 default-argument-evaluated-at-call	clang/src/expressions.cpp	if (is_default_argument(argument)) {	if (false && is_default_argument(argument)) {	^e2e_default_arguments$|^negative_default_arguments$
 default-argument-refusal-named	clang/src/default_arguments.cpp	refused->reason = "the default argument of " + owner +	refused->reason = std::string() +	^negative_default_arguments$
-default-argument-reference-refused	clang/src/calls.cpp	if (is_default_argument(clang_Cursor_getArgument(cursor, static_cast<unsigned>(index)))) {	if (false && is_default_argument(clang_Cursor_getArgument(cursor, static_cast<unsigned>(index)))) {	^negative_default_arguments$
+default-argument-reference-refused	clang/src/calls.cpp	if (is_default_argument(argument)) {	if (false && is_default_argument(argument)) {	^negative_default_arguments$
 default-argument-ghost-effects	clang/src/ghost.cpp	if (std::optional<std::string> found = ghost_effect(*initializer, depth + 1)) {	if (std::optional<std::string> found = std::nullopt) {	^negative_default_arguments$
 default-argument-ghost-calls	clang/src/ghost.cpp	collect_calls(*initializer, ghost, depth + 1);	(void)initializer;	^negative_default_arguments$
 probe-parameters-without-defaults	compiler/frontend/src/projection_declarations.cpp	} else if (depth == 0 && !in_default && token.is_punctuator("=")) {	} else if (false && depth == 0 && !in_default && token.is_punctuator("=")) {	^unit_default_arguments_test$|^e2e_default_arguments$
@@ -291,7 +291,7 @@ range-for-element-alias-carried	clang/src/range_for.cpp	    if (!range.writable)
 range-for-generated-measure	clang/src/loops.cpp	measures.push_back(range_measure(*header.range, frame.head));	(void)frame;	^e2e_range_for$
 range-for-condition-bounds-position	clang/src/range_for.cpp	below.op = BinaryOp::Less;	below.op = BinaryOp::LessEqual;	^e2e_range_for$
 operator-parameters-after-operator	compiler/frontend/src/recognizer_declarators.cpp	return at + 2;	return name + 1;	^unit_recognizer_test$|^negative_verified_methods$
-operator-conversion-function-refused	compiler/frontend/src/recognizer_state.hpp	if (operator_function && conversion_function(tokens, *name)) {	if (false && conversion_function(tokens, *name)) {	^unit_recognizer_test$
+operator-conversion-function-verified	compiler/frontend/src/recognizer_state.hpp	if (type_start >= *name && !conversion) {	if (type_start >= *name) {	^unit_recognizer_test$|^e2e_operator_calls$
 call-element-beside-reallocatable-container	clang/src/calls.cpp	(container.storage != owner && !may_alias(holder, state[owner]))) {	true || (container.storage != owner && !may_alias(holder, state[owner]))) {	^negative_sequence_boundaries$
 deref-symbolic-index-overlaps	clang/src/aliasing.cpp	if (other.has_symbolic_step() || target.has_symbolic_step()) {	if (false && (other.has_symbolic_step() || target.has_symbolic_step())) {	^negative_memory_capabilities$
 record-user-destructor-unmodeled	clang/src/types.cpp	                    has_user_provided_destructor(definition)) {	                    false && has_user_provided_destructor(definition)) {	^negative_verified_methods$
@@ -733,6 +733,23 @@ refined-object-override	compiler/obligations/src/contracts_overrides.cpp	if (!fu
 refined-object-premises	clang/src/bridge.cpp	function.object_premises = std::move(*premises);	static_cast<void>(premises);	^(e2e|negative)_refined_objects$
 constructor-member-list-left-out	clang/src/constructions.cpp	step.constant = inner.member_initializer.value_or(0);	step.constant = std::int64_t{0};	^e2e_constructors$
 constructor-member-copy	clang/src/constructors.cpp	clang_Cursor_isNull(aggregates::braced_list(member.value)) != 0) {	false) {	^negative_constructors$
+operator-call-object-first	clang/src/call_objects.cpp	return clang_Cursor_getArgument(call, parameter + (operator_form(call, callee) ? 1U : 0U));	return clang_Cursor_getArgument(call, parameter);	^(e2e|negative)_operator_calls$
+operator-call-argument-count	clang/src/call_objects.cpp	return operator_form(call, callee) ? count - 1 : count;	return count;	^(e2e|negative)_operator_calls$
+operator-call-form	clang/src/call_objects.cpp	return !children.empty() && (clang_getCursorKind(children.front()) != CXCursor_MemberRefExpr ||	return false && !children.empty() && (clang_getCursorKind(children.front()) != CXCursor_MemberRefExpr ||	^(e2e|negative)_operator_calls$
+operator-call-subscript-and-call-only	clang/src/call_objects.cpp	if (spelled != "operator[]" && spelled != "operator()") {	if (false) {	^(e2e|negative)_operator_calls$
+operator-call-library-type	clang/src/call_objects.cpp	if (library_record(record)) {	if (false) {	^(e2e|negative)_operator_calls$
+operator-call-lambda	clang/src/call_objects.cpp	if (closure_record(record)) {	if (false) {	^(e2e|negative)_operator_calls$
+operator-call-reference-result	clang/src/expressions.cpp	clang_getCanonicalType(returned).kind == CXType_LValueReference ||	false && clang_getCanonicalType(returned).kind == CXType_LValueReference &&	^(e2e|negative)_operator_calls$
+operator-call-conversion-member	clang/src/expressions.cpp	clang_getCursorKind(referenced) == CXCursor_ConversionFunction;	false;	^(e2e|negative)_operator_calls$
+operator-call-conversion-object	clang/src/signature.cpp	return (kind == CXCursor_CXXMethod || kind == CXCursor_ConversionFunction) &&	return (kind == CXCursor_CXXMethod) &&	^(e2e|negative)_operator_calls$
+operator-call-conversion-effects	clang/src/calls.cpp	if (has_implicit_object(callee)) {	if (clang_getCursorKind(callee) == CXCursor_CXXMethod && clang_CXXMethod_isStatic(callee) == 0) {	^(e2e|negative)_operator_calls$
+operator-call-conversion-write-scan	clang/src/write_scan.cpp	if (has_implicit_object(callee)) {	if (clang_getCursorKind(callee) == CXCursor_CXXMethod && clang_CXXMethod_isStatic(callee) == 0) {	^(e2e|negative)_operator_calls$
+operator-call-conversion-scalar-only	clang/src/signature.cpp	if ((kind < CXType_Bool || kind > CXType_Int128) && kind != CXType_Enum) {	if (false) {	^(e2e|negative)_operator_calls$
+operator-call-conversion-virtual	clang/src/signature.cpp	if (clang_CXXMethod_isVirtual(function) != 0) {	if (false) {	^(e2e|negative)_operator_calls$
+operator-call-conversion-modifier	compiler/frontend/src/recognizer_declarators.cpp	(tokens[cursor].is_identifier("operator") && conversion_function(tokens, cursor))) {	false) {	^(e2e|negative)_operator_calls$
+law-proposition-effect-refused	compiler/elaboration/src/elaborate.cpp	if (function != nullptr && function->written_effect.has_value()) {	if (false) {	^negative_specification_admissibility$
+proof-proposition-effect-refused	clang/src/formal.cpp	if (std::optional<std::string> effect = specification_effect(child)) {	if (std::optional<std::string> effect = std::optional<std::string>{}) {	^negative_specification_admissibility$
+proof-proposition-effect-named	compiler/elaboration/src/elaborate_contracts.cpp	if (function != nullptr && function->written_effect.has_value()) {	if (false) {	^negative_specification_admissibility$
 MUTATIONS
 )
 
