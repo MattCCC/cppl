@@ -19,6 +19,7 @@
 #include <optional>
 #include <ranges>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -59,7 +60,7 @@ std::string member_of(const std::string& local, const std::string& receiver_spel
 
 // The constant Clang evaluates `value` to, when it is an integer.
 std::optional<std::int64_t> evaluated_constant(CXCursor value) {
-    const CXEvalResult result = clang_Cursor_Evaluate(value);
+    CXEvalResult result = clang_Cursor_Evaluate(value);
     if (result == nullptr) {
         return std::nullopt;
     }
@@ -186,6 +187,9 @@ std::optional<Expr> BodyLowering::lower_construction(const ConstructionPlan& pla
         return lower_statements(Continuation{nullptr, &statements, 0}, locals, 0);
     }
     const ConstructionStep& initialization = plan.steps[step];
+    if (!signature.receiver.has_value()) {
+        return reject("a constructor's implicit object is not one this implementation models");
+    }
     const ReceiverLeaf& leaf = signature.receiver->leaves[initialization.leaf];
     const std::optional<std::size_t> local = find_local(locals, signature.receiver->record, leaf.path);
     if (!local.has_value()) {
