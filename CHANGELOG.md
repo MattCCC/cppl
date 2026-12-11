@@ -299,6 +299,34 @@ row in `docs/STATUS.md`.
   status rows "Signed `+` `-` `*` and unary `-`" and "Arithmetic automation"
   (`e2e_nonlinear_arithmetic`, `negative_nonlinear_arithmetic`,
   `unit_nonlinear_arithmetic_test`).
+- A verified call of `bool` result as a condition: `if`, `else if`, `!`, `&&`,
+  `||`, the conditional operator, a condition variable, a local holding the
+  result, and `while`, `do` and `for` conditions (`SPEC.md` 12.7, EXPR-007).
+  The caller supposes the callee's postcondition of the result the condition
+  tests, on the routes where C++ evaluates the call, and owes its
+  precondition there. Before, a postcondition `result == (x > 0u)`, C++'s
+  equality of the two promoted to `int`, told the branch nothing, because the
+  kernel's arithmetic reads a comparison inside a value as an unknown zero or
+  one. The automation now takes cases on such a comparison and restates the
+  premise with each case's value, by conditional and equality elimination,
+  within a bounded budget (`compiler/automation/src/boolean_cases.cpp`); the
+  same split closes a loop's exit from `result <-> (x < n)`. No kernel change
+  (`e2e_bool_call_conditions`, `negative_bool_call_conditions`). The split
+  on an implication's antecedent also proves two claims
+  `negative_integer_domains_adversarial` expected refused although they hold:
+  a precondition `x < y -> @N(x) - @N(y) >= 0`, or a conditional arm that puts
+  the subtraction under `x < y`, says `y <= x`. They are now among its true
+  claims, and the refused cases put the subtraction where nothing owes it.
+- A structured binding of a class with bit-fields: each name designates the
+  bit-field, of the object or of the copy ([dcl.struct.bind]), read as the
+  bit-field widened and promoted by its width, and written as a store into it
+  that owes that the width holds the value (`SPEC.md` CONSTRUCT-112,
+  CONSTRUCT-122; `docs/TRUST.md` TCB-AGGREGATE-004, TCB-AGGREGATE-005). Before,
+  such a binding was refused. A refined bit-field, one wider than its type, and
+  an increment or compound assignment through a name bound to a narrow
+  bit-field stay refused by name (`e2e_bit_field_bindings`,
+  `negative_bit_field_bindings`). The two entries above change what verifies, also
+  under `cppl-verification-12`.
 
 ### Tools
 

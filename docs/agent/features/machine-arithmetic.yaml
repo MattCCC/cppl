@@ -119,6 +119,8 @@ implementation:
     - compiler/obligations/include/cppl/obligations/obligation.hpp
   automation:
     - compiler/automation/src/arithmetic.cpp
+    - compiler/automation/src/boolean_cases.hpp
+    - compiler/automation/src/boolean_cases.cpp
     - compiler/automation/src/evidence.cpp
     - compiler/automation/src/nonlinear.hpp
     - compiler/automation/src/nonlinear.cpp
@@ -149,12 +151,15 @@ tests:
     - tests/fixtures/signed_arithmetic.cpp
     - tests/fixtures/verified_arithmetic.cpp
     - tests/fixtures/nonlinear_arithmetic.cpp
+    - tests/fixtures/bool_call_conditions.cpp
   negative:
     - tests/negative/signed_arithmetic.sh
     - tests/negative/nonlinear_arithmetic.sh
     - tests/fixtures/negative/nonlinear_false_bound.cpp
     - tests/fixtures/negative/nonlinear_overflowing_product.cpp
     - tests/fixtures/negative/nonlinear_false_claims.cpp
+    - tests/negative/bool_call_conditions.sh
+    - tests/fixtures/negative/bool_call_claims.cpp
     - tests/negative/analysis_target.sh
     - tests/negative/analysis_options.sh
     - tests/fixtures/negative/arith_int32_max_plus_one.cpp
@@ -211,6 +216,7 @@ tests:
     - tests/unit/arithmetic_test_reasoning.cpp
     - tests/unit/arithmetic_test_authority.cpp
     - tests/unit/arithmetic_test_obligations.cpp
+    - tests/unit/arithmetic_test_booleans.cpp
     - tests/unit/driver_options_test.cpp
   property:
     - tests/property/arithmetic_oracle.cpp
@@ -219,6 +225,7 @@ tests:
     - tests/e2e/signed_arithmetic.sh
     - tests/e2e/verified_arithmetic.sh
     - tests/e2e/nonlinear_arithmetic.sh
+    - tests/e2e/bool_call_conditions.sh
 
 required_test_categories:
   - the boundary of every width, rejected, with its twin one step inside accepted
@@ -240,6 +247,7 @@ required_test_categories:
   - either arm of `?:` and the right of `&&` and `||`, each owing only on its route
   - a call not sequenced before an operation lends it nothing
   - specifications that are defined only where their arithmetic is
+  - a comparison a premise states as a value, as a `bool` call's promoted postcondition, decided case by case and no further
   - pure functions and law instances that refuse such operations
   - the kernel's folding and constraints against an independent evaluator
   - the verifier's decision and value against the host, from a logged seed

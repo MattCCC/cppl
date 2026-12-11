@@ -41,6 +41,7 @@ rules:
   - ARITH-008
   - ARITH-013
   - CLASS-010
+  - CONSTRUCT-112
   - EDGECASE-061
 
 depends_on:
@@ -51,6 +52,7 @@ depends_on:
 implementation:
   clang:
     - clang/src/bit_fields.cpp
+    - clang/src/decompositions.cpp
     - clang/src/types.cpp
     - clang/src/signature.cpp
     - clang/src/formed_places.cpp
@@ -72,6 +74,7 @@ interactions:
   - aggregate and value initialization
   - reference parameters, pointers under capabilities and the implicit object
   - entry values of a bit-field
+  - a name a structured binding binds to a bit-field
   - the V1 verified subset
   - erasure
 
@@ -80,6 +83,7 @@ tests:
     - tests/fixtures/bit_fields.cpp
     - tests/fixtures/subset/x122_bit_field_declaration.cpp
     - tests/fixtures/methods_scalar_disjoint.cpp
+    - tests/fixtures/bit_field_bindings.cpp
   negative:
     - tests/negative/bit_fields.sh
     - tests/fixtures/negative/twins/bit_fields.cpp
@@ -93,8 +97,13 @@ tests:
     - tests/fixtures/negative/bit_field_address.cpp
     - tests/fixtures/negative/arith_bit_field_promotion.cpp
     - tests/fixtures/negative/methods_overlapping_members.cpp
+    - tests/negative/bit_field_bindings.sh
+    - tests/fixtures/negative/bit_field_bindings_claims.cpp
+    - tests/fixtures/negative/bit_field_bindings_unmodeled.cpp
+    - tests/fixtures/negative/structured_bindings_bit_field.cpp
   end_to_end:
     - tests/e2e/bit_fields.sh
+    - tests/e2e/bit_field_bindings.sh
     - tests/e2e/safety_subset.sh
 
 required_test_categories:

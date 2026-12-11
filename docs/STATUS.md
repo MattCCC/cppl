@@ -1559,11 +1559,21 @@ original; a reference bound to a temporary names a new object, as a copy does,
 and an object a verified constructor builds (`auto [a, b] = T(x);`) holds what
 the constructor's postcondition states, as a constructed local does.
 The write scans that decide which places a loop carries and which parameter
-members a body follows resolve a name to its member too. Refused by name: a
+members a body follows resolve a name to its member too. A name bound to a
+bit-field (`TRUST.md` TCB-AGGREGATE-005) designates the bit-field itself, of
+the object or of the copy: a read through it is the bit-field's storage widened
+to its declared type and promoted by its width, as a read of the member is; a
+write through it is a store into the bit-field that owes that the width holds
+the value, unsigned or signed; and a `const` reference given the name binds a
+temporary holding its value (`e2e_bit_field_bindings`,
+`negative_bit_field_bindings`). Refused by name: a
 class the standard library declares (`std::pair`, `std::tuple`, `std::array`)
 and any class in a program that specializes `std::tuple_size`, since either may
 be decomposed through `get`; a class with a base; a name bound to a bit-field
-or to a member that is an object of its own; a decomposition with static or
+the model does not cover (a refined one, one wider than its type), and an
+increment or compound assignment through a name bound to a narrow bit-field,
+as through the member; a name bound to a member that is an object of its own;
+a decomposition with static or
 thread storage, or of an object reached through a pointer or the implicit
 object; a range-based for whose loop variable is a structured binding; and an
 expression naming a binding with a side effect inside it other than its own
@@ -1938,6 +1948,24 @@ route supposing both sides false, and the route where `A || B` holds is likewise
 a union that establishes neither side alone. `e2e_refinement_flow` pins the
 proven crossings together with the guards showing the added power creates no
 fact; `negative_verified_paths` pins the false-route behavior.
+
+A verified call of `bool` result is modeled as a condition (`SPEC.md` 12.7,
+EXPR-007): `if`, `else if`, `!f(x)`, `f(x) && g(x)`, `f(x) || g(x)`, the
+conditional operator, a condition variable `if (bool b = f(x))`, a local holding
+the result and tested later, and the conditions of `while`, `do` and `for`
+loops. The caller owes the callee's precondition and supposes its postcondition
+of the result the condition tests, on the routes where C++ evaluates the call
+and nowhere else. A postcondition `result == (x > 0u)` is C++'s equality of the
+two promoted to `int`, which the kernel's arithmetic reads with the comparison
+as an unknown zero or one; the automation therefore takes cases on a comparison
+a premise states as a value, and restates the premise with the value each case
+gives it, by conditional elimination and equality elimination, both kernel
+rules, within a bounded budget (`boolean_case_split` in
+`compiler/automation/src/boolean_cases.cpp`). The same split closes a loop's
+exit from a postcondition stated as an equivalence, `result <-> (x < n)`. No
+fact is added: each case supposes only what the kernel derives for it
+(`e2e_bool_call_conditions`, `negative_bool_call_conditions`,
+`unit_arithmetic_test`).
 
 Nested effectful expressions without represented C++ sequencing are rejected.
 Route splitting and proof composition derive branch structure separately and
@@ -2366,8 +2394,9 @@ Sharing a memory location with its neighbours matters only to concurrent
 access, which a verified body does not perform (CONCUR-003). A read is its
 storage widened to the declared type, which then promotes by the bit-field's
 width as Clang records. Every store, by assignment, by aggregate or value
-initialization, through a reference, a pointer or the implicit object, owes that
-the bit-field holds the value, signed or unsigned: C++ leaves the value of one
+initialization, through a reference, a pointer, the implicit object or a name a
+structured binding binds to it, owes that the bit-field holds the value, signed
+or unsigned: C++ leaves the value of one
 that does not to the implementation in every mode (C++20 [expr.ass],
 [dcl.init]), and that is never relied on (ARITH-008). So a verified body may not
 store 9 in a 3-bit bit-field and claim it holds 1, or 9; ordinary code may, and

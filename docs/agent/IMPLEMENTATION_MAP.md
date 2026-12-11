@@ -909,6 +909,7 @@ Normative sources: `ARITH-001`–`ARITH-014` (SPEC §29), `EQ-002`, `EQ-009`
 | obligations: shifts and bitwise operators | State `a << k` as `mul_wrap(a, 2^k)` and `a >> k` as `quot(a, 2^k)`, the power a literal for a constant count and otherwise selected by the count's value over every count below the width its type reaches; state `&`, `|` and `^` over the unsigned reading of the operands, a constant mask as remainder runs and two unknowns bit by bit, read back through `convert` at a signed type. No kernel primitive is added. Owe a count in range at its own type, and for a signed shift a nonnegative operand and, shifting left, `a <= max >> k`, in every C++ mode. Refuse, before building it, a term whose shift and bitwise operations would state more than `kMaxBitTermNodes` nodes, charged per value across its operations and checked again for a signed left shift's condition. | `compiler/obligations/src/bits.cpp` (`shifted`, `bitwise`, `by_count`, `greatest_shifted`, `bitwise_nodes`, `shift_nodes`, `oversized_bit_term`), `compiler/obligations/src/generate_terms.cpp` (`bit_nodes_`), `compiler/obligations/src/definedness.cpp` (`own_sites`, `definedness_condition`) |
 | automation, driver | Pass binder types to the constraint builder; name the operation, the condition and the types in a failed obligation; count defined operations. | `compiler/automation/src/arithmetic.cpp`, `compiler/automation/src/evidence.cpp`, `compiler/driver/src/pipeline.cpp`, `compiler/driver/src/driver.cpp` |
 | automation: products | Relate each product of unknowns a goal or fact mentions to its factors, once per goal outside the rewriting pass: guess each factor's range by bound propagation and keep each end a linear step proves; build monotonicity of a product over a bounded range by unsigned induction, and from it the bounds and McCormick inequalities of a product of two ranges, the bounds of a square by its sign, and the order of two products with a common nonnegative factor; check each lemma with the kernel, use it by quantifier and implication elimination with linear premises, and keep only the facts a step's certificate draws on. Prove a signed product's `mul_fits` by rewriting each operand to its conversion through the narrowest type holding its range. Untrusted; no kernel change. | `compiler/automation/src/nonlinear.cpp` (`nonlinear_evidence`, `Leaf`), `compiler/automation/src/nonlinear_lemmas.cpp` (`Lemmas`, `linear`, `apply`), `compiler/automation/src/arithmetic.cpp` (`Prover::prove`, the hook) |
+| automation: comparisons as values | Where nothing else closes a goal, take cases on a comparison a premise states as a value -- `int(r) == int(x > 0)`, the promoted equality of a `bool` postcondition, or an implication premised on its truth -- by conditional elimination, and restate a premise whose comparison a premise in scope decides with that value in its place, by equality elimination; bounded by `BooleanBudget`, and a failed attempt gives back the search budgets it spent. | `compiler/automation/src/boolean_cases.cpp` (`boolean_case_split`), `compiler/automation/src/arithmetic.cpp` (`by_implied_or_selection`) |
 | driver, bridge | Ask the Clang driver which target triple it selects, which its compile job runs with and which configuration files it reads; give libclang that target and exactly those files; refuse the unit unless libclang reports having resolved it for the driver's effective triple. | `compiler/driver/src/target.cpp` (`compile_target`, `analysis_arguments`), `compiler/driver/src/pipeline.cpp` (`run_pipeline`), `clang/src/bridge.cpp` (`parse`) |
 | driver | Read which arguments are an option's values from Clang 22's option table; hand on the preprocessing, analysis and runtime compile commands cut only between one option with all its values and the next; give the analysis each configuration file where the driver found it, never the name again; refuse a unit with C++L whose command line names a response file, or while `CCC_OVERRIDE_OPTIONS` is set. | `compiler/driver/src/options.cpp` (`separate_values`, `parse`), `compiler/driver/src/driver.cpp` (`base_arguments`, `compile_arguments`, `response_file`, `compile_unit`), `compiler/driver/src/target.cpp` (`analysis_arguments`, `argument_editing_environment`), `compiler/driver/src/pipeline.cpp` (`run_pipeline`) |
 
@@ -931,6 +932,9 @@ a specification's condition  states its operations' definedness as well
 a pure definition            evaluates no such operation
 a law instance's argument    evaluates no such operation
 the runtime program          is unchanged: no check is added
+a comparison as a value      cases on it, each premise restated with its value
+                             (a `bool` call's `result == (x > 0)` as a branch
+                             or loop condition)
 ```
 
 ### Existing surface
@@ -955,6 +959,10 @@ tests/unit/nonlinear_arithmetic_test.cpp   lemmas put to the kernel, refused whe
 tests/fixtures/feature_interactions.cpp    shifts and an enumeration cast beside existentials, throw and proof let
 tests/e2e/feature_interactions.sh          proven, run and erased in three standards
 tests/negative/feature_interactions.sh     one change each refused by mode; witness definedness; a C++20-only witness
+tests/unit/arithmetic_test_booleans.cpp    a comparison stated as a value, taken cases on and restated, and no more
+tests/fixtures/bool_call_conditions.cpp    a bool call as if, else-if, !, &&, ||, ?:, condition variable, local, loop condition
+tests/e2e/bool_call_conditions.sh          counts, runtime output and erasure in three standards
+tests/negative/bool_call_conditions.sh     claims the callee's postcondition does not give, by position
 ```
 
 Not built: a shift or any other operation in a pure definition, even one
@@ -1181,7 +1189,7 @@ TCB-OBJ-006, TCB-OBJ-007, TCB-OBJ-010.
 
 | Component | Responsibility | Paths |
 | --- | --- | --- |
-| bridge | Type a narrow bit-field's storage as its declared type with its width recorded (`Type::bit_width`) wherever the member is typed; refuse one wider than its type, a refined one, one of a union and one of another type; widen a read to the declared type; convert every store into the storage at the one write; bind a `const` reference to a temporary; leave unnamed bit-fields out of the members; refuse a bit-field's default member initializer. | `clang/src/bit_fields.cpp`, `clang/src/types.cpp`, `clang/src/signature.cpp`, `clang/src/formed_places.cpp`, `clang/src/expressions.cpp`, `clang/src/lowering.cpp` (`bind`), `clang/src/call_objects.cpp` (`is_prvalue`), `clang/src/cursors.cpp` (`record_fields`), `clang/src/access.cpp`, `clang/src/value_initialization.cpp` |
+| bridge | Type a narrow bit-field's storage as its declared type with its width recorded (`Type::bit_width`) wherever the member is typed; refuse one wider than its type, a refined one, one of a union and one of another type; widen a read to the declared type; convert every store into the storage at the one write; bind a `const` reference to a temporary; leave unnamed bit-fields out of the members; refuse a bit-field's default member initializer. A name a structured binding binds to a bit-field is an access of it (`accessed_bit_field`, `bound_member`), read, stored and referenced as the member is, and refused by the bit-field's reason where the model does not cover it. | `clang/src/bit_fields.cpp`, `clang/src/decompositions.cpp`, `clang/src/types.cpp`, `clang/src/signature.cpp`, `clang/src/formed_places.cpp`, `clang/src/expressions.cpp`, `clang/src/lowering.cpp` (`bind`), `clang/src/call_objects.cpp` (`is_prvalue`), `clang/src/cursors.cpp` (`record_fields`), `clang/src/access.cpp`, `clang/src/value_initialization.cpp` |
 | elaboration | State a marked storage as the integer of its width; refuse a binary operation stated at a bit-field's storage, which is an update in the promoted type. | `compiler/elaboration/src/elaborate_expressions.cpp` |
 | VIR | Mark a conversion that stores into a bit-field. | `vir/include/cppl/vir/expr.hpp` (`Conversion::stored`) |
 | obligations | Owe at every store that the storage holds the value, signed or unsigned. | `compiler/obligations/src/definedness.cpp` (`Definedness::BitField`, `store_needs_room`) |
@@ -1198,6 +1206,8 @@ a neighbour                 a place of its own, unchanged by the store
 full width, bool : 1        the declared type
 unnamed                     not a member; passed over
 const reference             a temporary holding the value
+structured binding's name   the bit-field itself, of the object or the copy:
+                            read, stored and referenced as the member is
 wider, refined, union       refused by name
 default member initializer  refused by name (libclang shows the width)
 ++, --, op=                 refused by name (ARITH-013)
@@ -1212,6 +1222,9 @@ tests/e2e/bit_fields.sh                      counts, runtime output and erasure 
 tests/negative/bit_fields.sh                 every refusal, written out in tests/fixtures/negative/bit_field_*.cpp
 tests/fixtures/negative/twins/bit_fields.cpp the refused twin
 tests/fixtures/subset/x122_bit_field_declaration.cpp  the subset row and its twin
+tests/fixtures/bit_field_bindings.cpp        names a structured binding binds to bit-fields
+tests/e2e/bit_field_bindings.sh              counts, runtime output and erasure in three modes
+tests/negative/bit_field_bindings.sh         stores past the width, wrong claims, refusals by name
 ```
 
 Not built: an update computed in the promoted type, a refined bit-field, a
