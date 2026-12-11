@@ -148,6 +148,9 @@ void own_sites(const vir::Expr& expression, const Guards& guards, std::vector<De
         if (conversion->operands.size() == 1 && conversion->stored &&
             store_needs_room(expression.type, conversion->operands[0].type)) {
             site(Definedness::BitField);
+        } else if (conversion->operands.size() == 1 && conversion->enumerated &&
+                   store_needs_room(expression.type, conversion->operands[0].type)) {
+            site(Definedness::Enumeration);
         } else if (conversion->operands.size() == 1 &&
                    conversion_needs_room(expression.type, conversion->operands[0].type)) {
             site(Definedness::Conversion);
@@ -587,10 +590,12 @@ std::expected<kernel::Proposition, Failure> definedness_condition(const Definedn
             condition = holds(kernel::PrimOp::LessEqual, integer, std::move(*shifted), std::move(bound));
             break;
         }
-        // A bit-field store owes the same bounds, at a target of either
+        // A bit-field store, and a cast to an enumeration without a fixed
+        // underlying type, owe the same bounds, at a target of either
         // signedness.
         case Definedness::Conversion:
-        case Definedness::BitField: {
+        case Definedness::BitField:
+        case Definedness::Enumeration: {
             const auto* conversion = std::get_if<vir::Conversion>(&operation.node);
             if (conversion == nullptr || conversion->operands.size() != 1) {
                 return malformed(operation);
@@ -694,6 +699,22 @@ std::vector<std::string> explain(const DefinednessSite& site) {
                     "a bit-field given a value it cannot represent holds an implementation-defined value "
                     "(C++20 [expr.ass], [dcl.init]), signed or not; verification requires the value to fit in "
                     "every mode (SPEC.md ARITH-008, DECLCOVER-011)"};
+        }
+        case Definedness::Enumeration: {
+            const auto* conversion = std::get_if<vir::Conversion>(&operation.node);
+            const vir::Expr* operand =
+                conversion != nullptr && conversion->operands.size() == 1 ? &conversion->operands[0] : nullptr;
+            const std::string values = operation.type.is_integer()
+                                           ? kernel::describe(least(operation.type.integer_type())) + " to " +
+                                                 kernel::describe(greatest(operation.type.integer_type()))
+                                           : "its values";
+            return {"unrepresentable enumeration value: '" +
+                        (operand != nullptr ? written(*operand) : written(operation)) + "' of type '" +
+                        (operand != nullptr ? vir::spelled(operand->type) : type) +
+                        "' is not shown to be a value of '" + type + "', whose values are " + values,
+                    "an unscoped enumeration without a fixed underlying type holds the values of the narrowest "
+                    "integer type that holds its enumerators, and C++ leaves a cast of any other value to it "
+                    "undefined ([dcl.enum], [expr.static.cast]; SPEC.md ARITH-008, DECLCOVER-007)"};
         }
         case Definedness::ShiftCount: {
             const auto* binary = std::get_if<vir::Binary>(&operation.node);

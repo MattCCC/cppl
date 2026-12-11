@@ -3,6 +3,7 @@
 #include "cppl/clang/ast.hpp"
 #include "cppl/clang/bridge.hpp"
 #include "decompositions.hpp"
+#include "enumerations.hpp"
 #include "places.hpp"
 #include "refinements.hpp"
 #include "types.hpp"
@@ -117,6 +118,14 @@ std::expected<Type, std::string> bit_field_type(CXCursor field, const Type& decl
     }
     if (declared.kind != TypeKind::Int || declared.width == 0) {
         return std::unexpected(name + " has type '" + declared.spelling + "', which is not modeled as a bit-field");
+    }
+    // An unscoped enumeration without a fixed underlying type is modeled as
+    // the narrowest type holding its values, and a bit-field of it at least
+    // that wide holds every one of them ([class.bit]).
+    if (const CXType enumeration = clang_getCanonicalType(clang_getCursorType(field));
+        width > declared.width && enumeration.kind == CXType_Enum &&
+        fixed_underlying_type(clang_getTypeDeclaration(enumeration)) == std::optional<bool>{false}) {
+        return declared;
     }
     if (width > declared.width) {
         return std::unexpected(name + " is " + bits + " wide, wider than its type '" + declared.spelling + "' of " +

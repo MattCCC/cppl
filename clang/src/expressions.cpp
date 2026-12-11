@@ -14,6 +14,7 @@
 #include "dispatch.hpp"
 #include "domains.hpp"
 #include "entry_values.hpp"
+#include "enumerations.hpp"
 #include "places.hpp"
 #include "sequences.hpp"
 #include "signature.hpp"
@@ -365,12 +366,13 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
         return result;
     }
 
-    // An explicit cast is modeled where it is the value-preserving scoped-enum
-    // -> exact underlying-type cast, or a conversion between two modeled
-    // integer types, which denotes exactly what the implicit conversion between
-    // them would (SPEC.md ARITH-008). Clang resolves both types; every other
-    // cast still fails closed. A cast between a class and its base, either
-    // way, is the conversion it names (TRUST.md TCB-OBJ-013).
+    // An explicit cast is modeled where it converts an enumeration's value to
+    // an integer type or an integer to an enumeration, as C++ defines each
+    // (enumerations.cpp), or is a conversion between two modeled integer types,
+    // which denotes exactly what the implicit conversion between them would
+    // (SPEC.md ARITH-008). Clang resolves both types; every other cast still
+    // fails closed. A cast between a class and its base, either way, is the
+    // conversion it names (TRUST.md TCB-OBJ-013).
     if (std::optional<Expr> converted = class_cast_value(cursor, signature, locals, depth)) {
         return std::move(*converted);
     }
@@ -387,40 +389,10 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
                 clang_Cursor_isNull(list) == 0 && !integral(destination) && destination.kind != TypeKind::Bool) {
                 return build_expression(list, signature, locals, depth + 1);
             }
-            if (kind == CXCursor_CXXStaticCastExpr && !source.representation.identity.empty() &&
-                destination.representation.identity.empty() && destination.kind == TypeKind::Int &&
-                destination.width == source.width && destination.is_signed == source.is_signed) {
-                Expr expression = build_expression(*operand, signature, locals, depth + 1);
-                expression.type = destination;
-                return expression;
-            }
-            // An integer cast to a scoped enumeration, whose underlying type is
-            // always fixed, is the integral conversion to that type, whose value
-            // the enumeration then holds ([expr.static.cast], [dcl.enum]): a
-            // signed one owes the value fits, as every conversion to it does
-            // (SPEC.md ARITH-008). An unscoped enumeration's values may be fewer
-            // than its underlying type's, by whether that type is fixed, which
-            // libclang does not say, so a cast to one is refused below.
-            const CXType enumeration = clang_getCanonicalType(clang_getCursorType(cursor));
-            if (integral(source) && enumeration.kind == CXType_Enum && destination.kind == TypeKind::Int &&
-                !destination.representation.identity.empty() &&
-                clang_EnumDecl_isScoped(clang_getTypeDeclaration(enumeration)) != 0) {
-                const Type underlying =
-                    convert_type(clang_getEnumDeclIntegerType(clang_getTypeDeclaration(enumeration)));
-                if (integral(underlying) && underlying.width == destination.width &&
-                    underlying.is_signed == destination.is_signed) {
-                    Expr expression = build_expression(*operand, signature, locals, depth + 1);
-                    if (std::holds_alternative<Unsupported>(expression.node)) {
-                        return expression;
-                    }
-                    if (!same_modeled_value(underlying, source)) {
-                        expression = integral_conversion(std::move(expression), underlying, cursor, true);
-                    } else if (auto* conversion = std::get_if<Conversion>(&expression.node)) {
-                        conversion->written = true;
-                    }
-                    expression.type = destination;
-                    return expression;
-                }
+            // A cast to or from an enumeration (enumerations.cpp).
+            if (std::optional<Expr> cast =
+                    enumeration_cast(cursor, *operand, source, destination, signature, locals, depth)) {
+                return std::move(*cast);
             }
             // A cast of a derived object to a reference to its base is the
             // conversion Clang puts beneath it ([expr.static.cast],
@@ -448,9 +420,9 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
             }
             return unsupported_expression(cursor, "an explicit conversion from '" + source.spelling + "' to '" +
                                                       destination.spelling +
-                                                      "' is not modeled: only a cast between integer types, a "
-                                                      "scoped enum cast to its exact underlying type, and an "
-                                                      "integer cast to a scoped enum are");
+                                                      "' is not modeled: only a cast between integer types, an "
+                                                      "enumeration's value cast to an integer type, and an "
+                                                      "integer cast to an enumeration are");
         }
         return unsupported_expression(cursor, "an explicit conversion is not modeled");
     }
@@ -482,26 +454,13 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
             if (kind == CXCursor_UnexposedExpr && boolean_pair(original, converted)) {
                 return boolean_conversion(build_expression(inner[0], signature, locals, depth + 1), converted, cursor);
             }
-            // An unscoped enumeration converts implicitly to an integer type:
-            // its value is a value of its underlying type, which is what Clang
-            // converts (SPEC.md ARITH-008). A scoped one never does.
-            if (kind == CXCursor_UnexposedExpr && integral(converted) && nested.kind == CXType_Enum &&
-                clang_EnumDecl_isScoped(clang_getTypeDeclaration(nested)) == 0) {
-                Expr value = build_expression(inner[0], signature, locals, depth + 1);
-                if (std::holds_alternative<Unsupported>(value.node)) {
-                    return value;
+            // An unscoped enumeration converts implicitly to an integer type
+            // or `bool` (enumerations.cpp). A scoped one never does.
+            if (kind == CXCursor_UnexposedExpr) {
+                if (std::optional<Expr> promoted =
+                        enumeration_promotion(cursor, inner[0], nested, converted, signature, locals, depth)) {
+                    return std::move(*promoted);
                 }
-                Type underlying = convert_type(clang_getEnumDeclIntegerType(clang_getTypeDeclaration(nested)));
-                if (!integral(underlying)) {
-                    return unsupported_expression(cursor, "the underlying type of '" +
-                                                              take(clang_getTypeSpelling(nested)) + "' is not modeled");
-                }
-                value.type = underlying;
-                if (same_modeled_value(converted, underlying)) {
-                    value.type = converted;
-                    return value;
-                }
-                return integral_conversion(std::move(value), converted, cursor, false);
             }
             return unsupported_expression(cursor, "implicit conversion from '" + take(clang_getTypeSpelling(nested)) +
                                                       "' to '" + take(clang_getTypeSpelling(outer)) +

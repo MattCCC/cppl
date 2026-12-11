@@ -142,6 +142,11 @@ struct Conversion {
     // the bit-field's value implementation-defined otherwise ([expr.ass],
     // [dcl.init]; SPEC.md ARITH-008, DECLCOVER-011).
     bool stored = false;
+    // A cast to an unscoped enumeration without a fixed underlying type, whose
+    // values are the expression's type. Owes that the value is one of them
+    // whatever its signedness: C++ leaves the cast undefined otherwise
+    // ([expr.static.cast], [dcl.enum]; SPEC.md ARITH-008, DECLCOVER-007).
+    bool enumerated = false;
     friend bool operator==(const Conversion&, const Conversion&) = default;
 };
 

@@ -491,7 +491,8 @@ std::optional<vir::Expr> ExpressionElaborator::convert(const clangbridge::Expr& 
             failure_ = Failure{"a conversion from '" + describe(operand->type) + "' is not modeled", expr.location};
             return std::nullopt;
         }
-        result.node = vir::Conversion{{std::move(*operand)}, conversion->written, conversion->stored};
+        result.node =
+            vir::Conversion{{std::move(*operand)}, conversion->written, conversion->stored, conversion->enumerated};
         return result;
     }
     if (const auto* branch = std::get_if<clangbridge::Conditional>(&expr.node)) {

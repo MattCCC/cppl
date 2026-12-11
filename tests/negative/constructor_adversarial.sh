@@ -978,7 +978,7 @@ CPP
 
 # A temporary's construction is not modeled.
 refuse temporary \
-    "verified function 'probe' has a body this implementation cannot state as a value: an explicit conversion from 'P' to 'P' is not modeled: only a cast between integer types, a scoped enum cast to its exact underlying type, and an integer cast to a scoped enum are" <<'CPP'
+    "verified function 'probe' has a body this implementation cannot state as a value: an explicit conversion from 'P' to 'P' is not modeled: only a cast between integer types, an enumeration's value cast to an integer type, and an integer cast to an enumeration are" <<'CPP'
 struct P {
     unsigned a;
     unsigned b;

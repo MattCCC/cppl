@@ -202,6 +202,12 @@ struct Conversion {
     // so each evaluation owes that it can, whatever its signedness (SPEC.md
     // ARITH-008, DECLCOVER-011).
     bool stored = false;
+    // An integer cast to an unscoped enumeration without a fixed underlying
+    // type, the enclosing `Expr`'s type being the integer type of its values:
+    // C++ leaves the cast undefined for any other value ([expr.static.cast],
+    // [dcl.enum]), so each evaluation owes that it is one of them, whatever
+    // the signedness (SPEC.md ARITH-008, DECLCOVER-007).
+    bool enumerated = false;
 };
 struct Projection {
     std::uint32_t index = 0;

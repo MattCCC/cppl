@@ -36,6 +36,11 @@ enum class Definedness : std::uint8_t {
     // bit-field's value implementation-defined otherwise (ARITH-008,
     // DECLCOVER-011).
     BitField,
+    // An integer cast to an unscoped enumeration without a fixed underlying
+    // type: the value is one of the enumeration's, those of the narrowest
+    // integer type holding its enumerators, since C++ leaves the cast
+    // undefined otherwise (ARITH-008, DECLCOVER-007).
+    Enumeration,
     // `<<` and `>>`: the count is at least 0 and below the width of the
     // promoted left operand (ARITH-005, DEFINEDBEHAVIOR-004).
     ShiftCount,

@@ -5,9 +5,11 @@
 #
 # A cast to a scoped enumeration is the conversion to its underlying type: a
 # signed one owes that the value fits, and an unsigned one reduces it. A cast
-# to an unscoped enumeration, whose values libclang cannot bound, is refused.
-# The accepted twins are in `fixtures/enum_casts.cpp`, driven by
-# `e2e/enum_casts.sh`.
+# to an unscoped enumeration without a fixed underlying type owes that the
+# value is one of the enumeration's. The accepted twins are in
+# `fixtures/enum_casts.cpp`, driven by `e2e/enum_casts.sh`, and
+# `fixtures/unscoped_enumerations.cpp`, driven by
+# `e2e/unscoped_enumerations.sh`.
 set -euo pipefail
 
 CPPL="$1"
@@ -46,6 +48,6 @@ for standard in c++17 c++20 c++23; do
         "enum_cast_wrong.cpp:10:12: error [proof-failure]: verified function 'reduced' does not satisfy its contract"
     # SPEC: ARITH-008
     refuse enum_cast_unscoped \
-        "enum_cast_unscoped.cpp:9:16: error [unsupported-semantics]: verified function 'phase_of' has a body this implementation cannot state as a value: an explicit conversion from 'int' to 'Phase' is not modeled"
+        "enum_cast_unscoped.cpp:12:12: error [kernel-rejection]: an operation in verified function 'phase_of' is not shown to have defined behavior: unrepresentable enumeration value: 'code' of type 'int' is not shown to be a value of 'Phase', whose values are 0 to 3"
 done
 echo 'integer casts to enumerations refused at every boundary'

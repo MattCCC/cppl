@@ -6,6 +6,7 @@
 #include "cppl/source/location.hpp"
 #include "cppl/source/representation.hpp"
 #include "domains.hpp"
+#include "enumerations.hpp"
 #include "places.hpp"
 #include "refinements.hpp"
 
@@ -590,9 +591,12 @@ Type convert_type(CXType type, unsigned depth, ReferenceModel references,
         case CXType_Enum: {
             // An enumeration holds a value of its underlying type. A scoped one,
             // or an unscoped one with a fixed underlying type, holds exactly that
-            // type's values; an unscoped one without a fixed type holds a subset
-            // of them, so reading it as the whole type asks more, never less.
-            // Its enumerators are its named states either way (SPEC.md 20.1).
+            // type's values; an unscoped one without a fixed type holds those of
+            // the narrowest integer type holding its enumerators, and is that
+            // type (enumerations.cpp, [dcl.enum]/8). One whose declaration does
+            // not show which is read as the whole underlying type, which asks
+            // more, never less. Its enumerators are its named states either way
+            // (SPEC.md 20.1).
             // The two the projector declares for `@Z` and `@N` stand for the
             // integers instead, the integer type of width 0 (domains.cpp).
             if (const std::optional<bool> natural = mathematical_domain(canonical)) {
@@ -621,6 +625,11 @@ Type convert_type(CXType type, unsigned depth, ReferenceModel references,
             converted.kind = underlying.kind;
             converted.width = underlying.width;
             converted.is_signed = underlying.is_signed;
+            if (const std::optional<bool> fixed = fixed_underlying_type(declaration); fixed && !*fixed) {
+                const UnfixedValues values = unfixed_values(definition, underlying.is_signed);
+                converted.width = values.width;
+                converted.is_signed = values.is_signed;
+            }
             converted.representation.identity = take(clang_getCursorUSR(declaration));
             converted.representation.name = take(clang_getTypeSpelling(canonical));
             converted.representation.enumerators = std::move(enumerators);

@@ -172,9 +172,11 @@ CPP
 reject no_provider "proof decomposition is not defined for 'int'" <<'CPP'
 proof bad(int s) proves (s == s) { cases s { unnamed(v) => { refl; } } }
 CPP
-reject narrowed_cast 'exact underlying type' <<'CPP'
+# A cast from one enumeration to another is not modeled.
+reject enumeration_to_enumeration_cast "explicit conversion from 'E' to 'F' is not modeled" <<'CPP'
 enum class E : unsigned { a };
-proof bad(E s) proves (Eq<unsigned char>(static_cast<unsigned char>(s), static_cast<unsigned char>(s))) { refl; }
+enum class F : unsigned { b };
+proof bad(E s) proves (static_cast<F>(s) == static_cast<F>(s)) { refl; }
 CPP
 reject wrong_named_fact_under_binder 'no matching premise' <<'CPP'
 enum class E : unsigned { a = 1u };
