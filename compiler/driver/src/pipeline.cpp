@@ -218,7 +218,7 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
         return outcome;
     }
 
-    if (syntax.empty()) {
+    if (syntax.empty() && !frontend::writes_domain_tokens(stream)) {
         // Ordinary C++: nothing to verify (ARCHITECTURE.md 81).
         outcome.tokens = std::make_unique<frontend::TokenStream>(stream);
         outcome.syntax = std::make_unique<frontend::Syntax>(std::move(syntax));

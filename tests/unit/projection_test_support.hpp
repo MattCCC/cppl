@@ -47,9 +47,32 @@ inline const std::string kUnit = "# 1 \"main.cpp\"\n"
                                  "}\n"
                                  "int main() { return identity(0); }\n";
 
+// Whether a run of the analysis text spells what was written, where it was
+// written: byte for byte, except that a mathematical domain `@Z` or `@N` is
+// spelled `$Z` or `$N` there, which Clang reads as the declaration the
+// projector gives it (SPEC.md 19.1). Each keeps its length, so no offset moves.
+inline bool spells_as_written(const std::string& analysis, std::size_t at, const std::string& text,
+                              std::size_t from, std::size_t length) {
+    if (at + length > analysis.size() || from + length > text.size()) {
+        return false;
+    }
+    for (std::size_t index = 0; index < length; ++index) {
+        const char kept = analysis[at + index];
+        const char written = text[from + index];
+        if (kept == written) {
+            continue;
+        }
+        const char next = from + index + 1 < text.size() ? text[from + index + 1] : '\0';
+        if (kept != '$' || written != '@' || (next != 'Z' && next != 'N')) {
+            return false;
+        }
+    }
+    return true;
+}
+
 // The source map editors read the analysis text through: every run it says was
-// kept or copied spells, where it says it now is, exactly what was written, and
-// what was kept is in order and never overlaps what was generated.
+// kept or copied spells, where it says it now is, what was written, and what was
+// kept is in order and never overlaps what was generated.
 inline bool maps_exactly(const std::string& text, const std::string& name) {
     cppl::diagnostics::Engine engine;
     const auto stream = cppl::frontend::lex(text, name);
@@ -59,16 +82,15 @@ inline bool maps_exactly(const std::string& text, const std::string& name) {
     std::size_t written_to = 0;
     for (const auto& segment : projection.segments) {
         if (segment.analysis < kept_to || segment.original < written_to || segment.length == 0 ||
-            projection.analysis.compare(segment.analysis, segment.length, text, segment.original, segment.length) !=
-                0) {
+            !spells_as_written(projection.analysis, segment.analysis, text, segment.original, segment.length)) {
             return false;
         }
         kept_to = segment.analysis + segment.length;
         written_to = segment.original + segment.length;
     }
     for (const auto& copy : projection.copies) {
-        if (copy.original.length == 0 || projection.analysis.compare(copy.analysis, copy.original.length, text,
-                                                                     copy.original.offset, copy.original.length) != 0) {
+        if (copy.original.length == 0 || !spells_as_written(projection.analysis, copy.analysis, text,
+                                                            copy.original.offset, copy.original.length)) {
             return false;
         }
         for (const auto& segment : projection.segments) {

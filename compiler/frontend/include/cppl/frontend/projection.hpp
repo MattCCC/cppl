@@ -238,7 +238,9 @@ struct Projection {
     // projector generated -- a Law's or a proof's parameters, the expression a
     // clause states -- at the analysis offset it was copied to, in the order the
     // projector wrote them. A run can be copied more than once: a proof's
-    // parameters are copied into every probe it has.
+    // parameters are copied into every probe it has. In a segment or a copy,
+    // each mathematical domain `@Z` or `@N` is spelled `$Z` or `$N`, the name
+    // the analysis text declares it under, at the same length (SPEC.md 19.1).
     struct Copy {
         std::size_t analysis = 0;
         source::ByteSpan original;
@@ -261,6 +263,11 @@ struct ProjectionOptions {
 };
 
 [[nodiscard]] Projection project(const TokenStream& stream, const Syntax& syntax, const ProjectionOptions& options);
+
+// Whether the scanned text writes a C++L mathematical-domain token, `@` and a
+// name, anywhere (SPEC.md WORD-004). Such a text is C++L even where it has no
+// declaration C++L recognizes, so the projection decides what it means.
+[[nodiscard]] bool writes_domain_tokens(const TokenStream& stream);
 
 // The canonical C++ a refinement declaration lowers to (SPEC.md 17.8):
 //

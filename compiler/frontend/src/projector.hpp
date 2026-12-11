@@ -131,6 +131,15 @@ FormalScopes formal_scopes(const TokenStream& stream, const Syntax& syntax, cons
 void refuse_misplaced_directives(const TokenStream& stream, const Syntax& syntax,
                                  std::vector<diagnostics::Diagnostic>& diagnostics);
 
+// Defined in domains.cpp: whether the scanned text writes `@Z` or `@N`, with a
+// refusal of every other `@` domain spelling and of the names the analysis text
+// gives the domains; the declarations the analysis text gives them; and the
+// domains written into the analysis text, refused where the program run has
+// them.
+bool written_domains(const TokenStream& stream, std::vector<diagnostics::Diagnostic>& diagnostics);
+std::string domain_prelude();
+void substitute_domains(const TokenStream& stream, Projection& projection);
+
 // What project() builds a projection in: the scanned text and its syntax,
 // the runtime text and the edits that make the analysis text, and the
 // template header the declaration being emitted stands under. Each pass is

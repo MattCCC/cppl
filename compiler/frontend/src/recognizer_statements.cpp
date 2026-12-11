@@ -251,9 +251,12 @@ std::optional<std::size_t> contradiction_statement_end(const std::vector<Token>&
 // Where a `ghost` declaration beginning at `index` ends: the index of its `;`,
 // when a declaration follows the word (GRAMMAR.md 21). Whether it declares
 // anything is Clang's to say; this only delimits it. `ghost::` begins a
-// qualified name, never a declaration (`names_a_scope`).
+// qualified name, never a declaration (`names_a_scope`). A ghost of a
+// mathematical domain begins with its `@` (SPEC.md 19.1).
 std::optional<std::size_t> ghost_declaration_end(const std::vector<Token>& tokens, std::size_t index) {
-    if (index + 1 >= tokens.size() || tokens[index + 1].kind != TokenKind::Identifier) {
+    const bool domain = index + 2 < tokens.size() && tokens[index + 1].is_punctuator("@") &&
+                        tokens[index + 2].kind == TokenKind::Identifier;
+    if (index + 1 >= tokens.size() || (tokens[index + 1].kind != TokenKind::Identifier && !domain)) {
         return std::nullopt;
     }
     std::size_t depth = 0;

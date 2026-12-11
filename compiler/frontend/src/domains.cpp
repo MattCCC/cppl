@@ -1,0 +1,170 @@
+// The proof-only mathematical integers `@Z` and `@N` in the analysis text
+// (SPEC.md 19.1, WORD-004).
+//
+// `@Z` and `@N` are C++L tokens, not C++, so Clang cannot resolve them as
+// written. Each is written into the analysis text as `$Z` or `$N`, the same
+// number of bytes, so no offset and no column the projection records moves:
+// a scoped enumeration the projector declares there, with the operators a
+// domain has and nothing else. A scoped enumeration converts implicitly to
+// nothing and nothing converts implicitly to it, which is the domain's rule
+// (SPEC.md 19.1); the bridge reads each operator back as the exact operation it
+// names (clang/src/domains.cpp). The runtime text keeps none of it: a domain is
+// legal only where the program run has no text, and is refused anywhere else
+// (SPEC.md CXXTYPE-004).
+
+#include "cppl/diagnostics/diagnostic.hpp"
+#include "cppl/frontend/projection.hpp"
+#include "cppl/frontend/token.hpp"
+#include "cppl/source/location.hpp"
+#include "projector.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <iterator>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace cppl::frontend::detail::projector {
+
+namespace {
+
+constexpr auto kSpecifiedDomains = std::to_array<std::string_view>({"Seq", "Set", "Map"});
+
+bool adjacent(const Token& first, const Token& second) {
+    return first.span.end() == second.span.offset;
+}
+
+// The domain `@` and the identifier after it write, when they write one.
+bool is_domain(const Token& at, const Token& name) {
+    return at.is_punctuator("@") && adjacent(at, name) && (name.is_identifier("Z") || name.is_identifier("N"));
+}
+
+void refuse(std::vector<diagnostics::Diagnostic>& diagnostics, diagnostics::Category category,
+            source::SourceLocation location, std::string message, std::string note = {}) {
+    diagnostics::Diagnostic diagnostic;
+    diagnostic.severity = diagnostics::Severity::Error;
+    diagnostic.category = category;
+    diagnostic.location = std::move(location);
+    diagnostic.message = std::move(message);
+    if (!note.empty()) {
+        diagnostic.notes.push_back(diagnostics::Note{std::move(note), diagnostic.location});
+    }
+    diagnostics.push_back(std::move(diagnostic));
+}
+
+} // namespace
+
+bool written_domains(const TokenStream& stream, std::vector<diagnostics::Diagnostic>& diagnostics) {
+    const std::vector<Token>& tokens = stream.tokens();
+    bool written = false;
+    for (std::size_t index = 0; index + 1 < tokens.size(); ++index) {
+        const Token& first = tokens[index];
+        const Token& name = tokens[index + 1];
+        if (!adjacent(first, name) || !name.is(TokenKind::Identifier)) {
+            continue;
+        }
+        // `$Z` and `$N` are what the analysis text names the domains, so a
+        // program that wrote them would name the domains in C++.
+        if (first.is_punctuator("$") && (name.text == "Z" || name.text == "N")) {
+            refuse(diagnostics, diagnostics::Category::CpplSyntax, stream.location_of(first),
+                   "'$" + std::string(name.text) + "' is how C++L writes @" + std::string(name.text) +
+                       " for Clang, so a program cannot name it",
+                   "rename it");
+            continue;
+        }
+        if (!first.is_punctuator("@")) {
+            continue;
+        }
+        if (is_domain(first, name)) {
+            written = true;
+        } else if (std::ranges::contains(kSpecifiedDomains, name.text)) {
+            refuse(diagnostics, diagnostics::Category::UnsupportedSemantics, stream.location_of(first),
+                   "'@" + std::string(name.text) +
+                       "' is a mathematical domain this implementation does not provide yet: only @Z and @N are "
+                       "(SPEC.md 19.1)");
+        } else {
+            refuse(diagnostics, diagnostics::Category::CpplSyntax, stream.location_of(first),
+                   "'@" + std::string(name.text) +
+                       "' is not a C++L mathematical domain: the domains are @N, @Z, @Seq, @Set and @Map (SPEC.md "
+                       "CXXTYPE-005)",
+                   "a macro named like a domain is expanded before C++L reads the program; '@" +
+                       std::string(name.text) + "' is what it read");
+        }
+    }
+    return written;
+}
+
+std::string domain_prelude() {
+    // Every declaration on one line, so the text that follows keeps its line.
+    std::string prelude = "enum class $Z : long long {}; enum class $N : long long {};";
+    for (const std::string_view domain : {"$Z", "$N"}) {
+        const std::string type(domain);
+        const auto declare = [&](std::string_view result, std::string_view op) {
+            const std::string head = std::string(result) + " operator" + std::string(op) + "(";
+            prelude += " " + head + type + ", " + type + ");";
+            prelude += " " + head + type + ", long long);";
+            prelude += " " + head + "long long, " + type + ");";
+        };
+        for (const std::string_view op : {"+", "-", "*", "/", "%"}) {
+            declare(type, op);
+        }
+        for (const std::string_view op : {"<", "<=", ">", ">=", "==", "!="}) {
+            declare("bool", op);
+        }
+    }
+    prelude += " $Z operator-($Z);";
+    return prelude;
+}
+
+void substitute_domains(const TokenStream& stream, Projection& projection) {
+    const TokenStream analysis = lex(projection.analysis, {});
+    const std::vector<Token>& tokens = analysis.tokens();
+    for (std::size_t index = 0; index + 1 < tokens.size(); ++index) {
+        if (!is_domain(tokens[index], tokens[index + 1])) {
+            continue;
+        }
+        const std::size_t offset = tokens[index].span.offset;
+        const auto proof_only = std::ranges::upper_bound(projection.proof_only, offset, {}, &source::ByteSpan::offset);
+        if (proof_only != projection.proof_only.begin() && std::prev(proof_only)->end() > offset) {
+            projection.analysis[offset] = '$';
+            continue;
+        }
+        // Text the program run has: a segment copied from the scanned text.
+        source::SourceLocation location;
+        for (const Projection::Segment& segment : projection.segments) {
+            if (offset >= segment.analysis && offset < segment.analysis + segment.length) {
+                const std::size_t original = segment.original + (offset - segment.analysis);
+                const auto written = std::ranges::lower_bound(stream.tokens(), original, {},
+                                                              [](const Token& token) { return token.span.offset; });
+                if (written != stream.tokens().end()) {
+                    location = stream.location_of(*written);
+                }
+            }
+        }
+        refuse(projection.diagnostics, diagnostics::Category::UnsupportedSemantics, location,
+               "@" + std::string(tokens[index + 1].text) +
+                   " is a mathematical domain, which has no runtime representation: it is written only where a "
+                   "specification is, such as a Law or proof parameter, a quantifier binder or a contract "
+                   "(SPEC.md CXXTYPE-004)");
+    }
+}
+
+} // namespace cppl::frontend::detail::projector
+
+namespace cppl::frontend {
+
+bool writes_domain_tokens(const TokenStream& stream) {
+    const std::vector<Token>& tokens = stream.tokens();
+    for (std::size_t index = 0; index + 1 < tokens.size(); ++index) {
+        if (tokens[index].is_punctuator("@") && tokens[index + 1].is(TokenKind::Identifier) &&
+            detail::projector::adjacent(tokens[index], tokens[index + 1])) {
+            return true;
+        }
+    }
+    return false;
+}
+
+} // namespace cppl::frontend

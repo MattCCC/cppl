@@ -616,3 +616,39 @@ CPPL_TEST(the_proof_only_text_is_what_the_program_run_lacks) {
     // The Law's projection is.
     CPPL_CHECK(proof_only(projection.analysis.find("x == x")));
 }
+
+// SPEC: CXXTYPE-004, WORD-004
+// A mathematical domain is spelled `$Z` or `$N` in the analysis text, at the
+// offset it was written at, under the declarations the projector writes there
+// only for a text that writes a domain. The program run has none of it, and a
+// domain where the program runs is refused at each place it is written.
+CPPL_TEST(a_mathematical_domain_is_declared_for_the_analysis_and_refused_at_run_time) {
+    const auto projected = [](const std::string& text) {
+        cppl::diagnostics::Engine engine;
+        const auto stream = cppl::frontend::lex(text, "domains.cpp");
+        const auto syntax = cppl::frontend::recognize(stream, engine);
+        return cppl::frontend::project(stream, syntax, {});
+    };
+    const std::string law = "law successor()\n"
+                            "    proves (forall (@Z z) { z < z + 1 });\n"
+                            "int main() { return 0; }\n";
+    const auto projection = projected(law);
+    CPPL_CHECK(projection.diagnostics.empty());
+    CPPL_CHECK(projection.analysis.find("enum class $Z : long long {};") != std::string::npos);
+    CPPL_CHECK(projection.analysis.find("$Z z") != std::string::npos);
+    CPPL_CHECK(projection.analysis.find('@') == std::string::npos);
+    CPPL_CHECK(projection.runtime.find('@') == std::string::npos);
+    CPPL_CHECK(projection.runtime.find('$') == std::string::npos);
+    CPPL_CHECK(maps_exactly(law, "domains.cpp"));
+
+    const auto ordinary = projected("law reflexive(unsigned x)\n    proves (x == x);\n");
+    CPPL_CHECK(ordinary.analysis.find('$') == std::string::npos);
+
+    const auto running = projected("int f() { @N n = @N(1); return 0; }\n");
+    CPPL_CHECK_EQ(running.diagnostics.size(), std::size_t{2});
+    for (const auto& diagnostic : running.diagnostics) {
+        CPPL_CHECK(diagnostic.message.find("has no runtime representation") != std::string::npos);
+        CPPL_CHECK_EQ(diagnostic.location.line, std::uint32_t{1});
+    }
+    CPPL_CHECK_EQ(running.diagnostics.front().location.column, std::uint32_t{11});
+}

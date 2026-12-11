@@ -317,7 +317,22 @@ Projection project(const TokenStream& stream, const Syntax& syntax, const Projec
     projector.project_path_claims();
     projector.project_path_splits();
     projector.project_explicit_instantiations();
+
+    // The domains are declared before the first token, at global scope, where
+    // every specification sees them, and only where some specification writes
+    // one (domains.cpp).
+    const bool domains = detail::projector::written_domains(stream, projector.projection.diagnostics);
+    if (const auto first = std::ranges::find_if(stream.tokens(),
+                                                [](const Token& token) { return token.kind != TokenKind::EndOfFile; });
+        domains && first != stream.tokens().end()) {
+        projector.edits.push_back(
+            Edit{source::ByteSpan{first->span.offset, 0},
+                 "\n" + detail::projector::domain_prelude() + resume_at(stream, first->span.offset)});
+    }
     projector.assemble();
+    if (domains) {
+        detail::projector::substitute_domains(stream, projector.projection);
+    }
 
     refuse_misplaced_directives(stream, syntax, projector.projection.diagnostics);
     return std::move(projector.projection);
