@@ -64,7 +64,7 @@ CONSTRUCT-061	callable object invocation	verified	x061_callable_object_invocatio
 CONSTRUCT-062	constructor call	verified	x062_constructor_call.cpp	error \[kernel-rejection\]: return path 'probe path [0-9]+' does not satisfy its contract
 CONSTRUCT-063	conversion function call	verified	x063_conversion_function_call.cpp	error \[kernel-rejection\]: call-site precondition for 'probe -> Wrapped::operator unsigned int' is not proven
 CONSTRUCT-064	static_cast	verified	x064_static_cast.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
-CONSTRUCT-065	dynamic_cast	refused	x065_dynamic_cast.cpp	a dynamic_cast at line 13: the dynamic type it tests is not modeled \(SPEC\.md DEFINEDBEHAVIOR-017\)
+CONSTRUCT-065	dynamic_cast	refused	x065_dynamic_cast.cpp	a dynamic_cast at line 13 converts a pointer, whose result is null where the dynamic type it tests is not the one named: the dynamic type of an object pointed to is not modeled \(SPEC\.md DEFINEDBEHAVIOR-017\)
 CONSTRUCT-066	const_cast	refused	x066_const_cast.cpp	a const_cast at line 9: removing const grants no permission to write the object \(SPEC\.md EDGECASE-022\)
 CONSTRUCT-067	reinterpret_cast	refused	x067_reinterpret_cast.cpp	a reinterpret_cast at line 9: the pointer or reference it forms proves no alignment, provenance or type access \(SPEC\.md DEFINEDBEHAVIOR-012, EDGECASE-023\)
 CONSTRUCT-068	C-style cast	verified	x068_c_style_cast.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
@@ -73,7 +73,7 @@ CONSTRUCT-070	sizeof	verified	x070_sizeof.cpp	error \[proof-failure\]: verified 
 CONSTRUCT-071	alignof	verified	x071_alignof.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-072	decltype	verified	x072_decltype.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-073	noexcept expression	verified	x073_noexcept_expression.cpp	error \[proof-failure\]: return path 'probe path [0-9]+' does not satisfy its contract
-CONSTRUCT-074	typeid	refused	x074_typeid.cpp	local 'type' has type 'const std::type_info', which is not modeled
+CONSTRUCT-074	typeid	refused	x074_typeid.cpp	a typeid at line 10: the std::type_info object it yields, which identifies a type, the dynamic type of a polymorphic object's included, is not modeled \(SPEC\.md EXPR-025\)
 CONSTRUCT-075	new expression	refused	x075_new_expression.cpp	local 'cell' has type 'unsigned int \*', which is not modeled
 CONSTRUCT-076	delete expression	refused	x076_delete_expression.cpp	only if/else, while and for loops, blocks, local declarations, assignments, and
 CONSTRUCT-077	placement construction	refused	x077_placement_construction.cpp	local 'cell' has type 'unsigned int \*', which is not modeled
@@ -148,6 +148,6 @@ CONSTRUCT-145	move assignment	verified	x145_move_assignment.cpp	error \[proof-fa
 CONSTRUCT-146	virtual function	verified	x146_virtual_function.cpp	error \[kernel-rejection\]: override 'Capped::clamped' requires more than 'Meter::clamped', which it overrides
 CONSTRUCT-147	pure virtual function	verified	x147_pure_virtual_function.cpp	error \[unsupported-semantics\]: 'Square::sides' overrides verified function 'Shape::sides' and is not verified
 CONSTRUCT-148	base class conversion	verified	x148_base_class_conversion.cpp	error \[kernel-rejection\]: return path 'probe path [0-9]+' does not satisfy its contract
-CONSTRUCT-149	downcast	refused	x149_downcast.cpp	a cast from 'const Base' to 'const Derived' at line 15, a downcast: the dynamic type it requires of the object is not modeled \(SPEC\.md DEFINEDBEHAVIOR-017\)
-CONSTRUCT-150	multiple inheritance	refused	x150_multiple_inheritance.cpp	error \[unsupported-semantics\]: verified member function 'Both::get_left' is not verified by this implementatio
-CONSTRUCT-151	virtual inheritance	refused	x151_virtual_inheritance.cpp	error \[unsupported-semantics\]: verified member function 'Middle::get_root' is not verified by this implementat
+CONSTRUCT-149	downcast	verified	x149_downcast.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
+CONSTRUCT-150	multiple inheritance	verified	x150_multiple_inheritance.cpp	error \[kernel-rejection\]: return path 'Both::get_right path [0-9]+' does not satisfy its contract
+CONSTRUCT-151	virtual inheritance	verified	x151_virtual_inheritance.cpp	error \[kernel-rejection\]: return path 'Middle::get_root path [0-9]+' does not satisfy its contract

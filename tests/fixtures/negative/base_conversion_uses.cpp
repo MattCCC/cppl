@@ -1,9 +1,9 @@
 // SPEC: CLASS-015, CONSTRUCT-148
 // A derived object converts to a reference to its base, implicitly or by a
-// cast, and its base members are read and written through it. A pointer to the
-// base, a copy of the base, a base initialized without braces of its own, a
-// call of a base's member function, a member function of a class whose base
-// holds data, a base its callee may write, through a mutable reference or
+// cast, and its base members are read and written through it, by a member
+// function of the derived class too. A pointer to the base, a copy of the
+// base, a base initialized without braces of its own, a call of a base's
+// member function, a base its callee may write, through a mutable reference or
 // by unsafe code, and a base a write of the same call may reach are not
 // modeled: the callee's contract describes the base at the value it leaves.
 struct Plain {

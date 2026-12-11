@@ -1,7 +1,7 @@
-// SPEC: CLASS-015, CONSTRUCT-148, CONSTRUCT-150, CONSTRUCT-151
-// A base is modeled only as the first members of its derived class: the one
-// non-virtual base of a class declaring no virtual function, itself holding
-// only data, whose members' names are not its derived class's. Each class
+// SPEC: CLASS-015, CONSTRUCT-148, CONSTRUCT-150
+// A base is modeled only as members of its derived class: a base of a class
+// declaring no virtual function, itself holding only data, a base subobject of
+// it once, whose members' names are no other member's of the class. Each class
 // below derives otherwise, so a member read through it is refused.
 struct Plain {
     unsigned tag;
@@ -18,7 +18,7 @@ verified unsigned shadowed(const Shadow& shadow)
 }
 
 struct Other {
-    unsigned other;
+    unsigned tag;
 };
 
 struct Both : Plain, Other {
@@ -31,11 +31,15 @@ verified unsigned both(const Both& value)
     return value.extra;
 }
 
-struct Shared : virtual Plain {
+struct Wrapper : Plain {
+    unsigned wrapped;
+};
+
+struct Twice : Plain, Wrapper {
     unsigned extra;
 };
 
-verified unsigned shared(const Shared& value)
+verified unsigned twice(const Twice& value)
     ensures (result == value.extra)
 {
     return value.extra;

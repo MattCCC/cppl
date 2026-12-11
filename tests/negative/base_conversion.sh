@@ -2,17 +2,17 @@
 # Derived-to-base conversions that must be refused (SPEC.md CLASS-015,
 # CONSTRUCT-148).
 #
-# A base is modeled as the first members of its derived class only where it is
-# the one non-virtual base of a class declaring no virtual function, holds only
-# data and shares no member name with the class. Each program here derives
-# otherwise, or uses a derived object in a way that model does not follow: a
-# pointer to the base, a copy of the base, a base initialized without braces of
-# its own, a base's member function called on the derived object, a member
-# function of a class whose base holds data, a base its callee may write and
-# a base a write of the same call may reach. Each must fail for its own reason,
-# stated where it was written, and none may be described as proven. The
-# accepted half is `fixtures/base_conversion.cpp`, driven by
-# `e2e/base_conversion.sh`.
+# A base is modeled as members of its derived class only where it holds only
+# data, is a base subobject of a class declaring no virtual function once, and
+# shares no member name with the class's other members. Each program here
+# derives otherwise, or uses a derived object in a way that model does not
+# follow: a pointer to the base, a copy of the base, a base initialized without
+# braces of its own, a base's member function called on the derived object, a
+# base its callee may write and a base a write of the same call may reach.
+# Each must fail for its own reason, stated where it was written, and none may
+# be described as proven. The accepted halves are `fixtures/base_conversion.cpp`
+# and `fixtures/multiple_inheritance.cpp`, driven by `e2e/base_conversion.sh`
+# and `e2e/multiple_inheritance.sh`.
 set -euo pipefail
 
 CPPL="$1"
@@ -56,25 +56,25 @@ refuse() {
 body="has a body this implementation cannot state as a value"
 undecomposed="is not decomposed: its base subobject is not modeled"
 
-# SPEC: CLASS-015, CONSTRUCT-150, CONSTRUCT-151
-# A shadowing member, a second base, a virtual base and a base that is
-# polymorphic or constructs are not a prefix of the derived class's members.
+# SPEC: CLASS-015, CONSTRUCT-150
+# A shadowing member, two bases sharing a member name, a base that is a base
+# subobject twice and a base that is polymorphic or constructs are not bases
+# whose members the derived class holds as its own.
 refuse base_conversion_bases \
     "base_conversion_bases.cpp:14:19: error [unsupported-semantics]: verified function 'shadowed' $body: 'const Shadow' $undecomposed: its member 'tag' has the name of a member of its base, so the name selects no one member (SPEC.md CLASS-015)" \
-    "base_conversion_bases.cpp:28:19: error [unsupported-semantics]: verified function 'both' $body: 'const Both' $undecomposed: it has more than one base, whose subobjects are not modeled (SPEC.md CLASS-015)" \
-    "base_conversion_bases.cpp:38:19: error [unsupported-semantics]: verified function 'shared' $body: 'const Shared' $undecomposed: its base 'Plain' is virtual, a subobject shared with every other path to it (SPEC.md CLASS-015)" \
-    "base_conversion_bases.cpp:56:19: error [unsupported-semantics]: verified function 'dynamic' $body: 'const FromDynamic' $undecomposed: its base 'Dynamic' declares a constructor, a destructor, a member template or a virtual function, which creating, destroying or dispatching on the object may run (SPEC.md CLASS-015)" \
-    "base_conversion_bases.cpp:72:19: error [unsupported-semantics]: verified function 'built' $body: 'const FromBuilt' $undecomposed: its base 'Built' declares a constructor, a destructor, a member template or a virtual function, which creating, destroying or dispatching on the object may run (SPEC.md CLASS-015)"
+    "base_conversion_bases.cpp:28:19: error [unsupported-semantics]: verified function 'both' $body: 'const Both' $undecomposed: its member 'tag' has the name of a member of another of its bases, so the name selects no one member (SPEC.md CLASS-015)" \
+    "base_conversion_bases.cpp:42:19: error [unsupported-semantics]: verified function 'twice' $body: 'const Twice' $undecomposed: its base 'Plain' is a base subobject of it more than once, so a member of it names no one member (SPEC.md CLASS-015)" \
+    "base_conversion_bases.cpp:60:19: error [unsupported-semantics]: verified function 'dynamic' $body: 'const FromDynamic' $undecomposed: its base 'Dynamic' declares a constructor, a destructor, a member template or a virtual function, which creating, destroying or dispatching on the object may run (SPEC.md CLASS-015)" \
+    "base_conversion_bases.cpp:76:19: error [unsupported-semantics]: verified function 'built' $body: 'const FromBuilt' $undecomposed: its base 'Built' declares a constructor, a destructor, a member template or a virtual function, which creating, destroying or dispatching on the object may run (SPEC.md CLASS-015)"
 
 # SPEC: CLASS-015, CONSTRUCT-148
 # A pointer to the base, a copy of it, a base initialized without braces of its
-# own, a base's member function, a member function of a class whose base holds
-# data, a base a callee may write, through a mutable reference or by unsafe
-# code, and a base a write of the same call may reach are refused: the callee's
-# contract describes the base at the value the call leaves, which no place
-# states.
+# own, a base's member function, a base a callee may write, through a mutable
+# reference or by unsafe code, and a base a write of the same call may reach
+# are refused: the callee's contract describes the base at the value the call
+# leaves, which no place states. A member function of the derived class reads
+# the base's members as its object's own, and is verified.
 refuse base_conversion_uses \
-    "base_conversion_uses.cpp:22:23: error [unsupported-semantics]: verified member function 'Extended::total' is not verified by this implementation: its implicit object is not one this implementation models: its class has a base subobject 'Plain' with data members, whose storage the receiver model does not follow (SPEC.md CLASS-015)" \
     "base_conversion_uses.cpp:36:19: error [unsupported-semantics]: verified function 'through_pointer' $body: local 'pointer' has type 'const Plain *', which is not modeled" \
     "base_conversion_uses.cpp:44:19: error [unsupported-semantics]: verified function 'pointer_cast' $body: an explicit conversion from 'const Plain *' to 'const Plain *' is not modeled" \
     "base_conversion_uses.cpp:50:19: error [unsupported-semantics]: verified function 'value_cast' $body: an explicit conversion from 'Plain' to 'Plain' is not modeled" \

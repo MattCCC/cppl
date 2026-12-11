@@ -204,11 +204,11 @@ refuse methods_receiver_forms \
 # SPEC: CLASS-015
 refuse methods_unmodeled_receivers \
     "methods_unmodeled_receivers.cpp:9:23: error [unsupported-semantics]: verified member function 'Word::get' is not verified by this implementation: its implicit object is not one this implementation models: its class is a union" \
-    "methods_unmodeled_receivers.cpp:23:23: error [unsupported-semantics]: verified member function 'Derived::get' is not verified by this implementation: its implicit object is not one this implementation models: its class has a base subobject"
+    "methods_unmodeled_receivers.cpp:23:23: error [unsupported-semantics]: verified member function 'Derived::get' is not verified by this implementation: its implicit object is not one this implementation models: its class has a base subobject 'Base' with data members, whose storage the receiver model does not follow: its member 'value' has the name of a member of its base, so the name selects no one member (SPEC.md CLASS-015)"
 refuse methods_unmodeled_uses \
-    "methods_unmodeled_uses.cpp:20:23: error [unsupported-semantics]: verified function 'Cursor::same' has a body this implementation cannot state as a value: 'this' is not modeled" \
-    "methods_unmodeled_uses.cpp:31:23: error [unsupported-semantics]: verified function 'Cursor::origin_value' has a body this implementation cannot state as a value: this member of the implicit object is not tracked storage" \
-    "methods_unmodeled_uses.cpp:37:23: error [unsupported-semantics]: verified function 'Cursor::through' has a body this implementation cannot state as a value: a call through a pointer to member function is not modeled"
+    "methods_unmodeled_uses.cpp:21:23: error [unsupported-semantics]: verified function 'Cursor::same' has a body this implementation cannot state as a value: 'this' is not modeled" \
+    "methods_unmodeled_uses.cpp:33:23: error [unsupported-semantics]: verified function 'Cursor::origin_value' has a body this implementation cannot state as a value: 'const Derived' is not decomposed: its base subobject is not modeled: its base 'Base' declares a constructor, a destructor, a member template or a virtual function, which creating, destroying or dispatching on the object may run (SPEC.md CLASS-015)" \
+    "methods_unmodeled_uses.cpp:39:23: error [unsupported-semantics]: verified function 'Cursor::through' has a body this implementation cannot state as a value: a call through a pointer to member function is not modeled"
 
 # SPEC: CLASS-011, TUBOUND-003, TUBOUND-001
 # Across translation units a member function's contract is only what the unit

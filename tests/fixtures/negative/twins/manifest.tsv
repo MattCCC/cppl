@@ -205,3 +205,5 @@ twin	verified_pure_applications.cpp	negative/twins/verified_pure_applications.cp
 twin	verified_pure_explicit_object.cpp	negative/twins/verified_pure_explicit_object.cpp	error \[proof-failure\]: verified function 'use_gauge' does not satisfy its contract	-	-
 covered	cross_tu/guarded.cpp	negative/xtu_guard_differs.cpp	negative/cross_tu.sh	-	-
 covered	cross_tu/guarded_client.cpp	negative/xtu_nested_guard_differs.cpp	negative/cross_tu.sh	-	-
+covered	multiple_inheritance.cpp	negative/multiple_inheritance_claims.cpp	negative/multiple_inheritance.sh	-	-
+covered	downcasts.cpp	negative/downcasts_claims.cpp	negative/downcasts.sh	-	-

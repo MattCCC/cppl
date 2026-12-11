@@ -490,17 +490,17 @@ destructor-postcondition-old-only	compiler/elaboration/src/elaborate_contracts.c
 destructor-virtual-refused	clang/src/signature.cpp	    if (destructor && clang_CXXMethod_isVirtual(cursor) != 0) {	    if (false && destructor && clang_CXXMethod_isVirtual(cursor) != 0) {	^negative_destructors$
 destructor-member-destructor-refused	clang/src/signature.cpp	        if (std::optional<std::string> part = destroyed_part(clang_getCursorSemanticParent(cursor))) {	        if (std::optional<std::string> part = std::optional<std::string>{}) {	^negative_destructors$
 destructor-scheduled-in-block-only	clang/src/destructions.cpp	        (next.outer != nullptr &&	        (false &&	^negative_destructors$
-base-prefix-fields	clang/src/cursors.cpp	    if (prefix_base(record).has_value()) {	    if (false) {	^e2e_base_conversion$
-base-prefix-names	clang/src/cursors.cpp	        if (!name.empty() && std::ranges::contains(names, name)) {	        if (false) {	^negative_base_conversion$
-base-prefix-data-only	clang/src/cursors.cpp	    if (!plain) {	    if (false) {	^negative_base_conversion$
-base-prefix-virtual	clang/src/cursors.cpp	        if (clang_isVirtualBase(bases.front()) != 0) {	        if (false) {	^negative_base_conversion$
-base-prefix-single	clang/src/cursors.cpp	        if (bases.size() != 1) {	        if (false) {	^negative_base_conversion$
-base-prefix-refused-otherwise	clang/src/types.cpp	if (std::expected<CXType, std::string> base = bridge::prefix_base_of(canonical); !base) {	if (std::expected<CXType, std::string> base = bridge::prefix_base_of(canonical); false) {	^negative_base_conversion$
-base-prefix-upcast-members	clang/src/base_upcasts.cpp	            base.operands.push_back(assembled->operands[member]);	            base.operands.push_back(assembled->operands[count - 1 - member]);	^e2e_base_conversion$
+base-decomposed-fields	clang/src/base_subobjects.cpp	    if (!decomposed_bases(record).empty()) {	    if (false) {	^e2e_base_conversion$|^e2e_multiple_inheritance$
+base-decomposed-names	clang/src/base_subobjects.cpp	        if (!name.empty() && std::ranges::contains(names, name)) {	        if (false) {	^negative_base_conversion$
+base-decomposed-data-only	clang/src/base_subobjects.cpp	    if (!plain) {	    if (false) {	^negative_base_conversion$
+base-decomposed-shared	clang/src/base_subobjects.cpp	        if (shared && among(walk.shared, identity)) {	        if (false) {	^e2e_multiple_inheritance$
+base-decomposed-repeated	clang/src/base_subobjects.cpp	        if (among(walk.subobjects, identity) || (!shared && among(walk.shared, identity))) {	        if (false) {	^negative_base_conversion$|^negative_multiple_inheritance$
+base-decomposed-refused-otherwise	clang/src/types.cpp	bridge::base_decomposition(canonical);	bridge::base_decomposition(canonical); false &&	^negative_base_conversion$
+base-decomposed-upcast-members	clang/src/base_upcasts.cpp	            base.operands.push_back(assembled->operands[position]);	            base.operands.push_back(assembled->operands[member]);	^e2e_multiple_inheritance$
 base-prefix-member-access	clang/src/expressions.cpp	        const CXCursor object = upcast_operand(children[0]).value_or(children[0]);	        const CXCursor object = children[0];	^e2e_base_conversion$
 base-prefix-reference-cast	clang/src/expressions.cpp	            if (kind != CXCursor_CXXFunctionalCastExpr && upcast_operand(*operand).has_value()) {	            if (kind != CXCursor_CXXFunctionalCastExpr && false) {	^e2e_base_conversion$
 base-prefix-initializer-offset	clang/src/declarations.cpp	            positional_leaves(type, clang_getCursorType(list), elements, next, offset, written, prefix, leaves)) {	            positional_leaves(type, clang_getCursorType(list), elements, next, 0, written, prefix, leaves)) {	^e2e_base_conversion$
-base-prefix-initializer-braces	clang/src/declarations.cpp	            if (clang_getCursorKind(strip_parens(elements.front())) != CXCursor_InitListExpr) {	            if (false) {	^negative_base_conversion$
+base-decomposed-initializer-braces	clang/src/declarations.cpp	            if (given && clang_getCursorKind(strip_parens(elements[first])) != CXCursor_InitListExpr) {	            if (false) {	^negative_base_conversion$
 base-prefix-handed-written	clang/src/calls.cpp	            if (source::may_write(passing) || unsafe_callee) {	            if (false) {	^negative_base_conversion$
 base-prefix-handed-reached	clang/src/calls.cpp	        if (reached || !tracked) {	        if (!tracked) {	^negative_base_conversion$
 member-refinement-kept	clang/src/signature.cpp	converted.refinements = std::move(*declared);	(void)declared;	^negative_verified_methods$
@@ -587,7 +587,7 @@ bit-field-wider-refused	clang/src/bit_fields.cpp	if (width > declared.width) {	i
 bit-field-bool-width	clang/src/bit_fields.cpp	if (width != 1) {	if (false) {	^negative_bit_fields$
 bit-field-refinement-refused	clang/src/bit_fields.cpp	if (!declared.refinements.empty()) {	if (false) {	^negative_bit_fields$
 bit-field-union-refused	clang/src/bit_fields.cpp	if (clang_getCursorKind(clang_getCursorSemanticParent(field)) == CXCursor_UnionDecl) {	if (false) {	^negative_bit_fields$
-bit-field-unnamed-skipped	clang/src/cursors.cpp	if (clang_Cursor_isBitField(field) == 0 || !take(clang_getCursorSpelling(field)).empty()) {	if (true) {	^e2e_bit_fields$
+bit-field-unnamed-skipped	clang/src/base_subobjects.cpp	if (clang_Cursor_isBitField(field) == 0 || !take(clang_getCursorSpelling(field)).empty()) {	if (true) {	^e2e_bit_fields$
 bit-field-const-reference-temporary	clang/src/call_objects.cpp	if (accessed_bit_field(outer).has_value()) {	if (false) {	^e2e_bit_fields$
 bit-field-default-initializer-refused	clang/src/value_initialization.cpp	if (clang_Cursor_isBitField(*next.field) != 0) {	if (false) {	^negative_bit_fields$
 pointer-call-havocs-aliases	clang/src/calls.cpp	for (const std::size_t reached : invalidate_pointee_aliases(state, handed, invalidated)) {	for (const std::size_t reached : (false ? invalidate_pointee_aliases(state, handed, invalidated) : std::vector<std::size_t>{})) {	^negative_verified_storage$
@@ -825,7 +825,7 @@ member-trailing-return-result	compiler/frontend/src/projection_declarations.cpp	
 member-trailing-return-qualified	compiler/frontend/src/recognizer_functions.cpp	} else if (tokens[cursor].is_punctuator("->")) {	} else if (false) {	^unit_recognizer_test$|^e2e_member_forms$
 brace-elision-direct	clang/src/value_initialization.cpp	        if (clang_getCursorKind(element) == CXCursor_InitListExpr ||	        if (true ||	^e2e_brace_elision$
 brace-elision-left-out	clang/src/value_initialization.cpp	    return left_out(object, type, written, prefix, member, false, refused, leaves);	    return std::nullopt;	^(e2e_brace_elision|e2e_member_storage)$
-brace-elision-constructor-refused	clang/src/value_initialization.cpp	        if (inner.kind == CXType_Record && (declares_constructor(inner) || bridge::prefix_base(inner).has_value())) {	        if (false) {	^negative_brace_elision$
+brace-elision-constructor-refused	clang/src/value_initialization.cpp	        if (inner.kind == CXType_Record && (declares_constructor(inner) || !bridge::decomposed_bases(inner).empty())) {	        if (false) {	^negative_brace_elision$
 destruction-labelled-declaration	clang/src/destructions.cpp	    for (unsigned depth = 0; depth < kMaxExpressionDepth && clang_getCursorKind(statement) == CXCursor_LabelStmt;	    for (unsigned depth = 0; depth < kMaxExpressionDepth && clang_getCursorKind(statement) == CXCursor_InvalidCode;	^(e2e_destructors|negative_destructors)$
 pack-probe-expansion	compiler/frontend/src/projection_declarations.cpp	names += "...";	names += "";	^e2e_fold_expressions$
 pack-argument-elements	clang/src/collect.cpp	argument.spelling = (**printed)[position];	argument.spelling = std::to_string(index);	^e2e_fold_expressions$
@@ -880,6 +880,19 @@ pure-guard-unvalidatable	compiler/obligations/src/generate.cpp	if (const auto si
 pure-guard-identity	compiler/obligations/src/interface.cpp	proposition(guard->precondition);	(void)guard;	^negative_cross_tu$
 clause-member-by-value-only	clang/src/call_objects.cpp	passing_of(clang_getCursorType(object.declaration)) != source::ParameterPassing::Value) {	false) {	^negative_verified_pure_applications$
 pure-member-unchanged-object	compiler/elaboration/src/body_walks.cpp	if (returned == nullptr || returned->operands.size() < 2) {	if (true) {	^e2e_verified_pure_applications$
+base-decomposed-upcast-positions	clang/src/base_upcasts.cpp	        member_value.node = Projection{static_cast<std::uint32_t>(position), {derived}};	        member_value.node = Projection{static_cast<std::uint32_t>(member), {derived}};	^e2e_multiple_inheritance$
+base-decomposed-virtual-first	clang/src/base_subobjects.cpp	    for (const CXType shared : walk.virtual_bases) {	    for (const CXType shared : std::vector<CXType>{}) {	^e2e_multiple_inheritance$
+base-decomposed-access-position	clang/src/access.cpp	    return static_cast<std::uint32_t>((*positions)[*own]);	    return own;	^e2e_multiple_inheritance$
+base-decomposed-receiver-position	clang/src/access.cpp	                path.front().index = static_cast<std::uint32_t>((*positions)[path.front().index]);	                (void)positions;	^e2e_multiple_inheritance$
+base-decomposed-receiver-storage	clang/src/signature.cpp	    if (decomposed.has_value()) {	    if (false) {	^e2e_multiple_inheritance$
+base-decomposed-left-out	clang/src/declarations.cpp	                                         : left_out(base, base_type, written, prefix, 0, false,	                                         : left_out(base, base_type, written, prefix, 0, true,	^e2e_multiple_inheritance$
+value-initialized-implicitly	clang/src/declarations.cpp	    } else if (implicitly_value_initializes(initializer)) {	    } else if (false) {	^e2e_multiple_inheritance$
+value-initialized-zero	clang/src/value_initialization.cpp	    return left_out(declared, type, written, {}, 0, false,	    return left_out(declared, type, written, {}, 0, true,	^e2e_multiple_inheritance$
+downcast-defined-only	clang/src/base_subobjects.cpp	    if (!same_class(object, target) &&	    if (false &&	^negative_downcasts$
+downcast-most-derived	clang/src/base_subobjects.cpp	    if (kind != CXCursor_DeclRefExpr && kind != CXCursor_MemberRefExpr) {	    if (true) {	^negative_downcasts$
+dynamic-cast-upcast	clang/src/base_upcasts.cpp	    if (operand != inner.end() && bridge::base_upcast(clang_getCursorType(cursor), clang_getCursorType(*operand))) {	    if (false) {	^e2e_downcasts$
+dynamic-cast-refused	clang/src/refused_casts.cpp	            return dynamic_cast_refusal(cursor);	            return std::nullopt;	^negative_downcasts$
+typeid-refused	clang/src/refused_casts.cpp	        case CXCursor_CXXTypeidExpr:	        case CXCursor_CXXTypeidExpr: return std::nullopt;	^negative_downcasts$
 MUTATIONS
 )
 

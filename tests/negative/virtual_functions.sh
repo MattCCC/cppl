@@ -102,7 +102,7 @@ refuse virtual_pointer_unreadable \
 
 # SPEC: CLASS-015, CLASS-017
 refuse virtual_base_with_members \
-    "virtual_base_with_members.cpp:19:23: error [unsupported-semantics]: verified member function 'Derived::get' is not verified by this implementation: its implicit object is not one this implementation models: its class has a base subobject '(anonymous namespace)::Base' with data members, whose storage the receiver model does not follow (SPEC.md CLASS-015)"
+    "virtual_base_with_members.cpp:19:23: error [unsupported-semantics]: verified member function 'Derived::get' is not verified by this implementation: its implicit object is not one this implementation models: its class has a base subobject '(anonymous namespace)::Base' with data members, whose storage the receiver model does not follow: it declares a virtual function, so dispatch reads an object of it (SPEC.md CLASS-015)"
 
 # SPEC: CONTRACT-015, CLASS-018, TERMINATION-006, INTERACT-036, INTERACT-037
 refuse virtual_effects \

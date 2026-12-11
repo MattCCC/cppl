@@ -685,7 +685,8 @@ CPP
 grep -q 'ordinary function.*return cannot establish refinement' \
     "$run/a_header_declaration_does_not_carry_evidence.log"
 
-# A record with a base subobject other than a prefix base (RFC 0029) is not
+# A record with a base subobject whose members it does not hold as its own
+# (RFC 0029) -- here a base that is a base subobject of it twice -- is not
 # decomposed by its own members: the base carries state no member names, so
 # modelling the record as its members alone would identify values that differ
 # in the part left out. The member is refused by name rather than read out of
@@ -694,14 +695,50 @@ grep -q 'ordinary function.*return cannot establish refinement' \
 reject a_base_subobject_is_not_decomposed <<'CPP'
 type Positive = int where (self > 0);
 struct Base { Positive b; };
-struct Other { Positive o; };
+struct Other : Base { Positive o; };
 struct Derived : Base, Other { Positive p; };
 verified int read_it(Derived d) ensures (result > 0) {
     return d.p;
 }
 CPP
-grep -q 'its base subobject is not modeled: it has more than one base' \
+grep -q "its base subobject is not modeled: its base 'Base' is a base subobject of it more than once" \
     "$run/a_base_subobject_is_not_decomposed.log"
+
+# Each base's members are the record's, a second base's and a virtual base's
+# too (TRUST.md TCB-OBJ-013): a refined member of any base read through a
+# derived object carries its refinement, and one written through it owes it.
+# SPEC: REFINE-008, CLASS-015
+accept refined_members_of_every_base_are_read_through_a_derived_object <<'CPP'
+type Positive = int where (self > 0);
+struct Base { Positive b; };
+struct Other { Positive o; };
+struct Derived : Base, Other { Positive p; };
+struct Shared : virtual Base { Positive s; };
+verified int read_other(const Derived& d) ensures (result > 0) {
+    return d.o;
+}
+verified int read_shared(const Shared& s) ensures (result > 0) {
+    return s.b;
+}
+verified int first() ensures (result > 0) {
+    const Derived d{{1}, {2}, 3};
+    return read_other(d);
+}
+int main() {
+    return first() == 2 ? 0 : 1;
+}
+CPP
+reject a_refined_second_base_member_written_through_a_derived_object_owes_it <<'CPP'
+type Positive = int where (self > 0);
+struct Base { Positive b; };
+struct Other { Positive o; };
+struct Derived : Base, Other { Positive p; };
+verified void zero(Derived& d) ensures (true) {
+    d.o = 0;
+}
+CPP
+grep -q "6:11: error \[kernel-rejection\]: this value is not shown to satisfy refinement type 'Positive'" \
+    "$run/a_refined_second_base_member_written_through_a_derived_object_owes_it.log"
 
 # The same holds for a class template: a specialization is decomposed from the
 # instantiated type, and a base there is a base here (SPEC.md 42 TEMPLATE-001).

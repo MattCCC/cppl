@@ -5,6 +5,7 @@
 // it is not.
 struct Base {
     unsigned value;
+    virtual ~Base() = default;
 };
 
 struct Derived : Base {};
@@ -26,7 +27,8 @@ struct Cursor {
         return 0u;
     }
 
-    // `origin` has a base subobject, so it is storage the receiver does not
+    // `origin` has a base subobject whose members its class does not hold as
+    // its own, one with a destructor, so it is storage the receiver does not
     // track, and a read of a member of it is refused rather than guessed.
     verified unsigned origin_value() const
         ensures (result == result)

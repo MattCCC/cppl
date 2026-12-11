@@ -159,10 +159,10 @@ refuse constructor_base_initializer \
     "constructor_base_initializer.cpp:11:23: $unmodeled: its class's base 'Base' declares a constructor, which runs before this one and is not modeled (SPEC.md CONTRACT-011, CLASS-015)"
 
 # SPEC: CLASS-008, CLASS-015
-# A base subobject with data members is storage the receiver model does not
-# follow.
+# A base subobject with data members the class does not hold as its own is
+# storage the receiver model does not follow.
 refuse constructor_base_data \
-    "constructor_base_data.cpp:11:23: $unmodeled: its implicit object is not one this implementation models: its class has a base subobject 'Base' with data members, whose storage the receiver model does not follow (SPEC.md CLASS-015)"
+    "constructor_base_data.cpp:11:23: $unmodeled: its implicit object is not one this implementation models: its class has a base subobject 'Base' with data members, whose storage the receiver model does not follow: its member 'reading' has the name of a member of its base, so the name selects no one member (SPEC.md CLASS-015)"
 
 # SPEC: CONTRACT-011, CLASS-015
 # A member whose initialization the model does not follow: one whose class
