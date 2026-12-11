@@ -370,6 +370,7 @@ verified void clear_first(std::array<unsigned, 10>& counts, unsigned at)
 int main() { return 0; }
 CPP
 
+# SPEC: COVERAGE-002, COVERAGE-005
 # --- members an aggregate initializer leaves out -----------------------------
 
 # A member left out is zero, never another value.

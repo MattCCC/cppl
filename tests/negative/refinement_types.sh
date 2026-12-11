@@ -109,7 +109,7 @@ verified unsigned wrong() ensures (result == 5u) {
 }
 CPP
 
-# SPEC: STMT-008
+# SPEC: STMT-008, COVERAGE-039
 # A refined result must hold on the path that returns.
 reject false_refined_result <<'CPP'
 type Small = unsigned where (self < 10u);
@@ -150,7 +150,7 @@ type Positive = int where (self > 0);
 struct S { Positive value; };
 S global{0};
 CPP
-# SPEC: REFINE-012, REFINE-043, BOUNDARYEX-005
+# SPEC: REFINE-012, REFINE-043, BOUNDARYEX-005, COVERAGE-002
 # Construction inside a verified body owes the member's predicate at the
 # member's own place. The declaration is legal; this value is not.
 reject refined_member_construction_is_checked <<'CPP'

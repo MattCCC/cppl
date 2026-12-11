@@ -18,7 +18,7 @@ reject() {
         exit 1
     fi
 }
-# SPEC: CONTRACT-001, CONTRACT-007
+# SPEC: CONTRACT-001, CONTRACT-007, COVERAGE-023
 reject missing_precondition 'call-site precondition' \
     'verified unsigned g(unsigned x) expects (x == 0u) ensures (result == x) { return x; } verified unsigned f(unsigned x) ensures (result == x) { return g(x); }'
 reject false_precondition 'call-site precondition' \

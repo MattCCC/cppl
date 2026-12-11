@@ -26,7 +26,7 @@ expect() {
 for standard in c++17 c++20 c++23; do
     "$CPPL" "-std=$standard" "$FIXTURES/bit_operations.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
-    # SPEC: ARITH-005, DEFINEDBEHAVIOR-004, DEFINEDBEHAVIOR-005, EXPR-018
+    # SPEC: ARITH-005, DEFINEDBEHAVIOR-004, DEFINEDBEHAVIOR-005, EXPR-018, COVERAGE-015
     expect '^Function contracts proven: +13$'
     # From C++20 a signed shift owes its count alone: the three conditions
     # `scaled` and `halved` owe of their operand earlier are not owed.

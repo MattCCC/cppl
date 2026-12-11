@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPEC: STMT-002, CONSTRUCT-089, CONSTRUCT-090
+# SPEC: STMT-002, CONSTRUCT-089, CONSTRUCT-090, COVERAGE-031
 # `if` statements with an init-statement, a condition variable or `if
 # constexpr` that must be refused.
 #

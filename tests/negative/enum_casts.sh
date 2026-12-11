@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPEC: COVERAGE-014
 # What an integer cast to an enumeration cannot let through (SPEC.md ARITH-008,
 # 20.1).
 #

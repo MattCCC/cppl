@@ -1,4 +1,4 @@
-// SPEC: CONSTRUCT-101
+// SPEC: CONSTRUCT-101, COVERAGE-041
 // RFC 0022, the V1 verified subset: a verified body that uses this construct,
 // try block, is refused.
 

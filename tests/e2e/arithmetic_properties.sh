@@ -53,7 +53,7 @@ for standard in c++17 c++20; do
     mkdir -p "$out"
     "$ORACLE" "$seed" "$standard" "$out"
 
-    # SPEC: ARITH-005, ARITH-006, ARITH-007, ARITH-008, EXPR-009
+    # SPEC: ARITH-005, ARITH-006, ARITH-007, ARITH-008, EXPR-009, COVERAGE-011
     if ! "$CPPL" "-std=$standard" "$out/defined.cpp" -o "$out/defined" --cppl-trust-report \
         "--cppl-emit-projection=$out/defined.runtime.cpp" > "$out/defined.report" 2> "$out/defined.log"; then
         fail "an operation the host defines was refused" "$out/defined.log"

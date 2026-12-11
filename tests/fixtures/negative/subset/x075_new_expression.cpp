@@ -1,4 +1,4 @@
-// SPEC: CONSTRUCT-075, EXPR-026
+// SPEC: CONSTRUCT-075, EXPR-026, COVERAGE-045
 // RFC 0022, the V1 verified subset: a verified body that uses this construct,
 // new expression, is refused.
 

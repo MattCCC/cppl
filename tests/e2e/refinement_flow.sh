@@ -584,7 +584,7 @@ type Positive = int where (self > 0);
 verified int f(Positive x) ensures (result > 0) { return static_cast<int>(x); }
 CPP
 
-# SPEC: REFINEOBL-002, ARITH-008, EXPR-023, EXPR-024
+# SPEC: REFINEOBL-002, ARITH-008, EXPR-023, EXPR-024, COVERAGE-028
 refuse a_cast_does_not_establish_a_refinement 'does not satisfy|not shown to satisfy' <<'CPP'
 type Positive = int where (self > 0);
 verified int f(int x) ensures (result > 0) { Positive p = static_cast<Positive>(x); return p; }

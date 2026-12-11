@@ -18,7 +18,7 @@ reject() {
         exit 1
     fi
 }
-# SPEC: VERIFIED-025, VERIFIED-027
+# SPEC: VERIFIED-025, VERIFIED-027, COVERAGE-020
 # The version a return observes is the one its path established, never an
 # earlier or a sibling path's.
 reject stale_version 'does not satisfy its contract' \
@@ -53,7 +53,7 @@ reject uninitialized 'read of an uninitialized local' \
 # evidence either. Its declared type must never stand in for the proof that its
 # predicate holds, or a refinement could be obtained by declaring one: the read
 # owes an assignment, and nothing assigned it.
-# SPEC: REFINEOBL-002
+# SPEC: REFINEOBL-002, COVERAGE-001
 reject uninitialized_refined_local 'without an initializer' \
     'type Positive = int where (self > 0); verified int f() ensures (result > 0) { Positive p; return p; }'
 reject static_local 'automatic storage' \
@@ -62,11 +62,12 @@ reject thread_local_local 'thread-local' \
     'verified unsigned f(unsigned x) ensures (result == x) { thread_local unsigned y = 0u; return x; }'
 reject reference_local 'does not satisfy its contract' \
     'verified unsigned f(unsigned x) ensures (result == x) { unsigned y = x; unsigned& r = y; r = 0u; return y; }'
+# SPEC: COVERAGE-048
 reject volatile_local 'not modeled' \
     'verified unsigned f(unsigned x) ensures (result == x) { volatile unsigned y = x; return y; }'
 reject pointer_local 'not modeled' \
     'verified unsigned f(unsigned x) ensures (result == x) { unsigned y = x; unsigned* p = &y; return y; }'
-# SPEC: ARITH-008
+# SPEC: ARITH-008, COVERAGE-007
 # Initializing an int from an unsigned owes that the value fits, whether or not
 # the local is read; assigning a wider unsigned reduces it, so the false
 # contract is what fails.

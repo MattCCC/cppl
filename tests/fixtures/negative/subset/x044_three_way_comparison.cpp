@@ -1,4 +1,4 @@
-// SPEC: CONSTRUCT-044
+// SPEC: CONSTRUCT-044, COVERAGE-017
 // RFC 0022, the V1 verified subset: a verified body that uses this construct,
 // three-way comparison, is refused.
 

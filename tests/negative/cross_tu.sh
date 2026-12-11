@@ -93,6 +93,7 @@ case_run refuse refined_result "return path 'small path 1' does not satisfy its 
 case_run refuse partial_callee "termination of verified function 'counted' is not established: it calls 'count_up'" \
     "$NEGATIVE/xtu_partial_callee.cpp" "${both[@]}"
 
+# SPEC: COVERAGE-078
 # SPEC: TUBOUND-004 -- the callable, as Clang resolves it.
 case_run refuse wrong_overload "return path 'stepped path 1' does not satisfy its contract" \
     "$NEGATIVE/xtu_wrong_overload.cpp" "${both[@]}"

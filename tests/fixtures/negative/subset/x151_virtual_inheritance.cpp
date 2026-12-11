@@ -1,4 +1,4 @@
-// SPEC: CONSTRUCT-151
+// SPEC: CONSTRUCT-151, COVERAGE-054
 // RFC 0022, the V1 verified subset: a verified body that uses this construct,
 // virtual inheritance, is refused.
 

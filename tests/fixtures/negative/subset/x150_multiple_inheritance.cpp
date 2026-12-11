@@ -1,4 +1,4 @@
-// SPEC: CONSTRUCT-150
+// SPEC: CONSTRUCT-150, COVERAGE-053
 // RFC 0022, the V1 verified subset: a verified body that uses this construct,
 // multiple inheritance, is refused.
 

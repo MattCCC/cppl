@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Range-based for loops that must be refused.
 #
-# SPEC: LOOP-001, LOOP-004, STMT-005, STDMODEL-015, STDMODEL-016, STDMODEL-019, STDMODEL-020
+# SPEC: LOOP-001, LOOP-004, STMT-005, STDMODEL-015, STDMODEL-016, STDMODEL-019, STDMODEL-020, COVERAGE-035
 #
 # A range-based for is verified as C++ iterates it, so a claim it does not
 # establish is refused, and so is every way of using one this implementation

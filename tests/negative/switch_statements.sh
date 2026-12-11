@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPEC: STMT-003, CONSTRUCT-091, CONSTRUCT-052, CONSTRUCT-096, CONSTRUCT-097
+# SPEC: STMT-003, CONSTRUCT-091, CONSTRUCT-052, CONSTRUCT-096, CONSTRUCT-097, COVERAGE-032
 # `switch` statements and statement-level commas that must be refused.
 #
 # Each false claim below is a twin of a function `fixtures/switch_statements.cpp`

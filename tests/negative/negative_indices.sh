@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPEC: STORAGE-005, STORAGE-010, VERIFIED-038, STDMODEL-012, DEFINEDBEHAVIOR-006
+# SPEC: STORAGE-005, STORAGE-010, VERIFIED-038, STDMODEL-012, DEFINEDBEHAVIOR-006, COVERAGE-022
 # TRUST.md 36.4: a signed index proven only below the extent.
 #
 # A subscript names an element only where its index lies in [0, N): `a[-1]` is

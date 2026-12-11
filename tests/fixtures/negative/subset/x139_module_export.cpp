@@ -1,4 +1,4 @@
-// SPEC: CONSTRUCT-139, MODULE-002
+// SPEC: CONSTRUCT-139, MODULE-002, COVERAGE-074
 // RFC 0022, the V1 verified subset: a verified body that uses this construct,
 // module export, is refused.
 

@@ -64,7 +64,7 @@ CPP
 
 # Each specialization is its own function to check. Three instantiations are
 # three obligations, not one obligation proved once and reused.
-# SPEC: TEMPLATE-001
+# SPEC: TEMPLATE-001, COVERAGE-061
 accept every_specialization_is_checked 3 <<'CPP'
 template <unsigned N>
 verified unsigned clamp_to(unsigned x) expects (x < N) ensures (result < N) {

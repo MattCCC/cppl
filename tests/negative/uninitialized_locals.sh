@@ -47,7 +47,7 @@ unassigned() {
     echo "error [kernel-rejection]: an operation in verified function '$1' is not shown to have defined behavior: read of an uninitialized local: '$2', declared without an initializer, is not shown to have been assigned on every path that reaches this read"
 }
 
-# SPEC: DEFINEDBEHAVIOR-010, STORAGE-004
+# SPEC: DEFINEDBEHAVIOR-010, STORAGE-004, COVERAGE-004
 # Each read owes that the local was assigned on the paths that evaluate it, and
 # none of these is shown: after a join one of whose arms did not assign, in an
 # update, a pass by value, a pass by reference (the callee may read first), a

@@ -1,4 +1,4 @@
-// SPEC: CONSTRUCT-083
+// SPEC: CONSTRUCT-083, COVERAGE-073
 // RFC 0022, the V1 verified subset: a verified body that uses this construct,
 // co_yield, is refused.
 

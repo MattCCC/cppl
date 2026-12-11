@@ -228,6 +228,7 @@ refuse refined_member_of_a_constructed_result "is not shown to satisfy refinemen
 verified Gauge f(unsigned v) ensures (true) { Gauge g{v, 1u}; return g; }
 CPP
 
+# SPEC: COVERAGE-057, COVERAGE-058
 # --- A copy that runs code of the program -------------------------------------
 
 refuse user_provided_copy_constructor "the copy constructor of 'Meter' is user-provided" <<'CPP'

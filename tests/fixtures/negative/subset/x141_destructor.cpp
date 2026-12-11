@@ -1,4 +1,4 @@
-// SPEC: CONSTRUCT-141
+// SPEC: CONSTRUCT-141, COVERAGE-056
 // RFC 0022, the V1 verified subset: a verified body that uses this construct,
 // destructor, is refused.
 

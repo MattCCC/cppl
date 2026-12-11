@@ -1,4 +1,4 @@
-// SPEC: CONSTRUCT-060, DEFINEDBEHAVIOR-023, CLASS-007
+// SPEC: CONSTRUCT-060, DEFINEDBEHAVIOR-023, CLASS-007, COVERAGE-025
 // RFC 0022, the V1 verified subset: a verified body that uses this construct,
 // function pointer call, is refused.
 

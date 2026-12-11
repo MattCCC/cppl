@@ -19,12 +19,13 @@ reject() {
     fi
 }
 count='verified unsigned f(unsigned n) ensures (result == n) { unsigned i = 0u;'
-# SPEC: STMT-004
+# SPEC: STMT-004, COVERAGE-033
 # An invariant is established on entry and re-established by every iteration.
 reject not_on_entry 'does not hold on entry' \
     "$count while (i < n) invariant (i == 1u) { ++i; } return i; }"
 reject not_preserved 'is not preserved by an iteration' \
     "$count while (i < n) invariant (i == 0u) { ++i; } return 0u; }"
+# SPEC: COVERAGE-038
 reject not_preserved_by_continue 'is not preserved by an iteration' \
     'verified unsigned f(unsigned n, bool b) ensures (result <= n) { unsigned seen = 0u; for (unsigned i = 0u; i < n; ++i) invariant (seen == i) { if (b) continue; ++seen; } return seen; }'
 # A caller of a loop function proves every conjunct of a precondition, not only
@@ -40,7 +41,7 @@ reject condition_after_exit 'return path.*does not satisfy' \
     "$count while (i < n) invariant (i <= n) { ++i; } if (i < n) return n; return 0u; }"
 reject invariant_too_weak 'return path.*does not satisfy' \
     "$count while (i < n) invariant (i >= 0u) { ++i; } return i; }"
-# SPEC: STMT-007
+# SPEC: STMT-007, COVERAGE-037
 reject break_skips_the_exit_knowledge 'return path.*does not satisfy' \
     "$count while (i < n) invariant (i <= n) { if (i == 5u) break; ++i; } return i; }"
 reject return_inside_loop 'return path.*does not satisfy' \
@@ -79,14 +80,14 @@ reject decreases_lexicographic_list 'is not shown to decrease' \
     "$count while (i < n) invariant (i <= n) decreases (i, n) { ++i; } return i; }"
 reject decreases_twice 'one .decreases. clause' \
     "$count while (i < n) invariant (i <= n) decreases (n - i) decreases (n) { ++i; } return i; }"
-# SPEC: LOOP-003
+# SPEC: LOOP-003, COVERAGE-036
 # A `do` loop's invariant is owed before the body first runs, unchecked by the
 # condition: at n == 0, `i < n` does not hold.
 reject do_while_entry 'does not hold on entry' \
     "$count do invariant (i < n) { ++i; } while (i < n); return n; }"
 reject range_for 'is not a name: a range-based for is modeled over a vector, a string or a span this body names' \
     'verified unsigned f(unsigned n) ensures (result == n) { for (char c : "ab") { } return n; }'
-# SPEC: LOOP-001
+# SPEC: LOOP-001, COVERAGE-034
 # A `for` without a condition is left only by a `break` or a `return`, each of
 # which owes what follows it: this return claims one more than it has.
 reject for_without_condition 'does not satisfy its contract' \

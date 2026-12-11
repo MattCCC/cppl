@@ -1,4 +1,4 @@
-// SPEC: CONSTRUCT-076, DEFINEDBEHAVIOR-015, DEFINEDBEHAVIOR-016
+// SPEC: CONSTRUCT-076, DEFINEDBEHAVIOR-015, DEFINEDBEHAVIOR-016, COVERAGE-045
 // RFC 0022, the V1 verified subset: a verified body that uses this construct,
 // delete expression, is refused.
 

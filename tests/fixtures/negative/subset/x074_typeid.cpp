@@ -1,4 +1,4 @@
-// SPEC: CONSTRUCT-074
+// SPEC: CONSTRUCT-074, COVERAGE-029
 // RFC 0022, the V1 verified subset: a verified body that uses this construct,
 // typeid, is refused.
 

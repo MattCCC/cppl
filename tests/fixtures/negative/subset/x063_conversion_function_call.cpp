@@ -1,4 +1,4 @@
-// SPEC: CONSTRUCT-063
+// SPEC: CONSTRUCT-063, COVERAGE-027
 // RFC 0022, the V1 verified subset: a verified body that uses this construct,
 // conversion function call, is refused.
 

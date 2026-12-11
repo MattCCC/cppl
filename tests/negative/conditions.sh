@@ -110,7 +110,7 @@ verified bool holds_at(const std::vector<int>& v, std::size_t i, int key)
 int main() { return 0; }
 CPP
 
-# SPEC: EXPR-017
+# SPEC: EXPR-017, COVERAGE-018
 # The arms swapped: the element is read where the index is out of range.
 refused returned_conditional_reads_other_arm "$unbounded" <<'CPP'
 #include <cstddef>

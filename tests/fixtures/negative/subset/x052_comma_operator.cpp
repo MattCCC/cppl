@@ -1,4 +1,4 @@
-// SPEC: CONSTRUCT-052
+// SPEC: CONSTRUCT-052, COVERAGE-019
 // RFC 0022: the refused twin of subset/x052_comma_operator.cpp (comma operator), the same program
 // with one thing changed, so the construct is shown modeled rather than passed over.
 

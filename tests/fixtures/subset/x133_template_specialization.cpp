@@ -1,4 +1,4 @@
-// SPEC: CONSTRUCT-133
+// SPEC: CONSTRUCT-133, COVERAGE-063
 // RFC 0022, the V1 verified subset: a verified body may use this construct, template specialization,
 // and it is modeled. Its refused twin is negative/subset/x133_template_specialization.cpp.
 

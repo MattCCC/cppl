@@ -1,4 +1,4 @@
-// SPEC: CONSTRUCT-077
+// SPEC: CONSTRUCT-077, COVERAGE-046
 // RFC 0022, the V1 verified subset: a verified body that uses this construct,
 // placement construction, is refused.
 

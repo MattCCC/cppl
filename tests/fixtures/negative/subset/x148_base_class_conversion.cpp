@@ -1,4 +1,4 @@
-// SPEC: CONSTRUCT-148
+// SPEC: CONSTRUCT-148, COVERAGE-053
 // RFC 0022, the V1 verified subset: a verified body that uses this construct,
 // base class conversion, is refused.
 

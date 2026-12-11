@@ -69,7 +69,7 @@ in_standard() {
         "--cppl-emit-interface=library-$standard.cppli" --cppl-trust-report > "library-$standard.report"
     interface="library-$standard.cppli"
 
-    # SPEC: CONTRACTCOMP-008
+    # SPEC: CONTRACTCOMP-008, COVERAGE-075
     # SPEC: TUBOUND-002 -- what library proved, and nothing it did not.
     grep -Eq '^Function contracts proven: +11$' "library-$standard.report"
     [ "$(grep -c '^entry ' "$interface")" = 10 ] || fail "library recorded $(grep -c '^entry ' "$interface") contracts, not 10"

@@ -109,7 +109,7 @@ refuse methods_lifetime_members \
     "methods_lifetime_members.cpp:9:5: error [unsupported-semantics]: a verified constructor is not verified by this implementation" \
     "methods_lifetime_members.cpp:15:5: error [unsupported-semantics]: a verified destructor is not verified by this implementation"
 
-# SPEC: CLASS-015, CONTRACT-013
+# SPEC: CLASS-015, CONTRACT-013, COVERAGE-044
 # A destructor the class provides runs at a scope exit no statement names, so a
 # local of such a type is refused rather than modeled as plain data.
 refuse methods_destructor_effects \
@@ -251,7 +251,7 @@ refuse_unit methods_cross_tu_no_interface \
     "verified function 'Counter::reset' is declared but not defined in this translation unit, and no imported verification interface records its contract" \
     "$cross/client.cpp"
 
-# SPEC: CLASS-008, CLASS-015
+# SPEC: CLASS-008, CLASS-015, COVERAGE-026
 # An operator function is verified over its own parameters: the `()` of
 # `operator()` and the `[]` of `operator[]` are its name, never its parameter
 # list, so its contract is stated over what it takes. Its false twin is refused
