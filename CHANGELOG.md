@@ -501,6 +501,12 @@ row in `docs/STATUS.md`.
 
 ### Fixes
 
+- The trust report is written whole before the C++ compiler runs. It was
+  buffered, and a report longer than the buffer reached its stream in two
+  parts, so a log taking both streams could get a compiler warning in the
+  middle of a report line, which then did not read as what it states, and a
+  test reading the report failed now and then. Every child process now starts
+  after this process's streams are flushed (`integration_report_streams`).
 - Soundness: a name a structured binding declares, written inside an unsafe
   block, did not reach the object it binds, so a claim that the object kept
   its value was proven though the block had changed it. The name now counts as

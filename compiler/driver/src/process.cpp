@@ -1,6 +1,8 @@
 #include "cppl/driver/process.hpp"
 
+#include <cstdio>
 #include <filesystem>
+#include <iostream>
 #include <string>
 #include <vector>
 
@@ -36,6 +38,19 @@ extern char** environ;
 #endif
 
 namespace cppl::driver {
+
+namespace {
+
+// A child writes to the streams this process shares with it, so what this
+// process has written goes out first and whole, never split where a buffer
+// filled around the child's own lines.
+void flush_streams() {
+    std::cout.flush();
+    std::cerr.flush();
+    static_cast<void>(std::fflush(nullptr));
+}
+
+} // namespace
 
 #ifdef _WIN32
 
@@ -101,6 +116,7 @@ namespace {
 
 ProcessResult spawn_and_wait(const std::string& executable, const std::vector<std::string>& arguments,
                              HANDLE stdout_handle) {
+    flush_streams();
     std::string command;
     append(command, executable);
     for (const std::string& argument : arguments) {
@@ -211,6 +227,7 @@ ProcessResult wait_for(pid_t child, const std::string& executable) {
 } // namespace
 
 ProcessResult run(const std::string& executable, const std::vector<std::string>& arguments) {
+    flush_streams();
     std::vector<std::string> words;
     const std::vector<char*> argv = build_argv(executable, arguments, words);
 
@@ -225,6 +242,7 @@ ProcessResult run(const std::string& executable, const std::vector<std::string>&
 
 ProcessResult run_capturing_stdout(const std::string& executable, const std::vector<std::string>& arguments,
                                    const std::filesystem::path& output_path) {
+    flush_streams();
     std::vector<std::string> words;
     const std::vector<char*> argv = build_argv(executable, arguments, words);
 
