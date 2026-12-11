@@ -437,9 +437,11 @@ exact
 apply
 assume
 rewrite
+contradiction
 cases
 decompose
 induction
+let
 ```
 
 For example:
@@ -1125,9 +1127,11 @@ exact
 apply
 assume
 rewrite
+contradiction
 cases
 decompose
 induction
+let
 ```
 
 Proof-only mathematical domains include:

@@ -4565,7 +4565,7 @@ below, and a change to a digest needs an RFC and a new version.
 | Frozen document | SHA-256 of its text, line endings as LF |
 | --- | --- |
 | `docs/SPEC.md` | `45a31d53f3c68901b598604d81c1f7f606517eea9a9d1735e1ac39de16eec8a8` |
-| `docs/GRAMMAR.md` | `2a17cd29d428ce04f3a53faa21d9213d35b1226ec7cee1cbc0470b7ca2e613f2` |
+| `docs/GRAMMAR.md` | `5aa4d1122ba4642232b86d286c593fb4f1c970fabfd5bcfb3ae8cae90872bd78` |
 | `docs/KERNEL.md` | `f88e04ad7db9b8fe2b43e451b093eddd216231a606ef9d27a3672827bc471a8f` |
 
 1.1.0 amends the frozen documents by the RFCs and slices `CHANGELOG.md` lists

@@ -14,8 +14,8 @@ for alternatives. Whitespace separates tokens; canonical layout is section 49.
 `law`, `proof`, `proves`, `pure`, `verified`, `ghost`, `unsafe`, `trusted`, `type`,
 `where`, `expects`, `ensures`, `decreases`, `invariant`, `forall`, and `exists`
 are contextual words. `refl`, `exact`, `apply`, `assume`, `rewrite`,
-`contradiction`, `cases`, `decompose`, and `induction` are contextual proof
-statements; `contradiction`, `cases` and `decompose` also begin a statement in a
+`contradiction`, `cases`, `decompose`, `induction`, and `let` are contextual
+proof statements; `contradiction`, `cases` and `decompose` also begin a statement in a
 verified function's body where the translation unit gives the word no other
 meaning (sections 5.6 and 5.7), which a unit that imports a module cannot show
 (SPEC.md WORD-019). `omit`
