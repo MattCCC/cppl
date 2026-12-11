@@ -248,6 +248,7 @@ void counts(Writer& json, const TrustSummary& summary) {
         {"assumption_free_claims", claims_where(assumption_free)},
         {"unused_trusted_laws", unused + summary.memory_trusted.size()},
         {"library_model_dependent_claims", claims_where(obligations::rests_on_library_models)},
+        {"vacuous_contracts", claims_where(&obligations::ClaimClosure::vacuous)},
         {"partial_correctness_contracts", claims_where([](const obligations::ClaimClosure& claim) {
              return claim.kind == obligations::ClaimKind::Contract && !claim.total;
          })},
@@ -374,6 +375,14 @@ void claim_record(Writer& json, const obligations::ClaimClosure& claim) {
     json.key("correctness");
     if (claim.kind == obligations::ClaimKind::Contract) {
         json.string(claim.total ? "total" : "partial");
+    } else {
+        json.null();
+    }
+    // Whether a contract holds vacuously, its body having no path that returns
+    // normally (SPEC.md CLASS-002); null for a claim that is not a contract.
+    json.key("vacuous");
+    if (claim.kind == obligations::ClaimKind::Contract) {
+        json.boolean(claim.vacuous);
     } else {
         json.null();
     }

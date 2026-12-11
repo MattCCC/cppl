@@ -56,6 +56,17 @@ verified unsigned counted(unsigned n)
     return i;
 }
 
+// No path of this body returns normally, so its postcondition is owed on no
+// path and holds vacuously (SPEC.md CLASS-002): it states nothing of what the
+// function returns. It is verified because the thrown value's addition owes
+// that it fits, and the trust report lists the contract as holding vacuously.
+verified int never_returns(int x)
+    expects (x < 1000)
+    ensures (result == 0)
+{
+    throw x + 1;
+}
+
 // A caller continues only on its callee's normal return, where the callee's
 // contract holds.
 verified int doubled(int x)

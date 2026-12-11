@@ -207,6 +207,14 @@ struct ContractVerification {
     // overrides in turn, and with none it is established as stated.
     bool abstract = false;
 
+    // Whether a path of the body returns normally. Cleared only for a partial
+    // body none of whose paths does -- each throws or is proven not to occur --
+    // so its postcondition is owed on no path (SPEC.md CLASS-002, 33) and the
+    // contract holds vacuously, which the trust report says. A path that
+    // returns counts even where what it supposes cannot hold: that it cannot
+    // be reached is not proven.
+    bool returns = true;
+
     source::Digest identity; // content identity of the conditions, for callers
 
     // The canonical identity of what the contract states, the same in every

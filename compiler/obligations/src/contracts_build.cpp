@@ -558,6 +558,7 @@ std::expected<source::Digest, Failure> fill_conditions(const vir::Function& func
     plan.unsafe_regions = std::move(generated.unsafe_regions);
     plan.unmeasured_loops = std::move(generated.unmeasured_loops);
     plan.validations = std::move(generated.validations);
+    plan.returns = generated.returning_paths != 0;
     for (Obligation& obligation : generated.obligations) {
         program.obligations.push_back(std::move(obligation));
     }

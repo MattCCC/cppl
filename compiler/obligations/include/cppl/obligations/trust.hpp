@@ -159,6 +159,12 @@ struct ClaimClosure {
     // The proven claims its proof uses directly, proofs first in the order met
     // and then contracts by name.
     std::vector<ClaimUse> uses = {};
+
+    // For a contract, set when no path of its body returns normally, so its
+    // postcondition is owed on no path and holds vacuously (SPEC.md CLASS-002,
+    // 33). Never set for a body with a path that returns, whether or not that
+    // path can be reached: that it cannot is not proven.
+    bool vacuous = false;
 };
 
 // Whether a claim rests on a trusted law, of this unit or of another unit whose

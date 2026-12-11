@@ -495,6 +495,7 @@ TrustClosure close_trust(const Program& program, const std::vector<ObligationRes
             ordered(std::move(contracts[index])), listed(regions[index]), contract.total, imported_list(through[index]),
             contract.symbol, listed_models(models[index]), listed_sites(sites[index]),
             std::move(contract_uses[index])});
+        closure.claims.back().vacuous = !contract.returns;
         // The contracts of this unit it was proven through, by name; another
         // unit's are listed with what they rest on (`imported`).
         std::vector<ClaimUse> called;

@@ -4,8 +4,8 @@
 #
 # The trust report as a JSON document (`--cppl-emit-trust-report=<file>`) says
 # what the text report says about the same compile, for trusted laws, unsafe
-# code, library models, runtime validation sites, partial correctness and
-# contracts imported from other units:
+# code, library models, runtime validation sites, partial correctness, contracts
+# holding vacuously and contracts imported from other units:
 #
 #   - every count of the text report is the same count in the document;
 #   - the claims the text lists as assumption-free are exactly those the
@@ -68,6 +68,16 @@ uses() {
     ' "$1"
 }
 
+# The identities of the contracts the document marks as holding vacuously.
+vacuous() {
+    awk '
+        /^  "claims": \[$/ { inside = 1; next }
+        inside && /^  \]/ { inside = 0 }
+        inside && /^      "identity": / { gsub(/[",]/, "", $2); identity = $2 }
+        inside && /^      "vacuous": true,$/ { print substr(identity, 1, 16) }
+    ' "$1" | sort
+}
+
 # The identities of the claims one section of the text report lists.
 listed() {
     sed -n "/^$2/,/^$3/p" "$1" | sed -n 's/^  [^ ].*, identity \([0-9a-f]\{16\}\)$/\1/p' | sort
@@ -109,6 +119,7 @@ Unsafe-dependent claims:|unsafe_dependent_claims
 Assumption-free claims:|assumption_free_claims
 Unused trusted laws:|unused_trusted_laws
 Library-model-dependent claims:|library_model_dependent_claims
+Contracts holding vacuously:|vacuous_contracts
 Partial-correctness contracts:|partial_correctness_contracts
 Interface-dependent claims:|interface_dependent_claims
 Runtime-check-dependent claims:|runtime_check_dependent_claims
@@ -124,6 +135,8 @@ PAIRS
     [ "$(listed "$report" 'Trust-dependent claims:' 'Unsafe-dependent claims:')" = \
         "$(awk '$3 == "false" { print substr($1, 1, 16) }' "$run/claims" | sort)" ] ||
         fail "the claims of $json resting on trusted laws are not the ones the text report lists"
+    [ "$(listed "$report" 'Contracts holding vacuously:' 'Partial-correctness contracts:')" = "$(vacuous "$json")" ] ||
+        fail "the contracts $json marks as holding vacuously are not the ones the text report lists"
     [ "$(grep -c '^      "status": "PROVEN",$' "$json")" = "$(wc -l < "$run/claims" | tr -d ' ')" ] ||
         fail "a claim of $json is not PROVEN"
     [ "$(grep -c '^      "status": "TRUSTED",$' "$json")" = "$(text_count "$report" 'Laws trusted:')" ] ||
@@ -187,6 +200,14 @@ compile runtime -std=c++20 "$FIXTURES/runtime_validation.cpp" -o "$run/runtime"
 
 compile termination -std=c++20 "$FIXTURES/termination.cpp" -o "$run/termination"
 grep -q '^      "correctness": "total",$' "$run/termination.json" || fail "no contract is reported total"
+
+# SPEC: CLASS-002 -- a contract whose body has no path that returns holds
+# vacuously, and the document marks it as the text report lists it.
+compile exceptions -std=c++20 "$FIXTURES/exceptions.cpp" -o "$run/exceptions"
+[ "$(json_count "$run/exceptions.json" vacuous_contracts)" = 1 ] ||
+    fail "exceptions.cpp does not have one contract holding vacuously"
+[ "$(vacuous "$run/exceptions.json" | wc -l | tr -d ' ')" = 1 ] || fail "the document marks no contract vacuous"
+grep -q '^      "vacuous": null,$' "$run/trusted.json" || fail "a claim that is not a contract is not marked vacuous null"
 
 # --- Contracts of other units --------------------------------------------------
 

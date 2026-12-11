@@ -190,6 +190,7 @@ Library-model-dependent claims: 4
   contract of shelf_units
     rests on the std::array model, in its own contract or body
 
+Contracts holding vacuously: 0
 Partial-correctness contracts: 0
 Interface-dependent claims:  0
 Interface provenance:        no verification interface was imported
@@ -220,6 +221,7 @@ Library-model-dependent claims: 2
   contract of side_of
     rests on the std::basic_string<char> model, in its own contract or body
 
+Contracts holding vacuously: 0
 Partial-correctness contracts: 1
   contract of configured_slots
 Interface-dependent claims:  0
@@ -273,6 +275,7 @@ Library-model-dependent claims: 6
   contract of larger_of_top_two
     rests on the std::array model, through the imported contract of Shelf::top, imported from stock.cppli, entry #
 
+Contracts holding vacuously: 0
 Partial-correctness contracts: 1
   contract of book
 Interface-dependent claims:  8

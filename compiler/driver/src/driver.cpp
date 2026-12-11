@@ -488,6 +488,20 @@ void print_trust_report(const Options& options, const TrustSummary& summary) {
         }
     }
     std::cout << "\n";
+    // Each contract whose body has no path that returns normally: `ensures`
+    // is owed on normal return only, so it is owed on no path and holds
+    // vacuously (SPEC.md CLASS-002, 33). It is PROVEN, and says nothing of
+    // what the function returns, which a count of contracts proven would not
+    // show. A body with a path that returns is not listed, whether or not
+    // that path can be reached: that it cannot is not proven.
+    const auto vacuous = std::ranges::count_if(summary.claims, &obligations::ClaimClosure::vacuous);
+    std::cout << "Contracts holding vacuously: " << vacuous << "\n";
+    for (const obligations::ClaimClosure& claim : summary.claims) {
+        if (claim.vacuous) {
+            std::cout << "  " << claim_name(claim) << ", identity " << claim.identity.text() << "\n";
+            std::cout << "    ensures holds vacuously: no path of its body returns normally\n";
+        }
+    }
     // Each contract that holds only if its function returns, named, since a
     // count alone would not say which (SPEC.md CORRECT-006).
     const auto partial = std::ranges::count_if(summary.claims, [](const obligations::ClaimClosure& claim) {

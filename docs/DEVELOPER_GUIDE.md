@@ -2450,6 +2450,7 @@ rests on, each kind apart:
       "identity": "79145ac641c8226e...",
       "status": "PROVEN",
       "correctness": null,
+      "vacuous": null,
       "assumption_free": false,
       "trusted_closure_empty": false,
       "trusted_laws": [
