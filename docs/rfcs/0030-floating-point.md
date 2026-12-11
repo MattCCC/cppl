@@ -8,8 +8,10 @@ Draft. The model this RFC rests on is written and checked:
 `formal/coq/FloatKernel.v` (the kernel's evaluation) and
 `formal/coq/FloatExamples.v`, whose main theorems `formal/coq/Audit.v` prints
 and `tools/formal/check.sh` requires to be closed under the global context.
-The literal encoding and the evaluation below are fixed, so the kernel side
-can be built against them. Two questions are decided (see
+The literal encoding, the evaluation, the term formers and the `float_fact`
+rule below are fixed, and the core is extended with them
+(`formal/coq/FloatFacts.v`, Implementation 3), so the kernel side can be
+built against them. Two questions are decided (see
 Decisions).
 None of the kernel and none of the bridge is implemented: a floating-point
 literal, variable or operation in a verified body is still refused
@@ -484,32 +486,74 @@ a finite value as above.
 ### Rules (`KERNEL.md` 11)
 
 Concrete facts need no new rule: `refl` closes an equality whose normal forms
-agree after folding. Symbolic facts get one new rule:
+agree after folding. Symbolic facts get one new rule (fixed):
 
 ```text
-                 k names a row of the float lemma table, ts : the row's types,
-                 Γ; H ⊢ e_i : premise_i(ts) for each premise of row k
-(N) float_fact   ----------------------------------------------------------
-                 Γ; H ⊢ float_fact(k, ts, es) : conclusion_k(ts)
+                 row(k, ts) = P
+(N) float_fact   ------------------------------
+                 Γ; H ⊢ float_fact(k, ts) : P
 ```
 
-Each row of the table is the transcription of one theorem of `FloatOps.v`:
+`float_fact(k, ts)` carries a row number `k` and the row's types `ts`. It
+carries no terms and no premises. Each row is a closed proposition: its
+variables are bound by `Forall`, and its premises are implications. A proof
+instantiates a row with `forall_elim` and discharges its premises with
+`implies_elim`. The checker computes `row(k, ts)` and refuses a `k` and `ts`
+with no row. Otherwise the row must equal the goal structurally.
 
-- `fadd_comm` and `fmul_comm`;
-- `fadd_nan_l`, `fadd_nan_r`, `fmul_nan_l`, `fmul_nan_r`, `fdiv_nan_l` and
-  `fdiv_nan_r`;
-- `fadd_finite_not_nan`, `fmul_finite_not_nan` and `fdiv_finite_not_nan`;
-- `fmul_one_r` and `fadd_zero_r`;
-- `fadd_monotone`, `fmul_monotone` and `of_int_monotone`;
-- `of_int_exact`, at each format;
-- `flt_irrefl`, `flt_trans` and `fle_total`;
-- `feq_nan_l`, `feq_nan_r` and `feq_zeros`;
-- `trunc_spec`.
+`formal/coq/FloatFacts.v` defines the table (`float_row`). It proves every
+row true in every interpretation, from the theorem of `FloatOps.v` the row
+transcribes (`float_row_sound`, in the audit), so `check_sound` covers the
+rule. A row is added only with its proof, and never because it is "obviously
+true of the reals".
 
-The premises and the conclusion are stated with the primitives above. The
-model's `Checker.v` gains the rule, and each row's soundness is the cited
-theorem. A row is added only with its theorem, and never because it is
-"obviously true of the reals".
+**Notation.**
+
+- `T1(t)` is `Eq(u1, t, lit(u1, 1))` and `T0(t)` is `Eq(u1, t, lit(u1, 0))`.
+- `op(a, b)` is `fprim(op, float(F), [a, b])`, and `op(a)` is
+  `fprim(op, float(F), [a])`.
+- `∀1`, `∀2` and `∀3` are one, two and three nested `Forall(float(F), ·)`.
+  Variables are de Bruijn indices: under `∀2`, `x` is `#1` and `y` is `#0`;
+  under `∀3`, `x` is `#2`, `y` is `#1` and `z` is `#0`.
+- `+0` is `flit(F, 0)`. `-0` is `flit(F, 0x80000000)` for binary32 and
+  `flit(F, 0x8000000000000000)` for binary64. `ONE` is `flit(F, 0x3F800000)`
+  and `flit(F, 0x3FF0000000000000)`.
+- `→` is `Implies`, nested to the right.
+
+`ts` is `[float(F)]` for every row but 15 and 16, which take
+`[float(F), int(w, s)]`. Row 15 takes any integer type. Row 16 takes a
+machine type with `w` at most the precision: 24 for binary32, 53 for binary64.
+
+| `k` | theorem | row |
+| --- | --- | --- |
+| 0 | `fadd_comm` | `∀2 Eq(float(F), fadd(x, y), fadd(y, x))` |
+| 1 | `fmul_comm` | `∀2 Eq(float(F), fmul(x, y), fmul(y, x))` |
+| 2 | `fadd_nan_l` | `∀2 T1(is_nan(x)) → T1(is_nan(fadd(x, y)))` |
+| 3 | `fadd_nan_r` | `∀2 T1(is_nan(y)) → T1(is_nan(fadd(x, y)))` |
+| 4, 5 | `fmul_nan_l`, `fmul_nan_r` | rows 2 and 3 with `fmul` |
+| 6, 7 | `fdiv_nan_l`, `fdiv_nan_r` | rows 2 and 3 with `fdiv` |
+| 8 | `fadd_finite_not_nan` | `∀2 T1(is_finite(x)) → T1(is_finite(y)) → T0(is_nan(fadd(x, y)))` |
+| 9 | `fmul_finite_not_nan` | row 8 with `fmul` |
+| 10 | `fdiv_finite_not_nan` | `∀2 T1(is_finite(x)) → T1(is_finite(y)) → T0(feq(y, +0)) → T0(is_nan(fdiv(x, y)))` |
+| 11 | `fmul_one_r` | `∀1 T1(is_finite(x)) → Eq(float(F), fmul(x, ONE), x)` |
+| 12 | `fadd_zero_r` | `∀1 T1(is_finite(x)) → T0(feq(x, +0)) → Eq(float(F), fadd(x, +0), x)` |
+| 13 | `fadd_monotone` | `∀3 T1(is_finite(x)) → T1(is_finite(y)) → T1(is_finite(z)) → T1(fle(x, y)) → T1(fle(fadd(x, z), fadd(y, z)))` |
+| 14 | `fmul_monotone` | `∀3 T1(is_finite(x)) → T1(is_finite(y)) → T1(is_finite(z)) → T1(fle(+0, z)) → T1(fle(x, y)) → T1(fle(fmul(x, z), fmul(y, z)))` |
+| 15 | `of_int_monotone` | `Forall(int(w, s), Forall(int(w, s), T1(prim(LessEqual, int(w, s), [#1, #0])) → T1(fle(fof_int(#1), fof_int(#0)))))` |
+| 16 | `of_int_exact` | `Forall(int(w, s), Eq(int(w, s), fprim(ftrunc, int(w, s), [fof_int(#0)]), #0))` |
+| 17 | `flt_irrefl` | `∀1 T0(flt(x, x))` |
+| 18 | `flt_trans` | `∀3 T1(flt(x, y)) → T1(flt(y, z)) → T1(flt(x, z))` |
+| 19 | `fle_total` | `∀2 T0(is_nan(x)) → T0(is_nan(y)) → Or(T1(fle(x, y)), T1(fle(y, x)))` |
+| 20 | `feq_nan_l` | `∀2 T1(is_nan(x)) → T0(feq(x, y))` |
+| 21 | `feq_nan_r` | `∀2 T1(is_nan(y)) → T0(feq(x, y))` |
+| 22 | `feq_zeros` | `T1(feq(+0, -0))`, with no binder |
+
+Here `fof_int(t)` is `fprim(fof_int, float(F), [t])`.
+
+`trunc_spec` has no row. It states truncation of the value in units of the
+least subnormal, and the core has no term for that. Row 16 states what the
+lowering needs from it: an integer of at most `prec` bits converts exactly,
+so truncating it back gives it again.
 
 ### Linear arithmetic (`KERNEL.md` 12)
 
@@ -698,13 +742,20 @@ What the kernel step needs, in order:
    the evaluation above, with guard and sticky bits within 128 bits, proven
    equal to the model's value for each primitive, with rounding stability
    (`round_pos_stable`).
-3. **Coq: the core.**
+3. **Coq: the core.** Done, at `cppl-core-0.12.0`:
    - `Syntax.v` gains `float(F)`, `flit` and the primitives.
-   - `Semantics.v`'s `val` gains a float carrier.
-   - `Normalize.v` gains the folds and the operand order; `nf_sound` is
-     proven again.
-   - `Checker.v` gains `float_fact`; `check_sound` and the audit are proven
-     again.
+   - `Semantics.v`'s `val` gains a float carrier, and `Typing.v` types the
+     primitives as above (`type_sound`).
+   - `Normalize.v` gains the folds and the operand order (`nfprim_sound`);
+     `nf_sound` is proven again. `FloatExamples.v` checks the folds by
+     computation, among them `0.1 + 0.2 == 0.3` false and
+     `0.1 + 0.2 > 0.3` true.
+   - `FloatFacts.v` states the row table and proves it
+     (`float_row_sound`). `Checker.v` gains `float_fact`, and
+     `check_sound` and the audit are proven again.
+   - `tests/architecture/formal_model.sh` compares the `FloatOp` members
+     with the model's 16 float primitives. Until step 4 lands, it fails on
+     the core version, so this step lands with the kernel.
 4. **The C++ kernel** transcribes 1 to 3, with `static_assert`s, versions,
    the edge table and mutation entries.
 5. **The bridge**: the probe (items 1 to 3), the literal reading (item 5),
