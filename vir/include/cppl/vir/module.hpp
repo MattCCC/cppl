@@ -98,6 +98,12 @@ struct Function {
     };
     std::optional<Dispatch> dispatch;
 
+    // A constructor (SPEC.md CONTRACT-011, CLASS-004): how many of
+    // `parameters`, first, are the leaves of the object it constructs. They
+    // hold no value at entry, so their refinements are neither supposed by its
+    // body nor owed by its callers there; each is owed at its normal return.
+    std::optional<std::size_t> constructed;
+
     // A verified function this unit declares and does not define. Its contract is
     // stated from the declaration, and it is established here only by a validated
     // verification interface of the unit that defines it (SPEC.md TUBOUND-003); it

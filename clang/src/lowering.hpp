@@ -14,6 +14,7 @@
 #include <clang-c/Index.h>
 #include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <functional>
 #include <optional>
 #include <set>
@@ -272,6 +273,13 @@ struct BodyLowering {
     // equivalence, or a conjunction or disjunction of them, with their forms
     // (bridge.hpp `Selection::invariant_forms`).
     const std::vector<Selection::InvariantForm>* invariant_forms = nullptr;
+
+    // For a constructor's body, whether its construction initializes each
+    // place of its object, by receiver leaf: each such place is owed assigned
+    // where the constructor returns, and every other is handed back holding
+    // the indeterminate value it entered with (SPEC.md CONTRACT-011,
+    // DEFINEDBEHAVIOR-010).
+    const std::vector<bool>* initialized_members = nullptr;
 
     // The standard-library models this body's lowering used (RFC 0020 §10).
     std::set<source::RepresentationKind> library_models;
@@ -551,6 +559,28 @@ struct BodyLowering {
     std::optional<Expr> lower_unassigned(CXCursor declaration, const std::string& name, const Type& type,
                                          const std::vector<CXCursor>& declared, std::size_t index,
                                          const Continuation& next, const Locals& locals, unsigned depth);
+
+    // Constructors (constructions.cpp): what a constructor's definition
+    // initializes before its body, in the order C++ runs it, and which places
+    // of its object its construction initializes; that initialization lowered;
+    // and a local a constructor call initializes, which the call's summary
+    // gives its value (SPEC.md CONTRACT-011, CLASS-004).
+    struct ConstructionStep {
+        std::size_t leaf = 0;                     // the receiver leaf initialized
+        CXCursor written = clang_getNullCursor(); // the value a mem-initializer evaluates
+        std::optional<std::int64_t> constant;     // or the constant it is given
+        CXCursor at = clang_getNullCursor();      // where the initialization stands
+    };
+    struct ConstructionPlan {
+        std::vector<ConstructionStep> steps;
+        std::vector<bool> initialized; // by receiver leaf
+    };
+    std::expected<ConstructionPlan, std::string> plan_construction(CXCursor definition, const Receiver& receiver);
+    std::optional<Expr> lower_construction(const ConstructionPlan& plan, std::size_t step,
+                                           const std::vector<CXCursor>& statements, const Locals& locals);
+    std::optional<Expr> lower_constructed(CXCursor declaration, const std::string& name, CXCursor construction,
+                                          const std::vector<CXCursor>& declared, std::size_t index,
+                                          const Continuation& next, const Locals& locals, unsigned depth);
 
     // Ghost state (ghost.cpp).
     std::optional<Expr> lower_ghost(const Continuation& from, const Locals& locals, unsigned depth);

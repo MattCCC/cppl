@@ -651,6 +651,30 @@ std::vector<std::string> explain(const DefinednessSite& site) {
                                             ? std::get_if<vir::PlaceRef>(&checked->operands[1].node)
                                             : nullptr;
             const std::string local = read != nullptr ? vir::describe(read->place) : "this local";
+            if (checked != nullptr && checked->site == vir::InitializedRead::Site::Member) {
+                return {"read of a member before it is initialized: '" + local +
+                            "' is not shown to have been assigned on every path that reaches this read",
+                        "a constructor's object holds no value until its construction gives it one: each member "
+                        "in declaration order from its mem-initializer or its default member initializer, then "
+                        "the body's writes; reading a member before then is undefined (SPEC.md CONTRACT-011, "
+                        "DEFINEDBEHAVIOR-010)"};
+            }
+            if (checked != nullptr && checked->site == vir::InitializedRead::Site::Constructed) {
+                return {"read of a member its constructor left uninitialized: '" + local +
+                            "' is not shown to have been assigned on every path that reaches this read",
+                        "a constructor tells its callers which members it initializes; any other holds an "
+                        "indeterminate value until it is assigned, and C++ leaves reading one undefined (SPEC.md "
+                        "CONTRACT-011, DEFINEDBEHAVIOR-010)"};
+            }
+            if (checked != nullptr && checked->site == vir::InitializedRead::Site::Return) {
+                return {"member '" + local +
+                            "', which this constructor initializes, is not shown to have been assigned on every path "
+                            "by which it returns",
+                        "a constructor tells its callers which members it initializes: those a mem-initializer or "
+                        "a default member initializer gives a value, and those its body writes; each is owed "
+                        "assigned wherever it returns normally, and a refined member is owed its predicate there "
+                        "(SPEC.md CONTRACT-011, REFINEOBL-007, DEFINEDBEHAVIOR-010)"};
+            }
             return {"read of an uninitialized local: '" + local +
                         "', declared without an initializer, is not shown to have been assigned on every path "
                         "that reaches this read",

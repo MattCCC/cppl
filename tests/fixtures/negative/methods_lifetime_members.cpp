@@ -1,8 +1,8 @@
 // SPEC: CONTRACT-011, CONTRACT-012, CLASS-004, CLASS-005, CLASS-015
-// A constructor begins its object's lifetime and a destructor ends it. The
-// receiver model verifies member functions that run on a live object, and does
-// not follow either transition, so a contract on one is refused rather than
-// checked against a model of the wrong object.
+// A constructor begins its object's lifetime and is verified as the
+// initialization of its members. A destructor ends it, which the receiver model
+// does not follow, so a contract on one is refused rather than checked against a
+// model of an object that is no longer live.
 struct Zero {
     unsigned value;
 

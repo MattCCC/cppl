@@ -174,6 +174,41 @@ std::optional<std::vector<vir::Capability>> convert_capabilities(
                                        request.cplusplus, subject, engine);
 }
 
+// The first parameter `expr` reads that `chosen` selects, for a diagnostic to
+// name: in a constructor's contract, a member of its object that holds no
+// value where the clause is evaluated (SPEC.md CONTRACT-011).
+template <typename Chosen> const vir::ParameterRef* reads_parameter(const vir::Expr& expr, const Chosen& chosen) {
+    if (const auto* parameter = std::get_if<vir::ParameterRef>(&expr.node);
+        parameter != nullptr && chosen(parameter->parameter)) {
+        return parameter;
+    }
+    const vir::ParameterRef* found = nullptr;
+    const auto search = [&](const std::vector<vir::Expr>& children) {
+        for (const vir::Expr& child : children) {
+            if (found == nullptr) {
+                found = reads_parameter(child, chosen);
+            }
+        }
+    };
+    std::visit(
+        [&](const auto& node) {
+            if constexpr (requires { node.operands; }) {
+                search(node.operands);
+            }
+            if constexpr (requires { node.arguments; }) {
+                search(node.arguments);
+            }
+            if constexpr (requires { node.extent; }) {
+                search(node.extent);
+            }
+            if constexpr (requires { node.body; }) {
+                search(node.body);
+            }
+        },
+        expr.node);
+    return found;
+}
+
 } // namespace
 
 namespace detail::elaborator {
@@ -371,6 +406,28 @@ void elaborate_contract(const Request& request, const frontend::VerifiedFunction
         return;
     }
 
+    // A constructor's postcondition describes the object its construction
+    // initialized, so it reads only the members that construction gives a
+    // value: any other is indeterminate where the constructor returns (SPEC.md
+    // CONTRACT-011, CLASS-004).
+    const std::vector<bool>& initialized = function.initialized_members;
+    const auto left_indeterminate = [&](std::uint32_t parameter) {
+        return parameter < initialized.size() && !initialized[parameter];
+    };
+    if (const vir::ParameterRef* member =
+            converted.constructed.has_value() && initialized.size() == *converted.constructed
+                ? reads_parameter(*ensured, left_indeterminate)
+                : nullptr;
+        member != nullptr) {
+        report(engine, diagnostics::Category::UnsupportedSemantics, postcondition_location,
+               "the postcondition of constructor '" + function.qualified_name + "' reads member '" + member->name +
+                   "', which its construction leaves without a value",
+               "a constructor's ensures clause describes the object it initialized: the members a mem-initializer "
+               "or a default member initializer gives a value and those its body writes; any other holds an "
+               "indeterminate value (SPEC.md CONTRACT-011, CLASS-004)");
+        return;
+    }
+
     vir::Contract contract;
     contract.postcondition = std::move(*ensured);
     contract.range.begin = postcondition_location;
@@ -421,6 +478,20 @@ void elaborate_contract(const Request& request, const frontend::VerifiedFunction
             convert_projected(request, projected.precondition_names[index], preconditions[index]->location,
                               next_expression_id, subject, engine, arguments, true);
         if (!expected.has_value()) {
+            return;
+        }
+        // A constructor's precondition is evaluated before the object is
+        // initialized, so it reads only what holds a value there: its
+        // parameters, never a member (SPEC.md CONTRACT-011).
+        const auto a_member = [&](std::uint32_t parameter) {
+            return converted.constructed.has_value() && parameter < *converted.constructed;
+        };
+        if (const vir::ParameterRef* member = reads_parameter(*expected, a_member); member != nullptr) {
+            report(engine, diagnostics::Category::UnsupportedSemantics, preconditions[index]->location,
+                   "the precondition of constructor '" + function.qualified_name + "' reads member '" + member->name +
+                       "', which holds no value before the object is initialized",
+                   "a constructor's expects clause is evaluated before its object is initialized, using only values "
+                   "valid in that entry state: its parameters (SPEC.md CONTRACT-011)");
             return;
         }
         contract.preconditions.push_back(std::move(*expected));

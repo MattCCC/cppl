@@ -365,7 +365,10 @@ std::expected<void, Failure> state_contract(const vir::Function& function, const
     // A refined parameter is known to satisfy its predicate inside the body: the
     // caller proved it where the value entered the type, so here it is supposed
     // rather than proven again (SPEC.md 17.3). The author does not restate it.
-    for (std::size_t index = 0; index < function.parameters.size(); ++index) {
+    // The members a constructor constructs hold no value when it is entered:
+    // nothing is supposed of them there, and a caller owes nothing of them
+    // (SPEC.md CONTRACT-011, REFINEOBL-007).
+    for (std::size_t index = function.constructed.value_or(0); index < function.parameters.size(); ++index) {
         const auto refined =
             membership(program, function.parameters[index].type,
                        kernel::Term::variable(kernel::parameter_reference(plan.parameters.size(), index)));

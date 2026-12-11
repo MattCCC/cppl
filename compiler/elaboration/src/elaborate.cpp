@@ -12,6 +12,7 @@
 #include "cppl/vir/module.hpp"
 #include "cppl/vir/types.hpp"
 #include "elaborate_detail.hpp"
+#include "throwing.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -50,6 +51,8 @@ namespace {
 using detail::collect_callees;
 using detail::collect_models;
 using detail::contains_unsafe_region;
+using detail::first_throwing_call;
+using detail::may_throw;
 using detail::note_model;
 
 } // namespace
@@ -239,6 +242,11 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
         }
     }
 
+    // What a constructor may not call: a function a call may leave by an
+    // exception, which would escape the construction (SPEC.md CLASS-004,
+    // EXCEPT-001).
+    const std::set<std::string> throwing = may_throw(request.unit.functions);
+
     for (const Candidate& candidate : candidates) {
         const clangbridge::Function* function = candidate.function;
         // An unsafe function is not verified and not pure: it marks a boundary
@@ -257,7 +265,8 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
         if (function->member_rejection.has_value()) {
             report(engine, diagnostics::Category::UnsupportedSemantics,
                    candidate.declaration != nullptr ? candidate.declaration->function_location : function->location,
-                   "verified member function '" + function->qualified_name +
+                   (function->constructed.has_value() ? "verified constructor '" : "verified member function '") +
+                       function->qualified_name +
                        "' is not verified by this "
                        "implementation: " +
                        *function->member_rejection);
@@ -279,6 +288,7 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
         converted.qualified_name = function->qualified_name;
         converted.range.begin = function->location;
         converted.external_linkage = function->external_linkage;
+        converted.constructed = function->constructed;
         // A virtual function's dispatch, as Clang resolved it (SPEC.md
         // CONTRACT-014, CLASS-016). An abstract one has no body: its contract
         // is a statement every override is checked against, and it never
@@ -342,6 +352,13 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
             rejection = *function->body_rejection;
         } else if (!function->returned_value.has_value()) {
             rejection = "its body produced no value expression";
+        } else if (const clangbridge::Call* call = function->constructed.has_value()
+                                                       ? first_throwing_call(*function->returned_value, throwing)
+                                                       : nullptr;
+                   call != nullptr) {
+            rejection = "it calls '" + call->callee_name +
+                        "', which may end by an exception that would escape the construction; an exception "
+                        "escaping a constructor is not modeled (SPEC.md CLASS-004, EXCEPT-001)";
         }
         // Each error in the body's ghost state stands where it was written,
         // since the body itself may be one the implementation models.
@@ -477,6 +494,7 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
                 restated.defined_elsewhere = converted.defined_elsewhere;
                 restated.returned_value = converted.returned_value;
                 restated.dispatch = converted.dispatch;
+                restated.constructed = converted.constructed;
                 elaborate_contract(request, *declaration, *projected, *function, rejection, true, next_expression_id,
                                    restated, engine);
                 if (!restated.contract.has_value()) {

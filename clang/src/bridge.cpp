@@ -648,6 +648,12 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
             function.dispatch = std::move(dispatch);
         }
         MemberStanding standing = member_standing(cursor, request.selection.refinements);
+        // A constructor's leading parameters are the places of the object it
+        // constructs (SPEC.md CONTRACT-011, CLASS-004).
+        const bool constructor = clang_getCursorKind(cursor) == CXCursor_Constructor;
+        if (constructor) {
+            function.constructed = standing.receiver.has_value() ? standing.receiver->leaves.size() : 0;
+        }
         if (standing.rejection.has_value()) {
             if (executable) {
                 function.member_rejection = std::move(standing.rejection);

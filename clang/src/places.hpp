@@ -128,6 +128,9 @@ struct Local {
     // local, and its invariants state what is known of it by reading the local.
     bool assigned = true;
     std::optional<std::size_t> initialization = std::nullopt;
+    // A member of a local the constructor that initialized it left
+    // indeterminate, which is what a read of it is told (SPEC.md CONTRACT-011).
+    bool left_by_constructor = false;
 
     // The entry `initialization` names: not storage, so no name finds it and
     // no write but one to its local reaches it.

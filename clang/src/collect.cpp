@@ -117,7 +117,8 @@ CXChildVisitResult collect(CXCursor cursor, CXCursor, CXClientData data) {
     // A member function is selected like any other: a verified member by the
     // offset of its declaration in the class, and a contract probe of one --
     // itself a member of that class -- by its generated name.
-    if ((kind == CXCursor_FunctionDecl || kind == CXCursor_CXXMethod) && is_selected(cursor, *collector.selection)) {
+    if ((kind == CXCursor_FunctionDecl || kind == CXCursor_CXXMethod || kind == CXCursor_Constructor) &&
+        is_selected(cursor, *collector.selection)) {
         collector.selected.push_back(cursor);
     }
     if (kind == CXCursor_FunctionDecl || kind == CXCursor_CXXMethod || kind == CXCursor_FunctionTemplate ||

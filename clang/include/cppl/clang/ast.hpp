@@ -463,6 +463,12 @@ struct Unsupported {
 // loop carries it as it carries the local.
 struct InitializedRead {
     std::vector<Expr> operands; // whether assigned, value
+    // What owes the flag: a read of a local; a read of a member of the object
+    // a constructor constructs; a read of a member a constructor left
+    // indeterminate; or a constructor's normal return, of a member its
+    // construction initializes (SPEC.md CONTRACT-011).
+    enum class Site : std::uint8_t { Local, Member, Constructed, Return };
+    Site site = Site::Local;
 };
 
 // `old(e)` in a postcondition: `e`, read in the function's entry state
@@ -569,6 +575,19 @@ struct Function {
         std::size_t receiver = 0;
     };
     std::optional<Dispatch> dispatch;
+
+    // A constructor (SPEC.md CONTRACT-011, CLASS-004): how many of
+    // `parameters`, first, are the leaves of the object it constructs. They
+    // hold no value when it is entered, so none is supposed to satisfy its
+    // refinement there and its precondition may not read one. Absent for any
+    // other function.
+    std::optional<std::size_t> constructed;
+
+    // For a constructor whose body is lowered, one entry for each of those
+    // leaves: whether its construction initializes it, from a mem-initializer,
+    // a default member initializer or a write of its body. Its postcondition
+    // describes only those; any other is indeterminate where it returns.
+    std::vector<bool> initialized_members;
 
     // The generated invariant declarations the body lowering attached to a
     // loop. Every one the projector emitted for this function must be here.

@@ -1,0 +1,100 @@
+#include "throwing.hpp"
+
+#include "cppl/clang/ast.hpp"
+
+#include <algorithm>
+#include <functional>
+#include <set>
+#include <string>
+#include <variant>
+#include <vector>
+
+namespace cppl::elaboration::detail {
+
+namespace {
+
+// Visits `expr` and every expression beneath it until `visit` answers true.
+bool any_node(const clangbridge::Expr& expr, const std::function<bool(const clangbridge::Expr&)>& visit) {
+    if (visit(expr)) {
+        return true;
+    }
+    bool found = false;
+    const auto search = [&](const std::vector<clangbridge::Expr>& children) {
+        for (const clangbridge::Expr& child : children) {
+            if (!found) {
+                found = any_node(child, visit);
+            }
+        }
+    };
+    std::visit(
+        [&](const auto& node) {
+            if constexpr (requires { node.operands; }) {
+                search(node.operands);
+            }
+            if constexpr (requires { node.arguments; }) {
+                search(node.arguments);
+            }
+            if constexpr (requires { node.extent; }) {
+                search(node.extent);
+            }
+            if constexpr (requires { node.body; }) {
+                search(node.body);
+            }
+        },
+        expr.node);
+    return found;
+}
+
+// Whether `call` may run a function of `throwing`: the one it names, or an
+// override its dispatch may run instead (SPEC.md CLASS-016). A library summary
+// and a validation's probe are no function of this unit.
+bool runs_throwing(const clangbridge::Call& call, const std::set<std::string>& throwing) {
+    if (call.library.has_value() || call.validation.has_value()) {
+        return false;
+    }
+    return throwing.contains(call.callee_usr) ||
+           std::ranges::any_of(call.dispatch, [&](const std::string& target) { return throwing.contains(target); });
+}
+
+} // namespace
+
+std::set<std::string> may_throw(const std::vector<clangbridge::Function>& functions) {
+    std::set<std::string> throwing;
+    for (const clangbridge::Function& function : functions) {
+        const bool throws = !function.returned_value.has_value() ||
+                            any_node(*function.returned_value, [](const clangbridge::Expr& expr) {
+                                return std::holds_alternative<clangbridge::ExceptionalExit>(expr.node);
+                            });
+        if (throws) {
+            throwing.insert(function.usr);
+        }
+    }
+    for (bool grew = true; grew;) {
+        grew = false;
+        for (const clangbridge::Function& function : functions) {
+            if (throwing.contains(function.usr) || !function.returned_value.has_value()) {
+                continue;
+            }
+            if (first_throwing_call(*function.returned_value, throwing) != nullptr) {
+                throwing.insert(function.usr);
+                grew = true;
+            }
+        }
+    }
+    return throwing;
+}
+
+const clangbridge::Call* first_throwing_call(const clangbridge::Expr& expr, const std::set<std::string>& throwing) {
+    const clangbridge::Call* found = nullptr;
+    any_node(expr, [&](const clangbridge::Expr& node) {
+        const auto* call = std::get_if<clangbridge::Call>(&node.node);
+        if (call != nullptr && runs_throwing(*call, throwing)) {
+            found = call;
+            return true;
+        }
+        return false;
+    });
+    return found;
+}
+
+} // namespace cppl::elaboration::detail

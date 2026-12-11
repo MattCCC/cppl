@@ -1,6 +1,6 @@
-// A class that declares a constructor runs it where it is default-initialized,
-// and what that constructor leaves is not modeled: the local is refused rather
-// than assumed assigned or indeterminate.
+// A class that declares a constructor runs it where it is default-initialized.
+// One that is not verified has no summary of the members it leaves: the call is
+// refused rather than the local assumed assigned or indeterminate.
 
 struct Built {
     Built() {}

@@ -547,7 +547,17 @@ Expr read_place(const Locals& locals, std::size_t entry, CXCursor at) {
     Expr checked;
     checked.type = value.type;
     checked.location = value.location;
-    checked.node = InitializedRead{{assigned_value(locals, entry, at), std::move(value)}};
+    // Only a constructor's object has a member that may hold no value yet: a
+    // place rooted in a class rather than in a variable (SPEC.md CONTRACT-011).
+    const CXCursorKind root = clang_getCursorKind(locals[entry].declaration);
+    const bool member = root == CXCursor_StructDecl || root == CXCursor_ClassDecl || root == CXCursor_UnionDecl;
+    InitializedRead::Site site = InitializedRead::Site::Local;
+    if (member) {
+        site = InitializedRead::Site::Member;
+    } else if (locals[entry].left_by_constructor) {
+        site = InitializedRead::Site::Constructed;
+    }
+    checked.node = InitializedRead{{assigned_value(locals, entry, at), std::move(value)}, site};
     return checked;
 }
 

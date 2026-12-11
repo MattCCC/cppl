@@ -344,7 +344,8 @@ std::optional<vir::Expr> ExpressionElaborator::convert(const clangbridge::Expr& 
         auto value = convert(checked->operands[1]);
         if (!value)
             return std::nullopt;
-        result.node = vir::InitializedRead{{std::move(*flag), std::move(*value)}};
+        result.node = vir::InitializedRead{{std::move(*flag), std::move(*value)},
+                                           static_cast<vir::InitializedRead::Site>(checked->site)};
         return result;
     }
 

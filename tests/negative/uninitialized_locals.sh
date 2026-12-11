@@ -92,9 +92,10 @@ refuse uninit_fill_short "$(unassigned filled 'a[?]')"
 refuse uninit_standard_array "$(unassigned second 'a[1]')"
 refuse uninit_struct_copy "$(unassigned copied p.b)"
 refuse uninit_range_for "$(unassigned last 'a[?]')"
-# A class that declares a constructor is refused where it is default-initialized.
+# A class whose constructor is not verified is refused where it is
+# default-initialized: nothing says which members that constructor leaves.
 refuse uninit_constructor \
-    "error [unsupported-semantics]: verified function 'built' has a body this implementation cannot state as a value: local 'p' of type 'Built' is default-initialized by a constructor its class declares, whose effect this implementation does not model"
+    "uninit_constructor.cpp:10:19: error [unsupported-semantics]: verified function 'built' has a body this implementation cannot state as a value: it calls a function that is not declared pure, so its value is not a mathematical function of its arguments: 'Built::Built'"
 
 # SPEC: DEFINEDBEHAVIOR-010, REFINEOBL-002, REFINE-010
 # No value enters a refined local at its declaration; each write owes the

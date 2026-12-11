@@ -1,0 +1,53 @@
+#pragma once
+
+#include "cppl/clang/ast.hpp"
+#include "cppl/clang/bridge.hpp"
+#include "signature.hpp"
+
+#include <clang-c/Index.h>
+#include <cstdint>
+#include <expected>
+#include <optional>
+#include <string>
+#include <vector>
+
+// User-provided constructors (SPEC.md CONTRACT-011, CLASS-004, REFINEOBL-007,
+// COVERAGE-055): what a verified constructor's definition runs, in the order
+// C++ runs it, and the forms of construction this implementation refuses.
+namespace cppl::clangbridge::detail {
+
+// Whether `field` is declared with a default member initializer, and the
+// constant such an initializer gives a scalar member of type `model`
+// (value_initialization.cpp).
+bool has_default_member_initializer(CXCursor field);
+std::optional<std::int64_t> constant_member_initializer(CXCursor field, const Type& model);
+
+// A mem-initializer a constructor's definition writes for one of its class's
+// own data members: the member, and the expression that initializes it.
+struct MemberInitializer {
+    CXCursor field = clang_getNullCursor();
+    CXCursor value = clang_getNullCursor();
+};
+
+// What a constructor's definition consists of: its mem-initializers for data
+// members, in the order written, and its body.
+struct ConstructorParts {
+    std::vector<MemberInitializer> members;
+    CXCursor body = clang_getNullCursor();
+};
+
+// The parts of the constructor definition `definition`, or why one of them is
+// not modeled: a base or delegating initializer, or a function-try-block.
+std::expected<ConstructorParts, std::string> constructor_parts(CXCursor definition);
+
+// Why `constructor`, marked verified, whose object is `receiver`, is not one
+// this implementation verifies (SPEC.md CLASS-015), or nothing when it is.
+std::optional<std::string> constructor_refusal(CXCursor constructor, const Receiver& receiver,
+                                               const std::vector<Selection::Refinement>& known);
+
+// The construction `initializer` performs when it calls a constructor the
+// program provides: `T t(a)`, `T t{a}`, `T t;` and `T t = T(a)`. Nothing for
+// any other initializer, a copy or a move included.
+std::optional<CXCursor> provided_construction(CXCursor initializer);
+
+} // namespace cppl::clangbridge::detail

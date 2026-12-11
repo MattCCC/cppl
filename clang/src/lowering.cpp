@@ -26,6 +26,7 @@
 #include <clang-c/Index.h>
 #include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <limits>
 #include <optional>
 #include <ranges>
@@ -178,6 +179,18 @@ Expr BodyLowering::completed(Expr value, const Locals& locals, CXCursor at) {
     // (SPEC.md CLASS-010, REFINE-061). Every other version was charged
     // where it was established, and is not charged again here (REFINE-062).
     std::vector<std::size_t> unestablished;
+    // The members a constructor initializes that this path does not know are
+    // assigned: each is owed assigned here, where the constructor returns
+    // (SPEC.md CONTRACT-011, DEFINEDBEHAVIOR-010).
+    std::vector<std::size_t> uninitialized;
+    const auto owed_read = [&](std::size_t local) {
+        Expr read = read_place(locals, local, at);
+        if (auto* checked = std::get_if<InitializedRead>(&read.node);
+            checked != nullptr && initialized_members != nullptr) {
+            checked->site = InitializedRead::Site::Return;
+        }
+        return read;
+    };
     const auto returned = [&](std::size_t local) {
         if (!valid_versions.contains(locals[local].version) && carries_refinement(locals[local].type)) {
             unestablished.push_back(local);
@@ -188,11 +201,26 @@ Expr BodyLowering::completed(Expr value, const Locals& locals, CXCursor at) {
     // the function returns: the post-state its postcondition describes
     // (SPEC.md CONTRACT-009). Every leaf is tracked from entry.
     if (signature.receiver.has_value()) {
-        for (const ReceiverLeaf& leaf : signature.receiver->leaves) {
+        for (std::size_t position = 0; position < signature.receiver->leaves.size(); ++position) {
+            const ReceiverLeaf& leaf = signature.receiver->leaves[position];
             const auto local = find_local(locals, signature.receiver->record, leaf.path);
             if (!local) {
                 return unsupported_expression(at, "the implicit object's '" + leaf.spelling +
                                                       "' is not tracked where the function returns");
+            }
+            // A place a constructor's construction does not initialize is
+            // never written, and is handed back indeterminate, as its caller
+            // takes it; its refinement, if it has one, is still charged, and
+            // so owes it assigned (SPEC.md REFINEOBL-007).
+            if (initialized_members != nullptr && !(*initialized_members)[position]) {
+                if (!valid_versions.contains(locals[*local].version) && carries_refinement(locals[*local].type)) {
+                    unestablished.push_back(*local);
+                }
+                state.operands.push_back(carried_value(locals, *local, at));
+                continue;
+            }
+            if (initialized_members != nullptr && !locals[*local].assigned) {
+                uninitialized.push_back(*local);
             }
             returned(*local);
         }
@@ -259,10 +287,21 @@ Expr BodyLowering::completed(Expr value, const Locals& locals, CXCursor at) {
         result.location = where;
     }
     for (const std::size_t local : std::ranges::reverse_view(unestablished)) {
-        Expr handed_back = read_place(locals, local, at);
+        Expr handed_back = owed_read(local);
         handed_back.location = where;
         result = bind(next_version++, anonymous_place("the post-state of '" + locals[local].spelling + "'"),
                       std::move(handed_back), std::move(result), at, locals[local].type);
+        result.location = where;
+    }
+    for (const std::size_t local : std::ranges::reverse_view(uninitialized)) {
+        // A refined one's charge above owes it already.
+        if (std::ranges::find(unestablished, local) != unestablished.end()) {
+            continue;
+        }
+        Expr initialized = owed_read(local);
+        initialized.location = where;
+        result = bind(next_version++, anonymous_place("the initialization of '" + locals[local].spelling + "'"),
+                      std::move(initialized), std::move(result), at);
         result.location = where;
     }
     return result;
@@ -363,8 +402,26 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
     lowering.function = cursor;
     lowering.invariant_forms = &invariant_forms;
     lowering.completion_location = presumed_location(clang_getRangeEnd(clang_getCursorExtent(members[body_index])));
-    lowering.escaped = escaped_locals(members[body_index]);
-    lowering.unconfined = unconfined_locals(members[body_index]);
+    // A constructor runs its mem-initializers before its body, so what either
+    // does to its parameters is read from the whole definition, and what it
+    // initializes is planned in the order C++ runs it (SPEC.md CONTRACT-011).
+    const bool constructing =
+        executable_state && signature.receiver.has_value() && clang_getCursorKind(cursor) == CXCursor_Constructor;
+    BodyLowering::ConstructionPlan construction;
+    if (constructing) {
+        std::expected<BodyLowering::ConstructionPlan, std::string> planned =
+            lowering.plan_construction(cursor, *signature.receiver);
+        if (!planned) {
+            function.body_rejection = std::move(planned.error());
+            return;
+        }
+        construction = std::move(*planned);
+        function.initialized_members = construction.initialized;
+        lowering.initialized_members = &construction.initialized;
+    }
+    const CXCursor scanned = constructing ? cursor : members[body_index];
+    lowering.escaped = escaped_locals(scanned);
+    lowering.unconfined = unconfined_locals(scanned);
     // Whatever an unsafe block names, it may write, and it may keep the address
     // and write through it later, from another unsafe block that never names it.
     // So every such name is treated as escaped, which is what makes each unsafe
@@ -618,10 +675,10 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
             needed[index] = true;
         }
     }
-    mark_writes(members[body_index], candidates, needed);
+    mark_writes(scanned, candidates, needed);
     WriteScan aliases{&candidates, &needed};
     clang_visitChildren(
-        members[body_index],
+        scanned,
         [](CXCursor child, CXCursor, CXClientData data) {
             auto& scan = *static_cast<WriteScan*>(data);
             if (clang_getCursorKind(child) == CXCursor_VarDecl &&
@@ -640,13 +697,45 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
         // The version a place enters the body with holds its refinement: the
         // caller established it where the value entered the type (SPEC.md
         // REFINE-007, CLASS-010), and the contract supposes it on entry.
-        lowering.valid_versions.insert(candidates[index].version);
+        // A constructor's object holds no value yet: each of its places is
+        // unassigned, with a flag false at entry, and owes its refinement
+        // where a write or the return gives it one (REFINEOBL-007,
+        // DEFINEDBEHAVIOR-010).
+        const bool constructed =
+            constructing && clang_equalCursors(candidates[index].declaration, signature.receiver->record) != 0;
+        if (!constructed) {
+            lowering.valid_versions.insert(candidates[index].version);
+        }
         entry.push_back(candidates[index]);
+        if (constructed) {
+            entry.back().assigned = false;
+            entry.back().initialization = std::nullopt;
+        }
     }
-    function.returned_value = lowering.lower_statements(Continuation{nullptr, &statements, 0}, entry, 0);
+    for (std::size_t index = 0, places = entry.size(); constructing && index < places; ++index) {
+        if (entry[index].assigned) {
+            continue;
+        }
+        entry[index].initialization = entry.size();
+        Local flag{.declaration = entry[index].declaration,
+                   .version = lowering.next_version++,
+                   .type = boolean_type(),
+                   .path = entry[index].path,
+                   .spelling = "whether '" + entry[index].spelling + "' has been assigned"};
+        flag.tracks_initialization = true;
+        entry.push_back(std::move(flag));
+    }
+    function.returned_value = constructing ? lowering.lower_construction(construction, 0, statements, entry)
+                                           : lowering.lower_statements(Continuation{nullptr, &statements, 0}, entry, 0);
     if (function.returned_value) {
         for (std::size_t index = entry.size(); index > 0; --index) {
             const Local& local = entry[index - 1];
+            if (local.tracks_initialization) {
+                *function.returned_value =
+                    lowering.bind(local.version, place_of(entry, index - 1), boolean_literal(false, cursor),
+                                  std::move(*function.returned_value), cursor, boolean_type());
+                continue;
+            }
             // A leaf of the implicit object enters as the parameter it is.
             if (signature.receiver.has_value() &&
                 clang_equalCursors(local.declaration, signature.receiver->record) != 0) {

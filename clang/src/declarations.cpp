@@ -1,6 +1,7 @@
 #include "access.hpp"
 #include "aggregate_values.hpp"
 #include "call_objects.hpp"
+#include "constructors.hpp"
 #include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/representation.hpp"
@@ -238,6 +239,11 @@ std::optional<Expr> BodyLowering::lower_aggregate(CXCursor declaration, const st
     // that value rather than from an initializer per member (TRUST.md
     // TCB-AGGREGATE-001).
     const CXCursor initializer = clang_Cursor_getVarDeclInitializer(declaration);
+    // A constructor the program provides initializes the local by its call
+    // (SPEC.md CONTRACT-011).
+    if (const std::optional<CXCursor> construction = provided_construction(initializer)) {
+        return lower_constructed(declaration, name, *construction, declared, index, next, locals, depth);
+    }
     if (aggregates::initializes_whole(initializer)) {
         StructHooks hooks(*this);
         return aggregates::lower_initialization(

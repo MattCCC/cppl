@@ -1,4 +1,5 @@
 #include "aggregate_values.hpp"
+#include "constructors.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/source/representation.hpp"
@@ -29,8 +30,6 @@ using bridge::children_of;
 using bridge::presumed_location;
 using bridge::record_fields;
 using bridge::take;
-
-namespace {
 
 // Whether `field` is declared with a default member initializer, `= value` or
 // `{value}` after its declarator. The C API reports no such initializer, so it
@@ -110,6 +109,8 @@ std::optional<std::int64_t> constant_member_initializer(CXCursor field, const Ty
     }
     return width == 64 || *value < (std::int64_t{1} << width) ? value : std::nullopt;
 }
+
+namespace {
 
 // Whether an initializer element names the member it initializes, `.m = v` or
 // `[i] = v`: the members it leaves out are then not the trailing ones, so the

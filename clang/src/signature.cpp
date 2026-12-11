@@ -2,6 +2,7 @@
 
 #include "access.hpp"
 #include "aggregate_values.hpp"
+#include "constructors.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/clang/bridge.hpp"
 #include "cppl/source/location.hpp"
@@ -439,7 +440,8 @@ std::vector<CXCursor> parameters_of(CXCursor cursor) {
 
 MemberStanding member_standing(CXCursor cursor, const std::vector<Selection::Refinement>& known) {
     MemberStanding standing;
-    if (clang_getCursorKind(cursor) != CXCursor_CXXMethod || clang_CXXMethod_isStatic(cursor) != 0) {
+    const bool constructor = clang_getCursorKind(cursor) == CXCursor_Constructor;
+    if (!constructor && (clang_getCursorKind(cursor) != CXCursor_CXXMethod || clang_CXXMethod_isStatic(cursor) != 0)) {
         return standing;
     }
     // Checked on the declaration rather than read off its spelling: a function
@@ -482,6 +484,15 @@ MemberStanding member_standing(CXCursor cursor, const std::vector<Selection::Ref
         standing.rejection =
             "its implicit object is not one this implementation models: " + receiver.error() + " (SPEC.md CLASS-015)";
         return standing;
+    }
+    // A constructor's object is its receiver too, every place of it written
+    // (SPEC.md CONTRACT-011, CLASS-004); what its construction runs that is not
+    // modeled is refused by name.
+    if (constructor) {
+        if (std::optional<std::string> refused = constructor_refusal(cursor, *receiver, known)) {
+            standing.rejection = std::move(*refused);
+            return standing;
+        }
     }
     if (virtual_member) {
         const auto written =
