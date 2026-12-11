@@ -10,6 +10,7 @@
 #include "refinements.hpp"
 #include "types.hpp"
 
+#include <algorithm>
 #include <cctype>
 #include <clang-c/Index.h>
 #include <cstddef>

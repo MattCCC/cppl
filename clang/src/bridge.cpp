@@ -681,7 +681,7 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
             Signature lowered{parameters_of(body_cursor), std::move(standing.receiver), !executable,
                               request.selection.refinements, executable ? &unsafe_effects : nullptr};
             lowered.dispatch = executable ? &dispatch_index : nullptr;
-            extract_body(function, body_cursor, std::move(lowered),
+            extract_body(function, body_cursor, lowered,
                          request.selection.specification_prefix.empty() ? std::string()
                                                                         : request.selection.specification_prefix,
                          request.selection.refinements, executable,

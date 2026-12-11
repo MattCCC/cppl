@@ -20,7 +20,6 @@
 #include <cstddef>
 #include <expected>
 #include <iterator>
-#include <map>
 #include <ranges>
 #include <string>
 #include <utility>
@@ -100,10 +99,12 @@ std::expected<std::vector<Obligation>, Failure> against(const vir::Function& fun
     // The base's preconditions, at the override's parameters, beneath their
     // binders.
     std::vector<kernel::Term> entry;
+    entry.reserve(stated.parameters.size());
     for (std::size_t index = 0; index < stated.parameters.size(); ++index) {
         entry.push_back(kernel::Term::variable(kernel::parameter_reference(count, object + index)));
     }
     std::vector<kernel::Proposition> required;
+    required.reserve(stated.preconditions.size());
     for (const kernel::Proposition& precondition : stated.preconditions) {
         required.push_back(specialize(precondition, stated.parameters, entry));
     }

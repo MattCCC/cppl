@@ -5,6 +5,7 @@
 #include "unsafe.hpp"
 
 #include <algorithm>
+#include <clang-c/CXSourceLocation.h>
 #include <clang-c/Index.h>
 #include <cstddef>
 #include <expected>
@@ -75,6 +76,7 @@ std::vector<CXCursor> overridden_of(CXCursor method) {
     CXCursor* overridden = nullptr;
     unsigned count = 0;
     clang_getOverriddenCursors(method, &overridden, &count);
+    found.reserve(count);
     for (unsigned index = 0; index < count; ++index) {
         found.push_back(clang_getCanonicalCursor(overridden[index]));
     }
