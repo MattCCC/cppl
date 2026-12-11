@@ -98,4 +98,18 @@ verified unsigned wrong(unsigned x) ensures (result == x) {
 }
 CPP
 
+# An existential whose body is undefined at every value of its binders is not
+# defined (SPECEXPR-002): as a premise it would hold of nothing, so the
+# implication would follow vacuously from the undefined division.
+reject premise_undefined_everywhere "verified function 'f' does not satisfy its contract" <<'CPP'
+verified unsigned f(unsigned y)
+    ensures ((exists (unsigned x) { Eq<unsigned>(x, 7u / y) && y == 0u }) -> result == 0u)
+{
+    return 1u;
+}
+CPP
+reject law_premise_undefined_everywhere "law 'hidden' is not proven" <<'CPP'
+law hidden(unsigned y) proves ((exists (unsigned x) { Eq<unsigned>(x, 7u / y) && y == 0u }) -> Eq<unsigned>(1u, 0u));
+CPP
+
 echo 'existentials without a witness, with an escaping witness, or malformed are refused'

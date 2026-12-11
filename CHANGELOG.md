@@ -97,6 +97,12 @@ row in `docs/STATUS.md`.
   (`EXPR-016`, `SPECEXPR-002`). Before, a true second disjunct or a false
   premise could hide an undefined first operand. The proposition proven was
   true either way; the definedness obligation was missing.
+- An existential in a specification now owes its body defined at some value
+  of its binders (`EXISTS-001`, `SPECEXPR-002`). Before, an existential whose
+  body was undefined at every value, such as one dividing by a zero divisor,
+  stated nothing it could be shown of. As the premise of an implication it
+  made the implication hold vacuously, so a contract or law standing on it
+  verified a false conclusion (`negative_existential`).
 - Chained shifts and bitwise operators no longer exhaust memory. The core
   restates an operand of `&`, `|` and `^` once per bit, and a shift's count
   once per selection, so `x & y & z & w` over `unsigned long long` built a term

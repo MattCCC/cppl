@@ -216,24 +216,41 @@ std::expected<Specification, Failure> lowered(const vir::Expr& expression, const
     // An existential states its body of some value of each binder's type, and
     // nothing about which (SPEC.md 9). Its binders are lowered exactly as a
     // universal's are, outermost first. The body's definedness is part of
-    // what it states of the witness, the one value at which the body is
-    // required, so the existential requires nothing beside it.
+    // what it states of the witness, the value at which the body is required
+    // (EXISTS-001). It also requires that some value of the binders makes the
+    // body defined: otherwise an existential whose body is undefined at every
+    // value would state a falsehood, and a premise standing on it would hold
+    // vacuously, so that undefined behavior established the implication
+    // (SPECEXPR-002).
     if (const auto* existential = std::get_if<vir::Existential>(&expression.node)) {
         if (!expression.type.is_proposition() || existential->binders.empty() || existential->body.size() != 1)
             return fail("malformed existential proposition", location);
         auto body = lowered(existential->body[0], program, definitions, parameter_count + existential->binders.size());
         if (!body)
             return body;
-        auto stated = state_membership(program, existential->binders, std::move(body->stated), location);
+        const auto quantify = [&](kernel::Proposition stated) -> std::expected<kernel::Proposition, Failure> {
+            auto witnessed = state_membership(program, existential->binders, std::move(stated), location);
+            if (!witnessed)
+                return witnessed;
+            for (const auto& binder : std::views::reverse(existential->binders)) {
+                const auto type = lower_type(binder);
+                if (!type)
+                    return fail("unsupported quantifier binder type", location);
+                *witnessed = kernel::Proposition::exists(*type, std::move(*witnessed));
+            }
+            return witnessed;
+        };
+        auto stated = quantify(std::move(body->stated));
         if (!stated)
             return std::unexpected(stated.error());
-        for (const auto& binder : std::views::reverse(existential->binders)) {
-            const auto type = lower_type(binder);
-            if (!type)
-                return fail("unsupported quantifier binder type", location);
-            *stated = kernel::Proposition::exists(*type, std::move(*stated));
+        std::optional<kernel::Proposition> required;
+        if (body->required.has_value()) {
+            auto some = quantify(std::move(*body->required));
+            if (!some)
+                return std::unexpected(some.error());
+            required = std::move(*some);
         }
-        return Specification{std::move(*stated), std::nullopt};
+        return Specification{std::move(*stated), std::move(required)};
     }
     // C++ `&&` between Boolean operands states the conjunction of what those
     // operands state (SPEC.md 7.6), and `||` their disjunction (7.8). Each
