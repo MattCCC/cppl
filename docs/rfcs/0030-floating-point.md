@@ -721,8 +721,12 @@ obligation names the operation and the case (`division by a zero`,
 
 - A float edge table (`tests/kernel/float_edges.tsv`) of operations,
   operands and results. The kernel is checked against it, and `check.sh`
-  generates from it Coq Examples proven by `vm_compute` against
-  `FloatOps.eval`, as for the normalization edges.
+  generates from it Coq Examples proven by `vm_compute`, as for the
+  normalization edges: for each row, `FloatOps.v`'s operation (by
+  `FloatOps.eval`) on the decoded operands encodes to the result,
+  `FloatKernel.v`'s evaluation gives it, and the row's term has the type the
+  kernel test requires and normalizes to it. The `check.sh` half is done,
+  over the table's 83 rows.
 - Differential tests against the build host's hardware on IEC 559 hosts. These
   run in tests only, never in the kernel.
 - Mutation entries for each new check: canonicity, the folds, the operand

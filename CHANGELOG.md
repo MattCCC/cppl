@@ -799,6 +799,12 @@ row in `docs/STATUS.md`.
   as equality, the folds and operand order of normalization, rule 18
   (`float_fact`) with its 23 rows, floats outside the arithmetic translation,
   and no real numbers or floating-point environment.
+- `tools/formal/check.sh` states every row of the kernel's float edge table
+  (`tests/kernel/float_edges.tsv`, RFC 0030) as an `Example` proven by
+  computation: the IEEE 754 model's operation and the kernel's evaluation give
+  the row's result, and the row's term is typed and normalized as the kernel
+  test requires. Its normalization-edge table may now hold rows of the float
+  primitives. `KERNEL.md` 17 describes the table.
 
 ### Release preparation still owed
 
