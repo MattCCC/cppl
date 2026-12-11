@@ -43,6 +43,15 @@ Print Assumptions check_let.
 Print Assumptions let_sound.
 Print Assumptions kernel_let.
 Print Assumptions kernel_let_sound.
+Print Assumptions chk_assume.
+Print Assumptions chk_rewrite.
+Print Assumptions chk_split.
+Print Assumptions split_sound.
+Print Assumptions chk_contradiction.
+Print Assumptions contradiction_goal_free.
+Print Assumptions contradiction_sound.
+Print Assumptions chk_induction.
+Print Assumptions induction_sound.
 
 (* Bits.v: the identities the obligation generator lowers shifts and bitwise
    operators by. Correspondence lemmas about those formulas, not about the

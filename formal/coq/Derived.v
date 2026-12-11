@@ -38,6 +38,33 @@ Proof.
   induction P; simpl; rewrite ?ty_eqb_refl, ?term_eqb_refl, ?IHP, ?IHP1, ?IHP2; reflexivity.
 Qed.
 
+(* A term or proposition shifted past a binder and instantiated at it is what
+   it was: the binder never occurs. *)
+Lemma inst_shift : forall t a k, inst a k (shift 1 k t) = t.
+Proof.
+  induction t using term_ind'; intros a k; simpl.
+  - destruct (Nat.ltb i k) eqn:E; simpl.
+    + apply Nat.ltb_lt in E.
+      destruct (Nat.eqb i k) eqn:E2; [apply Nat.eqb_eq in E2; lia|].
+      destruct (Nat.ltb k i) eqn:E3; [apply Nat.ltb_lt in E3; lia|reflexivity].
+    + apply Nat.ltb_ge in E.
+      destruct (Nat.eqb (i + 1) k) eqn:E2; [apply Nat.eqb_eq in E2; lia|].
+      destruct (Nat.ltb k (i + 1)) eqn:E3; [|apply Nat.ltb_ge in E3; lia].
+      f_equal. lia.
+  - reflexivity.
+  - f_equal. rewrite map_map. induction H as [|x xs Hx _ IH]; simpl; [reflexivity|].
+    rewrite Hx. f_equal. exact IH.
+  - f_equal. rewrite map_map. induction H as [|x xs Hx _ IH]; simpl; [reflexivity|].
+    rewrite Hx. f_equal. exact IH.
+  - f_equal. apply IHt.
+  - f_equal; [apply IHt1|apply IHt2].
+Qed.
+
+Lemma pinst_pshift : forall P a k, pinst a k (pshift 1 k P) = P.
+Proof.
+  induction P; intros a k; simpl; f_equal; auto using inst_shift.
+Qed.
+
 (* The quantifiers a goal leads with, outermost first (under_quantifiers in
    generate_evidence.cpp). *)
 Fixpoint palls (Ts : list ty) (Q : prop) : prop :=
@@ -112,6 +139,95 @@ Proof.
     (chk sig nf cert lin_ok [] [(P, 0%nat)] Q rest); reflexivity.
 Qed.
 
+(* `assume h : A;` (suppose in generate_proofs.cpp): the goal's quantifiers
+   introduced, then the premise the goal supposes. Nothing is supposed that the
+   goal does not: the rest is checked with exactly A added. *)
+Theorem chk_assume : forall Ts G H A B rest,
+  chk sig nf cert lin_ok G H (palls Ts (PImp A B)) (quantify Ts (EImpI cert A rest)) =
+  chk sig nf cert lin_ok (rev Ts ++ G) ((A, (length Ts + length G)%nat) :: H) B rest.
+Proof.
+  intros. rewrite chk_quantify. cbn [chk]. rewrite prop_eqb_refl, app_length, rev_length. reflexivity.
+Qed.
+
+(* `rewrite e; rest` (transport in generate_proofs.cpp): the goal is the motive
+   at the equality's left side, and the rest proves it at the right side. *)
+Theorem chk_rewrite : forall G H T a b C e rest,
+  chk sig nf cert lin_ok G H (pinst a 0 C) (EEqE cert T a b C e rest) =
+  valid sig G (PEq T a b) && chk sig nf cert lin_ok G H (PEq T a b) e &&
+  valid sig (T :: G) C && chk sig nf cert lin_ok G H (pinst b 0 C) rest.
+Proof.
+  intros. cbn [chk]. rewrite prop_eqb_refl, andb_true_r. reflexivity.
+Qed.
+
+(* One split of `cases` (prove_cases in generate_cases.cpp): conditional
+   elimination at a boolean discriminator whose two arms are both 1, under a
+   motive that does not mention them, so each case proves the goal itself with
+   the discriminator's truth, or its falsity, supposed. The last case, where
+   every discriminator is false, is a `let` of their conjunction. *)
+Definition esplit (c : term) (Q : prop) (e1 e2 : evid cert) : evid cert :=
+  ECond cert u1 c (Lit 1 false 1) (Lit 1 false 1) (pshift 1 0 Q)
+    (EImpI cert (pred c true) e1) (EImpI cert (pred c false) e2).
+
+Lemma teq_select : forall G c,
+  teq (type_of sig G (Prim OSelect 1 false [c; Lit 1 false 1; Lit 1 false 1])) (TInt 1 false) =
+  teq (type_of sig G c) (TInt 1 false).
+Proof.
+  intros G c. cbn [type_of]. change u1 with (TInt 1 false). cbn.
+  destruct (teq (type_of sig G c) (TInt 1 false)); reflexivity.
+Qed.
+
+Theorem chk_split : forall G H c Q e1 e2,
+  chk sig nf cert lin_ok G H Q (esplit c Q e1 e2) =
+  teq (type_of sig G c) u1 && valid sig G Q &&
+  chk sig nf cert lin_ok G ((pred c true, length G) :: H) Q e1 &&
+  chk sig nf cert lin_ok G ((pred c false, length G) :: H) Q e2.
+Proof.
+  intros. unfold esplit, u1. cbn [chk]. rewrite teq_select, !pinst_pshift, !prop_eqb_refl.
+  pose proof (valid_pshift sig Q [] [TInt 1 false] G) as V. cbn [app length] in V. rewrite V.
+  destruct (teq (type_of sig G c) (TInt 1 false)), (valid sig G Q),
+    (chk sig nf cert lin_ok G ((pred c true, length G) :: H) Q e1),
+    (chk sig nf cert lin_ok G ((pred c false, length G) :: H) Q e2); reflexivity.
+Qed.
+
+(* `contradiction e;` and an omitted case (prove_contradiction in
+   generate_detail.hpp): the standing premises and the named evidence refuted
+   into False by linear arithmetic, then falsity elimination. The goal takes
+   no part: the same evidence closes every goal or none. *)
+Definition econtra (fs : list (prop * evid cert)) (k : cert) : evid cert :=
+  EFalseE cert (ELin cert fs k).
+
+Theorem chk_contradiction : forall G H Q fs k,
+  chk sig nf cert lin_ok G H Q (econtra fs k) = chk sig nf cert lin_ok G H PFalse (ELin cert fs k).
+Proof. reflexivity. Qed.
+
+Corollary contradiction_goal_free : forall G H Q Q' fs k,
+  chk sig nf cert lin_ok G H Q (econtra fs k) = chk sig nf cert lin_ok G H Q' (econtra fs k).
+Proof. reflexivity. Qed.
+
+(* `induction x { zero => ... successor(n) => ... }` (prove_induction in
+   generate_cases.cpp): unsigned induction, its step introduced as the binder,
+   the range premise and the hypothesis, in that order. *)
+Definition range_premise (w : nat) : prop :=
+  pred (Prim OLt w false [Var 0; Lit w false (max_int w false)]) true.
+
+Definition successor_goal (w : nat) (Q : prop) : prop :=
+  pinst (Prim AddWrap w false [Var 0; Lit w false 1]) 0 (pshift 1 1 Q).
+
+Definition einduction (w : nat) (Q : prop) (zero arm : evid cert) : evid cert :=
+  EInd cert (TInt w false) zero
+    (EAllI cert (TInt w false) (EImpI cert (range_premise w) (EImpI cert Q arm))).
+
+Theorem chk_induction : forall G H w Q zero arm,
+  chk sig nf cert lin_ok G H (PAll (TInt w false) Q) (einduction w Q zero arm) =
+  chk sig nf cert lin_ok G H (ind_base w Q) zero &&
+  chk sig nf cert lin_ok (TInt w false :: G)
+    ((Q, S (length G)) :: (range_premise w, S (length G)) :: H) (successor_goal w Q) arm.
+Proof.
+  intros. unfold einduction, range_premise, successor_goal. cbn [chk length].
+  unfold ind_step. cbv beta iota. rewrite !ty_eqb_refl, !prop_eqb_refl.
+  reflexivity.
+Qed.
+
 End Compositions.
 
 (* The rule is sound in any context: P established and the rest established
@@ -151,6 +267,46 @@ Proof.
   apply (chk_sound sig sig_ok nf cert lin_ok Abs I proj_ok elem_ok call_ok nf_sound lin_sound
            (elet cert P Q rest ev) G H Q); [|exact VQ|exact Henv|exact Hh].
   rewrite chk_let, VP, VQ, EP, ER. reflexivity.
+Qed.
+
+(* A case split proves the goal from its two cases: the discriminator is a
+   boolean, so one of them is the case at hand. *)
+Theorem split_sound : forall G H c Q e1 e2,
+  teq (type_of sig G c) u1 = true -> valid sig G Q = true ->
+  chk sig nf cert lin_ok G ((pred c true, length G) :: H) Q e1 = true ->
+  chk sig nf cert lin_ok G ((pred c false, length G) :: H) Q e2 = true ->
+  forall rho, env_ok Abs I G rho -> hyps_ok Abs I G rho H -> holds Abs I rho Q.
+Proof.
+  intros G H c Q e1 e2 Tc VQ E1 E2 rho Henv Hh.
+  apply (chk_sound sig sig_ok nf cert lin_ok Abs I proj_ok elem_ok call_ok nf_sound lin_sound
+           (esplit cert c Q e1 e2) G H Q); [|exact VQ|exact Henv|exact Hh].
+  rewrite chk_split, Tc, VQ, E1, E2. reflexivity.
+Qed.
+
+(* What a contradiction is accepted for is that the context cannot occur:
+   wherever its hypotheses hold, False does. *)
+Theorem contradiction_sound : forall G H Q fs k,
+  chk sig nf cert lin_ok G H Q (econtra cert fs k) = true ->
+  forall rho, env_ok Abs I G rho -> hyps_ok Abs I G rho H -> False.
+Proof.
+  intros G H Q fs k E rho Henv Hh.
+  rewrite (contradiction_goal_free sig nf cert lin_ok G H Q PFalse) in E.
+  exact (chk_sound sig sig_ok nf cert lin_ok Abs I proj_ok elem_ok call_ok nf_sound lin_sound
+           (econtra cert fs k) G H PFalse E eq_refl rho Henv Hh).
+Qed.
+
+(* Induction with written arms proves the goal at every value of the type. *)
+Theorem induction_sound : forall G H w Q zero arm,
+  valid sig G (PAll (TInt w false) Q) = true ->
+  chk sig nf cert lin_ok G H (ind_base w Q) zero = true ->
+  chk sig nf cert lin_ok (TInt w false :: G)
+    ((Q, S (length G)) :: (range_premise w, S (length G)) :: H) (successor_goal w Q) arm = true ->
+  forall rho, env_ok Abs I G rho -> hyps_ok Abs I G rho H -> holds Abs I rho (PAll (TInt w false) Q).
+Proof.
+  intros G H w Q zero arm V E0 E1 rho Henv Hh.
+  apply (chk_sound sig sig_ok nf cert lin_ok Abs I proj_ok elem_ok call_ok nf_sound lin_sound
+           (einduction cert w Q zero arm) G H); [|exact V|exact Henv|exact Hh].
+  rewrite chk_induction, E0, E1. reflexivity.
 Qed.
 
 End Soundness.
