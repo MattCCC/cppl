@@ -14,6 +14,9 @@
 # Usage: scripts/test-mutations.sh [--only <name>]... [--jobs <n>] [--list]
 #                                   [--reuse <run directory>] [--check-anchors]
 #
+# --only selects entries; the control run before them then runs only the tests
+# they name, rather than the whole suite.
+#
 # --check-anchors only checks that every selected entry's anchor occurs exactly
 # once in its file, and builds nothing. CTest runs it (ci_mutation_anchors), so
 # an anchor that stops matching fails the ordinary suite, not only the next
@@ -1427,22 +1430,51 @@ control_inputs() {
         LC_ALL=C sort
 }
 
+# A mutation is judged only by the tests its entry names, so a selection needs
+# those green before it and no others: its control runs them alone, and the
+# whole suite is the control of a run of every entry.
+scope=""
+if [ ${#only[@]} -gt 0 ]; then
+    while IFS= read -r name; do
+        [ -n "$name" ] || continue
+        scope="${scope:+$scope|}($(spec_tests "$name"))"
+    done <<< "$names"
+fi
+
 # The control run is the same experiment whenever its inputs are. A reused copy
 # whose inputs are byte for byte those of a green control run, recorded by
 # their digest, does not repeat it. Any difference at all, or any input that
-# cannot be read, runs it again; it is recorded only once it is green.
+# cannot be read, runs it again; it is recorded only once it is green. The
+# tests it ran are part of what is recorded: a selection's green control never
+# stands in for the whole suite, while the whole suite's covers any selection.
 passed="$run/control.passed"
 fingerprint=""
+whole=""
 if inputs=$(control_inputs); then
-    fingerprint=$(printf '%s\n' "$inputs" | "${hasher[@]}" | cut -d' ' -f1)
+    whole=$(printf '%s\n' "$inputs" | "${hasher[@]}" | cut -d' ' -f1)
+    fingerprint="$whole"
+    if [ -n "$scope" ]; then
+        fingerprint=$(printf '%s\n%s\n' "$inputs" "$scope" | "${hasher[@]}" | cut -d' ' -f1)
+    fi
 fi
 unset inputs
-if [ -n "$fingerprint" ] && [ -f "$passed" ] && [ "$(cat "$passed")" = "$fingerprint" ]; then
+recorded=""
+if [ -f "$passed" ]; then
+    recorded=$(cat "$passed")
+fi
+if [ -n "$fingerprint" ] && { [ "$recorded" = "$fingerprint" ] || [ "$recorded" = "$whole" ]; }; then
     echo "Control run not repeated: its inputs are those of the green run recorded in $passed"
 else
     rm -f "$passed"
-    ctest --test-dir "$build" --output-on-failure -j "$jobs" > "$run/baseline.log" 2>&1 ||
-        { echo "Control baseline failed; see $run/baseline.log" >&2; exit 1; }
+    if [ -n "$scope" ]; then
+        echo "Control run: the tests of the selected entries only"
+        ctest --test-dir "$build" --output-on-failure --no-tests=error -j "$jobs" -R "$scope" \
+              > "$run/baseline.log" 2>&1 ||
+            { echo "Control baseline failed; see $run/baseline.log" >&2; exit 1; }
+    else
+        ctest --test-dir "$build" --output-on-failure -j "$jobs" > "$run/baseline.log" 2>&1 ||
+            { echo "Control baseline failed; see $run/baseline.log" >&2; exit 1; }
+    fi
     if [ -n "$fingerprint" ]; then
         printf '%s\n' "$fingerprint" > "$passed"
     fi
