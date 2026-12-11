@@ -3,6 +3,7 @@
 #include "arithmetic.hpp"
 #include "composition.hpp"
 #include "counterexample.hpp"
+#include "cppl/automation/search_cache.hpp"
 #include "cppl/diagnostics/diagnostic.hpp"
 #include "cppl/kernel/check.hpp"
 #include "cppl/kernel/context.hpp"
@@ -14,57 +15,97 @@
 #include <cstddef>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 namespace cppl::automation {
 
-// Strategies are tried in a fixed order and each candidate is put to the
-// kernel. Trying one proves nothing: only the kernel's acceptance, obtained
-// again when the obligation is verified, does.
-std::optional<Evidence> propose(const kernel::Context& context, const kernel::Proposition& goal) {
-    const auto accepted = [&](const kernel::ProofTerm& proof) {
-        return kernel::check(context, goal, proof, kernel::CoreLimits{}).has_value();
-    };
+namespace {
+
+constexpr std::string_view kRewriting = "premise-and-definitional-equality";
+constexpr std::string_view kArithmetic = "linear-arithmetic";
+constexpr std::string_view kRewritingArithmetic = "rewriting-and-linear-arithmetic";
+
+// Whether the kernel accepts `proof` for `goal`.
+bool kernel_accepts(const kernel::Context& context, const kernel::Proposition& goal, const kernel::ProofTerm& proof) {
+    return kernel::check(context, goal, proof, kernel::CoreLimits{}).has_value();
+}
+
+// The strategies after the first, in their fixed order: the first candidate the
+// kernel accepts, or nothing.
+std::optional<Evidence> search(const kernel::Context& context, const kernel::Proposition& goal,
+                               const kernel::ProofTerm& rewritten) {
     // A disjunctive goal holds by one of its sides, and which one is not decided
     // here: the candidate for each side is offered in turn and the kernel accepts
     // at most the ones that hold. A goal without a disjunction is unaffected,
     // because the two candidates are then identical.
-    kernel::ProofTerm definitional = obligations::definitional_evidence(goal);
-    if (accepted(definitional)) {
-        return Evidence{std::move(definitional), "definitional-equality"};
-    }
-    kernel::ProofTerm rewritten = obligations::automatic_evidence(goal);
-    if (accepted(rewritten)) {
-        return Evidence{std::move(rewritten), "premise-and-definitional-equality"};
+    if (kernel_accepts(context, goal, rewritten)) {
+        return Evidence{rewritten, std::string(kRewriting)};
     }
     for (const auto& proposed :
          {obligations::definitional_evidence(goal, true), obligations::automatic_evidence(goal, true)}) {
-        if (accepted(proposed)) {
-            return Evidence{proposed, "premise-and-definitional-equality"};
+        if (kernel_accepts(context, goal, proposed)) {
+            return Evidence{proposed, std::string(kRewriting)};
         }
     }
     for (const bool rewriting : {false, true}) {
         if (auto arithmetic = arithmetic_evidence(context, goal, rewriting);
-            arithmetic.has_value() && accepted(*arithmetic)) {
-            return Evidence{std::move(*arithmetic),
-                            rewriting ? "rewriting-and-linear-arithmetic" : "linear-arithmetic"};
+            arithmetic.has_value() && kernel_accepts(context, goal, *arithmetic)) {
+            return Evidence{std::move(*arithmetic), std::string(rewriting ? kRewritingArithmetic : kArithmetic)};
         }
+    }
+    return std::nullopt;
+}
+
+} // namespace
+
+bool recallable(std::string_view strategy) {
+    return strategy == kRewriting || strategy == kArithmetic || strategy == kRewritingArithmetic;
+}
+
+// Strategies are tried in a fixed order and each candidate is put to the
+// kernel. Trying one proves nothing: only the kernel's acceptance, obtained
+// again when the obligation is verified, does.
+std::optional<Evidence> propose(const kernel::Context& context, const kernel::Proposition& goal, SearchCache* cache) {
+    kernel::ProofTerm definitional = obligations::definitional_evidence(goal);
+    if (kernel_accepts(context, goal, definitional)) {
+        return Evidence{std::move(definitional), "definitional-equality"};
+    }
+    kernel::ProofTerm rewritten = obligations::automatic_evidence(goal);
+    // The first strategy costs one check, so a cache is asked only for a goal
+    // it does not close. What the cache recalls is checked like any candidate,
+    // for this goal under this context; refused, it is searched for anew.
+    if (cache != nullptr) {
+        if (std::optional<Evidence> recalled = cache->recall(context, goal)) {
+            const bool holds = recallable(recalled->strategy) && kernel_accepts(context, goal, recalled->proof);
+            cache->recalled(context, goal, holds);
+            if (holds) {
+                return recalled;
+            }
+        }
+    }
+    if (std::optional<Evidence> found = search(context, goal, rewritten)) {
+        if (cache != nullptr) {
+            cache->remember(context, goal, *found);
+        }
+        return found;
     }
     // No candidate holds. The premise-rewriting one is returned so that the
     // kernel's reason for refusing it is what the diagnostic reports.
-    return Evidence{std::move(rewritten), "premise-and-definitional-equality"};
+    return Evidence{std::move(rewritten), std::string(kRewriting)};
 }
 
 std::vector<obligations::ObligationResult> verify(const obligations::Program& program, diagnostics::Engine& engine,
                                                   std::size_t* transitions,
-                                                  std::vector<std::optional<kernel::ProofTerm>>* accepted) {
+                                                  std::vector<std::optional<kernel::ProofTerm>>* accepted,
+                                                  SearchCache* cache) {
     std::vector<obligations::ObligationResult> results;
     results.reserve(program.obligations.size());
     if (accepted != nullptr) {
         accepted->assign(program.obligations.size(), std::nullopt);
     }
-    Composition composition(program);
+    Composition composition(program, cache);
 
     for (std::size_t index = 0; index < program.obligations.size(); ++index) {
         const obligations::Obligation& obligation = program.obligations[index];
@@ -148,7 +189,7 @@ std::vector<obligations::ObligationResult> verify(const obligations::Program& pr
             // author's contradiction to show, never for a strategy to find.
             failure = "an impossibility is established only by the contradiction written for it";
         } else {
-            evidence = propose(program.context, obligation.goal);
+            evidence = propose(program.context, obligation.goal, cache);
         }
 
         // Written evidence may rest on trusted laws. It is checked relative to

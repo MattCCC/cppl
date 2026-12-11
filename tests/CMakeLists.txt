@@ -157,6 +157,11 @@ target_link_libraries(unit_interface_test PRIVATE cppl_artifact)
 cppl_add_unit_test(unit_evidence_test unit/evidence_test.cpp)
 target_link_libraries(unit_evidence_test PRIVATE cppl_artifact)
 
+# The proof-search cache: keys, entries, invalidation, and that whatever a cache
+# recalls is put to the kernel for the goal asked (TRUST.md 32.4).
+cppl_add_unit_test(unit_proof_cache_test unit/proof_cache_test.cpp unit/proof_cache_invalidation_test.cpp)
+target_link_libraries(unit_proof_cache_test PRIVATE cppl_automation cppl_artifact cppl_elaboration)
+
 cppl_add_unit_test(unit_cross_unit_contracts_test unit/cross_unit_contracts_test.cpp)
 target_link_libraries(unit_cross_unit_contracts_test PRIVATE cppl_automation cppl_artifact)
 

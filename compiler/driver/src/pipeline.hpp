@@ -15,6 +15,7 @@
 // installed and no other library includes it.
 
 #include "cppl/artifact/interface.hpp"
+#include "cppl/automation/search_cache.hpp"
 #include "cppl/diagnostics/diagnostic.hpp"
 #include "cppl/driver/buffer_compile.hpp"
 #include "cppl/driver/trust_report.hpp"
@@ -101,6 +102,11 @@ struct PipelineRequest {
     // Null when none were imported; a verified function declared and not
     // defined here is then refused, as it always was.
     const obligations::Imports* imports = nullptr;
+
+    // Answers earlier proof searches found, offered to this unit's searches as
+    // candidates the kernel checks again (TRUST.md 32.4). Null for none; it
+    // changes how long verification takes and nothing it decides.
+    automation::SearchCache* search_cache = nullptr;
 };
 
 struct PipelineOutcome {

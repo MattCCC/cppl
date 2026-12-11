@@ -15,6 +15,7 @@ add_library(cppl_driver STATIC
     src/options.cpp
     src/pipeline.cpp
     src/process.cpp
+    src/proof_cache_io.cpp
     src/scratch.cpp
     src/target.cpp
     src/trust_report.cpp

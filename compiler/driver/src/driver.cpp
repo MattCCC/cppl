@@ -21,6 +21,7 @@
 #include "explain.hpp"
 #include "interface_io.hpp"
 #include "pipeline.hpp"
+#include "proof_cache_io.hpp"
 #include "version.hpp"
 #include "withdrawal.hpp"
 
@@ -87,7 +88,8 @@ std::optional<std::string> read_file(const std::filesystem::path& path) {
 }
 
 UnitOutcome compile_unit(const Options& options, const Input& input, const std::filesystem::path& scratch_root,
-                         const obligations::Imports& imports, diagnostics::Engine& engine, TrustSummary& summary) {
+                         const obligations::Imports& imports, diagnostics::Engine& engine, TrustSummary& summary,
+                         automation::SearchCache* search_cache) {
     UnitOutcome outcome;
     const Stage compiling{"compiling", input.path.c_str()};
 
@@ -151,6 +153,7 @@ UnitOutcome compile_unit(const Options& options, const Input& input, const std::
     request.clang_arguments = base_arguments(options);
     request.emit = {options.emit_projection, options.emit_evidence};
     request.imports = &imports;
+    request.search_cache = search_cache;
     // A header or an explicit -x cannot be told apart from ordinary C++
     // containing no C++L until recognition has run, which the shared
     // pipeline already does; this hook rejects those two cases from its
@@ -685,6 +688,7 @@ int run_driver(int argc, const char* const* argv) {
 
     diagnostics::Engine engine;
     TrustSummary summary;
+    detail::ProofCache cache(options);
     std::map<std::size_t, std::string> replacements;
     std::vector<ObligationRecord> records;
     int failure_exit_code = 1;
@@ -713,7 +717,8 @@ int run_driver(int argc, const char* const* argv) {
     for (const Input& input : options.inputs) {
         diagnostics::Engine own;
         diagnostics::Engine& unit_engine = separately ? own : engine;
-        UnitOutcome outcome = compile_unit(options, input, scratch.path(), imports, unit_engine, summary);
+        UnitOutcome outcome =
+            compile_unit(options, input, scratch.path(), imports, unit_engine, summary, cache.search());
         for (const diagnostics::Diagnostic& diagnostic : own.diagnostics()) {
             engine.report(diagnostic);
         }
@@ -738,6 +743,7 @@ int run_driver(int argc, const char* const* argv) {
     }
 
     print_diagnostics(engine, options);
+    cache.finish();
 
     // What `cppl prove` and `cppl explain` report, whether or not every unit
     // was verified: the verdicts are the kernel's, copied after it decided.

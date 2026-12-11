@@ -243,7 +243,10 @@ std::expected<void, std::string> Composition::spend(std::optional<std::size_t> d
     return {};
 }
 
-Composition::Composition(const obligations::Program& program) : program_(program), budget_(budget_for(program)) {
+Composition::Composition(const obligations::Program& program, SearchCache* cache)
+    : program_(program),
+      cache_(cache),
+      budget_(budget_for(program)) {
     for (std::size_t index = 0; index < program.contracts.size(); ++index) {
         const auto& function = program.contracts[index];
         if (function.partial) {
@@ -320,7 +323,7 @@ std::expected<Evidence, std::string> Composition::propose_condition(const Condit
     if (stated.origin == obligations::Origin::OmittedCase) {
         return std::unexpected("an omitted case is shown not to occur only by the contradiction written for it");
     }
-    const auto candidate = automation::propose(program_.context, stated.goal);
+    const auto candidate = automation::propose(program_.context, stated.goal, cache_);
     if (!candidate.has_value()) {
         return std::unexpected("no strategy produced candidate evidence");
     }
@@ -358,7 +361,7 @@ std::expected<Evidence, std::string> Composition::propose(std::size_t obligation
         }
     }
 
-    const auto candidate = automation::propose(program_.context, *stage.reasoning);
+    const auto candidate = automation::propose(program_.context, *stage.reasoning, cache_);
     if (!candidate.has_value()) {
         return std::unexpected("no evidence for reasoning from the callee contracts");
     }

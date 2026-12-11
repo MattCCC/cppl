@@ -23,7 +23,13 @@ struct Evidence {
     std::string strategy;
 };
 
-[[nodiscard]] std::optional<Evidence> propose(const kernel::Context& context, const kernel::Proposition& goal);
+class SearchCache;
+
+// `cache`, when given, is asked for an earlier answer to any goal the first
+// strategy does not close, and told every answer a search finds; what it
+// recalls is checked by the kernel like any candidate (search_cache.hpp).
+[[nodiscard]] std::optional<Evidence> propose(const kernel::Context& context, const kernel::Proposition& goal,
+                                              SearchCache* cache = nullptr);
 
 // Submits every obligation to the kernel and records what came back.
 //
@@ -37,8 +43,11 @@ struct Evidence {
 // kernel accepted for a PROVEN result, exactly as it was submitted, and nothing
 // for any other, so that the evidence can be written out and checked again
 // (artifact::write_evidence).
+//
+// `cache`, when given, is offered to every search (propose). It changes how
+// long a search takes and nothing about its result.
 [[nodiscard]] std::vector<obligations::ObligationResult> verify(
     const obligations::Program& program, diagnostics::Engine& engine, std::size_t* transitions = nullptr,
-    std::vector<std::optional<kernel::ProofTerm>>* accepted = nullptr);
+    std::vector<std::optional<kernel::ProofTerm>>* accepted = nullptr, SearchCache* cache = nullptr);
 
 } // namespace cppl::automation

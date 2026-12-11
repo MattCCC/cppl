@@ -19,7 +19,8 @@ namespace cppl::automation {
 
 class Composition {
   public:
-    explicit Composition(const obligations::Program& program);
+    // `cache` is offered to every search composing evidence asks for (propose).
+    explicit Composition(const obligations::Program& program, SearchCache* cache = nullptr);
     [[nodiscard]] bool owns(std::size_t obligation) const;
     [[nodiscard]] std::expected<Evidence, std::string> propose(std::size_t obligation) const;
     [[nodiscard]] std::expected<void, std::string> accept(std::size_t obligation, const kernel::ProofTerm& proof,
@@ -70,6 +71,7 @@ class Composition {
                                                                          std::size_t obligation) const;
 
     const obligations::Program& program_;
+    SearchCache* cache_;
     std::map<std::size_t, Stage> stages_;
     std::map<std::size_t, Condition> conditions_;
     std::map<std::size_t, kernel::ProofTerm> proven_;

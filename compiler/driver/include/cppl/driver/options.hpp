@@ -72,6 +72,12 @@ struct Options {
     // The obligation `cppl explain` explains, by the identity its diagnostic
     // names (`obligation 0123456789abcdef`). Empty means each one not proven.
     std::string obligation;
+    // A directory of answers earlier proof searches found, which this compile
+    // offers its searches as candidates for the kernel to check, and to which
+    // it adds the answers it finds (TRUST.md 32.4). Empty means none.
+    std::string proof_cache;
+    // Where to write how the proof cache was used. Empty means nowhere.
+    std::string proof_cache_stats;
     bool version = false;           // print what verification results are bound to, and stop
     bool passthrough = false;       // the command does not compile anything
     bool explicit_language = false; // -x was given

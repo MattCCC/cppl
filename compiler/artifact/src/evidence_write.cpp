@@ -7,6 +7,7 @@
 #include "evidence_names.hpp"
 
 #include <cstdint>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -21,6 +22,9 @@ using detail::Overloaded;
 class Writer {
   public:
     std::string text;
+    // When set, receives the callee of every call written, so the definitions
+    // a form depends on are found by the same walk that writes every former.
+    std::set<std::uint32_t>* callees = nullptr;
 
     void open(std::string_view tag) {
         separate();
@@ -104,6 +108,9 @@ class Writer {
                            close();
                        },
                        [&](const kernel::Call& call) {
+                           if (callees != nullptr) {
+                               callees->insert(call.callee.value);
+                           }
                            open("call");
                            number(call.callee.value);
                            terms(call.arguments);
@@ -441,6 +448,29 @@ std::string write_evidence(const EvidenceDocument& document) {
     writer.close();
     writer.line();
     return std::move(writer.text);
+}
+
+std::set<std::uint32_t> called_definitions(const kernel::Proposition& goal, const kernel::ProofTerm* proof) {
+    std::set<std::uint32_t> callees;
+    Writer writer;
+    writer.callees = &callees;
+    writer.proposition(goal);
+    if (proof != nullptr) {
+        writer.proof(*proof);
+    }
+    return callees;
+}
+
+std::set<std::uint32_t> called_definitions(const kernel::Definition& definition) {
+    std::set<std::uint32_t> callees;
+    Writer writer;
+    writer.callees = &callees;
+    for (const kernel::Type& parameter : definition.parameters) {
+        writer.type(parameter);
+    }
+    writer.type(definition.result);
+    writer.term(definition.body);
+    return callees;
 }
 
 kernel::Proposition checked_proposition(const EvidenceObligation& obligation) {

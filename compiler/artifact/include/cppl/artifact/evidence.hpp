@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <expected>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -97,6 +98,13 @@ struct EvidenceDocument {
 
 // The proposition the kernel is asked to accept for `obligation`.
 [[nodiscard]] kernel::Proposition checked_proposition(const EvidenceObligation& obligation);
+
+// The definitions a goal and its proof, or a definition, call directly, by id.
+// Found by the walk that writes them, which covers every former, so a former
+// the kernel gains is covered as soon as it can be written.
+[[nodiscard]] std::set<std::uint32_t> called_definitions(const kernel::Proposition& goal,
+                                                         const kernel::ProofTerm* proof);
+[[nodiscard]] std::set<std::uint32_t> called_definitions(const kernel::Definition& definition);
 
 enum class RecheckStatus : std::uint8_t {
     Proven,   // the kernel accepted its proof, relative to its premises if any

@@ -398,6 +398,24 @@ Options parse(int argc, const char* const* argv) {
                 } else {
                     options.import_interfaces.push_back(path);
                 }
+            } else if (argument.starts_with("--cppl-proof-cache=")) {
+                const std::string path = argument.substr(std::string_view("--cppl-proof-cache=").size());
+                if (path.empty()) {
+                    options.errors.emplace_back("'--cppl-proof-cache=' names no directory");
+                } else if (!options.proof_cache.empty()) {
+                    options.errors.emplace_back("'--cppl-proof-cache' is given more than once");
+                } else {
+                    options.proof_cache = path;
+                }
+            } else if (argument.starts_with("--cppl-proof-cache-stats=")) {
+                const std::string path = argument.substr(std::string_view("--cppl-proof-cache-stats=").size());
+                if (path.empty()) {
+                    options.errors.emplace_back("'--cppl-proof-cache-stats=' names no file");
+                } else if (!options.proof_cache_stats.empty()) {
+                    options.errors.emplace_back("'--cppl-proof-cache-stats' is given more than once");
+                } else {
+                    options.proof_cache_stats = path;
+                }
             } else {
                 options.errors.push_back("unknown C++L option '" + argument + "'");
             }
@@ -453,6 +471,10 @@ Options parse(int argc, const char* const* argv) {
         options.errors.push_back("'--cppl-emit-evidence' records the proof evidence of one translation unit, and "
                                  "this command compiles " +
                                  (options.passthrough ? std::string("none") : std::to_string(options.inputs.size())));
+    }
+    if (!options.proof_cache_stats.empty() && options.proof_cache.empty()) {
+        options.errors.emplace_back("'--cppl-proof-cache-stats' reports how a proof cache was used, and no "
+                                    "'--cppl-proof-cache' names one");
     }
     return options;
 }

@@ -452,9 +452,10 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
     static const obligations::Imports none;
     // The short form of `induction` asks automation for each case; what it
     // proposes is checked by the kernel there and again with the whole proof.
-    const obligations::CaseAutomation cases = [](const kernel::Context& context,
-                                                 const kernel::Proposition& claim) -> std::optional<kernel::ProofTerm> {
-        std::optional<automation::Evidence> evidence = automation::propose(context, claim);
+    const obligations::CaseAutomation cases =
+        [cache = request.search_cache](const kernel::Context& context,
+                                       const kernel::Proposition& claim) -> std::optional<kernel::ProofTerm> {
+        std::optional<automation::Evidence> evidence = automation::propose(context, claim, cache);
         if (!evidence.has_value())
             return std::nullopt;
         return std::move(evidence->proof);
@@ -465,8 +466,8 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
         report(engine, diagnostics::Category::Internal, "not every written proof produced explicit evidence");
     }
     std::vector<std::optional<kernel::ProofTerm>> accepted;
-    const std::vector<obligations::ObligationResult> results =
-        automation::verify(program, engine, nullptr, request.emit.evidence.empty() ? nullptr : &accepted);
+    const std::vector<obligations::ObligationResult> results = automation::verify(
+        program, engine, nullptr, request.emit.evidence.empty() ? nullptr : &accepted, request.search_cache);
     if (!request.emit.evidence.empty() && !engine.has_errors()) {
         if (auto recorded = record_evidence(program, results, accepted)) {
             evidence = artifact::write_evidence(*recorded);
