@@ -225,6 +225,13 @@ target_link_libraries(unit_contracts_test PRIVATE cppl_automation)
 target_include_directories(unit_contracts_test PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/../compiler/automation/src)
 
+# The counterexample search is a diagnostic aid with its own contract: what it
+# reports is a real counterexample, and a goal that holds gets none.
+cppl_add_unit_test(unit_counterexample_test unit/counterexample_test.cpp)
+target_link_libraries(unit_counterexample_test PRIVATE cppl_automation)
+target_include_directories(unit_counterexample_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../compiler/automation/src)
+
 cppl_add_unit_test(unit_arithmetic_test unit/arithmetic_test.cpp unit/arithmetic_test_reasoning.cpp
                    unit/arithmetic_test_authority.cpp unit/arithmetic_test_obligations.cpp)
 target_link_libraries(unit_arithmetic_test PRIVATE cppl_automation)

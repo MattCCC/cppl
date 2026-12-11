@@ -1,0 +1,316 @@
+// The counterexample search is a diagnostic aid. A goal that holds at every
+// value never gets one, a goal that fails at the edge of its type gets that
+// edge, and anything the search cannot evaluate gets nothing. Whatever it
+// reports, the verdict is the kernel's (SPEC.md CEX-001, CEX-002).
+
+#include "counterexample.hpp"
+#include "cppl/automation/evidence.hpp"
+#include "cppl/diagnostics/diagnostic.hpp"
+#include "cppl/kernel/context.hpp"
+#include "cppl/kernel/proposition.hpp"
+#include "cppl/kernel/term.hpp"
+#include "cppl/kernel/types.hpp"
+#include "cppl/obligations/obligation.hpp"
+#include "cppl/obligations/status.hpp"
+#include "cppl/testing/test.hpp"
+
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace {
+
+namespace a = cppl::automation;
+namespace k = cppl::kernel;
+
+constexpr k::IntType kI32{32, k::Signedness::Signed};
+constexpr k::IntType kU32{32, k::Signedness::Unsigned};
+constexpr k::IntType kU8{8, k::Signedness::Unsigned};
+constexpr k::IntType kI64{64, k::Signedness::Signed};
+
+k::Term var(std::uint32_t index) {
+    return k::Term::variable(k::VarIndex{index});
+}
+
+k::Term lit(k::IntType type, k::Wide value) {
+    return k::Term::literal(type, value);
+}
+
+k::Term prim(k::PrimOp op, k::IntType type, std::vector<k::Term> arguments) {
+    return k::Term::primitive(op, type, std::move(arguments));
+}
+
+// `op(left, right) == 1`, as a lowered condition states it.
+k::Proposition holds(k::PrimOp op, k::IntType type, k::Term left, k::Term right) {
+    return k::Proposition::equality(k::Type{k::kBoolean}, prim(op, type, {std::move(left), std::move(right)}),
+                                    lit(k::kBoolean, 1));
+}
+
+k::Proposition over(k::IntType type, k::Proposition body) {
+    return k::Proposition::for_all(k::Type{type}, std::move(body));
+}
+
+std::optional<a::Counterexample> search(const k::Proposition& goal, const std::vector<std::string>& names = {},
+                                        const a::CounterexampleLimits& limits = {}) {
+    static const k::Context empty;
+    return a::find_counterexample(empty, goal, names, limits);
+}
+
+} // namespace
+
+// SPEC: CEX-002
+CPPL_TEST(a_goal_true_at_every_value_has_no_counterexample) {
+    const std::vector<k::Proposition> true_goals = {
+        over(kI32, k::Proposition::equality(k::Type{kI32}, var(0), var(0))),
+        over(kU32,
+             k::Proposition::equality(k::Type{kU32}, prim(k::PrimOp::AddWrap, kU32, {var(0), lit(kU32, 0)}), var(0))),
+        over(kI32, over(kI32, k::Proposition::equality(k::Type{kI32}, prim(k::PrimOp::AddWrap, kI32, {var(1), var(0)}),
+                                                       prim(k::PrimOp::AddWrap, kI32, {var(0), var(1)})))),
+        over(kI64, over(kI64, k::Proposition::equality(k::Type{kI64}, prim(k::PrimOp::MulWrap, kI64, {var(1), var(0)}),
+                                                       prim(k::PrimOp::MulWrap, kI64, {var(0), var(1)})))),
+        // Guarded: x < INT_MAX -> x + 1 fits.
+        over(kI32, k::Proposition::implication(holds(k::PrimOp::Less, kI32, var(0), lit(kI32, 2147483647)),
+                                               holds(k::PrimOp::AddFits, kI32, var(0), lit(kI32, 1)))),
+        // y != 0 -> y != 0, whatever x is.
+        over(kI32, over(kI32, k::Proposition::implication(holds(k::PrimOp::NotEqual, kI32, var(0), lit(kI32, 0)),
+                                                          holds(k::PrimOp::NotEqual, kI32, var(0), lit(kI32, 0))))),
+        over(kU8, k::Proposition::disjunction(holds(k::PrimOp::Less, kU8, var(0), lit(kU8, 128)),
+                                              holds(k::PrimOp::GreaterEqual, kU8, var(0), lit(kU8, 128)))),
+        over(kU32, k::Proposition::conjunction(holds(k::PrimOp::GreaterEqual, kU32, var(0), lit(kU32, 0)),
+                                               holds(k::PrimOp::LessEqual, kU32, var(0), lit(kU32, 4294967295)))),
+        // False -> anything.
+        over(kI32, k::Proposition::implication(k::Proposition::falsity(),
+                                               k::Proposition::equality(k::Type{kI32}, var(0), lit(kI32, 7)))),
+    };
+    for (const k::Proposition& goal : true_goals) {
+        CPPL_CHECK(!search(goal).has_value());
+    }
+}
+
+// Every counterexample reported for a goal over u8 is checked against a direct
+// evaluation of the same goal at the values it names, and every goal that
+// holds at all 256 values is checked to get none: what the search says is
+// never wrong in either direction.
+CPPL_TEST(over_a_small_type_every_report_is_a_real_counterexample_and_every_true_goal_gets_none) {
+    const std::vector<k::PrimOp> comparisons = {k::PrimOp::Less,         k::PrimOp::LessEqual, k::PrimOp::Greater,
+                                                k::PrimOp::GreaterEqual, k::PrimOp::Equal,     k::PrimOp::NotEqual};
+    const auto compare = [](k::PrimOp op, int left, int right) {
+        switch (op) {
+            case k::PrimOp::Less:
+                return left < right;
+            case k::PrimOp::LessEqual:
+                return left <= right;
+            case k::PrimOp::Greater:
+                return left > right;
+            case k::PrimOp::GreaterEqual:
+                return left >= right;
+            case k::PrimOp::Equal:
+                return left == right;
+            default:
+                return left != right;
+        }
+    };
+    std::size_t refuted = 0;
+    std::size_t held = 0;
+    for (const k::PrimOp premise : comparisons) {
+        for (const k::PrimOp conclusion : comparisons) {
+            for (const int bound : {0, 1, 7, 100, 254, 255}) {
+                for (const int other : {0, 3, 100, 101, 255}) {
+                    // forall x: u8. op1(x, bound) -> op2(x, other)
+                    const k::Proposition goal =
+                        over(kU8, k::Proposition::implication(holds(premise, kU8, var(0), lit(kU8, bound)),
+                                                              holds(conclusion, kU8, var(0), lit(kU8, other))));
+                    bool everywhere = true;
+                    for (int value = 0; value < 256; ++value) {
+                        everywhere =
+                            everywhere && (!compare(premise, value, bound) || compare(conclusion, value, other));
+                    }
+                    const std::optional<a::Counterexample> found = search(goal, {"x"});
+                    if (found.has_value()) {
+                        ++refuted;
+                        CPPL_CHECK_EQ(found->assignments.size(), std::size_t{1});
+                        const int value = static_cast<int>(found->assignments[0].value);
+                        CPPL_CHECK(compare(premise, value, bound));
+                        CPPL_CHECK(!compare(conclusion, value, other));
+                    } else if (everywhere) {
+                        ++held;
+                    }
+                    if (everywhere) {
+                        CPPL_CHECK(!found.has_value());
+                    }
+                }
+            }
+        }
+    }
+    // Both directions were exercised, not one of them vacuously.
+    CPPL_CHECK(refuted > 100);
+    CPPL_CHECK(held > 100);
+}
+
+// SPEC: CEX-001
+CPPL_TEST(a_goal_false_at_the_edge_of_its_type_is_refuted_there) {
+    // x + 1 fits an int: false at INT_MAX.
+    {
+        const auto found = search(over(kI32, holds(k::PrimOp::AddFits, kI32, var(0), lit(kI32, 1))), {"x"});
+        CPPL_CHECK(found.has_value());
+        CPPL_CHECK(found->assignments[0].value == k::Wide{2147483647});
+        CPPL_CHECK_EQ(a::describe(*found), std::string("the goal is false when x = 2147483647"));
+    }
+    // x - 1 fits an int: false at INT_MIN.
+    {
+        const auto found = search(over(kI32, holds(k::PrimOp::SubFits, kI32, var(0), lit(kI32, 1))), {"x"});
+        CPPL_CHECK(found.has_value());
+        CPPL_CHECK(found->assignments[0].value == k::Wide{-2147483647} - 1);
+    }
+    // x + 1 == x over u32: false at 0, the first value tried.
+    {
+        const auto found =
+            search(over(kU32, k::Proposition::equality(
+                                  k::Type{kU32}, prim(k::PrimOp::AddWrap, kU32, {var(0), lit(kU32, 1)}), var(0))));
+        CPPL_CHECK(found.has_value());
+        CPPL_CHECK(found->assignments[0].value == k::Wide{0});
+    }
+    // x <= 1000 -> x < 1000: false only at 1000, a literal of the goal.
+    {
+        const auto found =
+            search(over(kI32, k::Proposition::implication(holds(k::PrimOp::LessEqual, kI32, var(0), lit(kI32, 1000)),
+                                                          holds(k::PrimOp::Less, kI32, var(0), lit(kI32, 1000)))),
+                   {"n"});
+        CPPL_CHECK(found.has_value());
+        CPPL_CHECK(found->assignments[0].value == k::Wide{1000});
+        CPPL_CHECK_EQ(a::describe(*found), std::string("the goal is false when n = 1000"));
+    }
+    // y != 0, whatever x: false at y = 0, named outermost first.
+    {
+        const auto found =
+            search(over(kI32, over(kI32, holds(k::PrimOp::NotEqual, kI32, var(0), lit(kI32, 0)))), {"x", "y"});
+        CPPL_CHECK(found.has_value());
+        CPPL_CHECK_EQ(a::describe(*found), std::string("the goal is false when x = 0, y = 0"));
+    }
+    // x * y fits an i64 for the extremes.
+    {
+        const auto found = search(over(kI64, over(kI64, holds(k::PrimOp::MulFits, kI64, var(1), var(0)))), {"a", "b"});
+        CPPL_CHECK(found.has_value());
+    }
+}
+
+CPPL_TEST(a_binder_the_obligation_does_not_name_is_reported_by_position) {
+    const auto found = search(over(kI32, over(kI32, holds(k::PrimOp::Less, kI32, var(1), var(0)))), {"x"});
+    CPPL_CHECK(found.has_value());
+    CPPL_CHECK_EQ(a::describe(*found), std::string("the goal is false when x = 0, binder 2 = 0"));
+}
+
+CPPL_TEST(a_closed_false_goal_is_reported_without_values) {
+    const auto found = search(k::Proposition::equality(k::Type{kI32}, lit(kI32, 1), lit(kI32, 2)));
+    CPPL_CHECK(found.has_value());
+    CPPL_CHECK(found->assignments.empty());
+    CPPL_CHECK_EQ(a::describe(*found), std::string("the goal is false"));
+    CPPL_CHECK(search(over(kI32, k::Proposition::falsity())).has_value());
+}
+
+// A part the search cannot evaluate makes the goal unknown, never false.
+CPPL_TEST(what_the_search_cannot_evaluate_is_never_reported_false) {
+    // A nested quantifier, false at every instance, is not enumerated.
+    CPPL_CHECK(!search(over(kI32, k::Proposition::implication(
+                                      k::Proposition::equality(k::Type{kI32}, var(0), var(0)),
+                                      over(kI32, k::Proposition::equality(k::Type{kI32}, var(0), lit(kI32, 5))))))
+                    .has_value());
+    // A quantifier over a value type is not searched at all.
+    CPPL_CHECK(!search(k::Proposition::for_all(k::Type::value("Point", {k::Type{kI32}}), k::Proposition::falsity()))
+                    .has_value());
+    // An ill-typed equality is not evaluated, though its sides would fold to
+    // different literals.
+    CPPL_CHECK(!search(over(kI32, k::Proposition::equality(k::Type{kI32}, lit(kU8, 1), lit(kU8, 2)))).has_value());
+    // A call to a definition the context does not hold does not normalize.
+    CPPL_CHECK(
+        !search(over(kI32, k::Proposition::equality(k::Type{kI32}, k::Term::call(k::DefId{7}, {var(0)}), var(0))))
+             .has_value());
+    // An unknown premise with a false conclusion is unknown.
+    CPPL_CHECK(
+        !search(over(kI32, k::Proposition::implication(over(kI32, k::Proposition::falsity()),
+                                                       k::Proposition::equality(k::Type{kI32}, var(0), lit(kI32, 99)))))
+             .has_value());
+}
+
+// The search is bounded by counts, so it stops where its limits say and its
+// answer never depends on how fast it ran.
+CPPL_TEST(the_search_stops_at_its_limits) {
+    // Refuted only at x = INT_MAX, the eighth candidate.
+    const k::Proposition goal = over(kI32, holds(k::PrimOp::AddFits, kI32, var(0), lit(kI32, 1)));
+    a::CounterexampleLimits few;
+    few.max_assignments = 3;
+    CPPL_CHECK(!search(goal, {}, few).has_value());
+    a::CounterexampleLimits starved;
+    starved.max_normalizations = 2;
+    CPPL_CHECK(!search(goal, {}, starved).has_value());
+    a::CounterexampleLimits narrow;
+    narrow.max_binders = 0;
+    CPPL_CHECK(!search(goal, {}, narrow).has_value());
+
+    // Twenty quantifiers: the combinations are trimmed to the budget, so the
+    // search ends, and it ends the same way every time.
+    k::Proposition wide = holds(k::PrimOp::AddFits, kI32, var(0), lit(kI32, 1));
+    for (int binder = 0; binder < 20; ++binder) {
+        wide = over(kI32, std::move(wide));
+    }
+    const auto found = search(wide);
+    CPPL_CHECK(!found.has_value() || found->assignments.size() == 20);
+    // The same search twice gives the same answer.
+    const auto again = search(wide);
+    CPPL_CHECK_EQ(found.has_value(), again.has_value());
+}
+
+CPPL_TEST(a_definition_is_unfolded_by_the_kernel_normalizer) {
+    k::Context context;
+    k::Definition increment;
+    increment.id = k::DefId{1};
+    increment.name = "increment";
+    increment.parameters = {k::Type{kU32}};
+    increment.result = k::Type{kU32};
+    increment.body = prim(k::PrimOp::AddWrap, kU32, {var(0), lit(kU32, 1)});
+    CPPL_CHECK(context.define(std::move(increment)).has_value());
+    const k::Proposition goal =
+        over(kU32, k::Proposition::equality(k::Type{kU32}, k::Term::call(k::DefId{1}, {var(0)}), var(0)));
+    const auto found = a::find_counterexample(context, goal, {"x"});
+    CPPL_CHECK(found.has_value());
+    CPPL_CHECK_EQ(a::describe(*found), std::string("the goal is false when x = 0"));
+    // increment(x) != x holds everywhere, and is never refuted.
+    const k::Proposition holds_everywhere =
+        over(kU32, holds(k::PrimOp::NotEqual, kU32, k::Term::call(k::DefId{1}, {var(0)}), var(0)));
+    CPPL_CHECK(!a::find_counterexample(context, holds_everywhere, {"x"}).has_value());
+}
+
+// Through verification: an unproven obligation's diagnostic carries the
+// counterexample, its verdict stays UNRESOLVED, and a proven one gets none.
+// SPEC: CEX-001, CEX-002
+CPPL_TEST(a_counterexample_is_a_note_and_never_a_verdict) {
+    cppl::obligations::Program program;
+    cppl::obligations::Obligation refuted;
+    refuted.subject = "overflows";
+    refuted.binder_names = {"x"};
+    refuted.goal = over(kI32, holds(k::PrimOp::AddFits, kI32, var(0), lit(kI32, 1)));
+    program.obligations.push_back(refuted);
+    cppl::obligations::Obligation proven;
+    proven.subject = "reflexive";
+    proven.binder_names = {"x"};
+    proven.goal = over(kI32, k::Proposition::equality(k::Type{kI32}, var(0), var(0)));
+    program.obligations.push_back(proven);
+
+    cppl::diagnostics::Engine engine;
+    const auto results = a::verify(program, engine);
+    CPPL_CHECK_EQ(results.size(), std::size_t{2});
+    CPPL_CHECK(results[0].verdict.status() == cppl::obligations::Status::Unresolved);
+    CPPL_CHECK_EQ(results[0].counterexample, std::string("the goal is false when x = 2147483647"));
+    CPPL_CHECK(results[1].verdict.is_proven());
+    CPPL_CHECK(results[1].counterexample.empty());
+
+    CPPL_CHECK_EQ(engine.diagnostics().size(), std::size_t{1});
+    bool noted = false;
+    for (const cppl::diagnostics::Note& note : engine.diagnostics().front().notes) {
+        noted = noted || note.message == "counterexample: the goal is false when x = 2147483647";
+    }
+    CPPL_CHECK(noted);
+}
