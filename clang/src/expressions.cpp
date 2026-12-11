@@ -42,7 +42,6 @@
 namespace cppl::clangbridge::detail {
 
 using bridge::children_of;
-using bridge::prefix_upcast;
 using bridge::presumed_location;
 using bridge::strip_parens;
 using bridge::take;
@@ -473,7 +472,7 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
         // A derived object converted to a prefix base of its class is its base
         // subobject, whose members are the object's first ones (TRUST.md
         // TCB-OBJ-013).
-        if (kind == CXCursor_UnexposedExpr && prefix_upcast(outer, nested)) {
+        if (kind == CXCursor_UnexposedExpr && bridge::prefix_upcast(outer, nested)) {
             return upcast_value(cursor, inner[0], signature, locals, depth);
         }
         if (clang_equalTypes(outer, nested) == 0 && !same_modeled_value(converted, original)) {
