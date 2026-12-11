@@ -49,8 +49,11 @@ struct BooleanBudget {
 // to it. Where a premise in scope decides the comparison, the premise is
 // restated with the comparison's value in its place, by the kernel's equality
 // elimination; where none does, cases are taken on the comparison by
-// conditional elimination, each case deciding it. A comparison an implication
-// in scope is premised on, `x < 10 -> r`, is taken cases on the same way.
+// conditional elimination, each case deciding it. A goal that computes a
+// comparison as a value, as `b + 7u` does a `bool` b C++ converts to an
+// integer ([conv.prom]), is restated and taken cases on the same way. A
+// comparison an implication in scope is premised on, `x < 10 -> r`, is taken
+// cases on as well.
 // Nothing is assumed: each case supposes only what the kernel derives for it.
 // Bounded by `budget`.
 [[nodiscard]] std::optional<kernel::ProofTerm> boolean_case_split(const kernel::Proposition& goal,

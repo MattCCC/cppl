@@ -2,7 +2,8 @@
 // comparison as a value, `int(r) == int(x > 0)`, the promoted equality a `bool`
 // postcondition `result == (x > 0)` states. Arithmetic reads the comparison
 // there as an unknown zero or one, so the search takes cases on it and
-// restates the premise with its value; every step is put to the kernel.
+// restates the premise with its value, as it does a goal that computes a
+// comparison as an integer; every step is put to the kernel.
 // arithmetic_test.cpp states the trust invariant under test.
 
 #include "arithmetic_test_support.hpp"
@@ -102,4 +103,29 @@ CPPL_TEST(promoted_boolean_result_unknown_gives_nothing) {
     CPPL_CHECK(not_accepted_from_automation(
         over_result({result_is(kResult, compare(k::PrimOp::Greater, kU32, kX, lit(kU32, 0)))},
                     holds(k::PrimOp::Greater, kU32, kX, lit(kU32, 0)))));
+}
+
+// A goal that computes a comparison as an integer, as `(x > 0) + 7u` does
+// (C++ [conv.prom]): cases on the comparison, each restating the goal with its
+// value.
+CPPL_TEST(comparison_converted_to_an_integer_is_its_value) {
+    const k::Term positive = compare(k::PrimOp::Greater, kU32, var(0), lit(kU32, 0));
+    const k::Term widened = k::Term::primitive(k::PrimOp::Convert, kU32, {positive});
+    CPPL_CHECK(proven(quantify({type(kU32)}, equal(kU32, add(kU32, widened, lit(kU32, 7)),
+                                                   select(kU32, positive, lit(kU32, 8), lit(kU32, 7))))));
+    CPPL_CHECK(proven(quantify({type(kU32)}, imply_all({holds(k::PrimOp::Greater, kU32, var(0), lit(kU32, 0))},
+                                                       equal(kU32, add(kU32, widened, lit(kU32, 7)), lit(kU32, 8))))));
+}
+
+CPPL_TEST(comparison_converted_to_an_integer_is_no_other_value) {
+    const k::Term positive = compare(k::PrimOp::Greater, kU32, var(0), lit(kU32, 0));
+    const k::Term widened = k::Term::primitive(k::PrimOp::Convert, kU32, {positive});
+    CPPL_CHECK(not_accepted_from_automation(
+        quantify({type(kU32)},
+                 equal(kU32, add(kU32, widened, lit(kU32, 7)), select(kU32, positive, lit(kU32, 7), lit(kU32, 8))))));
+    CPPL_CHECK(not_accepted_from_automation(
+        quantify({type(kU32)}, equal(kU32, add(kU32, widened, lit(kU32, 7)), lit(kU32, 8)))));
+    CPPL_CHECK(not_accepted_from_automation(
+        quantify({type(kU32)}, imply_all({holds(k::PrimOp::Greater, kU32, var(0), lit(kU32, 0), false)},
+                                         equal(kU32, add(kU32, widened, lit(kU32, 7)), lit(kU32, 8))))));
 }

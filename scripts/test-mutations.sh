@@ -767,6 +767,8 @@ boolean-case-split-hook	compiler/automation/src/arithmetic.cpp	auto split = bool
 boolean-case-restated	compiler/automation/src/boolean_cases.cpp	if (auto restated = by_restated_premise(goal, search, budget, available)) {	if (auto restated = false ? by_restated_premise(goal, search, budget, available) : std::nullopt) {	^(e2e_bool_call_conditions|unit_arithmetic_test)$
 boolean-case-restated-value	compiler/automation/src/boolean_cases.cpp	const k::Term value = k::Term::literal(k::kBoolean, *holds ? 1 : 0);	const k::Term value = k::Term::literal(k::kBoolean, *holds ? 0 : 1);	^(e2e_bool_call_conditions|unit_arithmetic_test)$
 boolean-case-premised	compiler/automation/src/boolean_cases.cpp	if (std::optional<k::Term> premised = premised_comparison(entry.first)) {	if (std::optional<k::Term> premised = false ? premised_comparison(entry.first) : std::nullopt) {	^(e2e_bool_call_conditions|unit_arithmetic_test|negative_integer_domains_adversarial)$
+boolean-case-restated-goal	compiler/automation/src/boolean_cases.cpp	if (auto restated = by_restated_goal(goal, search, budget, available)) {	if (auto restated = false ? by_restated_goal(goal, search, budget, available) : std::nullopt) {	^(e2e_bool_integers|unit_arithmetic_test)$
+boolean-case-restated-goal-value	compiler/automation/src/boolean_cases.cpp	const k::Term outcome = k::Term::literal(k::kBoolean, *holds ? 1 : 0);	const k::Term outcome = k::Term::literal(k::kBoolean, *holds ? 0 : 1);	^(e2e_bool_integers|unit_arithmetic_test)$
 MUTATIONS
 )
 
