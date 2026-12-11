@@ -28,9 +28,15 @@ model_core=$(sed -n 's/^Definition core_version : string := "\([^"]*\)"\.$/\1/p'
 kernel_terms=$(sed -n 's/.*variant_size_v<decltype(Term::node)> == \([0-9]*\).*/\1/p' "$KERNEL/term.hpp")
 kernel_proofs=$(sed -n 's/.*variant_size_v<decltype(ProofTerm::node)> == \([0-9]*\).*/\1/p' "$KERNEL/proof.hpp")
 
-# The primitive operations the kernel's enumeration lists.
-kernel_ops=$(awk '/^enum class PrimOp/{inside=1; next} inside && /^};/{exit} inside' "$KERNEL/term.hpp" |
-    sed 's,//.*,,' | tr ',' '\n' | grep -cE '^[[:space:]]*[A-Z][A-Za-z]*[[:space:]]*$')
+# The members of one of the kernel's enumerations.
+members() {
+    awk -v header="enum class $2" 'index($0, header) == 1 { inside = 1; next } inside && /^};/ { exit } inside' "$1" |
+        sed 's,//.*,,' | tr ',' '\n' | { grep -cE '^[[:space:]]*[A-Z][A-Za-z]*[[:space:]]*$' || true; }
+}
+
+# The integer and the float primitive operations.
+kernel_ops=$(members "$KERNEL/term.hpp" PrimOp)
+kernel_fops=$(members "$KERNEL/term.hpp" FloatOp)
 
 # Constructors of an inductive type in the model: the '|' lines after its header,
 # up to the terminating '.'.
@@ -44,8 +50,14 @@ constructors() {
 
 model_terms=$(constructors "$MODEL/Syntax.v" "Inductive term : Type :=")
 model_proofs=$(constructors "$MODEL/Checker.v" "Inductive evid : Type :=")
-model_ops=$(awk '/^Inductive op : Type :=/{inside=1; next} inside {print} inside && /\.$/{exit}' "$MODEL/Syntax.v" |
-    tr '|' '\n' | grep -cE '^[[:space:]]*[A-Z][A-Za-z]*[[:space:]]*\.?[[:space:]]*$')
+# The constant constructors of an enumeration in the model.
+model_members() {
+    awk -v header="Inductive $2 : Type :=" 'index($0, header) == 1 { inside = 1; next } inside { print } inside && /\.$/ { exit }' "$1" |
+        tr '|' '\n' | { grep -cE '^[[:space:]]*[A-Z][A-Za-z]*[[:space:]]*\.?[[:space:]]*$' || true; }
+}
+
+model_ops=$(model_members "$MODEL/Syntax.v" op)
+model_fops=$(model_members "$MODEL/Syntax.v" fop)
 
 [[ "$kernel_terms" == "$model_terms" ]] ||
     fail "the kernel has $kernel_terms term formers and the model $model_terms"
@@ -53,5 +65,7 @@ model_ops=$(awk '/^Inductive op : Type :=/{inside=1; next} inside {print} inside
     fail "the kernel has $kernel_proofs evidence formers and the model $model_proofs"
 [[ "$kernel_ops" == "$model_ops" ]] ||
     fail "the kernel has $kernel_ops primitives and the model $model_ops"
+[[ "$kernel_fops" == "$model_fops" ]] ||
+    fail "the kernel has $kernel_fops float primitives and the model $model_fops"
 
-echo "formal model states $model_core: $model_terms term formers, $model_ops primitives, $model_proofs evidence formers"
+echo "formal model states $model_core: $model_terms term formers, $model_ops primitives, $model_fops float primitives, $model_proofs evidence formers"
