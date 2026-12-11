@@ -5,11 +5,15 @@
 
 #include <algorithm>
 #include <array>
+#include <clang-c/CXFile.h>
+#include <clang-c/CXSourceLocation.h>
 #include <clang-c/Index.h>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 // Casts and byte views in a verified body (SPEC.md T.12, T.17, T.24, Annex
 // Z.22 to Z.24). None is modeled. A pointer or reference a cast forms to
@@ -109,9 +113,144 @@ bool is_pointer(CXType type) {
            kind == CXType_BlockPointer || kind == CXType_ObjCObjectPointer;
 }
 
-// Why a static, C-style or functional cast is refused, if it is: a downcast,
-// or a conversion to or from a pointer that is not to the type its operand
-// already has.
+bool is_array(CXType type) {
+    const CXTypeKind kind = type.kind;
+    return kind == CXType_ConstantArray || kind == CXType_IncompleteArray || kind == CXType_VariableArray ||
+           kind == CXType_DependentSizedArray;
+}
+
+// Whether `target` lacks a const or volatile `source` has, on the object or on
+// an array's elements.
+bool drops_qualifier(CXType source, CXType target) {
+    source = clang_getCanonicalType(source);
+    target = clang_getCanonicalType(target);
+    for (unsigned depth = 0; depth < kMaxBaseDepth; ++depth) {
+        if ((clang_isConstQualifiedType(source) != 0 && clang_isConstQualifiedType(target) == 0) ||
+            (clang_isVolatileQualifiedType(source) != 0 && clang_isVolatileQualifiedType(target) == 0)) {
+            return true;
+        }
+        if (!is_array(source) || !is_array(target)) {
+            return false;
+        }
+        source = clang_getCanonicalType(clang_getElementType(source));
+        target = clang_getCanonicalType(clang_getElementType(target));
+    }
+    return true;
+}
+
+// What a cast's written type is read as. libclang gives a cast the type of
+// the expression it forms, which for a cast to a reference is the type
+// referred to, so whether the written type is a reference is read from its
+// tokens and from what the names among them declare.
+enum class Written : std::uint8_t { Value, Reference, Unread };
+
+// The keywords a written type may hold that leave it read: none of them forms
+// a reference or names a type by another expression or declaration.
+constexpr auto kTypeKeywords = std::to_array<std::string_view>({
+    "_BitInt", "__int128", "bool",     "char",  "char16_t", "char32_t", "char8_t",     "class",
+    "const",   "double",   "enum",     "float", "int",      "long",     "short",       "signed",
+    "struct",  "union",    "unsigned", "void",  "volatile", "wchar_t",  "static_cast",
+});
+
+// Whether `location` is where its text is written, not inside a macro's
+// expansion, whose tokens the written text does not show.
+bool written_here(CXSourceLocation location) {
+    CXFile expanded_in = nullptr;
+    CXFile spelled_in = nullptr;
+    unsigned expanded = 0;
+    unsigned spelled = 0;
+    clang_getExpansionLocation(location, &expanded_in, nullptr, nullptr, &expanded);
+    clang_getSpellingLocation(location, &spelled_in, nullptr, nullptr, &spelled);
+    return expanded_in != nullptr && spelled_in != nullptr && clang_File_isEqual(expanded_in, spelled_in) != 0 &&
+           expanded == spelled;
+}
+
+unsigned offset_of(CXSourceLocation location) {
+    unsigned offset = 0;
+    clang_getFileLocation(location, nullptr, nullptr, nullptr, &offset);
+    return offset;
+}
+
+// What the type a name among a cast's written tokens declares is read as.
+Written named(CXCursor reference) {
+    if (clang_getCursorKind(reference) == CXCursor_NamespaceRef) {
+        return Written::Value;
+    }
+    if (clang_getCursorKind(reference) != CXCursor_TypeRef) {
+        return Written::Unread;
+    }
+    const CXTypeKind kind = clang_getCanonicalType(clang_getCursorType(reference)).kind;
+    if (kind == CXType_LValueReference || kind == CXType_RValueReference) {
+        return Written::Reference;
+    }
+    return kind == CXType_Unexposed || kind == CXType_Invalid ? Written::Unread : Written::Value;
+}
+
+// What the type `cast` is written to is read as: a reference where a token of
+// it forms one or a name in it declares one, and unread where it is written
+// in a macro's expansion or holds a token this does not read, such as a name
+// of a template parameter, a template or a macro, or `decltype`.
+Written written_type(CXCursor cast, CXCursor operand) {
+    const CXSourceRange extent = clang_getCursorExtent(cast);
+    if (!written_here(clang_getRangeStart(extent)) || !written_here(clang_getRangeEnd(extent))) {
+        return Written::Unread;
+    }
+    const CXSourceRange inner = clang_getCursorExtent(operand);
+    const unsigned inner_begin = offset_of(clang_getRangeStart(inner));
+    const unsigned inner_end = offset_of(clang_getRangeEnd(inner));
+    std::vector<std::pair<std::pair<unsigned, unsigned>, Written>> names;
+    for (const CXCursor child : bridge::children_of(cast)) {
+        if (clang_isReference(clang_getCursorKind(child)) != 0) {
+            const CXSourceRange range = clang_getCursorExtent(child);
+            names.push_back(
+                {{offset_of(clang_getRangeStart(range)), offset_of(clang_getRangeEnd(range))}, named(child)});
+        }
+    }
+    CXTranslationUnit unit = clang_Cursor_getTranslationUnit(cast);
+    CXToken* tokens = nullptr;
+    unsigned count = 0;
+    clang_tokenize(unit, extent, &tokens, &count);
+    Written written = count == 0 ? Written::Unread : Written::Value;
+    bool reference = false;
+    for (unsigned index = 0; index < count; ++index) {
+        const unsigned at = offset_of(clang_getTokenLocation(unit, tokens[index]));
+        if (at >= inner_begin && at < inner_end) {
+            continue;
+        }
+        const std::string spelling = take(clang_getTokenSpelling(unit, tokens[index]));
+        switch (clang_getTokenKind(tokens[index])) {
+            case CXToken_Punctuation:
+                reference = reference || spelling == "&" || spelling == "&&";
+                break;
+            case CXToken_Keyword:
+                if (std::ranges::find(kTypeKeywords, spelling) == kTypeKeywords.end()) {
+                    written = Written::Unread;
+                }
+                break;
+            case CXToken_Identifier: {
+                const auto name = std::ranges::find_if(
+                    names, [&](const auto& entry) { return at >= entry.first.first && at < entry.first.second; });
+                const Written read = name == names.end() ? Written::Unread : name->second;
+                reference = reference || read == Written::Reference;
+                if (read == Written::Unread) {
+                    written = Written::Unread;
+                }
+                break;
+            }
+            default:
+                break;
+        }
+    }
+    clang_disposeTokens(unit, tokens, count);
+    return reference ? Written::Reference : written;
+}
+
+// Why a static, C-style or functional cast is refused, if it is: a downcast;
+// a conversion to or from a pointer that is not to the type its operand
+// already has; a reference to storage of another type, as a reinterpret_cast
+// forms; or one that removes const or volatile, as a const_cast does. A cast
+// to a reference whose operand is converted first binds a temporary of the
+// type it refers to, and so has that type as its operand.
 std::optional<std::string> converting_cast(CXCursor cast) {
     const CXType target = clang_getCursorType(cast);
     if (clang_getCanonicalType(target).kind == CXType_Void) {
@@ -127,23 +266,49 @@ std::optional<std::string> converting_cast(CXCursor cast) {
         return std::nullopt;
     }
     const CXType source = clang_getCursorType(*operand);
-    const std::string from =
-        "a cast from '" + spelling_of(source) + "' to '" + spelling_of(target) + "' at line " + line_of(cast);
+    const std::string from = "a cast from '" + spelling_of(source) + "' to ";
+    const std::string at = " at line " + line_of(cast);
     const std::optional<CXCursor> source_class = class_of(source);
     const std::optional<CXCursor> target_class = class_of(target);
     if (source_class.has_value() && target_class.has_value() && derives_from(*target_class, *source_class, 0)) {
-        return from + ", a downcast: the dynamic type it requires of the object is not modeled (SPEC.md "
-                      "DEFINEDBEHAVIOR-017)";
+        return from + "'" + spelling_of(target) + "'" + at +
+               ", a downcast: the dynamic type it requires of the object is not modeled (SPEC.md "
+               "DEFINEDBEHAVIOR-017)";
     }
-    if (!is_pointer(source) && !is_pointer(target)) {
+    const bool same = clang_equalTypes(clang_getUnqualifiedType(clang_getCanonicalType(source)),
+                                       clang_getUnqualifiedType(clang_getCanonicalType(target))) != 0;
+    const bool pointer = is_pointer(source) || is_pointer(target);
+    const bool dropping = drops_qualifier(source, target);
+    const std::string another = ", which forms a pointer to, or a value from, storage of another type: it proves no "
+                                "alignment, provenance or type access (SPEC.md DEFINEDBEHAVIOR-012, EDGECASE-023)";
+    if (!dropping && same) {
         return std::nullopt;
     }
-    if (clang_equalTypes(clang_getUnqualifiedType(clang_getCanonicalType(source)),
-                         clang_getUnqualifiedType(clang_getCanonicalType(target))) != 0) {
+    if (!dropping && pointer) {
+        return from + "'" + spelling_of(target) + "'" + at + another;
+    }
+    const Written written = written_type(cast, *operand);
+    const bool reference = written == Written::Reference;
+    const std::string to = (reference ? "a reference to '" : "'") + spelling_of(target) + "'" + at;
+    const std::string unread = ", whose written type is not read here, so it may form a reference that ";
+    if (dropping && written != Written::Value) {
+        return from + to + (reference ? ", which " : unread) +
+               "removes const or volatile from the object it refers to: removing const grants no permission to "
+               "write the object (SPEC.md EDGECASE-022)";
+    }
+    if (same) {
         return std::nullopt;
     }
-    return from + ", which forms a pointer to, or a value from, storage of another type: it proves no alignment, "
-                  "provenance or type access (SPEC.md DEFINEDBEHAVIOR-012, EDGECASE-023)";
+    if (pointer) {
+        return from + to + another;
+    }
+    if (written == Written::Value ||
+        (source_class.has_value() && target_class.has_value() && derives_from(*source_class, *target_class, 0))) {
+        return std::nullopt;
+    }
+    return from + to + (reference ? ", which binds a reference" : unread + "is bound") +
+           " to storage of another type: it proves no alignment, provenance or type access (SPEC.md "
+           "DEFINEDBEHAVIOR-012, EDGECASE-023)";
 }
 
 // Why a cursor is refused, if it is one of the casts or byte views.

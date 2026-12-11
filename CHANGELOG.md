@@ -188,6 +188,14 @@ row in `docs/STATUS.md`.
 
 ### Fixes
 
+- A C-style, static or functional cast to a reference to another type is now
+  refused as the reinterpret_cast it is, and one that removes `const` as a
+  const_cast (`DEFINEDBEHAVIOR-012`, `EDGECASE-022`, `EDGECASE-023`). Before,
+  `(unsigned long long&)v[0]` of an `unsigned` element was lowered as a value
+  conversion, and a contract over the bytes past the element was PROVEN and
+  false. libclang gives a reference cast the type it refers to, so the written
+  type is now read from the cast's tokens and names. Where that type cannot
+  be read, the cast is refused if its operand has another type.
 - A specification's `A || B` now owes `A`'s operations defined whatever `B`
   states, and an implication its premise's whatever it concludes
   (`EXPR-016`, `SPECEXPR-002`). Before, a true second disjunct or a false

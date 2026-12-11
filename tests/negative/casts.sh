@@ -4,8 +4,8 @@
 # Casts and byte views in a verified body (SPEC.md T.12, T.17, T.24, Annex Z.22
 # to Z.24). None is modeled, so each is refused by name at the cast or the
 # call, reached or not, rather than by whatever its result is then used as: a
-# pointer formed to another type proves no alignment, provenance or type
-# access, removing `const` grants no permission to write, a downcast owes a
+# pointer or reference formed to another type proves no alignment, provenance
+# or type access, removing `const` grants no permission to write, a downcast owes a
 # dynamic type no fact states, and an object's bytes are not its value. An
 # unsafe block may still do any of them, and the integer, `void` and
 # same-class casts verified code uses stay modeled. The subset rows are
@@ -42,6 +42,10 @@ struct Plain {
 struct Extended : Plain {
     unsigned extra;
 };
+enum class Level : unsigned { low, high };
+using Wide = unsigned long long&;
+template <class T>
+using Ref = T&;
 CPP
 
 # refused <name> <use> <reason>: the verified function <name> follows on
@@ -104,6 +108,106 @@ verified unsigned long to_integer(const unsigned* p)
 
 CPP
 
+# A C-style, static or functional cast to a reference to another type is a
+# reinterpret_cast, however its type is written: libclang gives the cast the
+# type referred to, so whether it is a reference is read from the written
+# type, and one not read is refused where its operand has another type. The
+# first was PROVEN to return 0 and returned 7.
+reference="which binds a reference to storage of another type: it proves no alignment, provenance or type access (SPEC.md DEFINEDBEHAVIOR-012, EDGECASE-023)"
+unread="whose written type is not read here, so it may form a reference that is bound to storage of another type: it proves no alignment, provenance or type access (SPEC.md DEFINEDBEHAVIOR-012, EDGECASE-023)"
+refused wider '(unsigned long long&)v[0]' "a cast from 'unsigned int' to a reference to 'unsigned long long' at line @, $reference" <<'CPP'
+verified unsigned wider(unsigned x)
+    expects (x < 10u)
+    ensures (result == 0u)
+{
+    unsigned v[2] = {x, 7u};
+    unsigned long long w = (unsigned long long&)v[0];
+    return static_cast<unsigned>(w >> 32u);
+}
+
+CPP
+refused aliased '(Wide)e' "a cast from 'unsigned int' to a reference to 'unsigned long long' at line @, $reference" <<'CPP'
+verified unsigned long long aliased(unsigned& e)
+    ensures (true)
+{
+    return (Wide)e;
+}
+
+CPP
+refused aliased_functional 'Wide(e)' "a cast from 'unsigned int' to a reference to 'unsigned long long' at line @, $reference" <<'CPP'
+verified unsigned long long aliased_functional(unsigned& e)
+    ensures (true)
+{
+    return Wide(e);
+}
+
+CPP
+refused declared '(decltype(big)&)e' "a cast from 'unsigned int' to a reference to 'decltype(big)' at line @, $reference" <<'CPP'
+verified unsigned long long declared(unsigned& e)
+    ensures (true)
+{
+    unsigned long long big = 0u;
+    return (decltype(big)&)e;
+}
+
+CPP
+refused through_macro 'CAST(unsigned long long&, e)' "a cast from 'unsigned int' to a reference to 'unsigned long long' at line @, $reference" <<'CPP'
+#define CAST(T, e) ((T)(e))
+#define REFERENCE unsigned long long&
+
+verified unsigned long long through_macro(unsigned& e)
+    ensures (true)
+{
+    return CAST(unsigned long long&, e);
+}
+
+CPP
+refused through_name '(REFERENCE)e' "a cast from 'unsigned int' to a reference to 'unsigned long long' at line @, $reference" <<'CPP'
+verified unsigned long long through_name(unsigned& e)
+    ensures (true)
+{
+    return (REFERENCE)e;
+}
+
+CPP
+refused as_signed '(int&)e' "a cast from 'unsigned int' to a reference to 'int' at line @, $reference" <<'CPP'
+verified int as_signed(unsigned& e)
+    ensures (true)
+{
+    return (int&)e;
+}
+
+CPP
+refused as_level 'static_cast<unsigned>((Level&)e)' "a cast from 'unsigned int' to a reference to 'Level' at line @, $reference" <<'CPP'
+verified unsigned as_level(unsigned& e)
+    ensures (true)
+{
+    return static_cast<unsigned>((Level&)e);
+}
+
+CPP
+refused template_alias '(Ref<unsigned long long>)e' "a cast from 'unsigned int' to 'unsigned long long' at line @, $unread" <<'CPP'
+verified unsigned long long template_alias(unsigned& e)
+    ensures (true)
+{
+    return (Ref<unsigned long long>)e;
+}
+
+CPP
+refused widened '(T)e' "a cast from 'unsigned int' to 'unsigned long long' at line @, $unread" <<'CPP'
+template <class T>
+verified unsigned long long widened(unsigned& e)
+    ensures (true)
+{
+    return (T)e;
+}
+
+unsigned long long widen_reference(unsigned& e) {
+    return widened<unsigned long long&>(e);
+}
+
+CPP
+
 # SPEC: EDGECASE-022
 # Removing const, even where the object written was never const.
 refused unconst 'const_cast' "a const_cast at line @: removing const grants no permission to write the object (SPEC.md EDGECASE-022)" <<'CPP'
@@ -113,6 +217,16 @@ verified unsigned unconst(const unsigned& x)
     unsigned& w = const_cast<unsigned&>(x);
     w = 1u;
     return 0u;
+}
+
+CPP
+refused unconst_reference '(unsigned&)k' "a cast from 'const unsigned int' to a reference to 'unsigned int' at line @, which removes const or volatile from the object it refers to: removing const grants no permission to write the object (SPEC.md EDGECASE-022)" <<'CPP'
+verified unsigned unconst_reference()
+    ensures (true)
+{
+    const unsigned k = 1u;
+    unsigned& w = (unsigned&)k;
+    return w;
 }
 
 CPP
@@ -252,9 +366,20 @@ verified unsigned kept(unsigned short x, Plain p, const unsigned& y)
     return (unsigned char)x + static_cast<unsigned>(x) + q.tag;
 }
 
+// A cast to a reference whose operand is converted first binds a temporary
+// of the type it refers to, so it reads the operand's value.
+verified unsigned long long converted(unsigned x)
+    expects (x < 10u)
+    ensures (result == 3u * x)
+{
+    const unsigned long long a = (unsigned long long&&)x;
+    const unsigned long long b = static_cast<unsigned long long&&>(x);
+    return a + b + (const unsigned long long&)x - (const unsigned&)x + x;
+}
+
 int main() {
     unsigned y = 0u;
-    return kept(2, Plain{3u}, y) == 7u && y == 1u ? 0 : 1;
+    return kept(2, Plain{3u}, y) == 7u && y == 1u && converted(3u) == 9u ? 0 : 1;
 }
 CPP
 (cd "$run" && "$CPPL" -std=c++20 kept.cpp -o kept) > "$run/kept.log" 2>&1 || { cat "$run/kept.log" >&2; fail "kept was refused"; }
