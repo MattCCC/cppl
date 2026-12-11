@@ -1,6 +1,6 @@
 # Grammar and declaration syntax
 
-**Frozen:** C++L 1.0.0. A change to this text needs an RFC and a new version
+**Frozen:** C++L 1.1.0. A change to this text needs an RFC and a new version
 (`STATUS.md`, "V1 closure: stability").
 
 This is the normative concrete grammar referenced by [SPEC.md](./SPEC.md).

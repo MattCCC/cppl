@@ -7,7 +7,7 @@ endif()
 
 project(
     cppl
-    VERSION 1.0.0
+    VERSION 1.1.0
     DESCRIPTION "C++L - C++ with Laws"
     LANGUAGES CXX
 )

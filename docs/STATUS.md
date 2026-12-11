@@ -3,8 +3,8 @@
 **Project status:** C++L 1.0.0, V1: gates G1 to G17 are met; G18 is met when the release workflow attests the archive of the signed tag (see [V1 closure](#v1-closure))  
 **Stability:** Stable within V1: the specification, the grammar and the kernel are frozen at 1.0.0  
 **Production ready:** No: the maintainer's review of the kernel and further testing of proofs come first (README, "Status"); V1 claims only the verified subset of RFC 0022 on Linux x86_64  
-**Language specification frozen:** Yes, at C++L 1.0.0  
-**Proof system frozen:** Yes, at C++L 1.0.0  
+**Language specification frozen:** Yes, at C++L 1.1.0  
+**Proof system frozen:** Yes, at C++L 1.1.0  
 **ABI guarantees:** No
 
 C++L is currently being designed as a source-compatible C++ superset with first-class Laws, machine-checked proofs, dependent/refinement types, proof erasure, and ordinary native C++ output through Clang/LLVM.
@@ -4547,7 +4547,7 @@ Interface provenance stays TCB: authentication is not implemented
 
 ## V1 closure: stability (G17)
 
-`IMPLEMENTED`. `CMakeLists.txt` names version 1.0.0, and `SPEC.md`,
+`IMPLEMENTED`. `CMakeLists.txt` names version 1.1.0, and `SPEC.md`,
 `GRAMMAR.md` and `KERNEL.md` each state that they are frozen at it. This file's
 header says the language specification and the proof system are frozen at it.
 The kernel and formal-core versions change only with the calculus
@@ -4562,18 +4562,19 @@ below, and a change to a digest needs an RFC and a new version.
 
 | Frozen document | SHA-256 of its text, line endings as LF |
 | --- | --- |
-| `docs/SPEC.md` | `94d0298aeee381da28eed2e34b58df99022b9475493bad0679a5e3ad045768b5` |
-| `docs/GRAMMAR.md` | `7a82417a4c0baa894247dcbd699a75bf95a43add6f556536b5efe70de284b0c6` |
-| `docs/KERNEL.md` | `25f422458a8de47849fd20d92a6ecd741b7de57ae034205f37bcf4933ee7abed` |
+| `docs/SPEC.md` | `45a31d53f3c68901b598604d81c1f7f606517eea9a9d1735e1ac39de16eec8a8` |
+| `docs/GRAMMAR.md` | `2a17cd29d428ce04f3a53faa21d9213d35b1226ec7cee1cbc0470b7ca2e613f2` |
+| `docs/KERNEL.md` | `f88e04ad7db9b8fe2b43e451b093eddd216231a606ef9d27a3672827bc471a8f` |
 
-Toward 1.1.0, on `dev`: the frozen documents are amended by the RFCs and
-slices `CHANGELOG.md` lists under "Unreleased: 1.1.0", and the digests above
-track the amended text. The release moves the freeze statements, the project
-version and the verification-semantics version to 1.1.0 together.
+1.1.0 amends the frozen documents by the RFCs and slices `CHANGELOG.md` lists
+under "1.1.0", and the digests above are of the amended text; the freeze
+statements, the project version and the verification semantics moved to 1.1.0
+together.
 
-The verification semantics of 1.0.0 is `cppl-verification-9`, and the
-verification-interface format is version 3: an interface an earlier build
-wrote is refused rather than read (`SPEC.md` TUBOUND-005, TUBOUND-013).
+The verification semantics of 1.0.0 is `cppl-verification-9` and that of 1.1.0
+is `cppl-verification-12`, and the verification-interface format is version 3:
+an interface an earlier build wrote is refused rather than read (`SPEC.md`
+TUBOUND-005, TUBOUND-013).
 
 ## V1 closure: delivery
 

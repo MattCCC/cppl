@@ -2427,7 +2427,7 @@ rests on, each kind apart:
   "version": 1,
   "string_encoding": "percent",
   "build": {
-    "compiler": "1.0.0",
+    "compiler": "1.1.0",
     "verification_semantics": "cppl-verification-12",
     "kernel": "cppl-kernel-0.13.0",
     "formal_core": "cppl-core-0.13.0",

@@ -177,8 +177,9 @@ compiler does what `STATUS.md` records as implemented, with the trust boundary
     An explicit `validate<R>(e)` at the boundary is how unverified input enters
     a refinement checked.
 
-  1.0.0 is V1 (`STATUS.md`, "V1 closure"). Its language specification, grammar
-  and kernel calculus are frozen at it (`SPEC.md`, `GRAMMAR.md`, `KERNEL.md`),
+  1.0.0 is V1 (`STATUS.md`, "V1 closure"), and 1.1.0 extends it. Its language
+  specification, grammar and kernel calculus are frozen at 1.1.0 (`SPEC.md`,
+  `GRAMMAR.md`, `KERNEL.md`),
   and a later change to any of them needs an RFC and a new version. A
   verification interface written by an earlier build is refused, not read.
 
