@@ -1,5 +1,6 @@
 #include "access.hpp"
 #include "call_objects.hpp"
+#include "closures.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/storage.hpp"
 #include "lowering.hpp"
@@ -75,6 +76,11 @@ void BodyLowering::mark_sequence_writes(CXCursor root, const Locals& locals, std
                 container(call_argument(root, callee, static_cast<unsigned>(index)));
             }
         }
+        // A call of a lambda this body follows runs the lambda's body where
+        // the call stands, so what that body writes, the loop writes.
+        if (const std::optional<ClosureCall> lambda = closure_call(root)) {
+            mark_sequence_writes(body_of(lambda->call_operator), locals, written, depth + 1);
+        }
     }
     const bool writes =
         (kind == CXCursor_BinaryOperator && clang_getCursorBinaryOperatorKind(root) == CXBinaryOperator_Assign) ||
@@ -129,6 +135,12 @@ void BodyLowering::mark_sequence_writes(CXCursor root, const Locals& locals, std
 // never taken cannot be the pointee of any pointer -- and that is a fact
 // Clang resolves, not a type-based argument (RFC 0014 §4).
 bool BodyLowering::may_alias(const Local& target, const Local& other) const {
+    // A closure's copy is a member of the closure, which no name of this body
+    // designates and a non-mutable lambda's body only reads: no write reaches
+    // it (C++ [expr.prim.lambda.closure], SPEC.md EXPR-029).
+    if (target.capture.has_value() || other.capture.has_value()) {
+        return false;
+    }
     // A container's modeled value is its length, and its object's storage
     // is disjoint from every live scalar object: a scalar holds no other
     // object, and a container's elements live in storage the container

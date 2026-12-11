@@ -75,6 +75,13 @@ std::optional<Expr> BodyLowering::lower_effects(const std::vector<EffectEvent>& 
         }
         return rest;
     };
+    // A lambda's call yields what its body returns (closure_lowering.cpp).
+    if (event.kind == EffectEvent::Kind::Closure) {
+        const Resume resume = [&](const Locals& after, Expr value) {
+            return yielding(after, std::move(value));
+        };
+        return forming(event.cursor, [&] { return lower_closure_call(event.cursor, locals, depth, resume); });
+    }
     if (event.kind == EffectEvent::Kind::Write) {
         // An assignment, a compound assignment and `++x` yield the object they
         // wrote, read here as the value it now holds; `x++` yields the value

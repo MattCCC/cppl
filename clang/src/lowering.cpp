@@ -3,6 +3,7 @@
 #include "access.hpp"
 #include "aggregate_values.hpp"
 #include "bit_fields.hpp"
+#include "closures.hpp"
 #include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/clang/bridge.hpp"
@@ -432,6 +433,22 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
     const CXCursor scanned = constructing ? cursor : members[body_index];
     lowering.escaped = escaped_locals(scanned);
     lowering.unconfined = unconfined_locals(scanned);
+    // A generic lambda's body is instantiated apart from the body calling it,
+    // and each instantiation the body runs is scanned as the body is (SPEC.md
+    // CONSTRUCT-078).
+    const std::vector<CXCursor> instantiated = instantiated_lambda_bodies(scanned);
+    for (const CXCursor lambda_body : instantiated) {
+        lowering.escaped.merge(escaped_locals(lambda_body));
+        lowering.unconfined.merge(unconfined_locals(lambda_body));
+        std::optional<std::string> refused = unmodeled_library_use(lambda_body, invariant_prefix);
+        if (!refused) {
+            refused = refused_cast(lambda_body, invariant_prefix);
+        }
+        if (refused) {
+            function.body_rejection = std::move(*refused);
+            return;
+        }
+    }
     // Whatever an unsafe block names, it may write, and it may keep the address
     // and write through it later, from another unsafe block that never names it.
     // So every such name is treated as escaped, which is what makes each unsafe
@@ -698,26 +715,30 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
     }
     mark_writes(scanned, candidates, needed);
     WriteScan aliases{&candidates, &needed};
-    clang_visitChildren(
-        scanned,
-        [](CXCursor child, CXCursor, CXClientData data) {
-            auto& scan = *static_cast<WriteScan*>(data);
-            if (clang_getCursorKind(child) == CXCursor_VarDecl &&
-                source::aliases_storage(passing_of(clang_getCursorType(child)))) {
-                if (auto target = written_storage(child, *scan.locals))
-                    (*scan.written)[*target] = true;
-            }
-            // A name a reference decomposition binds designates the member it
-            // names as a reference local does.
-            if (is_decomposition(child)) {
-                for (const CXCursor binding : children_of(child)) {
-                    if (auto target = written_storage(binding, *scan.locals))
+    std::vector<CXCursor> aliasing_roots{scanned};
+    aliasing_roots.insert(aliasing_roots.end(), instantiated.begin(), instantiated.end());
+    for (const CXCursor root : aliasing_roots) {
+        clang_visitChildren(
+            root,
+            [](CXCursor child, CXCursor, CXClientData data) {
+                auto& scan = *static_cast<WriteScan*>(data);
+                if (clang_getCursorKind(child) == CXCursor_VarDecl &&
+                    source::aliases_storage(passing_of(clang_getCursorType(child)))) {
+                    if (auto target = written_storage(child, *scan.locals))
                         (*scan.written)[*target] = true;
                 }
-            }
-            return CXChildVisit_Recurse;
-        },
-        &aliases);
+                // A name a reference decomposition binds designates the member it
+                // names as a reference local does.
+                if (is_decomposition(child)) {
+                    for (const CXCursor binding : children_of(child)) {
+                        if (auto target = written_storage(binding, *scan.locals))
+                            (*scan.written)[*target] = true;
+                    }
+                }
+                return CXChildVisit_Recurse;
+            },
+            &aliases);
+    }
     Locals entry;
     for (std::size_t index = 0; index < candidates.size(); ++index) {
         if (!needed[index])

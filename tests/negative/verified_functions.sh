@@ -150,19 +150,21 @@ reject uninstantiated_function_template 'is not instantiated in this translation
 reject specified_uninstantiated_template 'is not instantiated in this translation unit' \
     'template <typename T> inline verified T id(T x) ensures (result == x) { return x; }'
 # SPEC: EXPR-029, CONSTRUCT-078
-# A lambda is a closure object with its own call operator, which this
-# implementation does not model. Every route one can take into a verified body
-# is refused, so none of them silently becomes verified: a named local holding
-# one, a call of one that never becomes a local, and one written in a clause.
-# The capture case matters most: a by-reference capture can write a refined
-# local after its fact was established, so accepting it would report a
-# refinement the program does not maintain.
-reject lambda_local "local 'f' has type .*lambda.*which is not modeled" \
-    'verified int f(int x) expects (x > 0) ensures (result > 0) { auto f = [](int v) { return v; }; return f(x); }'
-reject lambda_reference_capture "local 'clobber' has type .*lambda.*which is not modeled" \
+# A lambda's call is verified where it stands, its body lowered as Clang
+# resolved the call (accepted twins: fixtures/lambdas.cpp). A claim past what
+# the body computes is refused whichever route the lambda takes into the body:
+# a named local holding one, and a call of one that never becomes a local. One
+# written in a clause is refused by name: a clause is not a body. The capture
+# case matters most: a by-reference capture writes the caller's refined local
+# after its fact was established, so the write owes the refinement where the
+# lambda's body makes it, or the report would claim a refinement the program
+# does not maintain.
+reject lambda_local 'does not satisfy its contract' \
+    'verified int f(int x) expects (x > 0) ensures (result > x) { auto f = [](int v) { return v; }; return f(x); }'
+reject lambda_reference_capture 'not shown to satisfy refinement type' \
     'type Positive = int where (self > 0); verified int f(int x) expects (x > 0) ensures (result > 0) { Positive p = x; auto clobber = [&p] { p = 0; }; clobber(); return p; }'
-reject immediately_invoked_lambda "a lambda's call operator is not modeled" \
-    'verified int f(int x) expects (x > 0) ensures (result > 0) { return [](int v) { return v; }(x); }'
+reject immediately_invoked_lambda 'does not satisfy its contract' \
+    'verified int f(int x) expects (x > 0) ensures (result > x) { return [](int v) { return v; }(x); }'
 reject lambda_in_clause "a lambda's call operator is not modeled" \
     'verified int f(int x) ensures ([](int v) { return v > 0; }(x)) { return x; }'
 

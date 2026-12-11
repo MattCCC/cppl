@@ -2,6 +2,7 @@
 
 #include "access.hpp"
 #include "call_objects.hpp"
+#include "closures.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/representation.hpp"
 #include "cppl/source/storage.hpp"
@@ -56,8 +57,33 @@ void mark_access(const ResolvedAccess& access, const WriteScan& scan) {
     }
 }
 
-void mark_write(CXCursor cursor, const WriteScan& scan) {
+void mark_write(CXCursor cursor, const WriteScan& scan, unsigned nesting = 0);
+
+// Every write in `root`, and in the bodies of the lambdas its calls run.
+void mark_writes_in(CXCursor root, const WriteScan& scan, unsigned nesting) {
+    struct Visit {
+        const WriteScan* scan;
+        unsigned nesting;
+    } visit{&scan, nesting};
+    clang_visitChildren(
+        root,
+        [](CXCursor child, CXCursor, CXClientData data) {
+            const auto& state = *static_cast<const Visit*>(data);
+            mark_write(child, *state.scan, state.nesting);
+            return CXChildVisit_Recurse;
+        },
+        &visit);
+}
+
+void mark_write(CXCursor cursor, const WriteScan& scan, unsigned nesting) {
     const CXCursorKind kind = clang_getCursorKind(cursor);
+    // A call of a lambda this body follows runs the lambda's body where the
+    // call stands, so what that body writes is written here (SPEC.md
+    // CONSTRUCT-078). A lambda cannot name itself, so this ends; the bound
+    // only makes that plain.
+    if (const std::optional<ClosureCall> lambda = closure_call(cursor); lambda && nesting < kMaxExpressionDepth) {
+        mark_writes_in(body_of(lambda->call_operator), scan, nesting + 1);
+    }
     const bool assigns =
         (kind == CXCursor_BinaryOperator && clang_getCursorBinaryOperatorKind(cursor) == CXBinaryOperator_Assign) ||
         kind == CXCursor_CompoundAssignOperator;
@@ -308,13 +334,7 @@ std::optional<std::size_t> written_storage(CXCursor declaration, const Locals& l
 void mark_writes(CXCursor root, const Locals& locals, std::vector<bool>& written) {
     WriteScan scan{&locals, &written};
     mark_write(root, scan);
-    clang_visitChildren(
-        root,
-        [](CXCursor child, CXCursor, CXClientData data) {
-            mark_write(child, *static_cast<const WriteScan*>(data));
-            return CXChildVisit_Recurse;
-        },
-        &scan);
+    mark_writes_in(root, scan, 0);
     // A written external place may be any other external place: storage the
     // caller supplies is kept apart only where Clang resolves it apart, which
     // the lowering decides (`BodyLowering::may_alias`). Following one more

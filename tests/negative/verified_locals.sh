@@ -131,7 +131,7 @@ reject comma_assignments 'does not satisfy its contract' \
     'verified unsigned f(unsigned x) ensures (result == 1u) { unsigned y = 0u; y = 1u, y = 2u; return y; }'
 reject forwarding_reference 'does not satisfy its contract' \
     'verified unsigned f(unsigned x) ensures (result == x) { unsigned y = x; auto&& r = y; r = 0u; return y; }'
-reject lambda_capture "local 'g' has type .*lambda.*which is not modeled" \
+reject lambda_capture 'does not satisfy its contract' \
     'verified unsigned f(unsigned x) ensures (result == x) { unsigned y = x; auto g = [&] { y = 0u; }; g(); return y; }'
 reject structured_binding 'does not satisfy its contract' \
     'struct P { unsigned a, b; }; verified unsigned f(unsigned x) ensures (result == x) { P p{x, x}; auto& [a, b] = p; a = 0u; return p.a; }'

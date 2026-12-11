@@ -644,9 +644,31 @@ verified int f(int x) expects (x > 0 && x < 10) ensures (result > 0) {
 }
 CPP
 
-# A lambda is not a modeled body.
-refuse lambda_is_not_modeled 'cannot state as a value' <<'CPP'
-verified int f(int x) ensures (result == x) { auto g = [](int v) { return v; }; return g(x); }
+# A lambda's body is verified where it is called, so a refined parameter of a
+# lambda is a crossing where the call binds it, and a refined result one where
+# the body returns it, each owed as any binding is. A precondition that admits
+# 0 leaves the parameter's type, and a body that subtracts leaves the result's.
+# SPEC: REFINEOBL-002, CONSTRUCT-078
+accept a_lambda_crossing_its_refined_parameter_and_result <<'CPP'
+type Positive = int where (self > 0);
+verified int f(int x) expects (x > 0) ensures (result > 0) {
+    auto keep = [](Positive v) -> Positive { return v; };
+    return keep(x);
+}
+CPP
+refuse a_lambda_argument_leaving_its_refinement 'not shown to satisfy refinement type' <<'CPP'
+type Positive = int where (self > 0);
+verified int f(int x) expects (x >= 0) ensures (result >= 0) {
+    auto keep = [](Positive v) { return v; };
+    return keep(x);
+}
+CPP
+refuse a_lambda_result_leaving_its_refinement 'not shown to satisfy refinement type' <<'CPP'
+type Positive = int where (self > 0);
+verified int f(int x) expects (x > 0 && x < 100) ensures (result >= 0) {
+    auto down = [](int v) -> Positive { return v - 1; };
+    return down(x);
+}
 CPP
 
 # A compound update that leaves the refinement is refused at the update, not at

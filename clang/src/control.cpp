@@ -126,6 +126,19 @@ std::optional<Expr> BodyLowering::lower_statements(const Continuation& from, con
         return lower_loop_condition(from.decision->condition, *from.decision->iterate, *from.decision->leave, locals,
                                     depth + 1);
     }
+    // The end of a lambda's body lowered where it was called: a lambda
+    // returning nothing returns there (C++ [stmt.return]); flowing off the
+    // end of one that returns a value is undefined.
+    if (from.inlined != nullptr) {
+        const bool returns_nothing = result_type.kind == TypeKind::Void;
+        if (returns_nothing) {
+            return leave_closure(void_value(from.inlined->call), locals, from.inlined->call);
+        }
+        return reject(
+            "the lambda called at line " +
+            std::to_string(presumed_location(clang_getCursorLocation(from.inlined->call)).line) +
+            " reaches the end of its body without returning a value, which is undefined behavior (C++ [stmt.return])");
+    }
     if (from.index == from.statements->size()) {
         // Where a block ends, the lifetime of each local it declares ends,
         // and the destructor of each that has one runs (SPEC.md CLASS-005).
@@ -285,7 +298,7 @@ std::optional<Expr> BodyLowering::lower_statement_form(CXCursor statement, const
     if (kind == CXCursor_ReturnStmt) {
         const std::vector<CXCursor> returned = children_of(statement);
         if (returned.empty() && result_type.kind == TypeKind::Void)
-            return returning(void_value(statement), locals, statement);
+            return give_back(void_value(statement), locals, statement);
         if (returned.size() != 1)
             return reject("a return requires one value");
         return lower_returned(returned.front(), statement, locals, depth);

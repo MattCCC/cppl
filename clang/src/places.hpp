@@ -186,6 +186,19 @@ struct Local {
     // storage that may no longer exist, which is refused (STDMODEL-015).
     std::optional<Generation> borrows = std::nullopt;
 
+    // A closure's copy of a variable its lambda captured by copy, or of an
+    // init-capture: a member of the closure holding what `name` held where the
+    // closure was created (C++ [expr.prim.lambda.capture]), at that version.
+    // `closure` is the closure local, null for a lambda called where it is
+    // written. Nothing writes it, and a name finds it only while the lambda's
+    // body runs, where `name` means it (SPEC.md EXPR-029).
+    struct Capture {
+        CXCursor closure = clang_getNullCursor();
+        CXCursor name = clang_getNullCursor();
+        bool visible = false;
+    };
+    std::optional<Capture> capture = std::nullopt;
+
     [[nodiscard]] bool is_deref() const {
         return pointer.has_value();
     }
@@ -199,6 +212,9 @@ struct Local {
     // only when the index term is supplied and is the same term: without it the
     // entry is not this place, and the access forms its own.
     bool same_place(CXCursor object, const std::vector<PlaceStep>& projection, const Expr* index_term) const {
+        if (capture.has_value()) {
+            return capture->visible && clang_equalCursors(capture->name, object) != 0 && projection.empty();
+        }
         if (tracks_initialization || is_deref() || clang_equalCursors(declaration, object) == 0 || path != projection) {
             return false;
         }

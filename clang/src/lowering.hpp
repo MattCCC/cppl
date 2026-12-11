@@ -47,6 +47,8 @@ struct IfHeader;
 
 struct LoopDecision;
 
+struct InlineFrame;
+
 // A range-based `for` being lowered: what the loop machinery advances in place
 // of a written condition and increment (SPEC.md LOOP-004, STMT-005).
 //
@@ -106,6 +108,31 @@ struct Continuation {
     // `default` label leads into, which a jump reaches whatever stands before
     // them.
     const std::vector<std::size_t>* labels = nullptr;
+
+    // In place of statements: the end of a lambda's body lowered where a call
+    // of it stands, from which the caller resumes.
+    InlineFrame* inlined = nullptr;
+};
+
+// A lambda's body being lowered where a call of it stands (SPEC.md EXPR-029,
+// F.13): what follows the call in the caller, which the lambda's return
+// resumes with the value it returns, and the caller's own state that the
+// body's lowering sets aside while it runs (closure_lowering.cpp).
+struct InlineFrame {
+    CXCursor call = clang_getNullCursor();
+    CXCursor lambda = clang_getNullCursor();
+    CXCursor call_operator = clang_getNullCursor();
+    Type result;      // what the call operator returns, with its refinements
+    Type caller_type; // the result type of what the call stands in
+    const std::function<std::optional<Expr>(const Locals&, Expr)>* resume = nullptr;
+    // The entries holding the lambda's copies, which a name finds only while
+    // its body runs, and those of the lambdas whose bodies are being lowered
+    // around it that its body is not written in, which its names do not mean.
+    std::vector<std::size_t> copies;
+    std::vector<std::size_t> hidden;
+    // The arms chosen on the other side: the caller's while the body runs,
+    // the body's while the caller resumes.
+    std::vector<ChosenArm> arms;
 };
 
 // A loop about to be entered.
@@ -699,6 +726,18 @@ struct BodyLowering {
                                      const Locals& locals, CXCursor at, const Branch& then);
     std::optional<Expr> returning(Expr value, const Locals& locals, CXCursor at);
 
+    // Lambdas (closure_lowering.cpp): a closure local and its copies, a call
+    // whose lambda's body is lowered where it stands, and a return, which
+    // leaves that body for its caller or returns from the function.
+    std::vector<InlineFrame*> inlines;
+    using Resume = std::function<std::optional<Expr>(const Locals&, Expr)>;
+    std::optional<Expr> lower_closure(const std::vector<CXCursor>& declared, std::size_t index,
+                                      const Continuation& next, const Locals& locals, unsigned depth);
+    std::optional<Expr> lower_closure_call(CXCursor cursor, const Locals& locals, unsigned depth, const Resume& resume);
+    std::optional<Expr> leave_closure(Expr value, const Locals& locals, CXCursor at);
+    std::optional<Expr> give_back(Expr value, const Locals& locals, CXCursor at);
+    [[nodiscard]] CXCursor returning_from() const;
+
     // Ghost state (ghost.cpp).
     std::optional<Expr> lower_ghost(const Continuation& from, const Locals& locals, unsigned depth);
     std::optional<Expr> lower_ghost_declaration(const std::vector<CXCursor>& declared, std::size_t index,
@@ -725,10 +764,10 @@ struct BodyLowering {
     // Side effects inside a full-expression, performed in an order C++
     // allows before the statement that holds them (nested_effects.cpp): a
     // write, a comma's operands, an element or an assigned value read before
-    // a later effect, a braced list a call is passed, and a call computing a
-    // subscript's index.
+    // a later effect, a braced list a call is passed, a call computing a
+    // subscript's index, and a lambda's call.
     struct EffectEvent {
-        enum class Kind : std::uint8_t { Write, Discard, Value, Element, Assigned, Braced, Index };
+        enum class Kind : std::uint8_t { Write, Discard, Value, Element, Assigned, Braced, Index, Closure };
         Kind kind;
         CXCursor cursor;
     };

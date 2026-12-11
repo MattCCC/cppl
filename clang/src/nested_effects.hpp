@@ -21,6 +21,17 @@ enum class Effect : std::uint8_t { None, Assignment, Update, Postfix };
 
 [[nodiscard]] Effect effect_of(CXCursor cursor);
 
+// The shapes of nodes the walk reads (effect_nodes.cpp): a comma operator; an
+// implicit node Clang adds around one operand without changing what is
+// evaluated; one node reached by two routes; the value a braced list's element
+// gives, `v` of a designated `.m = v`; and storage no view or container can
+// share.
+[[nodiscard]] bool is_comma(CXCursor cursor);
+[[nodiscard]] bool is_wrapper(CXCursor cursor, const std::vector<CXCursor>& children);
+[[nodiscard]] bool same_node(CXCursor first, CXCursor second);
+[[nodiscard]] CXCursor element_value(CXCursor element);
+[[nodiscard]] bool plain_storage(CXType type, unsigned depth = 0);
+
 // What a call of a function of the program writes of the storage it is
 // handed: the argument of each parameter that binds it by mutable reference,
 // and its object when it is a member function that may write it. `opaque`

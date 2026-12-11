@@ -1,6 +1,7 @@
 #include "access.hpp"
 #include "aggregate_values.hpp"
 #include "call_objects.hpp"
+#include "closures.hpp"
 #include "constructors.hpp"
 #include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
@@ -421,6 +422,10 @@ std::optional<Expr> BodyLowering::lower_declaration(const std::vector<CXCursor>&
     }
     if (clang_getCursorTLSKind(declaration) != CXTLS_None) {
         return reject("thread-local '" + name + "' is not modeled");
+    }
+    // A closure local, `auto f = [...](...) {...};` (closure_lowering.cpp).
+    if (closure_lambda(declaration).has_value()) {
+        return lower_closure(declared, index, next, locals, depth);
     }
     const CXType written = clang_getCursorType(declaration);
     const auto canonical = clang_getCanonicalType(written);

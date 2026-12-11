@@ -402,14 +402,18 @@ verified unsigned library_operator(std::plus<unsigned> plus, unsigned a, unsigne
 CPP
 
 # SPEC: CONSTRUCT-078
-case_of lambda_call 'lambda_call(' "$(body lambda_call "a lambda's call operator is not modeled: a lambda is a closure, whose captures this implementation does not follow (SPEC.md CONSTRUCT-078)")" <<'CPP'
+# A lambda's call is verified where it stands (tests/e2e/lambdas.sh); a
+# mutable one keeps what a call writes to its copies for the next call, which
+# is not modeled.
+case_of lambda_call 'lambda_call(' "$(body lambda_call "the lambda at line LINE is 'mutable': what a call writes to its copies is kept for the next call, which is not modeled (SPEC.md CONSTRUCT-078)")" <<'CPP'
 verified unsigned lambda_call(unsigned x)
     ensures (result == x)
 {
-    return [](unsigned y) { return y; }(x);
+    return [x]() mutable { return x; }();
 }
 
 CPP
+expected[-1]="${expected[-1]/LINE/$(line_of 'mutable')}"
 
 # SPEC: STDOBL-027
 case_of type_erased 'type_erased(' "$(body type_erased "it uses 'std::function' at line LINE, a type-erased callable (SPEC.md STDOBL-027), which this implementation does not model")" <<'CPP'
@@ -608,8 +612,9 @@ verified unsigned static_subscript(unsigned i)
 
 CPP
 
-# A static lambda's call operator is a lambda's all the same.
-case_of static_lambda 'static_lambda(' "$(body static_lambda "a lambda's call operator is not modeled: a lambda is a closure, whose captures this implementation does not follow (SPEC.md CONSTRUCT-078)")" <<'CPP'
+# A static lambda's call operator is a lambda's all the same, and a closure a
+# parameter holds is not one the body creates.
+case_of static_lambda 'static_lambda(' "$(body static_lambda "a lambda's call operator is not modeled here: a call of a lambda is followed only in a verified body's statements, of a closure local the body creates from a lambda expression or of a lambda called where it is written (SPEC.md CONSTRUCT-078)")" <<'CPP'
 using Doubling = decltype([](unsigned v) static { return v + v; });
 
 verified unsigned static_lambda(Doubling twice, unsigned x)

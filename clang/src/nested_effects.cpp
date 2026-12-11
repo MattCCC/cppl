@@ -1,6 +1,7 @@
 #include "nested_effects.hpp"
 
 #include "aggregate_values.hpp"
+#include "closures.hpp"
 #include "lowering.hpp"
 #include "places.hpp"
 #include "sequences.hpp"
@@ -12,6 +13,7 @@
 #include <clang-c/Index.h>
 #include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <iterator>
 #include <optional>
 #include <string>
@@ -101,31 +103,6 @@ enum class Evaluation : std::uint8_t { Always, Conditional, Unknown };
 // anything else, such as an object an operator or a reference designates.
 enum class Use : std::uint8_t { Value, Discarded, Other };
 
-bool is_comma(CXCursor cursor) {
-    return clang_getCursorKind(cursor) == CXCursor_BinaryOperator &&
-           clang_getCursorBinaryOperatorKind(cursor) == CXBinaryOperator_Comma;
-}
-
-// An implicit node Clang adds around one operand without changing what is
-// evaluated: a conversion, or the cleanup of a full-expression.
-bool is_wrapper(CXCursor cursor, const std::vector<CXCursor>& children) {
-    if (clang_getCursorKind(cursor) != CXCursor_UnexposedExpr || children.size() != 1) {
-        return false;
-    }
-    const CXSourceRange outer = clang_getCursorExtent(cursor);
-    const CXSourceRange inner = clang_getCursorExtent(children.front());
-    return clang_equalLocations(clang_getRangeStart(outer), clang_getRangeStart(inner)) != 0 &&
-           clang_equalLocations(clang_getRangeEnd(outer), clang_getRangeEnd(inner)) != 0;
-}
-
-// Whether two cursors are one node of the expression, reached by different
-// routes: a call's argument as its children list it and as Clang's argument
-// list gives it carry different parents, which `clang_equalCursors` compares.
-bool same_node(CXCursor first, CXCursor second) {
-    return clang_getCursorKind(first) == clang_getCursorKind(second) &&
-           clang_equalRanges(clang_getCursorExtent(first), clang_getCursorExtent(second)) != 0;
-}
-
 CXCursor unwrapped(CXCursor cursor) {
     for (unsigned depth = 0; depth < kMaxExpressionDepth; ++depth) {
         const std::vector<CXCursor> children = children_of(cursor);
@@ -156,71 +133,9 @@ bool integral(CXType type) {
     return (canonical.kind >= CXType_Bool && canonical.kind <= CXType_Int128) || canonical.kind == CXType_Enum;
 }
 
-// The element of a braced list as it is evaluated: the value of one that names
-// its member, `.m = v` (Clang's designator, then the value), as the lowering
-// reads it (value_initialization.cpp `designated_leaves`), and the element
-// itself otherwise.
-CXCursor element_value(CXCursor element) {
-    const std::vector<CXCursor> parts = children_of(element);
-    if (clang_getCursorKind(element) == CXCursor_UnexposedExpr && parts.size() == 2 &&
-        clang_getCursorKind(parts[0]) == CXCursor_MemberRef) {
-        return parts[1];
-    }
-    return element;
-}
-
 bool is_array(CXType type) {
     const CXTypeKind kind = clang_getCanonicalType(type).kind;
     return kind == CXType_ConstantArray || kind == CXType_IncompleteArray || kind == CXType_VariableArray;
-}
-
-// Storage no view or container can share: a scalar, a pointer's own value, an
-// array of such, or a class with no base whose every member is such.
-bool plain_storage(CXType type, unsigned depth = 0) {
-    const CXType canonical = clang_getCanonicalType(type);
-    if (depth > kMaxExpressionDepth) {
-        return false;
-    }
-    if (integral(canonical) || canonical.kind == CXType_Pointer ||
-        (canonical.kind >= CXType_Float && canonical.kind <= CXType_LongDouble)) {
-        return true;
-    }
-    if (canonical.kind == CXType_ConstantArray) {
-        return plain_storage(clang_getArrayElementType(canonical), depth + 1);
-    }
-    if (canonical.kind != CXType_Record) {
-        return false;
-    }
-    // A class is read from the program's own definition: a library class or a
-    // template's specialization, whose definition libclang does not list as
-    // children, is never taken to be plain.
-    const CXCursor record = clang_getTypeDeclaration(canonical);
-    if (clang_Type_getNumTemplateArguments(canonical) >= 0 ||
-        clang_Location_isInSystemHeader(clang_getCursorLocation(record)) != 0 ||
-        clang_isCursorDefinition(record) == 0) {
-        return false;
-    }
-    for (const CXCursor member : children_of(record)) {
-        if (clang_getCursorKind(member) == CXCursor_CXXBaseSpecifier) {
-            return false;
-        }
-    }
-    struct Fields {
-        unsigned depth = 0;
-        bool plain = true;
-    } fields{depth};
-    clang_Type_visitFields(
-        canonical,
-        [](CXCursor field, CXClientData data) {
-            auto* visited = static_cast<Fields*>(data);
-            if (!plain_storage(clang_getCursorType(field), visited->depth + 1)) {
-                visited->plain = false;
-                return CXVisit_Break;
-            }
-            return CXVisit_Continue;
-        },
-        &fields);
-    return fields.plain;
 }
 
 class Walk {
@@ -252,6 +167,10 @@ class Walk {
     // before its left: on the two sides of one sequencing point, right first.
     void ordered_operands(const std::vector<CXCursor>& operands, bool early, unsigned depth);
 
+    // A call of a lambda this body follows: its arguments, then its body,
+    // which touches what it reaches where the call stands.
+    void lambda_call(const ClosureCall& call, Evaluation evaluation, bool early, unsigned depth);
+
   private:
     struct Target {
         std::optional<Key> key;
@@ -281,6 +200,8 @@ class Walk {
     UnsafeEffects* unsafe_ = nullptr;
     std::vector<Touch> touches_;
     std::vector<CallSite> call_sites_;
+    // The lambda calls whose bodies may reach storage they do not name.
+    std::vector<std::size_t> unbounded_;
     Position here_;
     std::size_t effects_ = 0;
     std::size_t commas_ = 0;
@@ -445,6 +366,10 @@ void Walk::visit(CXCursor cursor, Use use, Evaluation evaluation, bool early, un
     }
     if (kind == CXCursor_LambdaExpr || kind == CXCursor_StmtExpr || kind == CXCursor_BlockExpr) {
         opaque_ = true;
+        return;
+    }
+    if (const std::optional<ClosureCall> call = closure_call(cursor)) {
+        lambda_call(*call, evaluation, early, depth);
         return;
     }
 
@@ -692,6 +617,62 @@ void Walk::visit(CXCursor cursor, Use use, Evaluation evaluation, bool early, un
     }
 }
 
+// The lambda's body runs after its arguments are evaluated and is
+// indeterminately sequenced with the rest of the full-expression (C++
+// [expr.call], [intro.execution]), so what it names by reference is written
+// where the call stands, sequenced after what its arguments read; a lambda
+// called where it is written copies what it captures by copy as it is created.
+void Walk::lambda_call(const ClosureCall& call, Evaluation evaluation, bool early, unsigned depth) {
+    if (evaluation != Evaluation::Always) {
+        refuse("a lambda called in an operand C++ evaluates only on some paths, the right operand of '&&' or '||' or "
+               "an arm of '?:', or in one whose evaluation is not modeled, is not modeled; call it in a statement of "
+               "its own (SPEC.md EXPR-015, CONSTRUCT-078)");
+        return;
+    }
+    const std::expected<Captures, std::string> captures = captures_of(call.lambda);
+    if (!captures) {
+        refuse(captures.error());
+        return;
+    }
+    const std::size_t id = effects_++;
+    const std::size_t before = events.size();
+    here_.effects.push_back(id);
+    for (std::size_t index = 0; index < call.arguments.size(); ++index) {
+        const CXTypeKind passing =
+            clang_getCanonicalType(
+                clang_getCursorType(clang_Cursor_getArgument(call.call_operator, static_cast<unsigned>(index))))
+                .kind;
+        const bool reference = passing == CXType_LValueReference || passing == CXType_RValueReference;
+        visit(call.arguments[index], reference ? Use::Other : Use::Value, Evaluation::Always, early, depth + 1);
+    }
+    const bool written_here = clang_Cursor_isNull(call.closure) != 0;
+    if (written_here && events.size() != before) {
+        refuse("an argument of a lambda called where it is written has a side effect, which is not modeled; write "
+               "it as a statement of its own (SPEC.md CONSTRUCT-078)");
+        return;
+    }
+    const auto touch = [&](CXCursor variable, std::optional<std::size_t> write) {
+        const std::optional<Target> storage = storage_of(variable);
+        if (!storage || !storage->key) {
+            unresolved_ = true;
+            return;
+        }
+        touches_.push_back(Touch{*storage->key, here_, call.call, storage->declaration, write, false, early});
+    };
+    for (const CXCursor variable : written_here ? captures->copied : std::vector<CXCursor>{}) {
+        touch(variable, std::nullopt);
+    }
+    here_.effects.pop_back();
+    const ClosureReach reach = closure_reach(call, *captures);
+    for (const CXCursor variable : reach.named) {
+        touch(variable, id);
+    }
+    if (reach.unnamed) {
+        unbounded_.push_back(id);
+    }
+    events.push_back(EffectEvent{EffectEvent::Kind::Closure, call.call});
+}
+
 // A call's arguments are evaluated before it, and what it writes of what it
 // is handed is written where it returns, after them: each such place is a
 // write at the call, and what its arguments read stands inside it. A braced
@@ -783,8 +764,9 @@ bool Walk::indexed(CXCursor cursor, const std::vector<CXCursor>& children, Evalu
         return false;
     }
     const CXCursor computed = unwrapped(index);
+    // A lambda's call is a step of its own already (lambda_call).
     if (clang_getCursorKind(computed) != CXCursor_CallExpr || chosen_for(chosen_, computed) != nullptr ||
-        !writes_of(computed, unsafe_).has_value()) {
+        closure_call(computed).has_value() || !writes_of(computed, unsafe_).has_value()) {
         return false;
     }
     const std::size_t id = commas_++;
@@ -855,6 +837,19 @@ void Walk::finish() {
     if (unresolved_ || truncated_) {
         refuse("an expression with a side effect inside it reads storage this implementation could not resolve");
     }
+    // A lambda whose body may reach storage it does not name is ordered only
+    // against storage nothing but a name of this body can reach.
+    for (const std::size_t closure : unbounded_) {
+        const bool reached = std::ranges::any_of(touches_, [&](const Touch& other) {
+            return !other.statement && other.write != closure &&
+                   std::ranges::find(other.at.effects, closure) == other.at.effects.end() && !confined(other);
+        });
+        if (calls_ || pointers_ || reached) {
+            refuse("a lambda whose body calls a function or reaches storage through a pointer or 'this' is called in "
+                   "an expression that also calls one or reaches storage such a body may reach, in an order C++ does "
+                   "not fix; call it in a statement of its own (SPEC.md EXPR-002, CONSTRUCT-078)");
+        }
+    }
     for (const Touch& write : touches_) {
         if (!write.write.has_value() || write.statement) {
             continue;
@@ -922,8 +917,9 @@ std::optional<std::vector<BodyLowering::EffectEvent>> BodyLowering::nested_effec
                           "modeled; declare each local on its own");
         }
     } else if (kind == CXCursor_ReturnStmt) {
-        const CXTypeKind result = clang_getCanonicalType(clang_getCursorResultType(function)).kind;
-        if (parts.size() != 1 || clang_Cursor_isNull(function) != 0 || result == CXType_LValueReference ||
+        const CXCursor returning = returning_from();
+        const CXTypeKind result = clang_getCanonicalType(clang_getCursorResultType(returning)).kind;
+        if (parts.size() != 1 || clang_Cursor_isNull(returning) != 0 || result == CXType_LValueReference ||
             result == CXType_RValueReference) {
             return std::vector<EffectEvent>{};
         }

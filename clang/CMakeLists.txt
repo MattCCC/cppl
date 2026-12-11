@@ -17,6 +17,8 @@ add_library(cppl_clang STATIC
     src/bridge.cpp
     src/call_objects.cpp
     src/calls.cpp
+    src/closure_lowering.cpp
+    src/closures.cpp
     src/collect.cpp
     src/constructions.cpp
     src/destructions.cpp
@@ -46,6 +48,7 @@ add_library(cppl_clang STATIC
     src/nested_effects.cpp
     src/out_parameters.cpp
     src/effect_calls.cpp
+    src/effect_nodes.cpp
     src/effect_steps.cpp
     src/noexcept_bodies.cpp
     src/path_markers.cpp

@@ -35,7 +35,7 @@ std::optional<Expr> BodyLowering::lower_returned(CXCursor value, CXCursor statem
         const auto arm = [&](std::optional<CXCursor> part) -> Branch {
             return [&, part](const Locals& state) -> std::optional<Expr> {
                 return part ? lower_returned(*part, statement, state, depth + 1)
-                            : returning(selected->constant, state, statement);
+                            : give_back(selected->constant, state, statement);
             };
         };
         return lower_condition(selected->condition, arm(selected->when_true), arm(selected->when_false), locals,
@@ -64,7 +64,7 @@ std::optional<Expr> BodyLowering::lower_returned(CXCursor value, CXCursor statem
             return std::nullopt;
         const auto* call = std::get_if<Call>(&returned->node);
         if (call == nullptr || call->effects.empty())
-            return returning(std::move(*returned), state, statement);
+            return give_back(std::move(*returned), state, statement);
         const auto version = next_version++;
         Expr read;
         read.type = returned->type;
@@ -73,7 +73,7 @@ std::optional<Expr> BodyLowering::lower_returned(CXCursor value, CXCursor statem
         // A returned call that wrote an object made an update of it, owed of
         // what it left even though the object ends here.
         std::optional<Expr> body = owing_objects(state, statement, [&](const Locals& owed) -> std::optional<Expr> {
-            return returning(std::move(read), owed, statement);
+            return give_back(std::move(read), owed, statement);
         });
         if (!body)
             return std::nullopt;

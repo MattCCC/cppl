@@ -299,9 +299,12 @@ std::optional<std::string> unmodeled_operator(CXCursor call, CXCursor callee) {
     }
     const CXCursor record = enclosing_record(callee);
     const std::string name = "'" + qualified_name_of(callee) + "'";
+    // A call this implementation follows lowers the lambda's body before the
+    // call is read (closure_lowering.cpp); reaching here, it does not.
     if (closure_record(record)) {
-        return "a lambda's call operator is not modeled: a lambda is a closure, whose captures this implementation "
-               "does not follow (SPEC.md CONSTRUCT-078)";
+        return "a lambda's call operator is not modeled here: a call of a lambda is followed only in a verified "
+               "body's statements, of a closure local the body creates from a lambda expression or of a lambda "
+               "called where it is written (SPEC.md CONSTRUCT-078)";
     }
     if (library_record(record)) {
         return name + " is an operator of library type '" + take(clang_getTypeSpelling(clang_getCursorType(record))) +
