@@ -472,6 +472,11 @@ set_tests_properties(e2e_proof_evidence PROPERTIES
     LABELS "${proof_evidence_tier};script"
     TIMEOUT ${CPPL_TEST_TIMEOUT})
 cppl_add_script_test(e2e_invalid_law e2e/invalid_law.sh)
+# `cppl build`, `check`, `prove` and `explain`, and the counterexamples a
+# refused claim's diagnostics name (SPEC.md CEX-001, CEX-002).
+cppl_add_script_test(e2e_cli_commands e2e/cli_commands.sh)
+cppl_add_script_test(e2e_counterexamples e2e/counterexamples.sh)
+cppl_add_script_test(negative_counterexamples negative/counterexamples.sh)
 cppl_add_script_test(e2e_written_proof e2e/written_proof.sh)
 cppl_add_script_test(e2e_formal_equality e2e/formal_equality.sh)
 cppl_add_script_test(negative_formal_equality negative/formal_equality.sh)

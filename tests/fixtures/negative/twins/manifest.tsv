@@ -6,6 +6,7 @@ twin	conditions.cpp	negative/twins/conditions.cpp	error \[kernel-rejection\]: lo
 twin	contextual_omission_words.cpp	negative/twins/contextual_omission_words.cpp	error \[kernel-rejection\]: proof 'named_like_the_words_holds' does not establish law 'named_like_the_	-	-
 twin	contradiction_as_a_cpp_name.cpp	negative/twins/contradiction_as_a_cpp_name.cpp	error \[proof-failure\]: verified function 'keeps' does not satisfy its contract	-	-
 twin	contradiction_named_by_a_header.cpp	negative/twins/contradiction_named_by_a_header.cpp	error \[proof-failure\]: verified function 'keeps' does not satisfy its contract	-	-
+twin	counterexamples.cpp	negative/twins/counterexamples.cpp	note: counterexample: the goal is false when x = 2147483647$	-	-
 twin	cross_feature/client.cpp	negative/twins/cross_feature_client.cpp	error \[kernel-rejection\]: return path 'moved_twice path [0-9]+' does not satisfy its contract	cross_feature/buffers.cpp	-
 twin	cross_feature/effects.cpp	negative/twins/cross_feature_effects.cpp	error \[kernel-rejection\]: this value is not shown to satisfy refinement type 'Small'	-	-
 twin	cross_feature/effects_client.cpp	negative/twins/cross_feature_effects_client.cpp	error \[kernel-rejection\]: return path 'through_reference path [0-9]+' does not satisfy its contract	cross_feature/effects.cpp	-

@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+# A refused claim whose goal is false at some value is reported with that value:
+# a counterexample, a diagnostic only (SPEC.md CEX-001). It never changes the
+# verdict: the claim is refused, UNRESOLVED, and no program is produced, exactly
+# as it would be without one. A refused claim that holds at every value gets no
+# counterexample, and is refused all the same: finding none proves nothing
+# (SPEC.md CEX-002). The accepted halves, one step inside each edge, are in
+# fixtures/counterexamples.cpp (e2e/counterexamples.sh).
+set -euo pipefail
+
+CPPL="$1"
+FIXTURES="$2"
+WORK="$3"
+
+mkdir -p "$WORK"
+run=$(mktemp -d "$WORK/counterexamples.XXXXXX")
+cd "$FIXTURES"
+
+fail() {
+    echo "$1" >&2
+    exit 1
+}
+
+# refuse <fixture> <counterexample or "none">: the fixture is refused, writes no
+# program, is never called proven, and its diagnostic names the counterexample,
+# or names none.
+refuse() {
+    local fixture="$1" values="$2" name
+    name=$(basename "$fixture" .cpp)
+    local status=0
+    "$CPPL" -std=c++20 "$fixture" -o "$run/$name" > "$run/$name.out" 2> "$run/$name.err" || status=$?
+    [ "$status" -ne 0 ] || fail "$fixture was accepted"
+    [ ! -e "$run/$name" ] || fail "a program was produced for $fixture"
+    grep -q "PROVEN" "$run/$name.err" "$run/$name.out" && fail "$fixture was described as proven"
+    grep -Eq "note: obligation [0-9a-f]{16}, status UNRESOLVED$" "$run/$name.err" ||
+        fail "$fixture: the refused obligation is not UNRESOLVED"
+    if [ "$values" = none ]; then
+        if grep -q "note: counterexample:" "$run/$name.err"; then
+            cat "$run/$name.err" >&2
+            fail "$fixture holds at every value, and a counterexample was reported"
+        fi
+    else
+        grep -qx "  $fixture:[0-9]*:[0-9]*: note: counterexample: the goal is false when $values" "$run/$name.err" || {
+            cat "$run/$name.err" >&2
+            fail "$fixture: no counterexample '$values'"
+        }
+        [ "$(grep -c "note: counterexample:" "$run/$name.err")" = 1 ] ||
+            fail "$fixture: more than one counterexample for one refused obligation"
+    fi
+}
+
+# The values at which each claim is false, outermost first, named as written.
+refuse negative/counterexample_sum_past_bound.cpp "x = 1, y = 2147483647"
+refuse negative/counterexample_ratio_by_zero.cpp "x = 0, y = 0"
+refuse negative/counterexample_law_at_max.cpp "x = 4294967295"
+refuse negative/arith_int32_max_plus_one.cpp "x = 2147483647"
+# Found at a literal of the goal plus one, past the bound it states.
+refuse negative/arith_int32_large_product.cpp "x = 2147484"
+refuse negative/arith_division_by_zero.cpp "x = 0, y = 0"
+refuse false_law.cpp "x = 0"
+refuse negative/counterexample_none_for_a_true_law.cpp none
+
+# The whole diagnostic, exactly: the counterexample stands beside the goal it
+# refutes, and the verdict after it is unchanged.
+cat > "$run/law_at_max.expected" <<'EOF'
+negative/counterexample_law_at_max.cpp:10:5: error [kernel-rejection]: law 'successor_is_larger' is not proven
+  negative/counterexample_law_at_max.cpp:10:5: note: goal: forall u32. (Eq<u1>(le:u32(#0, 4294967295:u32), 1:u1) -> Eq<u1>(gt:u32(def#0(#0), #0), 1:u1))
+  negative/counterexample_law_at_max.cpp:10:5: note: counterexample: the goal is false when x = 4294967295
+  negative/counterexample_law_at_max.cpp:10:5: note: the kernel did not accept the evidence: reflexivity requires definitionally equal terms, but gt(successor(#0), #0) reduces to lt(#0, add_wrap(#0, 1)) while 1 reduces to 1
+  negative/counterexample_law_at_max.cpp:10:5: note: obligation c0cb8385fa69b21a, status UNRESOLVED
+EOF
+if ! diff -u "$run/law_at_max.expected" "$run/counterexample_law_at_max.err"; then
+    fail "the refusal of counterexample_law_at_max.cpp is not the one expected"
+fi
+
+# `cppl prove` and `cppl explain` report the same verdict and the same values.
+status=0
+"$CPPL" prove -std=c++20 negative/counterexample_sum_past_bound.cpp > "$run/prove.out" 2> "$run/prove.err" ||
+    status=$?
+[ "$status" -ne 0 ] || fail "'cppl prove' succeeded for a refused claim"
+grep -q ": UNRESOLVED operation has defined behavior 'sum_past_bound' \[obligation [0-9a-f]\{16\}\]: " \
+    "$run/prove.out" || fail "'cppl prove' did not report the refused obligation UNRESOLVED"
+grep -Eqx "[0-9]+ obligations: [0-9]+ PROVEN, 0 TRUSTED, 1 UNRESOLVED" "$run/prove.out" ||
+    fail "'cppl prove' did not count one unresolved obligation"
+
+"$CPPL" explain -std=c++20 negative/counterexample_none_for_a_true_law.cpp > "$run/none.out" 2> "$run/none.err" &&
+    fail "'cppl explain' succeeded for a refused claim"
+grep -qx "obligation 41044182708a581f: UNRESOLVED" "$run/none.out" || fail "'cppl explain' did not explain the refusal"
+grep -qx "  counterexample: none found" "$run/none.out" ||
+    fail "'cppl explain' did not say that no counterexample was found"
+"$CPPL" explain -std=c++20 negative/counterexample_law_at_max.cpp > "$run/max.out" 2> "$run/max.err" &&
+    fail "'cppl explain' succeeded for a refused claim"
+grep -qx "  counterexample: the goal is false when x = 4294967295" "$run/max.out" ||
+    fail "'cppl explain' did not name the counterexample"
+grep -qx "  hypothesis 1:   Eq<u1>(le:u32(#0, 4294967295:u32), 1:u1)" "$run/max.out" ||
+    fail "'cppl explain' did not name the precondition as a hypothesis"
+
+echo "refused claims name the values that falsify them, and a counterexample never changes a verdict"
