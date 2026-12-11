@@ -1770,6 +1770,28 @@ total
 
 ---
 
+## 13.5 Preconditions of a verified pure function
+
+A `verified pure` function may state preconditions. Its definition then gives
+the function's value only where they hold.
+
+[PURE-008] The definition of a verified pure function whose contract states
+preconditions MAY be unfolded only by an application that owes them. A
+specification expression (§14) that applies such a function states, as part of
+what it states, that the preconditions hold of the arguments the application
+passes, under the outcomes that select the application, as it states the
+definedness conditions of its operations (ARITH-010); nothing supposes them
+where the function is applied. A verified body that calls the function owes
+them as the precondition of any call (CONTRACT-001), so the body of a verified
+pure function MAY apply one, its own verification establishing them at each
+application. A pure function that is not verified owes nothing where it is
+applied (ARITH-011), so its body MUST NOT apply one. For RUNTIMECHECK-020 an
+application of one is an operation defined only under a condition on its
+operands, so a refinement whose predicate applies one is not validated at run
+time.
+
+---
+
 # 14. Specification expressions
 
 Expressions used in Laws, contracts, refinements, invariants, termination

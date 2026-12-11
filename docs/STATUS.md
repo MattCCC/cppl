@@ -278,7 +278,18 @@ and promotes by it, as Clang records, and a store into one owes that the value
 fits, signed or unsigned, since C++ leaves the value of one that does not to the
 implementation (C++20 [expr.ass], [dcl.init]; DECLCOVER-011). A specification's
 C++ condition holds only where its operations are
-defined, and a `pure` function, a total definition, refuses them. Quotient and
+defined, and a `pure` function, a total definition, refuses them. A `verified
+pure` function whose contract states preconditions is a definition guarded by
+them (`SPEC.md` PURE-008): a contract clause, a law, a proof's proposition, a
+refinement's predicate or a loop invariant applying it owes them at its
+arguments, under the outcomes of the `?:` that select it, as part of what it
+states, and nothing supposes them; a verified body calling it owes them as any
+call's precondition, a ghost's initializer included, so a verified pure body
+may apply one. A pure function that is not verified applying one, a measure
+applying one and a proof instantiated at a term applying one are refused by
+name, and so is a validation of a refinement whose predicate applies one
+(`e2e_verified_pure_applications`, `negative_verified_pure_applications`).
+Quotient and
 remainder by a constant are exact in linear arithmetic; by an unknown divisor
 the remainder is bounded and the quotient is not. A product of unknowns is
 related to its factors by lemmas the automation proves and the kernel checks
@@ -1269,7 +1280,8 @@ from the file: it states the contract from its own declaration and uses a record
 only when the statement identities agree, so a stronger postcondition, a weaker
 precondition, another overload, another specialization or another request to
 terminate is refused, and so is a pure function the contract reaches, at any
-depth, defined otherwise; a declaration's measure crosses only as the request to
+depth, defined otherwise or guarded by other preconditions; a declaration's
+measure crosses only as the request to
 terminate, so another measure proving the same total contract is the same
 contract there. A record is named by those resting on it through an identity of
 its result by meaning, which rewording its name or description does not change.
@@ -1780,7 +1792,11 @@ refined reference parameter of any function alike. The object a pointer
 parameter designates is a receiver, reached under `readable(p)`, and
 `writable(p)` for a call that may write. Recursion, loops, ghost state and case
 splits work in a member function as in a function; a static member function is
-a function, and a `static pure` one is a definition a contract may use.
+a function, and a `static pure` one is a definition a contract may use. So
+is a `verified pure` member reading its implicit object, which it hands back
+unchanged, and one taking its object as an explicit parameter; a clause applies
+one on the implicit object or on a parameter passed by value, and a call on a
+reference parameter in a clause is refused by name.
 `fixtures/verified_methods.cpp` pins each accepted form with the refused half
 of its matched pair beside it (`negative_verified_methods`), and
 `fixtures/equivalence/methods.cpp` pins that a class with verified member
@@ -4409,7 +4425,7 @@ below, and a change to a digest needs an RFC and a new version.
 
 | Frozen document | SHA-256 of its text, line endings as LF |
 | --- | --- |
-| `docs/SPEC.md` | `2a32d6a79d282e770b323bdeef5c99c7880e08ea512cca3e08afbcbc0b6bc44a` |
+| `docs/SPEC.md` | `94d0298aeee381da28eed2e34b58df99022b9475493bad0679a5e3ad045768b5` |
 | `docs/GRAMMAR.md` | `7a82417a4c0baa894247dcbd699a75bf95a43add6f556536b5efe70de284b0c6` |
 | `docs/KERNEL.md` | `49963fb2a1daf9abf9a088c0baf755b8469c52e4ad908ea365fd40ec275b3302` |
 
