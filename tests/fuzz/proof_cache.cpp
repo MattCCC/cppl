@@ -38,7 +38,7 @@ k::Term call(std::uint32_t id) {
     return k::Term::call(k::DefId{id}, {});
 }
 
-k::Proposition less(k::Term a, k::Term b) {
+k::Proposition less(const k::Term& a, const k::Term& b) {
     return k::Proposition::equality(k::Type{k::kBoolean}, k::Term::primitive(k::PrimOp::Less, kU32, {a, b}),
                                     k::Term::literal(k::kBoolean, 1));
 }
@@ -47,9 +47,15 @@ k::Proposition less(k::Term a, k::Term b) {
 const k::Context& context() {
     static const k::Context made = [] {
         k::Context built;
-        (void)built.define(k::Definition{k::DefId{0}, "base", {}, k::Type{kU32}, k::Term::literal(kU32, 10)});
-        (void)built.define(k::Definition{k::DefId{1}, "bound", {}, k::Type{kU32}, call(0)});
-        (void)built.define(k::Definition{k::DefId{2}, "other", {}, k::Type{kU32}, k::Term::literal(kU32, 7)});
+        using cppl::testing::fuzz::require;
+        require(
+            built.define(k::Definition{k::DefId{0}, "base", {}, k::Type{kU32}, k::Term::literal(kU32, 10)}).has_value(),
+            "base() is admitted");
+        require(built.define(k::Definition{k::DefId{1}, "bound", {}, k::Type{kU32}, call(0)}).has_value(),
+                "bound() is admitted");
+        require(
+            built.define(k::Definition{k::DefId{2}, "other", {}, k::Type{kU32}, k::Term::literal(kU32, 7)}).has_value(),
+            "other() is admitted");
         return built;
     }();
     return made;

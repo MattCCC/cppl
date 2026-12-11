@@ -49,7 +49,7 @@ k::Term call(std::uint32_t id) {
     return k::Term::call(k::DefId{id}, {});
 }
 
-k::Proposition less(k::Term a, k::Term b) {
+k::Proposition less(const k::Term& a, const k::Term& b) {
     return k::Proposition::equality(k::Type{k::kBoolean}, k::Term::primitive(k::PrimOp::Less, kU32, {a, b}),
                                     k::Term::literal(k::kBoolean, 1));
 }
@@ -348,7 +348,7 @@ CPPL_TEST(no_recalled_proof_makes_a_false_goal_proven) {
           automation::Evidence{searched(made).proof, "definitional-equality"}}) {
         ForgingCache cache(forged);
         const auto found = automation::propose(made, false_goal, &cache);
-        CPPL_CHECK(!found.has_value() || !accepted(made, false_goal, found->proof));
+        CPPL_CHECK(!(found.has_value() && accepted(made, false_goal, found->proof)));
     }
 }
 

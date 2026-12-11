@@ -52,16 +52,17 @@ v::Expr equality(v::Expr left, v::Expr right) {
 }
 
 // A function of x and y returning x, with `result == x` as its postcondition.
-v::Function function(std::uint32_t id, const std::string& name) {
+// name(x, y) requires x == y, returns `returned` and ensures `postcondition`.
+v::Function function(std::uint32_t id, const std::string& name, v::Expr returned, v::Expr postcondition) {
     v::Function made;
     made.id = v::FunctionId{id};
     made.symbol = v::SymbolId{name};
     made.qualified_name = name;
     made.parameters = {{"x", vUnsigned}, {"y", vUnsigned}};
     made.result = vUnsigned;
-    made.returned_value = parameter(0);
-    made.contract = v::Contract{.preconditions = {equality(parameter(0), parameter(1))},
-                                .postcondition = equality(parameter(2), parameter(0))};
+    made.returned_value = std::move(returned);
+    made.contract =
+        v::Contract{.preconditions = {equality(parameter(0), parameter(1))}, .postcondition = std::move(postcondition)};
     return made;
 }
 
@@ -70,22 +71,17 @@ enum class Edit : std::uint8_t { None, CalleeContract, Unrelated };
 // first(x, y), and swapped(x, y) = first(y, x), which states `result == y`
 // from first's contract; then unrelated(x, y), which neither calls.
 o::Program program(Edit edit) {
-    v::Function callee = function(0, "first");
-    if (edit == Edit::CalleeContract) {
-        callee.contract->postcondition = equality(parameter(2), parameter(1));
-    }
-    v::Function caller = function(1, "swapped");
-    caller.contract->postcondition = equality(parameter(2), parameter(1));
+    // Edited, first ensures `result == y` and unrelated returns and ensures y.
+    const std::uint32_t first_ensured = edit == Edit::CalleeContract ? 1 : 0;
+    const std::uint32_t unrelated_returned = edit == Edit::Unrelated ? 1 : 0;
+    v::Function callee = function(0, "first", parameter(0), equality(parameter(2), parameter(first_ensured)));
     v::Expr call;
     call.id = v::ExprId{1};
     call.type = vUnsigned;
     call.node = v::Call{callee.symbol, callee.qualified_name, {parameter(1), parameter(0)}};
-    caller.returned_value = std::move(call);
-    v::Function unrelated = function(2, "unrelated");
-    if (edit == Edit::Unrelated) {
-        unrelated.returned_value = parameter(1);
-        unrelated.contract->postcondition = equality(parameter(2), parameter(1));
-    }
+    v::Function caller = function(1, "swapped", std::move(call), equality(parameter(2), parameter(1)));
+    v::Function unrelated =
+        function(2, "unrelated", parameter(unrelated_returned), equality(parameter(2), parameter(unrelated_returned)));
     cppl::elaboration::Result elaborated;
     elaborated.module.functions = {std::move(caller), std::move(callee), std::move(unrelated)};
     cppl::diagnostics::Engine engine;

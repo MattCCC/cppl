@@ -7,11 +7,14 @@
 #include "evidence_names.hpp"
 
 #include <cstdint>
+#include <optional>
+#include <ranges>
 #include <set>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <variant>
+#include <vector>
 
 namespace cppl::artifact {
 
@@ -435,9 +438,9 @@ std::string write_evidence(const EvidenceDocument& document) {
             writer.close();
         }
         writer.close();
-        if (obligation.proof.has_value()) {
+        if (const std::optional<kernel::ProofTerm>& proof = obligation.proof; proof.has_value()) {
             writer.open("proof");
-            writer.proof(*obligation.proof);
+            writer.proof(*proof);
         } else {
             writer.open("trusted");
         }
@@ -475,8 +478,8 @@ std::set<std::uint32_t> called_definitions(const kernel::Definition& definition)
 
 kernel::Proposition checked_proposition(const EvidenceObligation& obligation) {
     kernel::Proposition checked = obligation.goal;
-    for (auto premise = obligation.premises.rbegin(); premise != obligation.premises.rend(); ++premise) {
-        checked = kernel::Proposition::implication(premise->proposition, std::move(checked));
+    for (const EvidencePremise& premise : std::views::reverse(obligation.premises)) {
+        checked = kernel::Proposition::implication(premise.proposition, std::move(checked));
     }
     return checked;
 }

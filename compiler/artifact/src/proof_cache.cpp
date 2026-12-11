@@ -134,10 +134,13 @@ std::expected<SearchAnswer, std::string> read_search_entry(std::string_view text
     if (!document.has_value()) {
         return std::unexpected("the entry is not proof evidence this compiler reads: " + document.error());
     }
-    if (document->obligations.size() != 1 || !document->obligations.front().proof.has_value()) {
+    if (document->obligations.size() != 1) {
         return std::unexpected(std::string("the entry does not record exactly one proof"));
     }
     EvidenceObligation& recorded = document->obligations.front();
+    if (!recorded.proof.has_value()) {
+        return std::unexpected(std::string("the entry does not record exactly one proof"));
+    }
     SearchAnswer answer{std::move(*recorded.proof), std::move(recorded.strategy)};
     // Written again from what is asked now, the entry is the same text only if
     // it was written for this goal, under these definitions, by a compiler of

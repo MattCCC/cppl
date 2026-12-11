@@ -89,7 +89,7 @@ std::optional<std::string> read_file(const std::filesystem::path& path) {
 
 UnitOutcome compile_unit(const Options& options, const Input& input, const std::filesystem::path& scratch_root,
                          const obligations::Imports& imports, diagnostics::Engine& engine, TrustSummary& summary,
-                         automation::SearchCache* search_cache) {
+                         detail::ProofCache& cache) {
     UnitOutcome outcome;
     const Stage compiling{"compiling", input.path.c_str()};
 
@@ -153,7 +153,7 @@ UnitOutcome compile_unit(const Options& options, const Input& input, const std::
     request.clang_arguments = base_arguments(options);
     request.emit = {options.emit_projection, options.emit_evidence};
     request.imports = &imports;
-    request.search_cache = search_cache;
+    request.search_cache = cache.search();
     // A header or an explicit -x cannot be told apart from ordinary C++
     // containing no C++L until recognition has run, which the shared
     // pipeline already does; this hook rejects those two cases from its
@@ -718,7 +718,7 @@ int run_driver(int argc, const char* const* argv) {
         diagnostics::Engine own;
         diagnostics::Engine& unit_engine = separately ? own : engine;
         UnitOutcome outcome =
-            compile_unit(options, input, scratch.path(), imports, unit_engine, summary, cache.search());
+            compile_unit(options, input, scratch.path(), imports, unit_engine, summary, cache);
         for (const diagnostics::Diagnostic& diagnostic : own.diagnostics()) {
             engine.report(diagnostic);
         }
