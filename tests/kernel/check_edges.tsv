@@ -195,3 +195,13 @@ all u8 eq u8 Select u8 Equal u8 v0 u8:0 u8:0 v0 v0	alli u8 cond u1 Equal u8 v0 u
 all z imp eq u1 LessEqual z z:0 v0 u1:1 imp eq u1 Less z v0 z:0 u1:1 eq z v0 z:7	alli z impi eq u1 LessEqual z z:0 v0 u1:1 impi eq u1 Less z v0 z:0 u1:1 falsee lin 2 eq u1 LessEqual z z:0 v0 u1:1 hyp 1 eq u1 Less z v0 z:0 u1:1 hyp 0 farkas 2 0:1 1:1	accept
 all z imp eq u1 LessEqual z z:0 v0 u1:1 imp eq u1 Less z v0 z:0 u1:1 false	alli z impi eq u1 LessEqual z z:0 v0 u1:1 impi eq u1 Less z v0 z:0 u1:1 falsee lin 2 eq u1 LessEqual z z:0 v0 u1:1 hyp 1 eq u1 Less z v0 z:0 u1:1 hyp 0 farkas 2 0:1 1:1	accept
 all z imp eq u1 LessEqual z z:0 v0 u1:1 imp eq u1 Less z v0 z:1 u1:1 eq z v0 z:7	alli z impi eq u1 LessEqual z z:0 v0 u1:1 impi eq u1 Less z v0 z:1 u1:1 falsee lin 2 eq u1 LessEqual z z:0 v0 u1:1 hyp 1 eq u1 Less z v0 z:1 u1:1 hyp 0 farkas 2 0:1 1:1	refuse
+# An application (formal/coq/Derived.v, apply): the evidence for a chain of
+# premises eliminated at each in turn, outermost first; refused with the
+# premises' evidence traded.
+all u32 imp eq u32 v0 u32:1 imp eq u32 AddWrap u32 v0 v0 u32:2 eq u32 AddWrap u32 v0 u32:1 u32:2	alli u32 impi eq u32 v0 u32:1 impi eq u32 AddWrap u32 v0 v0 u32:2 impe imp eq u32 AddWrap u32 v0 v0 u32:2 eq u32 AddWrap u32 v0 u32:1 u32:2 impe imp eq u32 v0 u32:1 imp eq u32 AddWrap u32 v0 v0 u32:2 eq u32 AddWrap u32 v0 u32:1 u32:2 impi eq u32 v0 u32:1 impi eq u32 AddWrap u32 v0 v0 u32:2 eqe u32 v0 u32:1 eq u32 AddWrap u32 v0 u32:1 u32:2 hyp 1 refl hyp 1 hyp 0	accept
+all u32 imp eq u32 v0 u32:1 imp eq u32 AddWrap u32 v0 v0 u32:2 eq u32 AddWrap u32 v0 u32:1 u32:2	alli u32 impi eq u32 v0 u32:1 impi eq u32 AddWrap u32 v0 v0 u32:2 impe imp eq u32 AddWrap u32 v0 v0 u32:2 eq u32 AddWrap u32 v0 u32:1 u32:2 impe imp eq u32 v0 u32:1 imp eq u32 AddWrap u32 v0 v0 u32:2 eq u32 AddWrap u32 v0 u32:1 u32:2 impi eq u32 v0 u32:1 impi eq u32 AddWrap u32 v0 v0 u32:2 eqe u32 v0 u32:1 eq u32 AddWrap u32 v0 u32:1 u32:2 hyp 1 refl hyp 0 hyp 1	refuse
+# An instantiation (formal/coq/Derived.v, instantiate_evidence): universal
+# elimination at each argument in turn, outermost first; refused with the
+# arguments traded.
+eq u32 SubWrap u32 AddWrap u32 u32:3 u32:4 u32:4 u32:3	alle all u32 eq u32 SubWrap u32 AddWrap u32 u32:3 v0 v0 u32:3 alle all u32 all u32 eq u32 SubWrap u32 AddWrap u32 v1 v0 v0 v1 alli u32 alli u32 refl u32:3 u32:4	accept
+eq u32 SubWrap u32 AddWrap u32 u32:3 u32:4 u32:4 u32:3	alle all u32 eq u32 SubWrap u32 AddWrap u32 u32:4 v0 v0 u32:4 alle all u32 all u32 eq u32 SubWrap u32 AddWrap u32 v1 v0 v0 v1 alli u32 alli u32 refl u32:4 u32:3	refuse

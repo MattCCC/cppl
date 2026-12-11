@@ -22,8 +22,10 @@
 #include "cppl/testing/kernel_oracle.hpp"
 #include "cppl/testing/test.hpp"
 
+#include <cstdint>
 #include <iostream>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace {
@@ -230,4 +232,49 @@ CPPL_TEST(a_contradiction_closes_every_goal_or_none) {
     }
     std::cout << refuted << " of 1500 contradictions close their goals\n";
     CPPL_CHECK(refuted > 1000);
+}
+
+// SPEC: PROOF-007
+// chk_instantiate: instantiating evidence for a universal at an argument is
+// accepted exactly when the evidence is and the argument has the binder's
+// type. Each generated fact that quantifies over an integer is instantiated at
+// zero of that type, and at zero of another, which instantiates nothing.
+CPPL_TEST(an_instantiation_is_accepted_exactly_when_its_evidence_and_argument_are) {
+    oracle::Statistics statistics;
+    unsigned instantiated = 0;
+    unsigned accepted = 0;
+    for (unsigned sample = 0; sample < 1500; ++sample) {
+        gen::SeededChoices choices(0x1a57u * 1000003u + sample);
+        const gen::Sample generated = gen::generate(choices, gen::Mode::Derivation);
+        const k::Context& context = generated.context;
+        const auto* quantified = std::get_if<k::Forall>(&generated.goal.node);
+        if (quantified == nullptr) {
+            continue;
+        }
+        const auto* integer = std::get_if<k::IntType>(&quantified->binder.node);
+        if (integer == nullptr) {
+            continue;
+        }
+
+        const k::Term argument = k::Term::literal(*integer, 0);
+        const k::Proposition conclusion = k::instantiate(*quantified->body, argument);
+        const k::ProofTerm whole = k::ProofTerm::forall_elimination(generated.goal, generated.proof, argument);
+        const bool verdict = accepts(context, conclusion, whole);
+        if (verdict != accepts(context, generated.goal, generated.proof)) {
+            std::cerr << "sample " << sample << ": the instantiation is " << (verdict ? "accepted" : "refused")
+                      << " and its evidence is not\n  goal: " << k::describe(generated.goal) << '\n';
+        }
+        CPPL_CHECK(verdict == accepts(context, generated.goal, generated.proof));
+        ++instantiated;
+        accepted += verdict ? 1u : 0u;
+        examine(context, conclusion, whole, statistics);
+
+        const k::IntType other{static_cast<std::uint16_t>(integer->width == 8 ? 16 : 8), integer->signedness};
+        const k::Term mistyped = k::Term::literal(other, 0);
+        CPPL_CHECK(!accepts(context, k::instantiate(*quantified->body, mistyped),
+                            k::ProofTerm::forall_elimination(generated.goal, generated.proof, mistyped)));
+    }
+    std::cout << instantiated << " instantiations, " << accepted << " accepted\n";
+    CPPL_CHECK(instantiated >= 100);
+    CPPL_CHECK(accepted < instantiated);
 }
