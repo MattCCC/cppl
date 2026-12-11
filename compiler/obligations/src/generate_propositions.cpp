@@ -215,24 +215,25 @@ std::expected<Specification, Failure> lowered(const vir::Expr& expression, const
     }
     // An existential states its body of some value of each binder's type, and
     // nothing about which (SPEC.md 9). Its binders are lowered exactly as a
-    // universal's are, outermost first.
+    // universal's are, outermost first. The body's definedness is part of
+    // what it states of the witness, the one value at which the body is
+    // required, so the existential requires nothing beside it.
     if (const auto* existential = std::get_if<vir::Existential>(&expression.node)) {
         if (!expression.type.is_proposition() || existential->binders.empty() || existential->body.size() != 1)
             return fail("malformed existential proposition", location);
-        auto body = lower_proposition(existential->body[0], program, definitions,
-                                      parameter_count + existential->binders.size());
+        auto body = lowered(existential->body[0], program, definitions, parameter_count + existential->binders.size());
         if (!body)
             return body;
-        body = state_membership(program, existential->binders, std::move(*body), location);
-        if (!body)
-            return body;
+        auto stated = state_membership(program, existential->binders, std::move(body->stated), location);
+        if (!stated)
+            return std::unexpected(stated.error());
         for (const auto& binder : std::views::reverse(existential->binders)) {
             const auto type = lower_type(binder);
             if (!type)
                 return fail("unsupported quantifier binder type", location);
-            *body = kernel::Proposition::exists(*type, std::move(*body));
+            *stated = kernel::Proposition::exists(*type, std::move(*stated));
         }
-        return body;
+        return Specification{std::move(*stated), std::nullopt};
     }
     // C++ `&&` between Boolean operands states the conjunction of what those
     // operands state (SPEC.md 7.6), and `||` their disjunction (7.8). Each
