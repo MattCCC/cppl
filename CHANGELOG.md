@@ -6,6 +6,9 @@ evidence in [`docs/STATUS.md`](docs/STATUS.md), "V1 closure".
 
 ## Unreleased: 1.2.0
 
+In development on `dev`. Each entry names its normative text and its status
+row in `docs/STATUS.md`.
+
 ### Language and proof system
 
 - Claims that follow from several equalities (`SPEC.md` EQ-010, CASE-015;
@@ -46,6 +49,25 @@ evidence in [`docs/STATUS.md`](docs/STATUS.md), "V1 closure".
   `CONSTRUCT-108` stay refused with the new diagnostics. No kernel change.
   `docs/TRUST.md` "Static and thread storage, as implemented"
   (`e2e_static_storage`, `negative_static_storage`).
+- Floats in verified code (RFC 0030; `SPEC.md` FLOAT-001 to FLOAT-004,
+  COVERAGE-012, CONSTRUCT-002): `float` and `double` are binary32 and binary64
+  where the driver establishes the target, its options, configuration files
+  and pragmas (`-ffp-contract=off` or `-ffp-model=strict` is required, since
+  Clang contracts by default), and are refused otherwise, naming what was not
+  established. Literals, `+`, `-`, `*`, `/`, unary `-`, comparisons,
+  conversions and updates are lowered onto the float primitives; each
+  operation owes a nonzero divisor, no overflow or invalid result, and a
+  truncation its integer type holds, decided on literals by the kernel's
+  evaluation and on unknown values from the `float_fact` rows. The default
+  floating-point environment is reported beside each claim resting on it, in
+  the text and JSON trust reports and through calls and interfaces, and never
+  as a fact. `?:` on floats, `long double`, `<cmath>`, `<cfenv>` and
+  float-to-`bool` conversions are refused by name. RFC 0022's row
+  CONSTRUCT-002 moves from refused to verified. Verification semantics
+  `cppl-verification-13`: an interface an earlier build wrote is refused, not
+  read, and a proof-cache entry it wrote is not reused; `TRUST.md` TCB-ARITH-007 to TCB-ARITH-010;
+  STATUS "Machine arithmetic status" (`e2e_floating_values`,
+  `negative_floating_values`).
 
 ## 1.1.0
 

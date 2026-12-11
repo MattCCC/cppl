@@ -86,7 +86,7 @@ At acceptance 84 constructs were verified and 67 refused. The manifest is the no
 | Construct | Name | V1 | Refused with |
 | --- | --- | --- | --- |
 | CONSTRUCT-001 | integer literal | verified | -- |
-| CONSTRUCT-002 | floating literal | refused | local 'scale' has type 'double', which is not modeled |
+| CONSTRUCT-002 | floating literal | verified | -- |
 | CONSTRUCT-003 | character literal | verified | -- |
 | CONSTRUCT-004 | string literal | refused | local 'text' has type 'const char *', which is not modeled |
 | CONSTRUCT-005 | boolean literal | verified | -- |

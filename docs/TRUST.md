@@ -830,16 +830,52 @@ as Clang records it, from its storage widened to its declared type, and an
 update computed in its promoted type is refused (`TCB-AGGREGATE-005`). The refutation search,
 which proposes the certificates, stays untrusted (§6).
 
-No claim rests on a float yet. The kernel and the Coq model have the float sort
-of `cppl-core-0.13.0` (5.1, 41), but the bridge refuses every floating-point
-literal, variable and operation in a verified body by name
-(`clang/src/expressions.cpp`, `tests/fixtures/negative/subset/x002_floating_literal.cpp`,
-`tests/fixtures/negative/three_way_floating.cpp`), so TCB-ARITH-007 to
-TCB-ARITH-010 hold by refusal. The target probe (TCB-ARITH-007), the reading of
-literals (TCB-ARITH-008), the reported environment assumption (TCB-ARITH-009)
-and the floating-point obligations (TCB-ARITH-010) are the bridge step of RFC
-0030. Each is correspondence TCB when it lands, and the reported environment
-is an assumption of each such claim's trusted closure, as 27.1 requires.
+Floats (RFC 0030, `cppl-core-0.13.0`). `float` and `double` are the core's
+binary32 and binary64 only where the driver establishes TCB-ARITH-007 for the
+options the unit is compiled with (`compiler/driver/src/floating_target.cpp`):
+Clang's predefined macros state both formats' radix, sizes, precisions and
+exponent ranges, infinities, NaNs and subnormals, `__FINITE_MATH_ONLY__ 0`, no
+`__FAST_MATH__` and, on x86, SSE and SSE2 math; a preprocessor probe gives
+`__FLT_EVAL_METHOD__` 0; the options turn contraction off by name
+(`-ffp-contract=off` or `-ffp-model=strict`, the last one written deciding),
+since Clang contracts by default in C++, and name no other option of the
+floating-point family outside a list of those that only restore IEEE 754 or
+bear on nothing modeled; `-Xclang`, `-mllvm`, `-Xarch` and a configuration file
+refuse; and the preprocessed unit, its headers and `_Pragma`s included, has no
+pragma that bears on floating-point evaluation (`STDC`, `float_control`,
+`fenv_access`, `fp_contract`, `clang fp`, `GCC optimize`). Anything else leaves
+every floating type unmodeled, with the reason named where one is used, so a
+unit compiled with Clang's defaults is refused as before. `long double` and the
+other floating types are never modeled. A literal is the value Clang evaluates
+it to, taken as its encoding with integer operations only: a `double`'s bits as
+they are, a `float`'s from the `double` Clang widens it to, refused where it is
+not exact, and a written minus flips the sign bit (TCB-ARITH-008,
+`clang/src/floating.cpp`). Each operation is the core primitive that denotes
+it (`compiler/obligations/src/float_terms.cpp`): `!=` is the negation of `==`,
+and `>` and `>=` are `<` and `<=` with their operands swapped, as C++ defines
+them on IEC 559 values. Each owes FLOAT-003 where it is evaluated (TCB-ARITH-010,
+`compiler/obligations/src/float_definedness.cpp`): a division owes
+`feq(y, +0) = 0`, which no zero satisfies; `+`, `-`, `*`, `/`, unary `-` and a
+narrowing conversion owe that their result is an infinity only where an operand
+is one and a NaN only where an operand is one; a conversion to an integer type
+owes a finite value strictly between the type's bounds, stated with literal
+powers of two; a conversion from an integer of at most 64 bits, and a widening
+one, owe nothing. On literal operands the kernel's evaluation decides each. On
+anything else an obligation is proven only by a row of the float lemma table,
+instantiated by `compiler/automation/src/float_rows.cpp`, which reads the
+table from the kernel, and checked by the kernel like any evidence; with the 23
+rows of `cppl-core-0.12.0`, no obligation of an arithmetic operation or a
+conversion to an integer on a non-literal operand is provable, so such code is
+refused as unproven. The default environment (TCB-ARITH-009) is reported beside
+every claim whose contract or body states a floating value, beside every claim
+that makes a verified call to one, and beside every claim resting on an
+imported contract recorded with it, in the text and JSON trust reports and in
+the verification interface, where it travels as the model `default
+floating-point environment`; no such claim is assumption-free, and the
+environment never enters the kernel. A verified body that calls into `<cfenv>`
+or `<cmath>` is refused as any call to a function not declared pure is. The
+target probe, the literal reading, the lowering, the obligations and the report
+are correspondence TCB (41); the row search is untrusted (6).
 
 ---
 

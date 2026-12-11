@@ -13,12 +13,19 @@ rule below are fixed, and the core is extended with them
 (`formal/coq/FloatFacts.v`, Implementation 3), so the kernel side can be
 built against them. Two questions are decided (see
 Decisions).
-None of the kernel and none of the bridge is implemented: a floating-point
-literal, variable or operation in a verified body is still refused
-(`tests/fixtures/negative/subset/x002_floating_literal.cpp`,
-`tests/fixtures/negative/three_way_floating.cpp`), and `docs/SPEC.md` 30,
-COVERAGE-012 and Annex X.2 (CONSTRUCT-002) stay unmet until the steps of
-"Implementation" below are done.
+The kernel implements the core (Implementation 4), and the bridge
+(Implementation 5) lowers `float` and `double` onto it where the driver
+establishes the target assumption: literals, `+`, `-`, `*`, `/`, unary `-`,
+the six comparisons, conversions between the two formats and to and from
+integer types, and updates of a local, member or element. Each operation owes
+its FLOAT-003 condition where it is evaluated; one on literals is decided by
+the kernel's evaluation, and one on symbolic operands is left unproven, since
+the 23 rows of `float_fact` state no finiteness or range of a symbolic value.
+`SPEC.md` 30, COVERAGE-012 and Annex X.2 (CONSTRUCT-002) are met
+(`e2e_floating_values`, `negative_floating_values`); `<=>` of floating values
+and `?:` selecting one stay refused by name
+(`tests/fixtures/negative/three_way_floating.cpp`,
+`tests/fixtures/negative/floating_constructs.cpp`).
 
 ## Summary
 
@@ -777,9 +784,14 @@ What the kernel step needs, in order:
      with the model's 16 float primitives. Until step 4 lands, it fails on
      the core version, so this step lands with the kernel.
 4. **The C++ kernel** transcribes 1 to 3, with `static_assert`s, versions,
-   the edge table and mutation entries.
+   the edge table and mutation entries. Done.
 5. **The bridge**: the probe (items 1 to 3), the literal reading (item 5),
-   the lowering, the obligations and the refusals, with fixtures.
+   the lowering, the obligations and the refusals, with fixtures. Done, with
+   `cppl-verification-12`; the `float-bridge-*` mutation entries. Rows that
+   bound a symbolic operation (finiteness from bounds, the classification of
+   `fneg`, `flt` against `feq`, monotonicity of `fadd` to `fdiv`, and
+   `fof_int` finite) are owed to the core before an operation on unknown
+   values is proven defined.
 6. **Documents**: `KERNEL.md` 2 to 5, 7, 9, 11, 12, 14 and 15 (no reals, no
    rounding mode but to nearest, no NaN payload) and 17; `TRUST.md` (the
    correspondence items and TCB-CORE-008); `SPEC.md` 30 where it states the

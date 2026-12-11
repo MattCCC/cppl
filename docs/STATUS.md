@@ -1658,8 +1658,8 @@ outermost one, which the walk ordering such effects would not see beside the
 name (`e2e_structured_bindings`, `negative_structured_bindings`).
 
 A type with a member this implementation does not model -- a floating-point
-value, a union, a base subobject whose members its class does not hold as its
-own -- is never
+value on a target whose floats are not modeled (`SPEC.md` FLOAT-004), a union,
+a base subobject whose members its class does not hold as its own -- is never
 tracked as places, at any depth.
 Its representation leaves that member out of its components, so the components
 no longer stand at the positions an access numbers members by, and tracking the
@@ -2666,6 +2666,7 @@ The exact formal memory calculus is not yet frozen.
 | Big integer proof domain         | `SPECIFIED`   |
 | Bitvector solver integration     | `NOT STARTED` |
 | Overflow diagnostics             | `PROTOTYPE`   |
+| Floating point (binary32/64)     | `PARTIAL`     |
 
 Fixed-width semantics are `PARTIAL`: `+`, `-`, `*` and unary `-` in an
 unsigned or a signed common type (the one the integral promotions and the usual
@@ -2675,10 +2676,9 @@ defines only under a condition owing it where it is evaluated (RFC 0019).
 Signed arithmetic and division are `PARTIAL` because a product of unknowns is
 decided only where their types bound it or the path bounds each factor by
 constants, and a quotient by an unknown divisor is left unknown; conversions
-are `PARTIAL` because those to or from floating point are refused, as is a
-compound assignment of a promoted type, whose computation type libclang does not
-expose (ARITH-013), a narrow bit-field's increment, decrement or compound
-assignment among them. A bit-field promotes by its width as Clang records
+are `PARTIAL` because a compound assignment of a promoted type, whose
+computation type libclang does not expose (ARITH-013), is refused, a narrow
+bit-field's increment, decrement or compound assignment among them. A bit-field promotes by its width as Clang records
 (`negative_signed_arithmetic`). An integer cast to an enumeration whose
 underlying type is fixed, scoped or written `: T`, is the integral conversion to
 that type, owing that a signed one holds the value (`e2e_enum_casts`,
@@ -2795,6 +2795,34 @@ or not; two orderings compared with each other, or one with anything but
 literal 0; and `<=>` of floating-point values or pointers
 (`e2e_three_way`, `negative_three_way`).
 
+Floating point is `PARTIAL` (RFC 0030; `SPEC.md` FLOAT-001 to FLOAT-004,
+COVERAGE-012, CONSTRUCT-002; `TRUST.md` TCB-ARITH-007 to TCB-ARITH-010).
+`float` and `double` are the kernel's binary32 and binary64 where the driver
+establishes, for the options and pragmas a unit is compiled with, IEC 559
+formats evaluated without excess precision or contraction: the target's
+macros, `__FLT_EVAL_METHOD__` 0, SSE registers on x86, contraction turned off
+by name (`-ffp-contract=off` or `-ffp-model=strict`, since Clang contracts by
+default in C++), no fast-math option, configuration file or floating-point
+pragma. Otherwise every floating type is refused, naming what was not
+established, and `long double` and the other floating types always are. A
+literal is read from its encoding alone, a `float` one only where binary32
+holds it exactly. `+`, `-`, `*`, `/`, unary `-`, the six comparisons,
+conversions between the formats and to and from integer types, and updates of
+a local, member or element are lowered onto the float primitives, and each
+operation owes what C++ leaves undefined of it where it is evaluated: a
+divisor other than +0 and -0, a result that is an infinity or a NaN only where
+an operand is one, and a truncation the integer type holds. On literals the
+kernel's evaluation decides it; on unknown values it stays unproven, since
+the core's 23 rows state no finiteness or range of a symbolic value, until the
+rows RFC 0030 owes land. Orders between unknowns follow from the rows
+(transitivity, irreflexivity, `<` to `<=`). The default floating-point
+environment is reported beside each claim that rests on it, never as a kernel
+fact, and travels through calls and verification interfaces
+(`e2e_floating_values`, `negative_floating_values`, `e2e_safety_subset`, the
+`float-bridge-*` mutation entries). `?:` selecting a floating value, a
+conversion to `bool`, `<cmath>` and `<cfenv>` calls and an update of a `float`
+by a `double` are refused by name.
+
 ---
 
 # Verified C++ subset status
@@ -2811,7 +2839,7 @@ constructs, 125 are verified: each has a fixture that is proven with nothing
 unresolved and runs, and a refused twin, the same program with one thing
 changed, that shows the construct is modeled rather than passed over. The other
 26 are refused wherever a verified body uses them, each with the diagnostic its
-row pins, and never written to an object: among them floating point, pointers
+row pins, and never written to an object: among them pointers
 other than parameters read under `readable`,
 `try` and `catch`, dynamic allocation,
 `typeid`, a `dynamic_cast` that tests a dynamic type, casts between class types
@@ -4176,8 +4204,9 @@ transcription of the proven evaluation, and `float_fact` concludes one of 23
 proven rows exactly. 0.13.0 adds rows 23 to 50 (51 in all): classification,
 a value between finite bounds is finite, negation, order and inequality, the
 monotonicity of `fadd`, `fsub`, `fmul` and `fdiv` in each finite operand, and
-the finiteness of a converted machine integer. Verified code does not yet use
-floats: the bridge still refuses them by name.
+the finiteness of a converted machine integer. Verified code uses floats where
+the target is established (Machine arithmetic status); a claim proven from them
+rests on the default floating-point environment, reported beside it.
 
 Evidence:
 
@@ -4483,9 +4512,8 @@ Its 88 audited theorems are among those `tools/formal/check.sh` requires to
 be closed. The C++ kernel implements `cppl-core-0.13.0`, float sort
 included, and `tests/architecture/formal_model.sh` checks that its formers,
 primitives, float primitives, float lemma rows and evidence formers are the
-model's. The bridge
-still refuses every floating-point value, so no claim of a program rests on
-the float sort yet.
+model's. The bridge lowers `float` and `double` onto the float sort where the
+target is established, so claims of programs rest on it.
 
 Beyond the gate, and open: M5, a reference checker, and M6, re-checkable
 evidence, through which trust would move from the C++ kernel to the model.
