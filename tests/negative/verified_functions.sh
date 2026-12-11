@@ -18,7 +18,7 @@ reject() {
     grep -Eq "$pattern" "$run/$name.err"
 }
 
-# SPEC: VERIFIED-001, VERIFIED-008
+# SPEC: VERIFIED-001, VERIFIED-008, CONTRACT-002
 reject wrong_body 'does not satisfy its contract' \
     'verified unsigned f(unsigned x) ensures (result == x) { return 0u; }'
 reject unused_result 'does not satisfy its contract' \
@@ -40,10 +40,12 @@ reject multiple_returns 'unreachable trailing' \
     'verified unsigned f(unsigned x) ensures (result == x) { return x; return x; }'
 reject mutation 'does not satisfy its contract' \
     'verified unsigned f(unsigned x) ensures (result == x) { return ++x; }'
+# SPEC: ADMISSIBLE-002
 reject reference_false_post_state 'does not satisfy its contract' \
     'verified unsigned f(unsigned& x) ensures (result == x) { unsigned before = x; x = 0u; return before; }'
 reject throwing 'no path of this body returns normally' \
     'verified unsigned f(unsigned x) ensures (result == x) { throw x; }'
+# SPEC: CALL-001
 reject impure_call 'not available|not declared pure' \
     'unsigned g(unsigned x) { return x; } verified unsigned f(unsigned x) ensures (result == x) { return g(x); }'
 reject signed_overflow 'signed overflow' \
@@ -74,6 +76,7 @@ reject malformed_contract 'error \[cpp-semantic\]' \
     'verified unsigned f(unsigned x) ensures (foo(unsigned y) y == x) { return x; }'
 reject declaration_only 'not defined in this translation unit' \
     'verified unsigned f(unsigned x) ensures (result == x);'
+# SPEC: ADMISSIBLE-012
 reject runtime_result 'undeclared identifier.*result' \
     'verified unsigned f(unsigned x) ensures (result == x) { return result; }'
 reject result_in_expects 'undeclared identifier.*result' \
@@ -83,8 +86,10 @@ reject result_in_expects 'undeclared identifier.*result' \
 # body is refused, as every other declaration in a block is (SPEC.md CLASS-008).
 reject local_class_method 'outside namespace scope' \
     'unsigned g() { struct S { verified unsigned f(unsigned x) ensures (result == x) { return x; } }; return 0u; }'
+# SPEC: PURE-007
 reject recursive 'it calls itself and states no measure' \
     'verified pure unsigned f(unsigned x) ensures (result == x) { return f(x); }'
+# SPEC: CONTRACTCOMP-010
 reject conditional_call 'call.site precondition' \
     'verified pure unsigned g(unsigned x) expects (x == 0u) ensures (result == 0u) { return x; } verified unsigned f(unsigned x) ensures (result == x) { return g(x); }'
 reject unused_result_effect 'not declared pure' \
@@ -99,6 +104,7 @@ reject bool_widening 'does not satisfy' \
     'verified unsigned f(bool b) ensures (result == 0u) { return b; }'
 reject volatile_parameter 'not modeled' \
     'verified unsigned f(volatile unsigned x) ensures (result == 0u) { return x; }'
+# SPEC: PURE-001, PURE-002
 reject false_pure_helper 'not admitted|not available' \
     'unsigned state = 0u; pure unsigned g(unsigned x) { return state; } verified unsigned f(unsigned x) ensures (x == x) { return g(x); }'
 reject conditional_helper 'not admitted|not available' \

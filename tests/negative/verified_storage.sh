@@ -37,7 +37,7 @@ reject maybe_refined_alias 'not shown to satisfy refinement type' <<'CPP'
 type Positive = int where (self > 0);
 verified void f(int& x, const Positive& y) ensures (x == 0) { x = 0; }
 CPP
-# SPEC: EXPR-022
+# SPEC: EXPR-022, CONTRACTCOMP-004
 reject stale_call 'does not satisfy its contract' <<'CPP'
 verified void zero(int& x) ensures (x == 0) { x = 0; }
 verified int f() ensures (result > 0) { int x = 1; zero(x); return x; }
@@ -163,7 +163,7 @@ CPP
 # a lambda over the pointer, so writing that shape by hand is the obvious
 # forgery to try: it must grant nothing, and the dereference must still owe its
 # capability (SPEC.md 12.10 VERIFIED-043, TRUST.md TCB-CAP-003).
-# SPEC: VERIFIED-043
+# SPEC: VERIFIED-043, ADMISSIBLE-016
 reject a_lambda_shaped_like_a_probe_grants_no_capability "requires 'readable" <<'CPP'
 verified unsigned f(unsigned* p)
     expects (([](auto&& cppl_place) { return true; })(p))

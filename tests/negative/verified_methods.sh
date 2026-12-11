@@ -47,7 +47,7 @@ refuse() {
     done
 }
 
-# SPEC: CLASS-008, CONTRACT-009
+# SPEC: CLASS-008, CONTRACT-009, ADMISSIBLE-003
 refuse methods_false_postcondition \
     "methods_false_postcondition.cpp:10:9: error [kernel-rejection]: return path 'Counter::get path 1' does not satisfy its contract"
 
@@ -104,12 +104,12 @@ if grep -qF "methods_virtual_call.cpp:30:" "$run/methods_virtual_call.log"; then
     exit 1
 fi
 
-# SPEC: CONTRACT-011, CONTRACT-012, CLASS-015
+# SPEC: CONTRACT-011, CONTRACT-012, CLASS-015, CONTRACTCOMP-011
 refuse methods_lifetime_members \
     "methods_lifetime_members.cpp:9:5: error [unsupported-semantics]: a verified constructor is not verified by this implementation" \
     "methods_lifetime_members.cpp:15:5: error [unsupported-semantics]: a verified destructor is not verified by this implementation"
 
-# SPEC: CLASS-015
+# SPEC: CLASS-015, CONTRACT-013
 # A destructor the class provides runs at a scope exit no statement names, so a
 # local of such a type is refused rather than modeled as plain data.
 refuse methods_destructor_effects \

@@ -53,6 +53,7 @@ reject call_in_condition 'call-site precondition' \
 # Nested loops: the inner invariant does not see through the outer head.
 reject nested_invariant 'is not preserved|does not hold on entry' \
     'verified unsigned f(unsigned n) ensures (result == 0u) { unsigned t = 0u; for (unsigned r = 0u; r < n; ++r) invariant (t == 0u) { for (unsigned c = 0u; c < n; ++c) invariant (t == c) { ++t; } } return t; }'
+# SPEC: CONTRACTCOMP-006, SPECEXPR-003, ADMISSIBLE-011
 # A loop's contract is partial correctness: it is never a total function the
 # core could unfold, so nontermination cannot reach a Law or a specification.
 spin='verified unsigned spin(unsigned x) ensures (result == 1u) { unsigned y = 0u; while (y == y) { ++y; } return y; }'
@@ -98,6 +99,7 @@ reject signed_counter 'does not hold on entry' \
     'verified int f(int n) ensures (result == n) { int i = 0; while (i < n) invariant (i <= n) { ++i; } return i; }'
 reject converted_invariant 'does not hold on entry' \
     "$count while (i < n) invariant (i) { ++i; } return n; }"
+# SPEC: SPECEXPR-001
 reject effect_in_invariant 'not modeled' \
     "$count while (i < n) invariant (i++ <= n) { ++i; } return n; }"
 # An effect in the condition is a write of its own: on leaving, `i` is one past

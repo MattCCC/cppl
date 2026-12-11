@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPEC: WORD-001, WORD-002, WORD-008, WORD-010, WORD-018
+# SPEC: WORD-001, WORD-002, WORD-008, WORD-010, WORD-018, SPECEXPR-005
 # C++L words used as ordinary identifiers stay ordinary identifiers.
 set -euo pipefail
 

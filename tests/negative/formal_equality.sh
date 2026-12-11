@@ -41,6 +41,7 @@ CPP
 reject extra_operand <<'CPP'
 proof wrong(int x) proves (Eq<int>(x, x, x)) { refl; }
 CPP
+# SPEC: ADMISSIBLE-009
 reject unmodeled_type <<'CPP'
 struct S {};
 bool operator==(S, S) { return true; }

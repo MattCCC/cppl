@@ -271,7 +271,7 @@ standards='c++17 c++20 c++23'
 group=providers
 equivalent providers '8 12 8 16 24 8 1' 'Laws proven: +1' 'Proof declarations proven: +44'
 
-# SPEC: ERASE-001, EXISTS-002
+# SPEC: ERASE-001, EXISTS-002, ADMISSIBLE-010
 # Proofs of every logical form over ordinary programs -- conditional proofs,
 # contradiction, disjunction, existentials, formal equality, instantiated and
 # rewritten proofs, their composition, omitted cases and quantified

@@ -54,6 +54,7 @@ grep -q "recursive call 'countdown -> countdown' is not shown to be made at a sm
 grep -q "loop measure 'nested loop at line 27 measure' is not shown to decrease on every iteration" \
     "$run/unverified_termination.log"
 
+# SPEC: ADMISSIBLE-006
 # A comparison of two abstract values and a conditional between two of them have
 # no integer meaning. Each is refused by name, where each once aborted the
 # compiler instead.
