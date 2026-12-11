@@ -79,7 +79,7 @@ so a construct the specification adds is refused until it is classified.
 
 ## The subset
 
-At acceptance 84 constructs were verified and 67 refused. The manifest is the normative list, and this table follows it: 108 verified and 43 refused.
+At acceptance 84 constructs were verified and 67 refused. The manifest is the normative list, and this table follows it: 110 verified and 41 refused.
 
 | Construct | Name | V1 | Refused with |
 | --- | --- | --- | --- |
@@ -144,7 +144,7 @@ At acceptance 84 constructs were verified and 67 refused. The manifest is the no
 | CONSTRUCT-059 | virtual call | verified | -- |
 | CONSTRUCT-060 | function pointer call | refused | call does not resolve to an ordinary function |
 | CONSTRUCT-061 | callable object invocation | refused | call does not resolve to an ordinary function or to a member function named on i |
-| CONSTRUCT-062 | constructor call | refused | local 'meter' of type 'Meter' is not initialized by an aggregate initializer, so |
+| CONSTRUCT-062 | constructor call | verified | -- |
 | CONSTRUCT-063 | conversion function call | refused | call does not resolve to an ordinary function |
 | CONSTRUCT-064 | static_cast | verified | -- |
 | CONSTRUCT-065 | dynamic_cast | refused | a dynamic_cast at line 13: the dynamic type it tests is not modeled |
@@ -222,7 +222,7 @@ At acceptance 84 constructs were verified and 67 refused. The manifest is the no
 | CONSTRUCT-137 | module declaration | refused | error: unknown type name 'verified' |
 | CONSTRUCT-138 | module import | refused | fatal error: module 'probe_module' not found |
 | CONSTRUCT-139 | module export | refused | error [unsupported-semantics]: 'verified' is applied outside namespace scope |
-| CONSTRUCT-140 | constructor | refused | error [unsupported-semantics]: a verified constructor is not verified by this implementation |
+| CONSTRUCT-140 | constructor | verified | -- |
 | CONSTRUCT-141 | destructor | refused | error [unsupported-semantics]: a verified destructor is not verified by this implementation |
 | CONSTRUCT-142 | copy constructor | verified | -- |
 | CONSTRUCT-143 | move constructor | verified | -- |
