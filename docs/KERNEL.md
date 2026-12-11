@@ -5,7 +5,7 @@
 Formal core: `cppl-core-0.13.0` — Kernel: `cppl-kernel-0.13.0`
 (`kernel/include/cppl/kernel/version.hpp`)
 
-**Frozen:** C++L 1.1.0. A change to this text needs an RFC and a new version
+**Frozen:** C++L 1.2.0. A change to this text needs an RFC and a new version
 (`STATUS.md`, "V1 closure: stability"); the kernel and formal-core versions
 change only with the calculus (section 18).
 

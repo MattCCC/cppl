@@ -1,5 +1,5 @@
 cppl-verification-interface 4
-compiler 1.1.0
+compiler 1.2.0
 build 2045b830beb9090694d5730c1cdb8ff6d29e8d60594f5b993185148f2544bd4c
 semantics cppl-verification-3
 verifier 0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0
@@ -24,4 +24,4 @@ unsafe 12 5 /work/src/clamp.cpp
 runtime 20 9 /work/src/clamp.cpp Small (self%20<%204)
 depends e81d3b0e9d82feaaf5f6e55bdff24731d7eee08632ffa63801e6397290c5d20a c:@F@helper#i#
 end
-checksum 06ae39b3c897d29a55da897724fa55e9d37027e64bc814a8564d64dd7cb8494b
+checksum 506c2b68fcf9808f8372079d241c13b554e1173d63486c7ba85bac21720ab8fc

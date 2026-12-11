@@ -4,10 +4,19 @@ All notable changes to C++L are recorded here. A release's guarantees are
 stated in [`docs/INSTALL.md`](docs/INSTALL.md), "What a release claims", and its
 evidence in [`docs/STATUS.md`](docs/STATUS.md), "V1 closure".
 
-## Unreleased: 1.2.0
+## 1.2.0
 
-In development on `dev`. Each entry names its normative text and its status
-row in `docs/STATUS.md`.
+Extends 1.1.0's verified subset and its proof system without changing the
+text of the language specification, the grammar or the kernel calculus: they
+are the text 1.1.0 froze, and their freeze statements move to 1.2.0
+(`docs/STATUS.md`, "V1 closure: stability"). Kernel `cppl-kernel-0.13.0` and
+formal core `cppl-core-0.13.0`, as in 1.1.0, and verification semantics
+`cppl-verification-13`: an interface an earlier build wrote is refused, not
+read, and a proof-cache entry it wrote is not reused. The concurrency model,
+a `dynamic_cast` that tests a dynamic type, `typeid`, `long double`,
+`<cmath>` and `<cfenv>` stay refused by name. Like 1.0.0 it is not
+production-ready (`README.md`, "Status"). Each entry names its normative
+text and its status row in `docs/STATUS.md`.
 
 ### Language and proof system
 

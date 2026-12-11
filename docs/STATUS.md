@@ -1,10 +1,10 @@
 # C++L Status
 
-**Project status:** C++L 1.0.0, V1: gates G1 to G17 are met; G18 is met when the release workflow attests the archive of the signed tag (see [V1 closure](#v1-closure))  
-**Stability:** Stable within V1: the specification, the grammar and the kernel are frozen at 1.0.0  
+**Project status:** C++L 1.2.0, extending V1 (1.0.0): gates G1 to G17 are met; G18 is met when the release workflow attests the archive of the signed tag (see [V1 closure](#v1-closure))  
+**Stability:** Stable within V1: the specification, the grammar and the kernel are frozen at 1.2.0  
 **Production ready:** No: the maintainer's review of the kernel and further testing of proofs come first (README, "Status"); V1 claims only the verified subset of RFC 0022 on Linux x86_64  
-**Language specification frozen:** Yes, at C++L 1.1.0  
-**Proof system frozen:** Yes, at C++L 1.1.0  
+**Language specification frozen:** Yes, at C++L 1.2.0  
+**Proof system frozen:** Yes, at C++L 1.2.0  
 **ABI guarantees:** No
 
 C++L is currently being designed as a source-compatible C++ superset with first-class Laws, machine-checked proofs, dependent/refinement types, proof erasure, and ordinary native C++ output through Clang/LLVM.
@@ -3260,8 +3260,8 @@ it was given. Where a substitution would leave the core's integers, or the rows
 still outgrow the bound, every pair is combined as before. The search stays
 untrusted and the kernel checks each certificate it finds; there is no kernel
 change (`e2e_linear_equalities`, `negative_linear_equalities`,
-`unit_refutation_test`). This moves the verification semantics on `dev`,
-toward 1.2.0, to `cppl-verification-13`.
+`unit_refutation_test`). This moved the verification semantics, at 1.2.0, to
+`cppl-verification-13`.
 
 Products of unknowns are `PROTOTYPE`, with no kernel change. The linear
 translation reads `x * y` as a value of its type unrelated to `x` and `y`
@@ -4469,7 +4469,7 @@ The C++ kernel corresponds to the model by transcription and stays in the
 logical TCB (`TRUST.md` 41).
 
 Beside the kernel's model is the IEEE 754 binary arithmetic that floating
-point is to rest on (RFC 0030, draft; `SPEC.md` 30, COVERAGE-012). It uses
+point rests on (RFC 0030; `SPEC.md` 30, COVERAGE-012). It uses
 `Z` and the standard library alone:
 
 - `FloatRound.v`: correct rounding to nearest, ties to even, of an exact
@@ -4622,7 +4622,7 @@ Interface provenance stays TCB: authentication is not implemented
 
 ## V1 closure: stability (G17)
 
-`IMPLEMENTED`. `CMakeLists.txt` names version 1.1.0, and `SPEC.md`,
+`IMPLEMENTED`. `CMakeLists.txt` names version 1.2.0, and `SPEC.md`,
 `GRAMMAR.md` and `KERNEL.md` each state that they are frozen at it. This file's
 header says the language specification and the proof system are frozen at it.
 The kernel and formal-core versions change only with the calculus
@@ -4631,23 +4631,25 @@ existential quantification (RFC 0023) moves them to `cppl-kernel-0.10.0`
 and `cppl-core-0.10.0`, the mathematical integers `@Z` (RFC 0026) to
 `cppl-kernel-0.11.0` and `cppl-core-0.11.0`, floating point (RFC 0030) to
 `cppl-kernel-0.12.0` and `cppl-core-0.12.0`, and its float lemma rows 23 to 50
-to `cppl-kernel-0.13.0` and `cppl-core-0.13.0`. `ci_frozendocuments`
+to `cppl-kernel-0.13.0` and `cppl-core-0.13.0`, which 1.2.0 keeps.
+`ci_frozendocuments`
 (`cmake/ci/CheckFrozenDocuments.cmake`) fails on any change to a frozen document that does not change its digest
 below, and a change to a digest needs an RFC and a new version.
 
 | Frozen document | SHA-256 of its text, line endings as LF |
 | --- | --- |
-| `docs/SPEC.md` | `45a31d53f3c68901b598604d81c1f7f606517eea9a9d1735e1ac39de16eec8a8` |
-| `docs/GRAMMAR.md` | `5aa4d1122ba4642232b86d286c593fb4f1c970fabfd5bcfb3ae8cae90872bd78` |
-| `docs/KERNEL.md` | `f88e04ad7db9b8fe2b43e451b093eddd216231a606ef9d27a3672827bc471a8f` |
+| `docs/SPEC.md` | `e48dc3bca25772e1b242452fca82b814b630c1898144afccebf01123409fecb8` |
+| `docs/GRAMMAR.md` | `119daaa9efaeb9626177ff5fd12ffe6a3d56fb0fff990c76d68702507266e1a4` |
+| `docs/KERNEL.md` | `1d77a8ba5244e3059c17b16e93c0fc15189c679847b5fff9935cff005d3cfbeb` |
 
-1.1.0 amends the frozen documents by the RFCs and slices `CHANGELOG.md` lists
-under "1.1.0", and the digests above are of the amended text; the freeze
-statements, the project version and the verification semantics moved to 1.1.0
-together.
+1.1.0 amended the frozen documents by the RFCs and slices `CHANGELOG.md` lists
+under "1.1.0". 1.2.0 leaves their text as 1.1.0 froze it and moves only their
+freeze statements to 1.2.0, with the project version and the verification
+semantics; the digests above are of that text.
 
-The verification semantics of 1.0.0 is `cppl-verification-9` and that of 1.1.0
-is `cppl-verification-12`, and the verification-interface format is version 3:
+The verification semantics of 1.0.0 is `cppl-verification-9`, that of 1.1.0 is
+`cppl-verification-12` and that of 1.2.0 is `cppl-verification-13`, and the
+verification-interface format is version 3:
 an interface an earlier build wrote is refused rather than read (`SPEC.md`
 TUBOUND-005, TUBOUND-013).
 
