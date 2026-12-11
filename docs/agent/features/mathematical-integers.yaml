@@ -98,6 +98,7 @@ tests:
     - tests/fixtures/negative/domain_natural_instantiation.cpp
     - tests/fixtures/negative/domain_division_by_zero.cpp
     - tests/fixtures/negative/domain_truncating_quotient.cpp
+    - tests/fixtures/negative/domain_magnitude_bound.cpp
     - tests/fixtures/negative/domain_sequence_unimplemented.cpp
     - tests/fixtures/negative/domain_unknown_spelling.cpp
     - tests/fixtures/negative/domain_reserved_name.cpp

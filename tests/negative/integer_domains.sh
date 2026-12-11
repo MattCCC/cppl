@@ -96,6 +96,13 @@ refuse domain_division_by_zero \
 refuse domain_truncating_quotient \
     "domain_truncating_quotient.cpp:3:5: error [kernel-rejection]: law 'floored' is not proven"
 
+# SPEC: CXXTYPE-014
+# The core's integers stop at magnitude 2^127 - 1: past it a check is
+# rejected, never wrapped.
+refuse domain_magnitude_bound \
+    "domain_magnitude_bound.cpp:5:5: error [kernel-rejection]: law 'past_the_bound' is not proven" \
+    "normalization budget exhausted: an integer of @Z leaves the magnitude 2^127 - 1 the core holds"
+
 # SPEC: CXXTYPE-005, WORD-004
 # The domain spellings are closed; @Seq, @Set and @Map are specified and not
 # provided yet; and the names the analysis text gives @Z and @N are not a
