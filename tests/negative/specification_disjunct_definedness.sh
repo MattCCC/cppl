@@ -44,6 +44,16 @@ printf '%s\n' \
     '    return 1u;' \
     '}' > "$run/premise_division.cpp"
 
+# The premise divides by a value that may be zero, and its other conjunct
+# makes it false, by linear arithmetic alone, wherever the division is defined:
+# only the premise's own definedness, owed whatever it concludes, refuses it.
+printf '%s\n' \
+    'verified unsigned in_clause(unsigned y)' \
+    '    ensures ((7u / y == 7u && y == 0u) -> result == 0u)' \
+    '{' \
+    '    return 1u;' \
+    '}' > "$run/premise_contradicted.cpp"
+
 refuse() {
     local name="$1"
     local status=0
@@ -68,5 +78,6 @@ refuse() {
 refuse disjunct_shift
 refuse disjunct_division
 refuse premise_division
+refuse premise_contradicted
 
 echo 'an undefined first operand of a specification disjunction or implication is refused'
