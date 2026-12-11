@@ -3,7 +3,7 @@
    nothing but Coq's own kernel (TRUST.md TCB-META-003). The hypotheses of
    check_sound are its explicit premises, not axioms. *)
 
-From CppL Require Import Syntax Semantics Typing Checker Normalize Consistency Certificate Linear Bits Domains.
+From CppL Require Import Syntax Semantics Typing Checker Normalize Consistency Certificate Linear Bits Domains Derived.
 
 Print Assumptions check_sound.
 Print Assumptions check_consistent.
@@ -33,6 +33,16 @@ Print Assumptions nat_of_defined.
 Print Assumptions z_embedding.
 Print Assumptions z_narrow.
 Print Assumptions z_no_induction.
+
+(* Derived.v: the compositions of kernel rules proof statements elaborate to,
+   each accepted exactly when its parts are, and sound as a rule. *)
+Print Assumptions chk_quantify.
+Print Assumptions chk_let.
+Print Assumptions chk_let_quantified.
+Print Assumptions check_let.
+Print Assumptions let_sound.
+Print Assumptions kernel_let.
+Print Assumptions kernel_let_sound.
 
 (* Bits.v: the identities the obligation generator lowers shifts and bitwise
    operators by. Correspondence lemmas about those formulas, not about the
