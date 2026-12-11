@@ -82,7 +82,7 @@ verified int wrong() ensures (result == 0) {
     return value;
 }
 CPP
-# SPEC: REFINEOBL-001
+# SPEC: REFINEOBL-001, EDGECASE-067
 reject ordinary_alias_cannot_drop_membership <<'CPP'
 type Positive = int where (self > 0);
 typedef Positive First;
@@ -319,7 +319,7 @@ verified int wrong(NonNegative n) ensures (result == n) {
 }
 CPP
 
-# SPEC: DECL-001
+# SPEC: DECL-001, EDGECASE-066
 # Two refinements of one base type erase to the same C++ signature, so two
 # overloads distinguished only by them are one function. That is reported where
 # the author wrote it, not discovered later in the emitted program.
@@ -714,7 +714,7 @@ CPP
 grep -q 'base subobject decomposition' \
     "$run/a_base_subobject_of_a_specialization_is_not_decomposed.log"
 
-# SPEC: REFINE-033
+# SPEC: REFINE-033, EDGECASE-068
 # A union needs an active-member model before any member of it can be read, in a
 # specialization exactly as in an ordinary union.
 reject a_union_specialization_has_no_active_member_model <<'CPP'

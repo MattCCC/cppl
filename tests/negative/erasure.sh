@@ -75,7 +75,7 @@ case_run refuse ghost_runtime_storage \
     "ghost_runtime_storage.cpp:9:30: error [cppl-syntax]: ghost 'seen' is used by code that runs"
 case_run refuse unsafe_false_postcondition \
     "unsafe_false_postcondition.cpp:12:12: error [kernel-rejection]: return path 'bumped path 1' does not satisfy its contract"
-# SPEC: ADMISSIBLE-013, ADMISSIBLE-014
+# SPEC: ADMISSIBLE-013, ADMISSIBLE-014, EDGECASE-070, EDGECASE-071
 old_refused="error [unsupported-semantics]: 'old(...)' in a postcondition denotes the entry value of its operand"
 case_run refuse unsupported_old_value "unsupported_old_value.cpp:8:19: $old_refused"
 # A visible function named `old` does not make the form a call to it, wherever

@@ -1,4 +1,4 @@
-// SPEC: CONSTRUCT-107
+// SPEC: CONSTRUCT-107, EDGECASE-044
 // RFC 0022, the V1 verified subset: a verified body that uses this construct,
 // thread_local declaration, is refused.
 

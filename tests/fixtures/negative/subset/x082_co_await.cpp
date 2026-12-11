@@ -1,4 +1,4 @@
-// SPEC: CONSTRUCT-082, EXPR-030, COVERAGE-073
+// SPEC: CONSTRUCT-082, EXPR-030, COVERAGE-073, EDGECASE-049, EDGECASE-050
 // RFC 0022, the V1 verified subset: a verified body that uses this construct,
 // co_await, is refused.
 

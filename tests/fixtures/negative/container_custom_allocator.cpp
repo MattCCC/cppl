@@ -1,4 +1,4 @@
-// SPEC: STDMODEL-010
+// SPEC: STDMODEL-010, EDGECASE-056
 // The summaries are stated for std::allocator. A vector allocating otherwise is
 // not modeled.
 #include <cstddef>

@@ -41,6 +41,7 @@ false_claim='does not satisfy its contract|is not preserved by an iteration|does
 
 # --- claims that hold only under the wrong semantics ------------------------
 
+# SPEC: EDGECASE-090
 # 1 falls into 2, so it ends at 11, not 1.
 refused ignores_fall_through "$false_claim" <<'CPP'
 verified unsigned fall_through(unsigned x)

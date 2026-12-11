@@ -1,4 +1,4 @@
-// SPEC: STDMODEL-019, DEFINEDBEHAVIOR-020, COVERAGE-094
+// SPEC: STDMODEL-019, DEFINEDBEHAVIOR-020, COVERAGE-094, EDGECASE-052
 // Iterators are not modeled; an element is reached only by a bounded
 // `operator[]`. Accepted twin: `first_by_index` in sequence_attacks.cpp.
 #include <cstddef>

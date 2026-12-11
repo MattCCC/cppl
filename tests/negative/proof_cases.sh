@@ -33,6 +33,7 @@ reject missing_named "non-exhaustive cases: 'E::b' has no arm" <<'CPP'
 enum class E { a, b };
 proof bad(E s) proves (s == s) { cases s { E::a => { refl; } unnamed(v) => { refl; } } }
 CPP
+# SPEC: EDGECASE-014
 reject duplicate_alias "duplicate case 'E::a'" <<'CPP'
 enum class E { a, alias = a };
 proof bad(E s) proves (s == s) {

@@ -101,7 +101,7 @@ refuse unsound_apply
 grep -q "kernel-rejection" "$run/unsound_apply.log"
 grep -q "definitionally equal" "$run/unsound_apply.log"
 
-# SPEC: PROOF-008, PROOF-010, PROOFSRC-002
+# SPEC: PROOF-008, PROOF-010, PROOFSRC-002, EDGECASE-074
 # Conditional laws that do not hold up. A premise is supposed, never granted:
 # naming the wrong one, naming one where none is supposed, concluding something
 # false underneath one, leaving one behind, and handing one evidence that does
@@ -153,6 +153,7 @@ done
 refuse unsupported_statement_after_spaces
 grep -q "unsupported_statement_after_spaces.cpp:7:16: error" "$run/unsupported_statement_after_spaces.log"
 
+# SPEC: EDGECASE-083
 # Circular evidence is not evidence.
 refuse cyclic_proofs
 grep -q "depends on itself" "$run/cyclic_proofs.log"

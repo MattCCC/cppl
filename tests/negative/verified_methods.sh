@@ -109,7 +109,7 @@ refuse methods_lifetime_members \
     "methods_lifetime_members.cpp:9:5: error [unsupported-semantics]: a verified constructor is not verified by this implementation" \
     "methods_lifetime_members.cpp:15:5: error [unsupported-semantics]: a verified destructor is not verified by this implementation"
 
-# SPEC: CLASS-015, CONTRACT-013, COVERAGE-044
+# SPEC: CLASS-015, CONTRACT-013, COVERAGE-044, EDGECASE-033
 # A destructor the class provides runs at a scope exit no statement names, so a
 # local of such a type is refused rather than modeled as plain data.
 refuse methods_destructor_effects \
@@ -169,7 +169,7 @@ refuse methods_pointer_receiver_capability \
 refuse methods_pointer_receiver_alias \
     "methods_pointer_receiver_alias.cpp:27:5: error [kernel-rejection]: return path 'stale path 2' does not satisfy its contract"
 
-# SPEC: CLASS-010, CLASS-015, DEFINEDBEHAVIOR-013, STORAGE-006, MEM-007
+# SPEC: CLASS-010, CLASS-015, DEFINEDBEHAVIOR-013, STORAGE-006, MEM-007, EDGECASE-016, EDGECASE-059, EDGECASE-061
 # Members whose storage may overlap another place, or change unseen, have no
 # place, and a body naming one is refused where it does.
 refuse methods_overlapping_members \

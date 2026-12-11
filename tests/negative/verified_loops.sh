@@ -19,7 +19,7 @@ reject() {
     fi
 }
 count='verified unsigned f(unsigned n) ensures (result == n) { unsigned i = 0u;'
-# SPEC: STMT-004, COVERAGE-033
+# SPEC: STMT-004, COVERAGE-033, EDGECASE-086
 # An invariant is established on entry and re-established by every iteration.
 reject not_on_entry 'does not hold on entry' \
     "$count while (i < n) invariant (i == 1u) { ++i; } return i; }"
@@ -41,7 +41,7 @@ reject condition_after_exit 'return path.*does not satisfy' \
     "$count while (i < n) invariant (i <= n) { ++i; } if (i < n) return n; return 0u; }"
 reject invariant_too_weak 'return path.*does not satisfy' \
     "$count while (i < n) invariant (i >= 0u) { ++i; } return i; }"
-# SPEC: STMT-007, COVERAGE-037
+# SPEC: STMT-007, COVERAGE-037, EDGECASE-085
 reject break_skips_the_exit_knowledge 'return path.*does not satisfy' \
     "$count while (i < n) invariant (i <= n) { if (i == 5u) break; ++i; } return i; }"
 reject return_inside_loop 'return path.*does not satisfy' \
@@ -74,7 +74,7 @@ reject invariant_outside_verified 'would not be checked' \
 # a verification failure rather than a silently dropped clause (SPEC.md 22.3).
 reject decreases_without_descent 'is not shown to decrease' \
     "$count while (i < n) invariant (i <= n) decreases (n) { ++i; } return i; }"
-# SPEC: TERMINATION-005
+# SPEC: TERMINATION-005, EDGECASE-084
 # A lexicographic list compares its first component first, and `i` grows.
 reject decreases_lexicographic_list 'is not shown to decrease' \
     "$count while (i < n) invariant (i <= n) decreases (i, n) { ++i; } return i; }"

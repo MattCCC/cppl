@@ -47,7 +47,7 @@ refuse() {
     fi
 }
 
-# SPEC: CASE-004, CASE-013
+# SPEC: CASE-004, CASE-013, EDGECASE-080
 # The refused half of the matched pair. Same law, premise and evidence as the
 # accepted half in `fixtures/omitted_case.cpp`; only which case is omitted
 # differs. The failure is reported as the omission's, at the omission.

@@ -33,7 +33,7 @@ proof bad(std::variant<int, bool> v) proves (true) {
     cases v { alternative<0>(a) => { refl; } valueless => { refl; } }
 }
 CPP
-# SPEC: STDOBL-020, BOUNDARYEX-012
+# SPEC: STDOBL-020, BOUNDARYEX-012, EDGECASE-013
 # 3. `valueless` is a real state of every variant and may never be omitted.
 reject variant_missing_valueless "non-exhaustive cases: 'valueless' has no arm" <<'CPP'
 #include <variant>
@@ -84,6 +84,7 @@ proof bad(std::optional<int> o) proves (true) {
     cases o { some => { refl; } none => { refl; } }
 }
 CPP
+# SPEC: EDGECASE-081
 # 6. A pointer decomposes into exactly two states and says nothing more.
 reject pointer_missing_non_null "non-exhaustive cases: 'non_null' has no arm" <<'CPP'
 proof bad(int* p) proves (true) { cases p { null => { refl; } } }

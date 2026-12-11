@@ -103,7 +103,7 @@ refuse arith_bit_field_not_modeled \
     "bit-field 'low' is not modeled: its values and its promotion follow its width, not its declared type" \
     "bit-field 'all' is not modeled"
 
-# SPEC: ARITH-006, ARITH-009, DEFINEDBEHAVIOR-001, JUDGMENT-002
+# SPEC: ARITH-006, ARITH-009, DEFINEDBEHAVIOR-001, JUDGMENT-002, EDGECASE-029
 # An obligation is discharged only from what the path established before the
 # evaluation: not from the result tested afterwards, not from the postcondition
 # claimed of it, not from a modular identity the ring satisfies. Each contract

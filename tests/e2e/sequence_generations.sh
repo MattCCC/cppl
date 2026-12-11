@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPEC: STDMODEL-015, STDMODEL-023, STDMODEL-025
+# SPEC: STDMODEL-015, STDMODEL-023, STDMODEL-025, EDGECASE-008
 # TRUST.md TCB-LIB-006
 #
 # The accepted twins of `negative/sequence_generations.sh`: every view and

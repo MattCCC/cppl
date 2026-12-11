@@ -1,4 +1,4 @@
-// SPEC: CONSTRUCT-002, FLOAT-001, FLOAT-002, COVERAGE-012
+// SPEC: CONSTRUCT-002, FLOAT-001, FLOAT-002, COVERAGE-012, EDGECASE-025, EDGECASE-026, EDGECASE-027
 // RFC 0022, the V1 verified subset: a verified body that uses this construct,
 // floating literal, is refused.
 

@@ -62,7 +62,7 @@ reject thread_local_local 'thread-local' \
     'verified unsigned f(unsigned x) ensures (result == x) { thread_local unsigned y = 0u; return x; }'
 reject reference_local 'does not satisfy its contract' \
     'verified unsigned f(unsigned x) ensures (result == x) { unsigned y = x; unsigned& r = y; r = 0u; return y; }'
-# SPEC: COVERAGE-048
+# SPEC: COVERAGE-048, EDGECASE-045
 reject volatile_local 'not modeled' \
     'verified unsigned f(unsigned x) ensures (result == x) { volatile unsigned y = x; return y; }'
 reject pointer_local 'not modeled' \

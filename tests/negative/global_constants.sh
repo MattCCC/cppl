@@ -100,6 +100,7 @@ enum { kCount = 7 };
 verified unsigned count() ensures (result == 8u) { return kCount; }
 CPP
 
+# SPEC: EDGECASE-015
 # An unscoped enumeration's object holds any value of its underlying type, not
 # only its enumerators.
 refuse enumeration_value_not_only_its_enumerators "does not satisfy its contract" <<'CPP'
@@ -107,6 +108,7 @@ enum Color : unsigned { Red, Green };
 verified unsigned code(Color c) ensures (result <= 1u) { return c; }
 CPP
 
+# SPEC: EDGECASE-043
 refuse runtime_initialized_constant "'kSeed' is a constant whose value Clang cannot compute" <<'CPP'
 unsigned seed();
 const unsigned kSeed = seed();

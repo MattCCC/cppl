@@ -148,6 +148,7 @@ verified unsigned grow(std::vector<unsigned>& v) ensures (true) {
 }
 int main() { return 0; }
 CPP
+# SPEC: EDGECASE-087
 # A measure that descends does not make it defined: C++ took the end before the
 # first iteration, so the loop goes on past the last element left.
 refuse a_range_shrunk_while_iterated_under_a_measure \

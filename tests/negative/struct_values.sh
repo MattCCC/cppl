@@ -275,6 +275,7 @@ CPP
 
 # --- What is not modeled, named --------------------------------------------------
 
+# SPEC: EDGECASE-042
 refuse constructed_by_a_constructor_of_its_own "constructing 'Made' runs a constructor that is not modeled" <<'CPP'
 struct Made {
     unsigned v;

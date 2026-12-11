@@ -83,7 +83,7 @@ refuse sum_payload_in_clause \
     "'std::optional::operator*' reads a payload, which owes its state where it is read; a contract clause states the state it needs"
 refuse sum_write_as_value "'std::optional::emplace' is modeled only as a statement of its own"
 
-# SPEC: STDMODEL-003, STDMODEL-004
+# SPEC: STDMODEL-003, STDMODEL-004, EDGECASE-012
 # Forms whose value the model does not state.
 refuse sum_unmodeled_forms \
     "moving from a value of 'std::optional<int>' is not modeled; copy it instead" \

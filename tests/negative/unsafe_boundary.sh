@@ -54,7 +54,7 @@ refuse() {
 refuse unsafe_false_postcondition \
     "unsafe_false_postcondition.cpp:12:12: error [kernel-rejection]: return path 'bumped path 1' does not satisfy its contract"
 
-# SPEC: BOUNDARYEX-010, FFI-002
+# SPEC: BOUNDARYEX-010, FFI-002, EDGECASE-077, EDGECASE-095
 # What an unsafe call returned has no range, whatever the device does.
 refuse unsafe_result_has_no_facts \
     "unsafe_result_has_no_facts.cpp:15:12: error [kernel-rejection]: return path 'always_in_range path 1' does not satisfy its contract"

@@ -104,7 +104,7 @@ refuse termination_unsafe_block \
 refuse termination_false_base_case \
     "termination_false_base_case.cpp:10:16: error [kernel-rejection]: return path 'one path 1' does not satisfy its contract"
 
-# SPEC: TERMINATION-005, LOOP-006
+# SPEC: TERMINATION-005, LOOP-006, EDGECASE-086
 # Loops: a lexicographic list whose second part grows while the first stays, a
 # `continue` path that skips the step, and a `do` loop's entry and exit.
 refuse termination_lexicographic_loop \

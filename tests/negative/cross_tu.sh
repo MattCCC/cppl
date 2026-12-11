@@ -123,6 +123,7 @@ case_run stronger_declaration_case
 case_run refuse weaker_precondition "the contract this translation unit declares for 'clamp4' is not the one" \
     "$NEGATIVE/xtu_weaker_precondition.cpp" "${both[@]}"
 
+# SPEC: EDGECASE-063, EDGECASE-064
 # SPEC: TU-003 -- one function, one contract, however often it is declared.
 case_run refuse conflicting_redeclaration "this verified declaration of 'count_to' states a different contract" \
     "$NEGATIVE/xtu_conflicting_redeclaration.cpp"
@@ -153,6 +154,7 @@ case_run accept middle_with_library "$NEGATIVE/xtu_middle_only.cpp" "${both[@]}"
 case_run refuse middle_alone "it was proven through the contract of 'c:@F@clamp4#i#', and no imported interface records" \
     "$NEGATIVE/xtu_middle_only.cpp" --cppl-import-interface=middle.cppli
 
+# SPEC: EDGECASE-065
 # SPEC: TUBOUND-009 -- two records of one function that disagree.
 conflicting_records_case() {
     accept conflicting_producer rival.cpp --cppl-emit-interface=conflicting.cppli

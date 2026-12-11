@@ -21,7 +21,7 @@ reject() {
 reject stale_reference 'does not satisfy its contract' <<'CPP'
 verified int f(int& x) expects (x > 0) ensures (result > 0) { x = 0; return x; }
 CPP
-# SPEC: MEM-004, COVERAGE-008
+# SPEC: MEM-004, COVERAGE-008, EDGECASE-003
 reject stale_second_reference 'does not satisfy its contract' <<'CPP'
 verified int f(int& x, const int& y) expects (y > 0) ensures (result > 0) { x = 0; return y; }
 CPP
@@ -60,7 +60,7 @@ reject failed_void_callee 'does not satisfy its contract|unproven contract' <<'C
 verified void liar(int& x) ensures (x > 0) { x = 0; }
 verified int f() ensures (result > 0) { int x = 0; liar(x); return x; }
 CPP
-# SPEC: VERIFIED-010
+# SPEC: VERIFIED-010, EDGECASE-072
 reject early_return_not_checked 'does not satisfy its contract' <<'CPP'
 verified void f(int& x, bool b) ensures (x > 0) { if (b) return; x = 1; }
 CPP
@@ -95,7 +95,7 @@ CPP
 reject pointer_subscript "requires 'readable" <<'CPP'
 verified int f(int* p) expects (p != nullptr) ensures (result == 0) { return p[0]; }
 CPP
-# SPEC: DEFINEDBEHAVIOR-007, COVERAGE-013
+# SPEC: DEFINEDBEHAVIOR-007, COVERAGE-013, EDGECASE-019
 # A pointer computed by arithmetic names storage this implementation cannot
 # identify, so it is refused whatever capability is in scope: the capability
 # names a place, and there is no place here to name.

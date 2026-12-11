@@ -79,7 +79,7 @@ if grep -Evq ', identity [0-9a-f]{16}$' <<< "$claim_lines"; then
     exit 1
 fi
 
-# SPEC: VERIFIED-004, VERIFIED-005
+# SPEC: VERIFIED-004, VERIFIED-005, EDGECASE-076
 # The closure of every claim that rests on a trusted law, in program order, every
 # claim that rests on none, and every trusted law nothing rests on. Compared
 # whole, so a dependency that goes missing, a claim that is dropped, or an order

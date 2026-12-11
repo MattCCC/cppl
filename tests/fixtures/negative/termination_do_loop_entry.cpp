@@ -1,4 +1,4 @@
-// SPEC: LOOP-003
+// SPEC: LOOP-003, EDGECASE-088
 // A `do` loop's invariant holds before the body first runs, when nothing has
 // checked the condition yet: at n == 0 it does not.
 verified unsigned first_pass(unsigned n)

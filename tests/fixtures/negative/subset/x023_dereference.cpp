@@ -1,4 +1,4 @@
-// SPEC: CONSTRUCT-023, DEFINEDBEHAVIOR-008
+// SPEC: CONSTRUCT-023, DEFINEDBEHAVIOR-008, EDGECASE-020
 // RFC 0022: the refused twin of subset/x023_dereference.cpp (dereference), the same program
 // with one thing changed, so the construct is shown modeled rather than passed over.
 
