@@ -91,6 +91,7 @@ tests:
     - tests/fixtures/negative/domain_implicit_conversion.cpp
     - tests/fixtures/negative/domain_back_to_machine.cpp
     - tests/fixtures/negative/domain_cast_into.cpp
+    - tests/fixtures/negative/domain_mixed_operands.cpp
     - tests/fixtures/negative/domain_negative_natural.cpp
     - tests/fixtures/negative/domain_natural_subtraction.cpp
     - tests/fixtures/negative/domain_natural_conversion.cpp

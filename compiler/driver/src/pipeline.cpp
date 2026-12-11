@@ -109,6 +109,19 @@ void explain_member_reference(diagnostics::Diagnostic& converted) {
     }
 }
 
+// Clang names the mathematical domains by the declarations the analysis text
+// gives them, `$Z` and `$N`, which no program can write (SPEC.md WORD-004), so
+// each such name in its message is the domain, spelled as the author wrote it.
+void spell_domains(diagnostics::Diagnostic& converted) {
+    for (std::size_t at = converted.message.find('$'); at != std::string::npos;
+         at = converted.message.find('$', at + 1)) {
+        const char next = at + 1 < converted.message.size() ? converted.message[at + 1] : '\0';
+        if (next == 'Z' || next == 'N') {
+            converted.message[at] = '@';
+        }
+    }
+}
+
 // Where a reason names a construct, as the author can find it.
 std::string written_at(const source::SourceLocation& location) {
     return location.file + ":" + std::to_string(location.line) + ":" + std::to_string(location.column);
@@ -434,6 +447,7 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
         converted.message = diagnostic.message;
         converted.location = diagnostic.location;
         explain_member_reference(converted);
+        spell_domains(converted);
         engine.report(std::move(converted));
     }
     if (unit.has_errors) {

@@ -202,7 +202,7 @@ that the runtime text holds no `@`, `$` or ghost name and compiles it with
   (`kernel_model.cpp`) and its generator, and evidence round trips with a fuzz
   seed (`tests/fuzz/corpus/evidence/integers`).
 - Source: `tests/e2e/integer_domains.sh` over `tests/fixtures/integer_domains.cpp`
-  in C++17, C++20 and C++23; `tests/negative/integer_domains.sh` with twelve
+  in C++17, C++20 and C++23; `tests/negative/integer_domains.sh` with thirteen
   refused programs and their exact diagnostics; a refused twin in
   `tests/fixtures/negative/twins/`; a projection unit test.
 - Mutations: the `integers-*` and `domains-*` entries of
