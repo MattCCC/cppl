@@ -1,6 +1,6 @@
 (cppl-evidence 1
-(kernel 18:cppl-kernel-0.10.0)
-(core 16:cppl-core-0.10.0)
+(kernel 18:cppl-kernel-0.11.0)
+(core 16:cppl-core-0.11.0)
 (definitions
 (define 0 4:base (params) (int 32 u) (lit 32 u 10))
 (define 1 5:bound (params) (int 32 u) (call 0)))
