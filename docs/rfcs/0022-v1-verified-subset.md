@@ -81,7 +81,7 @@ so a construct the specification adds is refused until it is classified.
 
 ## The subset
 
-At acceptance 84 constructs were verified and 67 refused. The manifest is the normative list, and this table follows it: 125 verified and 26 refused.
+At acceptance 84 constructs were verified and 67 refused. The manifest is the normative list, and this table follows it: 126 verified and 25 refused.
 
 | Construct | Name | V1 | Refused with |
 | --- | --- | --- | --- |

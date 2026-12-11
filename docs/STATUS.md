@@ -2844,10 +2844,10 @@ by a `double` are refused by name.
 The constructs a verified body may use are listed, one row for each construct
 of `SPEC.md` Annex X, in `tests/fixtures/subset/manifest.tsv`, and
 `e2e_safety_subset` checks every row on every run (RFC 0022). Of the 151
-constructs, 125 are verified: each has a fixture that is proven with nothing
+constructs, 126 are verified: each has a fixture that is proven with nothing
 unresolved and runs, and a refused twin, the same program with one thing
 changed, that shows the construct is modeled rather than passed over. The other
-26 are refused wherever a verified body uses them, each with the diagnostic its
+25 are refused wherever a verified body uses them, each with the diagnostic its
 row pins, and never written to an object: among them pointers
 other than parameters read under `readable`,
 `try` and `catch`, dynamic allocation,
@@ -4314,7 +4314,7 @@ and `negative_trusted_dependencies`, and the `unsafe-*` mutation entries.
 
 `IMPLEMENTED` for the explicit subset: RFC 0022 and
 [Verified C++ subset status](#verified-c-subset-status). All 151 constructs of
-Annex X are classified: 125 are verified, each with a refused twin, and 26 are
+Annex X are classified: 126 are verified, each with a refused twin, and 25 are
 refused, each with its diagnostic (96 and 55 at 1.0.0).
 
 Evidence:
