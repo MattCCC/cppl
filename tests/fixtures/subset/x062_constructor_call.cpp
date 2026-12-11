@@ -7,10 +7,7 @@ struct Meter {
 
     verified explicit Meter(unsigned value)
         expects (value < 1000u)
-        ensures (reading == value)
-        : reading(value)
-    {
-    }
+        ensures (reading == value) : reading(value) {}
 };
 
 verified unsigned probe(unsigned x)

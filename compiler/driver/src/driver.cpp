@@ -731,8 +731,7 @@ int run_driver(int argc, const char* const* argv) {
     for (const Input& input : options.inputs) {
         diagnostics::Engine own;
         diagnostics::Engine& unit_engine = separately ? own : engine;
-        UnitOutcome outcome =
-            compile_unit(options, input, scratch.path(), imports, unit_engine, summary, cache);
+        UnitOutcome outcome = compile_unit(options, input, scratch.path(), imports, unit_engine, summary, cache);
         for (const diagnostics::Diagnostic& diagnostic : own.diagnostics()) {
             engine.report(diagnostic);
         }

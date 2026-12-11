@@ -7,10 +7,7 @@ struct Meter {
 
     verified explicit Meter(unsigned value)
         expects (value < 1000u)
-        ensures (reading == value + 1u)
-        : reading(value + 1u)
-    {
-    }
+        ensures (reading == value + 1u) : reading(value + 1u) {}
 };
 
 int main() {

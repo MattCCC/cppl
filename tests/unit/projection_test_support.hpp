@@ -52,8 +52,8 @@ inline const std::string kUnit = "# 1 \"main.cpp\"\n"
 // spelled `$Z` or `$N` there, and a postcondition's `old` is spelled `$ol`,
 // which Clang reads as the declarations the projector gives them (SPEC.md
 // 19.1, 11.4). Each keeps its length, so no offset moves.
-inline bool spells_as_written(const std::string& analysis, std::size_t at, const std::string& text,
-                              std::size_t from, std::size_t length) {
+inline bool spells_as_written(const std::string& analysis, std::size_t at, const std::string& text, std::size_t from,
+                              std::size_t length) {
     if (at + length > analysis.size() || from + length > text.size()) {
         return false;
     }
@@ -95,8 +95,8 @@ inline bool maps_exactly(const std::string& text, const std::string& name) {
         written_to = segment.original + segment.length;
     }
     for (const auto& copy : projection.copies) {
-        if (copy.original.length == 0 || !spells_as_written(projection.analysis, copy.analysis, text,
-                                                            copy.original.offset, copy.original.length)) {
+        if (copy.original.length == 0 ||
+            !spells_as_written(projection.analysis, copy.analysis, text, copy.original.offset, copy.original.length)) {
             return false;
         }
         for (const auto& segment : projection.segments) {

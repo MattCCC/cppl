@@ -8,8 +8,7 @@ struct Meter {
     verified ~Meter()
         expects (reading == 0u)
         ensures (old(reading) == 0u)
-    {
-    }
+    {}
 };
 
 verified unsigned probe(unsigned value)
