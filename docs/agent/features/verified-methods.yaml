@@ -109,7 +109,7 @@ interactions:
   - recursion groups through member functions
   - unsafe blocks writing the object
   - by-reference aggregate parameters read after a write that may reach them
-  - reference members, bit-fields, anonymous unions and structs, volatile members, which have no place
+  - reference members, bit-fields not modeled, anonymous unions and structs, volatile members, which have no place; a modeled bit-field is a place of its width (feature bit-fields)
   - static pure member functions used in contracts
   - virtual functions and dispatched calls (feature virtual-functions)
   - member functions defined in another translation unit, through its verification interface

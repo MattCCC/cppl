@@ -1,0 +1,106 @@
+# Machine-readable manifest for the bit-fields feature.
+#
+# Rule IDs are anchors in docs/SPEC.md, the canonical specification. Extract the
+# normative text with:
+#
+#     cppl-spec-rules extract --feature bit-fields
+
+feature: bit-fields
+
+summary: >
+  A bit-field of the program's own struct or class, of integer, bool or
+  enumeration type, narrower than its declared type, is an integer of its
+  width: a read is its storage widened to the declared type, which promotes by
+  the width as Clang records, and every store owes that the bit-field holds the
+  value, signed or unsigned, since C++ leaves the value of one that does not to
+  the implementation. Each is a place of its own. An unnamed bit-field is not a
+  member. A bit-field wider than its type, a refined one, one of a union, a
+  bit-field's default member initializer and an update computed in the promoted
+  type are refused by name.
+
+normative_sources:
+  spec:
+    - "§29 Machine arithmetic"
+    - "§32 Memory"
+    - "Annex S.10 bit-field"
+    - "Annex X The V1 verified subset"
+  trust:
+    - "§17 Arithmetic, conversions and undefined behavior"
+    - "§21 Objects, classes, construction and destruction (TCB-AGGREGATE-004)"
+
+rule_families:
+  - DECLCOVER
+  - ARITH
+
+# The rules this feature realizes, within those families and outside them.
+rules:
+  - DECLCOVER-011
+  - CONSTRUCT-122
+  - MEM-007
+  - ARITH-003
+  - ARITH-008
+  - ARITH-013
+  - CLASS-010
+  - EDGECASE-061
+
+depends_on:
+  - machine-arithmetic
+  - verified-methods
+  - erasure
+
+implementation:
+  clang:
+    - clang/src/bit_fields.cpp
+    - clang/src/types.cpp
+    - clang/src/signature.cpp
+    - clang/src/formed_places.cpp
+    - clang/src/expressions.cpp
+    - clang/src/lowering.cpp
+    - clang/src/call_objects.cpp
+    - clang/src/cursors.cpp
+    - clang/src/access.cpp
+    - clang/src/value_initialization.cpp
+  vir:
+    - vir/include/cppl/vir/expr.hpp
+  elaboration:
+    - compiler/elaboration/src/elaborate_expressions.cpp
+  obligations:
+    - compiler/obligations/src/definedness.cpp
+
+interactions:
+  - integral promotions and conversions
+  - aggregate and value initialization
+  - reference parameters, pointers under capabilities and the implicit object
+  - entry values of a bit-field
+  - the V1 verified subset
+  - erasure
+
+tests:
+  positive:
+    - tests/fixtures/bit_fields.cpp
+    - tests/fixtures/subset/x122_bit_field_declaration.cpp
+    - tests/fixtures/methods_scalar_disjoint.cpp
+  negative:
+    - tests/negative/bit_fields.sh
+    - tests/fixtures/negative/twins/bit_fields.cpp
+    - tests/fixtures/negative/subset/x122_bit_field_declaration.cpp
+    - tests/fixtures/negative/bit_field_wrong_claims.cpp
+    - tests/fixtures/negative/bit_field_wider.cpp
+    - tests/fixtures/negative/bit_field_refined.cpp
+    - tests/fixtures/negative/bit_field_union.cpp
+    - tests/fixtures/negative/bit_field_default_initializer.cpp
+    - tests/fixtures/negative/bit_field_update.cpp
+    - tests/fixtures/negative/bit_field_address.cpp
+    - tests/fixtures/negative/arith_bit_field_promotion.cpp
+    - tests/fixtures/negative/methods_overlapping_members.cpp
+  end_to_end:
+    - tests/e2e/bit_fields.sh
+    - tests/e2e/safety_subset.sh
+
+required_test_categories:
+  - values of the width, read by every route, promoting by the width
+  - every store owing the width, a wrong claim of a store refused
+  - a store leaving the bit-field beside it as it was
+  - unnamed bit-fields passed over
+  - unmodeled bit-fields and updates refused by name
+  - the runtime program and its erasure agreeing with the contracts

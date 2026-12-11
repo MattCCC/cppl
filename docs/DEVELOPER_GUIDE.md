@@ -2971,8 +2971,15 @@ A few things to know:
   values are added as `int`, not wrapped at 8 bits, and two `unsigned short`
   values multiply in `int`, where `65535 * 65535` overflows. Two `short` values
   are added in `int`, so the sum always fits there, and returning it as `short`
-  is the conversion that owes the bound. `char16_t`, `char32_t`, `wchar_t` and
-  bit-fields are not modeled and are refused where they appear.
+  is the conversion that owes the bound. `char16_t`, `char32_t` and `wchar_t`
+  are not modeled and are refused where they appear. A bit-field holds the
+  values of its width and promotes by it: a 3-bit `unsigned` bit-field
+  promotes to `int`, so `flags.count - 8` is negative. Storing a value it
+  cannot hold leaves one the implementation chooses, so every store into a
+  bit-field owes that the value fits, unsigned as well as signed, and
+  `flags.count = 9u` is refused where nothing bounds it. Increment and
+  compound assignment of a bit-field compute in its promoted type and are
+  refused; write `flags.count = flags.count + 1u` instead.
 - The obligation belongs to each evaluation: in a loop it is owed on every
   iteration, under the invariant; in a template it is owed per
   specialization, so `a + b` owes representability for `int` and nothing for
@@ -3760,10 +3767,11 @@ may land on a member, and a write to a member is one that may land on what the
 parameter designates; each takes away what was known through the other
 (CLASS-010). Two scalar members of one object are distinct storage, so a write
 to one keeps the facts of the others. That is all the disjointness there is: a
-reference member may designate another member or anything else, a bit-field
-shares a memory location with its neighbours, the members of an anonymous
-union share storage, and a volatile member may change unseen, so a verified
-member function that names one of them is refused.
+reference member may designate another member or anything else, the members
+of an anonymous union share storage, and a volatile member may change unseen,
+so a verified member function that names one of them is refused. A bit-field
+shares a memory location with its neighbours, which matters only to threads, so
+it is a member of its own as any other scalar is.
 
 A call keeps what the caller knew of storage the callee cannot write. A `const`
 member function writing through a reference argument leaves its object's

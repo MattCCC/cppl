@@ -269,7 +269,10 @@ performed in the common type they select, so two `unsigned char` values add as
 a signed `int`; explicit integral casts are the conversions they name.
 `char8_t`, `char16_t` and `char32_t` are the unsigned integers C++ makes them,
 at the width Clang gives them, and `wchar_t` has the width and signedness the
-Clang driver reports for the target; bit-fields are refused. A specification's
+Clang driver reports for the target. A bit-field holds the values of its width
+and promotes by it, as Clang records, and a store into one owes that the value
+fits, signed or unsigned, since C++ leaves the value of one that does not to the
+implementation (C++20 [expr.ass], [dcl.init]; DECLCOVER-011). A specification's
 C++ condition holds only where its operations are
 defined, and a `pure` function, a total definition, refuses them. Quotient and
 remainder by a constant are exact in linear arithmetic; by an unknown divisor
@@ -320,9 +323,9 @@ element; one that binds a reference does not. A local of a class whose
 constructor is verified starts with the flags its construction leaves: each
 member the constructor initializes assigned, every other one false (see
 constructors below). A class whose constructor is not verified, or that
-declares one it does not provide, a bit-field and a default member initializer
-that is not a constant of its member's type are refused where they are
-default-initialized. Other
+declares one it does not provide, a default member initializer that is not a
+constant of its member's type, and a bit-field's default member initializer,
+which libclang does not expose, are refused where they are default-initialized. Other
 uninitialized declarations, `static`, `thread_local`,
 reference, pointer and `volatile` declarations, other compound assignments,
 assignment to a parameter, self-initialization, and initializer conversions
@@ -1441,12 +1444,14 @@ member. A list naming its members (`Pair p{.b = 2u};`, `Quad q{.p = {.a = x},
 one, in declaration order, and a scalar member given a braced list (`unsigned
 a[3] = {{1u}, x};`) takes its one element. Where C++ does something else it is
 refused by name: a default member initializer that is not such a constant, a
-class declaring a constructor, and a bit-field; and so is a designator C++ does
+bit-field's default member initializer and a class declaring a constructor;
+and so is a designator C++ does
 not have, which Clang accepts: members named out of their declaration order or
 twice, a member of a member, an element of an array, and a list mixing named
-and positional elements
-(`TRUST.md` TCB-OBJ-010, `e2e_member_storage`, `negative_member_storage`,
-`e2e_braced_values`, `negative_braced_values`).
+and positional elements. A bit-field left out starts at zero, and an unnamed
+bit-field, which is not a member, takes no initializer (`TRUST.md` TCB-OBJ-010,
+TCB-AGGREGATE-004, `e2e_member_storage`, `negative_member_storage`,
+`e2e_bit_fields`, `e2e_braced_values`, `negative_braced_values`).
 
 A braced list is also a value where it is returned or assigned whole
 (`return {x, x + 1u};`, `return Quad{{x}, 3u};`, `p = {p.b, p.a};`, `q.p =
@@ -1684,8 +1689,11 @@ templates, volatile member functions, member functions of a union or of a class
 with a virtual base or a base with data members, calls through pointers to
 member and `this` as a value are refused by name (CLASS-015), and so are
 members whose storage may overlap another place or change unseen: reference
-members, bit-fields, members of anonymous unions and structs, and volatile
-members. These receivers are refused as limitations of
+members, members of anonymous unions and structs, and volatile members. A
+bit-field of the implicit object is a place of its own of its width; one not
+modeled (see [Memory model status](#memory-model-status)) is refused where it
+is named. These
+receivers are refused as limitations of
 this implementation, not of `SPEC.md`: a call on an element of an array of
 class type selected at a term, whose members get no place; and a call through a
 pointer that is not a parameter, which no contract names a capability for. A
@@ -2186,6 +2194,7 @@ never silently verified.
 | Destructor semantics           | `SPECIFIED`   |
 | Standard container models      | `PARTIAL`     |
 | Memory verifier                | `PARTIAL`     |
+| Bit-fields                     | `PARTIAL`     |
 
 The mutation model is the storage model of `SPEC.md` 12.10 (RFC 0014): places,
 versions and one write path that invalidates whatever may alias the storage
@@ -2202,6 +2211,34 @@ status](#standard-library-verification-status)) end every view and element
 reference of a container's storage where the storage may be reallocated,
 replaced or moved, and a view is formed only over a container that outlives
 it. Lifetimes outside that subset are still refused or unmodeled.
+
+Bit-fields of the program's own structs and classes (CONSTRUCT-122,
+DECLCOVER-011) are `PARTIAL`. A bit-field of integer, `bool` or enumeration type
+narrower than its type is verified as an integer of its width, which the core
+has at every width from 1 to 64, so its storage needs no fact beside its type,
+and no kernel rule, axiom or assumption is added. It is a place of its own, as
+any scalar member is: a store to it leaves the bit-field beside it as it was.
+Sharing a memory location with its neighbours matters only to concurrent
+access, which a verified body does not perform (CONCUR-003). A read is its
+storage widened to the declared type, which then promotes by the bit-field's
+width as Clang records. Every store, by assignment, by aggregate or value
+initialization, through a reference, a pointer or the implicit object, owes that
+the bit-field holds the value, signed or unsigned: C++ leaves the value of one
+that does not to the implementation in every mode (C++20 [expr.ass],
+[dcl.init]), and that is never relied on (ARITH-008). So a verified body may not
+store 9 in a 3-bit bit-field and claim it holds 1, or 9; ordinary code may, and
+the e2e test prints the 1 Clang stores. A full-width bit-field and a `bool` of
+one bit are their declared type. An unnamed bit-field is not a member and is
+passed over, as C++ does. A `const` reference to a bit-field binds a temporary
+holding its value. Refused by name: a bit-field wider than its type, a refined
+one, one of a union, a bit-field's default member initializer, which libclang
+does not expose (it shows the width in its place), and an increment, decrement
+or compound assignment of
+a narrow bit-field, whose promoted computation type libclang does not expose
+(ARITH-013); assigning the computed value is verified. Taking a bit-field's
+address and binding a non-const reference to one are ill-formed C++ that Clang
+refuses first (`TRUST.md` TCB-AGGREGATE-004, `e2e_bit_fields`,
+`negative_bit_fields`, a refused twin, `negative_signed_arithmetic`).
 
 The exact formal memory calculus is not yet frozen.
 
@@ -2237,8 +2274,9 @@ is left unknown; conversions are `PARTIAL` because those to or from floating
 point are refused, as is a cast from an integer to an unscoped enumeration,
 whose values are fewer than its underlying type's unless that type is fixed,
 which libclang does not say, and a compound assignment of a promoted type, whose
-computation type libclang does not expose (ARITH-013); bit-fields, whose
-promotion is not modeled, are refused where they are named. An integer cast to
+computation type libclang does not expose (ARITH-013), a narrow bit-field's
+increment, decrement or compound assignment among them. A bit-field promotes by
+its width as Clang records (`negative_signed_arithmetic`). An integer cast to
 a scoped enumeration is the integral conversion to its fixed underlying type,
 owing that a signed one holds the value (`e2e_enum_casts`,
 `negative_enum_casts`). `char8_t`, `char16_t` and `char32_t` are the unsigned
@@ -2315,15 +2353,15 @@ same as C++ unsigned arithmetic.
 The constructs a verified body may use are listed, one row for each construct
 of `SPEC.md` Annex X, in `tests/fixtures/subset/manifest.tsv`, and
 `e2e_safety_subset` checks every row on every run (RFC 0022). Of the 151
-constructs, 110 are verified: each has a fixture that is proven with nothing
+constructs, 111 are verified: each has a fixture that is proven with nothing
 unresolved and runs, and a refused twin, the same program with one thing
 changed, that shows the construct is modeled rather than passed over. The other
-41 are refused wherever a verified body uses them, each with the diagnostic its
+40 are refused wherever a verified body uses them, each with the diagnostic its
 row pins, and never written to an object: among them floating point, pointers
 other than parameters read under `readable`,
 `try` and `catch`, dynamic allocation, lambdas,
 virtual inheritance, casts between class types, unions,
-bit-fields, static and thread-local storage, globals, verified destructors,
+static and thread-local storage, globals, verified destructors,
 coroutines, variadic verified templates and modules. The manifest
 must name each construct of Annex X exactly once, so a construct the
 specification adds is refused until it is classified. `PARTIAL` above is the
@@ -3666,7 +3704,7 @@ and `negative_trusted_dependencies`, and the `unsafe-*` mutation entries.
 
 `IMPLEMENTED` for the explicit subset: RFC 0022 and
 [Verified C++ subset status](#verified-c-subset-status). All 151 constructs of
-Annex X are classified: 110 are verified, each with a refused twin, and 41 are
+Annex X are classified: 111 are verified, each with a refused twin, and 40 are
 refused, each with its diagnostic (96 and 55 at 1.0.0).
 
 Evidence:

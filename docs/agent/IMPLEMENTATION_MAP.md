@@ -861,7 +861,7 @@ defined unconditionally; a claim about a shift by a variable count needing
 more case splits than the automation's budget, unless the contract restates
 the shift; the C++20 definitions of signed shifts; conversions to or from `bool`,
 enumerations and floating point, compound assignment of a promoted type,
-`char8_t`, `char16_t`, `char32_t`, `wchar_t` and bit-field values, whose
+`char8_t`, `char16_t`, `char32_t` and `wchar_t` values, whose
 promotion is not modeled, and nonlinear representability beyond products of
 promoted narrow values, each refused.
 
@@ -1062,6 +1062,57 @@ tests/fixtures/contextual_old.cpp            `old` as an ordinary name
 
 Not built: entry values of storage a pointer designates, of a variable of
 static storage, and in a constructor or destructor; each is refused.
+
+---
+
+## bit-fields
+
+Manifest: `features/bit-fields.yaml`
+
+Normative sources: `DECLCOVER-011` (SPEC Annex S.10), `CONSTRUCT-122` (Annex
+X), `MEM-007` (§32), `ARITH-008`, `ARITH-013` (§29); `TRUST.md` TCB-AGGREGATE-004,
+TCB-OBJ-006, TCB-OBJ-007, TCB-OBJ-010.
+
+### Components
+
+| Component | Responsibility | Paths |
+| --- | --- | --- |
+| bridge | Type a narrow bit-field's storage as its declared type with its width recorded (`Type::bit_width`) wherever the member is typed; refuse one wider than its type, a refined one, one of a union and one of another type; widen a read to the declared type; convert every store into the storage at the one write; bind a `const` reference to a temporary; leave unnamed bit-fields out of the members; refuse a bit-field's default member initializer. | `clang/src/bit_fields.cpp`, `clang/src/types.cpp`, `clang/src/signature.cpp`, `clang/src/formed_places.cpp`, `clang/src/expressions.cpp`, `clang/src/lowering.cpp` (`bind`), `clang/src/call_objects.cpp` (`is_prvalue`), `clang/src/cursors.cpp` (`record_fields`), `clang/src/access.cpp`, `clang/src/value_initialization.cpp` |
+| elaboration | State a marked storage as the integer of its width; refuse an operation stated at a bit-field's storage, which is an update in the promoted type. | `compiler/elaboration/src/elaborate_expressions.cpp` |
+| VIR | Mark a conversion that stores into a bit-field. | `vir/include/cppl/vir/expr.hpp` (`Conversion::stored`) |
+| obligations | Owe at every store that the storage holds the value, signed or unsigned. | `compiler/obligations/src/definedness.cpp` (`Definedness::BitField`, `store_needs_room`) |
+| kernel, erasure | Unchanged: the integer types of each width carry the range, and the declarations erase as written. | — |
+
+### Required behavior
+
+```text
+a read                      the storage widened to the declared type, then
+                            promoted by the width as Clang records
+a store                     owes that the bit-field holds the value, signed or
+                            unsigned (implementation-defined otherwise)
+a neighbour                 a place of its own, unchanged by the store
+full width, bool : 1        the declared type
+unnamed                     not a member; passed over
+const reference             a temporary holding the value
+wider, refined, union       refused by name
+default member initializer  refused by name (libclang shows the width)
+++, --, op=                 refused by name (ARITH-013)
+address-of, T& binding      ill-formed; Clang refuses
+```
+
+### Existing surface
+
+```text
+tests/fixtures/bit_fields.cpp                every modeled route, printed beside ordinary wraparound
+tests/e2e/bit_fields.sh                      counts, runtime output and erasure in three modes
+tests/negative/bit_fields.sh                 every refusal, written out in tests/fixtures/negative/bit_field_*.cpp
+tests/fixtures/negative/twins/bit_fields.cpp the refused twin
+tests/fixtures/subset/x122_bit_field_declaration.cpp  the subset row and its twin
+```
+
+Not built: an update computed in the promoted type, a refined bit-field, a
+bit-field of a union, one wider than its type and a bit-field's default member
+initializer; each is refused.
 
 ---
 
