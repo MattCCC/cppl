@@ -1261,7 +1261,7 @@ obligation generation and the trust closure, never by the kernel.
 | Virtual-function contracts and overrides          | `PARTIAL`     |
 | Constructor contracts and construction            | `PARTIAL`     |
 | Destructor contracts and scope-exit destruction   | `PARTIAL`     |
-| Derived-to-base conversion (prefix bases)         | `PARTIAL`     |
+| Base classes: multiple, virtual, downcasts        | `PARTIAL`     |
 | Contract reuse across translation units           | `PROTOTYPE`   |
 
 A verified function declared in one translation unit and defined in another is
@@ -1490,9 +1490,9 @@ argument and the component order are each really read.
 Asking the type is also what makes a base subobject visible. A record with a
 base is not decomposed by its own members -- the base carries state no member
 names -- so the member is refused by name instead of read out of a
-decomposition that left part of the object out, unless the base is a prefix
-base, whose members are the record's first ones (see derived-to-base
-conversion below). A union and an inaccessible member are refused as before.
+decomposition that left part of the object out, unless the record holds its
+bases' members as its own (see base classes below). A union and an
+inaccessible member are refused as before.
 
 A refinement erases to its base type, so it is that type as a template argument:
 `Box<Positive>` and `Box<int>` are one specialization with one member type, and
@@ -1589,8 +1589,8 @@ subset (CONSTRUCT-144, CONSTRUCT-145). Still refused: a conditional expression
 choosing between two structs; a reference local of struct type, one bound to a
 temporary included; a struct-typed global; a constructor other than a copy, a
 move or a verified constructor initializing a local (see constructors below); a
-class with a base other than a prefix base (see derived-to-base conversion
-below), a union, an unmodeled member or a user-provided
+class with a base whose members it does not hold as its own (see base
+classes below), a union, an unmodeled member or a user-provided
 destructor, except a local whose destructor is verified (see destructors
 below); a library type such as `std::pair`, and a struct member of a
 `std::optional`, `std::variant` or `std::expected` type (a `std::array` member
@@ -1635,7 +1635,8 @@ outermost one, which the walk ordering such effects would not see beside the
 name (`e2e_structured_bindings`, `negative_structured_bindings`).
 
 A type with a member this implementation does not model -- a floating-point
-value, a union, a base subobject other than a prefix base's -- is never
+value, a union, a base subobject whose members its class does not hold as its
+own -- is never
 tracked as places, at any depth.
 Its representation leaves that member out of its components, so the components
 no longer stand at the positions an access numbers members by, and tracking the
@@ -1942,30 +1943,56 @@ verified stays refused (CLASS-015). `fixtures/destructors.cpp`
 (`e2e_destructors`, in every supported standard) and `negative_destructors` pin
 each accepted form and each refusal.
 
-A class whose one base is not virtual, holds only data and declares no
-constructor, destructor or virtual function, with no virtual function of its
-own and no member named as a member of the base, has the base's members first
-among its own, and so does a chain of such bases: a member of the base is the
-same component of the base and of the derived class (`SPEC.md` CLASS-015,
-CONSTRUCT-148). A base member is read and written through a derived object,
-in a body and in a contract, and a derived object converts to a reference to
-its base, implicitly at an argument or by a cast to the reference, as the value
-its first members hold. An aggregate initializer gives the base its own braced
-element first. Refused by name: any other base, a base initialized without its
-own braces, a pointer to the base and a cast to it, a copy of the base, a
-base's member function called on the derived object, a member function or
-constructor of a class whose base holds data, whose implicit object is still
-taken as its own members only, and a derived object handed as its base to a
-call that may write it, through a mutable reference to the base, by unsafe code
-or through another argument the alias model does not keep apart from it, since
-the callee's contract describes the base at the value the call leaves.
-`fixtures/base_conversion.cpp` (`e2e_base_conversion`, in every supported
-standard) and `negative_base_conversion` pin each accepted form and each
-refusal.
+A class whose bases each hold only data and declare no constructor,
+destructor or virtual function, none of them a base subobject of it twice,
+with no virtual function of its own and no two members, its bases' included,
+of one name, holds every base's members as its own: each virtual base's once
+and first, in the order the most-derived class initializes them, then each
+other base's in the order Clang lays the bases out, checked against the
+offsets Clang reports, then its own; so does each base of a base. A member of
+a base is the same declaration, one component, wherever it is reached
+(`SPEC.md` CLASS-015, CONSTRUCT-148, CONSTRUCT-150, CONSTRUCT-151,
+COVERAGE-053, COVERAGE-054). A base member is read and written through a
+derived object, in a body and in a contract, by the derived class's member
+functions and constructors too, whose implicit object holds the base's members
+as places of its own; a derived object converts to a reference to any of its
+bases, implicitly at an argument or by a cast to the reference, as the value
+those members hold; and the shared base of a diamond is one subobject, so a
+write along one path is read along the other. An aggregate initializer gives
+each base its own braced element, in the order the bases are declared, and
+value-initializes a base it leaves out; a class with a virtual base, which is
+no aggregate, is value-initialized by `T x{}` and copied. A downcast, a cast of
+a base to a reference to a class deriving from it, is defined only where the
+object's dynamic type is that class or derives from it (DEFINEDBEHAVIOR-017):
+it is modeled where the object it converts, beneath its conversions to bases,
+is of the class cast to or of one deriving from it, whose dynamic type then is
+too, and designates that object or its subobject of that class; a
+`dynamic_cast` to a reference to a base is the conversion to the base
+(CONSTRUCT-065, CONSTRUCT-149). Refused by name: a base that constructs,
+destroys or dispatches, one that is a base subobject twice, virtually and
+otherwise included, two members of one name, a base initialized without its
+own braces, a base mem-initializer, a pointer to a base and a pointer cast, a
+copy of a base, a base's member function called on the derived object, a
+derived object handed as its base to a call that may write it, through a
+mutable reference to the base, by unsafe code or through another argument the
+alias model does not keep apart from it, since the callee's contract describes
+the base at the value the call leaves; a downcast of an object whose dynamic
+type is not known to be the class cast to -- one reached through a reference
+or `this` that is of the base's class, one of a pointer, and one of a
+most-derived object of the base, whose behavior is undefined, refused wherever
+it is written --; every `dynamic_cast` that tests a dynamic type, of a pointer,
+of an object whose dynamic type is not known or is known and not the class cast
+to, which throws, and of an object of a polymorphic class, whose bases are not
+decomposed; and `typeid`, whose `std::type_info` is not modeled.
+`fixtures/base_conversion.cpp`, `fixtures/multiple_inheritance.cpp` and
+`fixtures/downcasts.cpp` (`e2e_base_conversion`, `e2e_multiple_inheritance`,
+`e2e_downcasts`, in every supported standard) and `negative_base_conversion`,
+`negative_multiple_inheritance` and `negative_downcasts` pin each accepted form
+and each refusal.
 
 Member function templates, members of class
 templates, volatile member functions, member functions of a union or of a class
-with a virtual base or a base with data members, calls through pointers to
+with a base whose members it does not hold as its own, calls through pointers to
 member and `this` as a value are refused by name (CLASS-015), and so are
 members whose storage may overlap another place or change unseen: reference
 members, members of anonymous unions and structs, and volatile members. A
@@ -2684,15 +2711,16 @@ literal 0; and `<=>` of floating-point values or pointers
 The constructs a verified body may use are listed, one row for each construct
 of `SPEC.md` Annex X, in `tests/fixtures/subset/manifest.tsv`, and
 `e2e_safety_subset` checks every row on every run (RFC 0022). Of the 151
-constructs, 120 are verified: each has a fixture that is proven with nothing
+constructs, 123 are verified: each has a fixture that is proven with nothing
 unresolved and runs, and a refused twin, the same program with one thing
 changed, that shows the construct is modeled rather than passed over. The other
-31 are refused wherever a verified body uses them, each with the diagnostic its
+28 are refused wherever a verified body uses them, each with the diagnostic its
 row pins, and never written to an object: among them floating point, pointers
 other than parameters read under `readable`,
 `try` and `catch`, dynamic allocation, lambdas,
-virtual inheritance, casts between class types other than a conversion to a
-reference to a prefix base, unions,
+`typeid`, a `dynamic_cast` that tests a dynamic type, casts between class types
+other than a conversion to a reference to a base whose members the class holds
+and a downcast of an object whose dynamic type is known, unions,
 static and thread-local storage, globals,
 coroutines and modules. The manifest
 must name each construct of Annex X exactly once, so a construct the
@@ -4094,7 +4122,8 @@ Evidence: `e2e_termination`, `negative_termination`, and the mutation entries
 - destructors, run on a local wherever its lifetime ends and owing their
   precondition there (RFC 0028);
 - derived-to-base conversion to a base holding only data, whose members are
-  the derived class's first ones (RFC 0029);
+  the derived class's own (RFC 0029), multiple and virtual inheritance among
+  such bases, and downcasts of an object of the class cast to;
 - contracts across translation units through verification interfaces
   (RFC 0017), with cycles across units refused.
 
@@ -4113,7 +4142,7 @@ and `negative_trusted_dependencies`, and the `unsafe-*` mutation entries.
 
 `IMPLEMENTED` for the explicit subset: RFC 0022 and
 [Verified C++ subset status](#verified-c-subset-status). All 151 constructs of
-Annex X are classified: 120 are verified, each with a refused twin, and 31 are
+Annex X are classified: 123 are verified, each with a refused twin, and 28 are
 refused, each with its diagnostic (96 and 55 at 1.0.0).
 
 Evidence:

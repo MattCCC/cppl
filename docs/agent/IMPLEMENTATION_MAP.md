@@ -867,44 +867,64 @@ members, and by `delete`.
 
 Manifest: `features/base-conversion.yaml`
 
-Normative sources: `CLASS-015` (Annex F.5.1), `CONSTRUCT-148` (Annex X.148),
-`COVERAGE-053` (Annex N.53); `TRUST.md` §21 (TCB-OBJ-013, TCB-AGGREGATE-001);
-RFC 0029.
+Normative sources: `CLASS-015` (Annex F.5.1), `CONSTRUCT-148`–`CONSTRUCT-151`
+(Annex X.148–X.151), `CONSTRUCT-065`, `CONSTRUCT-074` (Annex X.65, X.74),
+`DEFINEDBEHAVIOR-017` (Annex T), `EXPR-025`, `COVERAGE-053` (Annex N.53);
+`TRUST.md` §21 (TCB-OBJ-010, TCB-OBJ-013, TCB-AGGREGATE-001); RFC 0029, RFC 0022.
 
 ### Components
 
 | Component | Responsibility | Paths |
 | --- | --- | --- |
-| bridge | Decide a prefix base, or why a base is not one (`prefix_base_of`); list a record's members with its prefix base's first (`record_fields`); refuse any other base where a record is decomposed (`convert_type`); read a base member through a derived object by its name (`upcast_operand`); assemble the base's value from a derived object's first components at a conversion to a reference to the base, implicit or written (`prefix_upcast`, `upcast_value`); initialize a derived aggregate's base from its own braced element (`collect_leaves`, `value_initialized`); hand a base to a call by reference only where the call may write none of the derived object (`handed_upcast`, `evaluate`). | `clang/src/cursors.cpp`, `clang/src/types.cpp`, `clang/src/expressions.cpp`, `clang/src/base_upcasts.cpp`, `clang/src/calls.cpp`, `clang/src/declarations.cpp`, `clang/src/value_initialization.cpp`, `clang/src/aggregate_values.cpp` |
+| bridge | Decide whether a class decomposes, or why it does not (`base_decomposition`, `decomposed_bases`): every base holds only data, the class declares no virtual function, no base is a subobject twice, and no two members, its bases' included, share a name; list its members as one list, each virtual base's first in initialization order, then each other base's in the order Clang lays them out, then its own, checked against the offsets Clang reports (`decomposed_fields`, `record_fields`); refuse a class that does not decompose where it is converted (`convert_type`); find a base member's position in a derived class's list by its declaration (`base_positions`) and renumber an access through it (`field_index_of`, `enclosing_object_class`, `finish_receiver`); assemble the base's value from a derived object's components at those positions at a conversion to a reference to the base, implicit, written or a `dynamic_cast` (`base_upcast`, `upcast_value`, `class_cast_value`, `implicit_upcast_value`); model a downcast only where the object beneath its upcasts is of the class cast to or derives from it, and refuse every other downcast, dynamic_cast and typeid by name (`downcast_origin`, `most_derived_object`, `unknown_dynamic_type`, `dynamic_cast_refusal`); initialize a derived aggregate's bases from their own braced elements, value-initializing a base left out, and value-initialize a class `T{}` or `T()` initializes without a constructor (`collect_leaves`, `implicitly_value_initializes`, `value_initialized`); take a derived class's members as its receiver's places (`base_storage`); hand a base to a call by reference only where the call may write none of the derived object (`handed_upcast`, `evaluate`). | `clang/src/base_subobjects.cpp`, `clang/src/places.hpp`, `clang/src/types.cpp`, `clang/src/access.cpp`, `clang/src/signature.cpp`, `clang/src/expressions.cpp`, `clang/src/base_upcasts.cpp`, `clang/src/refused_casts.cpp`, `clang/src/calls.cpp`, `clang/src/declarations.cpp`, `clang/src/value_initialization.cpp`, `clang/src/aggregate_values.cpp` |
 | kernel, erasure | Unchanged. | — |
 
 ### Required behavior
 
 ```text
-a prefix base                its members are the derived class's first ones
-a base member                read and written through a derived object
-a conversion to const B&     the base's value assembled from the first members
-an aggregate initializer     gives the base its own braced first element
-a base handed by reference  read at the value it had; refused where the call
+bases holding only data      their members and the class's own are one list:
+                             virtual bases first, once, then the other bases
+                             in layout order, then the class's own
+a base member                read and written through a derived object, its
+                             receiver's included, at its position in the list
+a conversion to const B&     the base's value assembled from the components
+                             where its members stand; a dynamic_cast to a
+                             reference to a base is the same conversion
+a downcast to D&             modeled where the object beneath its upcasts is
+                             of D or derives from it; refused by name where
+                             its dynamic type is not known, is not D (its
+                             behavior undefined), or is tested by dynamic_cast
+an aggregate initializer     gives each base its own braced element, and
+                             value-initializes a base it leaves out
+T{} and T()                  value-initialize a class without a constructor
+a base handed by reference   read at the value it had; refused where the call
                              may write it or a write of the call may reach it
-other bases, pointer         upcasts, copies of a base, base member calls and
-                             member functions of a class whose base holds data
-                             are refused
+other bases, pointer         a repeated base, a polymorphic or constructing
+upcasts and downcasts,       base, a class with a virtual function and bases,
+copies of a base, base       base mem-initializers and typeid are refused
+member calls
 ```
 
 ### Existing surface
 
 ```text
-tests/fixtures/base_conversion.cpp      every accepted form
+tests/fixtures/base_conversion.cpp      one base: every accepted form
+tests/fixtures/multiple_inheritance.cpp several bases, virtual bases, a diamond,
+                                        constructors and value-initialization
+tests/fixtures/downcasts.cpp            downcasts and the dynamic_cast upcast
 tests/e2e/base_conversion.sh            counts, output, erasure in c++17/20/23
+tests/e2e/multiple_inheritance.sh       counts, output, erasure in c++17/20/23
+tests/e2e/downcasts.sh                  counts, output, erasure in c++17/20/23
 tests/negative/base_conversion.sh       every refusal, tests/fixtures/negative/base_conversion_*.cpp
-tests/fixtures/subset/x148              Annex X row with its refused twin
+tests/negative/multiple_inheritance.sh  wrong claims and refusals, multiple_inheritance_*.cpp
+tests/negative/downcasts.sh             wrong claims and refusals, downcasts_*.cpp
+tests/fixtures/subset/x148..x151        Annex X rows with their refused twins
 ```
 
-Not built: multiple, virtual and polymorphic bases, bases that construct or
-destroy, pointer upcasts, base member calls on a derived object, member
-functions and constructors of a class whose base holds data, and a base handed
-to a call that may write it.
+Not built: polymorphic and constructing bases (so a `dynamic_cast` that tests
+a dynamic type and `typeid`), a repeated base, pointer upcasts and downcasts,
+base mem-initializers, base member calls on a derived object, copies of a base,
+and a base handed to a call that may write it.
 
 ---
 

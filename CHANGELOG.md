@@ -11,6 +11,34 @@ row in `docs/STATUS.md`.
 
 ### Language and proof system
 
+- Multiple and virtual inheritance, and downcasts (`SPEC.md` CLASS-015,
+  CONSTRUCT-065, CONSTRUCT-149, CONSTRUCT-150, CONSTRUCT-151, COVERAGE-053,
+  COVERAGE-054, DEFINEDBEHAVIOR-017; `TRUST.md` TCB-OBJ-013). A class was
+  decomposed only through one non-virtual base holding only data; now every
+  base holding only data is: the class holds each virtual base's members once
+  and first, in the order the most-derived class initializes them, then each
+  other base's in the order Clang lays the bases out, checked against the
+  offsets Clang reports, then its own, and a member of a base is found among
+  them by its declaration, so the shared base of a diamond is one subobject. A
+  base member is read and written through a derived object, and by the derived
+  class's member functions and constructors, which were refused for a base
+  holding data; a derived object converts to a reference to any base; an
+  aggregate initializer gives each base its own braces and value-initializes a
+  base it leaves out; a class declaring no constructor is value-initialized by
+  `T x{}` where it is no aggregate, as a class with a virtual base is, and by
+  `T x = T()`. A downcast whose object is, beneath its conversions to bases, of
+  the class cast to or of one deriving from it designates that object, and a
+  `dynamic_cast` to a reference to a base is the conversion to it. Still
+  refused by name: a base that is a subobject twice, virtually and otherwise
+  included, two members of one name, a base mem-initializer, every other
+  downcast -- of an object reached through a reference, of a pointer, and of a
+  most-derived object of the base, which is undefined --, every `dynamic_cast`
+  that tests a dynamic type, and `typeid`. RFC 0022 rows CONSTRUCT-149, 150
+  and 151 are verified, 123 of 151 in all; the diagnostics of CONSTRUCT-065
+  and CONSTRUCT-074 name what is not modeled. No kernel change; the bridge's
+  correspondence code grows by `clang/src/base_subobjects.cpp` (`e2e_multiple_inheritance`,
+  `negative_multiple_inheritance`, `e2e_downcasts`, `negative_downcasts`).
+
 - A `verified pure` function used in another contract or law (`SPEC.md`
   PURE-008, new; PURE-007, SPECEXPR-003, ARITH-010): one whose contract states
   preconditions was refused there as "not available to the formal core as a

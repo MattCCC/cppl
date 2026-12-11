@@ -79,7 +79,7 @@ so a construct the specification adds is refused until it is classified.
 
 ## The subset
 
-At acceptance 84 constructs were verified and 67 refused. The manifest is the normative list, and this table follows it: 120 verified and 31 refused.
+At acceptance 84 constructs were verified and 67 refused. The manifest is the normative list, and this table follows it: 123 verified and 28 refused.
 
 | Construct | Name | V1 | Refused with |
 | --- | --- | --- | --- |
@@ -147,7 +147,7 @@ At acceptance 84 constructs were verified and 67 refused. The manifest is the no
 | CONSTRUCT-062 | constructor call | verified | -- |
 | CONSTRUCT-063 | conversion function call | verified | -- |
 | CONSTRUCT-064 | static_cast | verified | -- |
-| CONSTRUCT-065 | dynamic_cast | refused | a dynamic_cast at line 13: the dynamic type it tests is not modeled |
+| CONSTRUCT-065 | dynamic_cast | refused | a dynamic_cast at line 13 converts a pointer, whose result is null where the dyn |
 | CONSTRUCT-066 | const_cast | refused | a const_cast at line 9: removing const grants no permission to write the object |
 | CONSTRUCT-067 | reinterpret_cast | refused | a reinterpret_cast at line 9: the pointer or reference it forms proves no alignm |
 | CONSTRUCT-068 | C-style cast | verified | -- |
@@ -156,7 +156,7 @@ At acceptance 84 constructs were verified and 67 refused. The manifest is the no
 | CONSTRUCT-071 | alignof | verified | -- |
 | CONSTRUCT-072 | decltype | verified | -- |
 | CONSTRUCT-073 | noexcept expression | verified | -- |
-| CONSTRUCT-074 | typeid | refused | local 'type' has type 'const std::type_info', which is not modeled |
+| CONSTRUCT-074 | typeid | refused | a typeid at line 10: the std::type_info object it yields, which identifies a typ |
 | CONSTRUCT-075 | new expression | refused | local 'cell' has type 'unsigned int *', which is not modeled |
 | CONSTRUCT-076 | delete expression | refused | only if/else, while and for loops, blocks, local declarations, assignments, and  |
 | CONSTRUCT-077 | placement construction | refused | local 'cell' has type 'unsigned int *', which is not modeled |
@@ -231,9 +231,9 @@ At acceptance 84 constructs were verified and 67 refused. The manifest is the no
 | CONSTRUCT-146 | virtual function | verified | -- |
 | CONSTRUCT-147 | pure virtual function | verified | -- |
 | CONSTRUCT-148 | base class conversion | verified | -- |
-| CONSTRUCT-149 | downcast | refused | a cast from 'const Base' to 'const Derived' at line 15, a downcast: the dynamic |
-| CONSTRUCT-150 | multiple inheritance | refused | error [unsupported-semantics]: verified member function 'Both::get_left' is not verified by this implementatio |
-| CONSTRUCT-151 | virtual inheritance | refused | error [unsupported-semantics]: verified member function 'Middle::get_root' is not verified by this implementat |
+| CONSTRUCT-149 | downcast | verified | -- |
+| CONSTRUCT-150 | multiple inheritance | verified | -- |
+| CONSTRUCT-151 | virtual inheritance | verified | -- |
 
 ## Arithmetic
 

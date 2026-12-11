@@ -35,7 +35,7 @@ section numbers move and rule IDs do not.
 | Virtual functions and dispatched calls | `CLASS-006`, `CLASS-016`–`CLASS-018`, `CONTRACT-014`, `CONTRACT-015`, `TUBOUND-001` | §11.11, Annex F.10, L.1 | §8 | Storage, capabilities and framing | §21.1 |
 | Constructors and construction | `CONTRACT-011`, `CLASS-004`, `CLASS-015`, `REFINEOBL-007`, `DEFINEDBEHAVIOR-010`, `COVERAGE-055` | §11.10, Annex F.6, I.9, N.55 | §38 | Storage, capabilities and framing | §21 |
 | Destructors and scope-exit destruction | `CONTRACT-012`, `CLASS-005`, `CLASS-015`, `CLASS-016`, `STMT-008`, `DEFINEDBEHAVIOR-010`, `DEFINEDBEHAVIOR-026`, `COVERAGE-056` | §11.10, Annex C.10, F.7, N.56, T.26 | §38 | Storage, capabilities and framing | §21, §23 |
-| Derived-to-base conversion | `CLASS-015`, `CONSTRUCT-148`, `COVERAGE-053` | Annex F.5.1, N.53, X.148 | — | Storage, capabilities and framing | §21 |
+| Derived-to-base conversion, multiple and virtual inheritance, downcasts | `CLASS-015`, `CONSTRUCT-148`–`CONSTRUCT-151`, `CONSTRUCT-065`, `CONSTRUCT-074`, `DEFINEDBEHAVIOR-017`, `EXPR-025`, `COVERAGE-053` | Annex F.5.1, N.53, T.17, X.65, X.74, X.148–X.151 | — | Storage, capabilities and framing | §21 |
 | `pure` and verified pure definitions | `PURE-*`, `SPECEXPR-003`, `ARITH-010`, `ARITH-011` | §13, §14.3, §29.6 | §9 | Termination and consistency | §13 |
 | Specification expressions | `SPECEXPR-*`, `ADMISSIBLE-*` | §14, Annex U | §6 | — | — |
 | Proof declarations | `PROOF-*`, `PROOFSRC-*` | §15, Annex H | §4, §5 | Curry–Howard | §4, §13 |
