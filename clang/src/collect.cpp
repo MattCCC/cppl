@@ -7,6 +7,7 @@
 #include "types.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <clang-c/Index.h>
 #include <cstddef>
 #include <optional>
@@ -48,6 +49,60 @@ bool in_namespace_std(CXCursor cursor) {
     return false;
 }
 
+// The template argument list Clang prints for the specialization `cursor`,
+// split into its arguments: from `unsigned int f<<int, int>, 3>(int, int)` this
+// yields `<int, int>` and `3`. The list is the one following the function's
+// own name and followed by its parameters, so a name or a `<` in the return
+// type is not taken for it. Nothing where no such list is found.
+std::optional<std::vector<std::string>> printed_template_arguments(CXCursor cursor) {
+    CXPrintingPolicy policy = clang_getCursorPrintingPolicy(cursor);
+    clang_PrintingPolicy_setProperty(policy, CXPrintingPolicy_TerseOutput, 1);
+    clang_PrintingPolicy_setProperty(policy, CXPrintingPolicy_FullyQualifiedName, 1);
+    const std::string printed = take(clang_getCursorPrettyPrinted(cursor, policy));
+    clang_PrintingPolicy_dispose(policy);
+    const std::string name = take(clang_getCursorSpelling(cursor)) + "<";
+    const auto identifier = [](char character) {
+        return (std::isalnum(static_cast<unsigned char>(character)) != 0) || character == '_';
+    };
+    for (std::size_t at = printed.find(name); at != std::string::npos; at = printed.find(name, at + 1)) {
+        if (at != 0 && identifier(printed[at - 1])) {
+            continue;
+        }
+        const std::size_t open = at + name.size() - 1;
+        std::vector<std::string> arguments;
+        std::string current;
+        int depth = 0;
+        std::size_t index = open;
+        for (; index < printed.size(); ++index) {
+            const char character = printed[index];
+            if (character == '<' || character == '(' || character == '{' || character == '[') {
+                if (depth++ == 0) {
+                    continue;
+                }
+            } else if (character == '>' || character == ')' || character == '}' || character == ']') {
+                if (--depth == 0) {
+                    break;
+                }
+            } else if (character == ',' && depth == 1) {
+                arguments.push_back(std::move(current));
+                current.clear();
+                continue;
+            }
+            if (!current.empty() || character != ' ') {
+                current += character;
+            }
+        }
+        if (index + 1 >= printed.size() || printed[index + 1] != '(') {
+            continue;
+        }
+        if (!current.empty() || !arguments.empty()) {
+            arguments.push_back(std::move(current));
+        }
+        return arguments;
+    }
+    return std::nullopt;
+}
+
 } // namespace
 
 // The template arguments a specialization was instantiated at, as Clang
@@ -61,6 +116,9 @@ bool in_namespace_std(CXCursor cursor) {
 std::vector<TemplateArgument> template_arguments_of(CXCursor cursor) {
     std::vector<TemplateArgument> arguments;
     const int count = clang_Cursor_getNumTemplateArguments(cursor);
+    // libclang names a pack's kind and nothing of its elements, so a pack is
+    // read from the arguments Clang prints, read once for the specialization.
+    std::optional<std::optional<std::vector<std::string>>> printed;
     for (int index = 0; index < count; ++index) {
         const auto position = static_cast<unsigned>(index);
         TemplateArgument argument;
@@ -75,6 +133,22 @@ std::vector<TemplateArgument> template_arguments_of(CXCursor cursor) {
                 argument.spelling = take(clang_getTypeSpelling(clang_getCanonicalType(type)));
                 break;
             }
+            case CXTemplateArgumentKind_Pack:
+                if (!printed.has_value()) {
+                    printed = printed_template_arguments(cursor);
+                }
+                // A list that does not have one argument per position is not
+                // read: the pack stays `Other`, which never tells two
+                // specializations apart, so a contract it would pair is
+                // refused as not resolved rather than paired with another's.
+                if (*printed && (*printed)->size() == static_cast<std::size_t>(count)) {
+                    argument.kind = TemplateArgument::Kind::Pack;
+                    argument.spelling = (**printed)[position];
+                } else {
+                    argument.kind = TemplateArgument::Kind::Other;
+                    argument.spelling = std::to_string(index);
+                }
+                break;
             default:
                 argument.kind = TemplateArgument::Kind::Other;
                 argument.spelling = std::to_string(index);

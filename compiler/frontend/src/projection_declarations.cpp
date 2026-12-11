@@ -158,8 +158,10 @@ ResultType result_type(const TokenStream& stream, const VerifiedFunction& verifi
 //
 // The name of each parameter is the last identifier before the `,` or `>` that
 // ends it, which is where C++ puts it in every form this implementation
-// accepts. A parameter pack or a defaulted parameter is not one of those forms,
-// and yields no name, so the caller emits nothing rather than something wrong.
+// accepts. A parameter pack, `typename... Ts`, is named expanded, `Ts...`, so the
+// probe is instantiated at exactly the pack the function was (SPEC.md
+// TEMPLATE-001, G.9). A defaulted parameter is not one of those forms, and
+// yields no name, so the caller emits nothing rather than something wrong.
 std::optional<std::string> template_parameter_names(const TokenStream& stream, const source::ByteSpan& header) {
     const std::string_view text = stream.spelling(header);
     const std::size_t open = text.find('<');
@@ -173,6 +175,7 @@ std::optional<std::string> template_parameter_names(const TokenStream& stream, c
     const std::string_view inside = text.substr(open + 1, close - open - 1);
     std::string names;
     std::string candidate;
+    bool pack = false;
     int depth = 0;
     const auto flush = [&] {
         if (candidate.empty()) {
@@ -182,7 +185,11 @@ std::optional<std::string> template_parameter_names(const TokenStream& stream, c
             names += ", ";
         }
         names += candidate;
+        if (pack) {
+            names += "...";
+        }
         candidate.clear();
+        pack = false;
         return true;
     };
     for (std::size_t index = 0; index <= inside.size(); ++index) {
@@ -204,9 +211,19 @@ std::optional<std::string> template_parameter_names(const TokenStream& stream, c
             }
             continue;
         }
-        // `...` introduces a pack and `=` a default argument; neither is a form
-        // whose instantiation can be forced by naming the parameters.
-        if (character == '.' || character == '=') {
+        // `...` introduces a pack, named with its expansion; `=` a default
+        // argument, which is not a form whose instantiation can be forced by
+        // naming the parameters.
+        if (character == '.') {
+            if (inside.substr(index, 3) != "..." || pack) {
+                return std::nullopt;
+            }
+            pack = true;
+            index += 2;
+            candidate.clear();
+            continue;
+        }
+        if (character == '=') {
             return std::nullopt;
         }
         if ((std::isalnum(static_cast<unsigned char>(character)) != 0) || character == '_') {

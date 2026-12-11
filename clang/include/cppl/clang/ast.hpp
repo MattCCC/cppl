@@ -517,9 +517,11 @@ struct Parameter {
 // The argument is kept in the form Clang gives it -- an integral value or a
 // canonical type spelling -- so that two specializations are compared by what
 // they were instantiated at rather than by how the use site spelled it
-// (SPEC.md 43, formal identity is semantic rather than spelling-only).
+// (SPEC.md 43, formal identity is semantic rather than spelling-only). A pack
+// is kept as the list of its elements Clang prints for the specialization,
+// `<unsigned int, int>`, which libclang offers in no other form (SPEC.md G.9).
 struct TemplateArgument {
-    enum class Kind : std::uint8_t { Integral, Type, Other };
+    enum class Kind : std::uint8_t { Integral, Type, Pack, Other };
 
     Kind kind = Kind::Other;
     long long integral = 0;
