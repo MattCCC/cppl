@@ -287,6 +287,17 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
                    "run an override instead; state a contract with 'verified' (SPEC.md PURE-005, CLASS-018)");
             continue;
         }
+        // A pure function's value is one of its arguments alone, and state
+        // that outlives the call would make it another's (SPEC.md PURE-002).
+        if (candidate.pure && function->hidden_state.has_value()) {
+            report(engine, diagnostics::Category::UnsupportedSemantics, function->location,
+                   "pure function '" + function->qualified_name +
+                       "' cannot be established pure: " + *function->hidden_state,
+                   "a thread-local variable keeps its value from one call to the next on its thread, so the "
+                   "function's value would not be one of its arguments alone (SPEC.md PURE-002, PURE-005, "
+                   "CONSTRUCT-107)");
+            continue;
+        }
         vir::Function converted;
         converted.id = vir::FunctionId{next_function_id++};
         converted.symbol = vir::SymbolId{function->usr};

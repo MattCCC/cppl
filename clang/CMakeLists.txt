@@ -51,6 +51,7 @@ add_library(cppl_clang STATIC
     src/effect_calls.cpp
     src/effect_nodes.cpp
     src/static_storage.cpp
+    src/thread_locals.cpp
     src/effect_steps.cpp
     src/noexcept_bodies.cpp
     src/path_markers.cpp

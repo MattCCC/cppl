@@ -999,7 +999,6 @@ static-local-constant-admitted	clang/src/declarations.cpp	if (const std::optiona
 static-local-mutable-refused	clang/src/static_storage.cpp	if (clang_isConstQualifiedType(declared) == 0 || clang_isVolatileQualifiedType(declared) != 0) {	if (false) {	^negative_static_storage$
 static-local-scalar-type	clang/src/static_storage.cpp	if ((canonical.kind < CXType_Bool || canonical.kind > CXType_Int128) && canonical.kind != CXType_Enum) {	if (false && canonical.kind != CXType_Enum) {	^negative_static_storage$
 static-local-initializer-checked	clang/src/static_storage.cpp	if (!initializer_is_checked(declaration)) {	if (false && !initializer_is_checked(declaration)) {	^negative_static_storage$
-static-local-thread-local	clang/src/static_storage.cpp	    if (clang_getCursorTLSKind(declaration) != CXTLS_None) {	    if (false) {	^negative_static_storage$
 shared-storage-constant-read	clang/src/static_storage.cpp	if (clang_isConstQualifiedType(declared) != 0 && clang_isVolatileQualifiedType(declared) == 0) {	if (true) {	^negative_static_storage$
 shared-storage-thread-named	clang/src/static_storage.cpp	const bool thread = clang_getCursorTLSKind(variable) != CXTLS_None;	const bool thread = false;	^negative_static_storage$
 shared-storage-read-refused	clang/src/expressions.cpp	if (std::optional<std::string> shared = shared_storage_refusal(referenced)) {	if (std::optional<std::string> shared = std::optional<std::string>{}) {	^negative_static_storage$

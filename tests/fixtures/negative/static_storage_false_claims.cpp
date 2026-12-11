@@ -1,6 +1,6 @@
 // Twins of fixtures/static_storage.cpp: each claims a constant of static
-// storage holds another value than the one C++ gives it (SPEC.md
-// CONSTRUCT-106, CONSTRUCT-108).
+// storage or a thread-local local holds another value than the one C++ gives
+// it (SPEC.md CONSTRUCT-106, CONSTRUCT-107, CONSTRUCT-108).
 
 enum class Mode { off, on };
 
@@ -68,6 +68,53 @@ verified int shifted(int x)
 {
     static const int shift = -5;
     return x + shift;
+}
+
+// The counter claimed to step by two.
+verified unsigned counted(unsigned x)
+    expects (x < 100u)
+    ensures (result == x + 2u)
+{
+    thread_local unsigned calls = 0u;
+    calls = x;
+    ++calls;
+    return calls;
+}
+
+// The value an earlier call left claimed to be the initializer's.
+verified unsigned halved()
+    ensures (result == 3u)
+{
+    static thread_local unsigned last = 7u;
+    last = (last) / 2u;
+    return last;
+}
+
+// The mode claimed still off.
+verified bool switched_on()
+    ensures (!result)
+{
+    thread_local Mode mode;
+    mode = Mode::on;
+    return mode == Mode::on;
+}
+
+// The count claimed to rise.
+verified int counted_down(int n)
+    expects (n >= 0 && n < 10)
+    ensures (result == n)
+{
+    thread_local int last = -1;
+    last = 0;
+    int i = n;
+    while (i > 0)
+        invariant (i >= 0 && i <= n && last == i - n)
+        decreases (static_cast<unsigned>(i))
+    {
+        --last;
+        --i;
+    }
+    return last;
 }
 
 int main() {

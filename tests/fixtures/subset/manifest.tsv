@@ -106,7 +106,7 @@ CONSTRUCT-103	throw expression	verified	x103_throw_expression.cpp	error \[kernel
 CONSTRUCT-104	inline asm	refused	x104_inline_asm.cpp	only if/else, while and for loops, blocks, local declarations, assignments, and
 CONSTRUCT-105	local variable declaration	verified	x105_local_variable_declaration.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-106	static local declaration	refused	x106_static_local_declaration.cpp	local 'calls' has static storage and is not a constant
-CONSTRUCT-107	thread_local declaration	refused	x107_thread_local_declaration.cpp	thread-local 'calls' is not modeled
+CONSTRUCT-107	thread_local declaration	verified	x107_thread_local_declaration.cpp	error \[kernel-rejection\]: return path 'probe path 1' does not satisfy its contract
 CONSTRUCT-108	global variable declaration	refused	x108_global_variable_declaration.cpp	'configured' has static storage and is not a constant
 CONSTRUCT-109	reference declaration	verified	x109_reference_declaration.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-110	pointer variable declaration	refused	x110_pointer_variable_declaration.cpp	local 'none' has type 'const unsigned int \*', which is not modeled

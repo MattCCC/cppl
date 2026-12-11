@@ -19,6 +19,7 @@
 #include "refused_casts.hpp"
 #include "signature.hpp"
 #include "specification_effects.hpp"
+#include "static_storage.hpp"
 #include "sum_types.hpp"
 #include "types.hpp"
 #include "unmodeled_library.hpp"
@@ -397,6 +398,7 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
     if (!executable_state) {
         function.written_effect = specification_effect(members[body_index]);
     }
+    function.hidden_state = thread_local_in(members[body_index]);
 
     const std::vector<CXCursor> statements = children_of(members[body_index]);
     // The body reads a selection as the arm the route being lowered chose.

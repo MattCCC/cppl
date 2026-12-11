@@ -673,6 +673,10 @@ struct BodyLowering {
     std::optional<Expr> lower_unassigned(CXCursor declaration, const std::string& name, const Type& type,
                                          const std::vector<CXCursor>& declared, std::size_t index,
                                          const Continuation& next, const Locals& locals, unsigned depth);
+    // A function-local `thread_local` variable (thread_locals.cpp).
+    std::optional<Expr> lower_thread_local(CXCursor declaration, const std::string& name,
+                                           const std::vector<CXCursor>& declared, std::size_t index,
+                                           const Continuation& next, const Locals& locals, unsigned depth);
 
     // Constructors (constructions.cpp): what a constructor's definition
     // initializes before its body, in the order C++ runs it, and which places

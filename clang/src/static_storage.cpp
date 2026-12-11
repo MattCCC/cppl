@@ -21,9 +21,6 @@ using bridge::take;
 // thread's included, may change it (SPEC.md CONSTRUCT-106, E.19, CONCUR-002).
 std::optional<std::string> static_local_refusal(CXCursor declaration, const std::string& name) {
     const std::string local = "local '" + name + "' has static storage";
-    if (clang_getCursorTLSKind(declaration) != CXTLS_None) {
-        return "thread-local '" + name + "' is not modeled";
-    }
     const CXType declared = clang_getCursorType(declaration);
     if (clang_isConstQualifiedType(declared) == 0 || clang_isVolatileQualifiedType(declared) != 0) {
         return local + " and is not a constant: it keeps its value from one call to the next, and any code with "
@@ -61,6 +58,21 @@ std::optional<std::string> shared_storage_refusal(CXCursor variable) {
            " storage and is not a constant: any code with access to it may change it, another thread's included, so "
            "no value read from it is stable without a thread model, which is not modeled (SPEC.md " +
            (thread ? "E.20" : "E.19") + ", CONCUR-002, CONSTRUCT-10" + (thread ? "7" : "8") + ")";
+}
+
+std::optional<std::string> thread_local_in(CXCursor body, unsigned depth) {
+    if (clang_getCursorKind(body) == CXCursor_VarDecl && clang_getCursorTLSKind(body) != CXTLS_None) {
+        return "it declares thread-local '" + take(clang_getCursorSpelling(body)) + "'";
+    }
+    if (depth > kMaxExpressionDepth) {
+        return std::string("it nests deeper than the bridge reads");
+    }
+    for (const CXCursor child : bridge::children_of(body)) {
+        if (std::optional<std::string> found = thread_local_in(child, depth + 1)) {
+            return found;
+        }
+    }
+    return std::nullopt;
 }
 
 } // namespace cppl::clangbridge::detail

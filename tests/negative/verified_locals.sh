@@ -58,8 +58,10 @@ reject uninitialized_refined_local 'without an initializer' \
     'type Positive = int where (self > 0); verified int f() ensures (result > 0) { Positive p; return p; }'
 reject static_local 'has static storage and is not a constant' \
     'verified unsigned f(unsigned x) ensures (result == x) { static unsigned y = 0u; return x; }'
-reject thread_local_local 'thread-local' \
-    'verified unsigned f(unsigned x) ensures (result == x) { thread_local unsigned y = 0u; return x; }'
+# A thread-local local holds, where it is declared, whatever an earlier call
+# on its thread left, not its initializer (SPEC.md E.20, CONSTRUCT-107).
+reject thread_local_local 'does not satisfy its contract' \
+    'verified unsigned f(unsigned x) ensures (result == x) { thread_local unsigned y = 0u; return x + y; }'
 reject reference_local 'does not satisfy its contract' \
     'verified unsigned f(unsigned x) ensures (result == x) { unsigned y = x; unsigned& r = y; r = 0u; return y; }'
 # SPEC: COVERAGE-048, EDGECASE-045

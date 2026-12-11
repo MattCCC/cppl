@@ -16,4 +16,8 @@ namespace cppl::clangbridge::detail {
 // nothing where it is not such a variable or is a constant.
 [[nodiscard]] std::optional<std::string> shared_storage_refusal(CXCursor variable);
 
+// Why `body` may hold state that outlives each call: the first thread-local
+// local it declares, or a nesting deeper than is read; nothing where neither.
+[[nodiscard]] std::optional<std::string> thread_local_in(CXCursor body, unsigned depth = 0);
+
 } // namespace cppl::clangbridge::detail

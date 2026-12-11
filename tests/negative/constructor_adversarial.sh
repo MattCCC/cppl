@@ -933,7 +933,7 @@ CPP
 
 # A thread-local is constructed once per thread.
 refuse thread_local \
-    "verified function 'probe' has a body this implementation cannot state as a value: thread-local 'p' is not modeled" <<'CPP'
+    "verified function 'probe' has a body this implementation cannot state as a value: thread-local 'p' has type 'P'; a thread-local variable is modeled for an integer, 'bool' or an enumeration only" <<'CPP'
 struct P {
     unsigned a;
     unsigned b;

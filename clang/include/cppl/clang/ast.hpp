@@ -590,6 +590,11 @@ struct Function {
     // DOMAIN-004).
     std::optional<std::string> written_effect;
 
+    // Why the body may hold state that outlives each call, when it may: the
+    // thread-local local it declares. A pure function's value is then not
+    // one of its arguments alone (SPEC.md PURE-002, CONSTRUCT-107).
+    std::optional<std::string> hidden_state;
+
     // Why this member function, marked verified, is not one this
     // implementation verifies, when it is not: a virtual function that may
     // write its object, a member of a class template, a contract stated

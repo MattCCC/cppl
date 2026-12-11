@@ -417,6 +417,10 @@ std::optional<Expr> BodyLowering::lower_declaration(const std::vector<CXCursor>&
     if (!invariant_prefix.empty() && name.starts_with(invariant_prefix)) {
         return reject("a loop invariant is attached only to a while or for loop whose body is a block");
     }
+    // A thread-local local, `static` or not (thread_locals.cpp).
+    if (clang_getCursorTLSKind(declaration) != CXTLS_None) {
+        return lower_thread_local(declaration, name, declared, index, next, locals, depth);
+    }
     const enum CX_StorageClass storage = clang_Cursor_getStorageClass(declaration);
     if (storage != CX_SC_None && storage != CX_SC_Auto) {
         if (const std::optional<std::string> refused = static_local_refusal(declaration, name)) {
@@ -425,9 +429,6 @@ std::optional<Expr> BodyLowering::lower_declaration(const std::vector<CXCursor>&
         // A constant of static storage: nothing runs where it is declared,
         // and each read is its value (expressions.cpp).
         return lower_declaration(declared, index + 1, next, locals, depth);
-    }
-    if (clang_getCursorTLSKind(declaration) != CXTLS_None) {
-        return reject("thread-local '" + name + "' is not modeled");
     }
     // A closure local, `auto f = [...](...) {...};` (closure_lowering.cpp).
     if (closure_lambda(declaration).has_value()) {
