@@ -18,7 +18,6 @@
 #include <cstdint>
 #include <expected>
 #include <optional>
-#include <set>
 #include <string>
 #include <utility>
 #include <variant>
@@ -46,36 +45,17 @@ std::optional<std::string> BodyLowering::collect_leaves(const Type& type, CXCurs
                                                         const std::string& written,
                                                         const std::vector<PlaceStep>& prefix,
                                                         std::vector<AggregateLeaf>& leaves) {
-    const auto& components = type.representation.components;
-    // `std::array<T, N>` is `N` element places exactly as `T[N]` is
-    // (RFC 0020 §3, SPEC.md STDMODEL-011).
     const bool array = type.representation.kind == source::RepresentationKind::Array ||
                        type.representation.kind == source::RepresentationKind::StdArray;
-    if (type.representation.kind == source::RepresentationKind::StdArray) {
-        library_models.insert(source::RepresentationKind::StdArray);
-    }
-    if (const std::string& unmodeled = type.representation.rejection; !unmodeled.empty()) {
-        return "'" + written + "' has type '" + type.spelling + "', which is not modeled: " + unmodeled;
-    }
-    if ((type.representation.kind != source::RepresentationKind::Record && !array) || components.empty() ||
-        type.projections.size() != components.size()) {
-        return "'" + written + "' has type '" + type.spelling + "', which is not modeled";
-    }
-    if (prefix.size() >= kMaxPlaceDepth) {
-        return "'" + written + "' nests deeper than this implementation tracks";
-    }
-    for (const auto& component : components) {
-        if (!component.accessible) {
-            return "'" + written + "' has type '" + type.spelling +
-                   "' with an inaccessible member, whose construction this body cannot check";
-        }
+    if (auto refusal = untracked_aggregate(type, written, prefix)) {
+        return refusal;
     }
     // Only a form whose effect on every member is visible here can be
     // tracked. Default initialization, a constructor call and any other
     // form leave at least one member holding a value this body cannot
     // state, and a tracked member at an unconstrained value would read as
-    // though it held one. That applies at every level, so a nested member
-    // needs its own braces rather than an elided initializer.
+    // though it held one. A nested member whose braces are left out takes
+    // the elements that follow, as C++ matches them (`positional_leaves`).
     const CXCursor list = aggregates::braced_list(initializer);
     if (clang_Cursor_isNull(list) != 0) {
         return "'" + written + "' of type '" + type.spelling +
@@ -109,35 +89,15 @@ std::optional<std::string> BodyLowering::collect_leaves(const Type& type, CXCurs
             first = 1;
         }
     }
-    if (elements.size() - first > components.size() - offset) {
-        return "'" + written + "' of type '" + type.spelling + "' is initialized with " +
-               std::to_string(elements.size()) + " values for " + std::to_string(components.size()) +
-               " members; an initializer that leaves out a nested member's braces is not modeled";
+    std::size_t next = first;
+    if (auto refusal =
+            positional_leaves(type, clang_getCursorType(list), elements, next, offset, written, prefix, leaves)) {
+        return refusal;
     }
-    for (std::size_t element = first; element < elements.size(); ++element) {
-        if (leaves.size() >= kMaxTrackedLeaves) {
-            return "'" + written + "' has more tracked members than the proof resource limit allows";
-        }
-        const std::size_t member = offset + element - first;
-        const Type& member_type = type.projections[member];
-        const std::string member_written =
-            array ? written + "[" + components[member].name + "]" : written + "." + components[member].name;
-        std::vector<PlaceStep> path = prefix;
-        path.push_back(
-            PlaceStep{array ? PlaceStep::Kind::Element : PlaceStep::Kind::Field, static_cast<std::uint32_t>(member)});
-        if (member_type.kind == TypeKind::Value) {
-            if (auto refusal = collect_leaves(member_type, elements[element], member_written, path, leaves)) {
-                return refusal;
-            }
-            continue;
-        }
-        if (member_type.kind == TypeKind::Unsupported) {
-            return "member '" + member_written + "' has type '" + member_type.spelling + "', which is not modeled";
-        }
-        leaves.push_back(
-            AggregateLeaf{std::move(path), member_type, elements[element], member_written, false, false, std::nullopt});
+    if (next != elements.size()) {
+        return "'" + written + "' of type '" + type.spelling + "' is initialized with more values than it has members";
     }
-    return value_initialized(list, type, written, prefix, leaves, first, offset);
+    return std::nullopt;
 }
 
 // The scalar places a value of `type` occupies, in declaration order, with

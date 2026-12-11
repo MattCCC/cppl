@@ -105,8 +105,11 @@ tests:
     - tests/fixtures/equivalence/constructors.cpp
     - tests/fixtures/subset/x062_constructor_call.cpp
     - tests/fixtures/subset/x140_constructor.cpp
+    - tests/fixtures/brace_elision.cpp
   negative:
     - tests/negative/constructors.sh
+    - tests/negative/brace_elision.sh
+    - tests/fixtures/negative/brace_elision_claims.cpp
     - tests/fixtures/negative/constructor_postcondition.cpp
     - tests/fixtures/negative/constructor_postcondition_indeterminate.cpp
     - tests/fixtures/negative/constructor_entry_member.cpp

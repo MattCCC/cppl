@@ -1487,8 +1487,17 @@ member's refinement of it, and an aggregate left out is the same rule member by
 member. A list naming its members (`Pair p{.b = 2u};`, `Quad q{.p = {.a = x},
 .c = 2u};`) initializes each member it names and value-initializes every other
 one, in declaration order, and a scalar member given a braced list (`unsigned
-a[3] = {{1u}, x};`) takes its one element. Where C++ does something else it is
-refused by name: a default member initializer that is not such a constant, a
+a[3] = {{1u}, x};`) takes its one element. A list that leaves out a nested
+member's braces (`Seg s{x, 2u};` for `struct Seg { Point a; unsigned c; };`,
+`unsigned g[2][2] = {x, 2u, 3u};`, `std::array<Point, 2> ps{x, 2u, 3u};`, a
+mem-initializer `cells{x, 2u}`) is matched by position as C++ matches it
+([dcl.init.aggr]): an element that is neither a braced list nor a value of a
+class begins the nested member's own members, which take as many of the
+elements that follow as they are, and every member no element reaches is
+value-initialized as above; braces left out of a member whose class declares a
+constructor or has a base are refused by name (`e2e_brace_elision`,
+`negative_brace_elision`). Where C++ does something else it is refused by
+name: a default member initializer that is not such a constant, a
 bit-field's default member initializer and a class declaring a constructor;
 and so is a designator C++ does
 not have, which Clang accepts: members named out of their declaration order or

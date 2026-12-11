@@ -163,27 +163,104 @@ std::optional<std::vector<CXType>> member_types(CXType aggregate, std::size_t co
 
 } // namespace
 
-// Each member past the last element of `list`, whose elements are matched to
-// members by position, is value-initialized. A leaf is recorded with no
-// initializer and its zero as its first value; a member that is itself an
-// aggregate is followed into its members, all value-initialized. The rule is
-// refused where C++ does something else: a default member initializer that is
-// not a constant its storage holds, a bit-field's default member initializer, a
-// class with a constructor of its own, or a member of a type not tracked.
-std::optional<std::string> BodyLowering::value_initialized(CXCursor list, const Type& type, const std::string& written,
+// Whether `type` is an aggregate an initializer is followed into, member by
+// member: a record or an array whose representation is tracked, every member
+// accessible, within the depth tracked. Returns the reason where it is not.
+std::optional<std::string> BodyLowering::untracked_aggregate(const Type& type, const std::string& written,
+                                                             const std::vector<PlaceStep>& prefix) {
+    const auto& components = type.representation.components;
+    // `std::array<T, N>` is `N` element places exactly as `T[N]` is
+    // (RFC 0020 §3, SPEC.md STDMODEL-011).
+    const bool array = type.representation.kind == source::RepresentationKind::Array ||
+                       type.representation.kind == source::RepresentationKind::StdArray;
+    if (type.representation.kind == source::RepresentationKind::StdArray) {
+        library_models.insert(source::RepresentationKind::StdArray);
+    }
+    if (const std::string& unmodeled = type.representation.rejection; !unmodeled.empty()) {
+        return "'" + written + "' has type '" + type.spelling + "', which is not modeled: " + unmodeled;
+    }
+    if ((type.representation.kind != source::RepresentationKind::Record && !array) || components.empty() ||
+        type.projections.size() != components.size()) {
+        return "'" + written + "' has type '" + type.spelling + "', which is not modeled";
+    }
+    if (prefix.size() >= kMaxPlaceDepth) {
+        return "'" + written + "' nests deeper than this implementation tracks";
+    }
+    for (const auto& component : components) {
+        if (!component.accessible) {
+            return "'" + written + "' has type '" + type.spelling +
+                   "' with an inaccessible member, whose construction this body cannot check";
+        }
+    }
+    return std::nullopt;
+}
+
+// The members of `type`, whose C++ type is `object`, from member `from` on,
+// matched by position to the elements from `next` on (C++ [dcl.init.aggr]): a
+// scalar member takes the next element, and a member that is itself an
+// aggregate takes it where it is a braced list or a value of a class. Any other
+// element begins that member's own members, its braces left out, and they take
+// as many of the elements as they are. Each member no element reaches is left
+// out, value-initialized (`left_out`). Refused: braces left out of a member
+// whose class declares a constructor, which would take the element instead, or
+// has a base, whose own braces would be left out as well.
+std::optional<std::string> BodyLowering::positional_leaves(const Type& type, CXType object,
+                                                           const std::vector<CXCursor>& elements, std::size_t& next,
+                                                           std::size_t from, const std::string& written,
                                                            const std::vector<PlaceStep>& prefix,
-                                                           std::vector<AggregateLeaf>& leaves, std::size_t first,
-                                                           std::size_t offset) {
-    const std::vector<CXCursor> elements = children_of(list);
-    const std::size_t components = type.representation.components.size();
-    // The elements from `first` on initialize the members from `offset` on;
-    // those before initialize a prefix base, whose members come first.
-    const std::size_t given = offset + (elements.size() - first);
-    if (given >= components) {
+                                                           std::vector<AggregateLeaf>& leaves) {
+    const auto& components = type.representation.components;
+    const bool record = type.representation.kind == source::RepresentationKind::Record;
+    std::size_t member = from;
+    for (; member < components.size() && next < elements.size(); ++member) {
+        if (leaves.size() >= kMaxTrackedLeaves) {
+            return "'" + written + "' has more tracked members than the proof resource limit allows";
+        }
+        const Type& member_type = type.projections[member];
+        const std::string member_written =
+            record ? written + "." + components[member].name : written + "[" + components[member].name + "]";
+        std::vector<PlaceStep> path = prefix;
+        path.push_back(
+            PlaceStep{record ? PlaceStep::Kind::Field : PlaceStep::Kind::Element, static_cast<std::uint32_t>(member)});
+        if (member_type.kind == TypeKind::Unsupported) {
+            return "member '" + member_written + "' has type '" + member_type.spelling + "', which is not modeled";
+        }
+        if (member_type.kind != TypeKind::Value) {
+            leaves.push_back(AggregateLeaf{std::move(path), member_type, elements[next++], member_written, false, false,
+                                           std::nullopt});
+            continue;
+        }
+        const CXCursor element = bridge::strip_parens(elements[next]);
+        if (clang_getCursorKind(element) == CXCursor_InitListExpr ||
+            clang_getCanonicalType(clang_getCursorType(element)).kind == CXType_Record) {
+            if (auto refusal = collect_leaves(member_type, elements[next++], member_written, path, leaves)) {
+                return refusal;
+            }
+            continue;
+        }
+        const std::optional<std::vector<CXType>> members = member_types(object, components.size());
+        if (!members.has_value()) {
+            return "'" + written + "' of type '" + type.spelling +
+                   "' has members this implementation does not match to the elements initializing them";
+        }
+        const CXType inner = clang_getCanonicalType((*members)[member]);
+        if (inner.kind == CXType_Record && (declares_constructor(inner) || bridge::prefix_base(inner).has_value())) {
+            return "'" + member_written + "' of type '" + member_type.spelling +
+                   "' is given an element without braces of its own, and its class declares a constructor, which "
+                   "would take that element, or has a base, whose braces would be left out too; neither is modeled";
+        }
+        if (auto refusal = untracked_aggregate(member_type, member_written, path)) {
+            return refusal;
+        }
+        if (auto refusal = positional_leaves(member_type, inner, elements, next, 0, member_written, path, leaves)) {
+            return refusal;
+        }
+    }
+    if (member >= components.size()) {
         return std::nullopt;
     }
     const std::string refused = "'" + written + "' of type '" + type.spelling + "' leaves out ";
-    return left_out(clang_getCursorType(list), type, written, prefix, given, false, refused, leaves);
+    return left_out(object, type, written, prefix, member, false, refused, leaves);
 }
 
 // A list whose elements name the members they initialize, `.m = v` or `.m{v}`:

@@ -582,12 +582,15 @@ struct BodyLowering {
     std::optional<std::string> collect_type_leaves(const Type& type, const std::string& written,
                                                    const std::vector<PlaceStep>& prefix,
                                                    std::vector<AggregateLeaf>& leaves);
-    // The members an aggregate initializer leaves out, which C++ value-initializes
-    // (value_initialization.cpp), and the first value of a leaf.
-    std::optional<std::string> value_initialized(CXCursor list, const Type& type, const std::string& written,
+    // The members an aggregate initializer gives, by position or by name, and
+    // those it leaves out, which C++ value-initializes (value_initialization.cpp),
+    // and the first value of a leaf.
+    std::optional<std::string> untracked_aggregate(const Type& type, const std::string& written,
+                                                   const std::vector<PlaceStep>& prefix);
+    std::optional<std::string> positional_leaves(const Type& type, CXType object, const std::vector<CXCursor>& elements,
+                                                 std::size_t& next, std::size_t from, const std::string& written,
                                                  const std::vector<PlaceStep>& prefix,
-                                                 std::vector<AggregateLeaf>& leaves, std::size_t first = 0,
-                                                 std::size_t offset = 0);
+                                                 std::vector<AggregateLeaf>& leaves);
     std::optional<std::string> designated_leaves(CXCursor list, const Type& type, const std::string& written,
                                                  const std::vector<PlaceStep>& prefix,
                                                  std::vector<AggregateLeaf>& leaves);

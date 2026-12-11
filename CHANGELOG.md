@@ -11,6 +11,19 @@ row in `docs/STATUS.md`.
 
 ### Language and proof system
 
+- Braces left out of a nested member (C++ [dcl.init.aggr]; `SPEC.md`
+  CONSTRUCT-112, REFINEOBL-002): `Seg s{x, 2u};` for a `Seg` whose first member
+  is a `Point`, `unsigned g[2][2] = {x, 2u, 3u};`, `std::array<Point, 2> ps{x,
+  2u, 3u};`, a mem-initializer `cells{x, 2u, 3u}`, and a returned or assigned
+  list are matched by position as C++ matches them: an element that is neither
+  a braced list nor a value of a class begins the nested member's own members,
+  and every member no element reaches is value-initialized or takes its default
+  member initializer. Before, each was refused. Braces left out of a member
+  whose class declares a constructor or has a base stay refused by name
+  (`docs/TRUST.md` TCB-OBJ-010; `e2e_brace_elision`, `negative_brace_elision`).
+  The matched pairs in `negative_member_storage` and
+  `negative_control_effects_adversarial` that pinned the refusal now pin a
+  false claim each.
 - Control may leave an unsafe block (SPEC.md 26, UNSAFE-005, C.11,
   COVERAGE-040): a `return`, a `goto`, or a `break` or `continue` of an
   enclosing loop or switch inside a block was refused, and is now a path of its

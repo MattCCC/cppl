@@ -463,7 +463,7 @@ base-prefix-refused-otherwise	clang/src/types.cpp	if (std::expected<CXType, std:
 base-prefix-upcast-members	clang/src/base_upcasts.cpp	            base.operands.push_back(assembled->operands[member]);	            base.operands.push_back(assembled->operands[count - 1 - member]);	^e2e_base_conversion$
 base-prefix-member-access	clang/src/expressions.cpp	        const CXCursor object = upcast_operand(children[0]).value_or(children[0]);	        const CXCursor object = children[0];	^e2e_base_conversion$
 base-prefix-reference-cast	clang/src/expressions.cpp	            if (kind != CXCursor_CXXFunctionalCastExpr && upcast_operand(*operand).has_value()) {	            if (kind != CXCursor_CXXFunctionalCastExpr && false) {	^e2e_base_conversion$
-base-prefix-initializer-offset	clang/src/declarations.cpp	        const std::size_t member = offset + element - first;	        const std::size_t member = element - first;	^e2e_base_conversion$
+base-prefix-initializer-offset	clang/src/declarations.cpp	            positional_leaves(type, clang_getCursorType(list), elements, next, offset, written, prefix, leaves)) {	            positional_leaves(type, clang_getCursorType(list), elements, next, 0, written, prefix, leaves)) {	^e2e_base_conversion$
 base-prefix-initializer-braces	clang/src/declarations.cpp	            if (clang_getCursorKind(strip_parens(elements.front())) != CXCursor_InitListExpr) {	            if (false) {	^negative_base_conversion$
 base-prefix-handed-written	clang/src/calls.cpp	            if (source::may_write(passing) || unsafe_callee) {	            if (false) {	^negative_base_conversion$
 base-prefix-handed-reached	clang/src/calls.cpp	        if (reached || !tracked) {	        if (!tracked) {	^negative_base_conversion$
@@ -787,6 +787,9 @@ member-specifier-deduced-return	compiler/frontend/src/recognizer_state.hpp	if (t
 unsafe-rebind-static-operator	clang/src/unsafe.cpp	const int skipped = as_operator || static_operator_form(root, callee) ? 1 : 0;	const int skipped = as_operator ? 1 : 0;	^negative_member_forms$
 member-trailing-return-result	compiler/frontend/src/projection_declarations.cpp	if (verified.trailing_return.length != 0) {	if (false) {	^e2e_member_forms$
 member-trailing-return-qualified	compiler/frontend/src/recognizer_functions.cpp	} else if (tokens[cursor].is_punctuator("->")) {	} else if (false) {	^unit_recognizer_test$|^e2e_member_forms$
+brace-elision-direct	clang/src/value_initialization.cpp	        if (clang_getCursorKind(element) == CXCursor_InitListExpr ||	        if (true ||	^e2e_brace_elision$
+brace-elision-left-out	clang/src/value_initialization.cpp	    return left_out(object, type, written, prefix, member, false, refused, leaves);	    return std::nullopt;	^(e2e_brace_elision|e2e_member_storage)$
+brace-elision-constructor-refused	clang/src/value_initialization.cpp	        if (inner.kind == CXType_Record && (declares_constructor(inner) || bridge::prefix_base(inner).has_value())) {	        if (false) {	^negative_brace_elision$
 MUTATIONS
 )
 

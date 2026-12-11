@@ -498,9 +498,10 @@ verified unsigned second_of()
 int main() { return 0; }
 CPP
 
-# An initializer that leaves out a nested member's braces is not matched to the
-# members by position.
-refused elided_braces "leaves out a nested member's braces|not initialized by an aggregate initializer" <<'CPP'
+# An initializer that leaves out a nested member's braces is matched to the
+# members by position, through the nested member (C++ [dcl.init.aggr]): `c` is
+# the third element, and with one element, nothing (`fixtures/brace_elision.cpp`).
+refused elided_braces "$false_claim" <<'CPP'
 struct Pair {
     unsigned a;
     unsigned b;
@@ -518,7 +519,7 @@ verified unsigned c_of()
 int main() { return 0; }
 CPP
 
-refused elided_braces_partial "not initialized by an aggregate initializer" <<'CPP'
+refused elided_braces_partial "$false_claim" <<'CPP'
 struct Pair {
     unsigned a;
     unsigned b;
@@ -528,7 +529,7 @@ struct Wrapped {
     unsigned c;
 };
 verified unsigned c_of()
-    ensures (result == 0u)
+    ensures (result == 1u)
 {
     Wrapped w{1u};
     return w.c;

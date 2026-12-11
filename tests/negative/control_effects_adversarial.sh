@@ -267,15 +267,15 @@ CPP
 # SPEC: EXPR-002
 # A returned list read as if built after its later element's effect, a list
 # whose recorded element no builder reads, a reference member bound
-# before a later effect, braces left out of a nested member, a constructor's
+# before a later effect, braces left out of a nested member read as if an
+# element's effect came first, a constructor's
 # parenthesized arguments, and a list beside a read outside it.
 refuse list_forms "c++17 c++20" \
     "$(path returned 1)" "$(body passed "$unread")" "$(body passed_braces "$unread")" \
     "$(body discarded_comma "$unread")" \
     "$(body bound "local 'q' has type 'R', which is not modeled: component 'r' has an unmodeled type 'unsigned int &'")" \
     "$(body bound_const "local 'q' has type 'CR', which is not modeled: component 'r' has an unmodeled type 'const unsigned int &'")" \
-    "$(body elided "local 'h' of type 'H' is initialized with 3 values for 2 members; an initializer that leaves out a nested member's braces is not modeled")" \
-    "$(body elided_array "local 'm' of type 'unsigned int[2][2]' is initialized with 4 values for 2 members; an initializer that leaves out a nested member's braces is not modeled")" \
+    "$(contract elided)" "$(contract elided_array)" \
     "$(body constructed "$unsequenced")" "$(body beside "$unsequenced")" "$(body tested "$unsequenced")" <<'CPP'
 struct R {
     unsigned& r;
@@ -347,9 +347,13 @@ verified unsigned bound_const(unsigned x)
     return q.r * 100u + q.v;
 }
 
+// Braces left out of `h.p` (C++ [dcl.init.aggr]): each element is read before
+// the next is evaluated, so the increment reaches no member. The true claim
+// is proven in `fixtures/brace_elision.cpp` (`ordered`); this one is what reading
+// the increment first would give.
 verified unsigned elided(unsigned x)
     expects (x < 10u)
-    ensures (result == x * 10101u)
+    ensures (result == x * 10101u + 10100u)
 {
     H h{x, x, x++};
     return h.p.a * 10000u + h.p.b * 100u + h.c;
