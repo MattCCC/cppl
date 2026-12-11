@@ -79,7 +79,7 @@ so a construct the specification adds is refused until it is classified.
 
 ## The subset
 
-At acceptance 84 constructs were verified and 67 refused. The manifest is the normative list, and this table follows it: 102 verified and 49 refused.
+At acceptance 84 constructs were verified and 67 refused. The manifest is the normative list, and this table follows it: 106 verified and 45 refused.
 
 | Construct | Name | V1 | Refused with |
 | --- | --- | --- | --- |
@@ -141,7 +141,7 @@ At acceptance 84 constructs were verified and 67 refused. The manifest is the no
 | CONSTRUCT-056 | overloaded subscript | refused | call does not resolve to an ordinary function or to a member function named on i |
 | CONSTRUCT-057 | direct function call | verified | -- |
 | CONSTRUCT-058 | member function call | verified | -- |
-| CONSTRUCT-059 | virtual call | refused | a virtual call dispatches on the object's dynamic type, and override substitutab |
+| CONSTRUCT-059 | virtual call | verified | -- |
 | CONSTRUCT-060 | function pointer call | refused | call does not resolve to an ordinary function |
 | CONSTRUCT-061 | callable object invocation | refused | call does not resolve to an ordinary function or to a member function named on i |
 | CONSTRUCT-062 | constructor call | refused | local 'meter' of type 'Meter' is not initialized by an aggregate initializer, so |
@@ -185,7 +185,7 @@ At acceptance 84 constructs were verified and 67 refused. The manifest is the no
 | CONSTRUCT-100 | label statement | verified | -- |
 | CONSTRUCT-101 | try block | refused | only if/else, while and for loops, blocks, local declarations, assignments, and  |
 | CONSTRUCT-102 | catch handler | refused | only if/else, while and for loops, blocks, local declarations, assignments, and  |
-| CONSTRUCT-103 | throw expression | refused | only if/else, while and for loops, blocks, local declarations, assignments, and  |
+| CONSTRUCT-103 | throw expression | verified | -- |
 | CONSTRUCT-104 | inline asm | refused | only if/else, while and for loops, blocks, local declarations, assignments, and  |
 | CONSTRUCT-105 | local variable declaration | verified | -- |
 | CONSTRUCT-106 | static local declaration | refused | local 'calls' does not have automatic storage |
@@ -228,8 +228,8 @@ At acceptance 84 constructs were verified and 67 refused. The manifest is the no
 | CONSTRUCT-143 | move constructor | verified | -- |
 | CONSTRUCT-144 | copy assignment | verified | -- |
 | CONSTRUCT-145 | move assignment | verified | -- |
-| CONSTRUCT-146 | virtual function | refused | error [unsupported-semantics]: a verified virtual function is not verified by this implementation |
-| CONSTRUCT-147 | pure virtual function | refused | error [unsupported-semantics]: a verified virtual function is not verified by this implementation |
+| CONSTRUCT-146 | virtual function | verified | -- |
+| CONSTRUCT-147 | pure virtual function | verified | -- |
 | CONSTRUCT-148 | base class conversion | refused | local 'base' has type 'const Base', which is not modeled |
 | CONSTRUCT-149 | downcast | refused | local 'derived' has type 'const Derived', which is not modeled |
 | CONSTRUCT-150 | multiple inheritance | refused | error [unsupported-semantics]: verified member function 'Both::get_left' is not verified by this implementatio |

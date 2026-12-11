@@ -3,9 +3,10 @@
 ## Status
 
 Accepted, prototype implemented for statically bound member functions, and
-revised after the production review recorded under "Revision" below. Virtual
-functions, constructors, destructors and members of class templates remain
-refused.
+revised after the production review recorded under "Revision" below.
+Constructors, destructors and members of class templates remain refused.
+Virtual functions, refused here at first, are verified with their overrides
+checked substitutable by RFC 0025.
 
 ## Summary
 
@@ -338,8 +339,7 @@ Refusals name what is not modeled at the declaration or expression that asks
 for it:
 
 ```text
-methods_virtual_function.cpp:10:5: error [unsupported-semantics]: a verified virtual function is not verified by this implementation
-methods_virtual_call.cpp:14:23: error [unsupported-semantics]: verified function 'Shape::dispatched' has a body this implementation cannot state as a value: a virtual call dispatches on the object's dynamic type
+methods_virtual_call.cpp:24:23: error [unsupported-semantics]: verified function 'Shape::dispatched' has a body this implementation cannot state as a value: 'Shape::count' may be overridden in a class another translation unit declares, since 'Shape' has external linkage and neither it nor the function is final; ...
 methods_unmodeled_receivers.cpp:9:23: error [unsupported-semantics]: verified member function 'Word::get' is not verified by this implementation: its implicit object is not one this implementation models: its class is a union
 ```
 
@@ -355,8 +355,8 @@ named `Class::function path N`.
 - **Assuming the object disjoint from reference arguments.** Unsound: `c.f(c.m)`
   is ordinary C++.
 - **Checking virtual calls against the static type's contract.** Sound only
-  with override substitutability checked for every override, which is not yet
-  implemented; refusing is the fail-closed choice until it is.
+  with override substitutability checked for every override, which this RFC
+  did not implement; refusing was the fail-closed choice until RFC 0025 did.
 
 ## Drawbacks
 

@@ -1083,7 +1083,7 @@ obligation generation and the trust closure, never by the kernel.
 | Weakest-precondition engine                       | `NOT STARTED` |
 | Contract composition                              | `PROTOTYPE`   |
 | Member-function contracts (non-virtual)           | `PROTOTYPE`   |
-| Virtual-function contracts and overrides          | `SPECIFIED`   |
+| Virtual-function contracts and overrides          | `PARTIAL`     |
 | Contract reuse across translation units           | `PROTOTYPE`   |
 
 A verified function declared in one translation unit and defined in another is
@@ -1254,8 +1254,8 @@ pin both directions, and the erasure test shows a refined member lowering to a
 plain member with identical generated code.
 
 Refined array elements use the same place model, at constant and at symbolic
-indices alike. General casts, lambdas, virtual member functions, constructors
-and destructors, alias-return lifetimes, `old` over mutable state, and dependent
+indices alike. General casts, lambdas, virtual functions that may write their
+object, constructors and destructors, alias-return lifetimes, `old` over mutable state, and dependent
 object flows remain unimplemented.
 
 A record is decomposed from its resolved type rather than from the cursors of
@@ -1453,14 +1453,36 @@ of its matched pair beside it (`negative_verified_methods`), and
 functions compiles to the same code and the same symbols as the class written
 without them.
 
-Virtual functions stay refused at the declaration, however the declaration says
-it is virtual and when it overrides without saying so, and a call to one from a
-verified body is refused, which is what closes virtual dispatch rather than
-leaving it open: the dynamic type decides which body runs, so a contract proved
-from a base's body would not cover an override that replaces it (CLASS-014).
+A virtual function is verified against its own contract like any member
+function, and each of its overrides, whether it says `override`, `final` or
+nothing, is checked against the contract of every function it overrides by two
+kernel obligations: under the base's precondition the override's precondition
+holds, and under the base's precondition the override's postcondition implies
+the base's, at every state the call may leave (`SPEC.md` CONTRACT-014, CLASS-016
+to CLASS-018, `docs/rfcs/0025-virtual-functions.md`). A pure virtual function
+with no definition states a contract its overrides are checked against and is
+no claim of its own. A call dispatched through a base, by reference, by pointer
+under `readable(p)` or on the object a member function runs on, owes the static
+type's precondition and supposes its postcondition, and its path relies on the
+contract of every override the call may run, so the trust closure and the
+totality of the caller follow each of them. The override set is Clang's
+resolution of the whole translation unit, local classes included (`TRUST.md`
+TCB-DISPATCH-001). The world is closed only where the unit sees every override:
+a dispatched call is refused unless the function or its class is `final` or the
+class has internal linkage, and refused when a class template may override it in
+a specialization, when an override is not verified, or when one has unsafe code
+that may write its object; a call naming its target by qualification is the
+statically bound call it is. A virtual function that may write its object, or
+whose object has a `mutable` member, or whose contract states a measure or a
+memory capability is refused, and so is recursion a dispatched call closes,
+since what overrides write, the storage they require and their measures are not
+compared (CONTRACT-015, CLASS-018). `fixtures/virtual_functions.cpp` and
+`negative_virtual_functions` pin each accepted form and each refusal, and
+`fixtures/equivalence/virtual_functions.cpp` pins that the program keeps its
+virtual tables, symbols and code.
 Constructors, destructors, member function templates, members of class
 templates, volatile member functions, member functions of a union or of a class
-with a base, calls through pointers to member and `this` as a value are refused
+with a virtual base or a base with data members, calls through pointers to member and `this` as a value are refused
 by name (CLASS-015), and so are members whose storage may overlap another place
 or change unseen: reference members, bit-fields, members of anonymous unions and
 structs, and volatile members. These receivers are refused as limitations of
@@ -2053,14 +2075,14 @@ same as C++ unsigned arithmetic.
 The constructs a verified body may use are listed, one row for each construct
 of `SPEC.md` Annex X, in `tests/fixtures/subset/manifest.tsv`, and
 `e2e_safety_subset` checks every row on every run (RFC 0022). Of the 151
-constructs, 103 are verified: each has a fixture that is proven with nothing
+constructs, 106 are verified: each has a fixture that is proven with nothing
 unresolved and runs, and a refused twin, the same program with one thing
 changed, that shows the construct is modeled rather than passed over. The other
-48 are refused wherever a verified body uses them, each with the diagnostic its
+45 are refused wherever a verified body uses them, each with the diagnostic its
 row pins, and never written to an object: among them floating point, pointers
 other than parameters read under `readable`, a comma inside an expression,
 `goto`, `try` and `catch`, dynamic allocation, lambdas,
-virtual dispatch and virtual functions, casts between class types, unions,
+virtual inheritance, casts between class types, unions,
 bit-fields, static and thread-local storage, globals, verified constructors and
 destructors, coroutines, variadic verified templates and modules. The manifest
 must name each construct of Annex X exactly once, so a construct the
@@ -2071,7 +2093,7 @@ RFC.
 The rest of the test fixtures are held to the same standard. Every fixture the
 compiler accepts has a refused twin, the same program with one thing false,
 listed in `tests/fixtures/negative/twins/manifest.tsv` and checked by
-`negative_refused_twins`: 66 are written out there and compiled beside their
+`negative_refused_twins`: 70 are written out there and compiled beside their
 fixture, units they import included; 55 are refused fixtures written out before
 and run by the negative script that owns them; 18 fixtures are exempt, each
 with its reason, because they state no claim (ordinary C++ clients, among them
@@ -3363,7 +3385,8 @@ Evidence: `e2e_termination`, `negative_termination`, and the mutation entries
 
 - preconditions and postconditions;
 - paths, locals, loops with invariants, and verified calls;
-- non-virtual member functions (RFC 0018);
+- non-virtual member functions (RFC 0018), and virtual functions that do not
+  write their object, with every override checked substitutable (RFC 0025);
 - contracts across translation units through verification interfaces
   (RFC 0017), with cycles across units refused.
 
@@ -3382,7 +3405,7 @@ and `negative_trusted_dependencies`, and the `unsafe-*` mutation entries.
 
 `IMPLEMENTED` for the explicit subset: RFC 0022 and
 [Verified C++ subset status](#verified-c-subset-status). All 151 constructs of
-Annex X are classified: 103 are verified, each with a refused twin, and 48 are
+Annex X are classified: 106 are verified, each with a refused twin, and 45 are
 refused, each with its diagnostic (96 and 55 at 1.0.0).
 
 Evidence:
