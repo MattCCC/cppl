@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# SPEC: CONSTRUCT-112, REFINEOBL-002, EXPR-002
+#
+# Aggregate initializers that leave out a nested member's braces, attacked
+# from the accepted side (SPEC.md CONSTRUCT-112, REFINEOBL-002, EXPR-002): the
+# true counterpart of each claim in `negative/brace_elision_adversarial.sh` --
+# nested aggregates, arrays of aggregates, array and `std::array` members and
+# arrays of arrays filled by position, wholly and partly, with braces given
+# for some elements and left out for others, a bit-field the value fits, a
+# refined aggregate's elements and lists returned and assigned -- each proven
+# with nothing unresolved in C++17, C++20 and C++23.
+#
+# Then the program checks every contract against what it computes, and the
+# erased program, compiled by Clang alone, computes the same values.
+set -euo pipefail
+
+CPPL="$1"
+FIXTURES="$2"
+WORK="$3"
+CLANG="$4"
+mkdir -p "$WORK"
+run=$(mktemp -d "$WORK/brace-elision-adversarial.XXXXXX")
+
+fail() {
+    echo "$1" >&2
+    [ -z "${2:-}" ] || cat "$2" >&2
+    exit 1
+}
+
+for standard in c++17 c++20 c++23; do
+    report="$run/report.$standard"
+    "$CPPL" "-std=$standard" "$FIXTURES/brace_elision_adversarial.cpp" -o "$run/verified.$standard" \
+        --cppl-trust-report "--cppl-emit-projection=$run/runtime.$standard.cpp" > "$report" \
+        2> "$run/verify.$standard.log" || fail "the accepted program was refused in $standard" "$run/verify.$standard.log"
+
+    for line in '^Function contracts proven: +18$' '^  partial correctness only: +0$' '^Unresolved obligations: +0$' \
+        '^Contracts holding vacuously: 0$' '^Trusted solvers: +0$' '^Trusted external axioms: +0$'; do
+        grep -Eq "$line" "$report" || fail "the $standard report does not state: $line" "$report"
+    done
+
+    verified=$("$run/verified.$standard") || fail "a contract does not hold at runtime in $standard: $verified"
+    [ "$verified" = "0 failures, digest 11846873372815923653" ] ||
+        fail "the program verified in $standard computed other values: $verified"
+
+    # SPEC: ERASE-003
+    "$CLANG" "-std=$standard" -x c++-cpp-output -pedantic-errors -Werror "$run/runtime.$standard.cpp" \
+        -o "$run/erased.$standard" 2> "$run/erase.$standard.log" ||
+        fail "the erased program does not compile in $standard" "$run/erase.$standard.log"
+    erased=$("$run/erased.$standard") || fail "a contract does not hold in the erased program in $standard: $erased"
+    [ "$erased" = "$verified" ] || fail "the erased program computed '$erased' in $standard, not '$verified'"
+done
+echo 'initializers that leave out nested braces compute what their contracts state'

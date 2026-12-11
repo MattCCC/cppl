@@ -95,6 +95,7 @@ covered	nonlinear_adversarial.cpp	negative/nonlinear_adv_claims.cpp	negative/non
 covered	conditions_adversarial.cpp	negative/conditions_adv_claims.cpp	negative/conditions_adversarial.sh	-	-
 covered	member_forms_adversarial.cpp	negative/member_forms_adv_claims.cpp	negative/member_forms_adversarial.sh	-	-
 covered	destructor_casts_adversarial.cpp	negative/destructor_casts_adv_claims.cpp	negative/destructor_casts_adversarial.sh	-	-
+covered	brace_elision_adversarial.cpp	negative/brace_elision_adv_claims.cpp	negative/brace_elision_adversarial.sh	-	-
 covered	proof_let.cpp	negative/let_wrong_evidence.cpp	negative/proof_let.sh	-	-
 covered	exceptions.cpp	negative/throws_returning_path_wrong.cpp	negative/exceptions.sh	-	-
 covered	bit_operations_adversarial.cpp	negative/bits_adv_top_width.cpp	negative/bit_operations_adversarial.sh	-	-
