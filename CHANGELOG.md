@@ -158,7 +158,8 @@ row in `docs/STATUS.md`.
   before its initialization owes an assignment, and a refined member owes its
   predicate where it is initialized. What a constructor initializes is its
   summary: it owes each such member assigned wherever it returns, and its
-  postcondition reads no other. A construction in a verified body (`T t(a);`,
+  postcondition reads no other, nor any member under `old(...)`, since none
+  holds a value on entry; `old` of a parameter is its value. A construction in a verified body (`T t(a);`,
   `T t{a};`, `T t = T(a);`, `T t;`) owes the precondition, supposes the
   postcondition and seeds each member's `DEFINEDBEHAVIOR-010` flag from the
   summary, so a member the constructor leaves out owes a write before a read.

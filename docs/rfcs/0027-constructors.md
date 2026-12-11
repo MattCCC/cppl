@@ -86,7 +86,9 @@ default member initializer writes, and every place the body may write. Each is
 owed assigned at every normal return, as a definedness obligation. A refined
 place outside the summary is charged its predicate at the return, which fails,
 since nothing gave it a value. The postcondition reads only places of the
-summary.
+summary, and none of them under `old(...)`: no member holds a value on the
+constructor's entry, so `old(member)` names none (CONTRACT-011), while `old` of
+a parameter is the value passed.
 
 At a construction `T t(a);`, `T t{a};`, `T t = T(a);` or `T t;`, the caller
 plans the same summary from the same definition. The call passes `t`'s places,

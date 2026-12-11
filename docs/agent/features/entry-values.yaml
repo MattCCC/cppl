@@ -108,6 +108,7 @@ tests:
     - tests/fixtures/negative/entry_nested.cpp
     - tests/fixtures/negative/entry_result.cpp
     - tests/fixtures/negative/entry_constructor.cpp
+    - tests/fixtures/negative/entry_destructor.cpp
     - tests/fixtures/negative/entry_out_parameter.cpp
     - tests/fixtures/negative/old_shadowed_by_function.cpp
     - tests/fixtures/negative/old_forms_in_postconditions.cpp

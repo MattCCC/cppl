@@ -226,9 +226,10 @@ body leaves its reference parameter unchanged was PROVEN while the body changed
 it, and is now refused by the kernel (`TRUST.md` 36.3). Only `::old(...)` or
 `x.old(...)` names something else. Refused by name: `result` or a nested `old`
 inside the form, a variable of static storage, storage a pointer designates
-(which no postcondition holds a capability to read), and `old` in a constructor
-or destructor, which are not verified functions here; an out-parameter has no
-entry value, since passing a local nothing assigned is refused as a read of it.
+(which no postcondition holds a capability to read), a constructor's member,
+which holds no value on its entry (CONTRACT-011), and `old` in a destructor,
+which is not a verified function here; an out-parameter has no entry value,
+since passing a local nothing assigned is refused as a read of it.
 Outside a postcondition `old` stays an ordinary name: in code that runs, in a
 precondition and in a Law (`e2e_entry_values`, `negative_entry_values`, a
 refused twin, `conformance_contextual_identifiers`).

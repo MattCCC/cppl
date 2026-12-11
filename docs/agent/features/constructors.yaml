@@ -14,7 +14,8 @@ summary: >
   declaration order, then constant default member initializers, then the body,
   each starting indeterminate, and a refined member owes its predicate where it
   is initialized. What it initializes is its summary: it owes each such member
-  assigned at every return, and its postcondition reads no other. A
+  assigned at every return, and its postcondition reads no other, nor any
+  member under `old(...)`, since none holds a value on entry. A
   construction in a verified body owes the precondition, supposes the
   postcondition and leaves every member outside the summary indeterminate.
   Delegating and inherited constructors, bases and members that construct,
@@ -106,6 +107,7 @@ tests:
     - tests/negative/constructors.sh
     - tests/fixtures/negative/constructor_postcondition.cpp
     - tests/fixtures/negative/constructor_postcondition_indeterminate.cpp
+    - tests/fixtures/negative/constructor_entry_member.cpp
     - tests/fixtures/negative/constructor_refined_member.cpp
     - tests/fixtures/negative/constructor_refined_unset.cpp
     - tests/fixtures/negative/constructor_one_path.cpp
@@ -142,6 +144,7 @@ tests:
 required_test_categories:
   - a postcondition the construction does not establish, refused
   - a postcondition reading a member the construction leaves indeterminate, refused
+  - a postcondition reading a member's entry value with `old(...)`, refused
   - a refined member outside its predicate where it is initialized, refused
   - a member the construction initializes left unassigned on one path, refused
   - a mem-initializer reading a member declared after it, refused
