@@ -206,15 +206,32 @@ hypothesis or rewrites once per available equality in either direction, newest f
 reflexivity; the kernel
 checks every step. Written `refl` retains its
 definitional-equality semantics. `result` is erased specification syntax.
-`old(e)` in a postcondition, the entry value of `e` (`SPEC.md` 11.4), is
-`SPECIFIED` and refused by name wherever the postcondition writes it, whatever
-C++ entity named `old` is visible: the formal form takes precedence there
-(WORD-001, WORD-007), so it is never read as a call. Only `::old(...)` or
-`x.old(...)` names something else. Read as a call to a visible `pure` function
-`old`, a contract stating that a body leaves its reference parameter unchanged
-was PROVEN while the body changed it (`TRUST.md` 36.3). Outside a postcondition
-`old` stays an ordinary name: in code that runs, in a precondition and in a Law
-(`conformance_contextual_identifiers`, `negative_erasure`).
+`old(e)` in a postcondition, `e` read in the function's entry state (`SPEC.md`
+11.4, VERIFIED-031, JUDGMENT-006), is `IMPLEMENTED` for every state this
+implementation models as written across a verified call: a reference
+parameter, the members of an object a reference parameter designates, and the
+implicit object's members. A by-value parameter's entry value is the value it
+was passed. A postcondition reading one, of a function that may write a
+parameter, is stated over the parameters' entry values as well, outermost; a
+return path instantiates them at the values the function was entered with, a
+call at the values its arguments held before it, and an override check both
+functions at the same ones (`TRUST.md` 13, "Entry values, as implemented"). No
+kernel rule, axiom or assumption is added. An entry value is any specification
+expression over the entry state, under a quantifier, of `@Z` and through a
+recursive call, a call in a loop, a dispatched call and a caller in another unit
+among them, and its operations owe definedness in the entry state. The formal
+form takes precedence over any C++ entity named `old` there (WORD-001,
+WORD-007), so it is never read as a call: read as one, a contract stating that a
+body leaves its reference parameter unchanged was PROVEN while the body changed
+it, and is now refused by the kernel (`TRUST.md` 36.3). Only `::old(...)` or
+`x.old(...)` names something else. Refused by name: `result` or a nested `old`
+inside the form, a variable of static storage, storage a pointer designates
+(which no postcondition holds a capability to read), and `old` in a constructor
+or destructor, which are not verified functions here; an out-parameter has no
+entry value, since passing a local nothing assigned is refused as a read of it.
+Outside a postcondition `old` stays an ordinary name: in code that runs, in a
+precondition and in a Law (`e2e_entry_values`, `negative_entry_values`, a
+refused twin, `conformance_contextual_identifiers`).
 Verified calls instantiate their callee's contract at the resolved arguments.
 Each precondition must be kernel-proven before its postcondition is available.
 Caller reasoning uses abstract call results and proven summaries; kernel-checked
@@ -721,6 +738,7 @@ The project should not claim broad language implementation before the proof sema
 | termination checking          | `IMPLEMENTED` |
 | `expects` on functions        | `PROTOTYPE`   |
 | `ensures` on functions        | `PROTOTYPE`   |
+| `old(e)` entry values         | `IMPLEMENTED` |
 | `pure`                        | `PROTOTYPE`   |
 | `verified`                    | `PROTOTYPE`   |
 | verified-call composition     | `PROTOTYPE`   |
@@ -1321,8 +1339,8 @@ plain member with identical generated code.
 
 Refined array elements use the same place model, at constant and at symbolic
 indices alike. General casts, lambdas, virtual functions that may write their
-object, constructors and destructors, alias-return lifetimes, `old` over mutable state, and dependent
-object flows remain unimplemented.
+object, constructors and destructors, alias-return lifetimes, `old` over
+storage a pointer designates, and dependent object flows remain unimplemented.
 
 A record is decomposed from its resolved type rather than from the cursors of
 its definition, so an instantiated class template is decomposed like any other
@@ -1564,9 +1582,10 @@ place sits in another member than a write's is apart from it, wherever either
 selects an element at a term (`e2e_member_storage`, `negative_member_storage`). A
 contract is stated on the declaration in the class, and an out-of-line
 definition inherits it. A clause cannot call a member function, which is not a
-definition the formal core unfolds, and without `old(...)` a postcondition
-states the post-state only, so a mutating member function states in `ensures`
-every member its callers rely on afterwards. An out-of-line definition cannot
+definition the formal core unfolds. A postcondition states the post-state, and
+`old(...)` relates it to the members as the call found them, so a mutating
+member function states in `ensures` every member its callers rely on
+afterwards. An out-of-line definition cannot
 restate the contract, so one whose body needs loop clauses is refused; such a
 body is defined in the class. For the same reason a claim that a path cannot
 occur (`contradiction e;`) is refused in an out-of-line definition, which is not

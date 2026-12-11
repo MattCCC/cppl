@@ -135,6 +135,18 @@ row in `docs/STATUS.md`.
   undefined pure declarations, `verified pure`, pure members, literals, global
   reads, `self` outside a refinement, and proofs named by runtime code
   (`negative_purity`, `negative_specification_admissibility`).
+- Entry values `old(e)` in a postcondition (`SPEC.md` 11.4, VERIFIED-031,
+  JUDGMENT-006): `e` read in the function's entry state, for a reference
+  parameter, the members of an object one designates and the implicit
+  object's members; a by-value parameter's is the value passed. A return path
+  instantiates them at the values the function was entered with, a call at
+  its arguments before the call, an override check both functions at the
+  same ones, and a caller in another unit from the interface. The formal form
+  takes precedence over any C++ entity named `old` (WORD-001, WORD-007);
+  elsewhere `old` stays an ordinary name. `result` and a nested `old` inside
+  the form, a variable of static storage and storage a pointer designates are
+  refused by name, and constructors and destructors stay refused. No kernel
+  change. `docs/TRUST.md` §13.
 
 ### Tools
 

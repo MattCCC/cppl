@@ -29,6 +29,7 @@ section numbers move and rule IDs do not.
 | --- | --- | --- | --- | --- | --- |
 | Laws | `LAW-*`, `LAWIMPL-*` | §10, §47 | §3 | Propositions as types | §15, §16 |
 | Contracts | `CONTRACT-*`, `CONTRACTCOMP-*` | §11, Annex R | §6, §10–13 | Hoare logic | §6 |
+| Entry values `old(e)` | `CONTRACT-009`, `CONTRACT-011`, `CONTRACT-012`, `VERIFIED-031`, `JUDGMENT-006`, `WORD-001`, `WORD-007` | §11.4, §12.9, Annex A.3, F.4 | §13 | Hoare logic | §13, §36.3 |
 | `verified` | `VERIFIED-*` | §12 | §8 | Weakest preconditions | §6, §27 |
 | Verified member functions | `CLASS-008`–`CLASS-015`, `CONTRACT-005`, `CONTRACT-008`–`CONTRACT-010`, `CONTRACT-014` | §11.9, Annex F.5.1, F.10 | §8 | Storage, capabilities and framing | §21, §21.1 |
 | Virtual functions and dispatched calls | `CLASS-006`, `CLASS-016`–`CLASS-018`, `CONTRACT-014`, `CONTRACT-015`, `TUBOUND-001` | §11.11, Annex F.10, L.1 | §8 | Storage, capabilities and framing | §21.1 |

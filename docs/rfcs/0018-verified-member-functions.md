@@ -6,7 +6,9 @@ Accepted, prototype implemented for statically bound member functions, and
 revised after the production review recorded under "Revision" below.
 Constructors, destructors and members of class templates remain refused.
 Virtual functions, refused here at first, are verified with their overrides
-checked substitutable by RFC 0025.
+checked substitutable by RFC 0025. `old(...)` over the implicit object and over
+reference parameters, left open below, is implemented as `SPEC.md` 11.4
+specifies it (`docs/STATUS.md`, `TRUST.md` 13).
 
 ## Summary
 
@@ -392,6 +394,7 @@ Programs that did were refused before and are verified or refused now.
 ## Unresolved questions
 
 - `old(...)` over the implicit object and over reference parameters.
+  Resolved: implemented as `SPEC.md` 11.4 specifies it.
 - Override substitutability, after which virtual functions and calls through a
   base can be admitted.
 - Constructors and destructors as lifetime boundaries of the object's places.

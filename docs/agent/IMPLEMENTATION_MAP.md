@@ -672,7 +672,7 @@ tests/fixtures/methods_cross_tu/              a class defined in one unit, calle
 tests/fixtures/methods_scalar_disjoint.cpp    scalar members apart beside `[[no_unique_address]]` and a bit-field
 ```
 
-Not built: `old(...)`, calls in contracts to member functions with an implicit
+Not built: calls in contracts to member functions with an implicit
 object, constructors and destructors, member templates,
 members of class templates, member functions of unions and of classes with
 a virtual base or a base with data members, volatile member functions, a mutating call on an object a parameter
@@ -952,6 +952,60 @@ tests/negative/runtime_validation.sh         every refused twin, in tests/fixtur
 Not built: a checked helper returning `bool` (RUNTIMECHECK-006) is refused,
 because no strategy proves its contract; naming which condition a site rested
 on; a machine-readable report.
+
+---
+
+## entry-values
+
+Manifest: `features/entry-values.yaml`
+
+Normative sources: `CONTRACT-009`, `VERIFIED-031`, `JUDGMENT-006`, `WORD-001`,
+`WORD-007` (SPEC §11.4, §12.9, Annex A.3, F.4), `CONTRACT-011`,
+`CONTRACT-012` (SPEC §11.10); GRAMMAR §13; `TRUST.md` §13 ("Entry values, as
+implemented"), §36.3.
+
+### Components
+
+| Component | Responsibility | Paths |
+| --- | --- | --- |
+| projection | Write each form a postcondition writes, `old` before `(` and not after `::` or `.`, as `$ol`, as many bytes; refuse a probe writing a different number of forms; declare `$ol` before the first token; refuse a program's `$ol`. | `compiler/frontend/src/entry_values.cpp`, `compiler/frontend/src/projection_declarations.cpp`, `compiler/frontend/src/projection.cpp`, `compiler/frontend/src/domains.cpp` |
+| driver | Spell `$ol` as `old` in Clang's messages. | `compiler/driver/src/pipeline.cpp` |
+| bridge | Read a call of the translation unit's `$ol` in a clause as `EntryValue`; refuse a nested one, a variable of static storage and a read through a pointer in its operand; admit `$ol`'s specializations in the instantiation walk, since it has no definition. | `clang/src/entry_values.cpp`, `clang/src/expressions.cpp`, `clang/src/proof_instantiation.cpp` |
+| elaboration | Carry `EntryValue` into VIR; place a void postcondition's binders past `result`. | `compiler/elaboration/src/elaborate_expressions.cpp`, `compiler/elaboration/src/elaborate_contracts.cpp` |
+| obligations | State a postcondition reading entry values over them, outermost, where the function may write a parameter, and as `e` where it may write none; refuse `result` and nested `old` inside the form; instantiate at the entered values on a return path, at the arguments before the call at a call, at both functions' entry values for an override; refuse the build route and the return without a post-state. | `compiler/obligations/src/entry_values.cpp`, `compiler/obligations/src/contracts_build.cpp` (`at_state`, `postcondition_at`, `owed_at_return`), `compiler/obligations/src/contracts_conditions.cpp`, `compiler/obligations/src/contracts_evaluation.cpp` (`suppose_call`), `compiler/obligations/src/contracts_overrides.cpp`, `compiler/obligations/src/interface.cpp` |
+| automation | Refuse a contract stating entry values in composition, which states none. | `compiler/automation/src/composition.cpp` |
+| kernel, erasure | Unchanged: an entry value is one more copy of the parameters, and the form is erased with its clause. | — |
+
+### Required behavior
+
+```text
+old(e) in a postcondition   e in the entry state; its operations owe
+                            definedness there
+a reference parameter       its value, and its object's members, as the call
+                            found them
+the implicit object         its members as the call found them
+a by-value parameter        the value passed, whatever the body does to it
+a return path               the entry values are the values entered with
+a call                      the entry values are the arguments before it
+an override                 owes the base's postcondition at the same ones
+result, nested old          refused inside the form
+static storage, a pointee   refused
+constructor, destructor     not verified functions
+old elsewhere               an ordinary C++ name; ::old and x.old always are
+```
+
+### Existing surface
+
+```text
+tests/fixtures/entry_values.cpp              every modeled state, a quantifier, @Z, recursion, a loop, an override
+tests/e2e/entry_values.sh                    counts, runtime output, erasure, a caller in another unit
+tests/negative/entry_values.sh               every refusal, written out in tests/fixtures/negative/entry_*.cpp
+tests/fixtures/negative/twins/entry_values.cpp  the refused twin
+tests/fixtures/contextual_old.cpp            `old` as an ordinary name
+```
+
+Not built: entry values of storage a pointer designates, of a variable of
+static storage, and in a constructor or destructor; each is refused.
 
 ---
 

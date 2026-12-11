@@ -1,0 +1,125 @@
+# Machine-readable manifest for the entry-values feature.
+#
+# Rule IDs are anchors in docs/SPEC.md, the canonical specification. Extract the
+# normative text with:
+#
+#     cppl-spec-rules extract --feature entry-values
+
+feature: entry-values
+
+summary: >
+  `old(e)` in a function postcondition is `e` read in the function's entry
+  state: a reference parameter's value, the members of an object a reference
+  parameter designates and the implicit object's members as the call found
+  them, and a by-value parameter's value as passed. A postcondition reading one
+  is stated over the parameters' entry values as well, instantiated at the
+  values the function was entered with on a return path and at the arguments
+  before the call at a call. The formal form takes precedence over any C++
+  entity named `old`; elsewhere `old` is an ordinary name. State with no
+  modeled entry value is refused by name, and the form erases with its clause.
+
+normative_sources:
+  spec:
+    - "§3 Contextual words"
+    - "§11.4 old"
+    - "§11.10 Constructors and destructors"
+    - "§12.9 References, aliasing and normal post-state"
+    - "Annex A.3 Value versions"
+    - "Annex F.4 old snapshots"
+  grammar:
+    - "§13 old"
+  trust:
+    - "§13 Function contracts and calls (Entry values, as implemented)"
+    - "§36.3 Status provenance audit"
+
+rule_families:
+  - CONTRACT
+  - VERIFIED
+
+# The rules this feature realizes, within those families and outside them.
+rules:
+  - CONTRACT-009
+  - CONTRACT-011
+  - CONTRACT-012
+  - CONTRACT-014
+  - VERIFIED-031
+  - JUDGMENT-006
+  - SPECEXPR-002
+  - WORD-001
+  - WORD-007
+
+depends_on:
+  - verified-methods
+  - virtual-functions
+  - cross-tu-contracts
+  - erasure
+
+implementation:
+  frontend:
+    - compiler/frontend/src/entry_values.cpp
+    - compiler/frontend/src/projection_declarations.cpp
+    - compiler/frontend/src/projection.cpp
+    - compiler/frontend/src/domains.cpp
+  driver:
+    - compiler/driver/src/pipeline.cpp
+  clang:
+    - clang/src/entry_values.cpp
+    - clang/src/expressions.cpp
+    - clang/src/proof_instantiation.cpp
+  vir:
+    - vir/include/cppl/vir/expr.hpp
+  elaboration:
+    - compiler/elaboration/src/elaborate_expressions.cpp
+    - compiler/elaboration/src/elaborate_contracts.cpp
+  obligations:
+    - compiler/obligations/src/entry_values.cpp
+    - compiler/obligations/src/contracts_build.cpp
+    - compiler/obligations/src/contracts_conditions.cpp
+    - compiler/obligations/src/contracts_evaluation.cpp
+    - compiler/obligations/src/contracts_overrides.cpp
+    - compiler/obligations/src/interface.cpp
+  automation:
+    - compiler/automation/src/composition.cpp
+
+interactions:
+  - reference parameters, aliasing and post-states
+  - the implicit object of a member function
+  - verified calls, recursion and loops
+  - override substitutability and dispatched calls
+  - verification interfaces across units
+  - quantifiers and the mathematical integers
+  - erasure and the instantiation walk
+
+tests:
+  positive:
+    - tests/fixtures/entry_values.cpp
+    - tests/fixtures/contextual_old.cpp
+  negative:
+    - tests/negative/entry_values.sh
+    - tests/fixtures/negative/twins/entry_values.cpp
+    - tests/fixtures/negative/entry_wrong_claim.cpp
+    - tests/fixtures/negative/entry_undefined.cpp
+    - tests/fixtures/negative/entry_override.cpp
+    - tests/fixtures/negative/entry_in_precondition.cpp
+    - tests/fixtures/negative/entry_in_law.cpp
+    - tests/fixtures/negative/entry_marker_named.cpp
+    - tests/fixtures/negative/entry_pointee.cpp
+    - tests/fixtures/negative/entry_static_storage.cpp
+    - tests/fixtures/negative/entry_nested.cpp
+    - tests/fixtures/negative/entry_result.cpp
+    - tests/fixtures/negative/entry_constructor.cpp
+    - tests/fixtures/negative/entry_out_parameter.cpp
+    - tests/fixtures/negative/old_shadowed_by_function.cpp
+    - tests/fixtures/negative/old_forms_in_postconditions.cpp
+  unit:
+    - tests/unit/projection_test_erasure.cpp
+  end_to_end:
+    - tests/e2e/entry_values.sh
+    - tests/conformance/contextual_identifiers.sh
+
+required_test_categories:
+  - every modeled state read at entry, through a call and across units
+  - a wrong claim about an entry value refused by the kernel
+  - the formal form over any C++ entity named old, and old elsewhere ordinary
+  - unmodeled state refused by name
+  - no runtime representation, and complete erasure
