@@ -60,14 +60,24 @@ refuse negative/arith_division_by_zero.cpp "x = 0, y = 0"
 refuse false_law.cpp "x = 0"
 refuse negative/counterexample_none_for_a_true_law.cpp none
 
+# unresolved_id <file>: the identity the diagnostic in <file> gives its one
+# unresolved obligation.
+unresolved_id() {
+    local id
+    id=$(sed -n 's/.*note: obligation \([0-9a-f]\{16\}\), status UNRESOLVED$/\1/p' "$1")
+    [ "$(printf '%s\n' "$id" | grep -c .)" = 1 ] || fail "$1: not exactly one unresolved obligation"
+    printf '%s' "$id"
+}
+
 # The whole diagnostic, exactly: the counterexample stands beside the goal it
 # refutes, and the verdict after it is unchanged.
-cat > "$run/law_at_max.expected" <<'EOF'
+law_at_max_id=$(unresolved_id "$run/counterexample_law_at_max.err")
+cat > "$run/law_at_max.expected" <<EOF
 negative/counterexample_law_at_max.cpp:10:5: error [kernel-rejection]: law 'successor_is_larger' is not proven
   negative/counterexample_law_at_max.cpp:10:5: note: goal: forall u32. (Eq<u1>(le:u32(#0, 4294967295:u32), 1:u1) -> Eq<u1>(gt:u32(def#0(#0), #0), 1:u1))
   negative/counterexample_law_at_max.cpp:10:5: note: counterexample: the goal is false when x = 4294967295
   negative/counterexample_law_at_max.cpp:10:5: note: the kernel did not accept the evidence: reflexivity requires definitionally equal terms, but gt(successor(#0), #0) reduces to lt(#0, add_wrap(#0, 1)) while 1 reduces to 1
-  negative/counterexample_law_at_max.cpp:10:5: note: obligation c0cb8385fa69b21a, status UNRESOLVED
+  negative/counterexample_law_at_max.cpp:10:5: note: obligation $law_at_max_id, status UNRESOLVED
 EOF
 if ! diff -u "$run/law_at_max.expected" "$run/counterexample_law_at_max.err"; then
     fail "the refusal of counterexample_law_at_max.cpp is not the one expected"
@@ -85,7 +95,9 @@ grep -Eqx "[0-9]+ obligations: [0-9]+ PROVEN, 0 TRUSTED, 1 UNRESOLVED" "$run/pro
 
 "$CPPL" explain -std=c++20 negative/counterexample_none_for_a_true_law.cpp > "$run/none.out" 2> "$run/none.err" &&
     fail "'cppl explain' succeeded for a refused claim"
-grep -qx "obligation 41044182708a581f: UNRESOLVED" "$run/none.out" || fail "'cppl explain' did not explain the refusal"
+none_id=$(unresolved_id "$run/counterexample_none_for_a_true_law.err")
+grep -qx "obligation $none_id: UNRESOLVED" "$run/none.out" ||
+    fail "'cppl explain' did not explain the refusal by the identity its diagnostic gives"
 grep -qx "  counterexample: none found" "$run/none.out" ||
     fail "'cppl explain' did not say that no counterexample was found"
 "$CPPL" explain -std=c++20 negative/counterexample_law_at_max.cpp > "$run/max.out" 2> "$run/max.err" &&

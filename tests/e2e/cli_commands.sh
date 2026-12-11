@@ -45,9 +45,18 @@ same() {
     fi
 }
 
+# unresolved_id <name>: the identity the diagnostic in <name>.err gives its one
+# unresolved obligation, which every report must name it by.
+unresolved_id() {
+    local id
+    id=$(sed -n 's/.*note: obligation \([0-9a-f]\{16\}\), status UNRESOLVED$/\1/p' "$1.err")
+    [ "$(printf '%s\n' "$id" | grep -c .)" = 1 ] || fail "$1: not exactly one unresolved obligation"
+    printf '%s' "$id"
+}
+
 identity="$FIXTURES/identity_law.cpp"
 false_law="$FIXTURES/false_law.cpp"
-false_id=e4f77807cdcf84fd
+division="$FIXTURES/negative/arith_division_by_zero.cpp"
 
 # --- build: the compile `cppl` runs without a command ------------------------
 expect 0 plain -std=c++20 "$identity" -o plain.bin
@@ -58,6 +67,16 @@ expect 1 build_false build -std=c++20 "$false_law" -o build_false.bin
 [ ! -e build_false.bin ] || fail "'cppl build' produced a program for a false law"
 grep -q "error \[kernel-rejection\]: law 'add_one_changes_nothing' is not proven" build_false.err ||
     fail "'cppl build' did not refuse the false law"
+
+# The identities the reports below must use: a refused obligation's from its
+# diagnostic, a proven one's from the JSON trust report, whose content identity
+# it is the first 16 digits of.
+false_id=$(unresolved_id build_false)
+expect 1 division_compile -std=c++20 -fsyntax-only "$division"
+division_id=$(unresolved_id division_compile)
+expect 0 identity_report -std=c++20 -fsyntax-only --cppl-emit-trust-report=identity.json "$identity"
+identity_id=$(sed -n 's/.*"identity": "\([0-9a-f]\{16\}\)[0-9a-f]*",$/\1/p' identity.json)
+[ "$(printf '%s\n' "$identity_id" | grep -c .)" = 1 ] || fail "the trust report does not name one proven claim"
 
 # --- check: verify, and write nothing ----------------------------------------
 expect 0 check check -std=c++20 -Werror "$identity" -c -o check.o -MD -MF check.d -lm -Wl,--as-needed
@@ -79,7 +98,7 @@ expect 0 check_hello check -std=c++20 "$FIXTURES/hello.cpp"
 expect 0 prove prove -std=c++20 "$identity" -o prove.bin
 [ ! -e prove.bin ] || fail "'cppl prove' wrote a program"
 cat > prove.expected <<EOF
-$identity:7:5: PROVEN law proposition 'identity_returns_input' [obligation 7c6e1d768bcf7950]: definitional-equality
+$identity:7:5: PROVEN law proposition 'identity_returns_input' [obligation $identity_id]: definitional-equality
 1 obligation: 1 PROVEN, 0 TRUSTED, 0 UNRESOLVED
 EOF
 same prove prove.expected
@@ -89,7 +108,7 @@ same prove prove.expected
 expect 1 prove_both prove -std=c++20 "$false_law" "$identity"
 cat > prove_both.expected <<EOF
 $false_law:8:5: UNRESOLVED law proposition 'add_one_changes_nothing' [obligation $false_id]: reflexivity requires definitionally equal terms, but add_one(#0) reduces to add_wrap(#0, 1) while #0 reduces to #0
-$identity:7:5: PROVEN law proposition 'identity_returns_input' [obligation 7c6e1d768bcf7950]: definitional-equality
+$identity:7:5: PROVEN law proposition 'identity_returns_input' [obligation $identity_id]: definitional-equality
 2 obligations: 1 PROVEN, 0 TRUSTED, 1 UNRESOLVED
 EOF
 same prove_both prove_both.expected
@@ -118,11 +137,11 @@ EOF
 same explain explain.expected
 
 # Hypotheses are the premises the goal is stated under, each binder named.
-expect 1 explain_division explain -std=c++20 "$FIXTURES/negative/arith_division_by_zero.cpp"
+expect 1 explain_division explain -std=c++20 "$division"
 cat > explain_division.expected <<EOF
-obligation c3dfaf03af0ad0d0: UNRESOLVED
+obligation $division_id: UNRESOLVED
   claim:          operation has defined behavior 'divided_by_nonnegative'
-  at:             $FIXTURES/negative/arith_division_by_zero.cpp:7:12
+  at:             $division:7:12
   for all:        x: i32 (#1)
   for all:        y: i32 (#0)
   hypothesis 1:   Eq<u1>(ge:i32(#0, 0:i32), 1:u1)
@@ -135,9 +154,9 @@ EOF
 same explain_division explain_division.expected
 
 # One obligation by its identity, whatever its status.
-expect 0 explain_proven explain -std=c++20 --cppl-obligation=7c6e1d768bcf7950 "$identity"
+expect 0 explain_proven explain -std=c++20 --cppl-obligation=$identity_id "$identity"
 cat > explain_proven.expected <<EOF
-obligation 7c6e1d768bcf7950: PROVEN
+obligation $identity_id: PROVEN
   claim:          law proposition 'identity_returns_input'
   at:             $identity:7:5
   for all:        x: i32 (#0)
@@ -178,10 +197,12 @@ refused prove_report "'cppl prove' writes nothing, and '--cppl-emit-trust-report
     prove --cppl-emit-trust-report=report.json "$identity"
 refused explain_projection "'cppl explain' writes nothing, and '--cppl-emit-projection' names a file to write" \
     explain --cppl-emit-projection=projection.cpp "$identity"
+refused check_evidence "'cppl check' writes nothing, and '--cppl-emit-evidence' names a file to write" \
+    check --cppl-emit-evidence=identity.evidence "$identity"
 refused check_preprocess "'cppl check' verifies translation units, and this command compiles none" \
     check -E "$identity"
 refused check_nothing "'cppl check' verifies translation units, and this command compiles none" check
-for written in identity.cppli report.json projection.cpp; do
+for written in identity.cppli report.json projection.cpp identity.evidence; do
     [ ! -e "$written" ] || fail "a refused command wrote $written"
 done
 
