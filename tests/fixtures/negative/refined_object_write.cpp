@@ -118,6 +118,22 @@ verified unsigned compound_comma(unsigned x)
     return o.b;
 }
 
+verified unsigned returned_update(unsigned x)
+    expects (x < 100u)
+    ensures (result == x + 5u)
+{
+    Ordered o{x, x};
+    return o.a += 5u;
+}
+
+verified unsigned returned_increment(unsigned x)
+    expects (x < 100u)
+    ensures (result == x)
+{
+    Ordered o{x, x};
+    return o.a++;
+}
+
 int main() {
     return 0;
 }

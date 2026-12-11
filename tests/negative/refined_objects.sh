@@ -61,7 +61,8 @@ for standard in c++17 c++20; do
     # SPEC: REFINEOBL-002, REFINE-055
     # An initialization and each update of a member owes the refinement of the
     # value it leaves, even where a later write, in the same statement or a
-    # later one, restores it.
+    # later one, restores it, or where the object ends as the update's value is
+    # returned.
     refuse refined_object_write "$standard" \
         "$(owed refined_object_write 12:13)" \
         "$(owed refined_object_write 21:5)" \
@@ -73,7 +74,9 @@ for standard in c++17 c++20; do
         "$(owed refined_object_write 81:5)" \
         "$(owed refined_object_write 96:9)" \
         "$(owed refined_object_write 108:5)" \
-        "$(owed refined_object_write 117:5)"
+        "$(owed refined_object_write 117:5)" \
+        "$(owed refined_object_write 126:12)" \
+        "$(owed refined_object_write 134:12)"
     # A call writing a member, a member function writing the object, an
     # assignment of the whole, a refined member's initialization or assignment
     # and an unsafe block, of whose writes nothing is known, owe it too; so

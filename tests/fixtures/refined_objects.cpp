@@ -227,6 +227,12 @@ class Gauge {
         level.b = level.b + 1u;
     }
 
+    verified void settle()
+        ensures (level.b == old(level.b))
+    {
+        level.a = 0u;
+    }
+
     verified unsigned gap() const
         ensures (result == level.b - level.a)
     {
@@ -247,6 +253,17 @@ verified unsigned gauged(unsigned x)
     return g.gap();
 }
 
+// `settle` states nothing of the member it writes but its order, which its
+// caller supposes after it and owes again at `gap`.
+verified unsigned settled(unsigned x)
+    expects (x < 100u)
+    ensures (result <= x + 1u)
+{
+    Gauge g(x);
+    g.settle();
+    return g.gap();
+}
+
 // A by-value parameter's refined member holds at entry.
 verified unsigned held_parameter(Holder h)
     ensures (result <= h.p.b)
@@ -255,8 +272,8 @@ verified unsigned held_parameter(Holder h)
 }
 
 int main() {
-    std::printf("%u %u %u %u %u %u %u %u %u %u %u %u %u %u %u\n", kept(4u), kept_parameter(Pair{3u, 5u}), held(6u),
+    std::printf("%u %u %u %u %u %u %u %u %u %u %u %u %u %u %u %u\n", kept(4u), kept_parameter(Pair{3u, 5u}), held(6u),
                 bound(7u), widened(8u), climbed(9u), reset(11u), both(12u), elements(10u), taken(5u), touched(6u),
-                returned(7u), discarded(8u), gauged(5u), held_parameter(Holder{{3u, 8u}, 1u}));
+                returned(7u), discarded(8u), gauged(5u), held_parameter(Holder{{3u, 8u}, 1u}), settled(5u));
     return 0;
 }
