@@ -611,15 +611,19 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
     // is, or, empty, the zero of its type (C++ [dcl.init.list]); Clang refuses a
     // narrowing conversion of anything but a constant the type holds. A braced
     // list of a record or an array is a value only where its members are bound,
-    // each owing its refinement: a local's initializer, a return and an
-    // assignment (`lower_braced`).
+    // each owing its refinement: a local's initializer, a return, an
+    // assignment, and an argument initializing a parameter taken by value or by
+    // `const` reference of a call evaluated wherever its statement is
+    // (`lower_braced`, nested_effects.cpp).
     if (kind == CXCursor_InitListExpr) {
         const Type type = convert_type(clang_getCursorType(cursor));
         const std::vector<CXCursor> elements = children_of(cursor);
         if (type.kind != TypeKind::Int && type.kind != TypeKind::Bool) {
-            return unsupported_expression(cursor, "a braced list of '" + type.spelling +
-                                                      "' is a value only where it initializes a local, is returned "
-                                                      "or is assigned");
+            return unsupported_expression(
+                cursor, "a braced list of '" + type.spelling +
+                            "' is a value only where it initializes a local, is returned, is assigned, or is passed "
+                            "for a parameter taken by value or by const reference of a call evaluated wherever its "
+                            "statement is");
         }
         if (elements.empty()) {
             if (type.kind == TypeKind::Bool) {

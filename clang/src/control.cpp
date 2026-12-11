@@ -3,6 +3,7 @@
 #include "expressions.hpp"
 #include "ghost.hpp"
 #include "lowering.hpp"
+#include "nested_effects.hpp"
 #include "places.hpp"
 #include "sequences.hpp"
 #include "signature.hpp"
@@ -253,6 +254,11 @@ std::optional<Expr> BodyLowering::lower_statement_form(CXCursor statement, const
         // of the program's is the call it holds: the cleanup has no effect.
         if (clang_getCursorKind(inner) == CXCursor_CallExpr && temporaries_destroy_silently(statement)) {
             return lower_call(inner, next, locals, depth);
+        }
+        // So is an assignment or an update whose operands create such a
+        // temporary, as a braced list a `const` reference parameter binds.
+        if (effect_of(inner) != Effect::None && temporaries_destroy_silently(statement)) {
+            return lower_statement_form(inner, next, locals, depth + 1);
         }
         if (clang_getCursorKind(inner) == CXCursor_CallExpr) {
             return reject("a call statement creates a temporary whose destruction at the statement's end runs a "

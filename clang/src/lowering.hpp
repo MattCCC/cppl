@@ -713,9 +713,12 @@ struct BodyLowering {
     std::optional<Expr> update_then(CXCursor statement, const Locals& locals, const AfterWrite& rest);
 
     // Side effects inside a full-expression, performed in an order C++
-    // allows before the statement that holds them (nested_effects.cpp).
+    // allows before the statement that holds them (nested_effects.cpp): a
+    // write, a comma's operands, an element or an assigned value read before
+    // a later effect, a braced list a call is passed, and a call computing a
+    // subscript's index.
     struct EffectEvent {
-        enum class Kind : std::uint8_t { Write, Discard, Value, Element, Assigned };
+        enum class Kind : std::uint8_t { Write, Discard, Value, Element, Assigned, Braced, Index };
         Kind kind;
         CXCursor cursor;
     };

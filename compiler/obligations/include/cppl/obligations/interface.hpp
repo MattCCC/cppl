@@ -72,7 +72,11 @@ namespace cppl::obligations {
 // variadic template with the contract instantiated at its own pack, and reads
 // the comma folds, the folds that are a whole `if` condition and the
 // `sizeof...` Clang expanded, so a contract version 11 left unresolved may be
-// proven (SPEC.md G.9, G.10 TEMPLATE-004).
+// proven (SPEC.md G.9, G.10 TEMPLATE-004). And it holds what a call inside an
+// expression writes of what it is handed to the sequencing rule, so a contract
+// version 11 recorded may rest on a read beside such a call in a comma's
+// operand, in an order C++ does not fix (SPEC.md EXPR-002; TRUST.md
+// TCB-EFFECT-006).
 inline constexpr std::string_view kVerificationSemanticsVersion = "cppl-verification-12";
 
 // A contract another translation unit proved, offered to this one by the

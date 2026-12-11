@@ -104,6 +104,14 @@ refuse effect_paren_list c++20 "$(body parenthesized "$unsequenced")"
 refuse effect_list_object c++20 "$(body held "an element of a braced list evaluated before a later element's side effect, of a type other than an integer, 'bool' or an enumeration, is not modeled")"
 refuse effect_list_returned c++20 "return path 'made path 1' does not satisfy its contract"
 refuse effect_comma_beside c++20 "$(body beside_comma "$unsequenced")"
+# A call in a comma's operand writes what it is handed where the call
+# returns, unsequenced with a read beside the comma; so is a call beside
+# another that may reach what it writes, and a call that may write through a
+# view storage no argument names.
+refuse effect_comma_call c++20 "$(body comma_then_read "$unsequenced")" "$(body discard_then_read "$unsequenced")" \
+    "$(body read_then_discard "$unsequenced")" \
+    "$(body reach_alias "a side effect inside this expression writes storage that a call, a pointer, a view or a reference in the same expression may also reach, in an order C++ does not fix; write it as a statement of its own (SPEC.md EXPR-002)")" \
+    "$(body through_view "a call inside this expression may write, through a pointer, a view or unsafe code, storage no argument of it names, while the expression evaluates something else unsequenced with that call; write the call as a statement of its own (SPEC.md EXPR-002)")"
 refuse effect_member_alias c++20 "$(body Counter::reset_beside "$unsequenced")"
 
 # A write of storage a call in the same expression may reach, here a

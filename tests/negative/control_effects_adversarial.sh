@@ -266,12 +266,13 @@ CPP
 
 # SPEC: EXPR-002
 # A returned list read as if built after its later element's effect, a list
-# whose recorded element no builder reads, a reference member bound
+# handed to a call claimed to hold its element read after the later effect, a
+# list whose recorded element no builder reads, a reference member bound
 # before a later effect, braces left out of a nested member read as if an
 # element's effect came first, a constructor's
 # parenthesized arguments, and a list beside a read outside it.
 refuse list_forms "c++17 c++20" \
-    "$(path returned 1)" "$(body passed "$unread")" "$(body passed_braces "$unread")" \
+    "$(path returned 1)" "$(path passed 1)" "$(path passed_braces 1)" \
     "$(body discarded_comma "$unread")" \
     "$(body bound "local 'q' has type 'R', which is not modeled: component 'r' has an unmodeled type 'unsigned int &'")" \
     "$(body bound_const "local 'q' has type 'CR', which is not modeled: component 'r' has an unmodeled type 'const unsigned int &'")" \
@@ -310,14 +311,14 @@ verified P returned(unsigned x)
 
 verified unsigned passed(unsigned x)
     expects (x < 10u)
-    ensures (result == x * 101u)
+    ensures (result == x * 101u + 1u)
 {
     return take(P{x, x++});
 }
 
 verified unsigned passed_braces(unsigned x)
     expects (x < 10u)
-    ensures (result == x * 101u)
+    ensures (result == x * 101u + 1u)
 {
     return take({x, x++});
 }

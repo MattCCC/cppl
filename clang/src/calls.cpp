@@ -415,6 +415,14 @@ std::optional<Expr> BodyLowering::evaluate(CXCursor cursor, Locals& state, std::
             continue;
         }
         std::optional<std::size_t> target;
+        // A braced list an rvalue reference binds initializes a temporary the
+        // callee may write, whose post-state no place of this body states.
+        if (source::may_write(passing) &&
+            clang_getCursorKind(strip_parens(aggregates::copied_value(argument))) == CXCursor_InitListExpr) {
+            return reject("a braced list passed for rvalue reference parameter '" +
+                          take(clang_getCursorSpelling(params[index])) + "' of '" + qualified_name_of(callee) +
+                          "' initializes a temporary the callee may write, which is not modeled; pass it a local");
+        }
         if (source::may_write(passing)) {
             target = written_local(argument, state);
             if (!target)
@@ -676,7 +684,7 @@ std::optional<Expr> BodyLowering::lower_call(CXCursor statement, const Continuat
         const CXCursor list = aggregates::braced_list(designated_object(clang_Cursor_getArgument(statement, 1)));
         if (clang_Cursor_isNull(list) == 0) {
             return lower_braced(list, "assigned value", locals, statement,
-                                [&](Expr whole, const Locals& state) -> std::optional<Expr> {
+                                [&](const Expr& whole, const Locals& state) -> std::optional<Expr> {
                                     return aggregates::lower_whole_assignment(hooks, statement, state,
                                                                               frame_of(signature), rest, &whole);
                                 });

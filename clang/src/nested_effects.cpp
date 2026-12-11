@@ -1,9 +1,11 @@
-#include "access.hpp"
-#include "cppl/clang/ast.hpp"
+#include "nested_effects.hpp"
+
+#include "aggregate_values.hpp"
 #include "lowering.hpp"
 #include "places.hpp"
 #include "sequences.hpp"
 #include "statements.hpp"
+#include "unsafe.hpp"
 
 #include <algorithm>
 #include <clang-c/CXSourceLocation.h>
@@ -34,6 +36,20 @@
 // it stands, before that effect. Everything else, including any
 // unsequenced modification, which is undefined behavior, is refused, and so is
 // an effect that C++ evaluates only on some paths.
+//
+// A call of the program's own functions that writes what it is handed writes
+// it where the call returns, after its arguments: what it writes is a write
+// here like any other, at the call, with what its arguments read inside it,
+// so storage it writes that something else in the expression reads or writes
+// unsequenced with it, which a call is indeterminately sequenced with (C++
+// [intro.execution]), is refused as well. Such a call standing as the index of
+// a subscript is lowered as a step of its own before the statement, after the
+// object subscripted, which C++17 sequences before the index ([expr.sub],
+// [over.match.oper]); the statement then reads the element at the value it
+// returned. A braced list passed for a parameter it initializes is the value
+// the list forms, every member bound at its declared type as a local's
+// initializer binds them, formed as a step of its own where the list stands
+// (braced_values.cpp).
 namespace cppl::clangbridge::detail {
 
 using bridge::children_of;
@@ -57,16 +73,24 @@ struct Key {
 struct Position {
     std::vector<std::size_t> effects;
     std::vector<std::pair<std::size_t, std::size_t>> commas;
+    std::vector<std::size_t> calls; // the calls whose arguments it stands in
+};
+
+// A call the expression makes, where it stands.
+struct CallSite {
+    Position at;
+    std::size_t effect = 0; // the effect its writes are, for one that writes
 };
 
 struct Touch {
     Key key;
     Position at;
     CXCursor cursor = clang_getNullCursor();
-    CXCursor declaration = clang_getNullCursor(); // the storage's, for a local
-    std::optional<std::size_t> write;             // the effect, for a write
-    bool statement = false;                       // the write the statement itself makes
-    bool before = false;                          // read by a condition the route was split on, before every effect
+    CXCursor declaration = clang_getNullCursor();   // the storage's, for a local
+    std::optional<std::size_t> write;               // the effect, for a write
+    bool statement = false;                         // the write the statement itself makes
+    bool before = false;                            // read by a condition the route was split on, before every effect
+    std::optional<std::size_t> call = std::nullopt; // the call site, for a write a call makes
 };
 
 // Whether an operand is evaluated wherever the expression is, only on some
@@ -76,31 +100,6 @@ enum class Evaluation : std::uint8_t { Always, Conditional, Unknown };
 // How the value of an operand is used: read as a value, discarded, or
 // anything else, such as an object an operator or a reference designates.
 enum class Use : std::uint8_t { Value, Discarded, Other };
-
-enum class Effect : std::uint8_t { None, Assignment, Update, Postfix };
-
-Effect effect_of(CXCursor cursor) {
-    const CXCursorKind kind = clang_getCursorKind(cursor);
-    if (kind == CXCursor_BinaryOperator && clang_getCursorBinaryOperatorKind(cursor) == CXBinaryOperator_Assign) {
-        return Effect::Assignment;
-    }
-    if (kind == CXCursor_CompoundAssignOperator) {
-        return Effect::Update;
-    }
-    if (kind == CXCursor_UnaryOperator) {
-        switch (clang_getCursorUnaryOperatorKind(cursor)) {
-            case CXUnaryOperator_PreInc:
-            case CXUnaryOperator_PreDec:
-                return Effect::Update;
-            case CXUnaryOperator_PostInc:
-            case CXUnaryOperator_PostDec:
-                return Effect::Postfix;
-            default:
-                break;
-        }
-    }
-    return Effect::None;
-}
 
 bool is_comma(CXCursor cursor) {
     return clang_getCursorKind(cursor) == CXCursor_BinaryOperator &&
@@ -117,6 +116,14 @@ bool is_wrapper(CXCursor cursor, const std::vector<CXCursor>& children) {
     const CXSourceRange inner = clang_getCursorExtent(children.front());
     return clang_equalLocations(clang_getRangeStart(outer), clang_getRangeStart(inner)) != 0 &&
            clang_equalLocations(clang_getRangeEnd(outer), clang_getRangeEnd(inner)) != 0;
+}
+
+// Whether two cursors are one node of the expression, reached by different
+// routes: a call's argument as its children list it and as Clang's argument
+// list gives it carry different parents, which `clang_equalCursors` compares.
+bool same_node(CXCursor first, CXCursor second) {
+    return clang_getCursorKind(first) == clang_getCursorKind(second) &&
+           clang_equalRanges(clang_getCursorExtent(first), clang_getCursorExtent(second)) != 0;
 }
 
 CXCursor unwrapped(CXCursor cursor) {
@@ -219,15 +226,20 @@ bool plain_storage(CXType type, unsigned depth = 0) {
 class Walk {
   public:
     Walk(const Locals& locals, const std::vector<ChosenArm>& chosen, const std::unordered_set<unsigned>& escaped,
-         const std::unordered_set<unsigned>& unconfined, bool ordered_assignment)
+         const std::unordered_set<unsigned>& unconfined, bool ordered_assignment, UnsafeEffects* unsafe)
         : locals_(locals),
           chosen_(chosen),
           escaped_(escaped),
           unconfined_(unconfined),
-          ordered_assignment_(ordered_assignment) {}
+          ordered_assignment_(ordered_assignment),
+          unsafe_(unsafe) {}
 
     std::vector<EffectEvent> events;
     std::optional<std::string> refusal;
+    // The call the statement evaluates as a whole, a call statement, an
+    // initializer, a returned value or a condition, which its lowering
+    // evaluates after everything inside it.
+    CXCursor whole = clang_getNullCursor();
 
     void visit(CXCursor cursor, Use use, Evaluation evaluation, bool early, unsigned depth);
 
@@ -255,13 +267,20 @@ class Walk {
         }
     }
     bool confined(const Touch& write) const;
+    bool reaches_other_calls(std::size_t own) const;
+    void call(CXCursor cursor, const std::vector<CXCursor>& children, Evaluation evaluation, bool early,
+              unsigned depth);
+    bool indexed(CXCursor cursor, const std::vector<CXCursor>& children, Evaluation evaluation, bool early,
+                 unsigned depth);
 
     const Locals& locals_;
     const std::vector<ChosenArm>& chosen_;
     const std::unordered_set<unsigned>& escaped_;
     const std::unordered_set<unsigned>& unconfined_;
     bool ordered_assignment_ = false;
+    UnsafeEffects* unsafe_ = nullptr;
     std::vector<Touch> touches_;
+    std::vector<CallSite> call_sites_;
     Position here_;
     std::size_t effects_ = 0;
     std::size_t commas_ = 0;
@@ -270,6 +289,7 @@ class Walk {
     bool opaque_ = false;
     bool unresolved_ = false;
     bool truncated_ = false;
+    std::optional<std::string> call_refusal_;
 };
 
 std::optional<Walk::Target> Walk::storage_of(CXCursor declaration) const {
@@ -609,8 +629,12 @@ void Walk::visit(CXCursor cursor, Use use, Evaluation evaluation, bool early, un
         !is_array(clang_getCursorType(unwrapped(children.front())))) {
         pointers_ = true;
     }
+    if (indexed(cursor, children, evaluation, early, depth)) {
+        return;
+    }
     if (kind == CXCursor_CallExpr) {
-        calls_ = true;
+        call(cursor, children, evaluation, early, depth);
+        return;
     }
     if (kind == CXCursor_ParenExpr && children.size() == 1) {
         visit(children.front(), use, evaluation, early, depth + 1);
@@ -668,6 +692,136 @@ void Walk::visit(CXCursor cursor, Use use, Evaluation evaluation, bool early, un
     }
 }
 
+// A call's arguments are evaluated before it, and what it writes of what it
+// is handed is written where it returns, after them: each such place is a
+// write at the call, and what its arguments read stands inside it. A braced
+// list an argument passes for a parameter it initializes is formed where the
+// argument stands, after whatever its elements do.
+void Walk::call(CXCursor cursor, const std::vector<CXCursor>& children, Evaluation evaluation, bool early,
+                unsigned depth) {
+    calls_ = true;
+    const std::size_t site = call_sites_.size();
+    call_sites_.push_back(CallSite{here_, 0});
+    // The statement's own call writes after everything inside it is evaluated,
+    // where the statement is lowered; and a call C++ may not evaluate on this
+    // path is refused where it is lowered, since only a call standing as a
+    // step of its own may write.
+    const bool statement_call = clang_equalCursors(cursor, whole) != 0;
+    const std::optional<CallWrites> writes =
+        statement_call || evaluation != Evaluation::Always ? std::nullopt : writes_of(cursor, unsafe_);
+    if (writes) {
+        const std::size_t id = effects_++;
+        call_sites_[site].effect = id;
+        if (writes->opaque && !call_refusal_) {
+            call_refusal_ = "a call inside this expression may write, through a pointer, a view or unsafe code, "
+                            "storage no argument of it names, while the expression evaluates something else "
+                            "unsequenced with that call; write the call as a statement of its own (SPEC.md "
+                            "EXPR-002)";
+        }
+        std::vector<CXCursor> written = writes->arguments;
+        if (writes->object) {
+            written.push_back(*writes->object);
+        }
+        for (const CXCursor place : written) {
+            const Target target = clang_Cursor_isNull(place) != 0 ? Target{} : target_of(place, 0);
+            if (!target.key) {
+                if (!call_refusal_) {
+                    call_refusal_ = "the storage a call inside this expression writes, through a reference it is "
+                                    "handed or as its object, could not be resolved; write the call as a statement "
+                                    "of its own";
+                }
+                continue;
+            }
+            touches_.push_back(Touch{*target.key, here_, place, target.declaration, id, false, false, site});
+        }
+        here_.effects.push_back(id);
+    }
+    const std::vector<std::pair<CXCursor, CXCursor>> lists =
+        evaluation == Evaluation::Always ? braced_arguments(cursor) : std::vector<std::pair<CXCursor, CXCursor>>{};
+    here_.calls.push_back(site);
+    for (const CXCursor child : children) {
+        visit(child, Use::Other, evaluation, early, depth + 1);
+        for (const auto& [argument, list] : lists) {
+            if (same_node(child, argument) && chosen_for(chosen_, list) == nullptr) {
+                events.push_back(EffectEvent{EffectEvent::Kind::Braced, list});
+            }
+        }
+    }
+    here_.calls.pop_back();
+    if (writes) {
+        here_.effects.pop_back();
+    }
+}
+
+// `a[i]` evaluates `a` before `i` (C++17 [expr.sub]), and an operator[]
+// written as one its operands in that order ([over.match.oper]). A call
+// computing the index that writes what it is handed is lowered as a step of
+// its own, after the object, and the subscript reads the element at the value
+// it returned. The object is formed where the statement is, after that step,
+// so one that names storage the call writes is refused.
+bool Walk::indexed(CXCursor cursor, const std::vector<CXCursor>& children, Evaluation evaluation, bool early,
+                   unsigned depth) {
+    if (!ordered_assignment_ || evaluation != Evaluation::Always) {
+        return false;
+    }
+    CXCursor base = clang_getNullCursor();
+    CXCursor index = clang_getNullCursor();
+    const CXCursorKind kind = clang_getCursorKind(cursor);
+    if (kind == CXCursor_ArraySubscriptExpr && children.size() == 2 &&
+        is_array(clang_getCursorType(unwrapped(children[0])))) {
+        base = children[0];
+        index = children[1];
+    } else if (kind == CXCursor_CallExpr) {
+        if (const std::optional<SequenceCall> subscript = sequence_call(cursor);
+            subscript && !subscript->constructor && subscript->name == "operator[]" &&
+            subscript->arguments.size() == 1 && clang_Cursor_isNull(subscript->object) == 0) {
+            base = subscript->object;
+            index = subscript->arguments.front();
+        }
+    }
+    if (clang_Cursor_isNull(base) != 0) {
+        return false;
+    }
+    const CXCursor computed = unwrapped(index);
+    if (clang_getCursorKind(computed) != CXCursor_CallExpr || chosen_for(chosen_, computed) != nullptr ||
+        !writes_of(computed, unsafe_).has_value()) {
+        return false;
+    }
+    const std::size_t id = commas_++;
+    here_.commas.emplace_back(id, 0);
+    const std::size_t first = touches_.size();
+    visit(base, Use::Other, evaluation, early, depth + 1);
+    const std::size_t based = touches_.size();
+    here_.commas.back().second = 1;
+    visit(index, Use::Value, evaluation, early, depth + 1);
+    here_.commas.pop_back();
+    for (std::size_t read = first; read < based; ++read) {
+        for (std::size_t written = based; written < touches_.size(); ++written) {
+            if (touches_[written].call.has_value() && touches_[written].key == touches_[read].key) {
+                refuse("the object a subscript selects from names storage the call computing its index writes; C++ "
+                       "evaluates the object first, and this implementation forms it after that call, so it is not "
+                       "modeled; write the call as a statement of its own (C++ [expr.sub])");
+                return true;
+            }
+        }
+    }
+    events.push_back(EffectEvent{EffectEvent::Kind::Index, computed});
+    return true;
+}
+
+// Whether a call other than call site `own`, which makes a write, may run
+// unsequenced with it: one neither in its arguments nor holding it in its own.
+bool Walk::reaches_other_calls(std::size_t own) const {
+    for (std::size_t site = 0; site < call_sites_.size(); ++site) {
+        if (site == own || std::ranges::contains(call_sites_[site].at.calls, own) ||
+            std::ranges::contains(call_sites_[own].at.calls, site)) {
+            continue;
+        }
+        return true;
+    }
+    return false;
+}
+
 bool Walk::confined(const Touch& write) const {
     return !write.key.external && !escaped_.contains(write.key.storage) && !unconfined_.contains(write.key.storage) &&
            clang_Cursor_isNull(write.declaration) == 0 && plain_storage(clang_getCursorType(write.declaration));
@@ -685,6 +839,16 @@ void Walk::finish() {
     if (events.empty() || refusal) {
         return;
     }
+    // A braced list formed as a step where nothing is written is a value read
+    // where it stands, whatever else the expression reads.
+    if (std::ranges::all_of(events, [](const EffectEvent& event) { return event.kind == EffectEvent::Kind::Braced; }) &&
+        std::ranges::none_of(touches_, [](const Touch& touch) { return touch.write.has_value(); })) {
+        return;
+    }
+    if (call_refusal_) {
+        refuse(*call_refusal_);
+        return;
+    }
     if (opaque_) {
         refuse("a lambda or a statement expression in an expression with a side effect inside it is not modeled");
     }
@@ -696,14 +860,15 @@ void Walk::finish() {
             continue;
         }
         const std::size_t effect = *write.write;
-        if ((calls_ || pointers_) && !confined(write)) {
+        const bool reached = write.call.has_value() ? reaches_other_calls(*write.call) : calls_;
+        if ((reached || pointers_) && !confined(write)) {
             refuse("a side effect inside this expression writes storage that a call, a pointer, a view or a "
                    "reference in the same expression may also reach, in an order C++ does not fix; write it as "
                    "a statement of its own (SPEC.md EXPR-002)");
             return;
         }
         for (const Touch& other : touches_) {
-            if (&other == &write || !(other.key == write.key)) {
+            if (&other == &write || !(other.key == write.key) || (other.call.has_value() && other.call == write.call)) {
                 continue;
             }
             bool sequenced = false;
@@ -721,15 +886,11 @@ void Walk::finish() {
     }
 }
 
-bool postfix(CXCursor cursor) {
-    return effect_of(cursor) == Effect::Postfix;
-}
-
 } // namespace
 
 std::optional<std::vector<BodyLowering::EffectEvent>> BodyLowering::nested_effects(CXCursor statement,
                                                                                    const Locals& locals) {
-    Walk walk(locals, chosen_arms, escaped, unconfined, signature.ordered_assignment);
+    Walk walk(locals, chosen_arms, escaped, unconfined, signature.ordered_assignment, unsafe_effects);
     const CXCursorKind kind = clang_getCursorKind(statement);
     const std::vector<CXCursor> parts = children_of(statement);
     // A condition variable of an `if` or a `switch` is a declaration of one
@@ -750,6 +911,9 @@ std::optional<std::vector<BodyLowering::EffectEvent>> BodyLowering::nested_effec
             }
             initializers.push_back(initializer);
         }
+        if (initializers.size() == 1) {
+            walk.whole = unwrapped(aggregates::copied_value(initializers.front()));
+        }
         for (const CXCursor initializer : initializers) {
             walk.visit(initializer, Use::Value, Evaluation::Always, false, 0);
         }
@@ -763,14 +927,17 @@ std::optional<std::vector<BodyLowering::EffectEvent>> BodyLowering::nested_effec
             result == CXType_RValueReference) {
             return std::vector<EffectEvent>{};
         }
+        walk.whole = unwrapped(aggregates::copied_value(parts.front()));
         walk.visit(parts.front(), Use::Value, Evaluation::Always, false, 0);
     } else if (effect_of(statement) != Effect::None) {
         walk.statement(statement);
     } else if (kind == CXCursor_CallExpr) {
+        walk.whole = statement;
         walk.visit(statement, Use::Other, Evaluation::Always, false, 0);
     } else if (kind == CXCursor_UnexposedExpr && clang_getCursorKind(strip_parens(statement)) == CXCursor_CallExpr) {
         // A call statement inside the node Clang adds to destroy its
         // temporaries at the statement's end, which evaluates nothing else.
+        walk.whole = strip_parens(statement);
         walk.visit(strip_parens(statement), Use::Other, Evaluation::Always, false, 0);
     } else if (kind == CXCursor_IfStmt) {
         // Only a condition standing alone in the parentheses: an
@@ -782,6 +949,7 @@ std::optional<std::vector<BodyLowering::EffectEvent>> BodyLowering::nested_effec
             clang_isExpression(clang_getCursorKind(parts.front())) == 0) {
             return std::vector<EffectEvent>{};
         }
+        walk.whole = unwrapped(parts.front());
         walk.visit(parts.front(), Use::Value, Evaluation::Always, false, 0);
     } else {
         return std::vector<EffectEvent>{};
@@ -802,118 +970,14 @@ std::optional<std::vector<BodyLowering::EffectEvent>> BodyLowering::condition_ef
     if (clang_Cursor_isNull(condition) != 0 || clang_isExpression(clang_getCursorKind(condition)) == 0) {
         return std::vector<EffectEvent>{};
     }
-    Walk walk(locals, chosen_arms, escaped, unconfined, signature.ordered_assignment);
+    Walk walk(locals, chosen_arms, escaped, unconfined, signature.ordered_assignment, unsafe_effects);
+    walk.whole = unwrapped(condition);
     walk.visit(condition, Use::Value, Evaluation::Always, false, 0);
     walk.finish();
     if (walk.refusal) {
         return reject(*walk.refusal);
     }
     return std::move(walk.events);
-}
-
-std::optional<Expr> BodyLowering::lower_loop_condition(CXCursor condition, const Branch& when_true,
-                                                       const Branch& when_false, const Locals& locals, unsigned depth) {
-    const std::optional<std::vector<EffectEvent>> events = condition_effects(condition, locals);
-    if (!events) {
-        return std::nullopt;
-    }
-    if (events->empty()) {
-        return lower_condition(condition, when_true, when_false, locals, depth);
-    }
-    return lower_effects(*events, 0, locals, depth, [&](const Locals& state) {
-        return lower_condition(condition, when_true, when_false, state, depth + 1);
-    });
-}
-
-// The effects `events` lists from `index` on, each lowered as its own step in
-// the order listed, then `finish`, which reads what each yielded.
-std::optional<Expr> BodyLowering::lower_effects(const std::vector<EffectEvent>& events, std::size_t index,
-                                                const Locals& locals, unsigned depth, const Branch& finish) {
-    if (depth > kMaxExpressionDepth) {
-        return reject("an expression with side effects inside it nests deeper than the bridge allows");
-    }
-    if (index == events.size()) {
-        return finish(locals);
-    }
-    const EffectEvent& event = events[index];
-    const auto yielding = [&](const Locals& state, Expr value) -> std::optional<Expr> {
-        chosen_arms.push_back(ChosenArm{event.cursor, std::nullopt, std::move(value), true, false});
-        std::optional<Expr> rest = lower_effects(events, index + 1, state, depth + 1, finish);
-        const bool read = chosen_arms.back().read;
-        chosen_arms.pop_back();
-        // An element read before a later element's effect must be what the
-        // list is built from: rebuilt where the list stands, it would read
-        // what that effect wrote.
-        if (rest && event.kind == EffectEvent::Kind::Element && !read) {
-            return reject("an element of a braced list read before a later element's side effect is not read where "
-                          "the list is built, which is not modeled; write the effect as a statement of its own");
-        }
-        if (rest && event.kind == EffectEvent::Kind::Assigned && !read) {
-            return reject("the value assigned, read before a side effect in the object it is assigned to, is not read "
-                          "where the assignment is made, which is not modeled; write the effect as a statement of its "
-                          "own");
-        }
-        return rest;
-    };
-    if (event.kind == EffectEvent::Kind::Write) {
-        // An assignment, a compound assignment and `++x` yield the object they
-        // wrote, read here as the value it now holds; `x++` yields the value
-        // the object held before.
-        const AfterWrite then = [&](const Locals& after, std::size_t written,
-                                    const Expr& previous) -> std::optional<Expr> {
-            if (postfix(event.cursor)) {
-                return yielding(after, previous);
-            }
-            return yielding(after, carried_value(after, after[written].referent.value_or(written), event.cursor));
-        };
-        return forming(event.cursor, [&] {
-            return effect_of(event.cursor) == Effect::Assignment ? assign_then(event.cursor, locals, then)
-                                                                 : update_then(event.cursor, locals, then);
-        });
-    }
-    return forming(event.cursor, [&]() -> std::optional<Expr> {
-        // A comma's left operand is evaluated for its effects and its value
-        // discarded; the comma yields its right operand's value, evaluated
-        // after the left's effects (C++ [expr.comma]).
-        CXCursor evaluated = event.cursor;
-        if (event.kind == EffectEvent::Kind::Value) {
-            const std::vector<CXCursor> operands = children_of(event.cursor);
-            if (operands.size() != 2) {
-                return reject("the operands of this comma operator could not be resolved");
-            }
-            evaluated = operands[1];
-        }
-        Locals state = locals;
-        std::vector<std::size_t> invalidated;
-        std::optional<Expr> value = evaluate(evaluated, state, invalidated);
-        if (!value) {
-            return std::nullopt;
-        }
-        if (!invalidated.empty()) {
-            return reject(event.kind == EffectEvent::Kind::Element
-                              ? "an element of this braced list calls a function that writes storage, which is not "
-                                "modeled inside an expression; write the call as a statement of its own"
-                          : event.kind == EffectEvent::Kind::Assigned
-                              ? "the value assigned here calls a function that writes storage, which is not modeled "
-                                "inside an expression; write the call as a statement of its own"
-                              : "an operand of this comma operator calls a function that writes storage, which is not "
-                                "modeled inside an expression; write the call as a statement of its own");
-        }
-        if (event.kind != EffectEvent::Kind::Discard) {
-            return yielding(state, std::move(*value));
-        }
-        // A call discarded here that wrote an object made an update, owed of
-        // what it left before the next operand runs.
-        std::optional<Expr> rest = owing_objects(state, event.cursor, [&](const Locals& owed) {
-            return lower_effects(events, index + 1, owed, depth + 1, finish);
-        });
-        if (!rest) {
-            return std::nullopt;
-        }
-        const std::uint32_t version = next_version++;
-        return bind(version, anonymous_place("the discarded operand of a comma"), std::move(*value), std::move(*rest),
-                    event.cursor);
-    });
 }
 
 } // namespace cppl::clangbridge::detail

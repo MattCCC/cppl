@@ -664,13 +664,13 @@ reference-object-post-state	clang/src/lowering.cpp	} else if (designated.has_val
 reference-object-refined-whole	clang/src/lowering.cpp	aggregates::structural(parameter.type) && !refines_an_object(parameter.type)) {	aggregates::structural(parameter.type)) {	^negative_member_storage$
 receiver-std-array-refined-element	clang/src/signature.cpp	if (!stated || !stated->empty()) {	if (false) {	^negative_member_storage$
 nested-effect-unsequenced	clang/src/nested_effects.cpp	sequenced = separated(other.at, write.at) ||	sequenced = true ||	^negative_nested_effects$
-nested-effect-postfix-value	clang/src/nested_effects.cpp	            if (postfix(event.cursor)) {	            if (false) {	^e2e_nested_effects$
+nested-effect-postfix-value	clang/src/effect_steps.cpp	            if (effect_of(event.cursor) == Effect::Postfix) {	            if (false) {	^e2e_nested_effects$
 nested-effect-conditional	clang/src/nested_effects.cpp	        if (evaluation == Evaluation::Conditional) {	        if (false) {	^negative_nested_effects$
-nested-effect-reach	clang/src/nested_effects.cpp	        if ((calls_ || pointers_) && !confined(write)) {	        if (false) {	^negative_nested_effects$
+nested-effect-reach	clang/src/nested_effects.cpp	        if ((reached || pointers_) && !confined(write)) {	        if (false) {	^negative_nested_effects$
 nested-effect-do-carried	clang/src/loops.cpp	                next.operands.push_back(carried_value(state, index, frame.statement));	                next.operands.push_back(carried_value(locals, index, frame.statement));	^e2e_nested_effects$
 nested-effect-switch-state	clang/src/switches.cpp	                         [&](const Locals& state) { return dispatch_switch(header, state, depth + 1); });	                         [&](const Locals&) { return dispatch_switch(header, locals, depth + 1); });	^e2e_nested_effects$
 nested-effect-list-capture	clang/src/nested_effects.cpp	        for (std::size_t index = last; index-- > 0;) {	        for (std::size_t index = last * 0; index-- > 0;) {	^(e2e_nested_effects|negative_nested_effects)$
-nested-effect-list-read	clang/src/nested_effects.cpp	        if (rest && event.kind == EffectEvent::Kind::Element && !read) {	        if (false) {	^negative_nested_effects$
+nested-effect-list-read	clang/src/effect_steps.cpp	        if (rest && event.kind == EffectEvent::Kind::Element && !read) {	        if (false) {	^negative_nested_effects$
 nested-effect-condition-variable	clang/src/nested_effects.cpp	    if (kind == CXCursor_DeclStmt || kind == CXCursor_VarDecl) {	    if (kind == CXCursor_DeclStmt) {	^e2e_nested_effects$
 goto-label-expression	clang/src/control.cpp	                                  clang_isExpression(clang_getCursorKind(parts[0])) == 0)) {	                                  true)) {	^e2e_goto_statements$
 goto-label-after-terminator	clang/src/control.cpp	                           clang_getCursorKind((*from.statements)[next.index]) == CXCursor_LabelStmt);	                           false);	^e2e_goto_statements$
@@ -741,7 +741,7 @@ refined-object-whole-refinements	clang/src/declarations.cpp	        object.refin
 refined-object-indeterminate	clang/src/declarations.cpp	        if (refines_an_object(object) && std::ranges::any_of(leaves, &AggregateLeaf::indeterminate)) {	        if (false && refines_an_object(object) && std::ranges::any_of(leaves, &AggregateLeaf::indeterminate)) {	^negative_refined_objects$
 refined-object-levels	clang/src/refined_objects.cpp	            if (!level->refinements.empty() && !listed) {	            if (!level->refinements.empty() && !listed && prefix.empty()) {	^negative_refined_objects$
 refined-object-call-before-write	clang/src/refined_objects.cpp	    return owing_objects(before, at, [&](const Locals& settled) {	    return [&](const Branch& owed) { return owed(before); }([&](const Locals& settled) {	^negative_refined_objects$
-refined-object-call-discarded	clang/src/nested_effects.cpp	        std::optional<Expr> rest = owing_objects(state, event.cursor, [&](const Locals& owed) {	        std::optional<Expr> rest = [&](const Branch& go) { return go(state); }([&](const Locals& owed) {	^negative_refined_objects$
+refined-object-call-discarded	clang/src/effect_steps.cpp	        std::optional<Expr> rest = owing_objects(state, event.cursor, [&](const Locals& owed) {	        std::optional<Expr> rest = [&](const Branch& go) { return go(state); }([&](const Locals& owed) {	^negative_refined_objects$
 refined-object-call-returned	clang/src/selections.cpp	        std::optional<Expr> body = owing_objects(state, statement, [&](const Locals& owed) -> std::optional<Expr> {	        std::optional<Expr> body = [&](const Branch& go) { return go(state); }([&](const Locals& owed) -> std::optional<Expr> {	^negative_refined_objects$
 refined-object-call-whole	clang/src/aggregate_effects.cpp	    std::optional<Expr> lowered = body.owing_objects(state, statement, [&](const Locals& owed) {	    std::optional<Expr> lowered = [&](const Rest& go) { return go(state); }([&](const Locals& owed) {	^negative_refined_objects$
 refined-object-receiver	clang/src/lowering.cpp	lowering.register_refined_object(signature.receiver->record, std::move(*object));	static_cast<void>(object);	^negative_refined_objects$
@@ -812,6 +812,17 @@ fold-if-condition	clang/src/control.cpp	(inside == 1 && within_fold(start_of(par
 fold-sizeof-pack	clang/src/expressions.cpp	if (kind == CXCursor_UnaryExpr || kind == CXCursor_RequiresExpr || kind == CXCursor_SizeOfPackExpr) {	if (kind == CXCursor_UnaryExpr || kind == CXCursor_RequiresExpr || false) {	^e2e_fold_expressions$
 fold-parenthesized-statement	clang/src/control.cpp	return lower_statement_form(inner.front(), next, locals, depth + 1);	static_cast<void>(inner.front());	^e2e_fold_expressions$
 pack-element-name	clang/src/cursors.cpp	return spelling + "...[" + std::to_string(*position) + "]";	return spelling;	^negative_fold_expressions$
+braced-argument-formed	clang/src/nested_effects.cpp	                events.push_back(EffectEvent{EffectEvent::Kind::Braced, list});	                static_cast<void>(list);	^e2e_braced_arguments$
+braced-argument-every-path	clang/src/nested_effects.cpp	        evaluation == Evaluation::Always ? braced_arguments(cursor) : std::vector<std::pair<CXCursor, CXCursor>>{};	        braced_arguments(cursor);	^negative_braced_arguments$
+braced-argument-rvalue-refused	clang/src/calls.cpp	clang_getCursorKind(strip_parens(aggregates::copied_value(argument))) == CXCursor_InitListExpr) {	false) {	^negative_braced_arguments$
+braced-argument-cleanups-statement	clang/src/control.cpp	if (effect_of(inner) != Effect::None && temporaries_destroy_silently(statement)) {	if (false) {	^e2e_braced_arguments$
+call-write-touches	clang/src/nested_effects.cpp	            touches_.push_back(Touch{*target.key, here_, place, target.declaration, id, false, false, site});	            static_cast<void>(site);	^negative_nested_effects$
+call-write-opaque	clang/src/nested_effects.cpp	        if (writes->opaque && !call_refusal_) {	        if (false) {	^negative_nested_effects$
+call-write-other-calls	clang/src/nested_effects.cpp	const bool reached = write.call.has_value() ? reaches_other_calls(*write.call) : calls_;	const bool reached = write.call.has_value() ? false : calls_;	^negative_nested_effects$
+indexed-call-ordered	clang/src/nested_effects.cpp	    if (!ordered_assignment_ || evaluation != Evaluation::Always) {	    if (evaluation != Evaluation::Always) {	^negative_indexed_calls$
+indexed-call-object-written	clang/src/nested_effects.cpp	            if (touches_[written].call.has_value() && touches_[written].key == touches_[read].key) {	            if (false) {	^negative_indexed_calls$
+indexed-call-step	clang/src/nested_effects.cpp	    events.push_back(EffectEvent{EffectEvent::Kind::Index, computed});	    static_cast<void>(computed);	^e2e_indexed_calls$
+indexed-call-writes-kept	clang/src/effect_steps.cpp	                *rest = unknown(state, changed, std::move(*rest), event.cursor);	                static_cast<void>(changed);	^e2e_indexed_calls$
 MUTATIONS
 )
 

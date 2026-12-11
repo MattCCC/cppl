@@ -188,3 +188,5 @@ covered	structured_bindings.cpp	negative/structured_bindings_copy_reaches.cpp	ne
 covered	refined_objects.cpp	negative/refined_object_write.cpp	negative/refined_objects.sh	-	-
 twin	destructors.cpp	negative/twins/destructors.cpp	error \[kernel-rejection\]: call-site precondition for 'released -> Lock::~Lock' is not proven	-	-
 twin	base_conversion.cpp	negative/twins/base_conversion.cpp	error \[kernel-rejection\]: return path 'read_through path [0-9]+' does not satisfy its contract	-	-
+covered	braced_arguments.cpp	negative/braced_argument_claims.cpp	negative/braced_arguments.sh	-	-
+covered	indexed_calls.cpp	negative/indexed_call_claims.cpp	negative/indexed_calls.sh	-	-

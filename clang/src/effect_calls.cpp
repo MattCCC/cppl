@@ -1,0 +1,147 @@
+#include "access.hpp"
+#include "aggregate_values.hpp"
+#include "call_objects.hpp"
+#include "cppl/source/storage.hpp"
+#include "default_arguments.hpp"
+#include "nested_effects.hpp"
+#include "places.hpp"
+#include "signature.hpp"
+#include "unsafe.hpp"
+
+#include <clang-c/CXSourceLocation.h>
+#include <clang-c/Index.h>
+#include <optional>
+#include <utility>
+#include <vector>
+
+// The calls inside a full-expression the walk over its side effects follows
+// (nested_effects.cpp): what a call of the program's own functions writes of
+// what it is handed, and which of its arguments are braced lists initializing
+// the parameter they are passed to.
+namespace cppl::clangbridge::detail {
+
+namespace {
+
+// A function of the program: an ordinary function or a member function a
+// verified body may call, which neither the standard library nor a system
+// header declares. A library function's effects are its model's (SPEC.md
+// STDMODEL-018).
+std::optional<CXCursor> program_callee(CXCursor call) {
+    if (clang_getCursorKind(call) != CXCursor_CallExpr) {
+        return std::nullopt;
+    }
+    const CXCursor callee = clang_getCursorReferenced(call);
+    const CXCursorKind kind = clang_getCursorKind(callee);
+    if (kind != CXCursor_FunctionDecl && kind != CXCursor_CXXMethod && kind != CXCursor_ConversionFunction) {
+        return std::nullopt;
+    }
+    if (declared_in_std(callee) || clang_Location_isInSystemHeader(clang_getCursorLocation(callee)) != 0) {
+        return std::nullopt;
+    }
+    return callee;
+}
+
+} // namespace
+
+Effect effect_of(CXCursor cursor) {
+    const CXCursorKind kind = clang_getCursorKind(cursor);
+    if (kind == CXCursor_BinaryOperator && clang_getCursorBinaryOperatorKind(cursor) == CXBinaryOperator_Assign) {
+        return Effect::Assignment;
+    }
+    if (kind == CXCursor_CompoundAssignOperator) {
+        return Effect::Update;
+    }
+    if (kind == CXCursor_UnaryOperator) {
+        switch (clang_getCursorUnaryOperatorKind(cursor)) {
+            case CXUnaryOperator_PreInc:
+            case CXUnaryOperator_PreDec:
+                return Effect::Update;
+            case CXUnaryOperator_PostInc:
+            case CXUnaryOperator_PostDec:
+                return Effect::Postfix;
+            default:
+                break;
+        }
+    }
+    return Effect::None;
+}
+
+// A parameter bound by mutable reference is written where the call returns
+// (SPEC.md VERIFIED-030, CLASS-011); one that designates storage by value, a
+// pointer to non-const or a span of non-const elements, may be written through
+// (VERIFIED-040), and so may every reference, pointer and view a callee whose
+// unsafe code writes through `const` access paths is handed (TRUST.md
+// TCB-UNSAFE-004).
+std::optional<CallWrites> writes_of(CXCursor call, UnsafeEffects* unsafe) {
+    const std::optional<CXCursor> callee = program_callee(call);
+    if (!callee) {
+        return std::nullopt;
+    }
+    CallWrites writes;
+    writes.opaque = writes_unsafely(unsafe, *callee);
+    const std::vector<CXCursor> parameters = parameters_of(*callee);
+    for (unsigned index = 0; index < parameters.size(); ++index) {
+        const CXType declared = clang_getCursorType(parameters[index]);
+        if (source::may_write(passing_of(declared))) {
+            writes.arguments.push_back(call_argument(call, *callee, index));
+        } else if (may_write_through(declared)) {
+            writes.opaque = true;
+        }
+    }
+    // The object is an operator's first operand, and otherwise what the member
+    // access naming the function selects from, `this` where it names none.
+    if (has_implicit_object(*callee)) {
+        const auto receiver = receiver_of(*callee, nullptr);
+        if (!receiver || receiver->writes()) {
+            const std::vector<CXCursor> children = bridge::children_of(call);
+            if (operator_form(call, *callee)) {
+                writes.object = clang_Cursor_getArgument(call, 0);
+            } else if (!children.empty() && clang_getCursorKind(children.front()) == CXCursor_MemberRefExpr) {
+                writes.object = children.front();
+            } else {
+                writes.object = clang_getNullCursor();
+            }
+        }
+    }
+    if (writes.arguments.empty() && !writes.object && !writes.opaque) {
+        return std::nullopt;
+    }
+    return writes;
+}
+
+// A braced list passed for a parameter of class type taken by value
+// copy-list-initializes the parameter, and one passed for a `const` lvalue
+// reference initializes the temporary the reference binds; a mutable lvalue
+// reference cannot bind one, and an rvalue reference, which the callee may
+// write through, is not modeled (C++ [dcl.init.list], [dcl.init.ref]).
+std::vector<std::pair<CXCursor, CXCursor>> braced_arguments(CXCursor call) {
+    std::vector<std::pair<CXCursor, CXCursor>> lists;
+    const std::optional<CXCursor> callee = program_callee(call);
+    if (!callee) {
+        return lists;
+    }
+    const std::vector<CXCursor> parameters = parameters_of(*callee);
+    for (unsigned index = 0; index < parameters.size(); ++index) {
+        const CXCursor argument = call_argument(call, *callee, index);
+        if (clang_Cursor_isNull(argument) != 0 || is_default_argument(argument)) {
+            continue;
+        }
+        // `T{a, b}` initializes the parameter as `{a, b}` does; the node the
+        // call reads as its argument is the one the list's value stands for.
+        const CXCursor list = bridge::strip_parens(aggregates::copied_value(argument));
+        if (clang_Cursor_isNull(aggregates::braced_list(list)) != 0) {
+            continue;
+        }
+        const CXType declared = clang_getCanonicalType(clang_getCursorType(parameters[index]));
+        const bool by_value = declared.kind == CXType_Record;
+        const bool by_const_reference = declared.kind == CXType_LValueReference &&
+                                        clang_isConstQualifiedType(clang_getPointeeType(declared)) != 0 &&
+                                        clang_isVolatileQualifiedType(clang_getPointeeType(declared)) == 0;
+        if (by_value || by_const_reference) {
+            lists.emplace_back(argument, list);
+        }
+    }
+    return lists;
+}
+
+} // namespace cppl::clangbridge::detail
