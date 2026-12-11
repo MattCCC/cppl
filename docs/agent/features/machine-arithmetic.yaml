@@ -153,6 +153,7 @@ tests:
     - tests/fixtures/nonlinear_arithmetic.cpp
     - tests/fixtures/bool_call_conditions.cpp
     - tests/fixtures/bool_integers.cpp
+    - tests/fixtures/unscoped_enumerations.cpp
   negative:
     - tests/negative/signed_arithmetic.sh
     - tests/negative/nonlinear_arithmetic.sh
@@ -163,6 +164,10 @@ tests:
     - tests/fixtures/negative/bool_call_claims.cpp
     - tests/negative/bool_integers.sh
     - tests/fixtures/negative/bool_integer_claims.cpp
+    - tests/negative/unscoped_enumerations.sh
+    - tests/fixtures/negative/unscoped_enumeration_claims.cpp
+    - tests/fixtures/negative/unscoped_enumerations_unmodeled.cpp
+    - tests/negative/enum_casts.sh
     - tests/negative/analysis_target.sh
     - tests/negative/analysis_options.sh
     - tests/fixtures/negative/arith_int32_max_plus_one.cpp
@@ -230,6 +235,7 @@ tests:
     - tests/e2e/nonlinear_arithmetic.sh
     - tests/e2e/bool_call_conditions.sh
     - tests/e2e/bool_integers.sh
+    - tests/e2e/unscoped_enumerations.sh
 
 required_test_categories:
   - the boundary of every width, rejected, with its twin one step inside accepted

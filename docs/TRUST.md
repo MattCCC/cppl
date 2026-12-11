@@ -760,7 +760,24 @@ value fits. `bool` is the core's one-bit unsigned type, so its conversion to an
 integer type is `convert` of 0 or 1, which no target lacks room for; a
 conversion to `bool` is never stated with `convert`, but as the comparison
 `x != 0` C++ defines it to be (`boolean_conversion` in `clang/src/conversions.cpp`,
-`negative_boolean_conversions`). The wrapping primitive is modular for every operand, so a valid
+`negative_boolean_conversions`). An enumeration is stated as the integer type
+of its values ([dcl.enum]/8): one whose underlying type is fixed as that type,
+an unscoped one without a fixed type as the narrowest integer type holding its
+enumerators, signed where one is negative (`unfixed_values` in
+`clang/src/enumerations.cpp`, called from `clang/src/types.cpp`). A cast of an
+integer to one of the second kind is stated with `convert` to that type and
+marked (`Conversion::enumerated`), and owes, signed or unsigned, that the value
+fits, since C++ leaves the cast of any other value undefined
+([expr.static.cast]/10; `Definedness::Enumeration`); its value converts to an
+integer type or `bool` as any integer does. The correspondence code is trusted
+for two readings of libclang: the enumerators' values, and whether the
+underlying type is fixed, which libclang does not expose and the bridge reads
+from the declaration Clang prints, where ` : T` follows the name exactly when
+it is fixed (`fixed_underlying_type`). A printed declaration of any other shape
+is read as the whole underlying type, which asks more of a read and never less,
+and a cast to it is refused, as is a cast to an enumeration whose enumerators
+are all 0 (`e2e_unscoped_enumerations`, `negative_unscoped_enumerations`;
+mutation entries `unscoped-enumeration-*`). The wrapping primitive is modular for every operand, so a valid
 signed operation such as `-1 + -1` still reduces at the level of the encoding;
 what the verifier relies on is that, once the obligation is discharged, the
 kernel's linear rule proves the primitive's value, read as a signed value, equal

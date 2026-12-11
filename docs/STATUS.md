@@ -2653,14 +2653,13 @@ defines only under a condition owing it where it is evaluated (RFC 0019).
 Signed arithmetic and division are `PARTIAL` because a product of unknowns is
 decided only where their types bound it or the path bounds each factor by
 constants, and a quotient by an unknown divisor is left unknown; conversions
-are `PARTIAL` because those to or from floating point are refused, as is a cast from an integer to an unscoped enumeration,
-whose values are fewer than its underlying type's unless that type is fixed,
-which libclang does not say, and a compound assignment of a promoted type, whose
-computation type libclang does not expose (ARITH-013), a narrow bit-field's
-increment, decrement or compound assignment among them. A bit-field promotes by
-its width as Clang records (`negative_signed_arithmetic`). An integer cast to
-a scoped enumeration is the integral conversion to its fixed underlying type,
-owing that a signed one holds the value (`e2e_enum_casts`,
+are `PARTIAL` because those to or from floating point are refused, as is a
+compound assignment of a promoted type, whose computation type libclang does not
+expose (ARITH-013), a narrow bit-field's increment, decrement or compound
+assignment among them. A bit-field promotes by its width as Clang records
+(`negative_signed_arithmetic`). An integer cast to an enumeration whose
+underlying type is fixed, scoped or written `: T`, is the integral conversion to
+that type, owing that a signed one holds the value (`e2e_enum_casts`,
 `negative_enum_casts`). `char8_t`, `char16_t` and `char32_t` are the unsigned
 integers C++ makes them, at the width Clang gives them; `wchar_t` has the width
 and signedness the Clang driver reports for the target (`__WCHAR_WIDTH__`,
@@ -2712,10 +2711,27 @@ and the representable result a signed shift owes before C++20, as a conversion
 to a signed type owes that it keeps its value in every mode (ARITH-008). A conversion between `bool` and an integer
 type, implicit or written, is what C++ defines it to be: an integer converts
 to `bool` as whether it is nonzero, and `bool` to an integer as 1 when true and
-0 when false (`negative_boolean_conversions`). An enumeration, scoped or not, is a value of
-its underlying type: an unscoped one converts implicitly to an integer type as
-that value, and one without a fixed underlying type, which holds a subset of
-that type's values, is read as the whole type, which asks more and never less.
+0 when false (`negative_boolean_conversions`). An enumeration whose underlying
+type is fixed is a value of that type. An unscoped one without a fixed type
+holds the values of the narrowest integer type that holds its enumerators,
+signed where one is negative ([dcl.enum]/8): `enum Phase { idle, busy, done }`
+holds 0 to 3 and `enum Balance { owed = -1, even, ahead }` holds -2 to 1, and
+it is modeled as that type. A value of an unscoped enumeration converts to an
+integer type as that value and to `bool` as whether it is nonzero, a bit-field
+of one at least as wide as its values holds each of them, and a cast of any
+enumeration's value to an integer type is that value converted. An integer
+cast to an unscoped enumeration without a fixed type owes that its value is one
+of the enumeration's, whatever the signedness, since C++ leaves any other
+undefined ([expr.static.cast]/10; `Definedness::Enumeration`). libclang does
+not say whether a type is fixed; the bridge reads it from the declaration Clang
+prints, ` : T` after the name exactly where it is (`fixed_underlying_type` in
+`clang/src/enumerations.cpp`), and a cast to an enumeration whose printed
+declaration has any other shape, such as one with an attribute, is refused by
+name, as is a cast to one whose enumerators are all 0, which C++17 gives the
+value 0 alone. Such an enumeration's value is read as its whole underlying
+type, which asks more and never less (`e2e_unscoped_enumerations`,
+`negative_unscoped_enumerations`). This changes what verifies, also under
+`cppl-verification-12`.
 A namespace-scope or static constant, `constexpr` or `const` and not
 `volatile`, is read as the value Clang computes from its constant initializer;
 writing one is undefined behavior, and one whose initializer Clang cannot

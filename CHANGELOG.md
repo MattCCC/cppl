@@ -530,6 +530,22 @@ row in `docs/STATUS.md`.
   each, or a form still refused. `docs/TRUST.md` "Lambdas, as implemented";
   status row "C++ template interoperability" (`e2e_lambdas`,
   `negative_lambdas`).
+- Unscoped enumerations without a fixed underlying type (`SPEC.md` ARITH-008,
+  DECLCOVER-007): such an enumeration holds the values of the narrowest
+  integer type holding its enumerators, signed where one is negative
+  ([dcl.enum]/8), and is now modeled as that type, so `enum Phase { idle,
+  busy, done }` holds 0 to 3. An integer cast to one owes that its value is
+  one of them, which C++ otherwise leaves undefined ([expr.static.cast]/10),
+  and was refused before; a value of one converts to an integer type as that
+  value and to `bool` as whether it is nonzero; a bit-field at least as wide
+  as its values holds each; and any enumeration's value cast to an integer
+  type is that value converted, where only a cast to its underlying type was
+  modeled. Whether the underlying type is fixed is read from the declaration
+  Clang prints, and a cast to an enumeration whose printed declaration shows
+  neither, or whose enumerators are all 0, is refused by name. No kernel
+  change; this changes what verifies, also under `cppl-verification-12`
+  (`e2e_unscoped_enumerations`, `negative_unscoped_enumerations`,
+  `negative_enum_casts`; `docs/TRUST.md` 17).
 
 ### Tools
 
