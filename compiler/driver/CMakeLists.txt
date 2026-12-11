@@ -4,11 +4,13 @@
 # the implementation so the command-line tool does not become the compiler
 # (ARCHITECTURE.md 5).
 add_library(cppl_driver STATIC
+    src/arguments.cpp
     src/buffer_compile.cpp
     src/crash.cpp
     src/dependencies.cpp
     src/driver.cpp
     src/evidence_io.cpp
+    src/explain.cpp
     src/interface_io.cpp
     src/options.cpp
     src/pipeline.cpp

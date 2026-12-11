@@ -103,6 +103,22 @@ struct ObligationRecord {
     std::vector<std::string> naming_proofs;
     // The proposition the kernel was asked to accept.
     std::string goal;
+
+    // What `cppl explain` says of it, read off the same goal: the obligation's
+    // identity, as its diagnostic names it (empty for a trusted memory
+    // proposition, which has none); the goal's leading quantifiers ("x: i32,
+    // #0"), the premises its conclusion is stated under, and that conclusion,
+    // each described as `goal` is; what the obligation compares, in the terms
+    // the author wrote; and, when a search found values that make the goal
+    // false, those values. All of it is description, taken after the kernel
+    // decided: none of it is evidence, and a counterexample changes no status
+    // (SPEC.md CEX-001, CEX-002).
+    std::string id;
+    std::vector<std::string> binders;
+    std::vector<std::string> hypotheses;
+    std::string conclusion;
+    std::vector<std::string> explanation;
+    std::string counterexample;
 };
 
 struct BufferCompileOutcome {

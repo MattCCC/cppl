@@ -28,6 +28,7 @@
 #include "cppl/source/representation.hpp"
 #include "cppl/vir/module.hpp"
 #include "evidence_io.hpp"
+#include "explain.hpp"
 #include "target.hpp"
 
 #include <algorithm>
@@ -502,6 +503,7 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
             }
         }
         record.goal = kernel::describe(result.obligation.goal);
+        describe_goal(result, record);
         outcome.obligations.push_back(std::move(record));
     }
     // A trusted law admitting a memory proposition has no obligation, but an

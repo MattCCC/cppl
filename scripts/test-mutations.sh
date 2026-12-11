@@ -458,23 +458,23 @@ dependency-one-rule	compiler/driver/src/dependencies.cpp	if (!blank(text[rest]))
 dependency-escaped-space	compiler/driver/src/dependencies.cpp	name.push_back(' ');	(void)0;	^unit_dependencies_test$
 dependency-escaped-hash	compiler/driver/src/dependencies.cpp	name.push_back('#');	(void)0;	^unit_dependencies_test$
 dependency-escaped-dollar	compiler/driver/src/dependencies.cpp	name.push_back('$');	(void)0;	^unit_dependencies_test$
-driver-language-reset-for-any-input	compiler/driver/src/driver.cpp	std::ranges::any_of(options.positional, [index](std::size_t later) { return later > index; });	std::ranges::any_of(options.inputs, [index](const Input& later) { return later.argument_index > index; });	^integration_driver_inputs$
-driver-every-input-out-of-preprocessing	compiler/driver/src/driver.cpp	if (index < is_input.size()) {	if (index < is_input.size() && std::ranges::any_of(options.inputs, [index](const Input& input) { return input.argument_index == index; })) {	^integration_driver_inputs$
+driver-language-reset-for-any-input	compiler/driver/src/arguments.cpp	std::ranges::any_of(options.positional, [index](std::size_t later) { return later > index; });	std::ranges::any_of(options.inputs, [index](const Input& later) { return later.argument_index > index; });	^integration_driver_inputs$
+driver-every-input-out-of-preprocessing	compiler/driver/src/arguments.cpp	if (index < is_input.size()) {	if (index < is_input.size() && std::ranges::any_of(options.inputs, [index](const Input& input) { return input.argument_index == index; })) {	^integration_driver_inputs$
 driver-every-cpp-extension	compiler/driver/src/options.cpp	{".cpp", ".CPP", ".cc", ".CC", ".cp", ".cxx", ".CXX", ".c++", ".C++", ".C", ".cppl"}	{".cpp", ".cc", ".cxx", ".c++", ".C", ".cppl"}	^integration_driver_inputs$
-driver-preprocessing-options-unread	compiler/driver/src/driver.cpp	if (!replacements.empty() && !preprocessing) {	if (false && !replacements.empty() && !preprocessing) {	^integration_driver_inputs$
-driver-preprocessing-options-kept-for-sources	compiler/driver/src/driver.cpp	return !replacements.contains(index) && !unpreprocessed_input(options.arguments[index]);	return false && !replacements.contains(index) && !unpreprocessed_input(options.arguments[index]);	^integration_driver_inputs$
-driver-unpreprocessed-inputs	compiler/driver/src/driver.cpp	return path.find(".so.") != std::string_view::npos ||	return false && path.find(".so.") != std::string_view::npos &&	^integration_driver_inputs$
-driver-search-options-unread-without-link	compiler/driver/src/driver.cpp	if (separate(kSeparate) || (compile_only && separate(kSearchSeparate))) {	if (separate(kSeparate) || (false && compile_only && separate(kSearchSeparate))) {	^integration_driver_inputs$
-driver-dependency-file-named	compiler/driver/src/driver.cpp	if (!named_file) {	if (false) {	^integration_driver_inputs$
-driver-dependency-target-named	compiler/driver/src/driver.cpp	if (!named_target) {	if (false) {	^integration_driver_inputs$
+driver-preprocessing-options-unread	compiler/driver/src/arguments.cpp	if (!replacements.empty() && !preprocessing) {	if (false && !replacements.empty() && !preprocessing) {	^integration_driver_inputs$
+driver-preprocessing-options-kept-for-sources	compiler/driver/src/arguments.cpp	return !replacements.contains(index) && !unpreprocessed_input(options.arguments[index]);	return false && !replacements.contains(index) && !unpreprocessed_input(options.arguments[index]);	^integration_driver_inputs$
+driver-unpreprocessed-inputs	compiler/driver/src/arguments.cpp	return path.find(".so.") != std::string_view::npos ||	return false && path.find(".so.") != std::string_view::npos &&	^integration_driver_inputs$
+driver-search-options-unread-without-link	compiler/driver/src/arguments.cpp	if (separate(kSeparate) || (compile_only && separate(kSearchSeparate))) {	if (separate(kSeparate) || (false && compile_only && separate(kSearchSeparate))) {	^integration_driver_inputs$
+driver-dependency-file-named	compiler/driver/src/arguments.cpp	if (!named_file) {	if (false) {	^integration_driver_inputs$
+driver-dependency-target-named	compiler/driver/src/arguments.cpp	if (!named_target) {	if (false) {	^integration_driver_inputs$
 driver-runtime-named-after-source	compiler/driver/src/pipeline.cpp	request.scratch / (std::filesystem::path(request.stem).stem().string() + ".ii");	request.scratch / (request.stem + ".runtime.ii");	^integration_driver_inputs$
 driver-separate-value-options	compiler/driver/src/options.cpp	if (std::ranges::find(kValueOptions, argument) != kValueOptions.end()) {	if (false && std::ranges::find(kValueOptions, argument) != kValueOptions.end()) {	^negative_analysis_options$|^unit_driver_options_test$
 driver-config-value-option	compiler/driver/src/options.cpp	"--config",	"--config-unlisted",	^negative_analysis_options$|^unit_driver_options_test$
 driver-multiple-value-options	compiler/driver/src/options.cpp	return multiple->values;	return 1;	^negative_analysis_options$|^unit_driver_options_test$
 driver-joined-and-separate-options	compiler/driver/src/options.cpp	if (std::ranges::any_of(kJoinedAndSeparatePrefixes,	if (false && std::ranges::any_of(kJoinedAndSeparatePrefixes,	^negative_analysis_options$|^unit_driver_options_test$
 driver-option-values-recorded	compiler/driver/src/options.cpp	options.option_value.push_back(values_left != 0);	options.option_value.push_back(false);	^negative_analysis_options$|^unit_driver_options_test$
-driver-option-kept-with-values	compiler/driver/src/driver.cpp	const std::size_t span = option_span(options, index);	const std::size_t span = 1;	^negative_analysis_options$
-driver-runtime-option-kept-with-values	compiler/driver/src/driver.cpp	if (!option_value(options, index) &&	if (true &&	^negative_analysis_options$
+driver-option-kept-with-values	compiler/driver/src/arguments.cpp	const std::size_t span = option_span(options, index);	const std::size_t span = 1;	^negative_analysis_options$
+driver-runtime-option-kept-with-values	compiler/driver/src/arguments.cpp	if (!option_value(options, index) &&	if (true &&	^negative_analysis_options$
 analysis-configuration-found-once	compiler/driver/src/target.cpp	if (!names_configuration) {	if (true || !names_configuration) {	^negative_analysis_options$
 analysis-response-file-refused	compiler/driver/src/driver.cpp	if (response.has_value()) {	if (false) {	^negative_analysis_options$
 analysis-override-environment-refused	compiler/driver/src/pipeline.cpp	if (const std::optional<std::string> variable = argument_editing_environment()) {	if (const std::optional<std::string> variable = (false ? argument_editing_environment() : std::nullopt)) {	^negative_analysis_options$

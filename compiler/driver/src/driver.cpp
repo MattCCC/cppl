@@ -1,8 +1,10 @@
 #include "cppl/driver/driver.hpp"
 
+#include "arguments.hpp"
 #include "cppl/artifact/interface.hpp"
 #include "cppl/clang/bridge.hpp"
 #include "cppl/diagnostics/diagnostic.hpp"
+#include "cppl/driver/buffer_compile.hpp"
 #include "cppl/driver/crash.hpp"
 #include "cppl/driver/options.hpp"
 #include "cppl/driver/process.hpp"
@@ -16,6 +18,7 @@
 #include "cppl/source/location.hpp"
 #include "cppl/source/representation.hpp"
 #include "cppl/verifier_semantics.hpp"
+#include "explain.hpp"
 #include "interface_io.hpp"
 #include "pipeline.hpp"
 #include "version.hpp"
@@ -43,6 +46,11 @@ namespace cppl::driver {
 
 namespace {
 
+using detail::base_arguments;
+using detail::compile_arguments;
+using detail::dependency_output;
+using detail::response_file;
+
 struct UnitOutcome {
     bool failed = false;
     bool has_cppl = false;
@@ -51,6 +59,8 @@ struct UnitOutcome {
     // What the unit's verification interface records (SPEC.md TUBOUND-002).
     std::vector<std::string> files;
     std::vector<artifact::Entry> exported;
+    // What became of each obligation, for `cppl prove` and `cppl explain`.
+    std::vector<ObligationRecord> obligations;
 };
 
 void report(diagnostics::Engine& engine, diagnostics::Category category, std::string message,
@@ -74,212 +84,6 @@ std::optional<std::string> read_file(const std::filesystem::path& path) {
     std::ostringstream buffer;
     buffer << stream.rdbuf();
     return buffer.str();
-}
-
-// Whether the argument at `index` is the value of the option before it, as
-// Clang's driver reads the command line (Options::option_value).
-bool option_value(const Options& options, std::size_t index) {
-    return index < options.option_value.size() && options.option_value[index];
-}
-
-// The first argument the Clang driver reads as a response file: one beginning
-// with `@`, wherever it stands, the value of an option too. The driver's own
-// program replaces it with the arguments the file holds before it reads any;
-// libclang, which makes the analysis, never does (TRUST.md TCB-CLANG-006).
-std::optional<std::string> response_file(const Options& options) {
-    const auto named =
-        std::ranges::find_if(options.arguments, [](const std::string& argument) { return argument.starts_with('@'); });
-    if (named == options.arguments.end()) {
-        return std::nullopt;
-    }
-    return *named;
-}
-
-// How many arguments the option at `index` spans with its values.
-std::size_t option_span(const Options& options, std::size_t index) {
-    std::size_t end = index + 1;
-    while (end < options.arguments.size() && option_value(options, end)) {
-        ++end;
-    }
-    return end - index;
-}
-
-// The user's command line with the parts that select output and inputs removed,
-// so the same configuration can drive preprocessing and semantic analysis.
-// Every input goes, whatever it is: another source, an object or a library is
-// no part of how one unit reads, and preprocessing it beside the unit would ask
-// for an output each. Everything that affects C++ meaning is kept
-// (ARCHITECTURE.md 80).
-//
-// An option goes with every value it has and none it does not, and a value is
-// never taken for an option or an input: `-Xclang -c` keeps its `-c`, and
-// `--include-directory dir` keeps its `dir`. Either cut otherwise would leave
-// an option to take the next argument as its value here and not in the command
-// the program is compiled with (SPEC.md ARITH-014).
-std::vector<std::string> base_arguments(const Options& options) {
-    std::vector<bool> is_input(options.arguments.size(), false);
-    for (const std::size_t index : options.positional) {
-        if (index < is_input.size()) {
-            is_input[index] = true;
-        }
-    }
-
-    std::vector<std::string> arguments;
-    for (std::size_t index = 0; index < options.arguments.size();) {
-        const std::string& argument = options.arguments[index];
-        const std::size_t span = option_span(options, index);
-        const bool removed = argument == "-o" || argument == "-c" || argument == "-S" || is_input[index];
-        if (!removed) {
-            for (std::size_t kept = index; kept < index + span; ++kept) {
-                arguments.push_back(options.arguments[kept]);
-            }
-        }
-        index += span;
-    }
-    return arguments;
-}
-
-// The options that have the preprocessing of `input` write the dependency file
-// the build asked for with `-MD` or `-MMD` where Clang would write it for the
-// build's own command, naming the target Clang would name. Preprocessing writes
-// a scratch file, which Clang would otherwise name as the target and derive the
-// dependency file's name from; and the runtime program compiled afterwards is
-// already preprocessed, so its compile writes none. Nothing when none was asked
-// for.
-std::vector<std::string> dependency_output(const Options& options, const Input& input) {
-    bool wanted = false;
-    bool named_file = false;
-    bool named_target = false;
-    for (const std::string& argument : options.arguments) {
-        wanted = wanted || argument == "-MD" || argument == "-MMD";
-        named_file = named_file || argument.starts_with("-MF");
-        named_target = named_target || argument.starts_with("-MT") || argument.starts_with("-MQ");
-    }
-    std::vector<std::string> added;
-    if (!wanted) {
-        return added;
-    }
-    const std::filesystem::path given(input.path);
-    // As Clang names them: after the output when there is one, else after the
-    // input, in the current directory.
-    if (!named_file) {
-        std::filesystem::path file = options.output.empty()
-                                         ? std::filesystem::path(given.stem().string() + ".d")
-                                         : std::filesystem::path(options.output).replace_extension(".d");
-        added.emplace_back("-MF");
-        added.push_back(file.string());
-    }
-    if (!named_target) {
-        std::filesystem::path target =
-            options.output.empty() ? given.filename().replace_extension(".o") : std::filesystem::path(options.output);
-        added.emplace_back("-MQ");
-        added.push_back(target.string());
-    }
-    return added;
-}
-
-// Whether Clang compiles an input of this name without preprocessing it: an
-// object, a library, or text already preprocessed. Any other input may be
-// preprocessed, and needs the options only preprocessing reads.
-bool unpreprocessed_input(std::string_view path) {
-    constexpr auto kExtensions = std::to_array<std::string_view>(
-        {".o", ".obj", ".a", ".lib", ".so", ".dylib", ".tbd", ".dll", ".ii", ".i", ".mii", ".mi", ".bc", ".ll", ".s"});
-    return path.find(".so.") != std::string_view::npos ||
-           std::ranges::any_of(kExtensions, [path](std::string_view extension) {
-               return path.size() > extension.size() && path.ends_with(extension);
-           });
-}
-
-// How many arguments, from `index`, an option spans that only preprocessing
-// reads, and that a compile of preprocessed text alone reports unused; 0 for
-// any other. The search paths and the standard library a link also reads are
-// among them only when nothing is linked.
-std::size_t preprocessing_only(const std::vector<std::string>& arguments, std::size_t index, bool compile_only) {
-    constexpr auto kSeparate = std::to_array<std::string_view>({"-I",
-                                                                "-isystem",
-                                                                "-iquote",
-                                                                "-idirafter",
-                                                                "-include",
-                                                                "-imacros",
-                                                                "-U",
-                                                                "-MF",
-                                                                "-MT",
-                                                                "-MQ",
-                                                                "-iprefix",
-                                                                "-iwithprefix",
-                                                                "-iwithprefixbefore",
-                                                                "-isystem-after",
-                                                                "-cxx-isystem",
-                                                                "-iframework",
-                                                                "-iwithsysroot",
-                                                                "-iframeworkwithsysroot",
-                                                                "-include-pch",
-                                                                "-Xpreprocessor"});
-    constexpr auto kJoined =
-        std::to_array<std::string_view>({"-I", "-U", "-isystem", "-iquote", "-idirafter", "-imacros", "-MF", "-MT",
-                                         "-MQ", "-iframework", "--embed-dir=", "-Wp,"});
-    constexpr auto kSwitches = std::to_array<std::string_view>({"-MD", "-MMD", "-MP", "-MG", "-MV", "-nostdinc++"});
-    constexpr auto kSearchSeparate = std::to_array<std::string_view>({"-isysroot", "-F"});
-    constexpr auto kSearchJoined = std::to_array<std::string_view>({"-isysroot", "-F", "-stdlib="});
-    const std::string_view argument = arguments[index];
-    const auto separate = [&](const auto& options) {
-        return std::ranges::find(options, argument) != options.end();
-    };
-    const auto joined = [&](const auto& options) {
-        return std::ranges::any_of(options, [argument](std::string_view option) {
-            return argument.size() > option.size() && argument.starts_with(option);
-        });
-    };
-    const std::size_t value = index + 1 < arguments.size() ? 2 : 1;
-    if (separate(kSeparate) || (compile_only && separate(kSearchSeparate))) {
-        return value;
-    }
-    if (separate(kSwitches) || joined(kJoined) || (compile_only && joined(kSearchJoined))) {
-        return 1;
-    }
-    return 0;
-}
-
-// The command the C++ compiler runs: the build's own, with each verified unit
-// replaced by its runtime program. The program is preprocessed text, so the
-// language is selected for it and reset for whatever input follows, an object
-// or a library as much as a source. When no input is left that is
-// preprocessed, the options only preprocessing reads were read when each unit
-// was, and are left out rather than reported unused.
-std::vector<std::string> compile_arguments(const Options& options,
-                                           const std::map<std::size_t, std::string>& replacements) {
-    const bool preprocessing =
-        options.explicit_language || std::ranges::any_of(options.positional, [&](std::size_t index) {
-            return !replacements.contains(index) && !unpreprocessed_input(options.arguments[index]);
-        });
-    std::vector<std::string> arguments;
-    arguments.reserve(options.arguments.size());
-    for (std::size_t index = 0; index < options.arguments.size(); ++index) {
-        if (!replacements.empty() && !preprocessing) {
-            // An option's value stays with its option, whatever it says, and an
-            // option left out takes its values with it (SPEC.md ARITH-014).
-            if (!option_value(options, index) &&
-                preprocessing_only(options.arguments, index, options.compile_only) != 0) {
-                index += option_span(options, index) - 1;
-                continue;
-            }
-        }
-        const auto replacement = replacements.find(index);
-        if (replacement == replacements.end()) {
-            arguments.push_back(options.arguments[index]);
-            continue;
-        }
-        const bool more_inputs_follow =
-            std::ranges::any_of(options.positional, [index](std::size_t later) { return later > index; });
-        arguments.emplace_back("-x");
-        arguments.emplace_back("c++-cpp-output");
-        arguments.push_back(replacement->second);
-        if (more_inputs_follow) {
-            arguments.emplace_back("-x");
-            arguments.emplace_back("none");
-        }
-    }
-    return arguments;
 }
 
 UnitOutcome compile_unit(const Options& options, const Input& input, const std::filesystem::path& scratch_root,
@@ -385,6 +189,7 @@ UnitOutcome compile_unit(const Options& options, const Input& input, const std::
     outcome.failed = result.failed;
     outcome.files = result.files;
     outcome.exported = result.exported;
+    outcome.obligations = result.obligations;
     summary.imports.insert(summary.imports.end(), result.counters.closure.imports.begin(),
                            result.counters.closure.imports.end());
 
@@ -819,6 +624,12 @@ int run_driver(int argc, const char* const* argv) {
         return detail::print_version(options.clang, base_arguments(options), options.standard);
     }
 
+    // `cppl check`, `prove` and `explain` verify every unit and write nothing.
+    if (const std::optional<std::string> refused = detail::restrict_to_verification(options)) {
+        std::cerr << "cppl: error: " << *refused << "\n";
+        return 1;
+    }
+
     // An interface records what one unit proved, so it is written for a command
     // that compiles exactly one (SPEC.md TUBOUND-002).
     if (!options.emit_interface.empty() && (options.passthrough || options.inputs.size() != 1)) {
@@ -875,6 +686,7 @@ int run_driver(int argc, const char* const* argv) {
     diagnostics::Engine engine;
     TrustSummary summary;
     std::map<std::size_t, std::string> replacements;
+    std::vector<ObligationRecord> records;
     int failure_exit_code = 1;
     bool failed = false;
 
@@ -893,14 +705,30 @@ int run_driver(int argc, const char* const* argv) {
 
     std::vector<std::string> files;
     std::vector<artifact::Entry> exported;
+    // A command that only verifies reports every unit, so each unit is verified
+    // with diagnostics of its own, as if it were compiled alone, and they are
+    // gathered after it. A build stops at the first unit that fails, and so
+    // does a command whose imported interfaces already failed.
+    const bool separately = options.command != Command::Build && !engine.has_errors();
     for (const Input& input : options.inputs) {
-        UnitOutcome outcome = compile_unit(options, input, scratch.path(), imports, engine, summary);
+        diagnostics::Engine own;
+        diagnostics::Engine& unit_engine = separately ? own : engine;
+        UnitOutcome outcome = compile_unit(options, input, scratch.path(), imports, unit_engine, summary);
+        for (const diagnostics::Diagnostic& diagnostic : own.diagnostics()) {
+            engine.report(diagnostic);
+        }
+        records.insert(records.end(), outcome.obligations.begin(), outcome.obligations.end());
         if (outcome.failed) {
             failed = true;
             if (outcome.exit_code != 0) {
                 failure_exit_code = outcome.exit_code;
             }
-            break;
+            // A build stops at the first unit that fails. A command that only
+            // verifies goes on, so it reports every unit's obligations.
+            if (options.command == Command::Build) {
+                break;
+            }
+            continue;
         }
         if (outcome.has_cppl && !outcome.runtime_path.empty()) {
             replacements.emplace(input.argument_index, outcome.runtime_path);
@@ -911,8 +739,23 @@ int run_driver(int argc, const char* const* argv) {
 
     print_diagnostics(engine, options);
 
+    // What `cppl prove` and `cppl explain` report, whether or not every unit
+    // was verified: the verdicts are the kernel's, copied after it decided.
+    bool selected = true;
+    if (options.command == Command::Prove) {
+        detail::print_proof_status(records, std::cout);
+    } else if (options.command == Command::Explain) {
+        selected = detail::print_explanations(records, options.obligation, std::cout);
+        if (!selected) {
+            std::cerr << "cppl: error: no obligation '" << options.obligation << "' was verified by this command\n";
+        }
+    }
+
     if (failed || engine.has_errors()) {
         return fail_with(failure_exit_code);
+    }
+    if (!selected) {
+        return 1;
     }
 
     if (options.trust_report) {

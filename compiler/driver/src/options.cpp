@@ -240,7 +240,42 @@ bool has_extension(std::string_view path, std::string_view extension) {
     return path.size() > extension.size() && path.ends_with(extension);
 }
 
+// The command a first argument selects. Only the first argument is read so,
+// and only these exact words: an input of the same name is written as a path,
+// `./check`, as it would be after any other first argument.
+std::optional<Command> command_named(std::string_view word) {
+    for (const Command command : {Command::Build, Command::Check, Command::Prove, Command::Explain}) {
+        if (word == describe(command)) {
+            return command;
+        }
+    }
+    return std::nullopt;
+}
+
+// An obligation's identity as a diagnostic names it: sixteen lowercase
+// hexadecimal digits (obligations::ObligationId::text).
+bool is_obligation_identity(std::string_view text) {
+    constexpr std::size_t kDigits = 16;
+    return text.size() == kDigits && std::ranges::all_of(text, [](char character) {
+               return (character >= '0' && character <= '9') || (character >= 'a' && character <= 'f');
+           });
+}
+
 } // namespace
+
+const char* describe(Command command) {
+    switch (command) {
+        case Command::Build:
+            return "build";
+        case Command::Check:
+            return "check";
+        case Command::Prove:
+            return "prove";
+        case Command::Explain:
+            return "explain";
+    }
+    return "build";
+}
 
 bool is_source_path(std::string_view path) {
     // Every extension Clang reads as C++ source, in each spelling it accepts.
@@ -297,9 +332,17 @@ Options parse(int argc, const char* const* argv) {
     Options options;
     options.clang = CPPL_DEFAULT_CLANG;
 
+    int first = 1;
+    if (argc > 1) {
+        if (const std::optional<Command> command = command_named(argv[1])) {
+            options.command = *command;
+            first = 2;
+        }
+    }
+
     // How many of the arguments still to come are values of the last option.
     std::size_t values_left = 0;
-    for (int index = 1; index < argc; ++index) {
+    for (int index = first; index < argc; ++index) {
         const std::string argument = argv[index];
 
         if (argument.starts_with("--cppl-")) {
@@ -337,6 +380,16 @@ Options parse(int argc, const char* const* argv) {
                     options.errors.emplace_back("'--cppl-emit-evidence' is given more than once");
                 } else {
                     options.emit_evidence = path;
+                }
+            } else if (argument.starts_with("--cppl-obligation=")) {
+                const std::string identity = argument.substr(std::string_view("--cppl-obligation=").size());
+                if (!is_obligation_identity(identity)) {
+                    options.errors.emplace_back("'--cppl-obligation=' names no obligation: an obligation is named by "
+                                                "the 16 hexadecimal digits its diagnostic gives");
+                } else if (!options.obligation.empty()) {
+                    options.errors.emplace_back("'--cppl-obligation' is given more than once");
+                } else {
+                    options.obligation = identity;
                 }
             } else if (argument.starts_with("--cppl-import-interface=")) {
                 const std::string path = argument.substr(std::string_view("--cppl-import-interface=").size());
@@ -382,6 +435,12 @@ Options parse(int argc, const char* const* argv) {
         if (is_source_path(argument) || is_header_path(argument)) {
             options.inputs.push_back(Input{argument, options.arguments.size() - 1, is_header_path(argument)});
         }
+    }
+
+    if (!options.obligation.empty() && options.command != Command::Explain) {
+        options.errors.emplace_back("'--cppl-obligation' names the obligation 'cppl explain' explains, and this "
+                                    "command is 'cppl " +
+                                    std::string(describe(options.command)) + "'");
     }
 
     // The mode an interface is bound to and a trust report names, whichever

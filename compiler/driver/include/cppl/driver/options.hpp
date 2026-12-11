@@ -1,11 +1,32 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <string_view>
 #include <vector>
 
 namespace cppl::driver {
+
+// What a command asks of `cppl`: the word its first argument is, or nothing,
+// which is `build` (docs/DEVELOPER_GUIDE.md, "The cppl command").
+enum class Command : std::uint8_t {
+    // Verify every unit and compile the program, exactly as `cppl` without a
+    // command does.
+    Build,
+    // Verify every unit and have Clang check the whole command, writing
+    // nothing: no object, no program, no dependency file.
+    Check,
+    // As `check`, and report what became of every obligation.
+    Prove,
+    // As `check`, and explain each obligation that is not proven, or the one
+    // `--cppl-obligation=` names: its goal, its hypotheses, why the kernel did
+    // not accept it, and a counterexample when one was found.
+    Explain,
+};
+
+// The word that selects `command`.
+[[nodiscard]] const char* describe(Command command);
 
 struct Input {
     std::string path;
@@ -47,6 +68,10 @@ struct Options {
     // Verification interfaces of other units whose contracts this compile may
     // use, each validated before any of it is believed (SPEC.md TUBOUND-003).
     std::vector<std::string> import_interfaces;
+    Command command = Command::Build;
+    // The obligation `cppl explain` explains, by the identity its diagnostic
+    // names (`obligation 0123456789abcdef`). Empty means each one not proven.
+    std::string obligation;
     bool version = false;           // print what verification results are bound to, and stop
     bool passthrough = false;       // the command does not compile anything
     bool explicit_language = false; // -x was given
