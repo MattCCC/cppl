@@ -483,6 +483,7 @@ literal-scalar-element	clang/src/value_initialization.cpp	            (whole || 
 literal-array-member	clang/src/value_initialization.cpp	member_type.kind == TypeKind::Value && member_type.representation.kind == source::RepresentationKind::Array;	member_type.kind == TypeKind::Value;	^negative_brace_elision_adversarial$
 literal-not-list	clang/src/value_initialization.cpp	            clang_getCursorKind(element) != CXCursor_InitListExpr &&	            true &&	^e2e_struct_values$
 flush-before-child	compiler/driver/src/process.cpp	    std::cout.flush();	    return;	^integration_report_streams$
+flush-every-stream	compiler/driver/src/process.cpp	    static_cast<void>(std::fflush(stdout));	    static_cast<void>(std::fflush(nullptr));	^integration_installed_package$
 unread-thread-local-literal	clang/src/destructions.cpp	    return clang_Cursor_isNull(initializer) != 0 ||	    return true || clang_Cursor_isNull(initializer) != 0 ||	^e2e_unsafe_exits_adversarial$
 unread-thread-local-member	clang/src/destructions.cpp	    if (closed && (kind == CXCursor_DeclRefExpr || kind == CXCursor_MemberRefExpr) && initialized_on_use(cursor)) {	    if (closed && (kind == CXCursor_DeclRefExpr) && initialized_on_use(cursor)) {	^negative_unsafe_exits_adversarial$
 unread-thread-local-definition	clang/src/destructions.cpp	    const CXCursor definition = clang_getCursorDefinition(variable);	    const CXCursor definition = variable;	^negative_unsafe_exits_adversarial$

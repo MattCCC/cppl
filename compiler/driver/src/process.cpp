@@ -43,11 +43,14 @@ namespace {
 
 // A child writes to the streams this process shares with it, so what this
 // process has written goes out first and whole, never split where a buffer
-// filled around the child's own lines.
+// filled around the child's own lines. Only the two the child shares: flushing
+// every stream locks stdin too, which a thread blocked reading it holds, as the
+// language server's reader does, so that flush would wait forever.
 void flush_streams() {
     std::cout.flush();
     std::cerr.flush();
-    static_cast<void>(std::fflush(nullptr));
+    static_cast<void>(std::fflush(stdout));
+    static_cast<void>(std::fflush(stderr));
 }
 
 } // namespace

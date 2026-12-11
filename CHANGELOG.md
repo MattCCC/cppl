@@ -616,7 +616,10 @@ row in `docs/STATUS.md`.
   parts, so a log taking both streams could get a compiler warning in the
   middle of a report line, which then did not read as what it states, and a
   test reading the report failed now and then. Every child process now starts
-  after this process's streams are flushed (`integration_report_streams`).
+  after this process's standard output and error are flushed, and only those:
+  flushing every stream also waits for standard input, which the language
+  server's reader holds while it waits for a message, so a compile it ran never
+  finished (`integration_report_streams`, `integration_installed_package`).
 - Soundness: a name a structured binding declares, written inside an unsafe
   block, did not reach the object it binds, so a claim that the object kept
   its value was proven though the block had changed it. The name now counts as
