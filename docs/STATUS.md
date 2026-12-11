@@ -1242,6 +1242,17 @@ closed under the path conditions where the value enters, so a branch fact discha
 it. Subtyping is the implication between predicates and carries no runtime check in
 either direction (`SPEC.md` 17.4).
 
+A refinement predicate is a specification expression (`GRAMMAR.md` 14, `SPEC.md`
+REFINE-001), so it may be formal: `Eq`, an implication, a biconditional or a
+quantifier restricts a refinement as an ordinary C++ condition does, and a value
+enters it only where the predicate is proven. An existential predicate is
+established only by a witness, so automation takes such a value in but does not
+produce one. A formal predicate is not validated at run time; a capability
+(`readable`, `writable`) in a predicate is refused by name, as storage permission
+and not a property of a value; and in C++14 an implication or a quantifier, which
+the projection states as a lambda, is not resolved and fails closed
+(`e2e_formal_refinements`, `negative_formal_refinements`).
+
 Runtime-checked refinement construction is `IMPLEMENTED` (`SPEC.md` 28,
 RUNTIMECHECK-001 to RUNTIMECHECK-021, WORD-013, RFC 0021). An unknown runtime
 value comes to satisfy a refinement in one of two ways, kept apart. An ordinary

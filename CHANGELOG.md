@@ -167,6 +167,15 @@ row in `docs/STATUS.md`.
   `"vacuous": true` and counts it as `vacuous_contracts`. Before, such a
   contract was counted as proven like any other, although it states nothing of
   what its function returns (`SPEC.md` CLASS-002).
+- A refinement predicate may now be formal: `Eq`, an implication, a
+  biconditional or a quantifier (`GRAMMAR.md` 14, `SPEC.md` REFINE-001).
+  Before, such a predicate was projected as a `bool` function returning a
+  lambda, and Clang refused the program with an error about the lambda. A
+  value enters such a refinement only where its predicate is proven, and an
+  existential one is established only by a witness. A memory capability in a
+  refinement is now refused by name, since it states storage permission and
+  not a property of a value (`e2e_formal_refinements`,
+  `negative_formal_refinements`).
 
 ### Formal model
 
