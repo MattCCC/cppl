@@ -4146,9 +4146,14 @@ COVERAGE-012). It uses `Z` and the standard library alone:
   `fdiv_correct`, `of_int_correct`, `fconvert_correct`). Also here: the
   special cases, comparisons with NaN unordered, truncation to an integer
   with its definedness, monotonicity, exactness and commutativity.
-- `FloatExamples.v`: binary64 and binary32 evaluated by computation.
+- `FloatEncode.v`: the kernel's literal of a float, the IEEE 754
+  interchange encoding with a single NaN. Every encoding denotes a value, and
+  canonical encodings and values correspond one to one (`decode_valid`,
+  `encode_decode`, `encode_canonical`, `decode_encode`).
+- `FloatExamples.v`: binary64 and binary32 evaluated by computation, with the
+  encodings of IEEE 754's bit patterns.
 
-Its 31 audited theorems are among those `tools/formal/check.sh` requires to
+Its 35 audited theorems are among those `tools/formal/check.sh` requires to
 be closed. The kernel has no floating-point type yet, and the bridge refuses
 every floating-point value, so no claim rests on this model.
 
@@ -4321,7 +4326,7 @@ in its own build tree.
 | `ci-ubsan` | native | 200 of 200 tests pass |
 | `ci-fuzz` | native | all 9 searches of 200000 inputs pass with no finding; `kernel_terms` took 593 s and `kernel_proof` 265 s |
 | Full mutation suite | native | all 349 entries caught, none equivalent, on `113c15a`. The candidate differs from it only in the fuzz searches' time limit and test preset, `CI.md` and the GitHub workflow, which no mutation build configures or runs |
-| Formal model | Ubuntu 24.04 image, Coq 8.18.0 (`tools/formal/check.sh`) | 114 theorems checked, none resting on an axiom; 197 normalization edges, 96 translations and 178 verdicts computed; 2 rows at the kernel's limits not stated. Run on the model and edge tables of `@Z` and `@N` (RFC 0026, `Domains.v`), of the derived rules of proof statements and automation (`Derived.v`) and of IEEE 754 binary arithmetic (RFC 0030, `FloatRound.v`, `FloatOps.v`, `FloatExamples.v`); at 1.0.0, 12 theorems and 85 verdicts |
+| Formal model | Ubuntu 24.04 image, Coq 8.18.0 (`tools/formal/check.sh`) | 118 theorems checked, none resting on an axiom; 197 normalization edges, 96 translations and 178 verdicts computed; 2 rows at the kernel's limits not stated. Run on the model and edge tables of `@Z` and `@N` (RFC 0026, `Domains.v`), of the derived rules of proof statements and automation (`Derived.v`) and of IEEE 754 binary arithmetic and its literal encoding (RFC 0030, `FloatRound.v`, `FloatOps.v`, `FloatEncode.v`, `FloatExamples.v`); at 1.0.0, 12 theorems and 85 verdicts |
 
 The native runs are on Fedora 44 x86_64 with Homebrew's LLVM 22.1.8, whose
 compiled programs use the libstdc++ of GCC 16.2. On the same host, GCC 16.2

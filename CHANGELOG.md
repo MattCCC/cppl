@@ -633,6 +633,14 @@ row in `docs/STATUS.md`.
   This adds 31 audited theorems (114 in all, none resting on an axiom).
   Nothing in the kernel or the bridge changes, and floating-point values stay
   refused (STATUS "V1 closure: kernel assurance, mechanized model (G13)").
+- Coq: the kernel's literal of a float (RFC 0030), fixed as the IEEE 754
+  interchange encoding with a single canonical NaN (`formal/coq/FloatEncode.v`).
+  Every encoding is proven to denote a value of its format, and canonical
+  encodings and values to correspond one to one, so two literals are one value
+  exactly when their encodings are equal. Examples check the encodings against
+  IEEE 754's bit patterns: 0.1 is `0x3FB999999999999A`, and NaN is
+  `0x7FF8000000000000`. This adds 4 audited theorems (118 in all, none resting
+  on an axiom).
 
 ### Release preparation still owed
 

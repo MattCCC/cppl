@@ -7,7 +7,7 @@ From CppL Require Import Syntax Semantics Typing Checker Normalize Consistency C
 
 (* IEEE 754 binary arithmetic (RFC 0030), required without import: its names
    (eval, holds, valid) stay those of the kernel's model above. *)
-From CppL Require FloatRound FloatOps FloatExamples.
+From CppL Require FloatRound FloatOps FloatEncode FloatExamples.
 
 Print Assumptions check_sound.
 Print Assumptions check_consistent.
@@ -137,3 +137,7 @@ Print Assumptions FloatOps.flt_trans.
 Print Assumptions FloatOps.fle_total.
 Print Assumptions FloatExamples.fmul_one_r_binary64.
 Print Assumptions FloatExamples.of_int_exact_binary64.
+Print Assumptions FloatEncode.decode_valid.
+Print Assumptions FloatEncode.encode_decode.
+Print Assumptions FloatEncode.decode_encode.
+Print Assumptions FloatEncode.encode_canonical.

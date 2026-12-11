@@ -3,9 +3,12 @@
 ## Status
 
 Draft. The model this RFC rests on is written and checked:
-`formal/coq/FloatRound.v`, `formal/coq/FloatOps.v` and
-`formal/coq/FloatExamples.v`, whose main theorems `formal/coq/Audit.v` prints
-and `tools/formal/check.sh` requires to be closed under the global context.
+`formal/coq/FloatRound.v`, `formal/coq/FloatOps.v`, `formal/coq/FloatEncode.v`
+(the kernel's literal encoding) and `formal/coq/FloatExamples.v`, whose main
+theorems `formal/coq/Audit.v` prints and `tools/formal/check.sh` requires to be
+closed under the global context. The literal encoding below is fixed, so the
+kernel side can be built against it. Two questions are decided (see
+Decisions).
 None of the kernel and none of the bridge is implemented: a floating-point
 literal, variable or operation in a verified body is still refused
 (`tests/fixtures/negative/subset/x002_floating_literal.cpp`,
@@ -183,15 +186,83 @@ the core is the reals.
 ### Terms and primitives (`KERNEL.md` 4, 5)
 
 ```text
-t ::= ... | flit(F, v)      v canonical: zero(s), inf(s), nan, or fin(s, m, q)
+t ::= ... | flit(F, b)      F in {binary32, binary64}; b the canonical encoding of a value of F
 ```
 
-A finite literal is held canonically as sign `s`, significand `m` and spacing
-exponent `q`. Its value is `±m·2^q` units, with `0 < m < 2^prec`,
-`0 <= q <= gmax`, and `m >= 2^(prec-1)` unless `q = 0`. Every component fits
-in 64 bits, so no literal needs `@Z`'s 128-bit values. The kernel checks
-canonicity, which is decidable (`representableb`). A non-canonical literal is
-malformed.
+#### The literal encoding (fixed)
+
+A float literal carries its format `F` and one unsigned integer `b`. `b` is
+the IEEE 754 interchange encoding of the value (IEEE 754-2019 3.4), so the bit
+pattern a C++ `double` or `float` holding the value has:
+
+| format | width of `b` | sign `s` | biased exponent `E` | trailing significand `T` |
+| --- | --- | --- | --- | --- |
+| binary64 | 64 bits | bit 63 | bits 62..52 (11 bits) | bits 51..0 (52 bits) |
+| binary32 | 32 bits | bit 31 | bits 30..23 (8 bits) | bits 22..0 (23 bits) |
+
+The kernel holds `b` in a `std::uint64_t`. For binary32, the high 32 bits are
+zero.
+
+`FloatEncode.v` states the encoding of any format with three derived
+constants. `hp = 2^(prec-1)` is the weight of `E`'s least bit (2^52, 2^23).
+`top = gmax + 2` is `E` all ones (2047, 255). `span = (top + 1)·hp` is the
+weight of the sign bit (2^63, 2^31). Then `b = s·span + E·hp + T`, with
+`0 <= T < hp` and `0 <= E <= top`.
+
+**Meaning** (`decode`), in units of the least subnormal (2^-1074 and 2^-149):
+
+| `E` | `T` | value |
+| --- | --- | --- |
+| `top` | `0` | `FInf s`: +inf or -inf |
+| `top` | not `0` | `FNaN` |
+| `0` | `0` | `FZero s`: +0 or -0 |
+| `0` | not `0` | `FFin (±T)`: a subnormal |
+| `1` to `top - 1` | any | `FFin (±(hp + T)·2^(E-1))`: a normal value |
+
+**Canonical** (`canonicalb`). `b < 2·span`, so it fits the format's width.
+A NaN is canonical only as `top·hp + hp/2`, the positive quiet NaN with no
+payload: `0x7FF8000000000000` for binary64 and `0x7FC00000` for binary32.
+Every other pattern of the width is canonical, including both zeros and both
+infinities. The kernel refuses a non-canonical literal as malformed.
+
+**Encoding a value** (`encode`), as the kernel writes the result of a fold:
+
+- `FZero s` is `s·span`.
+- `FInf s` is `s·span + top·hp`.
+- `FNaN` is `top·hp + hp/2`.
+- `FFin w` is `s·span + c·hp + m`, where `s = (w < 0)`, `c = cexp(w)` and
+  `m = sig(w)`. For a subnormal, `c = 0` and `m < hp`, so `E = 0` and
+  `T = m`. Otherwise `m >= hp`, so `E = c + 1` and `T = m - hp`.
+
+**Proven** (`FloatEncode.v`; the first four audited):
+
+- `decode_valid`: every `b` denotes a value of the format.
+- `encode_decode`: `decode (encode x) = x` for every value `x`.
+- `encode_canonical`: `encode x` is canonical.
+- `decode_encode`: `encode (decode b) = b` for every canonical `b`.
+- `encode_inj` and `decode_inj` follow: two canonical literals of one format
+  denote the same value exactly when their `b` are equal. So
+  `Eq(float(F), flit(F, b1), flit(F, b2))` is decided by `b1 == b2`, and the
+  term order compares `(F, b)`.
+
+`FloatExamples.v` checks the layout against IEEE 754 by computation:
+
+- `span`, `hp` and `top` are `2^63`, `2^52` and `2^11 - 1` for binary64, and
+  `2^31`, `2^23` and `2^8 - 1` for binary32;
+- 0.1 is `0x3FB999999999999A`, 0.1 + 0.2 is `0x3FD3333333333334`, 1.0 is
+  `0x3FF0000000000000`;
+- the largest finite value is `0x7FEFFFFFFFFFFFFF`, the least subnormal is
+  `0x1`, and -0 is `0x8000000000000000`;
+- the infinities are `0x7FF0000000000000` and `0xFFF0000000000000`, and NaN
+  is `0x7FF8000000000000`;
+- `0x7FF0000000000001` denotes NaN but is not canonical;
+- 0.1f is `0x3DCCCCCD`, NaN in binary32 is `0x7FC00000`, and 1.0f is
+  `0x3F800000`.
+
+**The bridge** writes `b` as `std::bit_cast<std::uint64_t>` (or
+`std::uint32_t`) of the value the compiler gave the literal, and replaces any
+NaN by the canonical one. That is a reinterpretation of bits, with no host
+floating-point arithmetic (TCB-CORE-008).
 
 | `op` | operands | result | value (the model's) |
 | --- | --- | --- | --- |
@@ -290,13 +361,13 @@ On each path that evaluates it:
   `is_finite(x) = 1 ∧ min(T) <= trunc(x) <= max(T)` (C++ [conv.fpint]/1, the
   model's `to_int_defined`). Conversion to `bool` is `not(feq(x, 0))`, which
   is 1 for a NaN ([conv.bool]), and owes nothing.
-- **Overflow and invalid operations.** The proposed default reads
-  [expr.pre]/4 as the letter has it. The obligation is that a result is
-  infinite only when an operand is (`is_inf(r) → is_inf(x) ∨ is_inf(y)`), and
-  NaN only when an operand is (`is_nan(r) → is_nan(x) ∨ is_nan(y)`). Inexact
-  results and underflow owe nothing: they are in the type's range. The relaxed
-  reading, that IEC 559 targets define these, is an unresolved question for
-  `SPEC.md`, not something this RFC adopts.
+- **Overflow and invalid operations** (decided). [expr.pre]/4 is read as
+  the letter has it, which is sound under either reading. The obligation is
+  that a result is infinite only when an operand is
+  (`is_inf(r) → is_inf(x) ∨ is_inf(y)`), and NaN only when an operand is
+  (`is_nan(r) → is_nan(x) ∨ is_nan(y)`). Inexact results and underflow owe
+  nothing: they are in the type's range. `SPEC.md` states the requirement as
+  FLOAT-003.
 - **`std::signbit(x)`**, once the stdlib model maps it to `signbit`, owes
   `is_nan(x) = 0`. C++ does not fix the sign of an arithmetic NaN.
 
@@ -341,14 +412,15 @@ refuses the translation unit's floating-point code otherwise:
    FENV_ROUND`, is refused. That code outside verified bodies leaves the
    environment as it found it cannot be checked within one translation unit.
    It is reported beside every claim that rests on a float, as a target
-   assumption (`TRUST.md` 25–31), and never enters the kernel as a fact.
+   assumption (`TRUST.md` 25–31), and never enters the kernel as a fact
+   (decided; `SPEC.md` FLOAT-004).
 5. **Literal values are the compiler's.** A decimal literal's value is the one
    the native compiler chose ([lex.fcon] lets it choose either neighbor of an
    unrepresentable value). The bridge reads that value exactly, from
    libclang's evaluation of the literal, as the bits of the `double` that holds
    it. A `float` literal's value is held exactly in a `double`. The bridge
-   emits `flit` from those bits, with no host arithmetic, and the kernel
-   checks canonicity. The model's `round` of the decimal's `N / D` is what a
+   emits `flit` from those bits (the encoding above), with no host
+   arithmetic, and the kernel checks canonicity. The model's `round` of the decimal's `N / D` is what a
    correctly rounding compiler gives, and Clang's is one. The bridge may
    cross-check against it, but the compiler's value is authoritative
    (CONSTRUCT-002).
@@ -452,11 +524,10 @@ floats were refused, so no proof mentions one.
 
 What the kernel step needs, in order:
 
-1. **Coq: encoding.** `fin(s, m, q)` ↔ `FFin (±m·2^q)` as a bijection between
-   canonical triples and representable nonzero `w`, built from
-   `representable_intro`, `sig` and `cexp`.
+1. **Coq: encoding.** Done: `FloatEncode.v`, the encoding above, with
+   `decode_valid`, `encode_decode`, `encode_canonical` and `decode_encode`.
 2. **Coq: the bounded algorithm.** Addition, multiplication, division,
-   `of_int` and `fconvert` on canonical triples with guard and sticky bits,
+   `of_int` and `fconvert` on the encodings' fields with guard and sticky bits,
    staying within 128 bits. Its theorem: it equals `FloatOps.eval` of the
    outcome. The one lemma it needs beyond `FloatRound.v` is rounding
    stability: `round_pos` is constant on each open interval between
@@ -478,11 +549,18 @@ What the kernel step needs, in order:
    correspondence items and TCB-CORE-008); `SPEC.md` 30 where it states the
    target assumption; `STATUS.md`.
 
+## Decisions
+
+- **[expr.pre]/4 on IEC 559 targets.** Overflow and invalid operations are
+  owed as obligations, reading [expr.pre]/4 literally. That is sound whether
+  or not an IEC 559 target defines them, and the permissive reading is never
+  taken. `SPEC.md` FLOAT-003.
+- **The floating-point environment.** It is reported as a target assumption
+  beside each claim that uses a float, and never enters the kernel as a fact.
+  `SPEC.md` FLOAT-004.
+
 ## Unresolved questions
 
-- **[expr.pre]/4 on IEC 559 targets.** Are overflow and invalid operations
-  undefined (the proposed default), or defined by IEEE 754 under `is_iec559`?
-  A relaxed reading needs a `SPEC.md` decision, not an implementation choice.
 - **Library functions.** Whether `std::sqrt`, `std::fma`, `std::fabs` and the
   classification functions are modeled first. Each correctly rounded one is a
   `Rounded` outcome over an exact value. `fma` is `x*y + z` rounded once.

@@ -5,7 +5,7 @@
    754 binary64 and binary32, rounding to nearest, computes. *)
 
 From Coq Require Import ZArith Lia Bool.
-From CppL Require Import FloatRound FloatOps.
+From CppL Require Import FloatRound FloatOps FloatEncode.
 Open Scope Z_scope.
 
 (* The rational n / d, rounded once, as a decimal literal of the format is. *)
@@ -163,3 +163,60 @@ Proof.
   intros Hn Hs. apply (of_int_exact binary32 n Hn Hs).
   change (- emin binary32 <= gmax binary32) with (- (-149) <= 253). lia.
 Qed.
+
+(* The kernel's literal (FloatEncode.v) is the IEEE 754 interchange encoding:
+   binary64's sign bit weighs 2^63 and its exponent field has 11 bits,
+   binary32's 2^31 and 8; each value below is the bit pattern a C++ double or
+   float holding it has. *)
+Example layout_binary64 : span binary64 = 2 ^ 63 /\ hp binary64 = 2 ^ 52 /\ top binary64 = 2 ^ 11 - 1.
+Proof. split; [|split]; vm_compute; reflexivity. Qed.
+
+Example layout_binary32 : span binary32 = 2 ^ 31 /\ hp binary32 = 2 ^ 23 /\ top binary32 = 2 ^ 8 - 1.
+Proof. split; [|split]; vm_compute; reflexivity. Qed.
+
+(* 0x3FB999999999999A, 0x3FD3333333333334, 0x3FF0000000000000. *)
+Example encode_tenth : encode binary64 (lit64 1 10) = 4591870180066957722.
+Proof. vm_compute. reflexivity. Qed.
+
+Example encode_tenth_plus_fifth :
+  encode binary64 (fadd binary64 (lit64 1 10) (lit64 1 5)) = 4599075939470750516.
+Proof. vm_compute. reflexivity. Qed.
+
+Example encode_one : encode binary64 (one binary64) = 4607182418800017408.
+Proof. vm_compute. reflexivity. Qed.
+
+(* 0x7FEFFFFFFFFFFFFF, 0x0000000000000001, 0x8000000000000000. *)
+Example encode_max : encode binary64 (FFin (fmax binary64)) = 9218868437227405311.
+Proof. vm_compute. reflexivity. Qed.
+
+Example encode_least : encode binary64 (FFin 1) = 1.
+Proof. vm_compute. reflexivity. Qed.
+
+Example encode_negative_zero : encode binary64 (FZero true) = 9223372036854775808.
+Proof. vm_compute. reflexivity. Qed.
+
+(* 0x7FF0000000000000, 0xFFF0000000000000, and the one NaN 0x7FF8000000000000. *)
+Example encode_infinities :
+  encode binary64 (FInf false) = 9218868437227405312 /\ encode binary64 (FInf true) = 18442240474082181120.
+Proof. split; vm_compute; reflexivity. Qed.
+
+Example encode_nan : encode binary64 FNaN = 9221120237041090560.
+Proof. vm_compute. reflexivity. Qed.
+
+Example decode_tenth : decode binary64 4591870180066957722 = lit64 1 10.
+Proof. vm_compute. reflexivity. Qed.
+
+(* 0x7FF0000000000001 denotes NaN but is not the literal of NaN. *)
+Example noncanonical_nan :
+  canonicalb binary64 9218868437227405313 = false /\ decode binary64 9218868437227405313 = FNaN.
+Proof. split; vm_compute; reflexivity. Qed.
+
+(* binary32: 0x3DCCCCCD, 0x7FC00000, 0x3F800000. *)
+Example encode_tenth_binary32 : encode binary32 (lit32 1 10) = 1036831949.
+Proof. vm_compute. reflexivity. Qed.
+
+Example encode_nan_binary32 : encode binary32 FNaN = 2143289344.
+Proof. vm_compute. reflexivity. Qed.
+
+Example encode_one_binary32 : encode binary32 (one binary32) = 1065353216.
+Proof. vm_compute. reflexivity. Qed.
