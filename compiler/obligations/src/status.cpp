@@ -220,23 +220,12 @@ std::vector<std::pair<kernel::Proposition, kernel::ProofTerm>> in_scope(const st
     return available;
 }
 
-// `skip` is how many of the available propositions have already been rewritten
-// with on the way here. Each rewrite may only use one standing further out than
-// the last, so the sequence of rewrites is finite.
 kernel::ProofTerm shaped_evidence(const kernel::Proposition& goal, Shaping& shaping, std::size_t binders,
-                                  std::size_t skip = 0) {
-    if (const auto* quantified = std::get_if<kernel::Forall>(&goal.node)) {
-        return kernel::ProofTerm::forall_introduction(quantified->binder,
-                                                      shaped_evidence(*quantified->body, shaping, binders + 1));
-    }
+                                  std::size_t skip = 0);
 
-    if (const auto* implication = std::get_if<kernel::Implies>(&goal.node)) {
-        shaping.supposed.push_back(Supposed{*implication->premise, binders});
-        kernel::ProofTerm body = shaped_evidence(*implication->conclusion, shaping, binders);
-        shaping.supposed.pop_back();
-        return kernel::ProofTerm::implication_introduction(*implication->premise, std::move(body));
-    }
-
+// Evidence for a goal that neither quantifies nor implies at its root.
+kernel::ProofTerm shaped_body(const kernel::Proposition& goal, Shaping& shaping, std::size_t binders,
+                              std::size_t skip) {
     const std::vector<std::pair<kernel::Proposition, kernel::ProofTerm>> available =
         in_scope(shaping.supposed, binders);
 
@@ -317,6 +306,46 @@ kernel::ProofTerm shaped_evidence(const kernel::Proposition& goal, Shaping& shap
     }
 
     return kernel::ProofTerm::reflexivity();
+}
+
+// `skip` is how many of the available propositions have already been rewritten
+// with on the way here. Each rewrite may only use one standing further out than
+// the last, so the sequence of rewrites is finite.
+//
+// The quantifiers and implications a goal opens with are introduced in a loop
+// rather than in a frame each: an obligation over an object tracked member by
+// member opens with hundreds of them, and the kernel's depth limit, not the
+// stack, is what decides how many are too many.
+kernel::ProofTerm shaped_evidence(const kernel::Proposition& goal, Shaping& shaping, std::size_t binders,
+                                  std::size_t skip) {
+    std::vector<const kernel::Proposition*> opened;
+    const std::size_t supposed_before = shaping.supposed.size();
+    const kernel::Proposition* inner = &goal;
+    while (true) {
+        if (const auto* quantified = std::get_if<kernel::Forall>(&inner->node)) {
+            opened.push_back(inner);
+            inner = &*quantified->body;
+            ++binders;
+        } else if (const auto* implication = std::get_if<kernel::Implies>(&inner->node)) {
+            opened.push_back(inner);
+            shaping.supposed.push_back(Supposed{*implication->premise, binders});
+            inner = &*implication->conclusion;
+        } else {
+            break;
+        }
+    }
+    kernel::ProofTerm evidence = shaped_body(*inner, shaping, binders, opened.empty() ? skip : 0);
+    shaping.supposed.erase(shaping.supposed.begin() + static_cast<std::ptrdiff_t>(supposed_before),
+                           shaping.supposed.end());
+    for (const kernel::Proposition* level : std::views::reverse(opened)) {
+        if (const auto* quantified = std::get_if<kernel::Forall>(&level->node)) {
+            evidence = kernel::ProofTerm::forall_introduction(quantified->binder, std::move(evidence));
+        } else {
+            evidence = kernel::ProofTerm::implication_introduction(*std::get<kernel::Implies>(level->node).premise,
+                                                                   std::move(evidence));
+        }
+    }
+    return evidence;
 }
 
 } // namespace

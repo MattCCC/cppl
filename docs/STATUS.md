@@ -1423,7 +1423,12 @@ and so is an override whose object has such a member. A value carried through a
 loop owes the refinement where it is written; as for a refined scalar, only the
 invariant is supposed after the loop, so an invariant restates the refinement
 where the code after the loop needs it. Regressions: `e2e_refined_objects`,
-`negative_refined_objects` (`docs/TRUST.md` TCB-AGGREGATE-006).
+`negative_refined_objects` (`docs/TRUST.md` TCB-AGGREGATE-006). Outstanding: an
+obligation states each version of every leaf of the object it reads under a
+quantifier and a premise of its own, so an object of many leaves, such as a
+refined record holding an array of 32 refined records, written several times,
+yields a goal nested deeper than the kernel's `max_term_depth`; the kernel
+refuses it and the claim is unresolved, true or not (`docs/KERNEL.md`).
 
 Refined array elements use the same place model, at constant and at symbolic
 indices alike. General casts, lambdas, virtual functions that may write their

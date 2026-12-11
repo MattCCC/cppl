@@ -21,6 +21,7 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace {
@@ -410,6 +411,44 @@ CPPL_TEST(automatic_hypotheses_are_shifted_under_later_quantifiers) {
     const auto captured = k::Proposition::for_all(
         kUnsigned, k::Proposition::implication(premise, k::Proposition::for_all(kUnsigned, premise)));
     CPPL_CHECK(!k::check(context, captured, o::automatic_evidence(captured), {}).has_value());
+}
+
+// A goal nesting thousands of quantifiers and implications, as an obligation over
+// a large object tracked member by member does, is shaped without a stack frame
+// per level; the kernel's depth limit, not a crash, decides that it is too deep.
+k::Proposition nested_goal(int levels) {
+    const auto zero = k::Term::literal(kUnsigned.integer_type(), 0);
+    const auto bound = k::Proposition::equality(kUnsigned, k::Term::variable(k::VarIndex{0}), zero);
+    k::Proposition goal = bound;
+    for (int level = 0; level < levels; ++level) {
+        goal = k::Proposition::for_all(kUnsigned, k::Proposition::implication(bound, goal));
+    }
+    return goal;
+}
+
+int opened_levels(const k::ProofTerm& evidence) {
+    int levels = 0;
+    const k::ProofTerm* at = &evidence;
+    while (true) {
+        if (const auto* forall = std::get_if<k::ForallIntroduction>(&at->node)) {
+            at = &*forall->body;
+        } else if (const auto* implies = std::get_if<k::ImplicationIntroduction>(&at->node)) {
+            at = &*implies->body;
+        } else {
+            return std::holds_alternative<k::Hypothesis>(at->node) ? levels : -1;
+        }
+        ++levels;
+    }
+}
+
+CPPL_TEST(automatic_evidence_opens_a_deep_goal_without_a_frame_per_level) {
+    const k::Context context;
+    const auto shallow = nested_goal(100);
+    CPPL_CHECK(k::check(context, shallow, o::automatic_evidence(shallow), {}).has_value());
+    const auto deep = nested_goal(3000);
+    const auto evidence = o::automatic_evidence(deep);
+    CPPL_CHECK(opened_levels(evidence) == 6000);
+    CPPL_CHECK(!k::check(context, deep, evidence, {}).has_value());
 }
 
 CPPL_TEST(call_composition_preserves_parameter_and_result_scope) {

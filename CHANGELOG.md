@@ -413,6 +413,13 @@ row in `docs/STATUS.md`.
   uninitialized storage. A member call on the object, `p.get()`, was accepted
   the same way, in every spelling of the construction
   (`constructor_self_reference` in `negative_constructors`).
+- A goal nesting more quantifiers and implications than the stack held frames
+  for crashed the compiler with a segmentation fault while its evidence was
+  shaped, before the kernel saw it: a refined record holding an array of 32
+  refined records, written eight times, did so. The quantifiers and
+  implications a goal opens with are now introduced in a loop, and the kernel's
+  depth limit refuses such a goal, leaving the claim unresolved
+  (`unit_contracts_test`).
 - `cppl-format` now reaches a fixed point in one run. A constructor whose
   mem-initializers follow its last contract clause was broken where the old
   clause width was measured, so a second run changed the file again; five
