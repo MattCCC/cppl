@@ -1,5 +1,6 @@
 #include "nonlinear.hpp"
 
+#include "bit_bounds.hpp"
 #include "cppl/kernel/arithmetic.hpp"
 #include "cppl/kernel/context.hpp"
 #include "cppl/kernel/linear.hpp"
@@ -516,6 +517,10 @@ std::optional<kernel::ProofTerm> nonlinear_evidence(const kernel::Context& conte
     const auto* equality = std::get_if<k::Eq>(&goal.node);
     if (equality == nullptr && !std::holds_alternative<k::Falsity>(goal.node)) {
         return std::nullopt;
+    }
+    // Products of two operands' bits, related to the operands (bit_bounds.hpp).
+    if (auto bits = bitwise_evidence(context, binders, facts, goal)) {
+        return bits;
     }
     std::vector<Product> products;
     collect(context, goal, products);

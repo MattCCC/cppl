@@ -7,6 +7,7 @@ add_library(cppl_automation STATIC
     src/arithmetic.cpp
     src/boolean_cases.cpp
     src/evidence.cpp
+    src/bit_bounds.cpp
     src/nonlinear.cpp
     src/nonlinear_lemmas.cpp
     src/composition.cpp
