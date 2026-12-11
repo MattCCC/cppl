@@ -129,7 +129,8 @@ struct Type {
     // width 0, `@Z` when signed and `@N`, its nonnegative values, when not. No
     // machine type has width 0.
     [[nodiscard]] bool is_domain() const noexcept {
-        return is_integer() && integer_type().width == 0;
+        const auto* integer = std::get_if<IntType>(&node);
+        return integer != nullptr && integer->width == 0;
     }
     [[nodiscard]] bool is_boolean() const noexcept {
         return std::holds_alternative<BoolType>(node);
