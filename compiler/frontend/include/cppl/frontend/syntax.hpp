@@ -280,6 +280,12 @@ struct VerifiedFunction {
     bool member = false;
     bool static_member = false;
 
+    // Whether it is a constructor: it states no return type, its contract has
+    // no `result`, and its mem-initializers stand between the clauses and the
+    // body (SPEC.md CONTRACT-011,
+    // CLASS-004, WORD-017).
+    bool constructor = false;
+
     source::ByteSpan return_type;
     source::ByteSpan parameters;
 

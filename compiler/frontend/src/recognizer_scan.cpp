@@ -35,7 +35,7 @@ using detail::recognizer::matching_brace;
 using detail::recognizer::matching_parenthesis;
 using detail::recognizer::Recognizer;
 using detail::recognizer::record_unchecked_clauses;
-using detail::recognizer::refuse_lifetime_member;
+using detail::recognizer::refuse_destructor;
 using detail::recognizer::report;
 using detail::recognizer::scope_kind_before;
 using detail::recognizer::ScopeKind;
@@ -72,23 +72,25 @@ void Recognizer::read_declarations() {
         // `verified` before a constructor or a destructor of the class it
         // stands in, after any ordinary specifiers. Neither declarator has a
         // return type, so the specifier is not otherwise read as introducing a
-        // declaration; it is refused here rather than left for Clang to report
-        // as an unknown type.
-        if (!tolerant && tokens[index].is_identifier("verified") && at_member_scope() &&
-            at_declaration_start(tokens, index) && !scope_names.back().empty()) {
+        // declaration. A constructor is recognized as a verified function
+        // below (SPEC.md CONTRACT-011); a destructor is refused here rather
+        // than left for Clang to report as an unknown type.
+        bool constructor_declaration = false;
+        if (tokens[index].is_identifier("verified") && at_member_scope() && at_declaration_start(tokens, index) &&
+            !scope_names.back().empty()) {
             const std::string_view class_name = scope_names.back();
             std::size_t declarator = index + 1;
             while (declarator < tokens.size() && (is_one_of(tokens[declarator], kSpecifiersAfterType) ||
                                                   tokens[declarator].is_identifier("explicit"))) {
                 ++declarator;
             }
-            const bool constructor = declarator + 1 < tokens.size() && tokens[declarator].is_identifier(class_name) &&
-                                     tokens[declarator + 1].is_punctuator("(");
+            constructor_declaration = declarator + 1 < tokens.size() && tokens[declarator].is_identifier(class_name) &&
+                                      tokens[declarator + 1].is_punctuator("(");
             const bool destructor = declarator + 2 < tokens.size() && tokens[declarator].is_punctuator("~") &&
                                     tokens[declarator + 1].is_identifier(class_name) &&
                                     tokens[declarator + 2].is_punctuator("(");
-            if (constructor || destructor) {
-                refuse_lifetime_member(stream, tokens[index], destructor, engine);
+            if (destructor && !tolerant) {
+                refuse_destructor(stream, tokens[index], engine);
                 ++index;
                 continue;
             }
@@ -337,7 +339,8 @@ void Recognizer::read_declarations() {
             continue;
         }
 
-        if (tokens[index].is_identifier("verified") && specifier_introduces_declaration(tokens, index)) {
+        if (tokens[index].is_identifier("verified") &&
+            (constructor_declaration || specifier_introduces_declaration(tokens, index))) {
             VerifiedFunction verified;
             std::size_t next = index + 1;
             // A member function of a class that stands at namespace scope, or

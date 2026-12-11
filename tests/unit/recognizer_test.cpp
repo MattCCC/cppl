@@ -193,14 +193,38 @@ CPPL_TEST(a_return_type_after_ordinary_specifiers_still_follows_a_cppl_specifier
     CPPL_CHECK_EQ(result.syntax.verified_functions.size(), std::size_t{3});
 }
 
-// SPEC: CONTRACT-011, WORD-015
-// `explicit` stands only on what has no return type, so the word before it is
-// never one: a verified constructor or conversion function is refused, after any
-// ordinary specifier, rather than handed to Clang as an unknown type.
-CPPL_TEST(a_verified_constructor_or_conversion_after_ordinary_specifiers_is_refused) {
-    for (const char* text : {"struct Meter { verified constexpr Meter(unsigned v) : value(v) {} unsigned value; };\n",
+// SPEC: CONTRACT-011, CLASS-004, WORD-015
+// A constructor states no return type, so `verified` before it, after any
+// ordinary specifier, introduces it: it is recognized as a verified constructor
+// rather than handed to Clang as an unknown type.
+CPPL_TEST(a_verified_constructor_after_ordinary_specifiers_is_recognized) {
+    for (const char* text : {"struct Meter { verified Meter(unsigned v) : value(v) {} unsigned value; };\n",
+                             "struct Meter { verified constexpr Meter(unsigned v) : value(v) {} unsigned value; };\n",
                              "struct Meter { verified explicit Meter(unsigned v) : value(v) {} unsigned value; };\n",
-                             "struct Flag { verified explicit operator bool() const { return true; } };\n"}) {
+                             "struct Meter { verified inline explicit Meter() : value(0u) {} unsigned value; };\n"}) {
+        Recognized result;
+        recognize(text, result);
+        CPPL_CHECK(!result.engine.has_errors());
+        CPPL_CHECK_EQ(result.syntax.verified_functions.size(), std::size_t{1});
+        if (result.syntax.verified_functions.size() == 1) {
+            const auto& constructor = result.syntax.verified_functions[0];
+            CPPL_CHECK(constructor.constructor);
+            CPPL_CHECK(constructor.member);
+            CPPL_CHECK_EQ(constructor.function_name, std::string("Meter"));
+            CPPL_CHECK_EQ(constructor.return_type.length, std::size_t{0});
+        }
+    }
+}
+
+// SPEC: CONTRACT-012, CLASS-015, EXCEPT-001, WORD-015
+// A conversion function or a destructor is never a verified function, and a
+// function-try-block's handlers are not modeled: each is refused, after any
+// ordinary specifier, rather than handed to Clang as an unknown type.
+CPPL_TEST(a_verified_conversion_destructor_or_function_try_block_is_refused) {
+    for (const char* text :
+         {"struct Flag { verified explicit operator bool() const { return true; } };\n",
+          "struct Zero { verified ~Zero() {} };\n", "struct Zero { verified inline ~Zero() {} };\n",
+          "struct Meter { verified Meter(unsigned v) try : value(v) {} catch (...) {} unsigned value; };\n"}) {
         Recognized result;
         recognize(text, result);
         CPPL_CHECK(result.engine.has_errors());

@@ -237,24 +237,61 @@ bool written_between(const std::vector<Token>& tokens, std::size_t from, std::si
 }
 
 // A member function this implementation does not verify, refused where it is
-// written rather than recognized and left unchecked. A constructor and a
-// destructor begin and end an object's lifetime, which the receiver model does
-// not follow (SPEC.md CONTRACT-011, CONTRACT-012, CLASS-015). A member function
-// template's probes would have to be forced at every specialization of a
-// member, which nothing here does (CLASS-015). Whether `verified` on the member
-// at `index`, whose declarator name is `name`, is one of those, and if so the
-// diagnostic has been reported.
-void refuse_lifetime_member(const TokenStream& stream, const Token& at, bool destructor, diagnostics::Engine& engine) {
+// written rather than recognized and left unchecked. A destructor ends an
+// object's lifetime, which the receiver model does not follow (SPEC.md
+// CONTRACT-012, CLASS-015). A member function template's probes would have to
+// be forced at every specialization of a member, which nothing here does
+// (CLASS-015). Whether `verified` on the member at `index`, whose declarator
+// name is `name`, is one of those, and if so the diagnostic has been reported.
+// A constructor is verified (SPEC.md CONTRACT-011, CLASS-004): whatever its
+// initialization does that is not modeled is refused by the bridge, where
+// Clang has resolved it.
+void refuse_destructor(const TokenStream& stream, const Token& at, diagnostics::Engine& engine) {
     report(engine, stream, at, diagnostics::Category::UnsupportedSemantics,
-           std::string("a verified ") + (destructor ? "destructor" : "constructor") +
-               " is not verified by this implementation",
-           "construction and destruction begin and end the object's lifetime, which the receiver model does not "
-           "follow; verify the member functions that run on the constructed object instead (SPEC.md CONTRACT-011, "
-           "CONTRACT-012, CLASS-015)");
+           "a verified destructor is not verified by this implementation",
+           "destruction ends the object's lifetime, which the receiver model does not follow; verify the member "
+           "functions that run on the object instead (SPEC.md CONTRACT-012, CLASS-015)");
 }
 
-bool refused_member(const TokenStream& stream, std::size_t index, std::size_t name, std::string_view class_name,
-                    diagnostics::Engine& engine) {
+// Each mem-initializer is a name, possibly qualified or a template-id,
+// followed by a parenthesized or braced initializer and, for a pack, `...`;
+// they are separated by commas, and the body's `{` follows the last.
+std::size_t mem_initializers_end(const std::vector<Token>& tokens, std::size_t from) {
+    std::size_t cursor = from;
+    while (cursor < tokens.size()) {
+        while (cursor < tokens.size() && !tokens[cursor].is_punctuator("(") && !tokens[cursor].is_punctuator("{")) {
+            if (tokens[cursor].is_punctuator("<")) {
+                cursor = matching_angle_bracket(tokens, cursor);
+                if (cursor >= tokens.size()) {
+                    return tokens.size();
+                }
+            }
+            ++cursor;
+        }
+        if (cursor >= tokens.size()) {
+            return tokens.size();
+        }
+        cursor =
+            tokens[cursor].is_punctuator("(") ? matching_parenthesis(tokens, cursor) : matching_brace(tokens, cursor);
+        if (cursor >= tokens.size()) {
+            return tokens.size();
+        }
+        ++cursor;
+        if (cursor < tokens.size() && tokens[cursor].is_punctuator("...")) {
+            ++cursor;
+        }
+        if (cursor < tokens.size() && tokens[cursor].is_punctuator("{")) {
+            return cursor;
+        }
+        if (cursor >= tokens.size() || !tokens[cursor].is_punctuator(",")) {
+            return tokens.size();
+        }
+        ++cursor;
+    }
+    return tokens.size();
+}
+
+bool refused_member(const TokenStream& stream, std::size_t index, std::size_t name, diagnostics::Engine& engine) {
     const std::vector<Token>& tokens = stream.tokens();
     const std::size_t declaration_start = specifiers_start(tokens, index);
     if (template_header_start(tokens, declaration_start).has_value()) {
@@ -264,13 +301,8 @@ bool refused_member(const TokenStream& stream, std::size_t index, std::size_t na
                "here; state it on a non-template member (SPEC.md CLASS-015)");
         return true;
     }
-    const bool destructor = name > 0 && tokens[name - 1].is_punctuator("~");
-    std::size_t type_start = index + 1;
-    if (is_specifier(tokens, type_start, "pure")) {
-        ++type_start;
-    }
-    if (destructor || type_start >= name || (!class_name.empty() && tokens[name].is_identifier(class_name))) {
-        refuse_lifetime_member(stream, tokens[index], destructor, engine);
+    if (name > 0 && tokens[name - 1].is_punctuator("~")) {
+        refuse_destructor(stream, tokens[index], engine);
         return true;
     }
     // A virtual function is recognized like any other member: whether it is

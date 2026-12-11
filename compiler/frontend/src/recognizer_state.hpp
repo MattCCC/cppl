@@ -140,10 +140,14 @@ bool record_unchecked_clauses(const TokenStream& stream, std::size_t keyword_ind
 
 bool written_between(const std::vector<Token>& tokens, std::size_t from, std::size_t to, std::string_view word);
 
-void refuse_lifetime_member(const TokenStream& stream, const Token& at, bool destructor, diagnostics::Engine& engine);
+void refuse_destructor(const TokenStream& stream, const Token& at, diagnostics::Engine& engine);
 
-bool refused_member(const TokenStream& stream, std::size_t index, std::size_t name, std::string_view class_name,
-                    diagnostics::Engine& engine);
+bool refused_member(const TokenStream& stream, std::size_t index, std::size_t name, diagnostics::Engine& engine);
+
+// The index of the `{` opening a constructor's body, past the mem-initializer
+// list that begins at `from`, just after its `:`; `tokens.size()` when the
+// list is not well formed.
+std::size_t mem_initializers_end(const std::vector<Token>& tokens, std::size_t from);
 
 // `verified` marks a function whose contract this implementation has to
 // discharge. The clauses are delimited here; what they mean is settled once
@@ -210,7 +214,7 @@ inline bool try_verified(const TokenStream& stream, std::size_t index, diagnosti
     if (close >= tokens.size()) {
         return false;
     }
-    if (member && refuse_unsupported && refused_member(stream, index, *name, class_name, engine)) {
+    if (member && refuse_unsupported && refused_member(stream, index, *name, engine)) {
         return false;
     }
 
@@ -228,7 +232,16 @@ inline bool try_verified(const TokenStream& stream, std::size_t index, diagnosti
                "cannot also claim what 'verified' asks to be checked (SPEC.md UNSAFE-002)");
         return false;
     }
-    if (type_start >= *name) {
+    // A constructor states no return type: its name is its class's, after
+    // nothing but the specifiers a constructor admits, and its contract has no
+    // `result` (SPEC.md CONTRACT-011, CLASS-004).
+    bool constructor = member && !class_name.empty() && tokens[*name].is_identifier(class_name) &&
+                       *name + 1 < tokens.size() && tokens[*name + 1].is_punctuator("(");
+    for (std::size_t specifier = type_start; constructor && specifier < *name; ++specifier) {
+        constructor = tokens[specifier].is_identifier("explicit") || tokens[specifier].is_identifier("inline") ||
+                      tokens[specifier].is_identifier("constexpr");
+    }
+    if (type_start >= *name && !constructor) {
         report(engine, stream, tokens[index], diagnostics::Category::CpplSyntax,
                "a verified function states a return type before its name");
         return false;
@@ -238,7 +251,7 @@ inline bool try_verified(const TokenStream& stream, std::size_t index, diagnosti
     // before the name (GRAMMAR.md 43); only a genuinely deduced return type
     // (no `->` at all) leaves `result`'s type unwritten and unsupported.
     const bool trailing_return = close + 1 < tokens.size() && tokens[close + 1].is_punctuator("->");
-    if (tokens[type_start].is_identifier("auto") && !trailing_return) {
+    if (!constructor && tokens[type_start].is_identifier("auto") && !trailing_return) {
         report(engine, stream, tokens[type_start], diagnostics::Category::UnsupportedSemantics,
                "a deduced return type is not supported on a verified function",
                "the contract's 'result' is a value of the declared return type, so this "
@@ -273,14 +286,30 @@ inline bool try_verified(const TokenStream& stream, std::size_t index, diagnosti
         terminator = cursor + 2;
     }
     const bool declaration_only = terminator < tokens.size() && tokens[terminator].is_punctuator(";");
-    if (cursor >= tokens.size() || (!tokens[cursor].is_punctuator("{") && !declaration_only)) {
+    // A constructor's clauses precede its `:`; the mem-initializers after it
+    // are part of its definition, which they run before the body (GRAMMAR.md
+    // 38, SPEC.md CLASS-004).
+    std::size_t body = cursor;
+    if (constructor && cursor < tokens.size() && tokens[cursor].is_punctuator(":")) {
+        body = mem_initializers_end(tokens, cursor + 1);
+    }
+    // A function-try-block's handlers catch what the body throws, and in a
+    // constructor what its mem-initializers throw too (SPEC.md EXCEPT-001).
+    if (refuse_unsupported && body < tokens.size() && tokens[body].is_identifier("try")) {
+        report(engine, stream, tokens[body], diagnostics::Category::UnsupportedSemantics,
+               "a function-try-block is not modeled on a verified function",
+               "its handlers catch the exceptions its body, and a constructor's mem-initializers, throw, and "
+               "exception handlers are not modeled (SPEC.md EXCEPT-001, CLASS-015)");
+        return false;
+    }
+    if (body >= tokens.size() || (!tokens[body].is_punctuator("{") && !declaration_only)) {
         report(engine, stream, tokens[index], diagnostics::Category::UnsupportedSemantics,
                "verified function '" + declarator_name_text(tokens, *name) + "' is declared but not defined here",
                "its obligation comes from the body, so this implementation verifies a "
                "function where it is defined");
         return false;
     }
-    const std::size_t body_close = declaration_only ? terminator : matching_brace(tokens, cursor);
+    const std::size_t body_close = declaration_only ? terminator : matching_brace(tokens, body);
     if (body_close >= tokens.size()) {
         return false;
     }
@@ -309,8 +338,10 @@ inline bool try_verified(const TokenStream& stream, std::size_t index, diagnosti
     // static members of the class and it is verified as a function is.
     verified.member = member;
     verified.static_member = member && written_between(tokens, declaration_start, *name, "static");
-    verified.return_type =
-        source::ByteSpan{tokens[type_start].span.offset, tokens[*name].span.offset - tokens[type_start].span.offset};
+    verified.constructor = constructor;
+    verified.return_type = constructor ? source::ByteSpan{tokens[*name].span.offset, 0}
+                                       : source::ByteSpan{tokens[type_start].span.offset,
+                                                          tokens[*name].span.offset - tokens[type_start].span.offset};
     verified.parameters =
         source::ByteSpan{tokens[open].span.end(), tokens[close].span.offset - tokens[open].span.end()};
     verified.clause_region = source::ByteSpan{tokens[first_clause].span.offset,
@@ -319,14 +350,14 @@ inline bool try_verified(const TokenStream& stream, std::size_t index, diagnosti
     verified.body_end_line = tokens[body_close].line;
     verified.body_end_column = tokens[body_close].column + 1;
     if (!declaration_only) {
-        verified.body_open = tokens[cursor].span.end();
-        verified.body_open_line = tokens[cursor].line;
-        verified.body_open_column = tokens[cursor].column + 1;
+        verified.body_open = tokens[body].span.end();
+        verified.body_open_line = tokens[body].line;
+        verified.body_open_column = tokens[body].column + 1;
     }
 
     // The body is walked as usual, so anything inside it is recognized exactly
     // as it would be in an ordinary function.
-    next_index = declaration_only ? terminator + 1 : cursor;
+    next_index = declaration_only ? terminator + 1 : body;
     return true;
 }
 
