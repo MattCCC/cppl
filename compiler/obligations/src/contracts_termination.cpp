@@ -466,6 +466,13 @@ std::expected<void, Failure> Conditions::returned(const vir::Expr& expression, S
     if (!value) {
         return std::unexpected(value.error());
     }
+    // A return with no post-state leaves every parameter as it was entered,
+    // so it has no entry value to tell apart; a contract stating some is owed
+    // only where the function returns its post-state (SPEC.md 11.4).
+    if (plan_.entry_values) {
+        return fail("a contract stating entry values is owed where the function returns its post-state",
+                    expression.provenance.range.begin);
+    }
     const auto fresh = static_cast<std::uint32_t>(scope.binders.size() - plan_.parameters.size());
     ++returning_paths;
     emit(scope, Origin::ReturnPath, function_.qualified_name + " path " + std::to_string(++paths_),

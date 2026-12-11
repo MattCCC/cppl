@@ -216,6 +216,13 @@ row in `docs/STATUS.md`.
   refinement is now refused by name, since it states storage permission and
   not a property of a value (`e2e_formal_refinements`,
   `negative_formal_refinements`).
+- A quantifier in a `void` function's postcondition now ranges over its
+  binder's type (`FORALL-001`, `EXISTS-001`). The postcondition is stated over
+  the parameters and then `result`. A void function's clause names no
+  `result`, so its first binder stood where `result` is read. The binder was
+  then instantiated at the one value a void result has, and
+  `ensures (forall (bool k) { k == false })` verified
+  (`negative_quantified_propositions`).
 
 ### Formal model
 

@@ -49,8 +49,9 @@ inline const std::string kUnit = "# 1 \"main.cpp\"\n"
 
 // Whether a run of the analysis text spells what was written, where it was
 // written: byte for byte, except that a mathematical domain `@Z` or `@N` is
-// spelled `$Z` or `$N` there, which Clang reads as the declaration the
-// projector gives it (SPEC.md 19.1). Each keeps its length, so no offset moves.
+// spelled `$Z` or `$N` there, and a postcondition's `old` is spelled `$ol`,
+// which Clang reads as the declarations the projector gives them (SPEC.md
+// 19.1, 11.4). Each keeps its length, so no offset moves.
 inline bool spells_as_written(const std::string& analysis, std::size_t at, const std::string& text,
                               std::size_t from, std::size_t length) {
     if (at + length > analysis.size() || from + length > text.size()) {
@@ -60,6 +61,11 @@ inline bool spells_as_written(const std::string& analysis, std::size_t at, const
         const char kept = analysis[at + index];
         const char written = text[from + index];
         if (kept == written) {
+            continue;
+        }
+        if (index + 3 <= length && analysis.compare(at + index, 3, "$ol") == 0 &&
+            text.compare(from + index, 3, "old") == 0) {
+            index += 2;
             continue;
         }
         const char next = from + index + 1 < text.size() ? text[from + index + 1] : '\0';

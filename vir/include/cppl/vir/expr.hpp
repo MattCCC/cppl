@@ -398,6 +398,19 @@ struct ExceptionalExit {
     friend bool operator==(const ExceptionalExit&, const ExceptionalExit&) = default;
 };
 
+// `old(e)` in a function postcondition: the value `e` has in the function's
+// entry state, never in its post-state (SPEC.md 11.4, CONTRACT-009,
+// VERIFIED-031, JUDGMENT-006). Its one operand is stated as any other
+// specification expression is, over the function's parameters; what makes it
+// an entry value is that each parameter it reads denotes that parameter's value
+// on entry. Only the statement of a postcondition gives the node a meaning
+// (obligations/entry_values.cpp): anywhere else lowering it fails closed.
+struct EntryValue {
+    std::vector<Expr> operands; // the expression snapshotted
+
+    friend bool operator==(const EntryValue&, const EntryValue&) = default;
+};
+
 struct Expr {
     ExprId id;
     Type type;
@@ -405,7 +418,7 @@ struct Expr {
     std::variant<ParameterRef, IntLiteral, Call, Binary, Negation, Conditional, PlaceVersion, PlaceRef, Loop, Iterate,
                  Projection, Element, FormalEquality, Universal, Implication, Connective, ReturnState, UnknownVersion,
                  ElementBound, PathContradiction, CaseSplit, UnsafeRegion, Minus, Conversion, Aggregate,
-                 ExceptionalExit, Existential, InitializedRead>
+                 ExceptionalExit, Existential, InitializedRead, EntryValue>
         node;
 
     friend bool operator==(const Expr&, const Expr&) = default;
@@ -421,7 +434,7 @@ struct Expr {
 // alternative fail here first, so the author has to visit every dispatch site
 // and decide what the new node means to each (AGENTS.md 7 "exhaustive
 // handling"). Update the count only together with those sites.
-static_assert(std::variant_size_v<decltype(Expr::node)> == 28,
+static_assert(std::variant_size_v<decltype(Expr::node)> == 29,
               "a VIR expression alternative was added or removed: review every dispatch over Expr::node, "
               "including describe() in vir.cpp, lowering in obligations/generate.cpp, the walk in "
               "obligations/contracts.cpp, and conversion in elaboration/elaborate.cpp");

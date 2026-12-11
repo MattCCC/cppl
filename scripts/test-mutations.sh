@@ -490,7 +490,22 @@ refined-parameter-membership	compiler/obligations/src/generate_propositions.cpp	
 forall-binder-refinement-kept	clang/src/formal.cpp	binder_type.refinements = std::move(*refined);	(void)refined;	^negative_quantified_propositions$|^e2e_refined_quantifiers$
 equality-operand-refinement-kept	clang/src/formal.cpp	equality.operand_type.refinements = std::move(*refined);	(void)refined;	^negative_quantified_propositions$
 formal-equality-refinement-refused	compiler/obligations/src/generate_propositions.cpp	if (carries_refinement(equality->operand_type)) {	if (false && carries_refinement(equality->operand_type)) {	^negative_quantified_propositions$|^unit_quantified_propositions_test$
-old-entry-value-refused	compiler/frontend/src/projection_declarations.cpp	if (const auto snapshot = detail::entry_value_form(stream, postcondition->expression)) {	if (const auto snapshot = (false ? detail::entry_value_form(stream, postcondition->expression) : std::nullopt)) {	^negative_erasure$
+entry-values-post-state-shifted	compiler/obligations/src/entry_values.cpp	parameter->parameter += static_cast<std::uint32_t>(parameters_);	(void)parameters_;	^(e2e|negative)_entry_values$
+entry-values-read-at-entry	compiler/obligations/src/entry_values.cpp	if (scoped_ && !(entry && parameter->parameter < parameters_)) {	if (scoped_) {	^(e2e|negative)_entry_values$
+entry-values-result-refused	compiler/obligations/src/entry_values.cpp	if (entry && parameter->parameter == parameters_) {	if (false) {	^(e2e|negative)_entry_values$
+entry-values-where-written	compiler/obligations/src/contracts_build.cpp	return source::may_write(parameter.passing);	return false && source::may_write(parameter.passing);	^(e2e|negative)_entry_values$
+entry-values-bound-outermost	compiler/obligations/src/contracts_build.cpp	values = entry;	values = arguments; (void)entry;	^(e2e|negative)_entry_values$
+entry-values-return-entered	compiler/obligations/src/contracts_conditions.cpp	entry.push_back(kernel::Term::variable(kernel::parameter_reference(scope.binders.size(), index)));	entry.push_back(arguments[index]);	^(e2e|negative)_entry_values$
+entry-values-call-before-effects	compiler/obligations/src/contracts_evaluation.cpp	postcondition_at(*callee, entry, arguments,	postcondition_at(*callee, arguments, arguments,	^(e2e|negative)_entry_values$
+entry-values-override-entered	compiler/obligations/src/contracts_overrides.cpp	postcondition_at(stated, base_before, base_arguments, result)	postcondition_at(stated, base_arguments, base_arguments, result)	^(e2e|negative)_entry_values$
+entry-values-word-unqualified	compiler/frontend/src/entry_values.cpp	return index == 0 || (tokens[index - 1].text != "::" && tokens[index - 1].text != ".");	return true;	^(e2e_entry_values|conformance_contextual_identifiers)$
+entry-values-written-for-clang	compiler/frontend/src/entry_values.cpp	probe.replace(tokens[index].span.offset, 3, "$ol");	(void)probe;	^(e2e|negative)_entry_values$
+entry-values-marker-reserved	compiler/frontend/src/domains.cpp	if (first.is_punctuator("$") && name.text == "ol") {	if (false) {	^(e2e|negative)_entry_values$
+entry-values-nested-refused	clang/src/entry_values.cpp	if (kind == CXCursor_CallExpr && is_snapshot(clang_getCursorReferenced(cursor))) {	if (false) {	^(e2e|negative)_entry_values$
+entry-values-static-storage-refused	clang/src/entry_values.cpp	if (clang_getCursorKind(named) == CXCursor_VarDecl &&	if (false && clang_getCursorKind(named) == CXCursor_VarDecl &&	^(e2e|negative)_entry_values$
+entry-values-marker-instantiates-nothing	clang/src/proof_instantiation.cpp	if (entry_marker(declaration)) {	if (false && entry_marker(declaration)) {	^(e2e|negative)_entry_values$
+entry-values-marker-not-a-candidate	clang/src/proof_instantiation.cpp	!self.generated_name(name) && !entry_marker(cursor)	!self.generated_name(name) && (true || !entry_marker(cursor))	^(e2e|negative)_entry_values$
+void-postcondition-result-position	compiler/elaboration/src/elaborate_contracts.cpp	++parameter->parameter;	(void)parameter;	^negative_quantified_propositions$
 analysis-target-compared	compiler/driver/src/pipeline.cpp	if (analyzed->unit.target != target->effective) {	if (false) {	^negative_analysis_target$
 analysis-target-named	compiler/driver/src/target.cpp	given.push_back("--target=" + target.triple);	(void)target.triple;	^negative_analysis_target$
 analysis-configuration-read	compiler/driver/src/target.cpp	given.push_back("--config=" + file);	(void)file;	^negative_analysis_target$

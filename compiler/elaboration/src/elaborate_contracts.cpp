@@ -75,6 +75,50 @@ void report_conjoined_capabilities(diagnostics::Engine& engine, const source::So
 
 namespace {
 
+constexpr unsigned kMaxSlotDepth = 1024;
+
+// A postcondition is read over the parameters and then `result`, whatever the
+// result type (obligations/contracts_build.cpp). A void function's probe takes
+// the parameters alone, since there is no `result` to name, so a binder of a
+// quantifier in its postcondition stands where `result` is read: unmoved, the
+// first binder would be read as the void result, and a quantifier would range
+// over that one value. Each binder moves one past the result's position.
+// False when the expression nests more deeply than is followed.
+bool leave_result_position(vir::Expr& expression, std::uint32_t parameters, unsigned depth) {
+    if (depth > kMaxSlotDepth) {
+        return false;
+    }
+    if (auto* parameter = std::get_if<vir::ParameterRef>(&expression.node)) {
+        if (parameter->parameter >= parameters) {
+            ++parameter->parameter;
+        }
+        return true;
+    }
+    return std::visit(
+        [&](auto& node) {
+            bool followed = true;
+            const auto children = [&](std::vector<vir::Expr>& nodes) {
+                for (vir::Expr& child : nodes) {
+                    followed = followed && leave_result_position(child, parameters, depth + 1);
+                }
+            };
+            if constexpr (requires { node.operands; }) {
+                children(node.operands);
+            }
+            if constexpr (requires { node.arguments; }) {
+                children(node.arguments);
+            }
+            if constexpr (requires { node.body; }) {
+                children(node.body);
+            }
+            if constexpr (requires { node.extent; }) {
+                children(node.extent);
+            }
+            return followed;
+        },
+        expression.node);
+}
+
 // The memory capabilities a projected clause states, when it states any.
 //
 // A capability leaves elaboration on its own channel and never becomes a
@@ -317,6 +361,13 @@ void elaborate_contract(const Request& request, const frontend::VerifiedFunction
         request, projected.postcondition_name, postcondition_location, next_expression_id,
         "the postcondition of verified function '" + function.qualified_name + "'", engine, arguments);
     if (!ensured.has_value()) {
+        return;
+    }
+    if (function.result.kind == clangbridge::TypeKind::Void &&
+        !leave_result_position(*ensured, static_cast<std::uint32_t>(function.parameters.size()), 0)) {
+        report(engine, diagnostics::Category::UnsupportedSemantics, postcondition_location,
+               "the postcondition of verified function '" + function.qualified_name +
+                   "' nests more deeply than this implementation follows");
         return;
     }
 

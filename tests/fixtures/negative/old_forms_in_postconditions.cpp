@@ -3,9 +3,11 @@
 // with a function named `old` in scope: after an implication, as an argument,
 // under a quantifier, beside a conjunction, spaced from its parenthesis, and
 // written by a macro, which is expanded before the form is read (SPEC.md 3.2).
-// Each is refused where it is written; none is read as a call.
+// Each claim below holds only if the form were a call of that function, which
+// adds one; as the entry value of `x`, which each function returns, every one
+// is false and refused where it is stated.
 pure unsigned old(unsigned v) {
-    return v;
+    return v + 1u;
 }
 pure unsigned keep(unsigned v) {
     return v;
@@ -13,31 +15,31 @@ pure unsigned keep(unsigned v) {
 #define ENTRY(e) old(e)
 
 verified unsigned after_implication(unsigned x)
-    ensures (x < 5u -> result == old(x))
+    ensures (x < 5u -> result + 1u == old(x))
 {
     return x;
 }
 
 verified unsigned as_argument(unsigned x)
-    ensures (result == keep(old(x)))
+    ensures (result + 1u == keep(old(x)))
 {
     return x;
 }
 
 verified unsigned under_quantifier(unsigned x)
-    ensures (forall (unsigned y) { y == y && result == old(x) })
+    ensures (forall (unsigned y) { y == y && result + 1u == old(x) })
 {
     return x;
 }
 
 verified unsigned spaced(unsigned x)
-    ensures (result == x && result == old (x))
+    ensures (result == x && result + 1u == old (x))
 {
     return x;
 }
 
 verified unsigned through_macro(unsigned x)
-    ensures (result == ENTRY(x))
+    ensures (result + 1u == ENTRY(x))
 {
     return x;
 }

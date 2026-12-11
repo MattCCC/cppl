@@ -37,6 +37,7 @@ namespace cppl::obligations::detail {
 
 using contracts::Conditions;
 using contracts::membership;
+using contracts::postcondition_at;
 using contracts::refinement_label;
 using contracts::specialize;
 
@@ -351,7 +352,7 @@ std::expected<void, Failure> Conditions::evaluate_calls(const vir::Expr& express
             }
         }
         if (auto supposed = suppose_call(call, *site, callee.parameters, callee.result, std::move(arguments),
-                                         callee.postcondition, scope);
+                                         callee.postcondition, scope, &callee);
             !supposed) {
             return supposed;
         }
@@ -413,7 +414,7 @@ std::expected<void, Failure> Conditions::suppose_call(const vir::Call& call, con
                                                       const std::vector<kernel::Type>& parameters,
                                                       const kernel::Type& result, std::vector<kernel::Term> arguments,
                                                       const std::optional<kernel::Proposition>& postcondition,
-                                                      Scope& scope) {
+                                                      Scope& scope, const ContractVerification* callee) {
     std::map<std::uint32_t, std::size_t> post_positions;
     for (const auto& effect : call.effects) {
         if (!post_positions.contains(effect.version))
@@ -422,6 +423,10 @@ std::expected<void, Failure> Conditions::suppose_call(const vir::Call& call, con
     const auto fresh = static_cast<std::uint32_t>(post_positions.size() + 1);
     for (auto& argument : arguments)
         argument = kernel::shift(argument, fresh);
+    // Each argument's value before the call, which the callee's `old(...)`
+    // reads (SPEC.md 11.4, VERIFIED-031): what a written one held until the
+    // call gave it a post-state value below.
+    const std::vector<kernel::Term> entry = arguments;
     std::vector<std::uint32_t> effect_arguments;
     const auto first_post = scope.binders.size();
     for (const auto& effect : call.effects) {
@@ -447,7 +452,10 @@ std::expected<void, Failure> Conditions::suppose_call(const vir::Call& call, con
     scope.calls.emplace(site.id.value, scope.binders.size());
     scope.binders.push_back(result);
     scope.events.emplace_back(result);
-    if (postcondition.has_value()) {
+    if (callee != nullptr) {
+        scope.events.emplace_back(
+            postcondition_at(*callee, entry, arguments, kernel::Term::variable(kernel::VarIndex{0})));
+    } else if (postcondition.has_value()) {
         std::vector<kernel::Type> binders = parameters;
         binders.push_back(result);
         std::vector<kernel::Term> instantiated = arguments;

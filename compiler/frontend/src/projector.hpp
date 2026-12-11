@@ -140,6 +140,14 @@ bool written_domains(const TokenStream& stream, std::vector<diagnostics::Diagnos
 std::string domain_prelude();
 void substitute_domains(const TokenStream& stream, Projection& projection);
 
+// Defined in entry_values.cpp: how many entry-value forms `old(...)` a clause
+// writes; each such form of a postcondition's probe written as `$ol(...)`,
+// and how many were; and the declaration of `$ol` the analysis text needs
+// where any was (SPEC.md 11.4).
+std::size_t entry_value_forms(const TokenStream& stream, source::ByteSpan clause);
+std::size_t snapshot_entry_values(std::string& probe);
+std::string entry_value_prelude();
+
 // What project() builds a projection in: the scanned text and its syntax,
 // the runtime text and the edits that make the analysis text, and the
 // template header the declaration being emitted stands under. Each pass is
@@ -182,6 +190,10 @@ struct Projector {
     // without writing it. A static member's probes are static members, which
     // the ordinary `static` prefix already declares inside a class.
     bool implicit_object = false;
+
+    // Whether some postcondition's probe writes an entry value, `$ol(...)`,
+    // whose declaration the analysis text then needs (entry_values.cpp).
+    bool writes_entry_values = false;
 
     // What every generated declaration is introduced by. A templated probe
     // cannot be `static`: it is a template, and its header has to precede the

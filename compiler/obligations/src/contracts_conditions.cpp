@@ -158,9 +158,16 @@ std::expected<void, Failure> Conditions::walk(const vir::Expr& expression, Scope
         auto value = lower(result, scope);
         if (!value)
             return std::unexpected(value.error());
+        // The values the function was entered with are its parameters, the
+        // outermost binders of every goal, which `old(...)` reads (SPEC.md
+        // 11.4); the arguments above are what it leaves.
+        std::vector<kernel::Term> entry;
+        for (std::size_t index = 0; index < plan_.parameters.size(); ++index) {
+            entry.push_back(kernel::Term::variable(kernel::parameter_reference(scope.binders.size(), index)));
+        }
         ++returning_paths;
         emit(scope, Origin::ReturnPath, function_.qualified_name + " path " + std::to_string(++paths_),
-             expression.provenance.range, owed_at_return(plan_, std::move(arguments), *value));
+             expression.provenance.range, owed_at_return(plan_, entry, std::move(arguments), *value));
         return {};
     }
 

@@ -7,6 +7,7 @@
 add_library(cppl_frontend STATIC
     src/admissible.cpp
     src/domains.cpp
+    src/entry_values.cpp
     src/formal_projection.cpp
     src/lexer.cpp
     src/projection.cpp

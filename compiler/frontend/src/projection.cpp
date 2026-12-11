@@ -321,13 +321,18 @@ Projection project(const TokenStream& stream, const Syntax& syntax, const Projec
     // The domains are declared before the first token, at global scope, where
     // every specification sees them, and only where some specification writes
     // one (domains.cpp).
+    // So is `$ol`, where some postcondition writes an entry value
+    // (entry_values.cpp).
     const bool domains = detail::projector::written_domains(stream, projector.projection.diagnostics);
     if (const auto first = std::ranges::find_if(stream.tokens(),
                                                 [](const Token& token) { return token.kind != TokenKind::EndOfFile; });
-        domains && first != stream.tokens().end()) {
+        (domains || projector.writes_entry_values) && first != stream.tokens().end()) {
+        std::string prelude = domains ? detail::projector::domain_prelude() : std::string();
+        if (projector.writes_entry_values) {
+            prelude += (prelude.empty() ? "" : " ") + detail::projector::entry_value_prelude();
+        }
         projector.edits.push_back(
-            Edit{source::ByteSpan{first->span.offset, 0},
-                 "\n" + detail::projector::domain_prelude() + resume_at(stream, first->span.offset)});
+            Edit{source::ByteSpan{first->span.offset, 0}, "\n" + prelude + resume_at(stream, first->span.offset)});
     }
     projector.assemble();
     if (domains) {

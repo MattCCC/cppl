@@ -598,6 +598,13 @@ std::expected<kernel::Term, Failure> TermLowering::lower(const vir::Expr& expr) 
                     location);
     }
 
+    // A postcondition's entry values are stated before it is lowered, each as
+    // a read of the parameters' entry values (entry_values.cpp). One reaching
+    // here stands where no entry state is in scope.
+    if (std::holds_alternative<vir::EntryValue>(expr.node)) {
+        return fail("'old(...)' denotes an entry value only in a function postcondition (SPEC.md 11.4)", location);
+    }
+
     return fail("this expression has no core representation", location);
 }
 

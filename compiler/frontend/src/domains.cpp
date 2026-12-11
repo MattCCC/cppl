@@ -75,6 +75,14 @@ bool written_domains(const TokenStream& stream, std::vector<diagnostics::Diagnos
                    "rename it");
             continue;
         }
+        // So is `$ol` what it names a postcondition's `old(...)`
+        // (entry_values.cpp).
+        if (first.is_punctuator("$") && name.text == "ol") {
+            refuse(diagnostics, diagnostics::Category::CpplSyntax, stream.location_of(first),
+                   "'$ol' is how C++L writes a postcondition's old(...) for Clang, so a program cannot name it",
+                   "rename it");
+            continue;
+        }
         if (!first.is_punctuator("@")) {
             continue;
         }

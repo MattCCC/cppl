@@ -73,8 +73,14 @@ inline std::string refinement_label(const vir::Type& type, unsigned depth = 0) {
 std::expected<std::optional<kernel::Proposition>, Failure> membership(const Program& program, const vir::Type& type,
                                                                       const kernel::Term& value);
 
-kernel::Proposition owed_at_return(const ContractVerification& function, std::vector<kernel::Term> arguments,
-                                   kernel::Term value);
+// What `callee` guarantees of a call, and what a normal return of `function` is
+// charged, at the values its parameters had on entry, the values it leaves
+// them with, and its result. The entry values are read only by `old(...)`, so
+// they are supplied only where the contract states some (SPEC.md 11.4).
+kernel::Proposition postcondition_at(const ContractVerification& callee, const std::vector<kernel::Term>& entry,
+                                     std::vector<kernel::Term> arguments, kernel::Term value);
+kernel::Proposition owed_at_return(const ContractVerification& function, const std::vector<kernel::Term>& entry,
+                                   std::vector<kernel::Term> arguments, kernel::Term value);
 
 kernel::Proposition close(const ContractVerification& function, const ReturnPath& path, std::size_t prefix,
                           std::size_t conditions, bool abstract, kernel::Proposition goal);
@@ -267,11 +273,13 @@ class Conditions {
     // the postcondition supposed of them (SPEC.md VERIFIED-014). The values are
     // fresh, and their facts come only from the stated postcondition, never
     // from the erased parameter type. `postcondition` is stated over the
-    // parameters and then the result.
+    // parameters and then the result, and, given `callee` stating entry values,
+    // over the arguments' values before the call first (SPEC.md 11.4).
     std::expected<void, Failure> suppose_call(const vir::Call& call, const vir::Expr& site,
                                               const std::vector<kernel::Type>& parameters, const kernel::Type& result,
                                               std::vector<kernel::Term> arguments,
-                                              const std::optional<kernel::Proposition>& postcondition, Scope& scope);
+                                              const std::optional<kernel::Proposition>& postcondition, Scope& scope,
+                                              const ContractVerification* callee = nullptr);
 
     std::expected<void, Failure> walk(const vir::Expr& expression, Scope scope, std::vector<Active>& loops);
 

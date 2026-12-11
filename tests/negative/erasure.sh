@@ -65,28 +65,15 @@ refuse_in() {
     done
 }
 
-# `old` is specified and not implemented, induction over a signed integer has
-# no principle, and loop clauses written outside their place are not
-# recognized. Each keeps its C++ reading or is refused by name; none is erased
-# as though checked. Ghost state that code
+# Induction over a signed integer has no principle, and loop clauses written
+# outside their place are not recognized. Each keeps its C++ reading or is
+# refused by name; none is erased as though checked. Ghost state that code
 # would give runtime storage, and a contract resting on what an unsafe block
 # did, are refused, and nothing is erased around them.
 case_run refuse ghost_runtime_storage \
     "ghost_runtime_storage.cpp:9:30: error [cppl-syntax]: ghost 'seen' is used by code that runs"
 case_run refuse unsafe_false_postcondition \
     "unsafe_false_postcondition.cpp:12:12: error [kernel-rejection]: return path 'bumped path 1' does not satisfy its contract"
-# SPEC: ADMISSIBLE-013, ADMISSIBLE-014, EDGECASE-070, EDGECASE-071, INTERACT-032
-old_refused="error [unsupported-semantics]: 'old(...)' in a postcondition denotes the entry value of its operand"
-case_run refuse unsupported_old_value "unsupported_old_value.cpp:8:19: $old_refused"
-# A visible function named `old` does not make the form a call to it, wherever
-# the postcondition writes it (SPEC.md 3.1, 11.4).
-case_run refuse old_shadowed_by_function "old_shadowed_by_function.cpp:15:19: $old_refused"
-case_run refuse old_forms_in_postconditions \
-    "old_forms_in_postconditions.cpp:16:34: $old_refused" \
-    "old_forms_in_postconditions.cpp:22:29: $old_refused" \
-    "old_forms_in_postconditions.cpp:28:56: $old_refused" \
-    "old_forms_in_postconditions.cpp:34:39: $old_refused" \
-    "old_forms_in_postconditions.cpp:40:24: $old_refused"
 case_run refuse induction_signed_subject \
     "induction_signed_subject.cpp:16:5: error [proof-failure]: induction over 'x' has no principle"
 case_run refuse misplaced_loop_clauses \

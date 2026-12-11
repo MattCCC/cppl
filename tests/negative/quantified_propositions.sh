@@ -382,6 +382,23 @@ type Small = unsigned where (self < 10u);
 law eq_self(Small s) proves (Eq<Small>(s, s));
 CPP
 
+# A void function's postcondition names no `result`, so a quantifier's binder
+# in it ranges over its type, never only over the one value a void result has.
+reject void_result_binder <<'CPP'
+verified void ignore(int x)
+    ensures (forall (bool k) { k == false })
+{
+}
+CPP
+reject void_result_binder_through_reference <<'CPP'
+verified void bump(int& x)
+    expects (x >= 0 && x < 1000)
+    ensures (forall (bool k) { k == false })
+{
+    x = x + 1;
+}
+CPP
+
 for name in refined_binder_instantiated_outside refined_binder_every_unsigned refined_parameter_proven_law_outside \
     refined_parameter_trusted_law_outside refined_binder_indexed; do
     grep -q 'does not prove what proof' "$run/$name.log"
@@ -397,3 +414,5 @@ grep -q "'small' does not prove what proof 'tiny_outside' claims" "$run/refined_
 for name in refined_formal_equality refined_formal_equality_of_a_parameter; do
     grep -q "formal equality at 'Small' equates values of a refinement type" "$run/$name.log"
 done
+grep -q "return path 'ignore path 1' does not satisfy its contract" "$run/void_result_binder.log"
+grep -q "return path 'bump path 1' does not satisfy its contract" "$run/void_result_binder_through_reference.log"

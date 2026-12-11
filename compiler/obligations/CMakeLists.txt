@@ -21,6 +21,7 @@ add_library(cppl_obligations STATIC
     src/contracts_routes.cpp
     src/contracts_termination.cpp
     src/contradiction.cpp
+    src/entry_values.cpp
     src/interface.cpp
     src/definedness.cpp
     src/library.cpp

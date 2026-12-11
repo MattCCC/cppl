@@ -11,6 +11,7 @@
 #include "default_arguments.hpp"
 #include "dispatch.hpp"
 #include "domains.hpp"
+#include "entry_values.hpp"
 #include "places.hpp"
 #include "sequences.hpp"
 #include "signature.hpp"
@@ -137,6 +138,10 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
     // read as the domain gives it before anything a machine value has applies.
     if (std::optional<Expr> domain = domain_expression(cursor, signature, locals, depth)) {
         return std::move(*domain);
+    }
+    // `old(e)` in a postcondition, written for Clang as `$ol(e)`.
+    if (std::optional<Expr> snapshot = entry_value_expression(cursor, signature, locals, depth)) {
+        return std::move(*snapshot);
     }
 
     const auto make_projection = [&](Expr subject, std::uint32_t index) -> Expr {

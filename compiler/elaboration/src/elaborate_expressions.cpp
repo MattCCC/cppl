@@ -321,6 +321,18 @@ std::optional<vir::Expr> ExpressionElaborator::convert(const clangbridge::Expr& 
         return result;
     }
 
+    // An entry value keeps its operand as written; only the statement of a
+    // postcondition gives it the entry state (SPEC.md 11.4).
+    if (const auto* snapshot = std::get_if<clangbridge::EntryValue>(&expr.node)) {
+        if (snapshot->operands.size() != 1)
+            return std::nullopt;
+        auto value = convert(snapshot->operands.front());
+        if (!value)
+            return std::nullopt;
+        result.node = vir::EntryValue{{std::move(*value)}};
+        return result;
+    }
+
     // A read of a local that may not have been assigned keeps the flag it
     // owes beside the value it denotes (SPEC.md DEFINEDBEHAVIOR-010).
     if (const auto* checked = std::get_if<clangbridge::InitializedRead>(&expr.node)) {

@@ -149,17 +149,16 @@ std::expected<std::vector<Obligation>, Failure> against(const vir::Function& fun
         after.push_back(kernel::Term::variable(kernel::parameter_reference(binders, position)));
     }
     const kernel::Term result = kernel::Term::variable(kernel::VarIndex{0});
-    std::vector<kernel::Type> over_binders = plan.parameters;
-    over_binders.push_back(plan.result);
-    std::vector<kernel::Term> over_arguments = after;
-    over_arguments.push_back(result);
-    std::vector<kernel::Type> base_binders = stated.parameters;
-    base_binders.push_back(stated.result);
+    // What each parameter was entered with, which `old(...)` reads in either
+    // postcondition: the outermost binders (SPEC.md 11.4).
+    std::vector<kernel::Term> before;
+    for (std::size_t index = 0; index < count; ++index) {
+        before.push_back(kernel::Term::variable(kernel::parameter_reference(binders, index)));
+    }
+    const std::vector<kernel::Term> base_before(before.begin() + static_cast<std::ptrdiff_t>(object), before.end());
     std::vector<kernel::Term> base_arguments(after.begin() + static_cast<std::ptrdiff_t>(object), after.end());
-    base_arguments.push_back(result);
-    kernel::Proposition ensured =
-        kernel::Proposition::implication(specialize(plan.postcondition, over_binders, over_arguments),
-                                         specialize(stated.postcondition, base_binders, base_arguments));
+    kernel::Proposition ensured = kernel::Proposition::implication(
+        postcondition_at(plan, before, after, result), postcondition_at(stated, base_before, base_arguments, result));
     ensured = kernel::Proposition::for_all(plan.result, std::move(ensured));
     for (const std::size_t index : std::views::reverse(written)) {
         ensured = kernel::Proposition::for_all(plan.parameters[index], std::move(ensured));

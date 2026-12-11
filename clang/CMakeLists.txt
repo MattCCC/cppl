@@ -22,6 +22,7 @@ add_library(cppl_clang STATIC
     src/dispatch.cpp
     src/domains.cpp
     src/editor.cpp
+    src/entry_values.cpp
     src/editor_completion.cpp
     src/editor_description.cpp
     src/editor_names.cpp

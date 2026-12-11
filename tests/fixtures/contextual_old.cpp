@@ -2,9 +2,9 @@
 // A function named `old` stays ordinary C++ wherever no postcondition reads the
 // entry-value form (SPEC.md 11.4, GRAMMAR.md 13): in code that runs, in a
 // verified body, in a precondition, in a Law, and as a member. Inside a
-// postcondition `old(...)` is formal, and refused while entry values are not
-// supported (negative/old_shadowed_by_function.cpp); a postcondition calls such
-// a function by a qualified name, which is not the form.
+// postcondition `old(...)` is formal, the entry value of its operand
+// (entry_values.cpp, negative/old_shadowed_by_function.cpp); a postcondition
+// calls such a function by a qualified name, which is not the form.
 
 #include <cstdio>
 

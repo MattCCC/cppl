@@ -255,6 +255,12 @@ std::expected<Statement, Failure> state_statement(const vir::Function& function,
     for (const kernel::Proposition& precondition : plan.preconditions) {
         encoder.proposition(precondition);
     }
+    // A postcondition stating entry values is stated over them as well,
+    // outermost (SPEC.md 11.4). Only such a statement says so, so every other
+    // statement is the one it always was.
+    if (plan.entry_values) {
+        hasher.update_field("entry-values");
+    }
     encoder.proposition(plan.postcondition);
 
     // Memory capabilities are owed at every call, so they are part of what a
@@ -297,8 +303,14 @@ std::expected<Statement, Failure> state_statement(const vir::Function& function,
     }
 
     // forall parameters. P1 -> ... -> Pn -> forall result. Q, as the kernel
-    // prints it.
+    // prints it. A postcondition stating entry values is over the parameters
+    // the call leaves as well, bound after the ones it was entered with.
     kernel::Proposition described = kernel::Proposition::for_all(plan.result, plan.postcondition);
+    if (plan.entry_values) {
+        for (const kernel::Type& parameter : std::views::reverse(plan.parameters)) {
+            described = kernel::Proposition::for_all(parameter, std::move(described));
+        }
+    }
     for (const kernel::Proposition& precondition : std::views::reverse(plan.preconditions)) {
         described = kernel::Proposition::implication(precondition, std::move(described));
     }

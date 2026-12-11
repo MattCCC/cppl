@@ -3,6 +3,7 @@
 #include "cppl/clang/ast.hpp"
 #include "cppl/clang/bridge.hpp"
 #include "cppl/source/location.hpp"
+#include "entry_values.hpp"
 #include "proof_instantiation_checker.hpp"
 
 #include <algorithm>
@@ -99,6 +100,12 @@ bool Checker::contract_probe(std::string_view name) const {
 }
 
 bool Checker::generated(CXCursor declaration) const {
+    // The projector's `$ol`, which a postcondition's old(...) is written as
+    // (SPEC.md 11.4), is declared and never defined: a specialization of it
+    // instantiates its signature and reaches no code.
+    if (entry_marker(declaration)) {
+        return true;
+    }
     CXCursor scope = declaration;
     for (unsigned depth = 0; depth < kMaxDepth && !is_null(scope); ++depth) {
         const CXCursorKind kind = kind_of(scope);
@@ -351,7 +358,7 @@ void Checker::inventory() {
                 const std::string name = spelling(cursor);
                 if ((scope_kind == CXCursor_Namespace || scope_kind == CXCursor_TranslationUnit ||
                      scope_kind == CXCursor_LinkageSpec) &&
-                    !self.generated_name(name)) {
+                    !self.generated_name(name) && !entry_marker(cursor)) {
                     self.functions_[name].push_back(cursor);
                 }
             }

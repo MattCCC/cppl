@@ -465,13 +465,21 @@ struct InitializedRead {
     std::vector<Expr> operands; // whether assigned, value
 };
 
+// `old(e)` in a postcondition: `e`, read in the function's entry state
+// (SPEC.md 11.4). The projector writes the form for Clang as a call of a
+// function it declares, `$ol(e)`, which the bridge reads back as this
+// (frontend/src/entry_values.cpp, clang/src/entry_values.cpp).
+struct EntryValue {
+    std::vector<Expr> operands; // the expression snapshotted
+};
+
 struct Expr {
     Type type;
     source::SourceLocation location;
     std::variant<ParameterRef, IntLiteral, Call, Binary, Negation, Conditional, PlaceVersion, PlaceRef, Loop, Iterate,
                  Projection, Element, FormalEquality, Universal, Implication, Connective, ReturnState, UnknownVersion,
                  ElementBound, PathContradiction, CaseSplit, CaseBinder, UnsafeRegion, Minus, Conversion, Aggregate,
-                 ExceptionalExit, Unsupported, Existential, InitializedRead>
+                 ExceptionalExit, Unsupported, Existential, InitializedRead, EntryValue>
         node;
 };
 

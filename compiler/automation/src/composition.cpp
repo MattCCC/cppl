@@ -165,6 +165,11 @@ std::expected<kernel::ProofTerm, std::string> assemble(const obligations::Progra
                                                        const obligations::ContractVerification& function,
                                                        const kernel::Term& value, std::size_t depth, std::size_t& leaf,
                                                        const std::map<std::size_t, kernel::ProofTerm>& proven) {
+    // A total contract's postcondition is over its parameters and result
+    // alone; one stating entry values is partial, and never composed here.
+    if (function.entry_values) {
+        return std::unexpected("a contract stating entry values has no total definition to compose");
+    }
     std::optional<kernel::Term> selection;
     if (const auto* branch = std::get_if<kernel::Prim>(&value.node);
         branch != nullptr && branch->op == kernel::PrimOp::Select && branch->arguments.size() == 3) {
@@ -467,6 +472,9 @@ std::expected<void, std::string> Composition::accept(std::size_t obligation, con
     const auto& stage = stages_.at(obligation);
     if (obligation == stage.function->obligation) {
         const auto& function = *stage.function;
+        if (function.entry_values) {
+            return std::unexpected("a contract stating entry values has no total definition to compose");
+        }
         auto body = under_caller(Step{program_.obligations[obligation].goal, proof}, function);
         if (!body) {
             return std::unexpected(body.error());

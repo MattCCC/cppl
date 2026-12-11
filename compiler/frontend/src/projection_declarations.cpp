@@ -445,24 +445,26 @@ void Projector::project_contracts() {
         // a refined result. Membership supplies the actual postcondition there.
         Generated replacement;
         if (postcondition != nullptr) {
-            // Entry values are specified and not implemented. Left to Clang, the
-            // form would call whatever `old` is visible and state the
-            // post-state value in place of the entry value (SPEC.md 11.4).
-            if (const auto snapshot = detail::entry_value_form(stream, postcondition->expression)) {
+            replacement = emit(projected.postcondition_name, result_parameter, postcondition->expression,
+                               postcondition->location, verified.body_end_line);
+            // Each entry value the postcondition writes is written for Clang
+            // as `$ol(...)`, never as a call of whatever `old` is visible
+            // (SPEC.md 11.4, WORD-001; entry_values.cpp). The probe copies
+            // the clause once, so it writes exactly the forms the clause does;
+            // a probe that did not would state some form as a call.
+            const std::size_t forms = detail::projector::entry_value_forms(stream, postcondition->expression);
+            const std::size_t written = detail::projector::snapshot_entry_values(replacement.text);
+            writes_entry_values = writes_entry_values || written != 0;
+            if (written != forms) {
                 diagnostics::Diagnostic diagnostic;
                 diagnostic.severity = diagnostics::Severity::Error;
                 diagnostic.category = diagnostics::Category::UnsupportedSemantics;
-                diagnostic.location = *snapshot;
-                diagnostic.message = "'old(...)' in a postcondition denotes the entry value of its operand, and entry "
-                                     "values are not supported yet";
-                diagnostic.notes.push_back({"within a postcondition the form is never a call to a C++ entity named "
-                                            "'old'; a function so named "
-                                            "is called there by a qualified name, such as '::old(...)'",
-                                            *snapshot});
+                diagnostic.location = postcondition->location;
+                diagnostic.message = "the postcondition writes " + std::to_string(forms) +
+                                     " entry values 'old(...)', and its declaration for Clang states " +
+                                     std::to_string(written);
                 projection.diagnostics.push_back(std::move(diagnostic));
             }
-            replacement = emit(projected.postcondition_name, result_parameter, postcondition->expression,
-                               postcondition->location, verified.body_end_line);
         } else {
             replacement += "\n" + line_directive(verified.function_location.line, verified.function_location.file) +
                            declaration_prefix() + "bool " + projected.postcondition_name + "(";

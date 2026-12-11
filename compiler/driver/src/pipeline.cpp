@@ -112,12 +112,15 @@ void explain_member_reference(diagnostics::Diagnostic& converted) {
 // Clang names the mathematical domains by the declarations the analysis text
 // gives them, `$Z` and `$N`, which no program can write (SPEC.md WORD-004), so
 // each such name in its message is the domain, spelled as the author wrote it.
+// So is `$ol` a postcondition's `old` (SPEC.md 11.4).
 void spell_domains(diagnostics::Diagnostic& converted) {
     for (std::size_t at = converted.message.find('$'); at != std::string::npos;
          at = converted.message.find('$', at + 1)) {
         const char next = at + 1 < converted.message.size() ? converted.message[at + 1] : '\0';
         if (next == 'Z' || next == 'N') {
             converted.message[at] = '@';
+        } else if (converted.message.compare(at, 3, "$ol") == 0) {
+            converted.message.replace(at, 3, "old");
         }
     }
 }

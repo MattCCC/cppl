@@ -16,6 +16,7 @@
 #include "cppl/vir/expr.hpp"
 #include "cppl/vir/module.hpp"
 #include "cppl/vir/types.hpp"
+#include "entry_values.hpp"
 #include "lowering.hpp"
 #include "walks.hpp"
 
@@ -37,6 +38,7 @@ namespace cppl::obligations::detail {
 
 using contracts::close;
 using contracts::Conditions;
+using contracts::postcondition_at;
 using contracts::specialize;
 
 namespace contracts {
@@ -136,26 +138,39 @@ std::expected<std::optional<kernel::Proposition>, Failure> membership(const Prog
 
 namespace {
 
-kernel::Proposition postcondition_at(const ContractVerification& callee, std::vector<kernel::Term> arguments,
-                                     kernel::Term value) {
-    std::vector<kernel::Type> parameters = callee.parameters;
-    parameters.push_back(callee.result);
-    arguments.push_back(std::move(value));
-    return specialize(callee.postcondition, parameters, arguments);
+// `stated`, one of `contract`'s postconditions, at the entry values `entry`,
+// the post-state values `arguments` and the result `value`. The entry values
+// are bound outermost, and only where the contract reads them.
+kernel::Proposition at_state(const ContractVerification& contract, const kernel::Proposition& stated,
+                             const std::vector<kernel::Term>& entry, std::vector<kernel::Term> arguments,
+                             kernel::Term value) {
+    std::vector<kernel::Type> binders;
+    std::vector<kernel::Term> values;
+    if (contract.entry_values) {
+        binders = contract.parameters;
+        values = entry;
+    }
+    binders.insert(binders.end(), contract.parameters.begin(), contract.parameters.end());
+    binders.push_back(contract.result);
+    values.insert(values.end(), std::make_move_iterator(arguments.begin()), std::make_move_iterator(arguments.end()));
+    values.push_back(std::move(value));
+    return specialize(stated, binders, values);
 }
 
 } // namespace
 
 namespace contracts {
 
+kernel::Proposition postcondition_at(const ContractVerification& callee, const std::vector<kernel::Term>& entry,
+                                     std::vector<kernel::Term> arguments, kernel::Term value) {
+    return at_state(callee, callee.postcondition, entry, std::move(arguments), std::move(value));
+}
+
 // What a normal return of `function` is charged at its post-state `arguments`
 // and result `value` (SPEC.md REFINE-062, CLASS-010).
-kernel::Proposition owed_at_return(const ContractVerification& function, std::vector<kernel::Term> arguments,
-                                   kernel::Term value) {
-    std::vector<kernel::Type> parameters = function.parameters;
-    parameters.push_back(function.result);
-    arguments.push_back(std::move(value));
-    return specialize(function.owed_at_return, parameters, arguments);
+kernel::Proposition owed_at_return(const ContractVerification& function, const std::vector<kernel::Term>& entry,
+                                   std::vector<kernel::Term> arguments, kernel::Term value) {
+    return at_state(function, function.owed_at_return, entry, std::move(arguments), std::move(value));
 }
 
 kernel::Proposition close(const ContractVerification& function, const ReturnPath& path, std::size_t prefix,
@@ -259,8 +274,18 @@ std::expected<void, Failure> append_calls(const vir::Expr& expression, const vir
         }
         for (auto& argument : abstract_arguments)
             argument = kernel::shift(argument, 1);
+        // A call this route states writes nothing it is passed. A callee whose
+        // postcondition reads entry values may write one, so its call is
+        // supposed only where the conditions walk makes it, with the values
+        // the arguments held before it.
+        if (callee.entry_values) {
+            return std::unexpected(Failure{"a call whose contract states entry values is supposed where the path "
+                                           "makes it",
+                                           site->provenance.range.begin,
+                                           {}});
+        }
         call.postcondition =
-            postcondition_at(callee, std::move(abstract_arguments), kernel::Term::variable(kernel::VarIndex{0}));
+            postcondition_at(callee, {}, std::move(abstract_arguments), kernel::Term::variable(kernel::VarIndex{0}));
         path.calls.push_back(std::move(call));
         bindings.emplace(site->id.value, plan.parameters.size() + prefix);
     }
@@ -295,7 +320,24 @@ std::expected<void, Failure> state_contract(const vir::Function& function, const
         plan.parameters.push_back(*type);
     }
     const auto& contract = *function.contract;
-    auto post = lower_predicate(contract.postcondition, program, pure_definitions, plan.parameters.size() + 1);
+    // `old(e)` reads the parameters' entry values (SPEC.md 11.4). Where the
+    // function may write one, the postcondition is stated over the entry
+    // values too; where it may write none, every entry value is the value the
+    // call leaves, and `old(e)` is `e` (entry_values.cpp).
+    const vir::Expr* ensured = &contract.postcondition;
+    std::optional<vir::Expr> scoped;
+    if (states_entry_values(contract.postcondition)) {
+        plan.entry_values = std::ranges::any_of(
+            function.parameters, [](const vir::Parameter& parameter) { return source::may_write(parameter.passing); });
+        auto rewritten = entry_scoped(contract.postcondition, plan.parameters.size(), plan.entry_values);
+        if (!rewritten) {
+            return std::unexpected(rewritten.error());
+        }
+        scoped = std::move(*rewritten);
+        ensured = &*scoped;
+    }
+    const std::size_t scope = (plan.entry_values ? 2 * plan.parameters.size() : plan.parameters.size()) + 1;
+    auto post = lower_predicate(*ensured, program, pure_definitions, scope);
     if (!post) {
         return std::unexpected(post.error());
     }
@@ -390,6 +432,15 @@ std::expected<ContractVerification, Failure> build(const vir::Function& function
         return std::unexpected(Failure{"the function has no return tree", function.range.begin, {}});
     }
     const auto& contract = *function.contract;
+    // A body this route states writes nothing, and has no post-state to read
+    // an entry value against: a contract stating one is proven by the
+    // conditions walk alone.
+    if (plan.entry_values) {
+        return std::unexpected(
+            Failure{"a contract stating entry values is proven where the function returns its post-state",
+                    function.range.begin,
+                    {}});
+    }
     auto returned = lower_value(*function.returned_value, definitions, plan.parameters.size());
     if (!returned) {
         return std::unexpected(returned.error());

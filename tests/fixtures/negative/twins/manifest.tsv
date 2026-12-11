@@ -18,6 +18,7 @@ twin	cross_tu/sequences_client.cpp	negative/twins/cross_tu_sequences_client.cpp	
 twin	cross_tu/sequences_middle.cpp	negative/twins/cross_tu_sequences_middle.cpp	error \[kernel-rejection\]: return path 'listed_in_the_middle path [0-9]+' does not satisfy its contract	cross_tu/sequences.cpp	-
 twin	directives/erasure.cpp	negative/twins/directives_erasure.cpp	error \[proof-failure\]: verified function 'packed' does not satisfy its contract	-	-
 twin	disjunction.cpp	negative/twins/disjunction.cpp	error \[kernel-rejection\]: law 'bounded_by_cases' is not proven	-	-
+twin	entry_values.cpp	negative/twins/entry_values.cpp	error \[kernel-rejection\]: return path 'swap path [0-9]+' does not satisfy its contract	-	-
 twin	equivalence/abi_library.cpp	negative/twins/equivalence_abi_library.cpp	error \[kernel-rejection\]: law 'twice_is_a_sum' is not proven	-	-
 twin	equivalence/conditional_proof.cpp	negative/twins/equivalence_conditional_proof.cpp	error \[proof-failure\]: 'premise' has no matching premise to stand for	-	-
 twin	equivalence/contextual_words.cpp	negative/twins/equivalence_contextual_words.cpp	error \[kernel-rejection\]: proof 'identity_holds_proof' does not establish law 'identity_holds'	-	-
@@ -78,7 +79,7 @@ twin	virtual_functions.cpp	negative/twins/virtual_functions.cpp	error \[kernel-r
 covered	case_split.cpp	negative/split_after_call.cpp	negative/case_splits.sh	-	-
 covered	container_crossings.cpp	negative/capability_non_null.cpp	negative/containers.sh	-	-
 covered	containers.cpp	negative/container_array_out_of_bounds.cpp	negative/containers.sh	-	-
-covered	contextual_old.cpp	negative/old_shadowed_by_function.cpp	negative/erasure.sh	-	-
+covered	contextual_old.cpp	negative/old_shadowed_by_function.cpp	negative/entry_values.sh	-	-
 covered	bit_operations.cpp	negative/bits_wrong_shift.cpp	negative/bit_operations.sh	-	-
 covered	proof_let.cpp	negative/let_wrong_evidence.cpp	negative/proof_let.sh	-	-
 covered	exceptions.cpp	negative/throws_returning_path_wrong.cpp	negative/exceptions.sh	-	-

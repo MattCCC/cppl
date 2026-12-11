@@ -119,11 +119,21 @@ struct ContractVerification {
     // Each is supposed in turn, P1 -> ... -> Pn -> Q, which is their
     // conjunction without a conjunction connective.
     std::vector<kernel::Proposition> preconditions;
-    // Scope: function parameters followed by its specification-only result.
+    // Scope: function parameters followed by its specification-only result,
+    // the parameters denoting the values the call leaves them with. When
+    // `entry_values`, the parameters' entry values come first, outermost, and
+    // `old(...)` reads them (SPEC.md 11.4); otherwise nothing reads one.
     // What a caller supposes after the call: the stated postcondition, the
     // refined result's membership, and the declared validity of each refined
     // place the function receives by reference.
     kernel::Proposition postcondition;
+    // Whether `postcondition` and `owed_at_return` are stated over the entry
+    // values as well: set where the postcondition writes `old(...)` and the
+    // function may write a parameter, so that an entry value may differ from
+    // the value the call leaves. Instantiate either only through
+    // `contracts::postcondition_at` or `contracts::owed_at_return`, which supply
+    // the entry values exactly when this is set.
+    bool entry_values = false;
     // Same scope. What each normal return is charged: the stated postcondition
     // and the refined result's membership. The validity of a place received by
     // reference is not charged again at a return: every version the place takes

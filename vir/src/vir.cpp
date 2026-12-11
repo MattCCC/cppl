@@ -257,6 +257,9 @@ std::string describe(const Expr& expr) {
                 return text + " }";
             } else if constexpr (std::is_same_v<Node, UnsafeRegion>) {
                 return node.operands.size() == 1 ? "unsafe; " + describe(node.operands.front()) : "<malformed-unsafe>";
+            } else if constexpr (std::is_same_v<Node, EntryValue>) {
+                return node.operands.size() == 1 ? "old(" + describe(node.operands.front()) + ")"
+                                                 : "<malformed-entry-value>";
             } else if constexpr (std::is_same_v<Node, Minus>) {
                 return node.operands.size() == 1 ? "-" + describe(node.operands[0]) : "<malformed-minus>";
             } else if constexpr (std::is_same_v<Node, Conversion>) {
