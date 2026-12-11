@@ -321,6 +321,18 @@ row in `docs/STATUS.md`.
   of the C++ kernel over generated derivations, and five mutations break a
   split's case premise and motive, a contradiction's named evidence, an
   application's discharges and an instantiation's substitution.
+- Coq: definitional conversion of an equality, and the compositions
+  automation builds, as derived rules (`formal/coq/Derived.v`). Evidence for
+  one equality offered for another whose sides share their normal forms is
+  accepted exactly when the evidence is, and is sound; symmetry, a total
+  contract's theorem linked to its body, definitional evidence and case
+  analysis on a boolean are each accepted exactly when their parts are. The
+  descent a termination measure owes is shown to mean the lexicographic order
+  of its unsigned values, which admits no infinite descent. This adds 10
+  audited theorems (70 in all, none resting on an axiom) and 9 verdict rows;
+  `kernel_derived_rules_test` checks conversion and symmetry of the C++ kernel
+  over generated derivations, and a mutation leaves the conversion's goal side
+  unshifted.
 
 ### Release preparation still owed
 

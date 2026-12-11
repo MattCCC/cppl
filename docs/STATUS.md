@@ -936,10 +936,12 @@ Written proof declarations added no rule of their own: `refl`, `exact`,
 `apply`, `assume`, `rewrite` and `contradiction`, and the arms and omissions of
 `cases` and `decompose`, elaborate into terms built from these rules.
 `formal/coq/Derived.v` states the compositions of proof `let`, `assume`,
-`rewrite`, `apply`, proof instantiation, a split of `cases`, `contradiction`
-and `induction` with written arms as derived rules, and proves each accepted
-exactly when its parts are, and the `let`, the split, the contradiction and
-the induction sound (`KERNEL.md` 17).
+`rewrite`, `apply`, proof instantiation, definitional conversion of an
+equality, a split of `cases`, `contradiction` and `induction` with written
+arms as derived rules, and proves each accepted exactly when its parts are,
+and the `let`, the conversion, the split, the contradiction and the induction
+sound (`KERNEL.md` 17). Automation's symmetry, definitional evidence, boolean
+case analysis and contract linkage are stated the same way.
 
 Proof terms, arithmetic certificates included, have a versioned canonical
 serialization: the proof evidence of one compile
@@ -2056,7 +2058,12 @@ kernel decides; recursion needs a measure in every function of it; and a
 contract is total only when every loop and callee it depends on terminates.
 Where a descent is not proven, the diagnostic names the measure before and
 after. Where a contract is proven but its termination is not established, a
-warning names why. Nontermination is isolated because a function with a loop or recursion
+warning names why. That the descents are enough rests on the order they state
+being well founded: `formal/coq/Derived.v` proves that the descent obligation
+means the lexicographic order of the measure's values, and that this order on
+nonnegative values admits no infinite descent (`holds_plex`, `descent_wf`,
+`no_infinite_descent`; `KERNEL.md` 17). That every continuing path and every
+call in a group owes a descent rests on reading the obligation layer. Nontermination is isolated because a function with a loop or recursion
 is never a core definition, so the kernel unfolds nothing that could diverge.
 Structural recursion without a written measure is not inferred.
 
@@ -3740,7 +3747,15 @@ arms is accepted exactly when its zero arm proves the base and its successor
 arm the step (`chk_induction`, `induction_sound`); `apply` and proof
 instantiation are accepted exactly when the evidence proves the chain or the
 quantified proposition and each premise's evidence, or each argument's type,
-fits (`chk_apply`, `chk_instantiate`). That the
+fits (`chk_apply`, `chk_instantiate`); evidence for one equality offered for
+another of the same normal forms is accepted exactly when the evidence is
+(`chk_convert`, `convert_sound`). Automation's compositions are stated too:
+symmetry (`chk_symmetry`), a contract's theorem linked to its body
+(`chk_linkage`), definitional evidence (`chk_definitional`) and case analysis
+on a boolean (`chk_cases_on`). The descents termination measures owe are
+obligations of their own, not a composition; the lexicographic order of
+unsigned values they state is proven well founded (`holds_plex`,
+`unsigned_nonneg`, `descent_wf`, `no_infinite_descent`). That the
 generator builds those compositions rests on reading too, and
 `kernel_derived_rules_test` checks the same equations of the C++ kernel.
 
@@ -3865,7 +3880,7 @@ below, and a change to a digest needs an RFC and a new version.
 | --- | --- |
 | `docs/SPEC.md` | `fddf737e21c4ef8297df0641fc8c57d1137b14337b37182c06849531ed82e60f` |
 | `docs/GRAMMAR.md` | `5a461616fae0361d2b53e4bc8c92c3e20bf0c6d8d3177795d445431cc0b25dc5` |
-| `docs/KERNEL.md` | `be061ab8976ff6e996fbb128d3827ba3916513f33ea6b49abbfdcadc26cbc7d6` |
+| `docs/KERNEL.md` | `0adf58bfca1216b2a32e8bcf3e065e0a20ff4b90c9d929ef65521753b1d8d70e` |
 
 Toward 1.1.0, on `dev`: the frozen documents are amended by the RFCs and
 slices `CHANGELOG.md` lists under "Unreleased: 1.1.0", and the digests above
@@ -3921,7 +3936,7 @@ in its own build tree.
 | `ci-ubsan` | native | 200 of 200 tests pass |
 | `ci-fuzz` | native | all 9 searches of 200000 inputs pass with no finding; `kernel_terms` took 593 s and `kernel_proof` 265 s |
 | Full mutation suite | native | all 349 entries caught, none equivalent, on `113c15a`. The candidate differs from it only in the fuzz searches' time limit and test preset, `CI.md` and the GitHub workflow, which no mutation build configures or runs |
-| Formal model | Ubuntu 24.04 image, Coq 8.18.0 (`tools/formal/check.sh`) | 60 theorems checked, none resting on an axiom; 197 normalization edges, 96 translations and 153 verdicts computed; 2 rows at the kernel's limits not stated. Run on the model and edge tables of `@Z` and `@N` (RFC 0026, `Domains.v`) and of the derived rules of proof statements (`Derived.v`); at 1.0.0, 12 theorems and 85 verdicts |
+| Formal model | Ubuntu 24.04 image, Coq 8.18.0 (`tools/formal/check.sh`) | 70 theorems checked, none resting on an axiom; 197 normalization edges, 96 translations and 162 verdicts computed; 2 rows at the kernel's limits not stated. Run on the model and edge tables of `@Z` and `@N` (RFC 0026, `Domains.v`) and of the derived rules of proof statements and automation (`Derived.v`); at 1.0.0, 12 theorems and 85 verdicts |
 
 The native runs are on Fedora 44 x86_64 with Homebrew's LLVM 22.1.8, whose
 compiled programs use the libstdc++ of GCC 16.2. On the same host, GCC 16.2
