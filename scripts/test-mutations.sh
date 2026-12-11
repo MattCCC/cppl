@@ -221,7 +221,7 @@ unsafe-contract-refused	compiler/frontend/src/recognizer_settle.cpp	if (std::siz
 unsafe-closure-through-calls	compiler/obligations/src/trust.cpp	regions[index].emplace(where, UnsafeDependency{region.location, false}).second	(false && regions[index].emplace(where, UnsafeDependency{region.location, false}).second)	^e2e_unsafe_boundary$
 unsafe-not-assumption-free	compiler/driver/src/trust_report.cpp	!obligations::rests_on_unsafe_code(claim) && !obligations::rests_on_library_models(claim);	!obligations::rests_on_library_models(claim);	^e2e_unsafe_boundary$
 unsafe-operator-object-rebinds	clang/src/unsafe.cpp	if (as_operator && rooted_in(clang_Cursor_getArgument(root, 0), declaration) &&	if (false && rooted_in(clang_Cursor_getArgument(root, 0), declaration) &&	^negative_unsafe_boundary$
-unsafe-operator-arguments-follow-object	clang/src/unsafe.cpp	const int skipped = as_operator ? 1 : 0;	const int skipped = 0;	^negative_unsafe_boundary$
+unsafe-operator-arguments-follow-object	clang/src/unsafe.cpp	const int skipped = as_operator || static_operator_form(root, callee) ? 1 : 0;	const int skipped = static_operator_form(root, callee) ? 1 : 0;	^negative_unsafe_boundary$
 unsafe-library-const-subscript-kept	clang/src/unsafe.cpp	!library_const_subscript(callee)) {	(true || !library_const_subscript(callee))) {	^negative_unsafe_callees$
 library-model-not-assumption-free	compiler/driver/src/trust_report.cpp	!obligations::rests_on_library_models(claim);	true;	^e2e_containers$
 xtu-external-dependency-listed	compiler/driver/src/driver.cpp	std::cout << "    rests on the " << imported_from(imported) << ", "	std::cout << ""	^e2e_cross_tu$|^negative_cross_tu$
@@ -740,8 +740,8 @@ refined-object-override	compiler/obligations/src/contracts_overrides.cpp	if (!fu
 refined-object-premises	clang/src/bridge.cpp	function.object_premises = std::move(*premises);	static_cast<void>(premises);	^(e2e|negative)_refined_objects$
 constructor-member-list-left-out	clang/src/constructions.cpp	step.constant = inner.member_initializer.value_or(0);	step.constant = std::int64_t{0};	^e2e_constructors$
 constructor-member-copy	clang/src/constructors.cpp	clang_Cursor_isNull(aggregates::braced_list(member.value)) != 0) {	false) {	^negative_constructors$
-operator-call-object-first	clang/src/call_objects.cpp	return clang_Cursor_getArgument(call, parameter + (operator_form(call, callee) ? 1U : 0U));	return clang_Cursor_getArgument(call, parameter + ((false && operator_form(call, callee)) ? 1U : 0U));	^(e2e|negative)_operator_calls$
-operator-call-argument-count	clang/src/call_objects.cpp	return operator_form(call, callee) ? count - 1 : count;	return (false && operator_form(call, callee)) ? count - 1 : count;	^(e2e|negative)_operator_calls$
+operator-call-object-first	clang/src/call_objects.cpp	const bool object_first = operator_form(call, callee) || static_operator_form(call, callee);	const bool object_first = (false && operator_form(call, callee)) || static_operator_form(call, callee);	^(e2e|negative)_operator_calls$
+operator-call-argument-count	clang/src/call_objects.cpp	return operator_form(call, callee) || static_operator_form(call, callee) ? count - 1 : count;	return (false && operator_form(call, callee)) || static_operator_form(call, callee) ? count - 1 : count;	^(e2e|negative)_operator_calls$
 operator-call-form	clang/src/call_objects.cpp	return !children.empty() && (clang_getCursorKind(children.front()) != CXCursor_MemberRefExpr ||	return false && !children.empty() && (clang_getCursorKind(children.front()) != CXCursor_MemberRefExpr ||	^(e2e|negative)_operator_calls$
 operator-call-subscript-and-call-only	clang/src/call_objects.cpp	if (spelled != "operator[]" && spelled != "operator()") {	if (false) {	^(e2e|negative)_operator_calls$
 operator-call-library-type	clang/src/call_objects.cpp	if (library_record(record)) {	if (false && library_record(record)) {	^(e2e|negative)_operator_calls$
@@ -754,7 +754,7 @@ operator-call-conversion-write-scan	clang/src/write_scan.cpp	if (has_implicit_ob
 operator-call-conversion-scalar-only	clang/src/signature.cpp	if ((kind < CXType_Bool || kind > CXType_Int128) && kind != CXType_Enum) {	if (false && (kind < CXType_Bool || kind > CXType_Int128) && kind != CXType_Enum) {	^(e2e|negative)_operator_calls$
 operator-call-conversion-virtual	clang/src/signature.cpp	if (clang_CXXMethod_isVirtual(function) != 0) {	if (false) {	^(e2e|negative)_operator_calls$
 operator-call-conversion-modifier	compiler/frontend/src/recognizer_declarators.cpp	(tokens[cursor].is_identifier("operator") && conversion_function(tokens, cursor))) {	false) {	^(e2e|negative)_operator_calls$
-operator-call-static-refused	clang/src/call_objects.cpp	take(clang_getCursorSpelling(callee)).starts_with("operator") &&	false &&	^negative_operator_calls$
+operator-call-static-refused	clang/src/call_objects.cpp	if (clang_getCursorKind(callee) == CXCursor_CXXMethod && clang_CXXMethod_isStatic(callee) != 0) {	if (false) {	^negative_(operator_calls|member_forms)$
 law-proposition-effect-refused	compiler/elaboration/src/elaborate.cpp	if (function != nullptr && function->written_effect.has_value()) {	if (false) {	^negative_specification_admissibility$
 proof-proposition-effect-refused	clang/src/formal.cpp	if (std::optional<std::string> effect = specification_effect(child)) {	if (std::optional<std::string> effect = std::optional<std::string>{}) {	^negative_specification_admissibility$
 proof-proposition-effect-named	compiler/elaboration/src/elaborate_contracts.cpp	if (function != nullptr && function->written_effect.has_value()) {	if (false) {	^negative_specification_admissibility$
@@ -770,6 +770,21 @@ boolean-case-premised	compiler/automation/src/boolean_cases.cpp	if (std::optiona
 boolean-case-restated-goal	compiler/automation/src/boolean_cases.cpp	if (auto restated = by_restated_goal(goal, search, budget, available)) {	if (auto restated = false ? by_restated_goal(goal, search, budget, available) : std::nullopt) {	^(e2e_bool_integers|unit_arithmetic_test)$
 boolean-case-restated-goal-value	compiler/automation/src/boolean_cases.cpp	const k::Term outcome = k::Term::literal(k::kBoolean, *holds ? 1 : 0);	const k::Term outcome = k::Term::literal(k::kBoolean, *holds ? 0 : 1);	^(e2e_bool_integers|unit_arithmetic_test)$
 braced-cast-beneath-temporary	clang/src/aggregate_values.cpp	            const CXCursor list = strip_parens(child);	            const CXCursor list = child;	^e2e_destructors$
+operator-call-static-object-first	clang/src/call_objects.cpp	const bool object_first = operator_form(call, callee) || static_operator_form(call, callee);	const bool object_first = operator_form(call, callee);	^(e2e|negative)_member_forms$
+operator-call-static-argument-count	clang/src/call_objects.cpp	return operator_form(call, callee) || static_operator_form(call, callee) ? count - 1 : count;	return operator_form(call, callee) ? count - 1 : count;	^(e2e|negative)_member_forms$
+operator-call-static-variadic	clang/src/call_objects.cpp	} else if (clang_Cursor_isVariadic(callee) != 0 && !names_callee(call, callee) &&	} else if (false && clang_Cursor_isVariadic(callee) != 0 && !names_callee(call, callee) &&	^negative_operator_calls$
+operator-call-static-lambda	clang/src/call_objects.cpp	if (!static_operator_form(call, callee)) {	if (true) {	^negative_operator_calls$
+member-static-object-evaluated	clang/src/call_objects.cpp	if (object.has_value() && !inert_object(*object)) {	if (false) {	^negative_(operator_calls|member_forms)$
+member-static-object-member-access	clang/src/call_objects.cpp	if (clang_getCursorKind(named) == CXCursor_MemberRefExpr) {	if (false) {	^negative_member_forms$
+member-static-object-thread-local	clang/src/call_objects.cpp	clang_getCursorTLSKind(declaration) == CXTLS_None);	true);	^negative_member_forms$
+member-explicit-object	clang/src/signature.cpp	const bool explicit_object = count > 0 && clang_getTokenKind(tokens[0]) == CXToken_Keyword &&	const bool explicit_object = false && count > 0 && clang_getTokenKind(tokens[0]) == CXToken_Keyword &&	^(e2e|negative)_member_forms$
+member-explicit-object-probe	compiler/frontend/src/projection_declarations.cpp	implicit_object = verified.member && !verified.static_member && verified.explicit_object.length == 0;	implicit_object = verified.member && !verified.static_member;	^(e2e|negative)_member_forms$
+member-explicit-object-deduced	compiler/frontend/src/recognizer_state.hpp	if (explicit_object && refuse_unsupported && deduced_explicit_object(stream, open + 1, close, engine)) {	if (false) {	^unit_recognizer_test$|^negative_member_forms$
+member-specifier-result-type	compiler/frontend/src/projection_declarations.cpp	keep(source::ByteSpan{from, specifier.offset - from});	keep(source::ByteSpan{from, specifier.end() - from});	^e2e_member_forms$
+member-specifier-pure-after	compiler/frontend/src/recognizer_functions.cpp	if (is_specifier(tokens, cursor, "pure") && specifier_introduces_declaration(tokens, cursor)) {	if (false) {	^unit_recognizer_test$|^negative_member_forms$
+member-specifier-unsafe-after	compiler/frontend/src/recognizer_functions.cpp	if (is_specifier(tokens, cursor, "unsafe") && specifier_introduces_declaration(tokens, cursor)) {	if (false) {	^unit_recognizer_test$|^negative_member_forms$
+member-specifier-deduced-return	compiler/frontend/src/recognizer_state.hpp	if (tokens[cursor].is_identifier("auto")) {	if (false) {	^negative_member_forms$
+unsafe-rebind-static-operator	clang/src/unsafe.cpp	const int skipped = as_operator || static_operator_form(root, callee) ? 1 : 0;	const int skipped = as_operator ? 1 : 0;	^negative_member_forms$
 MUTATIONS
 )
 
