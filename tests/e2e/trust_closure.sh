@@ -32,8 +32,8 @@ expect() {
 
 # Every category of proven claim is split into what is proven outright and what
 # is proven relative to trusted laws, and the two always add up.
-expect '^Laws proven: +6$'
-expect '^ +by a written proof: +5$'
+expect '^Laws proven: +7$'
+expect '^ +by a written proof: +6$'
 expect '^Proof declarations proven: +9$'
 expect '^Function contracts proven: +3$'
 expect '^Omitted cases proven: +3$'
@@ -41,7 +41,7 @@ expect '^Impossible paths proven: +1$'
 expect '^Unresolved obligations: +0$'
 laws=$(grep -A3 '^Laws proven:' "$report")
 grep -Eq '^ +assumption-free: +1$' <<< "$laws"
-grep -Eq '^ +relative to trusted laws: +5$' <<< "$laws"
+grep -Eq '^ +relative to trusted laws: +6$' <<< "$laws"
 proofs=$(grep -A2 '^Proof declarations proven:' "$report")
 grep -Eq '^ +assumption-free: +1$' <<< "$proofs"
 grep -Eq '^ +relative to trusted laws: +8$' <<< "$proofs"
@@ -87,7 +87,7 @@ fi
 sed -e "s|$FIXTURES/||g" "$report" | sed -E -e 's/, identity [0-9a-f]{16}$//' |
     sed -n '/^Trust-dependent claims:/,/^$/p' > "$run/closure.actual"
 cat > "$run/closure.expected" <<'REPORT'
-Trust-dependent claims:      20
+Trust-dependent claims:      21
   law identity_holds (trust_closure.cpp:46)
     rests on sensor_identity (trust_closure.cpp:20), named directly
   law bound_after_identity (trust_closure.cpp:74)
@@ -99,6 +99,9 @@ Trust-dependent claims:      20
     rests on broken_counter (trust_closure.cpp:30), named directly
   law only_where_named (trust_closure.cpp:153)
     rests on broken_counter (trust_closure.cpp:30), named directly
+  law bound_again (trust_closure.cpp:224)
+    rests on sensor_identity (trust_closure.cpp:20), through a proof it uses
+    rests on device_bound (trust_closure.cpp:24), through a proof it uses
   unreachable runtime path never_seven path 1 (trust_closure.cpp:195)
     rests on broken_counter (trust_closure.cpp:30), through a proof it uses
   proof first_link (trust_closure.cpp:54)

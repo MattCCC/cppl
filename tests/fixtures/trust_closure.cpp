@@ -217,6 +217,19 @@ verified unsigned add_zero(unsigned x)
     return x + zero();
 }
 
+// --- A relative proof used beneath a supposition of its own ----------------
+
+// `bound_after_identity` rests on two laws. Used here beneath `is_three`, each
+// of them is discharged at the hypothesis supposing it, not at the newest one.
+law bound_again(unsigned x)
+    expects (x == 3u)
+    proves (x + zero() + 1u == 4u)
+{
+    assume is_three : x == 3u;
+    apply bound_after_identity(x);
+    exact is_three;
+}
+
 // None of the above may reach the runtime.
 int main() {
     std::printf("%u %u\n", add_zero(41u) + 1u, calls_never_seven(3u));
