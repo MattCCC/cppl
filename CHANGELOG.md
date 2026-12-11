@@ -11,6 +11,26 @@ row in `docs/STATUS.md`.
 
 ### Language and proof system
 
+- A `verified pure` function used in another contract or law (`SPEC.md`
+  PURE-008, new; PURE-007, SPECEXPR-003, ARITH-010): one whose contract states
+  preconditions was refused there as "not available to the formal core as a
+  definition", and is now a definition guarded by them. A contract clause, a
+  law, a proof's proposition, a refinement's predicate or a loop invariant
+  applying it owes its preconditions at the arguments, under the outcomes of
+  the `?:` that select it, as part of what it states; nothing supposes them. A
+  verified body calling it owes them as any call's precondition, so a verified
+  pure function may apply another. The function may be a static member, a
+  member reading its implicit object, which it hands back unchanged, or a
+  member taking an explicit object parameter; a clause may call a member on a
+  parameter passed by value, and one on a reference parameter is refused by
+  name. A pure
+  function that is not verified, a measure and a proof's argument applying one
+  are refused by name, and so is a validation of a refinement whose predicate
+  applies one. A contract's identity across units follows the preconditions of
+  each verified pure definition it reaches, at any depth. No kernel change;
+  part of `cppl-verification-12`; status row "`pure`" (`docs/TRUST.md`
+  TCB-CALL-008; `e2e_verified_pure_applications`,
+  `negative_verified_pure_applications`, `negative_cross_tu`).
 - Braces left out of a nested member (C++ [dcl.init.aggr]; `SPEC.md`
   CONSTRUCT-112, REFINEOBL-002): `Seg s{x, 2u};` for a `Seg` whose first member
   is a `Point`, `unsigned g[2][2] = {x, 2u, 3u};`, `std::array<Point, 2> ps{x,
