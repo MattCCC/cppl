@@ -1070,7 +1070,7 @@ static storage, and in a constructor or destructor; each is refused.
 Manifest: `features/bit-fields.yaml`
 
 Normative sources: `DECLCOVER-011` (SPEC Annex S.10), `CONSTRUCT-122` (Annex
-X), `MEM-007` (§32), `ARITH-008`, `ARITH-013` (§29); `TRUST.md` TCB-AGGREGATE-004,
+X), `MEM-007` (§32), `ARITH-008`, `ARITH-013` (§29); `TRUST.md` TCB-AGGREGATE-005,
 TCB-OBJ-006, TCB-OBJ-007, TCB-OBJ-010.
 
 ### Components

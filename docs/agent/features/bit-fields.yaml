@@ -26,7 +26,7 @@ normative_sources:
     - "Annex X The V1 verified subset"
   trust:
     - "§17 Arithmetic, conversions and undefined behavior"
-    - "§21 Objects, classes, construction and destruction (TCB-AGGREGATE-004)"
+    - "§21 Objects, classes, construction and destruction (TCB-AGGREGATE-005)"
 
 rule_families:
   - DECLCOVER

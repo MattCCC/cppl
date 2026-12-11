@@ -1450,7 +1450,7 @@ not have, which Clang accepts: members named out of their declaration order or
 twice, a member of a member, an element of an array, and a list mixing named
 and positional elements. A bit-field left out starts at zero, and an unnamed
 bit-field, which is not a member, takes no initializer (`TRUST.md` TCB-OBJ-010,
-TCB-AGGREGATE-004, `e2e_member_storage`, `negative_member_storage`,
+TCB-AGGREGATE-005, `e2e_member_storage`, `negative_member_storage`,
 `e2e_bit_fields`, `e2e_braced_values`, `negative_braced_values`).
 
 A braced list is also a value where it is returned or assigned whole
@@ -2258,7 +2258,7 @@ or compound assignment of
 a narrow bit-field, whose promoted computation type libclang does not expose
 (ARITH-013); assigning the computed value is verified. Taking a bit-field's
 address and binding a non-const reference to one are ill-formed C++ that Clang
-refuses first (`TRUST.md` TCB-AGGREGATE-004, `e2e_bit_fields`,
+refuses first (`TRUST.md` TCB-AGGREGATE-005, `e2e_bit_fields`,
 `negative_bit_fields`, a refused twin, `negative_signed_arithmetic`).
 
 The exact formal memory calculus is not yet frozen.
