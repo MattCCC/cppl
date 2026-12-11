@@ -1961,7 +1961,8 @@ those members hold; and the shared base of a diamond is one subobject, so a
 write along one path is read along the other. An aggregate initializer gives
 each base its own braced element, in the order the bases are declared, and
 value-initializes a base it leaves out; a class with a virtual base, which is
-no aggregate, is value-initialized by `T x{}` and copied. A downcast, a cast of
+no aggregate, is value-initialized by `T x{}` and by `T()`, and copied. A
+downcast, a cast of
 a base to a reference to a class deriving from it, is defined only where the
 object's dynamic type is that class or derives from it (DEFINEDBEHAVIOR-017):
 it is modeled where the object it converts, beneath its conversions to bases,
@@ -2720,7 +2721,8 @@ other than parameters read under `readable`,
 `try` and `catch`, dynamic allocation, lambdas,
 `typeid`, a `dynamic_cast` that tests a dynamic type, casts between class types
 other than a conversion to a reference to a base whose members the class holds
-and a downcast of an object whose dynamic type is known, unions,
+and a downcast of an object known to be of the class cast to or of one deriving
+from it, unions,
 static and thread-local storage, globals,
 coroutines and modules. The manifest
 must name each construct of Annex X exactly once, so a construct the
