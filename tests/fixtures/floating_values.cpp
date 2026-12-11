@@ -322,6 +322,16 @@ verified unsigned bounded_unsigned(double x)
     return static_cast<unsigned>(x);
 }
 
+// Of upper bounds stated together, the row search orders `y` below 1 by the
+// one below 1: a closed premise of a row is checked, and one that fails, as
+// `2.0 < 1.0` does, sends the search to the next bound.
+verified bool below_one(double y)
+    expects (y < 2.0 && y < 0.5 && y < 3.0)
+    ensures (result)
+{
+    return y < 1.0;
+}
+
 int main() {
     std::printf("%d %d %.1f %d %d %.2f %.2f\n", tenths_double(), tenths_float(), past_precision(), zeros_equal(),
                 zeros_ordered(), halved(), updated());
@@ -336,5 +346,6 @@ int main() {
                 bounded_product(-0.5, 0.5), bounded_compound_product(0.5, 0.5, -0.5), bounded_quotient(0.5, 1.0),
                 bounded_negative_quotient(0.5, -1.0), bounded_negation(0.75), bounded_truncation(-99.5f),
                 bounded_unsigned(-0.5));
+    std::printf("%d\n", below_one(0.25));
     return 0;
 }

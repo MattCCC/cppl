@@ -1044,7 +1044,7 @@ float-bridge-truncation-offset	compiler/obligations/src/float_definedness.cpp	bi
 float-bridge-contraction-default	compiler/driver/src/floating_target.cpp	    if (!contraction_off) {	    if (false && !contraction_off) {	^negative_floating_values$
 float-bridge-contraction-reset	compiler/driver/src/floating_target.cpp	            contraction_off = false;	            static_cast<void>(contraction_off);	^negative_floating_values$
 float-bridge-option-family	compiler/driver/src/floating_target.cpp	std::ranges::any_of(kFamily,	false && std::ranges::any_of(kFamily,	^negative_floating_values$
-float-bridge-option-harmless	compiler/driver/src/floating_target.cpp	} else if (std::ranges::find(kHarmless, argument) == kHarmless.end() &&	} else if (true &&	^e2e_floating_values$
+float-bridge-option-harmless	compiler/driver/src/floating_target.cpp	} else if (std::ranges::find(kHarmless, argument) == kHarmless.end() &&	} else if (!kHarmless.empty() &&	^e2e_floating_values$
 float-bridge-fast-math-macro	compiler/driver/src/floating_target.cpp	if (defined_value(dump, "__FAST_MATH__").has_value()) {	if (false && defined_value(dump, "__FAST_MATH__").has_value()) {	^negative_floating_values$
 float-bridge-expected-macros	compiler/driver/src/floating_target.cpp	if (!value.has_value() || *value != expected.value) {	if (false && (!value.has_value() || *value != expected.value)) {	^negative_floating_values$
 float-bridge-x87	compiler/driver/src/floating_target.cpp	    if (x86 &&	    if (false && x86 &&	^negative_floating_values$
@@ -1077,14 +1077,13 @@ float-bridge-bounds-difference	compiler/automation/src/float_bounds.cpp	return d
 float-bridge-bounds-product	compiler/automation/src/float_bounds.cpp	return product(term, operands[0], operands[1], type);	return std::nullopt;	^e2e_floating_values$
 float-bridge-bounds-quotient	compiler/automation/src/float_bounds.cpp	return quotient(term, operands[0], operands[1], type);	return std::nullopt;	^e2e_floating_values$
 float-bridge-bounds-negation	compiler/automation/src/float_bounds.cpp	return negation(term, operands[0], type);	return std::nullopt;	^e2e_floating_values$
-float-bridge-bounds-class	compiler/automation/src/float_bounds.cpp	operation.op == k::FloatOp::IsInf ? kNotInf : kNotNan	kNotNan	^e2e_floating_values$
-float-bridge-bounds-greater	compiler/automation/src/float_bounds.cpp	apply(kGreaterDiff, type, {operands[1], operands[0]}	apply(kLessDiffers, type, {operands[1], operands[0]}	^e2e_floating_values$
+float-bridge-bounds-class	compiler/automation/src/float_bounds.cpp	operation.op == k::FloatOp::IsInf ? kNotInf : kNotNan	operation.op == k::FloatOp::IsInf ? kNotNan : kNotInf	^e2e_floating_values$
+float-bridge-bounds-greater	compiler/automation/src/float_bounds.cpp	apply(kGreaterDiff, type, {operands[1], operands[0]}	apply(kGreaterDiff, type, {operands[0], operands[1]}	^e2e_floating_values$
 float-bridge-bounds-tightest	compiler/automation/src/float_bounds.cpp	const bool tighter = is_lower ? holds_lt(held, bound, type) : holds_lt(bound, held, type);	const bool tighter = is_lower ? holds_lt(bound, held, type) : holds_lt(held, bound, type);	^e2e_floating_values$
 float-bridge-bounds-strict-divisor	compiler/automation/src/float_bounds.cpp	const std::optional<Sign> divisor = strict_sign(b, *rb, type);	const std::optional<Sign> divisor = sign(b, *rb, type);	^e2e_floating_values$
-float-bridge-bounds-negative-divisor	compiler/automation/src/float_bounds.cpp	vary(positive ? kFdivLeft : kFdivLeftNeg, positive,	vary(kFdivLeft, positive,	^e2e_floating_values$
+float-bridge-bounds-negative-divisor	compiler/automation/src/float_bounds.cpp	vary(positive ? kFdivLeft : kFdivLeftNeg, positive,	vary(positive ? kFdivLeftNeg : kFdivLeft, positive,	^e2e_floating_values$
 float-bridge-bounds-premise-side	compiler/automation/src/float_bounds.cpp	if (stated->arguments[1] == term) {	if (stated->arguments[0] == term) {	^e2e_floating_values$
 float-bridge-bounds-refine	compiler/automation/src/float_bounds.cpp	return premised(term, type, through_operands(term, type));	return through_operands(term, type).or_else([&] { return premised(term, type, std::nullopt); });	^e2e_floating_values$
-float-bridge-bounds-strict	compiler/automation/src/float_bounds.cpp	side = Side{bound, std::move(weak), strict ? std::optional{evidence} : std::nullopt};	side = Side{bound, std::move(weak), std::nullopt};	^e2e_floating_values$
 float-bridge-bounds-sign	compiler/automation/src/float_bounds.cpp	if (holds_le(origin, bounded.lower, type)) {	if (holds_le(bounded.lower, origin, type)) {	^e2e_floating_values$
 MUTATIONS
 )

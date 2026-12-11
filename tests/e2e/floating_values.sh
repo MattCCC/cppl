@@ -27,13 +27,14 @@ expected='0 1 16777216.0 1 0 1.50 2.25
 1 1 0 1 1 0 1
 1 1 1
 -1 0 0 1.50 2.50 0.25 2.50 -2147483648
-0.75 0.25 -0.25 -0.50 0.50 -0.50 -0.75 -99 0'
+0.75 0.25 -0.25 -0.50 0.50 -0.50 -0.75 -99 0
+1'
 environment='assumes the default floating-point environment (rounding to nearest, ties to even; subnormals neither flushed nor read as zero; no exception trapped)'
 for standard in c++17 c++20 c++23; do
     "$CPPL" "-std=$standard" -ffp-contract=off "$FIXTURES/floating_values.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" \
         "--cppl-emit-trust-report=$run/report.json" > "$run/report"
-    grep -Eq '^Function contracts proven: +39$' "$run/report"
+    grep -Eq '^Function contracts proven: +40$' "$run/report"
     grep -Eq '^Call preconditions proven: +2$' "$run/report"
     grep -Eq '^Defined operations proven: +38$' "$run/report"
     grep -Eq '^Unresolved obligations: +0$' "$run/report"
@@ -44,15 +45,15 @@ for standard in c++17 c++20 c++23; do
     # assumption-free, and every other claim says where it rests on it.
     grep -Eq '^Assumption-free claims: +1$' "$run/report"
     grep -Eq '^Library-model-dependent claims: +0$' "$run/report"
-    grep -Eq '^Floating-point-environment-dependent claims: +38$' "$run/report"
-    [ "$(grep -cF -- "$environment, in its own contract or body" "$run/report")" = 37 ]
+    grep -Eq '^Floating-point-environment-dependent claims: +39$' "$run/report"
+    [ "$(grep -cF -- "$environment, in its own contract or body" "$run/report")" = 38 ]
     grep -A1 -F 'contract of ordered_integers' "$run/report" |
         grep -qF -- "$environment, through a verified call it makes"
     ! grep -F 'contract of identity' "$run/report" | grep -q 'environment'
-    grep -Eq '^    "floating_environment_dependent_claims": 38,$' "$run/report.json"
-    [ "$(grep -c '^      "floating_environment": {$' "$run/report.json")" = 38 ]
+    grep -Eq '^    "floating_environment_dependent_claims": 39,$' "$run/report.json"
+    [ "$(grep -c '^      "floating_environment": {$' "$run/report.json")" = 39 ]
     [ "$(grep -c '^      "floating_environment": null,$' "$run/report.json")" = 1 ]
-    [ "$(grep -c '^        "through": "own_contract_or_body"$' "$run/report.json")" = 37 ]
+    [ "$(grep -c '^        "through": "own_contract_or_body"$' "$run/report.json")" = 38 ]
     [ "$(grep -c '^        "through": "verified_call"$' "$run/report.json")" = 1 ]
     grep -q '^        "assumption": "default floating-point environment",$' "$run/report.json"
     test "$("$run/program")" = "$expected"
@@ -69,7 +70,7 @@ done
 # contraction off by name.
 "$CPPL" -std=c++20 -ffp-model=strict -fhonor-nans -fno-math-errno -ffp-exception-behavior=strict \
     "$FIXTURES/floating_values.cpp" -o "$run/strict" --cppl-trust-report > "$run/strict.report"
-grep -Eq '^Function contracts proven: +39$' "$run/strict.report"
+grep -Eq '^Function contracts proven: +40$' "$run/strict.report"
 grep -Eq '^Unresolved obligations: +0$' "$run/strict.report"
 test "$("$run/strict")" = "$expected"
 
