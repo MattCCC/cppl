@@ -1825,8 +1825,11 @@ RFC 0005).
 | `induction` with explicit arms / short form | `PARTIAL`     |
 | Machine-integer induction principles        | `PARTIAL`     |
 | Pointer-structure induction (premised)      | `SPECIFIED`   |
-| `@N` `@Z` `@Seq` `@Set` `@Map` domains      | `SPECIFIED`   |
-| Machine-to-domain conversions               | `NOT STARTED` |
+| Mathematical integers `@Z` and `@N`         | `IMPLEMENTED` |
+| `@Seq` `@Set` `@Map` domains                | `SPECIFIED`   |
+| Machine-to-domain conversions               | `IMPLEMENTED` |
+| Domain-to-machine conversions               | `NOT PLANNED` |
+| Domain spellings protected from macros      | `NOT STARTED` |
 | Wildcard arms                               | `NOT PLANNED` |
 | General-purpose algebraic data types        | `NOT PLANNED` |
 | Runtime pattern matching (`match`)          | `NOT PLANNED` |
@@ -1842,6 +1845,25 @@ refused twin (`e2e_induction`, `negative_induction`); it erases whole
 refinement, a pointer and a class have no principle and are refused (INDUCT-004),
 and induction over pointer structures and the `@` domains is not started, so
 both rows stay `PARTIAL`.
+
+The mathematical integers `@Z` and `@N` (RFC 0025, `SPEC.md` 19.1, CXXTYPE-004
+to CXXTYPE-008 and CXXTYPE-011 to CXXTYPE-014) are written in Law and proof
+parameters, quantifier binders, contract and loop clauses and ghost
+declarations, with exact `+`, `-`, `*`, truncating `/` and `%`, unary `-` on
+`@Z` and the six comparisons. The kernel gives `@Z` its own type, the integer
+type of width 0 (core/kernel 0.11.0, `KERNEL.md` 3), with no new rule; `@N` is
+`@Z` with `0 <= n` as membership, and each `@N` subtraction and `@N(x)` owes a
+nonnegative result. `@Z(x)` and `@N(x)` convert every modeled integer exactly;
+nothing converts a domain back, and a machine operand of a domain operation
+other than an integer literal is refused. A domain where the program runs, any
+other `@` spelling, `@Seq`, `@Set`, `@Map` and a program's `$Z` or `$N` are
+refused, and both domains erase completely (`e2e_integer_domains`,
+`negative_integer_domains`, a refused twin, `kernel_integer_domain_test`). The
+kernel represents integers of magnitude at most `2^127 - 1` and rejects a proof
+that needs more (CXXTYPE-014). Not provided: induction and termination
+measures over `@N`, and protection of the domain spellings from macros named
+`Z` or `N` (CXXTYPE-008), since C++L reads the program after preprocessing: such
+a macro turns `@Z` into another `@` spelling, which is refused, or into `@N`.
 
 ---
 
@@ -3282,7 +3304,7 @@ Post-V1 by decision, each refused wherever it would be used, so none can
 silently count as verified:
 
 - proof `let`;
-- the proof-only `@` domains and conversions into them;
+- the proof-only `@Seq`, `@Set` and `@Map` domains;
 - induction over them and over pointer structures;
 - kernel type families;
 - shifts and bitwise operators;
@@ -3294,8 +3316,10 @@ the trusted computing base, and a later RFC adds it with its kernel change and
 mutation-tested rules.
 
 Added since 1.0.0, each with its own status row: proof `let` (RFC 0024, no
-kernel change) and shifts and bitwise operators (lowered exactly onto the
-existing ring, quotient and remainder primitives, no kernel change).
+kernel change), shifts and bitwise operators (lowered exactly onto the
+existing ring, quotient and remainder primitives, no kernel change) and the
+mathematical integers `@Z` and `@N` and conversions into them (RFC 0025, the
+integer type of width 0 in core/kernel 0.11.0, no new rule).
 
 ## V1 closure: syntax (G1)
 
@@ -3612,15 +3636,15 @@ The kernel and formal-core versions change only with the calculus
 (`KERNEL.md` 18): 1.0.0 froze `cppl-kernel-0.9.0` and `cppl-core-0.9.0`,
 existential quantification (RFC 0023) moves them to `cppl-kernel-0.10.0`
 and `cppl-core-0.10.0`, and the mathematical integers `@Z` (RFC 0025) to
-`cppl-kernel-0.11.0` and `cppl-core-0.11.0`. `ci_frozendocuments` (`cmake/ci/CheckFrozenDocuments.cmake`)
-fails on any change to a frozen document that does not change its digest
+`cppl-kernel-0.11.0` and `cppl-core-0.11.0`. `ci_frozendocuments`
+(`cmake/ci/CheckFrozenDocuments.cmake`) fails on any change to a frozen document that does not change its digest
 below, and a change to a digest needs an RFC and a new version.
 
 | Frozen document | SHA-256 of its text, line endings as LF |
 | --- | --- |
-| `docs/SPEC.md` | `1eaa78c2d0829e3e6a8d383e2189b9e05f15fa0d749eae6f42e13a7fc37959fa` |
+| `docs/SPEC.md` | `fddf737e21c4ef8297df0641fc8c57d1137b14337b37182c06849531ed82e60f` |
 | `docs/GRAMMAR.md` | `5a461616fae0361d2b53e4bc8c92c3e20bf0c6d8d3177795d445431cc0b25dc5` |
-| `docs/KERNEL.md` | `dc2af347993695ac9dd1f41d2ccf6c06fdae6daea2d32bba85d14c71f55770f0` |
+| `docs/KERNEL.md` | `78fd98c125fa27bd27d8c93494ac8e7fd1463e06e489e2d1077dd79b401df5ea` |
 
 Toward 1.1.0, on `dev`: the frozen documents are amended by the RFCs and
 slices `CHANGELOG.md` lists under "Unreleased: 1.1.0", and the digests above

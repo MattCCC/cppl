@@ -407,6 +407,39 @@ Not built: an unsafe member function, which is refused rather than recognized.
 
 ---
 
+## mathematical-integers
+
+Manifest: `features/mathematical-integers.yaml`
+
+Normative sources: `CXXTYPE-004` to `CXXTYPE-008`, `CXXTYPE-011` to
+`CXXTYPE-014` (SPEC §19.1), `WORD-004`; KERNEL §3; RFC 0025; `TRUST.md` §5.1.
+
+### Components
+
+| Component | Responsibility | Paths |
+| --- | --- | --- |
+| kernel | Admit `int(0, signed)` as `@Z`: literals within `2^127 - 1`, no representability predicate, exact folds rejecting past the bound, no least or greatest value, unbounded variables in linear translation. | `kernel/src/types.cpp`, `kernel/src/arithmetic.cpp`, `kernel/src/context.cpp`, `kernel/src/linear.cpp` |
+| projection | Refuse every other `@` spelling and a program's `$Z` and `$N`; spell each domain `$Z` or `$N` in the analysis text and declare them before the first token; refuse a domain in text the program run keeps. | `compiler/frontend/src/domains.cpp`, `compiler/frontend/src/projection.cpp` |
+| recognizer | Read `ghost @Z name = value;` as a ghost declaration. | `compiler/frontend/src/recognizer_statements.cpp` |
+| driver | Treat a unit that writes a domain token as C++L. | `compiler/driver/src/pipeline.cpp` |
+| bridge | Read `$Z` and `$N` as the integer type of width 0; read each declared operator as the exact operation, a literal operand at the domain; read `@Z(x)` and `@N(x)` as conversions; refuse any other machine operand, cast into a domain or cast out of one. | `clang/src/domains.cpp`, `clang/src/types.cpp`, `clang/src/expressions.cpp`, `clang/src/ghost.cpp` |
+| obligations | Lower both domains to `int(0, signed)`; owe no machine condition at width 0; owe `b <= a` for `@N` subtraction and `0 <= x` for `@N(x)`; suppose `0 <= n` of an `@N` binder or parameter. | `compiler/obligations/src/generate_terms.cpp`, `compiler/obligations/src/definedness.cpp`, `compiler/obligations/src/contracts_build.cpp` |
+| automation | Never decide a goal over `@Z` by enumerating values. | `compiler/automation/src/arithmetic.cpp` |
+
+### Required behavior
+
+```text
+@Z arithmetic            exact; division truncates and owes a nonzero divisor
+@N                       @Z at its nonnegative values: owed where formed,
+                         supposed where bound
+@Z(x), @N(x)             exact; @N(x) owes 0 <= x
+a machine operand        only an integer literal; anything else is refused
+a domain at run time     refused where it is written
+the kernel's integers    within 2^127 - 1; a proof past it is refused
+```
+
+---
+
 ## ghost-state
 
 Manifest: `features/ghost-state.yaml`

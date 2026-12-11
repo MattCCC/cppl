@@ -194,6 +194,20 @@ Manifest: `features/ghost-state.yaml`
 | Erasure | erasure | covered — no ghost word or name survives, identical assembly against a hand-erased twin, and erasing less than the whole declaration is mutation-checked (`e2e/ghost_state.sh`, `e2e/erasure_equivalence.sh` citing `ERASE-011`; `ghost-erased-whole`) |
 | C++-first and editors | positive, unit | covered — `ghost` as a type keeps a declaration ordinary C++, with a warning in a verified body and none elsewhere, and the program runs (`WORD-018`; `ghost-warning-only-in-verified-body`); the word is colored only once the compile recognized it; layout is idempotent (`e2e/ghost_state.sh`, `unit/recognizer_test_unsafe.cpp`, `unit/lsp_semantic_tokens_test.cpp`, `unit/formatter_test_clauses.cpp`, `unit/formatter_test_proofs.cpp` citing `WORD-002`, `WORD-011`) |
 
+### mathematical-integers
+
+Manifest: `features/mathematical-integers.yaml`
+
+| Required case | Category | Status |
+| --- | --- | --- |
+| Exact arithmetic | positive, unit | covered — `z < z + 1`, a constant past every width, negation, remainder bounds, an existential witness, a proof by computation and contracts stated over `@Z` (`fixtures/integer_domains.cpp`, `e2e/integer_domains.sh` citing `CXXTYPE-011`, `CXXTYPE-014`); the kernel's folds, translation and verdicts at `z` (`kernel/integer_domain_test.cpp`, the `z` rows of `kernel/*_edges.tsv`, `kernel/model_oracle_test.cpp`); each check is mutation-checked (`integers-*` in `scripts/test-mutations.sh`) |
+| Naturals | positive, negative | covered — binders suppose nonnegativity; an unproven subtraction or `@N(x)` and a negative literal are refused (`negative/integer_domains.sh` citing `CXXTYPE-012`; `domains-natural-*`) |
+| No implicit conversion | negative | covered — a machine operand, a cast into a domain and a cast out of one are refused (`negative/integer_domains.sh` citing `CXXTYPE-007`; `domains-no-implicit-conversion`) |
+| Division | negative, adversarial | covered — an unknown divisor and a floored reading of the quotient are not proven (`negative/integer_domains.sh` citing `CXXTYPE-011`) |
+| Spellings | negative | covered — `@Seq`, an unknown `@` spelling and a program's `$Z` are refused (`negative/integer_domains.sh` citing `CXXTYPE-005`, `WORD-004`) |
+| Erasure and runtime | erasure, negative | covered — no `@`, `$` or ghost name survives and the runtime text compiles with `-pedantic-errors -Werror` in three modes; a domain in running code is refused (`e2e/integer_domains.sh`, `negative/integer_domains.sh`, `unit/projection_test_erasure.cpp` citing `CXXTYPE-004`, `CXXTYPE-013`; `domains-runtime-refused`) |
+| Evidence | unit | covered — evidence over `(int 0 s)` reads back and rechecks, `(int 0 u)` is refused (`unit/evidence_test.cpp`, `fuzz/corpus/evidence/integers`) |
+
 ### termination
 
 Manifest: `features/termination.yaml`

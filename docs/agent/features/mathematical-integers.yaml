@@ -1,0 +1,115 @@
+# Machine-readable manifest for the mathematical-integers feature.
+#
+# Rule IDs are anchors in docs/SPEC.md, the canonical specification. Extract the
+# normative text with:
+#
+#     cppl-spec-rules extract --feature mathematical-integers
+
+feature: mathematical-integers
+
+summary: >
+  `@Z` and `@N` are the proof-only mathematical integers, written in laws,
+  proofs, contract and loop clauses and ghost declarations, with exact
+  arithmetic and truncating division. `@Z(x)` and `@N(x)` convert a machine
+  integer exactly; nothing converts a domain back. The kernel gives `@Z` the
+  integer type of width 0; `@N` is `@Z` with its nonnegativity owed where a
+  value is formed and supposed where one is bound. A domain where the program
+  runs is refused, and both erase completely.
+
+normative_sources:
+  spec:
+    - "§3 Contextual words"
+    - "§19.1 Proof-only mathematical domains"
+  kernel:
+    - "§3 Integer types"
+  rfc:
+    - "docs/rfcs/0025-mathematical-integers.md"
+  trust:
+    - "§5.1 Proof checker"
+
+rule_families:
+  - CXXTYPE
+
+# The rules this feature realizes, within that family and outside it.
+rules:
+  - CXXTYPE-004
+  - CXXTYPE-005
+  - CXXTYPE-007
+  - CXXTYPE-008
+  - CXXTYPE-011
+  - CXXTYPE-012
+  - CXXTYPE-013
+  - CXXTYPE-014
+  - WORD-004
+
+depends_on:
+  - machine-arithmetic
+  - ghost-state
+  - erasure
+
+implementation:
+  kernel:
+    - kernel/include/cppl/kernel/types.hpp
+    - kernel/src/types.cpp
+    - kernel/src/arithmetic.cpp
+    - kernel/src/context.cpp
+    - kernel/src/linear.cpp
+  frontend:
+    - compiler/frontend/src/domains.cpp
+    - compiler/frontend/src/projection.cpp
+    - compiler/frontend/src/recognizer_statements.cpp
+  driver:
+    - compiler/driver/src/pipeline.cpp
+  clang:
+    - clang/src/domains.cpp
+    - clang/src/types.cpp
+    - clang/src/expressions.cpp
+    - clang/src/ghost.cpp
+  vir:
+    - vir/include/cppl/vir/types.hpp
+  obligations:
+    - compiler/obligations/src/generate_terms.cpp
+    - compiler/obligations/src/definedness.cpp
+    - compiler/obligations/src/contracts_build.cpp
+  automation:
+    - compiler/automation/src/arithmetic.cpp
+
+interactions:
+  - machine arithmetic through @Z(x) and @N(x)
+  - contracts and their definedness obligations
+  - quantifiers and existential witnesses
+  - ghost state
+  - erasure
+
+tests:
+  positive:
+    - tests/fixtures/integer_domains.cpp
+  negative:
+    - tests/negative/integer_domains.sh
+    - tests/fixtures/negative/twins/integer_domains.cpp
+    - tests/fixtures/negative/domain_runtime_use.cpp
+    - tests/fixtures/negative/domain_implicit_conversion.cpp
+    - tests/fixtures/negative/domain_back_to_machine.cpp
+    - tests/fixtures/negative/domain_cast_into.cpp
+    - tests/fixtures/negative/domain_negative_natural.cpp
+    - tests/fixtures/negative/domain_natural_subtraction.cpp
+    - tests/fixtures/negative/domain_natural_conversion.cpp
+    - tests/fixtures/negative/domain_division_by_zero.cpp
+    - tests/fixtures/negative/domain_truncating_quotient.cpp
+    - tests/fixtures/negative/domain_sequence_unimplemented.cpp
+    - tests/fixtures/negative/domain_unknown_spelling.cpp
+    - tests/fixtures/negative/domain_reserved_name.cpp
+  unit:
+    - tests/kernel/integer_domain_test.cpp
+    - tests/kernel/model_oracle_test.cpp
+    - tests/unit/evidence_test.cpp
+    - tests/unit/projection_test_erasure.cpp
+  end_to_end:
+    - tests/e2e/integer_domains.sh
+
+required_test_categories:
+  - exact integer arithmetic proves what no machine width does
+  - machine values related to integers only through @Z(x) and @N(x)
+  - @N nonnegativity owed where formed and supposed where bound
+  - no runtime representation, and complete erasure
+  - the kernel's bound on integer magnitude rejects, never wraps

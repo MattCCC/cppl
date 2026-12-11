@@ -31,6 +31,15 @@ row in `docs/STATUS.md`.
   (`KERNEL.md` rules 16 and 17), proven sound in the Coq model; the kernel and
   formal core move to `cppl-kernel-0.10.0` and `cppl-core-0.10.0`. `SPEC.md`
   EXISTS-004, EXISTS-005.
+- The mathematical integers `@Z` and `@N` (RFC 0025) in laws, proofs,
+  contracts, loop clauses and ghost declarations, with exact arithmetic,
+  truncating division and the conversions `@Z(x)` and `@N(x)`; refused where
+  the program runs, and erased completely. The kernel gains the integer type
+  of width 0, with no new rule, and moves to `cppl-kernel-0.11.0` and
+  `cppl-core-0.11.0`; machine types are unchanged. `@N` is `@Z` with its
+  nonnegativity owed and supposed. `@Seq`, `@Set` and `@Map` stay refused.
+  `SPEC.md` 19.1, CXXTYPE-011 to CXXTYPE-014; `KERNEL.md` 3; `docs/TRUST.md`
+  5.1; status row "Mathematical integers `@Z` and `@N`".
 - Signed shifts follow the language mode the Clang driver compiles in
   (`ARITH-014`): from C++20 a signed shift owes only its count. `char8_t`,
   `char16_t`, `char32_t` and `wchar_t` are modeled as the integers Clang gives
