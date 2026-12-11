@@ -55,14 +55,14 @@ CONSTRUCT-052	comma operator	verified	x052_comma_operator.cpp	error \[proof-fail
 CONSTRUCT-053	member access dot	verified	x053_member_access_dot.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-054	member access arrow	verified	x054_member_access_arrow.cpp	reading 'pair' requires 'readable\(pair\)', which was not established; 'p != nullp
 CONSTRUCT-055	built-in subscript	verified	x055_built_in_subscript.cpp	error \[kernel-rejection\]: law 'probe element index' is not proven
-CONSTRUCT-056	overloaded subscript	refused	x056_overloaded_subscript.cpp	call does not resolve to an ordinary function or to a member function named on i
+CONSTRUCT-056	overloaded subscript	verified	x056_overloaded_subscript.cpp	error \[kernel-rejection\]: call-site precondition for 'probe -> Progression::operator\[\]' is not proven
 CONSTRUCT-057	direct function call	verified	x057_direct_function_call.cpp	error \[proof-failure\]: call-site precondition for 'probe -> successor' is not proven
 CONSTRUCT-058	member function call	verified	x058_member_function_call.cpp	error \[kernel-rejection\]: call-site precondition for 'probe -> Counter::next' is not proven
 CONSTRUCT-059	virtual call	verified	x059_virtual_call.cpp	error \[kernel-rejection\]: override 'Square::sides' does not guarantee the postcondition of 'Shape::sides', which it overrides
 CONSTRUCT-060	function pointer call	refused	x060_function_pointer_call.cpp	call does not resolve to an ordinary function
-CONSTRUCT-061	callable object invocation	refused	x061_callable_object_invocation.cpp	call does not resolve to an ordinary function or to a member function named on i
+CONSTRUCT-061	callable object invocation	verified	x061_callable_object_invocation.cpp	error \[kernel-rejection\]: call-site precondition for 'probe -> Adder::operator\(\)' is not proven
 CONSTRUCT-062	constructor call	verified	x062_constructor_call.cpp	error \[kernel-rejection\]: return path 'probe path [0-9]+' does not satisfy its contract
-CONSTRUCT-063	conversion function call	refused	x063_conversion_function_call.cpp	call does not resolve to an ordinary function
+CONSTRUCT-063	conversion function call	verified	x063_conversion_function_call.cpp	error \[kernel-rejection\]: call-site precondition for 'probe -> Wrapped::operator unsigned int' is not proven
 CONSTRUCT-064	static_cast	verified	x064_static_cast.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-065	dynamic_cast	refused	x065_dynamic_cast.cpp	a dynamic_cast at line 13: the dynamic type it tests is not modeled \(SPEC\.md DEFINEDBEHAVIOR-017\)
 CONSTRUCT-066	const_cast	refused	x066_const_cast.cpp	a const_cast at line 9: removing const grants no permission to write the object \(SPEC\.md EDGECASE-022\)

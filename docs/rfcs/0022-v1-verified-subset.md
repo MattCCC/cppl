@@ -79,7 +79,7 @@ so a construct the specification adds is refused until it is classified.
 
 ## The subset
 
-At acceptance 84 constructs were verified and 67 refused. The manifest is the normative list, and this table follows it: 115 verified and 36 refused.
+At acceptance 84 constructs were verified and 67 refused. The manifest is the normative list, and this table follows it: 118 verified and 33 refused.
 
 | Construct | Name | V1 | Refused with |
 | --- | --- | --- | --- |
@@ -138,14 +138,14 @@ At acceptance 84 constructs were verified and 67 refused. The manifest is the no
 | CONSTRUCT-053 | member access dot | verified | -- |
 | CONSTRUCT-054 | member access arrow | verified | -- |
 | CONSTRUCT-055 | built-in subscript | verified | -- |
-| CONSTRUCT-056 | overloaded subscript | refused | call does not resolve to an ordinary function or to a member function named on i |
+| CONSTRUCT-056 | overloaded subscript | verified | -- |
 | CONSTRUCT-057 | direct function call | verified | -- |
 | CONSTRUCT-058 | member function call | verified | -- |
 | CONSTRUCT-059 | virtual call | verified | -- |
 | CONSTRUCT-060 | function pointer call | refused | call does not resolve to an ordinary function |
-| CONSTRUCT-061 | callable object invocation | refused | call does not resolve to an ordinary function or to a member function named on i |
+| CONSTRUCT-061 | callable object invocation | verified | -- |
 | CONSTRUCT-062 | constructor call | verified | -- |
-| CONSTRUCT-063 | conversion function call | refused | call does not resolve to an ordinary function |
+| CONSTRUCT-063 | conversion function call | verified | -- |
 | CONSTRUCT-064 | static_cast | verified | -- |
 | CONSTRUCT-065 | dynamic_cast | refused | a dynamic_cast at line 13: the dynamic type it tests is not modeled |
 | CONSTRUCT-066 | const_cast | refused | a const_cast at line 9: removing const grants no permission to write the object |
