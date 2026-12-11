@@ -56,6 +56,35 @@ namespace {
 using detail::collect_callees;
 using detail::Failure;
 
+// Every function `expression` calls, at any depth: under a quantifier or a
+// connective too, as a precondition may.
+void every_callee(const vir::Expr& expression, std::set<std::string>& callees) {
+    if (const auto* call = std::get_if<vir::Call>(&expression.node)) {
+        callees.insert(call->callee.usr);
+    }
+    std::visit(
+        [&callees](const auto& node) {
+            const auto search = [&callees](const std::vector<vir::Expr>& children) {
+                for (const vir::Expr& child : children) {
+                    every_callee(child, callees);
+                }
+            };
+            if constexpr (requires { node.operands; }) {
+                search(node.operands);
+            }
+            if constexpr (requires { node.arguments; }) {
+                search(node.arguments);
+            }
+            if constexpr (requires { node.extent; }) {
+                search(node.extent);
+            }
+            if constexpr (requires { node.body; }) {
+                search(node.body);
+            }
+        },
+        expression.node);
+}
+
 using detail::DefinitionMap;
 
 // Lowers each written proof into a kernel proof term.
@@ -356,8 +385,11 @@ std::expected<kernel::Term, detail::Failure> detail::lower_value(const vir::Expr
                                                                  const DefinitionMap& definitions, std::size_t binders,
                                                                  const CallBindings* calls,
                                                                  const VersionBindings* versions,
-                                                                 const OpaqueBindings* opaque) {
+                                                                 const OpaqueBindings* opaque, Guarded guarded) {
     TermLowering lowering(definitions, binders, calls, versions, opaque);
+    if (guarded != nullptr) {
+        lowering.applying(*guarded);
+    }
     return lowering.lower(expression);
 }
 
@@ -392,16 +424,19 @@ Program generate(const vir::Module& module, const elaboration::Result& elaborate
     // Definitions are admitted in dependency order. The kernel only accepts a
     // definition whose callees are already present, which is what keeps the
     // definition graph acyclic and normalization terminating.
+    //
+    // A verified pure function whose contract states preconditions is a
+    // definition too, guarded by them: only an application that owes them may
+    // unfold it (SPEC.md PURE-008). Any other function stating preconditions
+    // is not one, since only a verified caller's body owes them.
     std::vector<const vir::Function*> pending;
     for (const vir::Function& function : module.functions) {
-        if (function.contract.has_value() && !function.contract->preconditions.empty()) {
+        if (function.purity == vir::Purity::Pure && function.returned_value.has_value()) {
+            pending.push_back(&function);
+        } else if (function.contract.has_value() && !function.contract->preconditions.empty()) {
             deferred.emplace(
                 function.symbol.usr,
                 Failure{"call-site preconditions require a verified caller body", function.range.begin, {}});
-            continue;
-        }
-        if (function.purity == vir::Purity::Pure && function.returned_value.has_value()) {
-            pending.push_back(&function);
         }
     }
 
@@ -412,20 +447,52 @@ Program generate(const vir::Module& module, const elaboration::Result& elaborate
         for (auto candidate = pending.begin(); candidate != pending.end();) {
             const vir::Function& function = **candidate;
 
+            const bool verified = function.contract.has_value();
+            const vir::Expr& defined =
+                function.definition.has_value() ? *function.definition : *function.returned_value;
+            const std::vector<vir::Expr> none;
+            const std::vector<vir::Expr>& preconditions = verified ? function.contract->preconditions : none;
             std::set<std::string> callees;
-            collect_callees(*function.returned_value, callees);
-            const bool ready =
-                std::ranges::all_of(callees, [&](const std::string& callee) { return definitions.contains(callee); });
+            collect_callees(defined, callees);
+            for (const vir::Expr& precondition : preconditions) {
+                every_callee(precondition, callees);
+            }
+            const bool ready = std::ranges::all_of(callees, [&](const std::string& callee) {
+                return definitions.contains(callee) || program.guarded_definition(callee) != nullptr;
+            });
             if (!ready) {
                 ++candidate;
                 continue;
+            }
+
+            // A definition that is not verified owes nothing where it is
+            // applied, and nothing checks its body: one applying a guarded
+            // definition would apply it where nothing owes its preconditions.
+            // A verified body owes them at the call, as any verified call.
+            if (!verified) {
+                std::set<std::string> applied;
+                collect_callees(defined, applied);
+                const auto guarded = std::ranges::find_if(
+                    applied, [&](const std::string& callee) { return program.guarded_definition(callee) != nullptr; });
+                if (guarded != applied.end()) {
+                    deferred.emplace(function.symbol.usr,
+                                     Failure{"it applies '" + program.guarded_definition(*guarded)->name +
+                                                 "', whose preconditions only a verified caller owes, and a pure "
+                                                 "function that is not verified is a total definition, which owes "
+                                                 "nothing where it is applied (SPEC.md ARITH-011, PURE-008)",
+                                             function.range.begin,
+                                             {}});
+                    candidate = pending.erase(candidate);
+                    progress = true;
+                    continue;
+                }
             }
 
             // A definition is a total function the kernel unfolds wherever it
             // is called, with nothing owed at the call. An operation C++
             // defines only under a condition would then run unchecked, so a
             // body that evaluates one is not a definition (SPEC.md ARITH-011).
-            if (const auto site = detail::first_definedness_site(*function.returned_value)) {
+            if (const auto site = detail::first_definedness_site(defined)) {
                 deferred.emplace(
                     function.symbol.usr,
                     Failure{"its body evaluates an operation C++ defines only under a condition (" +
@@ -438,9 +505,40 @@ Program generate(const vir::Module& module, const elaboration::Result& elaborate
                 continue;
             }
             TermLowering lowering(definitions, function.parameters.size());
-            std::expected<kernel::Term, Failure> body = lowering.lower(*function.returned_value);
+            if (verified) {
+                lowering.applying(program.guarded);
+            }
+            std::expected<kernel::Term, Failure> body = lowering.lower(defined);
             if (!body) {
                 deferred.emplace(function.symbol.usr, body.error());
+                candidate = pending.erase(candidate);
+                progress = true;
+                continue;
+            }
+
+            // What an application owes: each precondition, as a specification
+            // states it, so one applying another guarded definition owes that
+            // one's too. The function is not yet a definition, so a
+            // precondition applying it is refused rather than owed forever.
+            std::optional<kernel::Proposition> guard;
+            std::string statement;
+            bool stated = true;
+            for (const vir::Expr& precondition : preconditions) {
+                auto lowered = lower_proposition(precondition, program, definitions, function.parameters.size());
+                if (!lowered) {
+                    deferred.emplace(
+                        function.symbol.usr,
+                        Failure{"its precondition cannot be stated to the formal core: " + lowered.error().reason,
+                                lowered.error().location,
+                                {}});
+                    stated = false;
+                    break;
+                }
+                guard = guard ? kernel::Proposition::conjunction(std::move(*guard), std::move(*lowered))
+                              : std::move(*lowered);
+                statement += (statement.empty() ? "" : " && ") + vir::describe(precondition);
+            }
+            if (!stated) {
                 candidate = pending.erase(candidate);
                 progress = true;
                 continue;
@@ -476,11 +574,17 @@ Program generate(const vir::Module& module, const elaboration::Result& elaborate
             }
 
             definition.body = std::move(*body);
+            std::vector<kernel::Type> parameters = definition.parameters;
             if (auto admitted = program.context.define(std::move(definition)); !admitted) {
                 deferred.emplace(function.symbol.usr,
                                  Failure{kernel::describe(admitted.error().kind) + ": " + admitted.error().detail,
                                          function.range.begin,
                                          {}});
+            } else if (guard.has_value()) {
+                program.guarded.push_back(GuardedDefinition{function.symbol.usr, function.qualified_name,
+                                                            kernel::DefId{next_definition}, std::move(parameters),
+                                                            std::move(*guard), std::move(statement)});
+                ++next_definition;
             } else {
                 definitions.emplace(function.symbol.usr, kernel::DefId{next_definition});
                 ++next_definition;
@@ -499,7 +603,7 @@ Program generate(const vir::Module& module, const elaboration::Result& elaborate
     }
 
     // Why a definition a law reaches for is not available to the core.
-    const auto explain = [&elaborated, &deferred](const Failure& failure) {
+    const auto explain = [&elaborated, &deferred, &program](const Failure& failure) {
         std::string note;
         if (failure.missing_symbol.empty()) {
             return note;
@@ -509,6 +613,11 @@ Program generate(const vir::Module& module, const elaboration::Result& elaborate
             note = "'" + rejection->name + "' was not admitted because " + rejection->reason;
         } else if (const auto deferral = deferred.find(failure.missing_symbol); deferral != deferred.end()) {
             note = deferral->second.reason;
+        } else if (const GuardedDefinition* guarded = program.guarded_definition(failure.missing_symbol)) {
+            note = "'" + guarded->name +
+                   "' states preconditions, so the formal core unfolds it only where a specification that applies "
+                   "it owes them: a contract clause, a law, a proof's proposition, a refinement's predicate or a "
+                   "loop invariant (SPEC.md PURE-008)";
         } else {
             note = "it is not marked pure, so it is not a definition the formal core may unfold";
         }
@@ -561,9 +670,12 @@ Program generate(const vir::Module& module, const elaboration::Result& elaborate
         // operation C++ defines only under a condition on its operands would
         // make the test itself undefined for some value (SPEC.md
         // RUNTIMECHECK-020, ARITH-010).
-        if (detail::first_definedness_site(refinement.predicate).has_value()) {
-            stated.unvalidatable = "its predicate evaluates an operation C++ defines only under a condition on its "
-                                   "operands, so testing some value would have undefined behavior";
+        if (const auto site = detail::first_definedness_site(refinement.predicate, &program.guarded)) {
+            stated.unvalidatable = site->kind == detail::Definedness::Precondition
+                                       ? "its predicate applies '" + site->applied->name +
+                                             "', whose preconditions testing some value would not meet"
+                                       : "its predicate evaluates an operation C++ defines only under a condition "
+                                         "on its operands, so testing some value would have undefined behavior";
         }
         // A validation tests the predicate this declaration states, which is
         // membership only where the base type adds none of its own.

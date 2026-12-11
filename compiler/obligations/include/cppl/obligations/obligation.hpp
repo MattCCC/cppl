@@ -253,9 +253,30 @@ struct TrustedMemoryAssumption {
     std::string statement;
 };
 
+// A verified pure function whose callers owe something of its arguments: a
+// definition the formal core unfolds only where that holds (SPEC.md PURE-008).
+// A specification that applies it owes `precondition` at its arguments, as a
+// definedness condition of the application, and nothing supposes it there.
+struct GuardedDefinition {
+    std::string function; // USR
+    std::string name;
+    kernel::DefId definition;
+    std::vector<kernel::Type> parameters;
+    // Every precondition the contract states, and the membership of each
+    // refined parameter, conjoined over `parameters` as binders.
+    kernel::Proposition precondition;
+    // The preconditions as written, for a report.
+    std::string statement;
+};
+
 struct Program {
     kernel::Context context;
     std::vector<Obligation> obligations;
+    // Admitted definitions only an application owing their preconditions may
+    // unfold. None is in the map of total definitions, so a lowering not told
+    // of these refuses an application rather than owing nothing for it.
+    std::vector<GuardedDefinition> guarded;
+    [[nodiscard]] const GuardedDefinition* guarded_definition(std::string_view function) const;
     std::vector<TrustedMemoryAssumption> memory_assumptions;
     std::vector<WrittenProof> proofs;
     std::vector<ContractVerification> contracts;

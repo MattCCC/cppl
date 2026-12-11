@@ -73,6 +73,12 @@ std::expected<kernel::Term, Failure> Conditions::lower(const vir::Expr& expressi
     return lower_value(expression, definitions_, scope.binders.size(), &scope.calls, &scope.versions, &scope.opaque);
 }
 
+std::expected<kernel::Term, Failure> Conditions::specification_term(const vir::Expr& expression,
+                                                                    const Scope& scope) const {
+    return lower_value(expression, definitions_, scope.binders.size(), &scope.calls, &scope.versions, &scope.opaque,
+                       &program_.guarded);
+}
+
 std::string Conditions::identity_of(std::size_t index) const {
     const ContractVerification& callee = program_.contracts[index];
     return callee.partial ? callee.identity.to_short_hex(64)
@@ -162,6 +168,7 @@ std::expected<void, Failure> Conditions::walk(const vir::Expr& expression, Scope
         // outermost binders of every goal, which `old(...)` reads (SPEC.md
         // 11.4); the arguments above are what it leaves.
         std::vector<kernel::Term> entry;
+        entry.reserve(plan_.parameters.size());
         for (std::size_t index = 0; index < plan_.parameters.size(); ++index) {
             entry.push_back(kernel::Term::variable(kernel::parameter_reference(scope.binders.size(), index)));
         }
@@ -530,8 +537,11 @@ std::expected<void, Failure> Conditions::enter(const vir::Loop& loop, const vir:
         }
         const vir::Expr& written = loop.operands[carried + position];
         // An invariant is a specification: it states that its operations
-        // are defined as well as that it holds (SPEC.md ARITH-010).
-        auto invariant = specified(written, [this, &entry](const vir::Expr& term) { return lower(term, entry); });
+        // are defined as well as that it holds (SPEC.md ARITH-010), and the
+        // preconditions of each guarded definition it applies (PURE-008).
+        auto invariant = specified(
+            written, [this, &entry](const vir::Expr& term) { return specification_term(term, entry); },
+            &program_.guarded);
         if (!invariant) {
             return std::unexpected(invariant.error());
         }
@@ -558,8 +568,9 @@ std::expected<void, Failure> Conditions::enter(const vir::Loop& loop, const vir:
         head.events.emplace_back(types[index]);
     }
     for (std::uint32_t position = 0; position < loop.invariants; ++position) {
-        auto invariant = specified(loop.operands[carried + position],
-                                   [this, &head](const vir::Expr& term) { return lower(term, head); });
+        auto invariant = specified(
+            loop.operands[carried + position],
+            [this, &head](const vir::Expr& term) { return specification_term(term, head); }, &program_.guarded);
         if (!invariant) {
             return std::unexpected(invariant.error());
         }
@@ -601,10 +612,13 @@ std::expected<void, Failure> Conditions::iterate(const vir::Iterate& next, const
         for (std::size_t index = 0; index < carried; ++index) {
             holes[loop.heads[index]] = scope.binders.size() + index;
         }
-        auto invariant = specified(loop.operands[carried + position], [&](const vir::Expr& term) {
-            return lower_value(term, definitions_, scope.binders.size() + carried, &scope.calls, &scope.versions,
-                               &holes);
-        });
+        auto invariant = specified(
+            loop.operands[carried + position],
+            [&](const vir::Expr& term) {
+                return lower_value(term, definitions_, scope.binders.size() + carried, &scope.calls, &scope.versions,
+                                   &holes, &program_.guarded);
+            },
+            &program_.guarded);
         if (!invariant) {
             return std::unexpected(invariant.error());
         }

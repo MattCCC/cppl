@@ -82,6 +82,14 @@ struct Function {
     // formal definition.
     std::optional<Expr> returned_value;
 
+    // What the formal core unfolds for a pure function where that is not
+    // `returned_value` itself: the value a member function with an implicit
+    // object returns, read from its leaf parameters, once its body is seen to
+    // hand every leaf back as it was given (SPEC.md PURE-001, CLASS-008).
+    // `returned_value` still states the post-state its contract is verified
+    // against. Unset where `returned_value` is the definition.
+    std::optional<Expr> definition;
+
     // A virtual member function's dispatch (SPEC.md CONTRACT-014, CLASS-016):
     // the functions it directly overrides, each owed a check that this one is
     // substitutable for it, and whether it is abstract -- pure virtual with no

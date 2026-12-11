@@ -2,6 +2,7 @@
 
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/term.hpp"
+#include "cppl/obligations/obligation.hpp"
 #include "cppl/vir/expr.hpp"
 #include "lowering.hpp"
 
@@ -54,6 +55,11 @@ enum class Definedness : std::uint8_t {
     // (SPEC.md 19.1). The domains are the integer type of width 0, which no
     // other condition here applies to: their arithmetic is exact.
     Natural,
+    // An application of a verified pure function whose callers owe its
+    // preconditions: they hold of the arguments (SPEC.md PURE-008). Only a
+    // specification is searched for these; a body's call owes them where the
+    // path makes it, as every verified call does.
+    Precondition,
 };
 
 // One operation an expression evaluates whose behavior is defined only under a
@@ -67,17 +73,20 @@ struct DefinednessSite {
     // owes nothing. `&&` and `||` select by routes and connectives instead
     // (see `collect` in definedness.cpp).
     std::vector<std::pair<const vir::Expr*, bool>> guards;
+    // The definition a `Precondition` site applies.
+    const GuardedDefinition* applied = nullptr;
 };
 
 // The operations `expression` evaluates, operands before the operation they
 // belong to. A read of a local is not searched: its value was evaluated, and
 // owed its conditions, where the local was written. Nor is anything that is not
 // a value: the rest of a body under a binding, a loop, a claim.
-[[nodiscard]] std::vector<DefinednessSite> definedness_sites(const vir::Expr& expression);
+// A call of a definition `guarded` holds is such an operation too.
+[[nodiscard]] std::vector<DefinednessSite> definedness_sites(const vir::Expr& expression, Guarded guarded = nullptr);
 
 // The first node of `body`, anywhere in it, that is such an operation, with no
 // guards: whether and where one exists, never what it owes on a path.
-[[nodiscard]] std::optional<DefinednessSite> first_definedness_site(const vir::Expr& body);
+[[nodiscard]] std::optional<DefinednessSite> first_definedness_site(const vir::Expr& body, Guarded guarded = nullptr);
 
 // Whether C++ sequences the evaluation of `call` before the site's operation:
 // the call is inside one of its operands, or inside a guard that selects it.
@@ -96,13 +105,15 @@ using TermLowerer = std::function<std::expected<kernel::Term, Failure>(const vir
 // The conjunction of the conditions of every operation `expression` would
 // evaluate, or nothing when it evaluates none (SPEC.md ARITH-010).
 [[nodiscard]] std::expected<std::optional<kernel::Proposition>, Failure> definedness_of(const vir::Expr& expression,
-                                                                                        const TermLowerer& lower);
+                                                                                        const TermLowerer& lower,
+                                                                                        Guarded guarded = nullptr);
 
 // What a C++ condition in a specification states: that every operation it
 // would evaluate is defined, and that it is true. A condition with no such
 // operation states exactly its truth, as it always has (SPEC.md ARITH-010).
 [[nodiscard]] std::expected<kernel::Proposition, Failure> specified(const vir::Expr& condition,
-                                                                    const TermLowerer& lower);
+                                                                    const TermLowerer& lower,
+                                                                    Guarded guarded = nullptr);
 
 // The conjunction of two requirements, either of which may be nothing.
 [[nodiscard]] std::optional<kernel::Proposition> conjoined(std::optional<kernel::Proposition> left,
@@ -131,11 +142,13 @@ enum class Combination : std::uint8_t { Conjunction, Disjunction, Implication, E
 [[nodiscard]] Specification combine(Combination combination, Specification left, Specification right);
 
 // `specified`, with its requirement beside it.
-[[nodiscard]] std::expected<Specification, Failure> specification(const vir::Expr& condition, const TermLowerer& lower);
+[[nodiscard]] std::expected<Specification, Failure> specification(const vir::Expr& condition, const TermLowerer& lower,
+                                                                  Guarded guarded = nullptr);
 
 // The same, for a proposition already lowered from `expression`.
 [[nodiscard]] std::expected<kernel::Proposition, Failure> specified(const vir::Expr& expression,
                                                                     kernel::Proposition stated,
-                                                                    const TermLowerer& lower);
+                                                                    const TermLowerer& lower,
+                                                                    Guarded guarded = nullptr);
 
 } // namespace cppl::obligations::detail

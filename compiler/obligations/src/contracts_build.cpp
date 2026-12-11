@@ -605,11 +605,12 @@ std::expected<void, Failure> state_contract(const vir::Function& function, const
     // its identity is spelled. A statement that cannot be identified is not an
     // error here: the contract is still verified, and simply cannot cross.
     if (function.external_linkage) {
-        if (auto statement = state_statement(function, plan, program.context, pure_definitions)) {
+        if (auto statement = state_statement(function, plan, program.context, pure_definitions, &program.guarded)) {
             plan.statement = statement->identity;
             plan.description = std::move(statement->description);
         }
-        if (auto crossing = state_statement(function, plan, program.context, pure_definitions, Measures::Requested)) {
+        if (auto crossing = state_statement(function, plan, program.context, pure_definitions, &program.guarded,
+                                            Measures::Requested)) {
             plan.interface_statement = crossing->identity;
         }
     }

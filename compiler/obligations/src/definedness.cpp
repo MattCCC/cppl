@@ -3,9 +3,12 @@
 #include "bits.hpp"
 #include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proposition.hpp"
+#include "cppl/kernel/substitution.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
+#include "cppl/obligations/obligation.hpp"
 #include "cppl/vir/expr.hpp"
+#include "cppl/vir/place.hpp"
 #include "cppl/vir/types.hpp"
 #include "lowering.hpp"
 
@@ -68,10 +71,20 @@ bool store_needs_room(const vir::Type& to, const vir::Type& from) {
 
 // The conditions `expression` itself owes as an operation, apart from its
 // operands'. Appended in the order they are stated.
-void own_sites(const vir::Expr& expression, const Guards& guards, std::vector<DefinednessSite>& sites) {
+void own_sites(const vir::Expr& expression, const Guards& guards, std::vector<DefinednessSite>& sites,
+               Guarded guarded) {
     const auto site = [&](Definedness kind) {
         sites.push_back(DefinednessSite{&expression, kind, guards});
     };
+    // An application of a definition only its preconditions let the formal
+    // core unfold owes them at its arguments (SPEC.md PURE-008).
+    if (const auto* call = std::get_if<vir::Call>(&expression.node); call != nullptr && guarded != nullptr) {
+        const auto applied = std::ranges::find(*guarded, call->callee.usr, &GuardedDefinition::function);
+        if (applied != guarded->end()) {
+            sites.push_back(DefinednessSite{&expression, Definedness::Precondition, guards, &*applied});
+        }
+        return;
+    }
     if (std::holds_alternative<vir::InitializedRead>(expression.node)) {
         site(Definedness::Initialization);
         return;
@@ -146,7 +159,7 @@ void own_sites(const vir::Expr& expression, const Guards& guards, std::vector<De
     }
 }
 
-void collect(const vir::Expr& expression, Guards& guards, std::vector<DefinednessSite>& sites) {
+void collect(const vir::Expr& expression, Guards& guards, std::vector<DefinednessSite>& sites, Guarded guarded) {
     // `?:` evaluates one arm, selected by its condition, so an operation in an
     // arm is guarded by the condition's outcome. `&&` and `||` rarely stand
     // here: a condition a path is taken on is already split into the routes
@@ -157,11 +170,11 @@ void collect(const vir::Expr& expression, Guards& guards, std::vector<Definednes
     // their conditions unguarded, which asks more, never less.
     if (const auto* choice = std::get_if<vir::Conditional>(&expression.node)) {
         if (choice->operands.size() == 3) {
-            collect(choice->operands[0], guards, sites);
+            collect(choice->operands[0], guards, sites, guarded);
             guards.emplace_back(&choice->operands[0], true);
-            collect(choice->operands[1], guards, sites);
+            collect(choice->operands[1], guards, sites, guarded);
             guards.back().second = false;
-            collect(choice->operands[2], guards, sites);
+            collect(choice->operands[2], guards, sites, guarded);
             guards.pop_back();
         }
         return;
@@ -171,7 +184,7 @@ void collect(const vir::Expr& expression, Guards& guards, std::vector<Definednes
     // operands where it stands.
     if (const auto* bounded = std::get_if<vir::ElementBound>(&expression.node)) {
         if (bounded->operands.size() == 2) {
-            collect(bounded->operands[1], guards, sites);
+            collect(bounded->operands[1], guards, sites, guarded);
         }
         return;
     }
@@ -194,16 +207,16 @@ void collect(const vir::Expr& expression, Guards& guards, std::vector<Definednes
         [&](const auto& node) {
             if constexpr (requires { node.operands; }) {
                 for (const vir::Expr& operand : node.operands) {
-                    collect(operand, guards, sites);
+                    collect(operand, guards, sites, guarded);
                 }
             } else if constexpr (requires { node.arguments; }) {
                 for (const vir::Expr& argument : node.arguments) {
-                    collect(argument, guards, sites);
+                    collect(argument, guards, sites, guarded);
                 }
             }
         },
         expression.node);
-    own_sites(expression, guards, sites);
+    own_sites(expression, guards, sites, guarded);
 }
 
 bool contains(const vir::Expr& root, const vir::Expr& target) {
@@ -290,26 +303,26 @@ bool evidently_true(const kernel::Proposition& proposition) {
 
 } // namespace
 
-std::vector<DefinednessSite> definedness_sites(const vir::Expr& expression) {
+std::vector<DefinednessSite> definedness_sites(const vir::Expr& expression, Guarded guarded) {
     std::vector<DefinednessSite> sites;
     Guards guards;
-    collect(expression, guards, sites);
+    collect(expression, guards, sites, guarded);
     return sites;
 }
 
-std::optional<DefinednessSite> first_definedness_site(const vir::Expr& body) {
+std::optional<DefinednessSite> first_definedness_site(const vir::Expr& body, Guarded guarded) {
     std::vector<DefinednessSite> sites;
-    own_sites(body, {}, sites);
+    own_sites(body, {}, sites, guarded);
     if (!sites.empty()) {
         return sites.front();
     }
     return std::visit(
-        [](const auto& node) {
+        [guarded](const auto& node) {
             std::optional<DefinednessSite> found;
-            const auto search = [&found](const std::vector<vir::Expr>& children) {
+            const auto search = [&found, guarded](const std::vector<vir::Expr>& children) {
                 for (const vir::Expr& child : children) {
                     if (!found) {
-                        found = first_definedness_site(child);
+                        found = first_definedness_site(child, guarded);
                     }
                 }
             };
@@ -376,11 +389,39 @@ std::expected<kernel::Proposition, Failure> initialized(const vir::Expr& operati
     return kernel::predicate(*flag, true);
 }
 
+// What an application of a guarded definition owes: its precondition, stated
+// over its parameters, at the arguments the application passes.
+std::expected<kernel::Proposition, Failure> applied(const DefinednessSite& site, const TermLowerer& lower) {
+    const auto* call = std::get_if<vir::Call>(&site.operation->node);
+    if (call == nullptr || site.applied == nullptr || call->arguments.size() != site.applied->parameters.size()) {
+        return malformed(*site.operation);
+    }
+    kernel::Proposition condition = site.applied->precondition;
+    for (const kernel::Type& parameter : std::views::reverse(site.applied->parameters)) {
+        condition = kernel::Proposition::for_all(parameter, std::move(condition));
+    }
+    for (const vir::Expr& argument : call->arguments) {
+        auto value = lower(argument);
+        if (!value) {
+            return std::unexpected(value.error());
+        }
+        condition = kernel::instantiate(*std::get<kernel::Forall>(condition.node).body, *value);
+    }
+    return condition;
+}
+
 } // namespace
 
 std::expected<kernel::Proposition, Failure> definedness_condition(const DefinednessSite& site,
                                                                   const TermLowerer& lower) {
     const vir::Expr& operation = *site.operation;
+    if (site.kind == Definedness::Precondition) {
+        auto condition = applied(site, lower);
+        if (!condition) {
+            return condition;
+        }
+        return guarded(site, std::move(*condition), lower);
+    }
     if (site.kind == Definedness::Initialization) {
         auto condition = initialized(operation, lower);
         if (!condition) {
@@ -580,6 +621,7 @@ std::expected<kernel::Proposition, Failure> definedness_condition(const Definedn
             break;
         }
         case Definedness::Initialization:
+        case Definedness::Precondition:
             // Stated above, apart from the integer operations.
             return malformed(operation);
     }
@@ -680,6 +722,17 @@ std::vector<std::string> explain(const DefinednessSite& site) {
                     "before C++20 a signed left shift whose result the type cannot hold is undefined or reduced "
                     "by an implementation-defined conversion; verification requires it to fit in those modes, and "
                     "C++20 defines it as the reduced value (SPEC.md ARITH-005, DEFINEDBEHAVIOR-005)"};
+        case Definedness::Precondition: {
+            const auto* call = std::get_if<vir::Call>(&operation.node);
+            const std::string name = site.applied != nullptr ? site.applied->name : "the function";
+            return {"precondition of '" + name + "' at '" + written(operation) +
+                        "': " + (site.applied != nullptr ? "'" + site.applied->statement + "'" : "it") +
+                        " is not shown to hold of " +
+                        (call != nullptr && call->arguments.size() == 1 ? "its argument" : "its arguments"),
+                    "a verified pure function's definition is unfolded only where its preconditions hold, so a "
+                    "specification that applies it owes them at its arguments, and nothing supposes them there "
+                    "(SPEC.md PURE-008, SPECEXPR-003)"};
+        }
         case Definedness::Initialization: {
             const auto* checked = std::get_if<vir::InitializedRead>(&operation.node);
             const vir::PlaceRef* read = checked != nullptr && checked->operands.size() == 2
@@ -752,12 +805,12 @@ std::vector<std::string> explain(const DefinednessSite& site) {
 }
 
 std::expected<std::optional<kernel::Proposition>, Failure> definedness_of(const vir::Expr& expression,
-                                                                          const TermLowerer& lower) {
+                                                                          const TermLowerer& lower, Guarded guarded) {
     std::optional<kernel::Proposition> defined;
     // One condition stated twice, such as the same conversion of both sides of
     // an equality, is stated once.
     std::vector<kernel::Proposition> stated;
-    for (const DefinednessSite& site : definedness_sites(expression)) {
+    for (const DefinednessSite& site : definedness_sites(expression, guarded)) {
         auto condition = definedness_condition(site, lower);
         if (!condition) {
             return std::unexpected(condition.error());
@@ -826,7 +879,8 @@ Specification combine(Combination combination, Specification left, Specification
             std::move(required)};
 }
 
-std::expected<Specification, Failure> specification(const vir::Expr& condition, const TermLowerer& lower) {
+std::expected<Specification, Failure> specification(const vir::Expr& condition, const TermLowerer& lower,
+                                                    Guarded guarded) {
     // `A && B` and `A || B` in a specification state the conjunction and the
     // disjunction of what their operands state (SPEC.md 7.6, 7.8, EXPR-016),
     // and a loop invariant's implication, equivalence, conjunction or
@@ -869,25 +923,26 @@ std::expected<Specification, Failure> specification(const vir::Expr& condition, 
         if (!term) {
             return std::unexpected(term.error());
         }
-        auto required = definedness_of(condition, lower);
+        auto required = definedness_of(condition, lower, guarded);
         if (!required) {
             return std::unexpected(required.error());
         }
         return Specification{requiring(*required, kernel::predicate(*term, true)), std::move(*required)};
     }
-    auto first = specification(*left, lower);
+    auto first = specification(*left, lower, guarded);
     if (!first) {
         return first;
     }
-    auto second = specification(*right, lower);
+    auto second = specification(*right, lower, guarded);
     if (!second) {
         return second;
     }
     return combine(combination, std::move(*first), std::move(*second));
 }
 
-std::expected<kernel::Proposition, Failure> specified(const vir::Expr& condition, const TermLowerer& lower) {
-    auto lowered = specification(condition, lower);
+std::expected<kernel::Proposition, Failure> specified(const vir::Expr& condition, const TermLowerer& lower,
+                                                      Guarded guarded) {
+    auto lowered = specification(condition, lower, guarded);
     if (!lowered) {
         return std::unexpected(lowered.error());
     }
@@ -895,8 +950,8 @@ std::expected<kernel::Proposition, Failure> specified(const vir::Expr& condition
 }
 
 std::expected<kernel::Proposition, Failure> specified(const vir::Expr& expression, kernel::Proposition stated,
-                                                      const TermLowerer& lower) {
-    auto defined = definedness_of(expression, lower);
+                                                      const TermLowerer& lower, Guarded guarded) {
+    auto defined = definedness_of(expression, lower, guarded);
     if (!defined) {
         return std::unexpected(defined.error());
     }

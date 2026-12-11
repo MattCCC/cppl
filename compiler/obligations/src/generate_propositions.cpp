@@ -81,11 +81,13 @@ bool fits_proposition(const vir::Expr& expression, std::size_t copies, std::size
 
 // Lowers the terms of a specification one at a time, each afresh, so reading a
 // subterm again for its definedness conditions draws on no budget the term
-// itself already spent.
-detail::TermLowerer specification_terms(const DefinitionMap& definitions, std::size_t parameter_count) {
-    return [&definitions, parameter_count](const vir::Expr& term) {
+// itself already spent. A specification owes the precondition of each guarded
+// definition it applies (SPEC.md PURE-008), so it may apply one.
+detail::TermLowerer specification_terms(const DefinitionMap& definitions, std::size_t parameter_count,
+                                        const Program& program) {
+    return [&definitions, parameter_count, &program](const vir::Expr& term) {
         TermLowering lowering(definitions, parameter_count);
-        return lowering.lower(term);
+        return lowering.applying(program.guarded).lower(term);
     };
 }
 
@@ -314,13 +316,15 @@ std::expected<Specification, Failure> lowered(const vir::Expr& expression, const
                         location);
         }
         TermLowering lowering(definitions, parameter_count);
+        lowering.applying(program.guarded);
         auto lhs = lowering.lower(equality->operands[0]);
         if (!lhs)
             return std::unexpected(lhs.error());
         auto rhs = lowering.lower(equality->operands[1]);
         if (!rhs)
             return std::unexpected(rhs.error());
-        auto required = detail::definedness_of(expression, specification_terms(definitions, parameter_count));
+        auto required = detail::definedness_of(expression, specification_terms(definitions, parameter_count, program),
+                                               &program.guarded);
         if (!required)
             return std::unexpected(required.error());
         return Specification{
@@ -335,7 +339,8 @@ std::expected<Specification, Failure> lowered(const vir::Expr& expression, const
     // alone, exactly as before.
     if (!expression.type.is_boolean())
         return fail("it does not state a comparison", location);
-    return detail::specification(expression, specification_terms(definitions, parameter_count));
+    return detail::specification(expression, specification_terms(definitions, parameter_count, program),
+                                 &program.guarded);
 }
 
 } // namespace

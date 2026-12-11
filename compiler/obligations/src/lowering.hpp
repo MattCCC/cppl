@@ -21,6 +21,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace cppl::obligations::detail {
 
@@ -31,6 +32,10 @@ struct Failure {
 };
 
 using DefinitionMap = std::map<std::string, kernel::DefId>;
+// The definitions a specification may apply only where it owes their
+// preconditions (`Program::guarded`, SPEC.md PURE-008); null where nothing may
+// apply one.
+using Guarded = const std::vector<GuardedDefinition>*;
 using CallBindings = std::map<std::uint32_t, std::size_t>;
 // The value each logical version of a local denotes, for the versions a path
 // has established before the expression being lowered.
@@ -44,7 +49,7 @@ std::optional<kernel::Type> core_type(const vir::Type& type);
 std::expected<kernel::Term, Failure> lower_value(const vir::Expr& expression, const DefinitionMap& definitions,
                                                  std::size_t binders, const CallBindings* calls = nullptr,
                                                  const VersionBindings* versions = nullptr,
-                                                 const OpaqueBindings* opaque = nullptr);
+                                                 const OpaqueBindings* opaque = nullptr, Guarded guarded = nullptr);
 std::expected<kernel::Proposition, Failure> lower_predicate(const vir::Expr& expression, const Program& program,
                                                             const DefinitionMap& definitions, std::size_t binders);
 // What `value` must satisfy to stand as a value of `type`: the predicate of
@@ -64,7 +69,8 @@ void generate_contracts(const vir::Module& module, const DefinitionMap& pure_def
 // types, preconditions and postcondition. With `Measures::Requested`, each
 // measure is replaced by whether termination is asked for at all, and the
 // definitions only a measure reaches do not enter it: the identity another
-// unit compares (ContractVerification::interface_statement).
+// unit compares (ContractVerification::interface_statement). Each guarded
+// definition reached is stated with its precondition.
 enum class Measures : std::uint8_t { Stated, Requested };
 struct Statement {
     source::Digest identity;
@@ -73,7 +79,7 @@ struct Statement {
 [[nodiscard]] std::expected<Statement, Failure> state_statement(const vir::Function& function,
                                                                 const ContractVerification& plan,
                                                                 const kernel::Context& context,
-                                                                const DefinitionMap& pure_definitions,
+                                                                const DefinitionMap& pure_definitions, Guarded guarded,
                                                                 Measures measures = Measures::Stated);
 
 } // namespace cppl::obligations::detail

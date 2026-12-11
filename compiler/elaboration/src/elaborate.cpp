@@ -56,6 +56,7 @@ using detail::first_unshown_exposed;
 using detail::first_unshown_unsafe;
 using detail::may_throw;
 using detail::note_model;
+using detail::unchanged_object_value;
 
 } // namespace
 
@@ -509,16 +510,27 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
                                          ", which a call in it relies on (SPEC.md R.16)";
                         }
                     }
-                } else if (candidate.pure && calls_only_pure &&
-                           !std::holds_alternative<vir::Conditional>(converted.returned_value->node) &&
-                           !std::holds_alternative<vir::PlaceVersion>(converted.returned_value->node) &&
-                           !std::holds_alternative<vir::Loop>(converted.returned_value->node) &&
-                           !std::holds_alternative<vir::ReturnState>(converted.returned_value->node) &&
-                           !std::holds_alternative<vir::PathContradiction>(converted.returned_value->node) &&
-                           !std::holds_alternative<vir::ExceptionalExit>(converted.returned_value->node) &&
-                           !std::holds_alternative<vir::CaseSplit>(converted.returned_value->node) &&
-                           !std::holds_alternative<vir::UnsafeRegion>(converted.returned_value->node)) {
-                    converted.purity = vir::Purity::Pure;
+                } else if (candidate.pure && calls_only_pure) {
+                    // One value is what the formal core unfolds, never a path.
+                    const auto single = [](const vir::Expr& value) {
+                        return !std::holds_alternative<vir::Conditional>(value.node) &&
+                               !std::holds_alternative<vir::PlaceVersion>(value.node) &&
+                               !std::holds_alternative<vir::Loop>(value.node) &&
+                               !std::holds_alternative<vir::ReturnState>(value.node) &&
+                               !std::holds_alternative<vir::PathContradiction>(value.node) &&
+                               !std::holds_alternative<vir::ExceptionalExit>(value.node) &&
+                               !std::holds_alternative<vir::CaseSplit>(value.node) &&
+                               !std::holds_alternative<vir::UnsafeRegion>(value.node);
+                    };
+                    if (single(*converted.returned_value)) {
+                        converted.purity = vir::Purity::Pure;
+                    } else if (std::optional<vir::Expr> unchanged = unchanged_object_value(*converted.returned_value);
+                               unchanged.has_value() && single(*unchanged)) {
+                        converted.purity = vir::Purity::Pure;
+                        converted.definition = std::move(*unchanged);
+                    } else if (candidate.contract == nullptr) {
+                        rejection = "pure specification helpers require a single return expression";
+                    }
                 } else if (candidate.pure && candidate.contract == nullptr) {
                     rejection = "pure specification helpers require a single return expression";
                 }

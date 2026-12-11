@@ -59,7 +59,10 @@ static_assert(std::variant_size_v<decltype(kernel::Proposition::node)> == 7,
 // by what it is called.
 class CanonicalEncoder {
   public:
-    CanonicalEncoder(const kernel::Context& context, source::Hasher& hasher) : context_(context), hasher_(hasher) {}
+    CanonicalEncoder(const kernel::Context& context, source::Hasher& hasher, Guarded guarded)
+        : context_(context),
+          hasher_(hasher),
+          guarded_(guarded) {}
 
     void type(const kernel::Type& type) {
         if (const auto* integer = std::get_if<kernel::IntType>(&type.node)) {
@@ -185,6 +188,21 @@ class CanonicalEncoder {
             }
             type(found->result);
             term(found->body);
+            // A guarded definition means its value only where its
+            // preconditions hold, and an application owes them: they are part
+            // of every statement that reaches it, at any depth (SPEC.md
+            // PURE-008, TUBOUND-004).
+            const GuardedDefinition* guard = nullptr;
+            if (guarded_ != nullptr) {
+                const auto found_guard =
+                    std::ranges::find(*guarded_, order_[position],
+                                      [](const GuardedDefinition& candidate) { return candidate.definition.value; });
+                guard = found_guard == guarded_->end() ? nullptr : &*found_guard;
+            }
+            hasher_.update_u8(guard != nullptr ? 1 : 0);
+            if (guard != nullptr) {
+                proposition(guard->precondition);
+            }
         }
         hasher_.update_u64(order_.size());
         return true;
@@ -221,6 +239,7 @@ class CanonicalEncoder {
 
     const kernel::Context& context_;
     source::Hasher& hasher_;
+    Guarded guarded_;
     std::map<std::uint32_t, std::uint64_t> canonical_;
     std::vector<std::uint32_t> order_;
 };
@@ -241,12 +260,12 @@ void place(source::Hasher& hasher, const vir::Place& at) {
 
 std::expected<Statement, Failure> state_statement(const vir::Function& function, const ContractVerification& plan,
                                                   const kernel::Context& context, const DefinitionMap& pure_definitions,
-                                                  Measures measures) {
+                                                  Guarded guarded, Measures measures) {
     if (!function.contract.has_value() || function.parameters.size() != plan.parameters.size()) {
         return std::unexpected(Failure{"the contract is not stated", function.range.begin, {}});
     }
     source::Hasher hasher;
-    CanonicalEncoder encoder(context, hasher);
+    CanonicalEncoder encoder(context, hasher, guarded);
     hasher.update_field(measures == Measures::Stated ? "cppl-contract-statement-v1"
                                                      : "cppl-contract-interface-statement-v1");
     hasher.update_field(kernel::kFormalCoreVersion);

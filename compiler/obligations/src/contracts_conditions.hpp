@@ -202,6 +202,12 @@ class Conditions {
 
     [[nodiscard]] std::expected<kernel::Term, Failure> lower(const vir::Expr& expression, const Scope& scope) const;
 
+    // A term of a specification the path states, such as a loop invariant,
+    // which may apply a guarded definition: the specification owes its
+    // preconditions (SPEC.md PURE-008). A value the body computes never does.
+    [[nodiscard]] std::expected<kernel::Term, Failure> specification_term(const vir::Expr& expression,
+                                                                          const Scope& scope) const;
+
     [[nodiscard]] std::string identity_of(std::size_t index) const;
 
     void emit(const Scope& scope, Origin origin, std::string subject, const source::SourceRange& range,

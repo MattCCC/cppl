@@ -68,8 +68,17 @@ class TermLowering {
 
     [[nodiscard]] std::expected<kernel::Term, Failure> lower(const vir::Expr& expr);
 
+    // Lets the lowering apply the definitions `guarded` holds, which only a
+    // lowering whose caller owes each application's precondition may
+    // (SPEC.md PURE-008). Without it an application of one is refused.
+    TermLowering& applying(const std::vector<GuardedDefinition>& guarded) {
+        guarded_ = &guarded;
+        return *this;
+    }
+
   private:
     const DefinitionMap& definitions_;
+    const std::vector<GuardedDefinition>* guarded_ = nullptr;
     std::size_t parameter_count_;
     const detail::CallBindings* calls_;
     detail::VersionBindings versions_;

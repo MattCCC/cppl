@@ -6,6 +6,10 @@
 #include "cppl/vir/types.hpp"
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <map>
+#include <optional>
 #include <set>
 #include <variant>
 #include <vector>
@@ -108,6 +112,76 @@ bool contains_unsafe_region(const vir::Expr& expr) {
             }
         },
         expr.node);
+}
+
+namespace {
+
+// `expr` with each read of a version `entry` binds replaced by the leaf
+// parameter bound to it. False where it reads any other version.
+bool read_from_parameters(vir::Expr& expr, const std::map<std::uint32_t, const vir::Expr*>& entry) {
+    if (const auto* read = std::get_if<vir::PlaceRef>(&expr.node)) {
+        const auto bound = entry.find(read->version);
+        if (bound == entry.end()) {
+            return false;
+        }
+        expr.node = bound->second->node;
+        return true;
+    }
+    bool closed = true;
+    std::visit(
+        [&](auto& node) {
+            const auto each = [&](std::vector<vir::Expr>& children) {
+                for (vir::Expr& child : children) {
+                    closed = closed && read_from_parameters(child, entry);
+                }
+            };
+            if constexpr (requires { node.operands; }) {
+                each(node.operands);
+            }
+            if constexpr (requires { node.arguments; }) {
+                each(node.arguments);
+            }
+            if constexpr (requires { node.extent; }) {
+                each(node.extent);
+            }
+            if constexpr (requires { node.body; }) {
+                each(node.body);
+            }
+        },
+        expr.node);
+    return closed;
+}
+
+} // namespace
+
+std::optional<vir::Expr> unchanged_object_value(const vir::Expr& body) {
+    std::map<std::uint32_t, const vir::Expr*> entry;
+    const vir::Expr* at = &body;
+    while (const auto* bound = std::get_if<vir::PlaceVersion>(&at->node)) {
+        if (bound->operands.size() != 2 || !std::holds_alternative<vir::ParameterRef>(bound->operands[0].node) ||
+            !entry.emplace(bound->version, &bound->operands[0]).second) {
+            return std::nullopt;
+        }
+        at = &bound->operands[1];
+    }
+    // The result, then each leaf at the version the function returns with,
+    // in the order of the leaves, which are the first parameters.
+    const auto* returned = std::get_if<vir::ReturnState>(&at->node);
+    if (returned == nullptr || returned->operands.size() < 2) {
+        return std::nullopt;
+    }
+    for (std::size_t index = 1; index < returned->operands.size(); ++index) {
+        const auto* read = std::get_if<vir::PlaceRef>(&returned->operands[index].node);
+        const auto bound = read != nullptr ? entry.find(read->version) : entry.end();
+        if (bound == entry.end() || std::get<vir::ParameterRef>(bound->second->node).parameter != index - 1) {
+            return std::nullopt;
+        }
+    }
+    vir::Expr value = returned->operands.front();
+    if (!read_from_parameters(value, entry)) {
+        return std::nullopt;
+    }
+    return value;
 }
 
 } // namespace cppl::elaboration::detail

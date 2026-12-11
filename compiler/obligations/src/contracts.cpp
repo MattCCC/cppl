@@ -424,7 +424,13 @@ void generate_contracts(const vir::Module& module, const DefinitionMap& pure_def
         }
     }
 
+    // The definitions a body's value is computed from, where every call it
+    // makes owes its callee's preconditions on the path that makes it. A
+    // guarded definition is one, by the definition it was admitted as.
     DefinitionMap definitions = pure_definitions;
+    for (const GuardedDefinition& guarded : program.guarded) {
+        definitions.emplace(guarded.function, guarded.definition);
+    }
     std::map<std::string, std::size_t> established;
 
     // Contracts of other units, each established here only from an interface

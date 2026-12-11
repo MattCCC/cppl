@@ -5,6 +5,7 @@
 #include "cppl/vir/ids.hpp"
 #include "cppl/vir/types.hpp"
 
+#include <optional>
 #include <set>
 #include <vector>
 
@@ -29,5 +30,12 @@ void collect_models(const vir::Expr& expr, std::set<source::RepresentationKind>&
 
 // Whether a body passes through an unsafe block anywhere.
 [[nodiscard]] bool contains_unsafe_region(const vir::Expr& expr);
+
+// The value a member function with an implicit object returns, read from its
+// leaf parameters, where its body binds each leaf's entry version to the leaf
+// and hands every leaf back at that version: the object comes back as it was
+// given, so the value is all a call computes (SPEC.md PURE-001, CLASS-008).
+// Nothing where the body has any other shape, or reads anything else.
+[[nodiscard]] std::optional<vir::Expr> unchanged_object_value(const vir::Expr& body);
 
 } // namespace cppl::elaboration::detail

@@ -3,6 +3,7 @@
 #include "bits.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
+#include "cppl/obligations/obligation.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/source/representation.hpp"
 #include "cppl/vir/expr.hpp"
@@ -12,6 +13,7 @@
 #include "generate_detail.hpp"
 #include "lowering.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
@@ -339,8 +341,16 @@ std::expected<kernel::Term, Failure> TermLowering::lower(const vir::Expr& expr) 
                 return kernel::Term::variable(kernel::parameter_reference(parameter_count_, binding->second));
             }
         }
-        const auto definition = definitions_.find(call->callee.usr);
-        if (definition == definitions_.end()) {
+        std::optional<kernel::DefId> callee;
+        if (const auto definition = definitions_.find(call->callee.usr); definition != definitions_.end()) {
+            callee = definition->second;
+        } else if (guarded_ != nullptr) {
+            const auto guarded = std::ranges::find(*guarded_, call->callee.usr, &GuardedDefinition::function);
+            if (guarded != guarded_->end()) {
+                callee = guarded->definition;
+            }
+        }
+        if (!callee.has_value()) {
             return std::unexpected(
                 Failure{"'" + call->callee_name + "' is not available to the formal core as a definition", location,
                         call->callee.usr});
@@ -354,7 +364,7 @@ std::expected<kernel::Term, Failure> TermLowering::lower(const vir::Expr& expr) 
             }
             arguments.push_back(std::move(*lowered));
         }
-        return kernel::Term::call(definition->second, std::move(arguments));
+        return kernel::Term::call(*callee, std::move(arguments));
     }
 
     // A struct value assembled from its members is the fresh value the path that
