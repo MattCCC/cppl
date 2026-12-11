@@ -347,3 +347,35 @@ CPPL_TEST(a_conversion_is_accepted_exactly_when_its_evidence_and_normal_forms_ar
     CPPL_CHECK(accepted * 4 >= converted);
     CPPL_CHECK(accepted < converted);
 }
+
+// SPEC: PROOF-011
+// chk_symmetry: evidence for a = b rewritten into evidence for b = a at
+// reflexivity, as automation rewrites with an available equality in the
+// opposite direction, is accepted exactly when the evidence is.
+CPPL_TEST(symmetry_is_accepted_exactly_when_its_evidence_is) {
+    oracle::Statistics statistics;
+    unsigned reversed = 0;
+    unsigned accepted = 0;
+    for (unsigned sample = 0; sample < 1500; ++sample) {
+        gen::SeededChoices choices(0x5e77u * 1000003u + sample);
+        const gen::Sample generated = gen::generate(choices, gen::Mode::Derivation);
+        const k::Context& context = generated.context;
+        const auto* equality = std::get_if<k::Eq>(&generated.goal.node);
+        if (equality == nullptr) {
+            continue;
+        }
+        const k::Proposition swapped = k::Proposition::equality(equality->type, equality->rhs, equality->lhs);
+        const k::ProofTerm whole = k::ProofTerm::equality_elimination(
+            equality->type, equality->lhs, equality->rhs,
+            k::Proposition::equality(equality->type, k::shift(equality->rhs, 1), k::Term::variable(k::VarIndex{0})),
+            generated.proof, k::ProofTerm::reflexivity());
+        const bool verdict = accepts(context, swapped, whole);
+        CPPL_CHECK(verdict == accepts(context, generated.goal, generated.proof));
+        ++reversed;
+        accepted += verdict ? 1u : 0u;
+        examine(context, swapped, whole, statistics);
+    }
+    std::cout << reversed << " equalities reversed, " << accepted << " accepted\n";
+    CPPL_CHECK(reversed >= 100);
+    CPPL_CHECK(accepted < reversed);
+}

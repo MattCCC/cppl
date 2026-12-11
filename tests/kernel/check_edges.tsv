@@ -212,3 +212,13 @@ eq u32 SubWrap u32 AddWrap u32 u32:3 u32:4 u32:4 u32:3	alle all u32 eq u32 SubWr
 all u32 imp eq u32 v0 u32:3 eq u32 AddWrap u32 v0 u32:0 AddWrap u32 u32:1 u32:2	alli u32 impi eq u32 v0 u32:3 eqe u32 AddWrap u32 v0 u32:0 v0 eq u32 v0 AddWrap u32 u32:1 u32:2 refl eqe u32 AddWrap u32 u32:1 u32:2 u32:3 eq u32 v1 v0 refl hyp 0	accept
 all u32 imp eq u32 v0 u32:3 eq u32 AddWrap u32 v0 u32:1 AddWrap u32 u32:1 u32:2	alli u32 impi eq u32 v0 u32:3 eqe u32 AddWrap u32 v0 u32:1 v0 eq u32 v0 AddWrap u32 u32:1 u32:2 refl eqe u32 AddWrap u32 u32:1 u32:2 u32:3 eq u32 v1 v0 refl hyp 0	refuse
 all u32 imp eq u32 v0 u32:3 eq u32 AddWrap u32 v0 u32:0 AddWrap u32 u32:1 u32:2	alli u32 impi eq u32 v0 u32:3 eqe u32 AddWrap u32 v0 u32:0 v0 eq u32 v0 AddWrap u32 u32:1 u32:2 refl eqe u32 AddWrap u32 u32:1 u32:2 u32:3 eq u32 v0 v0 refl hyp 0	refuse
+# Symmetry (formal/coq/Derived.v, shaped_evidence): evidence for 3 = x
+# rewritten into evidence for x = 3 at reflexivity, the kept side shifted past
+# the hole; refused with it left unshifted.
+all u32 imp eq u32 u32:3 v0 eq u32 v0 u32:3	alli u32 impi eq u32 u32:3 v0 eqe u32 u32:3 v0 eq u32 v1 v0 hyp 0 refl	accept
+all u32 imp eq u32 u32:3 v0 eq u32 v0 u32:3	alli u32 impi eq u32 u32:3 v0 eqe u32 u32:3 v0 eq u32 v0 v0 hyp 0 refl	refuse
+# Definitional evidence (formal/coq/Derived.v, definitional_evidence): the
+# goal introduced, one side of each disjunction chosen and reflexivity at each
+# equality; refused where the side chosen is not definitional.
+all u32 and eq u32 AddWrap u32 v0 u32:0 v0 or eq u32 u32:1 u32:2 eq u32 MulWrap u32 v0 u32:1 v0	alli u32 andi refl ori refl right	accept
+all u32 and eq u32 AddWrap u32 v0 u32:0 v0 or eq u32 u32:1 u32:2 eq u32 MulWrap u32 v0 u32:1 v0	alli u32 andi refl ori refl left	refuse
