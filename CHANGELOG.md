@@ -59,6 +59,11 @@ row in `docs/STATUS.md`.
   now gives the member its first value, both under default initialization and
   where an aggregate initializer leaves the member out; one that is not is
   refused by name, as before.
+- `goto` (`COVERAGE-040`, `EDGECASE-089`): a jump forward to a label in a
+  statement list that encloses it, out of loops and switches, with only what
+  every path into the label establishes used after it. A backward `goto`, a
+  jump into a statement or past a declaration, and a computed `goto` are
+  refused. RFC 0022's row `CONSTRUCT-099` moves from refused to verified.
 - Side effects inside an expression (`EXPR-002`, `EXPR-020`, `COVERAGE-019`):
   an assignment, a compound assignment, `++` and `--` whose value is read, and
   the comma operator inside another expression, `while`, `for`, `do` and

@@ -34,7 +34,9 @@ reject branch 'does not satisfy its contract' \
     'verified unsigned f(unsigned x) ensures (result == x) { if (x == 0u) return 1u; else return x; }'
 reject loop_condition_conversion 'does not satisfy its contract' \
     'verified unsigned f(unsigned x) ensures (result == 1u) { while (x) { x = x - 1u; } return x; }'
-reject goto_statement 'only if/else' \
+# A backward `goto` forms a loop with no invariant (a forward one is modeled:
+# negative/goto_statements.sh).
+reject goto_statement "a 'goto' to 'again', a label before it, forms a loop that states no invariant" \
     'verified unsigned f(unsigned x) ensures (result == x) { again: if (x == 0u) goto again; return x; }'
 reject multiple_returns 'unreachable trailing' \
     'verified unsigned f(unsigned x) ensures (result == x) { return x; return x; }'

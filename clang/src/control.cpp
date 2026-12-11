@@ -295,8 +295,11 @@ std::optional<Expr> BodyLowering::lower_statement_form(CXCursor statement, const
         const LoopHeader header{statement, parts[1], parts[0], std::nullopt, &next, true};
         return lower_loop(header, locals, depth);
     }
+    if (kind == CXCursor_GotoStmt) {
+        return lower_goto(statement, next, locals, depth);
+    }
     // A label names the statement it labels and does nothing itself; a
-    // `goto` to it is refused where the `goto` stands.
+    // `goto` to it continues from here.
     if (kind == CXCursor_LabelStmt) {
         if (parts.size() != 1 || clang_isStatement(clang_getCursorKind(parts[0])) == 0) {
             return reject("the statement this label names could not be resolved");

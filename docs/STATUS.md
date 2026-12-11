@@ -365,6 +365,16 @@ comma operator as a statement, `a = 1, b = 2;`, or as a `for` increment,
 `++i, --j`, runs its operands in order as statements of their own
 (`e2e/switch_statements.sh`, `negative/switch_statements.sh`).
 
+`goto` is `IMPLEMENTED` (SPEC.md C.11, COVERAGE-040, EDGECASE-089,
+CONSTRUCT-099): a jump to a label later in a statement list that encloses it,
+out of any loops and switches between them, continues at the label under the
+versions current at the `goto`, and what follows the label is lowered on each
+route into it, so only what every predecessor establishes is used after the
+join. Refused by name: a label before the `goto`, which forms a loop with no
+invariant, a label inside another statement, a jump past a declaration into
+its scope, and a computed `goto` (`clang/src/jumps.cpp`, `e2e_goto_statements`,
+`negative_goto_statements`). No kernel rule and no runtime change.
+
 Side effects inside an expression are `IMPLEMENTED` (SPEC.md EXPR-002,
 EXPR-020, COVERAGE-019): an assignment, a compound assignment, `++` and `--`
 whose value is read, and a comma inside another expression, in a declaration's
@@ -2131,13 +2141,13 @@ same as C++ unsigned arithmetic.
 The constructs a verified body may use are listed, one row for each construct
 of `SPEC.md` Annex X, in `tests/fixtures/subset/manifest.tsv`, and
 `e2e_safety_subset` checks every row on every run (RFC 0022). Of the 151
-constructs, 107 are verified: each has a fixture that is proven with nothing
+constructs, 108 are verified: each has a fixture that is proven with nothing
 unresolved and runs, and a refused twin, the same program with one thing
 changed, that shows the construct is modeled rather than passed over. The other
-44 are refused wherever a verified body uses them, each with the diagnostic its
+43 are refused wherever a verified body uses them, each with the diagnostic its
 row pins, and never written to an object: among them floating point, pointers
 other than parameters read under `readable`,
-`goto`, `try` and `catch`, dynamic allocation, lambdas,
+`try` and `catch`, dynamic allocation, lambdas,
 virtual inheritance, casts between class types, unions,
 bit-fields, static and thread-local storage, globals, verified constructors and
 destructors, coroutines, variadic verified templates and modules. The manifest
@@ -3463,7 +3473,7 @@ and `negative_trusted_dependencies`, and the `unsafe-*` mutation entries.
 
 `IMPLEMENTED` for the explicit subset: RFC 0022 and
 [Verified C++ subset status](#verified-c-subset-status). All 151 constructs of
-Annex X are classified: 107 are verified, each with a refused twin, and 44 are
+Annex X are classified: 108 are verified, each with a refused twin, and 43 are
 refused, each with its diagnostic (96 and 55 at 1.0.0).
 
 Evidence:

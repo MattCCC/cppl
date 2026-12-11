@@ -98,7 +98,7 @@ CONSTRUCT-095	do-while statement	verified	x095_do_while_statement.cpp	error \[ke
 CONSTRUCT-096	break statement	verified	x096_break_statement.cpp	error \[kernel-rejection\]: return path 'probe path [0-9]+' does not satisfy its contract
 CONSTRUCT-097	continue statement	verified	x097_continue_statement.cpp	error \[kernel-rejection\]: loop measure 'probe loop at line [0-9]+ measure' is not shown to decrease on every iterat
 CONSTRUCT-098	return statement	verified	x098_return_statement.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
-CONSTRUCT-099	goto statement	refused	x099_goto_statement.cpp	only if/else, while and for loops, blocks, local declarations, assignments, and
+CONSTRUCT-099	goto statement	verified	x099_goto_statement.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-100	label statement	verified	x100_label_statement.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-101	try block	refused	x101_try_block.cpp	only if/else, while and for loops, blocks, local declarations, assignments, and
 CONSTRUCT-102	catch handler	refused	x102_catch_handler.cpp	only if/else, while and for loops, blocks, local declarations, assignments, and

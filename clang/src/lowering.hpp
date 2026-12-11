@@ -514,6 +514,7 @@ struct BodyLowering {
     std::optional<Expr> end_iteration(const LoopFrame& frame, bool after_increment, const Locals& locals,
                                       unsigned depth);
     std::optional<Expr> lower_break(const Locals& locals, unsigned depth);
+    std::optional<Expr> lower_goto(CXCursor statement, const Continuation& next, const Locals& locals, unsigned depth);
     void leave_switches_inside(const LoopFrame& frame);
 
     // `switch` (switches.cpp).

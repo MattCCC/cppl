@@ -79,7 +79,7 @@ so a construct the specification adds is refused until it is classified.
 
 ## The subset
 
-At acceptance 84 constructs were verified and 67 refused. The manifest is the normative list, and this table follows it: 107 verified and 44 refused.
+At acceptance 84 constructs were verified and 67 refused. The manifest is the normative list, and this table follows it: 108 verified and 43 refused.
 
 | Construct | Name | V1 | Refused with |
 | --- | --- | --- | --- |
@@ -181,7 +181,7 @@ At acceptance 84 constructs were verified and 67 refused. The manifest is the no
 | CONSTRUCT-096 | break statement | verified | -- |
 | CONSTRUCT-097 | continue statement | verified | -- |
 | CONSTRUCT-098 | return statement | verified | -- |
-| CONSTRUCT-099 | goto statement | refused | only if/else, while and for loops, blocks, local declarations, assignments, and  |
+| CONSTRUCT-099 | goto statement | verified | -- |
 | CONSTRUCT-100 | label statement | verified | -- |
 | CONSTRUCT-101 | try block | refused | only if/else, while and for loops, blocks, local declarations, assignments, and  |
 | CONSTRUCT-102 | catch handler | refused | only if/else, while and for loops, blocks, local declarations, assignments, and  |
