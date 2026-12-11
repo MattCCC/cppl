@@ -2187,6 +2187,17 @@ kernel states the constraint system itself and checks every certificate, and a
 search that runs out of budget returns no certificate, which is an unproven
 claim, never a finding that the facts are satisfiable (`CASE-015`).
 
+Products of unknowns are automation's own (`compiler/automation/src/nonlinear.cpp`,
+`nonlinear_lemmas.cpp`), behind one call in the prover. Where a goal mentions
+products, it builds lemmas relating them to their factors, from monotonicity of
+a product over a bounded range proven by unsigned induction, has the kernel
+check each, and uses them by quantifier and implication elimination with
+premises closed by the refutation search, adding what they conclude to the
+facts of the step that closes the goal. Every bound in a lemma's constants is
+a guess, kept only where a linear step proves it, so a wrong guess costs a
+search and never a claim. A budget on products, orderings and degree bounds the
+work per goal (`TRUST.md` 6).
+
 ---
 
 # 55. Solver isolation

@@ -908,6 +908,7 @@ Normative sources: `ARITH-001`–`ARITH-014` (SPEC §29), `EQ-002`, `EQ-009`
 | obligations | State each operation with its total primitive; find the operations an expression evaluates and the `?:` outcomes guarding each (`&&` and `||` are routes or connectives, never values there); owe each condition on the path, supposing only the postconditions of calls sequenced before it; conjoin a specification's conditions into what it states; refuse such operations in a pure definition and in a claimed law's arguments. | `compiler/obligations/src/definedness.cpp`, `compiler/obligations/src/generate_terms.cpp` (`TermLowering`), `compiler/obligations/src/generate_propositions.cpp` (`lower_proposition`), `compiler/obligations/src/contracts_evaluation.cpp` (`Conditions::evaluate`, `owe_definedness`) |
 | obligations: shifts and bitwise operators | State `a << k` as `mul_wrap(a, 2^k)` and `a >> k` as `quot(a, 2^k)`, the power a literal for a constant count and otherwise selected by the count's value over every count below the width its type reaches; state `&`, `|` and `^` over the unsigned reading of the operands, a constant mask as remainder runs and two unknowns bit by bit, read back through `convert` at a signed type. No kernel primitive is added. Owe a count in range at its own type, and for a signed shift a nonnegative operand and, shifting left, `a <= max >> k`, in every C++ mode. Refuse, before building it, a term whose shift and bitwise operations would state more than `kMaxBitTermNodes` nodes, charged per value across its operations and checked again for a signed left shift's condition. | `compiler/obligations/src/bits.cpp` (`shifted`, `bitwise`, `by_count`, `greatest_shifted`, `bitwise_nodes`, `shift_nodes`, `oversized_bit_term`), `compiler/obligations/src/generate_terms.cpp` (`bit_nodes_`), `compiler/obligations/src/definedness.cpp` (`own_sites`, `definedness_condition`) |
 | automation, driver | Pass binder types to the constraint builder; name the operation, the condition and the types in a failed obligation; count defined operations. | `compiler/automation/src/arithmetic.cpp`, `compiler/automation/src/evidence.cpp`, `compiler/driver/src/pipeline.cpp`, `compiler/driver/src/driver.cpp` |
+| automation: products | Relate each product of unknowns a goal or fact mentions to its factors, once per goal outside the rewriting pass: guess each factor's range by bound propagation and keep each end a linear step proves; build monotonicity of a product over a bounded range by unsigned induction, and from it the bounds and McCormick inequalities of a product of two ranges, the bounds of a square by its sign, and the order of two products with a common nonnegative factor; check each lemma with the kernel, use it by quantifier and implication elimination with linear premises, and keep only the facts a step's certificate draws on. Prove a signed product's `mul_fits` by rewriting each operand to its conversion through the narrowest type holding its range. Untrusted; no kernel change. | `compiler/automation/src/nonlinear.cpp` (`nonlinear_evidence`, `Leaf`), `compiler/automation/src/nonlinear_lemmas.cpp` (`Lemmas`, `linear`, `apply`), `compiler/automation/src/arithmetic.cpp` (`Prover::prove`, the hook) |
 | driver, bridge | Ask the Clang driver which target triple it selects, which its compile job runs with and which configuration files it reads; give libclang that target and exactly those files; refuse the unit unless libclang reports having resolved it for the driver's effective triple. | `compiler/driver/src/target.cpp` (`compile_target`, `analysis_arguments`), `compiler/driver/src/pipeline.cpp` (`run_pipeline`), `clang/src/bridge.cpp` (`parse`) |
 | driver | Read which arguments are an option's values from Clang 22's option table; hand on the preprocessing, analysis and runtime compile commands cut only between one option with all its values and the next; give the analysis each configuration file where the driver found it, never the name again; refuse a unit with C++L whose command line names a response file, or while `CCC_OVERRIDE_OPTIONS` is set. | `compiler/driver/src/options.cpp` (`separate_values`, `parse`), `compiler/driver/src/driver.cpp` (`base_arguments`, `compile_arguments`, `response_file`, `compile_unit`), `compiler/driver/src/target.cpp` (`analysis_arguments`, `argument_editing_environment`), `compiler/driver/src/pipeline.cpp` (`run_pipeline`) |
 
@@ -947,6 +948,10 @@ tests/fixtures/bit_operations_adversarial.cpp  64-bit, narrow-count, guarded, cl
 tests/e2e/bit_operations*.sh               counts, runtime values, erasure in three standards
 tests/negative/bit_operations*.sh          every rejection, in tests/fixtures/negative/bits_*.cpp, by language mode
 tests/negative/bit_term_bound.sh           terms past kMaxBitTermNodes refused under a memory and CPU cap, never a crash
+tests/fixtures/nonlinear_arithmetic.cpp    products, squares, orderings and divisions bounded by constants, run and checked
+tests/e2e/nonlinear_arithmetic.sh          counts, runtime values, erasure in three standards
+tests/negative/nonlinear_arithmetic.sh     a bound one past, an overflowing product, false claims of each shape
+tests/unit/nonlinear_arithmetic_test.cpp   lemmas put to the kernel, refused where a product could wrap or a proof is swapped
 tests/fixtures/feature_interactions.cpp    shifts and an enumeration cast beside existentials, throw and proof let
 tests/e2e/feature_interactions.sh          proven, run and erased in three standards
 tests/negative/feature_interactions.sh     one change each refused by mode; witness definedness; a C++20-only witness
@@ -958,8 +963,11 @@ more case splits than the automation's budget, unless the contract restates
 the shift; the C++20 definitions of signed shifts; conversions to or from `bool`,
 enumerations and floating point, compound assignment of a promoted type,
 `char8_t`, `char16_t`, `char32_t` and `wchar_t` values, whose
-promotion is not modeled, and nonlinear representability beyond products of
-promoted narrow values, each refused.
+promotion is not modeled, each refused. Left unproven: a quotient by an unknown
+divisor; a product whose factors the path does not bound by constants, of more
+than four factors, of `@Z` values, or past six products in one goal; and a
+signed product whose factors' ranges, rounded out to powers of two, admit a
+product the type cannot hold.
 
 ---
 

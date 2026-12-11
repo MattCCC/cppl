@@ -319,6 +319,19 @@ certificates: the kernel states the constraint system itself and checks every
 one, and a search that finds nothing, or runs out of budget, leaves the claim
 unproven.
 
+The nonlinear automation (`compiler/automation/src/nonlinear.cpp`,
+`nonlinear_lemmas.cpp`) is another, and adds nothing to any TCB. It builds
+lemmas about products of bounded unknowns -- monotonicity of a product over a
+bounded range, by the kernel's unsigned induction, and the bounds, McCormick
+inequalities, squares and orderings derived from it -- and the kernel checks
+each lemma when it is built and again inside every proof that uses it. Each
+premise of a use, and each range it guesses for a factor, is a linear step the
+kernel checks. A signed product's representability is shown by rewriting its
+operands, through equalities the kernel checks, into conversions from narrower
+types, so the kernel's own representability rule for products of converted
+values (`KERNEL.md` 12) decides it. No rule, axiom or trusted lemma is added,
+and a lemma the kernel refuses is never used.
+
 The counterexample search (`compiler/automation/src/counterexample.cpp`) is a
 counterexample generator in the sense of this section, and it is outside every
 TCB because nothing it returns is used as evidence. It runs only for an

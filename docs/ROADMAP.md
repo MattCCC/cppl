@@ -378,9 +378,11 @@ Saturating<T>
 Current sequence: unsigned `+ - *` as the ring modulo `2^width` with linear
 order reasoning (RFC 0006), and signed `+ - *` and unary `-`, `/`, `%` and
 integral conversions with their definedness obligations (RFC 0019), are
-prototyped. Next are products of two bounded unknowns, which need a nonlinear
-certificate step, then shifts and bitwise operators with their own obligations,
-then `Checked<T>`, `Wrapping<T>` and `Saturating<T>`.
+prototyped. Products of bounded unknowns are prototyped without a nonlinear
+certificate step: automation proves lemmas relating a product to its factors by
+the kernel's unsigned induction, and the kernel checks each (`STATUS.md`,
+"Automation status"). Next are shifts and bitwise operators with their own
+obligations, then `Checked<T>`, `Wrapping<T>` and `Saturating<T>`.
 
 Exit criterion:
 

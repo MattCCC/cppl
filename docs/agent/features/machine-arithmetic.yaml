@@ -120,6 +120,10 @@ implementation:
   automation:
     - compiler/automation/src/arithmetic.cpp
     - compiler/automation/src/evidence.cpp
+    - compiler/automation/src/nonlinear.hpp
+    - compiler/automation/src/nonlinear.cpp
+    - compiler/automation/src/nonlinear_detail.hpp
+    - compiler/automation/src/nonlinear_lemmas.cpp
   refutation:
     - compiler/refutation/src/refute.cpp
   driver:
@@ -144,8 +148,13 @@ tests:
   positive:
     - tests/fixtures/signed_arithmetic.cpp
     - tests/fixtures/verified_arithmetic.cpp
+    - tests/fixtures/nonlinear_arithmetic.cpp
   negative:
     - tests/negative/signed_arithmetic.sh
+    - tests/negative/nonlinear_arithmetic.sh
+    - tests/fixtures/negative/nonlinear_false_bound.cpp
+    - tests/fixtures/negative/nonlinear_overflowing_product.cpp
+    - tests/fixtures/negative/nonlinear_false_claims.cpp
     - tests/negative/analysis_target.sh
     - tests/negative/analysis_options.sh
     - tests/fixtures/negative/arith_int32_max_plus_one.cpp
@@ -198,6 +207,7 @@ tests:
   unit:
     - tests/unit/definedness_arithmetic_test.cpp
     - tests/unit/arithmetic_test.cpp
+    - tests/unit/nonlinear_arithmetic_test.cpp
     - tests/unit/arithmetic_test_reasoning.cpp
     - tests/unit/arithmetic_test_authority.cpp
     - tests/unit/arithmetic_test_obligations.cpp
@@ -208,10 +218,12 @@ tests:
   end_to_end:
     - tests/e2e/signed_arithmetic.sh
     - tests/e2e/verified_arithmetic.sh
+    - tests/e2e/nonlinear_arithmetic.sh
 
 required_test_categories:
   - the boundary of every width, rejected, with its twin one step inside accepted
   - large products, rejected, and products of promoted narrow values accepted
+  - products of factors bounded by constants, bounded, squared and ordered, with each bound one past refused
   - unsigned narrow operands promoted to a signed int, owing and computing as int
   - types whose promotion is not modeled (char16_t, char32_t, wchar_t), refused, and a bit-field promoting by its width (feature bit-fields)
   - no obligation discharged by its own result, a later guard or the postcondition

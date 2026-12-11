@@ -277,13 +277,23 @@ implementation (C++20 [expr.ass], [dcl.init]; DECLCOVER-011). A specification's
 C++ condition holds only where its operations are
 defined, and a `pure` function, a total definition, refuses them. Quotient and
 remainder by a constant are exact in linear arithmetic; by an unknown divisor
-the remainder is bounded and the quotient is not. A product of two unknowns is
-decided only where the types the operands were widened from bound it: two values
-promoted from 8- or 16-bit types, except two `unsigned short` values, or two
-`int` values each converted to `long long` before they are multiplied
-(`fixtures/integration/ledger.cpp`, `Ledger::line_amount`); refinements and
-preconditions do not bound it. Shifts, bitwise operators and conversions to or
-from `bool` are verified as the machine-arithmetic section below states.
+the remainder is bounded and the quotient is not. A product of unknowns is
+related to its factors by lemmas the automation proves and the kernel checks
+(`compiler/automation/src/nonlinear.cpp`): where what the path established --
+a precondition, a guard, a refinement, an invariant -- bounds each factor by
+constants, a product of two to four factors lies between the least and the
+greatest products of the bounds, the four McCormick inequalities relate it to
+its factors, a square of either sign is not negative, and a common factor that
+is not negative keeps the order of the other two. A signed product is shown
+representable where each operand's proven range lies in a type narrow enough
+that the kernel decides the product fits from the types alone. Without such
+bounds, a signed product is decided only where the types the operands were
+widened from bound it: two values promoted from 8- or 16-bit types, except two
+`unsigned short` values, or two `int` values each converted to `long long`
+before they are multiplied (`fixtures/integration/ledger.cpp`,
+`Ledger::line_amount`; `fixtures/nonlinear_arithmetic.cpp`). Shifts, bitwise
+operators and conversions to or from `bool` are verified as the
+machine-arithmetic section below states.
 
 A body may also declare locals and assign to them. Each write is a logical
 version of the declaration Clang resolved, a read denotes the version current
@@ -2402,10 +2412,10 @@ unsigned or a signed common type (the one the integral promotions and the usual
 arithmetic conversions select), `/` and `%`, integral conversions and all six
 comparisons are modeled exactly at every width from 1 to 64 bits, each operation C++
 defines only under a condition owing it where it is evaluated (RFC 0019).
-Signed arithmetic and division are `PARTIAL` because a product of two unknowns
-is decided only where their types bound it, and a quotient by an unknown divisor
-is left unknown; conversions are `PARTIAL` because those to or from floating
-point are refused, as is a cast from an integer to an unscoped enumeration,
+Signed arithmetic and division are `PARTIAL` because a product of unknowns is
+decided only where their types bound it or the path bounds each factor by
+constants, and a quotient by an unknown divisor is left unknown; conversions
+are `PARTIAL` because those to or from floating point are refused, as is a cast from an integer to an unscoped enumeration,
 whose values are fewer than its underlying type's unless that type is fixed,
 which libclang does not say, and a compound assignment of a promoted type, whose
 computation type libclang does not expose (ARITH-013), a narrow bit-field's
@@ -2872,6 +2882,28 @@ contracts and for Laws without a written proof; there is no proof statement that
 invokes them yet. Proof certificates exist for linear arithmetic only: automation
 finds them by Fourier-Motzkin elimination, and the kernel checks them against a
 system it states itself. No external solver is involved or trusted.
+
+Products of unknowns are `PROTOTYPE`, with no kernel change. The linear
+translation reads `x * y` as a value of its type unrelated to `x` and `y`
+(`KERNEL.md` 12), so automation proves lemmas relating them and the kernel
+checks each lemma when it is built and every use of it
+(`compiler/automation/src/nonlinear.cpp`, `nonlinear_lemmas.cpp`): monotonicity
+of a product over a bounded range, by unsigned induction on the factor; from it
+the bounds of a product of two ranges and the four McCormick inequalities, the
+bounds of a square by a split on its sign, and the order of two products with a
+common factor that is not negative. A signed product's representability is
+rewritten, by equalities proven from the operands' ranges, to the product of
+the operands converted through the narrowest types holding those ranges, which
+the kernel's representability rule decides. Each range is guessed by bound
+propagation over the facts and kept only where a linear step proves it. Bounded:
+products of at most four factors, six products and four orderings per goal,
+factors bounded by constants, machine types only (a product of `@Z` values is
+not related), lemmas whose every product fits the type, and the range of a
+signed operand rounded out to a power of two, so two `int` factors within
+`[-46340, 46340]` are not shown to fit. A quotient by an unknown divisor stays
+unknown (`e2e_nonlinear_arithmetic`, `negative_nonlinear_arithmetic`,
+`unit_nonlinear_arithmetic_test`). This moved the verification semantics to
+`cppl-verification-12`.
 
 Counterexample extraction (`SPEC.md` CEX-001, CEX-002) is a bounded search, not
 a model from a solver, and it is `PARTIAL`. For an obligation that is not

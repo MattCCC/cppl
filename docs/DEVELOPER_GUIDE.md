@@ -1828,7 +1828,8 @@ Written as a statement of a verified function's body, `cases` splits the rest
 of that path by the states of a value read there. Nothing runs: each arm is the
 path continued in one case, with that case's facts, and the code after the split
 is verified once per arm. This proves what arithmetic over the whole range
-cannot, such as a nonlinear fact that holds in each case separately:
+cannot, such as a quotient whose divisor is a constant only in each case
+separately:
 
 <!-- cppl-example: verify -->
 
@@ -1843,7 +1844,7 @@ proof same(unsigned x)
 
 verified unsigned settled(Mode m)
     expects (static_cast<unsigned>(m) <= 1u)
-    ensures (result * result == result)
+    ensures (result / (result + 1u) == 0u)
 {
     cases m {
         Mode::idle => {
@@ -2427,7 +2428,7 @@ rests on, each kind apart:
   "string_encoding": "percent",
   "build": {
     "compiler": "1.0.0",
-    "verification_semantics": "cppl-verification-11",
+    "verification_semantics": "cppl-verification-12",
     "kernel": "cppl-kernel-0.11.0",
     "formal_core": "cppl-core-0.11.0",
     "target": "x86_64-unknown-linux-gnu",
@@ -2995,14 +2996,20 @@ A few things to know:
 - A `pure` function is unfolded wherever it is called with nothing owed there,
   so one that adds two signed values is refused as a definition. Write it as a
   `verified` function with a contract instead.
-- Today, a product of two unknowns is decided only where the types they were
-  widened from bound it: two values promoted from 8- or 16-bit types, except two
-  `unsigned short` values, or two `int` values each converted to `long long`
-  before the product, as in
+- A product of unknowns is bounded where the path bounds each factor by
+  constants: under `expects (x < 100u && y < 100u)`, `x * y <= 9801u` is
+  proven, and so are `x * y + 1u >= x + y` for factors of at least 1, a square
+  that is not negative, and `a * c <= b * c` for `a <= b` and `c >= 0`, each
+  bounded. A signed
+  product is shown to fit where the factors' bounds keep every product within
+  the type, rounded out to powers of two: `[-1000, 1000]` for two `int` factors
+  is enough, `[-46340, 46340]` is not. Without constant bounds, a product is
+  decided only where the types the operands were widened from bound it: two
+  values promoted from 8- or 16-bit types, except two `unsigned short` values,
+  or two `int` values each converted to `long long` before the product, as in
   `static_cast<long long>(quantity) * static_cast<long long>(price)`. A
-  precondition or refinement bounding them does not decide it. A quotient by an
-  unknown divisor is left unknown; shifts, bitwise operators and `bool`
-  conversions are refused.
+  quotient by an unknown divisor is left unknown; shifts, bitwise operators and
+  `bool` conversions are refused.
 
 ### 13.4. Standard containers and views
 

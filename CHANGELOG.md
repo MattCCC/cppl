@@ -281,6 +281,24 @@ row in `docs/STATUS.md`.
 - A side effect written in a law's proposition, in either form, or in a
   proof's is refused by name (`SPEC.md` DOMAIN-004). Before, it was refused as
   a proposition the implementation did not resolve.
+- Products of unknowns in verified code (`SPEC.md` ARITH-003, ARITH-006;
+  `KERNEL.md` 12): where the path bounds each factor by constants -- a
+  precondition, a guard, a refinement, an invariant -- a product of two to four
+  factors is bounded by the products of the bounds and related to its factors
+  by the four McCormick inequalities, a square of either sign is not negative,
+  and a common factor that is not negative keeps the order of the other two.
+  A signed product's representability is proven where the factors' ranges,
+  rounded out to powers of two, keep every product within the type. Automation
+  proves monotonicity of a product over a bounded range by unsigned induction
+  and derives the rest from it; the kernel checks every lemma and every use,
+  and no kernel rule or trusted lemma is added. A quotient by an unknown
+  divisor stays unknown. The matched pair `settled` and
+  `split_needed_for_contract` now divides by `result + 1u`, since its former
+  claim `result * result == result` verifies without the split. The
+  verification semantics moves to `cppl-verification-12`; `docs/TRUST.md` 6;
+  status rows "Signed `+` `-` `*` and unary `-`" and "Arithmetic automation"
+  (`e2e_nonlinear_arithmetic`, `negative_nonlinear_arithmetic`,
+  `unit_nonlinear_arithmetic_test`).
 
 ### Tools
 
