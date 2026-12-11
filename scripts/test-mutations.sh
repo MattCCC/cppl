@@ -999,7 +999,7 @@ static-local-constant-admitted	clang/src/declarations.cpp	if (const std::optiona
 static-local-mutable-refused	clang/src/static_storage.cpp	if (clang_isConstQualifiedType(declared) == 0 || clang_isVolatileQualifiedType(declared) != 0) {	if (false) {	^negative_static_storage$
 static-local-scalar-type	clang/src/static_storage.cpp	if ((canonical.kind < CXType_Bool || canonical.kind > CXType_Int128) && canonical.kind != CXType_Enum) {	if (false && canonical.kind != CXType_Enum) {	^negative_static_storage$
 static-local-initializer-checked	clang/src/static_storage.cpp	if (!initializer_is_checked(declaration)) {	if (false && !initializer_is_checked(declaration)) {	^negative_static_storage$
-shared-storage-constant-read	clang/src/static_storage.cpp	if (clang_isConstQualifiedType(declared) != 0 && clang_isVolatileQualifiedType(declared) == 0) {	if (true) {	^negative_static_storage$
+shared-storage-constant-read	clang/src/static_storage.cpp	if (clang_isConstQualifiedType(declared) != 0 && clang_isVolatileQualifiedType(declared) == 0) {	if (clang_isConstQualifiedType(declared) != 0 || clang_isVolatileQualifiedType(declared) == 0) {	^negative_static_storage$
 shared-storage-thread-named	clang/src/static_storage.cpp	const bool thread = clang_getCursorTLSKind(variable) != CXTLS_None;	const bool thread = false;	^negative_static_storage$
 shared-storage-read-refused	clang/src/expressions.cpp	if (std::optional<std::string> shared = shared_storage_refusal(referenced)) {	if (std::optional<std::string> shared = std::optional<std::string>{}) {	^negative_static_storage$
 shared-storage-write-refused	clang/src/writes.cpp	if (const std::optional<std::string> shared = shared_storage_refusal(declaration)) {	if (const std::optional<std::string> shared = std::optional<std::string>{}) {	^negative_static_storage$
@@ -1013,8 +1013,8 @@ thread-local-reentry	clang/src/thread_locals.cpp	if (const std::optional<std::st
 thread-local-call	clang/src/thread_locals.cpp	            return "makes a call";	            break;	^negative_static_storage$
 thread-local-class-value	clang/src/thread_locals.cpp	if ((clang_isExpression(kind) != 0 || kind == CXCursor_VarDecl) && type == CXType_Record) {	if (false) {	^negative_static_storage$
 thread-local-escape	clang/src/thread_locals.cpp	if (escapes(body, around, declaration, 0)) {	if (false && escapes(body, around, declaration, 0)) {	^negative_static_storage$
-thread-local-load-unqualified	clang/src/thread_locals.cpp	    return clang_isConstQualifiedType(loaded) == 0 && clang_isVolatileQualifiedType(loaded) == 0 &&	    return clang_isVolatileQualifiedType(loaded) == 0 &&	^negative_static_storage$
-thread-local-load-recognized	clang/src/thread_locals.cpp	clang_equalTypes(clang_getCanonicalType(loaded), own) != 0;	clang_equalTypes(clang_getCanonicalType(loaded), own) == 0;	^e2e_static_storage$
+thread-local-load-unqualified	clang/src/thread_locals.cpp	clang_equalTypes(clang_getCanonicalType(clang_getCursorType(wrapper)), own)	clang_equalTypes(clang_getUnqualifiedType(clang_getCanonicalType(clang_getCursorType(wrapper))), own)	^negative_static_storage$
+thread-local-load-recognized	clang/src/thread_locals.cpp	clang_getCursorType(wrapper)), own) != 0;	clang_getCursorType(wrapper)), own) == 0;	^e2e_static_storage$
 thread-local-assigned-left	clang/src/thread_locals.cpp	            if (step.position != 0) {	            if (step.position == 0) {	^e2e_static_storage$
 thread-local-updated	clang/src/thread_locals.cpp	if (op == CXUnaryOperator_PreInc || op == CXUnaryOperator_PreDec) {	if (op == CXUnaryOperator_AddrOf || op == CXUnaryOperator_PreDec) {	^e2e_static_storage$
 thread-local-parenthesis	clang/src/thread_locals.cpp	if (kind == CXCursor_ParenExpr) {	if (false) {	^e2e_static_storage$

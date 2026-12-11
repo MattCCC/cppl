@@ -84,12 +84,11 @@ struct Around {
 
 // Whether `wrapper` loads the value of `variable`: the implicit conversion
 // Clang places around its name, of its own type without qualifiers. One that
-// keeps it an object, `const` or `volatile` added, designates it.
+// keeps it an object, `const` or `volatile` added, designates it; a canonical
+// type keeps its qualifiers, so it is not that type.
 bool loads(CXCursor wrapper, CXCursor variable) {
-    const CXType loaded = clang_getCursorType(wrapper);
     const CXType own = clang_getUnqualifiedType(clang_getCanonicalType(clang_getCursorType(variable)));
-    return clang_isConstQualifiedType(loaded) == 0 && clang_isVolatileQualifiedType(loaded) == 0 &&
-           clang_equalTypes(clang_getCanonicalType(loaded), own) != 0;
+    return clang_equalTypes(clang_getCanonicalType(clang_getCursorType(wrapper)), own) != 0;
 }
 
 // Whether the object a name of `variable` designates, under the nodes
