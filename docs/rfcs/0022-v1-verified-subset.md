@@ -325,14 +325,12 @@ Unchanged. The verified fixtures run, which exercises their erased form.
 Each refused row pins its diagnostic, and each verified row's twin is refused
 with the proof failure its one change causes. Most refusals are in the category
 `unsupported-semantics` and name the construct as the bridge sees it: the
-operator, the local's type, the statement kind. Four are weaker than they
+operator, the local's type, the statement kind. Three are weaker than they
 should be, and are recorded as they are so that improving one is a visible
 change:
 
 - a coroutine (`co_await`, `co_yield`, `co_return`) is reported as a verified
   function declared but not defined, because its body is not read as one;
-- a fold expression or a pack expansion in a verified template is reported as a
-  postcondition that was not resolved;
 - `extern "C"` around a verified function, and `export` in a module, are
   reported as `verified` applied outside namespace scope;
 - a module declaration or import fails in Clang, before C++L sees the unit,
