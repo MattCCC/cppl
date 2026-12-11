@@ -148,6 +148,11 @@ target_link_libraries(kernel_integer_domain_test PRIVATE cppl_kernel)
 cppl_add_unit_test(kernel_model_oracle_test kernel/model_oracle_test.cpp)
 target_link_libraries(kernel_model_oracle_test PRIVATE cppl_kernel cppl_kernel_testing)
 
+# The compositions proof statements elaborate to, accepted exactly when their
+# parts are (formal/coq/Derived.v), over the same generated derivations.
+cppl_add_unit_test(kernel_derived_rules_test kernel/derived_rules_test.cpp)
+target_link_libraries(kernel_derived_rules_test PRIVATE cppl_kernel cppl_kernel_testing)
+
 cppl_add_unit_test(unit_digest_test unit/digest_test.cpp)
 target_link_libraries(unit_digest_test PRIVATE cppl_source)
 

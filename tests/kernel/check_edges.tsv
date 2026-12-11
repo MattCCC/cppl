@@ -169,3 +169,16 @@ all u8 eq u1 LessEqual z z:0 Convert z v0 u1:1	alli u8 lin 0 farkas 3 0:1 3:1 4:
 all i8 eq u1 LessEqual z z:0 Convert z v0 u1:1	alli i8 lin 0 farkas 3 0:1 3:1 4:1	refuse
 ex z and eq u1 LessEqual z z:0 v0 u1:1 eq z v0 z:3	exi z z:3 and eq u1 LessEqual z z:0 v0 u1:1 eq z v0 z:3 andi refl refl	accept
 ex z and eq u1 LessEqual z z:0 v0 u1:1 eq z v0 z:-3	exi z z:-3 and eq u1 LessEqual z z:0 v0 u1:1 eq z v0 z:-3 andi refl refl	refuse
+# Proof let (RFC 0024, formal/coq/Derived.v): `let h : P = ev; rest` is
+# implication introduction over the rest eliminated at the evidence for P. A
+# universal fact established and used at an instance; the same shape for a
+# false goal, refused when the evidence does not prove P or names h itself; and
+# a fact established under the goal's binder and premise by rewriting with the
+# premise, then used to rewrite the goal, refused when the rest names the
+# premise instead of h or the evidence names h, which it cannot see.
+eq u32 u32:7 u32:7	impe imp all u32 eq u32 v0 v0 eq u32 u32:7 u32:7 impi all u32 eq u32 v0 v0 alle all u32 eq u32 v0 v0 hyp 0 u32:7 alli u32 refl	accept
+eq u32 u32:1 u32:7	impe imp all u32 eq u32 v0 u32:7 eq u32 u32:1 u32:7 impi all u32 eq u32 v0 u32:7 alle all u32 eq u32 v0 u32:7 hyp 0 u32:1 alli u32 refl	refuse
+eq u32 u32:1 u32:7	impe imp all u32 eq u32 v0 u32:7 eq u32 u32:1 u32:7 impi all u32 eq u32 v0 u32:7 alle all u32 eq u32 v0 u32:7 hyp 0 u32:1 hyp 0	refuse
+all u32 imp eq u32 v0 u32:3 eq u32 AddWrap u32 v0 v0 u32:6	alli u32 impi eq u32 v0 u32:3 impe imp eq u32 AddWrap u32 v0 v0 AddWrap u32 u32:3 u32:3 eq u32 AddWrap u32 v0 v0 u32:6 impi eq u32 AddWrap u32 v0 v0 AddWrap u32 u32:3 u32:3 eqe u32 AddWrap u32 v0 v0 AddWrap u32 u32:3 u32:3 eq u32 v0 u32:6 hyp 0 refl eqe u32 v0 u32:3 eq u32 AddWrap u32 v0 v0 AddWrap u32 u32:3 u32:3 hyp 0 refl	accept
+all u32 imp eq u32 v0 u32:3 eq u32 AddWrap u32 v0 v0 u32:6	alli u32 impi eq u32 v0 u32:3 impe imp eq u32 AddWrap u32 v0 v0 AddWrap u32 u32:3 u32:3 eq u32 AddWrap u32 v0 v0 u32:6 impi eq u32 AddWrap u32 v0 v0 AddWrap u32 u32:3 u32:3 eqe u32 AddWrap u32 v0 v0 AddWrap u32 u32:3 u32:3 eq u32 v0 u32:6 hyp 1 refl eqe u32 v0 u32:3 eq u32 AddWrap u32 v0 v0 AddWrap u32 u32:3 u32:3 hyp 0 refl	refuse
+all u32 imp eq u32 v0 u32:3 eq u32 AddWrap u32 v0 v0 u32:6	alli u32 impi eq u32 v0 u32:3 impe imp eq u32 AddWrap u32 v0 v0 AddWrap u32 u32:3 u32:3 eq u32 AddWrap u32 v0 v0 u32:6 impi eq u32 AddWrap u32 v0 v0 AddWrap u32 u32:3 u32:3 eqe u32 AddWrap u32 v0 v0 AddWrap u32 u32:3 u32:3 eq u32 v0 u32:6 hyp 0 refl hyp 0	refuse
