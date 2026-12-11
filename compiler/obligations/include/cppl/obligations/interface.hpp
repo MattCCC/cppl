@@ -60,7 +60,11 @@ namespace cppl::obligations {
 // entry and at return, so a contract version 10 recorded may rest on an object
 // that left its refinement, and its parameters' contract states no such member's
 // validity (SPEC.md REFINE-055, REFINEOBL-002; TRUST.md TCB-AGGREGATE-006).
-inline constexpr std::string_view kVerificationSemanticsVersion = "cppl-verification-11";
+// Version 12 relates a product of unknowns to its factors by lemmas the kernel
+// checks, so a contract or a signed product's representability that version 11
+// left unproven may be proven; nothing is stated differently (SPEC.md
+// ARITH-003, ARITH-006; KERNEL.md 12).
+inline constexpr std::string_view kVerificationSemanticsVersion = "cppl-verification-12";
 
 // A contract another translation unit proved, offered to this one by the
 // verification interface that recorded it (SPEC.md TUBOUND-003).
