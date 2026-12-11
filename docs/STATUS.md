@@ -341,7 +341,14 @@ suppose. Calls in the condition and body prove their preconditions where the
 loop makes them. A measure is an unsigned value or a lexicographic list of
 them, and every path that continues to another iteration owes a strictly
 smaller one, compared component by component in the machine's non-wrapping
-order (`SPEC.md` 22.3, 22.5, LOOP-006).
+order (`SPEC.md` 22.3, 22.5, LOOP-006). A `while` or `for` condition that
+declares a variable (`while (unsigned v = n--)`) declares it anew at each
+iteration's head, as a local is declared, its initializer's effects included,
+and the condition tests it there, so the iteration sees it and the head that
+leaves the loop runs the initializer too (C++ [stmt.while], [stmt.for]). An
+invariant or a measure naming it is refused by name, since both are read at
+the head before it is declared (`e2e_loop_variables`,
+`negative_loop_variables`).
 
 A range-based `for` is verified over a `std::vector` or `std::string` the body
 names, a `std::span` local or by-value parameter, an array local or `std::array`

@@ -69,6 +69,7 @@ struct SelectionHead {
 // top-level semicolons.
 struct ForParts {
     std::optional<CXCursor> initialization;
+    std::optional<CXCursor> variable; // a variable the condition declares
     std::optional<CXCursor> condition;
     std::optional<CXCursor> increment;
     CXCursor body = clang_getNullCursor();

@@ -229,7 +229,11 @@ std::optional<ForParts> for_parts(CXCursor statement) {
     parts.body = children.back();
     for (std::size_t index = 0; index + 1 < children.size(); ++index) {
         const std::size_t start = file_offset(clang_getRangeStart(clang_getCursorExtent(children[index])));
+        // A condition variable comes before the condition that tests it.
+        const bool variable =
+            start >= separators[0] && start < separators[1] && clang_getCursorKind(children[index]) == CXCursor_VarDecl;
         std::optional<CXCursor>& part = start < separators[0]   ? parts.initialization
+                                        : variable              ? parts.variable
                                         : start < separators[1] ? parts.condition
                                                                 : parts.increment;
         if (part.has_value()) {

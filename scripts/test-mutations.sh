@@ -614,6 +614,11 @@ designated-left-out-until	clang/src/value_initialization.cpp	        for (std::s
 designated-element-effects	clang/src/nested_effects.cpp	        return parts[1];	        return element;	^e2e_braced_values$
 braced-scalar-zero	clang/src/expressions.cpp	            zero.node = IntLiteral{0};	            zero.node = IntLiteral{1};	^negative_braced_values$
 braced-empty-local	clang/src/declarations.cpp	        if (elements.size() > 1) {	        if (elements.size() != 1) {	^e2e_braced_values$
+loop-variable-while	clang/src/control.cpp	        const bool declares = parts.size() == 3 && clang_getCursorKind(parts[0]) == CXCursor_VarDecl;	        const bool declares = false && clang_getCursorKind(parts[0]) == CXCursor_VarDecl;	^e2e_loop_variables$
+loop-variable-for	clang/src/statements.cpp	            start >= separators[0] && start < separators[1] && clang_getCursorKind(children[index]) == CXCursor_VarDecl;	            start >= separators[0] && start < separators[1] && false;	^e2e_loop_variables$
+loop-variable-decided	clang/src/loops.cpp	    } else if (header.range == nullptr && clang_Cursor_isNull(header.variable) == 0) {	    } else if (false) {	^e2e_loop_variables$
+loop-variable-writes	clang/src/loops.cpp	        mark_writes(header.variable, locals, written);	        static_cast<void>(written);	^e2e_loop_variables$
+loop-variable-clause	clang/src/loops.cpp	    if (clang_Cursor_isNull(header.variable) != 0 ||	    if (true ||	^negative_loop_variables$
 nested-effect-ordered-statement	clang/src/nested_effects.cpp	    const bool ordered = ordered_assignment_ && assigns(effect) && operands.size() == 2;	    const bool ordered = false;	^e2e_nested_effects$
 nested-effect-ordered-sides	clang/src/nested_effects.cpp	    here_.commas.back().second = 0;	    here_.commas.back().second = 1;	^e2e_nested_effects$
 nested-effect-ordered-mode	clang/src/bridge.cpp	            return std::ranges::contains(later, std::string_view(*standard).substr(prefix.size()));	            return !later.empty();	^negative_nested_effects$

@@ -45,6 +45,8 @@ struct SwitchFrame;
 
 struct IfHeader;
 
+struct LoopDecision;
+
 // A range-based `for` being lowered: what the loop machinery advances in place
 // of a written condition and increment (SPEC.md LOOP-004, STMT-005).
 //
@@ -96,6 +98,10 @@ struct Continuation {
     // variable have run, which now decides between its branches.
     const IfHeader* branch = nullptr;
 
+    // In place of statements: a loop's head whose condition variable is
+    // declared, which now decides whether an iteration runs.
+    const LoopDecision* decision = nullptr;
+
     // With `statements`, the body of a switch: the positions a `case` or
     // `default` label leads into, which a jump reaches whatever stands before
     // them.
@@ -114,6 +120,17 @@ struct LoopHeader {
     bool condition_last = false;
     // A range-based `for`, iterated in place of a condition and an increment.
     const RangeIteration* range = nullptr;
+    // The variable a `while` or `for` condition declares, declared anew at each
+    // iteration's head, before the condition tests it (C++ [stmt.while]).
+    CXCursor variable = clang_getNullCursor();
+};
+
+// What a loop's head decides once its condition variable is declared: the
+// condition, an iteration from that state, and what follows the loop.
+struct LoopDecision {
+    CXCursor condition = clang_getNullCursor();
+    const std::function<std::optional<Expr>(const Locals&)>* iterate = nullptr;
+    const std::function<std::optional<Expr>(const Locals&)>* leave = nullptr;
 };
 
 // A loop whose body is being lowered.

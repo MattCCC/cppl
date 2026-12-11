@@ -70,6 +70,25 @@ std::optional<BodyLowering::LoopMarker> BodyLowering::invariant_marker(CXCursor 
     return std::nullopt;
 }
 
+namespace {
+
+// An invariant and a measure are read at each iteration's head, before the
+// condition variable is declared there, so one naming it names storage the head
+// does not have (SPEC.md LOOP-001).
+std::optional<std::string> names_condition_variable(const LoopHeader& header, CXCursor clause,
+                                                    const std::string& what) {
+    if (clang_Cursor_isNull(header.variable) != 0 ||
+        !named_declarations(clause).contains(clang_hashCursor(header.variable))) {
+        return std::nullopt;
+    }
+    return what + " of the loop at " + describe_location(header.statement) + " names its condition variable '" +
+           take(clang_getCursorSpelling(header.variable)) +
+           "', which is declared at each iteration's head after the invariants and measures are read there "
+           "(SPEC.md LOOP-001)";
+}
+
+} // namespace
+
 // A loop, as its entry, its head, one iteration, and what follows it
 // (SPEC.md 24). Every local the loop writes is carried: from the head on it
 // denotes a fresh version, of which only the invariants and the condition
@@ -113,6 +132,9 @@ std::optional<Expr> BodyLowering::lower_loop(const LoopHeader& header, const Loc
     if (header.range != nullptr) {
         mark_range_writes(*header.range, locals, written);
     }
+    if (clang_Cursor_isNull(header.variable) == 0) {
+        mark_writes(header.variable, locals, written);
+    }
     if (clang_Cursor_isNull(header.condition) == 0) {
         mark_writes(header.condition, locals, written);
     }
@@ -120,6 +142,9 @@ std::optional<Expr> BodyLowering::lower_loop(const LoopHeader& header, const Loc
         mark_writes(*header.increment, locals, written);
     }
     mark_writes(header.body, locals, written);
+    if (clang_Cursor_isNull(header.variable) == 0) {
+        mark_sequence_writes(header.variable, locals, written);
+    }
     if (clang_Cursor_isNull(header.condition) == 0) {
         mark_sequence_writes(header.condition, locals, written);
     }
@@ -172,6 +197,9 @@ std::optional<Expr> BodyLowering::lower_loop(const LoopHeader& header, const Loc
         }
         // A range-based for's invariant holds at the head, before the loop
         // variable is initialized for the iteration (SPEC.md LOOP-004).
+        if (std::optional<std::string> named = names_condition_variable(header, initializer, "an invariant")) {
+            return reject(*named);
+        }
         if (header.range != nullptr &&
             named_declarations(initializer).contains(clang_hashCursor(header.range->variable))) {
             return reject("an invariant of the range-based for at " + describe_location(header.statement) +
@@ -212,6 +240,9 @@ std::optional<Expr> BodyLowering::lower_loop(const LoopHeader& header, const Loc
         if (clang_Cursor_isNull(initializer) != 0) {
             return reject("a loop measure was not resolved");
         }
+        if (std::optional<std::string> named = names_condition_variable(header, initializer, "a measure")) {
+            return reject(*named);
+        }
         Expr value = build_expression(initializer, signature, frame.head, 0);
         if (!std::holds_alternative<Unsupported>(value.node) && value.type.kind != TypeKind::Int) {
             return reject("a loop measure must be an integer");
@@ -250,6 +281,15 @@ std::optional<Expr> BodyLowering::lower_loop(const LoopHeader& header, const Loc
     std::optional<Expr> decided;
     if (header.condition_last || (clang_Cursor_isNull(header.condition) != 0 && header.range == nullptr)) {
         decided = iterate(frame.head);
+    } else if (header.range == nullptr && clang_Cursor_isNull(header.variable) == 0) {
+        // The condition variable is declared at the head, and the condition
+        // then decides with it in scope; the iteration sees it, and it is out
+        // of scope after the loop.
+        const std::vector<CXCursor> declared{header.variable};
+        const LoopDecision decision{header.condition, &iterate, &leave};
+        Continuation deciding;
+        deciding.decision = &decision;
+        decided = lower_statements(Continuation{&deciding, &declared, 0}, frame.head, depth + 1);
     } else if (header.range == nullptr) {
         decided = lower_loop_condition(header.condition, iterate, leave, frame.head, depth + 1);
     } else if (std::optional<Expr> once = iterate(frame.head); once) {

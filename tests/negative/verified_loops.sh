@@ -92,8 +92,11 @@ reject range_for 'is not a name: a range-based for is modeled over a vector, a s
 # which owes what follows it: this return claims one more than it has.
 reject for_without_condition 'does not satisfy its contract' \
     "$count for (;;) { ++i; if (i == n) return i + 1u; } }"
-reject condition_declaration 'declares a variable' \
-    "$count while (unsigned k = n - i) { ++i; } return n; }"
+# SPEC: LOOP-001
+# A condition variable is declared at each head and the loop is left where it
+# converts to false, so after it `i` is `n`, not one more.
+reject condition_declaration 'does not satisfy its contract' \
+    "$count while (unsigned k = n - i) { ++i; } return i + 1u; }"
 # SPEC: ARITH-006
 # A signed counter is verified like any other, and a negative bound leaves the
 # invariant false where the loop is entered.

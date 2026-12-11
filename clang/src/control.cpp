@@ -113,6 +113,10 @@ std::optional<Expr> BodyLowering::lower_statements(const Continuation& from, con
     if (from.branch != nullptr) {
         return lower_branch(*from.branch, locals, depth + 1);
     }
+    if (from.decision != nullptr) {
+        return lower_loop_condition(from.decision->condition, *from.decision->iterate, *from.decision->leave, locals,
+                                    depth + 1);
+    }
     if (from.index == from.statements->size()) {
         if (from.outer == nullptr) {
             if (result_type.kind == TypeKind::Void) {
@@ -273,10 +277,17 @@ std::optional<Expr> BodyLowering::lower_statement_form(CXCursor statement, const
         return lower_declaration(std::vector<CXCursor>{statement}, 0, next, locals, depth);
     }
     if (kind == CXCursor_WhileStmt) {
-        if (parts.size() != 2 || clang_isExpression(clang_getCursorKind(parts[0])) == 0) {
-            return reject("a while loop whose condition declares a variable is not modeled");
+        // A condition variable is declared at each iteration's head, and the
+        // condition then tests it (C++ [stmt.while]).
+        const bool declares = parts.size() == 3 && clang_getCursorKind(parts[0]) == CXCursor_VarDecl;
+        const std::size_t condition = declares ? 1 : 0;
+        if (parts.size() != condition + 2 || clang_isExpression(clang_getCursorKind(parts[condition])) == 0) {
+            return reject("the parts of this while loop could not be resolved");
         }
-        const LoopHeader header{statement, parts[0], parts[1], std::nullopt, &next};
+        LoopHeader header{statement, parts[condition], parts[condition + 1], std::nullopt, &next};
+        if (declares) {
+            header.variable = parts[0];
+        }
         return lower_loop(header, locals, depth);
     }
     if (kind == CXCursor_ForStmt) {
@@ -322,13 +333,16 @@ std::optional<Expr> BodyLowering::lower_for(CXCursor statement, const Continuati
     if (!parts) {
         return reject("the parts of this for loop could not be resolved");
     }
-    if (parts->condition && clang_isExpression(clang_getCursorKind(*parts->condition)) == 0) {
-        return reject("a for loop whose condition declares a variable is not modeled");
+    if ((parts->condition && clang_isExpression(clang_getCursorKind(*parts->condition)) == 0) ||
+        (parts->variable && !parts->condition)) {
+        return reject("the condition of this for loop could not be resolved");
     }
     // A `for` without a condition runs until a `break` or a `return` leaves
-    // it (SPEC.md LOOP-001).
-    const LoopHeader header{statement, parts->condition.value_or(clang_getNullCursor()), parts->body, parts->increment,
-                            &next};
+    // it (SPEC.md LOOP-001); one whose condition declares a variable declares
+    // it at each iteration's head, as a `while` does (C++ [stmt.for]).
+    LoopHeader header{statement, parts->condition.value_or(clang_getNullCursor()), parts->body, parts->increment,
+                      &next};
+    header.variable = parts->variable.value_or(clang_getNullCursor());
     if (!parts->initialization) {
         return lower_loop(header, locals, depth);
     }

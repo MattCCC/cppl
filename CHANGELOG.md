@@ -65,6 +65,10 @@ row in `docs/STATUS.md`.
   expression statement, and may follow a `return`. A backward `goto`, a jump
   into a statement or past a declaration, and a computed `goto` are refused.
   RFC 0022's row `CONSTRUCT-099` moves from refused to verified.
+- Condition variables of `while` and `for` loops (`LOOP-001`): declared anew
+  at each iteration's head, initializer effects included, and tested there; an
+  invariant or a measure naming one is refused by name. No VIR or kernel
+  change.
 - Braced lists as values (`VERIFIED-022`, `REFINEOBL-002`): a braced list
   returned or assigned whole (`return {x, y};`, `return T{x, y};`,
   `p = {p.b, p.a};`) is the object C++ list-initializes from it, each member
