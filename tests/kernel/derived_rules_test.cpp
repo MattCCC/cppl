@@ -87,8 +87,8 @@ k::ProofTerm premise_split(const k::IntType& type, const k::Term& condition, con
         k::Type{type}, condition, when_true_value, when_false_value,
         k::Proposition::implication(stated, k::shift(goal, 1)), arm(true, when_true_value, std::move(when_true)),
         arm(false, when_false_value, std::move(when_false)));
-    return k::ProofTerm::implication_elimination(
-        k::Proposition::implication(k::instantiate(stated, selection), goal), std::move(cases), std::move(premise));
+    return k::ProofTerm::implication_elimination(k::Proposition::implication(k::instantiate(stated, selection), goal),
+                                                 std::move(cases), std::move(premise));
 }
 
 // Evidence closed over the laws it rests on, the first outermost (lower_proofs
@@ -115,8 +115,8 @@ k::ProofTerm discharge(const std::vector<k::Proposition>& laws, const std::vecto
     k::Proposition current = relative_goal(laws, goal);
     for (std::size_t index = 0; index < laws.size(); ++index) {
         k::Proposition conclusion = *std::get<k::Implies>(current.node).conclusion;
-        evidence = k::ProofTerm::implication_elimination(std::move(current), std::move(evidence),
-                                                         k::ProofTerm::hypothesis(k::HypothesisIndex{hypotheses[index]}));
+        evidence = k::ProofTerm::implication_elimination(
+            std::move(current), std::move(evidence), k::ProofTerm::hypothesis(k::HypothesisIndex{hypotheses[index]}));
         current = std::move(conclusion);
     }
     return evidence;
@@ -174,14 +174,14 @@ CPPL_TEST(a_let_is_accepted_exactly_when_its_evidence_and_its_rest_are) {
         };
         for (const auto& [goal, rest] : uses) {
             const k::ProofTerm whole = let(fact, goal, rest, evidence);
-            const bool parts = accepts(context, fact, evidence) &&
-                               accepts(context, k::Proposition::implication(fact, goal),
-                                       k::ProofTerm::implication_introduction(fact, rest));
+            const bool parts =
+                accepts(context, fact, evidence) && accepts(context, k::Proposition::implication(fact, goal),
+                                                            k::ProofTerm::implication_introduction(fact, rest));
             const bool verdict = accepts(context, goal, whole);
             if (verdict != parts) {
                 std::cerr << "sample " << sample << ": the let is " << (verdict ? "accepted" : "refused")
-                          << " and its parts are " << (parts ? "accepted" : "refused") << "\n  fact: "
-                          << k::describe(fact) << "\n  goal: " << k::describe(goal) << '\n';
+                          << " and its parts are " << (parts ? "accepted" : "refused")
+                          << "\n  fact: " << k::describe(fact) << "\n  goal: " << k::describe(goal) << '\n';
             }
             CPPL_CHECK(verdict == parts);
             ++composed;
@@ -242,9 +242,8 @@ CPPL_TEST(a_case_split_is_accepted_exactly_when_its_cases_are) {
         const k::Proposition& goal = generated.goal;
         const k::ProofTerm unused = gen::lift(generated.proof, 1);
         const k::ProofTerm named = k::ProofTerm::hypothesis(k::HypothesisIndex{0});
-        const k::Term condition =
-            k::Term::primitive(k::PrimOp::Less, byte,
-                               {k::Term::literal(byte, sample % 7), k::Term::literal(byte, (sample / 7) % 7)});
+        const k::Term condition = k::Term::primitive(
+            k::PrimOp::Less, byte, {k::Term::literal(byte, sample % 7), k::Term::literal(byte, (sample / 7) % 7)});
 
         const std::vector<std::pair<k::ProofTerm, k::ProofTerm>> cases{
             {unused, unused},
@@ -261,8 +260,8 @@ CPPL_TEST(a_case_split_is_accepted_exactly_when_its_cases_are) {
             const bool verdict = accepts(context, goal, whole);
             if (verdict != parts) {
                 std::cerr << "sample " << sample << ": the split is " << (verdict ? "accepted" : "refused")
-                          << " and its cases are " << (parts ? "accepted" : "refused") << "\n  goal: "
-                          << k::describe(goal) << '\n';
+                          << " and its cases are " << (parts ? "accepted" : "refused")
+                          << "\n  goal: " << k::describe(goal) << '\n';
             }
             CPPL_CHECK(verdict == parts);
             ++composed;
@@ -381,10 +380,10 @@ CPPL_TEST(a_conversion_is_accepted_exactly_when_its_evidence_and_normal_forms_ar
         }
 
         for (const k::Wide added : {k::Wide{0}, k::Wide{1}}) {
-            const k::Eq goal{equality->type,
-                             k::Term::primitive(k::PrimOp::AddWrap, *integer,
-                                                {equality->lhs, k::Term::literal(*integer, added)}),
-                             equality->rhs};
+            const k::Eq goal{
+                equality->type,
+                k::Term::primitive(k::PrimOp::AddWrap, *integer, {equality->lhs, k::Term::literal(*integer, added)}),
+                equality->rhs};
             const k::Proposition stated = k::Proposition::equality(goal.type, goal.lhs, goal.rhs);
             const k::ProofTerm whole = convert(*equality, goal, generated.proof);
             const bool verdict = accepts(context, stated, whole);
@@ -394,12 +393,12 @@ CPPL_TEST(a_conversion_is_accepted_exactly_when_its_evidence_and_normal_forms_ar
                 const auto second = k::normalize(context, right, k::CoreLimits{});
                 return first.has_value() && second.has_value() && *first == *second;
             };
-            const bool parts = accepts(context, generated.goal, generated.proof) &&
-                               same(goal.lhs, equality->lhs) && same(goal.rhs, equality->rhs);
+            const bool parts = accepts(context, generated.goal, generated.proof) && same(goal.lhs, equality->lhs) &&
+                               same(goal.rhs, equality->rhs);
             if (verdict != parts) {
                 std::cerr << "sample " << sample << ": the conversion is " << (verdict ? "accepted" : "refused")
-                          << " and its parts are " << (parts ? "accepted" : "refused") << "\n  goal: "
-                          << k::describe(stated) << '\n';
+                          << " and its parts are " << (parts ? "accepted" : "refused")
+                          << "\n  goal: " << k::describe(stated) << '\n';
             }
             CPPL_CHECK(verdict == parts);
             ++converted;
@@ -463,9 +462,8 @@ CPPL_TEST(a_boolean_case_analysis_is_accepted_exactly_when_its_cases_are) {
         const k::Proposition& goal = generated.goal;
         const k::ProofTerm unused = gen::lift(generated.proof, 1);
         const k::ProofTerm named = k::ProofTerm::hypothesis(k::HypothesisIndex{0});
-        const k::Term condition =
-            k::Term::primitive(k::PrimOp::LessEqual, byte,
-                               {k::Term::literal(byte, sample % 5), k::Term::literal(byte, (sample / 5) % 5)});
+        const k::Term condition = k::Term::primitive(
+            k::PrimOp::LessEqual, byte, {k::Term::literal(byte, sample % 5), k::Term::literal(byte, (sample / 5) % 5)});
 
         const std::vector<std::pair<k::ProofTerm, k::ProofTerm>> cases{
             {unused, unused},
@@ -482,8 +480,8 @@ CPPL_TEST(a_boolean_case_analysis_is_accepted_exactly_when_its_cases_are) {
             const bool verdict = accepts(context, goal, whole);
             if (verdict != parts) {
                 std::cerr << "sample " << sample << ": the case analysis is " << (verdict ? "accepted" : "refused")
-                          << " and its cases are " << (parts ? "accepted" : "refused") << "\n  goal: "
-                          << k::describe(goal) << '\n';
+                          << " and its cases are " << (parts ? "accepted" : "refused")
+                          << "\n  goal: " << k::describe(goal) << '\n';
             }
             CPPL_CHECK(verdict == parts);
             ++composed;
@@ -519,9 +517,8 @@ CPPL_TEST(a_split_on_a_premise_selection_is_accepted_exactly_when_its_parts_are)
         const gen::Sample generated = gen::generate(choices, gen::Mode::Derivation);
         const k::Context& context = generated.context;
         const k::Proposition& goal = generated.goal;
-        const k::Term condition =
-            k::Term::primitive(k::PrimOp::Less, byte,
-                               {k::Term::literal(byte, sample % 7), k::Term::literal(byte, (sample / 7) % 7)});
+        const k::Term condition = k::Term::primitive(
+            k::PrimOp::Less, byte, {k::Term::literal(byte, sample % 7), k::Term::literal(byte, (sample / 7) % 7)});
         const k::Proposition stated = k::Proposition::equality(k::Type{byte}, k::Term::variable(k::VarIndex{0}),
                                                                k::Term::literal(byte, 3 + sample % 3));
         const k::Term selection = k::Term::primitive(k::PrimOp::Select, byte, {condition, three, five});
@@ -541,29 +538,27 @@ CPPL_TEST(a_split_on_a_premise_selection_is_accepted_exactly_when_its_parts_are)
                 premise, premise_split(byte, condition, three, five, stated, goal, when_true, when_false, own));
             const auto arm = [&](bool taken, const k::Term& value, const k::ProofTerm& body) {
                 const k::Proposition supposed = k::instantiate(stated, value);
-                return accepts(
-                    context,
-                    k::Proposition::implication(
-                        premise, k::Proposition::implication(k::predicate(condition, taken),
-                                                             k::Proposition::implication(supposed, goal))),
-                    k::ProofTerm::implication_introduction(
-                        premise, k::ProofTerm::implication_introduction(
-                                     k::predicate(condition, taken),
-                                     k::ProofTerm::implication_introduction(supposed, body))));
+                return accepts(context,
+                               k::Proposition::implication(
+                                   premise, k::Proposition::implication(k::predicate(condition, taken),
+                                                                        k::Proposition::implication(supposed, goal))),
+                               k::ProofTerm::implication_introduction(
+                                   premise, k::ProofTerm::implication_introduction(
+                                                k::predicate(condition, taken),
+                                                k::ProofTerm::implication_introduction(supposed, body))));
             };
             const bool parts = arm(true, three, when_true) && arm(false, five, when_false);
             const bool verdict = accepts(context, whole_goal, whole);
             if (verdict != parts) {
                 std::cerr << "sample " << sample << ": the premise split is " << (verdict ? "accepted" : "refused")
-                          << " and its parts are " << (parts ? "accepted" : "refused") << "\n  goal: "
-                          << k::describe(goal) << '\n';
+                          << " and its parts are " << (parts ? "accepted" : "refused")
+                          << "\n  goal: " << k::describe(goal) << '\n';
             }
             CPPL_CHECK(verdict == parts);
             ++composed;
             accepted += verdict ? 1u : 0u;
             examine(context, whole_goal, whole, statistics);
         }
-
     }
     std::cout << composed << " premise splits composed, " << accepted << " accepted\n";
     CPPL_CHECK(accepted * 5 >= composed);
@@ -588,14 +583,15 @@ CPPL_TEST(a_proof_relative_to_trusted_laws_is_accepted_exactly_when_its_evidence
         const gen::Sample generated = gen::generate(choices, gen::Mode::Derivation);
         const k::Context& context = generated.context;
         const k::Proposition& goal = generated.goal;
-        const k::Proposition reflexive =
-            k::Proposition::equality(k::Type{byte}, k::Term::literal(byte, sample % 256), k::Term::literal(byte, sample % 256));
+        const k::Proposition reflexive = k::Proposition::equality(k::Type{byte}, k::Term::literal(byte, sample % 256),
+                                                                  k::Term::literal(byte, sample % 256));
         const std::vector<k::Proposition> laws{goal, reflexive};
         const k::Proposition stated = relative_goal(laws, goal);
 
         const bool alone = accepts(context, goal, generated.proof);
-        const bool goal_well_formed = accepts(context, k::Proposition::implication(goal, goal),
-                                              k::ProofTerm::implication_introduction(goal, k::ProofTerm::hypothesis(k::HypothesisIndex{0})));
+        const bool goal_well_formed =
+            accepts(context, k::Proposition::implication(goal, goal),
+                    k::ProofTerm::implication_introduction(goal, k::ProofTerm::hypothesis(k::HypothesisIndex{0})));
         const std::vector<std::pair<k::ProofTerm, bool>> bodies{
             {gen::lift(generated.proof, 2), alone},
             {k::ProofTerm::hypothesis(k::HypothesisIndex{1}), goal_well_formed},
@@ -606,8 +602,8 @@ CPPL_TEST(a_proof_relative_to_trusted_laws_is_accepted_exactly_when_its_evidence
             const bool verdict = accepts(context, stated, whole);
             if (verdict != expected) {
                 std::cerr << "sample " << sample << ": the closure is " << (verdict ? "accepted" : "refused")
-                          << " and its evidence is " << (expected ? "accepted" : "refused") << "\n  goal: "
-                          << k::describe(goal) << '\n';
+                          << " and its evidence is " << (expected ? "accepted" : "refused")
+                          << "\n  goal: " << k::describe(goal) << '\n';
             }
             CPPL_CHECK(verdict == expected);
             ++closed;
@@ -617,19 +613,17 @@ CPPL_TEST(a_proof_relative_to_trusted_laws_is_accepted_exactly_when_its_evidence
             // Used by another proof resting on the same laws: discharged at
             // the hypotheses naming them, outermost first, and not at them
             // traded unless they state the same.
-            const k::ProofTerm used =
-                relative(laws, discharge(laws, {1, 0}, goal, gen::lift(whole, 2)));
+            const k::ProofTerm used = relative(laws, discharge(laws, {1, 0}, goal, gen::lift(whole, 2)));
             CPPL_CHECK(accepts(context, stated, used) == verdict);
-            const k::ProofTerm traded =
-                relative(laws, discharge(laws, {0, 1}, goal, gen::lift(whole, 2)));
+            const k::ProofTerm traded = relative(laws, discharge(laws, {0, 1}, goal, gen::lift(whole, 2)));
             if (!(goal == reflexive)) {
                 CPPL_CHECK(!accepts(context, stated, traded));
             }
         }
         // Closed in the other order, the laws are not those the goal names.
         if (!(goal == reflexive)) {
-            CPPL_CHECK(
-                !accepts(context, stated, relative({reflexive, goal}, k::ProofTerm::hypothesis(k::HypothesisIndex{0}))));
+            CPPL_CHECK(!accepts(context, stated,
+                                relative({reflexive, goal}, k::ProofTerm::hypothesis(k::HypothesisIndex{0}))));
         }
     }
     std::cout << closed << " closures over trusted laws, " << accepted << " accepted\n";
@@ -652,29 +646,27 @@ CPPL_TEST(an_omitted_case_is_closed_exactly_when_its_refutation_is_whatever_the_
         const k::Context& context = generated.context;
         const k::Proposition fact = k::shift(generated.goal, 1);
         const k::Proposition refuting = k::Proposition::implication(fact, k::Proposition::falsity());
-        const k::Proposition law = k::Proposition::equality(k::Type{byte}, k::Term::literal(byte, 1),
-                                                            k::Term::literal(byte, 1));
+        const k::Proposition law =
+            k::Proposition::equality(k::Type{byte}, k::Term::literal(byte, 1), k::Term::literal(byte, 1));
         const k::ProofTerm absurd = k::ProofTerm::implication_elimination(
             refuting, k::ProofTerm::hypothesis(k::HypothesisIndex{0}), k::ProofTerm::hypothesis(k::HypothesisIndex{1}));
         const auto path = [&](const k::Proposition& goal) {
             return relative_goal(
-                {law}, k::Proposition::for_all(
-                           k::Type{byte},
-                           k::Proposition::implication(fact, k::Proposition::implication(refuting, goal))));
+                {law}, k::Proposition::for_all(k::Type{byte}, k::Proposition::implication(
+                                                                  fact, k::Proposition::implication(refuting, goal))));
         };
-        const k::ProofTerm whole = relative(
-            {law}, k::ProofTerm::forall_introduction(
-                       k::Type{byte}, k::ProofTerm::implication_introduction(
-                                          fact, k::ProofTerm::implication_introduction(
-                                                    refuting, k::ProofTerm::falsity_elimination(absurd)))));
+        const k::ProofTerm whole =
+            relative({law}, k::ProofTerm::forall_introduction(
+                                k::Type{byte}, k::ProofTerm::implication_introduction(
+                                                   fact, k::ProofTerm::implication_introduction(
+                                                             refuting, k::ProofTerm::falsity_elimination(absurd)))));
 
         // The refutation on its own, with no binder, premise order or law
         // around it.
         const k::Proposition bare = k::Proposition::implication(generated.goal, k::Proposition::falsity());
         const bool refuted = accepts(
             context,
-            k::Proposition::implication(generated.goal,
-                                        k::Proposition::implication(bare, k::Proposition::falsity())),
+            k::Proposition::implication(generated.goal, k::Proposition::implication(bare, k::Proposition::falsity())),
             k::ProofTerm::implication_introduction(
                 generated.goal,
                 k::ProofTerm::implication_introduction(
@@ -687,11 +679,11 @@ CPPL_TEST(an_omitted_case_is_closed_exactly_when_its_refutation_is_whatever_the_
         closed += closes ? 1u : 0u;
 
         // The binder introduced inside the premises is not the path's order.
-        const k::ProofTerm reordered = relative(
-            {law}, k::ProofTerm::implication_introduction(
-                       fact, k::ProofTerm::forall_introduction(
-                                 k::Type{byte}, k::ProofTerm::implication_introduction(
-                                                    refuting, k::ProofTerm::falsity_elimination(absurd)))));
+        const k::ProofTerm reordered =
+            relative({law}, k::ProofTerm::implication_introduction(
+                                fact, k::ProofTerm::forall_introduction(
+                                          k::Type{byte}, k::ProofTerm::implication_introduction(
+                                                             refuting, k::ProofTerm::falsity_elimination(absurd)))));
         CPPL_CHECK(!accepts(context, path(k::Proposition::falsity()), reordered));
     }
     std::cout << closed << " of 1500 omitted cases closed\n";

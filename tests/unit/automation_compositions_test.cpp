@@ -126,8 +126,8 @@ CPPL_TEST(a_rewrite_from_the_right_side_turns_the_equality_around) {
 // it is asked for and states reflexivity there; the other side is not what
 // it proves.
 CPPL_TEST(definitional_evidence_proves_the_side_it_takes) {
-    const k::Proposition definitional = k::Proposition::conjunction(equal(add(var(0), word(0)), var(0)),
-                                                                    equal(var(0), var(0)));
+    const k::Proposition definitional =
+        k::Proposition::conjunction(equal(add(var(0), word(0)), var(0)), equal(var(0), var(0)));
     const k::Proposition left = for_word(k::Proposition::disjunction(definitional, equal(var(0), word(1))));
     const k::Proposition right = for_word(k::Proposition::disjunction(equal(var(0), word(1)), definitional));
     CPPL_CHECK(accepts(left, o::definitional_evidence(left)));
@@ -145,9 +145,8 @@ CPPL_TEST(a_decided_disjunction_is_proven_by_cases_on_its_first_side) {
     const k::Term five = k::Term::literal(kByte, 5);
     const k::Proposition goal = k::Proposition::for_all(
         k::Type{kByte},
-        k::Proposition::disjunction(
-            k::predicate(k::Term::primitive(k::PrimOp::Less, kByte, {x, five}), true),
-            k::predicate(k::Term::primitive(k::PrimOp::LessEqual, kByte, {five, x}), true)));
+        k::Proposition::disjunction(k::predicate(k::Term::primitive(k::PrimOp::Less, kByte, {x, five}), true),
+                                    k::predicate(k::Term::primitive(k::PrimOp::LessEqual, kByte, {five, x}), true)));
     const k::Context context;
     const auto evidence = cppl::automation::propose(context, goal);
     CPPL_CHECK(evidence.has_value());
@@ -161,12 +160,12 @@ CPPL_TEST(a_decided_disjunction_is_proven_by_cases_on_its_first_side) {
 CPPL_TEST(a_premise_about_a_selection_is_split_on_its_condition) {
     const k::Term x = var(0);
     const k::Term condition = k::Term::primitive(k::PrimOp::Less, kByte, {x, k::Term::literal(kByte, 5)});
-    const k::Term selection = k::Term::primitive(
-        k::PrimOp::Select, kByte, {condition, k::Term::literal(kByte, 1), k::Term::literal(kByte, 2)});
+    const k::Term selection = k::Term::primitive(k::PrimOp::Select, kByte,
+                                                 {condition, k::Term::literal(kByte, 1), k::Term::literal(kByte, 2)});
     const k::Proposition goal = k::Proposition::for_all(
-        k::Type{kByte}, k::Proposition::implication(
-                            k::Proposition::equality(k::Type{kByte}, selection, k::Term::literal(kByte, 1)),
-                            k::predicate(condition, true)));
+        k::Type{kByte},
+        k::Proposition::implication(k::Proposition::equality(k::Type{kByte}, selection, k::Term::literal(kByte, 1)),
+                                    k::predicate(condition, true)));
     const k::Context context;
     const auto evidence = cppl::automation::propose(context, goal);
     CPPL_CHECK(evidence.has_value());
@@ -201,15 +200,14 @@ CPPL_TEST(a_rewrite_through_a_built_context_is_accepted_exactly_when_its_parts_a
                 const k::Term other = normal.has_value() ? *normal : *side;
                 const k::ProofTerm whole = k::ProofTerm::equality_elimination(
                     equality->type, *side, other, *motive, k::ProofTerm::reflexivity(), generated.proof);
-                const bool parts =
-                    accepts(context, k::Proposition::equality(equality->type, *side, other),
-                            k::ProofTerm::reflexivity()) &&
-                    accepts(context, k::instantiate(*motive, other), generated.proof);
+                const bool parts = accepts(context, k::Proposition::equality(equality->type, *side, other),
+                                           k::ProofTerm::reflexivity()) &&
+                                   accepts(context, k::instantiate(*motive, other), generated.proof);
                 const bool verdict = accepts(context, goal, whole);
                 if (verdict != parts) {
                     std::cerr << "sample " << sample << ": the rewrite is " << (verdict ? "accepted" : "refused")
-                              << " and its parts are " << (parts ? "accepted" : "refused") << "\n  goal: "
-                              << k::describe(goal) << '\n';
+                              << " and its parts are " << (parts ? "accepted" : "refused")
+                              << "\n  goal: " << k::describe(goal) << '\n';
                 }
                 CPPL_CHECK(verdict == parts);
                 ++rewritten;
