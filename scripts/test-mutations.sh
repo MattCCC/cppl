@@ -523,6 +523,9 @@ std-array-element-not-through-pointer	clang/src/formed_places.cpp	if (access && 
 std-array-write-rests-on-model	clang/src/writes.cpp	        library_models.insert(source::RepresentationKind::StdArray);	        (void)call;	^e2e_member_storage$
 array-element-update-type	clang/src/writes.cpp	        element || array_element	        element || (false && array_element)	^e2e_member_storage$
 array-element-update-promotion-checked	clang/src/writes.cpp	    if (promoted_before_arithmetic(updated_type)) {	    if (!array_element && promoted_before_arithmetic(updated_type)) {	^negative_member_storage$
+proof-cache-recall-checked	compiler/automation/src/evidence.cpp	const bool holds = recallable(recalled->strategy) && kernel_accepts(context, goal, recalled->proof);	const bool holds = recallable(recalled->strategy);	^unit_proof_cache_test$|^e2e_proof_cache$
+proof-cache-recall-strategy	compiler/automation/src/evidence.cpp	const bool holds = recallable(recalled->strategy) && 	const bool holds = true && 	^unit_proof_cache_test$
+proof-cache-entry-rewritten	compiler/artifact/src/proof_cache.cpp	if (*expected != text) {	if (false) {	^unit_proof_cache_test$|^e2e_proof_cache$
 MUTATIONS
 )
 
