@@ -990,6 +990,8 @@ bit-bounds-capacity	compiler/automation/src/bit_bounds.cpp	return literal(power(
 shift-count-split-bound	compiler/automation/src/arithmetic.cpp	constexpr std::size_t kMaxCountSplits = 128;	constexpr std::size_t kMaxCountSplits = 16;	^e2e_bit_bounds$
 shift-count-root	compiler/automation/src/selections.cpp	if (counting && counts_root(term, *counting)) {	if (counting && false && counts_root(term, *counting)) {	^e2e_bit_bounds$
 shift-count-excluded-case	compiler/automation/src/arithmetic.cpp	auto excluded = by_arithmetic(k::Proposition::falsity());	std::optional<k::ProofTerm> excluded;	^e2e_bit_bounds$
+refutation-equality-substituted	compiler/refutation/src/refute.cpp	substituting ? substitution(rows, gone) : std::optional<Substitution>{};	(false && substituting) ? substitution(rows, gone) : std::optional<Substitution>{};	^(unit_refutation_test|e2e_linear_equalities)$
+refutation-abandoned-falls-back	compiler/refutation/src/refute.cpp	if (abandoned) {	if (false) {	^unit_refutation_test$
 MUTATIONS
 )
 

@@ -1,0 +1,116 @@
+// The refutation search proposes; the kernel decides (refute.hpp). Equalities
+// a system states are substituted for one of their unknowns before every pair
+// of rows is combined, which keeps the rows a Fourier-Motzkin step leaves no
+// more than it was given; where a substitution would leave the core's
+// integers, the search combines every pair instead. Each certificate found
+// here is put to the kernel, and a system with a solution gets none.
+
+#include "cppl/kernel/context.hpp"
+#include "cppl/kernel/linear.hpp"
+#include "cppl/kernel/proof.hpp"
+#include "cppl/kernel/types.hpp"
+#include "cppl/refutation/refute.hpp"
+#include "cppl/testing/test.hpp"
+
+#include <cstddef>
+#include <cstdint>
+#include <initializer_list>
+#include <optional>
+#include <utility>
+#include <vector>
+
+namespace {
+
+namespace k = cppl::kernel;
+using Wide = k::Wide;
+
+// `sum(coefficients[i] * x_i) + constant <= 0`.
+k::LinearConstraint row(std::initializer_list<Wide> coefficients, Wide constant) {
+    k::LinearConstraint constraint;
+    std::uint32_t variable = 0;
+    for (const Wide coefficient : coefficients) {
+        if (coefficient != 0) {
+            constraint.terms.emplace_back(variable, coefficient);
+        }
+        ++variable;
+    }
+    constraint.constant = constant;
+    return constraint;
+}
+
+// `sum(coefficients[i] * x_i) + constant == 0`, as the two rows that state it.
+void equal(k::ArithmeticSystem& system, std::initializer_list<Wide> coefficients, Wide constant) {
+    system.constraints.push_back(row(coefficients, constant));
+    k::LinearConstraint opposite = row(coefficients, constant);
+    for (auto& term : opposite.terms) {
+        term.second = -term.second;
+    }
+    opposite.constant = -constant;
+    system.constraints.push_back(std::move(opposite));
+}
+
+k::ArithmeticSystem over(std::size_t variables) {
+    k::ArithmeticSystem system;
+    system.variables.resize(variables);
+    return system;
+}
+
+// Each of `variables` unknowns between 0 and `highest`.
+void bounded(k::ArithmeticSystem& system, Wide highest) {
+    for (std::uint32_t variable = 0; variable < system.variables.size(); ++variable) {
+        k::LinearConstraint below;
+        below.terms.emplace_back(variable, -1);
+        system.constraints.push_back(below);
+        k::LinearConstraint above;
+        above.terms.emplace_back(variable, 1);
+        above.constant = -highest;
+        system.constraints.push_back(above);
+    }
+}
+
+bool refuted(const k::ArithmeticSystem& system) {
+    const std::optional<k::ArithmeticCertificate> certificate = cppl::refutation::refute(system);
+    return certificate && k::refutes(system, *certificate, k::CoreLimits{}).has_value();
+}
+
+// Unknowns a, b, c, d and e between 0 and 1000 that five equalities fix as
+// t * (4, 4, 7, 1, 5), with a claim that `a` is at least 4d + `past`.
+// Combining every pair of rows multiplies them at each elimination, past the
+// search's bound on rows; substituting each equality for one of its unknowns
+// leaves no more rows than there were.
+k::ArithmeticSystem scaled(Wide past) {
+    auto system = over(5);
+    bounded(system, 1000);
+    equal(system, {1, -2, 1, -3, 0}, 0); // a + c = 2b + 3d
+    equal(system, {1, 1, -1, -1, 0}, 0); // a + b = c + d
+    equal(system, {2, -1, -1, 3, 0}, 0); // 2a + 3d = b + c
+    equal(system, {1, 1, 1, 0, -3}, 0);  // a + b + c = 3e
+    equal(system, {2, 1, -1, 5, -2}, 0); // 2a + b + 5d = c + 2e
+    system.constraints.push_back(row({-1, 0, 0, 4, 0}, past));
+    return system;
+}
+
+CPPL_TEST(equalities_are_substituted_before_every_pair_is_combined) {
+    CPPL_CHECK(refuted(scaled(1)));
+}
+
+CPPL_TEST(a_system_with_a_solution_gets_no_certificate) {
+    CPPL_CHECK(!refuted(scaled(0)));
+}
+
+// An equality whose substitution leaves the core's integers: x0's
+// coefficients, coprime and just past 2^64, are multiplied together past
+// 2^127 when the equality is substituted for x0 in the row beside it. The
+// search then combines every pair of rows instead, which finds the
+// contradiction between the bounds of x3 without that product.
+CPPL_TEST(a_substitution_past_the_core_integers_falls_back_to_every_pair) {
+    const Wide big = (Wide{1} << 64) + 1;
+    auto system = over(4);
+    equal(system, {big, big + 2, 0, 0}, 0);
+    system.constraints.push_back(row({big + 2, big, 1, 0}, 0));
+    system.constraints.push_back(row({0, 0, 0, 1}, 0));
+    system.constraints.push_back(row({0, 0, 0, -1}, 1));
+    CPPL_CHECK(refuted(system));
+}
+
+} // namespace

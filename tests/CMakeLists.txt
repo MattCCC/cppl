@@ -267,6 +267,9 @@ target_link_libraries(unit_arithmetic_test PRIVATE cppl_automation)
 
 # The nonlinear automation's lemmas and their uses, each put to the kernel. The
 # test builds lemmas directly, so it reads the automation's own header.
+cppl_add_unit_test(unit_refutation_test unit/refutation_test.cpp)
+target_link_libraries(unit_refutation_test PRIVATE cppl_refutation)
+
 cppl_add_unit_test(unit_nonlinear_arithmetic_test unit/nonlinear_arithmetic_test.cpp)
 target_link_libraries(unit_nonlinear_arithmetic_test PRIVATE cppl_automation)
 target_include_directories(unit_nonlinear_arithmetic_test PRIVATE
@@ -668,6 +671,10 @@ cppl_add_script_test(negative_bit_term_bound negative/bit_term_bound.sh)
 # from lemmas the kernel checks (KERNEL.md 12).
 cppl_add_script_test(e2e_bit_bounds e2e/bit_bounds.sh)
 cppl_add_script_test(negative_bit_bounds negative/bit_bounds.sh)
+# Claims that follow from several equalities, refuted by substituting each
+# equality before combining every pair of rows (KERNEL.md 13).
+cppl_add_script_test(e2e_linear_equalities e2e/linear_equalities.sh)
+cppl_add_script_test(negative_linear_equalities negative/linear_equalities.sh)
 cppl_add_script_test(e2e_feature_interactions e2e/feature_interactions.sh)
 cppl_add_script_test(negative_feature_interactions negative/feature_interactions.sh)
 # Pins a known defect and fails until it is fixed: an undefined operand of a
