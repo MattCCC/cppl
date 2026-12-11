@@ -116,6 +116,20 @@ refuse constructor_indeterminate_read \
 refuse constructor_caller_precondition \
     "constructor_caller_precondition.cpp:17:17: error [kernel-rejection]: call-site precondition for 'measured -> Meter::Meter' is not proven"
 
+# SPEC: CONTRACT-011, DEFINEDBEHAVIOR-010
+# A construction's arguments are evaluated before the object's lifetime
+# begins, so they may neither read its members nor call a member function on
+# it, in any spelling of the construction.
+own_arguments() {
+    echo "constructor_self_reference.cpp:$1: error [unsupported-semantics]: verified function '$2' has a body this implementation cannot state as a value: local '$3' is named in the arguments of its own construction, before its lifetime begins: no member of it holds a value and no member function may be called on it there (SPEC.md CONTRACT-011, DEFINEDBEHAVIOR-010)"
+}
+refuse constructor_self_reference \
+    "$(own_arguments 37:19 parenthesized meter)" \
+    "$(own_arguments 50:19 member_call meter)" \
+    "$(own_arguments 57:19 braced meter)" \
+    "$(own_arguments 64:19 copy_initialized meter)" \
+    "$(own_arguments 71:19 memberless empty)"
+
 # SPEC: CONTRACT-011
 # The precondition is evaluated before the object is initialized, so it may not
 # read a member.

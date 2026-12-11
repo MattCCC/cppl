@@ -74,6 +74,29 @@ std::optional<std::int64_t> evaluated_constant(CXCursor value) {
     return constant;
 }
 
+// Whether `cursor` names the variable `declaration` anywhere inside it.
+bool names(CXCursor cursor, CXCursor declaration) {
+    struct Search {
+        CXCursor declaration = clang_getNullCursor();
+        bool found = false;
+    };
+    Search search{.declaration = declaration};
+    const auto visit = [](CXCursor child, CXCursor, CXClientData data) {
+        auto& state = *static_cast<Search*>(data);
+        if (clang_getCursorKind(child) == CXCursor_DeclRefExpr &&
+            clang_equalCursors(clang_getCursorReferenced(child), state.declaration) != 0) {
+            state.found = true;
+            return CXChildVisit_Break;
+        }
+        return CXChildVisit_Recurse;
+    };
+    if (visit(cursor, clang_getNullCursor(), &search) == CXChildVisit_Break) {
+        return true;
+    }
+    clang_visitChildren(cursor, visit, &search);
+    return search.found;
+}
+
 } // namespace
 
 std::expected<BodyLowering::ConstructionPlan, std::string> BodyLowering::plan_construction(CXCursor definition,
@@ -265,8 +288,36 @@ std::optional<Expr> BodyLowering::lower_constructed(CXCursor declaration, const 
         initialized = std::move(plan->initialized);
     }
 
+    // The arguments are evaluated before the object's lifetime begins, and C++
+    // puts the object in scope inside them: its storage holds no value yet, and
+    // a member function called on it is undefined ([basic.life],
+    // DEFINEDBEHAVIOR-010). An argument naming it is refused, and the
+    // arguments see none of its places.
+    Locals state = locals;
+    std::vector<Expr> passed;
+    const int count = clang_Cursor_getNumArguments(construction);
+    if (count < 0) {
+        return reject("the arguments of the construction of '" + name + "' could not be resolved");
+    }
+    for (int position = 0; position < count; ++position) {
+        const CXCursor argument = clang_Cursor_getArgument(construction, static_cast<unsigned>(position));
+        if (names(argument, declaration)) {
+            return reject("local '" + name + "' is named in the arguments of its own construction, before its " +
+                          "lifetime begins: no member of it holds a value and no member function may be called on " +
+                          "it there (SPEC.md CONTRACT-011, DEFINEDBEHAVIOR-010)");
+        }
+        if (is_default_argument(argument)) {
+            passed.push_back(lower_default_argument(construction, constructor, static_cast<unsigned>(position),
+                                                    argument, signature, depth));
+            continue;
+        }
+        if (!form_places(argument, state)) {
+            return std::nullopt;
+        }
+        passed.push_back(runtime_value(build_expression(argument, signature, state, 0, false), signature.clause));
+    }
     // The object's places as the call enters: storage nothing has given a value.
-    Locals before = locals;
+    Locals before = state;
     std::vector<std::size_t> entries;
     for (const ReceiverLeaf& leaf : receiver->leaves) {
         entries.push_back(before.size());
@@ -286,28 +337,13 @@ std::optional<Expr> BodyLowering::lower_constructed(CXCursor declaration, const 
         place.node = PlaceRef{before[entry].version, place_of(before, entry)};
         call.arguments.push_back(std::move(place));
     }
-    Locals state = before;
-    const int count = clang_Cursor_getNumArguments(construction);
-    if (count < 0) {
-        return reject("the arguments of the construction of '" + name + "' could not be resolved");
-    }
-    for (int position = 0; position < count; ++position) {
-        const CXCursor argument = clang_Cursor_getArgument(construction, static_cast<unsigned>(position));
-        if (is_default_argument(argument)) {
-            call.arguments.push_back(lower_default_argument(construction, constructor, static_cast<unsigned>(position),
-                                                            argument, signature, depth));
-            continue;
-        }
-        if (!form_places(argument, state)) {
-            return std::nullopt;
-        }
-        call.arguments.push_back(
-            runtime_value(build_expression(argument, signature, state, 0, false), signature.clause));
+    for (Expr& argument : passed) {
+        call.arguments.push_back(std::move(argument));
     }
     // The object's places as the call leaves them: each holds what the
     // constructor's postcondition describes, its refinement owed by the
     // constructor where it returns (REFINEOBL-007).
-    Locals declaring = state;
+    Locals declaring = before;
     std::vector<std::size_t> flags;
     for (std::size_t leaf = 0; leaf < entries.size(); ++leaf) {
         const std::uint32_t version = next_version++;

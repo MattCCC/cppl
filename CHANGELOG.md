@@ -280,6 +280,14 @@ row in `docs/STATUS.md`.
   then instantiated at the one value a void result has, and
   `ensures (forall (bool k) { k == false })` verified
   (`negative_quantified_propositions`).
+- A construction whose arguments name the object under construction is now
+  refused (`CONTRACT-011`, `DEFINEDBEHAVIOR-010`). Before, `P p(p.a);` lowered
+  its arguments with the new object's members in scope as unknown values, not
+  as indeterminate ones, so a read of a member before the constructor ran was
+  accepted, and a contract resting on it was PROVEN while the program read
+  uninitialized storage. A member call on the object, `p.get()`, was accepted
+  the same way, in every spelling of the construction
+  (`constructor_self_reference` in `negative_constructors`).
 
 ### Formal model
 
