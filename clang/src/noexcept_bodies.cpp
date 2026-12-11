@@ -1,0 +1,100 @@
+#include "noexcept_bodies.hpp"
+
+#include "places.hpp"
+#include "unsafe.hpp"
+
+#include <clang-c/Index.h>
+#include <optional>
+#include <string>
+#include <utility>
+
+// A verified function declared not to throw (SPEC.md 33, T.26, Annex Z.34).
+// An exception that reaches the end of such a function does not leave it: the
+// program ends through std::terminate. A path that throws owes no
+// postcondition, which is right for a function an exception leaves and wrong
+// for one it cannot, so the two are not mixed. A `throw` in such a body, and a
+// call of a function that is not declared not to throw, are refused by name,
+// reached or not: no exception freedom is proven here, and the normal
+// postcondition does not show it (SPEC.md EXCEPTCONCUR-002).
+namespace cppl::clangbridge::detail {
+
+using bridge::presumed_location;
+using bridge::take;
+
+namespace {
+
+// Whether `function` is declared not to throw: `noexcept`, `noexcept(true)`,
+// `throw()` or the `nothrow` of a declaration Clang knows. A computed
+// specification is taken to be non-throwing for the function whose body is
+// checked, which refuses more, and to be potentially throwing for a callee,
+// which also refuses more.
+bool declared_non_throwing(CXCursor function, bool computed) {
+    switch (clang_getCursorExceptionSpecificationType(function)) {
+        case CXCursor_ExceptionSpecificationKind_BasicNoexcept:
+        case CXCursor_ExceptionSpecificationKind_DynamicNone:
+        case CXCursor_ExceptionSpecificationKind_NoThrow:
+            return true;
+        case CXCursor_ExceptionSpecificationKind_ComputedNoexcept:
+            return computed;
+        default:
+            return false;
+    }
+}
+
+bool is_function(CXCursorKind kind) {
+    return kind == CXCursor_FunctionDecl || kind == CXCursor_CXXMethod || kind == CXCursor_Constructor ||
+           kind == CXCursor_ConversionFunction || kind == CXCursor_FunctionTemplate;
+}
+
+struct Scan {
+    const std::string* prefix = nullptr;
+    std::string function;
+    std::optional<std::string> refusal;
+};
+
+std::string line_of(CXCursor cursor) {
+    return std::to_string(presumed_location(clang_getCursorLocation(cursor)).line);
+}
+
+CXChildVisitResult visit(CXCursor cursor, CXCursor /*parent*/, CXClientData data) {
+    auto& scan = *static_cast<Scan*>(data);
+    const CXCursorKind kind = clang_getCursorKind(cursor);
+    // Code an unsafe block holds is not verified code (SPEC.md 26); what the
+    // projector declared is a clause, not code that runs; and the operand of
+    // `noexcept` or `sizeof` is not evaluated.
+    if (unsafe_marker_of(cursor, *scan.prefix).has_value() || kind == CXCursor_UnaryExpr ||
+        (kind == CXCursor_VarDecl && !scan.prefix->empty() &&
+         take(clang_getCursorSpelling(cursor)).starts_with(*scan.prefix))) {
+        return CXChildVisit_Continue;
+    }
+    const std::string ends = "' is declared not to throw: an exception reaching its end would end the program "
+                             "through std::terminate, which is not an exit any path models (SPEC.md "
+                             "DEFINEDBEHAVIOR-026, EXCEPTCONCUR-002)";
+    if (kind == CXCursor_CXXThrowExpr) {
+        scan.refusal = "it throws at line " + line_of(cursor) + ", and '" + scan.function + ends;
+        return CXChildVisit_Break;
+    }
+    if (kind == CXCursor_CallExpr) {
+        const CXCursor callee = clang_getCursorReferenced(cursor);
+        if (clang_Cursor_isNull(callee) == 0 && is_function(clang_getCursorKind(callee)) &&
+            !declared_non_throwing(callee, false)) {
+            scan.refusal = "it calls '" + take(clang_getCursorSpelling(callee)) + "' at line " + line_of(cursor) +
+                           ", which is not declared not to throw, and '" + scan.function + ends;
+            return CXChildVisit_Break;
+        }
+    }
+    return CXChildVisit_Recurse;
+}
+
+} // namespace
+
+std::optional<std::string> noexcept_escape(CXCursor function, CXCursor body, const std::string& prefix) {
+    if (!declared_non_throwing(function, true)) {
+        return std::nullopt;
+    }
+    Scan scan{.prefix = &prefix, .function = take(clang_getCursorSpelling(function))};
+    clang_visitChildren(body, visit, &scan);
+    return std::move(scan.refusal);
+}
+
+} // namespace cppl::clangbridge::detail

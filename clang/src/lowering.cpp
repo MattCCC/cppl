@@ -9,6 +9,7 @@
 #include "cppl/source/representation.hpp"
 #include "cppl/source/storage.hpp"
 #include "ghost.hpp"
+#include "noexcept_bodies.hpp"
 #include "places.hpp"
 #include "refinements.hpp"
 #include "refused_casts.hpp"
@@ -399,6 +400,12 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
     // (SPEC.md DEFINEDBEHAVIOR-012, DEFINEDBEHAVIOR-017, DEFINEDBEHAVIOR-024).
     if (std::optional<std::string> cast = refused_cast(members[body_index], invariant_prefix)) {
         function.body_rejection = std::move(*cast);
+        return;
+    }
+    // A function declared not to throw neither throws nor calls what may
+    // (SPEC.md DEFINEDBEHAVIOR-026, EXCEPTCONCUR-002).
+    if (std::optional<std::string> escape = noexcept_escape(cursor, members[body_index], invariant_prefix)) {
+        function.body_rejection = std::move(*escape);
         return;
     }
     // A view cannot be returned: it would outlive every storage this body could

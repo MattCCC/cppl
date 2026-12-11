@@ -941,6 +941,14 @@ part of the bridge: an object of a standard exception class of
 its constructor, because that constructor has no precondition but a valid
 string and touches no storage a claim states.
 
+A verified function declared not to throw neither throws nor calls a function
+that is not declared not to throw: either is refused by name in its body
+(`clang/src/noexcept_bodies.cpp`, `negative_noexcept_bodies`). An exception
+reaching its end would end the program through `std::terminate`, which is no
+exit a path models, and no exception freedom is proven (TCB-EXCEPT-002,
+TCB-EXCEPT-004). The callee's declaration is what is trusted here: a callee
+declared `noexcept` that throws terminates the program, as C++ says.
+
 ---
 
 # 24. Concurrency and atomics

@@ -1,0 +1,178 @@
+#!/usr/bin/env bash
+# SPEC: DEFINEDBEHAVIOR-026, EDGECASE-034, EXCEPTCONCUR-002, INTERACT-007, INTERACT-008, COVERAGE-043
+#
+# A verified function declared not to throw (SPEC.md 33, T.26, Annex Z.34). An
+# exception reaching its end ends the program through std::terminate; a path
+# that throws owes no postcondition, which would make termination look like
+# an exit with nothing owed. So a `throw` in such a body, reached or not, and
+# a call of anything not declared not to throw, are refused by name: no
+# exception freedom is proven here, and the normal postcondition does not
+# show it. A body that only calls functions declared not to throw, loops and
+# asks `noexcept(...)` is verified and runs as C++ runs it.
+set -euo pipefail
+
+CPPL="$1"
+WORK="$3"
+
+mkdir -p "$WORK"
+run=$(mktemp -d "$WORK/noexcept-bodies.XXXXXX")
+unit="$run/bodies.cpp"
+
+fail() {
+    echo "$1" >&2
+    exit 1
+}
+
+cat > "$unit" <<'CPP'
+#include <stdexcept>
+#include <vector>
+
+verified int throwing(int x)
+    ensures (result == x)
+{
+    if (x < 0) {
+        throw 1;
+    }
+    return x;
+}
+
+verified int plain(int x)
+    ensures (result == x)
+{
+    return x;
+}
+CPP
+
+# refused <name> <use> <reason>: the verified function <name> follows on
+# stdin. It is refused for <reason>, whose `@` is the number of the first of
+# its lines that holds <use>.
+expected=()
+refused() {
+    local name="$1" use="$2" reason="$3" first line column
+    first=$(($(wc -l < "$unit") + 1))
+    cat >> "$unit"
+    line=$(awk -v from="$first" -v name=" $name(" 'NR >= from && index($0, name) { print NR; exit }' "$unit")
+    column=$(awk -v at="$line" -v name=" $name(" 'NR == at { print index($0, name) + 1 }' "$unit")
+    use=$(awk -v from="$first" -v use="$use" 'NR >= from && index($0, use) { print NR; exit }' "$unit")
+    expected+=("bodies.cpp:$line:$column: error [unsupported-semantics]: verified function '$name' has a body this implementation cannot state as a value: ${reason//@/$use}, and '$name' is declared not to throw: an exception reaching its end would end the program through std::terminate, which is not an exit any path models (SPEC.md DEFINEDBEHAVIOR-026, EXCEPTCONCUR-002)")
+}
+
+# A throw, whether its path is taken or not and whatever it throws, and in
+# whichever spelling of the specification.
+refused thrown 'throw 1;' "it throws at line @" <<'CPP'
+verified int thrown(int x) noexcept
+    ensures (result >= 0)
+{
+    if (x < 0) {
+        throw 1;
+    }
+    return x;
+}
+
+CPP
+refused never_thrown 'throw 1;' "it throws at line @" <<'CPP'
+verified int never_thrown(int x) noexcept
+    ensures (result == x)
+{
+    if (x != x) {
+        throw 1;
+    }
+    return x;
+}
+
+CPP
+refused thrown_standard 'throw std::invalid_argument' "it throws at line @" <<'CPP'
+verified int thrown_standard(int x) noexcept(true)
+    ensures (result >= 0)
+{
+    if (x < 0) {
+        throw std::invalid_argument("negative");
+    }
+    return x;
+}
+
+CPP
+
+# A call of a function that may throw: a verified one whose path throws, a
+# verified one that does not but is not declared not to throw, and a library
+# operation that may fail to allocate.
+refused calls_throwing 'return throwing(x);' "it calls 'throwing' at line @, which is not declared not to throw" <<'CPP'
+verified int calls_throwing(int x) noexcept
+    ensures (result == x)
+{
+    return throwing(x);
+}
+
+CPP
+refused calls_plain 'return plain(x);' "it calls 'plain' at line @, which is not declared not to throw" <<'CPP'
+verified int calls_plain(int x) noexcept
+    ensures (result == x)
+{
+    return plain(x);
+}
+
+CPP
+refused allocates 'v.push_back(x);' "it calls 'push_back' at line @, which is not declared not to throw" <<'CPP'
+verified unsigned long allocates(unsigned x) noexcept
+    ensures (true)
+{
+    std::vector<unsigned> v;
+    v.push_back(x);
+    return v.size();
+}
+
+CPP
+
+echo 'int main() { return 0; }' >> "$unit"
+log="$run/bodies.log"
+status=0
+(cd "$run" && "$CPPL" -std=c++20 -c bodies.cpp -o bodies.o) > "$log" 2>&1 || status=$?
+# A refusal is an ordinary failure; a crash or a missing tool is not one.
+[ "$status" -eq 1 ] || { cat "$log" >&2; fail "the unit ended with status $status, not a refusal"; }
+[ ! -e "$run/bodies.o" ] || fail "an object was written for the unit"
+if grep -qE 'PROVEN|C\+\+L Trust Report' "$log"; then
+    cat "$log" >&2
+    fail "the unit was described as proven"
+fi
+for diagnostic in "${expected[@]}"; do
+    grep -qxF -- "$diagnostic" "$log" || { cat "$log" >&2; fail "not refused for the stated reason: $diagnostic"; }
+done
+errors=$(grep -c 'error \[' "$log")
+[ "$errors" -eq "${#expected[@]}" ] || { cat "$log" >&2; fail "$errors errors for ${#expected[@]} refused cases"; }
+
+# What a function declared not to throw may do: loop, ask `noexcept(...)`,
+# and call what is declared not to throw.
+cat > "$run/kept.cpp" <<'CPP'
+verified unsigned same(unsigned x) noexcept
+    ensures (result == x)
+{
+    return x;
+}
+
+verified unsigned counted(unsigned n) noexcept
+    expects (n < 1000u)
+    ensures (result == n)
+{
+    unsigned i = 0u;
+    while (i < n)
+        invariant (i <= n)
+        decreases (n - i)
+    {
+        i = i + 1u;
+    }
+    if (noexcept(same(i))) {
+        return same(i);
+    }
+    return i;
+}
+
+int main() {
+    return counted(3u) == 3u ? 0 : 1;
+}
+CPP
+(cd "$run" && "$CPPL" -std=c++20 kept.cpp -o kept --cppl-trust-report) > "$run/kept.log" 2>&1 ||
+    { cat "$run/kept.log" >&2; fail "kept was refused"; }
+grep -Eq "^Function contracts proven: +2$" "$run/kept.log" || { cat "$run/kept.log" >&2; fail "kept is not proven"; }
+"$run/kept" || fail "kept did not run to what its contract states"
+
+echo "${#expected[@]} ways an exception could reach a function declared not to throw were refused, and the rest kept"

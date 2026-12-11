@@ -121,6 +121,12 @@ row in `docs/STATUS.md`.
   references, are tested: a pointer result proven not null grants no
   capability over its pointee, and a temporary is exactly the value computed
   (`e2e_reference_results`, `negative_reference_results`).
+- A verified function declared not to throw may neither throw nor call a
+  function that is not declared not to throw (`SPEC.md` DEFINEDBEHAVIOR-026,
+  EXCEPTCONCUR-002, Annex Z.34). Before, a `throw` there was lowered as an exit
+  that owes no postcondition, though the exception ends the program through
+  `std::terminate` instead; no false claim was proven, since termination does
+  not return, but exception freedom was implied where nothing showed it.
 
 ### Tools
 
