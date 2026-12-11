@@ -163,6 +163,20 @@ row in `docs/STATUS.md`.
   `tools/formal/check.sh` reads the `z` rows of the three edge tables, and does
   not state the two rows that pin the kernel's 2^127 - 1 limit
   (`docs/KERNEL.md` 17; STATUS "Mechanized soundness model").
+- Coq: `@N` and the conversions between the machine integers and `@Z`, as the
+  obligations generator states them (`formal/coq/Domains.v`). The theorems
+  cover the following:
+  - `@N`'s membership and the quantifiers over it mean the naturals.
+  - `+`, `*`, `/` and `%` of naturals are natural.
+  - The obligations of `a - b` and `@N(x)` hold exactly where the result is
+    natural.
+  - `@Z(x)` is exact and converts back.
+  - A conversion out of `@Z` keeps the value exactly within the range.
+  - The checker refuses induction at `@Z`.
+
+  This adds 8 audited theorems (42 in all, none resting on an axiom), 4
+  translation rows and 7 verdict rows in the kernel/model edge tables
+  (`docs/KERNEL.md` 17; `docs/TRUST.md` 41).
 
 ### Release preparation still owed
 

@@ -808,7 +808,9 @@ translation and its certificate checker (`check_sound_closed`), leaving only
 conditions on the interpretation and the definitions; and proves, with no
 premise, that rules 2 to 8 and 10 to 15 cannot establish `False`. It covers
 the mathematical integers `@Z` of `cppl-core-0.11.0`, exact where a machine
-type wraps, with no new premise (`z_exact`, `z_typing`). It rests on no axiom.
+type wraps, with no new premise (`z_exact`, `z_typing`), and states `@N` and
+the conversions between the machine integers and `@Z` as obligations lower
+them (`Domains.v`). It rests on no axiom.
 The C++ kernel is not proven to implement the model, so it stays in the logical
 TCB (`TRUST.md` 41).
 
@@ -965,7 +967,8 @@ and certificate checking exactly, `@Z` among the types. The parts of
 is `PARTIAL`: the checking judgment, normalization, the arithmetic translation
 and certificate checking are mechanized, at the machine integer types and at
 `@Z`, and the checker is proven sound with no premise about normalization or
-arithmetic (`KERNEL.md` 17); the C++ kernel
+arithmetic (`KERNEL.md` 17); `@N`'s membership and obligations and the
+conversions into and out of `@Z` are proven to mean what they state; the C++ kernel
 is not proven to implement the model, and the reference checker and
 re-checkable evidence (M5, M6) are not started.
 
@@ -3552,7 +3555,16 @@ for rules 2 to 8 and 10 to 15. Each of these covers `@Z`, the integer type of
 width 0 whose domain is every integer, with no new premise: `z_exact` states
 that the ring operations and a conversion into it are exact there, and
 `z_typing` that representability is ill typed there and width 0 unsigned is no
-type.
+type. `Domains.v` states `@N`, which is `@Z` at its nonnegative values, as the
+obligations generator does, and proves what its statements mean:
+`nat_member_sound` and `nat_quantifiers` (the membership is `0 <= n`, and a
+quantifier over `@N` ranges over the naturals), `nat_closed` (`+`, `*`, `/`
+and `%` owe nothing), `nat_sub_defined` and `nat_of_defined` (the obligations of
+`a - b` and `@N(x)` hold exactly where the result is natural), `z_embedding`
+(`@Z(x)` of a machine integer is its value, and converts back to it),
+`z_narrow` (a value of `@Z` survives a conversion into a machine type exactly
+within its range) and `z_no_induction` (no induction at `@Z`, so none over
+`@N`). That the generator states what `Domains.v` names rests on reading.
 
 Evidence: `formal/coq/Linear.v`; `formal/coq/Audit.v` prints the assumptions
 of `lin_sound_model`, `check_sound_closed`, `check_consistent_closed`,
@@ -3675,7 +3687,7 @@ below, and a change to a digest needs an RFC and a new version.
 | --- | --- |
 | `docs/SPEC.md` | `fddf737e21c4ef8297df0641fc8c57d1137b14337b37182c06849531ed82e60f` |
 | `docs/GRAMMAR.md` | `5a461616fae0361d2b53e4bc8c92c3e20bf0c6d8d3177795d445431cc0b25dc5` |
-| `docs/KERNEL.md` | `08a95fc770e87236d138ea54ff1dc8097610a028ba8a549e46f9b3a77d0045db` |
+| `docs/KERNEL.md` | `5e6250be66bba89bd4e342e85018f1e22678dff731ac2d129198c0c54a35abb7` |
 
 Toward 1.1.0, on `dev`: the frozen documents are amended by the RFCs and
 slices `CHANGELOG.md` lists under "Unreleased: 1.1.0", and the digests above
@@ -3731,7 +3743,7 @@ in its own build tree.
 | `ci-ubsan` | native | 200 of 200 tests pass |
 | `ci-fuzz` | native | all 9 searches of 200000 inputs pass with no finding; `kernel_terms` took 593 s and `kernel_proof` 265 s |
 | Full mutation suite | native | all 349 entries caught, none equivalent, on `113c15a`. The candidate differs from it only in the fuzz searches' time limit and test preset, `CI.md` and the GitHub workflow, which no mutation build configures or runs |
-| Formal model | Ubuntu 24.04 image, Coq 8.18.0 (`tools/formal/check.sh`) | 34 theorems checked, none resting on an axiom; 197 normalization edges, 92 translations and 130 verdicts computed; 2 rows at the kernel's limits not stated. Run on the model and edge tables of `@Z` (RFC 0026); at 1.0.0, 12 theorems and 85 verdicts |
+| Formal model | Ubuntu 24.04 image, Coq 8.18.0 (`tools/formal/check.sh`) | 42 theorems checked, none resting on an axiom; 197 normalization edges, 96 translations and 137 verdicts computed; 2 rows at the kernel's limits not stated. Run on the model and edge tables of `@Z` and `@N` (RFC 0026, `Domains.v`); at 1.0.0, 12 theorems and 85 verdicts |
 
 The native runs are on Fedora 44 x86_64 with Homebrew's LLVM 22.1.8, whose
 compiled programs use the libstdc++ of GCC 16.2. On the same host, GCC 16.2

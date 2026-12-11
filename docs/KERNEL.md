@@ -840,7 +840,7 @@ to rest on nothing but Coq's kernel: no axiom and no admitted proof
 
 | Milestone | State | Where |
 | --- | --- | --- |
-| M1 syntax and semantics | done | `Syntax.v`, `Semantics.v`: types, terms, propositions, evidence; machine integers and `@Z`, every primitive, `wrap` in range and exact on representable values, `rem` in range; `Typing.v` (`z_exact`, `z_typing`) |
+| M1 syntax and semantics | done | `Syntax.v`, `Semantics.v`: types, terms, propositions, evidence; machine integers and `@Z`, every primitive, `wrap` in range and exact on representable values, `rem` in range; `Typing.v` (`z_exact`, `z_typing`); `Domains.v` (`@N` and the conversions between the machine integers and `@Z`) |
 | M2 term operations | done | `Semantics.v` (`eval_shift`, `eval_inst`, `holds_pshift`, `holds_pinst`), `Typing.v` (typing preserved by both), `Normalize.v` (`nf_sound`: normalization keeps the type and the meaning of every typed term) |
 | M3 arithmetic | done | `Linear.v` (`lin_sound_model`: the translation of section 12), `Certificate.v` (`check_certificate_sound`: certificate checking, section 13) |
 | M4 the rules | done, with no premise about normalization or arithmetic left | `Checker.v` (`check_sound`, `check_consistent`), `Consistency.v`, `Normalize.v` (`check_sound_normalized`), `Linear.v` (`check_sound_closed`, `check_consistent_closed`, `kernel_sound`, `kernel_consistent`) |
@@ -892,6 +892,32 @@ machine types. Every theorem below covers `@Z` with no new premise; the
 machine-only functions `Bits.v` reasons with are unchanged, and `prims_agree`
 states its agreement at the widths C++ shifts and bitwise operators have, 1
 and above.
+
+`Domains.v` states `@N` and the conversions between the machine integers and
+`@Z` as the obligations generator lowers them, and proves what each statement
+means. `@N` is no type of the core: it is `@Z` at its nonnegative values.
+`nat_member_sound` shows that the membership the generator states of a value of
+`@N`, the predicate of `0 <= n` at `@Z`, means `0 <= n` and is well formed of a
+term of `@Z`. `nat_quantifiers` shows that a universal over `@N`, lowered to
+one over `@Z` that supposes the membership, and an existential, lowered to one
+that states it, range over the naturals. `nat_closed` shows that `+`, `*`, `/`
+and `%` of naturals are natural, including the total quotient and remainder at
+a zero divisor, so none of them owes anything. `nat_sub_defined` shows that the
+obligation of `a - b` at `@N`, `b <= a`, holds exactly where the difference is
+natural, and `nat_of_defined` that the obligation of `@N(x)`, `0 <= x` at the
+type of `x`, holds exactly where the converted value is natural, and always at
+an unsigned machine type. `z_embedding` shows that `@Z(x)` of a machine
+integer is of `@Z` and has `x`'s value, and that converting it back into
+`x`'s type gives `x`. `z_narrow` shows that a value of `@Z` converted into a
+machine type and back is the same value exactly where it lies in the type's
+range, the two comparisons with its least and greatest values: the range proof
+a conversion out of `@Z` needs. `z_no_induction` shows that the checker
+refuses `unsigned_induction` at `@Z`, whatever the goal and the evidence, so
+there is no induction over `@N`: the kernel exposes none (RFC 0026). These are
+facts about the model's semantics and checker. That
+`compiler/obligations` states what `Domains.v` names (`membership` in
+`contracts_build.cpp`, `Definedness::Natural` in `definedness.cpp`) rests on
+reading, as for `Bits.v`.
 
 `Normalize.v` models the normalization of section 9 (`normalize_impl` in
 `kernel/src/context.cpp`, `normalize_primitive` and the polynomial reader in
@@ -969,7 +995,7 @@ over a value of `@Z` exists only where such a range was recorded, and a
 division by a literal states the signed constraints.
 
 A second table, `tests/kernel/translation_edges.tsv`, ties the model's
-translation to the kernel's as the first ties normalization: 93 steps, each its
+translation to the kernel's as the first ties normalization: 97 steps, each its
 binders' types, its facts and its goal, with the system the translation builds
 from them, its number of variables and every constraint and disjunction in the
 kernel's order, which is what a certificate's positions name. The rows cover
@@ -981,7 +1007,9 @@ decided by the operands' ranges either way, and left to its value; widening,
 narrowing and sign-changing conversion; division and remainder by a literal of
 either sign, by one of the folded divisors, by an unknown divisor, signed and
 unsigned, and sharing one division; a goal of `False`, of a condition and of
-an equality; and each of those paths at `@Z`. `kernel_translation_edges_test`
+an equality; each of those paths at `@Z`; and the obligation of `a - b` at
+`@N`, that of `@N(x)` at a signed type, and a value taken through `@Z` and back
+in both directions. `kernel_translation_edges_test`
 translates each with the kernel,
 and `tools/formal/check.sh` states each as an `Example` of the model's
 `arithmetic_system` proven by computation, comparing each constraint as the
@@ -989,7 +1017,7 @@ kernel keeps it, its variables merged, in increasing order and with nonzero
 coefficients; either side disagreeing with a row fails.
 
 A third, `tests/kernel/check_edges.tsv`, ties the model's checker to the
-kernel's: 131 propositions, each with evidence and whether the checker accepts
+kernel's: 138 propositions, each with evidence and whether the checker accepts
 it. Every rule has an acceptance and its near misses: a binder, hypothesis,
 side, restatement, motive, premise, witness or certificate that is wrong in
 exactly one place, a hypothesis out of scope or shifted wrongly under a binder
@@ -997,8 +1025,9 @@ or across the premise an existential elimination opens, reflexivity across a
 fold and against one, induction over a signed type or another width, linear
 arithmetic over a fact or goal it does not admit, Farkas sums, integer splits
 and disjunction cases that do and do not refute, goals that are ill typed,
-open or at an unsupported width, and reflexivity, induction, linear arithmetic
-and existentials at `@Z`. `kernel_check_edges_test` checks each with
+open or at an unsupported width, reflexivity, induction, linear arithmetic
+and existentials at `@Z`, and `@N`'s obligations discharged and not, with an
+existential over `@N` witnessed by a natural and by a negative integer. `kernel_check_edges_test` checks each with
 the kernel, and `tools/formal/check.sh` states each verdict as an `Example` of
 the model's `check`, with its normalizer and its translation, proven by
 computation.
