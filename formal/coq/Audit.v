@@ -18,6 +18,11 @@ Print Assumptions check_consistent_closed.
 Print Assumptions kernel_sound.
 Print Assumptions kernel_consistent.
 
+(* z, the mathematical integers: exact where a machine type wraps, and
+   representability ill typed there. *)
+Print Assumptions z_exact.
+Print Assumptions z_typing.
+
 (* Bits.v: the identities the obligation generator lowers shifts and bitwise
    operators by. Correspondence lemmas about those formulas, not about the
    kernel, which never relies on them. *)

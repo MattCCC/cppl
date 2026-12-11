@@ -8,13 +8,15 @@
    The model follows the kernel's algorithm step for step: definitions are
    unfolded into their bodies, primitives are rebuilt from normalized
    operands, arithmetic of one type is read into a polynomial over its opaque
-   subterms with coefficients modulo 2^w and rendered back, and comparisons,
-   negation, selection, representability, division and conversion are folded
-   where the kernel folds them. It differs from the kernel in three ways:
+   subterms with coefficients modulo 2^w (exact at z, whose modulus is 0) and
+   rendered back, and comparisons, negation, selection, representability,
+   division and conversion are folded where the kernel folds them. It differs
+   from the kernel in three ways:
 
-   - resource limits: the kernel fails when a budget is exhausted; the model
-     has no budgets, and bounds only the depth of unfolding by fuel, returning
-     the term unchanged where the fuel runs out;
+   - resource limits: the kernel fails when a budget is exhausted, or when a
+     value of z leaves the magnitude 2^127 - 1 its integers hold; the model
+     has no budgets and unbounded integers, and bounds only the depth of
+     unfolding by fuel, returning the term unchanged where the fuel runs out;
    - term order: monomials, factors and commutative operands are placed by a
      structural order that does not compare the domains of observations and
      elements, so two normal forms of one value can differ in placement where

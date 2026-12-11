@@ -31,9 +31,10 @@ cd "${out}"
 # The kernel's normalization edge table (tests/kernel/normalization_edges.tsv),
 # which kernel_normalization_edges_test checks of the kernel, stated of the
 # model's normalizer: each row an Example proven by computation, whose
-# variables (vN) stand for any value.
+# variables (vN) stand for any value. A type is uN, iN, or z for the
+# mathematical integers, the model's width 0 signed.
 awk -F '\t' '
-    function ty(name) { return substr(name, 2) " " (substr(name, 1, 1) == "i" ? "true" : "false") }
+    function ty(name) { return name == "z" ? "0 true" : substr(name, 2) " " (substr(name, 1, 1) == "i" ? "true" : "false") }
     function lit(written,    parts, value) {
         split(written, parts, ":")
         if (substr(parts[1], 1, 1) == "v") return "(Var " substr(parts[1], 2) ")"
@@ -72,9 +73,11 @@ edges=$(grep -c '^Example ' NormalizeEdges.v)
 # model's translation: each row an Example proven by computation that the
 # model builds the stated system, constraint for constraint and in order. A
 # constraint is compared as the kernel keeps it, its variables merged, in
-# increasing order and with nonzero coefficients.
+# increasing order and with nonzero coefficients. A row the kernel refuses for
+# leaving the magnitude its integers hold is not stated: the model has no such
+# limit (Linear.v), and the generated file says which rows those are.
 awk -F '\t' '
-    function ty(name) { return substr(name, 2) " " (substr(name, 1, 1) == "i" ? "true" : "false") }
+    function ty(name) { return name == "z" ? "0 true" : substr(name, 2) " " (substr(name, 1, 1) == "i" ? "true" : "false") }
     function num(value) { return substr(value, 1, 1) == "-" ? "(" value ")" : value }
     function term(    token, parts, name, arity, i, args) {
         token = tok[pos++]
@@ -150,6 +153,7 @@ awk -F '\t' '
     /^#/ || NF == 0 { next }
     {
         if (NF != 4) { print "a translation row has " NF " fields" > "/dev/stderr"; exit 1 }
+        if ($4 == "refused") { limited++; printf "(* not stated, refused at the kernel%ss limits: %s | %s | %s *)\n", "\047", $1, $2, $3; next }
         locals = ""
         if ($1 != "-") {
             n = split($1, names, " ")
@@ -172,14 +176,26 @@ awk -F '\t' '
     END { if (rows < 80) { print "the translation table has " rows " rows" > "/dev/stderr"; exit 1 } }
 ' "${root}/tests/kernel/translation_edges.tsv" > TranslationEdges.v
 translations=$(grep -c '^Example ' TranslationEdges.v)
+limited=$(grep -c '^(\* not stated' TranslationEdges.v || true)
 
 # The kernel's rule table (tests/kernel/check_edges.tsv), which
 # kernel_check_edges_test checks of the kernel, stated of the model's checker:
 # each row an Example proven by computation that the model's check, with its
-# normalizer and its arithmetic, gives the row's verdict.
+# normalizer and its arithmetic, gives the row's verdict. A row refused for a
+# literal of z beyond the magnitude 2^127 - 1 the kernel holds is not stated:
+# the model has no such limit, and the generated file says which rows those are.
 awk -F '\t' '
-    function ty(name) { return "(TInt " substr(name, 2) " " (substr(name, 1, 1) == "i" ? "true" : "false") ")" }
-    function bare(name) { return substr(name, 2) " " (substr(name, 1, 1) == "i" ? "true" : "false") }
+    function bare(name) { return name == "z" ? "0 true" : substr(name, 2) " " (substr(name, 1, 1) == "i" ? "true" : "false") }
+    function ty(name) { return "(TInt " bare(name) ")" }
+    function beyond(text,    n, words, i, parts, digits) {
+        n = split(text, words, " ")
+        for (i = 1; i <= n; i++) {
+            if (substr(words[i], 1, 2) != "z:") continue
+            digits = substr(words[i], 3); sub(/^-/, "", digits)
+            if (length(digits) > 39 || (length(digits) == 39 && digits > "170141183460469231731687303715884105727")) return 1
+        }
+        return 0
+    }
     function num(value) { return substr(value, 1, 1) == "-" ? "(" value ")" : value }
     function fail(message) { print message > "/dev/stderr"; failed = 1; exit 1 }
     function term(    token, parts, name, arity, i, args) {
@@ -271,6 +287,7 @@ awk -F '\t' '
     {
         if (NF != 3) fail("a rule row has " NF " fields")
         if ($3 != "accept" && $3 != "refuse") fail("unknown verdict " $3)
+        if ($3 == "refuse" && beyond($1 " " $2)) { printf "(* not stated, beyond the kernel%ss limits: %s | %s *)\n", "\047", $1, $2; next }
         split($1, tok, " "); pos = 1; goal = prop()
         split($2, tok, " "); pos = 1; evidence = evid()
         rows++
@@ -283,6 +300,7 @@ awk -F '\t' '
     }
 ' "${root}/tests/kernel/check_edges.tsv" > CheckEdges.v
 rules=$(grep -c '^Example ' CheckEdges.v)
+limited=$((limited + $(grep -c '^(\* not stated' CheckEdges.v || true)))
 
 # Every module of the model and the three generated from the edge tables, with
 # what each imports as coqdep reads its Require commands, so no list here can
@@ -402,4 +420,4 @@ if grep -nE '\b(Admitted|admit|Axiom|Parameter|Conjecture)\b' "${root}"/formal/c
     exit 1
 fi
 
-echo "formal model: ${theorems} theorems checked, none resting on an axiom; ${edges} normalization edges, ${translations} translations and ${rules} verdicts computed"
+echo "formal model: ${theorems} theorems checked, none resting on an axiom; ${edges} normalization edges, ${translations} translations and ${rules} verdicts computed; ${limited} rows at the kernel's limits not stated"

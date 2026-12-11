@@ -474,3 +474,23 @@ Proof.
 Qed.
 
 End Typing.
+
+(* ------------------------------------------------------------------------ *)
+(* z, the mathematical integers (KERNEL.md 3), as the model has them. Every *)
+(* integer is a value of z, and the ring operations and a conversion into z *)
+(* are exact there: wrap at width 0 is the identity.                         *)
+
+Theorem z_exact : forall Abs (I : interp Abs) a b,
+  dom Abs I z_ty (VZ a) /\
+  prim_eval Abs AddWrap 0 true [VZ a; VZ b] = VZ (a + b) /\
+  prim_eval Abs SubWrap 0 true [VZ a; VZ b] = VZ (a - b) /\
+  prim_eval Abs MulWrap 0 true [VZ a; VZ b] = VZ (a * b) /\
+  prim_eval Abs OConvert 0 true [VZ a] = VZ a.
+Proof. intros Abs I a b. repeat split; try reflexivity. exists a. split; [reflexivity|exact Logic.I]. Qed.
+
+(* z is a type and width 0 unsigned is none; whether a result is
+   representable is asked of a machine type only, so at z it is ill typed. *)
+Theorem z_typing : ty_ok z_ty = true /\ ty_ok (TInt 0 false) = false /\
+  forall sig G o a b, (o = AddFits \/ o = SubFits \/ o = MulFits) ->
+    type_of sig G (Prim o 0 true [a; b]) = None.
+Proof. split; [reflexivity|split; [reflexivity|]]. intros sig G o a b [-> | [-> | ->]]; reflexivity. Qed.

@@ -14,7 +14,8 @@
    variables names the model's. It differs from the kernel only where the
    model accepts more: it has no limits, its recursion bounded by fuel alone,
    and its arithmetic is unbounded where the kernel's is 128-bit and refuses
-   on overflow. A coefficient list may repeat a variable or hold a zero where
+   on overflow, as it refuses a value of z beyond 2^127 - 1 in magnitude. At
+   z a sum is its value, exactly: no wrap variable and no bound. A coefficient list may repeat a variable or hold a zero where
    the kernel's map would not; a constraint means the same either way. Where
    normal forms differ in placement (Normalize.v), so can the sharing of
    variables; that, as for the rest, rests on the transcription. *)
