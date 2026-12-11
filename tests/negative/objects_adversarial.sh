@@ -105,7 +105,7 @@ for standard in c++17 c++20; do
         "$(destroyed objects_adv_destructor_writes 49:5 unsafe_written)" \
         "$(destroyed objects_adv_destructor_writes 56:5 returned_write)" \
         "$(destroyed objects_adv_destructor_writes 65:5 bound_alias)" \
-        "objects_adv_destructor_writes.cpp:68:19: error [unsupported-semantics]: verified function 'backward' has a body this implementation cannot state as a value: local 'lock' is declared where its lifetime does not end with a block" \
+        "objects_adv_destructor_writes.cpp:68:19: error [unsupported-semantics]: verified function 'backward' has a body this implementation cannot state as a value: a 'goto' to 'again', a label before it, forms a loop that states no invariant, which is not modeled" \
         "objects_adv_destructor_writes.cpp:82:19: error [unsupported-semantics]: verified function 'pushed' has a body this implementation cannot state as a value: it calls 'std::vector::push_back' at line 86 while local 'lock' is alive, and that call is not shown not to end by an exception"
 
     # SPEC: REFINEOBL-002, REFINE-055, UNSAFE-004, CONSTRUCT-063, CONSTRUCT-061, CONSTRUCT-056
