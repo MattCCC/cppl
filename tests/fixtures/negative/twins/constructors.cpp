@@ -23,9 +23,7 @@ struct Gauge {
 
     verified explicit Gauge(unsigned value)
         expects (value <= 100u)
-        ensures (level == value && scale == 10u && spare == value / 2u)
-        : level(value)
-    {
+        ensures (level == value && scale == 10u && spare == value / 2u) : level(value) {
         spare = level / 2u;
     }
 
@@ -44,10 +42,8 @@ struct Span {
 
     verified Span(unsigned base, unsigned width)
         expects (base <= 1000u && width <= 1000u)
-        ensures (low == base && high == base + width)
-        : low(base), high(low + width)
-    {
-    }
+        ensures (low == base && high == base + width) : low(base),
+          high(low + width) {}
 };
 
 // A default constructor runs where the object is default-initialized, and a
@@ -58,10 +54,7 @@ struct Counter {
     unsigned limit;
 
     verified Counter()
-        ensures (count == 1u)
-        : count{}
-    {
-    }
+        ensures (count == 1u) : count{} {}
 };
 
 // Members of a member class are default-initialized when no mem-initializer
@@ -78,14 +71,26 @@ struct Window {
     bool open;
 
     verified Window(unsigned top)
-        ensures (limits.floor == 1u && limits.ceiling == top && slots[0] == 0u && slots[1] == top && !open)
-        : open(false)
-    {
+        ensures (limits.floor == 1u && limits.ceiling == top && slots[0] == 0u && slots[1] == top && !open) : open(false) {
         limits.ceiling = top;
         slots[0] = 0u;
         slots[1] = top;
     }
 };
+
+// A constructor defined outside its class is verified against the contract its
+// declaration states, its members initialized by the definition's
+// mem-initializers.
+struct Reading {
+    unsigned value;
+    unsigned scale;
+
+    verified explicit Reading(unsigned raw)
+        expects (raw <= 1000u)
+        ensures (value == raw && scale == 2u);
+};
+
+Reading::Reading(unsigned raw) : value(raw), scale(2u) {}
 
 verified unsigned gauge_level(unsigned x)
     expects (x <= 100u)
@@ -128,9 +133,17 @@ verified unsigned window_sum(unsigned top)
     return copy.limits.floor + copy.limits.ceiling + window.slots[1] + (window.open ? 1u : 0u);
 }
 
+verified unsigned reading_scaled(unsigned raw)
+    expects (raw <= 1000u)
+    ensures (result == raw * 2u)
+{
+    const Reading reading(raw);
+    return reading.value * reading.scale;
+}
+
 int main() {
     std::printf("%u %u\n", gauge_level(40u), gauge_scaled(6u));
     std::printf("%u %u\n", span_width(3u), counted(4u));
-    std::printf("%u\n", window_sum(5u));
+    std::printf("%u %u\n", window_sum(5u), reading_scaled(21u));
     return 0;
 }

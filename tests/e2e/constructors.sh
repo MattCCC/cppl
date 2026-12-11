@@ -19,12 +19,12 @@ CLANG="$4"
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/constructors.XXXXXX")
 
-expected=$'40 63\n7 4\n11'
+expected=$'40 63\n7 4\n11 42'
 
 for standard in c++17 c++20 c++23; do
     "$CPPL" "-std=$standard" "$FIXTURES/constructors.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
-    for line in 'Function contracts proven: +10' '  partial correctness only: +0' 'Call preconditions proven: +4' \
+    for line in 'Function contracts proven: +12' '  partial correctness only: +0' 'Call preconditions proven: +5' \
         'Unresolved obligations: +0' 'Trusted external axioms: +0' 'Unsafe regions: +0'; do
         if ! grep -Eq "^$line\$" "$run/report"; then
             echo "constructors ($standard) does not report '$line'" >&2
@@ -33,8 +33,8 @@ for standard in c++17 c++20 c++23; do
         fi
     done
     # Each constructor is a claim of its own, named by its class.
-    for claim in Gauge::Gauge Span::Span Counter::Counter Window::Window Gauge::scaled gauge_level gauge_scaled \
-        span_width counted window_sum; do
+    for claim in Gauge::Gauge Span::Span Counter::Counter Window::Window Reading::Reading Gauge::scaled \
+        gauge_level gauge_scaled span_width counted window_sum reading_scaled; do
         grep -q "contract of $claim (" "$run/report"
     done
 
@@ -51,7 +51,8 @@ for standard in c++17 c++20 c++23; do
         exit 1
     fi
     for kept in '^ +: level\(value\) \{$' '^ +: low\(base\),$' '^ +high\(low \+ width\) \{\}$' \
-        '^ +: count\{\} \{\}$' '^ +: open\(false\) \{$' '^ +explicit Gauge\(unsigned value\)$'; do
+        '^ +: count\{\} \{\}$' '^ +: open\(false\) \{$' '^ +explicit Gauge\(unsigned value\)$' \
+        '^Reading::Reading\(unsigned raw\) : value\(raw\), scale\(2u\) \{\}$'; do
         if ! grep -Eq "$kept" "$run/runtime.cpp"; then
             echo "the runtime program does not keep '$kept' ($standard)" >&2
             exit 1

@@ -75,6 +75,20 @@ struct Window {
     }
 };
 
+// A constructor defined outside its class is verified against the contract its
+// declaration states, its members initialized by the definition's
+// mem-initializers.
+struct Reading {
+    unsigned value;
+    unsigned scale;
+
+    verified explicit Reading(unsigned raw)
+        expects (raw <= 1000u)
+        ensures (value == raw && scale == 2u);
+};
+
+Reading::Reading(unsigned raw) : value(raw), scale(2u) {}
+
 verified unsigned gauge_level(unsigned x)
     expects (x <= 100u)
     ensures (result == x)
@@ -116,9 +130,17 @@ verified unsigned window_sum(unsigned top)
     return copy.limits.floor + copy.limits.ceiling + window.slots[1] + (window.open ? 1u : 0u);
 }
 
+verified unsigned reading_scaled(unsigned raw)
+    expects (raw <= 1000u)
+    ensures (result == raw * 2u)
+{
+    const Reading reading(raw);
+    return reading.value * reading.scale;
+}
+
 int main() {
     std::printf("%u %u\n", gauge_level(40u), gauge_scaled(6u));
     std::printf("%u %u\n", span_width(3u), counted(4u));
-    std::printf("%u\n", window_sum(5u));
+    std::printf("%u %u\n", window_sum(5u), reading_scaled(21u));
     return 0;
 }
