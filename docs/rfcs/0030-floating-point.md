@@ -557,11 +557,13 @@ so truncating it back gives it again.
 
 ### Linear arithmetic (`KERNEL.md` 12)
 
-Float terms never enter the translation. A fact or goal `Eq(float(F), a, b)`
-is not translated: rule 9 treats it as no constraint, and as a goal it cannot
-be refuted. A `u1` term built by a float primitive, such as `flt(x, y)`, is an
-opaque factor like any other `u1` term, with a value variable in `{0, 1}`. So
-linear arithmetic can combine Boolean facts about floats, never their values.
+Float terms never enter the translation. Rule 9 translates only equalities
+at an integer type, so a fact or a goal `Eq(float(F), a, b)` makes it refuse
+the whole step, as an equality at any other non-integer type does (`fact` and
+`refuted` in `formal/coq/Linear.v`). A `u1` term built by a float primitive,
+such as `flt(x, y)`, is an opaque factor like any other `u1` term, with a value
+variable in `{0, 1}`. So linear arithmetic can combine Boolean facts about
+floats, never their values.
 
 ### What the lowering owes (DEFINEDBEHAVIOR, `SPEC.md` 29.6)
 

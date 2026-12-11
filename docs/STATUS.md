@@ -4410,7 +4410,7 @@ below, and a change to a digest needs an RFC and a new version.
 | --- | --- |
 | `docs/SPEC.md` | `2a32d6a79d282e770b323bdeef5c99c7880e08ea512cca3e08afbcbc0b6bc44a` |
 | `docs/GRAMMAR.md` | `7a82417a4c0baa894247dcbd699a75bf95a43add6f556536b5efe70de284b0c6` |
-| `docs/KERNEL.md` | `7035b030fad599418855b0ba9e2363a668ab67a5b0b59f691f3223b2745689a3` |
+| `docs/KERNEL.md` | `5526e9557c770a9f869056c04d269ffed35b10b2bb00a51a66680260d325b5da` |
 
 Toward 1.1.0, on `dev`: the frozen documents are amended by the RFCs and
 slices `CHANGELOG.md` lists under "Unreleased: 1.1.0", and the digests above

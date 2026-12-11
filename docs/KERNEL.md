@@ -138,8 +138,9 @@ rejected, never approximated.
 
 Types are ordered and printed by `describe(Type)`. The printed form of a `value`
 type prefixes its identity with the identity's length, `@Z` prints as `z`,
-which no machine type does, and a float type prints with its format's name,
-which no other type does, so the printed forms of distinct types are distinct;
+which no machine type does, and a float type prints as `float(binary32)` or
+`float(binary64)`, which no other type does, so the printed forms of distinct
+types are distinct;
 the term order of section 9 relies on that.
 
 ---
@@ -850,11 +851,12 @@ valuation it describes, so a system with no integer solution means no machine
 valuation makes the facts true and the goal false. `formal/coq/Linear.v`
 proves this of a model of the translation (section 17).
 
-**Floats** (RFC 0030) never enter the translation. A fact `Eq(float(F), a, b)`
-states nothing, and as a goal it cannot be refuted. A `u1` term a float
-primitive builds, such as `flt(x, y)`, is an opaque factor like any other `u1`
-term, with a value variable in `{0, 1}`, so linear arithmetic combines Boolean
-facts about floats and never their values.
+**Floats** (RFC 0030) never enter the translation. Rule 9 translates only
+equalities at an integer type, so a fact or a goal `Eq(float(F), a, b)`, like
+an equality at any other type that is not an integer type, makes it refuse the
+whole step. A `u1` term a float primitive builds, such as `flt(x, y)`, is an
+opaque factor like any other `u1` term, with a value variable in `{0, 1}`, so
+linear arithmetic combines Boolean facts about floats and never their values.
 
 ---
 
