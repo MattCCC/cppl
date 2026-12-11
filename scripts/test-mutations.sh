@@ -666,11 +666,11 @@ receiver-std-array-refined-element	clang/src/signature.cpp	if (!stated || !state
 nested-effect-unsequenced	clang/src/nested_effects.cpp	sequenced = separated(other.at, write.at) ||	sequenced = true ||	^negative_nested_effects$
 nested-effect-postfix-value	clang/src/effect_steps.cpp	            if (effect_of(event.cursor) == Effect::Postfix) {	            if (false) {	^e2e_nested_effects$
 nested-effect-conditional	clang/src/nested_effects.cpp	        if (evaluation == Evaluation::Conditional) {	        if (false) {	^negative_nested_effects$
-nested-effect-reach	clang/src/nested_effects.cpp	        if ((reached || pointers_) && !confined(write)) {	        if (false) {	^negative_nested_effects$
+nested-effect-reach	clang/src/nested_effects.cpp	        if ((reached || pointers_) && !confined(write)) {	        if (false && (reached || pointers_) && !confined(write)) {	^negative_nested_effects$
 nested-effect-do-carried	clang/src/loops.cpp	                next.operands.push_back(carried_value(state, index, frame.statement));	                next.operands.push_back(carried_value(locals, index, frame.statement));	^e2e_nested_effects$
 nested-effect-switch-state	clang/src/switches.cpp	                         [&](const Locals& state) { return dispatch_switch(header, state, depth + 1); });	                         [&](const Locals&) { return dispatch_switch(header, locals, depth + 1); });	^e2e_nested_effects$
 nested-effect-list-capture	clang/src/nested_effects.cpp	        for (std::size_t index = last; index-- > 0;) {	        for (std::size_t index = last * 0; index-- > 0;) {	^(e2e_nested_effects|negative_nested_effects)$
-nested-effect-list-read	clang/src/effect_steps.cpp	        if (rest && event.kind == EffectEvent::Kind::Element && !read) {	        if (false) {	^negative_nested_effects$
+nested-effect-list-read	clang/src/effect_steps.cpp	        if (rest && event.kind == EffectEvent::Kind::Element && !read) {	        if (false) {	^(negative_nested_effects|negative_control_effects_adversarial)$
 nested-effect-condition-variable	clang/src/nested_effects.cpp	    if (kind == CXCursor_DeclStmt || kind == CXCursor_VarDecl) {	    if (kind == CXCursor_DeclStmt) {	^e2e_nested_effects$
 goto-label-expression	clang/src/control.cpp	                                  clang_isExpression(clang_getCursorKind(parts[0])) == 0)) {	                                  true)) {	^e2e_goto_statements$
 goto-label-after-terminator	clang/src/control.cpp	                           clang_getCursorKind((*from.statements)[next.index]) == CXCursor_LabelStmt);	                           false);	^e2e_goto_statements$
@@ -829,7 +829,7 @@ out-parameter-flag-set	clang/src/calls.cpp	rebound_leaves.insert_or_assign(state
 out-parameter-other-argument	clang/src/out_parameters.cpp	        if (static_cast<std::size_t>(other) != index &&	        if (false &&	^negative_out_parameters$
 out-parameter-branch-merge	clang/src/out_parameters.cpp	            return Flow{true, taken.assigned && other.assigned, true};	            return Flow{true, taken.assigned || other.assigned, true};	^negative_out_parameters$
 out-parameter-assigned-value-read	clang/src/out_parameters.cpp	return names(operands[1], parameter_) ? kRefused : Flow{true, true, true};	return Flow{true, true, true};	^e2e_out_parameters$
-out-parameter-unsafe-block	clang/src/out_parameters.cpp	        if (unsafe_marker_of(statement, *prefix_).has_value()) {	        if (false) {	^e2e_out_parameters$
+out-parameter-unsafe-block	clang/src/out_parameters.cpp	        if (unsafe_marker_of(statement, *prefix_).has_value()) {	        if (false && unsafe_marker_of(statement, *prefix_).has_value()) {	^e2e_out_parameters$
 MUTATIONS
 )
 
