@@ -2976,6 +2976,13 @@ code as its hand-erased twin (`tests/e2e/containers.sh`).
 
 Until concurrency semantics exist, concurrency must not be silently treated using sequential reasoning.
 
+A verified body that uses a thread, an atomic object or operation, a mutex or
+lock, a condition variable, a latch, a semaphore, a barrier, a future or a
+promise is refused by name at the use, reached or not (`SPEC.md` CONCUR-003,
+`negative_concurrency`). Ordinary threads around verified calls keep their C++
+behavior, and an unsafe block may perform an atomic operation without making a
+proof fact of it (`e2e_concurrency`).
+
 ---
 
 # Proof caching status

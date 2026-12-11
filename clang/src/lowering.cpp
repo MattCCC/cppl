@@ -14,6 +14,7 @@
 #include "signature.hpp"
 #include "sum_types.hpp"
 #include "types.hpp"
+#include "unmodeled_library.hpp"
 #include "unsafe.hpp"
 #include "write_scan.hpp"
 
@@ -384,6 +385,13 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
             function.body_rejection = "it declares or uses ghost state in a way the language does not allow";
             return;
         }
+    }
+    // A standard library facility with no model, concurrency above all, is
+    // refused by name wherever the body uses it, reached or not (SPEC.md
+    // CONCUR-003, FAILCLOSED-004).
+    if (std::optional<std::string> library = unmodeled_library_use(members[body_index], invariant_prefix)) {
+        function.body_rejection = std::move(*library);
+        return;
     }
     // A view cannot be returned: it would outlive every storage this body could
     // have formed it over, or designate caller storage no contract says stays

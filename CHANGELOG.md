@@ -95,6 +95,11 @@ row in `docs/STATUS.md`.
   0022's rows `CONSTRUCT-059`, `CONSTRUCT-146` and `CONSTRUCT-147` move from
   refused to verified; "Virtual-function contracts and overrides" moves from
   `SPECIFIED` to `PARTIAL`. No kernel change.
+- Concurrency in a verified body is refused by name at the use (`SPEC.md`
+  CONCUR-003, Annex Y.30 to Y.37): threads, atomics, mutexes and locks,
+  condition variables, latches, semaphores, barriers, futures and promises.
+  Before, each was refused only by whichever part of its library
+  implementation the lowering failed on first. Nothing unsound was accepted.
 
 ### Tools
 

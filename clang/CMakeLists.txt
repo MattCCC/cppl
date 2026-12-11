@@ -50,6 +50,7 @@ add_library(cppl_clang STATIC
     src/sum_types.cpp
     src/switches.cpp
     src/types.cpp
+    src/unmodeled_library.cpp
     src/unsafe.cpp
     src/value_initialization.cpp
     src/write_scan.cpp
