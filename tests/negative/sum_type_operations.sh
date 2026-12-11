@@ -54,7 +54,7 @@ owed() {
     echo "error [kernel-rejection]: call-site precondition for '$1 -> $2' is not proven"
 }
 
-# SPEC: STDMODEL-003
+# SPEC: STDMODEL-003, DEFINEDBEHAVIOR-027
 # A payload read owes its state: with nothing establishing it, after `reset()`
 # replaced it, and after a write through a reference, in a loop or in a callee.
 refuse sum_payload_unknown_state "sum_payload_unknown_state.cpp:9:12: $(owed engaged_parameter 'std::optional::operator*')"
@@ -69,7 +69,7 @@ refuse sum_call_write "sum_call_write.cpp:18:12: $(owed filled 'std::optional::o
 refuse sum_stale_payload "error [kernel-rejection]: return path 'rewritten path 1' does not satisfy its contract"
 refuse sum_post_state "error [kernel-rejection]: return path 'fill path 1' does not satisfy its contract"
 
-# SPEC: STDMODEL-004
+# SPEC: STDMODEL-004, DEFINEDBEHAVIOR-018
 refuse sum_wrong_alternative "sum_wrong_alternative.cpp:11:12: $(owed switched 'std::variant::get')"
 
 # SPEC: STDMODEL-005

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPEC: CONSTRUCT-001, CONSTRUCT-151
+# SPEC: CONSTRUCT-001, CONSTRUCT-151, FAILCLOSED-004
 # RFC 0022: the V1 verified C++ subset, one row for each construct of SPEC.md
 # Annex X.
 #

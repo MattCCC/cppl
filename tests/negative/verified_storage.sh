@@ -20,6 +20,7 @@ reject() {
 reject stale_reference 'does not satisfy its contract' <<'CPP'
 verified int f(int& x) expects (x > 0) ensures (result > 0) { x = 0; return x; }
 CPP
+# SPEC: MEM-004
 reject stale_second_reference 'does not satisfy its contract' <<'CPP'
 verified int f(int& x, const int& y) expects (y > 0) ensures (result > 0) { x = 0; return y; }
 CPP
@@ -88,6 +89,7 @@ CPP
 reject pointer_subscript "requires 'readable" <<'CPP'
 verified int f(int* p) expects (p != nullptr) ensures (result == 0) { return p[0]; }
 CPP
+# SPEC: DEFINEDBEHAVIOR-007
 # A pointer computed by arithmetic names storage this implementation cannot
 # identify, so it is refused whatever capability is in scope: the capability
 # names a place, and there is no place here to name.

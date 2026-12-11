@@ -128,6 +128,7 @@ verified unsigned total(const std::vector<unsigned>& v) ensures (true) {
 int main() { return 0; }
 CPP
 
+# SPEC: DEFINEDBEHAVIOR-019
 # Replacing the range's storage and going on iterating is undefined; leaving
 # the loop right after is not.
 accept a_range_grown_and_left <<'CPP'

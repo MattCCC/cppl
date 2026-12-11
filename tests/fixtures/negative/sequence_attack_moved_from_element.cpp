@@ -1,4 +1,4 @@
-// SPEC: STDMODEL-021
+// SPEC: STDMODEL-021, MEM-005
 // Nothing about a moved-from vector's length survives the move, so no index of
 // it is in bounds. Accepted twin: `moved_to_element` in sequence_attacks.cpp,
 // which reads the destination.

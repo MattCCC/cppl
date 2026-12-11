@@ -142,6 +142,7 @@ refuse by_value_parameter_written "$contract" <<'CPP'
 verified unsigned f(Config c) ensures (result == 6u) { c.limit = 5u; return peek(c); }
 CPP
 
+# SPEC: STORAGE-009
 # --- What a call may have written is not kept --------------------------------
 
 # A member handed by mutable reference beside its own struct is what the callee
