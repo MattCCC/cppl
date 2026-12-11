@@ -330,6 +330,8 @@ Examples include, subject to `SPEC.md`:
 - enumerations through their C++ value set;
 - pointers as pointer values, not integer addresses;
 - records through permitted abstract observations;
+- `float` and `double` as the IEEE 754 formats binary32 and binary64 (§110),
+  on the targets `SPEC.md` FLOAT-004 admits;
 - selected standard-library types through formal models.
 
 Not every legal C++ type must automatically be a fully modelable formal value
@@ -3182,6 +3184,132 @@ A mathematical-real abstraction, if introduced in a future normative model, woul
 need an explicit relation to floating-point execution.
 
 No such relation may be assumed merely from similar notation.
+
+## 110.1 Formats and values
+
+The formal core models the IEEE 754 binary formats binary32 and binary64, which
+are `float` and `double` on the targets `SPEC.md` FLOAT-004 admits (RFC 0030).
+No other format is modeled. A format `F` is fixed by its precision `p`, the
+exponent `emin` of its least subnormal value, and the exponent `gmax` of the
+spacing of its largest binade, counted in units of `2^emin`:
+
+```text
+binary32:  p = 24,  emin = -149,   gmax = 253
+binary64:  p = 53,  emin = -1074,  gmax = 2045
+```
+
+The values of the type `float(F)` are:
+
+```text
++0, -0          the two zeros
++inf, -inf      the two infinities
+NaN             one NaN, with neither a sign nor a payload
+w * 2^emin      a finite nonzero value, for each integer w != 0 representable in F
+```
+
+An integer `w` is representable in `F` when it is a multiple of its spacing and
+that spacing is at most `2^gmax`:
+
+```text
+spacing(w) = 2^max(0, floor(log2 |w|) - p + 1)
+fmax       = (2^p - 1) * 2^gmax          the greatest representable w
+```
+
+## 110.2 Rounding and operations
+
+Every arithmetic operation is the exact result rounded once, to nearest with
+ties to even. For an exact nonzero rational `x`:
+
+```text
+round(x) = the infinity of x's sign       when |x| >= (fmax + 2^(gmax - 1)) * 2^emin
+           otherwise w * 2^emin for the w, representable or 0, that is nearest
+           x; of two equally near, the one whose significand |w| / spacing(w)
+           is even; with x's sign, and the zero of x's sign when w is 0
+```
+
+An exactly zero result is the zero the operation fixes. With `x` and `y` values
+of `float(F)`:
+
+```text
+fadd(x, y)      NaN if either is NaN, and for +inf + -inf; otherwise an infinity
+                if either is one; otherwise round(x + y), an exact zero sum
+                being -0 only when both are -0
+fsub(x, y)      fadd(x, fneg(y))
+fmul(x, y)      NaN if either is NaN, and for an infinity times a zero;
+                otherwise an infinity if either is one; otherwise round(x * y);
+                an infinity or zero has the sign of the product
+fdiv(x, y)      NaN if either is NaN, for inf / inf and for 0 / 0; an infinity
+                for inf / y and for a finite nonzero x / 0; a zero for x / inf;
+                otherwise round(x / y); signs as for the product
+fneg(x)         x with its sign changed; NaN stays NaN
+fof_int(n)      round(n) for an integer n of any integer type; +0 for 0
+fconvert(x)     from another format: round(x) for x finite and nonzero; a zero,
+                an infinity or NaN is unchanged
+ftrunc_T(x)     reduce_T of x truncated toward zero, for x finite (§33); 0 for an
+                infinity or NaN; T a machine integer type
+```
+
+The comparisons and the classification are Booleans, `0` or `1` at `u1`:
+
+```text
+feq, flt, fle    the IEEE comparisons: 0 when either operand is NaN; +0 and -0
+                 are equal; -inf < every finite value < +inf
+funord(x, y)     1 exactly when either is NaN
+is_nan, is_inf   the classes NaN and the infinities
+is_finite        the zeros and the finite nonzero values
+signbit(x)       1 for -0, -inf and a negative finite value; 0 for NaN
+```
+
+## 110.3 Equality and literals
+
+The core's equality `Eq` at `float(F)` is identity of values, not `feq`:
+`Eq(+0, -0)` is false and `Eq(NaN, NaN)` is true. A C++ `==` of floats is
+`feq`.
+
+A literal `flit(F, b)` denotes the value whose IEEE 754 interchange encoding is
+the integer `b`. It is well typed only when `b` is canonical: within the
+format's width, and a NaN only as the quiet NaN with a clear sign bit and no
+other payload bit (`0x7FC00000` in binary32, `0x7FF8000000000000` in binary64).
+Each value has exactly one canonical encoding, so literals and values
+correspond one to one (`KERNEL.md` 4).
+
+No identity of the real numbers is a rule of the core. Associativity,
+distributivity, `x - x = 0` and `x + 0 = x` fail for some values: `-0 + +0` is
+`+0`, and `inf - inf` is NaN. Normalization evaluates a primitive whose
+operands are literals and puts the operands of `fadd` and `fmul` in term order,
+since both commute for every value, and rewrites nothing else. Linear
+arithmetic never reads a float term (`KERNEL.md` 12). What the core states of a
+float term that is not a literal comes from the closed rows of `float_fact`
+(`KERNEL.md` 11, rule 18), each a theorem of the model.
+
+## 110.4 Definedness and the environment
+
+The primitives are total. Where C++ leaves an operation undefined, the total
+value is never a C++ result, and the operation owes its definedness (§109,
+`SPEC.md` FLOAT-003), read from the standard's text and never discharged by the
+IEEE 754 value:
+
+```text
+overflow, or an invalid operation            [expr.pre]/4
+a division by a zero                         [expr.mul]/4
+a conversion to an integer type of a NaN,
+an infinity, or a value whose truncation
+the type does not hold                       [conv.fpint]
+```
+
+An inexact or underflowing result owes nothing.
+
+These are the values of operations evaluated in the default floating-point
+environment: rounding to nearest with ties to even, subnormals neither flushed
+nor read as zero, and no trap. The calculus has no rounding mode, exception
+flag or environment. The environment at a verified operation is a target
+assumption reported beside each claim that rests on a float (`SPEC.md`
+FLOAT-004, `TRUST.md` TCB-ARITH-009), and never a proposition of the calculus.
+
+The model is mechanized in `formal/coq` over Coq's integers alone, with no
+axiom: rounding is proven correct and unique, each operation's evaluation is
+proven to be the value its rounding relation states, and the kernel's integer
+evaluation is proven to give each primitive's encoding (`TRUST.md` 41).
 
 ---
 
