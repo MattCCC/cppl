@@ -30,6 +30,9 @@ std::string describe(const Type& type) {
         return "bool";
     }
     const IntType& integer = type.integer_type();
+    if (integer.width == 0) {
+        return integer.is_signed ? "@Z" : "@N";
+    }
     return (integer.is_signed ? "i" : "u") + std::to_string(integer.width);
 }
 

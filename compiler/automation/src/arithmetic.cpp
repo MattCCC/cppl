@@ -639,7 +639,7 @@ class Prover {
                 return false;
             }
             const k::IntType& integer = equality->type.integer_type();
-            if (integer.width > kMaxEnumeratedWidth || (type && !(integer == *type))) {
+            if (!k::is_machine(integer) || integer.width > kMaxEnumeratedWidth || (type && !(integer == *type))) {
                 return false;
             }
             type = integer;

@@ -125,6 +125,12 @@ struct Type {
     [[nodiscard]] bool is_integer() const noexcept {
         return std::holds_alternative<IntType>(node);
     }
+    // The proof-only mathematical integers (SPEC.md 19.1): the integer type of
+    // width 0, `@Z` when signed and `@N`, its nonnegative values, when not. No
+    // machine type has width 0.
+    [[nodiscard]] bool is_domain() const noexcept {
+        return is_integer() && integer_type().width == 0;
+    }
     [[nodiscard]] bool is_boolean() const noexcept {
         return std::holds_alternative<BoolType>(node);
     }

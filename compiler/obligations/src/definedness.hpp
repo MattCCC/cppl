@@ -45,6 +45,10 @@ enum class Definedness : std::uint8_t {
     // not know it has been assigned: it has been (DEFINEDBEHAVIOR-010,
     // STORAGE-004).
     Initialization,
+    // A `-` of `@N`, or `@N(x)`: the exact result is a natural number
+    // (SPEC.md 19.1). The domains are the integer type of width 0, which no
+    // other condition here applies to: their arithmetic is exact.
+    Natural,
 };
 
 // One operation an expression evaluates whose behavior is defined only under a

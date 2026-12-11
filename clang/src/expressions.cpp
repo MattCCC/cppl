@@ -10,6 +10,7 @@
 #include "cppl/source/storage.hpp"
 #include "default_arguments.hpp"
 #include "dispatch.hpp"
+#include "domains.hpp"
 #include "places.hpp"
 #include "sequences.hpp"
 #include "signature.hpp"
@@ -130,6 +131,12 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
     }
 
     const CXCursorKind kind = clang_getCursorKind(cursor);
+
+    // An operation on `@Z` or `@N`, or a conversion into or out of one, is
+    // read as the domain gives it before anything a machine value has applies.
+    if (std::optional<Expr> domain = domain_expression(cursor, signature, locals, depth)) {
+        return std::move(*domain);
+    }
 
     const auto make_projection = [&](Expr subject, std::uint32_t index) -> Expr {
         if (index >= subject.type.projections.size())

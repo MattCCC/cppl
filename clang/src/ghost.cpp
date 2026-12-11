@@ -4,6 +4,7 @@
 #include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
 #include "default_arguments.hpp"
+#include "domains.hpp"
 #include "expressions.hpp"
 #include "lowering.hpp"
 #include "places.hpp"
@@ -56,7 +57,9 @@ bool ghost_scalar(CXType type) {
         case CXType_LongLong:
             return true;
         default:
-            return false;
+            // `@Z` and `@N` are ghost state by nature: no runtime has them
+            // (SPEC.md 19.1, GHOST-001).
+            return mathematical_domain(canonical).has_value();
     }
 }
 

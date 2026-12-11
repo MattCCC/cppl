@@ -27,8 +27,14 @@ namespace {
 
 using Guards = std::vector<std::pair<const vir::Expr*, bool>>;
 
+// A signed machine integer type. `@Z` and `@N` are the integer type of width 0,
+// whose arithmetic is exact, so nothing a machine type owes applies to them.
 bool is_signed_integer(const vir::Type& type) {
-    return type.is_integer() && type.integer_type().is_signed;
+    return type.is_integer() && type.integer_type().is_signed && !type.is_domain();
+}
+
+bool is_natural(const vir::Type& type) {
+    return type.is_domain() && !type.integer_type().is_signed;
 }
 
 kernel::Wide least(const vir::IntType& type) {
@@ -42,7 +48,7 @@ kernel::Wide greatest(const vir::IntType& type) {
 // Whether converting `from` to `to` may produce a value `to` does not hold,
 // where C++ does not define the result as reduction: a signed target.
 bool conversion_needs_room(const vir::Type& to, const vir::Type& from) {
-    if (!to.is_integer() || !from.is_integer() || !to.integer_type().is_signed) {
+    if (!to.is_integer() || !from.is_integer() || !to.integer_type().is_signed || to.is_domain() || from.is_domain()) {
         return false;
     }
     return least(from.integer_type()) < least(to.integer_type()) ||
@@ -66,6 +72,9 @@ void own_sites(const vir::Expr& expression, const Guards& guards, std::vector<De
             case vir::BinaryOp::Mul:
                 if (is_signed_integer(expression.type)) {
                     site(Definedness::SignedOverflow);
+                }
+                if (binary->op == vir::BinaryOp::Sub && is_natural(expression.type)) {
+                    site(Definedness::Natural);
                 }
                 return;
             case vir::BinaryOp::Div:
@@ -114,6 +123,10 @@ void own_sites(const vir::Expr& expression, const Guards& guards, std::vector<De
     if (const auto* conversion = std::get_if<vir::Conversion>(&expression.node)) {
         if (conversion->operands.size() == 1 && conversion_needs_room(expression.type, conversion->operands[0].type)) {
             site(Definedness::Conversion);
+        }
+        if (conversion->operands.size() == 1 && is_natural(expression.type) &&
+            !is_natural(conversion->operands[0].type)) {
+            site(Definedness::Natural);
         }
     }
 }
@@ -426,6 +439,28 @@ std::expected<kernel::Proposition, Failure> definedness_condition(const Definedn
                 holds(kernel::PrimOp::NotEqual, integer, std::move(*divisor), kernel::Term::literal(integer, -1)));
             break;
         }
+        // `a - b` of `@N` is a natural number exactly where `b <= a`, and
+        // `@N(x)` where `0 <= x`, at the type `x` has.
+        case Definedness::Natural: {
+            if (const auto* conversion = std::get_if<vir::Conversion>(&operation.node)) {
+                const std::optional<kernel::Type> from =
+                    conversion->operands.size() == 1 ? core_type(conversion->operands[0].type) : std::nullopt;
+                auto operand = lowered(0);
+                if (!from || !from->is_integer() || !operand) {
+                    return operand ? malformed(operation) : std::unexpected(operand.error());
+                }
+                condition = holds(kernel::PrimOp::LessEqual, from->integer_type(),
+                                  kernel::Term::literal(from->integer_type(), 0), std::move(*operand));
+                break;
+            }
+            auto lhs = lowered(0);
+            auto rhs = lowered(1);
+            if (!lhs || !rhs) {
+                return std::unexpected(!lhs ? lhs.error() : rhs.error());
+            }
+            condition = holds(kernel::PrimOp::LessEqual, integer, std::move(*rhs), std::move(*lhs));
+            break;
+        }
         case Definedness::ShiftCount: {
             const auto* binary = std::get_if<vir::Binary>(&operation.node);
             if (binary == nullptr || binary->operands.size() != 2 || !binary->operands[1].type.is_integer()) {
@@ -560,6 +595,18 @@ std::vector<std::string> explain(const DefinednessSite& site) {
                         "' is not shown to avoid the least value of '" + type + "' divided by -1",
                     "that quotient is not a value of the type, and C++ leaves both '/' and '%' of the pair "
                     "undefined (SPEC.md ARITH-007, DEFINEDBEHAVIOR-003)"};
+        case Definedness::Natural: {
+            const auto* conversion = std::get_if<vir::Conversion>(&operation.node);
+            if (conversion != nullptr && conversion->operands.size() == 1) {
+                return {"negative natural number: '" + written(conversion->operands[0]) +
+                            "' is not shown to be nonnegative, so @N(" + written(conversion->operands[0]) +
+                            ") is not a natural number",
+                        "@N(x) is the value of x as a natural number, which requires proof that it is nonnegative "
+                        "(SPEC.md 19.1)"};
+            }
+            return {"negative natural number: '" + written(operation) + "' on @N is not shown to be nonnegative",
+                    "@N subtraction requires proof that the result remains a natural number (SPEC.md 19.1)"};
+        }
         case Definedness::Conversion: {
             const auto* conversion = std::get_if<vir::Conversion>(&operation.node);
             const vir::Expr* operand =

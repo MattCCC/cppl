@@ -4,6 +4,7 @@
 #include "cppl/clang/bridge.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/source/representation.hpp"
+#include "domains.hpp"
 #include "places.hpp"
 #include "refinements.hpp"
 
@@ -518,6 +519,15 @@ Type convert_type(CXType type, unsigned depth, ReferenceModel references,
             // type's values; an unscoped one without a fixed type holds a subset
             // of them, so reading it as the whole type asks more, never less.
             // Its enumerators are its named states either way (SPEC.md 20.1).
+            // The two the projector declares for `@Z` and `@N` stand for the
+            // integers instead, the integer type of width 0 (domains.cpp).
+            if (const std::optional<bool> natural = mathematical_domain(canonical)) {
+                converted.kind = TypeKind::Int;
+                converted.width = 0;
+                converted.is_signed = !*natural;
+                converted.spelling = *natural ? "@N" : "@Z";
+                break;
+            }
             const CXCursor declaration = clang_getTypeDeclaration(canonical);
             const CXCursor definition = clang_getCursorDefinition(declaration);
             const bool opaque_enumeration = clang_Cursor_isNull(definition) != 0;

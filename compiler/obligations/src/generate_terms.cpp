@@ -59,6 +59,11 @@ std::optional<kernel::Type> lower_type(const vir::Type& type) {
     if (!type.is_integer()) {
         return std::nullopt;
     }
+    // `@Z` and `@N` are both the core's integers; what keeps a value of `@N`
+    // nonnegative is stated where it is formed and where it is bound.
+    if (type.is_domain()) {
+        return kernel::Type{kernel::kMathInteger};
+    }
     const vir::IntType& integer = type.integer_type();
     return kernel::Type::integer(integer.width,
                                  integer.is_signed ? kernel::Signedness::Signed : kernel::Signedness::Unsigned);

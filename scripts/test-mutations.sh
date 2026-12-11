@@ -411,7 +411,7 @@ call-effect-common-alias-model	clang/src/calls.cpp	[&](std::size_t written) { re
 pointer-receiver-capability	clang/src/formed_places.cpp	if (!granted(position, kind)) {	if (false && !granted(position, kind)) {	^negative_verified_methods$
 rvalue-receiver-is-the-object	clang/src/call_objects.cpp	return strip_parens(clang_Cursor_getArgument(expression, 0));	return (void)clang_Cursor_getArgument(expression, 0), expression;	^e2e_verified_methods$
 volatile-member-function-refused	clang/src/signature.cpp	if (volatile_member_function(cursor)) {	if (false && volatile_member_function(cursor)) {	^negative_verified_methods$
-signed-overflow-owed	compiler/obligations/src/definedness.cpp	return type.is_integer() && type.integer_type().is_signed;	return false && type.is_integer();	^negative_signed_arithmetic$|^negative_integration_ledger$|^negative_cross_feature$
+signed-overflow-owed	compiler/obligations/src/definedness.cpp	return type.is_integer() && type.integer_type().is_signed && !type.is_domain();	return false && type.is_integer();	^negative_signed_arithmetic$|^negative_integration_ledger$|^negative_cross_feature$
 zero-divisor-owed	compiler/obligations/src/definedness.cpp	site(Definedness::ZeroDivisor);	(void)0;	^negative_signed_arithmetic$
 quotient-overflow-owed	compiler/obligations/src/definedness.cpp	site(Definedness::QuotientOverflow);	(void)0;	^negative_signed_arithmetic$
 shift-count-owed	compiler/obligations/src/definedness.cpp	site(Definedness::ShiftCount);	(void)0;	^(negative_bit_operations|negative_bit_operations_adversarial)$
@@ -443,7 +443,7 @@ disjunct-left-definedness	compiler/obligations/src/definedness.cpp	auto required
 premise-definedness	compiler/obligations/src/definedness.cpp	case Combination::Implication: {	case Combination::Implication: { left.required.reset();	^negative_specification_disjunct_definedness$
 recheck-assumption-without-premises	compiler/artifact/src/evidence_recheck.cpp	if (obligation.premises.empty()) {	if (true) {	^unit_evidence_test$
 complement-all-ones	clang/src/expressions.cpp	static_cast<std::int64_t>((std::uint64_t{1} << type.width) - 1u)};	static_cast<std::int64_t>((std::uint64_t{1} << type.width) - 2u)};	^(e2e_bit_operations|e2e_bit_operations_adversarial|negative_bit_operations|negative_bit_operations_adversarial|e2e_safety_subset)$
-signed-conversion-owed	compiler/obligations/src/definedness.cpp	if (!to.is_integer() || !from.is_integer() || !to.integer_type().is_signed) {	if (true) {	^negative_signed_arithmetic$
+signed-conversion-owed	compiler/obligations/src/definedness.cpp	if (!to.is_integer() || !from.is_integer() || !to.integer_type().is_signed || to.is_domain() ||	if (true ||	^negative_signed_arithmetic$
 definedness-then-arm	compiler/obligations/src/definedness.cpp	guards.emplace_back(&choice->operands[0], true);	guards.emplace_back(&choice->operands[0], false);	^e2e_signed_arithmetic$|^negative_signed_arithmetic$
 definedness-else-arm	compiler/obligations/src/definedness.cpp	guards.back().second = false;	guards.back().second = true;	^e2e_signed_arithmetic$|^negative_signed_arithmetic$
 specification-definedness	compiler/obligations/src/definedness.cpp	return kernel::Proposition::conjunction(std::move(**defined), std::move(stated));	return stated;	^negative_signed_arithmetic$
