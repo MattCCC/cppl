@@ -70,6 +70,13 @@ integers-no-greatest-value	kernel/src/arithmetic.cpp	if (is_machine(type) && lef
 integers-sum-exact	kernel/src/linear.cpp	} else if (is_unbounded(type)) {	} else if (false && is_unbounded(type)) {	^kernel_
 integers-unbounded	kernel/src/linear.cpp	if (!is_machine(type)) {	if (false) {	^kernel_
 integers-conversion-out-wraps	kernel/src/linear.cpp	if (is_unbounded(from)) {	if (false && is_unbounded(from)) {	^kernel_
+domains-runtime-refused	compiler/frontend/src/domains.cpp	if (proof_only != projection.proof_only.begin() && std::prev(proof_only)->end() > offset) {	if (true) {	^(e2e|negative)_integer_domains$
+domains-natural-membership	compiler/obligations/src/contracts_build.cpp	if (type.is_domain() && !type.integer_type().is_signed) {	if (false) {	^(e2e|negative)_integer_domains$
+domains-natural-subtraction	compiler/obligations/src/definedness.cpp	if (binary->op == vir::BinaryOp::Sub && is_natural(expression.type)) {	if (false) {	^(e2e|negative)_integer_domains$
+domains-natural-conversion	compiler/obligations/src/definedness.cpp	if (conversion->operands.size() == 1 && is_natural(expression.type) &&	if (false &&	^(e2e|negative)_integer_domains$
+domains-natural-literal	clang/src/domains.cpp	if (natural && value < 0) {	if (false) {	^(e2e|negative)_integer_domains$
+domains-exact-arithmetic	compiler/obligations/src/definedness.cpp	return type.is_integer() && type.integer_type().is_signed && !type.is_domain();	return type.is_integer() && type.integer_type().is_signed;	^(e2e|negative)_integer_domains$
+domains-no-implicit-conversion	clang/src/domains.cpp	return unsupported_expression(argument, std::string(kNoImplicitConversion));	operands.push_back(build_expression(argument, signature, locals, depth + 1));	^(e2e|negative)_integer_domains$
 spend-dependency-proven	compiler/automation/src/composition.cpp	dependency.has_value() && !proven_.contains(*dependency)	false && (dependency.has_value() && !proven_.contains(*dependency))	^unit_contracts_test$
 erasure-span-blank	compiler/erasure/src/erase.cpp	spans_erased = false; // proof-only text left in the program	(void)spans_erased;	^unit_projection_test$
 erasure-lowering-canonical	compiler/erasure/src/erase.cpp	runtime.substr(runtime_offset, lowering.expected.size()) != lowering.expected	false && (runtime.substr(runtime_offset, lowering.expected.size()) != lowering.expected)	^unit_projection_test$

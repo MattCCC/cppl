@@ -105,9 +105,13 @@ CPPL_TEST(signed_64_bit_is_supported) {
     CPPL_CHECK(k::is_supported(kI64));
 }
 
-CPPL_TEST(zero_width_integer_is_rejected) {
+// Width 0 is no machine type. Signed, it is the integers @Z (KERNEL.md 3); no
+// other type of width 0 exists.
+CPPL_TEST(zero_width_integer_is_only_the_integers) {
     CPPL_CHECK(!k::is_supported(k::IntType{0, k::Signedness::Unsigned}));
-    CPPL_CHECK(!k::is_supported(k::IntType{0, k::Signedness::Signed}));
+    CPPL_CHECK(!k::is_machine(k::IntType{0, k::Signedness::Signed}));
+    CPPL_CHECK(k::is_supported(k::IntType{0, k::Signedness::Signed}));
+    CPPL_CHECK(k::is_unbounded(k::IntType{0, k::Signedness::Signed}));
 }
 
 CPPL_TEST(width_above_64_is_rejected) {

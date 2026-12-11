@@ -48,6 +48,7 @@ twin	feature_interactions.cpp	negative/twins/feature_interactions.cpp	error \[ke
 twin	formal_equality.cpp	negative/twins/formal_equality.cpp	error \[proof-failure\]: verified function 'keep' does not satisfy its contract	-	-
 twin	header_law_main.cpp	negative/twins/header_law_main.cpp	error \[kernel-rejection\]: law 'scale_preserves_amount' is not proven	-	-DVALUE=41
 twin	instantiated_proof.cpp	negative/twins/instantiated_proof.cpp	error \[proof-failure\]: 'identity_general' does not prove what proof 'identity_at_[0-9]+' claims	-	-
+twin	integer_domains.cpp	negative/twins/integer_domains.cpp	error \[proof-failure\]: verified function 'predecessor' does not satisfy its contract	-	-
 twin	logical_composition.cpp	negative/twins/logical_composition.cpp	error \[kernel-rejection\]: law 'resolved_equivalence' is not proven	-	-
 twin	member_storage.cpp	negative/twins/member_storage.cpp	error \[kernel-rejection\]: return path 'reset_then_read path [0-9]+' does not satisfy its contract	-	-
 twin	provenance_matrix.cpp	negative/twins/provenance_matrix.cpp	error \[proof-failure\]: verified function 'trusted_source' does not satisfy its contract	-	-

@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+# What the proof-only mathematical integers @Z and @N cannot let through
+# (SPEC.md 19.1, WORD-004, RFC 0025).
+#
+# A domain has no runtime representation, no implicit conversion relates it to a
+# machine integer in either direction, @N owes that every value it forms is a
+# natural number, and division owes a nonzero divisor. Each program here
+# crosses one of those lines and must be refused for that reason. The accepted
+# programs are in `fixtures/integer_domains.cpp`, driven by
+# `e2e/integer_domains.sh`.
+set -euo pipefail
+
+CPPL="$1"
+FIXTURES="$2/negative"
+WORK="$3"
+
+mkdir -p "$WORK"
+run=$(mktemp -d "$WORK/integer-domains.XXXXXX")
+
+refuse() {
+    local name="$1"
+    shift
+    local status=0
+    "$CPPL" -std=c++20 --cppl-trust-report "$FIXTURES/$name.cpp" -o "$run/$name" > "$run/$name.log" 2>&1 ||
+        status=$?
+
+    if [ "$status" -eq 0 ]; then
+        echo "$name was accepted" >&2
+        cat "$run/$name.log" >&2
+        exit 1
+    fi
+    if [ -e "$run/$name" ]; then
+        echo "a program was produced for $name" >&2
+        exit 1
+    fi
+    if grep -qE "PROVEN|C\+\+L Trust Report" "$run/$name.log"; then
+        echo "$name was described as proven" >&2
+        cat "$run/$name.log" >&2
+        exit 1
+    fi
+    local diagnostic
+    for diagnostic in "$@"; do
+        if ! grep -qF "$diagnostic" "$run/$name.log"; then
+            echo "$name did not fail for the stated reason: $diagnostic" >&2
+            cat "$run/$name.log" >&2
+            exit 1
+        fi
+    done
+}
+
+meaning() {
+    echo "error [unsupported-semantics]: law '$1' cannot be given formal meaning: $2"
+}
+
+# SPEC: CXXTYPE-004
+# Where the program run has text, a domain is refused at each place it is written.
+refuse domain_runtime_use \
+    "domain_runtime_use.cpp:4:5: error [unsupported-semantics]: @Z is a mathematical domain, which has no runtime representation: it is written only where a specification is, such as a Law or proof parameter, a quantifier binder or a contract (SPEC.md CXXTYPE-004)" \
+    "domain_runtime_use.cpp:4:12: error [unsupported-semantics]: @Z is a mathematical domain"
+
+# SPEC: CXXTYPE-007
+# No implicit conversion in either direction, and a conversion into a domain is
+# written only as @Z(x) or @N(x).
+refuse domain_implicit_conversion \
+    "domain_implicit_conversion.cpp:4:33: $(meaning mixed "there is no implicit conversion between a machine integer and a mathematical domain; write @Z(x) or @N(x) (SPEC.md 19.1)")"
+refuse domain_back_to_machine \
+    "domain_back_to_machine.cpp:4:13: $(meaning back "a value of @Z has no conversion back to a machine integer: relate the two by stating that the machine value equals it, as @Z(x) == e (SPEC.md CXXTYPE-007)")"
+refuse domain_cast_into \
+    "domain_cast_into.cpp:4:13: $(meaning cast_into "a conversion into @Z is written @Z(x) (SPEC.md 19.1)")"
+
+# SPEC: CXXTYPE-004
+# @N: a negative literal is not one, and subtraction and @N(x) owe a natural
+# result, which nothing here shows.
+refuse domain_negative_natural \
+    "domain_negative_natural.cpp:4:34: $(meaning below_zero "a negative value is not a valid @N literal (SPEC.md 19.1)")"
+refuse domain_natural_subtraction \
+    "domain_natural_subtraction.cpp:3:5: error [kernel-rejection]: law 'natural_predecessor' is not proven" \
+    "note: goal: forall z. (Eq<u1>(le:z(0:z, #0), 1:u1) -> (Eq<u1>(le:z(1:z, #0), 1:u1) && Eq<u1>(lt:z(sub_wrap:z(#0, 1:z), #0), 1:u1)))"
+refuse domain_natural_conversion \
+    "domain_natural_conversion.cpp:3:5: error [kernel-rejection]: law 'natural_of_int' is not proven" \
+    "note: goal: forall i32. (Eq<u1>(le:i32(0:i32, #0), 1:u1) && Eq<u1>(ge:z(convert:z(#0), 0:z), 1:u1))"
+
+# SPEC: CXXTYPE-004
+# Division owes a nonzero divisor, and it truncates toward zero.
+refuse domain_division_by_zero \
+    "domain_division_by_zero.cpp:3:5: error [kernel-rejection]: law 'divided' is not proven" \
+    "note: goal: forall z. forall z. (Eq<u1>(eq:z(#0, 0:z), 0:u1) && Eq<z>(quot:z(#1, #0), quot:z(#1, #0)))"
+refuse domain_truncating_quotient \
+    "domain_truncating_quotient.cpp:3:5: error [kernel-rejection]: law 'floored' is not proven"
+
+# SPEC: CXXTYPE-005, WORD-004
+# The domain spellings are closed; @Seq, @Set and @Map are specified and not
+# provided yet; and the names the analysis text gives @Z and @N are not a
+# program's to declare.
+refuse domain_sequence_unimplemented \
+    "domain_sequence_unimplemented.cpp:4:21: error [unsupported-semantics]: '@Seq' is a mathematical domain this implementation does not provide yet: only @Z and @N are (SPEC.md 19.1)"
+refuse domain_unknown_spelling \
+    "domain_unknown_spelling.cpp:4:21: error [cppl-syntax]: '@Q' is not a C++L mathematical domain: the domains are @N, @Z, @Seq, @Set and @Map (SPEC.md CXXTYPE-005)"
+refuse domain_reserved_name \
+    "domain_reserved_name.cpp:3:5: error [cppl-syntax]: '\$Z' is how C++L writes @Z for Clang, so a program cannot name it" \
+    "domain_reserved_name.cpp:9:12: error [cppl-syntax]: '\$Z' is how C++L writes @Z for Clang, so a program cannot name it"
+
+echo 'every use of @Z and @N past its boundary is refused, for the reason it is'
