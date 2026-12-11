@@ -383,8 +383,9 @@ verified unsigned zero_counts()
 int main() { return 0; }
 CPP
 
-# A default member initializer, not zero, initializes a member left out.
-refused left_out_default_member_initializer "default member initializer" <<'CPP'
+# A default member initializer, not zero, initializes a member left out: the
+# member starts at 5, so a claim that it is zero fails.
+refused left_out_default_member_initializer "$false_claim" <<'CPP'
 struct Limits {
     unsigned low;
     unsigned high = 5u;
@@ -398,8 +399,24 @@ verified unsigned high_of()
 int main() { return 0; }
 CPP
 
+# A default member initializer that is not a constant -- here it reads another
+# member -- is refused by name rather than evaluated.
+refused computed_default_member_initializer "whose default member initializer is not a constant of its scalar type" <<'CPP'
+struct Seeded {
+    unsigned a;
+    unsigned b = a + 1u;
+};
+verified unsigned b_of()
+    ensures (result == 2u)
+{
+    Seeded s{1u};
+    return s.b;
+}
+int main() { return 0; }
+CPP
+
 # So does one in a nested member left out.
-refused nested_default_member_initializer "default member initializer" <<'CPP'
+refused nested_default_member_initializer "$false_claim" <<'CPP'
 struct Inner {
     unsigned v = 7u;
 };
@@ -515,8 +532,10 @@ verified unsigned c_of()
 int main() { return 0; }
 CPP
 
-# A local with no initializer holds indeterminate values, never zeros.
-refused default_initialized "not initialized by an aggregate initializer" <<'CPP'
+# A local with no initializer holds indeterminate values, never zeros: reading
+# one nothing assigned is not shown to have defined behavior (SPEC.md
+# DEFINEDBEHAVIOR-010).
+refused default_initialized "read of an uninitialized local: 'a\\[0\\]'" <<'CPP'
 #include <array>
 verified unsigned first_of()
     ensures (result == 0u)

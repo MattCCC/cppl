@@ -321,6 +321,21 @@ std::optional<vir::Expr> ExpressionElaborator::convert(const clangbridge::Expr& 
         return result;
     }
 
+    // A read of a local that may not have been assigned keeps the flag it
+    // owes beside the value it denotes (SPEC.md DEFINEDBEHAVIOR-010).
+    if (const auto* checked = std::get_if<clangbridge::InitializedRead>(&expr.node)) {
+        if (checked->operands.size() != 2 || checked->operands[0].type.kind != clangbridge::TypeKind::Bool)
+            return std::nullopt;
+        auto flag = convert(checked->operands[0]);
+        if (!flag)
+            return std::nullopt;
+        auto value = convert(checked->operands[1]);
+        if (!value)
+            return std::nullopt;
+        result.node = vir::InitializedRead{{std::move(*flag), std::move(*value)}};
+        return result;
+    }
+
     if (const auto* bound = std::get_if<clangbridge::ElementBound>(&expr.node)) {
         if (bound->operands.size() != 2 || bound->extent.size() != 1)
             return std::nullopt;

@@ -151,7 +151,7 @@ std::optional<Expr> BodyLowering::lower_range_for(CXCursor statement, const Cont
         const Type* element = nullptr;
         for (const Local& candidate : locals) {
             if (clang_equalCursors(candidate.declaration, declaration) == 0 || candidate.symbolic ||
-                candidate.referent.has_value() || candidate.path.size() != 1 ||
+                candidate.tracks_initialization || candidate.referent.has_value() || candidate.path.size() != 1 ||
                 candidate.path.front().kind != PlaceStep::Kind::Element) {
                 continue;
             }
@@ -349,7 +349,10 @@ std::optional<Expr> BodyLowering::initialize_range_variable(const RangeIteration
         formed_derefs.push_back(state[formed]);
     }
     const std::string name = take(clang_getCursorSpelling(range.variable));
-    Expr value = read_place(state, *element, range.variable);
+    // Binding a reference to the element does not read it (SPEC.md
+    // DEFINEDBEHAVIOR-010): only a copy does.
+    Expr value =
+        range.reference ? carried_value(state, *element, range.variable) : read_place(state, *element, range.variable);
     const std::uint32_t version = next_version++;
     if (range.reference) {
         Local binding{.declaration = range.variable,

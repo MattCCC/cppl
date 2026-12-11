@@ -156,6 +156,13 @@ bool BodyLowering::may_alias(const Local& target, const Local& other) const {
         const Local& storage = target.is_deref() ? other : target;
         return storage.external || escaped.contains(clang_hashCursor(storage.declaration));
     }
+    // Whether a local has been assigned changes only with a write to that
+    // local, which states it. A write through a pointer or an unsafe block
+    // that may reach the local reaches the flag too, above: after one, whether
+    // the local holds a value is not known.
+    if (target.tracks_initialization || other.tracks_initialization) {
+        return false;
+    }
     if (clang_equalCursors(target.declaration, other.declaration) != 0) {
         // Distinct members of one object are distinct storage, by Clang's
         // resolved member identity, wherever else their paths select an

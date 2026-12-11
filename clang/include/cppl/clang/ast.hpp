@@ -448,13 +448,22 @@ struct Unsupported {
     std::string reason;
 };
 
+// A read of a local declared without an initializer, where the path does not
+// know it has been assigned: the value read, and whether the local has been
+// assigned, which every evaluation of the read owes (SPEC.md
+// DEFINEDBEHAVIOR-010, STORAGE-004). The flag is a value the path tracks; a
+// loop carries it as it carries the local.
+struct InitializedRead {
+    std::vector<Expr> operands; // whether assigned, value
+};
+
 struct Expr {
     Type type;
     source::SourceLocation location;
     std::variant<ParameterRef, IntLiteral, Call, Binary, Negation, Conditional, PlaceVersion, PlaceRef, Loop, Iterate,
                  Projection, Element, FormalEquality, Universal, Implication, Connective, ReturnState, UnknownVersion,
                  ElementBound, PathContradiction, CaseSplit, CaseBinder, UnsafeRegion, Minus, Conversion, Aggregate,
-                 ExceptionalExit, Unsupported, Existential>
+                 ExceptionalExit, Unsupported, Existential, InitializedRead>
         node;
 };
 

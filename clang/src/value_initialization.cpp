@@ -11,6 +11,7 @@
 #include <clang-c/Index.h>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <string>
 #include <utility>
@@ -52,6 +53,62 @@ bool has_default_member_initializer(CXCursor field) {
     }
     clang_disposeTokens(unit, tokens, count);
     return initialized;
+}
+
+// The value the default member initializer of `field` gives a scalar member of
+// type `model`: a constant Clang evaluates, which the member's type holds.
+// Anything else -- one that reads the object, calls, or names a scalar the
+// member's type cannot hold -- is not modeled.
+std::optional<std::int64_t> constant_member_initializer(CXCursor field, const Type& model) {
+    if (model.kind != TypeKind::Int && model.kind != TypeKind::Bool) {
+        return std::nullopt;
+    }
+    std::optional<CXCursor> initializer;
+    for (const CXCursor child : children_of(field)) {
+        if (clang_isExpression(clang_getCursorKind(child)) != 0) {
+            initializer = child;
+        }
+    }
+    if (!initializer.has_value()) {
+        return std::nullopt;
+    }
+    const CXEvalResult result = clang_Cursor_Evaluate(*initializer);
+    if (result == nullptr) {
+        return std::nullopt;
+    }
+    std::optional<std::int64_t> value;
+    if (clang_EvalResult_getKind(result) == CXEval_Int) {
+        if (clang_EvalResult_isUnsignedInt(result) != 0) {
+            const unsigned long long raw = clang_EvalResult_getAsUnsigned(result);
+            if (raw <= static_cast<unsigned long long>(std::numeric_limits<std::int64_t>::max())) {
+                value = static_cast<std::int64_t>(raw);
+            }
+        } else {
+            value = clang_EvalResult_getAsLongLong(result);
+        }
+    }
+    clang_EvalResult_dispose(result);
+    if (!value.has_value()) {
+        return std::nullopt;
+    }
+    if (model.kind == TypeKind::Bool) {
+        return *value == 0 || *value == 1 ? value : std::nullopt;
+    }
+    const unsigned width = model.width;
+    if (width == 0 || width > 64) {
+        return std::nullopt;
+    }
+    if (model.is_signed) {
+        const std::int64_t low =
+            width == 64 ? std::numeric_limits<std::int64_t>::min() : -(std::int64_t{1} << (width - 1));
+        const std::int64_t high =
+            width == 64 ? std::numeric_limits<std::int64_t>::max() : (std::int64_t{1} << (width - 1)) - 1;
+        return *value >= low && *value <= high ? value : std::nullopt;
+    }
+    if (*value < 0) {
+        return std::nullopt;
+    }
+    return width == 64 || *value < (std::int64_t{1} << width) ? value : std::nullopt;
 }
 
 // Whether an initializer element names the member it initializes, `.m = v` or
@@ -132,6 +189,20 @@ std::optional<std::string> BodyLowering::value_initialized(CXCursor list, const 
             return refused + "members, and gives a scalar member a braced list, which is not modeled there";
         }
     }
+    return left_out(clang_getCursorType(list), type, written, prefix, elements.size(), false, refused, leaves);
+}
+
+// The members of `type` from member `from` on, each left out of what
+// initializes the aggregate: value-initialized, a leaf at the zero of its type,
+// or, where `indeterminate`, default-initialized, a leaf holding no value until
+// a write assigns it. A member that is itself an aggregate is followed into its
+// members, all left out the same way. Refused where C++ does something else: a
+// default member initializer, a class with a constructor of its own, a
+// bit-field, or a member of a type not tracked.
+std::optional<std::string> BodyLowering::left_out(CXType aggregate, const Type& type, const std::string& written,
+                                                  const std::vector<PlaceStep>& prefix, std::size_t from,
+                                                  bool indeterminate, const std::string& refused,
+                                                  std::vector<AggregateLeaf>& leaves) {
     // What is left out of a member that is itself an aggregate is followed into
     // its members, which are all left out.
     struct Pending {
@@ -142,23 +213,23 @@ std::optional<std::string> BodyLowering::value_initialized(CXCursor list, const 
         std::optional<CXCursor> field;
     };
     std::vector<Pending> pending;
-    const auto enqueue = [&](CXType aggregate, const Type& model, const std::vector<PlaceStep>& at,
-                             const std::string& spelled, std::size_t from) -> std::optional<std::string> {
+    const auto enqueue = [&](CXType object, const Type& model, const std::vector<PlaceStep>& at,
+                             const std::string& spelled, std::size_t first) -> std::optional<std::string> {
         if (at.size() >= kMaxPlaceDepth) {
             return "'" + spelled + "' nests deeper than this implementation tracks";
         }
-        const auto members = member_types(aggregate, model.representation.components.size());
+        const auto members = member_types(object, model.representation.components.size());
         if (!members.has_value() || !aggregates::structural(model)) {
-            return refused + "'" + spelled + "', whose members are not ones this implementation value-initializes";
+            return refused + "'" + spelled + "', whose members are not ones this implementation initializes there";
         }
-        const CXType canonical = clang_getCanonicalType(aggregate);
+        const CXType canonical = clang_getCanonicalType(object);
         const bool record = model.representation.kind == source::RepresentationKind::Record;
         if (record && declares_constructor(canonical)) {
             return refused + "a member of '" + spelled + "', whose class '" + model.spelling +
-                   "' declares a constructor, which value-initialization would run";
+                   "' declares a constructor, which its initialization would run";
         }
         const std::vector<CXCursor> fields = record ? record_fields(canonical) : std::vector<CXCursor>{};
-        for (std::size_t index = model.representation.components.size(); index > from; --index) {
+        for (std::size_t index = model.representation.components.size(); index > first; --index) {
             const std::size_t at_member = index - 1;
             std::vector<PlaceStep> path = at;
             path.push_back(PlaceStep{record ? PlaceStep::Kind::Field : PlaceStep::Kind::Element,
@@ -173,28 +244,41 @@ std::optional<std::string> BodyLowering::value_initialized(CXCursor list, const 
         }
         return std::nullopt;
     };
-    if (auto refusal = enqueue(clang_getCursorType(list), type, prefix, written, elements.size())) {
+    if (auto refusal = enqueue(aggregate, type, prefix, written, from)) {
         return refusal;
     }
     // Taken last-in first-out, so the leaves are recorded in declaration order.
     while (!pending.empty()) {
         Pending next = std::move(pending.back());
         pending.pop_back();
-        if (next.field.has_value() &&
-            (clang_Cursor_isBitField(*next.field) != 0 || has_default_member_initializer(*next.field))) {
-            return refused + "'" + next.spelling +
-                   "', which a default member initializer or a bit-field width initializes, which is not modeled";
+        if (next.field.has_value() && clang_Cursor_isBitField(*next.field) != 0) {
+            return refused + "'" + next.spelling + "', a bit-field, whose width this implementation does not model";
+        }
+        std::optional<std::int64_t> member_initializer;
+        if (next.field.has_value() && has_default_member_initializer(*next.field)) {
+            member_initializer = constant_member_initializer(*next.field, *next.model);
+            if (!member_initializer.has_value()) {
+                return refused + "'" + next.spelling +
+                       "', whose default member initializer is not a constant of its scalar type, which is not "
+                       "modeled";
+            }
         }
         if (leaves.size() >= kMaxTrackedLeaves) {
             return "'" + written + "' has more tracked members than the proof resource limit allows";
         }
         if (next.model->kind == TypeKind::Int || next.model->kind == TypeKind::Bool) {
-            leaves.push_back(AggregateLeaf{next.path, *next.model, clang_getNullCursor(), next.spelling, true});
+            if (member_initializer.has_value()) {
+                leaves.push_back(AggregateLeaf{next.path, *next.model, clang_getNullCursor(), next.spelling, false,
+                                               false, member_initializer});
+                continue;
+            }
+            leaves.push_back(AggregateLeaf{next.path, *next.model, clang_getNullCursor(), next.spelling, !indeterminate,
+                                           indeterminate, std::nullopt});
             continue;
         }
         if (next.model->kind != TypeKind::Value) {
             return refused + "'" + next.spelling + "' of type '" + next.model->spelling +
-                   "', whose value-initialization is not modeled";
+                   "', whose initialization there is not modeled";
         }
         if (auto refusal = enqueue(next.type, *next.model, next.path, next.spelling, 0)) {
             return refusal;
@@ -203,21 +287,42 @@ std::optional<std::string> BodyLowering::value_initialized(CXCursor list, const 
     return std::nullopt;
 }
 
+// A local of aggregate type declared without an initializer is
+// default-initialized (C++ [dcl.init]): no constructor of its own runs, and each
+// scalar member holds an indeterminate value until a write assigns it.
+std::optional<std::string> BodyLowering::default_initialized(CXType declared, const Type& type,
+                                                             const std::string& written,
+                                                             std::vector<AggregateLeaf>& leaves) {
+    if (!aggregates::structural(type)) {
+        return "'" + written + "' of type '" + type.spelling +
+               "' is declared without an initializer, and its "
+               "members are not ones this implementation tracks";
+    }
+    if (type.representation.kind == source::RepresentationKind::Record &&
+        declares_constructor(clang_getCanonicalType(declared))) {
+        return "'" + written + "' of type '" + type.spelling +
+               "' is default-initialized by a constructor its class declares, whose effect this implementation "
+               "does not model";
+    }
+    return left_out(declared, type, written, {}, 0, true,
+                    "'" + written + "' of type '" + type.spelling + "' is default-initialized, and leaves ", leaves);
+}
+
 // A value-initialized leaf starts at the zero of its type, `false` for `bool`;
 // any other leaf at the value its initializer element evaluates to. The leaf is
 // bound at its declared type, so a refined member left out owes its predicate
 // of that zero as one given a value does.
 std::optional<Expr> BodyLowering::initial_value(const AggregateLeaf& leaf, Locals& state,
                                                 std::vector<std::size_t>& invalidated, CXCursor at) {
-    if (!leaf.value_initialized) {
+    if (!leaf.value_initialized && !leaf.member_initializer.has_value()) {
         return evaluate(leaf.initializer, state, invalidated);
     }
-    Expr zero;
-    zero.type = leaf.type;
-    zero.type.refinements.clear(); // a value is not the storage's type
-    zero.location = presumed_location(clang_getCursorLocation(at));
-    zero.node = IntLiteral{0};
-    return zero;
+    Expr first;
+    first.type = leaf.type;
+    first.type.refinements.clear(); // a value is not the storage's type
+    first.location = presumed_location(clang_getCursorLocation(at));
+    first.node = IntLiteral{leaf.member_initializer.value_or(0)};
+    return first;
 }
 
 } // namespace cppl::clangbridge::detail

@@ -55,6 +55,10 @@ void own_sites(const vir::Expr& expression, const Guards& guards, std::vector<De
     const auto site = [&](Definedness kind) {
         sites.push_back(DefinednessSite{&expression, kind, guards});
     };
+    if (std::holds_alternative<vir::InitializedRead>(expression.node)) {
+        site(Definedness::Initialization);
+        return;
+    }
     if (const auto* binary = std::get_if<vir::Binary>(&expression.node)) {
         switch (binary->op) {
             case vir::BinaryOp::Add:
@@ -152,7 +156,7 @@ void collect(const vir::Expr& expression, Guards& guards, std::vector<Definednes
                    std::is_same_v<Node, vir::Minus> || std::is_same_v<Node, vir::Conversion> ||
                    std::is_same_v<Node, vir::Call> || std::is_same_v<Node, vir::Projection> ||
                    std::is_same_v<Node, vir::Element> || std::is_same_v<Node, vir::FormalEquality> ||
-                   std::is_same_v<Node, vir::Aggregate>;
+                   std::is_same_v<Node, vir::Aggregate> || std::is_same_v<Node, vir::InitializedRead>;
         },
         expression.node);
     if (!value) {
@@ -310,9 +314,52 @@ bool sequenced_before(const DefinednessSite& site, const vir::Expr& call) {
     return false;
 }
 
+namespace {
+
+// `condition` where the site is evaluated: under each condition that selects
+// the arm of a `?:` the site stands in.
+std::expected<kernel::Proposition, Failure> guarded(const DefinednessSite& site, kernel::Proposition condition,
+                                                    const TermLowerer& lower) {
+    for (const auto& [guard, taken] : std::ranges::reverse_view(site.guards)) {
+        auto selected = lower(*guard);
+        if (!selected) {
+            return std::unexpected(selected.error());
+        }
+        condition = kernel::Proposition::implication(kernel::predicate(*selected, taken), std::move(condition));
+    }
+    return condition;
+}
+
+// What a read of a possibly unassigned local owes: that the path assigned it.
+// Where the path's flag is the `false` its declaration gave it, the read is
+// defined only if the path is never taken, which is what is owed.
+std::expected<kernel::Proposition, Failure> initialized(const vir::Expr& operation, const TermLowerer& lower) {
+    const auto* checked = std::get_if<vir::InitializedRead>(&operation.node);
+    if (checked == nullptr || checked->operands.size() != 2 || !checked->operands[0].type.is_boolean()) {
+        return malformed(operation);
+    }
+    auto flag = lower(checked->operands[0]);
+    if (!flag) {
+        return std::unexpected(flag.error());
+    }
+    if (*flag == kernel::Term::literal(kernel::kBoolean, 0)) {
+        return kernel::Proposition::falsity();
+    }
+    return kernel::predicate(*flag, true);
+}
+
+} // namespace
+
 std::expected<kernel::Proposition, Failure> definedness_condition(const DefinednessSite& site,
                                                                   const TermLowerer& lower) {
     const vir::Expr& operation = *site.operation;
+    if (site.kind == Definedness::Initialization) {
+        auto condition = initialized(operation, lower);
+        if (!condition) {
+            return condition;
+        }
+        return guarded(site, std::move(*condition), lower);
+    }
     const std::optional<kernel::Type> type = core_type(operation.type);
     if (!type || !type->is_integer()) {
         return malformed(operation);
@@ -474,18 +521,14 @@ std::expected<kernel::Proposition, Failure> definedness_condition(const Definedn
             }
             break;
         }
+        case Definedness::Initialization:
+            // Stated above, apart from the integer operations.
+            return malformed(operation);
     }
     if (!condition) {
         return malformed(operation);
     }
-    for (const auto& [guard, taken] : std::ranges::reverse_view(site.guards)) {
-        auto selected = lower(*guard);
-        if (!selected) {
-            return std::unexpected(selected.error());
-        }
-        condition = kernel::Proposition::implication(kernel::predicate(*selected, taken), std::move(*condition));
-    }
-    return std::move(*condition);
+    return guarded(site, std::move(*condition), lower);
 }
 
 std::vector<std::string> explain(const DefinednessSite& site) {
@@ -550,6 +593,19 @@ std::vector<std::string> explain(const DefinednessSite& site) {
                     "before C++20 a signed left shift whose result the type cannot hold is undefined or reduced "
                     "by an implementation-defined conversion; verification requires it to fit in those modes, and "
                     "C++20 defines it as the reduced value (SPEC.md ARITH-005, DEFINEDBEHAVIOR-005)"};
+        case Definedness::Initialization: {
+            const auto* checked = std::get_if<vir::InitializedRead>(&operation.node);
+            const vir::PlaceRef* read = checked != nullptr && checked->operands.size() == 2
+                                            ? std::get_if<vir::PlaceRef>(&checked->operands[1].node)
+                                            : nullptr;
+            const std::string local = read != nullptr ? vir::describe(read->place) : "this local";
+            return {"read of an uninitialized local: '" + local +
+                        "', declared without an initializer, is not shown to have been assigned on every path "
+                        "that reaches this read",
+                    "a local declared without an initializer holds an indeterminate value until it is assigned, "
+                    "and C++ leaves reading one undefined, so every evaluation of a read owes that the local was "
+                    "assigned before it (SPEC.md DEFINEDBEHAVIOR-010, STORAGE-004)"};
+        }
     }
     return {"an operation is not shown to have defined behavior"};
 }

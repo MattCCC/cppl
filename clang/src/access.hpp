@@ -60,5 +60,11 @@ std::optional<std::size_t> pointee_place(const Locals& locals, const std::vector
 
 Expr read_place(const Locals& locals, std::size_t entry, CXCursor at);
 Expr carried_value(const Locals& locals, std::size_t entry, CXCursor at);
+Type boolean_type();
+std::vector<std::pair<std::size_t, std::uint32_t>> selectable_elements(const Locals& locals, const Local& element);
+bool selects_unassigned(const Locals& locals, const Local& element);
+Expr selects(const Local& element, std::uint32_t position, CXCursor at);
+Expr assigned_value(const Locals& locals, std::size_t entry, CXCursor at);
+Expr boolean_literal(bool value, CXCursor at);
 
 } // namespace cppl::clangbridge::detail

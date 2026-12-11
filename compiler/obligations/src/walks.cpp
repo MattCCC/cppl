@@ -57,6 +57,9 @@ void collect_calls(const vir::Expr& expression, const Contracts& contracts, std:
     } else if (const auto* aggregate = std::get_if<vir::Aggregate>(&expression.node)) {
         for (const auto& operand : aggregate->operands)
             collect_calls(operand, contracts, calls);
+    } else if (const auto* checked = std::get_if<vir::InitializedRead>(&expression.node)) {
+        for (const auto& operand : checked->operands)
+            collect_calls(operand, contracts, calls);
     } else if (const auto* branch = std::get_if<vir::Conditional>(&expression.node)) {
         for (const auto& operand : branch->operands)
             collect_calls(operand, contracts, calls);
@@ -117,6 +120,8 @@ bool requires_conditions(const vir::Expr& expression) {
         std::holds_alternative<vir::ElementBound>(expression.node) ||
         // So does a path claimed not to occur, which also has no value.
         std::holds_alternative<vir::PathContradiction>(expression.node) ||
+        // So does a read of a local that may not have been assigned.
+        std::holds_alternative<vir::InitializedRead>(expression.node) ||
         // A path that throws ends without a value, and only the walk knows it.
         std::holds_alternative<vir::ExceptionalExit>(expression.node) ||
         // A case split is paths, one per state, and no value.
@@ -169,6 +174,10 @@ void collect_callees(const vir::Expr& expr, std::set<std::string>& callees) {
     }
     if (const auto* aggregate = std::get_if<vir::Aggregate>(&expr.node)) {
         for (const auto& operand : aggregate->operands)
+            collect_callees(operand, callees);
+    }
+    if (const auto* checked = std::get_if<vir::InitializedRead>(&expr.node)) {
+        for (const auto& operand : checked->operands)
             collect_callees(operand, callees);
     }
     if (const auto* loop = std::get_if<vir::Loop>(&expr.node)) {

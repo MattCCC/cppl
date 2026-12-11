@@ -1,10 +1,8 @@
 #!/usr/bin/env bash
 # What a local declared without an initializer cannot let through (SPEC.md
-# DEFINEDBEHAVIOR-010). A read on a path that has not assigned it is of an
-# indeterminate value; so is one a callee or a reference could make where the
-# path does not follow it; and a refined type's predicate is never established
-# for it. The accepted twin is `fixtures/uninitialized_locals.cpp`, driven by
-# `e2e/uninitialized_locals.sh`.
+# DEFINEDBEHAVIOR-010, STORAGE-004): a read the kernel is not shown, on every
+# path that evaluates it, to follow an assignment. The accepted twin is
+# `fixtures/uninitialized_locals.cpp`, driven by `e2e/uninitialized_locals.sh`.
 set -euo pipefail
 
 CPPL="$1"
@@ -46,34 +44,64 @@ refuse() {
 }
 
 unassigned() {
-    echo "error [unsupported-semantics]: verified function '$1' has a body this implementation cannot state as a value: local '$2' is read before any assignment to it on this path, so its value is indeterminate (SPEC.md DEFINEDBEHAVIOR-010)"
+    echo "error [kernel-rejection]: an operation in verified function '$1' is not shown to have defined behavior: read of an uninitialized local: '$2', declared without an initializer, is not shown to have been assigned on every path that reaches this read"
 }
 
-# SPEC: DEFINEDBEHAVIOR-010
-# A read after a join one of whose paths did not assign.
+# SPEC: DEFINEDBEHAVIOR-010, STORAGE-004
+# Each read owes that the local was assigned on the paths that evaluate it, and
+# none of these is shown: after a join one of whose arms did not assign, in an
+# update, a pass by value, a pass by reference (the callee may read first), a
+# read through a reference, a branch condition, and an operand `&&` evaluates
+# where nothing assigned the local.
 refuse uninit_unassigned_path "$(unassigned both_branches x)"
-# An update reads before it writes.
 refuse uninit_compound "$(unassigned updated x)"
-# Passing by value reads.
 refuse uninit_by_value "$(unassigned passed x)"
-# A loop that may run no iteration: the path that skips it never assigned.
-refuse uninit_after_loop "$(unassigned last_index last)"
-# A callee handed it by reference may read it first.
-refuse uninit_by_reference \
-    "local 'x' is handed by reference to 'set_one' before any assignment to it on this path, so the callee could read an indeterminate value"
-# A reference bound to it is a second name the path would have to follow.
-refuse uninit_reference_binding "reference 'r' binds local 'x' before any assignment to it on this path"
-# A pointer to it could be read anywhere.
-refuse uninit_address_taken \
-    "local 'x' is declared without an initializer and its address is taken or an unsafe block may reach it"
+refuse uninit_by_reference "$(unassigned handed x)"
+refuse uninit_reference_read "$(unassigned bound x)"
+refuse uninit_condition "$(unassigned chosen b)"
+refuse uninit_short_circuit "$(unassigned guarded x)"
+# An unsafe block that names the local leaves whether it was assigned unknown.
+refuse uninit_unsafe_block "$(unassigned read_after x)"
 
-# SPEC: DEFINEDBEHAVIOR-010, REFINEOBL-002
-# Declaring a refined local without a value must never stand in for the proof
-# that its predicate holds.
-refuse uninit_refined \
-    "local 's' is declared without an initializer, so its refined type's predicate is never established for the value it holds"
+# SPEC: DEFINEDBEHAVIOR-010, LOOP-002
+# Across a loop the invariant is all that is known, and it states the local
+# only by reading it where it was assigned: a loop that may run no iteration,
+# an invariant that never says, and one that says it in a disjunct nothing
+# selects leave the read after the loop unshown. An invariant that reads the
+# local before anything assigned it fails on entry, and one an iteration that
+# skips the assignment breaks is not preserved.
+refuse uninit_after_loop "$(unassigned last_index last)"
+refuse uninit_loop_may_skip "$(unassigned last_index last)"
+refuse uninit_invariant_disjunct "$(unassigned last_index last)"
+refuse uninit_invariant_entry \
+    "uninit_invariant_entry.cpp:10:30: error [kernel-rejection]: loop invariant 'last_index loop at line 9 invariant 2' does not hold on entry"
+refuse uninit_invariant_partial \
+    "error [kernel-rejection]: loop invariant 'last_odd loop at line 9 invariant 1' is not preserved by an iteration"
+
+# SPEC: DEFINEDBEHAVIOR-010, STORAGE-004
+# A default-initialized struct or array leaves each scalar member and element
+# indeterminate, and each is assigned on its own: a sibling member, a nested
+# member, an element a variable index may select, one a write at another index
+# did not select, one a loop left out, a std::array element, a copy that reads
+# every member and a range-based for that copies every element.
+refuse uninit_member "$(unassigned other p.b)"
+refuse uninit_nested "$(unassigned inner o.inner.b)"
+refuse uninit_element "$(unassigned selected 'a[?]')"
+refuse uninit_element_write "$(unassigned crossed 'a[?]')"
+refuse uninit_fill_short "$(unassigned filled 'a[?]')"
+refuse uninit_standard_array "$(unassigned second 'a[1]')"
+refuse uninit_struct_copy "$(unassigned copied p.b)"
+refuse uninit_range_for "$(unassigned last 'a[?]')"
+# A class that declares a constructor is refused where it is default-initialized.
+refuse uninit_constructor \
+    "error [unsupported-semantics]: verified function 'built' has a body this implementation cannot state as a value: local 'p' of type 'Built' is default-initialized by a constructor its class declares, whose effect this implementation does not model"
+
+# SPEC: DEFINEDBEHAVIOR-010, REFINEOBL-002, REFINE-010
+# No value enters a refined local at its declaration; each write owes the
+# predicate.
+refuse uninit_refined "error [kernel-rejection]: this value is not shown to satisfy refinement type 'Small'"
 
 # SPEC: DEFINEDBEHAVIOR-010
 # What a read sees is what its path wrote, so a wrong claim about it fails.
 refuse uninit_wrong_value \
-    "uninit_wrong_value.cpp:14:12: error [kernel-rejection]: return path 'both_branches path 2' does not satisfy its contract"
+    "uninit_wrong_value.cpp:13:12: error [kernel-rejection]: return path 'both_branches path 2' does not satisfy its contract"

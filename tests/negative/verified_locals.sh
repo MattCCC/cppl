@@ -46,11 +46,12 @@ reject assignment_call_precondition 'call-site precondition' \
 # A local declared without an initializer is read only where its path has
 # assigned it; the accepted case is `e2e/uninitialized_locals.sh`.
 # SPEC: DEFINEDBEHAVIOR-010
-reject uninitialized 'read before any assignment to it on this path' \
+reject uninitialized 'read of an uninitialized local' \
     'verified unsigned f(unsigned x) ensures (result == x) { unsigned y; if (x > 0u) y = x; return y; }'
 # A refined local declared without an initializer holds no value, so it holds no
 # evidence either. Its declared type must never stand in for the proof that its
-# predicate holds, or a refinement could be obtained by declaring one.
+# predicate holds, or a refinement could be obtained by declaring one: the read
+# owes an assignment, and nothing assigned it.
 # SPEC: REFINEOBL-002
 reject uninitialized_refined_local 'without an initializer' \
     'type Positive = int where (self > 0); verified int f() ensures (result > 0) { Positive p; return p; }'

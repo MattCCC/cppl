@@ -89,7 +89,7 @@ std::optional<ArgumentGroup> argument_group(CXCursor argument, CXType bound, con
     group.type = type;
     for (std::size_t index = 0; index < state.size(); ++index) {
         const Local& entry = state[index];
-        if (entry.is_deref() || entry.referent.has_value() || entry.binder.has_value() ||
+        if (entry.is_deref() || entry.referent.has_value() || entry.binder.has_value() || entry.tracks_initialization ||
             clang_equalCursors(entry.declaration, access->declaration) == 0 ||
             entry.path.size() < access->path.size() ||
             !std::equal(access->path.begin(), access->path.end(), entry.path.begin())) {

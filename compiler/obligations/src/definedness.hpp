@@ -41,6 +41,10 @@ enum class Definedness : std::uint8_t {
     // A signed `<<`: the result is a value of the type, so no set bit is
     // shifted into or past the sign bit (DEFINEDBEHAVIOR-005).
     ShiftOverflow,
+    // A read of a local declared without an initializer, where the path does
+    // not know it has been assigned: it has been (DEFINEDBEHAVIOR-010,
+    // STORAGE-004).
+    Initialization,
 };
 
 // One operation an expression evaluates whose behavior is defined only under a
@@ -107,7 +111,7 @@ struct Specification {
     std::optional<kernel::Proposition> required;
 };
 
-enum class Combination { Conjunction, Disjunction, Implication, Equivalence };
+enum class Combination : std::uint8_t { Conjunction, Disjunction, Implication, Equivalence };
 
 // Two specifications joined by a connective. Its first operand's requirement
 // is owed whatever the outcome: a disjunction or implication owes it beside

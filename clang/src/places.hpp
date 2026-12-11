@@ -119,10 +119,19 @@ struct Local {
     // be a value this body cannot state member by member.
     bool read_only = false;
 
-    // False from a declaration without an initializer until the first write
-    // on this path. A read before that is of an indeterminate value, which is
-    // undefined behavior and is refused (SPEC.md DEFINEDBEHAVIOR-010).
+    // For a local declared without an initializer: false until a write on
+    // this path assigns it, and `initialization`, the entry holding whether
+    // it has been assigned as a value the path tracks. Where `assigned` is
+    // false a read owes that value, so a read on a path that never assigns
+    // is refused by proof rather than by syntax (SPEC.md DEFINEDBEHAVIOR-010).
+    // A loop that may assign the local carries that entry as it carries the
+    // local, and its invariants state what is known of it by reading the local.
     bool assigned = true;
+    std::optional<std::size_t> initialization = std::nullopt;
+
+    // The entry `initialization` names: not storage, so no name finds it and
+    // no write but one to its local reaches it.
+    bool tracks_initialization = false;
 
     // The root of a modeled sequence (RFC 0020 §3): the entry whose versions
     // carry a vector's, a string's or a span's abstract value, its length. The
@@ -176,7 +185,7 @@ struct Local {
     // only when the index term is supplied and is the same term: without it the
     // entry is not this place, and the access forms its own.
     bool same_place(CXCursor object, const std::vector<PlaceStep>& projection, const Expr* index_term) const {
-        if (is_deref() || clang_equalCursors(declaration, object) == 0 || path != projection) {
+        if (tracks_initialization || is_deref() || clang_equalCursors(declaration, object) == 0 || path != projection) {
             return false;
         }
         if (!has_symbolic_step()) {

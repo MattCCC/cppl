@@ -159,7 +159,7 @@ At acceptance 84 constructs were verified and 67 refused. The manifest is the no
 | CONSTRUCT-074 | typeid | refused | local 'type' has type 'const std::type_info', which is not modeled |
 | CONSTRUCT-075 | new expression | refused | local 'cell' has type 'unsigned int *', which is not modeled |
 | CONSTRUCT-076 | delete expression | refused | only if/else, while and for loops, blocks, local declarations, assignments, and  |
-| CONSTRUCT-077 | placement construction | refused | local 'storage' of type 'unsigned char[N]' is not initialized by an aggregate in |
+| CONSTRUCT-077 | placement construction | refused | local 'cell' has type 'unsigned int *', which is not modeled |
 | CONSTRUCT-078 | lambda expression | refused | local 'same' has type '(lambda at  |
 | CONSTRUCT-079 | fold expression | refused | error [elaboration]: the postcondition of verified function 'probe' was not resolved |
 | CONSTRUCT-080 | requires expression | verified | -- |

@@ -27,6 +27,7 @@
 namespace cppl::clangbridge::detail {
 
 using bridge::children_of;
+using bridge::strip_parens;
 using bridge::take;
 
 // The scalar places an aggregate initializer establishes, in declaration
@@ -101,7 +102,8 @@ std::optional<std::string> BodyLowering::collect_leaves(const Type& type, CXCurs
         if (member_type.kind == TypeKind::Unsupported) {
             return "member '" + member_written + "' has type '" + member_type.spelling + "', which is not modeled";
         }
-        leaves.push_back(AggregateLeaf{std::move(path), member_type, elements[member], member_written});
+        leaves.push_back(
+            AggregateLeaf{std::move(path), member_type, elements[member], member_written, false, false, std::nullopt});
     }
     return value_initialized(list, type, written, prefix, leaves);
 }
@@ -164,10 +166,58 @@ std::optional<std::string> BodyLowering::collect_type_leaves(const Type& type, c
         if (member_type.kind == TypeKind::Unsupported) {
             return "member '" + member_written + "' has type '" + member_type.spelling + "', which is not modeled";
         }
-        leaves.push_back(AggregateLeaf{std::move(path), member_type, clang_getNullCursor(), member_written});
+        leaves.push_back(AggregateLeaf{std::move(path), member_type, clang_getNullCursor(), member_written, false,
+                                       false, std::nullopt});
     }
     return std::nullopt;
 }
+
+namespace {
+
+// Whether `declaration` default-initializes what it declares (C++ [dcl.init]):
+// it is written with no initializer at all, `T x;`, and what runs is no
+// initializer or the default constructor C++ calls for it. `T x{}` and
+// `T x = T()` value-initialize instead, and are not this.
+bool default_initializes(CXCursor declaration, CXCursor initializer) {
+    if (clang_Cursor_isNull(initializer) == 0) {
+        const CXCursor constructor = clang_getCursorReferenced(strip_parens(initializer));
+        if (clang_getCursorKind(strip_parens(initializer)) != CXCursor_CallExpr ||
+            clang_getCursorKind(constructor) != CXCursor_Constructor ||
+            clang_CXXConstructor_isDefaultConstructor(constructor) == 0 ||
+            clang_Cursor_getNumArguments(strip_parens(initializer)) != 0) {
+            return false;
+        }
+    }
+    CXTranslationUnit unit = clang_Cursor_getTranslationUnit(declaration);
+    unsigned name_offset = 0;
+    clang_getFileLocation(clang_getCursorLocation(declaration), nullptr, nullptr, nullptr, &name_offset);
+    CXToken* tokens = nullptr;
+    unsigned count = 0;
+    clang_tokenize(unit, clang_getCursorExtent(declaration), &tokens, &count);
+    // An array bound after the name, `T x[N]`, is part of the declarator, so
+    // only what stands outside its brackets can be an initializer.
+    bool written = false;
+    unsigned bracketed = 0;
+    for (unsigned index = 0; index < count && !written; ++index) {
+        unsigned offset = 0;
+        clang_getFileLocation(clang_getTokenLocation(unit, tokens[index]), nullptr, nullptr, nullptr, &offset);
+        const std::string spelled = take(clang_getTokenSpelling(unit, tokens[index]));
+        if (offset <= name_offset) {
+            continue;
+        }
+        if (spelled == "[") {
+            ++bracketed;
+        } else if (spelled == "]" && bracketed > 0) {
+            --bracketed;
+        } else if (bracketed == 0) {
+            written = spelled == "=" || spelled == "{" || spelled == "(";
+        }
+    }
+    clang_disposeTokens(unit, tokens, count);
+    return !written;
+}
+
+} // namespace
 
 // An aggregate local, tracked as one place per data member (SPEC.md 12.10).
 //
@@ -199,14 +249,41 @@ std::optional<Expr> BodyLowering::lower_aggregate(CXCursor declaration, const st
     // does not: which place it names is not decided here, and deciding it
     // needs the extent obligation the capability model supplies.
     std::vector<AggregateLeaf> leaves;
-    if (auto refusal = collect_leaves(type, initializer, name, {}, leaves)) {
+    if (default_initializes(declaration, initializer)) {
+        if (auto refusal = default_initialized(clang_getCursorType(declaration), type, name, leaves)) {
+            return reject("local " + *refusal);
+        }
+    } else if (auto refusal = collect_leaves(type, initializer, name, {}, leaves)) {
         return reject("local " + *refusal);
     }
 
     Locals declaring = locals;
     std::vector<std::uint32_t> versions;
     std::vector<Expr> values;
+    std::vector<std::size_t> entries;
     for (const AggregateLeaf& leaf : leaves) {
+        // A member default initialization leaves indeterminate has a version
+        // nothing states and a flag, false here, that each read owes
+        // (SPEC.md DEFINEDBEHAVIOR-010, STORAGE-004).
+        if (leaf.indeterminate) {
+            entries.push_back(declaring.size());
+            versions.push_back(next_version++);
+            values.push_back(boolean_literal(false, declaration));
+            declaring.push_back(Local{.declaration = declaration,
+                                      .version = versions.back(),
+                                      .type = leaf.type,
+                                      .path = leaf.path,
+                                      .spelling = leaf.spelling});
+            declaring.back().assigned = false;
+            declaring.back().initialization = declaring.size();
+            declaring.push_back(Local{.declaration = declaration,
+                                      .version = next_version++,
+                                      .type = boolean_type(),
+                                      .path = leaf.path,
+                                      .spelling = "whether '" + leaf.spelling + "' has been assigned"});
+            declaring.back().tracks_initialization = true;
+            continue;
+        }
         std::vector<std::size_t> invalidated;
         auto evaluated = initial_value(leaf, declaring, invalidated, declaration);
         if (!evaluated)
@@ -221,6 +298,7 @@ std::optional<Expr> BodyLowering::lower_aggregate(CXCursor declaration, const st
         }
         versions.push_back(next_version++);
         values.push_back(std::move(*evaluated));
+        entries.push_back(declaring.size());
         declaring.push_back(Local{.declaration = declaration,
                                   .version = versions.back(),
                                   .type = leaf.type,
@@ -234,8 +312,16 @@ std::optional<Expr> BodyLowering::lower_aggregate(CXCursor declaration, const st
     // Innermost member last, so each member's version is established before
     // the body that reads it and the version order matches the binding order.
     for (std::size_t leaf = leaves.size(); leaf > 0; --leaf) {
-        body = bind(versions[leaf - 1], place_of(declaring, locals.size() + leaf - 1), std::move(values[leaf - 1]),
-                    std::move(*body), declaration, leaves[leaf - 1].type);
+        const std::size_t entry = entries[leaf - 1];
+        if (leaves[leaf - 1].indeterminate) {
+            const std::size_t flag = entry + 1;
+            body = bind(declaring[flag].version, place_of(declaring, flag), std::move(values[leaf - 1]),
+                        std::move(*body), declaration, boolean_type());
+            body = unknown(declaring, entry, std::move(*body), declaration);
+            continue;
+        }
+        body = bind(versions[leaf - 1], place_of(declaring, entry), std::move(values[leaf - 1]), std::move(*body),
+                    declaration, leaves[leaf - 1].type);
     }
     return body;
 }
@@ -356,9 +442,18 @@ std::optional<Expr> BodyLowering::lower_declaration(const std::vector<CXCursor>&
         }
         if (!same_modeled_value(type, locals[*referent].type))
             return reject("reference binding changes the modeled value type");
+        // Binding a reference names storage and reads nothing, so a local not
+        // yet assigned may be bound; a read through the reference is a read of
+        // the local, and owes what one owes (C++ [dcl.init.ref]).
         if (!locals[*referent].assigned) {
-            return reject("reference '" + name + "' binds local '" + locals[*referent].spelling +
-                          "' before any assignment to it on this path (SPEC.md DEFINEDBEHAVIOR-010)");
+            const std::uint32_t version = next_version++;
+            declaring.push_back(Local{
+                .declaration = declaration, .version = version, .type = type, .referent = referent, .spelling = name});
+            std::optional<Expr> body = lower_declaration(declared, index + 1, next, declaring, depth);
+            if (!body) {
+                return std::nullopt;
+            }
+            return unknown(declaring, declaring.size() - 1, std::move(*body), declaration);
         }
     }
     if (clang_getCursorKind(initializer) == CXCursor_InitListExpr) {
@@ -393,36 +488,40 @@ std::optional<Expr> BodyLowering::lower_declaration(const std::vector<CXCursor>&
 
 // A local declared without an initializer holds an indeterminate value until
 // a write on the path assigns it, and reading it before then is undefined
-// (SPEC.md DEFINEDBEHAVIOR-010). Its first version is one nothing states, and
-// each path tracks whether it has written it since: `read_place` refuses a
-// read on a path that has not. Only a scalar a path can follow is admitted:
-// a pointer to it or a reference to it could be read where the path does not
-// say, and a refined type's predicate would hold of no value it was given.
+// (SPEC.md DEFINEDBEHAVIOR-010, STORAGE-004). Its first version is one nothing
+// states, which is never read: beside it the path tracks a flag, false here
+// and true from the first write, and every read where the path does not know
+// it is true owes it (`read_place`). No value enters the local's type here, so
+// a refined local owes its predicate at each write and at none before
+// (SPEC.md REFINEOBL-002, REFINE-010). A write through a pointer or an unsafe
+// block that may reach the local leaves the flag unknown (`may_alias`).
 std::optional<Expr> BodyLowering::lower_unassigned(CXCursor declaration, const std::string& name, const Type& type,
                                                    const std::vector<CXCursor>& declared, std::size_t index,
                                                    const Continuation& next, const Locals& locals, unsigned depth) {
-    const std::string held = "local '" + name + "' is declared without an initializer";
     if ((type.kind != TypeKind::Int && type.kind != TypeKind::Bool) ||
-        type.representation.kind != source::RepresentationKind::None) {
-        return reject(held + " and has type '" + type.spelling +
-                      "'; only an integer or bool local is tracked before its first assignment");
-    }
-    if (!type.refinements.empty()) {
-        return reject(held + ", so its refined type's predicate is never established for the value it holds");
-    }
-    const unsigned key = clang_hashCursor(declaration);
-    if (escaped.contains(key) || unconfined.contains(key)) {
-        return reject(held + " and its address is taken or an unsafe block may reach it, so a read of it "
-                             "before its first assignment could not be followed");
+        (type.representation.kind != source::RepresentationKind::None &&
+         type.representation.kind != source::RepresentationKind::ScopedEnum)) {
+        return reject("local '" + name + "' is declared without an initializer and has type '" + type.spelling +
+                      "', which is not modeled before its first assignment");
     }
     Locals declaring = locals;
+    const std::size_t entry = declaring.size();
     declaring.push_back(Local{.declaration = declaration, .version = next_version++, .type = type, .spelling = name});
     declaring.back().assigned = false;
+    declaring.back().initialization = entry + 1;
+    const std::uint32_t unassigned = next_version++;
+    declaring.push_back(Local{.declaration = declaration,
+                              .version = unassigned,
+                              .type = boolean_type(),
+                              .spelling = "whether '" + name + "' has been assigned"});
+    declaring.back().tracks_initialization = true;
     std::optional<Expr> body = lower_declaration(declared, index + 1, next, declaring, depth);
     if (!body) {
         return std::nullopt;
     }
-    return unknown(declaring, declaring.size() - 1, std::move(*body), declaration);
+    Expr flagged = bind(unassigned, place_of(declaring, entry + 1), boolean_literal(false, declaration),
+                        std::move(*body), declaration, boolean_type());
+    return unknown(declaring, entry, std::move(flagged), declaration);
 }
 
 } // namespace cppl::clangbridge::detail

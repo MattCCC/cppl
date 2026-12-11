@@ -220,7 +220,7 @@ Type BodyLowering::declared_place_type(CXCursor declaration, const std::vector<P
     // parameter's referent type.
     for (const Local& candidate : state) {
         if (clang_equalCursors(candidate.declaration, declaration) != 0 && !candidate.symbolic &&
-            candidate.path.empty()) {
+            !candidate.tracks_initialization && candidate.path.empty()) {
             return walk_components(candidate.type, prefix);
         }
     }
@@ -283,7 +283,8 @@ std::optional<std::size_t> BodyLowering::symbolic_element_at(Locals& state, CXCu
     const Type* element = nullptr;
     for (const Local& candidate : state) {
         if (clang_equalCursors(candidate.declaration, declaration) == 0 || candidate.path.size() != prefix.size() + 1 ||
-            candidate.symbolic || !std::equal(prefix.begin(), prefix.end(), candidate.path.begin()) ||
+            candidate.symbolic || candidate.tracks_initialization ||
+            !std::equal(prefix.begin(), prefix.end(), candidate.path.begin()) ||
             candidate.path.back().kind != PlaceStep::Kind::Element) {
             continue;
         }
@@ -331,6 +332,10 @@ std::optional<std::size_t> BodyLowering::symbolic_element_at(Locals& state, CXCu
     count.location = entry.index_value.front().location;
     count.node = IntLiteral{static_cast<std::int64_t>(extent)};
     entry.extent.push_back(std::move(count));
+    // An element of an array some of whose elements are not yet assigned is
+    // assigned exactly when the element its index selects is (SPEC.md
+    // DEFINEDBEHAVIOR-010).
+    entry.assigned = !selects_unassigned(state, entry);
     state.push_back(std::move(entry));
     return state.size() - 1;
 }
@@ -425,6 +430,7 @@ std::optional<std::size_t> BodyLowering::sequence_element_at(Locals& state, cons
     if (region.root.has_value()) {
         entry.formed_at = Local::Generation{*region.root, state[*region.root].version};
     }
+    entry.assigned = !selects_unassigned(state, entry);
     state.push_back(std::move(entry));
     return state.size() - 1;
 }

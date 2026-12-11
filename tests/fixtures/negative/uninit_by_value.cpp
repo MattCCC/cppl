@@ -1,16 +1,15 @@
 // Passing by value reads the local.
-#include <cstdint>
 
-verified std::uint32_t same(std::uint32_t v)
+verified unsigned same(unsigned v)
     ensures (result == v)
 {
     return v;
 }
 
-verified std::uint32_t passed(std::uint32_t y)
+verified unsigned passed(unsigned y)
     ensures (result == result)
 {
-    std::uint32_t x;
+    unsigned x;
     return same(x);
 }
 

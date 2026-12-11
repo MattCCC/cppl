@@ -214,6 +214,10 @@ std::string describe(const Expr& expr) {
                            ? std::string(node.confined ? "havoc-in-type " : "havoc ") + describe(node.place) + "#" +
                                  std::to_string(node.version) + " in " + describe(node.operands.front())
                            : "<malformed-mutation>";
+            } else if constexpr (std::is_same_v<Node, InitializedRead>) {
+                return node.operands.size() == 2
+                           ? "initialized(" + describe(node.operands[0]) + ", " + describe(node.operands[1]) + ")"
+                           : "<malformed-initialized-read>";
             } else if constexpr (std::is_same_v<Node, ElementBound>) {
                 return node.operands.size() == 2 && node.extent.size() == 1
                            ? "bounded(" + describe(node.operands[0]) + " < " + describe(node.extent.front()) + ") in " +

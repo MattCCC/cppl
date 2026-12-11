@@ -442,8 +442,11 @@ unrepresentable conversions are obligations today, owed on the path that
 evaluates the operation (RFC 0019). So are bounds at every modeled subscript of
 an array, a capability region and a standard container (RFC 0014, RFC 0016,
 RFC 0020), and, for the container subset, the storage generation a view or an
-element reference was formed at (RFC 0020). The rest of the list is not started
-or belongs to the memory model.
+element reference was formed at (RFC 0020). So are shifts, in the language mode
+Clang compiles in, and a read of a local, or of a member or element of one,
+that was declared without an initializer, which owes that its path assigned it
+(`DEFINEDBEHAVIOR-010`). The rest of the list is not started or belongs to the
+memory model.
 
 Exit criterion:
 

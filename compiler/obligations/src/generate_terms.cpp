@@ -540,6 +540,16 @@ std::expected<kernel::Term, Failure> TermLowering::lower(const vir::Expr& expr) 
         return lower(bounded->operands[1]);
     }
 
+    // A read whose local may not have been assigned denotes the value read.
+    // What it owes, that the local was assigned, is emitted where the read is
+    // evaluated, as every definedness condition is.
+    if (const auto* checked = std::get_if<vir::InitializedRead>(&expr.node)) {
+        if (checked->operands.size() != 2) {
+            return fail("malformed read of a local that may not have been assigned", location);
+        }
+        return lower(checked->operands[1]);
+    }
+
     if (std::holds_alternative<vir::Loop>(expr.node) || std::holds_alternative<vir::Iterate>(expr.node)) {
         return fail("a loop has no total core term: what it computes is established by partial-correctness "
                     "obligations, never unfolded",

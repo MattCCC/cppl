@@ -271,18 +271,37 @@ the conditions in force there, on every path that reaches it. `+=`, `-=`, `*=`,
 `/=`, `%=`, increment and decrement are the assignments they abbreviate, for
 locals, members and elements, of a container or of an array built in or
 `std::array`, whose type is not promoted before arithmetic; an array element
-was once asked about the array's type, and refused. An integer or `bool` local
-declared without an initializer is tracked per path from its declaration to its
-first assignment, and every read on a path that has not assigned it is refused
-(`DEFINEDBEHAVIOR-010`): a read after a join one of whose arms did not assign, an
-update, a pass by value, a pass by reference, a reference bound to it, a local
-whose address is taken or an unsafe block may reach, and a refined local are all
-refused. The rule asks for a proof only on the runtime paths that evaluate the
-read; what is implemented decides it per path of the lowering instead, without
-proof, so it refuses some reads no execution makes: one in an operand that
-short-circuiting skips on that path, one on a path whose conditions contradict
-each other, and one after a loop that assigned the local on every iteration,
-because a loop's head keeps the state the local had on entry. Other uninitialized declarations, `static`, `thread_local`,
+was once asked about the array's type, and refused. A scalar local -- an
+integer, `bool` or scoped enumeration, refined or not -- may be declared without
+an initializer (`DEFINEDBEHAVIOR-010`, `STORAGE-004`). Beside it the path
+tracks whether it has been assigned, false at the declaration and true from the
+first write, and every read where the path does not know it is true owes that
+it is, as a definedness condition of the read the kernel proves: a read that
+short-circuiting skips, or that stands on a path whose conditions contradict
+each other, owes nothing that can fail, and one that stands where nothing
+assigned the local owes what cannot be proven. A loop that may assign the local
+carries the flag, so after the loop and at the head the invariant is what is
+known of it; an invariant states it by reading the local only where it was
+assigned, as in `found -> where < n`, because a read in a specification states
+its own definedness (`SPECEXPR-002`). Passing the local by reference and
+reading through a reference bound to it are reads; binding the reference is
+not. A write through a pointer or an unsafe block that may reach the local
+leaves whether it was assigned unknown. No value enters a refined local at its
+declaration, so each write owes the predicate (`REFINEOBL-002`, `REFINE-010`).
+A struct, an array or a `std::array` declared without an initializer is
+default-initialized as C++ does it: each scalar member and element gets a flag
+of its own, a member with a constant default member initializer starts at that
+constant, and every other one is indeterminate until a write assigns it. A read
+through a variable index owes the flag of whichever element the index selects
+(`i == 0 ? f0 : i == 1 ? f1 : ...`), and a write through one sets each
+element's flag to whether it was the one selected or was already assigned, so a
+loop filling an array states its progress by reading the elements it filled
+(`k > 0u -> a[0] == a[0]`). Copying a struct reads every member, as its
+member-wise copy does, and so does a range-based `for` that copies each
+element; one that binds a reference does not. A class declaring a constructor,
+a bit-field and a default member initializer that is not a constant of its
+member's type are refused by name where they are default-initialized. Other
+uninitialized declarations, `static`, `thread_local`,
 reference, pointer and `volatile` declarations, other compound assignments,
 assignment to a parameter, self-initialization, and initializer conversions
 other than integral ones are rejected. Every value is modeled where it is written, read or not. Each read repeats its
@@ -1035,7 +1054,7 @@ module's entities so named builds as Clang builds it
 Propositions (`Universal`, `Implication`, `Connective`, `FormalEquality`),
 control flow (`Conditional`, `Loop`, `Iterate`, `CaseSplit`,
 `PathContradiction`) and the storage state model (`PlaceVersion`, `PlaceRef`,
-`UnknownVersion`, `ReturnState`, call effects) are VIR nodes
+`UnknownVersion`, `InitializedRead`, `ReturnState`, call effects) are VIR nodes
 (`vir/include/cppl/vir/expr.hpp`) that obligation generation consumes; they are
 `PROTOTYPE` because the constructs they cover are the verified subset's.
 Obligation identities are content-derived today, but they are computed from the
@@ -1267,14 +1286,17 @@ a path of field and element steps. `o.i.v` and `h.items[0]` are places exactly
 as `o.a` is, so a write reaches the leaf written and leaves a sibling at depth
 alone, and a refined leaf owes its predicate where the value enters it. Nesting
 is bounded at eight levels and 256 leaves per declaration, and construction must
-stay fully visible at every level: default initialization and a union member are
-each refused by name. An aggregate initializer that leaves trailing members out
+stay fully visible at every level: a union member is refused by name, and
+default initialization leaves each scalar indeterminate (see the locals above).
+An aggregate initializer that leaves trailing members out
 (`std::array<unsigned, 10> counts{};`, `unsigned a[4] = {4u};`, `Stack s{};`)
-value-initializes them, as C++ does: each scalar left out starts at zero, owing
-its member's refinement of it, and an aggregate left out is the same rule member
-by member. Where C++ does something else it is refused by name: a member with a
-default member initializer, a class declaring a constructor, a bit-field, a
-designated element and a scalar given a braced list beside members left out
+value-initializes them, as C++ does: each scalar left out starts at zero, or at
+its default member initializer where that is a constant of its type, owing its
+member's refinement of it, and an aggregate left out is the same rule member by
+member. Where C++ does something else it is refused by name: a default member
+initializer that is not such a constant, a class declaring a constructor, a
+bit-field, a designated element and a scalar given a braced list beside members
+left out
 (`TRUST.md` TCB-OBJ-010, `e2e_member_storage`, `negative_member_storage`).
 
 A member of a by-value aggregate *parameter* the body writes is tracked as a
@@ -1844,7 +1866,7 @@ A theorem about C++ execution is not meaningful if undefined behavior or incorre
 | Aliasing                              | `SPECIFIED`   |
 | Move semantics                        | `SPECIFIED`   |
 | Destruction                           | `SPECIFIED`   |
-| Uninitialized reads                   | `PARTIAL`     |
+| Uninitialized reads                   | `IMPLEMENTED` |
 | Cast validity                         | `SPECIFIED`   |
 | Data race reasoning                   | `SPECIFIED`   |
 | Implementation of C++ safety analysis | `PROTOTYPE`   |
@@ -1861,9 +1883,14 @@ formed only over a container that outlives it. That last is the whole of
 reference validity checked today. Shifts owe the count, operand and signed
 left-shift obligations of `ARITH-005`, `DEFINEDBEHAVIOR-004` and
 `DEFINEDBEHAVIOR-005` in the language mode Clang compiles in (`ARITH-014`). A
-local declared without an initializer is read only on a path that has assigned
-it (`DEFINEDBEHAVIOR-010`), for the integer and `bool` locals described under
-[Refinement status](#refinement-status). Unverified code is not analysed, the
+read of a local declared without an initializer -- a scalar, or a member or
+element of a struct or array, through a constant or a variable index -- is
+proven to follow an assignment on every path that evaluates it
+(`DEFINEDBEHAVIOR-010`, `STORAGE-004`), as described under [Refinement
+status](#refinement-status). Passing such a local, by value or by reference, is
+a read of it, because the callee's proof assumes its arguments initialized; an
+out-parameter that the callee only writes is therefore refused unless the
+caller assigned it first. Unverified code is not analysed, the
 casts the lowering does not model are refused in verified bodies, and every
 other row stays `SPECIFIED`.
 

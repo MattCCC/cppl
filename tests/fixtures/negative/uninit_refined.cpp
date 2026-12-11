@@ -1,12 +1,9 @@
-// A refined local declared without an initializer would hold a value its
-// predicate was never proven of.
-#include <cstdint>
+// A refined local owes its predicate at each write.
 
 type Small = unsigned where (self < 10u);
 
 verified unsigned refined(unsigned y)
-    expects (y < 10u)
-    ensures (result == y)
+    ensures (result < 10u)
 {
     Small s;
     s = y;
@@ -14,5 +11,5 @@ verified unsigned refined(unsigned y)
 }
 
 int main() {
-    return static_cast<int>(refined(0u));
+    return static_cast<int>(refined(3u)) - 3;
 }

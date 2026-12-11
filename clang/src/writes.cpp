@@ -191,6 +191,30 @@ std::optional<Expr> BodyLowering::write_then(std::size_t local, Expr value, CXCu
     Locals assigned = locals;
     const std::size_t storage = locals[local].referent.value_or(local);
     assigned[storage].version = version;
+    // The first write a path makes to a local declared without an initializer
+    // assigns it, and its flag says so from here on (SPEC.md
+    // DEFINEDBEHAVIOR-010).
+    std::optional<std::pair<std::size_t, std::uint32_t>> flagged;
+    if (!locals[storage].assigned && locals[storage].initialization.has_value()) {
+        flagged.emplace(*locals[storage].initialization, next_version++);
+        assigned[flagged->first].version = flagged->second;
+    }
+    // A write through a variable index assigns the element it selects: each
+    // element's flag becomes whether it was that one or was already assigned.
+    std::vector<std::pair<std::size_t, Expr>> selected;
+    for (const auto& [element, position] : selectable_elements(locals, locals[storage])) {
+        const Local& leaf = locals[element];
+        if (leaf.assigned || !leaf.initialization.has_value()) {
+            continue;
+        }
+        Expr updated;
+        updated.type = boolean_type();
+        updated.location = value.location;
+        updated.node = Conditional{{selects(locals[storage], position, statement), boolean_literal(true, statement),
+                                    carried_value(locals, *leaf.initialization, statement)}};
+        assigned[*leaf.initialization].version = next_version++;
+        selected.emplace_back(*leaf.initialization, std::move(updated));
+    }
     assigned[storage].assigned = true;
     const auto invalidated = invalidate_aliases(storage, assigned);
     std::optional<Expr> body = rest(assigned);
@@ -221,6 +245,14 @@ std::optional<Expr> BodyLowering::write_then(std::size_t local, Expr value, CXCu
             valid_versions.insert(assigned[index].version);
         }
         *body = unknown(assigned, index, std::move(*body), statement, valid);
+    }
+    if (flagged.has_value()) {
+        *body = bind(flagged->second, place_of(assigned, flagged->first), boolean_literal(true, statement),
+                     std::move(*body), statement, boolean_type());
+    }
+    for (auto& [flag, updated] : selected) {
+        *body = bind(assigned[flag].version, place_of(assigned, flag), std::move(updated), std::move(*body), statement,
+                     boolean_type());
     }
     return bind(version, place_of(locals, local), std::move(value), std::move(*body), statement, required);
 }

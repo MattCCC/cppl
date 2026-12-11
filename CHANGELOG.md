@@ -37,10 +37,19 @@ row in `docs/STATUS.md`.
   them, and an integer cast to a scoped enumeration as the conversion to its
   fixed underlying type. The verification semantics moves to
   `cppl-verification-10`.
-- Integer and `bool` locals declared without an initializer
-  (`DEFINEDBEHAVIOR-010`): tracked per path until their first assignment, with
-  every read on a path that has not assigned them refused. Uninitialized reads
-  move from `SPECIFIED` to `PARTIAL`.
+- Locals declared without an initializer (`DEFINEDBEHAVIOR-010`,
+  `STORAGE-004`): scalars, and each scalar member and element of a struct, an
+  array or a `std::array`, which default initialization leaves indeterminate.
+  Each read owes, as a definedness condition the kernel proves, that the path
+  assigned what it reads, through short-circuiting, correlated conditions,
+  variable indices, which owe the flag of the element they select, and loops,
+  whose invariants state it by reading the local where it was assigned. Refined
+  locals owe their predicate at each write. A new VIR node, `InitializedRead`;
+  no kernel change. Uninitialized reads move from `SPECIFIED` to `IMPLEMENTED`.
+- A default member initializer that is a constant of its member's scalar type
+  now gives the member its first value, both under default initialization and
+  where an aggregate initializer leaves the member out; one that is not is
+  refused by name, as before.
 - `std::optional`, `std::variant` and `std::expected` with scalar payloads:
   observation, payload reads that owe their state, and writes
   (`docs/TRUST.md` §28.2, TCB-LIB-012 to TCB-LIB-014).

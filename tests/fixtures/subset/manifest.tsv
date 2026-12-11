@@ -76,7 +76,7 @@ CONSTRUCT-073	noexcept expression	verified	x073_noexcept_expression.cpp	error \[
 CONSTRUCT-074	typeid	refused	x074_typeid.cpp	local 'type' has type 'const std::type_info', which is not modeled
 CONSTRUCT-075	new expression	refused	x075_new_expression.cpp	local 'cell' has type 'unsigned int \*', which is not modeled
 CONSTRUCT-076	delete expression	refused	x076_delete_expression.cpp	only if/else, while and for loops, blocks, local declarations, assignments, and
-CONSTRUCT-077	placement construction	refused	x077_placement_construction.cpp	local 'storage' of type 'unsigned char\[[0-9]+\]' is not initialized by an aggregate in
+CONSTRUCT-077	placement construction	refused	x077_placement_construction.cpp	local 'cell' has type 'unsigned int \*', which is not modeled
 CONSTRUCT-078	lambda expression	refused	x078_lambda_expression.cpp	local 'same' has type '\(lambda at
 CONSTRUCT-079	fold expression	refused	x079_fold_expression.cpp	error \[elaboration\]: the postcondition of verified function 'probe' was not resolved
 CONSTRUCT-080	requires expression	verified	x080_requires_expression.cpp	error \[proof-failure\]: return path 'probe path [0-9]+' does not satisfy its contract

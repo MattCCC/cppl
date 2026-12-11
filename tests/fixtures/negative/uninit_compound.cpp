@@ -1,10 +1,9 @@
 // A compound assignment reads the local before anything assigned it.
-#include <cstdint>
 
-verified std::uint32_t updated(std::uint32_t y)
+verified unsigned updated(unsigned y)
     ensures (result >= 1u)
 {
-    std::uint32_t x;
+    unsigned x;
     x += 1u;
     return x;
 }

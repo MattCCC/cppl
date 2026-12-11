@@ -1,16 +1,16 @@
-// A callee holding the local by reference may read it before writing it.
-#include <cstdint>
+// A callee holding the local by reference may read it before writing it,
+// so handing it over is a read.
 
-verified void set_one(std::uint32_t& v)
+verified void set_one(unsigned& v)
     ensures (v == 1u)
 {
     v = 1u;
 }
 
-verified std::uint32_t handed(std::uint32_t y)
+verified unsigned handed(unsigned y)
     ensures (result == 1u)
 {
-    std::uint32_t x;
+    unsigned x;
     set_one(x);
     return x;
 }

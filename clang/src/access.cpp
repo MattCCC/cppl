@@ -79,9 +79,9 @@ Place place_of(const Locals& locals, std::size_t entry) {
         return place;
     }
     std::size_t root = storage;
-    for (std::size_t index = 0; index < locals.size(); ++index) {
+    for (std::size_t index = 0; index < locals.size() && !locals[storage].tracks_initialization; ++index) {
         if (clang_equalCursors(locals[index].declaration, locals[storage].declaration) != 0 &&
-            !locals[index].referent.has_value()) {
+            !locals[index].referent.has_value() && !locals[index].tracks_initialization) {
             root = index;
             break;
         }
@@ -416,6 +416,9 @@ bool same_term(const Expr& lhs, const Expr& rhs) {
     if (const auto* minus = std::get_if<Minus>(&lhs.node)) {
         return same_terms(minus->operands, std::get<Minus>(rhs.node).operands);
     }
+    if (const auto* checked = std::get_if<InitializedRead>(&lhs.node)) {
+        return same_terms(checked->operands, std::get<InitializedRead>(rhs.node).operands);
+    }
     // The types are compared above, so one conversion of one term is one value.
     if (const auto* conversion = std::get_if<Conversion>(&lhs.node)) {
         return same_terms(conversion->operands, std::get<Conversion>(rhs.node).operands);
@@ -532,26 +535,124 @@ std::optional<std::size_t> pointee_place(const Locals& locals, const std::vector
 // gets a read rule of its own and a fact can never be attached to a spelling
 // instead of to a version.
 //
-// A local this path has not assigned since its declaration without an
-// initializer holds an indeterminate value, and reading it is undefined
-// (SPEC.md DEFINEDBEHAVIOR-010), so such a read is unsupported and the claim
-// fails closed.
+// A local declared without an initializer that this path does not know it has
+// assigned may hold an indeterminate value, and reading one is undefined
+// (SPEC.md DEFINEDBEHAVIOR-010), so the read carries what it owes: that the
+// local's flag is true where the read is evaluated.
 Expr read_place(const Locals& locals, std::size_t entry, CXCursor at) {
-    if (!locals[entry].assigned) {
-        Expr refused;
-        refused.type = locals[entry].type;
-        refused.location = presumed_location(clang_getCursorLocation(at));
-        refused.node = Unsupported{"local '" + locals[entry].spelling +
-                                   "' is read before any assignment to it on this path, so its value is "
-                                   "indeterminate (SPEC.md DEFINEDBEHAVIOR-010)"};
-        return refused;
+    Expr value = carried_value(locals, entry, at);
+    if (locals[entry].assigned) {
+        return value;
     }
-    return carried_value(locals, entry, at);
+    Expr checked;
+    checked.type = value.type;
+    checked.location = value.location;
+    checked.node = InitializedRead{{assigned_value(locals, entry, at), std::move(value)}};
+    return checked;
 }
 
-// The version a loop carries in or on for `entry`, whether or not the path
-// has assigned it: a loop's head keeps the flag the local had on entry, so a
-// value carried unassigned is never read as assigned.
+// The element places of its array that the symbolic element place `element`
+// may select: the tracked entries of the same object at its path, but for a
+// constant element in place of its symbolic one, with that element's index.
+std::vector<std::pair<std::size_t, std::uint32_t>> selectable_elements(const Locals& locals, const Local& element) {
+    std::vector<std::pair<std::size_t, std::uint32_t>> selectable;
+    if (!element.symbolic || element.is_deref() || element.path.empty() ||
+        element.path.back().kind != PlaceStep::Kind::SymbolicElement) {
+        return selectable;
+    }
+    const std::size_t prefix = element.path.size() - 1;
+    if (std::ranges::any_of(element.path.begin(), element.path.begin() + static_cast<std::ptrdiff_t>(prefix),
+                            [](const PlaceStep& step) { return step.kind == PlaceStep::Kind::SymbolicElement; })) {
+        return selectable;
+    }
+    for (std::size_t index = 0; index < locals.size(); ++index) {
+        const Local& candidate = locals[index];
+        if (candidate.symbolic || candidate.tracks_initialization || candidate.is_deref() ||
+            candidate.referent.has_value() || candidate.path.size() != element.path.size() ||
+            clang_equalCursors(candidate.declaration, element.declaration) == 0 ||
+            candidate.path.back().kind != PlaceStep::Kind::Element ||
+            !std::equal(candidate.path.begin(), candidate.path.begin() + static_cast<std::ptrdiff_t>(prefix),
+                        element.path.begin())) {
+            continue;
+        }
+        selectable.emplace_back(index, candidate.path.back().index);
+    }
+    return selectable;
+}
+
+// Whether an element `element` may select holds an indeterminate value here. A
+// symbolic place whose elements are not enumerated above may select any place
+// of its object, so any of them unassigned counts; its flag is then false and
+// the read is refused.
+bool selects_unassigned(const Locals& locals, const Local& element) {
+    const auto selectable = selectable_elements(locals, element);
+    if (selectable.empty()) {
+        return element.symbolic && std::ranges::any_of(locals, [&](const Local& candidate) {
+                   return !candidate.assigned && !candidate.tracks_initialization &&
+                          clang_equalCursors(candidate.declaration, element.declaration) != 0;
+               });
+    }
+    return std::ranges::any_of(selectable, [&](const auto& selected) { return !locals[selected.first].assigned; });
+}
+
+// Whether the element `index` selects of `element`'s array, constant element
+// `position`, is the one `element` names.
+Expr selects(const Local& element, std::uint32_t position, CXCursor at) {
+    const Expr& index = element.index_value.front();
+    Expr constant;
+    constant.type = index.type;
+    constant.location = presumed_location(clang_getCursorLocation(at));
+    constant.node = IntLiteral{static_cast<std::int64_t>(position)};
+    Expr selected;
+    selected.type = boolean_type();
+    selected.location = constant.location;
+    selected.node = Binary{BinaryOp::Equal, {index, std::move(constant)}};
+    return selected;
+}
+
+// Whether the local or element at `entry` has been assigned, as a value: true
+// where the path knows it, and otherwise its flag. A symbolic element is
+// assigned when the element its index selects is.
+Expr assigned_value(const Locals& locals, std::size_t entry, CXCursor at) {
+    const Local& place = locals[entry];
+    if (place.assigned) {
+        return boolean_literal(true, at);
+    }
+    if (place.initialization.has_value()) {
+        return carried_value(locals, *place.initialization, at);
+    }
+    Expr chosen = boolean_literal(false, at);
+    if (place.symbolic && !place.index_value.empty()) {
+        const auto selectable = selectable_elements(locals, place);
+        for (auto selected = selectable.rbegin(); selected != selectable.rend(); ++selected) {
+            Expr choice;
+            choice.type = boolean_type();
+            choice.location = chosen.location;
+            choice.node = Conditional{
+                {selects(place, selected->second, at), assigned_value(locals, selected->first, at), std::move(chosen)}};
+            chosen = std::move(choice);
+        }
+    }
+    return chosen;
+}
+
+Type boolean_type() {
+    Type type;
+    type.kind = TypeKind::Bool;
+    type.spelling = "bool";
+    return type;
+}
+
+Expr boolean_literal(bool value, CXCursor at) {
+    Expr literal;
+    literal.type = boolean_type();
+    literal.location = presumed_location(clang_getCursorLocation(at));
+    literal.node = IntLiteral{value ? 1 : 0};
+    return literal;
+}
+
+// The version `entry` holds here, read without what a read of it owes: what a
+// loop carries in or on, and a local's initialization flag.
 Expr carried_value(const Locals& locals, std::size_t entry, CXCursor at) {
     Expr expr;
     expr.type = locals[entry].type;

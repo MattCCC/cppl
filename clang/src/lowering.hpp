@@ -355,6 +355,13 @@ struct BodyLowering {
         // Left out of its aggregate initializer, so C++ value-initializes it:
         // its first value is the zero of its type (C++ [dcl.init.aggr]).
         bool value_initialized = false;
+        // Of an aggregate default-initialized, so it holds an indeterminate
+        // value until a write assigns it (C++ [dcl.init], SPEC.md STORAGE-004).
+        bool indeterminate = false;
+        // The constant its default member initializer gives it, which C++ uses
+        // in place of either of the above (C++ [class.base.init],
+        // [dcl.init.aggr]).
+        std::optional<std::int64_t> member_initializer;
     };
 
     // The lowering's own state: the capabilities it may rely on, the one write, a
@@ -526,6 +533,11 @@ struct BodyLowering {
     std::optional<std::string> value_initialized(CXCursor list, const Type& type, const std::string& written,
                                                  const std::vector<PlaceStep>& prefix,
                                                  std::vector<AggregateLeaf>& leaves);
+    std::optional<std::string> default_initialized(CXType declared, const Type& type, const std::string& written,
+                                                   std::vector<AggregateLeaf>& leaves);
+    std::optional<std::string> left_out(CXType aggregate, const Type& type, const std::string& written,
+                                        const std::vector<PlaceStep>& prefix, std::size_t from, bool indeterminate,
+                                        const std::string& refused, std::vector<AggregateLeaf>& leaves);
     std::optional<Expr> initial_value(const AggregateLeaf& leaf, Locals& state, std::vector<std::size_t>& invalidated,
                                       CXCursor at);
     std::optional<Expr> lower_aggregate(CXCursor declaration, const std::string& name, const Type& type,

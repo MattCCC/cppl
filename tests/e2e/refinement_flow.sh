@@ -450,9 +450,11 @@ verified int f() ensures (result == 1) { S s{1}; return s.y; }
 CPP
 
 # Construction this body cannot see the effect of on every member is refused,
-# rather than leaving a member tracked at an unconstrained value.
+# rather than leaving a member tracked at an unconstrained value. A member that
+# default initialization leaves indeterminate is never read as one: the read
+# owes that something assigned it (SPEC.md DEFINEDBEHAVIOR-010).
 
-refuse aggregate_without_an_initializer 'cannot state what each member holds' <<'CPP'
+refuse aggregate_without_an_initializer "read of an uninitialized local: 's.x'" <<'CPP'
 struct S { int x; };
 verified int f() ensures (result == 0) { S s; return s.x; }
 CPP

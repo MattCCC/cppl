@@ -185,6 +185,14 @@ struct Existential {
     std::vector<Expr> body;
     friend bool operator==(const Existential&, const Existential&) = default;
 };
+// A read of a local declared without an initializer where the path does not
+// know it has been assigned (SPEC.md DEFINEDBEHAVIOR-010). It denotes the value
+// read; evaluating it owes that the flag is true, which is a definedness
+// condition of the read like a divisor's of a division.
+struct InitializedRead {
+    std::vector<Expr> operands; // whether assigned (boolean), value
+    friend bool operator==(const InitializedRead&, const InitializedRead&) = default;
+};
 struct Implication {
     std::vector<Expr> operands;
     friend bool operator==(const Implication&, const Implication&) = default;
@@ -389,7 +397,7 @@ struct Expr {
     std::variant<ParameterRef, IntLiteral, Call, Binary, Negation, Conditional, PlaceVersion, PlaceRef, Loop, Iterate,
                  Projection, Element, FormalEquality, Universal, Implication, Connective, ReturnState, UnknownVersion,
                  ElementBound, PathContradiction, CaseSplit, UnsafeRegion, Minus, Conversion, Aggregate,
-                 ExceptionalExit, Existential>
+                 ExceptionalExit, Existential, InitializedRead>
         node;
 
     friend bool operator==(const Expr&, const Expr&) = default;
@@ -405,7 +413,7 @@ struct Expr {
 // alternative fail here first, so the author has to visit every dispatch site
 // and decide what the new node means to each (AGENTS.md 7 "exhaustive
 // handling"). Update the count only together with those sites.
-static_assert(std::variant_size_v<decltype(Expr::node)> == 27,
+static_assert(std::variant_size_v<decltype(Expr::node)> == 28,
               "a VIR expression alternative was added or removed: review every dispatch over Expr::node, "
               "including describe() in vir.cpp, lowering in obligations/generate.cpp, the walk in "
               "obligations/contracts.cpp, and conversion in elaboration/elaborate.cpp");

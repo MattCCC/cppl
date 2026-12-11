@@ -138,6 +138,14 @@ std::optional<Expr> BodyLowering::lower_loop(const LoopHeader& header, const Loc
             written[index] = true;
         }
     }
+    // A local not yet assigned that an iteration may write is, at the head,
+    // assigned or not as the iterations before left it, so its flag is
+    // carried with it (SPEC.md DEFINEDBEHAVIOR-010).
+    for (std::size_t index = 0; index < locals.size(); ++index) {
+        if (written[index] && !locals[index].assigned && locals[index].initialization.has_value()) {
+            written[*locals[index].initialization] = true;
+        }
+    }
     const std::optional<source::SourceLocation> enclosing_revocation = revoked_by;
     if (!unsafe_inside.empty() && !revoked_by.has_value()) {
         if (const std::optional<CXCursor> marker = unsafe_marker_of(unsafe_inside.front(), invariant_prefix)) {
