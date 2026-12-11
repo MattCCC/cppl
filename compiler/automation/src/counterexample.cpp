@@ -132,7 +132,7 @@ std::vector<kernel::Wide> candidates_for(const kernel::IntType& type, const std:
 std::size_t combinations(const std::vector<std::vector<kernel::Wide>>& candidates) {
     std::size_t total = 1;
     for (const auto& values : candidates) {
-        if (values.size() != 0 && total > std::numeric_limits<std::size_t>::max() / values.size()) {
+        if (!values.empty() && total > std::numeric_limits<std::size_t>::max() / values.size()) {
             return std::numeric_limits<std::size_t>::max();
         }
         total *= values.size();

@@ -32,6 +32,8 @@ std::string claim(const ObligationRecord& record) {
 // Everything a proven claim rests on, as the trust report names it.
 std::vector<std::string> rests_on(const ObligationRecord& record) {
     std::vector<std::string> grounds;
+    grounds.reserve(record.premises.size() + record.imported.size() + record.models.size() + record.unsafe.size() +
+                    record.validations.size());
     for (const std::string& premise : record.premises) {
         grounds.push_back("trusted law " + premise);
     }

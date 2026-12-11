@@ -276,7 +276,9 @@ CPPL_TEST(the_search_stops_at_its_limits) {
         wide = over(kI32, std::move(wide));
     }
     const auto found = search(wide);
-    CPPL_CHECK(!found.has_value() || found->assignments.size() == 20);
+    if (found.has_value()) {
+        CPPL_CHECK_EQ(found->assignments.size(), std::size_t{20});
+    }
     // The same search twice gives the same answer.
     const auto again = search(wide);
     CPPL_CHECK_EQ(found.has_value(), again.has_value());
