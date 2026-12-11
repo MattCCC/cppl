@@ -4,10 +4,12 @@
 
 Draft. The model this RFC rests on is written and checked:
 `formal/coq/FloatRound.v`, `formal/coq/FloatOps.v`, `formal/coq/FloatEncode.v`
-(the kernel's literal encoding) and `formal/coq/FloatExamples.v`, whose main
-theorems `formal/coq/Audit.v` prints and `tools/formal/check.sh` requires to be
-closed under the global context. The literal encoding below is fixed, so the
-kernel side can be built against it. Two questions are decided (see
+(the kernel's literal encoding), `formal/coq/FloatCell.v` and
+`formal/coq/FloatKernel.v` (the kernel's evaluation) and
+`formal/coq/FloatExamples.v`, whose main theorems `formal/coq/Audit.v` prints
+and `tools/formal/check.sh` requires to be closed under the global context.
+The literal encoding and the evaluation below are fixed, so the kernel side
+can be built against them. Two questions are decided (see
 Decisions).
 None of the kernel and none of the bridge is implemented: a floating-point
 literal, variable or operation in a verified body is still refused
@@ -297,8 +299,8 @@ admitted (see Safety).
 ### Normalization (`KERNEL.md` 9)
 
 - A primitive whose operands are all literals folds to its value. The kernel
-  computes the value with a bounded algorithm (see Implementation) whose
-  equality to the model's evaluator is a Coq theorem, so the fold is the
+  computes the value with the bounded algorithm below, whose equality to the
+  model's evaluator is a Coq theorem, so the fold is the
   model's `eval`, and by `eval_holds` the one value the declarative rounding
   allows.
 - The operands of `fadd` and `fmul` are put in term order (`fadd_comm`,
@@ -312,6 +314,144 @@ admitted (see Safety).
   - `x == x` fails at NaN.
 
   A float term is never read as a polynomial.
+
+#### The evaluation (fixed)
+
+The kernel folds a primitive on literals with integers of at most 128 bits,
+written in `formal/coq/FloatKernel.v` as functions on the encodings. Each is
+proven to give the encoding of the model's value, so a C++ transcription
+needs only to follow it. Shifts, `log2` and comparisons below are on
+nonnegative integers. `log2(n)` is the index of the highest set bit
+(`std::bit_width(n) - 1`), and `log2(0) = 0`, as `Z.log2` has it. Exponents
+(`q`, `e`, `k`, `G`) stay within a few thousand and fit in an `int32_t`.
+
+**Constants** of a format, with `P = prec`:
+
+| | `P` | `emin` | `gmax` | `HP = 2^(P-1)` | `TOP = gmax + 2` | `SPAN = (TOP+1)·HP` |
+| --- | --- | --- | --- | --- | --- | --- |
+| binary64 | 53 | -1074 | 2045 | `2^52` | 2047 | `2^63` |
+| binary32 | 24 | -149 | 253 | `2^23` | 255 | `2^31` |
+
+**Fields and classes** (`fsign`, `fexp`, `ffrac`, `classify`). From `b`:
+`s = b / SPAN` (the sign bit), `r = b mod SPAN`, `E = r / HP`, `T = r mod HP`.
+
+| condition | class | operand |
+| --- | --- | --- |
+| `E = TOP`, `T ≠ 0` | NaN | |
+| `E = TOP`, `T = 0` | infinity of sign `s` | |
+| `E = 0`, `T = 0` | zero of sign `s` | |
+| otherwise | finite | `m = (E = 0 ? T : HP + T)`, `q = (E = 0 ? 0 : E − 1)` |
+
+A finite operand is `(−1)^s · m · 2^(q + emin)`, with `0 < m < 2^P`,
+`0 ≤ q ≤ gmax`, and `m ≥ HP` when `q > 0` (`operand_view`). The constant
+results are `NAN = TOP·HP + HP/2`, `INF(s) = s·SPAN + TOP·HP` and
+`ZERO(s) = s·SPAN`.
+
+**A cell** `(n, e, t)` stands for the exact result's magnitude `|v|`. In half
+units, `2|v| / 2^emin` lies in `[n·2^e, (n+1)·2^e)`, at its left end exactly
+when the sticky bit `t` is 0 (`cell` in `FloatCell.v`). Every cell built
+below has `e ≥ 0`, and `e = 0` or `n ≥ 2^P`. Two helpers build cells:
+
+- `exact(m, k)`, for an exact value with `2|v| / 2^emin = m·2^k` and `m > 0`:
+  - if `k < 0`: `(m >> −k, 0, (m mod 2^−k) ≠ 0)`. A shift of 128 or more
+    gives `(0, 0, 1)`.
+  - if `k = 0` or `m ≥ 2^P`: `(m, k, 0)`.
+  - otherwise, with `t = min(k, P − log2(m))`: `(m << t, k − t, 0)`.
+- `sticky(n, k, t)`: if `k < 0`, `(n >> −k, 0, t | ((n mod 2^−k) ≠ 0))`,
+  with the same rule for wide shifts; otherwise `(n, k, t)`.
+
+**Rounding** a cell `(n, e, t)` to nearest, ties to even (`round_cell`):
+
+1. `L = (e = 0 ? log2(n >> 1) : log2(n) + e − 1)`, the exponent of `|v|` in
+   units, and `G = max(0, L − P + 1)`, the exponent of its spacing.
+2. `k = G − e`. It is at least 0 and below 128.
+3. `J = n >> k` counts half spacings. Its low bit is the guard bit. The sticky
+   bit is `S = t | ((n mod 2^k) ≠ 0)`.
+4. The decision, with `H = J >> 1` (`rne_j`):
+
+   | guard `J & 1` | sticky `S` | the value is | `Q` |
+   | --- | --- | --- | --- |
+   | 0 | any | below the midpoint | `H` |
+   | 1 | 1 | above the midpoint | `H + 1` |
+   | 1 | 0 | on the midpoint | `H` if `H` is even, else `H + 1` |
+
+5. Carry and overflow. If `Q = 2^P`: overflow if `G + 1 > gmax`, else
+   `(M, g) = (HP, G + 1)`. Otherwise: overflow if `G > gmax`, else
+   `(M, g) = (Q, G)`.
+6. The result, with sign `σ`: `INF(σ)` on overflow, `ZERO(σ)` if `M = 0`,
+   and `σ·SPAN + g·HP + M` otherwise. With `M ≥ HP`, `g·HP + M` is
+   `(g+1)·HP + (M − HP)`, so the implicit bit carries into the exponent
+   field, and a result of `g = 0`, `M ≥ HP` is the least normal value
+   (`finish_correct`).
+
+**The finite operations** build `σ` and the cell. Special operands are in
+the next table. `(sx, mx, qx)` and `(sy, my, qy)` are the operands.
+
+- **`fadd`** (`kadd_fin`). Let `a` be the operand of larger `q`, `x` on a
+  tie, and `b` the other. `d = qa − qb`.
+  - If `d ≤ P + 2`: `X = ±ma·2^d ± mb`, signed by `sa` and `sb`, is exact, and
+    `|X| < 2^(2P+3)` (`kadd_width`). If `X = 0`, the result is
+    `ZERO(sx & sy)`. Otherwise `σ = (X < 0)`, and the cell is
+    `exact(|X|, qb + 1)`.
+  - If `d > P + 2`: `b` is below an eighth of `a`'s spacing, so `σ = sa`, and
+    the cell is `(8·ma − (sa ≠ sb), qa − 2, 1)`.
+- **`fsub`** is `fadd(x, fneg(y))`.
+- **`fmul`** (`kmul_fin`). `σ = sx ^ sy`. The cell is
+  `exact(mx·my, qx + qy + 1 + emin)`, with `mx·my < 2^(2P)` (`kmul_width`).
+- **`fdiv`** (`kdiv_fin`). `σ = sx ^ sy`. Let
+  `K = P + 1 + log2(my) − log2(mx)` (at least 0), `A = mx << K`, `N = A / my`
+  and `R = A mod my`. The cell is `sticky(N, qx − emin + 1 − qy − K, R ≠ 0)`.
+  `A < 2^(2P+1)` and `2^P ≤ N < 2^(P+2)` (`kdiv_width`).
+- **`fof_int(n)`** (`kof_int`). `n = 0` gives `ZERO(0)`. Otherwise
+  `σ = (n < 0)`, and the cell is `exact(|n|, 1 − emin)`. `|n|` of a 128-bit
+  integer fits in an unsigned 128-bit integer.
+- **`fconvert`** from format `G` (`kconvert_fin`). `σ = s`. The cell is
+  `exact(m, q + 1 + emin(G) − emin(F))`.
+
+For binary64, every intermediate integer is below `2^109`, or below `2^128`
+for `fof_int` of a 128-bit integer (`kadd_width`, `kmul_width`,
+`kdiv_width`, `norm_width`).
+
+**Special operands** (`kadd`, `kmul`, `kdiv`, `kconvert`). The first row that
+matches applies. `x` and `y` are the operands' encodings, `σ = sx ^ sy`.
+
+| `fadd` | | `fmul` | | `fdiv` | |
+| --- | --- | --- | --- | --- | --- |
+| a NaN | `NAN` | a NaN | `NAN` | a NaN | `NAN` |
+| inf, inf | `x` if `sx = sy`, else `NAN` | inf and zero | `NAN` | inf, inf | `NAN` |
+| inf, any | `x` | an inf | `INF(σ)` | inf, any | `INF(σ)` |
+| any, inf | `y` | a zero | `ZERO(σ)` | any, inf | `ZERO(σ)` |
+| zero, zero | `ZERO(sx & sy)` | finite, finite | as above | zero, zero | `NAN` |
+| zero, finite | `y` | | | any, zero | `INF(σ)` |
+| finite, zero | `x` | | | zero, finite | `ZERO(σ)` |
+| finite, finite | as above | | | finite, finite | as above |
+
+`fconvert` takes a NaN to `NAN`, an infinity or zero to the same in `F`, and
+a finite value as above.
+
+**The other primitives.**
+
+- **`fneg`** (`kneg`). A NaN is itself; otherwise the sign bit flips.
+- **Comparisons** (`kcompare`). If either is a NaN, unordered. Otherwise
+  compare `key(x)` with `key(y)` as signed integers, where
+  `key(b) = (s ? −r : r)`. The two zeros both have key 0, so they are equal.
+- **Classification** (`classify`, `ksignbit`). `is_nan`, `is_inf` and
+  `is_finite` read the class. `signbit` is `s`, and 0 for a NaN.
+- **`ftrunc`** (`ktrunc`). A non-finite operand or a zero gives 0. A finite
+  operand gives `±(q ≥ −emin ? m << (q + emin) : m >> (−emin − q))`, signed by
+  `s`, and `wrap(T, ·)` of that. For `q + emin` at least the width of `T`,
+  the wrapped value is 0 (`shift_wrap`).
+
+**Proven** (`FloatKernel.v`, `FloatCell.v`, all in the audit):
+
+| claim | theorems |
+| --- | --- |
+| Each primitive is the model's, on canonical operands | **`kadd_correct`**, **`ksub_correct`**, **`kmul_correct`**, **`kdiv_correct`**, **`kof_int_correct`**, **`kconvert_correct`**, **`kneg_correct`** |
+| Comparison, classification and truncation are the model's, on any `b` in range | **`kcompare_correct`**, **`classify_correct`**, **`ktrunc_correct`** |
+| The finite cases, by themselves | `kadd_fin_correct`, `kmul_fin_correct`, `kdiv_fin_correct`, `kconvert_fin_correct` |
+| Rounding from a cell is `round_pos` | **`round_cell_correct`**, `round_unbounded_j` |
+| Rounding is constant between consecutive midpoints | **`round_pos_stable`** |
+| The widths | `kadd_width`, `kmul_width`, `kdiv_width`, `norm_width`, `shift_wrap` |
 
 ### Rules (`KERNEL.md` 11)
 
@@ -526,13 +666,10 @@ What the kernel step needs, in order:
 
 1. **Coq: encoding.** Done: `FloatEncode.v`, the encoding above, with
    `decode_valid`, `encode_decode`, `encode_canonical` and `decode_encode`.
-2. **Coq: the bounded algorithm.** Addition, multiplication, division,
-   `of_int` and `fconvert` on the encodings' fields with guard and sticky bits,
-   staying within 128 bits. Its theorem: it equals `FloatOps.eval` of the
-   outcome. The one lemma it needs beyond `FloatRound.v` is rounding
-   stability: `round_pos` is constant on each open interval between
-   consecutive midpoints, which follows from `round_pos_correct` and
-   `round_pos_unique`.
+2. **Coq: the bounded algorithm.** Done: `FloatCell.v` and `FloatKernel.v`,
+   the evaluation above, with guard and sticky bits within 128 bits, proven
+   equal to the model's value for each primitive, with rounding stability
+   (`round_pos_stable`).
 3. **Coq: the core.**
    - `Syntax.v` gains `float(F)`, `flit` and the primitives.
    - `Semantics.v`'s `val` gains a float carrier.

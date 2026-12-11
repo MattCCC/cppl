@@ -695,6 +695,22 @@ row in `docs/STATUS.md`.
   IEEE 754's bit patterns: 0.1 is `0x3FB999999999999A`, and NaN is
   `0x7FF8000000000000`. This adds 4 audited theorems (118 in all, none resting
   on an axiom).
+- Coq: the kernel's evaluation of floating-point primitives (RFC 0030,
+  `formal/coq/FloatCell.v`, `formal/coq/FloatKernel.v`).
+  - Each operation keeps only a bounded summary of its exact result: a
+    significand, an exponent and a sticky bit. Rounding works from guard and
+    sticky bits, with integers below 2^128.
+  - Rounding is proven constant between consecutive midpoints, and rounding
+    from the summary is proven equal to the model's.
+  - Every primitive on encodings is proven to give the encoding of the
+    model's value: addition, subtraction, multiplication, division,
+    conversion from an integer and between formats, negation, comparison,
+    classification and truncation.
+  - Examples check the evaluation against IEEE 754 hardware's results:
+    ties to even, gradual underflow, overflow and signed zeros.
+  - RFC 0030 states the algorithm for transcription into the C++ kernel.
+
+  This adds 22 audited theorems (140 in all, none resting on an axiom).
 
 ### Release preparation still owed
 

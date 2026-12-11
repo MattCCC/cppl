@@ -5,7 +5,7 @@
    754 binary64 and binary32, rounding to nearest, computes. *)
 
 From Coq Require Import ZArith Lia Bool.
-From CppL Require Import FloatRound FloatOps FloatEncode.
+From CppL Require Import FloatRound FloatOps FloatEncode FloatKernel.
 Open Scope Z_scope.
 
 (* The rational n / d, rounded once, as a decimal literal of the format is. *)
@@ -220,3 +220,82 @@ Proof. vm_compute. reflexivity. Qed.
 
 Example encode_one_binary32 : encode binary32 (one binary32) = 1065353216.
 Proof. vm_compute. reflexivity. Qed.
+
+(* The kernel's evaluation (FloatKernel.v) on bit patterns. Each value is the
+   one IEEE 754 binary64 or binary32 hardware rounding to nearest gives, so
+   these are also test vectors for a transcription. *)
+
+(* 0.1 + 0.2 is 0x3FD3333333333334, and 1 / 3 is 0x3FD5555555555555. *)
+Example kadd_tenth_fifth : kadd binary64 4591870180066957722 4596373779694328218 = 4599075939470750516.
+Proof. vm_compute. reflexivity. Qed.
+
+Example kdiv_third : kdiv binary64 4607182418800017408 4613937818241073152 = 4599676419421066581.
+Proof. vm_compute. reflexivity. Qed.
+
+(* Ties to even: 1 + 2^-53 is 1, 1 + 3 2^-53 is 1 + 2^-51; the least
+   subnormal times 0.5, 1.5 and 2.5 is 0, 2 and 2 of it. *)
+Example kadd_ties :
+  kadd binary64 4607182418800017408 4368491638549381120 = 4607182418800017408 /\
+  kadd binary64 4607182418800017408 4375247037990436864 = 4607182418800017410.
+Proof. split; vm_compute; reflexivity. Qed.
+
+Example kmul_subnormal_ties :
+  kmul binary64 1 4602678819172646912 = 0 /\ kmul binary64 1 4609434218613702656 = 2 /\
+  kmul binary64 1 4612811918334230528 = 2.
+Proof. repeat split; vm_compute; reflexivity. Qed.
+
+(* Far apart: 1 - 2^-60 is 1, by the sticky bit alone. *)
+Example ksub_far : ksub binary64 4607182418800017408 4336966441157787648 = 4607182418800017408.
+Proof. vm_compute. reflexivity. Qed.
+
+(* Overflow: the largest value times 2, and 1e300 * 1e10, are +inf. *)
+Example kmul_overflow :
+  kmul binary64 9218868437227405311 4611686018427387904 = 9218868437227405312 /\
+  kmul binary64 9094988921128908188 4756540486875873280 = 9218868437227405312.
+Proof. split; vm_compute; reflexivity. Qed.
+
+(* Gradual underflow: the least normal value divided by 3. *)
+Example kdiv_subnormal : kdiv binary64 4503599627370496 4613937818241073152 = 1501199875790165.
+Proof. vm_compute. reflexivity. Qed.
+
+(* Signed zeros and NaN: -0 + -0 is -0, 0 + -0 is 0, 1 - 1 is 0, inf - inf
+   is NaN, and negation leaves NaN alone. *)
+Example kadd_specials :
+  kadd binary64 9223372036854775808 9223372036854775808 = 9223372036854775808 /\
+  kadd binary64 0 9223372036854775808 = 0 /\
+  ksub binary64 4607182418800017408 4607182418800017408 = 0 /\
+  ksub binary64 9218868437227405312 9218868437227405312 = 9221120237041090560 /\
+  kneg binary64 9221120237041090560 = 9221120237041090560 /\ kneg binary64 0 = 9223372036854775808.
+Proof. repeat split; vm_compute; reflexivity. Qed.
+
+(* Integers: 2^53 + 1 and 2^53 + 3 tie to even; -2^127 and 2^128 - 1. *)
+Example kof_int_cases :
+  kof_int binary64 9007199254740993 = 4845873199050653696 /\
+  kof_int binary64 9007199254740995 = 4845873199050653698 /\
+  kof_int binary64 (- 2 ^ 127) = 14402511608330846208 /\
+  kof_int binary64 (2 ^ 128 - 1) = 5183643171103440896.
+Proof. repeat split; vm_compute; reflexivity. Qed.
+
+(* Conversions: 0.1 to binary32, 1e39 to binary32 overflows, 1.5f widens. *)
+Example kconvert_cases :
+  kconvert binary64 binary32 4591870180066957722 = 1036831949 /\
+  kconvert binary64 binary32 5190260616003865117 = 2139095040 /\
+  kconvert binary32 binary64 1069547520 = 4609434218613702656.
+Proof. repeat split; vm_compute; reflexivity. Qed.
+
+(* Comparison: the zeros are equal, NaN is unordered, -inf < -2.5; and -2.5
+   truncates to -2. *)
+Example kcompare_cases :
+  kcompare binary64 0 9223372036854775808 = Some Eq /\
+  kcompare binary64 9221120237041090560 9221120237041090560 = None /\
+  kcompare binary64 18442240474082181120 13836183955189006336 = Some Lt /\
+  ktrunc binary64 13836183955189006336 = -2.
+Proof. repeat split; vm_compute; reflexivity. Qed.
+
+(* binary32: 0.1f + 0.2f, 0.1f * 0.2f, 0.1f / 0.2f and 1.0f / 3.0f. *)
+Example kernel_binary32 :
+  kadd binary32 1036831949 1045220557 = 1050253722 /\
+  kmul binary32 1036831949 1045220557 = 1017370379 /\
+  kdiv binary32 1036831949 1045220557 = 1056964608 /\
+  kdiv binary32 1065353216 1077936128 = 1051372203.
+Proof. repeat split; vm_compute; reflexivity. Qed.

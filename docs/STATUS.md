@@ -4204,10 +4204,21 @@ COVERAGE-012). It uses `Z` and the standard library alone:
   interchange encoding with a single NaN. Every encoding denotes a value, and
   canonical encodings and values correspond one to one (`decode_valid`,
   `encode_decode`, `encode_canonical`, `decode_encode`).
+- `FloatCell.v`: rounding from a bounded summary of the exact value, with
+  guard and sticky bits. Rounding is constant between consecutive midpoints
+  (`round_pos_stable`), and the summary's rounding is the model's
+  (`round_cell_correct`).
+- `FloatKernel.v`: the kernel's evaluation of each primitive on encodings,
+  with integers below 2^128. Each primitive gives the encoding of the model's
+  value (`kadd_correct`, `ksub_correct`, `kmul_correct`, `kdiv_correct`,
+  `kof_int_correct`, `kconvert_correct`, `kneg_correct`, `kcompare_correct`,
+  `classify_correct`, `ktrunc_correct`), and the widths are proven
+  (`kadd_width`, `kmul_width`, `kdiv_width`, `norm_width`).
 - `FloatExamples.v`: binary64 and binary32 evaluated by computation, with the
-  encodings of IEEE 754's bit patterns.
+  encodings of IEEE 754's bit patterns, and the kernel's evaluation on bit
+  patterns against the values IEEE 754 hardware gives.
 
-Its 35 audited theorems are among those `tools/formal/check.sh` requires to
+Its 57 audited theorems are among those `tools/formal/check.sh` requires to
 be closed. The kernel has no floating-point type yet, and the bridge refuses
 every floating-point value, so no claim rests on this model.
 
@@ -4380,7 +4391,7 @@ in its own build tree.
 | `ci-ubsan` | native | 200 of 200 tests pass |
 | `ci-fuzz` | native | all 9 searches of 200000 inputs pass with no finding; `kernel_terms` took 593 s and `kernel_proof` 265 s |
 | Full mutation suite | native | all 349 entries caught, none equivalent, on `113c15a`. The candidate differs from it only in the fuzz searches' time limit and test preset, `CI.md` and the GitHub workflow, which no mutation build configures or runs |
-| Formal model | Ubuntu 24.04 image, Coq 8.18.0 (`tools/formal/check.sh`) | 118 theorems checked, none resting on an axiom; 197 normalization edges, 96 translations and 178 verdicts computed; 2 rows at the kernel's limits not stated. Run on the model and edge tables of `@Z` and `@N` (RFC 0026, `Domains.v`), of the derived rules of proof statements and automation (`Derived.v`) and of IEEE 754 binary arithmetic and its literal encoding (RFC 0030, `FloatRound.v`, `FloatOps.v`, `FloatEncode.v`, `FloatExamples.v`); at 1.0.0, 12 theorems and 85 verdicts |
+| Formal model | Ubuntu 24.04 image, Coq 8.18.0 (`tools/formal/check.sh`) | 140 theorems checked, none resting on an axiom; 197 normalization edges, 96 translations and 178 verdicts computed; 2 rows at the kernel's limits not stated. Run on the model and edge tables of `@Z` and `@N` (RFC 0026, `Domains.v`), of the derived rules of proof statements and automation (`Derived.v`) and of IEEE 754 binary arithmetic, its literal encoding and the kernel's evaluation (RFC 0030, `FloatRound.v`, `FloatOps.v`, `FloatEncode.v`, `FloatCell.v`, `FloatKernel.v`, `FloatExamples.v`); at 1.0.0, 12 theorems and 85 verdicts |
 
 The native runs are on Fedora 44 x86_64 with Homebrew's LLVM 22.1.8, whose
 compiled programs use the libstdc++ of GCC 16.2. On the same host, GCC 16.2

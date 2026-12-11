@@ -7,7 +7,7 @@ From CppL Require Import Syntax Semantics Typing Checker Normalize Consistency C
 
 (* IEEE 754 binary arithmetic (RFC 0030), required without import: its names
    (eval, holds, valid) stay those of the kernel's model above. *)
-From CppL Require FloatRound FloatOps FloatEncode FloatExamples.
+From CppL Require FloatRound FloatOps FloatEncode FloatCell FloatKernel FloatExamples.
 
 Print Assumptions check_sound.
 Print Assumptions check_consistent.
@@ -141,3 +141,25 @@ Print Assumptions FloatEncode.decode_valid.
 Print Assumptions FloatEncode.encode_decode.
 Print Assumptions FloatEncode.decode_encode.
 Print Assumptions FloatEncode.encode_canonical.
+Print Assumptions FloatCell.round_unbounded_j.
+Print Assumptions FloatCell.round_pos_stable.
+Print Assumptions FloatCell.round_cell_correct.
+Print Assumptions FloatKernel.kadd_fin_correct.
+Print Assumptions FloatKernel.kmul_fin_correct.
+Print Assumptions FloatKernel.kdiv_fin_correct.
+Print Assumptions FloatKernel.kconvert_fin_correct.
+Print Assumptions FloatKernel.kadd_correct.
+Print Assumptions FloatKernel.ksub_correct.
+Print Assumptions FloatKernel.kmul_correct.
+Print Assumptions FloatKernel.kdiv_correct.
+Print Assumptions FloatKernel.kof_int_correct.
+Print Assumptions FloatKernel.kconvert_correct.
+Print Assumptions FloatKernel.kneg_correct.
+Print Assumptions FloatKernel.kcompare_correct.
+Print Assumptions FloatKernel.classify_correct.
+Print Assumptions FloatKernel.ktrunc_correct.
+Print Assumptions FloatKernel.kadd_width.
+Print Assumptions FloatKernel.kmul_width.
+Print Assumptions FloatKernel.kdiv_width.
+Print Assumptions FloatKernel.norm_width.
+Print Assumptions FloatKernel.shift_wrap.
