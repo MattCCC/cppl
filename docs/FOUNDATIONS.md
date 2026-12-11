@@ -1423,6 +1423,10 @@ Subtraction is partial in the sense specified by `SPEC.md`: using a result as
 
 `@N` does not wrap.
 
+The formal core has no type of its own for `@N`: it is `@Z` at its nonnegative
+values, stated as a premise of each binder and owed by each value formed
+(`KERNEL.md` 3, RFC 0025).
+
 ---
 
 # 39. Mathematical integers `@Z`
@@ -1438,6 +1442,11 @@ Its arithmetic is exact mathematical arithmetic.
 It does not overflow.
 
 `@Z` is not the same type as any C++ signed integer type.
+
+The formal core gives `@Z` the integer type of width 0, whose wrap is the
+identity (`KERNEL.md` 3). The core represents values of magnitude at most
+`2^127 - 1` and rejects a check that needs more, so the bound limits what can be
+proven, never what a proven proposition means (`SPEC.md` CXXTYPE-014).
 
 ---
 
