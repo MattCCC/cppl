@@ -694,6 +694,8 @@ cppl_add_script_test(negative_fold_expressions negative/fold_expressions.sh)
 cppl_add_script_test(e2e_lambdas e2e/lambdas.sh)
 cppl_add_script_test(e2e_optional_annotations e2e/optional_annotations.sh)
 cppl_add_script_test(negative_lambdas negative/lambdas.sh)
+cppl_add_script_test(e2e_static_storage e2e/static_storage.sh)
+cppl_add_script_test(negative_static_storage negative/static_storage.sh)
 # A unit is verified for the target its program is compiled for, whatever
 # selects it: an option, the driver's name or a configuration file.
 cppl_add_script_test(negative_analysis_target negative/analysis_target.sh)

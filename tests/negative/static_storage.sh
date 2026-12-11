@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# What a variable of static or thread storage in a verified body cannot let
+# through (SPEC.md E.19, E.20, CONCUR-002, X.106 CONSTRUCT-106, X.107
+# CONSTRUCT-107, X.108 CONSTRUCT-108).
+#
+# `static_storage_false_claims` makes, for each function of
+# `fixtures/static_storage.cpp` (driven by `e2e/static_storage.sh`), one claim
+# that a constant of static storage holds another value than C++ gives it, and
+# each is refused at its own line. `static_storage_refusals` uses, one function
+# each, every variable of static or thread storage this implementation does not
+# model, and each is refused by name: a static local that is not a constant,
+# one `const` but not `constexpr`, one of class type, a thread-local one, one a
+# lambda's body declares, and a namespace-scope variable read, written or
+# incremented, thread-local or not. Every error is pinned: a unit refused for
+# more reasons than its cases state is refused for a reason no case checks.
+set -euo pipefail
+
+CPPL="$1"
+FIXTURES="$2/negative"
+WORK="$3"
+
+mkdir -p "$WORK"
+run=$(cd "$(mktemp -d "$WORK/static_storage.XXXXXX")" && pwd)
+
+refuse() {
+    local name="$1"
+    shift
+    local status=0
+    (cd "$FIXTURES" && "$CPPL" "-std=${STANDARD:-c++20}" --cppl-trust-report "$name.cpp" -o "$run/$name") \
+        > "$run/$name.log" 2>&1 || status=$?
+
+    if [ "$status" -ne 1 ]; then
+        echo "$name ended with status $status, not a refusal" >&2
+        cat "$run/$name.log" >&2
+        exit 1
+    fi
+    if [ -e "$run/$name" ]; then
+        echo "a program was produced for $name" >&2
+        exit 1
+    fi
+    if grep -qE "PROVEN|C\+\+L Trust Report" "$run/$name.log"; then
+        echo "$name was described as proven" >&2
+        cat "$run/$name.log" >&2
+        exit 1
+    fi
+    local diagnostic errors=0
+    for diagnostic in "$@"; do
+        if ! grep -qF -- "$diagnostic" "$run/$name.log"; then
+            echo "$name did not fail for the stated reason: $diagnostic" >&2
+            cat "$run/$name.log" >&2
+            exit 1
+        fi
+        case "$diagnostic" in
+        *'error ['*) errors=$((errors + 1)) ;;
+        esac
+    done
+    if [ "$(grep -c 'error \[' "$run/$name.log")" -ne "$errors" ]; then
+        echo "$name was refused for more reasons than its cases state" >&2
+        cat "$run/$name.log" >&2
+        exit 1
+    fi
+}
+
+# SPEC: CONSTRUCT-106, CONSTRUCT-108
+# A factor, a mode, a limit, a lambda's step and a loop's step, each claimed
+# to be another constant than the one declared.
+refuse static_storage_false_claims \
+    "static_storage_false_claims.cpp:15:12: error [proof-failure]: verified function 'scaled' does not satisfy its contract" \
+    "static_storage_false_claims.cpp:15:12: note: counterexample: the goal is false when x = 1" \
+    "static_storage_false_claims.cpp:23:12: error [proof-failure]: verified function 'enabled' does not satisfy its contract" \
+    "static_storage_false_claims.cpp:23:12: note: counterexample: the goal is false" \
+    "static_storage_false_claims.cpp:31:12: error [proof-failure]: verified function 'limited' does not satisfy its contract" \
+    "static_storage_false_claims.cpp:31:12: note: counterexample: the goal is false when x = 9" \
+    "static_storage_false_claims.cpp:43:12: error [kernel-rejection]: return path 'stepped path 1' does not satisfy its contract" \
+    "static_storage_false_claims.cpp:43:12: note: counterexample: the goal is false when x = 0" \
+    "static_storage_false_claims.cpp:53:5: error [kernel-rejection]: loop invariant 'summed loop at line 53 invariant 2' is not preserved by an iteration" \
+    "static_storage_false_claims.cpp:61:12: error [kernel-rejection]: return path 'summed path 1' does not satisfy its contract"
+
+# SPEC: CONSTRUCT-106, CONSTRUCT-107, CONSTRUCT-108, E.19, E.20, CONCUR-002
+refuse static_storage_refusals \
+    "static_storage_refusals.cpp:14:19: error [unsupported-semantics]: verified function 'mutable_static' has a body this implementation cannot state as a value: local 'calls' has static storage and is not a constant: it keeps its value from one call to the next, and any code with access to it, another thread's included, may change it, so no value read from it is stable without a thread model, which is not modeled (SPEC.md E.19, CONCUR-002, CONSTRUCT-106)" \
+    "static_storage_refusals.cpp:24:19: error [unsupported-semantics]: verified function 'const_static' has a body this implementation cannot state as a value: local 'three' has static storage and is 'const' but not 'constexpr': only a 'constexpr' declaration has C++ check that its initializer is a constant expression, so that nothing runs where it is declared and every read is that value; declare it 'constexpr' (SPEC.md CONSTRUCT-106)" \
+    "static_storage_refusals.cpp:33:14: error [unsupported-semantics]: verified function 'class_static' has a body this implementation cannot state as a value: local 'pair' has static storage and type 'const Pair'; a constant of static storage is modeled for an integer, 'bool' or an enumeration only (SPEC.md CONSTRUCT-106)" \
+    "static_storage_refusals.cpp:41:19: error [unsupported-semantics]: verified function 'static_thread_local' has a body this implementation cannot state as a value: thread-local 'calls' is not modeled" \
+    "static_storage_refusals.cpp:50:14: error [unsupported-semantics]: verified function 'lambda_static' has a body this implementation cannot state as a value: local 'seen' has static storage and is not a constant: it keeps its value from one call to the next, and any code with access to it, another thread's included, may change it, so no value read from it is stable without a thread model, which is not modeled (SPEC.md E.19, CONCUR-002, CONSTRUCT-106)" \
+    "static_storage_refusals.cpp:62:19: error [unsupported-semantics]: verified function 'read_global' has a body this implementation cannot state as a value: 'configured' has static storage and is not a constant: any code with access to it may change it, another thread's included, so no value read from it is stable without a thread model, which is not modeled (SPEC.md E.19, CONCUR-002, CONSTRUCT-108)" \
+    "static_storage_refusals.cpp:68:15: error [unsupported-semantics]: verified function 'write_global' has a body this implementation cannot state as a value: 'configured' has static storage and is not a constant: any code with access to it may change it, another thread's included, so no value read from it is stable without a thread model, which is not modeled (SPEC.md E.19, CONCUR-002, CONSTRUCT-108)" \
+    "static_storage_refusals.cpp:74:19: error [unsupported-semantics]: verified function 'incremented_global' has a body this implementation cannot state as a value: 'configured' has static storage and is not a constant: any code with access to it may change it, another thread's included, so no value read from it is stable without a thread model, which is not modeled (SPEC.md E.19, CONCUR-002, CONSTRUCT-108)" \
+    "static_storage_refusals.cpp:81:19: error [unsupported-semantics]: verified function 'read_thread_local' has a body this implementation cannot state as a value: 'per_thread' has thread storage and is not a constant: any code with access to it may change it, another thread's included, so no value read from it is stable without a thread model, which is not modeled (SPEC.md E.20, CONCUR-002, CONSTRUCT-107)"
+
+echo 'false constant claims and unmodeled static and thread storage refused'

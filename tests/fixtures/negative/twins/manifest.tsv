@@ -131,6 +131,7 @@ covered	induction.cpp	negative/cyclic_proofs.cpp	negative/written_proofs.sh	-	-
 covered	integration/ledger.cpp	negative/integration_debit_omitted.cpp	negative/integration_ledger.sh	-	-
 covered	integration/text.cpp	negative/integration_text_changed.cpp	negative/integration_ledger.sh	-	-
 covered	lambdas.cpp	negative/lambda_false_claims.cpp	negative/lambdas.sh	-	-
+covered	static_storage.cpp	negative/static_storage_false_claims.cpp	negative/static_storage.sh	-	-
 covered	memory_capabilities.cpp	negative/memory_capability_empty_region.cpp	negative/memory_capabilities.sh	-	-
 covered	nonlinear_arithmetic.cpp	negative/nonlinear_false_bound.cpp	negative/nonlinear_arithmetic.sh	-	-
 covered	fold_expressions.cpp	negative/fold_false_claims.cpp	negative/fold_expressions.sh	-	-
