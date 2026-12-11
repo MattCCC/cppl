@@ -1361,6 +1361,22 @@ the kernel, and `tools/formal/check.sh` states each verdict as an `Example` of
 the model's `check`, with its normalizer and its translation, proven by
 computation.
 
+A fourth, `tests/kernel/float_edges.tsv`, ties the float evaluation of
+section 9 to the IEEE 754 model: 83 operations on encodings, with the vectors
+of `formal/coq/FloatExamples.v` among them. It has a row for every float
+primitive and for the canonicity of a literal: the ties of rounding, overflow
+at exactly half a spacing past the largest value, subnormal results and the
+signs they keep, the infinities, NaN and the signed zeros as operands,
+comparisons of NaN and of the zeros, conversions narrowing and widening,
+integers rounded into each format from machine types and `@Z`, truncation
+wrapped into its type, and literals that are not canonical, in both formats.
+`kernel_float_edges_test` normalizes each with the kernel, and
+`tools/formal/check.sh` states each as an `Example` proven by computation that
+`FloatOps.v`'s operation on the decoded operands encodes to the row's result,
+that `FloatKernel.v`'s evaluation gives it, and that the row's term has the
+type the kernel test requires and normalizes to exactly that literal. A
+canonical row states `canonicalb` and whether the literal is well typed.
+
 The model omits the resource limits of section 14. They only reject, so the
 model accepts at least what the kernel accepts, and a bound on what it accepts
 bounds the kernel's. Its recursion is bounded by fuel instead: the
