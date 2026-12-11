@@ -1,0 +1,146 @@
+#!/usr/bin/env bash
+# SPEC: UNSAFE-003, UNSAFE-005, CLASS-005, CONTRACT-011, REFINEOBL-002, INTERACT-018
+#
+# Control leaving an unsafe block, attacked (SPEC.md UNSAFE-003, UNSAFE-005,
+# C.11, CLASS-005; TRUST.md TCB-UNSAFE-002, TCB-UNSAFE-003, TCB-OBJ-012). Each
+# program in `fixtures/negative/unsafe_exits_adv_*` claims what holds only if a
+# value the block returns were narrower than its type -- an enumeration's
+# enumerators, a fixed type's, a `bool`, a record's member, a signed result --
+# if a destructor at the block's `return`, `break`, `continue` or `goto` were
+# handed what the block's end resets, if storage the block reaches through a
+# reference, a member reference, a pointer, a structured binding's object or a
+# bound array kept its value, if a constructor's or member function's block
+# left a member, a refined one included, as it was or a constructor's `return`
+# from the block owed nothing, or if a `continue` from a block inside a switch
+# inside a loop did not skip what follows the switch. Each is refused with its
+# exact diagnostics, writes no program and is never described as proven; a
+# read past an exit after the block revokes a capability and a `goto` into a
+# statement after the block are refused by name. The true claims of the same
+# constructions are proven and run by `e2e/unsafe_exits_adversarial.sh`.
+set -euo pipefail
+
+CPPL="$1"
+FIXTURES="$2/negative"
+WORK="$3"
+
+mkdir -p "$WORK"
+run=$(mktemp -d "$WORK/unsafe-exits-adversarial.XXXXXX")
+
+# refuse <fixture> <standard> <diagnostic>...: refused with each diagnostic,
+# writing no program and claiming nothing proven.
+refuse() {
+    local name="$1" standard="$2"
+    shift 2
+    local status=0
+    "$CPPL" "-std=$standard" --cppl-trust-report "$FIXTURES/$name.cpp" -o "$run/$name" > "$run/$name.log" 2>&1 ||
+        status=$?
+
+    if [ "$status" -eq 0 ]; then
+        echo "$name was accepted in $standard" >&2
+        cat "$run/$name.log" >&2
+        exit 1
+    fi
+    if [ -e "$run/$name" ]; then
+        echo "a program was produced for $name" >&2
+        exit 1
+    fi
+    if grep -qE "PROVEN|C\+\+L Trust Report" "$run/$name.log"; then
+        echo "$name was described as proven" >&2
+        cat "$run/$name.log" >&2
+        exit 1
+    fi
+    local diagnostic
+    for diagnostic in "$@"; do
+        if ! grep -qF -- "$diagnostic" "$run/$name.log"; then
+            echo "$name did not fail for the stated reason in $standard: $diagnostic" >&2
+            cat "$run/$name.log" >&2
+            exit 1
+        fi
+    done
+}
+
+# path <fixture> <line:column> <path> [kind]: that return path is refused.
+path() {
+    echo "$1.cpp:$2: error [${4:-kernel-rejection}]: return path '$3' does not satisfy its contract"
+}
+
+# destroyed <fixture> <line:column> <function>: the destructor run at that exit
+# is not shown to be handed what its precondition needs.
+destroyed() {
+    echo "$1.cpp:$2: error [kernel-rejection]: call-site precondition for '$3 -> Lock::~Lock' is not proven"
+}
+
+# positive <line:column>: the refinement is not shown of what the member holds.
+positive() {
+    echo "unsafe_exits_adv_members.cpp:$1: error [kernel-rejection]: this value is not shown to satisfy refinement type 'Positive'"
+}
+
+# revoked <line:column> <function> <block line>: the read after the block
+# needs a capability the block revoked; the block is named by the path given.
+revoked() {
+    echo "unsafe_exits_adv_targets.cpp:$1: error [unsupported-semantics]: verified function '$2' has a body this implementation cannot state as a value: reading 'p' requires 'readable(p)', which no longer holds after the unsafe block at $FIXTURES/unsafe_exits_adv_targets.cpp:$3: what that block did to the storage was not checked"
+}
+
+for standard in c++17 c++20; do
+    # SPEC: UNSAFE-005, CONSTRUCT-044
+    # A value the block returns is unknown within the result type, which holds
+    # 3 for an enumeration of three enumerators, 200 for one whose fixed type
+    # is `unsigned char`, `true`, and a negative `int`, member by member.
+    refuse unsafe_exits_adv_returns "$standard" \
+        "$(path unsafe_exits_adv_returns 24:13 'plain path 1')" \
+        "$(path unsafe_exits_adv_returns 36:13 'scoped path 1')" \
+        "$(path unsafe_exits_adv_returns 48:13 'falsehood path 1')" \
+        "$(path unsafe_exits_adv_returns 68:13 'kinds path 1')" \
+        "$(path unsafe_exits_adv_returns 80:13 'signed_result path 1')"
+
+    # SPEC: CLASS-005, CONTRACT-012, UNSAFE-005
+    # Each exit runs the destructor of the lock the block names, at a value
+    # nothing establishes.
+    refuse unsafe_exits_adv_destructors "$standard" \
+        "$(destroyed unsafe_exits_adv_destructors 31:13 returned)" \
+        "$(destroyed unsafe_exits_adv_destructors 52:17 broken)" \
+        "$(destroyed unsafe_exits_adv_destructors 74:17 continued)" \
+        "$(destroyed unsafe_exits_adv_destructors 91:17 jumped)"
+
+    # SPEC: UNSAFE-003, UNSAFE-005
+    # The block reaches the storage by another name, on the way through and on
+    # the path of its `break`.
+    refuse unsafe_exits_adv_aliases "$standard" \
+        "$(path unsafe_exits_adv_aliases 21:12 'through_reference path 1')" \
+        "$(path unsafe_exits_adv_aliases 32:17 'member_reference path 1')" \
+        "$(path unsafe_exits_adv_aliases 43:17 'member_pointer path 1')" \
+        "$(path unsafe_exits_adv_aliases 54:12 'read_by_binding path 1')" \
+        "$(path unsafe_exits_adv_aliases 65:12 'array_binding path 1')" \
+        "$(path unsafe_exits_adv_aliases 85:12 'reference_exit path 1')" \
+        "$(path unsafe_exits_adv_aliases 85:12 'reference_exit path 2')"
+
+    # SPEC: UNSAFE-003, CONTRACT-011, REFINEOBL-002
+    # The block may write any member of the object, and its `return` leaves a
+    # constructor before it assigns a member it owes.
+    refuse unsafe_exits_adv_members "$standard" \
+        "$(path unsafe_exits_adv_members 25:6 'Made::Made path 1')" \
+        "$(path unsafe_exits_adv_members 33:14 'built path 1' proof-failure)" \
+        "$(positive 45:6)" \
+        "$(path unsafe_exits_adv_members 45:6 'Holder::poke path 1')" \
+        "$(positive 53:17)" \
+        "$(path unsafe_exits_adv_members 53:17 'Holder::leave path 1')" \
+        "$(positive 56:9)" \
+        "$(path unsafe_exits_adv_members 65:14 'poked path 1' proof-failure)" \
+        "unsafe_exits_adv_members.cpp:76:17: error [kernel-rejection]: an operation in verified function 'Partial::Partial' is not shown to have defined behavior: member 'this->b', which this constructor initializes, is not shown to have been assigned on every path by which it returns" \
+        "$(path unsafe_exits_adv_members 76:17 'Partial::Partial path 1')" \
+        "$(path unsafe_exits_adv_members 80:6 'Partial::Partial path 2')" \
+        "$(path unsafe_exits_adv_members 87:14 'partial path 1' proof-failure)"
+
+    # SPEC: UNSAFE-005, INTERACT-018, STMT-008
+    # A `continue` from the block skips what follows the switch; a read past
+    # an exit needs the capability the block revoked; a `goto` into a later
+    # statement is not modeled.
+    refuse unsafe_exits_adv_targets "$standard" \
+        "unsafe_exits_adv_targets.cpp:24:5: error [kernel-rejection]: loop invariant 'skipped loop at line 24 invariant 2' is not preserved by an iteration" \
+        "$(revoked 43:19 after_break 53)" \
+        "$(revoked 63:19 after_goto 67)" \
+        "$(revoked 78:19 after_switch 84)" \
+        "unsafe_exits_adv_targets.cpp:97:19: error [unsupported-semantics]: verified function 'into_nested' has a body this implementation cannot state as a value: a 'goto' to 'inner', a label inside another statement rather than in a statement list enclosing the 'goto', is not modeled"
+done
+
+echo 'exits from unsafe blocks that a claim misreads are refused'
