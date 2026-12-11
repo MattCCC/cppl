@@ -41,6 +41,20 @@ proof identity_returns_input_again_holds(int x)
     exact identity_returns_input_holds;
 }
 
+law identity_follows_its_argument(int x)
+    expects (3 == x)
+    proves (identity(3) == identity(x));
+
+// The premise is not the goal, but each side of it has the normal form of the
+// goal's side, so the evidence converts to the goal; the goal's right side
+// mentions `x`, so it must be carried past the conversion's hole intact.
+proof identity_follows_its_argument_holds(int x)
+    proves (identity_follows_its_argument(x))
+{
+    assume same : 3 == x;
+    exact same;
+}
+
 int main() {
     std::cout << twice_identity(41) << "\n";
     return 0;
