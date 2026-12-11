@@ -71,6 +71,94 @@ Proof.
   induction P; intros a k; simpl; f_equal; auto using inst_shift.
 Qed.
 
+(* Shifting past n binders and then past m more, at a cutoff the first shift
+   has already cleared, is shifting past all of them at once. *)
+Lemma shift_shift0 : forall t n m c, (c <= n)%nat -> shift m c (shift n 0 t) = shift (n + m) 0 t.
+Proof.
+  induction t using term_ind'; intros n m c Hc; simpl.
+  - destruct (Nat.ltb (i + n) c) eqn:E; [apply Nat.ltb_lt in E; lia|]. f_equal. lia.
+  - reflexivity.
+  - f_equal. rewrite map_map. induction H as [|x xs Hx _ IH]; simpl; [reflexivity|].
+    rewrite Hx by exact Hc. f_equal. exact IH.
+  - f_equal. rewrite map_map. induction H as [|x xs Hx _ IH]; simpl; [reflexivity|].
+    rewrite Hx by exact Hc. f_equal. exact IH.
+  - f_equal. apply IHt, Hc.
+  - f_equal; [apply IHt1, Hc|apply IHt2, Hc].
+Qed.
+
+Lemma shift_succ : forall t k, shift 1 k (shift k 0 t) = shift (S k) 0 t.
+Proof. intros t k. rewrite shift_shift0 by lia. f_equal. lia. Qed.
+
+Lemma shift_one_succ : forall t k, shift 1 0 (shift (S k) 0 t) = shift (S (S k)) 0 t.
+Proof. intros t k. rewrite shift_shift0 by lia. f_equal. lia. Qed.
+
+(* A rewrite's context (make_rewrite_context in generate_evidence.cpp): the
+   goal restated beneath the hole, then every occurrence of the target, as the
+   kernel compares terms, taken out of it for the hole. Calls and primitives
+   are searched; nothing else is (abstract_occurrences). *)
+Fixpoint abst (x : term) (k : nat) (t : term) : term :=
+  if term_eqb t x then Var k
+  else match t with
+       | Call d ts => Call d (map (abst x k) ts)
+       | Prim o w s ts => Prim o w s (map (abst x k) ts)
+       | _ => t
+       end.
+
+Fixpoint pabst (x : term) (k : nat) (P : prop) : prop :=
+  match P with
+  | PEq T a b => PEq T (abst x k a) (abst x k b)
+  | PAll T Q => PAll T (pabst (shift 1 0 x) (S k) Q)
+  | PEx T Q => PEx T (pabst (shift 1 0 x) (S k) Q)
+  | PImp A B => PImp (pabst x k A) (pabst x k B)
+  | PAnd A B => PAnd (pabst x k A) (pabst x k B)
+  | POr A B => POr (pabst x k A) (pabst x k B)
+  | PFalse => PFalse
+  end.
+
+Definition rewrite_context (P : prop) (a : term) : prop := pabst (shift 1 0 a) 0 (pshift 1 0 P).
+
+Lemma abst_leaf : forall x k t, term_eqb t x = false ->
+  match t with Call _ _ | Prim _ _ _ _ => False | _ => True end -> abst x k t = t.
+Proof. intros x k t E L. destruct t; cbn [abst]; rewrite E; try reflexivity; cbn in L; contradiction. Qed.
+
+Lemma abst_hit_inst : forall t k a, term_eqb (shift 1 k t) (shift (S k) 0 a) = true ->
+  inst a k (abst (shift (S k) 0 a) k (shift 1 k t)) = t.
+Proof.
+  intros t k a E.
+  assert (A : abst (shift (S k) 0 a) k (shift 1 k t) = Var k)
+    by (revert E; destruct (shift 1 k t); intros E; cbn [abst]; rewrite E; reflexivity).
+  rewrite A. cbn [inst]. rewrite Nat.eqb_refl.
+  apply term_eqb_eq in E. rewrite <- shift_succ in E. apply (f_equal (inst a k)) in E.
+  rewrite !inst_shift in E. symmetry. exact E.
+Qed.
+
+(* Filling the context at the target gives back the term it was taken from. *)
+Lemma abst_inst : forall t k a, inst a k (abst (shift (S k) 0 a) k (shift 1 k t)) = t.
+Proof.
+  induction t using term_ind'; intros k a;
+    match goal with |- inst a k (abst ?x k ?u) = _ =>
+      destruct (term_eqb u x) eqn:E; [apply abst_hit_inst, E|] end.
+  - rewrite abst_leaf; [apply inst_shift|exact E|]. cbn [shift]. destruct (Nat.ltb i k); exact I.
+  - rewrite abst_leaf; [apply inst_shift|exact E|exact I].
+  - cbn [shift] in E |- *. cbn [abst]. rewrite E. clear E. cbn [inst]. f_equal. rewrite !map_map.
+    induction H as [|y ys Hy _ IH]; cbn [map]; [reflexivity|]. rewrite Hy. f_equal. exact IH.
+  - cbn [shift] in E |- *. cbn [abst]. rewrite E. clear E. cbn [inst]. f_equal. rewrite !map_map.
+    induction H as [|y ys Hy _ IH]; cbn [map]; [reflexivity|]. rewrite Hy. f_equal. exact IH.
+  - rewrite abst_leaf; [apply inst_shift|exact E|exact I].
+  - rewrite abst_leaf; [apply inst_shift|exact E|exact I].
+Qed.
+
+Lemma pabst_inst : forall P k a, pinst a k (pabst (shift (S k) 0 a) k (pshift 1 k P)) = P.
+Proof.
+  induction P; intros k a; cbn [pshift pabst pinst];
+    rewrite ?shift_one_succ, ?abst_inst, ?IHP, ?IHP1, ?IHP2; reflexivity.
+Qed.
+
+(* So the context a rewrite builds is one the goal is the instance of, at the
+   side rewritten. *)
+Theorem rewrite_context_inst : forall P a, pinst a 0 (rewrite_context P a) = P.
+Proof. intros P a. exact (pabst_inst P 0 a). Qed.
+
 (* The quantifiers a goal leads with, outermost first (under_quantifiers in
    generate_evidence.cpp). *)
 Fixpoint palls (Ts : list ty) (Q : prop) : prop :=
@@ -455,6 +543,163 @@ Proof.
     (chk sig nf cert lin_ok G ((pred c false, length G) :: H) Q e2); reflexivity.
 Qed.
 
+(* Automation's split on a selection a premise states something about
+   (by_premise_selection in compiler/automation/src/arithmetic.cpp): the
+   premise is the context S at the selection. Conditional elimination under
+   the motive S -> Q, Q shifted past the hole, gives premise -> Q, each case
+   supposing the condition's truth or falsity and then S at that case's value;
+   implication elimination at the premise's own evidence closes Q. *)
+Definition epremise_split (w : nat) (s : bool) (c t f : term) (S Q : prop) (e1 e2 h : evid cert) : evid cert :=
+  EImpE cert (PImp (pinst (Prim OSelect w s [c; t; f]) 0 S) Q)
+    (ECond cert (TInt w s) c t f (PImp S (pshift 1 0 Q))
+       (EImpI cert (pred c true) (EImpI cert (pinst t 0 S) e1))
+       (EImpI cert (pred c false) (EImpI cert (pinst f 0 S) e2)))
+    h.
+
+Theorem chk_premise_split : forall G H w s c t f S Q e1 e2 h,
+  chk sig nf cert lin_ok G H Q (epremise_split w s c t f S Q e1 e2 h) =
+  valid sig G (pinst (Prim OSelect w s [c; t; f]) 0 S) && valid sig G Q &&
+  teq (type_of sig G (Prim OSelect w s [c; t; f])) (TInt w s) && valid sig (TInt w s :: G) S &&
+  chk sig nf cert lin_ok G ((pinst t 0 S, length G) :: (pred c true, length G) :: H) Q e1 &&
+  chk sig nf cert lin_ok G ((pinst f 0 S, length G) :: (pred c false, length G) :: H) Q e2 &&
+  chk sig nf cert lin_ok G H (pinst (Prim OSelect w s [c; t; f]) 0 S) h.
+Proof.
+  intros. unfold epremise_split. cbn [chk valid pinst]. rewrite !pinst_pshift, !prop_eqb_refl.
+  pose proof (valid_pshift sig Q [] [TInt w s] G) as V. cbn [app length] in V. rewrite V.
+  destruct (valid sig G (pinst (Prim OSelect w s [c; t; f]) 0 S)), (valid sig G Q),
+    (teq (type_of sig G (Prim OSelect w s [c; t; f])) (TInt w s)), (valid sig (TInt w s :: G) S),
+    (chk sig nf cert lin_ok G ((pinst t 0 S, length G) :: (pred c true, length G) :: H) Q e1),
+    (chk sig nf cert lin_ok G ((pinst f 0 S, length G) :: (pred c false, length G) :: H) Q e2),
+    (chk sig nf cert lin_ok G H (pinst (Prim OSelect w s [c; t; f]) 0 S) h); reflexivity.
+Qed.
+
+(* Automation's rewrite with an available equality (shaped_evidence in
+   compiler/obligations/src/status.cpp): the goal's context at the side
+   rewritten, which rewrite_context_inst shows the goal is the instance of, so
+   nothing about the goal is left to check: the rewrite is accepted exactly
+   when the equality's evidence, the context and the rest at the other side
+   are. *)
+Theorem chk_rewrite_context : forall G H T a b P e rest,
+  chk sig nf cert lin_ok G H P (EEqE cert T a b (rewrite_context P a) e rest) =
+  valid sig G (PEq T a b) && chk sig nf cert lin_ok G H (PEq T a b) e &&
+  valid sig (T :: G) (rewrite_context P a) &&
+  chk sig nf cert lin_ok G H (pinst b 0 (rewrite_context P a)) rest.
+Proof. intros. cbn [chk]. rewrite rewrite_context_inst, prop_eqb_refl, andb_true_r. reflexivity. Qed.
+
+(* The same with the equality's right side found in the goal: rewritten
+   through the context at that side, from the equality turned around. *)
+Theorem chk_rewrite_context_back :
+  (forall d ps R, sig d = Some (ps, R) -> ty_ok R = true) ->
+  forall G H T a b P e rest,
+  chk sig nf cert lin_ok G H P (EEqE cert T b a (rewrite_context P b) (esym T a b e) rest) =
+  valid sig G (PEq T b a) && (valid sig G (PEq T a b) && chk sig nf cert lin_ok G H (PEq T a b) e) &&
+  valid sig (T :: G) (rewrite_context P b) &&
+  chk sig nf cert lin_ok G H (pinst a 0 (rewrite_context P b)) rest.
+Proof.
+  intros sig_ok. intros. rewrite chk_rewrite_context, (chk_symmetry sig_ok). reflexivity.
+Qed.
+
+(* A proof resting on trusted laws (lower_proofs in generate.cpp; relative_to
+   in status.cpp): its evidence closed over the laws' statements,
+   outermost first, so the kernel checks its claim relative to exactly those. *)
+Fixpoint eimps (As : list prop) (e : evid cert) : evid cert :=
+  match As with
+  | [] => e
+  | A :: As' => EImpI cert A (eimps As' e)
+  end.
+
+(* The hypotheses the closure supposes, the last law the newest. *)
+Fixpoint suppose (As : list prop) (n : nat) (H : list (prop * nat)) : list (prop * nat) :=
+  match As with
+  | [] => H
+  | A :: As' => suppose As' n ((A, n) :: H)
+  end.
+
+Theorem chk_relative : forall As G H B e,
+  chk sig nf cert lin_ok G H (pimps As B) (eimps As e) =
+  chk sig nf cert lin_ok G (suppose As (length G) H) B e.
+Proof.
+  induction As as [|A As IH]; intros G H B e; [reflexivity|].
+  cbn [pimps eimps suppose chk]. rewrite prop_eqb_refl. cbn [andb]. apply IH.
+Qed.
+
+(* A trusted-relative proof used by another (named_evidence in
+   generate_proofs.cpp): each law it supposes discharged, outermost first, by
+   the using body's own supposition of that law, a hypothesis. *)
+Definition edischarge (ps : list (prop * nat)) (B : prop) (e : evid cert) : evid cert :=
+  eapply (map (fun p => (fst p, EHyp cert (snd p))) ps) B e.
+
+Lemma map_fst_hyps : forall ps : list (prop * nat),
+  map fst (map (fun p => (fst p, EHyp cert (snd p))) ps) = map fst ps.
+Proof. induction ps as [|p ps IH]; cbn; [reflexivity|]. rewrite IH. reflexivity. Qed.
+
+Lemma forallb_hyps : forall G H (ps : list (prop * nat)),
+  forallb (fun p => chk sig nf cert lin_ok G H (fst p) (snd p)) (map (fun p => (fst p, EHyp cert (snd p))) ps) =
+  forallb (fun p => chk sig nf cert lin_ok G H (fst p) (EHyp cert (snd p))) ps.
+Proof. intros G H. induction ps as [|p ps IH]; cbn [map forallb fst snd]; [reflexivity|]. rewrite IH. reflexivity. Qed.
+
+Theorem chk_discharge : forall ps A i G H B e,
+  chk sig nf cert lin_ok G H B (edischarge ((A, i) :: ps) B e) =
+  valid sig G (pimps (A :: map fst ps) B) &&
+  chk sig nf cert lin_ok G H (pimps (A :: map fst ps) B) e &&
+  forallb (fun p => chk sig nf cert lin_ok G H (fst p) (EHyp cert (snd p))) ((A, i) :: ps).
+Proof.
+  intros. unfold edischarge. cbn [map fst snd]. rewrite chk_apply. cbn [map fst snd forallb].
+  rewrite map_fst_hyps, forallb_hyps. reflexivity.
+Qed.
+
+(* What an omitted case's refutation stands beneath (discharge_path_claims in
+   generate_cases.cpp): the path's binders and premises, outermost first. *)
+Inductive intro : Type :=
+| IBinder : ty -> intro
+| IPremise : prop -> intro.
+
+Fixpoint pintros (Is : list intro) (Q : prop) : prop :=
+  match Is with
+  | [] => Q
+  | IBinder T :: Is' => PAll T (pintros Is' Q)
+  | IPremise A :: Is' => PImp A (pintros Is' Q)
+  end.
+
+Fixpoint eintros (Is : list intro) (e : evid cert) : evid cert :=
+  match Is with
+  | [] => e
+  | IBinder T :: Is' => EAllI cert T (eintros Is' e)
+  | IPremise A :: Is' => EImpI cert A (eintros Is' e)
+  end.
+
+(* The binder types and hypotheses standing beneath the introductions. *)
+Fixpoint beneath (Is : list intro) (G : list ty) (H : list (prop * nat)) : list ty * list (prop * nat) :=
+  match Is with
+  | [] => (G, H)
+  | IBinder T :: Is' => beneath Is' (T :: G) H
+  | IPremise A :: Is' => beneath Is' G ((A, length G) :: H)
+  end.
+
+Lemma chk_intros : forall Is G H Q e,
+  chk sig nf cert lin_ok G H (pintros Is Q) (eintros Is e) =
+  chk sig nf cert lin_ok (fst (beneath Is G H)) (snd (beneath Is G H)) Q e.
+Proof.
+  induction Is as [|[T|A] Is IH]; intros G H Q e; cbn [pintros eintros beneath chk].
+  - reflexivity.
+  - rewrite ty_eqb_refl. cbn [andb]. apply IH.
+  - rewrite prop_eqb_refl. cbn [andb]. apply IH.
+Qed.
+
+(* An omitted case: the refutation closed over the path's introductions, then
+   over the trusted laws the program rests on. It is accepted exactly when the
+   refutation is, beneath both, whatever the goal. *)
+Theorem chk_omitted_case : forall As Is G H Q fs k,
+  chk sig nf cert lin_ok G H (pimps As (pintros Is Q)) (eimps As (eintros Is (econtra fs k))) =
+  chk sig nf cert lin_ok (fst (beneath Is G (suppose As (length G) H)))
+    (snd (beneath Is G (suppose As (length G) H))) PFalse (ELin cert fs k).
+Proof. intros. rewrite chk_relative, chk_intros. reflexivity. Qed.
+
+Corollary omitted_case_goal_free : forall As Is G H Q Q' fs k,
+  chk sig nf cert lin_ok G H (pimps As (pintros Is Q)) (eimps As (eintros Is (econtra fs k))) =
+  chk sig nf cert lin_ok G H (pimps As (pintros Is Q')) (eimps As (eintros Is (econtra fs k))).
+Proof. intros. rewrite !chk_omitted_case. reflexivity. Qed.
+
 End Compositions.
 
 (* The rule is sound in any context: P established and the rest established
@@ -684,5 +929,62 @@ Proof.
     apply (IH (f (S n)) ltac:(rewrite <- E; apply Hf) (S n) eq_refl). }
   exact (A (f 0%nat) (descent_wf (f 0%nat)) 0%nat eq_refl).
 Qed.
+
+(* A descent obligation the kernel proved, read in a state where each
+   component of the next measure is a value of its unsigned type, is a step of
+   descends: measure_domain refuses any other type. *)
+Lemma unsigned_components : forall ws vs,
+  Forall (fun w => 1 <= w)%nat ws -> Forall2 (fun w v => dom Abs I (TInt w false) v) ws vs ->
+  Forall nonneg vs.
+Proof.
+  intros ws vs Hw D. revert Hw. induction D as [|w v ws' vs' Dv _ IH]; intros Hw; [constructor|].
+  apply Forall_cons_iff in Hw as [Hw Hws]. constructor; [exact (unsigned_nonneg w v Hw Dv)|exact (IH Hws)].
+Qed.
+
+Theorem descent_of_obligation : forall ws ns hs rho,
+  length ns = length ws -> length hs = length ws ->
+  Forall (fun w => 1 <= w)%nat ws ->
+  Forall2 (fun w v => dom Abs I (TInt w false) v) ws (map (eval Abs I rho) ns) ->
+  holds Abs I rho (plex ws ns hs) ->
+  descends (map (eval Abs I rho) ns) (map (eval Abs I rho) hs).
+Proof.
+  intros ws ns hs rho Ln Lh Hw D P. split; [rewrite !map_length, Ln, Lh; reflexivity|].
+  split; [exact (unsigned_components ws _ Hw D)|]. exact (proj1 (holds_plex ws ns hs rho Ln Lh) P).
+Qed.
+
+(* A recursion group (Composition::accept in composition.cpp establishes it
+   once every member's conditions and descents are proven). A state is a
+   member at its arguments; calls relates it to each invocation within the
+   group its body makes; measure is the member's measure there. Where every
+   such call descends, a contract C that holds of a state whenever it holds
+   of every call the state makes holds of every state: well-founded induction
+   in the order descent_wf proves well founded. *)
+Section RecursionGroups.
+
+Variable State : Type.
+Variable calls : State -> State -> Prop.
+Variable measure : State -> list (val Abs).
+Hypothesis descent : forall x y, calls x y -> descends (measure y) (measure x).
+
+Lemma calls_acc : forall ms x, Acc descends ms -> measure x = ms -> Acc (fun y x => calls x y) x.
+Proof.
+  intros ms x A. revert x. induction A as [ms _ IH]. intros x E. constructor. intros y Cxy.
+  apply (IH (measure y)); [rewrite <- E; apply descent; exact Cxy|reflexivity].
+Qed.
+
+Theorem calls_wf : well_founded (fun y x => calls x y).
+Proof. intros x. exact (calls_acc (measure x) x (descent_wf (measure x)) eq_refl). Qed.
+
+Theorem group_induction : forall C : State -> Prop,
+  (forall x, (forall y, calls x y -> C y) -> C x) -> forall x, C x.
+Proof. intros C step. exact (well_founded_ind calls_wf C step). Qed.
+
+(* And no chain of calls within the group goes on forever. *)
+Corollary group_terminates : forall f : nat -> State, ~ (forall n, calls (f n) (f (S n))).
+Proof.
+  intros f Hf. apply (no_infinite_descent (fun n => measure (f n))). intros n. apply descent, Hf.
+Qed.
+
+End RecursionGroups.
 
 End Measures.

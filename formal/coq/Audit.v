@@ -61,10 +61,23 @@ Print Assumptions chk_symmetry.
 Print Assumptions chk_linkage.
 Print Assumptions chk_definitional.
 Print Assumptions chk_cases_on.
+Print Assumptions rewrite_context_inst.
+Print Assumptions chk_premise_split.
+Print Assumptions chk_rewrite_context.
+Print Assumptions chk_rewrite_context_back.
+Print Assumptions chk_relative.
+Print Assumptions chk_discharge.
+Print Assumptions chk_intros.
+Print Assumptions chk_omitted_case.
+Print Assumptions omitted_case_goal_free.
 Print Assumptions holds_plex.
 Print Assumptions unsigned_nonneg.
 Print Assumptions descent_wf.
 Print Assumptions no_infinite_descent.
+Print Assumptions descent_of_obligation.
+Print Assumptions calls_wf.
+Print Assumptions group_induction.
+Print Assumptions group_terminates.
 
 (* Bits.v: the identities the obligation generator lowers shifts and bitwise
    operators by. Correspondence lemmas about those formulas, not about the
