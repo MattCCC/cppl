@@ -241,6 +241,7 @@ std::optional<Expr> BodyLowering::evaluate(CXCursor cursor, Locals& state, std::
     // it is one (TRUST.md TCB-AGGREGATE-001).
     cursor = aggregates::copied_value(cursor);
     if (const ChosenArm* chosen = chosen_for(chosen_arms, cursor)) {
+        chosen->read = true;
         if (!chosen->arm)
             return chosen->constant;
         cursor = *chosen->arm;

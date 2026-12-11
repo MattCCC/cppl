@@ -211,6 +211,39 @@ verified unsigned switched(unsigned x)
     return seen + x;
 }
 
+// A braced list evaluates each element, with its effects, before the next:
+// the second element reads `x` after the first's increment, and the first
+// element of `{x, x++}` is read before the second's.
+struct Pair {
+    unsigned a;
+    unsigned b;
+};
+
+verified unsigned listed(unsigned x)
+    expects (x < 100u)
+    ensures (result == x + x + 1u)
+{
+    Pair p{x++, x};
+    return p.a + p.b;
+}
+
+verified unsigned listed_before(unsigned x)
+    expects (x < 100u)
+    ensures (result == 3u * x + 1u)
+{
+    unsigned a[2] = {x, x++};
+    return a[0] + a[1] + x;
+}
+
+// A container's initializer list is a braced list too.
+verified unsigned listed_vector(unsigned x)
+    expects (x < 100u)
+    ensures (result == x + x + 1u)
+{
+    std::vector<unsigned> v{x, x++};
+    return v[0] + x;
+}
+
 struct Counter {
     unsigned count;
 
@@ -225,9 +258,10 @@ struct Counter {
 
 int main() {
     Counter counter{1u};
-    std::printf("%u %u %u %u %u %u %u %u %u %u %u %d %u %u %u %u %u %u %u %u\n", postfix(1u), prefix(1u),
+    std::printf("%u %u %u %u %u %u %u %u %u %u %u %d %u %u %u %u %u %u %u %u %u %u %u\n", postfix(1u), prefix(1u),
                 decremented(4u), assigned(2u), chained(3u), compound(6u), narrowed(0u), returned(4u), comma(5u),
                 index_postfix(1u), element_value(2u), condition(7u) ? 1 : 0, argument(8u), pushed(3u),
-                two_effects(1u, 2u), counter.reset(5u), countdown(6u), counted(7u), do_countdown(5u), switched(3u));
+                two_effects(1u, 2u), counter.reset(5u), countdown(6u), counted(7u), do_countdown(5u), switched(3u),
+                listed(4u), listed_before(4u), listed_vector(4u));
     return 0;
 }

@@ -385,10 +385,13 @@ evaluates only on some paths (`&&`, `||`, `?:`), a result used as an object
 (`(x = 1) = 2`, a reference bound to it), a write through a pointer, an effect
 of a type other than an integer, `bool` or an enumeration, a write of storage a
 call, a pointer, a view or a reference parameter in the same expression may
-reach, and an effect in a `throw`. C++ evaluates a braced list in order, but where one element writes
-what another reads the order is not established and the list is refused
+reach, and an effect in a `throw`. A braced list evaluates its elements in
+order, so an element before a later element's effect is read where it stands,
+before that effect; an object element there, an element the list is built
+from elsewhere than its recorded value, and a parenthesized aggregate
+initialization are refused
 (`clang/src/nested_effects.cpp`, `e2e_nested_effects`,
-`negative_nested_effects`, 25 refusals). No kernel rule and no runtime change.
+`negative_nested_effects`, 30 refusals). No kernel rule and no runtime change.
 
 An `if` may have an init-statement and a condition variable (C++ [stmt.if]):
 the init-statement runs first, in a scope around the whole statement, so what

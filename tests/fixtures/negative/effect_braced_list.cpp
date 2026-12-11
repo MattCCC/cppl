@@ -1,8 +1,7 @@
-// SPEC: EXPR-002, EDGECASE-040, EDGECASE-041
-// Refused: `Pair p{x++, x}`: C++ evaluates a braced list's elements left to
-// right, in the order of the members they initialize, but this implementation
-// does not establish that order where one element writes what another reads,
-// and refuses rather than assume one.
+// SPEC: EXPR-002, EXPR-020, EDGECASE-040, EDGECASE-041
+// Refused: `Pair p{x++, x}` evaluates its elements in order, so the second
+// reads `x` after the first's increment; claiming both read the value before
+// is false.
 // The accepted counterpart is fixtures/nested_effects.cpp.
 
 struct Pair {
@@ -12,7 +11,7 @@ struct Pair {
 
 verified unsigned listed(unsigned x)
     expects (x < 100u)
-    ensures (result == x + x + 1u)
+    ensures (result == x + x)
 {
     Pair p{x++, x};
     return p.a + p.b;

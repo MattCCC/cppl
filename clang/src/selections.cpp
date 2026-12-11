@@ -71,7 +71,7 @@ std::optional<Expr> BodyLowering::lower_selected_statement(CXCursor statement, c
                                                            unsigned depth) {
     const auto route = [&](std::optional<CXCursor> arm) -> Branch {
         return [&, arm](const Locals& state) {
-            chosen_arms.push_back(ChosenArm{selected.selection, arm, selected.constant});
+            chosen_arms.push_back(ChosenArm{selected.selection, arm, selected.constant, false, false});
             std::optional<Expr> lowered =
                 forming(statement, [&] { return lower_statement_form(statement, next, state, depth + 1); });
             chosen_arms.pop_back();

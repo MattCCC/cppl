@@ -27,7 +27,10 @@
 // the full-expression reads or writes that storage unsequenced with it. So a
 // write is lowered only when every other access to its storage is inside the
 // effect, sequenced before the write, or on the other side of a comma, which
-// sequences its left operand before its right. Everything else, including any
+// sequences its left operand before its right, or in another element of a
+// braced list, which sequences each element before the next (C++
+// [dcl.init.list]); an element before a later element's effect is read where
+// it stands, before that effect. Everything else, including any
 // unsequenced modification, which is undefined behavior, is refused, and so is
 // an effect that C++ evaluates only on some paths.
 namespace cppl::clangbridge::detail {
@@ -48,11 +51,11 @@ struct Key {
     bool operator==(const Key&) const = default;
 };
 
-// The side effects and the commas enclosing a read or a write, and on which
-// side of each comma it stands.
+// The side effects and the commas or braced lists enclosing a read or a
+// write, and which operand or element of each it stands in.
 struct Position {
     std::vector<std::size_t> effects;
-    std::vector<std::pair<std::size_t, bool>> commas;
+    std::vector<std::pair<std::size_t, std::size_t>> commas;
 };
 
 struct Touch {
@@ -335,7 +338,7 @@ void Walk::visit(CXCursor cursor, Use use, Evaluation evaluation, bool early, un
     // evaluated before the statement, so what it reads it read before every
     // effect here. An effect or a comma already lowered is the value it yielded.
     if (const ChosenArm* chosen = chosen_for(chosen_, cursor)) {
-        if (effect_of(cursor) != Effect::None || is_comma(cursor)) {
+        if (chosen->lowered || effect_of(cursor) != Effect::None || is_comma(cursor)) {
             return;
         }
         const std::optional<CXCursor> arm = chosen->arm;
@@ -423,13 +426,43 @@ void Walk::visit(CXCursor cursor, Use use, Evaluation evaluation, bool early, un
             return;
         }
         const std::size_t id = commas_++;
-        here_.commas.emplace_back(id, false);
+        here_.commas.emplace_back(id, 0);
         visit(children[0], Use::Discarded, Evaluation::Always, early, depth + 1);
         events.push_back(EffectEvent{EffectEvent::Kind::Discard, children[0]});
-        here_.commas.back().second = true;
+        here_.commas.back().second = 1;
         visit(children[1], use, Evaluation::Always, early, depth + 1);
         here_.commas.pop_back();
         events.push_back(EffectEvent{EffectEvent::Kind::Value, cursor});
+        return;
+    }
+
+    // A braced list evaluates each element, with its effects, before the
+    // next (C++ [dcl.init.list]). An element before a later element's effect
+    // is read where it stands, between the two, as its own step.
+    if (kind == CXCursor_InitListExpr && children.size() > 1 && evaluation == Evaluation::Always) {
+        const std::size_t id = commas_++;
+        here_.commas.emplace_back(id, 0);
+        std::vector<std::size_t> ends;
+        std::size_t last = 0;
+        for (std::size_t index = 0; index < children.size(); ++index) {
+            here_.commas.back().second = index;
+            const std::size_t before = events.size();
+            visit(children[index], Use::Other, Evaluation::Always, early, depth + 1);
+            if (events.size() != before) {
+                last = index;
+            }
+            ends.push_back(events.size());
+        }
+        here_.commas.pop_back();
+        for (std::size_t index = last; index-- > 0;) {
+            if (!integral(clang_getCursorType(children[index]))) {
+                refuse("an element of a braced list evaluated before a later element's side effect, of a type other "
+                       "than an integer, 'bool' or an enumeration, is not modeled");
+                return;
+            }
+            events.insert(events.begin() + static_cast<std::ptrdiff_t>(ends[index]),
+                          EffectEvent{EffectEvent::Kind::Element, children[index]});
+        }
         return;
     }
 
@@ -712,9 +745,17 @@ std::optional<Expr> BodyLowering::lower_effects(const std::vector<EffectEvent>& 
     }
     const EffectEvent& event = events[index];
     const auto yielding = [&](const Locals& state, Expr value) -> std::optional<Expr> {
-        chosen_arms.push_back(ChosenArm{event.cursor, std::nullopt, std::move(value)});
+        chosen_arms.push_back(ChosenArm{event.cursor, std::nullopt, std::move(value), true, false});
         std::optional<Expr> rest = lower_effects(events, index + 1, state, depth + 1, finish);
+        const bool read = chosen_arms.back().read;
         chosen_arms.pop_back();
+        // An element read before a later element's effect must be what the
+        // list is built from: rebuilt where the list stands, it would read
+        // what that effect wrote.
+        if (rest && event.kind == EffectEvent::Kind::Element && !read) {
+            return reject("an element of a braced list read before a later element's side effect is not read where "
+                          "the list is built, which is not modeled; write the effect as a statement of its own");
+        }
         return rest;
     };
     if (event.kind == EffectEvent::Kind::Write) {
@@ -752,10 +793,13 @@ std::optional<Expr> BodyLowering::lower_effects(const std::vector<EffectEvent>& 
             return std::nullopt;
         }
         if (!invalidated.empty()) {
-            return reject("an operand of this comma operator calls a function that writes storage, which is not "
-                          "modeled inside an expression; write the call as a statement of its own");
+            return reject(event.kind == EffectEvent::Kind::Element
+                              ? "an element of this braced list calls a function that writes storage, which is not "
+                                "modeled inside an expression; write the call as a statement of its own"
+                              : "an operand of this comma operator calls a function that writes storage, which is not "
+                                "modeled inside an expression; write the call as a statement of its own");
         }
-        if (event.kind == EffectEvent::Kind::Value) {
+        if (event.kind == EffectEvent::Kind::Value || event.kind == EffectEvent::Kind::Element) {
             return yielding(state, std::move(*value));
         }
         std::optional<Expr> rest = lower_effects(events, index + 1, state, depth + 1, finish);

@@ -126,6 +126,7 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
     // A selection the route being lowered evaluates one arm of is that arm, or
     // the constant no expression writes (statements.hpp `ChosenArm`).
     if (const ChosenArm* chosen = signature.chosen != nullptr ? chosen_for(*signature.chosen, cursor) : nullptr) {
+        chosen->read = true;
         return chosen->arm ? build_expression(*chosen->arm, signature, locals, depth + 1, sequenced_call)
                            : chosen->constant;
     }

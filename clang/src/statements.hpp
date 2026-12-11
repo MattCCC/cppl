@@ -92,11 +92,15 @@ struct SelectedValue {
 [[nodiscard]] std::optional<SelectedValue> selected_value(CXCursor value);
 
 // The arm a route evaluates in place of `selection`: a cursor, or else the
-// constant no expression of the program writes.
+// constant no expression of the program writes. `lowered` marks a value an
+// effect lowered before the statement yielded, which nothing in it remains to
+// evaluate; `read` is set where the value is substituted for its cursor.
 struct ChosenArm {
     CXCursor selection = clang_getNullCursor();
     std::optional<CXCursor> arm;
     Expr constant;
+    bool lowered = false;
+    mutable bool read = false;
 };
 
 // The next selected value a statement computes whose arm reads storage through
