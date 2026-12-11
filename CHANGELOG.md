@@ -38,7 +38,20 @@ row in `docs/STATUS.md`.
   and CONSTRUCT-074 name what is not modeled. No kernel change; the bridge's
   correspondence code grows by `clang/src/base_subobjects.cpp` (`e2e_multiple_inheritance`,
   `negative_multiple_inheritance`, `e2e_downcasts`, `negative_downcasts`).
-
+- Float lemma rows 23 to 50 (RFC 0030, `KERNEL.md` 11): `float_fact` concludes
+  one of 51 rows, each proven in `formal/coq/FloatFacts.v` from
+  `formal/coq/FloatOrder.v`, so an obligation on float operands that are not
+  literals can be discharged from bounds. They state that a finite value is
+  neither NaN nor infinite and one that is neither is finite, that a value
+  between finite bounds is finite, that negation keeps the class and reverses
+  `fle`, that `flt` gives `fle` and inequality either way round, that `fle`
+  and `flt` are transitive together, that `fadd`, `fsub`, `fmul` and `fdiv`
+  are monotone in each operand when all three operands are finite, under the
+  sign premises that make it true (a divisor's sign is strict), that
+  `fsub(x, y)` is `fadd(x, fneg(y))`, and that `fof_int` of a machine integer
+  is finite. Kernel and core `0.13.0`; the evidence's form is unchanged.
+  `TRUST.md` 5.1 and 41; STATUS "V1 closure: Laws and kernel-checked proofs
+  (G2)" (`kernel_float_test`, the `float-row-*` mutation entries).
 - A `verified pure` function used in another contract or law (`SPEC.md`
   PURE-008, new; PURE-007, SPECEXPR-003, ARITH-010): one whose contract states
   preconditions was refused there as "not available to the formal core as a
@@ -879,6 +892,16 @@ row in `docs/STATUS.md`.
   TCB-ARITH-010, which hold by refusal until the bridge step, what the Coq
   model proves of floats and what stays trusted (41), and the floating-point
   items of B.6.
+- Coq: rows 23 to 50 of `float_fact` (RFC 0030), at `cppl-core-0.13.0`.
+  `FloatOrder.v` proves classification, `finite_between`, negation
+  (`fneg_antitone`), the transitivity of `fle` and `flt` together, the
+  monotonicity of the four operations in each finite operand
+  (`fadd_monotone_r` to `fdiv_monotone_r_neg`), `fsub_fadd` and
+  `of_int_finite`. `FloatFacts.v` transcribes them as rows and proves that no
+  `k` of 51 or more has a row (`float_row_beyond`), and
+  `tests/architecture/formal_model.sh` compares the kernel's row count with
+  the model's. This adds 29 audited theorems (171 in all, none resting on an
+  axiom).
 
 ### Release preparation still owed
 

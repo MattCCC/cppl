@@ -502,8 +502,8 @@ instantiates a row with `forall_elim` and discharges its premises with
 with no row. Otherwise the row must equal the goal structurally.
 
 `formal/coq/FloatFacts.v` defines the table (`float_row`). It proves every
-row true in every interpretation, from the theorem of `FloatOps.v` the row
-transcribes (`float_row_sound`, in the audit), so `check_sound` covers the
+row true in every interpretation, from the theorem of `FloatOps.v` or
+`FloatOrder.v` the row transcribes (`float_row_sound`, in the audit), so `check_sound` covers the
 rule. A row is added only with its proof, and never because it is "obviously
 true of the reals".
 
@@ -549,6 +549,20 @@ machine type with `w` at most the precision: 24 for binary32, 53 for binary64.
 | 22 | `feq_zeros` | `T1(feq(+0, -0))`, with no binder |
 
 Here `fof_int(t)` is `fprim(fof_int, float(F), [t])`.
+
+Rows 23 to 50, at `cppl-core-0.13.0`, are stated in `KERNEL.md` 11 and
+proven from `formal/coq/FloatOrder.v`. The bridge's obligations on
+operands that are not literals need them: a finite value is neither NaN
+nor infinite and one that is neither is finite (23 to 25), a value between
+finite bounds is finite (26), negation keeps the class and reverses `fle`
+(27 to 30), `flt` gives inequality and `fle` (31, 32, 36), `fle` and `flt`
+are transitive together (33 to 35), `fadd`, `fsub`, `fmul` and `fdiv` are
+monotone in each operand when all three operands are finite, under the
+sign premises that make it true (37 to 48; a divisor of either zero is
+excluded, since `z / +0` and `z / -0` are infinities of opposite signs),
+`fsub(x, y)` is `fadd(x, fneg(y))` (49), and `fof_int` of a machine
+integer is finite (50, at `[float(F), int(w, s)]` for a machine type; at
+`@Z` it is false). No `k` of 51 or more has a row (`float_row_beyond`).
 
 `trunc_spec` has no row. It states truncation of the value in units of the
 least subnormal, and the core has no term for that. Row 16 states what the
