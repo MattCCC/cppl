@@ -155,6 +155,18 @@ row in `docs/STATUS.md`.
   (`negative_bit_term_bound`). Nothing unsound was accepted. Some laws that
   verified slowly before, such as `Eq(x ^ y ^ z, x ^ y ^ z)` at 64 bits, are
   now refused.
+- `cppl-recheck` now reports a proof that rests on premises as `RELATIVE`, with
+  their names, and counts it apart from proofs that are assumption-free. Before,
+  it reported such a proof as `PROVEN`. Its summary reads `<A> proven
+  assumption-free, <R> proven relative to trusted premises, ...`. Evidence that
+  lists a premise with no name is refused as malformed (`docs/TRUST.md`
+  TCB-RECHECK-003).
+- The trust report now lists each contract whose body has no path that returns
+  normally under `Contracts holding vacuously`, with "ensures holds vacuously:
+  no path of its body returns normally". The JSON report marks such a contract
+  `"vacuous": true` and counts it as `vacuous_contracts`. Before, such a
+  contract was counted as proven like any other, although it states nothing of
+  what its function returns (`SPEC.md` CLASS-002).
 
 ### Formal model
 
