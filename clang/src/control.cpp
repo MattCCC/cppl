@@ -175,6 +175,20 @@ std::optional<Expr> BodyLowering::lower_statement_form(CXCursor statement, const
     }
     if (const auto selected = selection_to_split(statement))
         return lower_selected_statement(statement, *selected, next, locals, depth);
+    // Side effects inside the statement's expressions are lowered first, each
+    // as a write of its own (nested_effects.cpp). A comma that is the whole
+    // statement is two statements, below.
+    if (kind != CXCursor_BinaryOperator || clang_getCursorBinaryOperatorKind(statement) != CXBinaryOperator_Comma) {
+        const std::optional<std::vector<EffectEvent>> effects = nested_effects(statement, locals);
+        if (!effects) {
+            return std::nullopt;
+        }
+        if (!effects->empty()) {
+            return lower_effects(*effects, 0, locals, depth, [&](const Locals& state) {
+                return lower_statement(statement, next, state, depth + 1);
+            });
+        }
+    }
     // `throw e;` ends the path (SPEC.md 33).
     if (clang_getCursorKind(strip_parens(statement)) == CXCursor_CXXThrowExpr)
         return lower_throw(strip_parens(statement), locals);

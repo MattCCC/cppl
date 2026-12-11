@@ -36,7 +36,7 @@ reject goto_statement 'only if/else' \
     'verified unsigned f(unsigned x) ensures (result == x) { again: if (x == 0u) goto again; return x; }'
 reject multiple_returns 'unreachable trailing' \
     'verified unsigned f(unsigned x) ensures (result == x) { return x; return x; }'
-reject mutation 'not modeled|cannot state' \
+reject mutation 'does not satisfy its contract' \
     'verified unsigned f(unsigned x) ensures (result == x) { return ++x; }'
 reject reference_false_post_state 'does not satisfy its contract' \
     'verified unsigned f(unsigned& x) ensures (result == x) { unsigned before = x; x = 0u; return before; }'

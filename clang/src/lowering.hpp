@@ -187,6 +187,7 @@ struct BodyLowering {
     const Signature& signature;
     const std::vector<CXCursor>& parameters;
     Type result_type;
+    CXCursor function = clang_getNullCursor(); // the declaration whose body this is
     // The projector's generated prefix, which every declaration it puts in a
     // body carries: loop clauses, contradiction blocks, instantiation markers.
     std::string invariant_prefix;
@@ -566,6 +567,28 @@ struct BodyLowering {
                                          unsigned depth);
     std::optional<Expr> lower_update(CXCursor statement, const Continuation& next, const Locals& locals,
                                      unsigned depth);
+    // What follows a write an assignment or an update makes: the state it
+    // leaves, the entry it wrote and the value that entry held before it.
+    using AfterWrite = std::function<std::optional<Expr>(const Locals&, std::size_t, const Expr&)>;
+    std::optional<Expr> assign_then(CXCursor statement, const Locals& locals, const AfterWrite& rest);
+    std::optional<Expr> update_then(CXCursor statement, const Locals& locals, const AfterWrite& rest);
+
+    // Side effects inside a full-expression, performed in an order C++
+    // allows before the statement that holds them (nested_effects.cpp).
+    struct EffectEvent {
+        enum class Kind : std::uint8_t { Write, Discard, Value };
+        Kind kind;
+        CXCursor cursor;
+    };
+    [[nodiscard]] std::optional<std::vector<EffectEvent>> nested_effects(CXCursor statement, const Locals& locals);
+    [[nodiscard]] std::optional<std::vector<EffectEvent>> condition_effects(CXCursor condition, const Locals& locals);
+    // Each effect from `index` on, in order, then `finish`, which reads the
+    // value each yielded where it stands.
+    std::optional<Expr> lower_effects(const std::vector<EffectEvent>& events, std::size_t index, const Locals& locals,
+                                      unsigned depth, const Branch& finish);
+    // A `while` or `for` condition, its side effects lowered first.
+    std::optional<Expr> lower_loop_condition(CXCursor condition, const Branch& when_true, const Branch& when_false,
+                                             const Locals& locals, unsigned depth);
 };
 
 std::size_t return_paths(const Expr& expression);

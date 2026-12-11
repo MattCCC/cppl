@@ -362,9 +362,33 @@ name: a `case` or `default` label anywhere but directly in its switch's body
 init-statement, which libclang does not expose as a part of the switch at all
 (not as a child, nor at its position) and which would otherwise be dropped. A
 comma operator as a statement, `a = 1, b = 2;`, or as a `for` increment,
-`++i, --j`, runs its operands in order as statements of their own; one inside
-another expression is refused by name (`e2e/switch_statements.sh`,
-`negative/switch_statements.sh`).
+`++i, --j`, runs its operands in order as statements of their own
+(`e2e/switch_statements.sh`, `negative/switch_statements.sh`).
+
+Side effects inside an expression are `IMPLEMENTED` (SPEC.md EXPR-002,
+EXPR-020, COVERAGE-019): an assignment, a compound assignment, `++` and `--`
+whose value is read, and a comma inside another expression, in a declaration's
+initializer, a returned value, an assignment's operands, a call statement's
+arguments, an `if` condition, and a `while` or `for` condition, whose writes
+the loop carries. Each effect is lowered as a write of its own
+before the statement that holds it, in the order C++ evaluates it, and the
+statement reads the value it yields: the object it wrote, or for `x++` the
+value before. Every obligation stands where it did: the write's conversion and
+refinement, the read's initialization, the operation's definedness and the
+element's bound. A write is lowered early only where every other access to its
+storage in the full-expression is inside the effect or on the other side of a
+comma; anything else, every unsequenced modification included, is refused,
+whatever the language mode sequences (`a[i] = i++` is defined since C++17 and
+refused in every mode). Also refused by name: an effect in an operand C++
+evaluates only on some paths (`&&`, `||`, `?:`), a result used as an object
+(`(x = 1) = 2`, a reference bound to it), a write through a pointer, an effect
+of a type other than an integer, `bool` or an enumeration, a write of storage a
+call, a pointer, a view or a reference parameter in the same expression may
+reach, and effects in a `do` loop's condition, a `switch` condition or a
+`throw`. C++ evaluates a braced list in order, but where one element writes
+what another reads the order is not established and the list is refused
+(`clang/src/nested_effects.cpp`, `e2e_nested_effects`,
+`negative_nested_effects`, 22 refusals). No kernel rule and no runtime change.
 
 An `if` may have an init-statement and a condition variable (C++ [stmt.if]):
 the init-statement runs first, in a scope around the whole statement, so what
@@ -2101,12 +2125,12 @@ same as C++ unsigned arithmetic.
 The constructs a verified body may use are listed, one row for each construct
 of `SPEC.md` Annex X, in `tests/fixtures/subset/manifest.tsv`, and
 `e2e_safety_subset` checks every row on every run (RFC 0022). Of the 151
-constructs, 106 are verified: each has a fixture that is proven with nothing
+constructs, 107 are verified: each has a fixture that is proven with nothing
 unresolved and runs, and a refused twin, the same program with one thing
 changed, that shows the construct is modeled rather than passed over. The other
-45 are refused wherever a verified body uses them, each with the diagnostic its
+44 are refused wherever a verified body uses them, each with the diagnostic its
 row pins, and never written to an object: among them floating point, pointers
-other than parameters read under `readable`, a comma inside an expression,
+other than parameters read under `readable`,
 `goto`, `try` and `catch`, dynamic allocation, lambdas,
 virtual inheritance, casts between class types, unions,
 bit-fields, static and thread-local storage, globals, verified constructors and
@@ -3433,7 +3457,7 @@ and `negative_trusted_dependencies`, and the `unsafe-*` mutation entries.
 
 `IMPLEMENTED` for the explicit subset: RFC 0022 and
 [Verified C++ subset status](#verified-c-subset-status). All 151 constructs of
-Annex X are classified: 106 are verified, each with a refused twin, and 45 are
+Annex X are classified: 107 are verified, each with a refused twin, and 44 are
 refused, each with its diagnostic (96 and 55 at 1.0.0).
 
 Evidence:

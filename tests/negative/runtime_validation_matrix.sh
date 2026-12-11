@@ -400,13 +400,15 @@ verified int neg_no_validation_unproven(int raw)
 }
 
 CPP
-refused neg_side_effect_argument "operator '++' is not modeled" <<'CPP'
+refused neg_side_effect_argument "does not satisfy its contract" <<'CPP'
 verified int neg_side_effect_argument(int raw)
+    expects (raw > 0)
     ensures (result > 0)
 {
     int v = raw;
-    if (validate<Positive>(v++)) {
-        return 1;
+    // What is validated is `v` before the decrement, so here `v` may be 0.
+    if (validate<Positive>(v--)) {
+        return v;
     }
     return 1;
 }

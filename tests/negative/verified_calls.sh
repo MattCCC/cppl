@@ -42,8 +42,8 @@ reject recursion 'it calls itself and states no measure' \
     'verified unsigned f(unsigned x) ensures (result == x) { return f(x); }'
 reject mutual_recursion 'which reaches it again, and it states no measure' \
     'unsigned g(unsigned); verified unsigned f(unsigned x) ensures (result == x) { return g(x); } verified unsigned g(unsigned x) ensures (result == x) { return f(x); }'
-reject argument_effect 'not modeled' \
-    'verified unsigned g(unsigned x) ensures (result == x) { return x; } verified unsigned f(unsigned x) ensures (result == x) { return g(x++); }'
+reject argument_effect 'does not satisfy' \
+    'verified unsigned g(unsigned x) ensures (result == x) { return x; } verified unsigned f(unsigned x) ensures (result == x + 1u) { return g(x++); }'
 reject future_summary 'call-site precondition' \
     'verified unsigned g(unsigned x) expects (x == 0u) ensures (result == 0u) { return x; } verified unsigned f(unsigned x) ensures (result == 0u) { return g(g(x)); }'
 

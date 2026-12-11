@@ -51,7 +51,7 @@ CONSTRUCT-048	logical disjunction formal	verified	x048_logical_disjunction_forma
 CONSTRUCT-049	conditional operator	verified	x049_conditional_operator.cpp	error \[proof-failure\]: return path 'probe path [0-9]+' does not satisfy its contract
 CONSTRUCT-050	assignment	verified	x050_assignment.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-051	compound assignment	verified	x051_compound_assignment.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
-CONSTRUCT-052	comma operator	refused	x052_comma_operator.cpp	the comma operator inside an expression is not modeled
+CONSTRUCT-052	comma operator	verified	x052_comma_operator.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-053	member access dot	verified	x053_member_access_dot.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-054	member access arrow	verified	x054_member_access_arrow.cpp	reading 'pair' requires 'readable\(pair\)', which was not established; 'p != nullp
 CONSTRUCT-055	built-in subscript	verified	x055_built_in_subscript.cpp	error \[kernel-rejection\]: law 'probe element index' is not proven

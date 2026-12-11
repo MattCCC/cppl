@@ -142,9 +142,11 @@ std::optional<Expr> BodyLowering::lower_loop(const LoopHeader& header, const Loc
     // assigned or not as the iterations before left it, so its flag is
     // carried with it (SPEC.md DEFINEDBEHAVIOR-010).
     for (std::size_t index = 0; index < locals.size(); ++index) {
-        if (written[index] && !locals[index].assigned && locals[index].initialization.has_value()) {
-            written[*locals[index].initialization] = true;
+        const std::optional<std::size_t> flag = locals[index].initialization;
+        if (!flag.has_value() || !written[index] || locals[index].assigned) {
+            continue;
         }
+        written[flag.value()] = true;
     }
     const std::optional<source::SourceLocation> enclosing_revocation = revoked_by;
     if (!unsafe_inside.empty() && !revoked_by.has_value()) {
@@ -249,7 +251,7 @@ std::optional<Expr> BodyLowering::lower_loop(const LoopHeader& header, const Loc
     if (header.condition_last || (clang_Cursor_isNull(header.condition) != 0 && header.range == nullptr)) {
         decided = iterate(frame.head);
     } else if (header.range == nullptr) {
-        decided = lower_condition(header.condition, iterate, leave, frame.head, depth + 1);
+        decided = lower_loop_condition(header.condition, iterate, leave, frame.head, depth + 1);
     } else if (std::optional<Expr> once = iterate(frame.head); once) {
         if (std::optional<Expr> after = leave(frame.head); after) {
             decided.emplace();

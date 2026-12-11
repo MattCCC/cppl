@@ -98,8 +98,10 @@ reject converted_invariant 'does not hold on entry' \
     "$count while (i < n) invariant (i) { ++i; } return n; }"
 reject effect_in_invariant 'not modeled' \
     "$count while (i < n) invariant (i++ <= n) { ++i; } return n; }"
-reject effect_in_condition 'not modeled' \
-    "$count while (i++ < n) invariant (i <= n) { } return n; }"
+# An effect in the condition is a write of its own: on leaving, `i` is one past
+# the value that failed the test, so claiming it is `n` is refused.
+reject effect_in_condition 'does not satisfy its contract' \
+    "$count while (i++ < n) invariant (i <= n) { } return i; }"
 reject falls_off_the_end 'every path must return' \
     "$count while (i < n) invariant (i <= n) { ++i; } }"
 reject unreachable_after_break 'unreachable trailing statements' \

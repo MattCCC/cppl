@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+# What a side effect inside an expression cannot let through (SPEC.md
+# EXPR-002, EXPR-015, EXPR-020): a write C++ does not sequence with another
+# access to the same storage, which is undefined behavior or an order the
+# program does not fix; an effect C++ evaluates only on some paths; a result
+# used as an object; a write through a pointer; and every obligation the
+# effect owes where it stands. The accepted twin is
+# `fixtures/nested_effects.cpp`, driven by `e2e/nested_effects.sh`.
+set -euo pipefail
+
+CPPL="$1"
+FIXTURES="$2/negative"
+WORK="$3"
+
+mkdir -p "$WORK"
+run=$(mktemp -d "$WORK/nested-effects.XXXXXX")
+
+# refuse <fixture> <standard> <diagnostic>...: refused with each diagnostic,
+# writing no program and claiming nothing proven.
+refuse() {
+    local name="$1" standard="$2"
+    shift 2
+    local status=0
+    "$CPPL" "-std=$standard" --cppl-trust-report "$FIXTURES/$name.cpp" -o "$run/$name" > "$run/$name.log" 2>&1 ||
+        status=$?
+
+    if [ "$status" -eq 0 ]; then
+        echo "$name was accepted in $standard" >&2
+        cat "$run/$name.log" >&2
+        exit 1
+    fi
+    if [ -e "$run/$name" ]; then
+        echo "a program was produced for $name" >&2
+        exit 1
+    fi
+    if grep -qE "PROVEN|C\+\+L Trust Report" "$run/$name.log"; then
+        echo "$name was described as proven" >&2
+        cat "$run/$name.log" >&2
+        exit 1
+    fi
+    local diagnostic
+    for diagnostic in "$@"; do
+        if ! grep -qF -- "$diagnostic" "$run/$name.log"; then
+            echo "$name did not fail for the stated reason in $standard: $diagnostic" >&2
+            cat "$run/$name.log" >&2
+            exit 1
+        fi
+    done
+}
+
+body() {
+    echo "error [unsupported-semantics]: verified function '$1' has a body this implementation cannot state as a value: $2"
+}
+unsequenced="a side effect inside this expression writes storage the same expression also reads or writes, and this implementation does not establish that C++ orders the two (C++ [intro.execution]); write it as a statement of its own (SPEC.md EXPR-002)"
+conditional="a side effect in an operand C++ evaluates only on some paths, the right operand of '&&' or '||' or an arm of '?:', is not modeled; write it as a statement of its own (SPEC.md EXPR-015)"
+
+# SPEC: EXPR-002
+# A write and another access to the same storage that C++ does not sequence:
+# a read beside an increment, two writes, an alias through a reference, two
+# arguments, a read beside a comma, and a member beside a reference parameter
+# that may name it. C++17 sequences `a[i] = i++` and C++14 does not; it is
+# refused in every mode, never verified by the mode.
+for standard in c++14 c++17 c++20; do
+    refuse effect_unsequenced_read "$standard" "$(body read_beside "$unsequenced")"
+    refuse effect_unsequenced_index "$standard" "$(body index_beside "$unsequenced")"
+    refuse effect_self_assignment "$standard" "$(body self_assigned "$unsequenced")"
+done
+refuse effect_two_writes c++20 "$(body written_twice "$unsequenced")"
+refuse effect_reference_alias c++20 "$(body through_alias "$unsequenced")"
+refuse effect_loop_unsequenced c++20 "$(body unsequenced_condition "$unsequenced")"
+
+# SPEC: EDGECASE-039
+# Arguments are unsequenced with each other, so no proof may rest on one order.
+refuse effect_argument_alias c++20 "$(body arguments "$unsequenced")"
+
+# SPEC: EDGECASE-040, EDGECASE-041
+# C++ evaluates a braced list in order; this implementation does not establish
+# that order where one element writes what another reads, and refuses.
+refuse effect_braced_list c++20 "$(body listed "$unsequenced")"
+refuse effect_comma_beside c++20 "$(body beside_comma "$unsequenced")"
+refuse effect_member_alias c++20 "$(body Counter::reset_beside "$unsequenced")"
+
+# A write of storage a call in the same expression may reach, here a
+# container's element beside its own subscript.
+refuse effect_call_reaches c++20 "$(body element_beside_call "a side effect inside this expression writes storage that a call, a pointer, a view or a reference in the same expression may also reach, in an order C++ does not fix; write it as a statement of its own (SPEC.md EXPR-002)")"
+
+# A `do` loop's condition is evaluated where the body ends, and its effects are
+# not lowered there.
+refuse effect_do_condition c++20 "verified function 'do_condition' has a body this implementation cannot state as a value: operator '--' is not modeled"
+
+# SPEC: EXPR-015
+# An effect evaluated only where `&&` or `?:` selects it.
+refuse effect_short_circuit c++20 "$(body short_circuit "$conditional")"
+refuse effect_conditional_arm c++20 "$(body arm "$conditional")"
+
+# SPEC: EXPR-002
+# The result used as an object, and a write through a pointer.
+refuse effect_object_use c++20 "$(body reassigned "the result of an assignment or an increment inside an expression is used as an object, not read as a value, which is not modeled; write it as a statement of its own")"
+refuse effect_through_pointer c++20 "$(body through_pointer "a side effect inside an expression that writes through a pointer is not modeled; write it as a statement of its own")"
+
+# SPEC: EXPR-020
+# The values the effects yield: `x++` the value before, a comma its right
+# operand after the left's effects. A contract claiming otherwise is false.
+refuse effect_wrong_postfix c++20 "error [proof-failure]: verified function 'claims_after' does not satisfy its contract"
+refuse effect_wrong_comma c++20 "error [proof-failure]: verified function 'claims_before' does not satisfy its contract"
+refuse effect_loop_wrong c++20 "return path 'counts_one_more path 1' does not satisfy its contract"
+
+# SPEC: EXPR-002, DEFINEDBEHAVIOR-010
+# What the effect owes where it stands: no overflow, an assigned operand, and
+# an index in bounds.
+refuse effect_overflow c++20 "error [kernel-rejection]: an operation in verified function 'incremented' is not shown to have defined behavior: signed overflow: 'x#0 + 1' on the signed type 'int' is not shown to stay within 'int'"
+refuse effect_uninitialized c++20 "error [kernel-rejection]: an operation in verified function 'unassigned_increment' is not shown to have defined behavior: read of an uninitialized local: 'x', declared without an initializer"
+refuse effect_element_bound c++20 "error [kernel-rejection]: law 'unbounded element index' is not proven"
+
+echo 'side effects inside expressions that C++ does not sequence, or whose claims are false, are refused'

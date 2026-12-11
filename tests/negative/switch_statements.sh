@@ -401,8 +401,10 @@ verified unsigned probe(unsigned x)
 int main() { return 0; }
 CPP
 
-# A comma inside an expression would need its left operand modeled there.
-refused nested_comma "the comma operator inside an expression is not modeled" <<'CPP'
+# A comma inside an expression is modeled (negative/nested_effects.sh), but not
+# one whose left operand writes the object the statement assigns: two writes of
+# one object in one full-expression are refused in every language mode.
+refused nested_comma "a side effect inside this expression writes storage the same expression also reads or writes, and this implementation does not establish" <<'CPP'
 verified unsigned probe(unsigned x)
     ensures (result == x)
 {

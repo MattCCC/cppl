@@ -115,7 +115,7 @@ returned-arm-or-selects-false	clang/src/statements.cpp	selected.when_false = par
 returned-arm-split	clang/src/selections.cpp	if (const auto selected = signature.clause ? std::nullopt : selected_value(value)) {	if (const auto selected = std::optional<detail::SelectedValue>{}) {	^(e2e_conditions|negative_conditions)$
 returned-arm-binds-formed	clang/src/lowering.hpp	result = bind_formed_derefs(std::move(*result), at);	(void)at;	^(e2e_conditions|negative_conditions|e2e_containers|negative_containers)$
 condition-leaf-formed	clang/src/control.cpp	if (!signature.clause && !form_places(condition, state))	if (false)	^(e2e_conditions|negative_containers)$
-condition-route-loop	clang/src/loops.cpp	decided = lower_condition(header.condition, iterate, leave, frame.head, depth + 1);	decided = lower_condition(header.condition, leave, iterate, frame.head, depth + 1);	^(e2e_conditions|e2e_verified_loops)$
+condition-route-loop	clang/src/loops.cpp	decided = lower_loop_condition(header.condition, iterate, leave, frame.head, depth + 1);	decided = lower_loop_condition(header.condition, leave, iterate, frame.head, depth + 1);	^(e2e_conditions|e2e_verified_loops)$
 statement-arm-split	clang/src/selections.cpp	if (!selected || chosen_for(chosen_arms, selected->selection) != nullptr) {	if (true) {	^(e2e_conditions|negative_conditions)$
 statement-arm-bound-on-route	clang/src/selections.cpp	forming(statement, [&] { return lower_statement_form(statement, next, state, depth + 1); });	lower_statement_form(statement, next, state, depth + 1);	^(e2e_conditions|negative_conditions)$
 nested-arm-formed-on-route	clang/src/formed_places.cpp	return !chosen->arm.has_value() || materialize_derefs(*chosen->arm, state, depth + 1);	return chosen != nullptr;	^(e2e_conditions|negative_conditions)$
@@ -554,6 +554,10 @@ reference-object-leaves-external	clang/src/lowering.cpp	member.external = true;	
 reference-object-post-state	clang/src/lowering.cpp	} else if (designated.has_value()) {	} else if (false) {	^negative_member_storage$|^negative_refused_twins$
 reference-object-refined-whole	clang/src/lowering.cpp	aggregates::structural(parameter.type) && !refines_an_object(parameter.type)) {	aggregates::structural(parameter.type)) {	^negative_member_storage$
 receiver-std-array-refined-element	clang/src/signature.cpp	if (!stated || !stated->empty()) {	if (false) {	^negative_member_storage$
+nested-effect-unsequenced	clang/src/nested_effects.cpp	sequenced = separated(other.at, write.at) ||	sequenced = true ||	^negative_nested_effects$
+nested-effect-postfix-value	clang/src/nested_effects.cpp	            if (postfix(event.cursor)) {	            if (false) {	^e2e_nested_effects$
+nested-effect-conditional	clang/src/nested_effects.cpp	        if (evaluation == Evaluation::Conditional) {	        if (false) {	^negative_nested_effects$
+nested-effect-reach	clang/src/nested_effects.cpp	        if ((calls_ || pointers_) && !confined(write)) {	        if (false) {	^negative_nested_effects$
 value-init-zero	clang/src/value_initialization.cpp	first.node = IntLiteral{leaf.member_initializer.value_or(0)};	first.node = IntLiteral{leaf.member_initializer.value_or(1)};	^negative_member_storage$
 value-init-default-member-initializer	clang/src/value_initialization.cpp	if (next.field.has_value() && has_default_member_initializer(*next.field)) {	if (next.field.has_value() && (false && has_default_member_initializer(*next.field))) {	^negative_member_storage$
 value-init-constructor	clang/src/value_initialization.cpp	if (record && declares_constructor(canonical)) {	if (false && record && declares_constructor(canonical)) {	^negative_member_storage$

@@ -356,6 +356,7 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
                           .executable_state = executable_state,
                           .capabilities = capabilities};
     routed.chosen = &lowering.chosen_arms;
+    lowering.function = cursor;
     lowering.invariant_forms = &invariant_forms;
     lowering.completion_location = presumed_location(clang_getRangeEnd(clang_getCursorExtent(members[body_index])));
     lowering.escaped = escaped_locals(members[body_index]);

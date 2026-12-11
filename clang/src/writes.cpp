@@ -195,8 +195,9 @@ std::optional<Expr> BodyLowering::write_then(std::size_t local, Expr value, CXCu
     // assigns it, and its flag says so from here on (SPEC.md
     // DEFINEDBEHAVIOR-010).
     std::optional<std::pair<std::size_t, std::uint32_t>> flagged;
-    if (!locals[storage].assigned && locals[storage].initialization.has_value()) {
-        flagged.emplace(*locals[storage].initialization, next_version++);
+    const std::optional<std::size_t> initialization_flag = locals[storage].initialization;
+    if (!locals[storage].assigned && initialization_flag.has_value()) {
+        flagged.emplace(*initialization_flag, next_version++);
         assigned[flagged->first].version = flagged->second;
     }
     // A write through a variable index assigns the element it selects: each
@@ -259,6 +260,12 @@ std::optional<Expr> BodyLowering::write_then(std::size_t local, Expr value, CXCu
 
 std::optional<Expr> BodyLowering::lower_assignment(CXCursor statement, const Continuation& next, const Locals& locals,
                                                    unsigned depth) {
+    return assign_then(statement, locals, [&](const Locals& assigned, std::size_t, const Expr&) {
+        return lower_statements(next, assigned, depth + 1);
+    });
+}
+
+std::optional<Expr> BodyLowering::assign_then(CXCursor statement, const Locals& locals, const AfterWrite& rest) {
     const std::vector<CXCursor> operands = children_of(statement);
     if (operands.size() != 2) {
         return reject("an assignment requires a target and a value");
@@ -291,7 +298,10 @@ std::optional<Expr> BodyLowering::lower_assignment(CXCursor statement, const Con
         return reject("assigning '" + value.type.spelling + "' to '" + state[*local].spelling + "' of type '" +
                       type.spelling + "' is a conversion that is not modeled");
     }
-    return write(*local, std::move(value), statement, next, state, depth);
+    const std::size_t written = *local;
+    const Expr previous = carried_value(state, state[written].referent.value_or(written), statement);
+    return write_then(written, std::move(value), statement, state,
+                      [&](const Locals& assigned) { return rest(assigned, written, previous); });
 }
 
 // `x += e`, `x -= e`, `x *= e`, `x /= e`, `x %= e`, `x <<= e`, `x >>= e`,
@@ -303,6 +313,12 @@ std::optional<Expr> BodyLowering::lower_assignment(CXCursor statement, const Con
 // ARITH-013, EXPR-018, 12.8).
 std::optional<Expr> BodyLowering::lower_update(CXCursor statement, const Continuation& next, const Locals& locals,
                                                unsigned depth) {
+    return update_then(statement, locals, [&](const Locals& updated, std::size_t, const Expr&) {
+        return lower_statements(next, updated, depth + 1);
+    });
+}
+
+std::optional<Expr> BodyLowering::update_then(CXCursor statement, const Locals& locals, const AfterWrite& rest) {
     const CXCursorKind kind = clang_getCursorKind(statement);
     const std::vector<CXCursor> operands = children_of(statement);
     BinaryOp op = BinaryOp::Unsupported;
@@ -399,6 +415,7 @@ std::optional<Expr> BodyLowering::lower_update(CXCursor statement, const Continu
     // The update reads the place it writes, through the one read path: a
     // compound assignment is `x = x op e` at the same storage.
     Expr current = read_place(state, target.referent.value_or(*local), operands[0]);
+    const Expr previous = current;
 
     Expr amount;
     if (operands.size() == 2) {
@@ -428,7 +445,9 @@ std::optional<Expr> BodyLowering::lower_update(CXCursor statement, const Continu
     value.type = target.type;
     value.location = presumed_location(clang_getCursorLocation(statement));
     value.node = Binary{op, {std::move(current), std::move(amount)}};
-    return write(*local, std::move(value), statement, next, state, depth);
+    const std::size_t written = *local;
+    return write_then(written, std::move(value), statement, state,
+                      [&](const Locals& updated) { return rest(updated, written, previous); });
 }
 
 } // namespace cppl::clangbridge::detail

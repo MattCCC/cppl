@@ -160,5 +160,6 @@ exempt	equivalence/tampered/checked.cpp	-	an erasure altered to check at run tim
 exempt	equivalence/tampered/declared.cpp	-	an erasure altered in a declaration, which the erasure harness must tell apart; it states no claim	-	-
 exempt	equivalence/tampered/erased.cpp	-	the hand erasure the tampered variants are compared with; it states no claim	-	-
 exempt	equivalence/tampered/tagged.cpp	-	an erasure altered with a runtime tag, which the erasure harness must tell apart; it states no claim	-	-
+covered	nested_effects.cpp	negative/effect_wrong_postfix.cpp	negative/nested_effects.sh	-	-
 covered	uninitialized_aggregates.cpp	negative/uninit_member.cpp	negative/uninitialized_locals.sh	-	-
 covered	uninitialized_locals.cpp	negative/uninit_unassigned_path.cpp	negative/uninitialized_locals.sh	-	-

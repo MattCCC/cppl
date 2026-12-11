@@ -112,16 +112,16 @@ reject converted_update 'not modeled' \
     'verified unsigned f(unsigned x) ensures (result == x) { unsigned y = x; y += 1LL; return y; }'
 reject parameter_increment 'does not satisfy its contract' \
     'verified unsigned f(unsigned x) ensures (result == x) { x++; return x; }'
-reject update_in_value 'not modeled' \
-    'verified unsigned f(unsigned x) ensures (result == x) { unsigned y = x; unsigned z = ++y; return x; }'
+reject update_in_value 'does not satisfy its contract' \
+    'verified unsigned f(unsigned x) ensures (result == x) { unsigned y = x; unsigned z = ++y; return z; }'
 reject negation_statement 'only if/else' \
     'verified unsigned f(unsigned x) ensures (result == x) { unsigned y = x; -y; return y; }'
 reject parameter_assignment 'does not satisfy its contract' \
     'verified unsigned f(unsigned x) ensures (result == x) { x = 0u; return x; }'
-reject chained_assignment 'not modeled' \
+reject chained_assignment 'does not satisfy its contract' \
     'verified unsigned f(unsigned x) ensures (result == 0u) { unsigned y = 0u, z = 0u; y = z = x; return z; }'
-reject assignment_in_guard 'not modeled' \
-    'verified unsigned f(unsigned x) ensures (result == 0u) { unsigned y = 0u; if ((y = x) == 0u) return y; return 0u; }'
+reject assignment_in_guard 'does not satisfy its contract' \
+    'verified unsigned f(unsigned x) ensures (result == 0u) { unsigned y = 0u; if ((y = x) == 0u) return y + 1u; return 0u; }'
 # A statement-level comma runs both operands, in order (C++ [expr.comma]).
 reject comma_assignments 'does not satisfy its contract' \
     'verified unsigned f(unsigned x) ensures (result == 1u) { unsigned y = 0u; y = 1u, y = 2u; return y; }'
@@ -140,7 +140,7 @@ chain='unsigned y0 = x;'
 for i in $(seq 1 40); do chain="$chain unsigned y$i = y$((i - 1)) + y$((i - 1));"; done
 reject exponential_expansion 'expands to more than' \
     "verified unsigned f(unsigned x) ensures (result == x) { $chain if (y40 == 0u) return x; return x; }"
-reject sequenced_value 'not modeled' \
+reject sequenced_value 'does not establish that' \
     'verified unsigned f(unsigned x) ensures (result == x) { unsigned y = x; unsigned z = y++ + y; return z; }'
 # A value is evaluated where the local is written, read or not.
 reject unread_signed_overflow 'signed type' \

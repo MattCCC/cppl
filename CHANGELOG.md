@@ -59,6 +59,14 @@ row in `docs/STATUS.md`.
   now gives the member its first value, both under default initialization and
   where an aggregate initializer leaves the member out; one that is not is
   refused by name, as before.
+- Side effects inside an expression (`EXPR-002`, `EXPR-020`, `COVERAGE-019`):
+  an assignment, a compound assignment, `++` and `--` whose value is read, and
+  the comma operator inside another expression, `while` and `for` conditions
+  included. Each is lowered as a write of its own in the order C++ evaluates
+  it, and the expression reads the value it yields. A write another access to the same storage is not sequenced with is
+  refused, so no unsequenced modification is accepted, and so is an effect
+  `&&`, `||` or `?:` evaluates only on some paths. No kernel change. RFC
+  0022's row `CONSTRUCT-052` moves from refused to verified.
 - `std::optional`, `std::variant` and `std::expected` with scalar payloads:
   observation, payload reads that owe their state, and writes
   (`docs/TRUST.md` §28.2, TCB-LIB-012 to TCB-LIB-014).

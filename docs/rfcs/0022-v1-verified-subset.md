@@ -79,7 +79,7 @@ so a construct the specification adds is refused until it is classified.
 
 ## The subset
 
-At acceptance 84 constructs were verified and 67 refused. The manifest is the normative list, and this table follows it: 106 verified and 45 refused.
+At acceptance 84 constructs were verified and 67 refused. The manifest is the normative list, and this table follows it: 107 verified and 44 refused.
 
 | Construct | Name | V1 | Refused with |
 | --- | --- | --- | --- |
@@ -134,7 +134,7 @@ At acceptance 84 constructs were verified and 67 refused. The manifest is the no
 | CONSTRUCT-049 | conditional operator | verified | -- |
 | CONSTRUCT-050 | assignment | verified | -- |
 | CONSTRUCT-051 | compound assignment | verified | -- |
-| CONSTRUCT-052 | comma operator | refused | the comma operator inside an expression is not modeled |
+| CONSTRUCT-052 | comma operator | verified | -- |
 | CONSTRUCT-053 | member access dot | verified | -- |
 | CONSTRUCT-054 | member access arrow | verified | -- |
 | CONSTRUCT-055 | built-in subscript | verified | -- |

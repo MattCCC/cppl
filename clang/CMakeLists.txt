@@ -33,6 +33,7 @@ add_library(cppl_clang STATIC
     src/ghost.cpp
     src/loops.cpp
     src/lowering.cpp
+    src/nested_effects.cpp
     src/path_markers.cpp
     src/exceptions.cpp
     src/proof_instantiation.cpp
