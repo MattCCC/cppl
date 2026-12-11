@@ -84,7 +84,9 @@ namespace cppl::obligations {
 // for, so a contract version 11 refused may be proven, and identifies a
 // contract by whether each definition it reaches is so guarded and by what, so
 // the identity of one reaching a pure definition differs from version 11's
-// (SPEC.md PURE-008, TUBOUND-004).
+// (SPEC.md PURE-008, TUBOUND-004). It also proves bounds of `&`, `|` and `^`
+// of two unknowns by lemmas over their bits, and a goal about a shift by an
+// unknown count by splitting on the count (SPEC.md ARITH-005).
 inline constexpr std::string_view kVerificationSemanticsVersion = "cppl-verification-12";
 
 // A contract another translation unit proved, offered to this one by the

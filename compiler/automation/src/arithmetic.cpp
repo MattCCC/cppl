@@ -12,6 +12,7 @@
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/refutation/refute.hpp"
 #include "nonlinear.hpp"
+#include "selections.hpp"
 #include "witnesses.hpp"
 
 #include <algorithm>
@@ -37,6 +38,10 @@ constexpr std::size_t kMaxDerivations = 48;
 // Case analyses one proof search may open. Each one doubles the work below it,
 // so the bound keeps a failing search from growing without end.
 constexpr std::size_t kMaxCaseSplits = 24;
+// Case analyses on a selection among a shift's counts, one per condition and
+// at most one per count below the width the counted type reaches, so they are
+// bounded apart from the splits above, which they would exhaust.
+constexpr std::size_t kMaxCountSplits = 128;
 // Case analyses on a selection a premise states something about, which are
 // attempted only where nothing else closed a goal, so each one is bounded on
 // its own and does not draw on the splits above.
@@ -249,7 +254,7 @@ class Prover {
                 if (std::ranges::contains(premises_[index - 1].opened, position)) {
                     continue;
                 }
-                if (++splits_ > kMaxCaseSplits) {
+                if (++splits_.cases > kMaxCaseSplits) {
                     return std::nullopt;
                 }
                 const auto& disjunction = std::get<k::Or>(found[position].first.node);
@@ -348,7 +353,7 @@ class Prover {
                 return std::nullopt;
             }
             const k::Proposition instance = k::instantiate(*existential.body, witness);
-            const std::size_t spent = splits_;
+            const Splits spent = splits_;
             auto proof = by_assumption(instance);
             if (!proof) {
                 proof = prove(instance);
@@ -369,25 +374,35 @@ class Prover {
     // alone is about the selection in its sides: `r == 0 || x > 0`, where `r`
     // is `x > 0 ? 1 : 0`, holds by one side in each case.
     std::optional<k::ProofTerm> by_conditional(const k::Proposition& goal) {
-        const auto selection = selection_in(goal);
-        if (!selection) {
+        const auto selection = selection_in(goal, counting_);
+        if (!selection || (selection->count ? ++splits_.counts > kMaxCountSplits : ++splits_.cases > kMaxCaseSplits)) {
             return std::nullopt;
         }
-        if (++splits_ > kMaxCaseSplits) {
-            return std::nullopt;
-        }
-        const auto& branch = std::get<k::Prim>(selection->node);
-        auto motive = obligations::rewrite_context(goal, *selection);
+        const auto& branch = std::get<k::Prim>(selection->term.node);
+        auto motive = obligations::rewrite_context(goal, selection->term);
         if (!motive) {
             return std::nullopt;
         }
-        auto when_true = under_premise(k::predicate(branch.arguments[0], true),
-                                       [&] { return prove(k::instantiate(*motive, branch.arguments[1])); });
+        const auto arm = [&](bool taken) {
+            if (selection->count) {
+                counting_.push_back(*selection->count);
+            }
+            // A case the premises already exclude closes by their refutation.
+            auto proof = under_premise(k::predicate(branch.arguments[0], taken), [&] {
+                auto excluded = by_arithmetic(k::Proposition::falsity());
+                return excluded ? std::optional{k::ProofTerm::falsity_elimination(std::move(*excluded))}
+                                : prove(k::instantiate(*motive, branch.arguments[taken ? 1 : 2]));
+            });
+            if (selection->count) {
+                counting_.pop_back();
+            }
+            return proof;
+        };
+        auto when_true = arm(true);
         if (!when_true) {
             return std::nullopt;
         }
-        auto when_false = under_premise(k::predicate(branch.arguments[0], false),
-                                        [&] { return prove(k::instantiate(*motive, branch.arguments[2])); });
+        auto when_false = arm(false);
         if (!when_false) {
             return std::nullopt;
         }
@@ -447,7 +462,7 @@ class Prover {
             if (++implied_premises_ > kMaxImpliedPremises) {
                 return std::nullopt;
             }
-            const std::size_t spent = splits_;
+            const Splits spent = splits_;
             implying_.push_back(proposition);
             auto premise = prove(*implication->premise);
             std::optional<k::ProofTerm> body;
@@ -502,7 +517,7 @@ class Prover {
                                          [&] { return prove(goal); });
                 });
             };
-            const std::size_t spent = splits_;
+            const Splits spent = splits_;
             premises_[index - 1].selected = true;
             auto when_true = arm(true);
             auto when_false = when_true ? arm(false) : std::nullopt;
@@ -519,45 +534,6 @@ class Prover {
                 k::ProofTerm::hypothesis(k::HypothesisIndex{static_cast<std::uint32_t>(premises_.size() - index)}));
         }
         return std::nullopt;
-    }
-
-    // The leftmost selection an equality or a disjunction of them states
-    // something about.
-    static std::optional<k::Term> selection_in(const k::Proposition& goal) {
-        if (const auto* equality = std::get_if<k::Eq>(&goal.node)) {
-            return first_selection(*equality);
-        }
-        if (const auto* disjunction = std::get_if<k::Or>(&goal.node)) {
-            auto found = selection_in(*disjunction->left);
-            return found ? found : selection_in(*disjunction->right);
-        }
-        return std::nullopt;
-    }
-
-    // The leftmost selection occurring in an equality, if any. Its branches are
-    // what the case analysis puts in its place.
-    static std::optional<k::Term> first_selection(const k::Eq& equality) {
-        std::optional<k::Term> found;
-        const auto visit = [&](auto&& self, const k::Term& term) -> void {
-            if (found) {
-                return;
-            }
-            if (const auto* primitive = std::get_if<k::Prim>(&term.node)) {
-                for (const auto& argument : primitive->arguments) {
-                    self(self, argument);
-                }
-                if (!found && primitive->op == k::PrimOp::Select && primitive->arguments.size() == 3) {
-                    found = term;
-                }
-            } else if (const auto* call = std::get_if<k::Call>(&term.node)) {
-                for (const auto& argument : call->arguments) {
-                    self(self, argument);
-                }
-            }
-        };
-        visit(visit, equality.lhs);
-        visit(visit, equality.rhs);
-        return found;
     }
 
     // Runs `body` with `premise` in scope, and wraps what it returns in the
@@ -755,7 +731,7 @@ class Prover {
     // that needs excluded middle over an undecided proposition stays unproven
     // (`SPEC.md` 7.8, `FOUNDATIONS.md` 2.6).
     std::optional<k::ProofTerm> derive_decidable_cases(const k::Proposition& goal) {
-        if (++splits_ > kMaxCaseSplits) {
+        if (++splits_.cases > kMaxCaseSplits) {
             return std::nullopt;
         }
         const auto& disjunction = std::get<k::Or>(goal.node);
@@ -974,7 +950,13 @@ class Prover {
     bool rewriting_;
     std::vector<k::Type> binders_;
     std::vector<Premise> premises_;
-    std::size_t splits_ = 0;
+    // Case analyses opened, and those on a selection among counts apart.
+    struct Splits {
+        std::size_t cases = 0;
+        std::size_t counts = 0;
+    } splits_;
+    // The counts whose selections are being taken cases on (selections.hpp).
+    std::vector<k::Term> counting_;
     std::size_t selection_splits_ = 0;
     std::size_t implied_premises_ = 0;
     std::size_t witness_attempts_ = 0;

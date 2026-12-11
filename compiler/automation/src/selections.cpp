@@ -1,0 +1,128 @@
+#include "selections.hpp"
+
+#include "cppl/kernel/proposition.hpp"
+#include "cppl/kernel/term.hpp"
+
+#include <algorithm>
+#include <optional>
+#include <span>
+#include <utility>
+#include <variant>
+
+namespace cppl::automation {
+
+namespace {
+
+namespace k = kernel;
+
+const k::Prim* selection_of(const k::Term& term) {
+    const auto* primitive = std::get_if<k::Prim>(&term.node);
+    return primitive != nullptr && primitive->op == k::PrimOp::Select && primitive->arguments.size() == 3 ? primitive
+                                                                                                          : nullptr;
+}
+
+// The `k` of a condition `k < m` with `m` a literal and `k` not one.
+const k::Term* compared_count(const k::Term& condition) {
+    const auto* less = std::get_if<k::Prim>(&condition.node);
+    if (less == nullptr || less->op != k::PrimOp::Less || less->arguments.size() != 2 ||
+        !std::holds_alternative<k::Literal>(less->arguments[1].node) ||
+        std::holds_alternative<k::Literal>(less->arguments[0].node)) {
+        return nullptr;
+    }
+    return &less->arguments[0];
+}
+
+// Whether `term` is a literal, or a selection on `count < m` whose branches
+// are again literals or such selections on the same count.
+bool among_counts(const k::Term& term, const k::Term& count) {
+    if (std::holds_alternative<k::Literal>(term.node)) {
+        return true;
+    }
+    const k::Prim* selection = selection_of(term);
+    if (selection == nullptr) {
+        return false;
+    }
+    const k::Term* compared = compared_count(selection->arguments[0]);
+    return compared != nullptr && *compared == count && among_counts(selection->arguments[1], count) &&
+           among_counts(selection->arguments[2], count);
+}
+
+// A selection among counts nesting at least one other, or a selection of two
+// literals on a count whose selection is being taken cases on: a single one,
+// such as `x < 5 ? 1 : 0`, is otherwise taken like any other.
+bool counts_root(const k::Term& term, std::span<const k::Term> counting) {
+    const k::Prim* selection = selection_of(term);
+    const k::Term* compared = selection != nullptr ? compared_count(selection->arguments[0]) : nullptr;
+    if (compared == nullptr || !among_counts(term, *compared)) {
+        return false;
+    }
+    return selection_of(selection->arguments[1]) != nullptr || selection_of(selection->arguments[2]) != nullptr ||
+           std::ranges::contains(counting, *compared);
+}
+
+// The leftmost, innermost selection in `term` outside every selection among
+// counts, into `found`, and the leftmost selection among counts into `counts`.
+// Without `counting`, the counts being taken cases on, a selection among
+// counts is searched like any other.
+void visit(const k::Term& term, std::optional<std::span<const k::Term>> counting, std::optional<k::Term>& found,
+           std::optional<k::Term>& counts) {
+    if (found) {
+        return;
+    }
+    if (counting && counts_root(term, *counting)) {
+        if (!counts) {
+            counts = term;
+        }
+        return;
+    }
+    if (const auto* primitive = std::get_if<k::Prim>(&term.node)) {
+        for (const auto& argument : primitive->arguments) {
+            visit(argument, counting, found, counts);
+        }
+        if (!found && selection_of(term) != nullptr) {
+            found = term;
+        }
+    } else if (const auto* call = std::get_if<k::Call>(&term.node)) {
+        for (const auto& argument : call->arguments) {
+            visit(argument, counting, found, counts);
+        }
+    }
+}
+
+std::optional<Selection> selection_of_equality(const k::Eq& equality, std::span<const k::Term> counting) {
+    std::optional<k::Term> found;
+    std::optional<k::Term> counts;
+    visit(equality.lhs, counting, found, counts);
+    visit(equality.rhs, counting, found, counts);
+    if (found) {
+        return Selection{std::move(*found), std::nullopt};
+    }
+    if (counts) {
+        const k::Term count = *compared_count(std::get<k::Prim>(counts->node).arguments[0]);
+        return Selection{std::move(*counts), count};
+    }
+    return std::nullopt;
+}
+
+} // namespace
+
+std::optional<k::Term> first_selection(const k::Eq& equality) {
+    std::optional<k::Term> found;
+    std::optional<k::Term> counts;
+    visit(equality.lhs, std::nullopt, found, counts);
+    visit(equality.rhs, std::nullopt, found, counts);
+    return found;
+}
+
+std::optional<Selection> selection_in(const k::Proposition& goal, std::span<const k::Term> counting) {
+    if (const auto* equality = std::get_if<k::Eq>(&goal.node)) {
+        return selection_of_equality(*equality, counting);
+    }
+    if (const auto* disjunction = std::get_if<k::Or>(&goal.node)) {
+        auto found = selection_in(*disjunction->left, counting);
+        return found ? found : selection_in(*disjunction->right, counting);
+    }
+    return std::nullopt;
+}
+
+} // namespace cppl::automation
