@@ -1432,13 +1432,24 @@ control_inputs() {
 
 # A mutation is judged only by the tests its entry names, so a selection needs
 # those green before it and no others: its control runs them alone, and the
-# whole suite is the control of a run of every entry.
+# whole suite is the control of a run of every entry. Each entry's expression
+# selects its tests here as it does when the entry runs, and the control runs
+# their union by number: one expression joining them all would exceed the
+# groups a CTest expression may hold.
 scope=""
 if [ ${#only[@]} -gt 0 ]; then
-    while IFS= read -r name; do
-        [ -n "$name" ] || continue
-        scope="${scope:+$scope|}($(spec_tests "$name"))"
-    done <<< "$names"
+    scope=$(while IFS= read -r name; do
+                [ -n "$name" ] || continue
+                spec_tests "$name"
+            done <<< "$names" | LC_ALL=C sort -u |
+                while IFS= read -r expression; do
+                    ctest --test-dir "$build" -N -R "$expression" < /dev/null |
+                        sed -n 's/^ *Test *#\([0-9][0-9]*\): .*/\1/p'
+                done | sort -n -u | paste -s -d, -)
+    if [ -z "$scope" ]; then
+        echo "The selected entries name no test of this build" >&2
+        exit 1
+    fi
 fi
 
 # The control run is the same experiment whenever its inputs are. A reused copy
@@ -1468,7 +1479,7 @@ else
     rm -f "$passed"
     if [ -n "$scope" ]; then
         echo "Control run: the tests of the selected entries only"
-        ctest --test-dir "$build" --output-on-failure --no-tests=error -j "$jobs" -R "$scope" \
+        ctest --test-dir "$build" --output-on-failure --no-tests=error -j "$jobs" -I "0,0,0,$scope" \
               > "$run/baseline.log" 2>&1 ||
             { echo "Control baseline failed; see $run/baseline.log" >&2; exit 1; }
     else
