@@ -147,9 +147,9 @@ At acceptance 84 constructs were verified and 67 refused. The manifest is the no
 | CONSTRUCT-062 | constructor call | refused | local 'meter' of type 'Meter' is not initialized by an aggregate initializer, so |
 | CONSTRUCT-063 | conversion function call | refused | call does not resolve to an ordinary function |
 | CONSTRUCT-064 | static_cast | verified | -- |
-| CONSTRUCT-065 | dynamic_cast | refused | an explicit conversion is not modeled |
-| CONSTRUCT-066 | const_cast | refused | local 'writable_view' has type 'unsigned int *', which is not modeled |
-| CONSTRUCT-067 | reinterpret_cast | refused | local 'view' has type 'const int *', which is not modeled |
+| CONSTRUCT-065 | dynamic_cast | refused | a dynamic_cast at line 13: the dynamic type it tests is not modeled |
+| CONSTRUCT-066 | const_cast | refused | a const_cast at line 9: removing const grants no permission to write the object |
+| CONSTRUCT-067 | reinterpret_cast | refused | a reinterpret_cast at line 9: the pointer or reference it forms proves no alignm |
 | CONSTRUCT-068 | C-style cast | verified | -- |
 | CONSTRUCT-069 | functional cast | verified | -- |
 | CONSTRUCT-070 | sizeof | verified | -- |
@@ -231,7 +231,7 @@ At acceptance 84 constructs were verified and 67 refused. The manifest is the no
 | CONSTRUCT-146 | virtual function | verified | -- |
 | CONSTRUCT-147 | pure virtual function | verified | -- |
 | CONSTRUCT-148 | base class conversion | refused | local 'base' has type 'const Base', which is not modeled |
-| CONSTRUCT-149 | downcast | refused | local 'derived' has type 'const Derived', which is not modeled |
+| CONSTRUCT-149 | downcast | refused | a cast from 'const Base' to 'const Derived' at line 15, a downcast: the dynamic |
 | CONSTRUCT-150 | multiple inheritance | refused | error [unsupported-semantics]: verified member function 'Both::get_left' is not verified by this implementatio |
 | CONSTRUCT-151 | virtual inheritance | refused | error [unsupported-semantics]: verified member function 'Middle::get_root' is not verified by this implementat |
 

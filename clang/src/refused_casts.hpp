@@ -1,0 +1,17 @@
+#pragma once
+
+#include <clang-c/Index.h>
+#include <optional>
+#include <string>
+
+// The casts and byte views a verified body may not use, refused by name
+// (refused_casts.cpp, where each is documented).
+namespace cppl::clangbridge::detail {
+
+// Why the body `body` of a verified function is refused, when it casts a
+// pointer or reference to another type, removes `const`, tests or assumes a
+// dynamic type, or reads or writes an object's bytes: the first such use in
+// source order, outside the unsafe blocks marked with `prefix`.
+std::optional<std::string> refused_cast(CXCursor body, const std::string& prefix);
+
+} // namespace cppl::clangbridge::detail

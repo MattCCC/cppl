@@ -11,6 +11,7 @@
 #include "ghost.hpp"
 #include "places.hpp"
 #include "refinements.hpp"
+#include "refused_casts.hpp"
 #include "signature.hpp"
 #include "sum_types.hpp"
 #include "types.hpp"
@@ -391,6 +392,13 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
     // CONCUR-003, FAILCLOSED-004).
     if (std::optional<std::string> library = unmodeled_library_use(members[body_index], invariant_prefix)) {
         function.body_rejection = std::move(*library);
+        return;
+    }
+    // So are a cast that forms a pointer to another type, removes `const` or
+    // assumes a dynamic type, and a read or write of an object's bytes
+    // (SPEC.md DEFINEDBEHAVIOR-012, DEFINEDBEHAVIOR-017, DEFINEDBEHAVIOR-024).
+    if (std::optional<std::string> cast = refused_cast(members[body_index], invariant_prefix)) {
+        function.body_rejection = std::move(*cast);
         return;
     }
     // A view cannot be returned: it would outlive every storage this body could

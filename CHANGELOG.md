@@ -106,6 +106,14 @@ row in `docs/STATUS.md`.
   adaptors, `std::mdspan`, `std::string_view`, the smart pointers, the
   type-erased callables, `std::reference_wrapper`, `std::filesystem`,
   `std::chrono`, `std::pmr`, `std::ranges` and the standard algorithms.
+- Casts and byte views in a verified body are refused by name at the cast or
+  call (`SPEC.md` DEFINEDBEHAVIOR-012, DEFINEDBEHAVIOR-017, DEFINEDBEHAVIOR-024,
+  Annex Z.22 to Z.24): `reinterpret_cast`, `const_cast`, `dynamic_cast`, a
+  downcast by `static_cast` or a C-style cast, a cast to or from a pointer of
+  another type, `memcpy`, `memmove`, `memcmp`, `memset`, `std::bit_cast` and
+  their builtins. The RFC 0022 rows `CONSTRUCT-065` to `CONSTRUCT-067` and
+  `CONSTRUCT-149` now name the cast; before, most were refused only by the
+  type of the local they initialized.
 
 ### Tools
 

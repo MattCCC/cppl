@@ -42,6 +42,7 @@ add_library(cppl_clang STATIC
     src/proof_instantiation_hazards.cpp
     src/range_for.cpp
     src/refinements.cpp
+    src/refused_casts.cpp
     src/selections.cpp
     src/sequence_statements.cpp
     src/sequences.cpp
