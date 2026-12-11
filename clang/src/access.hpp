@@ -59,5 +59,6 @@ std::optional<std::size_t> pointee_place(const Locals& locals, const std::vector
                                          CXCursor pointer, const std::vector<PlaceStep>& path);
 
 Expr read_place(const Locals& locals, std::size_t entry, CXCursor at);
+Expr carried_value(const Locals& locals, std::size_t entry, CXCursor at);
 
 } // namespace cppl::clangbridge::detail

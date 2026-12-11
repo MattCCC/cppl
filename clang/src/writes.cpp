@@ -191,6 +191,7 @@ std::optional<Expr> BodyLowering::write_then(std::size_t local, Expr value, CXCu
     Locals assigned = locals;
     const std::size_t storage = locals[local].referent.value_or(local);
     assigned[storage].version = version;
+    assigned[storage].assigned = true;
     const auto invalidated = invalidate_aliases(storage, assigned);
     std::optional<Expr> body = rest(assigned);
     if (!body) {

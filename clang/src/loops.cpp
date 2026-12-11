@@ -266,7 +266,7 @@ std::optional<Expr> BodyLowering::lower_loop(const LoopHeader& header, const Loc
     for (const std::size_t index : frame.carried) {
         loop.heads.push_back(frame.head[index].version);
         loop.places.push_back(place_of(locals, index));
-        loop.operands.push_back(read_place(locals, index, header.statement));
+        loop.operands.push_back(carried_value(locals, index, header.statement));
     }
     loop.invariants = static_cast<std::uint32_t>(invariants.size());
     for (Expr& invariant : invariants) {
@@ -315,7 +315,7 @@ std::optional<Expr> BodyLowering::end_iteration(const LoopFrame& frame, bool aft
                           "' is written inside a loop in a way this implementation does not track");
         }
         if (carried) {
-            next.operands.push_back(read_place(locals, index, frame.statement));
+            next.operands.push_back(carried_value(locals, index, frame.statement));
         }
     }
     Expr iterated;

@@ -310,7 +310,7 @@ std::optional<Expr> BodyLowering::lower_declaration(const std::vector<CXCursor>&
     }
     CXCursor initializer = clang_Cursor_getVarDeclInitializer(declaration);
     if (clang_Cursor_isNull(initializer) != 0) {
-        return reject("local '" + name + "' is declared without an initializer, so it holds no modeled value");
+        return lower_unassigned(declaration, name, type, declared, index, next, locals, depth);
     }
     std::optional<std::size_t> referent;
     std::optional<Local::Generation> borrows;
@@ -356,6 +356,10 @@ std::optional<Expr> BodyLowering::lower_declaration(const std::vector<CXCursor>&
         }
         if (!same_modeled_value(type, locals[*referent].type))
             return reject("reference binding changes the modeled value type");
+        if (!locals[*referent].assigned) {
+            return reject("reference '" + name + "' binds local '" + locals[*referent].spelling +
+                          "' before any assignment to it on this path (SPEC.md DEFINEDBEHAVIOR-010)");
+        }
     }
     if (clang_getCursorKind(initializer) == CXCursor_InitListExpr) {
         const std::vector<CXCursor> elements = children_of(initializer);
@@ -385,6 +389,40 @@ std::optional<Expr> BodyLowering::lower_declaration(const std::vector<CXCursor>&
         *body = unknown(declaring, changed, std::move(*body), declaration);
     return bind(version, place_of(declaring, declaring.size() - 1), std::move(value), std::move(*body), declaration,
                 type);
+}
+
+// A local declared without an initializer holds an indeterminate value until
+// a write on the path assigns it, and reading it before then is undefined
+// (SPEC.md DEFINEDBEHAVIOR-010). Its first version is one nothing states, and
+// each path tracks whether it has written it since: `read_place` refuses a
+// read on a path that has not. Only a scalar a path can follow is admitted:
+// a pointer to it or a reference to it could be read where the path does not
+// say, and a refined type's predicate would hold of no value it was given.
+std::optional<Expr> BodyLowering::lower_unassigned(CXCursor declaration, const std::string& name, const Type& type,
+                                                   const std::vector<CXCursor>& declared, std::size_t index,
+                                                   const Continuation& next, const Locals& locals, unsigned depth) {
+    const std::string held = "local '" + name + "' is declared without an initializer";
+    if ((type.kind != TypeKind::Int && type.kind != TypeKind::Bool) ||
+        type.representation.kind != source::RepresentationKind::None) {
+        return reject(held + " and has type '" + type.spelling +
+                      "'; only an integer or bool local is tracked before its first assignment");
+    }
+    if (!type.refinements.empty()) {
+        return reject(held + ", so its refined type's predicate is never established for the value it holds");
+    }
+    const unsigned key = clang_hashCursor(declaration);
+    if (escaped.contains(key) || unconfined.contains(key)) {
+        return reject(held + " and its address is taken or an unsafe block may reach it, so a read of it "
+                             "before its first assignment could not be followed");
+    }
+    Locals declaring = locals;
+    declaring.push_back(Local{.declaration = declaration, .version = next_version++, .type = type, .spelling = name});
+    declaring.back().assigned = false;
+    std::optional<Expr> body = lower_declaration(declared, index + 1, next, declaring, depth);
+    if (!body) {
+        return std::nullopt;
+    }
+    return unknown(declaring, declaring.size() - 1, std::move(*body), declaration);
 }
 
 } // namespace cppl::clangbridge::detail

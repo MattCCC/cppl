@@ -533,6 +533,9 @@ struct BodyLowering {
                                         const Continuation& next, const Locals& locals, unsigned depth);
     std::optional<Expr> lower_declaration(const std::vector<CXCursor>& declared, std::size_t index,
                                           const Continuation& next, const Locals& locals, unsigned depth);
+    std::optional<Expr> lower_unassigned(CXCursor declaration, const std::string& name, const Type& type,
+                                         const std::vector<CXCursor>& declared, std::size_t index,
+                                         const Continuation& next, const Locals& locals, unsigned depth);
 
     // Ghost state (ghost.cpp).
     std::optional<Expr> lower_ghost(const Continuation& from, const Locals& locals, unsigned depth);

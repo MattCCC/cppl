@@ -410,6 +410,15 @@ std::optional<Expr> BodyLowering::evaluate(CXCursor cursor, Locals& state, std::
             target = *read;
         }
         const auto storage = state[*target].referent.value_or(*target);
+        // A callee may read what it is handed by any reference, and its
+        // contract does not say it writes before it reads (SPEC.md
+        // DEFINEDBEHAVIOR-010).
+        if (!state[storage].assigned) {
+            return reject("local '" + state[storage].spelling + "' is handed by reference to '" +
+                          qualified_name_of(callee) +
+                          "' before any assignment to it on this path, so the callee could read an indeterminate "
+                          "value (SPEC.md DEFINEDBEHAVIOR-010)");
+        }
         // A span local handed on by mutable reference could be made to view
         // other storage than the one its generation is followed for.
         if (const std::optional<Local::Sequence>& handed = state[storage].sequence;

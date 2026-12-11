@@ -531,7 +531,28 @@ std::optional<std::size_t> pointee_place(const Locals& locals, const std::vector
 // member, an element, a reference's referent - reads through here, so no syntax
 // gets a read rule of its own and a fact can never be attached to a spelling
 // instead of to a version.
+//
+// A local this path has not assigned since its declaration without an
+// initializer holds an indeterminate value, and reading it is undefined
+// (SPEC.md DEFINEDBEHAVIOR-010), so such a read is unsupported and the claim
+// fails closed.
 Expr read_place(const Locals& locals, std::size_t entry, CXCursor at) {
+    if (!locals[entry].assigned) {
+        Expr refused;
+        refused.type = locals[entry].type;
+        refused.location = presumed_location(clang_getCursorLocation(at));
+        refused.node = Unsupported{"local '" + locals[entry].spelling +
+                                   "' is read before any assignment to it on this path, so its value is "
+                                   "indeterminate (SPEC.md DEFINEDBEHAVIOR-010)"};
+        return refused;
+    }
+    return carried_value(locals, entry, at);
+}
+
+// The version a loop carries in or on for `entry`, whether or not the path
+// has assigned it: a loop's head keeps the flag the local had on entry, so a
+// value carried unassigned is never read as assigned.
+Expr carried_value(const Locals& locals, std::size_t entry, CXCursor at) {
     Expr expr;
     expr.type = locals[entry].type;
     expr.location = presumed_location(clang_getCursorLocation(at));

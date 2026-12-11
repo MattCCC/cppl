@@ -271,7 +271,18 @@ the conditions in force there, on every path that reaches it. `+=`, `-=`, `*=`,
 `/=`, `%=`, increment and decrement are the assignments they abbreviate, for
 locals, members and elements, of a container or of an array built in or
 `std::array`, whose type is not promoted before arithmetic; an array element
-was once asked about the array's type, and refused. Uninitialized, `static`, `thread_local`,
+was once asked about the array's type, and refused. An integer or `bool` local
+declared without an initializer is tracked per path from its declaration to its
+first assignment, and every read on a path that has not assigned it is refused
+(`DEFINEDBEHAVIOR-010`): a read after a join one of whose arms did not assign, an
+update, a pass by value, a pass by reference, a reference bound to it, a local
+whose address is taken or an unsafe block may reach, and a refined local are all
+refused. The rule asks for a proof only on the runtime paths that evaluate the
+read; what is implemented decides it per path of the lowering instead, without
+proof, so it refuses some reads no execution makes: one in an operand that
+short-circuiting skips on that path, one on a path whose conditions contradict
+each other, and one after a loop that assigned the local on every iteration,
+because a loop's head keeps the state the local had on entry. Other uninitialized declarations, `static`, `thread_local`,
 reference, pointer and `volatile` declarations, other compound assignments,
 assignment to a parameter, self-initialization, and initializer conversions
 other than integral ones are rejected. Every value is modeled where it is written, read or not. Each read repeats its
@@ -1833,7 +1844,7 @@ A theorem about C++ execution is not meaningful if undefined behavior or incorre
 | Aliasing                              | `SPECIFIED`   |
 | Move semantics                        | `SPECIFIED`   |
 | Destruction                           | `SPECIFIED`   |
-| Uninitialized reads                   | `SPECIFIED`   |
+| Uninitialized reads                   | `PARTIAL`     |
 | Cast validity                         | `SPECIFIED`   |
 | Data race reasoning                   | `SPECIFIED`   |
 | Implementation of C++ safety analysis | `PROTOTYPE`   |
@@ -1847,8 +1858,13 @@ subscript of an array, a capability region and a standard container (RFC 0014,
 RFC 0016, RFC 0020); and, for the container subset, that a span or element
 reference is used only at the storage generation it was formed at and a span is
 formed only over a container that outlives it. That last is the whole of
-reference validity checked today. Unverified code is not analysed, shifts and
-the casts the lowering does not model are refused in verified bodies, and every
+reference validity checked today. Shifts owe the count, operand and signed
+left-shift obligations of `ARITH-005`, `DEFINEDBEHAVIOR-004` and
+`DEFINEDBEHAVIOR-005` in the language mode Clang compiles in (`ARITH-014`). A
+local declared without an initializer is read only on a path that has assigned
+it (`DEFINEDBEHAVIOR-010`), for the integer and `bool` locals described under
+[Refinement status](#refinement-status). Unverified code is not analysed, the
+casts the lowering does not model are refused in verified bodies, and every
 other row stays `SPECIFIED`.
 
 Unsupported behavior must eventually be:

@@ -119,6 +119,11 @@ struct Local {
     // be a value this body cannot state member by member.
     bool read_only = false;
 
+    // False from a declaration without an initializer until the first write
+    // on this path. A read before that is of an indeterminate value, which is
+    // undefined behavior and is refused (SPEC.md DEFINEDBEHAVIOR-010).
+    bool assigned = true;
+
     // The root of a modeled sequence (RFC 0020 §3): the entry whose versions
     // carry a vector's, a string's or a span's abstract value, its length. The
     // version of a root is the storage generation of what it owns or views

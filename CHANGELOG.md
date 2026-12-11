@@ -37,6 +37,10 @@ row in `docs/STATUS.md`.
   them, and an integer cast to a scoped enumeration as the conversion to its
   fixed underlying type. The verification semantics moves to
   `cppl-verification-10`.
+- Integer and `bool` locals declared without an initializer
+  (`DEFINEDBEHAVIOR-010`): tracked per path until their first assignment, with
+  every read on a path that has not assigned them refused. Uninitialized reads
+  move from `SPECIFIED` to `PARTIAL`.
 - `std::optional`, `std::variant` and `std::expected` with scalar payloads:
   observation, payload reads that owe their state, and writes
   (`docs/TRUST.md` §28.2, TCB-LIB-012 to TCB-LIB-014).
