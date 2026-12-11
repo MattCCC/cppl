@@ -56,7 +56,7 @@ reject uninitialized 'read of an uninitialized local' \
 # SPEC: REFINEOBL-002, COVERAGE-001
 reject uninitialized_refined_local 'without an initializer' \
     'type Positive = int where (self > 0); verified int f() ensures (result > 0) { Positive p; return p; }'
-reject static_local 'automatic storage' \
+reject static_local 'has static storage and is not a constant' \
     'verified unsigned f(unsigned x) ensures (result == x) { static unsigned y = 0u; return x; }'
 reject thread_local_local 'thread-local' \
     'verified unsigned f(unsigned x) ensures (result == x) { thread_local unsigned y = 0u; return x; }'
@@ -135,9 +135,9 @@ reject lambda_capture 'does not satisfy its contract' \
     'verified unsigned f(unsigned x) ensures (result == x) { unsigned y = x; auto g = [&] { y = 0u; }; g(); return y; }'
 reject structured_binding 'does not satisfy its contract' \
     'struct P { unsigned a, b; }; verified unsigned f(unsigned x) ensures (result == x) { P p{x, x}; auto& [a, b] = p; a = 0u; return p.a; }'
-reject global_assignment 'not a local of this body' \
+reject global_assignment 'has static storage and is not a constant' \
     'unsigned g = 0u; verified unsigned f(unsigned x) ensures (result == x) { g = x; return x; }'
-reject global_read 'not a parameter or local' \
+reject global_read 'has static storage and is not a constant' \
     'unsigned g = 0u; verified unsigned f(unsigned x) ensures (result == x) { unsigned y = g; return x; }'
 # Every read repeats its local's value; a doubling chain is refused, not expanded.
 chain='unsigned y0 = x;'

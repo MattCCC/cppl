@@ -117,7 +117,7 @@ CPP
 # A default the bridge cannot evaluate at the call is refused naming the
 # parameter and the function whose default it is.
 refuse a_default_reading_a_global \
-    "the default argument of parameter 'p' of 'take', on which this call relies, is not modeled: 'level' is not a parameter or local" <<'CPP'
+    "the default argument of parameter 'p' of 'take', on which this call relies, is not modeled: 'level' has static storage and is not a constant" <<'CPP'
 int level = 50;
 verified int take(int p = level) ensures (result == p) { return p; }
 verified int relies() ensures (result == 50) { return take(); }

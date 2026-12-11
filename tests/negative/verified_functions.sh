@@ -57,7 +57,7 @@ reject signed_overflow 'signed overflow' \
 # so what fails is the false contract, not the conversion.
 reject conversion 'does not satisfy its contract' \
     'verified unsigned f(int x) ensures (result == 0u) { return x; }'
-reject global_read 'not a parameter' \
+reject global_read 'has static storage and is not a constant' \
     'unsigned g = 0u; verified unsigned f(unsigned x) ensures (result == x) { return g; }'
 reject no_contract 'states no contract' \
     'verified unsigned f(unsigned x) { return x; }'
