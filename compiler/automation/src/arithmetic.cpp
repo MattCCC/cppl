@@ -10,6 +10,7 @@
 #include "cppl/kernel/types.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/refutation/refute.hpp"
+#include "nonlinear.hpp"
 #include "witnesses.hpp"
 
 #include <algorithm>
@@ -169,6 +170,11 @@ class Prover {
         }
         if (auto closed = rewriting_ ? rewrite_then_close(goal) : by_arithmetic(goal)) {
             return closed;
+        }
+        // Products of unknowns, related to their factors by lemmas the kernel
+        // proves (nonlinear.hpp). Tried once, on the goal as it is stated.
+        if (auto products = rewriting_ ? std::nullopt : nonlinear_evidence(context_, binders_, facts(), goal)) {
+            return products;
         }
         return by_implied_or_selection(goal);
     }

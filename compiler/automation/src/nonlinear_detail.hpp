@@ -1,0 +1,150 @@
+#pragma once
+
+#include "cppl/kernel/context.hpp"
+#include "cppl/kernel/proof.hpp"
+#include "cppl/kernel/proposition.hpp"
+#include "cppl/kernel/term.hpp"
+#include "cppl/kernel/types.hpp"
+
+#include <cstddef>
+#include <cstdint>
+#include <map>
+#include <optional>
+#include <span>
+#include <tuple>
+#include <utility>
+#include <vector>
+
+// What the nonlinear automation's two files share (nonlinear.hpp). Nothing
+// here decides anything: each function proposes evidence, and the kernel
+// checks every lemma when it is built and the whole proof when it is used.
+namespace cppl::automation::detail {
+
+// A proposition stated where evidence is being built, with evidence for it
+// there.
+struct Known {
+    kernel::Proposition proposition;
+    kernel::ProofTerm evidence;
+};
+
+[[nodiscard]] kernel::Term literal(const kernel::IntType& type, kernel::Wide value);
+[[nodiscard]] kernel::Term variable(std::uint32_t index);
+[[nodiscard]] kernel::Term times(const kernel::IntType& type, kernel::Term lhs, kernel::Term rhs);
+[[nodiscard]] kernel::Term minus(const kernel::IntType& type, kernel::Term lhs, kernel::Term rhs);
+[[nodiscard]] kernel::Term converted(const kernel::IntType& type, kernel::Term operand);
+
+// `lhs <= rhs` at `type`, stated as the comparison holding.
+[[nodiscard]] kernel::Proposition at_most(const kernel::IntType& type, kernel::Term lhs, kernel::Term rhs);
+
+// `proposition` and, by conjunction elimination, each side of it.
+void split(const kernel::Proposition& proposition, kernel::ProofTerm evidence, std::vector<Known>& into);
+
+// Evidence for `goal`, an equality of integers or `False`, by one linear
+// arithmetic step over the equalities among `facts`, whose certificate the
+// untrusted refutation search proposes.
+[[nodiscard]] std::optional<kernel::ProofTerm> linear(const kernel::Context& context,
+                                                      std::span<const kernel::Type> binders,
+                                                      std::span<const Known> facts, const kernel::Proposition& goal);
+
+// Evidence for a conjunction of equalities, each side the evidence of a fact
+// stating exactly it or a linear step over `facts`.
+[[nodiscard]] std::optional<kernel::ProofTerm> establish(const kernel::Context& context,
+                                                         std::span<const kernel::Type> binders,
+                                                         std::span<const Known> facts, const kernel::Proposition& goal);
+
+// A closed proposition together with evidence the kernel has accepted for it.
+struct Lemma {
+    kernel::Proposition statement;
+    kernel::ProofTerm proof;
+};
+
+// `lemma` (or, given `proof`, the evidence for its statement standing here)
+// used at `arguments`: each quantifier is eliminated at the next argument and
+// each premise established by a linear step over `facts`, until a conclusion
+// that is neither is reached. Nothing where a premise is not established.
+[[nodiscard]] std::optional<Known> apply(const kernel::Context& context, std::span<const kernel::Type> binders,
+                                         std::span<const Known> facts, const kernel::Proposition& statement,
+                                         kernel::ProofTerm proof, std::span<const kernel::Term> arguments);
+
+// Monotonicity of a product over a bounded range (nonlinear_lemmas.cpp). For
+// `type` T, constants C <= D of T and a count N:
+//
+//     forall z y : T. C <= y -> y <= z -> z <= D ->
+//         forall n : U. n <= N -> X*C <= X*y && X*y <= X*z && X*z <= X*D
+//
+// where U is T and X is n for an unsigned T, and for a signed T, U is the
+// unsigned type one bit narrower and X is n converted to T, its values 0 to
+// max(T). Every product of a value of X's range and one of [C, D] is a value
+// of T, so none of them wraps. The proof is unsigned induction on n.
+struct Monotone {
+    kernel::IntType type;
+    kernel::Wide low = 0;
+    kernel::Wide high = 0;
+    kernel::Wide count = 0;
+
+    friend auto operator<=>(const Monotone& lhs, const Monotone& rhs) {
+        return std::tuple{lhs.type.width, lhs.type.signedness, lhs.low, lhs.high, lhs.count} <=>
+               std::tuple{rhs.type.width, rhs.type.signedness, rhs.low, rhs.high, rhs.count};
+    }
+    friend bool operator==(const Monotone&, const Monotone&) = default;
+};
+
+// The product of two values each known to lie in a range: for `type` T and
+// ranges [a1, b1], [a2, b2] (nonlinear_lemmas.cpp),
+//
+//     forall u v : T. a1 <= u -> u <= b1 -> a2 <= v -> v <= b2 ->
+//         L <= u*v && u*v <= H
+//         && (u-a1)*a2 <= (u-a1)*v && (u-a1)*v <= (u-a1)*b2
+//         && (b1-u)*a2 <= (b1-u)*v && (b1-u)*v <= (b1-u)*b2
+//
+// where L and H are the least and greatest products of the ranges' ends. The
+// last four are the four McCormick inequalities, each stated where it cannot
+// wrap.
+struct Rectangle {
+    kernel::IntType type;
+    kernel::Wide low1 = 0;
+    kernel::Wide high1 = 0;
+    kernel::Wide low2 = 0;
+    kernel::Wide high2 = 0;
+
+    friend auto operator<=>(const Rectangle& lhs, const Rectangle& rhs) {
+        return std::tuple{lhs.type.width, lhs.type.signedness, lhs.low1, lhs.high1, lhs.low2, lhs.high2} <=>
+               std::tuple{rhs.type.width, rhs.type.signedness, rhs.low1, rhs.high1, rhs.low2, rhs.high2};
+    }
+    friend bool operator==(const Rectangle&, const Rectangle&) = default;
+};
+
+// `lhs * rhs`, or nothing where it leaves the core's 128-bit integers.
+[[nodiscard]] std::optional<kernel::Wide> product(kernel::Wide lhs, kernel::Wide rhs);
+
+// The least and greatest products of the ends of two ranges, where every one
+// of them fits the core's integers.
+[[nodiscard]] std::optional<std::pair<kernel::Wide, kernel::Wide>> corners(const Rectangle& rectangle);
+
+// Lemmas built on demand and kept for the search that asked for them. Each is
+// checked by the kernel when it is built, and one the kernel refuses, or whose
+// constants admit a product its type cannot hold, is never offered.
+class Lemmas {
+  public:
+    explicit Lemmas(const kernel::Context& context) : context_(context) {}
+
+    [[nodiscard]] const Lemma* monotone(const Monotone& lemma);
+    [[nodiscard]] const Lemma* rectangle(const Rectangle& lemma);
+
+    // A square over a range of either sign, by cases on the sign:
+    //     forall u : T. a <= u -> u <= b -> 0 <= u*u && u*u <= max(a*a, b*b)
+    [[nodiscard]] const Lemma* square(const kernel::IntType& type, kernel::Wide low, kernel::Wide high);
+
+    // Monotonicity in one factor, for a factor that is not negative:
+    //     forall f g h : T. 0 <= f -> f <= N -> C <= g -> g <= h -> h <= D -> f*g <= f*h
+    [[nodiscard]] const Lemma* ordered(const Monotone& lemma);
+
+  private:
+    const kernel::Context& context_;
+    std::map<Monotone, std::optional<Lemma>> monotone_;
+    std::map<Rectangle, std::optional<Lemma>> rectangles_;
+    std::map<Rectangle, std::optional<Lemma>> squares_;
+    std::map<Monotone, std::optional<Lemma>> ordered_;
+};
+
+} // namespace cppl::automation::detail
