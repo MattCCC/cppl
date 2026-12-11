@@ -101,7 +101,7 @@ refuse unsound_apply
 grep -q "kernel-rejection" "$run/unsound_apply.log"
 grep -q "definitionally equal" "$run/unsound_apply.log"
 
-# SPEC: PROOF-008, PROOF-010, PROOFSRC-002, EDGECASE-074
+# SPEC: PROOF-008, PROOF-010, PROOFSRC-002, EDGECASE-074, CORPUS-016
 # Conditional laws that do not hold up. A premise is supposed, never granted:
 # naming the wrong one, naming one where none is supposed, concluding something
 # false underneath one, leaving one behind, and handing one evidence that does

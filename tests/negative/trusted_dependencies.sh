@@ -48,7 +48,7 @@ refuse() {
     fi
 }
 
-# SPEC: PROOFSRC-005, TRUSTED-001, TRUSTED-007
+# SPEC: PROOFSRC-005, TRUSTED-001, TRUSTED-007, INTERACT-021
 # Trust in a law does not extend to its premise, which is still owed.
 refuse trusted_premise_still_owed "proof 'beyond_the_bound' does not establish what it claims"
 

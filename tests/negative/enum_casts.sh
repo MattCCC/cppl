@@ -39,7 +39,7 @@ refuse() {
 }
 
 for standard in c++17 c++20 c++23; do
-    # SPEC: ARITH-008, ARITH-012
+    # SPEC: ARITH-008, ARITH-012, DECLCOVER-008
     refuse enum_cast_unfit \
         "enum_cast_unfit.cpp:9:12: error [kernel-rejection]: an operation in verified function 'level_of' is not shown to have defined behavior: unrepresentable conversion: 'raw' of type 'long long' is not shown to be a value of 'Level', to which it is cast"
     refuse enum_cast_wrong \

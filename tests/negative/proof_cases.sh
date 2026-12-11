@@ -139,6 +139,7 @@ reject unknown_label 'no member named' <<'CPP'
 enum class E { a };
 proof bad(E s) proves (s == s) { cases s { E::unknown => { refl; } unnamed(v) => { refl; } } }
 CPP
+# SPEC: DECLCOVER-007
 # An unscoped enumeration is split like a scoped one: its enumerators, and the
 # residual every other value of its underlying type falls in.
 reject unscoped_missing_residual "non-exhaustive cases: 'unnamed' has no arm" <<'CPP'

@@ -18,7 +18,7 @@ reject() {
     grep -Eq "$pattern" "$run/$name.err"
 }
 
-# SPEC: VERIFIED-001, VERIFIED-008, CONTRACT-002
+# SPEC: VERIFIED-001, VERIFIED-008, CONTRACT-002, CORPUS-004, DECLCOVER-016
 reject wrong_body 'does not satisfy its contract' \
     'verified unsigned f(unsigned x) ensures (result == x) { return 0u; }'
 reject unused_result 'does not satisfy its contract' \

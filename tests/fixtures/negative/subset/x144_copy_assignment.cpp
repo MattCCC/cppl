@@ -1,4 +1,4 @@
-// SPEC: CONSTRUCT-144
+// SPEC: CONSTRUCT-144, DECLCOVER-018
 // RFC 0022: the refused twin of subset/x144_copy_assignment.cpp (copy assignment), the same program
 // with one thing changed, so the construct is shown modeled rather than passed over.
 

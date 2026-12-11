@@ -76,6 +76,7 @@ case_run accept client client.cpp "${both[@]}"
 
 # SPEC: TUBOUND-003, TUBOUND-001 -- a declaration is not evidence.
 case_run refuse no_interface 'no imported verification interface records its contract' client.cpp
+# SPEC: CORPUS-032
 case_run refuse unproven 'identity.* no imported verification interface records its contract' \
     "$NEGATIVE/xtu_unproven_declaration.cpp" "${both[@]}"
 case_run refuse missing_file "cannot use verification interface 'absent.cppli': it cannot be read" \

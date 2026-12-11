@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPEC: CORRECT-001, CORRECT-002, CORRECT-003, CORRECT-005, CORRECT-006, LOOP-007, BOUNDARYEX-008
+# SPEC: CORRECT-001, CORRECT-002, CORRECT-003, CORRECT-005, CORRECT-006, LOOP-007, BOUNDARYEX-008, CORPUS-024
 # A contract proven for partial correctness only is said so where it is
 # compiled, not only in the trust report (SPEC.md 23).
 #

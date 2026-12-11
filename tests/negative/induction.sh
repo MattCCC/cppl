@@ -80,7 +80,7 @@ CPP
 refuse induction_without_hypothesis \
     "error [kernel-rejection]: proof 'constant_from_steps_by_induction' does not establish law 'constant_from_steps'"
 
-# SPEC: INDUCT-003, INTERACT-026, EDGECASE-082
+# SPEC: INDUCT-003, INTERACT-026, EDGECASE-082, INTERACT-027
 # A claim true everywhere but where `x + 1` wraps. The successor case is owed
 # only below the maximum, and at `max - 1` it fails, written or automatic.
 refuse induction_wraps \
@@ -311,7 +311,7 @@ proof q(unsigned x) proves (add(x, 0u) == x) {
 }
 CPP
 
-# SPEC: PROOFSRC-007, INDUCT-001
+# SPEC: PROOFSRC-007, INDUCT-001, CORPUS-023
 # A proof never obtains a hypothesis by naming itself, inside an arm or not.
 reject self_reference "proof 'q' uses itself as its own evidence" <<'CPP'
 proof q(unsigned x) proves (add(x, 0u) == x) {

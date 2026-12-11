@@ -113,7 +113,7 @@ CPP
 # A template that is never instantiated has no specialization, so there is no
 # obligation and equally nothing proven. Reporting it as verified would claim a
 # result no specialization established.
-# SPEC: TEMPLATE-001
+# SPEC: TEMPLATE-001, DECLCOVER-026
 refuse an_uninstantiated_template_proves_nothing 'is not instantiated in this translation unit' <<'CPP'
 template <unsigned N>
 verified unsigned unused(unsigned x) expects (x < N) ensures (result < N) {
@@ -125,7 +125,7 @@ CPP
 # A refinement type applied at a template's own parameter is an ordinary
 # instantiated type: `Index<N>` at `N = 4` is the refinement `self < 4`, and the
 # result owes that predicate.
-# SPEC: TEMPLATE-001, REFINE-008
+# SPEC: TEMPLATE-001, REFINE-008, INTERACT-014
 accept an_indexed_refinement_in_a_template 1 <<'CPP'
 type Index(unsigned n) = unsigned where (self < n);
 template <unsigned N>
@@ -294,7 +294,7 @@ CPP
 # The primary's proof does not cover a specialization that replaces its body.
 # This one promises `result < 4` and returns 9, and must be refused by name
 # rather than passing because the primary verifies (TEMPLATE-003).
-# SPEC: TEMPLATE-003
+# SPEC: TEMPLATE-003, DECLCOVER-027
 refuse an_explicit_specialization_owes_its_own_contract 'does not satisfy its contract' <<'CPP'
 template <unsigned N>
 unsigned pick(unsigned x) { return x; }

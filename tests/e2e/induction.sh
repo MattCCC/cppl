@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPEC: INDUCT-001, INDUCT-002, INDUCT-003, INDUCT-005, ERASE-002, CORPUS-021
+# SPEC: INDUCT-001, INDUCT-002, INDUCT-003, INDUCT-005, ERASE-002, CORPUS-021, CORPUS-022
 #
 # Induction over unsigned machine integers, end to end: every proof in
 # `fixtures/induction.cpp` is established by evidence the kernel checks with its

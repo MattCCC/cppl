@@ -75,7 +75,7 @@ refuse unsafe_stale_alias \
 refuse unsafe_reference_parameter \
     "unsafe_reference_parameter.cpp:15:5: error [kernel-rejection]: return path 'through_reference path 1' does not satisfy its contract"
 
-# SPEC: UNSAFE-005, INTERACT-018
+# SPEC: UNSAFE-005, INTERACT-018, INTERACT-019
 # A loop counter the block writes keeps no invariant across it.
 refuse unsafe_loop_counter \
     "unsafe_loop_counter.cpp:8:5: error [kernel-rejection]: loop invariant 'count loop at line 8 invariant 1' is not preserved by an iteration"

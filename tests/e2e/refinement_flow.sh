@@ -1005,7 +1005,7 @@ CPP
 # A pointee is supplied nothing: a pointer to a refined type erases to a pointer
 # to its representation, so the declared type says nothing about what is there,
 # and a caller may write the region through another pointer.
-# SPEC: REFINE-061, REFINE-037
+# SPEC: REFINE-061, REFINE-037, INTERACT-012
 refuse a_pointee_element_supplies_no_predicate 'does not satisfy its contract' <<'CPP'
 type Positive = int where (self > 0);
 verified int f(Positive* p, unsigned n, unsigned i) expects (readable(p, n)) ensures (result > 0) {

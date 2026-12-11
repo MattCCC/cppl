@@ -1,4 +1,4 @@
-// SPEC: CONSTRUCT-114
+// SPEC: CONSTRUCT-114, DECLCOVER-003
 // RFC 0022: the refused twin of subset/x114_namespace_alias.cpp (namespace alias), the same program
 // with one thing changed, so the construct is shown modeled rather than passed over.
 

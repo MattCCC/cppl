@@ -17,7 +17,7 @@ reject() {
         exit 1
     fi
 }
-# SPEC: VERIFIED-024, VERIFIED-028, JUDGMENT-005
+# SPEC: VERIFIED-024, VERIFIED-028, JUDGMENT-005, CORPUS-009, CORPUS-010
 reject stale_reference 'does not satisfy its contract' <<'CPP'
 verified int f(int& x) expects (x > 0) ensures (result > 0) { x = 0; return x; }
 CPP
@@ -32,7 +32,7 @@ reject refined_reference_write 'not shown to satisfy refinement type' <<'CPP'
 type Positive = int where (self > 0);
 verified void f(Positive& x, int y) ensures (x > 0) { x = y; }
 CPP
-# SPEC: REFINE-050
+# SPEC: REFINE-050, INTERACT-010
 reject maybe_refined_alias 'not shown to satisfy refinement type' <<'CPP'
 type Positive = int where (self > 0);
 verified void f(int& x, const Positive& y) ensures (x == 0) { x = 0; }

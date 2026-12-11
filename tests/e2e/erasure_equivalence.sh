@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPEC: ERASE-002, ERASE-003, ERASE-004, ERASE-005, ERASE-006, ERASE-007, ERASE-010, ERASE-016
-# SPEC: ERASEMATRIX-001, ERASEMATRIX-002, WORD-008
+# SPEC: ERASEMATRIX-001, ERASEMATRIX-002, WORD-008, CORPUS-033
 # TRUST.md TCB-ERASE-001, TCB-ERASE-002, TCB-ERASE-003, TCB-ERASE-004, TCB-ERASE-010
 #
 # Erased C++L behaves as, and is the same code as, the same program written in
@@ -162,7 +162,7 @@ equivalent refinements $'2 50 9 10 70 3 9\n16 4 4 8 12\n1 1 1 1\n2' \
 equivalent contextual_words '136 36 55 78 17 5 7 6 7' \
     'Laws proven: +1' 'Function contracts proven: +3'
 
-# SPEC: LAW-008, LAW-007, ERASE-005, ERASE-006
+# SPEC: LAW-008, LAW-007, ERASE-005, ERASE-006, DECLCOVER-002
 # A Law ordinary C++ would choose, were it a function, as the better overload,
 # as a declaration hiding one, or as what satisfies a detection idiom, changes
 # nothing: each template is verified at the arguments the program instantiates
@@ -171,7 +171,7 @@ equivalent contextual_words '136 36 55 78 17 5 7 6 7' \
 equivalent law_lookup '7 7 2' \
     'Laws proven: +5' '  by a written proof: +4' 'Function contracts proven: +3'
 
-# SPEC: TERMINATION-004, LOOP-001
+# SPEC: TERMINATION-004, LOOP-001, INTERACT-028
 # Measures leave with the other clauses, on functions and on every loop form,
 # and recursion and loops stay exactly as written: no counter, no check.
 equivalent termination '0 9 0 6 0' \

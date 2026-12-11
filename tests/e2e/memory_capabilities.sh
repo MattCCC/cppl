@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPEC: VERIFIED-013, VERIFIED-037, VERIFIED-038, VERIFIED-043
+# SPEC: VERIFIED-013, VERIFIED-037, VERIFIED-038, VERIFIED-043, CORPUS-029
 # Memory capabilities owed at verified calls.
 #
 # Each call in the fixture passes on a capability its caller holds, whole or in

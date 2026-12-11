@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPEC: CORPUS-015
 # The trusted boundary: an assumption the author states explicitly, recorded
 # rather than proved (SPEC.md 27, TRUST.md 25).
 #

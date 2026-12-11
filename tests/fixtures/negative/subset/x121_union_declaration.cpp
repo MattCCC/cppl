@@ -1,4 +1,4 @@
-// SPEC: CONSTRUCT-121, COVERAGE-052
+// SPEC: CONSTRUCT-121, COVERAGE-052, DECLCOVER-010
 // RFC 0022, the V1 verified subset: a verified body that uses this construct,
 // union declaration, is refused.
 

@@ -4,7 +4,7 @@
 # Three properties are checked here: the obligations a refinement creates are
 # proven from the program itself, the C++ the declaration lowers to is exactly the
 # alias it means, and the erased program compiled by Clang alone behaves the same.
-# SPEC: REFINE-005, REFINE-006, REFINE-007, REFINE-024, REFINE-039, REFINE-014, BOUNDARYEX-002
+# SPEC: REFINE-005, REFINE-006, REFINE-007, REFINE-024, REFINE-039, REFINE-014, BOUNDARYEX-002, CORPUS-006
 set -euo pipefail
 CPPL="$1"
 FIXTURES="$2"
@@ -64,7 +64,7 @@ for standard in c++17 c++20 c++23; do
     "$CLANG" "-std=$standard" -x c++-cpp-output "$run/runtime.cpp" -o "$run/erased"
     test "$("$run/erased")" = "$("$run/program")"
 
-    # SPEC: REFINE-002, REFINE-054, REFINEOBL-003
+    # SPEC: REFINE-002, REFINE-054, REFINEOBL-003, CORPUS-007
     # Equal output is necessary and not sufficient: a check that happens to pass
     # on this input leaves the output alone while still being emitted. The claim
     # is that no code exists for the refinement at all, so the comparison is of

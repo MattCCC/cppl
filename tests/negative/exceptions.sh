@@ -49,7 +49,7 @@ body() {
     echo "error [unsupported-semantics]: verified function '$1' has a body this implementation cannot state as a value: $2"
 }
 
-# SPEC: EXCEPT-001, STMT-009, COVERAGE-042
+# SPEC: EXCEPT-001, STMT-009, COVERAGE-042, INTERACT-034
 # Every path that returns owes the postcondition, whatever other paths throw,
 # and a loop path that continues owes the invariant.
 refuse throws_returning_path_wrong \
@@ -69,6 +69,7 @@ refuse throws_overflowing_value \
 refuse throws_never_returns \
     "throws_never_returns.cpp:4:14: error [unsupported-semantics]: verified function 'failing' cannot be stated to the formal core: no path of this body returns normally"
 
+# SPEC: INTERACT-033
 # What is not modeled is refused where it is written.
 refuse throws_rethrow \
     "throws_rethrow.cpp:4:14: $(body rethrown "a rethrow 'throw;' is not modeled")"
@@ -79,6 +80,7 @@ refuse throws_in_expression \
 refuse throws_unmodeled_object \
     "throws_unmodeled_object.cpp:9:14: $(body checked "the value this 'throw' throws is not modeled")"
 
+# SPEC: INTERACT-035
 # A pure function is a definition, and a path that throws has no value.
 refuse throws_in_pure \
     "throws_in_pure.cpp:11:13: error [unsupported-semantics]: law 'magnitude_of_zero' cannot be stated to the formal core: 'magnitude' is not available to the formal core as a definition"

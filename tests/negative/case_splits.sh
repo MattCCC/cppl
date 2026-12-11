@@ -44,7 +44,7 @@ refuse() {
 # Without the split, the contract the split establishes is not established.
 refuse split_needed_for_contract "verified function 'unsplit' does not satisfy its contract"
 
-# SPEC: CASE-020
+# SPEC: CASE-020, INTERACT-025, CORPUS-019, CORPUS-020
 # A split reads the version current where it is written: after a write, an
 # aliased write, a call, a write to a member or at a symbolic subscript, and at
 # the head of a loop that writes it, an earlier fact describes nothing.

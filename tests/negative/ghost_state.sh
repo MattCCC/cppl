@@ -52,7 +52,7 @@ leak() {
     refuse "$name" "$name.cpp:$at: error [cppl-syntax]: ghost '$ghost' is used by code that runs"
 }
 
-# SPEC: GHOST-001, GHOST-002
+# SPEC: GHOST-001, GHOST-002, INTERACT-015, CORPUS-012
 # Runtime influence: a returned value, a branch, an index, an argument, an
 # object's initializer, a write, a loop bound, a lambda capture, and a runtime
 # local a ghost shadows. Each use is refused where it stands.
@@ -86,7 +86,7 @@ refuse ghost_impure_call \
 refuse ghost_verified_call \
     "ghost_verified_call.cpp:16:24: error [cppl-syntax]: the initializer of ghost 'g' calls 'next', which is not pure"
 
-# SPEC: GHOST-001
+# SPEC: GHOST-001, INTERACT-016, INTERACT-017
 # Ghost state is an integer or a Boolean local with a value: no class with a
 # destructor, no reference, no static, no declaration without a value.
 refuse ghost_class_type \

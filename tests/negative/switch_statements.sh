@@ -416,6 +416,7 @@ verified unsigned probe(unsigned x)
 int main() { return 0; }
 CPP
 
+# SPEC: DECLCOVER-021
 # Only `[[fallthrough]]` is read as an empty statement: an assumption is not.
 refused assumption_is_not_fallthrough "found 'UnexposedStmt'" c++23 <<'CPP'
 verified unsigned probe(unsigned x)

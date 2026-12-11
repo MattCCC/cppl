@@ -1,4 +1,4 @@
-// SPEC: CONSTRUCT-115
+// SPEC: CONSTRUCT-115, DECLCOVER-004
 // RFC 0022: the refused twin of subset/x115_using_declaration.cpp (using declaration), the same program
 // with one thing changed, so the construct is shown modeled rather than passed over.
 

@@ -43,6 +43,7 @@ accept() {
     "$run/$name"
 }
 
+# SPEC: CORPUS-008
 # Nothing bounds the value, so its membership is unproven. It is not assumed.
 reject unproven_introduction <<'CPP'
 type Percentage = int where (self >= 0 && self <= 100);
@@ -82,7 +83,7 @@ verified int wrong() ensures (result == 0) {
     return value;
 }
 CPP
-# SPEC: REFINEOBL-001, EDGECASE-067
+# SPEC: REFINEOBL-001, EDGECASE-067, DECLCOVER-006
 reject ordinary_alias_cannot_drop_membership <<'CPP'
 type Positive = int where (self > 0);
 typedef Positive First;
@@ -158,7 +159,7 @@ type Positive = int where (self > 0);
 struct S { Positive p; };
 verified int f() ensures (result > 0) { S s{0}; return s.p; }
 CPP
-# SPEC: REFINE-048
+# SPEC: REFINE-048, DECLCOVER-009
 # A write to a member crosses into the member's declared type through the same
 # write path as every other write.
 reject refined_member_write_is_checked <<'CPP'
@@ -199,7 +200,7 @@ verified int wrong() ensures (result == 0) {
     return x;
 }
 CPP
-# SPEC: REFINE-022, REFINE-034
+# SPEC: REFINE-022, REFINE-034, INTERACT-010, INTERACT-011
 reject refined_reference_does_not_keep_a_stale_fact <<'CPP'
 type Positive = int where (self > 0);
 verified int wrong() ensures (result > 0) {

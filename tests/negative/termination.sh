@@ -70,7 +70,7 @@ refuse termination_wrapping_measure \
 refuse termination_unknown_measure \
     "termination_unknown_measure.cpp:17:12: error [kernel-rejection]: recursive call 'chase -> chase' is not shown to be made at a smaller measure"
 
-# SPEC: TERMINATION-007
+# SPEC: TERMINATION-007, INTERACT-030
 # A cycle through two functions descends on every edge, not just round trips.
 refuse termination_mutual_cycle \
     "termination_mutual_cycle.cpp:14:12: error [kernel-rejection]: recursive call 'ping -> pong' is not shown to be made at a smaller measure"
@@ -98,13 +98,13 @@ refuse termination_partial_callee \
 refuse termination_unsafe_block \
     "error [proof-failure]: the termination of verified function 'polls' is not established: it passes through the unsafe block at"
 
-# SPEC: TERMINATION-007, CORRECT-003
+# SPEC: TERMINATION-007, CORRECT-003, INTERACT-031
 # Descent justifies supposing the contract at a recursive call, not the
 # contract: a false base case is still false.
 refuse termination_false_base_case \
     "termination_false_base_case.cpp:10:16: error [kernel-rejection]: return path 'one path 1' does not satisfy its contract"
 
-# SPEC: TERMINATION-005, LOOP-006, EDGECASE-086
+# SPEC: TERMINATION-005, LOOP-006, EDGECASE-086, INTERACT-029, CORPUS-025
 # Loops: a lexicographic list whose second part grows while the first stays, a
 # `continue` path that skips the step, and a `do` loop's entry and exit.
 refuse termination_lexicographic_loop \
