@@ -127,6 +127,14 @@ row in `docs/STATUS.md`.
   that owes no postcondition, though the exception ends the program through
   `std::terminate` instead; no false claim was proven, since termination does
   not return, but exception freedom was implied where nothing showed it.
+- A side effect written in a specification, an assignment, a compound
+  assignment, an increment or a decrement in a contract or a loop clause, is
+  refused by name (`SPEC.md` DOMAIN-004). Before, it was refused by the
+  storage it wrote. Purity and specification admissibility are tested where
+  they were not: reads through references and raw pointers in pure functions,
+  undefined pure declarations, `verified pure`, pure members, literals, global
+  reads, `self` outside a refinement, and proofs named by runtime code
+  (`negative_purity`, `negative_specification_admissibility`).
 
 ### Tools
 

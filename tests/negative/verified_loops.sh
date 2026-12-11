@@ -101,8 +101,8 @@ reject signed_counter 'does not hold on entry' \
     'verified int f(int n) ensures (result == n) { int i = 0; while (i < n) invariant (i <= n) { ++i; } return i; }'
 reject converted_invariant 'does not hold on entry' \
     "$count while (i < n) invariant (i) { ++i; } return n; }"
-# SPEC: SPECEXPR-001
-reject effect_in_invariant 'not modeled' \
+# SPEC: SPECEXPR-001, DOMAIN-004
+reject effect_in_invariant "it writes 'i' with '\\+\\+' at line 1, and evaluating a specification has no side effects" \
     "$count while (i < n) invariant (i++ <= n) { ++i; } return n; }"
 # An effect in the condition is a write of its own: on leaving, `i` is one past
 # the value that failed the test, so claiming it is `n` is refused.

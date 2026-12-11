@@ -14,6 +14,7 @@
 #include "refinements.hpp"
 #include "refused_casts.hpp"
 #include "signature.hpp"
+#include "specification_effects.hpp"
 #include "sum_types.hpp"
 #include "types.hpp"
 #include "unmodeled_library.hpp"
@@ -406,6 +407,18 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
     // (SPEC.md DEFINEDBEHAVIOR-026, EXCEPTCONCUR-002).
     if (std::optional<std::string> escape = noexcept_escape(cursor, members[body_index], invariant_prefix)) {
         function.body_rejection = std::move(*escape);
+        return;
+    }
+    // A specification expression the projector stated as a function body is
+    // evaluated for its value alone (SPEC.md DOMAIN-004).
+    if (!invariant_prefix.empty() && function.name.starts_with(invariant_prefix)) {
+        if (std::optional<std::string> effect = specification_effect(members[body_index])) {
+            function.body_rejection = std::move(*effect);
+            return;
+        }
+    }
+    if (std::optional<std::string> effect = clause_effect(members[body_index], invariant_prefix)) {
+        function.body_rejection = std::move(*effect);
         return;
     }
     // A view cannot be returned: it would outlive every storage this body could
