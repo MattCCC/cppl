@@ -75,6 +75,15 @@ verified unsigned released(unsigned value)
     return next;
 }
 
+// `Lock{0u}` initializes the local itself (C++17 [dcl.init]), so its
+// destructor is owed its precondition of what the list gives it.
+verified unsigned listed(unsigned value)
+    ensures (result == value)
+{
+    Lock lock = Lock{0u};
+    return value;
+}
+
 verified unsigned nested(unsigned start)
     expects (start < 6u)
     ensures (result == start + 1u)
@@ -162,7 +171,7 @@ done:
 }
 
 int main() {
-    std::printf("%u %u %u\n", returned(3u), released(4u), nested(2u));
+    std::printf("%u %u %u %u\n", returned(3u), released(4u), nested(2u), listed(7u));
     std::printf("%u %u %u %u\n", looped(8u), stopped(5u), switched(1u), jumped(6u));
     return 0;
 }

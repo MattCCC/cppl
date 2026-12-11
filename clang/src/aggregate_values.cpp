@@ -350,7 +350,12 @@ std::optional<std::string> user_provided_copy(CXType type, Copying copying, unsi
     return std::nullopt;
 }
 
-// `T{a, b}` initializes a `T` exactly as `{a, b}` does.
+// `T{a, b}` initializes a `T` exactly as `{a, b}` does. Clang marks the
+// temporary a class with a nontrivial destructor would need beneath the cast
+// even where the list initializes an object directly, as it does from C++17
+// ([class.temporary]); a class whose own destructor would run is refused at its
+// type everywhere but a scoped local, which such a list initializes directly
+// (types.cpp, DestructorModel::Scoped).
 CXCursor braced_list(CXCursor initializer) {
     if (clang_Cursor_isNull(initializer) != 0) {
         return clang_getNullCursor();
@@ -361,10 +366,11 @@ CXCursor braced_list(CXCursor initializer) {
     }
     if (clang_getCursorKind(stripped) == CXCursor_CXXFunctionalCastExpr) {
         for (const CXCursor child : children_of(stripped)) {
-            if (clang_getCursorKind(child) == CXCursor_InitListExpr &&
+            const CXCursor list = strip_parens(child);
+            if (clang_getCursorKind(list) == CXCursor_InitListExpr &&
                 same_modeled_value(convert_type(clang_getCursorType(stripped)),
-                                   convert_type(clang_getCursorType(child)))) {
-                return child;
+                                   convert_type(clang_getCursorType(list)))) {
+                return list;
             }
         }
     }

@@ -1798,7 +1798,10 @@ CONTRACT-012, CLASS-005, COVERAGE-056). A local of its class is destroyed where
 its lifetime ends: at the end of the block that declares it and at each
 `return`, `break`, `continue` and forward `goto` that leaves that block, after
 a returned value is computed, and several together in the reverse of the order
-they were declared (STMT-008). Each destruction is a call: it owes the
+they were declared (STMT-008). Such a local is initialized by a braced list,
+written `Lock lock{0u};` or, from C++17, `Lock lock = Lock{0u};`, which forms
+no temporary (C++ [dcl.init]); before C++17 the second copies a temporary that
+is then destroyed, and stays refused. Each destruction is a call: it owes the
 destructor's precondition at the values the object's members hold there, hands
 it each member as a read, so a member left indeterminate until then owes an
 assignment (DEFINEDBEHAVIOR-010), and supposes its postcondition. Refused by

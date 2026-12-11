@@ -381,6 +381,11 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
         if (operand != children.end()) {
             const Type destination = convert_type(clang_getCursorType(cursor));
             const Type source = convert_type(clang_getCursorType(*operand));
+            // `T{a, b}` of a record or an array is its braced list.
+            if (const CXCursor list = aggregates::braced_list(cursor);
+                clang_Cursor_isNull(list) == 0 && !integral(destination) && destination.kind != TypeKind::Bool) {
+                return build_expression(list, signature, locals, depth + 1);
+            }
             if (kind == CXCursor_CXXStaticCastExpr && !source.representation.identity.empty() &&
                 destination.representation.identity.empty() && destination.kind == TypeKind::Int &&
                 destination.width == source.width && destination.is_signed == source.is_signed) {

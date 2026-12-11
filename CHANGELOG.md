@@ -376,6 +376,13 @@ row in `docs/STATUS.md`.
 
 ### Fixes
 
+- `T{a, b}` of a class with a destructor is read as its braced list beneath the
+  temporary Clang marks for it, so a local of a class whose destructor is
+  verified may be written `Lock lock = Lock{0u};` from C++17, where the list
+  initializes the local itself (`SPEC.md` CLASS-005; `e2e_destructors`). Before
+  C++17 that form copies a temporary that is then destroyed and stays refused.
+  A `T{a, b}` of a record or an array used as a value elsewhere is refused as
+  its braced list, rather than as a conversion from `T` to `T`.
 - A refinement a record or array type states of the whole, such as
   `type Ordered = Pair where (self.a <= self.b)`, is now owed of every version
   of an object tracked member by member (`REFINEOBL-002`, `REFINEOBL-007`,
