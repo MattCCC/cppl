@@ -1257,6 +1257,65 @@ initializer; each is refused.
 
 ---
 
+## verified-pure
+
+Manifest: `features/verified-pure.yaml`
+
+Normative sources: `PURE-005`, `PURE-007`, `PURE-008` (SPEC §13),
+`SPECEXPR-003` (§14.3), `ARITH-010`, `ARITH-011` (§29.6), `TERMINATION-002`,
+`TERMINATION-005` (§22), `RUNTIMECHECK-020` (§28), `TUBOUND-004`; `TRUST.md` §13
+(TCB-CALL-008, "Guarded definitions, as implemented").
+
+### Components
+
+| Component | Responsibility | Paths |
+| --- | --- | --- |
+| bridge | In a clause, hand a member call made on a parameter passed by value that parameter's value projected along each leaf's path; refuse one on any other object but the implicit one by name. | `clang/src/call_objects.cpp` (`receiver_argument`) |
+| elaboration | Mark a pure member that hands every leaf of its implicit object back at its entry version pure, recording its value over the leaf parameters as its definition. | `compiler/elaboration/src/elaborate.cpp`, `compiler/elaboration/src/body_walks.cpp` (`unchanged_object_value`) |
+| VIR | Carry that definition apart from the returned state. | `vir/include/cppl/vir/module.hpp` (`Function::definition`) |
+| obligations | Admit definitions in dependency order; keep one whose contract states preconditions out of the total map, recorded with them (`Program::guarded`); defer a pure function that is not verified applying one; apply one only in a lowering that owes its preconditions, and owe them at each application under the `?:` outcomes that select it; refuse validating a refinement whose predicate applies one; identify a contract by each guard it reaches. | `compiler/obligations/src/generate.cpp`, `compiler/obligations/src/generate_terms.cpp` (`TermLowering::applying`), `compiler/obligations/src/generate_propositions.cpp` (`specification_terms`), `compiler/obligations/src/definedness.cpp` (`Definedness::Precondition`, `applied`), `compiler/obligations/src/contracts.cpp`, `compiler/obligations/src/contracts_conditions.cpp` (`specification_term`), `compiler/obligations/src/interface.cpp` (`CanonicalEncoder::definitions`) |
+| kernel, erasure | Unchanged: a guarded definition is an ordinary definition, and the declarations erase as written. | — |
+
+### Required behavior
+
+```text
+a guarded definition        unfolded only where its preconditions are owed
+an application in a         owes the preconditions at its arguments, under
+specification               the outcomes that select it; nothing supposes them
+a verified body's call      owes them as any call's precondition, a ghost's
+                            initializer included
+a pure function that is     applying one: refused by name
+not verified
+a measure, a proof's        applying one: refused by name
+argument
+a validation                of a refinement whose predicate applies one:
+                            refused by name
+a recursive definition      never admitted, so unfolding ends
+a member                    static, reading its implicit object, or taking an
+                            explicit object: a definition alike
+a clause's member call      on the implicit object or a by-value parameter;
+                            on a reference parameter refused by name
+an interface identity       follows each guard a contract reaches, at any depth
+```
+
+### Existing surface
+
+```text
+tests/fixtures/verified_pure_applications.cpp     every accepted place, C++17/20/23
+tests/fixtures/verified_pure_explicit_object.cpp  explicit object members, C++23
+tests/e2e/verified_pure_applications.sh           counts, runtime output and erasure
+tests/negative/verified_pure_applications.sh      every refusal, pinned by diagnostic and position
+tests/fixtures/negative/twins/verified_pure_*.cpp the refused twins
+tests/fixtures/cross_tu/guarded*.cpp              a guarded contract across units
+tests/negative/cross_tu.sh                        another guard refused, directly and at depth
+```
+
+Not built: a guarded application in a measure or a proof's argument, a pure
+function that is not verified applying one, and a verified pure body that
+evaluates an operation C++ defines only under a condition; each is refused.
+
+---
+
 ## Adding a feature to this map
 
 1. Add the feature to `FEATURE_INDEX.md`.

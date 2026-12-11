@@ -1,0 +1,127 @@
+# Machine-readable manifest for the verified-pure feature.
+#
+# Rule IDs are anchors in docs/SPEC.md, the canonical specification. Extract the
+# normative text with:
+#
+#     cppl-spec-rules extract --feature verified-pure
+
+feature: verified-pure
+
+summary: >
+  A `verified pure` function is a definition the formal core unfolds wherever a
+  specification applies it: at namespace scope, as a static member, as a member
+  reading its implicit object, which it hands back unchanged, and as a member
+  taking its object as an explicit parameter. One whose contract states
+  preconditions is a definition guarded by them: a contract clause, a law, a
+  proof's proposition, a refinement's predicate or a loop invariant applying it
+  owes them at its arguments, under the outcomes that select the application,
+  as part of what it states, and nothing supposes them. A verified body calling
+  it owes them as any call's precondition. A pure function that is not verified,
+  a measure, a proof's argument and a ghost initializer applying one are refused
+  by name, and so is a validation of a refinement whose predicate applies one.
+  Definitions are admitted in dependency order, so none is recursive and
+  unfolding one ends. A contract's identity across units follows each verified
+  pure definition it reaches with the precondition that guards it.
+
+normative_sources:
+  spec:
+    - "§13 pure"
+    - "§13.5 Preconditions of a verified pure function"
+    - "§14 Specification expressions"
+    - "§22.2 Proof-relevant computation"
+    - "§29.6 Where definedness is owed"
+  trust:
+    - "§13 Function contracts and calls (Guarded definitions, as implemented)"
+
+rule_families:
+  - PURE
+  - SPECEXPR
+
+# The rules this feature realizes, within those families and outside them.
+# `cppl-spec-rules extract --feature` reads only the families above; extract
+# the others by ID.
+rules:
+  - PURE-005
+  - PURE-007
+  - PURE-008
+  - SPECEXPR-002
+  - SPECEXPR-003
+  - ARITH-010
+  - ARITH-011
+  - TERMINATION-002
+  - TERMINATION-005
+  - RUNTIMECHECK-020
+  - TUBOUND-004
+  - CLASS-003
+  - CLASS-011
+
+depends_on:
+  - verified-functions
+  - verified-methods
+  - machine-arithmetic
+  - refinement-types
+  - cross-tu-contracts
+
+implementation:
+  clang:
+    - clang/src/call_objects.cpp
+  elaboration:
+    - compiler/elaboration/src/elaborate.cpp
+    - compiler/elaboration/src/body_walks.cpp
+  vir:
+    - vir/include/cppl/vir/module.hpp
+  obligations:
+    - compiler/obligations/include/cppl/obligations/obligation.hpp
+    - compiler/obligations/src/generate.cpp
+    - compiler/obligations/src/generate_terms.cpp
+    - compiler/obligations/src/generate_propositions.cpp
+    - compiler/obligations/src/definedness.cpp
+    - compiler/obligations/src/contracts.cpp
+    - compiler/obligations/src/contracts_conditions.cpp
+    - compiler/obligations/src/interface.cpp
+
+interactions:
+  - postconditions, preconditions, laws, loop invariants and refinement predicates
+  - the outcome of a `?:` selecting an application
+  - a precondition over several parameters
+  - a guarded definition applying another, in its body and in its precondition
+  - static, implicit-object and explicit-object members
+  - member calls in a clause on a parameter passed by value
+  - recursion and definitions that could not be admitted
+  - measures and runtime validation
+  - interface identity across translation units
+
+tests:
+  positive:
+    - tests/fixtures/verified_pure_applications.cpp
+    - tests/fixtures/verified_pure_explicit_object.cpp
+    - tests/fixtures/cross_tu/guarded.cpp
+    - tests/fixtures/cross_tu/guarded_client.cpp
+  negative:
+    - tests/negative/verified_pure_applications.sh
+    - tests/negative/cross_tu.sh
+    - tests/fixtures/negative/twins/verified_pure_applications.cpp
+    - tests/fixtures/negative/twins/verified_pure_explicit_object.cpp
+    - tests/fixtures/negative/xtu_guard_differs.cpp
+    - tests/fixtures/negative/xtu_nested_guard_differs.cpp
+  end_to_end:
+    - tests/e2e/verified_pure_applications.sh
+
+required_test_categories:
+  - each place a specification may apply a guarded definition, proven in C++17, C++20 and C++23
+  - an application outside the preconditions refused in each of those places
+  - each precondition owed at its own argument, in order
+  - a false definition, postcondition and law refused
+  - a recursive definition and a precondition applying its own function refused
+  - a pure function that is not verified applying a guarded one refused
+  - a measure applying one and a validation of a refinement applying one refused
+  - static, implicit-object and explicit-object members
+  - a different precondition across units refused, directly and at depth
+  - erasure equivalence
+
+completion_requires:
+  - an application in a specification owes the preconditions at its arguments
+  - nothing supposes the preconditions where the function is applied
+  - only a lowering that owes the preconditions may unfold the definition
+  - no definition is recursive, so unfolding one ends
+  - a contract's identity across units follows each guard it reaches
