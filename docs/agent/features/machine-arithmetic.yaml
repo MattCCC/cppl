@@ -153,6 +153,7 @@ tests:
     - tests/fixtures/nonlinear_arithmetic.cpp
     - tests/fixtures/bool_call_conditions.cpp
     - tests/fixtures/bool_integers.cpp
+    - tests/fixtures/bit_bounds.cpp
     - tests/fixtures/unscoped_enumerations.cpp
   negative:
     - tests/negative/signed_arithmetic.sh
@@ -164,6 +165,8 @@ tests:
     - tests/fixtures/negative/bool_call_claims.cpp
     - tests/negative/bool_integers.sh
     - tests/fixtures/negative/bool_integer_claims.cpp
+    - tests/negative/bit_bounds.sh
+    - tests/fixtures/negative/bit_bounds_claims.cpp
     - tests/negative/unscoped_enumerations.sh
     - tests/fixtures/negative/unscoped_enumeration_claims.cpp
     - tests/fixtures/negative/unscoped_enumerations_unmodeled.cpp
@@ -225,6 +228,7 @@ tests:
     - tests/unit/arithmetic_test_authority.cpp
     - tests/unit/arithmetic_test_obligations.cpp
     - tests/unit/arithmetic_test_booleans.cpp
+    - tests/unit/bit_bounds_test.cpp
     - tests/unit/driver_options_test.cpp
   property:
     - tests/property/arithmetic_oracle.cpp
@@ -235,6 +239,7 @@ tests:
     - tests/e2e/nonlinear_arithmetic.sh
     - tests/e2e/bool_call_conditions.sh
     - tests/e2e/bool_integers.sh
+    - tests/e2e/bit_bounds.sh
     - tests/e2e/unscoped_enumerations.sh
 
 required_test_categories:

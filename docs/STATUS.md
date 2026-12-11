@@ -2696,10 +2696,30 @@ unsupported semantics before its term is built. Four 64-bit operands of `&` once
 exhausted memory and are now refused (`negative_bit_term_bound`). So are some
 laws that verified slowly before, such as `Eq(x ^ y ^ z, x ^ y ^ z)` at 64
 bits. A local does not shorten the term, since its value is substituted where
-it is read. Outstanding: proofs
-about a shift by a non-constant count need about one case split per bit, more
-than the automation's budget (`kMaxCaseSplits`), so such a claim stays
-`UNRESOLVED` unless it restates the shift. The lowering's identities are proven
+it is read. A claim about a shift by a non-constant count is proven by
+splitting on the count, from the root of the selection the core states, once
+per condition, under a budget of its own (`kMaxCountSplits`, 128), each case
+the path's premises exclude closing by their refutation: `x >> k <= x` for
+`k < 64`, `x >> k <= x / 2` where `k >= 1`, `x << k >= x` where `x < 2`.
+`x & y`, `x | y` and `x ^ y` of two unknowns are related to their operands by
+one lemma for each unsigned type, which the automation builds and the kernel
+checks (`compiler/automation/src/bit_bounds.cpp`): `x & y` is at most each
+operand, `x | y` at least each and, where `x + y` does not wrap, at most it,
+and `x ^ y` at most `x | y`, for signed operands the path shows not negative
+too and for the compound assignments; a claim one step past these is refused
+with its counterexample (`e2e_bit_bounds`, `negative_bit_bounds`,
+`unit_bit_bounds_test`). This changes what verifies, also under
+`cppl-verification-12`. The row stays `PROTOTYPE`, because these remain
+outstanding: a fact about the bits of a bounded operand, such as
+`(x | y) <= 255` for two `unsigned char` values, stays `UNRESOLVED`, since the
+lemma relates each operation to its operands and not to the bits above a bound;
+an operand that is itself `&`, `|` or `^` of unknowns is not related
+(`kMaxOperandNodes`), so `x & y & z <= x` stays `UNRESOLVED`; two shifts by
+different unknown counts in one claim need the product of their splits, past
+the budget; an operation past `kMaxBitTermNodes` is refused; and every goal that
+uses the lemma carries its evidence, about 3 MB as `--cppl-emit-evidence`
+writes it for 32-bit operands and 6.5 MB for 64-bit ones, which the compiler
+holds while it checks the translation unit. The lowering's identities are proven
 over the model's integers in `formal/coq/Bits.v`, as correspondence lemmas
 outside the trusted base. The arithmetic property test runs every operator at
 the edges of eight types and seeded values, in C++17 and C++20, against the
@@ -3189,6 +3209,26 @@ signed operand rounded out to a power of two, so two `int` factors within
 unknown (`e2e_nonlinear_arithmetic`, `negative_nonlinear_arithmetic`,
 `unit_nonlinear_arithmetic_test`). This moved the verification semantics to
 `cppl-verification-12`.
+
+Bounds of `&`, `|` and `^` of two unknowns are `PROTOTYPE` too, with no kernel
+change. The core states `x & y` as the sum of `2^i` times the product of the
+two operands' bits `i`, which the linear translation reads as unknowns
+unrelated to `x` and `y`. For each unsigned type the automation builds one
+lemma, `forall a b`, once for each thread, and the kernel checks it when it is
+built and again inside every proof that uses it
+(`compiler/automation/src/bit_bounds.cpp`). It rests on an invariant of a block
+of bit positions: the sum of the products is at most the sum of each operand's
+bits, and those sums are within the block's capacity. That invariant holds of
+one position by the McCormick inequalities of two bits, and of two adjacent
+blocks merged as the core sums them, each block's sum of an operand's bits
+stated by quotients of the operand, so that the kernel reads two blocks joined
+as the same polynomial as the block they make. Each lemma used at many
+positions, and each conjunction a lemma's steps draw on, is supposed once by a
+cut, and a goal supposes the lemma and the path's facts once each, so that no
+evidence is copied into every step that uses it. A
+claim about a shift by an unknown count takes cases on the count from the root
+of its selection, under `kMaxCountSplits`, apart from `kMaxCaseSplits`
+(`compiler/automation/src/selections.cpp`).
 
 Counterexample extraction (`SPEC.md` CEX-001, CEX-002) is a bounded search, not
 a model from a solver, and it is `PARTIAL`. For an obligation that is not

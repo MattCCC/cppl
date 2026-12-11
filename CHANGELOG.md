@@ -546,6 +546,24 @@ row in `docs/STATUS.md`.
   change; this changes what verifies, also under `cppl-verification-12`
   (`e2e_unscoped_enumerations`, `negative_unscoped_enumerations`,
   `negative_enum_casts`; `docs/TRUST.md` 17).
+- Bounds of `&`, `|` and `^` of two unknowns, and claims about a shift by an
+  unknown count (`SPEC.md` ARITH-005, CONSTRUCT-035 to CONSTRUCT-037). The core
+  states `x & y` over every bit of each operand, which linear arithmetic did
+  not relate to `x` or `y`, so `x & y <= x` stayed unresolved. For each
+  unsigned type the automation now builds one lemma, by blocks of bit positions
+  merged as the core sums them, and the kernel checks it: `x & y` is at most
+  each operand, `x | y` is at least each and, where `x + y` does not wrap, at
+  most it, and `x ^ y` is at most `x | y`. The same bounds hold for signed
+  operands that the path shows are not negative, and for the compound
+  assignments. A shift by an unknown count, `x >> k`, was a selection among
+  every count, and proving it needed more case splits than the automation's
+  budget. It is now split from its root, once per condition, under a budget of
+  its own (`kMaxCountSplits`), and each case the path's premises exclude closes
+  by their refutation, so `x >> k <= x` and `x >> k <= x / 2` where `k >= 1`
+  verify. A claim one step past these is refused with its counterexample. No
+  kernel change; this changes what verifies, also under `cppl-verification-12`
+  (`e2e_bit_bounds`, `negative_bit_bounds`, `unit_bit_bounds_test`; status row
+  "Shifts, bitwise operators", which stays `PROTOTYPE`).
 
 ### Tools
 

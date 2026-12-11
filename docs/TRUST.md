@@ -338,6 +338,19 @@ types, so the kernel's own representability rule for products of converted
 values (`KERNEL.md` 12) decides it. No rule, axiom or trusted lemma is added,
 and a lemma the kernel refuses is never used.
 
+The bitwise bounds search (`compiler/automation/src/bit_bounds.cpp`) is
+another, and adds nothing to any TCB either. For each unsigned type it builds
+one lemma relating `a & b`, `a | b` and `a ^ b`, as the core states them, to
+`a` and `b`, from lemmas over a few unknowns -- the McCormick inequalities of
+two bits, the halving of a value, the merge of two blocks of bit positions --
+each checked by the kernel, and the kernel checks the whole lemma when it is
+built and again inside every proof that uses it. The lemma is kept for each
+thread once built: it is closed, mentions no definition, and whether the
+kernel accepts it does not depend on the context it was checked in. The case
+analysis on a shift's count (`compiler/automation/src/selections.cpp`) builds
+nothing the existing conditional elimination does not, and closes a case only
+by a refutation the kernel checks.
+
 The counterexample search (`compiler/automation/src/counterexample.cpp`) is a
 counterexample generator in the sense of this section, and it is outside every
 TCB because nothing it returns is used as evidence. It runs only for an
