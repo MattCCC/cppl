@@ -15,4 +15,6 @@ namespace cppl::clangbridge::detail {
 
 [[nodiscard]] std::optional<ResolvedAccess> binding_access(CXCursor binding);
 
+[[nodiscard]] std::optional<CXCursor> bound_member(CXCursor binding);
+
 } // namespace cppl::clangbridge::detail

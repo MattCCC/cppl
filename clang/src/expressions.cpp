@@ -533,7 +533,8 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
                 bound.node = *binder;
                 return bound;
             }
-            return read_place(locals, *local, cursor);
+            // A name a structured binding binds to a bit-field reads it.
+            return widened_bit_field(read_place(locals, *local, cursor), cursor, signature.refinements);
         }
         // An object this body tracks as one place per scalar leaf -- an aggregate
         // local, or a by-value aggregate parameter it writes -- is read whole as

@@ -5,8 +5,10 @@
 # through a name of a reference does not, or that a name is another member or
 # element than the one its position selects; and every decomposition other
 # than of a class of the program's own or a built-in array, into members or
-# elements that are each one modeled value, refused by name. The accepted twin
-# is `fixtures/structured_bindings.cpp`, driven by `e2e/structured_bindings.sh`.
+# elements that are each one modeled value, refused by name; a store through a
+# name bound to a bit-field owes that its width holds the value (the rest of
+# that in `negative/bit_field_bindings.sh`). The accepted twin is
+# `fixtures/structured_bindings.cpp`, driven by `e2e/structured_bindings.sh`.
 set -euo pipefail
 
 CPPL="$1"
@@ -63,13 +65,15 @@ for standard in c++17 c++20 c++23; do
     refuse structured_bindings_alias_kept "$standard" "error [proof-failure]: verified function 'alias_written' does not satisfy its contract"
     refuse structured_bindings_order "$standard" "error [proof-failure]: verified function 'second_of' does not satisfy its contract"
     refuse structured_bindings_element_order "$standard" "error [proof-failure]: verified function 'second_element' does not satisfy its contract"
+    # A name bound to a bit-field of the copy designates that bit-field, and a
+    # store through it owes that the width holds the value.
+    refuse structured_bindings_bit_field "$standard" "structured_bindings_bit_field.cpp:16:5: error [kernel-rejection]: an operation in verified function 'low_bits' is not shown to have defined behavior: unrepresentable bit-field store: 'x' of type 'unsigned int' is not shown to be a value of the unsigned 4-bit bit-field it is stored into"
     # An object a verified constructor builds holds what its postcondition
     # states, and no more.
     refuse structured_bindings_constructed "$standard" "error [kernel-rejection]: return path 'made_sum path 1' does not satisfy its contract"
 
     # Only a class of the program's own or a built-in array, decomposed into
     # members or elements that are each one modeled value, is modeled.
-    refuse structured_bindings_bit_field "$standard" "$(body low_bits "$(refused '[lo, hi]' 'a name bound to a bit-field is not modeled')")"
     refuse structured_bindings_library_class "$standard" "$(body first_of "$(refused '[a, b]' "a class a library declares may be decomposed through its tuple-like interface, whose 'get' is not modeled")")"
     refuse structured_bindings_tuple_size "$standard" "$(body first_name "$(refused '[d, e]' "this program specializes 'std::tuple_size', so a class may be decomposed through its tuple-like interface, whose 'get' is not modeled")")"
     refuse structured_bindings_base "$standard" "$(body inherited "$(refused '[a]' 'a class with a base is not decomposed')")"

@@ -2,6 +2,7 @@
 
 #include "cppl/clang/ast.hpp"
 #include "cppl/clang/bridge.hpp"
+#include "decompositions.hpp"
 #include "places.hpp"
 #include "refinements.hpp"
 #include "types.hpp"
@@ -130,16 +131,31 @@ std::expected<Type, std::string> bit_field_type(CXCursor field, const Type& decl
     return storage;
 }
 
+// A member access names its member; a name a structured binding declares
+// designates the member its position selects, a bit-field included (C++
+// [dcl.struct.bind]), so it is that member's access.
 std::optional<CXCursor> accessed_bit_field(CXCursor access) {
     const CXCursor stripped = strip_parens(access);
-    if (clang_getCursorKind(stripped) != CXCursor_MemberRefExpr) {
-        return std::nullopt;
+    std::optional<CXCursor> field;
+    if (clang_getCursorKind(stripped) == CXCursor_MemberRefExpr) {
+        field = clang_getCursorReferenced(stripped);
+    } else if (clang_getCursorKind(stripped) == CXCursor_DeclRefExpr) {
+        field = bound_member(clang_getCursorReferenced(stripped));
     }
-    const CXCursor field = clang_getCursorReferenced(stripped);
-    if (clang_getCursorKind(field) != CXCursor_FieldDecl || clang_Cursor_isBitField(field) == 0) {
+    if (!field || clang_getCursorKind(*field) != CXCursor_FieldDecl || clang_Cursor_isBitField(*field) == 0) {
         return std::nullopt;
     }
     return field;
+}
+
+std::optional<std::string> unmodeled_bit_field_member(CXCursor field, const std::vector<Selection::Refinement>& known) {
+    if (clang_Cursor_isBitField(field) == 0) {
+        return std::nullopt;
+    }
+    if (std::expected<Type, std::string> storage = read_storage(field, known); !storage) {
+        return std::move(storage.error());
+    }
+    return std::nullopt;
 }
 
 std::optional<std::string> unmodeled_bit_field(CXCursor access, const std::vector<Selection::Refinement>& known) {
@@ -147,18 +163,17 @@ std::optional<std::string> unmodeled_bit_field(CXCursor access, const std::vecto
     if (!field) {
         return std::nullopt;
     }
-    if (std::expected<Type, std::string> storage = read_storage(*field, known); !storage) {
-        return std::move(storage.error());
-    }
-    return std::nullopt;
+    return unmodeled_bit_field_member(*field, known);
 }
 
 Expr widened_bit_field(Expr value, CXCursor cursor, const std::vector<Selection::Refinement>& known) {
-    const CXCursor field = clang_getCursorReferenced(cursor);
-    if (clang_getCursorKind(cursor) != CXCursor_MemberRefExpr || clang_getCursorKind(field) != CXCursor_FieldDecl ||
-        clang_Cursor_isBitField(field) == 0) {
+    const CXCursorKind kind = clang_getCursorKind(cursor);
+    const std::optional<CXCursor> accessed =
+        kind == CXCursor_MemberRefExpr || kind == CXCursor_DeclRefExpr ? accessed_bit_field(cursor) : std::nullopt;
+    if (!accessed) {
         return value;
     }
+    const CXCursor field = *accessed;
     // A bit-field not modeled is named as the reason even where the route
     // refused the read for one of its own.
     const std::expected<Type, std::string> storage = read_storage(field, known);

@@ -1,6 +1,7 @@
 #include "decompositions.hpp"
 
 #include "access.hpp"
+#include "bit_fields.hpp"
 #include "call_objects.hpp"
 #include "cppl/clang/ast.hpp"
 #include "lowering.hpp"
@@ -36,8 +37,12 @@
 // array, are decomposed. A class the standard library declares, or any class
 // in a program that specializes `std::tuple_size`, may be decomposed through
 // the tuple-like protocol, whose `get` this does not model, and is refused,
-// as are a class with a base, a bit-field member, and a name whose member is
-// an object rather than one modeled value.
+// as are a class with a base and a name whose member is an object rather than
+// one modeled value. A name bound to a bit-field designates the bit-field: a
+// read of it is the bit-field's storage widened to its declared type, as any
+// read of the bit-field is, and a write through it is a store into the
+// bit-field, owing that its width holds the value (bit_fields.cpp). A
+// bit-field the model does not cover is refused by the reason it is not.
 namespace cppl::clangbridge::detail {
 
 using bridge::children_of;
@@ -126,9 +131,6 @@ std::expected<std::vector<PlaceStep>, std::string> binding_steps(CXType decompos
         return std::unexpected("the names do not match the class's data members");
     }
     for (std::size_t index = 0; index < count; ++index) {
-        if (clang_getFieldDeclBitWidth(fields[index]) >= 0) {
-            return std::unexpected("a name bound to a bit-field is not modeled");
-        }
         steps.push_back(PlaceStep{PlaceStep::Kind::Field, static_cast<std::uint32_t>(index)});
     }
     return steps;
@@ -391,6 +393,30 @@ std::optional<ResolvedAccess> binding_access(CXCursor binding) {
     return ResolvedAccess{binding, {step}, false, {}, false, *decomposition};
 }
 
+// The data member `binding` designates, where a decomposition of a class binds
+// it; none for an element of an array, or where the decomposition is not one
+// `lower_decomposition` lowers.
+std::optional<CXCursor> bound_member(CXCursor binding) {
+    const std::optional<CXCursor> decomposition = decomposition_of(binding);
+    if (!decomposition) {
+        return std::nullopt;
+    }
+    const auto shape = decomposed(*decomposition);
+    const std::vector<CXCursor> bindings = bindings_of(*decomposition);
+    const auto position =
+        std::ranges::find_if(bindings, [&](CXCursor bound) { return clang_equalCursors(bound, binding) != 0; });
+    const CXType canonical = clang_getCanonicalType(shape ? shape->type : CXType{});
+    if (!shape || position == bindings.end() || canonical.kind != CXType_Record) {
+        return std::nullopt;
+    }
+    const std::vector<CXCursor> fields = record_fields(canonical);
+    const auto index = static_cast<std::size_t>(position - bindings.begin());
+    if (index >= fields.size()) {
+        return std::nullopt;
+    }
+    return fields[index];
+}
+
 std::optional<Expr> BodyLowering::lower_decomposition(const std::vector<CXCursor>& declared, std::size_t index,
                                                       const Continuation& next, const Locals& locals, unsigned depth) {
     const CXCursor decomposition = declared[index];
@@ -409,6 +435,15 @@ std::optional<Expr> BodyLowering::lower_decomposition(const std::vector<CXCursor
     const auto shape = decomposed(decomposition);
     if (!shape) {
         return reject(refused + shape.error());
+    }
+    // A name bound to a bit-field designates it, read and written as any
+    // access of it is; one the model does not cover is refused by its reason.
+    for (const CXCursor binding : bindings) {
+        const std::optional<CXCursor> member = bound_member(binding);
+        if (std::optional<std::string> unmodeled =
+                member ? unmodeled_bit_field_member(*member, signature.refinements) : std::nullopt) {
+            return reject(refused + *unmodeled);
+        }
     }
     if (std::optional<std::string> unordered =
             unsequenced_uses(clang_getCursorSemanticParent(decomposition), bindings, 0)) {

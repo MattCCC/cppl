@@ -710,7 +710,9 @@ binding-member-order	clang/src/decompositions.cpp	steps.push_back(PlaceStep{Plac
 binding-element-order	clang/src/decompositions.cpp	steps.push_back(PlaceStep{PlaceStep::Kind::Element, static_cast<std::uint32_t>(index), 0});	steps.push_back(PlaceStep{PlaceStep::Kind::Element, static_cast<std::uint32_t>(count - 1 - index), 0});	^e2e_structured_bindings$|^negative_structured_bindings$
 binding-tuple-size	clang/src/decompositions.cpp	if (specializes_tuple_size(decomposition)) {	if (false && specializes_tuple_size(decomposition)) {	^negative_structured_bindings$
 binding-library-class	clang/src/decompositions.cpp	if (declared_in_std(record) || clang_Location_isInSystemHeader(clang_getCursorLocation(record)) != 0) {	if (false) {	^negative_structured_bindings$
-binding-bit-field	clang/src/decompositions.cpp	if (clang_getFieldDeclBitWidth(fields[index]) >= 0) {	if (false) {	^negative_structured_bindings$
+binding-bit-field-widened	clang/src/expressions.cpp	return widened_bit_field(read_place(locals, *local, cursor), cursor, signature.refinements);	return read_place(locals, *local, cursor);	^e2e_bit_field_bindings$
+binding-bit-field-member	clang/src/bit_fields.cpp	field = bound_member(clang_getCursorReferenced(stripped));	(void)stripped;	^(e2e|negative)_bit_field_bindings$
+binding-bit-field-unmodeled	clang/src/decompositions.cpp	member ? unmodeled_bit_field_member(*member, signature.refinements) : std::nullopt	member.has_value() ? std::optional<std::string>{} : std::nullopt	^negative_bit_field_bindings$
 binding-unsequenced	clang/src/decompositions.cpp	if (std::ranges::none_of(operands, [](CXCursor operand) { return writes_anything(operand, 0); })) {	if (true) {	^negative_structured_bindings$
 binding-call-may-write	clang/src/decompositions.cpp	            return call_may_write(cursor);	            return false && call_may_write(cursor);	^negative_structured_bindings$
 binding-written-storage	clang/src/write_scan.cpp	if (const auto bound = binding_access(declaration))	if (const auto bound = std::optional<ResolvedAccess>{})	^e2e_structured_bindings$
