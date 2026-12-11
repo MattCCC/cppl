@@ -172,14 +172,18 @@ std::optional<std::vector<CXType>> member_types(CXType aggregate, std::size_t co
 // class with a constructor of its own, or a member of a type not tracked.
 std::optional<std::string> BodyLowering::value_initialized(CXCursor list, const Type& type, const std::string& written,
                                                            const std::vector<PlaceStep>& prefix,
-                                                           std::vector<AggregateLeaf>& leaves) {
+                                                           std::vector<AggregateLeaf>& leaves, std::size_t first,
+                                                           std::size_t offset) {
     const std::vector<CXCursor> elements = children_of(list);
     const std::size_t components = type.representation.components.size();
-    if (elements.size() >= components) {
+    // The elements from `first` on initialize the members from `offset` on;
+    // those before initialize a prefix base, whose members come first.
+    const std::size_t given = offset + (elements.size() - first);
+    if (given >= components) {
         return std::nullopt;
     }
     const std::string refused = "'" + written + "' of type '" + type.spelling + "' leaves out ";
-    return left_out(clang_getCursorType(list), type, written, prefix, elements.size(), false, refused, leaves);
+    return left_out(clang_getCursorType(list), type, written, prefix, given, false, refused, leaves);
 }
 
 // A list whose elements name the members they initialize, `.m = v` or `.m{v}`:

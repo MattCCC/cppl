@@ -449,6 +449,19 @@ destructor-postcondition-old-only	compiler/elaboration/src/elaborate_contracts.c
 destructor-virtual-refused	clang/src/signature.cpp	    if (destructor && clang_CXXMethod_isVirtual(cursor) != 0) {	    if (false && destructor && clang_CXXMethod_isVirtual(cursor) != 0) {	^negative_destructors$
 destructor-member-destructor-refused	clang/src/signature.cpp	        if (std::optional<std::string> part = destroyed_part(clang_getCursorSemanticParent(cursor))) {	        if (std::optional<std::string> part = std::optional<std::string>{}) {	^negative_destructors$
 destructor-scheduled-in-block-only	clang/src/destructions.cpp	        (next.outer != nullptr &&	        (false &&	^negative_destructors$
+base-prefix-fields	clang/src/cursors.cpp	    if (prefix_base(record).has_value()) {	    if (false) {	^e2e_base_conversion$
+base-prefix-names	clang/src/cursors.cpp	        if (!name.empty() && std::ranges::contains(names, name)) {	        if (false) {	^negative_base_conversion$
+base-prefix-data-only	clang/src/cursors.cpp	    if (!plain) {	    if (false) {	^negative_base_conversion$
+base-prefix-virtual	clang/src/cursors.cpp	        if (clang_isVirtualBase(bases.front()) != 0) {	        if (false) {	^negative_base_conversion$
+base-prefix-single	clang/src/cursors.cpp	        if (bases.size() != 1) {	        if (false) {	^negative_base_conversion$
+base-prefix-refused-otherwise	clang/src/types.cpp	if (std::expected<CXType, std::string> base = bridge::prefix_base_of(canonical); !base) {	if (std::expected<CXType, std::string> base = bridge::prefix_base_of(canonical); false) {	^negative_base_conversion$
+base-prefix-upcast-members	clang/src/expressions.cpp	                    base.operands.push_back(assembled->operands[member]);	                    base.operands.push_back(assembled->operands[count - 1 - member]);	^e2e_base_conversion$
+base-prefix-member-access	clang/src/expressions.cpp	            const CXCursor object = upcast_operand(children[0]).value_or(children[0]);	            const CXCursor object = children[0];	^e2e_base_conversion$
+base-prefix-reference-cast	clang/src/expressions.cpp	            if (kind != CXCursor_CXXFunctionalCastExpr && upcast_operand(*operand).has_value()) {	            if (kind != CXCursor_CXXFunctionalCastExpr && false) {	^e2e_base_conversion$
+base-prefix-initializer-offset	clang/src/declarations.cpp	        const std::size_t member = offset + element - first;	        const std::size_t member = element - first;	^e2e_base_conversion$
+base-prefix-initializer-braces	clang/src/declarations.cpp	            if (clang_getCursorKind(strip_parens(elements.front())) != CXCursor_InitListExpr) {	            if (false) {	^negative_base_conversion$
+base-prefix-handed-written	clang/src/calls.cpp	            if (source::may_write(passing) || unsafe_callee) {	            if (false) {	^negative_base_conversion$
+base-prefix-handed-reached	clang/src/calls.cpp	        if (reached || !tracked) {	        if (!tracked) {	^negative_base_conversion$
 member-refinement-kept	clang/src/signature.cpp	converted.refinements = std::move(*declared);	(void)declared;	^negative_verified_methods$
 container-element-refinement-kept	clang/src/refinements.cpp	auto refinements = refinements_of(declared, element, *known);	auto refinements = decltype(refinements_of(declared, element, *known)){};	^negative_containers$|^negative_integration_ledger$
 reference-aggregate-witness	clang/src/lowering.cpp	if (parameter.type.kind == TypeKind::Value && source::aliases_storage(parameter.passing) &&	if (false && parameter.type.kind == TypeKind::Value && source::aliases_storage(parameter.passing) &&	^negative_verified_storage$|^negative_member_storage$

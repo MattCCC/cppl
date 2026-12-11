@@ -41,9 +41,11 @@
 namespace cppl::clangbridge::detail {
 
 using bridge::children_of;
+using bridge::prefix_upcast;
 using bridge::presumed_location;
 using bridge::strip_parens;
 using bridge::take;
+using bridge::upcast_operand;
 
 namespace {
 
@@ -237,7 +239,11 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
         if (std::optional<Expr> whole = aggregates::member_value(cursor, locals, frame_of(signature))) {
             return whole;
         }
-        Expr subject = build_expression(children[0], signature, locals, depth + 1);
+        // A member of a prefix base read through a derived object is the
+        // derived object's member of that name, which is unique among its
+        // members (`prefix_base`).
+        const CXCursor object = upcast_operand(children[0]).value_or(children[0]);
+        Expr subject = build_expression(object, signature, locals, depth + 1);
         const auto& components = subject.type.representation.components;
         const auto name = take(clang_getCursorSpelling(field));
         // Clang resolved this access, access control included, so a member the
@@ -409,6 +415,13 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
                     return expression;
                 }
             }
+            // A cast of a derived object to a reference to a prefix base of
+            // its class is the conversion Clang puts beneath it (C++
+            // [expr.static.cast], [expr.cast]). A cast to the base by value
+            // copies it, through a constructor beneath, and is refused below.
+            if (kind != CXCursor_CXXFunctionalCastExpr && upcast_operand(*operand).has_value()) {
+                return build_expression(*operand, signature, locals, depth + 1);
+            }
             // Clang puts the conversion a cast to or from `bool` performs in an
             // implicit node beneath it, so a cast to `bool` reads a `bool`.
             if (destination.kind == TypeKind::Bool && source.kind == TypeKind::Bool) {
@@ -451,6 +464,54 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
         const CXType nested = clang_getCanonicalType(clang_getCursorType(inner[0]));
         const Type converted = convert_type(outer);
         const Type original = convert_type(nested);
+        // A derived object converted to a prefix base of its class is its base
+        // subobject, whose members are the object's first ones
+        // (`record_fields`, C++ [conv.ptr], [class.derived]): its value is
+        // assembled from them (TRUST.md TCB-AGGREGATE-001, TCB-OBJ-013).
+        if (kind == CXCursor_UnexposedExpr && prefix_upcast(outer, nested)) {
+            Expr derived = build_expression(inner[0], signature, locals, depth + 1);
+            if (std::holds_alternative<Unsupported>(derived.node)) {
+                return derived;
+            }
+            const std::size_t count = converted.projections.size();
+            if (converted.kind != TypeKind::Value || derived.type.kind != TypeKind::Value ||
+                converted.representation.components.size() != count || derived.type.projections.size() < count) {
+                return unsupported_expression(cursor, "the conversion from '" + take(clang_getTypeSpelling(nested)) +
+                                                          "' to its base '" + take(clang_getTypeSpelling(outer)) +
+                                                          "' is not between modeled values");
+            }
+            // An object the body tracks member by member is already
+            // assembled, and its first operands are the base's members.
+            const auto* assembled = std::get_if<Aggregate>(&derived.node);
+            if (assembled != nullptr && assembled->operands.size() < count) {
+                return unsupported_expression(cursor, "the derived object converted to its base '" +
+                                                          take(clang_getTypeSpelling(outer)) +
+                                                          "' is not assembled from every member of the base");
+            }
+            Aggregate base;
+            for (std::size_t member = 0; member < count; ++member) {
+                if (!same_modeled_value(converted.projections[member], derived.type.projections[member])) {
+                    return unsupported_expression(cursor, "member '" +
+                                                              converted.representation.components[member].name +
+                                                              "' of base '" + take(clang_getTypeSpelling(outer)) +
+                                                              "' is not the derived object's member at its position");
+                }
+                if (assembled != nullptr) {
+                    base.operands.push_back(assembled->operands[member]);
+                    continue;
+                }
+                Expr member_value;
+                member_value.type = derived.type.projections[member];
+                member_value.location = presumed_location(clang_getCursorLocation(cursor));
+                member_value.node = Projection{static_cast<std::uint32_t>(member), {derived}};
+                base.operands.push_back(std::move(member_value));
+            }
+            Expr value;
+            value.type = converted;
+            value.location = presumed_location(clang_getCursorLocation(cursor));
+            value.node = std::move(base);
+            return value;
+        }
         if (clang_equalTypes(outer, nested) == 0 && !same_modeled_value(converted, original)) {
             if (kind == CXCursor_UnexposedExpr && integral(converted) && integral(original)) {
                 return integral_conversion(build_expression(inner[0], signature, locals, depth + 1), converted, cursor,

@@ -38,6 +38,15 @@ using bridge::children_of;
 using bridge::strip_parens;
 using bridge::take;
 
+namespace {
+
+// The base class an argument hands a derived object on as, for a diagnostic.
+std::string handed_base(CXCursor argument) {
+    return take(clang_getTypeSpelling(clang_getUnqualifiedType(clang_getCanonicalType(clang_getCursorType(argument)))));
+}
+
+} // namespace
+
 std::optional<BodyLowering::HandedStorage> BodyLowering::handed_storage(CXCursor argument, const Locals& state) const {
     CXCursor stripped = strip_parens(argument);
     if (clang_getCursorKind(stripped) == CXCursor_CXXFunctionalCastExpr) {
@@ -344,6 +353,9 @@ std::optional<Expr> BodyLowering::evaluate(CXCursor cursor, Locals& state, std::
     // of places one reference parameter designates (TRUST.md
     // TCB-AGGREGATE-001).
     std::vector<aggregates::ArgumentGroup> groups;
+    // The arguments handing the callee a derived object as one of its bases,
+    // each with that object.
+    std::vector<std::pair<CXCursor, CXCursor>> upcasts;
     // The receiver and the object are resolved together, or neither is.
     if (callee_receiver.has_value() && object.has_value()) {
         for (std::size_t leaf = 0; leaf < callee_receiver->leaves.size(); ++leaf) {
@@ -380,6 +392,19 @@ std::optional<Expr> BodyLowering::evaluate(CXCursor cursor, Locals& state, std::
                           " binds storage this call does not name, which is not modeled (SPEC.md R.16)");
         }
         const CXCursor argument = clang_Cursor_getArgument(cursor, static_cast<unsigned>(index));
+        // A derived object handed on as a prefix base of its class is the
+        // base's value assembled from its first members (TRUST.md
+        // TCB-OBJ-013), whose post-state no place of this body states: the
+        // callee may not write it, and no write of the call may reach it.
+        if (const std::optional<CXCursor> derived = bridge::handed_upcast(argument)) {
+            if (source::may_write(passing) || unsafe_callee) {
+                return reject("'" + qualified_name_of(callee) + "' may write the derived object handed to it as " +
+                              "its base '" + handed_base(argument) +
+                              "', and the post-state of a base subobject is not modeled (SPEC.md CLASS-015)");
+            }
+            upcasts.emplace_back(argument, *derived);
+            continue;
+        }
         if (std::optional<aggregates::ArgumentGroup> group = aggregates::argument_group(
                 argument, clang_getPointeeType(clang_getCanonicalType(clang_getCursorType(params[index]))), state,
                 frame_of(signature))) {
@@ -507,6 +532,28 @@ std::optional<Expr> BodyLowering::evaluate(CXCursor cursor, Locals& state, std::
                    return written == storage || may_alias(state[written], state[storage]);
                });
     };
+    // The callee's contract describes a base handed to it at the value the
+    // call was made with, which is its value after the call only where no
+    // write of the call may reach any place of the derived object.
+    for (const auto& [argument, derived] : upcasts) {
+        const std::optional<ResolvedAccess> access = bridge::resolve_access(bridge::designated_object(derived));
+        bool reached = !access || access->dereferenced;
+        bool tracked = false;
+        for (std::size_t index = 0; !reached && index < state.size(); ++index) {
+            if (clang_equalCursors(state[index].declaration, access->declaration) != 0) {
+                tracked = true;
+                reached = reached_by_a_write(state[index].referent.value_or(index));
+            }
+        }
+        if (reached || !tracked) {
+            return reject("'" + qualified_name_of(callee) + "' reads " +
+                          (access ? "'" + aggregates::spelled_access(access->declaration, access->path) + "'"
+                                  : std::string("a derived object")) +
+                          " as its base '" + handed_base(argument) +
+                          "', and a write the call makes may reach it; the post-state of a base subobject is not "
+                          "modeled (SPEC.md CLASS-015)");
+        }
+    }
     // Shared actual arguments must share one post-state value.
     const auto target_version = [&](std::size_t storage) {
         if (std::ranges::find(targets, storage) == targets.end()) {

@@ -12,6 +12,7 @@
 #include <clang-c/Index.h>
 #include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <optional>
 #include <string>
 #include <vector>
@@ -304,13 +305,19 @@ struct ResolvedAccess {
 namespace bridge {
 // What libclang reports, read one way (cursors.cpp): a string, the location a
 // diagnostic names, a cursor's children, the data members of a record type in
-// declaration order, whether a record type has any base subobject, and an
+// declaration order, whether a record type has any base subobject and which
+// base its members begin with, and an
 // expression without the parentheses and implicit nodes around it.
 std::string take(CXString value);
 source::SourceLocation presumed_location(CXSourceLocation location);
 std::vector<CXCursor> children_of(CXCursor cursor);
 std::vector<CXCursor> record_fields(CXType record);
 bool record_has_base(CXType record);
+std::expected<CXType, std::string> prefix_base_of(CXType record);
+std::optional<CXType> prefix_base(CXType record);
+bool prefix_upcast(CXType to, CXType from);
+std::optional<CXCursor> upcast_operand(CXCursor cursor);
+std::optional<CXCursor> handed_upcast(CXCursor argument);
 CXCursor strip_parens(CXCursor cursor);
 
 // The body lowering's own, to which bridge.cpp forwards; each is documented

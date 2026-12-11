@@ -174,3 +174,4 @@ covered	three_way.cpp	negative/three_way_wrong_direction.cpp	negative/three_way.
 covered	structured_bindings.cpp	negative/structured_bindings_copy_reaches.cpp	negative/structured_bindings.sh	-	-
 covered	refined_objects.cpp	negative/refined_object_write.cpp	negative/refined_objects.sh	-	-
 twin	destructors.cpp	negative/twins/destructors.cpp	error \[kernel-rejection\]: call-site precondition for 'released -> Lock::~Lock' is not proven	-	-
+twin	base_conversion.cpp	negative/twins/base_conversion.cpp	error \[kernel-rejection\]: return path 'read_through path [0-9]+' does not satisfy its contract	-	-

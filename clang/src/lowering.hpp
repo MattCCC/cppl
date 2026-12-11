@@ -586,7 +586,8 @@ struct BodyLowering {
     // (value_initialization.cpp), and the first value of a leaf.
     std::optional<std::string> value_initialized(CXCursor list, const Type& type, const std::string& written,
                                                  const std::vector<PlaceStep>& prefix,
-                                                 std::vector<AggregateLeaf>& leaves);
+                                                 std::vector<AggregateLeaf>& leaves, std::size_t first = 0,
+                                                 std::size_t offset = 0);
     std::optional<std::string> designated_leaves(CXCursor list, const Type& type, const std::string& written,
                                                  const std::vector<PlaceStep>& prefix,
                                                  std::vector<AggregateLeaf>& leaves);

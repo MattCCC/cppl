@@ -559,9 +559,14 @@ Type convert_type(CXType type, unsigned depth, ReferenceModel references,
                     model.rejection = "a union requires an independently justified active-member model";
                     break;
                 }
+                // A prefix base's members are the record's first ones
+                // (`record_fields`); any other base holds storage they leave
+                // out (SPEC.md CLASS-015).
                 if (record_has_base(canonical)) {
-                    model.rejection = "base subobject decomposition requires an explicit accessible projection";
-                    break;
+                    if (std::expected<CXType, std::string> base = bridge::prefix_base_of(canonical); !base) {
+                        model.rejection = "its base subobject is not modeled: " + base.error() + " (SPEC.md CLASS-015)";
+                        break;
+                    }
                 }
                 // A destructor runs where an object's lifetime ends, at a scope
                 // exit no statement names, and what it does is not modeled

@@ -85,15 +85,40 @@ std::optional<std::string> BodyLowering::collect_leaves(const Type& type, CXCurs
     if (std::ranges::any_of(elements, designated_element)) {
         return designated_leaves(list, type, written, prefix, leaves);
     }
-    if (elements.size() > components.size()) {
+    // A prefix base is initialized first, from an element of its own, and its
+    // members are the record's first components (`record_fields`, C++
+    // [dcl.init.aggr]): that element is followed into the base, and the
+    // record's own members are initialized from the elements after it.
+    std::size_t first = 0;
+    std::size_t offset = 0;
+    if (!array && !elements.empty()) {
+        if (const std::optional<CXType> base = bridge::prefix_base(clang_getCursorType(list))) {
+            if (clang_getCursorKind(strip_parens(elements.front())) != CXCursor_InitListExpr) {
+                return "'" + written + "' of type '" + type.spelling + "' initializes its base '" +
+                       take(clang_getTypeSpelling(*base)) +
+                       "' without braces of its own, and an initializer that leaves out a base's braces is not "
+                       "modeled";
+            }
+            const Type base_type = convert_type(*base, 0, ReferenceModel::Opaque, refinements);
+            offset = base_type.representation.components.size();
+            if (offset != 0) {
+                if (auto refusal = collect_leaves(base_type, elements.front(), written, prefix, leaves)) {
+                    return refusal;
+                }
+            }
+            first = 1;
+        }
+    }
+    if (elements.size() - first > components.size() - offset) {
         return "'" + written + "' of type '" + type.spelling + "' is initialized with " +
                std::to_string(elements.size()) + " values for " + std::to_string(components.size()) +
                " members; an initializer that leaves out a nested member's braces is not modeled";
     }
-    for (std::size_t member = 0; member < elements.size(); ++member) {
+    for (std::size_t element = first; element < elements.size(); ++element) {
         if (leaves.size() >= kMaxTrackedLeaves) {
             return "'" + written + "' has more tracked members than the proof resource limit allows";
         }
+        const std::size_t member = offset + element - first;
         const Type& member_type = type.projections[member];
         const std::string member_written =
             array ? written + "[" + components[member].name + "]" : written + "." + components[member].name;
@@ -101,7 +126,7 @@ std::optional<std::string> BodyLowering::collect_leaves(const Type& type, CXCurs
         path.push_back(
             PlaceStep{array ? PlaceStep::Kind::Element : PlaceStep::Kind::Field, static_cast<std::uint32_t>(member)});
         if (member_type.kind == TypeKind::Value) {
-            if (auto refusal = collect_leaves(member_type, elements[member], member_written, path, leaves)) {
+            if (auto refusal = collect_leaves(member_type, elements[element], member_written, path, leaves)) {
                 return refusal;
             }
             continue;
@@ -110,9 +135,9 @@ std::optional<std::string> BodyLowering::collect_leaves(const Type& type, CXCurs
             return "member '" + member_written + "' has type '" + member_type.spelling + "', which is not modeled";
         }
         leaves.push_back(
-            AggregateLeaf{std::move(path), member_type, elements[member], member_written, false, false, std::nullopt});
+            AggregateLeaf{std::move(path), member_type, elements[element], member_written, false, false, std::nullopt});
     }
-    return value_initialized(list, type, written, prefix, leaves);
+    return value_initialized(list, type, written, prefix, leaves, first, offset);
 }
 
 // The scalar places a value of `type` occupies, in declaration order, with

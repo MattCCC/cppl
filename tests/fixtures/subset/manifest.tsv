@@ -147,7 +147,7 @@ CONSTRUCT-144	copy assignment	verified	x144_copy_assignment.cpp	error \[proof-fa
 CONSTRUCT-145	move assignment	verified	x145_move_assignment.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-146	virtual function	verified	x146_virtual_function.cpp	error \[kernel-rejection\]: override 'Capped::clamped' requires more than 'Meter::clamped', which it overrides
 CONSTRUCT-147	pure virtual function	verified	x147_pure_virtual_function.cpp	error \[unsupported-semantics\]: 'Square::sides' overrides verified function 'Shape::sides' and is not verified
-CONSTRUCT-148	base class conversion	refused	x148_base_class_conversion.cpp	local 'base' has type 'const Base', which is not modeled
+CONSTRUCT-148	base class conversion	verified	x148_base_class_conversion.cpp	error \[kernel-rejection\]: return path 'probe path [0-9]+' does not satisfy its contract
 CONSTRUCT-149	downcast	refused	x149_downcast.cpp	a cast from 'const Base' to 'const Derived' at line 15, a downcast: the dynamic type it requires of the object is not modeled \(SPEC\.md DEFINEDBEHAVIOR-017\)
 CONSTRUCT-150	multiple inheritance	refused	x150_multiple_inheritance.cpp	error \[unsupported-semantics\]: verified member function 'Both::get_left' is not verified by this implementatio
 CONSTRUCT-151	virtual inheritance	refused	x151_virtual_inheritance.cpp	error \[unsupported-semantics\]: verified member function 'Middle::get_root' is not verified by this implementat
