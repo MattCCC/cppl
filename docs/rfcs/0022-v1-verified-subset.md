@@ -31,10 +31,12 @@ The three decisions:
 
 1. **Arithmetic.** V1 verifies `+`, `-`, `*`, unary `-`, `/`, `%`, the six
    comparisons and conversions between integer types, at every width from 1 to
-   64 bits (RFC 0006, RFC 0019). Shifts, bitwise operators, conversions to or
-   from `bool`, enumerations and floating point, the character types other than
-   `char`, `signed char` and `unsigned char`, and bit-fields are refused in
-   verified bodies.
+   64 bits (RFC 0006, RFC 0019). At acceptance it refused shifts, bitwise
+   operators, conversions to or from `bool`, enumerations and floating point,
+   the character types other than `char`, `signed char` and `unsigned char`,
+   and bit-fields in verified bodies. All of them but floating point have since
+   been modeled as C++ defines them, with no kernel change (Arithmetic,
+   below).
 2. **Induction.** V1 implements induction over unsigned machine integers
    (INDUCT-002, INDUCT-003) and nothing else. Signed integers are ill-formed
    subjects by `SPEC.md` 21.2; `@N` belongs to the proof-only domains, which V1
@@ -237,30 +239,42 @@ At acceptance 84 constructs were verified and 67 refused. The manifest is the no
 
 ## Arithmetic
 
-What V1 verifies is RFC 0006 and RFC 0019 as implemented: the operators above,
-in the type C++ computes them in, each owing its C++ definedness condition on
-the path that evaluates it (ARITH-003 to ARITH-013).
+What a verified body may use is RFC 0006 and RFC 0019 as implemented: the
+operators above, in the type C++ computes them in, each owing its C++
+definedness condition on the path that evaluates it (ARITH-003 to ARITH-014).
 
-What it refuses, and why that conforms:
+At acceptance V1 also refused the constructs below. Each is now modeled as C++
+defines it, on the kernel's existing ring, quotient, remainder and conversion
+primitives:
+
+| Construct                                   | In a verified body | How it is modeled |
+| ------------------------------------------- | ------------------ | ----------------- |
+| `<<`, `>>`, `<<=`, `>>=`                    | verified           | the product with, or truncating quotient by, `2^count`; the count owed in range, and before C++20 a signed shift's operand nonnegative and its result representable (ARITH-005, ARITH-014, DEFINEDBEHAVIOR-004, DEFINEDBEHAVIOR-005) |
+| `&`, `\|`, `^`, `~` and their assignments   | verified           | exactly: a constant mask as remainder runs, two unknown operands bit by bit (ARITH-005) |
+| conversions between an integer type and `bool` | verified        | `x != 0` one way, 0 or 1 the other (ARITH-008) |
+| conversions to or from an enumeration       | verified           | the integer type of its values: its fixed underlying type, or the narrowest type holding its enumerators, a cast to which owes that its value is one of them (ARITH-008, DECLCOVER-007) |
+| `char8_t`, `char16_t`, `char32_t`, `wchar_t` | verified          | the integers Clang gives them, promoted as Clang records (ARITH-008) |
+| bit-fields of integer, `bool` or enumeration type | verified     | an integer of its width, read widened, each store owing that the width holds the value (DECLCOVER-011, ARITH-008) |
+
+What it still refuses, and why that conforms:
 
 | Construct                                   | In a verified body | Rule it conforms to |
 | ------------------------------------------- | ------------------ | ------------------- |
-| `<<`, `>>`, `<<=`, `>>=`                    | refused            | ARITH-005 asks shift definedness where shifts are verified; none is |
-| `&`, `\|`, `^`, `~` and their assignments   | refused            | none requires them; a refusal claims nothing |
-| conversions to or from `bool`               | refused            | ARITH-008: never modeled as integral |
-| conversions to or from an enumeration, except a scoped enumeration cast to its exact underlying type | refused | ARITH-008 |
 | conversions to or from floating point       | refused            | ARITH-008, and `SPEC.md` 30 |
-| `char8_t`, `char16_t`, `char32_t`, `wchar_t` | refused where named | their promotion is not modeled (ARITH-008 forbids deriving it anew) |
+| a cast to an enumeration whose fixed type is not read from its declaration, or whose enumerators are all 0 | refused where named | ARITH-008: its values are not computed |
+| `wchar_t` where the analysis is not given the width the Clang driver reports | refused where named | its promotion is not modeled (ARITH-008 forbids deriving it anew) |
 | a bit-field wider than its type, refined, of a union or with a default member initializer | refused where named | DECLCOVER-011: none is modeled |
 | an increment, decrement or compound assignment of a narrow bit-field | refused | ARITH-013: computed in its promoted type, which is not exposed |
 | compound assignment and increment of a promoted type | refused   | ARITH-013 requires the refusal |
 
-Shifts and bitwise operators are not in V1 because verifying them needs either
-bit-level reasoning or new kernel primitives with their own normalization and
-linear-arithmetic translation. Either enlarges the trusted computing base
-(`TRUST.md` TCB-CORE-001), and V1 does not need them to demonstrate its workflow.
-They remain ordinary C++ everywhere else. A later RFC adds them, with the
-kernel change and its mutation-tested rules.
+Shifts and bitwise operators were left out of V1 because verifying them seemed
+to need either bit-level reasoning or new kernel primitives, and either would
+enlarge the trusted computing base (`TRUST.md` TCB-CORE-001). They were added
+for 1.1.0 with neither: each is lowered exactly onto the primitives the kernel
+already had (`compiler/obligations/src/bits.cpp`), and the lowering's
+identities are proven over the model's integers in `formal/coq/Bits.v`,
+outside the trusted base. What the automation proves about them is bounded;
+`STATUS.md` ("Shifts, bitwise operators") lists what stays unresolved.
 
 ## Induction
 
