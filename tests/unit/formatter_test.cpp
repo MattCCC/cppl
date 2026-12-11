@@ -113,6 +113,26 @@ CPPL_TEST(formatting_twice_equals_formatting_once_for_mixed_cpp_and_cppl) {
     CPPL_CHECK_EQ(once, twice);
 }
 
+// A constructor's mem-initializers are joined onto its last clause's line by
+// one pass and broken where the clause block's width was measured; formatting
+// the document goes on until nothing changes, so a second run is a no-op.
+CPPL_TEST(formatting_twice_equals_formatting_once_for_mem_initializers_after_clauses) {
+    const std::string input = "struct Meter {\n"
+                              "    unsigned spare;\n"
+                              "    unsigned pair;\n"
+                              "\n"
+                              "    verified explicit Meter(unsigned value)\n"
+                              "        ensures (pair == value)\n"
+                              "        : spare{value}, pair(value)\n"
+                              "    {\n"
+                              "    }\n"
+                              "};\n";
+    const std::string once = format_text(input);
+    const std::string twice = format_text(once);
+    CPPL_CHECK_EQ(once, twice);
+    CPPL_CHECK(once != input);
+}
+
 CPPL_TEST(virtual_path_does_not_change_canonical_bytes) {
     const std::string input = "verified int f(int x) ensures(result==x){return x;}\n";
 

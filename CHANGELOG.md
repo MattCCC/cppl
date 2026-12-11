@@ -405,6 +405,13 @@ row in `docs/STATUS.md`.
   uninitialized storage. A member call on the object, `p.get()`, was accepted
   the same way, in every spelling of the construction
   (`constructor_self_reference` in `negative_constructors`).
+- `cppl-format` now reaches a fixed point in one run. A constructor whose
+  mem-initializers follow its last contract clause was broken where the old
+  clause width was measured, so a second run changed the file again; five
+  fixtures were not idempotent. A whole document is now formatted again from
+  its own output until a pass changes nothing, at most four passes, and the
+  idempotency test covers the constructor, destructor and refined-object
+  fixtures (`formatter_test`).
 
 ### Formal model
 

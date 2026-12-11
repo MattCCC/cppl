@@ -106,7 +106,11 @@ cppl-format --clang-format=/opt/llvm/bin/clang-format -i path/to/file.cpp
 ```
 
 Formatting is idempotent: running `cppl-format -i` twice on the same file
-produces no further changes after the first pass.
+produces no further changes after the first pass. A whole document is
+formatted again from its own output until a pass changes nothing (at most four
+passes), because a pass can move a line break that a later pass would move
+again, such as a constructor's mem-initializers after its last contract
+clause. Range formatting is one pass.
 
 ---
 

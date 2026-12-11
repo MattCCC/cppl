@@ -11,6 +11,7 @@
 #include <filesystem>
 #include <iterator>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -320,8 +321,62 @@ FormatResult format_ranges_once(const FormatRequest& request, const std::vector<
 
 } // namespace
 
+namespace {
+
+// How many passes a whole document is formatted in at most.
+constexpr int kMaxDocumentPasses = 4;
+
+std::string with_edits(std::string text, const std::vector<FormatEdit>& edits) {
+    for (const FormatEdit& edit : std::views::reverse(edits)) {
+        text.replace(edit.span.offset, edit.span.length, edit.replacement);
+    }
+    return text;
+}
+
+} // namespace
+
+// A pass decides where clang-format breaks a line from the layout it was
+// given, and its own edits can change that layout: a constructor's
+// mem-initializers joined onto its last clause's line are broken where the
+// clause block's old width was measured, and a second pass joins them again.
+// A whole document is therefore formatted again from its own output until a
+// pass changes nothing, a bounded number of times, and the change is one edit
+// over the bytes that differ, so formatting the result changes nothing. A
+// range is formatted in one pass: its offsets name the text as it was.
 FormatResult format_ranges(const FormatRequest& request, const std::vector<source::ByteSpan>& ranges) {
-    return format_ranges_once(request, ranges);
+    FormatResult first = format_ranges_once(request, ranges);
+    if (!ranges.empty() || !first.ok || first.edits.empty()) {
+        return first;
+    }
+    std::string current = with_edits(request.text, first.edits);
+    bool repeated = false;
+    for (int pass = 1; pass < kMaxDocumentPasses; ++pass) {
+        FormatRequest next = request;
+        next.text = current;
+        const FormatResult again = format_ranges_once(next, {});
+        if (!again.ok || again.edits.empty()) {
+            break;
+        }
+        current = with_edits(std::move(current), again.edits);
+        repeated = true;
+    }
+    if (!repeated) {
+        return first;
+    }
+    const std::string_view before = request.text;
+    const std::string_view after = current;
+    std::size_t prefix = 0;
+    while (prefix < before.size() && prefix < after.size() && before[prefix] == after[prefix]) {
+        ++prefix;
+    }
+    std::size_t suffix = 0;
+    while (suffix < before.size() - prefix && suffix < after.size() - prefix &&
+           before[before.size() - 1 - suffix] == after[after.size() - 1 - suffix]) {
+        ++suffix;
+    }
+    first.edits = {FormatEdit{source::ByteSpan{prefix, before.size() - prefix - suffix},
+                              std::string(after.substr(prefix, after.size() - prefix - suffix))}};
+    return first;
 }
 
 FormatResult format_document(const FormatRequest& request) {

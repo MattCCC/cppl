@@ -169,14 +169,32 @@ CPPL_TEST(formatting_does_not_change_refinement_where_count) {
 }
 
 #ifdef CPPL_TEST_FIXTURES_DIR
-CPPL_TEST(formatting_every_cppl_fixture_twice_is_idempotent) {
-    const std::vector<std::string> fixtures = {
-        "identity_law.cpp",   "verified_functions.cpp",  "verified_loops.cpp",      "refinement_types.cpp",
-        "written_proof.cpp",  "true_arithmetic_law.cpp", "structural_cases.cpp",    "disjunction.cpp",
-        "verified_calls.cpp", "verified_locals.cpp",     "verified_arithmetic.cpp", "verified_paths.cpp",
-    };
+// The fixtures, under `CPPL_TEST_FIXTURES_DIR`, whose formatting is checked.
+const std::vector<std::string> kFormattedFixtures = {
+    "identity_law.cpp",
+    "verified_functions.cpp",
+    "verified_loops.cpp",
+    "refinement_types.cpp",
+    "written_proof.cpp",
+    "true_arithmetic_law.cpp",
+    "structural_cases.cpp",
+    "disjunction.cpp",
+    "verified_calls.cpp",
+    "verified_locals.cpp",
+    "verified_arithmetic.cpp",
+    "verified_paths.cpp",
+    "constructors.cpp",
+    "destructors.cpp",
+    "refined_objects.cpp",
+    "negative/constructor_aggregate_initializer.cpp",
+    "negative/constructor_base_initializer.cpp",
+    "negative/constructor_initialization_order.cpp",
+    "negative/constructor_pointer_member.cpp",
+    "negative/twins/equivalence_constructors.cpp",
+};
 
-    for (const std::string& fixture : fixtures) {
+CPPL_TEST(formatting_every_cppl_fixture_twice_is_idempotent) {
+    for (const std::string& fixture : kFormattedFixtures) {
         const std::string path = std::string(CPPL_TEST_FIXTURES_DIR) + "/" + fixture;
         const std::string original = read_file(path);
         const std::string once = format_text(original);
@@ -188,13 +206,7 @@ CPPL_TEST(formatting_every_cppl_fixture_twice_is_idempotent) {
 }
 
 CPPL_TEST(formatting_every_cppl_fixture_returns_well_formed_original_byte_edits) {
-    const std::vector<std::string> fixtures = {
-        "identity_law.cpp",   "verified_functions.cpp",  "verified_loops.cpp",      "refinement_types.cpp",
-        "written_proof.cpp",  "true_arithmetic_law.cpp", "structural_cases.cpp",    "disjunction.cpp",
-        "verified_calls.cpp", "verified_locals.cpp",     "verified_arithmetic.cpp", "verified_paths.cpp",
-    };
-
-    for (const std::string& fixture : fixtures) {
+    for (const std::string& fixture : kFormattedFixtures) {
         const std::string path = std::string(CPPL_TEST_FIXTURES_DIR) + "/" + fixture;
         const std::string original = read_file(path);
         const formatter::FormatResult result = document_result(original);
