@@ -291,7 +291,7 @@ range-for-element-alias-carried	clang/src/range_for.cpp	    if (!range.writable)
 range-for-generated-measure	clang/src/loops.cpp	measures.push_back(range_measure(*header.range, frame.head));	(void)frame;	^e2e_range_for$
 range-for-condition-bounds-position	clang/src/range_for.cpp	below.op = BinaryOp::Less;	below.op = BinaryOp::LessEqual;	^e2e_range_for$
 operator-parameters-after-operator	compiler/frontend/src/recognizer_declarators.cpp	return at + 2;	return name + 1;	^unit_recognizer_test$|^negative_verified_methods$
-operator-conversion-function-verified	compiler/frontend/src/recognizer_state.hpp	if (type_start >= *name && !conversion) {	if (type_start >= *name) {	^unit_recognizer_test$|^e2e_operator_calls$
+operator-conversion-function-verified	compiler/frontend/src/recognizer_state.hpp	if (type_start >= *name && !constructor && !conversion) {	if (type_start >= *name && !constructor) {	^unit_recognizer_test$|^e2e_operator_calls$
 call-element-beside-reallocatable-container	clang/src/calls.cpp	(container.storage != owner && !may_alias(holder, state[owner]))) {	true || (container.storage != owner && !may_alias(holder, state[owner]))) {	^negative_sequence_boundaries$
 deref-symbolic-index-overlaps	clang/src/aliasing.cpp	if (other.has_symbolic_step() || target.has_symbolic_step()) {	if (false && (other.has_symbolic_step() || target.has_symbolic_step())) {	^negative_memory_capabilities$
 record-user-destructor-unmodeled	clang/src/types.cpp	                    has_user_provided_destructor(definition)) {	                    false && has_user_provided_destructor(definition)) {	^negative_verified_methods$
