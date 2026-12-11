@@ -2,7 +2,7 @@
 
 **The core calculus the trusted proof kernel checks, as implemented**
 
-Formal core: `cppl-core-0.10.0` — Kernel: `cppl-kernel-0.10.0`
+Formal core: `cppl-core-0.11.0` — Kernel: `cppl-kernel-0.11.0`
 (`kernel/include/cppl/kernel/version.hpp`)
 
 **Frozen:** C++L 1.0.0. A change to this text needs an RFC and a new version
@@ -36,7 +36,7 @@ find the code; the notation is otherwise the metasyntax of `FOUNDATIONS.md` 4.
 
 1. The boundary
 2. Types
-3. Machine integers
+3. Integer types
 4. Terms and primitives
 5. Typing
 6. Definitions and contexts
@@ -96,6 +96,7 @@ written proofs, AI — is outside the kernel and untrusted (`TRUST.md` 6).
 
 ```text
 T ::= int(w, s)            machine integer: w in 1..64, s in {signed, unsigned}
+    | int(0, signed)       the mathematical integers `@Z` (`kMathInteger`)
     | value(id, [T1..Tn])  abstract nominal value with n total observations
     | indexed(T, k)        homogeneous finite domain of k >= 1 components of type T
 ```
@@ -103,6 +104,12 @@ T ::= int(w, s)            machine integer: w in 1..64, s in {signed, unsigned}
 `int(1, unsigned)` is the Boolean type `u1` (`kBoolean`): comparisons,
 representability tests and negation yield it, and a proposition about a
 condition is an equality at it (section 7).
+
+`int(0, signed)` is `@Z` (`SPEC.md` 19.1, `FOUNDATIONS.md` 39), written `z`; the
+machine integer types are the others (`is_machine`). `@N` is not a type of the
+core: the elaborator states a value of `@N` as one of `@Z` together with its
+nonnegativity, as a premise where it is assumed and an obligation where it is
+produced (`SPEC.md` 19.1). `int(0, unsigned)` is no type.
 
 A `value` type is identified by its identity string and its signature together;
 two types are one type exactly when they are structurally equal. An `indexed`
@@ -112,7 +119,8 @@ bounds obligation of the access that needs it (`FOUNDATIONS.md` 45).
 
 A type is **supported** (`is_supported`) when:
 
-- every integer width is in 1..64;
+- every integer type is a machine integer type, width in 1..64, or
+  `int(0, signed)`;
 - every `value` identity is non-empty and at most 4096 bytes, with at most 256
   observations;
 - every `indexed` type has exactly one element type and an extent of at least 1;
@@ -122,14 +130,15 @@ An unsupported type is malformed, and a proposition or term mentioning one is
 rejected, never approximated.
 
 Types are ordered and printed by `describe(Type)`. The printed form of a `value`
-type prefixes its identity with the identity's length, so the printed forms of
-distinct types are distinct; the term order of section 9 relies on that.
+type prefixes its identity with the identity's length, and `@Z` prints as `z`,
+which no machine type does, so the printed forms of distinct types are distinct;
+the term order of section 9 relies on that.
 
 ---
 
-## 3. Machine integers
+## 3. Integer types
 
-For `T = int(w, s)`:
+For a machine integer type `T = int(w, s)`, `w` in 1..64:
 
 ```text
 min(T) = -2^(w-1)       max(T) = 2^(w-1) - 1       if s = signed
@@ -138,11 +147,29 @@ range(T) = { v in Z | min(T) <= v <= max(T) }
 wrap(T, v) = the unique u in range(T) with u = v (mod 2^w)
 ```
 
+For `@Z = int(0, signed)` there is no least or greatest value:
+
+```text
+range(@Z) = Z
+wrap(@Z, v) = v
+```
+
 Values are held as 128-bit integers (`Wide`), which hold every value, product
 and certificate combination the kernel forms for widths up to 64. Every
 operation on them that could leave 128 bits is overflow-checked, and an
-overflow rejects rather than wraps (`TRUST.md` TCB-CORE-009). The core never
-exchanges a machine integer for a mathematical one (`FOUNDATIONS.md` 2.3).
+overflow rejects rather than wraps (`TRUST.md` TCB-CORE-009).
+
+A value of `@Z` the kernel holds has magnitude at most `2^127 - 1`
+(`kUnboundedMagnitude`), so that its negation is always held too. That bound
+limits what evidence can state, never what a value of `@Z` is: a literal beyond
+it is malformed (section 5), and a sum, product or coefficient that would leave
+it rejects the evidence (section 14). No rule ever reduces a value of `@Z`.
+
+The core never exchanges a machine integer for a mathematical one
+(`FOUNDATIONS.md` 2.3): `@Z` and every machine type are distinct types, a
+machine value reaches `@Z` only through an explicit `convert`, which is exact
+there, and a value of `@Z` reaches a machine type only through a `convert`,
+which wraps (section 4).
 
 ---
 
@@ -179,6 +206,13 @@ operands:
 | `rem`            | 2     | `T, T`        | `T`    | `a` if `b = 0`, else `a - trunc(a / b) * b`            |
 | `convert`        | 1     | any integer   | `T`    | `wrap(T, a)`                                           |
 
+The table is the same at `@Z`, where `wrap` is the identity: `add_wrap`,
+`sub_wrap` and `mul_wrap` are exact, the order is the order of the integers,
+`quot` is the truncated quotient (by `-1`, the exact negation), `convert` into
+`@Z` is exact from every integer type and `convert` from `@Z` into a machine
+type wraps. The representability tests are not primitives of `@Z` (section 5):
+every exact result is in `range(@Z)`, so they would state nothing there.
+
 `trunc` rounds toward zero. `quot` and `rem` are made total: the cases C++
 leaves undefined (a zero divisor, the least signed value over `-1`) are the
 lowering's obligations, never these definitions (`SPEC.md` ARITH-007,
@@ -210,7 +244,7 @@ i < |Γ|    T = Γ[|Γ|-1-i] supported
 ---------------------------------------- var
 Σ; Γ ⊢ #i : T
 
-T supported    v in range(T)
+T supported    v in range(T)    |v| <= 2^127 - 1 if T = @Z
 ---------------------------------------- lit
 Σ; Γ ⊢ lit(T, v) : T
 
@@ -230,9 +264,10 @@ D = indexed(U, k) supported    Σ; Γ ⊢ t : D    Σ; Γ ⊢ u : int(w, s)
 and for `prim(op, T, ...)` with `T` a supported integer type and exactly
 `arity(op)` operands, each operand typed as the table of section 4 requires
 (the first operand of `select` at `u1`, the operand of `convert` at any integer
-type, every other operand at `T`, and `T = u1` for `not`); the result type is
-`u1` for the comparisons and representability tests and `T` otherwise. An index
-of any integer type types an `elem`. Typing descends at most `max_term_depth`
+type, every other operand at `T`, `T = u1` for `not`, and `T` a machine type
+for `add_fits`, `sub_fits` and `mul_fits`); the result type is `u1` for the
+comparisons and representability tests and `T` otherwise. An index of any
+integer type, `@Z` included, types an `elem`. Typing descends at most `max_term_depth`
 levels.
 
 Typing is decided by structure alone; no rule converts between types, and two
@@ -354,7 +389,11 @@ opaque. `norm_op` is:
   constant last. Two's-complement addition, subtraction and multiplication are
   the ring's operations whatever the signedness, so every commutative-ring
   identity holds of them exactly; order is not cancellative under wrapping, so
-  nothing crosses a comparison.
+  nothing crosses a comparison. At `@Z` the ring is the integers themselves:
+  coefficients and the constant are exact integers, a positive coefficient is
+  added and a negative one subtracted with its magnitude, and a coefficient or
+  constant whose magnitude would leave `2^127 - 1` rejects the evidence. Nothing
+  crosses a comparison at `@Z` either.
 - **`not`**: `not(lit b) = lit(1 - b)`, `not(not(c)) = c`.
 - **`select`**: a literal condition selects its operand; equal operands collapse
   to one; `select(not(c), t, f) = select(c, f, t)`.
@@ -365,16 +404,19 @@ opaque. `norm_op` is:
   `not(eq(a, b))`.
 - **Order**: `gt(a, b) = lt(b, a)`, `le(a, b) = not(lt(b, a))`,
   `ge(a, b) = not(lt(a, b))`. `lt(a, b)` folds only where the type decides it:
-  two literals by their values, `a` identical to `b` to 0, `b = min(T)` to 0,
-  `a = max(T)` to 0.
+  two literals by their values, `a` identical to `b` to 0, and for a machine
+  type `b = min(T)` to 0 and `a = max(T)` to 0. `@Z` has no least or greatest
+  value, so there only the first two fold.
 - **Representability**: two literal operands are decided by their exact result;
   otherwise the operands of `add_fits` and `mul_fits` are put in term order.
 - **`quot`, `rem`**: folded only where the total definition decides the value:
   a literal divisor of 0 (`quot` is 0, `rem` the dividend), two literals, a
   literal dividend of 0, a divisor of 1 (`quot` the dividend, `rem` 0), and a
   divisor of `-1` (`quot` is `sub_wrap(0, a)`, which wraps the least value to
-  itself, and `rem` is 0).
-- **`convert`** of a literal is the wrapped literal.
+  itself, and at `@Z` is the exact negation, and `rem` is 0). Two literals at
+  `@Z` whose quotient would leave `2^127 - 1` are left unfolded.
+- **`convert`** of a literal is the wrapped literal: into `@Z` the literal's
+  own value, into a machine type its wrap.
 
 The **term order** (`compare`) is structural and total: by former, then a
 variable's index, a literal's type and value, a call's definition id and
@@ -577,7 +619,8 @@ only the certificate.
 
 **Variables.** A *value* variable stands for the machine value of a product of
 opaque factors (a monomial of section 9) at an integer type `T`, and is
-constrained to `range(T)`. A *wrap* variable stands for the integer number of
+constrained to `range(T)`; at `@Z`, whose range is every integer, it is
+constrained by nothing. A *wrap* variable stands for the integer number of
 multiples of `2^w` separating a polynomial read over the integers from the
 machine value it denotes. The same normal term at the same type always gets the
 same variable.
@@ -592,6 +635,10 @@ states:
   fresh wrap variable, and the whole is constrained to `range(T)`, which pins
   `k`. This is exact for two's-complement arithmetic: the machine value is the
   integer reading reduced into the type.
+
+At `@Z` the polynomial is the value: anything but a constant or a single
+monomial with coefficient 1 states `Σ ci·vi + c0` with the exact coefficients,
+with no wrap variable and no constraint.
 
 **Facts.** A fact `Eq(T, a, b)` states `value(a) = value(b)` as two
 inequalities, except at `u1` when one side normalizes to a literal, where it
@@ -622,10 +669,15 @@ condition evaluates to the other literal.
 - `convert` to `T` of an operand of type `S`: if `range(S)` is within
   `range(T)` the value equals the operand's (and the variable's range is
   recorded as `range(S)` for the product rule above); otherwise the value is the
-  operand's minus `2^w·k` for a fresh wrap variable `k`.
+  operand's minus `2^w·k` for a fresh wrap variable `k`. Into `@Z` the value
+  equals the operand's, its range recorded as `range(S)` when `S` is a machine
+  type; from `@Z` into a machine type it is the operand's minus `2^w·k`, where
+  nothing bounds `k` but the range of `T` the value variable keeps (the wrap
+  variable's producer hint is the empty interval, lowest 1 and highest 0).
 - `quot`/`rem` by a constant `c` with `|c| >= 2`: `dividend = c·q + r`,
-  `r <= |c| - 1`, and for a signed type `r >= -(|c| - 1)` and `r` of the sign of
-  the dividend (two disjunctions). The quotient cannot leave the type.
+  `r <= |c| - 1`, and for a signed type, `@Z` included, `r >= -(|c| - 1)` and
+  `r` of the sign of the dividend (two disjunctions). The quotient cannot leave
+  the type.
 - `quot`/`rem` by an unknown divisor `d`: only the remainder is bounded —
   `d <= 0 ∨ r <= d - 1`; for an unsigned type `r <= dividend`; for a signed type
   `d <= 0 ∨ r >= 1 - d`, and `r` of the dividend's sign. Each holds for a zero
@@ -676,9 +728,14 @@ refuted (`SPEC.md` CASE-015).
 | `max_arithmetic_facts`     | 256       | facts one arithmetic step uses                       |
 | `max_certificate_nodes`    | `2^14`    | nodes in one certificate                             |
 
-Types are bounded separately (section 2). Every bound, when exceeded, rejects
-the evidence (`TRUST.md` TCB-CORE-007): exhausting a resource is never success
-and never an assumption. The compiler checks every obligation with the defaults.
+Types are bounded separately (section 2), and so are the values of `@Z` the
+kernel holds: magnitude at most `2^127 - 1` (`kUnboundedMagnitude`, section 3).
+A literal beyond it is malformed; a fold, coefficient or constant that would
+leave it fails normalization with `NormalizationBudgetExhausted` ("an integer of
+@Z leaves the magnitude 2^127 - 1 the core holds"), and the arithmetic
+translation, which normalizes every term it reads, rejects with it. Every bound, when exceeded, rejects the evidence (`TRUST.md`
+TCB-CORE-007): exhausting a resource is never success and never an assumption.
+The compiler checks every obligation with the defaults.
 
 ---
 
@@ -698,10 +755,12 @@ and never an assumption. The compiler checks every obligation with the defaults.
 - **No solver and no search.** The kernel checks evidence; it never looks for
   it. The only procedures it runs are normalization, the arithmetic translation
   and certificate checking, each fully stated above.
-- **No witness search, no induction over signed integers, structures or the
-  `@` domains, and no mathematical integers.** An existential is established
-  only from a witness the evidence names (rule 16); the others are `SPECIFIED`
-  or not started (`STATUS.md`, Proof system status).
+- **No witness search, and no induction over signed integers, `@Z`, `@N`,
+  structures or the other `@` domains.** An existential is established only
+  from a witness the evidence names (rule 16); the others are `SPECIFIED` or not
+  started (`STATUS.md`, Proof system status). `@Z` is a type (sections 2, 3);
+  `@N` is `@Z` with a nonnegativity the elaborator states, and `@Seq`, `@Set`
+  and `@Map` are not in the core.
 - **No classical principle.** Nothing grants `P || not P`.
 
 ---
@@ -713,22 +772,26 @@ proves nothing about soundness (`TRUST.md` TCB-TEST-001).
 
 - **Rejection tests.** `tests/kernel/check_test.cpp`,
   `adversarial_kernel_test.cpp`, `malformed_test.cpp`, `induction_test.cpp`,
-  `existential_test.cpp`, `arithmetic_test.cpp`, `definedness_test.cpp`,
-  `paths_test.cpp`,
+  `existential_test.cpp`, `integer_domain_test.cpp`, `arithmetic_test.cpp`,
+  `definedness_test.cpp`, `paths_test.cpp`,
   `value_model_test.cpp` and `evidence_regression_test.cpp` state, rule by rule,
   valid evidence that must be accepted and the nearest invalid evidence that
   must be rejected: wrong binders, wrong sides, forged hypotheses, capture,
   restatements that differ, malformed terms, overflowing certificates, a signed
   induction binder, and induction's premises pinned to exactly the ones the
   kernel must state, range premise included, a false witness and a witness
-  escaping the scope that opens it.
+  escaping the scope that opens it, and at `@Z` a claim true of the integers
+  refused at the machine type where it is false, a fold leaving the magnitude
+  refused rather than wrapped, representability and `int(0, unsigned)` refused,
+  and false claims with no small certificate the kernel takes.
 - **An independent model.** `tests/support/kernel/kernel_model` gives every
   well-formed term a value and every proposition a truth value by evaluation,
   never by the kernel's own normalization, substitution or arithmetic. Machine
-  integers are the machine's; each abstract or indexed type is a small carrier
+  integers are the machine's; `@Z` is the integers, computed exactly in 128 bits
+  and unknown beyond them; each abstract or indexed type is a small carrier
   whose observations are seeded pseudo-random functions. Integer types up to 4
-  bits are enumerated and wider ones sampled at their edges and at seeded
-  values. Truth is three-valued: a quantifier it could not enumerate or an
+  bits are enumerated and wider ones, and `@Z`, sampled at their edges and at
+  seeded values. Truth is three-valued: a quantifier it could not enumerate or an
   exhausted budget gives `Unknown`, never a guess, and `False` is reported only
   with a counterexample.
 - **The oracle.** `tests/support/kernel/kernel_generator` builds derivations

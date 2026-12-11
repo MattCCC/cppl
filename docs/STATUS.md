@@ -3610,8 +3610,9 @@ Interface provenance stays TCB: authentication is not implemented
 header says the language specification and the proof system are frozen at it.
 The kernel and formal-core versions change only with the calculus
 (`KERNEL.md` 18): 1.0.0 froze `cppl-kernel-0.9.0` and `cppl-core-0.9.0`,
-and existential quantification (RFC 0023) moves them to `cppl-kernel-0.10.0`
-and `cppl-core-0.10.0`. `ci_frozendocuments` (`cmake/ci/CheckFrozenDocuments.cmake`)
+existential quantification (RFC 0023) moves them to `cppl-kernel-0.10.0`
+and `cppl-core-0.10.0`, and the mathematical integers `@Z` (RFC 0025) to
+`cppl-kernel-0.11.0` and `cppl-core-0.11.0`. `ci_frozendocuments` (`cmake/ci/CheckFrozenDocuments.cmake`)
 fails on any change to a frozen document that does not change its digest
 below, and a change to a digest needs an RFC and a new version.
 
