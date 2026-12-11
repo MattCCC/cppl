@@ -4038,6 +4038,35 @@ as exact:
 
 unless an explicit abstraction justifies that correspondence.
 
+[FLOAT-003] On each path that evaluates a floating-point operation, the conditions
+under which C++ leaves it undefined MUST be owed as definedness obligations
+(DEFINEDBEHAVIOR), read as the standard's text states them, whatever an IEC 559
+target defines for them:
+
+- a division owes a divisor that is not a zero ([expr.mul]/4);
+- an arithmetic operation owes that its result is an infinity only if an operand is
+  one, and a NaN only if an operand is one: no overflow and no invalid operation
+  ([expr.pre]/4);
+- a conversion to an integer type owes a finite value whose truncation the type holds
+  ([conv.fpint]).
+
+An inexact or underflowing result owes nothing: it is in the type's range. A verifier
+MUST NOT discharge these obligations by appeal to the target's IEEE 754 behavior.
+
+[FLOAT-004] Floating-point code MUST be verified only on a target whose floating types
+the verifier models exactly, established for the options the program is compiled with
+(ARITH-014), and verification MUST fail closed on any other. For this specification,
+that target has `float` and `double` as IEC 559 binary32 and binary64, evaluated with
+no excess precision (`FLT_EVAL_METHOD == 0`) and no contraction, under no option or
+pragma that relaxes IEEE 754 semantics. The floating-point environment at each
+verified operation (rounding to nearest, subnormals neither flushed nor read as zero,
+no exception trapping) cannot be established from one translation unit:
+
+- a verified body MUST NOT access or change the floating-point environment;
+- a claim that rests on floating-point semantics MUST report the default environment
+  as an assumption beside the claim;
+- that assumption MUST NOT enter the proof kernel as a fact.
+
 ---
 
 # 31. Undefined behavior

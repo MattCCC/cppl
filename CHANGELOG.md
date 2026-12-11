@@ -355,6 +355,16 @@ row in `docs/STATUS.md`.
   bit-field stay refused by name (`e2e_bit_field_bindings`,
   `negative_bit_field_bindings`). This entry and the two above change what
   verifies, also under `cppl-verification-12`.
+- Floating-point definedness and target (`SPEC.md` FLOAT-003, FLOAT-004; RFC
+  0030, Decisions). FLOAT-003 makes a division by a zero, an overflow, an
+  invalid operation and an out-of-range conversion to an integer definedness
+  obligations, read as the C++ standard's text states them, even where an IEC
+  559 target defines them. FLOAT-004 limits floating-point verification to IEC
+  559 binary32 and binary64 with no excess precision, no contraction and no
+  relaxed semantics, and fails closed elsewhere. It reports the default
+  floating-point environment as an assumption beside each claim that rests on
+  it, never as a kernel fact. Nothing verifies differently yet: floating-point
+  values stay refused.
 
 ### Tools
 
