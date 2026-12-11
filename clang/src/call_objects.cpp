@@ -93,11 +93,11 @@ bool casts_to_rvalue_reference(CXCursor expression) {
 
 // Whether evaluating `expression` does nothing a call's value has to account
 // for when its result is discarded: it names an object and reads, writes and
-// owes nothing. A variable or a parameter, a member of one named with `.`, and
-// the implicit object (`*this`, `this->`) qualify, as does a temporary of an
-// empty class made without a constructor, destructor or member of its own to
-// run, `T{}` or `T()`. Anything else may write storage, owe an obligation or
-// read through a pointer, and is not inert.
+// owes nothing. A variable that is not thread-local or a parameter, a member of
+// one named with `.`, and the implicit object (`*this`, `this->`) qualify, as
+// does a temporary of an empty class made without a constructor, destructor or
+// member of its own to run, `T{}` or `T()`. Anything else may write storage,
+// owe an obligation or read through a pointer, and is not inert.
 bool inert_object(CXCursor expression, unsigned depth = 0) {
     if (depth > kMaxExpressionDepth) {
         return false;
@@ -106,8 +106,11 @@ bool inert_object(CXCursor expression, unsigned depth = 0) {
     const std::vector<CXCursor> children = children_of(expression);
     switch (clang_getCursorKind(expression)) {
         case CXCursor_DeclRefExpr: {
-            const CXCursorKind declaration = clang_getCursorKind(clang_getCursorReferenced(expression));
-            return declaration == CXCursor_VarDecl || declaration == CXCursor_ParmDecl;
+            // Naming a thread-local variable may run its initialization.
+            const CXCursor declaration = clang_getCursorReferenced(expression);
+            return clang_getCursorKind(declaration) == CXCursor_ParmDecl ||
+                   (clang_getCursorKind(declaration) == CXCursor_VarDecl &&
+                    clang_getCursorTLSKind(declaration) == CXTLS_None);
         }
         case CXCursor_MemberRefExpr: {
             if (children.empty()) {
@@ -139,7 +142,8 @@ bool inert_object(CXCursor expression, unsigned depth = 0) {
             ? clang_getCursorKind(clang_getCursorReferenced(expression)) == CXCursor_Constructor &&
                   clang_Cursor_getNumArguments(expression) == 0
             : std::ranges::all_of(children, [](CXCursor child) {
-                  return clang_getCursorKind(child) == CXCursor_InitListExpr && children_of(child).empty();
+                  return clang_isExpression(clang_getCursorKind(child)) == 0 ||
+                         (clang_getCursorKind(child) == CXCursor_InitListExpr && children_of(child).empty());
               });
     if (!empty_initializer) {
         return false;
@@ -210,16 +214,16 @@ std::optional<std::string> static_call_refusal(CXCursor call, CXCursor callee) {
     } else if (const std::vector<CXCursor> children = children_of(call); !children.empty()) {
         const CXCursor named = strip_parens(children.front());
         if (clang_getCursorKind(named) == CXCursor_MemberRefExpr) {
-            if (const std::vector<CXCursor> member = children_of(named); !member.empty()) {
-                object = member.front();
-            }
+            object = named;
         }
     }
     if (object.has_value() && !inert_object(*object)) {
-        return name + " is a static member function, and C++ evaluates the object this call names it through and "
-                      "discards it; that object is not a variable, a parameter, a member of one named with '.', the "
-                      "implicit object or a temporary of an empty class, whose evaluation does nothing, so what "
-                      "evaluating it does is not modeled; name the function by its class instead, as in " +
+        return name +
+               " is a static member function, and C++ evaluates the object this call names it through and "
+               "discards it; that object is not a parameter, a variable that is not thread-local, a member of one "
+               "named with '.', the implicit object or a temporary of an empty class, whose evaluation does "
+               "nothing, so what evaluating it does is not modeled; name the function by its class instead, as "
+               "in " +
                qualified_name_of(callee) + "(...) (SPEC.md CLASS-012, CLASS-015)";
     }
     return std::nullopt;
@@ -283,11 +287,16 @@ int call_argument_count(CXCursor call, CXCursor callee) {
 std::optional<std::string> unmodeled_operator(CXCursor call, CXCursor callee) {
     // A static member function, a static operator of C++23 included, has no
     // implicit object, yet the object a call names it through or writes its
-    // operator on is evaluated all the same.
+    // operator on is evaluated all the same. Called through its operator, a
+    // static one is an operator as much as any other is.
     if (clang_getCursorKind(callee) == CXCursor_CXXMethod && clang_CXXMethod_isStatic(callee) != 0) {
-        return static_call_refusal(call, callee);
-    }
-    if (!operator_form(call, callee)) {
+        if (std::optional<std::string> refusal = static_call_refusal(call, callee)) {
+            return refusal;
+        }
+        if (!static_operator_form(call, callee)) {
+            return std::nullopt;
+        }
+    } else if (!operator_form(call, callee)) {
         return std::nullopt;
     }
     const CXCursor record = enclosing_record(callee);
