@@ -110,6 +110,36 @@ sed '/ 23:proof:identity_at_three /s/(lit 32 u 3)) (premises/(lit 32 u 4)) (prem
 ! cmp -s "$closure" "$run/instance.evidence" || fail "the law instance's claim to change was not found"
 rejects "$run/instance.evidence" "^REJECTED obligation proof:identity_at_three: proof of a law instance"
 
+# SPEC: EXISTS-004, EXISTS-005
+# Existential evidence: the kernel judges the witness, not its spelling.
+# doubled_zero's witness 0 becomes 1, whose double is not 0, and 2^31, whose
+# double wraps to 0 and so proves the same proposition; its witness at another
+# type is refused; and reversed opens a premise that is not the one it assumed.
+existential="$run/existential.evidence"
+"$CPPL" -std=c++20 -fsyntax-only "$FIXTURES/equivalence/existential.cpp" --cppl-emit-evidence="$existential"
+"$RECHECK" "$existential" > "$existential.out" || fail "existential evidence was not accepted: $(cat "$existential.out")"
+grep -q "^PROVEN obligation [0-9a-f]*: law proposition 'doubled_zero' at " "$existential.out" ||
+    fail "doubled_zero is not rechecked: $(cat "$existential.out")"
+witness() {
+    sed "/ 12:doubled_zero /s/(exists_intro (int 32 u) (lit 32 u 0)/$1/" "$existential" > "$2"
+    ! cmp -s "$existential" "$2" || fail "the witness to change was not found"
+}
+witness '(exists_intro (int 32 u) (lit 32 u 1)' "$run/witness.evidence"
+rejects "$run/witness.evidence" \
+    "^REJECTED obligation [0-9a-f]+: law proposition 'doubled_zero' .*: the arithmetic certificate does not refute the negation of Eq<u32>\(add_wrap:u32\(1:u32, 1:u32\), 0:u32\)"
+grep -q " 1 rejected of " "$run/witness.evidence.out" || fail "more than the changed witness was rejected"
+witness '(exists_intro (int 32 u) (lit 32 u 2147483648)' "$run/wrapping.evidence"
+"$RECHECK" "$run/wrapping.evidence" > "$run/wrapping.evidence.out" ||
+    fail "a witness whose double wraps to zero was not accepted: $(cat "$run/wrapping.evidence.out")"
+grep -q "^PROVEN obligation [0-9a-f]*: law proposition 'doubled_zero' at " "$run/wrapping.evidence.out" ||
+    fail "a witness whose double wraps to zero does not prove doubled_zero: $(cat "$run/wrapping.evidence.out")"
+witness '(exists_intro (int 16 u) (lit 16 u 0)' "$run/narrow.evidence"
+rejects "$run/narrow.evidence" "^REJECTED obligation [0-9a-f]+: law proposition 'doubled_zero' .*: type mismatch"
+sed '/ 8:reversed /s/(exists_elim (exists (int 32 u) (eq (int 32 u) (var 1) (prim add_wrap 32 u (var 0) (lit 32 u 1))))/(exists_elim (exists (int 32 u) (eq (int 32 u) (var 1) (prim add_wrap 32 u (var 0) (lit 32 u 2))))/' \
+    "$existential" > "$run/opened.evidence"
+! cmp -s "$existential" "$run/opened.evidence" || fail "the opened existential to change was not found"
+rejects "$run/opened.evidence" "^REJECTED obligation [0-9a-f]+: law proposition 'reversed' .*: that hypothesis is exists"
+
 # A truncated file, another format version, another kernel: refused unread.
 head -c "$(($(wc -c < "$induction") / 2))" "$induction" > "$run/truncated.evidence"
 rejects "$run/truncated.evidence" "rejected: .* is not proof evidence this rechecker reads"

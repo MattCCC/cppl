@@ -709,6 +709,9 @@ tests/fixtures/bit_operations_adversarial.cpp  64-bit, narrow-count, guarded, cl
 tests/e2e/bit_operations*.sh               counts, runtime values, erasure in three standards
 tests/negative/bit_operations*.sh          every rejection, in tests/fixtures/negative/bits_*.cpp, by language mode
 tests/negative/bit_term_bound.sh           terms past kMaxBitTermNodes refused under a memory and CPU cap, never a crash
+tests/fixtures/feature_interactions.cpp    shifts and an enumeration cast beside existentials, throw and proof let
+tests/e2e/feature_interactions.sh          proven, run and erased in three standards
+tests/negative/feature_interactions.sh     one change each refused by mode; witness definedness; a C++20-only witness
 ```
 
 Not built: a shift or any other operation in a pure definition, even one
