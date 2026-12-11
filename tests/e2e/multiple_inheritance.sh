@@ -24,12 +24,12 @@ CLANG="$4"
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/multiple_inheritance.XXXXXX")
 
-expected=$'9 4 10 6 13\n10 18 11\n9 9 9'
+expected=$'9 4 7 10 6 13\n10 18 11\n9 9 9'
 
 for standard in c++17 c++20 c++23; do
     "$CPPL" "-std=$standard" "$FIXTURES/multiple_inheritance.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
-    for line in 'Function contracts proven: +16' '  partial correctness only: +0' 'Call preconditions proven: +2' \
+    for line in 'Function contracts proven: +17' '  partial correctness only: +0' 'Call preconditions proven: +3' \
         'Unresolved obligations: +0' 'Trusted external axioms: +0' 'Unsafe regions: +0'; do
         if ! grep -Eq "^$line\$" "$run/report"; then
             echo "multiple_inheritance ($standard) does not report '$line'" >&2

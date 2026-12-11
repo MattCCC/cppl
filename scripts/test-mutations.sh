@@ -499,7 +499,7 @@ base-decomposed-refused-otherwise	clang/src/types.cpp	bridge::base_decomposition
 base-decomposed-upcast-members	clang/src/base_upcasts.cpp	            base.operands.push_back(assembled->operands[position]);	            base.operands.push_back(assembled->operands[member]);	^e2e_multiple_inheritance$
 base-prefix-member-access	clang/src/expressions.cpp	        const CXCursor object = upcast_operand(children[0]).value_or(children[0]);	        const CXCursor object = children[0];	^e2e_base_conversion$
 base-prefix-reference-cast	clang/src/expressions.cpp	            if (kind != CXCursor_CXXFunctionalCastExpr && upcast_operand(*operand).has_value()) {	            if (kind != CXCursor_CXXFunctionalCastExpr && false) {	^e2e_base_conversion$
-base-prefix-initializer-offset	clang/src/declarations.cpp	            positional_leaves(type, clang_getCursorType(list), elements, next, offset, written, prefix, leaves)) {	            positional_leaves(type, clang_getCursorType(list), elements, next, 0, written, prefix, leaves)) {	^e2e_base_conversion$
+base-prefix-initializer-offset	clang/src/declarations.cpp	            positional_leaves(type, clang_getCursorType(list), elements, next, offset, written, prefix, leaves)) {	            positional_leaves(type, clang_getCursorType(list), elements, next, (static_cast<void>(offset), 0), written, prefix, leaves)) {	^e2e_base_conversion$|^e2e_multiple_inheritance$
 base-decomposed-initializer-braces	clang/src/declarations.cpp	            if (given && clang_getCursorKind(strip_parens(elements[first])) != CXCursor_InitListExpr) {	            if (false) {	^negative_base_conversion$
 base-prefix-handed-written	clang/src/calls.cpp	            if (source::may_write(passing) || unsafe_callee) {	            if (false) {	^negative_base_conversion$
 base-prefix-handed-reached	clang/src/calls.cpp	        if (reached || !tracked) {	        if (!tracked) {	^negative_base_conversion$
@@ -880,7 +880,7 @@ pure-guard-unvalidatable	compiler/obligations/src/generate.cpp	if (const auto si
 pure-guard-identity	compiler/obligations/src/interface.cpp	proposition(guard->precondition);	(void)guard;	^negative_cross_tu$
 clause-member-by-value-only	clang/src/call_objects.cpp	passing_of(clang_getCursorType(object.declaration)) != source::ParameterPassing::Value) {	false) {	^negative_verified_pure_applications$
 pure-member-unchanged-object	compiler/elaboration/src/body_walks.cpp	if (returned == nullptr || returned->operands.size() < 2) {	if (true) {	^e2e_verified_pure_applications$
-base-decomposed-upcast-positions	clang/src/base_upcasts.cpp	        member_value.node = Projection{static_cast<std::uint32_t>(position), {derived}};	        member_value.node = Projection{static_cast<std::uint32_t>(member), {derived}};	^e2e_multiple_inheritance$
+base-decomposed-upcast-positions	clang/src/base_upcasts.cpp	        member_value.node = Projection{static_cast<std::uint32_t>(position), {derived}};	        member_value.node = Projection{static_cast<std::uint32_t>(member), {derived}};	^e2e_multiple_inheritance$|^negative_multiple_inheritance$
 base-decomposed-virtual-first	clang/src/base_subobjects.cpp	    for (const CXType shared : walk.virtual_bases) {	    for (const CXType shared : std::vector<CXType>{}) {	^e2e_multiple_inheritance$
 base-decomposed-access-position	clang/src/access.cpp	    return static_cast<std::uint32_t>((*positions)[*own]);	    return own;	^e2e_multiple_inheritance$
 base-decomposed-receiver-position	clang/src/access.cpp	                path.front().index = static_cast<std::uint32_t>((*positions)[path.front().index]);	                (void)positions;	^e2e_multiple_inheritance$
@@ -889,9 +889,9 @@ base-decomposed-left-out	clang/src/declarations.cpp	                            
 value-initialized-implicitly	clang/src/declarations.cpp	    } else if (implicitly_value_initializes(initializer)) {	    } else if (false) {	^e2e_multiple_inheritance$
 value-initialized-zero	clang/src/value_initialization.cpp	    return left_out(declared, type, written, {}, 0, false,	    return left_out(declared, type, written, {}, 0, true,	^e2e_multiple_inheritance$
 downcast-defined-only	clang/src/base_subobjects.cpp	    if (!same_class(object, target) &&	    if (false &&	^negative_downcasts$
-downcast-most-derived	clang/src/base_subobjects.cpp	    if (kind != CXCursor_DeclRefExpr && kind != CXCursor_MemberRefExpr) {	    if (true) {	^negative_downcasts$
+downcast-most-derived	clang/src/base_subobjects.cpp	    if (kind != CXCursor_DeclRefExpr && kind != CXCursor_MemberRefExpr) {	    if (static_cast<void>(kind), true) {	^negative_downcasts$
 dynamic-cast-upcast	clang/src/base_upcasts.cpp	    if (operand != inner.end() && bridge::base_upcast(clang_getCursorType(cursor), clang_getCursorType(*operand))) {	    if (false) {	^e2e_downcasts$
-dynamic-cast-refused	clang/src/refused_casts.cpp	            return dynamic_cast_refusal(cursor);	            return std::nullopt;	^negative_downcasts$
+dynamic-cast-refused	clang/src/refused_casts.cpp	            return dynamic_cast_refusal(cursor);	            return static_cast<void>(&dynamic_cast_refusal), std::nullopt;	^negative_downcasts$
 typeid-refused	clang/src/refused_casts.cpp	        case CXCursor_CXXTypeidExpr:	        case CXCursor_CXXTypeidExpr: return std::nullopt;	^negative_downcasts$
 MUTATIONS
 )

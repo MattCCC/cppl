@@ -120,6 +120,12 @@ verified unsigned blank()
     return diamond.lower;
 }
 
+verified unsigned by_value(Both both)
+    ensures (result == both.left)
+{
+    return right_first(both);
+}
+
 int main() {
     return 0;
 }

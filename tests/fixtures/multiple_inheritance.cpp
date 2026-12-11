@@ -69,6 +69,16 @@ verified unsigned second_cast(const Both& both)
     return static_cast<const Right&>(both).spare;
 }
 
+// A derived object passed by value, which the body reads as the parameter it
+// is rather than member by member, handed on as its second base: the base's
+// members are the object's where they stand, not its first ones.
+verified unsigned by_value(Both both)
+    expects (both.right < 1000u && both.spare < 1000u)
+    ensures (result == both.right + both.spare)
+{
+    return right_of(both);
+}
+
 // Each base from braces of its own, in the order the bases are declared, then
 // the class's own members; a base left out is value-initialized, as a member
 // left out is.
@@ -179,7 +189,8 @@ verified unsigned fresh(unsigned x)
 
 int main() {
     Both both{{2u}, {3u, 4u}, 5u};
-    std::printf("%u %u %u %u %u\n", both_sides(both), second_cast(both), built(1u), partly(6u), written(8u));
+    std::printf("%u %u %u %u %u %u\n", both_sides(both), second_cast(both), by_value(both), built(1u), partly(6u),
+                written(8u));
     Diamond diamond{};
     diamond.upper = 1u;
     diamond.lower = 2u;

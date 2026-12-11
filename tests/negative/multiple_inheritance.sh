@@ -6,7 +6,7 @@
 # holds every base's members as its own, a virtual base's once. Each claim of
 # `fixtures/multiple_inheritance.cpp`, made wrongly, is refused where it is
 # written: a member of one base taken for another's, a base handed on or cast
-# to taken for the first, an initializer's elements given to other bases than
+# to taken for the first, by reference or by value, an initializer's elements given to other bases than
 # C++ gives them to, a base left out taken for anything but value-initialized,
 # a base a constructor leaves default-initialized read, and the shared base of
 # a diamond taken for two. So is every use the model does not follow: a class
@@ -78,7 +78,8 @@ refuse multiple_inheritance_claims \
     "$claims:71:18: error [kernel-rejection]: an operation in verified function 'unread' is not shown to have defined behavior: read of a member its constructor left uninitialized: 'meter.left' is not shown to have been assigned on every path that reaches this read" \
     "$claims:106:5: error [kernel-rejection]: return path 'unshared path 1' does not satisfy its contract" \
     "$claims:113:20: error [proof-failure]: verified function 'fresh' does not satisfy its contract" \
-    "$claims:120:20: error [proof-failure]: verified function 'blank' does not satisfy its contract"
+    "$claims:120:20: error [proof-failure]: verified function 'blank' does not satisfy its contract" \
+    "$claims:126:12: error [kernel-rejection]: return path 'by_value path 1' does not satisfy its contract"
 
 # SPEC: CLASS-015, CONSTRUCT-150, CONSTRUCT-151, CONTRACT-011
 # Every use of multiple and virtual inheritance the model does not follow.
