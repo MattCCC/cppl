@@ -70,13 +70,18 @@ std::vector<CXCursor> children_of(CXCursor cursor) {
 // instantiates the members without exposing cursors for them, so a cursor walk
 // reports a specialization as having no members at all (SPEC.md TEMPLATE-001).
 // A record and an instantiation of a class template are the same kind of
-// product here, so both are decomposed by the one route.
+// product here, so both are decomposed by the one route. An unnamed bit-field
+// is not a member ([class.bit]): it holds no value, an aggregate initializer
+// skips it and a copy need not copy it, so it is left out, and the members are
+// numbered as C++ numbers them.
 std::vector<CXCursor> record_fields(CXType record) {
     std::vector<CXCursor> fields;
     clang_Type_visitFields(
         clang_getCanonicalType(record),
         [](CXCursor field, CXClientData data) {
-            static_cast<std::vector<CXCursor>*>(data)->push_back(field);
+            if (clang_Cursor_isBitField(field) == 0 || !take(clang_getCursorSpelling(field)).empty()) {
+                static_cast<std::vector<CXCursor>*>(data)->push_back(field);
+            }
             return CXVisit_Continue;
         },
         &fields);

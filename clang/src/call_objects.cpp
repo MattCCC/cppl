@@ -1,6 +1,7 @@
 #include "call_objects.hpp"
 
 #include "access.hpp"
+#include "bit_fields.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/source/storage.hpp"
@@ -87,6 +88,22 @@ bool calls_through_member_pointer(CXCursor call) {
 // call. Only a form that never designates existing storage counts; any other is
 // taken to name storage, so nothing that does is mistaken for a temporary.
 bool is_prvalue(CXCursor expression) {
+    // No reference binds a bit-field: a `const` one binds a temporary holding
+    // its value, which Clang writes as an implicit node over the access, and
+    // that temporary is what the reference designates ([dcl.init.ref]).
+    for (CXCursor outer = expression;;) {
+        const std::vector<CXCursor> inner = children_of(outer);
+        if (clang_getCursorKind(outer) == CXCursor_UnexposedExpr) {
+            if (accessed_bit_field(outer).has_value()) {
+                return true;
+            }
+            break;
+        }
+        if (clang_getCursorKind(outer) != CXCursor_ParenExpr || inner.size() != 1) {
+            break;
+        }
+        outer = inner[0];
+    }
     expression = strip_parens(expression);
     switch (clang_getCursorKind(expression)) {
         case CXCursor_IntegerLiteral:

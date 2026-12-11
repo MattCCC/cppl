@@ -188,6 +188,22 @@ row in `docs/STATUS.md`.
   `CONSTRUCT-140` move from refused to verified; status row "Constructor
   contracts and construction" is `PARTIAL`. A new field on `InitializedRead`
   names the site of the read for its diagnostic; no kernel change.
+- Bit-fields of the program's own structs and classes (`SPEC.md`
+  DECLCOVER-011, CONSTRUCT-122) of integer, `bool` or enumeration type: a
+  narrow bit-field is an integer of its width, read as that value at its
+  declared type, which promotes by the width as Clang records, and a place of
+  its own apart from the bit-field beside it. Every store, assigned,
+  initialized, through a reference, a pointer or the implicit object, owes that
+  the bit-field holds the value, signed or unsigned, since C++ leaves the value
+  of one that does not to the implementation (C++20 [expr.ass], [dcl.init];
+  ARITH-008); ordinary code may still rely on it. An unnamed bit-field is
+  passed over, as C++ does; a `const` reference binds a temporary. Refused by
+  name: a bit-field wider than its type, a refined one, one of a union, a
+  bit-field's default member initializer, which libclang does not expose, and
+  an increment, decrement or compound assignment of a narrow bit-field
+  (ARITH-013). No kernel change: the core's integer types of each width carry
+  the range. RFC 0022's row `CONSTRUCT-122` moves from refused to verified.
+  `docs/TRUST.md` TCB-AGGREGATE-004.
 
 ### Tools
 

@@ -35,10 +35,9 @@ namespace {
 
 // A field's position among its record's data members, counted the same way the
 // representation's components are, so a component index and a field index
-// denote the same member. A bit-field has no modeled value, so it has no place.
+// denote the same member. A bit-field is a place of its own, holding the values
+// of its width (bit_fields.cpp).
 std::optional<std::uint32_t> field_index_of(CXCursor field) {
-    if (clang_getFieldDeclBitWidth(field) >= 0)
-        return std::nullopt;
     const CXCursor record = clang_getCursorSemanticParent(field);
     if (clang_getCursorKind(record) == CXCursor_UnionDecl)
         return std::nullopt;

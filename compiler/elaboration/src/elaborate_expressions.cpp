@@ -79,6 +79,16 @@ std::optional<vir::Type> convert_type(const clangbridge::Type& type) {
             converted = vir::Type::void_type();
             break;
         case clangbridge::TypeKind::Int:
+            // A bit-field narrower than its declared type holds the integers
+            // of its own width and the declared signedness, and is stated as
+            // that type, which nothing beside it needs to bound (SPEC.md
+            // DECLCOVER-011). It is no enumeration's representation: reading
+            // it widens it to its declared type, which is.
+            if (type.bit_width != 0) {
+                vir::Type storage = vir::Type::integer(type.bit_width, type.is_signed);
+                storage.representation.name = type.spelling;
+                return storage;
+            }
             converted = vir::Type::integer(type.width, type.is_signed);
             break;
         case clangbridge::TypeKind::Bool:
@@ -410,6 +420,24 @@ std::optional<vir::Expr> ExpressionElaborator::convert(const clangbridge::Expr& 
             failure_ = Failure{"this operator is not modeled", expr.location};
             return std::nullopt;
         }
+        // C++ computes nothing in a bit-field's storage: a read widens it to
+        // its declared type first. An operation stated there is a compound
+        // assignment, an increment or a decrement of the bit-field, which C++
+        // computes in the type its width promotes it to, a type libclang does
+        // not expose for an update (SPEC.md ARITH-013, DECLCOVER-011).
+        const bool at_storage = expr.type.bit_width != 0 || binary->operands[0].type.bit_width != 0 ||
+                                binary->operands[1].type.bit_width != 0;
+        if (at_storage) {
+            const auto* place = std::get_if<clangbridge::PlaceRef>(&binary->operands[0].node);
+            const std::string updated =
+                place != nullptr ? "'" + place->place.spelling + "' of type '" + binary->operands[0].type.spelling + "'"
+                                 : "of type '" + expr.type.spelling + "'";
+            failure_ = Failure{"updating the bit-field " + updated +
+                                   " computes in the type its width promotes it to and stores the result back, which "
+                                   "is not modeled; assign it instead (SPEC.md ARITH-013, DECLCOVER-011)",
+                               expr.location};
+            return std::nullopt;
+        }
         vir::Binary converted;
         converted.op = convert_operator(binary->op);
         constexpr std::uint32_t kCxx20 = 202002;
@@ -463,7 +491,7 @@ std::optional<vir::Expr> ExpressionElaborator::convert(const clangbridge::Expr& 
             failure_ = Failure{"a conversion from '" + describe(operand->type) + "' is not modeled", expr.location};
             return std::nullopt;
         }
-        result.node = vir::Conversion{{std::move(*operand)}, conversion->written};
+        result.node = vir::Conversion{{std::move(*operand)}, conversion->written, conversion->stored};
         return result;
     }
     if (const auto* branch = std::get_if<clangbridge::Conditional>(&expr.node)) {

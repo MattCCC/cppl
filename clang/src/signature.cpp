@@ -2,6 +2,7 @@
 
 #include "access.hpp"
 #include "aggregate_values.hpp"
+#include "bit_fields.hpp"
 #include "constructors.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/clang/bridge.hpp"
@@ -123,11 +124,14 @@ std::optional<std::string> collect_receiver_leaves(CXType written, CXCursor fiel
     // share storage only when one is nested in the other or one has no size
     // (C++ [intro.object]), and a scalar has a size and nests nothing. That holds
     // with `[[no_unique_address]]` too, which lets an empty member share an
-    // address, never a scalar's storage. The forms that do overlap are not
-    // followed into: a union, whose members share storage, a bit-field, which
-    // shares a memory location with its neighbours, and a reference member,
-    // which designates storage outside the object that may be any place,
-    // another member of this one included (SPEC.md CLASS-010).
+    // address, never a scalar's storage. A bit-field shares a memory location
+    // with the bit-fields beside it, which matters to concurrent access alone:
+    // a store to one leaves every other's value as it was (C++ [intro.memory]),
+    // so it is a place of its own, of its width (bit_fields.cpp). The forms
+    // that do overlap are not followed into: a union, whose members share
+    // storage, and a reference member, which designates storage outside the
+    // object that may be any place, another member of this one included
+    // (SPEC.md CLASS-010).
     // The implicit object's own class may derive from bases that hold no
     // storage, which `receiver_of` has checked (`base_storage`): its places are
     // then its own members. A member of class type with a base has none.
@@ -141,10 +145,6 @@ std::optional<std::string> collect_receiver_leaves(CXType written, CXCursor fiel
         }
         const auto fields = record_fields(canonical);
         for (std::size_t index = 0; index < fields.size(); ++index) {
-            // A bit-field has no place of its own (`field_index_of`).
-            if (clang_getFieldDeclBitWidth(fields[index]) >= 0) {
-                continue;
-            }
             std::vector<PlaceStep> member = path;
             member.push_back(PlaceStep{PlaceStep::Kind::Field, static_cast<std::uint32_t>(index)});
             const std::string name =
@@ -189,6 +189,15 @@ std::optional<std::string> collect_receiver_leaves(CXType written, CXCursor fiel
             return "member '" + spelling + "' has " + declared.error().message;
         }
         converted.refinements = std::move(*declared);
+    }
+    // A bit-field's leaf holds the values of its width. One not modeled has no
+    // leaf, and a use of it is refused by name (`unmodeled_member`).
+    if (clang_getCursorKind(field) == CXCursor_FieldDecl && clang_Cursor_isBitField(field) != 0) {
+        std::expected<Type, std::string> storage = bit_field_type(field, converted);
+        if (!storage) {
+            return std::nullopt;
+        }
+        converted = std::move(*storage);
     }
     if (leaves.size() >= kMaxTrackedLeaves) {
         return "the object has more members than the proof resource limit allows";
@@ -368,8 +377,12 @@ std::optional<std::string> unmodeled_member(CXCursor cursor) {
         return name + " is a reference member, which designates storage outside the object that may be any place, "
                       "another member of this object included";
     }
+    // A bit-field is a place of its own, holding the values of its width,
+    // where its declaration is one modeled (bit_fields.cpp).
     if (clang_Cursor_isBitField(field) != 0) {
-        return name + " is a bit-field, which shares a memory location with the bit-fields beside it";
+        if (const std::expected<Type, std::string> storage = bit_field_type(field, convert_type(type)); !storage) {
+            return storage.error();
+        }
     }
     if (clang_isVolatileQualifiedType(type) != 0) {
         return name + " is volatile, so its value may change by means no statement of the program shows";
@@ -419,6 +432,12 @@ Expr read_receiver(const ResolvedAccess& access, CXCursor cursor, const Signatur
     }
     Expr expr;
     expr.type = convert_type(clang_getCursorType(cursor));
+    // A bit-field's leaf is a parameter of its storage, which a read widens
+    // (bit_fields.cpp).
+    if (const Type& stored = signature.receiver->leaves[*leaf].type; stored.bit_width != 0) {
+        expr.type.bit_width = stored.bit_width;
+        expr.type.spelling = stored.spelling;
+    }
     expr.location = presumed_location(clang_getCursorLocation(cursor));
     expr.node = ParameterRef{static_cast<std::uint32_t>(*leaf), signature.receiver->leaves[*leaf].spelling};
     return expr;

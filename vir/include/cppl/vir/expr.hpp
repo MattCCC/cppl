@@ -137,6 +137,11 @@ struct Minus {
 struct Conversion {
     std::vector<Expr> operands; // one
     bool written = false;       // an explicit cast, for diagnostics
+    // A store into a bit-field, whose storage is the expression's type. Owes
+    // that the value is one of that type whatever its signedness: C++ leaves
+    // the bit-field's value implementation-defined otherwise ([expr.ass],
+    // [dcl.init]; SPEC.md ARITH-008, DECLCOVER-011).
+    bool stored = false;
     friend bool operator==(const Conversion&, const Conversion&) = default;
 };
 

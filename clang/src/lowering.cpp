@@ -2,6 +2,7 @@
 
 #include "access.hpp"
 #include "aggregate_values.hpp"
+#include "bit_fields.hpp"
 #include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/clang/bridge.hpp"
@@ -347,8 +348,11 @@ std::nullopt_t BodyLowering::reject(std::string reason) {
 // a declaration, an assignment, a compound update, a member
 // initialization, a call's effect on an argument. `declared` is the type
 // the place was written with, and it is what the refinement crossing is
-// generated from downstream, at one site rather than per form.
+// generated from downstream, at one site rather than per form. A value
+// written to a bit-field is converted into its storage here, owing that the
+// bit-field holds it (bit_fields.cpp).
 Expr BodyLowering::bind(std::uint32_t version, Place place, Expr value, Expr body, CXCursor at, Type declared) {
+    value = stored_in_bit_field(std::move(value), declared, at);
     Expr expr;
     expr.type = body.type;
     expr.location = presumed_location(clang_getCursorLocation(at));

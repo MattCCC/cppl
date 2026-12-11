@@ -173,12 +173,12 @@ refuse methods_pointer_receiver_capability \
 refuse methods_pointer_receiver_alias \
     "methods_pointer_receiver_alias.cpp:27:5: error [kernel-rejection]: return path 'stale path 2' does not satisfy its contract"
 
-# SPEC: CLASS-010, CLASS-015, DEFINEDBEHAVIOR-013, STORAGE-006, MEM-007, EDGECASE-016, EDGECASE-059, EDGECASE-061
+# SPEC: CLASS-010, CLASS-015, DEFINEDBEHAVIOR-013, STORAGE-006, MEM-007, EDGECASE-016, EDGECASE-059, EDGECASE-061, DECLCOVER-011
 # Members whose storage may overlap another place, or change unseen, have no
 # place, and a body naming one is refused where it does.
 refuse methods_overlapping_members \
     "methods_overlapping_members.cpp:15:23: error [unsupported-semantics]: verified function 'Holder::through_reference' has a body this implementation cannot state as a value: 'other' is a reference member" \
-    "methods_overlapping_members.cpp:28:23: error [unsupported-semantics]: verified function 'Flags::read_low' has a body this implementation cannot state as a value: 'low' is a bit-field" \
+    "methods_overlapping_members.cpp:28:23: error [unsupported-semantics]: verified function 'Flags::read_low' has a body this implementation cannot state as a value: bit-field 'low' is 9 bits wide, wider than its type 'unsigned char' of 8 bits, whose extra bits are padding (SPEC.md DECLCOVER-011)" \
     "methods_overlapping_members.cpp:41:23: error [unsupported-semantics]: verified function 'Word::through_union' has a body this implementation cannot state as a value: 'alias' is a member of a union" \
     "methods_overlapping_members.cpp:56:23: error [unsupported-semantics]: verified function 'Split::through_anonymous_struct' has a body this implementation cannot state as a value: 'hi' is a member of an anonymous struct" \
     "methods_overlapping_members.cpp:67:19: error [unsupported-semantics]: verified function 'Device::clear' has a body this implementation cannot state as a value: 'status' is volatile"

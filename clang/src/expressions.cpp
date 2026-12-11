@@ -2,6 +2,7 @@
 
 #include "access.hpp"
 #include "aggregate_values.hpp"
+#include "bit_fields.hpp"
 #include "call_objects.hpp"
 #include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
@@ -207,61 +208,67 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
             return read_place(locals, *pointee, cursor);
         }
     }
-    // A member of the implicit object, however it is written: `this->x`,
-    // `(*this).x`, or `x` alone (SPEC.md CLASS-008).
-    if (kind == CXCursor_MemberRefExpr && on_implicit_object(cursor)) {
-        if (const std::optional<std::string> unmodeled = unmodeled_member(cursor)) {
-            return unsupported_expression(cursor, *unmodeled + " (SPEC.md CLASS-010, CLASS-015)");
+    // A member, through whichever route holds its object. A bit-field is read
+    // from its storage and widened to its declared type (bit_fields.cpp).
+    const auto read_member = [&]() -> std::optional<Expr> {
+        // A member of the implicit object, however it is written: `this->x`,
+        // `(*this).x`, or `x` alone (SPEC.md CLASS-008).
+        if (on_implicit_object(cursor)) {
+            if (const std::optional<std::string> unmodeled = unmodeled_member(cursor)) {
+                return unsupported_expression(cursor, *unmodeled + " (SPEC.md CLASS-010, CLASS-015)");
+            }
         }
-    }
-    if (kind == CXCursor_MemberRefExpr || kind == CXCursor_ArraySubscriptExpr) {
         if (const auto access = resolve_access(cursor); access && access->receiver) {
             return read_receiver(*access, cursor, signature, locals);
         }
-    }
-    if (kind == CXCursor_MemberRefExpr) {
         const auto field = clang_getCursorReferenced(cursor);
         const auto children = children_of(cursor);
-        if (clang_getCursorKind(field) == CXCursor_FieldDecl && children.size() == 1) {
-            // A bit-field holds only the values of its width, and C++ promotes
-            // it by that width rather than by its declared type: `unsigned x :
-            // 31` promotes to `int`, `unsigned y : 32` to `unsigned int`. Its
-            // value is not modeled, so a read fails closed (SPEC.md ARITH-003).
-            if (clang_getFieldDeclBitWidth(field) >= 0) {
-                return unsupported_expression(cursor, "bit-field '" + take(clang_getCursorSpelling(field)) +
-                                                          "' is not modeled: its values and its promotion follow its "
-                                                          "width, not its declared type");
-            }
-            // A member of a tracked object is its own place, so it is read at
-            // its own current version rather than projected out of a value of
-            // the whole object: a later write to a sibling must not disturb it,
-            // and a write to this member must (SPEC.md 12.10).
-            if (const auto member = tracked_place(cursor, locals, signature)) {
-                return read_place(locals, *member, cursor);
-            }
-            if (std::optional<Expr> whole = aggregates::member_value(cursor, locals, frame_of(signature))) {
-                return std::move(*whole);
-            }
-            Expr subject = build_expression(children[0], signature, locals, depth + 1);
-            const auto& components = subject.type.representation.components;
-            const auto name = take(clang_getCursorSpelling(field));
-            // Clang resolved this access, access control included, so a member
-            // the representation marks inaccessible from outside its class --
-            // one a member function reads of another object of its own class --
-            // is read here as the member it is (SPEC.md CONTRACT-008).
-            const bool member_of_own_class =
-                signature.receiver.has_value() &&
-                clang_equalCursors(enclosing_record(field), signature.receiver->record) != 0;
-            for (std::size_t i = 0; i < components.size(); ++i)
-                if (components[i].name == name && (components[i].accessible || member_of_own_class))
-                    return make_projection(std::move(subject), static_cast<std::uint32_t>(i));
-            // The object's type states why it has no components to select from --
-            // a base subobject, a union, an incomplete type. Reporting that is
-            // the difference between naming the obstacle and calling every such
-            // object "not modeled" (AGENTS.md 35).
-            if (const auto& rejection = subject.type.representation.rejection; !rejection.empty())
-                return unsupported_expression(cursor,
-                                              "'" + subject.type.spelling + "' is not decomposed: " + rejection);
+        if (clang_getCursorKind(field) != CXCursor_FieldDecl || children.size() != 1) {
+            return std::nullopt;
+        }
+        // A member of a tracked object is its own place, so it is read at its
+        // own current version rather than projected out of a value of the
+        // whole object: a later write to a sibling must not disturb it, and a
+        // write to this member must (SPEC.md 12.10).
+        if (const auto member = tracked_place(cursor, locals, signature)) {
+            return read_place(locals, *member, cursor);
+        }
+        if (std::optional<Expr> whole = aggregates::member_value(cursor, locals, frame_of(signature))) {
+            return whole;
+        }
+        Expr subject = build_expression(children[0], signature, locals, depth + 1);
+        const auto& components = subject.type.representation.components;
+        const auto name = take(clang_getCursorSpelling(field));
+        // Clang resolved this access, access control included, so a member the
+        // representation marks inaccessible from outside its class -- one a
+        // member function reads of another object of its own class -- is read
+        // here as the member it is (SPEC.md CONTRACT-008).
+        const bool member_of_own_class = signature.receiver.has_value() &&
+                                         clang_equalCursors(enclosing_record(field), signature.receiver->record) != 0;
+        for (std::size_t i = 0; i < components.size(); ++i)
+            if (components[i].name == name && (components[i].accessible || member_of_own_class))
+                return make_projection(std::move(subject), static_cast<std::uint32_t>(i));
+        // The object's type states why it has no components to select from --
+        // a base subobject, a union, an incomplete type. Reporting that is the
+        // difference between naming the obstacle and calling every such object
+        // "not modeled" (AGENTS.md 35).
+        if (const auto& rejection = subject.type.representation.rejection; !rejection.empty())
+            return unsupported_expression(cursor, "'" + subject.type.spelling + "' is not decomposed: " + rejection);
+        return std::nullopt;
+    };
+    if (kind == CXCursor_MemberRefExpr) {
+        if (std::optional<Expr> member = read_member()) {
+            return widened_bit_field(std::move(*member), cursor, signature.refinements);
+        }
+        // A bit-field no route reads, as one of an anonymous union, is named
+        // as the reason all the same.
+        if (const std::optional<std::string> unmodeled = unmodeled_bit_field(cursor, signature.refinements)) {
+            return unsupported_expression(cursor, *unmodeled);
+        }
+    }
+    if (kind == CXCursor_ArraySubscriptExpr) {
+        if (const auto access = resolve_access(cursor); access && access->receiver) {
+            return read_receiver(*access, cursor, signature, locals);
         }
     }
     if (kind == CXCursor_ArraySubscriptExpr) {

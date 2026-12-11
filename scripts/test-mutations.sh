@@ -509,7 +509,23 @@ truncating-remainder-magnitude	kernel/src/linear.cpp	const Wide largest = (divis
 remainder-sign-of-dividend	kernel/src/linear.cpp	return either(negated(*dividend), 0, remainder, 0);	return either(negated(*dividend), 0, remainder, 1);	^kernel_definedness_test$|^unit_definedness_arithmetic_test$
 representability-fails-outside	kernel/src/linear.cpp	return holds ? bound(**exact, primitive->type) : outside(**exact, primitive->type);	return holds ? bound(**exact, primitive->type) : (false ? outside(**exact, primitive->type) : bound(**exact, primitive->type));	^kernel_definedness_test$|^unit_definedness_arithmetic_test$
 definedness-not-self-supposed	compiler/obligations/src/contracts_evaluation.cpp	emit(before, Origin::DefinedBehavior, function_.qualified_name, site.operation->provenance.range,	before.events.emplace_back(*condition); emit(before, Origin::DefinedBehavior, function_.qualified_name, site.operation->provenance.range,	^negative_signed_arithmetic$
-bit-field-read-refused	clang/src/expressions.cpp	if (clang_getFieldDeclBitWidth(field) >= 0) {	if (false && clang_getFieldDeclBitWidth(field) >= 0) {	^negative_signed_arithmetic$
+bit-field-storage-width	clang/src/types.cpp	resolved = std::move(*storage);	(void)storage;	^e2e_bit_fields$
+bit-field-elaborated-width	compiler/elaboration/src/elaborate_expressions.cpp	vir::Type storage = vir::Type::integer(type.bit_width, type.is_signed);	vir::Type storage = vir::Type::integer(type.width, type.is_signed);	^e2e_bit_fields$
+bit-field-receiver-storage	clang/src/signature.cpp	converted = std::move(*storage);	(void)storage;	^e2e_bit_fields$
+bit-field-clause-width	clang/src/signature.cpp	expr.type.bit_width = stored.bit_width;	(void)stored;	^e2e_bit_fields$
+bit-field-pointee-storage	clang/src/formed_places.cpp	type = std::move(*storage);	(void)storage;	^e2e_bit_fields$
+bit-field-read-widened	clang/src/bit_fields.cpp	if (storage->bit_width == 0) {	if (true) {	^e2e_bit_fields$
+bit-field-store-marked	clang/src/bit_fields.cpp	stored.node = Conversion{{std::move(value)}, false, true};	stored.node = Conversion{{std::move(value)}, false, false};	^negative_bit_fields$
+bit-field-store-bound	compiler/obligations/src/definedness.cpp	if (conversion->operands.size() == 1 && conversion->stored &&	if (false && conversion->operands.size() == 1 && conversion->stored &&	^negative_bit_fields$
+bit-field-bind-converts	clang/src/lowering.cpp	value = stored_in_bit_field(std::move(value), declared, at);	(void)at;	^(e2e|negative)_bit_fields$
+bit-field-update-refused	compiler/elaboration/src/elaborate_expressions.cpp	if (at_storage) {	if (false && at_storage) {	^negative_bit_fields$
+bit-field-wider-refused	clang/src/bit_fields.cpp	if (width > declared.width) {	if (false) {	^(negative_bit_fields|negative_verified_methods)$
+bit-field-bool-width	clang/src/bit_fields.cpp	if (width != 1) {	if (false) {	^negative_bit_fields$
+bit-field-refinement-refused	clang/src/bit_fields.cpp	if (!declared.refinements.empty()) {	if (false) {	^negative_bit_fields$
+bit-field-union-refused	clang/src/bit_fields.cpp	if (clang_getCursorKind(clang_getCursorSemanticParent(field)) == CXCursor_UnionDecl) {	if (false) {	^negative_bit_fields$
+bit-field-unnamed-skipped	clang/src/cursors.cpp	if (clang_Cursor_isBitField(field) == 0 || !take(clang_getCursorSpelling(field)).empty()) {	if (true) {	^e2e_bit_fields$
+bit-field-const-reference-temporary	clang/src/call_objects.cpp	if (accessed_bit_field(outer).has_value()) {	if (false) {	^e2e_bit_fields$
+bit-field-default-initializer-refused	clang/src/value_initialization.cpp	if (clang_Cursor_isBitField(*next.field) != 0) {	if (false) {	^negative_bit_fields$
 pointer-call-havocs-aliases	clang/src/calls.cpp	for (const std::size_t reached : invalidate_pointee_aliases(state, handed, invalidated)) {	for (const std::size_t reached : (false ? invalidate_pointee_aliases(state, handed, invalidated) : std::vector<std::size_t>{})) {	^negative_verified_storage$
 pointer-call-havoc-without-reference-writes	clang/src/calls.cpp	        havoc_pointees({});	        (void)0;	^negative_verified_storage$
 pointer-call-havoc-beside-reference-writes	clang/src/calls.cpp	    havoc_pointees(targets);	    (void)targets;	^negative_verified_storage$

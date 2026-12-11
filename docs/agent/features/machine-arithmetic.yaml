@@ -181,7 +181,7 @@ tests:
     - tests/fixtures/negative/arith_pure_signed_definition.cpp
     - tests/fixtures/negative/arith_unsigned_char_not_wrapped.cpp
     - tests/fixtures/negative/arith_character_promotions.cpp
-    - tests/fixtures/negative/arith_bit_field_not_modeled.cpp
+    - tests/fixtures/negative/arith_bit_field_promotion.cpp
     - tests/fixtures/negative/arith_result_guard_too_late.cpp
     - tests/fixtures/negative/arith_postcondition_not_supposed.cpp
     - tests/fixtures/negative/arith_modular_identity.cpp
@@ -213,7 +213,7 @@ required_test_categories:
   - the boundary of every width, rejected, with its twin one step inside accepted
   - large products, rejected, and products of promoted narrow values accepted
   - unsigned narrow operands promoted to a signed int, owing and computing as int
-  - types whose promotion is not modeled (char16_t, char32_t, wchar_t, bit-fields), refused
+  - types whose promotion is not modeled (char16_t, char32_t, wchar_t), refused, and a bit-field promoting by its width (feature bit-fields)
   - no obligation discharged by its own result, a later guard or the postcondition
   - the ring value under a discharged obligation is the exact signed result, negative operands included
   - a modular identity never proving a signed claim whose exact result is out of range

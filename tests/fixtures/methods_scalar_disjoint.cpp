@@ -4,8 +4,8 @@
 // overlap only when one is nested in the other or one has no size (C++
 // [intro.object]), and `[[no_unique_address]]` lets an empty member share an
 // address, never a scalar's storage. So a write to `second` keeps what is known
-// of `first`, beside an empty member and a bit-field, which has no place of its
-// own. The forms whose storage may overlap are refused in
+// of `first`, beside an empty member and a bit-field, a place of its own of its
+// width. The forms whose storage may overlap are refused in
 // `negative/methods_overlapping_members.cpp`.
 #include <cstdio>
 

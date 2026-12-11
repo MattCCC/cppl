@@ -168,8 +168,8 @@ std::optional<std::vector<CXType>> member_types(CXType aggregate, std::size_t co
 // initializer and its zero as its first value; a member that is itself an
 // aggregate is followed into its members, all value-initialized. The rule is
 // refused where C++ does something else: a default member initializer that is
-// not a constant, a class with a constructor of its own, a bit-field, or a
-// member of a type not tracked.
+// not a constant its storage holds, a bit-field's default member initializer, a
+// class with a constructor of its own, or a member of a type not tracked.
 std::optional<std::string> BodyLowering::value_initialized(CXCursor list, const Type& type, const std::string& written,
                                                            const std::vector<PlaceStep>& prefix,
                                                            std::vector<AggregateLeaf>& leaves) {
@@ -261,8 +261,10 @@ std::optional<std::string> BodyLowering::designated_leaves(CXCursor list, const 
 // zero of its type, or, where `indeterminate`, default-initialized, a leaf
 // holding no value until a write assigns it. A member that is itself an
 // aggregate is followed into its members, all left out the same way. Refused
-// where C++ does something else: a default member initializer, a class with a
-// constructor of its own, a bit-field, or a member of a type not tracked.
+// where C++ does something else: a default member initializer that is not a
+// constant its storage holds, a bit-field's default member initializer, a class
+// with a constructor of its own, or a member of a type not tracked. A bit-field
+// left out starts at zero, stored into its width's storage.
 std::optional<std::string> BodyLowering::left_out(CXType aggregate, const Type& type, const std::string& written,
                                                   const std::vector<PlaceStep>& prefix, std::size_t from,
                                                   bool indeterminate, const std::string& refused,
@@ -316,11 +318,16 @@ std::optional<std::string> BodyLowering::left_out(CXType aggregate, const Type& 
     while (!pending.empty()) {
         Pending next = std::move(pending.back());
         pending.pop_back();
-        if (next.field.has_value() && clang_Cursor_isBitField(*next.field) != 0) {
-            return refused + "'" + next.spelling + "', a bit-field, whose width this implementation does not model";
-        }
         std::optional<std::int64_t> member_initializer;
         if (next.field.has_value() && has_default_member_initializer(*next.field)) {
+            // libclang shows a bit-field's width among its children and never
+            // its default member initializer (C++20), so the constant read
+            // would be the width.
+            if (clang_Cursor_isBitField(*next.field) != 0) {
+                return refused + "'" + next.spelling +
+                       "', a bit-field whose default member initializer this implementation cannot read, which is "
+                       "not modeled (SPEC.md DECLCOVER-011)";
+            }
             member_initializer = constant_member_initializer(*next.field, *next.model);
             if (!member_initializer.has_value()) {
                 return refused + "'" + next.spelling +
@@ -386,6 +393,7 @@ std::optional<Expr> BodyLowering::initial_value(const AggregateLeaf& leaf, Local
     Expr first;
     first.type = leaf.type;
     first.type.refinements.clear(); // a value is not the storage's type
+    first.type.bit_width = 0;       // nor its width: it is stored into it
     first.location = presumed_location(clang_getCursorLocation(at));
     first.node = IntLiteral{leaf.member_initializer.value_or(0)};
     return first;

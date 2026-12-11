@@ -2,8 +2,8 @@
 //
 // Members whose storage may overlap another place, or change unseen, have no
 // place of the receiver: a reference member, which designates storage outside
-// the object that may be another member of it; a bit-field, which shares a
-// memory location with its neighbours; a member of an anonymous union, which
+// the object that may be another member of it; a bit-field wider than its type,
+// whose extra bits are padding; a member of an anonymous union, which
 // shares storage with the union's other members; a member of an anonymous
 // struct, which this implementation does not follow; and a volatile member.
 // Each is refused where a verified body names it, rather than kept as a place
@@ -22,7 +22,7 @@ struct Holder {
 };
 
 struct Flags {
-    unsigned low : 4;
+    unsigned char low : 9;
     unsigned high : 4;
 
     verified unsigned read_low() const

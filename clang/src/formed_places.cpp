@@ -1,4 +1,5 @@
 #include "access.hpp"
+#include "bit_fields.hpp"
 #include "call_objects.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/location.hpp"
@@ -169,6 +170,15 @@ std::optional<std::size_t> BodyLowering::resolve_storage(CXCursor cursor, Locals
             return std::nullopt;
         }
         type.refinements = std::move(*resolved);
+    }
+    // A bit-field member holds the values of its width (bit_fields.cpp).
+    if (clang_getCursorKind(declared_by) == CXCursor_FieldDecl) {
+        std::expected<Type, std::string> storage = bit_field_type(declared_by, type);
+        if (!storage) {
+            rejection = std::move(storage.error());
+            return std::nullopt;
+        }
+        type = std::move(*storage);
     }
     Local entry;
     entry.declaration = declaration;

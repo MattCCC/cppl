@@ -79,7 +79,7 @@ so a construct the specification adds is refused until it is classified.
 
 ## The subset
 
-At acceptance 84 constructs were verified and 67 refused. The manifest is the normative list, and this table follows it: 110 verified and 41 refused.
+At acceptance 84 constructs were verified and 67 refused. The manifest is the normative list, and this table follows it: 111 verified and 40 refused.
 
 | Construct | Name | V1 | Refused with |
 | --- | --- | --- | --- |
@@ -204,7 +204,7 @@ At acceptance 84 constructs were verified and 67 refused. The manifest is the no
 | CONSTRUCT-119 | enum declaration | verified | -- |
 | CONSTRUCT-120 | class declaration | verified | -- |
 | CONSTRUCT-121 | union declaration | refused | error [unsupported-semantics]: verified member function 'Word::get' is not verified by this implementation: it |
-| CONSTRUCT-122 | bit-field declaration | refused | bit-field 'ready' is not modeled: its values and its promotion follow its width, |
+| CONSTRUCT-122 | bit-field declaration | verified | -- |
 | CONSTRUCT-123 | function declaration | verified | -- |
 | CONSTRUCT-124 | function definition | verified | -- |
 | CONSTRUCT-125 | defaulted function | verified | -- |
@@ -251,7 +251,8 @@ What it refuses, and why that conforms:
 | conversions to or from an enumeration, except a scoped enumeration cast to its exact underlying type | refused | ARITH-008 |
 | conversions to or from floating point       | refused            | ARITH-008, and `SPEC.md` 30 |
 | `char8_t`, `char16_t`, `char32_t`, `wchar_t` | refused where named | their promotion is not modeled (ARITH-008 forbids deriving it anew) |
-| bit-fields                                  | refused where named | their promotion is not modeled |
+| a bit-field wider than its type, refined, of a union or with a default member initializer | refused where named | DECLCOVER-011: none is modeled |
+| an increment, decrement or compound assignment of a narrow bit-field | refused | ARITH-013: computed in its promoted type, which is not exposed |
 | compound assignment and increment of a promoted type | refused   | ARITH-013 requires the refusal |
 
 Shifts and bitwise operators are not in V1 because verifying them needs either

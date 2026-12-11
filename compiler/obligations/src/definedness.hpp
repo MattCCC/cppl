@@ -30,6 +30,11 @@ enum class Definedness : std::uint8_t {
     // A conversion to a signed type that cannot hold every value of the
     // source type: the value is one it holds (ARITH-008).
     Conversion,
+    // A store into a bit-field that cannot hold every value of the stored
+    // type, signed or not: the value is one it holds, since C++ leaves the
+    // bit-field's value implementation-defined otherwise (ARITH-008,
+    // DECLCOVER-011).
+    BitField,
     // `<<` and `>>`: the count is at least 0 and below the width of the
     // promoted left operand (ARITH-005, DEFINEDBEHAVIOR-004).
     ShiftCount,

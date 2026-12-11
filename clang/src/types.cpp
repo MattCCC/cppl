@@ -1,5 +1,6 @@
 #include "types.hpp"
 
+#include "bit_fields.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/clang/bridge.hpp"
 #include "cppl/source/location.hpp"
@@ -416,6 +417,15 @@ Type convert_type(CXType type, unsigned depth, ReferenceModel references,
                         return;
                     }
                     resolved.refinements = std::move(*member_refinements);
+                }
+                // A bit-field holds the values of its width (bit_fields.cpp).
+                if (clang_getCursorKind(origin) == CXCursor_FieldDecl) {
+                    std::expected<Type, std::string> storage = bit_field_type(origin, resolved);
+                    if (!storage) {
+                        model.rejection = std::move(storage.error());
+                        return;
+                    }
+                    resolved = std::move(*storage);
                 }
                 converted.projections.push_back(std::move(resolved));
                 model.components.push_back(

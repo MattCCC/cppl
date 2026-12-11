@@ -86,6 +86,15 @@ struct Type {
     Representation representation;
     std::vector<Type> projections;
 
+    // For the storage of a bit-field narrower than its declared type, its
+    // width; otherwise 0 (SPEC.md DECLCOVER-011). The type is still the
+    // declared one to everything that compares modeled values here, and is
+    // verified as the integer of that width and the declared signedness: a
+    // read of it is widened to the declared type, and a store reaches it only
+    // through a conversion owing that the bit-field holds the value
+    // (bit_fields.cpp).
+    std::uint16_t bit_width = 0;
+
     friend bool operator==(const Type&, const Type&) = default;
 };
 
@@ -187,6 +196,12 @@ struct Minus {
 struct Conversion {
     std::vector<Expr> operands; // one
     bool written = false;       // an explicit cast rather than an implicit conversion
+    // A value stored into a bit-field, the enclosing `Expr`'s type being the
+    // bit-field's storage: C++ gives the bit-field an implementation-defined
+    // value where it cannot represent the one stored ([expr.ass], [dcl.init]),
+    // so each evaluation owes that it can, whatever its signedness (SPEC.md
+    // ARITH-008, DECLCOVER-011).
+    bool stored = false;
 };
 struct Projection {
     std::uint32_t index = 0;

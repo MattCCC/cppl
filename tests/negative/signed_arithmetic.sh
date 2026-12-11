@@ -90,18 +90,18 @@ refuse arith_int16_unsigned_product \
 # The operation's type is the common type after the integral promotions, read
 # from Clang: two `unsigned char` operands add as `int`, so the 8-bit wrapped
 # value is not the result. A character type promotes as Clang records it, to
-# `int` or `unsigned int` as the target makes it. A bit-field, which promotes by
-# its width, is refused where it is named, not given a promotion derived here.
+# `int` or `unsigned int` as the target makes it. A bit-field promotes by its
+# width, as Clang records: a 31-bit `unsigned` bit-field to `int`, where adding
+# one may overflow, and a 32-bit one to `unsigned int`, where it wraps.
 refuse arith_unsigned_char_not_wrapped \
     "arith_unsigned_char_not_wrapped.cpp:11:12: error [kernel-rejection]: return path 'unsigned_char_wrapped path 1' does not satisfy its contract"
 refuse arith_character_promotions \
     "arith_character_promotions.cpp:10:12: error [proof-failure]: verified function 'char32_sum' does not satisfy its contract" \
     "arith_character_promotions.cpp:16:12: error [kernel-rejection]: return path 'char16_sum path 1' does not satisfy its contract" \
     "arith_character_promotions.cpp:22:12: error [proof-failure]: verified function 'narrow_wide' does not satisfy its contract"
-refuse arith_bit_field_not_modeled \
-    "arith_bit_field_not_modeled.cpp:12:14: error [unsupported-semantics]: verified function 'low_successor'" \
-    "bit-field 'low' is not modeled: its values and its promotion follow its width, not its declared type" \
-    "bit-field 'all' is not modeled"
+refuse arith_bit_field_promotion \
+    "$(defined low_successor "signed overflow: '(int)(unsigned int)project<0>(bits) + 1' on the signed type 'int'")" \
+    "arith_bit_field_promotion.cpp:21:12: error [proof-failure]: verified function 'all_successor' does not satisfy its contract"
 
 # SPEC: ARITH-006, ARITH-009, DEFINEDBEHAVIOR-001, JUDGMENT-002, EDGECASE-029
 # An obligation is discharged only from what the path established before the

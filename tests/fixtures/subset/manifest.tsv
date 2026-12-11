@@ -121,7 +121,7 @@ CONSTRUCT-118	using type alias	verified	x118_using_type_alias.cpp	error \[proof-
 CONSTRUCT-119	enum declaration	verified	x119_enum_declaration.cpp	error \[proof-failure\]: return path 'probe path [0-9]+' does not satisfy its contract
 CONSTRUCT-120	class declaration	verified	x120_class_declaration.cpp	error \[kernel-rejection\]: return path 'Account::get path [0-9]+' does not satisfy its contract
 CONSTRUCT-121	union declaration	refused	x121_union_declaration.cpp	error \[unsupported-semantics\]: verified member function 'Word::get' is not verified by this implementation: it
-CONSTRUCT-122	bit-field declaration	refused	x122_bit_field_declaration.cpp	bit-field 'ready' is not modeled: its values and its promotion follow its width,
+CONSTRUCT-122	bit-field declaration	verified	x122_bit_field_declaration.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-123	function declaration	verified	x123_function_declaration.cpp	error \[elaboration\]: this verified declaration of 'probe' states a different contract from its earlier one
 CONSTRUCT-124	function definition	verified	x124_function_definition.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-125	defaulted function	verified	x125_defaulted_function.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
