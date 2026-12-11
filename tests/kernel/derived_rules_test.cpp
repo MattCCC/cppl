@@ -57,6 +57,19 @@ k::ProofTerm split(const k::Term& condition, const k::Proposition& goal, k::Proo
         k::ProofTerm::implication_introduction(k::predicate(condition, false), std::move(when_false)));
 }
 
+// Evidence for `available` offered for `goal`, two equalities whose sides have
+// the same normal forms (convert_equality in
+// compiler/obligations/src/generate_evidence.cpp; econvert in Derived.v).
+k::ProofTerm convert(const k::Eq& available, const k::Eq& goal, k::ProofTerm evidence) {
+    const k::Term hole = k::Term::variable(k::VarIndex{0});
+    k::ProofTerm right = k::ProofTerm::equality_elimination(
+        goal.type, goal.rhs, available.rhs, k::Proposition::equality(goal.type, k::shift(available.lhs, 1), hole),
+        k::ProofTerm::reflexivity(), std::move(evidence));
+    return k::ProofTerm::equality_elimination(goal.type, goal.lhs, available.lhs,
+                                              k::Proposition::equality(goal.type, hole, k::shift(goal.rhs, 1)),
+                                              k::ProofTerm::reflexivity(), std::move(right));
+}
+
 // What the composed evidence is accepted for must be true in the model too.
 void examine(const k::Context& context, const k::Proposition& goal, const k::ProofTerm& proof,
              oracle::Statistics& statistics) {
@@ -277,4 +290,60 @@ CPPL_TEST(an_instantiation_is_accepted_exactly_when_its_evidence_and_argument_ar
     std::cout << instantiated << " instantiations, " << accepted << " accepted\n";
     CPPL_CHECK(instantiated >= 100);
     CPPL_CHECK(accepted < instantiated);
+}
+
+// SPEC: PROOF-007
+// chk_convert: evidence for one equality offered for another is accepted
+// exactly when the evidence is and each side of the goal has the normal form of
+// the evidence's side. Each generated equality at an integer type is offered
+// for itself with zero added to its left side, which normalizes away, and with
+// one added, which does not.
+CPPL_TEST(a_conversion_is_accepted_exactly_when_its_evidence_and_normal_forms_are) {
+    oracle::Statistics statistics;
+    unsigned converted = 0;
+    unsigned accepted = 0;
+    for (unsigned sample = 0; sample < 1500; ++sample) {
+        gen::SeededChoices choices(0xc0e7u * 1000003u + sample);
+        const gen::Sample generated = gen::generate(choices, gen::Mode::Derivation);
+        const k::Context& context = generated.context;
+        const auto* equality = std::get_if<k::Eq>(&generated.goal.node);
+        if (equality == nullptr) {
+            continue;
+        }
+        const auto* integer = std::get_if<k::IntType>(&equality->type.node);
+        if (integer == nullptr) {
+            continue;
+        }
+
+        for (const k::Wide added : {k::Wide{0}, k::Wide{1}}) {
+            const k::Eq goal{equality->type,
+                             k::Term::primitive(k::PrimOp::AddWrap, *integer,
+                                                {equality->lhs, k::Term::literal(*integer, added)}),
+                             equality->rhs};
+            const k::Proposition stated = k::Proposition::equality(goal.type, goal.lhs, goal.rhs);
+            const k::ProofTerm whole = convert(*equality, goal, generated.proof);
+            const bool verdict = accepts(context, stated, whole);
+
+            const auto same = [&](const k::Term& left, const k::Term& right) {
+                const auto first = k::normalize(context, left, k::CoreLimits{});
+                const auto second = k::normalize(context, right, k::CoreLimits{});
+                return first.has_value() && second.has_value() && *first == *second;
+            };
+            const bool parts = accepts(context, generated.goal, generated.proof) &&
+                               same(goal.lhs, equality->lhs) && same(goal.rhs, equality->rhs);
+            if (verdict != parts) {
+                std::cerr << "sample " << sample << ": the conversion is " << (verdict ? "accepted" : "refused")
+                          << " and its parts are " << (parts ? "accepted" : "refused") << "\n  goal: "
+                          << k::describe(stated) << '\n';
+            }
+            CPPL_CHECK(verdict == parts);
+            ++converted;
+            accepted += verdict ? 1u : 0u;
+            examine(context, stated, whole, statistics);
+        }
+    }
+    std::cout << converted << " conversions, " << accepted << " accepted\n";
+    CPPL_CHECK(converted >= 100);
+    CPPL_CHECK(accepted * 4 >= converted);
+    CPPL_CHECK(accepted < converted);
 }

@@ -205,3 +205,10 @@ all u32 imp eq u32 v0 u32:1 imp eq u32 AddWrap u32 v0 v0 u32:2 eq u32 AddWrap u3
 # arguments traded.
 eq u32 SubWrap u32 AddWrap u32 u32:3 u32:4 u32:4 u32:3	alle all u32 eq u32 SubWrap u32 AddWrap u32 u32:3 v0 v0 u32:3 alle all u32 all u32 eq u32 SubWrap u32 AddWrap u32 v1 v0 v0 v1 alli u32 alli u32 refl u32:3 u32:4	accept
 eq u32 SubWrap u32 AddWrap u32 u32:3 u32:4 u32:4 u32:3	alle all u32 eq u32 SubWrap u32 AddWrap u32 u32:4 v0 v0 u32:4 alle all u32 all u32 eq u32 SubWrap u32 AddWrap u32 v1 v0 v0 v1 alli u32 alli u32 refl u32:4 u32:3	refuse
+# A definitional conversion (formal/coq/Derived.v, convert_equality): evidence
+# for x = 3 offered for x + 0 = 1 + 2, the right side rewritten to the
+# evidence's at reflexivity, then the left; refused where a side's normal form
+# differs and where the kept side is not shifted past the hole.
+all u32 imp eq u32 v0 u32:3 eq u32 AddWrap u32 v0 u32:0 AddWrap u32 u32:1 u32:2	alli u32 impi eq u32 v0 u32:3 eqe u32 AddWrap u32 v0 u32:0 v0 eq u32 v0 AddWrap u32 u32:1 u32:2 refl eqe u32 AddWrap u32 u32:1 u32:2 u32:3 eq u32 v1 v0 refl hyp 0	accept
+all u32 imp eq u32 v0 u32:3 eq u32 AddWrap u32 v0 u32:1 AddWrap u32 u32:1 u32:2	alli u32 impi eq u32 v0 u32:3 eqe u32 AddWrap u32 v0 u32:1 v0 eq u32 v0 AddWrap u32 u32:1 u32:2 refl eqe u32 AddWrap u32 u32:1 u32:2 u32:3 eq u32 v1 v0 refl hyp 0	refuse
+all u32 imp eq u32 v0 u32:3 eq u32 AddWrap u32 v0 u32:0 AddWrap u32 u32:1 u32:2	alli u32 impi eq u32 v0 u32:3 eqe u32 AddWrap u32 v0 u32:0 v0 eq u32 v0 AddWrap u32 u32:1 u32:2 refl eqe u32 AddWrap u32 u32:1 u32:2 u32:3 eq u32 v0 v0 refl hyp 0	refuse
