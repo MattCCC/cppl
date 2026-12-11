@@ -5,8 +5,8 @@
 Accepted, implemented for constructors of classes whose members are tracked
 scalars, arrays and classes of them, with no base that constructs or holds
 data. Delegating and inherited constructors, members whose class constructs,
-copy and move constructors, exceptions escaping a constructor and destructors
-remain refused (`SPEC.md` CLASS-015).
+copy and move constructors and exceptions escaping a constructor remain
+refused (`SPEC.md` CLASS-015). Destructors are RFC 0028.
 
 ## Summary
 

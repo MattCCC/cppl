@@ -1,0 +1,137 @@
+# Machine-readable manifest for the destructors feature.
+#
+# Rule IDs are anchors in docs/SPEC.md, the canonical specification. Extract the
+# normative text with:
+#
+#     cppl-spec-rules extract --feature destructors
+
+feature: destructors
+
+summary: >
+  A verified destructor is verified against its contract: its precondition
+  over its object, alive on entry, and its postcondition reading a member only
+  as `old(...)`, since the object's lifetime has ended where it returns. A
+  local of its class is destroyed where its lifetime ends, at the end of its
+  block and at every return, break, continue and forward goto that leaves it,
+  after a returned value is computed and in reverse declaration order; each
+  destruction owes the precondition and reads each member. Virtual destructors,
+  members and bases whose destruction runs code, locals whose lifetime does not
+  end with a block, temporaries, copies, explicit destructor calls and
+  destruction during unwinding are refused. The program erases with every
+  destructor unchanged.
+
+normative_sources:
+  spec:
+    - "§11.10 Constructors and destructors"
+    - "Annex C.10 return"
+    - "Annex F.7 Destructors"
+    - "Annex N.56 destructors"
+    - "Annex T.26 throwing through contexts that mandate termination"
+  grammar:
+    - "§38 Member contracts and constructors"
+  foundations:
+    - "§7.2 Storage/capability context"
+  trust:
+    - "§21 Objects, classes, construction and destruction"
+    - "§23 Exceptions and abnormal exits"
+  rfc:
+    - "docs/rfcs/0028-destructors.md"
+    - "docs/rfcs/0027-constructors.md"
+    - "docs/rfcs/0018-verified-member-functions.md"
+
+rule_families:
+  - CLASS
+
+# The rules this feature realizes, within that family and outside it.
+rules:
+  - CONTRACT-012
+  - CLASS-005
+  - CLASS-015
+  - CLASS-016
+  - STMT-008
+  - DEFINEDBEHAVIOR-010
+  - DEFINEDBEHAVIOR-026
+  - COVERAGE-056
+  - EXCEPT-001
+
+depends_on:
+  - verified-methods
+  - constructors
+  - verified-call-composition
+  - erasure
+
+implementation:
+  frontend:
+    - compiler/frontend/src/recognizer_state.hpp
+    - compiler/frontend/src/recognizer_scan.cpp
+    - compiler/frontend/src/recognizer_functions.cpp
+    - compiler/frontend/src/projection_declarations.cpp
+  clang:
+    - clang/include/cppl/clang/ast.hpp
+    - clang/src/destructions.cpp
+    - clang/src/declarations.cpp
+    - clang/src/control.cpp
+    - clang/src/loops.cpp
+    - clang/src/jumps.cpp
+    - clang/src/selections.cpp
+    - clang/src/signature.cpp
+    - clang/src/types.cpp
+    - clang/src/collect.cpp
+    - clang/src/bridge.cpp
+  vir:
+    - vir/include/cppl/vir/expr.hpp
+  elaboration:
+    - compiler/elaboration/src/elaborate.cpp
+    - compiler/elaboration/src/elaborate_contracts.cpp
+    - compiler/elaboration/src/throwing.cpp
+  obligations:
+    - compiler/obligations/src/definedness.cpp
+
+interactions:
+  - a destructor declared in its class and defined outside it
+  - locals destroyed at the end of nested blocks, in reverse declaration order
+  - return, break, continue, forward goto and a break out of a switch leaving a block
+  - a returned value computed before the locals it reads are destroyed
+  - a member left indeterminate until the object's end
+  - a call made while a local is alive, shown or not shown not to throw
+  - verified constructors of the same class
+  - erasure with destructors and symbols unchanged
+
+tests:
+  positive:
+    - tests/fixtures/destructors.cpp
+    - tests/fixtures/subset/x141_destructor.cpp
+  negative:
+    - tests/negative/destructors.sh
+    - tests/fixtures/negative/destructor_exits.cpp
+    - tests/fixtures/negative/destructor_indeterminate.cpp
+    - tests/fixtures/negative/destructor_dispatched.cpp
+    - tests/fixtures/negative/destructor_exceptions.cpp
+    - tests/fixtures/negative/destructor_scopes.cpp
+    - tests/fixtures/negative/destructor_declarations.cpp
+    - tests/fixtures/negative/destructor_out_of_line.cpp
+    - tests/fixtures/negative/methods_lifetime_members.cpp
+    - tests/fixtures/negative/methods_destructor_effects.cpp
+    - tests/fixtures/negative/entry_destructor.cpp
+    - tests/fixtures/negative/twins/destructors.cpp
+    - tests/fixtures/negative/subset/x141_destructor.cpp
+  end_to_end:
+    - tests/e2e/destructors.sh
+    - tests/e2e/safety_subset.sh
+
+required_test_categories:
+  - a destruction at a return, a break, a continue, a goto, a block's end and a switch break leaving the precondition unmet, refused
+  - a member left indeterminate until its object's end, refused
+  - a postcondition reading a member outside `old(...)`, refused
+  - a postcondition the destructor does not establish, refused
+  - virtual destructors and members whose destruction runs code refused
+  - a throw while a local is alive and a call not shown not to throw then, refused
+  - locals of an init-statement, static locals, temporaries, elements, members and explicit destructor calls refused
+  - a destructor that may throw refused
+  - erasure with destructors unchanged
+
+completion_requires:
+  - every destruction of a local of a verified destructor's class is run where C++ runs it
+  - no destruction runs on a member that holds no value
+  - dispatched, member and base destruction are modeled before they are admitted
+  - destruction during unwinding is modeled before a throw may leave such a local's scope

@@ -79,7 +79,7 @@ so a construct the specification adds is refused until it is classified.
 
 ## The subset
 
-At acceptance 84 constructs were verified and 67 refused. The manifest is the normative list, and this table follows it: 113 verified and 38 refused.
+At acceptance 84 constructs were verified and 67 refused. The manifest is the normative list, and this table follows it: 114 verified and 37 refused.
 
 | Construct | Name | V1 | Refused with |
 | --- | --- | --- | --- |
@@ -223,7 +223,7 @@ At acceptance 84 constructs were verified and 67 refused. The manifest is the no
 | CONSTRUCT-138 | module import | refused | fatal error: module 'probe_module' not found |
 | CONSTRUCT-139 | module export | refused | error [unsupported-semantics]: 'verified' is applied outside namespace scope |
 | CONSTRUCT-140 | constructor | verified | -- |
-| CONSTRUCT-141 | destructor | refused | error [unsupported-semantics]: a verified destructor is not verified by this implementation |
+| CONSTRUCT-141 | destructor | verified | -- |
 | CONSTRUCT-142 | copy constructor | verified | -- |
 | CONSTRUCT-143 | move constructor | verified | -- |
 | CONSTRUCT-144 | copy assignment | verified | -- |

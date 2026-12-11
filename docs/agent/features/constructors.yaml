@@ -165,4 +165,3 @@ completion_requires:
   - no member is supposed initialized that the constructor was not checked to initialize
   - delegating, inherited and base construction are modeled before they are admitted
   - exceptions escaping a constructor are modeled before one may throw
-  - destructors are verified, ending the object's lifetime

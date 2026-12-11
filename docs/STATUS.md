@@ -226,9 +226,10 @@ body leaves its reference parameter unchanged was PROVEN while the body changed
 it, and is now refused by the kernel (`TRUST.md` 36.3). Only `::old(...)` or
 `x.old(...)` names something else. Refused by name: `result` or a nested `old`
 inside the form, a variable of static storage, storage a pointer designates
-(which no postcondition holds a capability to read), a constructor's member,
-which holds no value on its entry (CONTRACT-011), and `old` in a destructor,
-which is not a verified function here; an out-parameter has no entry value,
+(which no postcondition holds a capability to read), and a constructor's
+member, which holds no value on its entry (CONTRACT-011). A destructor's
+postcondition reads a member only as `old(...)`, since the member's lifetime
+has ended where it returns (CONTRACT-012); an out-parameter has no entry value,
 since passing a local nothing assigned is refused as a read of it.
 Outside a postcondition `old` stays an ordinary name: in code that runs, in a
 precondition and in a Law (`e2e_entry_values`, `negative_entry_values`, a
@@ -1217,6 +1218,7 @@ obligation generation and the trust closure, never by the kernel.
 | Member-function contracts (non-virtual)           | `PROTOTYPE`   |
 | Virtual-function contracts and overrides          | `PARTIAL`     |
 | Constructor contracts and construction            | `PARTIAL`     |
+| Destructor contracts and scope-exit destruction   | `PARTIAL`     |
 | Contract reuse across translation units           | `PROTOTYPE`   |
 
 A verified function declared in one translation unit and defined in another is
@@ -1424,7 +1426,8 @@ where the code after the loop needs it. Regressions: `e2e_refined_objects`,
 
 Refined array elements use the same place model, at constant and at symbolic
 indices alike. General casts, lambdas, virtual functions that may write their
-object, destructors, alias-return lifetimes, `old` over
+object, destructors other than verified ones run at a local's scope exit,
+alias-return lifetimes, `old` over
 storage a pointer designates, and dependent object flows remain unimplemented.
 
 A record is decomposed from its resolved type rather than from the cursors of
@@ -1516,7 +1519,8 @@ choosing between two structs; a reference local of struct type, one bound to a
 temporary included; a struct-typed global; a constructor other than a copy, a
 move or a verified constructor initializing a local (see constructors below); a
 class with a base, a union, an unmodeled member or a user-provided
-destructor; a library type such as `std::pair`, and a struct member of a
+destructor, except a local whose destructor is verified (see destructors
+below); a library type such as `std::pair`, and a struct member of a
 `std::optional`, `std::variant` or `std::expected` type (a `std::array` member
 is modeled, and so is a local or parameter of those three types, as one place);
 assigning a struct while an element of it is
@@ -1735,7 +1739,34 @@ supported standard) and `negative_constructors` pin each accepted form and each
 refusal, and `fixtures/equivalence/constructors.cpp` pins that every
 constructor keeps its mem-initializers, its signature and its symbol.
 
-Destructors, member function templates, members of class
+A destructor the program provides and marks `verified` is verified against its
+contract: its precondition reads its object, alive on entry, and its
+postcondition reads a member only as `old(...)`, the value it held on entry,
+since the object's lifetime has ended where the destructor returns (`SPEC.md`
+CONTRACT-012, CLASS-005, COVERAGE-056). A local of its class is destroyed where
+its lifetime ends: at the end of the block that declares it and at each
+`return`, `break`, `continue` and forward `goto` that leaves that block, after
+a returned value is computed, and several together in the reverse of the order
+they were declared (STMT-008). Each destruction is a call: it owes the
+destructor's precondition at the values the object's members hold there, hands
+it each member as a read, so a member left indeterminate until then owes an
+assignment (DEFINEDBEHAVIOR-010), and supposes its postcondition. Refused by
+name: a virtual destructor, and one whose class has a member or base whose
+destruction runs code of the program's (CLASS-016); a destructor that may throw
+or calls a function not declared not to throw, since it is declared not to
+throw (DEFINEDBEHAVIOR-026); a local of such a class declared by an
+init-statement or a condition, of static storage, an element of an array or a
+member of another object, a temporary, a copy, a parameter taken by value or
+by reference, and an explicit destructor call; a `throw` while such a local is
+alive, and a call then to a function not shown not to end by an exception,
+since an exception leaving its scope would run its destructor unmodeled
+(EXCEPT-001, `TRUST.md` TCB-EXCEPT-003); and `verified` on a destructor defined
+outside its class (CONTRACT-005). A local of a class whose destructor is not
+verified stays refused (CLASS-015). `fixtures/destructors.cpp`
+(`e2e_destructors`, in every supported standard) and `negative_destructors` pin
+each accepted form and each refusal.
+
+Member function templates, members of class
 templates, volatile member functions, member functions of a union or of a class
 with a virtual base or a base with data members, calls through pointers to
 member and `this` as a value are refused by name (CLASS-015), and so are
@@ -2416,15 +2447,15 @@ literal 0; and `<=>` of floating-point values or pointers
 The constructs a verified body may use are listed, one row for each construct
 of `SPEC.md` Annex X, in `tests/fixtures/subset/manifest.tsv`, and
 `e2e_safety_subset` checks every row on every run (RFC 0022). Of the 151
-constructs, 113 are verified: each has a fixture that is proven with nothing
+constructs, 114 are verified: each has a fixture that is proven with nothing
 unresolved and runs, and a refused twin, the same program with one thing
 changed, that shows the construct is modeled rather than passed over. The other
-38 are refused wherever a verified body uses them, each with the diagnostic its
+37 are refused wherever a verified body uses them, each with the diagnostic its
 row pins, and never written to an object: among them floating point, pointers
 other than parameters read under `readable`,
 `try` and `catch`, dynamic allocation, lambdas,
 virtual inheritance, casts between class types, unions,
-static and thread-local storage, globals, verified destructors,
+static and thread-local storage, globals,
 coroutines, variadic verified templates and modules. The manifest
 must name each construct of Annex X exactly once, so a construct the
 specification adds is refused until it is classified. `PARTIAL` above is the
@@ -3749,6 +3780,8 @@ Evidence: `e2e_termination`, `negative_termination`, and the mutation entries
   write their object, with every override checked substitutable (RFC 0025);
 - constructors, initializing their object in C++ order and summarizing what
   they initialize to their callers (RFC 0027);
+- destructors, run on a local wherever its lifetime ends and owing their
+  precondition there (RFC 0028);
 - contracts across translation units through verification interfaces
   (RFC 0017), with cycles across units refused.
 
@@ -3767,7 +3800,7 @@ and `negative_trusted_dependencies`, and the `unsafe-*` mutation entries.
 
 `IMPLEMENTED` for the explicit subset: RFC 0022 and
 [Verified C++ subset status](#verified-c-subset-status). All 151 constructs of
-Annex X are classified: 113 are verified, each with a refused twin, and 38 are
+Annex X are classified: 114 are verified, each with a refused twin, and 37 are
 refused, each with its diagnostic (96 and 55 at 1.0.0).
 
 Evidence:

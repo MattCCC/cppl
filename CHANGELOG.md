@@ -164,8 +164,7 @@ row in `docs/STATUS.md`.
   takes precedence over any C++ entity named `old` (WORD-001, WORD-007);
   elsewhere `old` stays an ordinary name. `result` and a nested `old` inside
   the form, a variable of static storage and storage a pointer designates are
-  refused by name, and constructors and destructors stay refused. No kernel
-  change. `docs/TRUST.md` §13.
+  refused by name. No kernel change. `docs/TRUST.md` §13.
 - Constructors (RFC 0027, `SPEC.md` CONTRACT-011, CLASS-004, REFINEOBL-007,
   COVERAGE-055): a constructor marked `verified` is verified against its
   contract, its precondition over its parameters and its postcondition over the
@@ -183,7 +182,7 @@ row in `docs/STATUS.md`.
   Delegating and inherited constructors, bases that construct or hold data,
   members whose class constructs, copy and move constructors, exceptions that
   may escape a constructor, function-try-blocks and virtual calls on the object
-  under construction are refused by name; destructors stay refused.
+  under construction are refused by name.
   `docs/TRUST.md` TCB-OBJ-011; RFC 0022's rows `CONSTRUCT-062` and
   `CONSTRUCT-140` move from refused to verified; status row "Constructor
   contracts and construction" is `PARTIAL`. A new field on `InitializedRead`
@@ -225,6 +224,22 @@ row in `docs/STATUS.md`.
   else the zero of its type (`SPEC.md` CONTRACT-011, CLASS-015, RFC 0027;
   `e2e_constructors`, `negative_constructors`; `docs/TRUST.md` TCB-OBJ-011).
   Any other mem-initializer of such a member, such as a copy, is still refused.
+- Destructors (RFC 0028, `SPEC.md` CONTRACT-012, CLASS-005, STMT-008,
+  COVERAGE-056): a destructor marked `verified` is verified against its
+  contract, its precondition over its object and its postcondition reading a
+  member only as `old(...)`, since the object's lifetime has ended where it
+  returns. A local of its class is destroyed where its lifetime ends, at the
+  end of its block and at each `return`, `break`, `continue` and forward
+  `goto` that leaves it, after a returned value is computed and in reverse
+  declaration order: each destruction owes the destructor's precondition and
+  reads each member, so a member left indeterminate owes an assignment.
+  Virtual destructors, members and bases whose destruction runs code, locals
+  an init-statement or a condition declares, static locals, elements, members,
+  temporaries, copies, explicit destructor calls, a `throw` while such a local
+  is alive and a call then that may end by an exception are refused by name.
+  `docs/TRUST.md` TCB-OBJ-012; RFC 0022's row `CONSTRUCT-141` moves from
+  refused to verified; status row "Destructor contracts and scope-exit
+  destruction" is `PARTIAL`. No kernel change.
 
 ### Tools
 

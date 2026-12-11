@@ -634,7 +634,7 @@ TCB-VIRTUAL-004); RFC 0018.
 
 | Component | Responsibility | Paths |
 | --- | --- | --- |
-| recognizer | Read `verified` on a member function declared in a class at namespace scope or nested in one, and `pure` on a static one, a virtual one and its pure-specifier included; refuse a destructor, a member template, a qualified out-of-line declarator and a class local to a body where written. | `compiler/frontend/src/recognizer_functions.cpp` (`try_verified`, `refused_member`), `compiler/frontend/include/cppl/frontend/syntax.hpp` |
+| recognizer | Read `verified` on a member function declared in a class at namespace scope or nested in one, and `pure` on a static one, a virtual one and its pure-specifier included; refuse a member template, a qualified out-of-line declarator and a class local to a body where written. | `compiler/frontend/src/recognizer_functions.cpp` (`try_verified`, `refused_member`), `compiler/frontend/include/cppl/frontend/syntax.hpp` |
 | projection | Emit a member function's clause probes as `const` members of its class, so `this` and member names resolve in a clause as in the body. | `compiler/frontend/src/projector.hpp` (`implicit_object`, `probe_qualifier`) |
 | bridge | Lower the receiver to its scalar places and their binding from constness (`receiver_of`); resolve `this->x`, `(*this).x` and `x` to one place rooted in the class (`resolve_access`), and refuse a member with no place where it is named (`unmodeled_member`); track the places as external storage from entry; pass the places of the object a call names -- storage, an xvalue of it (`designated_object`), or what a pointer parameter designates, formed under its capability (`form_pointee_receiver`) -- and give a post-call version to each place the callee may write or that may be one it writes (`call_object`, `receiver_argument`, `evaluate`); keep refinement validity by version and charge a return only for an uncharged one (`valid_versions`, `completed`); refuse volatile functions, virtual functions that may write their object, class-template members, unions and classes with a virtual base or a base with data members (`member_standing`, `base_storage`). | `clang/src/signature.cpp` (`receiver_of`, `unmodeled_member`, `member_standing`), `clang/src/access.cpp` (`resolve_access`), `clang/src/call_objects.cpp` (`designated_object`, `call_object`, `receiver_argument`), `clang/src/lowering.cpp` (`completed`), `clang/src/formed_places.cpp` (`form_pointee_receiver`), `clang/src/calls.cpp` (`evaluate`), `clang/src/bridge.cpp`, `clang/include/cppl/clang/ast.hpp` |
 | elaboration | Report a refused member function by name where it is declared. | `compiler/elaboration/src/elaborate.cpp` |
@@ -678,7 +678,7 @@ tests/fixtures/methods_scalar_disjoint.cpp    scalar members apart beside `[[no_
 ```
 
 Not built: calls in contracts to member functions with an implicit
-object, destructors, member templates,
+object, destructors other than verified ones (see destructors), member templates,
 members of class templates, member functions of unions and of classes with
 a virtual base or a base with data members, volatile member functions, a mutating call on an object a parameter
 designates by reference, a call on an element of an array of class type at a
@@ -753,7 +753,7 @@ Normative sources: `CONTRACT-011` (SPEC §11.10), `CLASS-004` (Annex F.6),
 
 | Component | Responsibility | Paths |
 | --- | --- | --- |
-| recognizer | Read `verified` before a constructor of the class it stands in, after any specifiers, with its clauses before the mem-initializers; refuse a destructor and a function-try-block where written. | `compiler/frontend/src/recognizer_state.hpp` (`try_verified`), `compiler/frontend/src/recognizer_scan.cpp`, `compiler/frontend/src/recognizer_functions.cpp` (`mem_initializers_end`, `refuse_destructor`) |
+| recognizer | Read `verified` before a constructor of the class it stands in, after any specifiers, with its clauses before the mem-initializers; refuse a function-try-block where written. | `compiler/frontend/src/recognizer_state.hpp` (`try_verified`), `compiler/frontend/src/recognizer_scan.cpp`, `compiler/frontend/src/recognizer_functions.cpp` (`mem_initializers_end`) |
 | bridge | Refuse what construction does that is not modeled (`constructor_refusal`); plan the initialization in C++ order, mem-initializers by declaration order, a braced list of a class or array member leaf by leaf (`collect_leaves`), constant default member initializers, the body's writes, and the summary of what it initializes (`plan_construction`); lower it with each member's flag false at entry (`lower_construction`, `extract_body`); owe each member of the summary assigned at every return (`completed`); lower `T t(a);`, `T t{a};`, `T t = T(a);` and `T t;` as a call on `t`'s places whose members outside the summary keep a flag false (`provided_construction`, `lower_constructed`). | `clang/src/constructors.cpp`, `clang/src/constructions.cpp`, `clang/src/lowering.cpp`, `clang/src/declarations.cpp`, `clang/src/signature.cpp`, `clang/src/access.cpp`, `clang/src/bridge.cpp` |
 | elaboration | Refuse a precondition that reads a member and a postcondition that reads one the construction leaves indeterminate; refuse a constructor that calls a function that may end by an exception (`may_throw`, `first_throwing_call`). | `compiler/elaboration/src/elaborate_contracts.cpp`, `compiler/elaboration/src/elaborate.cpp`, `compiler/elaboration/src/throwing.cpp` |
 | obligations | Suppose no refinement of the object's places at entry; state an uninitialized read by where it stands. | `compiler/obligations/src/contracts_build.cpp`, `compiler/obligations/src/definedness.cpp` |
@@ -787,11 +787,58 @@ tests/fixtures/equivalence/constructors.cpp   assembly and symbols against a han
 tests/fixtures/subset/x062, x140              Annex X rows with their refused twins
 ```
 
-Not built: destructors, delegating and inherited constructors, bases that
+Not built: delegating and inherited constructors, bases that
 construct or hold data, members whose class constructs, copy and move
 constructors, exceptions escaping a constructor, construction of a temporary,
 an array element or a member in place, and the summary of a constructor
 defined in another unit.
+
+---
+
+## destructors
+
+Manifest: `features/destructors.yaml`
+
+Normative sources: `CONTRACT-012` (SPEC §11.10), `CLASS-005` (Annex F.7),
+`CLASS-015`, `CLASS-016`, `STMT-008` (Annex C.10), `DEFINEDBEHAVIOR-010`,
+`DEFINEDBEHAVIOR-026` (Annex T.26), `COVERAGE-056` (Annex N.56), `EXCEPT-001`;
+`TRUST.md` §21 (TCB-OBJ-004, TCB-OBJ-012), §23 (TCB-EXCEPT-003); RFC 0028.
+
+### Components
+
+| Component | Responsibility | Paths |
+| --- | --- | --- |
+| recognizer | Read `verified` before a destructor of the class it stands in, after any specifiers, with its clauses after the parameter list; refuse it on a qualified out-of-line definition. | `compiler/frontend/src/recognizer_state.hpp` (`try_verified`), `compiler/frontend/src/recognizer_scan.cpp`, `compiler/frontend/src/projection_declarations.cpp` |
+| bridge | Refuse a virtual destructor and one whose member or base destruction runs code (`member_standing`); schedule a local of a class whose destructor is verified where a statement of a block declares it (`scheduled_destructor`, `schedule_destruction`); at each block end, `return`, `break`, `continue` and forward `goto`, run the destructor of every local the transition leaves, latest declared first, after a returned value is bound (`open_scopes`, `leave_scopes`, `destroy_each`, `returning`); refuse a `throw` while one is alive and record each call made then (`expose_calls`). | `clang/src/destructions.cpp`, `clang/src/declarations.cpp`, `clang/src/control.cpp`, `clang/src/loops.cpp`, `clang/src/jumps.cpp`, `clang/src/selections.cpp`, `clang/src/signature.cpp`, `clang/src/types.cpp` (`DestructorModel`), `clang/src/bridge.cpp` |
+| elaboration | Refuse a postcondition reading a member outside `old(...)`, a destructor that may throw, and a recorded call not shown not to end by an exception (`first_unshown_exposed`). | `compiler/elaboration/src/elaborate_contracts.cpp`, `compiler/elaboration/src/elaborate.cpp`, `compiler/elaboration/src/throwing.cpp` |
+| obligations | State a member a destruction reads without a value by where the object's lifetime ends (`Site::Destroyed`). | `compiler/obligations/src/definedness.cpp` |
+| kernel, erasure | Unchanged: a destructor erases to itself. | — |
+
+### Required behavior
+
+```text
+the precondition            reads the object, alive on entry
+the postcondition           reads a member only as old(...)
+a local's destruction       at its block's end and every jump leaving it,
+                            latest declared first, after a returned value;
+                            owes the precondition, reads each member
+virtual, member and base    destruction, unwinding, init-statement and static
+destruction                 locals, temporaries, elements, members and explicit
+                            destructor calls are refused
+```
+
+### Existing surface
+
+```text
+tests/fixtures/destructors.cpp          every accepted exit
+tests/e2e/destructors.sh                counts, output, erasure in c++17/20/23
+tests/negative/destructors.sh           every refusal, tests/fixtures/negative/destructor_*.cpp
+tests/fixtures/subset/x141              Annex X row with its refused twin
+```
+
+Not built: virtual destructors, destructors of members and bases that run
+code, destruction during unwinding, of temporaries, static locals, elements and
+members, and by `delete`.
 
 ---
 
