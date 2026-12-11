@@ -98,6 +98,7 @@ covered	destructor_casts_adversarial.cpp	negative/destructor_casts_adv_claims.cp
 covered	brace_elision_adversarial.cpp	negative/brace_elision_adv_claims.cpp	negative/brace_elision_adversarial.sh	-	-
 covered	unsafe_routes_adversarial.cpp	negative/unsafe_routes_adv_bindings.cpp	negative/unsafe_routes_adversarial.sh	-	-
 covered	hidden_routes_adversarial.cpp	negative/hidden_routes_adv_calls.cpp	negative/hidden_routes_adversarial.sh	-	-
+covered	closed_routes_adversarial.cpp	negative/closed_routes_adv_calls.cpp	negative/closed_routes_adversarial.sh	-	-
 covered	fold_adversarial.cpp	negative/fold_adv_refused.cpp	negative/fold_adversarial.sh	-	-
 covered	out_parameter_adversarial.cpp	negative/out_parameter_adv_refused.cpp	negative/out_parameter_adversarial.sh	-	-
 covered	proof_let.cpp	negative/let_wrong_evidence.cpp	negative/proof_let.sh	-	-
