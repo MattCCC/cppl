@@ -4401,7 +4401,7 @@ The kernel and formal-core versions change only with the calculus
 (`KERNEL.md` 18): 1.0.0 froze `cppl-kernel-0.9.0` and `cppl-core-0.9.0`,
 existential quantification (RFC 0023) moves them to `cppl-kernel-0.10.0`
 and `cppl-core-0.10.0`, the mathematical integers `@Z` (RFC 0026) to
-`cppl-kernel-0.11.0` and `cppl-core-0.11.0`, and the floats (RFC 0030) to
+`cppl-kernel-0.11.0` and `cppl-core-0.11.0`, and floating point (RFC 0030) to
 `cppl-kernel-0.12.0` and `cppl-core-0.12.0`. `ci_frozendocuments`
 (`cmake/ci/CheckFrozenDocuments.cmake`) fails on any change to a frozen document that does not change its digest
 below, and a change to a digest needs an RFC and a new version.
@@ -4410,7 +4410,7 @@ below, and a change to a digest needs an RFC and a new version.
 | --- | --- |
 | `docs/SPEC.md` | `2a32d6a79d282e770b323bdeef5c99c7880e08ea512cca3e08afbcbc0b6bc44a` |
 | `docs/GRAMMAR.md` | `7a82417a4c0baa894247dcbd699a75bf95a43add6f556536b5efe70de284b0c6` |
-| `docs/KERNEL.md` | `e1328c18793c4512da8332d9aedc30771a6ee53f40d4903dfa4662440da7fe58` |
+| `docs/KERNEL.md` | `7035b030fad599418855b0ba9e2363a668ab67a5b0b59f691f3223b2745689a3` |
 
 Toward 1.1.0, on `dev`: the frozen documents are amended by the RFCs and
 slices `CHANGELOG.md` lists under "Unreleased: 1.1.0", and the digests above

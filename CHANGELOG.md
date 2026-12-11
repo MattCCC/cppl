@@ -793,6 +793,12 @@ row in `docs/STATUS.md`.
 
   This adds 2 audited theorems (142 in all, none resting on an axiom). The
   C++ kernel does not implement the new core yet.
+- `KERNEL.md` states the float sort of `cppl-core-0.12.0` and
+  `cppl-kernel-0.12.0` (RFC 0030): the type `float(F)` and its values, the
+  literal encoding and the sixteen float primitives, their typing, identity
+  as equality, the folds and operand order of normalization, rule 18
+  (`float_fact`) with its 23 rows, floats outside the arithmetic translation,
+  and no real numbers or floating-point environment.
 
 ### Release preparation still owed
 

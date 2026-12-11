@@ -2,7 +2,7 @@
 
 **The core calculus the trusted proof kernel checks, as implemented**
 
-Formal core: `cppl-core-0.11.0` — Kernel: `cppl-kernel-0.11.0`
+Formal core: `cppl-core-0.12.0` — Kernel: `cppl-kernel-0.12.0`
 (`kernel/include/cppl/kernel/version.hpp`)
 
 **Frozen:** C++L 1.0.0. A change to this text needs an RFC and a new version
@@ -11,7 +11,7 @@ change only with the calculus (section 18).
 
 This document states exactly the calculus the kernel in `kernel/` decides: its
 types, terms, propositions and evidence, the typing and well-formedness
-judgments, substitution, normalization, the seventeen rules, the translation of
+judgments, substitution, normalization, the eighteen rules, the translation of
 arithmetic facts into integer constraints, certificate checking, and the limits
 under which all of it fails closed. It then describes how the kernel is tested
 and how the calculus is to be mechanized.
@@ -99,6 +99,7 @@ T ::= int(w, s)            machine integer: w in 1..64, s in {signed, unsigned}
     | int(0, signed)       the mathematical integers `@Z` (`kMathInteger`)
     | value(id, [T1..Tn])  abstract nominal value with n total observations
     | indexed(T, k)        homogeneous finite domain of k >= 1 components of type T
+    | float(F)             IEEE 754 binary floating point: F in {binary32, binary64}
 ```
 
 `int(1, unsigned)` is the Boolean type `u1` (`kBoolean`): comparisons,
@@ -110,6 +111,11 @@ machine integer types are the others (`is_machine`). `@N` is not a type of the
 core: the elaborator states a value of `@N` as one of `@Z` together with its
 nonnegativity, as a premise where it is assumed and an obligation where it is
 produced (`SPEC.md` 19.1). `int(0, unsigned)` is no type.
+
+`float(F)` (RFC 0030, `SPEC.md` 30) has the values of the IEEE 754 binary
+format `F` (section 3). It is not an integer type: no integer primitive, fold,
+rule or arithmetic translation applies to it, and nothing converts between a
+float and an integer but `fof_int` and `ftrunc` (section 4).
 
 A `value` type is identified by its identity string and its signature together;
 two types are one type exactly when they are structurally equal. An `indexed`
@@ -124,14 +130,16 @@ A type is **supported** (`is_supported`) when:
 - every `value` identity is non-empty and at most 4096 bytes, with at most 256
   observations;
 - every `indexed` type has exactly one element type and an extent of at least 1;
+- every `float` type has the format binary32 or binary64;
 - the type has at most 4096 nodes and nests at most 64 deep.
 
 An unsupported type is malformed, and a proposition or term mentioning one is
 rejected, never approximated.
 
 Types are ordered and printed by `describe(Type)`. The printed form of a `value`
-type prefixes its identity with the identity's length, and `@Z` prints as `z`,
-which no machine type does, so the printed forms of distinct types are distinct;
+type prefixes its identity with the identity's length, `@Z` prints as `z`,
+which no machine type does, and a float type prints with its format's name,
+which no other type does, so the printed forms of distinct types are distinct;
 the term order of section 9 relies on that.
 
 ---
@@ -171,6 +179,24 @@ machine value reaches `@Z` only through an explicit `convert`, which is exact
 there, and a value of `@Z` reaches a machine type only through a `convert`,
 which wraps (section 4).
 
+**Floating-point values** (RFC 0030). The values of `float(F)` are those
+`formal/coq/FloatOps.v` defines at the format: `+0` and `-0`, `+inf` and
+`-inf`, one NaN, and the nonzero finite values the format represents. A
+finite value is an integer multiple of the least subnormal, `2^emin`:
+
+| format | precision `P` | `emin` | largest finite value |
+| --- | --- | --- | --- |
+| binary32 | 24 | -149 | `(2^24 - 1)·2^104` |
+| binary64 | 53 | -1074 | `(2^53 - 1)·2^971` |
+
+An operation's exact result is rounded once, to nearest with ties to even, and
+a result at or beyond the overflow threshold rounds to an infinity of its sign
+(IEEE 754-2019 4.3.1, 7.4). An exact zero result has the sign IEEE 754 gives
+it. There is no other rounding mode, no NaN payload, no signaling NaN, no
+exception flag and no floating-point environment: a float is a value, and the
+environment a program runs in is a target assumption reported beside a claim
+(`SPEC.md` FLOAT-004), never a fact of the core.
+
 ---
 
 ## 4. Terms and primitives
@@ -182,6 +208,8 @@ t ::= #i                     variable (de Bruijn index; #0 is the innermost bind
     | prim(op, T, t1..tn)    primitive operation op stated at integer type T
     | proj(D, i, t)          the i-th observation of t, a value of type D = value(...)
     | elem(D, t, u)          the component of t : D = indexed(...) at index u
+    | flit(F, b)             float literal: F a format, b its IEEE 754 encoding
+    | fprim(op, T, t1..tn)   float primitive operation op, annotated with T
 ```
 
 A primitive denotes exactly one total operation on values of `T`. It is not a
@@ -227,6 +255,57 @@ TCB-CORE-016). Forming `elem(D, t, u)` proves nothing about `u`; in particular i
 does not prove `u < k`, which the C++ subscript owes separately (`SPEC.md`
 STORAGE-005).
 
+**Float literals** (`FloatLiteral`, RFC 0030). `flit(F, b)` carries a format
+and one unsigned integer `b`, held in a `std::uint64_t`: the IEEE 754
+interchange encoding of its value (IEEE 754-2019 3.4), the bit pattern a C++
+`float` or `double` holding the value has. For binary32 the high 32 bits are
+zero. With `hp = 2^(P-1)` (2^23, 2^52), `top` the all-ones biased exponent
+(255, 2047) and `span = (top + 1)·hp` the weight of the sign bit (2^31, 2^63),
+`b = s·span + E·hp + T` with `0 <= T < hp` and `0 <= E <= top`, and `b`
+denotes:
+
+| `E` | `T` | value |
+| --- | --- | --- |
+| `top` | `0` | `+inf` or `-inf`, by `s` |
+| `top` | not `0` | NaN |
+| `0` | `0` | `+0` or `-0`, by `s` |
+| `0` | not `0` | `±T·2^emin`, a subnormal |
+| `1` to `top - 1` | any | `±(hp + T)·2^(E - 1 + emin)`, a normal value |
+
+`b` is **canonical** when `b < 2·span` and, if it denotes NaN, `b` is
+`top·hp + hp/2`: `0x7FC00000` for binary32 and `0x7FF8000000000000` for
+binary64. A non-canonical literal is malformed. Two canonical literals of one
+format denote the same value exactly when their encodings are equal
+(`decode_inj` in `formal/coq/FloatEncode.v`).
+
+**Float primitives** (`FloatPrim`, `FloatOp`, RFC 0030). The annotation `T` is
+the operands' type `float(F)` for the arithmetic, the comparisons and the
+classification, and the target for a conversion. For `x`, `y` the values of the
+operands, each operation is `FloatOps.v`'s:
+
+| `op`                         | arity | operand types  | result | value                                   |
+| ---------------------------- | ----- | -------------- | ------ | --------------------------------------- |
+| `fadd` `fsub` `fmul` `fdiv`  | 2     | `T, T`         | `T`    | `x + y`, `x - y`, `x * y`, `x / y`, rounded |
+| `fneg`                       | 1     | `T`            | `T`    | `x` with its sign flipped; NaN for NaN  |
+| `feq` `flt` `fle`            | 2     | `T, T`         | `u1`   | IEEE 754 equality and order; 0 if either is NaN |
+| `funord`                     | 2     | `T, T`         | `u1`   | 1 iff either is NaN                     |
+| `is_nan` `is_inf` `is_finite`| 1     | `T`            | `u1`   | the class of `x`; a zero is finite      |
+| `signbit`                    | 1     | `T`            | `u1`   | the sign of `x`; 0 for NaN              |
+| `fof_int`                    | 1     | any integer    | `T`    | the integer, rounded                    |
+| `ftrunc`                     | 1     | any float      | `T`    | `wrap(T, trunc(x))`; 0 for a non-finite `x` |
+| `fconvert`                   | 1     | any float      | `T`    | `x` rounded to `T`'s format             |
+
+`FloatOp` lists them in this order: `FAdd`, `FSub`, `FMul`, `FDiv`, `FNeg`,
+`FEq`, `FLt`, `FLe`, `FUnord`, `IsNan`, `IsInf`, `IsFinite`, `Signbit`,
+`FOfInt`, `FTrunc`, `FConvert`. In `feq`, `+0` and `-0` are equal and NaN is
+equal to nothing. `fadd` of two zeros is `-0` exactly when both are `-0`; an
+infinity plus the opposite infinity, zero times infinity, zero over zero and
+infinity over infinity are NaN, and a nonzero finite value over a zero is an
+infinity. Like `quot`, the float primitives are total: NaN and infinity are
+values of the type, and the operations C++ leaves undefined, or an `ftrunc` out
+of the target's range, are the lowering's obligations (`SPEC.md` FLOAT-003),
+never these definitions.
+
 The term formers and proof formers are fixed by `static_assert`s on the variant
 sizes (`term.hpp`, `proof.hpp`), so a new alternative fails to compile until
 every site that decides what it means has been reviewed.
@@ -259,6 +338,10 @@ D = value(id, [U0..Um-1]) supported    i < m    Σ; Γ ⊢ t : D
 D = indexed(U, k) supported    Σ; Γ ⊢ t : D    Σ; Γ ⊢ u : int(w, s)
 ---------------------------------------- elem
 Σ; Γ ⊢ elem(D, t, u) : U
+
+F a format    b canonical for F
+---------------------------------------- flit
+Σ; Γ ⊢ flit(F, b) : float(F)
 ```
 
 and for `prim(op, T, ...)` with `T` a supported integer type and exactly
@@ -267,8 +350,15 @@ and for `prim(op, T, ...)` with `T` a supported integer type and exactly
 type, every other operand at `T`, `T = u1` for `not`, and `T` a machine type
 for `add_fits`, `sub_fits` and `mul_fits`); the result type is `u1` for the
 comparisons and representability tests and `T` otherwise. An index of any
-integer type, `@Z` included, types an `elem`. Typing descends at most `max_term_depth`
-levels.
+integer type, `@Z` included, types an `elem`.
+
+For `fprim(op, T, ...)` with exactly `arity(op)` operands: the arithmetic,
+`fneg`, the comparisons and the classification take `T = float(F)` and every
+operand at `T`; `fof_int` takes `T = float(F)` and an operand of any integer
+type, `@Z` included; `fconvert` takes `T = float(F)` and an operand of any
+float type; `ftrunc` takes `T` a machine integer type and an operand of any
+float type. The result type is `u1` for the comparisons and the classification
+and `T` otherwise. Typing descends at most `max_term_depth` levels.
 
 Typing is decided by structure alone; no rule converts between types, and two
 types are compared by structural equality.
@@ -320,6 +410,12 @@ pred(c, positive)         = Eq(u1, c, positive ? 1 : 0)   otherwise
 ```
 
 Each is equivalent, in the machine semantics, to `c` evaluating to `positive`.
+
+`Eq(float(F), a, b)` is identity of values: `+0` and `-0` are different values,
+and NaN is the value NaN. It is a congruence for every primitive, since each is
+a function of values, and it is not C++'s `==`: the lowering states a C++
+comparison of floats only by `feq`, `flt` and `fle` as an equality at `u1`
+(RFC 0030), never by `Eq` at a float type.
 
 ---
 
@@ -373,6 +469,8 @@ nf(d(t1..tn))        = nf(body_d with its parameters replaced by nf(t1)..nf(tn))
 nf(proj(D, i, t))    = proj(D, i, nf(t))
 nf(elem(D, t, u))    = elem(D, nf(t), nf(u))
 nf(prim(op, T, ts))  = norm_op(T, nf(ts))
+nf(flit(F, b))       = flit(F, b)
+nf(fprim(op, T, ts)) = fnorm(op, T, nf(ts))
 ```
 
 Free variables, observations and anything the rules below do not fold are
@@ -418,13 +516,26 @@ opaque. `norm_op` is:
 - **`convert`** of a literal is the wrapped literal: into `@Z` the literal's
   own value, into a machine type its wrap.
 
+`fnorm` (RFC 0030) folds a float primitive whose operands are all literals,
+float literals or, for `fof_int`, an integer literal, to its value: a float
+result is the literal of its encoding and a `u1` or integer result the integer
+literal. The value is computed on the encodings with integers below 2^128, by
+the algorithm `formal/coq/FloatKernel.v` states and proves equal to
+`FloatOps.v`'s for every primitive (section 17), never by the host's
+floating-point arithmetic (`TRUST.md` TCB-CORE-008). Otherwise the operands of
+`fadd` and `fmul` are put in term order, and nothing else is rewritten. A float
+term is never read as a polynomial: `x + 0 = x` fails at `x = -0`, `x - x = 0`
+at an infinity and at NaN, reassociation and distribution fail by rounding, and
+`x == x` fails at NaN.
+
 The **term order** (`compare`) is structural and total: by former, then a
 variable's index, a literal's type and value, a call's definition id and
-arguments, a primitive's operation, type and arguments, and an observation's
-printed domain, position and arguments. Because printed types are distinct for
-distinct types (section 2), two terms compare equal only when they are
-identical. Nothing in the order depends on an address, a hash or construction
-history.
+arguments, a primitive's operation, type and arguments, an observation's
+printed domain, position and arguments, a float literal's format and
+encoding, and a float primitive's operation, type and arguments. Because
+printed types are distinct for distinct types (section 2), two terms compare
+equal only when they are identical. Nothing in the order depends on an
+address, a hash or construction history.
 
 Normalization of the operands of an equality is what `refl` decides, and is
 bounded by `max_normalization_steps` (one step per unfolding, primitive and
@@ -448,6 +559,7 @@ e ::= refl
     | false_elim(e)
     | unsigned_induction(T, e1, e2)
     | exists_intro(T, t, P, e)               | exists_elim(P, e1, e2)
+    | float_fact(k, ts)
 ```
 
 An elimination restates the proposition it eliminates from (`P` in
@@ -558,13 +670,17 @@ other combination is rejected.
                  Γ; H ⊢ e2 : Forall(T, Q -> shift(P, 1, 0))
 (17) exists_elim -----------------------------------------------
                  Γ; H ⊢ exists_elim(Exists(T, Q), e1, e2) : P
+
+                 row(k, ts) = P
+(18) float_fact  ------------------------------
+                 Γ; H ⊢ float_fact(k, ts) : P
 ```
 
 Notes on the rules:
 
 - **`=` between propositions is structural equality.** In rules 2, 4, 6, 7, 8,
-  11 and 16 the conclusion is derived by the kernel and then compared with the
-  goal; a producer that restates the wrong thing can only fail.
+  11, 16 and 18 the conclusion is derived by the kernel and then compared with
+  the goal; a producer that restates the wrong thing can only fail.
 - **Hypotheses (7).** A hypothesis exists only because an enclosing
   `implies_intro` put it there, and it is restated for the binders introduced
   since. No rule admits a premise on its own.
@@ -602,10 +718,56 @@ Notes on the rules:
   nothing that follows depends on which witness `e1` was built with. The rule
   is sound because `e1` supplies some value satisfying `Q` and `e2` applies to
   every such value (`FOUNDATIONS.md` 25, `SPEC.md` EXISTS-005).
-- **Dispatch order.** Rules 2, 4, 6, 7, 8, 9, 11, 13, 14, 15, 16 and 17 are tried
-  by the form of the evidence; rules 3, 5, 10, 12 and 1 by the form of the goal
+- **Float facts (18).** The row is stated by the kernel from the table below,
+  never taken from the evidence, and a `k` and `ts` with no row are refused.
+  Each row is a closed proposition: its variables are bound by `Forall` and its
+  premises are implications, so a proof instantiates it with `forall_elim` and
+  discharges its premises with `implies_elim`. Each row transcribes one theorem
+  of `formal/coq/FloatOps.v`, and `formal/coq/FloatFacts.v` proves every row
+  true in every interpretation (`float_row_sound`). A row is added only with
+  its proof, never because it is true of the reals.
+- **Dispatch order.** Rules 2, 4, 6, 7, 8, 9, 11, 13, 14, 15, 16, 17 and 18 are
+  tried by the form of the evidence; rules 3, 5, 10, 12 and 1 by the form of the goal
   (`Forall`, `->`, `&&`, `||`, `Eq`). A goal of `False` or `Exists` reached with
   any other evidence is rejected.
+
+**The float lemma table** (`float_row` in `formal/coq/FloatFacts.v`). In the
+rows, `T1(t)` is `Eq(u1, t, lit(u1, 1))` and `T0(t)` is
+`Eq(u1, t, lit(u1, 0))`; `op(a, b)` is `fprim(op, float(F), [a, b])` and
+`op(a)` is `fprim(op, float(F), [a])`; `∀1`, `∀2` and `∀3` are one, two and
+three nested `Forall(float(F), ·)`, under which `x`, `y`, `z` are the binders
+from the outermost (`x` is `#1` under two, `#2` under three); `+0` is
+`flit(F, 0)`, `-0` is `flit(F, span)` and `ONE` is the literal of 1
+(`0x3F800000`, `0x3FF0000000000000`); `->` nests to the right. `ts` is
+`[float(F)]` for every row but 15 and 16, which take `[float(F), int(w, s)]`:
+any integer type for row 15, and a machine type with `w <= P` for row 16.
+
+| `k` | theorem | row |
+| --- | --- | --- |
+| 0 | `fadd_comm` | `∀2 Eq(float(F), fadd(x, y), fadd(y, x))` |
+| 1 | `fmul_comm` | `∀2 Eq(float(F), fmul(x, y), fmul(y, x))` |
+| 2 | `fadd_nan_l` | `∀2 T1(is_nan(x)) -> T1(is_nan(fadd(x, y)))` |
+| 3 | `fadd_nan_r` | `∀2 T1(is_nan(y)) -> T1(is_nan(fadd(x, y)))` |
+| 4, 5 | `fmul_nan_l`, `fmul_nan_r` | rows 2 and 3 with `fmul` |
+| 6, 7 | `fdiv_nan_l`, `fdiv_nan_r` | rows 2 and 3 with `fdiv` |
+| 8 | `fadd_finite_not_nan` | `∀2 T1(is_finite(x)) -> T1(is_finite(y)) -> T0(is_nan(fadd(x, y)))` |
+| 9 | `fmul_finite_not_nan` | row 8 with `fmul` |
+| 10 | `fdiv_finite_not_nan` | `∀2 T1(is_finite(x)) -> T1(is_finite(y)) -> T0(feq(y, +0)) -> T0(is_nan(fdiv(x, y)))` |
+| 11 | `fmul_one_r` | `∀1 T1(is_finite(x)) -> Eq(float(F), fmul(x, ONE), x)` |
+| 12 | `fadd_zero_r` | `∀1 T1(is_finite(x)) -> T0(feq(x, +0)) -> Eq(float(F), fadd(x, +0), x)` |
+| 13 | `fadd_monotone` | `∀3 T1(is_finite(x)) -> T1(is_finite(y)) -> T1(is_finite(z)) -> T1(fle(x, y)) -> T1(fle(fadd(x, z), fadd(y, z)))` |
+| 14 | `fmul_monotone` | `∀3 T1(is_finite(x)) -> T1(is_finite(y)) -> T1(is_finite(z)) -> T1(fle(+0, z)) -> T1(fle(x, y)) -> T1(fle(fmul(x, z), fmul(y, z)))` |
+| 15 | `of_int_monotone` | `Forall(int(w, s), Forall(int(w, s), T1(le(int(w, s), #1, #0)) -> T1(fle(fof_int(#1), fof_int(#0)))))` |
+| 16 | `of_int_exact` | `Forall(int(w, s), Eq(int(w, s), fprim(ftrunc, int(w, s), [fof_int(#0)]), #0))` |
+| 17 | `flt_irrefl` | `∀1 T0(flt(x, x))` |
+| 18 | `flt_trans` | `∀3 T1(flt(x, y)) -> T1(flt(y, z)) -> T1(flt(x, z))` |
+| 19 | `fle_total` | `∀2 T0(is_nan(x)) -> T0(is_nan(y)) -> T1(fle(x, y)) \|\| T1(fle(y, x))` |
+| 20 | `feq_nan_l` | `∀2 T1(is_nan(x)) -> T0(feq(x, y))` |
+| 21 | `feq_nan_r` | `∀2 T1(is_nan(y)) -> T0(feq(x, y))` |
+| 22 | `feq_zeros` | `T1(feq(+0, -0))`, with no binder |
+
+Here `fof_int(t)` is `fprim(fof_int, float(F), [t])` and `le(T, a, b)` is
+`prim(le, T, a, b)`.
 
 ---
 
@@ -688,6 +850,12 @@ valuation it describes, so a system with no integer solution means no machine
 valuation makes the facts true and the goal false. `formal/coq/Linear.v`
 proves this of a model of the translation (section 17).
 
+**Floats** (RFC 0030) never enter the translation. A fact `Eq(float(F), a, b)`
+states nothing, and as a goal it cannot be refuted. A `u1` term a float
+primitive builds, such as `flt(x, y)`, is an opaque factor like any other `u1`
+term, with a value variable in `{0, 1}`, so linear arithmetic combines Boolean
+facts about floats and never their values.
+
 ---
 
 ## 13. Certificate checking
@@ -737,6 +905,11 @@ translation, which normalizes every term it reads, rejects with it. Every bound,
 TCB-CORE-007): exhausting a resource is never success and never an assumption.
 The compiler checks every obligation with the defaults.
 
+The float folds (section 9) add no limit: every integer they form is proven
+to stay below 2^128, for `fof_int` of any value the kernel holds
+(`kadd_width`, `kmul_width`, `kdiv_width`, `norm_width` and `shift_wrap` in
+`formal/coq/FloatKernel.v`).
+
 ---
 
 ## 15. What the kernel does not contain
@@ -762,6 +935,11 @@ The compiler checks every obligation with the defaults.
   `@N` is `@Z` with a nonnegativity the elaborator states, and `@Seq`, `@Set`
   and `@Map` are not in the core.
 - **No classical principle.** Nothing grants `P || not P`.
+- **No real numbers and no floating-point environment.** A float is a value of
+  its format (section 3); no term denotes a real number, no rule reasons about
+  the reals, and rounding is to nearest with ties to even only. There is no NaN
+  payload, no exception flag and no rounding-mode state, and the kernel never
+  uses the host's floating-point arithmetic (`TRUST.md` TCB-CORE-008).
 
 ---
 
@@ -830,9 +1008,10 @@ generated derivations cover what the generator can build.
 
 The core is mechanized in part, in Coq 8.18.0, in `formal/coq`
 (`tools/formal/check.sh`, CTest `formal_kernel_model`, CI job *Formal model*).
-The model states `cppl-core-0.11.0` (`core_version` in `Syntax.v`), and
+The model states `cppl-core-0.12.0` (`core_version` in `Syntax.v`), and
 `tests/architecture/formal_model.sh` fails if the kernel's core version or its
-number of term formers, primitives or evidence formers differs from the model's,
+number of term formers, primitives, float primitives or evidence formers
+differs from the model's,
 so a core change cannot leave the model describing another core
 (`TRUST.md` TCB-META-001). Every theorem below is audited by `Print Assumptions`
 to rest on nothing but Coq's kernel: no axiom and no admitted proof
@@ -840,10 +1019,10 @@ to rest on nothing but Coq's kernel: no axiom and no admitted proof
 
 | Milestone | State | Where |
 | --- | --- | --- |
-| M1 syntax and semantics | done | `Syntax.v`, `Semantics.v`: types, terms, propositions, evidence; machine integers and `@Z`, every primitive, `wrap` in range and exact on representable values, `rem` in range; `Typing.v` (`z_exact`, `z_typing`); `Domains.v` (`@N` and the conversions between the machine integers and `@Z`) |
-| M2 term operations | done | `Semantics.v` (`eval_shift`, `eval_inst`, `holds_pshift`, `holds_pinst`), `Typing.v` (typing preserved by both), `Normalize.v` (`nf_sound`: normalization keeps the type and the meaning of every typed term) |
+| M1 syntax and semantics | done | `Syntax.v`, `Semantics.v`: types, terms, propositions, evidence; machine integers and `@Z`, every primitive, `wrap` in range and exact on representable values, `rem` in range; `Typing.v` (`z_exact`, `z_typing`); `Domains.v` (`@N` and the conversions between the machine integers and `@Z`); floats on `FloatRound.v`, `FloatOps.v` and `FloatEncode.v` |
+| M2 term operations | done | `Semantics.v` (`eval_shift`, `eval_inst`, `holds_pshift`, `holds_pinst`), `Typing.v` (typing preserved by both), `Normalize.v` (`nf_sound`: normalization keeps the type and the meaning of every typed term; `nfprim_sound` for the float folds, which compute with `FloatKernel.v`) |
 | M3 arithmetic | done | `Linear.v` (`lin_sound_model`: the translation of section 12), `Certificate.v` (`check_certificate_sound`: certificate checking, section 13) |
-| M4 the rules | done, with no premise about normalization or arithmetic left | `Checker.v` (`check_sound`, `check_consistent`), `Consistency.v`, `Normalize.v` (`check_sound_normalized`), `Linear.v` (`check_sound_closed`, `check_consistent_closed`, `kernel_sound`, `kernel_consistent`); `Derived.v` (the compositions proof statements and automation build, each accepted exactly when its parts are, and the well-founded order termination measures descend in) |
+| M4 the rules | done, with no premise about normalization or arithmetic left | `Checker.v` (`check_sound`, `check_consistent`), `FloatFacts.v` (`float_row_sound`, rule 18), `Consistency.v`, `Normalize.v` (`check_sound_normalized`), `Linear.v` (`check_sound_closed`, `check_consistent_closed`, `kernel_sound`, `kernel_consistent`); `Derived.v` (the compositions proof statements and automation build, each accepted exactly when its parts are, and the well-founded order termination measures descend in) |
 | M5 reference checker | not started | |
 | M6 re-checkable evidence | not started | |
 
@@ -892,6 +1071,20 @@ machine types. Every theorem below covers `@Z` with no new premise; the
 machine-only functions `Bits.v` reasons with are unchanged, and `prims_agree`
 states its agreement at the widths C++ shifts and bitwise operators have, 1
 and above.
+
+Floats (RFC 0030) are `TFloat F` in `Syntax.v`, with `FLit` and `FPrim` as
+terms and `EFloat` as rule 18's evidence. A value of `float(F)` is
+`FloatOps.v`'s value of the format, so every primitive is the model's
+operation, and a literal's value is `FloatEncode.v`'s decoding, which is one
+to one on canonical encodings (`decode_valid`, `encode_decode`,
+`encode_canonical`, `decode_encode`). The kernel's folds compute on encodings
+with integers below 2^128 (`FloatCell.v`, `FloatKernel.v`), and each primitive
+so computed is proven equal to the model's (`kadd_correct`, `ksub_correct`,
+`kmul_correct`, `kdiv_correct`, `kof_int_correct`, `kconvert_correct`,
+`kneg_correct`, `kcompare_correct`, `classify_correct`, `ktrunc_correct`);
+`nfprim_sound` rests on them. `float_row_sound` proves each row of rule 18
+from the theorem of `FloatOps.v` it transcribes. Every theorem below covers
+floats with no new premise.
 
 `Domains.v` states `@N` and the conversions between the machine integers and
 `@Z` as the obligations generator lowers them, and proves what each statement
