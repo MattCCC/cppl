@@ -450,7 +450,25 @@ before that effect; an object element there, an element the list is built
 from elsewhere than its recorded value, and a parenthesized aggregate
 initialization are refused
 (`clang/src/nested_effects.cpp`, `e2e_nested_effects`,
-`negative_nested_effects`, 35 refusals). No kernel rule and no runtime change.
+`negative_nested_effects`, 36 refusals). No kernel rule and no runtime change.
+
+A call inside a full-expression that writes what it is handed, through a
+reference parameter or as its object, writes that storage where it returns,
+after its arguments: each such place is a write the sequencing check above
+holds to the same rule, so a read of it beside the call, in another operand
+of `+` or beside a comma holding the call, is refused, as is such a call
+beside another call that may reach what it writes and one that may write,
+through a pointer, a view or unsafe code, storage no argument names. From
+C++17 `a[i]` evaluates `a` before `i` (C++ [expr.sub]): a subscript of a
+built-in array or a modeled sequence whose index is such a call
+(`values[next_index(i)]`, read, assigned or updated) lowers the call as a
+step of its own, with what it wrote, and the subscript selects the element
+at the value it returned, owing its bound there. A read there is the
+symbolic-index read: any value of the element type, so a refined element
+type states what it is, and a constant index keeps its per-element tracking.
+An object naming what the call writes is refused by name, and in C++14, where
+the object and the index are unsequenced, the subscript is refused
+(`clang/src/nested_effects.cpp`, `e2e_indexed_calls`, `negative_indexed_calls`).
 
 An `if` may have an init-statement and a condition variable (C++ [stmt.if]):
 the init-statement runs first, in a scope around the whole statement, so what
@@ -1514,8 +1532,20 @@ zero (`unsigned y{};`, `y = {x++};`, `return {x};`). Its members are taken as
 a local's aggregate initializer's are, its elements evaluated in the order
 written with their effects, each member bound at its declared type so a refined
 member owes its predicate where the value enters it and a bit-field owes that it
-holds the value; an assignment forms every member before it writes any. A braced list of a record or an array anywhere else,
-such as a call's argument, is refused by name (`e2e_braced_values`,
+holds the value; an assignment forms every member before it writes any.
+
+A braced list is also a value where a call takes it for a parameter of record
+type taken by value or by `const` reference (`sum({x, x})`, `total({.a = x,
+.c = 2u})`, `outer({{x, x}, 1u})`, `sum(Pair{x, 2u})`), in a call evaluated
+wherever its statement is: the object the parameter is initialized with is
+formed as a local's initializer would be, its elements evaluated in order
+before the call with their effects, a member left out taking its default
+member initializer or zero, and a refined member owing its predicate where
+the element enters it. A list an rvalue reference binds, a temporary the
+callee may write, is refused by name, as is a list in an operand C++ evaluates
+only on some paths and a list of a record or an array anywhere else
+(`clang/src/effect_calls.cpp`, `clang/src/effect_steps.cpp`,
+`e2e_braced_arguments`, `negative_braced_arguments`, `e2e_braced_values`,
 `negative_braced_values`).
 
 A member of a by-value aggregate *parameter* the body writes is tracked as a

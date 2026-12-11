@@ -41,6 +41,7 @@ Normative sources: `REFINE-*` (SPEC §17), `REFINEOBL-*` (Annex I), `DEP-*`
 | places | Designate storage: a root plus a path of projections. One access resolver, one read, one write. | `vir/include/cppl/vir/place.hpp`, `clang/src/places.hpp` (`Local`, `ResolvedAccess`), `clang/src/access.cpp` (`resolve_access`, `read_place`), `clang/src/writes.cpp` (`BodyLowering::write`) |
 | capabilities | Carry `readable`/`writable` as context hypotheses, never as kernel propositions. Gate every dereference. | `vir/include/cppl/vir/capability.hpp`, `compiler/frontend/src/formal_projection.cpp` (`capability_form`), `clang/src/formed_places.cpp` (`resolve_storage`) |
 | objects | Owe a refinement stated of a whole record or array of every version of an object tracked member by member: at its initialization, at each assignment, compound assignment, increment and decrement, at a call that writes it, at an unsafe block and at the next statement boundary at the latest; refuse one left default-initialized. | `clang/src/refined_objects.cpp` (`owing_objects`, `owing_in_turn`), `clang/src/places.hpp` (`Local::refinement_owed`), `clang/src/control.cpp` (`lower_statements`), `clang/src/declarations.cpp` (`lower_object`), `clang/src/writes.cpp`, `clang/src/nested_effects.cpp`, `clang/src/selections.cpp`, `clang/src/aggregate_effects.cpp` |
+| argument and index steps | Form a braced list a call takes for a record parameter by value or `const&` as a local's initializer is, each member owing its refinement where the element enters it; lower a writing call computing a subscript's index as a step after the object, the element selected at the value it returned owing its bound; record what a call inside an expression writes for the sequencing check (TRUST.md TCB-EFFECT-006). | `clang/src/effect_calls.cpp` (`writes_of`, `braced_arguments`), `clang/src/nested_effects.cpp` (`Walk::call`, `Walk::indexed`), `clang/src/effect_steps.cpp` (`lower_effects`) |
 | elaboration | Elaborate the predicate into a formal proposition over the base type. | `compiler/elaboration/src/elaborate_contracts.cpp` |
 | obligations | Emit a membership obligation at every semantic crossing. | `compiler/obligations/src/generate_propositions.cpp`, `compiler/obligations/src/contracts_build.cpp`, `compiler/obligations/src/contracts_evaluation.cpp` |
 | analysis | Track logical versions; invalidate facts on possible-alias mutation. | `compiler/analysis/src/analyze.cpp` |
@@ -113,6 +114,8 @@ refinement x overload erasure    ABI-*, ERASE-*
 tests/negative/refinement_types.sh       refinements that must be refused
 tests/negative/verified_storage.sh       storage crossings
 tests/fixtures/verified_storage.cpp
+tests/e2e/braced_arguments.sh            a braced list a call takes, refined members owed
+tests/e2e/indexed_calls.sh               an element at the index a writing call returns
 ```
 
 ---

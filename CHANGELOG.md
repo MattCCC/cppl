@@ -393,6 +393,22 @@ row in `docs/STATUS.md`.
   of `cppl-verification-12`; status row "C++
   template interoperability" (`e2e_fold_expressions`,
   `negative_fold_expressions`).
+- A braced list passed for a record parameter taken by value or by `const`
+  reference (`sum({x, x})`, `total({.a = x})`, `sum(Pair{x, 2u})`) is the
+  object the parameter is initialized with, formed as a local's initializer
+  is: elements in order with their effects, a member left out at its default
+  member initializer or zero, a refined member owing its predicate
+  (`VERIFIED-022`, `REFINEOBL-002`, `EXPR-002`). A list an rvalue reference
+  binds, or in an operand evaluated only on some paths, is refused by name. No
+  kernel change (`e2e_braced_arguments`, `negative_braced_arguments`).
+- From C++17, a subscript whose index is a call that writes what it is handed
+  (`values[next_index(i)]`, read, assigned or updated) lowers the call as a
+  step after the object, as C++ [expr.sub] sequences it, and selects the
+  element at the value it returned, owing its bound there (`EXPR-002`,
+  `CONSTRUCT-055`, `CONSTRUCT-056`). The element read is the symbolic-index
+  read, any value of its type. An object naming what the call writes, and the
+  form in C++14, are refused by name. No kernel change (`e2e_indexed_calls`,
+  `negative_indexed_calls`).
 
 ### Tools
 
@@ -582,6 +598,17 @@ row in `docs/STATUS.md`.
   its own output until a pass changes nothing, at most four passes, and the
   idempotency test covers the constructor, destructor and refined-object
   fixtures (`formatter_test`).
+- A call inside an expression that writes what it is handed now writes it
+  where the call returns, held to the sequencing rule of `EXPR-002`. Before,
+  a call in a comma's operand wrote nothing the rule saw, so
+  `return i + (next_index(i), 0u);`, `(next_index(i), 0u) + i` and
+  `(0u, next_index(i)) + i` were PROVEN to return 1 though C++ leaves open
+  whether the read of `i` comes before the call, and the first returns 0 as
+  Clang compiles it. They are refused, as is such a call beside another that
+  may reach what it writes and one that may write through a pointer, a view or
+  unsafe code (`effect_comma_call` in `negative_nested_effects`;
+  `docs/TRUST.md` TCB-EFFECT-006). This is also part of
+  `cppl-verification-12`.
 
 ### Formal model
 
