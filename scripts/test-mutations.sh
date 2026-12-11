@@ -933,7 +933,7 @@ lambda-call-followed	clang/src/nested_effects.cpp	if (const std::optional<Closur
 lambda-call-closure-class	clang/src/closures.cpp	if (!same_declaration(closure_class(found.lambda), clang_getCursorSemanticParent(callee))) {	if (same_declaration(closure_class(found.lambda), clang_getCursorSemanticParent(callee))) {	^e2e_lambdas$
 lambda-mutable-refused	clang/src/closures.cpp	if (clang_CXXMethod_isConst(call_operator) == 0) {	if (false) {	^(negative_lambdas|negative_operator_calls)$
 lambda-c-variadic-refused	clang/src/closures.cpp	if (clang_Cursor_isVariadic(call_operator) != 0) {	if (false) {	^negative_lambdas$
-lambda-body-statement-refused	clang/src/closures.cpp	if (std::optional<std::string> statement = unmodeled_statement_in(body, prefix, 0)) {	if (std::optional<std::string> statement = ((void)prefix, std::optional<std::string>{})) {	^negative_lambdas$
+lambda-body-statement-refused	clang/src/closures.cpp	if (std::optional<std::string> statement = unmodeled_statement_in(body, prefix, 0)) {	if (std::optional<std::string> statement = false ? unmodeled_statement_in(body, prefix, 0) : std::optional<std::string>{}) {	^negative_lambdas$
 lambda-star-this-refused	clang/src/closures.cpp	if (spelled.size() == 2 && spelled[0] == "*" && spelled[1] == "this") {	if (false) {	^negative_lambdas$
 lambda-pack-capture-refused	clang/src/closures.cpp	if (std::ranges::contains(spelled, "...")) {	if (false) {	^negative_lambdas$
 lambda-reference-init-capture-refused	clang/src/closures.cpp	if (reference) {	if (false) {	^negative_lambdas$
