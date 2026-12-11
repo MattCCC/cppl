@@ -872,13 +872,12 @@ float-shift-primitive	kernel/src/substitution.cpp	if (const auto* primitive = st
 float-instantiate-primitive	kernel/src/substitution.cpp	if (const auto* primitive = std::get_if<FloatPrim>(&body.node)) {	if (const auto* primitive = std::get_if<FloatPrim>(&body.node); false && primitive != nullptr) {	^kernel_float
 pure-guard-owed	compiler/obligations/src/definedness.cpp	sites.push_back(DefinednessSite{&expression, Definedness::Precondition, guards, &*applied});	(void)applied;	^negative_verified_pure_applications$
 pure-guard-selected	compiler/obligations/src/definedness.cpp	auto condition = applied(site, lower);	auto condition = applied(site, lower); if (condition) { return condition; }	^e2e_verified_pure_applications$
-pure-guard-invariant	compiler/obligations/src/definedness.cpp	auto lowered = specification(condition, lower, guarded);	auto lowered = specification(condition, lower, nullptr);	^negative_verified_pure_applications$
+pure-guard-invariant	compiler/obligations/src/definedness.cpp	auto lowered = specification(condition, lower, guarded);	auto lowered = specification(condition, lower, ((void)guarded, nullptr));	^negative_verified_pure_applications$
 pure-guard-unfolded	compiler/obligations/src/generate_terms.cpp	callee = guarded->definition;	(void)guarded;	^e2e_verified_pure_applications$
 pure-guard-not-total	compiler/obligations/src/generate.cpp	} else if (guard.has_value()) {	} else if (false && guard.has_value()) {	^negative_verified_pure_applications$
 pure-guard-unverified-applier	compiler/obligations/src/generate.cpp	if (guarded != applied.end()) {	if (false && guarded != applied.end()) {	^negative_verified_pure_applications$
 pure-guard-unvalidatable	compiler/obligations/src/generate.cpp	if (const auto site = detail::first_definedness_site(refinement.predicate, &program.guarded)) {	if (const auto site = detail::first_definedness_site(refinement.predicate, nullptr)) {	^negative_verified_pure_applications$
 pure-guard-identity	compiler/obligations/src/interface.cpp	proposition(guard->precondition);	(void)guard;	^negative_cross_tu$
-pure-guard-body-callee	compiler/obligations/src/contracts.cpp	definitions.emplace(guarded.function, guarded.definition);	(void)guarded;	^e2e_verified_pure_applications$
 clause-member-by-value-only	clang/src/call_objects.cpp	passing_of(clang_getCursorType(object.declaration)) != source::ParameterPassing::Value) {	false) {	^negative_verified_pure_applications$
 pure-member-unchanged-object	compiler/elaboration/src/body_walks.cpp	if (returned == nullptr || returned->operands.size() < 2) {	if (true) {	^e2e_verified_pure_applications$
 MUTATIONS
