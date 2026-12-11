@@ -127,7 +127,7 @@ expect "$run/warm.stats" consulted=6 reused=6 absent=0 refused=0 rejected=0 reco
 # Each entry is proof evidence the kernel alone accepts again.
 for entry in $(entries "$run/cache"); do
     "$RECHECK" "$run/cache/$entry" > "$run/recheck.out" 2>&1 || fail "entry $entry does not recheck: $(cat "$run/recheck.out")"
-    grep -q '^cppl-recheck: 1 proven, 0 trusted, 0 rejected of 1 obligations' "$run/recheck.out" ||
+    grep -Eq '^cppl-recheck: (1 proven assumption-free, 0|0 proven assumption-free, 1) proven relative to trusted premises, 0 trusted, 0 rejected of 1 obligations' "$run/recheck.out" ||
         fail "entry $entry rechecked as $(tail -n 1 "$run/recheck.out")"
 done
 

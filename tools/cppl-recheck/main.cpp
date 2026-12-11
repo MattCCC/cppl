@@ -97,7 +97,11 @@ int main(int argc, char** argv) {
         return kRejected;
     }
 
+    // A proof resting on trusted premises is proven relative to them, never
+    // plainly: it is reported, and counted, apart from one resting on nothing,
+    // as the compiler's trust report does.
     std::size_t proven = 0;
+    std::size_t relative = 0;
     std::size_t trusted = 0;
     std::size_t rejected = 0;
     for (std::size_t index = 0; index < result.obligations.size(); ++index) {
@@ -108,6 +112,10 @@ int main(int argc, char** argv) {
             case cppl::artifact::RecheckStatus::Proven:
                 ++proven;
                 line = "PROVEN";
+                break;
+            case cppl::artifact::RecheckStatus::ProvenRelative:
+                ++relative;
+                line = "RELATIVE";
                 break;
             case cppl::artifact::RecheckStatus::Trusted:
                 ++trusted;
@@ -121,8 +129,8 @@ int main(int argc, char** argv) {
         line += " obligation " + shown(obligation.id) + ": " + shown(obligation.origin) + " '" +
                 shown(obligation.subject) + "' at " + shown(obligation.location.file) + ":" +
                 std::to_string(obligation.location.line) + ":" + std::to_string(obligation.location.column);
-        if (checked.status == cppl::artifact::RecheckStatus::Proven && !obligation.premises.empty()) {
-            line += ", relative to trusted";
+        if (checked.status == cppl::artifact::RecheckStatus::ProvenRelative) {
+            line += ", proven relative to trusted";
             for (std::size_t premise = 0; premise < obligation.premises.size(); ++premise) {
                 line += (premise == 0 ? " '" : ", '") + shown(obligation.premises[premise].name) + "'";
             }
@@ -132,7 +140,8 @@ int main(int argc, char** argv) {
         }
         std::cout << line << "\n";
     }
-    std::cout << "cppl-recheck: " << proven << " proven, " << trusted << " trusted, " << rejected << " rejected of "
+    std::cout << "cppl-recheck: " << proven << " proven assumption-free, " << relative
+              << " proven relative to trusted premises, " << trusted << " trusted, " << rejected << " rejected of "
               << result.obligations.size() << " obligations, by " << cppl::kernel::kKernelVersion << " ("
               << cppl::kernel::kFormalCoreVersion << ")\n";
     return result.passed() ? 0 : kRejected;

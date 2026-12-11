@@ -37,10 +37,10 @@ for fixture in "$FIXTURES"/*.cpp "$FIXTURES"/subset/*.cpp "$FIXTURES"/v1_sweep/*
             fail "the evidence of $fixture was not accepted again: $(cat "$run/$index.recheck")"
         summary=$(tail -n 1 "$run/$index.recheck")
         case "$summary" in
-            "cppl-recheck: "*" proven, "*" trusted, 0 rejected of "*) ;;
+            "cppl-recheck: "*" proven assumption-free, "*" proven relative to trusted premises, "*" trusted, 0 rejected of "*) ;;
             *) fail "the recheck of $fixture ended '$summary'" ;;
         esac
-        proven=$((proven + $(echo "$summary" | sed -E 's/^cppl-recheck: ([0-9]+) proven.*/\1/')))
+        proven=$((proven + $(echo "$summary" | sed -E 's/^cppl-recheck: ([0-9]+) proven assumption-free, ([0-9]+) proven relative.*/\1 + \2/')))
         verified=$((verified + 1))
 
         # Deterministic: another compile of the unit, of another kind, writes
@@ -61,7 +61,8 @@ done
 
 # A unit with no C++L in it has nothing to verify, and its evidence says so.
 "$CPPL" -std=c++20 -fsyntax-only "$FIXTURES/hello.cpp" --cppl-emit-evidence="$run/hello.evidence"
-"$RECHECK" "$run/hello.evidence" | grep -q '^cppl-recheck: 0 proven, 0 trusted, 0 rejected of 0 obligations' ||
+"$RECHECK" "$run/hello.evidence" |
+    grep -q '^cppl-recheck: 0 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 0 obligations' ||
     fail "the evidence of a unit without C++L is not empty"
 
 # Evidence is written for exactly one unit.
@@ -93,7 +94,7 @@ grep -q " 1 rejected of " "$run/literal.evidence.out" || fail "more than the cha
 closure="$run/trust_closure.evidence"
 "$CPPL" -std=c++20 -fsyntax-only "$FIXTURES/trust_closure.cpp" --cppl-emit-evidence="$closure"
 "$RECHECK" "$closure" > "$closure.out"
-grep -q "^PROVEN obligation [0-9a-f]*: law proposition 'bound_after_identity' .*, relative to trusted 'sensor_identity', 'device_bound'$" \
+grep -q "^RELATIVE obligation [0-9a-f]*: law proposition 'bound_after_identity' .*, proven relative to trusted 'sensor_identity', 'device_bound'$" \
     "$closure.out" || fail "the trusted premises are not named: $(cat "$closure.out")"
 grep -q "^TRUSTED obligation [0-9a-f]*: law proposition 'device_bound'" "$closure.out" ||
     fail "an explicit assumption is not reported TRUSTED: $(cat "$closure.out")"
@@ -103,7 +104,7 @@ sed '/ 20:bound_after_identity /{s/(hyp 2)/(hyp swapped)/;s/(hyp 1)/(hyp 2)/;s/(
 rejects "$run/swapped.evidence" "^REJECTED obligation [0-9a-f]+: law proposition 'bound_after_identity'"
 
 # A proof of one law instance has no obligation, but it is a claim the kernel checked, so it is rechecked.
-grep -q "^PROVEN obligation proof:identity_at_three: proof of a law instance 'identity_at_three' .*, relative to trusted 'sensor_identity'$" \
+grep -q "^RELATIVE obligation proof:identity_at_three: proof of a law instance 'identity_at_three' .*, proven relative to trusted 'sensor_identity'$" \
     "$closure.out" || fail "the proof of a law instance is not rechecked: $(cat "$closure.out")"
 sed '/ 23:proof:identity_at_three /s/(lit 32 u 3)) (premises/(lit 32 u 4)) (premises/' "$closure" \
     > "$run/instance.evidence"
@@ -139,6 +140,27 @@ sed '/ 8:reversed /s/(exists_elim (exists (int 32 u) (eq (int 32 u) (var 1) (pri
     "$existential" > "$run/opened.evidence"
 ! cmp -s "$existential" "$run/opened.evidence" || fail "the opened existential to change was not found"
 rejects "$run/opened.evidence" "^REJECTED obligation [0-9a-f]+: law proposition 'reversed' .*: that hypothesis is exists"
+
+# A claim may be made to rest on any premise, even its own false goal, and
+# the kernel then accepts it: it is proven only relative to that premise,
+# reported and counted apart, never as plainly proven. A premise with no name
+# is refused unread, since the verdict could not name it.
+goal='(forall (int 32 u) (exists (int 32 u) (eq (int 32 u) (prim add_wrap 32 u (var 0) (var 0)) (lit 32 u 1))))'
+sed "/ 12:doubled_zero /s/ (forall (int 32 u) .* (premises) (proof .*))$/ $goal (premises (premise 6:itself $goal)) (proof (implies_intro $goal (hyp 0))))/" \
+    "$existential" > "$run/circular.evidence"
+! cmp -s "$existential" "$run/circular.evidence" || fail "the obligation to make circular was not found"
+"$RECHECK" "$run/circular.evidence" > "$run/circular.evidence.out" ||
+    fail "a claim resting on its own goal was rejected: $(cat "$run/circular.evidence.out")"
+grep -q "^RELATIVE obligation [0-9a-f]*: law proposition 'doubled_zero' at .*, proven relative to trusted 'itself'$" \
+    "$run/circular.evidence.out" || fail "a claim resting on its own goal is not reported relative: $(cat "$run/circular.evidence.out")"
+if grep -q "^PROVEN obligation [0-9a-f]*: law proposition 'doubled_zero'" "$run/circular.evidence.out"; then
+    fail "a claim resting on its own goal is reported plainly proven"
+fi
+grep -q "^cppl-recheck: [0-9]* proven assumption-free, 1 proven relative to trusted premises, 0 trusted, 0 rejected of " \
+    "$run/circular.evidence.out" || fail "a claim resting on its own goal is not counted relative: $(tail -n 1 "$run/circular.evidence.out")"
+sed 's/ (premise 6:itself / (premise 0: /' "$run/circular.evidence" > "$run/unnamed.evidence"
+! cmp -s "$run/circular.evidence" "$run/unnamed.evidence" || fail "the premise to unname was not found"
+rejects "$run/unnamed.evidence" "rejected: .* is not proof evidence this rechecker reads: .*a premise has no name"
 
 # A truncated file, another format version, another kernel: refused unread.
 head -c "$(($(wc -c < "$induction") / 2))" "$induction" > "$run/truncated.evidence"

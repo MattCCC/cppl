@@ -19,6 +19,7 @@
 #include "cppl/kernel/version.hpp"
 #include "cppl/testing/fuzz.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -50,7 +51,15 @@ void check(const std::string& text) {
         const artifact::EvidenceObligation& obligation = read->obligations[index];
         switch (result.obligations[index].status) {
             case artifact::RecheckStatus::Proven:
+            case artifact::RecheckStatus::ProvenRelative:
                 require(obligation.proof.has_value(), "PROVEN only with a proof");
+                require((result.obligations[index].status == artifact::RecheckStatus::ProvenRelative) ==
+                            !obligation.premises.empty(),
+                        "RELATIVE exactly when the proof rests on a premise");
+                require(
+                    std::ranges::none_of(obligation.premises,
+                                         [](const artifact::EvidencePremise& premise) { return premise.name.empty(); }),
+                    "never proven relative to a premise with no name");
                 require(cppl::kernel::check(context, artifact::checked_proposition(obligation), *obligation.proof,
                                             cppl::kernel::CoreLimits{})
                             .has_value(),

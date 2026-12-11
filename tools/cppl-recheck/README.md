@@ -21,10 +21,10 @@ cppl-recheck trust_closure.evidence
 ```text
 TRUSTED obligation 1433267528d6f5c8: law proposition 'device_bound' at tests/fixtures/trust_closure.cpp:24:13
 ...
-PROVEN obligation ca04846424aa9f62: law proposition 'bound_after_identity' at tests/fixtures/trust_closure.cpp:74:5, relative to trusted 'sensor_identity', 'device_bound'
+RELATIVE obligation ca04846424aa9f62: law proposition 'bound_after_identity' at tests/fixtures/trust_closure.cpp:74:5, proven relative to trusted 'sensor_identity', 'device_bound'
 ...
-PROVEN obligation proof:identity_at_three: proof of a law instance 'identity_at_three' at tests/fixtures/trust_closure.cpp:173:7, relative to trusted 'sensor_identity'
-cppl-recheck: 24 proven, 4 trusted, 0 rejected of 28 obligations, by cppl-kernel-0.11.0 (cppl-core-0.11.0)
+RELATIVE obligation proof:identity_at_three: proof of a law instance 'identity_at_three' at tests/fixtures/trust_closure.cpp:173:7, proven relative to trusted 'sensor_identity'
+cppl-recheck: 6 proven assumption-free, 18 proven relative to trusted premises, 4 trusted, 0 rejected of 28 obligations, by cppl-kernel-0.11.0 (cppl-core-0.11.0)
 ```
 
 It exits 0 only when the kernel accepts every proof; 1 when the file is not
@@ -47,10 +47,14 @@ nesting, strings and counts. Reading only ever refuses: whether an obligation
 is PROVEN is the kernel's answer. The proposition put to the kernel is built by
 the rechecker from the obligation's goal and its listed premises, so a premise
 cannot be hidden, and an explicit assumption is reported TRUSTED, never
-PROVEN.
+PROVEN. A proof resting on premises is reported RELATIVE with their names,
+never PROVEN, and counted apart: the file may list any premise, even the
+obligation's own goal, so such a proof holds only where its premises do. A
+premise with no name is refused, since the verdict could not name it.
 
-What it establishes is that every obligation the file lists is proven, by
-this kernel, from the definitions the file lists. It does not establish that
+What it establishes is that every obligation the file lists is proven, or
+proven relative to the premises it names, by this kernel, from the
+definitions the file lists. It does not establish that
 those are the obligations and definitions of a given program: that the file
 was written by a compile of that source is what the compile, and the trust
 report beside it, say (`docs/TRUST.md`, "Independent rechecking").

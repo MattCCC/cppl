@@ -894,7 +894,10 @@ instance with its proposition, its trusted premises and the proof term the
 kernel accepted; a compile that fails leaves none. `cppl-recheck <file>`
 (`tools/cppl-recheck`) reads it as untrusted input, bounded and refused whole
 unless it is canonical and of this format, kernel and core version, and checks
-every proof again with the kernel alone (`TRUST.md` 32.3). A compile writes the
+every proof again with the kernel alone (`TRUST.md` 32.3). An entry proven
+relative to the trusted premises it lists is reported `RELATIVE` with their
+names and counted apart from those proven assumption-free; a premise with no
+name refuses the document (TCB-RECHECK-003). A compile writes the
 same bytes every time. Tests: `tests/unit/evidence_test.cpp`,
 `tests/e2e/proof_evidence.sh` (the evidence of every verified fixture rechecks,
 written twice and compared; tampered, truncated, foreign and oversized evidence

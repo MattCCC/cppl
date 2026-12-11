@@ -2797,7 +2797,8 @@ the requested path.
 **[ARCH-EVIDENCE-002]** Reading evidence only ever refuses. Whether an entry is
 `PROVEN` is the kernel's answer, for a proposition the rechecker builds itself,
 so a reader fault, a premise left out or an assumption written as a proof cannot
-produce a `PROVEN`.
+produce a `PROVEN`. An entry proven relative to the premises it lists is
+`RELATIVE`, never `PROVEN`.
 
 ---
 

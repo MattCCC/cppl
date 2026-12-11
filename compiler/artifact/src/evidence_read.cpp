@@ -313,6 +313,13 @@ std::optional<EvidencePremise> Reader::premise() {
         return std::nullopt;
     }
     std::optional<std::string> name = text();
+    // A premise is a trusted law, and the report of a claim resting on it
+    // names it (TRUST.md TCB-RECHECK-003): one with no name would be a premise
+    // the verdict cannot say it rests on.
+    if (name && name->empty()) {
+        fail("a premise has no name");
+        return std::nullopt;
+    }
     std::optional<kernel::Proposition> stated = name ? proposition() : std::nullopt;
     if (!stated || !close()) {
         return std::nullopt;

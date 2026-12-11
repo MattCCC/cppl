@@ -55,6 +55,14 @@ Recheck recheck(const EvidenceDocument& document) {
             result.obligations.push_back(std::move(checked));
             continue;
         }
+        // A claim resting on a premise is reported with the premise's name,
+        // so a premise with none is one the verdict could not name.
+        if (std::ranges::any_of(obligation.premises,
+                                [](const EvidencePremise& premise) { return premise.name.empty(); })) {
+            checked.detail = "a premise it rests on has no name";
+            result.obligations.push_back(std::move(checked));
+            continue;
+        }
         const kernel::Proposition proposition = checked_proposition(obligation);
         const kernel::CheckResult accepted =
             kernel::check(context, proposition, *obligation.proof, kernel::CoreLimits{});
@@ -63,7 +71,7 @@ Recheck recheck(const EvidenceDocument& document) {
         } else if (!(accepted->proposition() == proposition)) {
             checked.detail = "the kernel accepted a different proposition than the obligation states";
         } else {
-            checked.status = RecheckStatus::Proven;
+            checked.status = obligation.premises.empty() ? RecheckStatus::Proven : RecheckStatus::ProvenRelative;
         }
         result.obligations.push_back(std::move(checked));
     }

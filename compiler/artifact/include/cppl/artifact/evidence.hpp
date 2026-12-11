@@ -107,9 +107,10 @@ struct EvidenceDocument {
 [[nodiscard]] std::set<std::uint32_t> called_definitions(const kernel::Definition& definition);
 
 enum class RecheckStatus : std::uint8_t {
-    Proven,   // the kernel accepted its proof, relative to its premises if any
-    Trusted,  // an explicit assumption: nothing was checked
-    Rejected, // the kernel refused it
+    Proven,         // the kernel accepted its proof, which rests on no premise
+    ProvenRelative, // the kernel accepted its proof relative to the trusted premises it lists, each named
+    Trusted,        // an explicit assumption: nothing was checked
+    Rejected,       // the kernel refused it, or a premise it lists has no name
 };
 
 struct RecheckedObligation {

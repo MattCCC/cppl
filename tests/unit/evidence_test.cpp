@@ -160,7 +160,7 @@ artifact::EvidenceDocument every_former() {
     document.definitions.push_back(add());
     artifact::EvidenceObligation recorded = obligation(std::string("\0(\n) 12:", 8), every_proposition, every_proof);
     recorded.location = {"", widest, 0};
-    recorded.premises = {{"", equal}, {"(premise)", every_proposition}};
+    recorded.premises = {{std::string("\0", 1), equal}, {"(premise)", every_proposition}};
     document.obligations.push_back(std::move(recorded));
     artifact::EvidenceObligation assumed = obligation("", Proposition::falsity(), ProofTerm::reflexivity());
     assumed.proof.reset();
@@ -325,7 +325,7 @@ CPPL_TEST(accepted_evidence_rechecks) {
     CPPL_CHECK(!result.refused.has_value());
     CPPL_CHECK_EQ(result.obligations.size(), std::size_t{3});
     CPPL_CHECK(result.obligations[0].status == artifact::RecheckStatus::Proven);
-    CPPL_CHECK(result.obligations[1].status == artifact::RecheckStatus::Proven);
+    CPPL_CHECK(result.obligations[1].status == artifact::RecheckStatus::ProvenRelative);
     CPPL_CHECK(result.obligations[2].status == artifact::RecheckStatus::Trusted);
     CPPL_CHECK(result.passed());
 }
@@ -379,7 +379,7 @@ CPPL_TEST(a_changed_literal_is_rejected_by_the_kernel) {
     const artifact::Recheck result = recheck_text(text);
     CPPL_CHECK(result.obligations[0].status == artifact::RecheckStatus::Rejected);
     CPPL_CHECK(!result.obligations[0].detail.empty());
-    CPPL_CHECK(result.obligations[1].status == artifact::RecheckStatus::Proven);
+    CPPL_CHECK(result.obligations[1].status == artifact::RecheckStatus::ProvenRelative);
     CPPL_CHECK(!result.passed());
 }
 
@@ -398,6 +398,39 @@ CPPL_TEST(a_withheld_or_reordered_premise_is_rejected_by_the_kernel) {
     artifact::EvidenceDocument reordered = accepted();
     std::swap(reordered.obligations[1].premises[0], reordered.obligations[1].premises[1]);
     CPPL_CHECK(artifact::recheck(reordered).obligations[1].status == artifact::RecheckStatus::Rejected);
+}
+
+// A premise is named in the verdict of every claim resting on it, so one with
+// no name is malformed: the reader refuses the document, and a document built
+// in memory has that obligation rejected.
+CPPL_TEST(a_premise_with_no_name_is_refused) {
+    artifact::EvidenceDocument document = accepted();
+    document.obligations[1].premises[0].name.clear();
+    CPPL_CHECK(refused_saying(artifact::write_evidence(document), "a premise has no name"));
+    const artifact::Recheck result = artifact::recheck(document);
+    CPPL_CHECK(result.obligations[1].status == artifact::RecheckStatus::Rejected);
+    CPPL_CHECK(result.obligations[1].detail == "a premise it rests on has no name");
+    CPPL_CHECK(result.obligations[0].status == artifact::RecheckStatus::Proven);
+    CPPL_CHECK(!result.passed());
+}
+
+// Evidence may list any premise, even the claim's own false goal, and the
+// kernel then accepts the proof that uses it: such a claim is only ever proven
+// relative to that premise, never plainly.
+CPPL_TEST(a_claim_resting_on_its_own_goal_is_only_relative) {
+    artifact::EvidenceDocument document = accepted();
+    const Proposition goal = sum_is(2, 2, 5);
+    artifact::EvidenceObligation circular =
+        obligation("0000000000000004", goal,
+                   ProofTerm::implication_introduction(goal, ProofTerm::hypothesis(kernel::HypothesisIndex{0})));
+    circular.premises = {{"the goal itself", goal}};
+    document.obligations.push_back(std::move(circular));
+    const artifact::Recheck result = recheck_text(artifact::write_evidence(document));
+    CPPL_CHECK(result.obligations[3].status == artifact::RecheckStatus::ProvenRelative);
+    CPPL_CHECK(result.passed());
+
+    document.obligations[3].premises.clear();
+    CPPL_CHECK(artifact::recheck(document).obligations[3].status == artifact::RecheckStatus::Rejected);
 }
 
 CPPL_TEST(a_proof_is_never_read_as_trusted_and_an_assumption_never_as_proven) {
