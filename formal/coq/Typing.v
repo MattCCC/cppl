@@ -31,7 +31,7 @@ Fixpoint type_of (G : list ty) (t : term) {struct t} : option ty :=
       | Some T => if ty_ok T then Some T else None
       | None => None
       end
-  | Lit w s v => if ty_ok (TInt w s) && in_rangeb w s v then Some (TInt w s) else None
+  | Lit w s v => if ty_ok (TInt w s) && tin_rangeb w s v then Some (TInt w s) else None
   | Call d ts =>
       match sig d with
       | Some (ps, R) =>
@@ -57,8 +57,12 @@ Fixpoint type_of (G : list ty) (t : term) {struct t} : option ty :=
       | (AddWrap | SubWrap | MulWrap | OQuot | ORem), [a; b] =>
           if teq (type_of G a) (TInt w s) && teq (type_of G b) (TInt w s)
           then Some (TInt w s) else None
-      | (OEq | ONe | OLt | OLe | OGt | OGe | AddFits | SubFits | MulFits), [a; b] =>
+      | (OEq | ONe | OLt | OLe | OGt | OGe), [a; b] =>
           if teq (type_of G a) (TInt w s) && teq (type_of G b) (TInt w s)
+          then Some u1 else None
+      (* Representability is of a machine type only: at z it is ill typed. *)
+      | (AddFits | SubFits | MulFits), [a; b] =>
+          if int_ok w && teq (type_of G a) (TInt w s) && teq (type_of G b) (TInt w s)
           then Some u1 else None
       | _, _ => None
       end
@@ -199,12 +203,12 @@ Proof.
   induction t using term_ind'; intros G T E; simpl in E.
   - destruct (nth_error G i) as [U|]; [|discriminate].
     destruct (ty_ok U) eqn:O; inversion E; subst; exact O.
-  - destruct (int_ok w && in_rangeb w s v) eqn:O; inversion E; subst.
+  - destruct (int_ty_ok w s && tin_rangeb w s v) eqn:O; inversion E; subst.
     apply andb_true_iff in O. simpl. tauto.
   - destruct (sig d) as [[ps R]|] eqn:S; [|discriminate].
     match type of E with (if ?c then _ else _) = _ => destruct c end;
       inversion E; subst. eapply sig_ok; eauto.
-  - destruct (int_ok w) eqn:O; simpl in E; [|discriminate].
+  - destruct (int_ty_ok w s) eqn:O; simpl in E; [|discriminate].
     destruct o; destruct ts as [|a [|b [|c [|d ts]]]]; try discriminate;
       repeat match type of E with
              | (if ?c then _ else _) = _ => destruct c
@@ -306,25 +310,37 @@ Lemma env_length : forall G rho, env_ok G rho -> length rho = length G.
 Proof. intros G rho H. induction H; simpl; auto. Qed.
 
 Lemma dom_int : forall w s v,
-  dom Abs I (TInt w s) v -> v = VZ (zv Abs v) /\ in_range w s (zv Abs v).
+  dom Abs I (TInt w s) v -> v = VZ (zv Abs v) /\ tin_range w s (zv Abs v).
 Proof. intros w s v [z [-> Hz]]. simpl. auto. Qed.
 
-Lemma dom_int_intro : forall w s z, in_range w s z -> dom Abs I (TInt w s) (VZ z).
+Lemma dom_int_intro : forall w s z, tin_range w s z -> dom Abs I (TInt w s) (VZ z).
 Proof. intros. exists z. auto. Qed.
 
+Lemma u1_range : forall z, tin_range 1 false z <-> z = 0 \/ z = 1.
+Proof. intros z. unfold tin_range, in_range, min_int, max_int. simpl. lia. Qed.
+
 Lemma b2v_u1 : forall b, dom Abs I u1 (b2v Abs b).
-Proof.
-  intros b. apply dom_int_intro. unfold in_range, min_int, max_int. simpl.
-  destruct b; lia.
-Qed.
+Proof. intros b. apply dom_int_intro, u1_range. destruct b; auto. Qed.
 
 Lemma int_ok_width : forall w, int_ok w = true -> (1 <= w)%nat.
 Proof. intros w H. unfold int_ok in H. apply andb_true_iff in H as [H _]. apply Nat.leb_le. exact H. Qed.
 
+(* A supported integer type is a machine one or z. *)
+Lemma int_ty_ok_cases : forall w s, int_ty_ok w s = true -> int_ok w = true \/ (w = 0%nat /\ s = true).
+Proof.
+  intros w s H. unfold int_ty_ok in H. apply orb_true_iff in H as [H|H]; [left; exact H|right].
+  apply andb_true_iff in H as [H1 H2]. apply Nat.eqb_eq in H1. auto.
+Qed.
+
+Lemma int_ty_ok_unsigned : forall w, int_ty_ok w false = int_ok w.
+Proof. intros w. unfold int_ty_ok. rewrite andb_false_r, orb_false_r. reflexivity. Qed.
+
+Lemma int_ty_ok_machine : forall w s, int_ok w = true -> int_ty_ok w s = true.
+Proof. intros w s H. unfold int_ty_ok. rewrite H. reflexivity. Qed.
+
 Lemma u1_values : forall v, dom Abs I u1 v -> v = VZ 0 \/ v = VZ 1.
 Proof.
-  intros v [z [-> Hz]]. unfold in_range, min_int, max_int in Hz. simpl in Hz.
-  assert (z = 0 \/ z = 1) as [->| ->] by lia; auto.
+  intros v [z [-> Hz]]. apply u1_range in Hz as [-> | ->]; auto.
 Qed.
 
 Lemma type_sound : forall t G rho T,
@@ -333,8 +349,8 @@ Proof.
   induction t using term_ind'; intros G rho T Henv E; simpl in E |- *.
   - destruct (nth_error G i) eqn:N; [|discriminate].
     destruct (ty_ok t); inversion E; subst. eapply env_nth; eauto.
-  - destruct (int_ok w && in_rangeb w s v) eqn:O; inversion E; subst.
-    apply andb_true_iff in O as [_ O]. apply in_rangeb_iff in O. apply dom_int_intro. exact O.
+  - destruct (int_ty_ok w s && tin_rangeb w s v) eqn:O; inversion E; subst.
+    apply andb_true_iff in O as [_ O]. apply tin_rangeb_iff in O. apply dom_int_intro. exact O.
   - destruct (sig d) as [[ps R]|] eqn:S; [|discriminate].
     match type of E with (if ?c then _ else _) = _ => destruct c eqn:C end; [|discriminate].
     inversion E; subst. eapply call_ok; [exact S|].
@@ -342,8 +358,7 @@ Proof.
       simpl in C; try discriminate; constructor.
     + apply andb_true_iff in C as [C _]. apply teq_true in C. eapply Hx; eauto.
     + apply andb_true_iff in C as [_ C]. apply IH. exact C.
-  - destruct (int_ok w) eqn:O; simpl in E; [|discriminate].
-    pose proof (int_ok_width w O) as Hw.
+  - destruct (int_ty_ok w s) eqn:O; simpl in E; [|discriminate].
     destruct o; destruct ts as [|a [|b [|c [|d ts]]]]; try discriminate;
       repeat match goal with
              | Hf : Forall _ (_ :: _) |- _ =>
@@ -360,21 +375,20 @@ Proof.
              end;
       cbn [eval map prim_eval];
       try (apply b2v_u1);
-      try (apply dom_int_intro; apply wrap_in_range; exact Hw).
+      try (apply dom_int_intro; apply twrap_in_range).
     + (* ONot *)
       apply ty_eqb_eq in H. unfold u1 in H. inversion H; subst.
       pose proof (Hh _ _ _ Henv H0) as Ha. apply u1_values in Ha.
-      destruct Ha as [Ha|Ha]; rewrite Ha; apply dom_int_intro;
-        unfold in_range, min_int, max_int; simpl; lia.
+      destruct Ha as [Ha|Ha]; rewrite Ha; apply dom_int_intro, u1_range; cbn; lia.
     + (* OSelect *)
       destruct (zv Abs (eval Abs I rho a) =? 1); eauto.
     + (* OQuot *)
       destruct (zv Abs (eval Abs I rho b) =? 0); apply dom_int_intro;
-        [apply range_has_zero; exact Hw|apply wrap_in_range; exact Hw].
+        [apply trange_has_zero|apply twrap_in_range].
     + (* ORem *)
       pose proof (Hh _ _ _ Henv H) as Ha. apply dom_int in Ha as [_ Ha].
       destruct (zv Abs (eval Abs I rho b) =? 0) eqn:Z0; apply dom_int_intro; [exact Ha|].
-      apply rem_in_range; [exact Ha|]. apply Z.eqb_neq. exact Z0.
+      apply trem_in_range; [exact Ha|]. apply Z.eqb_neq. exact Z0.
   - destruct D; try discriminate.
     destruct (ty_ok (TValue s l) && teq (type_of G t) (TValue s l)) eqn:O; [|discriminate].
     apply andb_true_iff in O as [O1 O2]. apply teq_true in O2.
@@ -402,7 +416,7 @@ Proof.
   destruct o; try (split; [exact E|tauto]).
   destruct ts as [|a [|b ts]]; try (split; [exact E|tauto]).
   inversion H as [|? ? Ha _]; subst.
-  simpl in E. destruct (int_ok w) eqn:O; simpl in E; [|discriminate].
+  simpl in E. destruct (int_ty_ok w s) eqn:O; simpl in E; [|discriminate].
   destruct (ty_eqb (TInt w s) u1) eqn:U; simpl in E; [|discriminate].
   apply ty_eqb_eq in U. unfold u1 in U. inversion U; subst.
   destruct (teq (type_of G a) (TInt 1 false)) eqn:T; [|discriminate]. apply teq_true in T.
@@ -432,7 +446,7 @@ Proof.
   destruct t as [| | |o w0 s0 l| |]; try exact Default.
   destruct o; try exact Default; destruct l as [|a [|b [|x l]]]; try exact Default;
     simpl in Ht;
-    (destruct (int_ok w0) eqn:O; simpl in Ht; [|discriminate]);
+    (destruct (int_ty_ok w0 s0) eqn:O; simpl in Ht; [|discriminate]);
     (destruct (teq (type_of G a) (TInt w0 s0)) eqn:Ta; [|discriminate]);
     (destruct (teq (type_of G b) (TInt w0 s0)) eqn:Tb; [|discriminate]);
     pose proof (teq_true _ _ Ta) as Ta'; pose proof (teq_true _ _ Tb) as Tb';

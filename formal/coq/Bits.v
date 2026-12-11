@@ -7,7 +7,8 @@
    meaning, which on the integers is Z.land, Z.lor and Z.lxor. The lowering
    states each with AddWrap, SubWrap, MulWrap, Quotient, Remainder and
    Convert, transcribed here as add_w, sub_w, mul_w, quot_w, rem_z and wrap;
-   prims_agree shows each is prim_eval of Semantics.v.
+   prims_agree shows each is prim_eval of Semantics.v at every machine width,
+   the only types C++ shifts and bitwise operators have (never z).
 
    These are correspondence lemmas, not kernel trust: the kernel never relies
    on them. They model the identities, not bits.cpp. Nothing here says the C++
@@ -33,14 +34,14 @@ Definition quot_w (w : nat) (s : bool) (a b : Z) : Z :=
   if b =? 0 then 0 else wrap w s (Z.quot a b).
 Definition rem_z (a b : Z) : Z := if b =? 0 then a else Z.rem a b.
 
-Lemma prims_agree : forall (Abs : Type) w s a b,
+Lemma prims_agree : forall (Abs : Type) w s a b, (1 <= w)%nat ->
   prim_eval Abs AddWrap w s [VZ a; VZ b] = VZ (add_w w s a b) /\
   prim_eval Abs SubWrap w s [VZ a; VZ b] = VZ (sub_w w s a b) /\
   prim_eval Abs MulWrap w s [VZ a; VZ b] = VZ (mul_w w s a b) /\
   prim_eval Abs OQuot w s [VZ a; VZ b] = VZ (quot_w w s a b) /\
   prim_eval Abs ORem w s [VZ a; VZ b] = VZ (rem_z a b) /\
   prim_eval Abs OConvert w s [VZ a] = VZ (wrap w s a).
-Proof. intros. repeat split; reflexivity. Qed.
+Proof. intros Abs [|w] s a b Hw; [lia|]. repeat split; reflexivity. Qed.
 
 Lemma pow2_pos : forall n : nat, 0 < 2 ^ Z.of_nat n.
 Proof. intros. apply Z.pow_pos_nonneg; lia. Qed.

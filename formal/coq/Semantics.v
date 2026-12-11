@@ -1,4 +1,4 @@
-(* The meaning of the core: machine integers (KERNEL.md 3), primitives (4),
+(* The meaning of the core: machine integers and z (KERNEL.md 3), primitives (4),
    terms and propositions in an interpretation, and what shifting and
    substitution mean (8). Nothing here is the kernel's own evaluation: this is
    the reference the kernel's rules are proven sound against. *)
@@ -134,6 +134,56 @@ Proof.
 Qed.
 
 (* ------------------------------------------------------------------------ *)
+(* The integer types (KERNEL.md 3): a machine integer int(w, s), w in 1..64, *)
+(* and z, the mathematical integers, which the model writes as width 0.      *)
+
+(* Everything above is of the machine types and stays so: Bits.v reasons
+   about it. What the core means by range(T), wrap(T, v) and the modulus of
+   T's ring is below: each is the machine one at a machine width, and at z
+   the whole of Z, v itself and 0, the modulus of the ring Z/0Z = Z. A
+   primitive at z is therefore the exact operation: the table of KERNEL.md 4
+   is stated once, of these. *)
+Definition tmod (w : nat) : Z := match w with O => 0 | S _ => modulus w end.
+
+Definition tin_range (w : nat) (s : bool) (z : Z) : Prop :=
+  match w with O => True | S _ => in_range w s z end.
+
+Definition tin_rangeb (w : nat) (s : bool) (z : Z) : bool :=
+  match w with O => true | S _ => in_rangeb w s z end.
+
+Definition twrap (w : nat) (s : bool) (z : Z) : Z :=
+  match w with O => z | S _ => wrap w s z end.
+
+Lemma tin_rangeb_iff : forall w s z, tin_rangeb w s z = true <-> tin_range w s z.
+Proof. intros [|w] s z; [simpl; tauto|apply in_rangeb_iff]. Qed.
+
+Lemma tmod_nonneg : forall w, 0 <= tmod w.
+Proof. intros [|w]; [simpl; lia|]. unfold tmod, modulus. apply Z.pow_nonneg. lia. Qed.
+
+Lemma twrap_in_range : forall w s z, tin_range w s (twrap w s z).
+Proof. intros [|w] s z; [exact I|]. apply wrap_in_range. lia. Qed.
+
+Lemma twrap_small : forall w s z, tin_range w s z -> twrap w s z = z.
+Proof. intros [|w] s z H; [reflexivity|]. apply wrap_small; [lia|exact H]. Qed.
+
+Lemma trange_has_zero : forall w s, tin_range w s 0.
+Proof. intros [|w] s; [exact I|]. apply range_has_zero. lia. Qed.
+
+Lemma trem_in_range : forall w s a b,
+  tin_range w s a -> b <> 0 -> tin_range w s (Z.rem a b).
+Proof. intros [|w] s a b Ha Hb; [exact I|]. apply rem_in_range; assumption. Qed.
+
+(* The machine reading of a type's range, where the width is a machine one. *)
+Lemma tin_range_machine : forall w s z, (1 <= w)%nat -> tin_range w s z <-> in_range w s z.
+Proof. intros [|w] s z H; [lia|reflexivity]. Qed.
+
+Lemma tmod_machine : forall w, (1 <= w)%nat -> tmod w = modulus w.
+Proof. intros [|w] H; [lia|reflexivity]. Qed.
+
+Lemma twrap_machine : forall w s z, (1 <= w)%nat -> twrap w s z = wrap w s z.
+Proof. intros [|w] s z H; [lia|reflexivity]. Qed.
+
+(* ------------------------------------------------------------------------ *)
 (* Values and interpretations.                                               *)
 
 Section Semantics.
@@ -165,17 +215,18 @@ Variable I : interp.
 
 Definition dom (T : ty) (v : val) : Prop :=
   match T with
-  | TInt w s => exists z, v = VZ z /\ in_range w s z
+  | TInt w s => exists z, v = VZ z /\ tin_range w s z
   | _ => i_dom I T v
   end.
 
-(* The primitives, each as KERNEL.md 4 states it. An operand of the wrong
-   shape (never produced from a typed term) reads as zero. *)
+(* The primitives, each as KERNEL.md 4 states it, of the type's range and
+   wrap: at z each is the exact operation. An operand of the wrong shape
+   (never produced from a typed term) reads as zero. *)
 Definition prim_eval (o : op) (w : nat) (s : bool) (vs : list val) : val :=
   match o, vs with
-  | AddWrap, [a; b] => VZ (wrap w s (zv a + zv b))
-  | SubWrap, [a; b] => VZ (wrap w s (zv a - zv b))
-  | MulWrap, [a; b] => VZ (wrap w s (zv a * zv b))
+  | AddWrap, [a; b] => VZ (twrap w s (zv a + zv b))
+  | SubWrap, [a; b] => VZ (twrap w s (zv a - zv b))
+  | MulWrap, [a; b] => VZ (twrap w s (zv a * zv b))
   | OEq, [a; b] => b2v (zv a =? zv b)
   | ONe, [a; b] => b2v (negb (zv a =? zv b))
   | OLt, [a; b] => b2v (zv a <? zv b)
@@ -184,12 +235,12 @@ Definition prim_eval (o : op) (w : nat) (s : bool) (vs : list val) : val :=
   | OGe, [a; b] => b2v (zv b <=? zv a)
   | ONot, [a] => VZ (1 - zv a)
   | OSelect, [c; t; f] => if zv c =? 1 then t else f
-  | AddFits, [a; b] => b2v (in_rangeb w s (zv a + zv b))
-  | SubFits, [a; b] => b2v (in_rangeb w s (zv a - zv b))
-  | MulFits, [a; b] => b2v (in_rangeb w s (zv a * zv b))
-  | OQuot, [a; b] => VZ (if zv b =? 0 then 0 else wrap w s (Z.quot (zv a) (zv b)))
+  | AddFits, [a; b] => b2v (tin_rangeb w s (zv a + zv b))
+  | SubFits, [a; b] => b2v (tin_rangeb w s (zv a - zv b))
+  | MulFits, [a; b] => b2v (tin_rangeb w s (zv a * zv b))
+  | OQuot, [a; b] => VZ (if zv b =? 0 then 0 else twrap w s (Z.quot (zv a) (zv b)))
   | ORem, [a; b] => VZ (if zv b =? 0 then zv a else Z.rem (zv a) (zv b))
-  | OConvert, [a] => VZ (wrap w s (zv a))
+  | OConvert, [a] => VZ (twrap w s (zv a))
   | _, _ => VZ 0
   end.
 

@@ -295,16 +295,16 @@ Qed.
 Lemma holds_iff_eval : forall rho T a b, holds Abs I rho (PEq T a b) <-> eval Abs I rho a = eval Abs I rho b.
 Proof. intros. simpl. tauto. Qed.
 
-Lemma type_lit : forall G w s v, int_ok w = true -> in_range w s v ->
+Lemma type_lit : forall G w s v, int_ty_ok w s = true -> tin_range w s v ->
   type_of sig G (Lit w s v) = Some (TInt w s).
 Proof.
-  intros G w s v O R. simpl. rewrite O. apply in_rangeb_iff in R. rewrite R. reflexivity.
+  intros G w s v O R. simpl. rewrite O. apply tin_rangeb_iff in R. rewrite R. reflexivity.
 Qed.
 
 Lemma type_var0 : forall G T, ty_ok T = true -> type_of sig (T :: G) (Var 0) = Some T.
 Proof. intros G T O. simpl. rewrite O. reflexivity. Qed.
 
-Lemma type_lt : forall G w s a b, int_ok w = true ->
+Lemma type_lt : forall G w s a b, int_ty_ok w s = true ->
   type_of sig G a = Some (TInt w s) -> type_of sig G b = Some (TInt w s) ->
   type_of sig G (Prim OLt w s [a; b]) = Some u1.
 Proof.
@@ -312,7 +312,7 @@ Proof.
   rewrite ty_eqb_refl. reflexivity.
 Qed.
 
-Lemma type_add : forall G w s a b, int_ok w = true ->
+Lemma type_add : forall G w s a b, int_ty_ok w s = true ->
   type_of sig G a = Some (TInt w s) -> type_of sig G b = Some (TInt w s) ->
   type_of sig G (Prim AddWrap w s [a; b]) = Some (TInt w s).
 Proof.
@@ -395,7 +395,7 @@ Proof.
     apply prop_eqb_eq in EP. subst P.
     apply teq_true in Tsel.
     assert (Tsel' := Tsel). simpl in Tsel'.
-    destruct (int_ok w) eqn:O; simpl in Tsel'; [|discriminate].
+    destruct (int_ty_ok w s) eqn:O; simpl in Tsel'; [|discriminate].
     destruct (teq (type_of sig G c) u1) eqn:Tc; [|discriminate].
     destruct (teq (type_of sig G t) (TInt w s)) eqn:Tt; [|discriminate].
     destruct (teq (type_of sig G f) (TInt w s)) eqn:Tf; [|discriminate].
@@ -456,9 +456,10 @@ Proof.
     destruct T' as [w [|]| |]; try discriminate.
     apply andb_true_iff in E as [E1 E2].
     simpl in Hv. apply andb_true_iff in Hv as [O VQ]. simpl in O.
-    pose proof (int_ok_width w O) as Hw.
-    assert (Hr : forall v, 0 <= v <= max_int w false -> in_range w false v).
-    { intros v Hv'. unfold in_range, min_int; cbv beta iota; lia. }
+    (* z is signed, so the binder is a machine type. *)
+    assert (Hw : (1 <= w)%nat) by (apply int_ok_width; rewrite <- int_ty_ok_unsigned; exact O).
+    assert (Hr : forall v, 0 <= v <= max_int w false -> tin_range w false v).
+    { intros v Hv'. apply tin_range_machine; [exact Hw|]. unfold in_range, min_int; cbv beta iota; lia. }
     assert (Hmax : 0 <= max_int w false).
     { unfold max_int. pose proof (pow_split w Hw).
       assert (0 < 2 ^ (Z.of_nat w - 1)) by (apply Z.pow_pos_nonneg; lia). lia. }
@@ -482,7 +483,7 @@ Proof.
     { apply type_lit; [exact O|apply Hr; lia]. }
     assert (Tsucc : type_of sig (T :: G) (Prim AddWrap w false [Var 0; Lit w false 1]) = Some T).
     { apply type_add; assumption. }
-    assert (Hd0 : dom Abs I T (VZ 0)) by (apply dom_int_intro; apply range_has_zero; exact Hw).
+    assert (Hd0 : dom Abs I T (VZ 0)) by (apply dom_int_intro; apply trange_has_zero).
     assert (Henv0 : env_ok Abs I (T :: G) (VZ 0 :: rho)) by (constructor; assumption).
     assert (VP : valid sig (T :: G) (pred (Prim OLt w false [Var 0; Lit w false (max_int w false)]) true) = true).
     { destruct (pred_sound' _ true (T :: G) (VZ 0 :: rho) Henv0 Tlt) as [VP _]. exact VP. }
@@ -491,16 +492,17 @@ Proof.
       pose proof (valid_pshift sig Q [T] [T] G) as Hsh. simpl in Hsh. rewrite Hsh. exact VQ. }
     assert (VS : valid sig G (ind_step w Q) = true).
     { unfold ind_step. cbn [valid]. fold T. rewrite VP, VQ, VN.
-      change (ty_ok T) with (int_ok w). rewrite O. reflexivity. }
+      change (ty_ok T) with (int_ty_ok w false). rewrite O. reflexivity. }
     pose proof (IHe2 G Hs _ E2 VS rho Henv Hh) as HS.
     unfold ind_step in HS. simpl in HS.
     (* Every value of the type, by the principle. *)
     intros v Hdv. destruct Hdv as [z [-> Hz]].
-    assert (Hz' : 0 <= z <= max_int w false) by (unfold in_range, min_int in Hz; cbv beta iota in Hz; lia).
+    assert (Hz' : 0 <= z <= max_int w false)
+      by (apply tin_range_machine in Hz; [|exact Hw]; unfold in_range, min_int in Hz; cbv beta iota in Hz; lia).
     clear Hz. revert z Hz'. apply unsigned_induction_principle; [exact HB|].
     intros z Hlt HPz.
     assert (Hdz : dom Abs I T (VZ z)).
-    { apply dom_int_intro. unfold in_range, min_int; cbv beta iota; lia. }
+    { apply dom_int_intro. apply Hr. lia. }
     assert (Henv' : env_ok Abs I (T :: G) (VZ z :: rho)) by (constructor; assumption).
     specialize (HS (VZ z) Hdz).
     destruct (pred_sound' _ true (T :: G) (VZ z :: rho) Henv' Tlt) as [_ Hpred].
@@ -512,8 +514,7 @@ Proof.
     specialize (HS Hprem HPz).
     apply holds_pinst0 in HS.
     apply (holds_pshift Abs I Q 1 1) in HS; [|simpl; lia].
-    simpl in HS. rewrite wrap_small in HS; [exact HS|exact Hw|].
-    unfold in_range, min_int; cbv beta iota; lia.
+    simpl in HS. rewrite twrap_small in HS; [exact HS|]. apply Hr. lia.
   - (* exists_intro *)
     change ((valid sig G (PEx T B) && prop_eqb (PEx T B) P && teq (type_of sig G t) T &&
              chk G Hs (pinst t 0 B) e) = true) in E.

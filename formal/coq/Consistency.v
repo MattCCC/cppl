@@ -27,8 +27,7 @@ Definition trivial_interp : interp unit := {|
 Lemma zero_inhabits : forall T, ty_ok T = true -> dom unit trivial_interp T (VZ 0%Z).
 Proof.
   intros [w s| |] O; simpl; auto.
-  exists 0%Z. split; [reflexivity|]. apply range_has_zero.
-  apply int_ok_width. exact O.
+  exists 0%Z. split; [reflexivity|]. apply trange_has_zero.
 Qed.
 
 Lemma ty_ok_observation : forall id obs i T,

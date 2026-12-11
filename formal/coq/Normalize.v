@@ -148,7 +148,9 @@ Qed.
 
 (* ------------------------------------------------------------------------ *)
 (* Polynomials (Work and Polynomial in kernel/src/arithmetic.cpp): monomials   *)
-(* in factor order with nonzero coefficients modulo 2^w, and a constant.       *)
+(* in factor order with nonzero coefficients modulo 2^w, and a constant. The   *)
+(* modulus m is 2^w for a machine type and 0 for z, where a residue modulo 0   *)
+(* is the integer itself (Zmod_0_r) and congruence is equality.                *)
 
 Definition mono : Type := (list term * Z)%type.
 Definition poly : Type := (list mono * Z)%type.
@@ -156,7 +158,6 @@ Definition poly : Type := (list mono * Z)%type.
 Section Poly.
 
 Variable m : Z.
-Hypothesis m_pos : 0 < m.
 
 Fixpoint ins (k : list term) (c : Z) (l : list mono) : list mono :=
   match l with
@@ -221,14 +222,23 @@ Proof. intros a a' [Ha] b b' [Hb]. constructor. rewrite Zminus_mod, Ha, Hb, <- Z
 Global Instance cong_opp : Proper (cong ==> cong) Z.opp.
 Proof. intros a a' H. rewrite <- !Z.sub_0_l. rewrite H. reflexivity. Qed.
 
+Lemma mod_mod' : forall a, a mod m mod m = a mod m.
+Proof.
+  intros a. destruct (Z.eq_dec m 0) as [->|N]; [rewrite !Zmod_0_r; reflexivity|].
+  apply Z.mod_mod. exact N.
+Qed.
+
+Lemma zero_mod' : 0 mod m = 0.
+Proof. destruct (Z.eq_dec m 0) as [->|N]; [apply Zmod_0_r|apply Z.mod_0_l; exact N]. Qed.
+
 Lemma cong_mod : forall a, cong (a mod m) a.
-Proof. intros. constructor. apply Z.mod_mod. lia. Qed.
+Proof. intros. constructor. apply mod_mod'. Qed.
 
 Lemma eq_cong : forall a b, a = b -> cong a b.
 Proof. intros a b ->. reflexivity. Qed.
 
 Lemma cong_zero : forall a, a mod m = 0 -> cong a 0.
-Proof. intros a H. constructor. rewrite H, Z.mod_0_l by lia. reflexivity. Qed.
+Proof. intros a H. constructor. rewrite H, zero_mod'. reflexivity. Qed.
 
 Variable fv : term -> Z.
 
@@ -421,25 +431,26 @@ Variable w : nat.
 Variable s : bool.
 
 (* Reader::read: arithmetic of this type is read through, a literal of it is
-   a constant, anything else is an opaque factor. *)
+   a constant, anything else is an opaque factor. The coefficients are
+   residues modulo tmod w: modulo 2^w at a machine type, exact at z. *)
 Definition atom (t : term) : poly := ([([t], 1)], 0).
 
 Fixpoint read (t : term) : poly :=
   match t with
-  | Lit w' s' v => if same_int w s w' s' then ([], v mod modulus w) else atom t
+  | Lit w' s' v => if same_int w s w' s' then ([], v mod tmod w) else atom t
   | Prim o w' s' [a; b] =>
       if is_arith o && same_int w s w' s' then
         match o with
-        | AddWrap => psum (modulus w) (read a) (read b) 1
-        | SubWrap => psum (modulus w) (read a) (read b) (modulus w - 1)
-        | _ => pprod (modulus w) (read a) (read b)
+        | AddWrap => psum (tmod w) (read a) (read b) 1
+        | SubWrap => psum (tmod w) (read a) (read b) (tmod w - 1)
+        | _ => pprod (tmod w) (read a) (read b)
         end
       else atom t
   | _ => atom t
   end.
 
 (* literal_of: a literal of this type congruent to c. *)
-Definition litw (c : Z) : term := Lit w s (wrap w s c).
+Definition litw (c : Z) : term := Lit w s (twrap w s c).
 
 (* render_factors and render. *)
 Fixpoint rmul (acc : term) (fs : list term) : term :=
@@ -451,8 +462,11 @@ Definition rfactors (fs : list term) : term :=
 Definition scaled (fs : list term) (c : Z) : term :=
   if c =? 1 then rfactors fs else Prim MulWrap w s [litw c; rfactors fs].
 
-Definition negc (c : Z) : bool := 2 ^ (Z.of_nat w - 1) <? c.
-Definition mag (c : Z) : Z := (- c) mod modulus w.
+(* A coefficient is subtracted with its magnitude when it is above 2^(w-1)
+   at a machine type, and when it is negative at z. *)
+Definition negc (c : Z) : bool :=
+  match w with O => c <? 0 | S _ => 2 ^ (Z.of_nat w - 1) <? c end.
+Definition mag (c : Z) : Z := (- c) mod tmod w.
 
 Definition addpos (acc : option term) (kc : mono) : option term :=
   if negc (snd kc) then acc
@@ -478,30 +492,34 @@ Definition render (p : poly) : term :=
 (* The value a literal of this type denotes (literal_value). *)
 Definition lit_value (t : term) : option Z :=
   match t with
-  | Lit w' s' v => if same_int w s w' s' then Some (wrap w s v) else None
+  | Lit w' s' v => if same_int w s w' s' then Some (twrap w s v) else None
   | _ => None
   end.
 
 (* less: decided between literals, between identical terms, and at the
-   bounds of the type; otherwise kept. *)
+   bounds of a machine type; otherwise kept. z has no bounds. *)
+Definition machine : bool := negb (Nat.eqb w 0).
+
 Definition less (a b : term) : term :=
   match a, b with
-  | Lit _ _ va, Lit _ _ vb => Lit 1 false (b2z (wrap w s va <? wrap w s vb))
+  | Lit _ _ va, Lit _ _ vb => Lit 1 false (b2z (twrap w s va <? twrap w s vb))
   | _, _ =>
       if term_eqb a b then Lit 1 false 0
-      else if match b with Lit _ _ vb => wrap w s vb =? min_int w s | _ => false end then Lit 1 false 0
-      else if match a with Lit _ _ va => wrap w s va =? max_int w s | _ => false end then Lit 1 false 0
+      else if match b with Lit _ _ vb => machine && (wrap w s vb =? min_int w s) | _ => false end
+      then Lit 1 false 0
+      else if match a with Lit _ _ va => machine && (wrap w s va =? max_int w s) | _ => false end
+      then Lit 1 false 0
       else Prim OLt w s [a; b]
   end.
 
 (* Equal: stated of the difference of the two sides. *)
 Definition equal (a b : term) : term :=
-  let p := psum (modulus w) (read a) (read b) (modulus w - 1) in
+  let p := psum (tmod w) (read a) (read b) (tmod w - 1) in
   match fst p with
   | [] => Lit 1 false (b2z (snd p =? 0))
   | _ =>
       let pos := render p in
-      let opp := render (pneg (modulus w) p) in
+      let opp := render (pneg (tmod w) p) in
       Prim OEq w s [if tlt opp pos then opp else pos; litw 0]
   end.
 
@@ -518,7 +536,7 @@ Definition select (c x y : term) : term :=
 Definition fits (o : op) (a b : term) : term :=
   match lit_value a, lit_value b with
   | Some va, Some vb =>
-      Lit 1 false (b2z (in_rangeb w s (match o with AddFits => va + vb | SubFits => va - vb | _ => va * vb end)))
+      Lit 1 false (b2z (tin_rangeb w s (match o with AddFits => va + vb | SubFits => va - vb | _ => va * vb end)))
   | _, _ => if negb (op_eqb o SubFits) && tlt b a then Prim o w s [b; a] else Prim o w s [a; b]
   end.
 
@@ -528,7 +546,7 @@ Definition divide (quot : bool) (a b : term) : term :=
   | Some y =>
       if y =? 0 then (if quot then Lit w s 0 else a)
       else match lit_value a with
-           | Some x => Lit w s (if quot then wrap w s (Z.quot x y) else Z.rem x y)
+           | Some x => Lit w s (if quot then twrap w s (Z.quot x y) else Z.rem x y)
            | None =>
                if y =? 1 then (if quot then a else Lit w s 0)
                else if y =? -1 then
@@ -544,7 +562,7 @@ Definition divide (quot : bool) (a b : term) : term :=
 
 Definition convert (a : term) : term :=
   match a with
-  | Lit w' s' v => if int_ok w' then Lit w s (wrap w s (wrap w' s' v)) else Prim OConvert w s [a]
+  | Lit w' s' v => if int_ty_ok w' s' then Lit w s (twrap w s (twrap w' s' v)) else Prim OConvert w s [a]
   | _ => Prim OConvert w s [a]
   end.
 
@@ -562,7 +580,7 @@ Definition arity (o : op) : nat :=
 
 (* normalize_primitive. *)
 Definition nprim (o : op) (w : nat) (s : bool) (ts : list term) : term :=
-  if negb (int_ok w) || negb (Nat.eqb (length ts) (arity o)) then Prim o w s ts
+  if negb (int_ty_ok w s) || negb (Nat.eqb (length ts) (arity o)) then Prim o w s ts
   else match o, ts with
        | AddWrap, _ | SubWrap, _ | MulWrap, _ => render w s (read w s (Prim o w s ts))
        | ONot, [a] => negate a
@@ -644,6 +662,20 @@ Qed.
 Lemma in_range_mod : forall w s z, (1 <= w)%nat -> in_range w s z -> in_range w s (wrap w s z).
 Proof. intros. apply wrap_in_range. exact H. Qed.
 
+(* The same of every integer type, z included: wrap is congruent to its
+   argument modulo the type's modulus, and two values of the type congruent
+   modulo it are equal. At z both are equality. *)
+Lemma twrap_cong : forall w s z, cong (tmod w) (twrap w s z) z.
+Proof. intros [|w] s z; [reflexivity|]. apply wrap_cong. Qed.
+
+Lemma trange_unique : forall w s x y, tin_range w s x -> tin_range w s y ->
+  cong (tmod w) x y -> x = y.
+Proof.
+  intros [|w] s x y Hx Hy C.
+  - destruct C as [C]. rewrite !Zmod_0_r in C. exact C.
+  - apply (range_unique (S w) s); [lia|exact Hx|exact Hy|exact C].
+Qed.
+
 Section Sound.
 
 Variable sig : nat -> option (list ty * ty).
@@ -678,20 +710,20 @@ Lemma typed_dom : forall G rho t T, env_ok Abs I G rho -> tyof G t = Some T -> d
 Proof. intros. eapply type_sound; eauto. Qed.
 
 Lemma typed_int : forall G rho t w s, env_ok Abs I G rho -> tyof G t = Some (TInt w s) ->
-  ev rho t = VZ (zval (ev rho t)) /\ in_range w s (zval (ev rho t)).
+  ev rho t = VZ (zval (ev rho t)) /\ tin_range w s (zval (ev rho t)).
 Proof. intros G rho t w s Henv Ht. apply (dom_int Abs I). eapply typed_dom; eauto. Qed.
 
 Definition fvr (rho : list (val Abs)) (t : term) : Z := zval (ev rho t).
 
-Lemma read_val : forall rho w s t, cong (modulus w) (fvr rho t) (pval (fvr rho) (read w s t)).
+Lemma read_val : forall rho w s t, cong (tmod w) (fvr rho t) (pval (fvr rho) (read w s t)).
 Proof.
-  intros rho w s. pose proof (modulus_pos w) as Hm.
+  intros rho w s.
   induction t using term_ind'; cbn [read];
     try (unfold atom, pval; cbn [lval mval fst snd]; apply eq_cong; ring).
   - destruct (same_int w s w0 s0) eqn:E.
     + unfold same_int in E. apply andb_true_iff in E as [E1 E2].
       apply Nat.eqb_eq in E1. apply Bool.eqb_prop in E2. subst.
-      unfold pval, fvr. cbn [lval fst snd eval zv]. rewrite cong_mod by lia. apply eq_cong. ring.
+      unfold pval, fvr. cbn [lval fst snd eval zv]. rewrite cong_mod. apply eq_cong. ring.
     + unfold atom, pval. cbn [lval mval fst snd]. apply eq_cong. ring.
   - destruct ts as [|a [|b [|c ts]]];
       try (unfold atom, pval; cbn [lval mval fst snd]; apply eq_cong; ring).
@@ -700,19 +732,19 @@ Proof.
       [|unfold atom, pval; cbn [lval mval fst snd]; apply eq_cong; ring].
     apply andb_true_iff in E as [Eo E]. unfold same_int in E. apply andb_true_iff in E as [E1 E2].
     apply Nat.eqb_eq in E1. apply Bool.eqb_prop in E2. subst.
-    destruct o; try discriminate; unfold fvr at 1; cbn [eval map prim_eval zv]; rewrite wrap_cong;
+    destruct o; try discriminate; unfold fvr at 1; cbn [eval map prim_eval zv]; rewrite twrap_cong;
       change (zval (ev rho a)) with (fvr rho a); change (zval (ev rho b)) with (fvr rho b).
-    + rewrite psum_val by exact Hm. rewrite <- Ha, <- Hb. apply eq_cong. ring.
-    + rewrite psum_val by exact Hm. rewrite <- Ha, <- Hb.
-      rewrite <- (cong_mod (modulus w) Hm (modulus w)) at 2. rewrite Z_mod_same_full.
+    + rewrite psum_val. rewrite <- Ha, <- Hb. apply eq_cong. ring.
+    + rewrite psum_val. rewrite <- Ha, <- Hb.
+      rewrite <- (cong_mod (tmod w) (tmod w)) at 2. rewrite Z_mod_same_full.
       apply eq_cong. ring.
-    + rewrite pprod_val by exact Hm. rewrite <- Ha, <- Hb. reflexivity.
+    + rewrite pprod_val. rewrite <- Ha, <- Hb. reflexivity.
 Qed.
 
 
 (* ---- typing of the terms normalization builds ---- *)
 
-Lemma arith_typed : forall G o w s a b, is_arith o = true -> int_ok w = true ->
+Lemma arith_typed : forall G o w s a b, is_arith o = true -> int_ty_ok w s = true ->
   tyof G a = Some (TInt w s) -> tyof G b = Some (TInt w s) -> tyof G (Prim o w s [a; b]) = Some (TInt w s).
 Proof.
   intros G o w s a b Ho Hw Ha Hb.
@@ -721,21 +753,20 @@ Proof.
 Qed.
 
 Lemma arith_args : forall G o w s a b T, is_arith o = true -> tyof G (Prim o w s [a; b]) = Some T ->
-  int_ok w = true /\ tyof G a = Some (TInt w s) /\ tyof G b = Some (TInt w s) /\ T = TInt w s.
+  int_ty_ok w s = true /\ tyof G a = Some (TInt w s) /\ tyof G b = Some (TInt w s) /\ T = TInt w s.
 Proof.
   intros G o w s a b T Ho H.
   destruct o; try discriminate; cbn [type_of ty_ok] in H;
-    destruct (int_ok w) eqn:Hw; cbn [negb] in H; try discriminate;
+    destruct (int_ty_ok w s) eqn:Hw; cbn [negb] in H; try discriminate;
     destruct (teq (tyof G a) (TInt w s)) eqn:Ea; cbn [andb] in H; try discriminate;
     destruct (teq (tyof G b) (TInt w s)) eqn:Eb; try discriminate;
     inversion H; subst; apply teq_true in Ea; apply teq_true in Eb; auto.
 Qed.
 
-Lemma litw_typed : forall G w s c, int_ok w = true -> tyof G (litw w s c) = Some (TInt w s).
+Lemma litw_typed : forall G w s c, int_ty_ok w s = true -> tyof G (litw w s c) = Some (TInt w s).
 Proof.
   intros G w s c Hw. unfold litw. cbn [type_of ty_ok]. rewrite Hw.
-  assert (R : in_rangeb w s (wrap w s c) = true)
-    by (apply in_rangeb_iff, wrap_in_range, int_ok_width; exact Hw).
+  assert (R : tin_rangeb w s (twrap w s c) = true) by apply tin_rangeb_iff, twrap_in_range.
   rewrite R. reflexivity.
 Qed.
 
@@ -766,7 +797,7 @@ Section Render.
 Variable G : list ty.
 Variable w : nat.
 Variable s : bool.
-Hypothesis Hw : int_ok w = true.
+Hypothesis Hw : int_ty_ok w s = true.
 Let P := fun a => tyof G a = Some (TInt w s).
 
 Lemma rmul_typed : forall fs acc, P acc -> Forall P fs -> P (rmul w s acc fs).
@@ -826,24 +857,23 @@ Section RenderVal.
 Variable rho : list (val Abs).
 Variable w : nat.
 Variable s : bool.
-Let m := modulus w.
+Let m := tmod w.
 Let fv := fvr rho.
-Let Hm : 0 < m := modulus_pos w.
 
-Lemma litw_zval : forall c, zval (ev rho (litw w s c)) = wrap w s c.
+Lemma litw_zval : forall c, zval (ev rho (litw w s c)) = twrap w s c.
 Proof. reflexivity. Qed.
 
 Lemma rmul_val : forall fs acc, cong m (fv (rmul w s acc fs)) (fv acc * mval fv fs).
 Proof.
   induction fs as [|f fs IH]; intros acc; cbn [rmul mval]; [apply eq_cong; ring|].
-  rewrite IH. unfold fv at 1, fvr at 1. cbn [eval map prim_eval zv]. rewrite wrap_cong.
+  rewrite IH. unfold fv at 1, fvr at 1. cbn [eval map prim_eval zv]. rewrite twrap_cong.
   change (zval (ev rho acc)) with (fv acc). change (zval (ev rho f)) with (fv f). apply eq_cong. ring.
 Qed.
 
 Lemma rfactors_val : forall fs, cong m (fv (rfactors w s fs)) (mval fv fs).
 Proof.
   intros [|f fs]; cbn [rfactors mval].
-  - unfold fv, fvr. rewrite litw_zval, wrap_cong. reflexivity.
+  - unfold fv, fvr. rewrite litw_zval, twrap_cong. reflexivity.
   - rewrite rmul_val. reflexivity.
 Qed.
 
@@ -851,7 +881,7 @@ Lemma scaled_val : forall fs c, cong m (fv (scaled w s fs c)) (c * mval fv fs).
 Proof.
   intros fs c. unfold scaled. destruct (c =? 1) eqn:E.
   - apply Z.eqb_eq in E. subst. rewrite rfactors_val. apply eq_cong. ring.
-  - unfold fv at 1, fvr at 1. cbn [eval map prim_eval zv]. rewrite wrap_cong, litw_zval, wrap_cong.
+  - unfold fv at 1, fvr at 1. cbn [eval map prim_eval zv]. rewrite twrap_cong, litw_zval, twrap_cong.
     change (zval (ev rho (rfactors w s fs))) with (fv (rfactors w s fs)). rewrite rfactors_val. reflexivity.
 Qed.
 
@@ -874,7 +904,7 @@ Proof.
   induction L as [|kc L IH]; intros acc; cbn [fold_left posv]; [apply eq_cong; ring|].
   rewrite IH. unfold addpos. destruct (negc w (snd kc)); [apply eq_cong; ring|].
   destruct acc as [a|]; cbn [accv].
-  - unfold fv at 1, fvr at 1. cbn [eval map prim_eval zv]. rewrite wrap_cong.
+  - unfold fv at 1, fvr at 1. cbn [eval map prim_eval zv]. rewrite twrap_cong.
     change (zval (ev rho a)) with (fv a).
     change (zval (ev rho (scaled w s (fst kc) (snd kc)))) with (fv (scaled w s (fst kc) (snd kc))).
     rewrite scaled_val. apply eq_cong. ring.
@@ -885,13 +915,13 @@ Lemma subneg_val : forall L acc, cong m (accv (fold_left (subneg w s) L acc)) (a
 Proof.
   induction L as [|kc L IH]; intros acc; cbn [fold_left negv]; [apply eq_cong; ring|].
   rewrite IH. unfold subneg. destruct (negc w (snd kc)); [|apply eq_cong; ring].
-  cbn [accv]. unfold fv at 1, fvr at 1. cbn [eval map prim_eval zv]. rewrite wrap_cong.
+  cbn [accv]. unfold fv at 1, fvr at 1. cbn [eval map prim_eval zv]. rewrite twrap_cong.
   change (zval (ev rho (scaled w s (fst kc) (mag w (snd kc)))))
     with (fv (scaled w s (fst kc) (mag w (snd kc)))).
-  rewrite scaled_val. unfold mag. rewrite cong_mod by exact Hm.
+  rewrite scaled_val. unfold mag. rewrite cong_mod.
   destruct acc as [a|]; cbn [accv].
   - change (zval (ev rho a)) with (fv a). apply eq_cong. ring.
-  - rewrite litw_zval, wrap_cong. apply eq_cong. ring.
+  - rewrite litw_zval, twrap_cong. apply eq_cong. ring.
 Qed.
 
 Lemma render_val : forall p, cong m (fv (render w s p)) (pval fv p).
@@ -903,11 +933,11 @@ Proof.
     cbn [accv] in HS; destruct (z =? 0) eqn:Z0.
   - apply Z.eqb_eq in Z0. subst. rewrite HS. apply eq_cong. ring.
   - destruct (negc w z); unfold fv at 1, fvr at 1; cbn [eval map prim_eval zv];
-      rewrite wrap_cong, litw_zval, wrap_cong; change (zval (ev rho a)) with (fv a); rewrite HS.
-    + unfold mag. rewrite cong_mod by exact Hm. apply eq_cong. ring.
+      rewrite twrap_cong, litw_zval, twrap_cong; change (zval (ev rho a)) with (fv a); rewrite HS.
+    + unfold mag. rewrite cong_mod. apply eq_cong. ring.
     + reflexivity.
-  - apply Z.eqb_eq in Z0. subst. unfold fv at 1, fvr at 1. rewrite litw_zval, wrap_cong, <- HS. apply eq_cong. ring.
-  - unfold fv at 1, fvr at 1. rewrite litw_zval, wrap_cong, <- HS. apply eq_cong. ring.
+  - apply Z.eqb_eq in Z0. subst. unfold fv at 1, fvr at 1. rewrite litw_zval, twrap_cong, <- HS. apply eq_cong. ring.
+  - unfold fv at 1, fvr at 1. rewrite litw_zval, twrap_cong, <- HS. apply eq_cong. ring.
 Qed.
 
 End RenderVal.
@@ -915,13 +945,13 @@ End RenderVal.
 
 (* ---- each fold keeps type and meaning ---- *)
 
-Lemma same_value : forall G rho t1 t2 w s, env_ok Abs I G rho -> int_ok w = true ->
+Lemma same_value : forall G rho t1 t2 w s, env_ok Abs I G rho ->
   tyof G t1 = Some (TInt w s) -> tyof G t2 = Some (TInt w s) ->
-  cong (modulus w) (fvr rho t1) (fvr rho t2) -> ev rho t1 = ev rho t2.
+  cong (tmod w) (fvr rho t1) (fvr rho t2) -> ev rho t1 = ev rho t2.
 Proof.
-  intros G rho t1 t2 w s Henv Hw T1 T2 C.
+  intros G rho t1 t2 w s Henv T1 T2 C.
   destruct (typed_int G rho t1 w s Henv T1) as [E1 R1]. destruct (typed_int G rho t2 w s Henv T2) as [E2 R2].
-  rewrite E1, E2. f_equal. apply (range_unique w s); [apply int_ok_width; exact Hw|exact R1|exact R2|exact C].
+  rewrite E1, E2. f_equal. apply (trange_unique w s); [exact R1|exact R2|exact C].
 Qed.
 
 Lemma arith_sound : forall G rho o w s a b, env_ok Abs I G rho -> is_arith o = true ->
@@ -950,7 +980,7 @@ Lemma lit_b2z_eval : forall rho b, ev rho (Lit 1 false (b2z b)) = b2v Abs b.
 Proof. intros rho []; reflexivity. Qed.
 
 Lemma not_typed : forall G c, tyof G c = Some u1 -> tyof G (Prim ONot 1 false [c]) = Some u1.
-Proof. intros G c H. cbn [type_of ty_ok int_ok]. cbn. rewrite H. reflexivity. Qed.
+Proof. intros G c H. cbn [type_of ty_ok]. rewrite H. reflexivity. Qed.
 
 Lemma not_args : forall G w s c T, tyof G (Prim ONot w s [c]) = Some T -> T = u1 /\ w = 1%nat /\ s = false /\ tyof G c = Some u1.
 Proof.
@@ -980,42 +1010,67 @@ Proof.
 Qed.
 
 Lemma cmp_typed : forall G o w s a b,
-  (o = OEq \/ o = ONe \/ o = OLt \/ o = OLe \/ o = OGt \/ o = OGe \/ o = AddFits \/ o = SubFits \/ o = MulFits) ->
-  int_ok w = true -> tyof G a = Some (TInt w s) -> tyof G b = Some (TInt w s) ->
+  (o = OEq \/ o = ONe \/ o = OLt \/ o = OLe \/ o = OGt \/ o = OGe) ->
+  int_ty_ok w s = true -> tyof G a = Some (TInt w s) -> tyof G b = Some (TInt w s) ->
   tyof G (Prim o w s [a; b]) = Some u1.
 Proof.
   intros G o w s a b Ho Hw Ha Hb.
-  destruct Ho as [->|[->|[->|[->|[->|[->|[->|[->| ->]]]]]]]]; cbn [type_of ty_ok]; rewrite Hw; cbn [negb];
+  destruct Ho as [->|[->|[->|[->|[->| ->]]]]]; cbn [type_of ty_ok]; rewrite Hw; cbn [negb];
     rewrite Ha, Hb; cbn [teq]; rewrite ty_eqb_refl; reflexivity.
 Qed.
 
 Lemma cmp_args : forall G o w s a b T,
-  (o = OEq \/ o = ONe \/ o = OLt \/ o = OLe \/ o = OGt \/ o = OGe \/ o = AddFits \/ o = SubFits \/ o = MulFits) ->
+  (o = OEq \/ o = ONe \/ o = OLt \/ o = OLe \/ o = OGt \/ o = OGe) ->
+  tyof G (Prim o w s [a; b]) = Some T ->
+  T = u1 /\ int_ty_ok w s = true /\ tyof G a = Some (TInt w s) /\ tyof G b = Some (TInt w s).
+Proof.
+  intros G o w s a b T Ho H.
+  destruct Ho as [->|[->|[->|[->|[->| ->]]]]]; cbn [type_of ty_ok] in H;
+    destruct (int_ty_ok w s) eqn:Hw; cbn [negb] in H; try discriminate;
+    destruct (teq (tyof G a) (TInt w s)) eqn:Ea; cbn [andb] in H; try discriminate;
+    destruct (teq (tyof G b) (TInt w s)) eqn:Eb; try discriminate;
+    inversion H; subst; apply teq_true in Ea; apply teq_true in Eb; auto.
+Qed.
+
+(* Representability is typed at a machine type only. *)
+Lemma fits_typed : forall G o w s a b, (o = AddFits \/ o = SubFits \/ o = MulFits) ->
+  int_ok w = true -> tyof G a = Some (TInt w s) -> tyof G b = Some (TInt w s) ->
+  tyof G (Prim o w s [a; b]) = Some u1.
+Proof.
+  intros G o w s a b Ho Hw Ha Hb.
+  destruct Ho as [->|[->| ->]]; cbn [type_of ty_ok]; rewrite (int_ty_ok_machine w s Hw), Hw; cbn [negb andb];
+    rewrite Ha, Hb; cbn [teq]; rewrite ty_eqb_refl; reflexivity.
+Qed.
+
+Lemma fits_args : forall G o w s a b T, (o = AddFits \/ o = SubFits \/ o = MulFits) ->
   tyof G (Prim o w s [a; b]) = Some T ->
   T = u1 /\ int_ok w = true /\ tyof G a = Some (TInt w s) /\ tyof G b = Some (TInt w s).
 Proof.
   intros G o w s a b T Ho H.
-  destruct Ho as [->|[->|[->|[->|[->|[->|[->|[->| ->]]]]]]]]; cbn [type_of ty_ok] in H;
-    destruct (int_ok w) eqn:Hw; cbn [negb] in H; try discriminate;
+  destruct Ho as [->|[->| ->]]; cbn [type_of ty_ok] in H;
+    destruct (int_ty_ok w s); cbn [negb] in H; try discriminate;
+    destruct (int_ok w) eqn:Hw; cbn [andb] in H; try discriminate;
     destruct (teq (tyof G a) (TInt w s)) eqn:Ea; cbn [andb] in H; try discriminate;
     destruct (teq (tyof G b) (TInt w s)) eqn:Eb; try discriminate;
     inversion H; subst; apply teq_true in Ea; apply teq_true in Eb; auto.
 Qed.
 
 Lemma lit_typed_value : forall G rho w s w' s' v, env_ok Abs I G rho ->
-  tyof G (Lit w' s' v) = Some (TInt w s) -> w' = w /\ s' = s /\ in_range w s v /\ int_ok w = true.
+  tyof G (Lit w' s' v) = Some (TInt w s) -> w' = w /\ s' = s /\ tin_range w s v /\ int_ty_ok w s = true.
 Proof.
   intros G rho w s w' s' v Henv H. cbn [type_of ty_ok] in H.
-  destruct (int_ok w' && in_rangeb w' s' v) eqn:E; [|discriminate]. inversion H; subst.
-  apply andb_true_iff in E as [E1 E2]. apply in_rangeb_iff in E2. auto.
+  destruct (int_ty_ok w' s' && tin_rangeb w' s' v) eqn:E; [|discriminate]. inversion H; subst.
+  apply andb_true_iff in E as [E1 E2]. apply tin_rangeb_iff in E2. auto.
 Qed.
 
-Lemma less_sound : forall G rho w s a b, env_ok Abs I G rho -> int_ok w = true ->
+Lemma machine_width : forall w, machine w = true -> (1 <= w)%nat.
+Proof. intros [|w] H; [discriminate|lia]. Qed.
+
+Lemma less_sound : forall G rho w s a b, env_ok Abs I G rho -> int_ty_ok w s = true ->
   tyof G a = Some (TInt w s) -> tyof G b = Some (TInt w s) ->
   tyof G (less w s a b) = Some u1 /\ ev rho (less w s a b) = ev rho (Prim OLt w s [a; b]).
 Proof.
   intros G rho w s a b Henv Hw Ha Hb.
-  pose proof (int_ok_width w Hw) as W.
   destruct (typed_int G rho a w s Henv Ha) as [Ea Ra]. destruct (typed_int G rho b w s Henv Hb) as [Eb Rb].
   assert (Keep : tyof G (Prim OLt w s [a; b]) = Some u1) by (apply cmp_typed; auto 10).
   assert (False0 : zval (ev rho a) <? zval (ev rho b) = false ->
@@ -1026,7 +1081,7 @@ Proof.
   (* two literals *)
   try (destruct (lit_typed_value G rho w s wa sa va Henv Ha) as [-> [-> [Va _]]];
        destruct (lit_typed_value G rho w s wb sb vb Henv Hb) as [-> [-> [Vb _]]];
-       rewrite !wrap_small by assumption; split; [apply lit_b2z_typed|];
+       rewrite !twrap_small by assumption; split; [apply lit_b2z_typed|];
        rewrite lit_b2z_eval; reflexivity);
   (* identical terms, then the bounds, then kept *)
   (match goal with
@@ -1035,18 +1090,22 @@ Proof.
        [apply term_eqb_eq in Eq; rewrite <- Eq in *; apply False0; apply Z.ltb_ge; lia|]
    end);
   repeat match goal with
-         | |- context [wrap w s ?v =? min_int w s] =>
-             destruct (wrap w s v =? min_int w s) eqn:Emin;
-             [apply Z.eqb_eq in Emin; apply False0; apply Z.ltb_ge;
+         | |- context [machine w && (wrap w s ?v =? min_int w s)] =>
+             destruct (machine w && (wrap w s v =? min_int w s)) eqn:Emin;
+             [apply andb_true_iff in Emin as [W Emin]; apply machine_width in W;
+              apply Z.eqb_eq in Emin; apply False0; apply Z.ltb_ge;
               match goal with H : tyof G (Lit ?w' ?s' v) = _ |- _ =>
                 destruct (lit_typed_value G rho w s w' s' v Henv H) as [-> [-> [Vv _]]] end;
+              apply (tin_range_machine w s _ W) in Vv; apply (tin_range_machine w s _ W) in Ra;
               rewrite wrap_small in Emin by assumption; cbn [eval zv] in *;
               unfold in_range in Ra; lia|]
-         | |- context [wrap w s ?v =? max_int w s] =>
-             destruct (wrap w s v =? max_int w s) eqn:Emax;
-             [apply Z.eqb_eq in Emax; apply False0; apply Z.ltb_ge;
+         | |- context [machine w && (wrap w s ?v =? max_int w s)] =>
+             destruct (machine w && (wrap w s v =? max_int w s)) eqn:Emax;
+             [apply andb_true_iff in Emax as [W Emax]; apply machine_width in W;
+              apply Z.eqb_eq in Emax; apply False0; apply Z.ltb_ge;
               match goal with H : tyof G (Lit ?w' ?s' v) = _ |- _ =>
                 destruct (lit_typed_value G rho w s w' s' v Henv H) as [-> [-> [Vv _]]] end;
+              apply (tin_range_machine w s _ W) in Vv; apply (tin_range_machine w s _ W) in Rb;
               rewrite wrap_small in Emax by assumption; cbn [eval zv] in *;
               unfold in_range in Rb; lia|]
          end;
@@ -1054,39 +1113,38 @@ Proof.
 Qed.
 
 
-Lemma zero_in_range : forall w s, int_ok w = true -> in_range w s 0.
-Proof. intros. apply range_has_zero, int_ok_width. assumption. Qed.
+Lemma litw0_zval : forall rho w s, zval (ev rho (litw w s 0)) = 0.
+Proof. intros rho w s. rewrite litw_zval. apply twrap_small, trange_has_zero. Qed.
 
-Lemma litw0_zval : forall rho w s, int_ok w = true -> zval (ev rho (litw w s 0)) = 0.
-Proof. intros rho w s Hw. rewrite litw_zval. apply wrap_small; [apply int_ok_width; exact Hw|apply zero_in_range; exact Hw]. Qed.
-
-Lemma zero_iff : forall w s zq za zb, int_ok w = true -> in_range w s zq -> in_range w s za -> in_range w s zb ->
-  (cong (modulus w) zq (za - zb) \/ cong (modulus w) zq (- (za - zb))) -> (zq =? 0) = (za =? zb).
+Lemma zero_iff : forall w s zq za zb, tin_range w s zq -> tin_range w s za -> tin_range w s zb ->
+  (cong (tmod w) zq (za - zb) \/ cong (tmod w) zq (- (za - zb))) -> (zq =? 0) = (za =? zb).
 Proof.
-  intros w s zq za zb Hw Rq Ra Rb C. pose proof (int_ok_width w Hw) as W.
+  intros w s zq za zb Rq Ra Rb C.
   destruct (Z.eqb_spec zq 0) as [Q|Q]; destruct (Z.eqb_spec za zb) as [E|E]; try reflexivity; exfalso.
-  - subst zq. apply E. apply (range_unique w s); auto.
+  - subst zq. apply E. apply (trange_unique w s); auto.
     destruct C as [C|C]; [rewrite <- (Z.sub_add zb za), <- C; apply eq_cong; ring|].
     rewrite <- (Z.sub_add zb za). apply cong_opp in C. rewrite Z.opp_involutive in C. rewrite <- C.
     apply eq_cong. ring.
-  - subst zb. apply Q. apply (range_unique w s); auto; [apply zero_in_range; exact Hw|].
+  - subst zb. apply Q. apply (trange_unique w s); auto; [apply trange_has_zero|].
     destruct C as [C|C]; rewrite C; apply eq_cong; ring.
 Qed.
 
-Lemma psum_const_range : forall m into added scale, 0 < m -> 0 <= snd (psum m into added scale) < m.
-Proof. intros. unfold psum. cbn [snd]. apply Z.mod_pos_bound. assumption. Qed.
+(* The constant of a sum is a residue modulo m: itself at z. *)
+Lemma psum_const_mod : forall m into added scale,
+  snd (psum m into added scale) mod m = snd (psum m into added scale).
+Proof. intros. unfold psum. cbn [snd]. apply mod_mod'. Qed.
 
-Lemma equal_sound : forall G rho w s a b, env_ok Abs I G rho -> int_ok w = true ->
+Lemma equal_sound : forall G rho w s a b, env_ok Abs I G rho -> int_ty_ok w s = true ->
   tyof G a = Some (TInt w s) -> tyof G b = Some (TInt w s) ->
   tyof G (equal w s a b) = Some u1 /\ ev rho (equal w s a b) = ev rho (Prim OEq w s [a; b]).
 Proof.
-  intros G rho w s a b Henv Hw Ha Hb. pose proof (modulus_pos w) as Hm.
+  intros G rho w s a b Henv Hw Ha Hb.
   destruct (typed_int G rho a w s Henv Ha) as [Ea Ra]. destruct (typed_int G rho b w s Henv Hb) as [Eb Rb].
-  set (m := modulus w) in *.
+  set (m := tmod w) in *.
   set (p := psum m (read w s a) (read w s b) (m - 1)).
   assert (Hp : cong m (pval (fvr rho) p) (fvr rho a - fvr rho b)).
-  { unfold p. rewrite psum_val by exact Hm. rewrite <- !read_val.
-    rewrite <- (cong_mod m Hm m) at 2. rewrite Z_mod_same_full. apply eq_cong. ring. }
+  { unfold p. rewrite psum_val. rewrite <- !read_val.
+    rewrite <- (cong_mod m m) at 2. rewrite Z_mod_same_full. apply eq_cong. ring. }
   assert (Pa : atoms (fun t => tyof G t = Some (TInt w s)) p).
   { apply psum_atoms; apply read_atoms; assumption. }
   change (zval (ev rho a)) with (fvr rho a) in Ra. change (zval (ev rho b)) with (fvr rho b) in Rb.
@@ -1094,13 +1152,13 @@ Proof.
   destruct (fst p) as [|k rest] eqn:Fp.
   - split; [apply lit_b2z_typed|]. rewrite lit_b2z_eval. f_equal.
     assert (Hz : cong m (snd p) (fvr rho a - fvr rho b)) by (rewrite <- Hp; unfold pval; rewrite Fp; apply eq_cong; cbn; ring).
-    pose proof (psum_const_range m (read w s a) (read w s b) (m - 1) Hm) as Rz. fold p in Rz.
+    pose proof (psum_const_mod m (read w s a) (read w s b) (m - 1)) as Rz. fold p in Rz.
     change (zval (ev rho a)) with (fvr rho a). change (zval (ev rho b)) with (fvr rho b).
     destruct (Z.eqb_spec (snd p) 0) as [Z0|Z0]; destruct (Z.eqb_spec (fvr rho a) (fvr rho b)) as [E|E];
       try reflexivity; exfalso.
-    + apply E. apply (range_unique w s); auto; [apply int_ok_width; exact Hw|].
+    + apply E. apply (trange_unique w s); auto.
       rewrite Z0 in Hz. rewrite <- (Z.sub_add (fvr rho b) (fvr rho a)), <- Hz. apply eq_cong. ring.
-    + apply Z0. rewrite E, Z.sub_diag in Hz. destruct Hz as [Hz]. rewrite Z.mod_0_l, Z.mod_small in Hz by lia.
+    + apply Z0. rewrite E, Z.sub_diag in Hz. destruct Hz as [Hz]. rewrite zero_mod', Rz in Hz.
       exact Hz.
   - assert (Tq : forall q, q = render w s p \/ q = render w s (pneg m p) -> tyof G q = Some (TInt w s)).
     { intros q [-> | ->]; apply render_typed; auto; apply pneg_atoms; auto. }
@@ -1108,27 +1166,27 @@ Proof.
     assert (Hq : q = render w s p \/ q = render w s (pneg m p)) by (unfold q; destruct tlt; auto).
     pose proof (Tq q Hq) as Tq'.
     split; [apply cmp_typed; auto 10; apply litw_typed; exact Hw|].
-    cbn [eval map prim_eval]. rewrite litw0_zval by exact Hw.
+    cbn [eval map prim_eval]. rewrite litw0_zval.
     destruct (typed_int G rho q w s Henv Tq') as [_ Rq]. f_equal.
     apply (zero_iff w s); auto.
     destruct Hq as [-> | ->]; [left|right].
     + change (zval (ev rho (render w s p))) with (fvr rho (render w s p)). rewrite render_val. exact Hp.
     + change (zval (ev rho (render w s (pneg m p)))) with (fvr rho (render w s (pneg m p))).
-      rewrite render_val, pneg_val by exact Hm. rewrite Hp. reflexivity.
+      rewrite render_val, pneg_val. rewrite Hp. reflexivity.
 Qed.
 
 Lemma sel_args : forall G w s c x y T, tyof G (Prim OSelect w s [c; x; y]) = Some T ->
-  T = TInt w s /\ int_ok w = true /\ tyof G c = Some u1 /\ tyof G x = Some (TInt w s) /\ tyof G y = Some (TInt w s).
+  T = TInt w s /\ int_ty_ok w s = true /\ tyof G c = Some u1 /\ tyof G x = Some (TInt w s) /\ tyof G y = Some (TInt w s).
 Proof.
   intros G w s c x y T H. cbn [type_of ty_ok] in H.
-  destruct (int_ok w) eqn:Hw; cbn [negb] in H; [|discriminate].
+  destruct (int_ty_ok w s) eqn:Hw; cbn [negb] in H; [|discriminate].
   destruct (teq (tyof G c) u1) eqn:Ec; cbn [andb] in H; [|discriminate].
   destruct (teq (tyof G x) (TInt w s)) eqn:Ex; cbn [andb] in H; [|discriminate].
   destruct (teq (tyof G y) (TInt w s)) eqn:Ey; [|discriminate].
   inversion H; subst. apply teq_true in Ec, Ex, Ey. auto.
 Qed.
 
-Lemma sel_typed : forall G w s c x y, int_ok w = true -> tyof G c = Some u1 ->
+Lemma sel_typed : forall G w s c x y, int_ty_ok w s = true -> tyof G c = Some u1 ->
   tyof G x = Some (TInt w s) -> tyof G y = Some (TInt w s) -> tyof G (Prim OSelect w s [c; x; y]) = Some (TInt w s).
 Proof.
   intros G w s c x y Hw Hc Hx Hy. cbn [type_of ty_ok]. rewrite Hw. cbn [negb].
@@ -1155,13 +1213,13 @@ Proof.
       apply (u1_values Abs I) in D. destruct D as [D|D]; rewrite D; reflexivity.
 Qed.
 
-Lemma lit_value_spec : forall G rho w s t x, env_ok Abs I G rho -> int_ok w = true ->
-  tyof G t = Some (TInt w s) -> lit_value w s t = Some x -> ev rho t = VZ x /\ in_range w s x.
+Lemma lit_value_spec : forall G rho w s t x, env_ok Abs I G rho ->
+  tyof G t = Some (TInt w s) -> lit_value w s t = Some x -> ev rho t = VZ x /\ tin_range w s x.
 Proof.
-  intros G rho w s t x Henv Hw Ht L. destruct t; try discriminate. cbn [lit_value] in L.
+  intros G rho w s t x Henv Ht L. destruct t; try discriminate. cbn [lit_value] in L.
   destruct (same_int w s n b) eqn:E; [|discriminate]. inversion L; subst.
   destruct (lit_typed_value G rho w s n b z Henv Ht) as [-> [-> [R _]]].
-  rewrite wrap_small by (first [apply int_ok_width; assumption | assumption]). split; auto.
+  rewrite twrap_small by assumption. split; auto.
 Qed.
 
 Lemma fits_sound : forall G rho o w s a b T, env_ok Abs I G rho ->
@@ -1169,33 +1227,31 @@ Lemma fits_sound : forall G rho o w s a b T, env_ok Abs I G rho ->
   tyof G (fits w s o a b) = Some T /\ ev rho (fits w s o a b) = ev rho (Prim o w s [a; b]).
 Proof.
   intros G rho o w s a b T Henv Ho H.
-  assert (Ho' : o = OEq \/ o = ONe \/ o = OLt \/ o = OLe \/ o = OGt \/ o = OGe \/ o = AddFits \/ o = SubFits \/ o = MulFits)
-    by (destruct Ho as [->|[->| ->]]; auto 10).
-  pose proof H as H0. apply cmp_args in H0 as [-> [Hw [Ha Hb]]]; auto.
+  pose proof H as H0. apply fits_args in H0 as [-> [Hw [Ha Hb]]]; auto.
   unfold fits.
   destruct (lit_value w s a) as [va|] eqn:La; destruct (lit_value w s b) as [vb|] eqn:Lb.
-  1: { destruct (lit_value_spec G rho w s a va Henv Hw Ha La) as [Ea _].
-       destruct (lit_value_spec G rho w s b vb Henv Hw Hb Lb) as [Eb _].
+  1: { destruct (lit_value_spec G rho w s a va Henv Ha La) as [Ea _].
+       destruct (lit_value_spec G rho w s b vb Henv Hb Lb) as [Eb _].
        split; [apply lit_b2z_typed|]. rewrite lit_b2z_eval. cbn [eval map prim_eval]. rewrite Ea, Eb.
        cbn [zv]. destruct Ho as [->|[->| ->]]; reflexivity. }
   all: destruct (negb (op_eqb o SubFits) && tlt b a) eqn:Sw; [|split; auto].
   all: apply andb_true_iff in Sw as [Sw _];
-       destruct Ho as [->|[->| ->]]; try discriminate; split; try (apply cmp_typed; auto 10);
+       destruct Ho as [->|[->| ->]]; try discriminate; split; try (apply fits_typed; auto 10);
        cbn [eval map prim_eval]; first [rewrite Z.add_comm; reflexivity | rewrite Z.mul_comm; reflexivity].
 Qed.
 
 Lemma quot_args : forall G o w s a b T, (o = OQuot \/ o = ORem) -> tyof G (Prim o w s [a; b]) = Some T ->
-  T = TInt w s /\ int_ok w = true /\ tyof G a = Some (TInt w s) /\ tyof G b = Some (TInt w s).
+  T = TInt w s /\ int_ty_ok w s = true /\ tyof G a = Some (TInt w s) /\ tyof G b = Some (TInt w s).
 Proof.
   intros G o w s a b T Ho H.
   destruct Ho as [-> | ->]; cbn [type_of ty_ok] in H;
-    destruct (int_ok w) eqn:Hw; cbn [negb] in H; try discriminate;
+    destruct (int_ty_ok w s) eqn:Hw; cbn [negb] in H; try discriminate;
     destruct (teq (tyof G a) (TInt w s)) eqn:Ea; cbn [andb] in H; try discriminate;
     destruct (teq (tyof G b) (TInt w s)) eqn:Eb; try discriminate;
     inversion H; subst; apply teq_true in Ea; apply teq_true in Eb; auto.
 Qed.
 
-Lemma quot_typed : forall G o w s a b, (o = OQuot \/ o = ORem) -> int_ok w = true ->
+Lemma quot_typed : forall G o w s a b, (o = OQuot \/ o = ORem) -> int_ty_ok w s = true ->
   tyof G a = Some (TInt w s) -> tyof G b = Some (TInt w s) -> tyof G (Prim o w s [a; b]) = Some (TInt w s).
 Proof.
   intros G o w s a b Ho Hw Ha Hb.
@@ -1203,10 +1259,10 @@ Proof.
     rewrite Ha, Hb; cbn [teq]; rewrite ty_eqb_refl; reflexivity.
 Qed.
 
-Lemma lit_typed : forall G w s v, int_ok w = true -> in_range w s v -> tyof G (Lit w s v) = Some (TInt w s).
+Lemma lit_typed : forall G w s v, int_ty_ok w s = true -> tin_range w s v -> tyof G (Lit w s v) = Some (TInt w s).
 Proof.
   intros G w s v Hw R. cbn [type_of ty_ok]. rewrite Hw.
-  apply in_rangeb_iff in R. rewrite R. reflexivity.
+  apply tin_rangeb_iff in R. rewrite R. reflexivity.
 Qed.
 
 Lemma quot_minus_one : forall z, z ÷ -1 = - z.
@@ -1221,25 +1277,24 @@ Lemma divide_sound : forall G rho (quot : bool) w s a b T, env_ok Abs I G rho ->
 Proof.
   intros G rho quot w s a b T Henv H.
   pose proof H as H0. apply quot_args in H0 as [-> [Hw [Ha Hb]]]; [|destruct quot; auto].
-  pose proof (int_ok_width w Hw) as W.
   destruct (typed_int G rho a w s Henv Ha) as [Ea Ra]. destruct (typed_int G rho b w s Henv Hb) as [Eb Rb].
-  assert (Z0t : tyof G (Lit w s 0) = Some (TInt w s)) by (apply lit_typed; auto; apply zero_in_range; auto).
+  assert (Z0t : tyof G (Lit w s 0) = Some (TInt w s)) by (apply lit_typed; auto; apply trange_has_zero).
   unfold divide. cbn [eval map prim_eval].
   destruct (lit_value w s b) as [y|] eqn:Lb.
-  - destruct (lit_value_spec G rho w s b y Henv Hw Hb Lb) as [Eb' Ry]. rewrite Eb'. cbn [zv].
+  - destruct (lit_value_spec G rho w s b y Henv Hb Lb) as [Eb' Ry]. rewrite Eb'. cbn [zv].
     destruct (y =? 0) eqn:Y0.
     + apply Z.eqb_eq in Y0. subst y. destruct quot; cbn [prim_eval]; split; auto.
     + destruct (lit_value w s a) as [x|] eqn:La.
-      * destruct (lit_value_spec G rho w s a x Henv Hw Ha La) as [Ea' Rx]. rewrite Ea'. cbn [zv].
+      * destruct (lit_value_spec G rho w s a x Henv Ha La) as [Ea' Rx]. rewrite Ea'. cbn [zv].
         apply Z.eqb_neq in Y0.
         destruct quot; cbn [prim_eval]; split.
-        -- apply lit_typed; auto. apply wrap_in_range. exact W.
+        -- apply lit_typed; auto. apply twrap_in_range.
         -- cbn [eval zv]. rewrite (proj2 (Z.eqb_neq y 0) Y0). reflexivity.
-        -- apply lit_typed; auto. apply rem_in_range; auto.
+        -- apply lit_typed; auto. apply trem_in_range; auto.
         -- cbn [eval zv]. rewrite (proj2 (Z.eqb_neq y 0) Y0). reflexivity.
       * destruct (y =? 1) eqn:Y1; [apply Z.eqb_eq in Y1; subst y|].
         { destruct quot; cbn [prim_eval]; split; auto; cbn [eval].
-          - rewrite Z.quot_1_r, wrap_small by auto. rewrite Ea at 1. reflexivity.
+          - rewrite Z.quot_1_r, twrap_small by auto. rewrite Ea at 1. reflexivity.
           - rewrite Z.rem_1_r. reflexivity. }
         destruct (y =? -1) eqn:Ym; [apply Z.eqb_eq in Ym; subst y|].
         { destruct quot; cbn [prim_eval].
@@ -1252,11 +1307,11 @@ Proof.
             rewrite rem_minus_one. reflexivity. }
         destruct quot; split; auto; cbn [eval map prim_eval]; rewrite Eb'; reflexivity.
   - destruct (lit_value w s a) as [x|] eqn:La.
-    + destruct (lit_value_spec G rho w s a x Henv Hw Ha La) as [Ea' Rx].
+    + destruct (lit_value_spec G rho w s a x Henv Ha La) as [Ea' Rx].
       destruct (x =? 0) eqn:X0; [apply Z.eqb_eq in X0; subst x|].
       * rewrite Ea'. cbn [zv]. destruct quot; cbn [prim_eval]; split; auto; cbn [eval];
           destruct (zval (ev rho b) =? 0) eqn:B0; try reflexivity.
-        all: rewrite wrap_small by (auto; apply zero_in_range; auto); reflexivity.
+        all: rewrite twrap_small by apply trange_has_zero; reflexivity.
       * destruct quot; split; auto.
     + destruct quot; split; auto.
 Qed.
@@ -1266,14 +1321,14 @@ Lemma convert_sound : forall G rho w s a T, env_ok Abs I G rho ->
   tyof G (convert w s a) = Some T /\ ev rho (convert w s a) = ev rho (Prim OConvert w s [a]).
 Proof.
   intros G rho w s a T Henv H. pose proof H as H0. cbn [type_of ty_ok] in H0.
-  destruct (int_ok w) eqn:Hw; cbn [negb] in H0; [|discriminate].
+  destruct (int_ty_ok w s) eqn:Hw; cbn [negb] in H0; [|discriminate].
   destruct (tyof G a) as [[wa sa| |]|] eqn:Ta; try discriminate. inversion H0; subst.
   unfold convert. destruct a; try (split; auto; fail).
-  destruct (int_ok n) eqn:Hn; [|split; auto].
+  destruct (int_ty_ok n b) eqn:Hn; [|split; auto].
   destruct (lit_typed_value G rho wa sa n b z Henv Ta) as [-> [-> [R _]]].
   split.
-  - apply lit_typed; auto. apply wrap_in_range, int_ok_width. exact Hw.
-  - cbn [eval map prim_eval zv]. rewrite (wrap_small wa sa z) by (auto; apply int_ok_width; auto). reflexivity.
+  - apply lit_typed; auto. apply twrap_in_range.
+  - cbn [eval map prim_eval zv]. rewrite (twrap_small wa sa z) by exact R. reflexivity.
 Qed.
 
 
@@ -1284,10 +1339,8 @@ Lemma nprim_sound : forall G rho o w s ts T, env_ok Abs I G rho -> tyof G (Prim 
   tyof G (nprim o w s ts) = Some T /\ ev rho (nprim o w s ts) = ev rho (Prim o w s ts).
 Proof.
   intros G rho o w s ts T Henv H. unfold nprim.
-  destruct (negb (int_ok w) || negb (Nat.eqb (length ts) (arity o))) eqn:B; [split; auto|].
+  destruct (negb (int_ty_ok w s) || negb (Nat.eqb (length ts) (arity o))) eqn:B; [split; auto|].
   apply orb_false_iff in B as [B1 B2]. apply negb_false_iff in B1, B2.
-  assert (Cmp : forall o', (o' = OEq \/ o' = ONe \/ o' = OLt \/ o' = OLe \/ o' = OGt \/ o' = OGe \/
-                            o' = AddFits \/ o' = SubFits \/ o' = MulFits) -> o' = o' ) by auto.
   destruct o; destruct ts as [|a [|b [|c [|d ts]]]]; cbn [length arity Nat.eqb] in B2; try discriminate.
   (* arithmetic *)
   1, 2, 3:

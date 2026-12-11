@@ -1,4 +1,4 @@
-(* The syntax of the C++L formal core, cppl-core-0.10.0 (docs/KERNEL.md 2, 4, 7, 8).
+(* The syntax of the C++L formal core, cppl-core-0.11.0 (docs/KERNEL.md 2, 4, 7, 8).
 
    Each definition here restates one in kernel/src; the comment on it names
    which. De Bruijn indices are as in the kernel: #0 is the innermost binder.
@@ -11,13 +11,13 @@ Import ListNotations.
 (* The core this model states. tests/architecture/formal_model.sh requires it
    to be kFormalCoreVersion in kernel/include/cppl/kernel/version.hpp, and the
    term, primitive and evidence formers below to be as many as the kernel's. *)
-Definition core_version : string := "cppl-core-0.10.0".
+Definition core_version : string := "cppl-core-0.11.0".
 
 (* ------------------------------------------------------------------------ *)
 (* Types (KERNEL.md 2, kernel/include/cppl/kernel/types.hpp).               *)
 
 Inductive ty : Type :=
-| TInt : nat -> bool -> ty            (* width, signed *)
+| TInt : nat -> bool -> ty            (* width, signed; width 0 signed is z *)
 | TValue : string -> list ty -> ty    (* identity, observation signature *)
 | TIndexed : ty -> nat -> ty.         (* element type, extent *)
 
@@ -80,15 +80,22 @@ Proof.
   - rewrite IHT, Nat.eqb_refl. reflexivity.
 Qed.
 
-(* is_supported (kernel/src/types.cpp): every width in 1..64 and every extent
-   positive. The kernel also bounds identity length, node count and nesting;
+(* is_supported (kernel/src/types.cpp): every machine width in 1..64, the
+   mathematical integers z as width 0, signed (KERNEL.md 2), and every extent
+   positive. Width 0 unsigned is not a type: the natural numbers are z with a
+   premise that the value is not negative, stated by elaboration, never by the
+   kernel. The kernel also bounds identity length, node count and nesting;
    those bounds only reject more, so leaving them out of the model can only
    make the modelled checker accept more (see Checker.v). *)
 Definition int_ok (w : nat) : bool := Nat.leb 1 w && Nat.leb w 64.
 
+Definition int_ty_ok (w : nat) (s : bool) : bool := int_ok w || (Nat.eqb w 0 && s).
+
+Definition z_ty : ty := TInt 0 true.  (* the mathematical integers *)
+
 Fixpoint ty_ok (t : ty) : bool :=
   match t with
-  | TInt w _ => int_ok w
+  | TInt w s => int_ty_ok w s
   | TValue _ l =>
       (fix go (l : list ty) : bool :=
          match l with
@@ -331,4 +338,5 @@ Definition pred (c : term) (pos : bool) : prop :=
 
 (* Keep the decision procedures folded in later proofs. *)
 Arguments int_ok : simpl never.
+Arguments int_ty_ok : simpl never.
 Arguments ty_eqb : simpl never.
