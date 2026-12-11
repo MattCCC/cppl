@@ -20,4 +20,9 @@ std::optional<bool> mathematical_domain(CXType canonical);
 std::optional<Expr> domain_expression(CXCursor cursor, const Signature& signature, const Locals& locals,
                                       unsigned depth);
 
+// Whether C++ checks the initializer of the constant `variable` to be a
+// constant expression, so that the value Clang computes for it is the one it
+// holds.
+bool initializer_is_checked(CXCursor variable);
+
 } // namespace cppl::clangbridge::detail

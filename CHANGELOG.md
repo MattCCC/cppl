@@ -620,6 +620,14 @@ row in `docs/STATUS.md`.
   flushing every stream also waits for standard input, which the language
   server's reader holds while it waits for a message, so a compile it ran never
   finished (`integration_report_streams`, `integration_installed_package`).
+- Soundness: a namespace-scope or static `const` that is not `constexpr` was
+  read in a verified body as the value Clang folds from its initializer, even
+  one that is no constant expression: `const int k = 2147483647 + 1;` proved
+  `k == -2147483647 - 1`, although the addition overflows and the program's
+  behavior is undefined. Such a constant is now read only where C++ checks its
+  initializer, declared `constexpr` or initialized by a literal, a negated
+  literal or an enumerator, and is refused by name otherwise (`SPEC.md`
+  ARITH-008; `negative_global_constants`).
 - Soundness: a name a structured binding declares, written inside an unsafe
   block, did not reach the object it binds, so a claim that the object kept
   its value was proven though the block had changed it. The name now counts as

@@ -2753,9 +2753,11 @@ type, which asks more and never less (`e2e_unscoped_enumerations`,
 `negative_unscoped_enumerations`). This changes what verifies, also under
 `cppl-verification-12`.
 A namespace-scope or static constant, `constexpr` or `const` and not
-`volatile`, is read as the value Clang computes from its constant initializer;
-writing one is undefined behavior, and one whose initializer Clang cannot
-compute is refused by name (`negative_global_constants`). `Wrapping arithmetic`
+`volatile`, is read as the value Clang computes from its initializer where C++
+checks that initializer to be a constant expression: declared `constexpr`, or
+a literal, a negated literal or an enumerator. Writing one is undefined
+behavior, and any other, one whose initializer overflows or Clang cannot
+compute included, is refused by name (`negative_global_constants`). `Wrapping arithmetic`
 above means the explicit `Wrapping<T>` facility of the roadmap, which is not the
 same as C++ unsigned arithmetic.
 

@@ -116,6 +116,31 @@ verified unsigned read_seed() ensures (true) { return kSeed; }
 unsigned seed() { return 4u; }
 CPP
 
+# A plain 'const' whose initializer is not a literal is not checked to be a
+# constant expression: Clang folds 2147483647 + 1 to INT_MIN, although the
+# addition overflows and the initialization is undefined.
+refuse overflowing_constant "'kOver' is a constant whose initializer is neither 'constexpr' nor a literal" <<'CPP'
+const int kOver = 2147483647 + 1;
+verified int read_over() ensures (result == -2147483647 - 1) { return kOver; }
+CPP
+refuse computed_constant "'kSum' is a constant whose initializer is neither 'constexpr' nor a literal" <<'CPP'
+const unsigned kSum = 2u + 3u;
+verified unsigned read_sum() ensures (result == 5u) { return kSum; }
+CPP
+accept checked_constant_forms "5 -5 2" <<'CPP'
+#include <cstdio>
+constexpr unsigned kSum = 2u + 3u;
+const int kLow = -5;
+enum { kTwo = 2 };
+const long kFromEnumerator = kTwo;
+verified unsigned sum() ensures (result == 5u) { return kSum; }
+verified int low() ensures (result == -5) { return kLow; }
+verified long two() ensures (result == 2) { return kFromEnumerator; }
+int main() {
+    std::printf("%u %d %ld\n", sum(), low(), two());
+    return 0;
+}
+CPP
 refuse mutable_global "'counter' is not a parameter or local of the enclosing declaration" <<'CPP'
 unsigned counter = 3u;
 verified unsigned read_counter() ensures (result == 3u) { return counter; }

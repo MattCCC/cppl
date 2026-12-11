@@ -288,4 +288,50 @@ std::optional<Expr> domain_expression(CXCursor cursor, const Signature& signatur
     return conversion_into(cursor, operand, *into, signature, locals, depth);
 }
 
+// Whether C++ guarantees the value Clang computes for the constant `variable`:
+// a `constexpr` initializer is checked to be a constant expression, and a
+// literal, a negated one or an enumerator performs no operation that could be
+// undefined. Clang folds any other initializer it can, the overflowing
+// `2147483647 + 1` included, which no constant expression is ([expr.const]).
+bool initializer_is_checked(CXCursor variable) {
+    CXCursor declaration = clang_getCursorDefinition(variable);
+    if (clang_Cursor_isNull(declaration) != 0) {
+        declaration = variable;
+    }
+    const CXTranslationUnit unit = clang_Cursor_getTranslationUnit(declaration);
+    CXToken* tokens = nullptr;
+    unsigned count = 0;
+    clang_tokenize(unit, clang_getCursorExtent(declaration), &tokens, &count);
+    const std::string name = take(clang_getCursorSpelling(declaration));
+    bool constant_expression = false;
+    for (unsigned index = 0; index < count; ++index) {
+        const std::string spelled = take(clang_getTokenSpelling(unit, tokens[index]));
+        if (spelled == name || spelled == "=" || spelled == "{") {
+            break;
+        }
+        constant_expression = constant_expression || spelled == "constexpr";
+    }
+    clang_disposeTokens(unit, tokens, count);
+    if (constant_expression) {
+        return true;
+    }
+    CXCursor initializer = clang_Cursor_getVarDeclInitializer(declaration);
+    for (unsigned depth = 0; depth < kMaxExpressionDepth && clang_Cursor_isNull(initializer) == 0; ++depth) {
+        const CXCursorKind kind = clang_getCursorKind(initializer);
+        const std::vector<CXCursor> inner = children_of(initializer);
+        const bool sign =
+            kind == CXCursor_UnaryOperator && (clang_getCursorUnaryOperatorKind(initializer) == CXUnaryOperator_Minus ||
+                                               clang_getCursorUnaryOperatorKind(initializer) == CXUnaryOperator_Plus);
+        if ((kind != CXCursor_UnexposedExpr && kind != CXCursor_ParenExpr && !sign) || inner.size() != 1) {
+            break;
+        }
+        initializer = inner.front();
+    }
+    const CXCursorKind kind = clang_getCursorKind(initializer);
+    return kind == CXCursor_IntegerLiteral || kind == CXCursor_CharacterLiteral ||
+           kind == CXCursor_CXXBoolLiteralExpr ||
+           (kind == CXCursor_DeclRefExpr &&
+            clang_getCursorKind(clang_getCursorReferenced(initializer)) == CXCursor_EnumConstantDecl);
+}
+
 } // namespace cppl::clangbridge::detail

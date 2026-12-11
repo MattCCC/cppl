@@ -484,6 +484,11 @@ literal-array-member	clang/src/value_initialization.cpp	member_type.kind == Type
 literal-not-list	clang/src/value_initialization.cpp	            clang_getCursorKind(element) != CXCursor_InitListExpr &&	            true &&	^e2e_struct_values$
 flush-before-child	compiler/driver/src/process.cpp	    std::cout.flush();	    return;	^integration_report_streams$
 flush-every-stream	compiler/driver/src/process.cpp	    static_cast<void>(std::fflush(stdout));	    static_cast<void>(std::fflush(nullptr));	^integration_installed_package$
+constant-initializer-checked	clang/src/expressions.cpp	                if (!initializer_is_checked(referenced)) {	                if (false) {	^negative_global_constants$
+constant-constexpr-read	clang/src/domains.cpp	        constant_expression = constant_expression || spelled == "constexpr";	        static_cast<void>(spelled);	^negative_global_constants$
+constant-literal-only	clang/src/domains.cpp	    return kind == CXCursor_IntegerLiteral || kind == CXCursor_CharacterLiteral ||	    return true || kind == CXCursor_CharacterLiteral ||	^negative_global_constants$
+constant-sign-unwrapped	clang/src/domains.cpp	        const bool sign =	        const bool sign = false &&	^negative_global_constants$
+constant-enumerator-initializer	clang/src/domains.cpp	           (kind == CXCursor_DeclRefExpr &&	           (false &&	^negative_global_constants$
 unread-thread-local-literal	clang/src/destructions.cpp	    return clang_Cursor_isNull(initializer) != 0 ||	    return true || clang_Cursor_isNull(initializer) != 0 ||	^e2e_unsafe_exits_adversarial$
 unread-thread-local-member	clang/src/destructions.cpp	    if (closed && (kind == CXCursor_DeclRefExpr || kind == CXCursor_MemberRefExpr) && initialized_on_use(cursor)) {	    if (closed && (kind == CXCursor_DeclRefExpr) && initialized_on_use(cursor)) {	^negative_unsafe_exits_adversarial$
 unread-thread-local-definition	clang/src/destructions.cpp	    const CXCursor definition = clang_getCursorDefinition(variable);	    const CXCursor definition = variable;	^negative_unsafe_exits_adversarial$
