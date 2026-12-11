@@ -51,6 +51,7 @@ cppl::obligations::Obligation obligation_for(Proposition goal) {
 
 } // namespace
 
+// SPEC: FUNDAMENTAL-001
 CPPL_TEST(a_kernel_acceptance_for_this_goal_yields_proven) {
     const cppl::kernel::Context context;
     const Proposition goal = reflexive_goal();
@@ -160,6 +161,7 @@ CPPL_TEST(an_unresolved_verdict_carries_its_reason) {
     CPPL_CHECK_EQ(cppl::obligations::describe(verdict.status()), std::string("UNRESOLVED"));
 }
 
+// SPEC: STATUS-001
 CPPL_TEST(every_status_is_distinct_in_reporting) {
     using cppl::obligations::describe;
     using cppl::obligations::Status;

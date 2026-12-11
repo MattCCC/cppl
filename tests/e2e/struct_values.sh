@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPEC: STORAGE-007, STORAGE-008, CLASS-008, CLASS-011
+# SPEC: STORAGE-007, STORAGE-008, CLASS-008, CLASS-011, CXXTYPE-003
 # TRUST.md TCB-AGGREGATE-001, TCB-AGGREGATE-002
 #
 # Whole struct values in verified bodies (`fixtures/struct_values.cpp`): a local

@@ -32,6 +32,7 @@ reject false_under_a_binder <<'CPP'
 law wrong(unsigned x) proves (forall (unsigned y) { Eq<unsigned>(y, 0u) -> Eq<unsigned>(y, 1u) });
 CPP
 
+# SPEC: SCOPE-001
 # A binder shadows the parameter, so a premise about the parameter says nothing
 # about the variable the goal quantifies over.
 reject shadowed_premise <<'CPP'

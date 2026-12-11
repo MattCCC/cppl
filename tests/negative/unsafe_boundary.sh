@@ -49,12 +49,12 @@ refuse() {
     done
 }
 
-# SPEC: UNSAFE-003, UNSAFE-005
+# SPEC: UNSAFE-003, UNSAFE-005, STATUSPROMO-001
 # A false postcondition: the block adds one, and nothing checked that it did.
 refuse unsafe_false_postcondition \
     "unsafe_false_postcondition.cpp:12:12: error [kernel-rejection]: return path 'bumped path 1' does not satisfy its contract"
 
-# SPEC: BOUNDARYEX-010
+# SPEC: BOUNDARYEX-010, FFI-002
 # What an unsafe call returned has no range, whatever the device does.
 refuse unsafe_result_has_no_facts \
     "unsafe_result_has_no_facts.cpp:15:12: error [kernel-rejection]: return path 'always_in_range path 1' does not satisfy its contract"

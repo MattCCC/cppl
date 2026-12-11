@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPEC: CXX-002, SRCCOMPAT-001
 # Ordinary C++ compiles and runs through cppl with no source changes, in every
 # supported target standard.
 set -euo pipefail

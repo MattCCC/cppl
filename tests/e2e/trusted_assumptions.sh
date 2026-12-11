@@ -66,6 +66,7 @@ reports an_assumption_is_accepted 'Laws trusted: +1'
 reports an_assumption_is_accepted 'assumed: +external_guarantee'
 reports an_assumption_is_accepted 'Trusted external axioms: +1'
 
+# SPEC: STATUSPROMO-001
 # It is an assumption, so it is never counted among the proven laws.
 reports an_assumption_is_accepted 'Laws proven: +0'
 

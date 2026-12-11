@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPEC: CXX-003, CXX-004, ERASE-013, ERASE-015
 # The compiler is built as C++23; the program it hands to code generation must
 # stay within the target standard the user selected.
 #

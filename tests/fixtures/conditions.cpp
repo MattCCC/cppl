@@ -1,4 +1,4 @@
-// SPEC: VERIFIED-021, EXPR-014, EXPR-015, EXPR-016, SPECEXPR-002, STDMODEL-012, LOOP-004
+// SPEC: VERIFIED-021, EXPR-014, EXPR-015, EXPR-016, SPECEXPR-002, STDMODEL-012, LOOP-004, BOOL-001
 // Conditions in verified bodies, from the shapes realistic programs write: an
 // element read in an `if` or loop condition; `&&` and `||` computed as values;
 // a returned, declared or assigned `?:`, `&&` or `||` whose arms read

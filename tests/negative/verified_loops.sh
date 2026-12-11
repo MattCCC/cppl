@@ -68,6 +68,7 @@ reject loop_in_pure 'single return expression' \
 # Syntax and constructs outside the modeled subset fail closed.
 reject invariant_outside_verified 'would not be checked' \
     'unsigned f(unsigned n) { unsigned i = 0u; while (i < n) invariant (i <= n) { ++i; } return i; }'
+# SPEC: BOUNDARYEX-009
 # A requested termination proof is a claim, so failing to establish descent is
 # a verification failure rather than a silently dropped clause (SPEC.md 22.3).
 reject decreases_without_descent 'is not shown to decrease' \

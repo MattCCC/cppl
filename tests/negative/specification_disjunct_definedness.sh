@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPEC: EXPR-016, SPECEXPR-002, ARITH-010
+# SPEC: EXPR-016, SPECEXPR-002, ARITH-010, BOOL-002
 # An operand of `||` in a specification must itself be well-defined (SPEC.md
 # EXPR-016): short-circuiting cannot hide an undefined operand, and neither
 # can the other disjunct's truth (SPECEXPR-002).

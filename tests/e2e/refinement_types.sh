@@ -4,7 +4,7 @@
 # Three properties are checked here: the obligations a refinement creates are
 # proven from the program itself, the C++ the declaration lowers to is exactly the
 # alias it means, and the erased program compiled by Clang alone behaves the same.
-# SPEC: REFINE-005, REFINE-006, REFINE-007, REFINE-024, REFINE-039, REFINE-014
+# SPEC: REFINE-005, REFINE-006, REFINE-007, REFINE-024, REFINE-039, REFINE-014, BOUNDARYEX-002
 set -euo pipefail
 CPPL="$1"
 FIXTURES="$2"

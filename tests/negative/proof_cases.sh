@@ -24,7 +24,7 @@ reject() {
         exit 1
     fi
 }
-# SPEC: IMPOSSIBLE-002
+# SPEC: IMPOSSIBLE-002, BOUNDARYEX-013
 reject missing_residual "non-exhaustive cases: 'unnamed' has no arm" <<'CPP'
 enum class E { a };
 proof bad(E s) proves (s == E::a) { cases s { E::a => { assume h : s == E::a; exact h; } } }

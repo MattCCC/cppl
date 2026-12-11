@@ -33,7 +33,7 @@ proof bad(std::variant<int, bool> v) proves (true) {
     cases v { alternative<0>(a) => { refl; } valueless => { refl; } }
 }
 CPP
-# SPEC: STDOBL-020
+# SPEC: STDOBL-020, BOUNDARYEX-012
 # 3. `valueless` is a real state of every variant and may never be omitted.
 reject variant_missing_valueless "non-exhaustive cases: 'valueless' has no arm" <<'CPP'
 #include <variant>
@@ -164,6 +164,7 @@ proof bad(std::variant<unsigned, bool> v) proves (true) {
     }
 }
 CPP
+# SPEC: SCOPE-002
 # 23. Binders stay local to their arm and may not escape or shadow the subject.
 reject binder_escapes_arm 'undeclared identifier' <<'CPP'
 #include <optional>

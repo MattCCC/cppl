@@ -73,6 +73,7 @@ runs verified_archive "3 5"
 succeeds verified_source "$CPPL" verified.cpp helper.cpp -o verified_source
 runs verified_source "3 5"
 
+# SPEC: FILEEXT-001, FILEEXT-003, FFI-001
 # ---- every C++ extension, and C ----------------------------------------------
 
 for extension in CC cp CPP CXX C++ cxx; do

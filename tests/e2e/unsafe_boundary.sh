@@ -89,6 +89,7 @@ if ! diff -u "$run/unsafe.expected" "$run/unsafe.actual" >&2; then
     exit 1
 fi
 
+# SPEC: ORTHOTRUST-001
 # Unsafe is not trusted (SPEC.md 26.1): a claim resting on a block and on a
 # trusted law is listed under both, and the block adds no trusted law.
 expect '^Laws trusted: +1$'

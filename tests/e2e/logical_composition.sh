@@ -53,6 +53,7 @@ reject wrong_evidence <<'CPP'
 proof first(unsigned x) proves (Eq<unsigned>(x, x)) { refl; }
 proof wrong(unsigned x) proves (Eq<unsigned>(x, x) <-> Eq<unsigned>(x, x)) { exact first(x); }
 CPP
+# SPEC: SPECFAIL-001
 reject wrong_type <<'CPP'
 proof wrong(unsigned x) proves (Eq<unsigned>(x, x) && 7u) { refl; }
 CPP

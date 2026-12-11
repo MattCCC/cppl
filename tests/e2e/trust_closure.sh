@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPEC: TRUSTED-002, PROOFSRC-005, STATUS-002, STATUSPROMO-002, INTERACT-020
+# SPEC: TRUSTED-002, PROOFSRC-005, STATUS-002, STATUSPROMO-002, INTERACT-020, BOUNDARYEX-011
 # Trust propagation and per-claim assumption closure (TRUST.md 35, 36).
 #
 # A trusted law may be used like a proven one, and every claim derived from it

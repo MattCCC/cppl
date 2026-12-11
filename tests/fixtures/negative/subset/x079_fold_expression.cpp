@@ -1,4 +1,4 @@
-// SPEC: CONSTRUCT-079
+// SPEC: CONSTRUCT-079, TEMPLATE-004
 // RFC 0022, the V1 verified subset: a verified body that uses this construct,
 // fold expression, is refused.
 

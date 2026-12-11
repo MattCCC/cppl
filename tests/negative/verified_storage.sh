@@ -51,6 +51,7 @@ reject call_cannot_prove_own_precondition 'call-site precondition' <<'CPP'
 verified void positive(int& x) expects (x > 0) ensures (x > 0) { x = 1; }
 verified int f() ensures (result == 1) { int x = 0; positive(x); return x; }
 CPP
+# SPEC: BOUNDARYEX-003
 reject stale_external_call_alias 'does not satisfy its contract' <<'CPP'
 verified void zero(int& x) ensures (x == 0) { x = 0; }
 verified int f(int& x, const int& y) expects (y > 0) ensures (result > 0) { zero(x); return y; }
@@ -76,6 +77,7 @@ verified int f(unsigned& x, const unsigned& y) expects (y > 0u) ensures (result 
     return 0;
 }
 CPP
+# SPEC: BOUNDARYEX-004
 # A dereference requires a memory capability, and non-nullness is not one. A
 # non-null precondition is necessary and insufficient, and the pointer's state
 # model may never supply the difference (SPEC.md VERIFIED-037), so every

@@ -150,7 +150,7 @@ type Positive = int where (self > 0);
 struct S { Positive value; };
 S global{0};
 CPP
-# SPEC: REFINE-012, REFINE-043
+# SPEC: REFINE-012, REFINE-043, BOUNDARYEX-005
 # Construction inside a verified body owes the member's predicate at the
 # member's own place. The declaration is legal; this value is not.
 reject refined_member_construction_is_checked <<'CPP'
@@ -319,6 +319,7 @@ verified int wrong(NonNegative n) ensures (result == n) {
 }
 CPP
 
+# SPEC: DECL-001
 # Two refinements of one base type erase to the same C++ signature, so two
 # overloads distinguished only by them are one function. That is reported where
 # the author wrote it, not discovered later in the emitted program.
