@@ -2999,6 +2999,17 @@ A counterexample object should record:
 
 Failure to produce a counterexample does not change proof status.
 
+The implementation is `compiler/automation/src/counterexample.cpp`, called by
+`automation::verify` only for an obligation whose verdict is decided and not
+`PROVEN`. It enumerates edge values and the goal's literals for the goal's
+leading integer quantifiers, instantiates and normalizes each instance with
+the kernel's own functions, and records the first assignment that makes the
+instance definitely false. The record is the obligation's diagnostic note and
+`ObligationResult::counterexample`, which the driver copies into
+`driver::ObligationRecord` for `cppl explain` and the editor; nothing that
+decides a verdict reads it. It has no solver provenance because no solver is
+involved; its limitation is that it finds only what edge values reveal.
+
 ---
 
 # 77. Compiler-service boundary
