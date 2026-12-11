@@ -62,9 +62,13 @@ namespace cppl::obligations {
 // validity (SPEC.md REFINE-055, REFINEOBL-002; TRUST.md TCB-AGGREGATE-006).
 // Version 12 relates a product of unknowns to its factors by lemmas the kernel
 // checks, so a contract or a signed product's representability that version 11
-// left unproven may be proven; nothing is stated differently (SPEC.md
-// ARITH-003, ARITH-006; KERNEL.md 12). It also proves a goal about a `bool`
-// that holds the value of a comparison by splitting on that comparison.
+// left unproven may be proven (SPEC.md ARITH-003, ARITH-006; KERNEL.md 12). It
+// also proves a goal about a `bool` that holds the value of a comparison by
+// splitting on that comparison. And it drops the object a static member
+// function is called through only where evaluating it does nothing, and
+// refuses any other, so a contract version 11 recorded may rest on a call whose
+// object's evaluation wrote what the contract claims unchanged (SPEC.md
+// CLASS-012; TRUST.md TCB-OBJ-014).
 inline constexpr std::string_view kVerificationSemanticsVersion = "cppl-verification-12";
 
 // A contract another translation unit proved, offered to this one by the
