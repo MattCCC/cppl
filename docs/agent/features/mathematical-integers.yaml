@@ -84,6 +84,7 @@ interactions:
 tests:
   positive:
     - tests/fixtures/integer_domains.cpp
+    - tests/fixtures/equivalence/integer_domains.cpp
   negative:
     - tests/negative/integer_domains.sh
     - tests/fixtures/negative/twins/integer_domains.cpp
@@ -96,6 +97,7 @@ tests:
     - tests/fixtures/negative/domain_natural_subtraction.cpp
     - tests/fixtures/negative/domain_natural_conversion.cpp
     - tests/fixtures/negative/domain_natural_instantiation.cpp
+    - tests/fixtures/negative/domain_ghost_natural.cpp
     - tests/fixtures/negative/domain_division_by_zero.cpp
     - tests/fixtures/negative/domain_truncating_quotient.cpp
     - tests/fixtures/negative/domain_magnitude_bound.cpp
@@ -109,6 +111,7 @@ tests:
     - tests/unit/projection_test_erasure.cpp
   end_to_end:
     - tests/e2e/integer_domains.sh
+    - tests/e2e/erasure_equivalence.sh
 
 required_test_categories:
   - exact integer arithmetic proves what no machine width does

@@ -206,7 +206,7 @@ Manifest: `features/mathematical-integers.yaml`
 | Magnitude bound | negative | covered — a true claim whose normal form needs a coefficient past `2^127 - 1` is rejected, not wrapped (`negative/integer_domains.sh` citing `CXXTYPE-014`; `integers-*-magnitude`) |
 | Division | negative, adversarial | covered — an unknown divisor and a floored reading of the quotient are not proven (`negative/integer_domains.sh` citing `CXXTYPE-011`) |
 | Spellings | negative | covered — `@Seq`, an unknown `@` spelling and a program's `$Z` are refused (`negative/integer_domains.sh` citing `CXXTYPE-005`, `WORD-004`) |
-| Erasure and runtime | erasure, negative | covered — no `@`, `$` or ghost name survives and the runtime text compiles with `-pedantic-errors -Werror` in three modes; a domain in running code is refused (`e2e/integer_domains.sh`, `negative/integer_domains.sh`, `unit/projection_test_erasure.cpp` citing `CXXTYPE-004`, `CXXTYPE-013`; `domains-runtime-refused`) |
+| Erasure and runtime | erasure, negative | covered — no `@`, `$` or ghost name survives and the runtime text compiles with `-pedantic-errors -Werror` in three modes; the same text and code as a hand-erased twin (`e2e/erasure_equivalence.sh`, `fixtures/equivalence/integer_domains.cpp`); a ghost of `@N` owes its value is natural; a domain in running code is refused (`e2e/integer_domains.sh`, `negative/integer_domains.sh`, `unit/projection_test_erasure.cpp` citing `CXXTYPE-004`, `CXXTYPE-013`; `domains-runtime-refused`) |
 | Evidence | unit | covered — evidence over `(int 0 s)` reads back and rechecks, `(int 0 u)` is refused (`unit/evidence_test.cpp`, `fuzz/corpus/evidence/integers`) |
 
 ### termination

@@ -285,6 +285,7 @@ equivalent existential '6 41' 'Laws proven: +5' 'Proof declarations proven: +2' 
     'Call preconditions proven: +1' 'Assumption-free claims: +9'
 equivalent formal_equality '2 7' 'Laws proven: +2' 'Proof declarations proven: +6' 'Function contracts proven: +1'
 equivalent instantiated_proof '41' 'Laws proven: +7'
+equivalent integer_domains '42 41' 'Laws proven: +2' 'Function contracts proven: +2' 'Defined operations proven: +2'
 equivalent logical_composition '7 1' 'Laws proven: +5' 'Proof declarations proven: +8' \
     'Function contracts proven: +1'
 equivalent omitted_case '0' 'Laws proven: +5' 'Omitted cases proven: +8'

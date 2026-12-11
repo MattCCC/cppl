@@ -84,6 +84,9 @@ refuse domain_natural_subtraction \
 refuse domain_natural_conversion \
     "domain_natural_conversion.cpp:3:5: error [kernel-rejection]: law 'natural_of_int' is not proven" \
     "note: goal: forall i32. (Eq<u1>(le:i32(0:i32, #0), 1:u1) && Eq<u1>(ge:z(convert:z(#0), 0:z), 1:u1))"
+refuse domain_ghost_natural \
+    "domain_ghost_natural.cpp:6:23: error [kernel-rejection]: an operation in verified function 'same' is not shown to have defined behavior: negative natural number: 'x' is not shown to be nonnegative, so @N(x) is not a natural number" \
+    "note: @N(x) is the value of x as a natural number, which requires proof that it is nonnegative (SPEC.md 19.1)"
 refuse domain_natural_instantiation \
     "domain_natural_instantiation.cpp:8:7: error [proof-failure]: proof 'everything_nonneg' leaves a goal open" \
     "note: nothing in its body establishes Eq<u1>(le:z(0:z, convert:z(#0)), 1:u1)"
