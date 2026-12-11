@@ -846,6 +846,24 @@ out-parameter-other-argument	clang/src/out_parameters.cpp	        if (static_cas
 out-parameter-branch-merge	clang/src/out_parameters.cpp	            return Flow{true, taken.assigned && other.assigned, true};	            return Flow{true, taken.assigned || other.assigned, true};	^negative_out_parameters$
 out-parameter-assigned-value-read	clang/src/out_parameters.cpp	return names(operands[1], parameter_) ? kRefused : Flow{true, true, true};	return Flow{true, true, true};	^e2e_out_parameters$
 out-parameter-unsafe-block	clang/src/out_parameters.cpp	        if (unsafe_marker_of(statement, *prefix_).has_value()) {	        if (false && unsafe_marker_of(statement, *prefix_).has_value()) {	^e2e_out_parameters$
+float-fact-goal	kernel/src/check.cpp	!(*row == proposition)	false && (!(*row == proposition))	^kernel_
+float-row-types	kernel/src/float_facts.cpp	if (types.size() != 1) {	if (false && types.size() != 1) {	^kernel_float_test$
+float-row-precision	kernel/src/float_facts.cpp	is_machine(n) && n.width <= precision(f)	is_machine(n) && (true || n.width <= precision(f))	^kernel_float_test$
+float-row-integer	kernel/src/float_facts.cpp	row == 15 && is_supported(n)	row == 15 && (true || is_supported(n))	^kernel_float_test$
+float-literal-canonical	kernel/src/float_terms.cpp	if (!floating::canonicalb(literal.format, literal.bits)) {	if (false && !floating::canonicalb(literal.format, literal.bits)) {	^kernel_float
+float-operand-canonical	kernel/src/float_terms.cpp	if (literal->format != format || !floating::canonicalb(format, literal->bits)) {	if (false && (literal->format != format || !floating::canonicalb(format, literal->bits))) {	^kernel_float
+float-canonical-nan	kernel/src/floating.cpp	|| b == top(f) * hp(f) + hp(f) / 2U)	|| true || b == top(f) * hp(f) + hp(f) / 2U)	^kernel_float
+float-canonical-width	kernel/src/floating.cpp	U{b} < 2U * U{span(f)} &&	(true || U{b} < 2U * U{span(f)}) &&	^kernel_float
+float-operand-types	kernel/src/float_terms.cpp	if (!(argument == annotation)) {	if (false && !(argument == annotation)) {	^kernel_float
+float-trunc-machine-target	kernel/src/float_terms.cpp	!annotation.is_integer() || !is_machine(annotation.integer_type()) || !arguments[0].is_float()	!annotation.is_integer() || (false && !is_machine(annotation.integer_type())) || !arguments[0].is_float()	^kernel_float
+float-commutative-order	kernel/src/float_terms.cpp	std::is_gt(compare(operands[0], operands[1]))	false && std::is_gt(compare(operands[0], operands[1]))	^kernel_float
+float-commutative-only	kernel/src/float_terms.cpp	if ((op == FloatOp::FAdd || op == FloatOp::FMul) && std::is_gt(	if ((true || op == FloatOp::FAdd || op == FloatOp::FMul) && std::is_gt(	^kernel_float
+float-rounding-ties-even	kernel/src/floating.cpp	return (half & 1U) == 0 ? half : half + 1U;	return half + 1U;	^kernel_float
+float-sticky-bit	kernel/src/floating.cpp	s || low_bits(n, -k) != 0	s || (false && low_bits(n, -k) != 0)	^kernel_float
+float-compare-strict	kernel/src/float_terms.cpp	std::is_lt(*order) : std::is_lteq(*order)	std::is_lteq(*order) : std::is_lt(*order)	^kernel_float
+float-compare-unordered	kernel/src/float_terms.cpp	return boolean(false);	return boolean(true);	^kernel_float
+float-shift-primitive	kernel/src/substitution.cpp	if (const auto* primitive = std::get_if<FloatPrim>(&term.node)) {	if (const auto* primitive = std::get_if<FloatPrim>(&term.node); false && primitive != nullptr) {	^kernel_float
+float-instantiate-primitive	kernel/src/substitution.cpp	if (const auto* primitive = std::get_if<FloatPrim>(&body.node)) {	if (const auto* primitive = std::get_if<FloatPrim>(&body.node); false && primitive != nullptr) {	^kernel_float
 MUTATIONS
 )
 
