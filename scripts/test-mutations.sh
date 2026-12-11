@@ -12,7 +12,12 @@
 # genuine test failure counts as catching a mutation.
 #
 # Usage: scripts/test-mutations.sh [--only <name>]... [--jobs <n>] [--list]
-#                                   [--reuse <run directory>]
+#                                   [--reuse <run directory>] [--check-anchors]
+#
+# --check-anchors only checks that every selected entry's anchor occurs exactly
+# once in its file, and builds nothing. CTest runs it (ci_mutation_anchors), so
+# an anchor that stops matching fails the ordinary suite, not only the next
+# mutation run.
 #
 # --reuse builds in the copy an earlier run left, brought up to date with the
 # checkout, rather than in a new one: the build is incremental, and no second
@@ -99,7 +104,7 @@ statement-arm-bound-on-route	clang/src/selections.cpp	forming(statement, [&] { r
 nested-arm-formed-on-route	clang/src/formed_places.cpp	return !chosen->arm.has_value() || materialize_derefs(*chosen->arm, state, depth + 1);	return chosen != nullptr;	^(e2e_conditions|negative_conditions)$
 nested-arm-read-on-route	clang/src/expressions.cpp	if (const ChosenArm* chosen = signature.chosen != nullptr ? chosen_for(*signature.chosen, cursor) : nullptr) {	if (const ChosenArm* chosen = static_cast<const ChosenArm*>(nullptr)) {	^(e2e_conditions|negative_conditions)$
 nested-arm-found-in-operand	clang/src/statements.cpp	return value ? first_reading(*value, chosen, 0) : std::nullopt;	return value ? first_reading(*value, chosen, kMaxStatementDepth + 1) : std::nullopt;	^(e2e_conditions|negative_conditions)$
-invariant-implication-direction	compiler/obligations/src/definedness.cpp	return kernel::Proposition::implication(std::move(*premise), std::move(*conclusion));	return kernel::Proposition::implication(std::move(*conclusion), std::move(*premise));	^(e2e_conditions|negative_conditions)$
+invariant-implication-direction	compiler/obligations/src/definedness.cpp	kernel::Proposition::implication(std::move(left.stated), std::move(right.stated))),	kernel::Proposition::implication(std::move(right.stated), std::move(left.stated))),	^(e2e_conditions|negative_conditions)$
 invariant-formal-form	clang/src/loops.cpp	        if (form != nullptr) {	        if (form == nullptr && form != nullptr) {	^e2e_conditions$
 parenthesized-implication-operand	compiler/frontend/src/formal_projection.cpp	(operand != begin || index != end) && formal_at(stream, span_of(tokens, operand, index), depth + 1))	(operand != begin || index != end) && depth > 4096 && formal_at(stream, span_of(tokens, operand, index), depth + 1))	^(e2e_conditions|negative_conditions)$
 parenthesized-member-access	compiler/frontend/src/formal_projection.cpp	    if (parenthesized_member_access(tokens, begin, end))	    if (begin > end && parenthesized_member_access(tokens, begin, end))	^negative_conditions$
@@ -181,7 +186,7 @@ trust-json-closure-flag	compiler/driver/src/trust_report.cpp	json.boolean(!oblig
 trust-json-assumption-free-flag	compiler/driver/src/trust_report.cpp	json.boolean(assumption_free(claim));	json.boolean(true);	^unit_trust_report_test$|^e2e_trust_report_json$
 trust-json-escaped	compiler/driver/src/trust_report.cpp	if (character == '"' || character == '\\') {	if (false) {	^unit_trust_report_test$
 trust-json-displayed	compiler/driver/src/trust_report.cpp	for (const char character : artifact::displayed(value)) {	for (const char character : std::string(value)) {	^unit_trust_report_test$
-trust-json-withdrawn-on-failure	compiler/driver/src/driver.cpp	            withdraw_trust_report(options.emit_trust_report);	            (void)options.emit_trust_report;	^e2e_trust_report_json$
+trust-json-withdrawn-on-failure	compiler/driver/src/withdrawal.cpp	        withdraw_trust_report(options.emit_trust_report);	        (void)options.emit_trust_report;	^e2e_trust_report_json$
 trust-json-withdraws-only-reports	compiler/driver/src/trust_report.cpp	if (first != kTrustReportPrefix) {	if (false) {	^unit_trust_report_test$|^e2e_trust_report_json$
 trust-translation-stated-text	compiler/driver/src/driver.cpp	std::cout << "Trusted translation:         not verified: C++ semantics as Clang resolves them, the bridge, "	std::cout << ""	^e2e_trust_report_json$
 trust-translation-stated-json	compiler/driver/src/trust_report.cpp	json.key("verified");	json.key("verified"); json.boolean(true); json.key("stated");	^unit_trust_report_test$|^e2e_trust_report_json$
@@ -265,7 +270,7 @@ container-refined-result	clang/src/lowering.cpp	if (const bool refined_result = 
 container-refined-std-array	clang/src/types.cpp	if (!stated || !stated->empty()) {	if (false) {	^negative_containers$
 container-refined-span-local	clang/src/sequence_statements.cpp	!written || !written->refinements.empty()) {	false) {	^negative_containers$
 capability-const-writable	clang/src/formal.cpp	if (capability.kind == Capability::Kind::Writable && clang_isConstQualifiedType(element) != 0)	if (false && capability.kind == Capability::Kind::Writable && clang_isConstQualifiedType(element) != 0)	^negative_containers$
-container-pop-precondition	compiler/obligations/src/library.cpp	summary.preconditions.push_back(	(void)(	^negative_containers$
+container-pop-precondition	compiler/obligations/src/library.cpp	summary.preconditions.push_back(SummaryTerms::compare(kernel::PrimOp::NotEqual, *length, pre.length(1),	(void)(SummaryTerms::compare(kernel::PrimOp::NotEqual, *length, pre.length(1),	^negative_containers$
 validation-fact-conditional	compiler/obligations/src/contracts_evaluation.cpp	kernel::Proposition::implication(kernel::predicate(result, true), std::move(holds)),	std::move(holds),	^negative_runtime_validation$
 validation-fact-polarity	compiler/obligations/src/contracts_evaluation.cpp	kernel::Proposition::implication(kernel::predicate(result, true), std::move(holds)),	kernel::Proposition::implication(kernel::predicate(result, false), std::move(holds)),	^negative_runtime_validation$|^e2e_runtime_validation$
 validation-site-seeded	compiler/obligations/src/trust.cpp	for (const ValidationSite& found : contract.validations) {	for (const ValidationSite& found : std::vector<ValidationSite>{}) {	^e2e_runtime_validation$|^unit_trust_closure_test$
@@ -341,7 +346,7 @@ xtu-refusal-escapes-source	compiler/driver/src/interface_io.cpp	const std::strin
 xtu-refusal-escapes-unit	compiler/driver/src/interface_io.cpp	"rebuild '" + artifact::displayed(recorded->unit) +	"rebuild '" + recorded->unit +	^negative_cross_tu$
 xtu-refusal-escapes-conflict	compiler/driver/src/interface_io.cpp	artifact::displayed(entry.name)	entry.name	^negative_cross_tu$
 xtu-refusal-escapes-dependency	compiler/driver/src/interface_io.cpp	artifact::displayed(broken->symbol)	broken->symbol	^negative_cross_tu$
-lsp-interface-language-mode	compiler/driver/src/buffer_compile.cpp	selected_standard(request.clang_arguments)	std::string{}	^lsp_interfaces_test$
+lsp-interface-language-mode	compiler/driver/src/buffer_compile.cpp	detail::compared_configuration(clang, request.clang_arguments)	detail::compared_configuration(clang, std::vector<std::string>{})	^lsp_interfaces_test$
 language-mode-joined	compiler/driver/src/options.cpp	standard = std::move(*joined);	(void)joined;	^negative_cross_tu$|^lsp_interfaces_test$
 language-mode-double-dash	compiler/driver/src/options.cpp	{std::string_view("-std="), std::string_view("--std=")}	{std::string_view("-std=")}	^negative_cross_tu$|^lsp_interfaces_test$
 language-mode-separate	compiler/driver/src/options.cpp	if (argument == "--std") {	if (false) {	^negative_cross_tu$|^lsp_interfaces_test$
@@ -398,11 +403,11 @@ shift-count-below-width	compiler/obligations/src/definedness.cpp	kernel::Term::l
 negative-shift-operand-bound	compiler/obligations/src/definedness.cpp	holds(kernel::PrimOp::LessEqual, integer, kernel::Term::literal(integer, 0), std::move(*shifted));	holds(kernel::PrimOp::LessEqual, integer, kernel::Term::literal(integer, -1), std::move(*shifted));	^(negative_bit_operations|negative_bit_operations_adversarial)$
 shift-overflow-bound	compiler/obligations/src/bits.cpp	return kernel::maximum_value(type) >> count;	return (kernel::maximum_value(type) >> count) + 1;	^(unit_bit_operations_test|negative_bit_operations|negative_bit_operations_adversarial)$
 shift-count-selection	compiler/obligations/src/bits.cpp	Term below = apply(PrimOp::Less, count_type, count, Term::literal(count_type, middle));	Term below = apply(PrimOp::LessEqual, count_type, count, Term::literal(count_type, middle));	^(unit_bit_operations_test|e2e_bit_operations|e2e_bit_operations_adversarial|negative_bit_operations|negative_bit_operations_adversarial)$
-shift-scale-power	compiler/obligations/src/bits.cpp	[&](std::uint16_t position) { return literal(type, power(position)); });	[&](std::uint16_t position) { return literal(type, power(position) * 2); });	^(unit_bit_operations_test|e2e_bit_operations|e2e_bit_operations_adversarial|negative_bit_operations|negative_bit_operations_adversarial)$
+shift-scale-power	compiler/obligations/src/bits.cpp	                              [&](std::uint16_t position) { return literal(type, power(position)); });	                              [&](std::uint16_t position) { return literal(type, power(position) * 2); });	^(unit_bit_operations_test|e2e_bit_operations|e2e_bit_operations_adversarial|negative_bit_operations|negative_bit_operations_adversarial)$
 bit-mask-run-lower-bits	compiler/obligations/src/bits.cpp	runs.push_back(first == 0 ? std::move(upper)	runs.push_back(first != 65535 ? std::move(upper)	^(unit_bit_operations_test|e2e_bit_operations|e2e_bit_operations_adversarial|negative_bit_operations|negative_bit_operations_adversarial)$
 bit-and-both-operands	compiler/obligations/src/bits.cpp	Term both = apply(PrimOp::MulWrap, bits, bit(bits, lhs, position), bit(bits, rhs, position));	Term both = apply(PrimOp::MulWrap, bits, bit(bits, lhs, position), bit(bits, rhs, 0));	^(unit_bit_operations_test|e2e_bit_operations|e2e_bit_operations_adversarial|negative_bit_operations|negative_bit_operations_adversarial)$
 bit-or-from-and	compiler/obligations/src/bits.cpp	return apply(PrimOp::SubWrap, bits, std::move(total), std::move(both));	return apply(PrimOp::AddWrap, bits, std::move(total), std::move(both));	^(unit_bit_operations_test|e2e_bit_operations|e2e_bit_operations_adversarial|negative_bit_operations|negative_bit_operations_adversarial)$
-bit-xor-from-and	compiler/obligations/src/bits.cpp	apply(PrimOp::MulWrap, bits, Term::literal(bits, 2), std::move(both)));	apply(PrimOp::MulWrap, bits, Term::literal(bits, 1), std::move(both)));	^(unit_bit_operations_test|e2e_bit_operations|e2e_bit_operations_adversarial|negative_bit_operations|negative_bit_operations_adversarial)$
+bit-xor-from-and	compiler/obligations/src/bits.cpp	apply(PrimOp::MulWrap, bits, literal(bits, 2), std::move(both)));	apply(PrimOp::MulWrap, bits, literal(bits, 1), std::move(both)));	^(unit_bit_operations_test|e2e_bit_operations|e2e_bit_operations_adversarial|negative_bit_operations|negative_bit_operations_adversarial)$
 bit-complement-greatest	compiler/obligations/src/bits.cpp	result = apply(PrimOp::SubWrap, bits, Term::literal(bits, mask), value);	result = apply(PrimOp::SubWrap, bits, Term::literal(bits, mask - 1), value);	^(unit_bit_operations_test|e2e_bit_operations|e2e_bit_operations_adversarial|negative_bit_operations|negative_bit_operations_adversarial)$
 bit-constant-fold	compiler/obligations/src/bits.cpp	return static_cast<kernel::Wide>(a | b);	return static_cast<kernel::Wide>(a ^ b);	^(unit_bit_operations_test|e2e_bit_operations|e2e_bit_operations_adversarial|negative_bit_operations|negative_bit_operations_adversarial)$
 bit-term-bound-refused	compiler/obligations/src/bits.cpp	if (stated <= kMaxBitTermNodes) {	if (true) {	^negative_bit_term_bound$
@@ -415,7 +420,7 @@ definedness-then-arm	compiler/obligations/src/definedness.cpp	guards.emplace_bac
 definedness-else-arm	compiler/obligations/src/definedness.cpp	guards.back().second = false;	guards.back().second = true;	^e2e_signed_arithmetic$|^negative_signed_arithmetic$
 specification-definedness	compiler/obligations/src/definedness.cpp	return kernel::Proposition::conjunction(std::move(**defined), std::move(stated));	return stated;	^negative_signed_arithmetic$
 term-logical-value-arms	compiler/obligations/src/generate_terms.cpp	{*lhs, both ? *rhs : fixed, both ? fixed : *rhs});	{*lhs, both ? fixed : *rhs, both ? *rhs : fixed});	^(e2e_conditions|negative_conditions)$
-invariant-connective-kind	compiler/obligations/src/definedness.cpp	return binary->op == vir::BinaryOp::And	return binary->op != vir::BinaryOp::And	^(e2e_conditions|negative_conditions|e2e_disjunction)$
+invariant-connective-kind	compiler/obligations/src/definedness.cpp	combination = binary->op == vir::BinaryOp::And ? Combination::Conjunction : Combination::Disjunction;	combination = binary->op != vir::BinaryOp::And ? Combination::Conjunction : Combination::Disjunction;	^(e2e_conditions|negative_conditions|e2e_disjunction)$
 premise-disjunction-in-conjunction	compiler/automation/src/arithmetic.cpp	} else if (const auto* conjunction = std::get_if<k::And>(&proposition.node)) {	} else if (const auto* conjunction = static_cast<const k::And*>(nullptr)) {	^e2e_conditions$
 first-order-split-offered	compiler/automation/src/arithmetic.cpp	return decided_by_order(sides) || decided_by_enumeration(sides) || decided_by_first_order(sides);	return decided_by_order(sides) || decided_by_enumeration(sides);	^e2e_conditions$
 first-order-split-only-orders	compiler/automation/src/arithmetic.cpp	return decided_by_order(sides) || decided_by_enumeration(sides) || decided_by_first_order(sides);	return decided_by_order(sides) || decided_by_enumeration(sides) || decide(*sides.front()).has_value();	^(e2e_disjunction|negative_conditions)$
@@ -445,7 +450,7 @@ unknown-divisor-remainder-below	kernel/src/linear.cpp	either(*divisor, 0, *exces
 unknown-divisor-remainder-above	kernel/src/linear.cpp	either(*divisor, 0, *shortfall, 1)	either(*divisor, 0, *shortfall, 2)	^kernel_definedness_test$
 unsigned-remainder-within-dividend	kernel/src/linear.cpp	return constrain(*within, 0);	return constrain(*within, 1);	^kernel_definedness_test$
 remainder-sign-of-nonnegative-dividend	kernel/src/linear.cpp	either(*dividend, 1, negated(remainder), 0)	either(*dividend, 1, negated(remainder), 1)	^kernel_definedness_test$
-refined-binder-membership	compiler/obligations/src/generate_propositions.cpp	body = suppose_membership(program, quantified->binders, std::move(*body), location);	(void)0;	^negative_quantified_propositions$|^unit_quantified_propositions_test$
+refined-binder-membership	compiler/obligations/src/generate_propositions.cpp	auto supposed = suppose_membership(program, quantified->binders, std::move(stated), location);	std::expected<kernel::Proposition, Failure> supposed = std::move(stated);	^negative_quantified_propositions$|^unit_quantified_propositions_test$
 refined-parameter-membership	compiler/obligations/src/generate_propositions.cpp	auto ranged = suppose_membership(program, types, std::move(body), {}, &unstated);	auto ranged = ((void)program, std::expected<kernel::Proposition, Failure>(std::move(body)));	^negative_quantified_propositions$|^unit_quantified_propositions_test$
 forall-binder-refinement-kept	clang/src/formal.cpp	binder_type.refinements = std::move(*refined);	(void)refined;	^negative_quantified_propositions$|^e2e_refined_quantifiers$
 equality-operand-refinement-kept	clang/src/formal.cpp	equality.operand_type.refinements = std::move(*refined);	(void)refined;	^negative_quantified_propositions$
@@ -514,8 +519,8 @@ reference-object-leaves-external	clang/src/lowering.cpp	member.external = true;	
 reference-object-post-state	clang/src/lowering.cpp	} else if (designated.has_value()) {	} else if (false) {	^negative_member_storage$|^negative_refused_twins$
 reference-object-refined-whole	clang/src/lowering.cpp	aggregates::structural(parameter.type) && !refines_an_object(parameter.type)) {	aggregates::structural(parameter.type)) {	^negative_member_storage$
 receiver-std-array-refined-element	clang/src/signature.cpp	if (!stated || !stated->empty()) {	if (false) {	^negative_member_storage$
-value-init-zero	clang/src/value_initialization.cpp	zero.node = IntLiteral{0};	zero.node = IntLiteral{1};	^negative_member_storage$
-value-init-default-member-initializer	clang/src/value_initialization.cpp	(clang_Cursor_isBitField(*next.field) != 0 || has_default_member_initializer(*next.field))) {	(clang_Cursor_isBitField(*next.field) != 0 || (false && has_default_member_initializer(*next.field)))) {	^negative_member_storage$
+value-init-zero	clang/src/value_initialization.cpp	first.node = IntLiteral{leaf.member_initializer.value_or(0)};	first.node = IntLiteral{leaf.member_initializer.value_or(1)};	^negative_member_storage$
+value-init-default-member-initializer	clang/src/value_initialization.cpp	if (next.field.has_value() && has_default_member_initializer(*next.field)) {	if (next.field.has_value() && (false && has_default_member_initializer(*next.field))) {	^negative_member_storage$
 value-init-constructor	clang/src/value_initialization.cpp	if (record && declares_constructor(canonical)) {	if (false && record && declares_constructor(canonical)) {	^negative_member_storage$
 value-init-designated	clang/src/value_initialization.cpp	if (designated(elements[member])) {	if (false && designated(elements[member])) {	^negative_member_storage$
 value-init-scalar-braces	clang/src/value_initialization.cpp	clang_getCursorKind(elements[member]) == CXCursor_InitListExpr) {	false) {	^negative_member_storage$
@@ -695,12 +700,14 @@ jobs=4
 # rather than passing silently.
 ctest_timeout=120
 list_only=0
+check_only=0
 reuse=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --only) only+=("$2"); shift 2 ;;
         --jobs) jobs="$2"; shift 2 ;;
         --list) list_only=1; shift ;;
+        --check-anchors) check_only=1; shift ;;
         --reuse) reuse="$2"; shift 2 ;;
         *) echo "unknown argument: $1" >&2; exit 2 ;;
     esac
@@ -797,6 +804,11 @@ done <<< "$names"
 if [ -n "$stale" ]; then
     echo "Mutation anchors no longer match the source, so these checks are untested:$stale" >&2
     exit 1
+fi
+
+if [ "$check_only" -eq 1 ]; then
+    echo "every mutation anchor occurs exactly once: $(grep -c . <<< "$names") entries"
+    exit 0
 fi
 
 artifacts="$root/build/mutations"
