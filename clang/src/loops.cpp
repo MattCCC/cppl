@@ -402,9 +402,13 @@ std::optional<Expr> BodyLowering::end_iteration(const LoopFrame& frame, bool aft
 // `break` continues with what follows the innermost loop or switch, under
 // the versions current here, and outside it. A switch is the innermost when
 // no loop was entered after it.
-std::optional<Expr> BodyLowering::lower_break(const Locals& locals, unsigned depth) {
+// Each local the loop or switch declares is out of scope there, and the
+// destructor of each that has one runs first (SPEC.md CLASS-005).
+std::optional<Expr> BodyLowering::lower_break(CXCursor statement, const Locals& locals, unsigned depth) {
     if (!switch_frames.empty() && switch_frames.back()->loops_outside == frames.size()) {
-        return leave_switch(*switch_frames.back(), locals, depth);
+        const SwitchFrame& frame = *switch_frames.back();
+        return leave_scopes(frame.exit, locals, statement,
+                            [&](const Locals& state) { return leave_switch(frame, state, depth); });
     }
     if (frames.empty()) {
         return reject("'break' outside a modeled loop or switch");
@@ -412,11 +416,13 @@ std::optional<Expr> BodyLowering::lower_break(const Locals& locals, unsigned dep
     // No switch entered inside this loop is still open here: a `break`
     // inside one belongs to it.
     const LoopFrame& frame = *frames.back();
-    const std::vector<const LoopFrame*> inside = frames;
-    frames.resize(frame.frames_outside);
-    std::optional<Expr> after = lower_statements(*frame.exit, locals, depth + 1);
-    frames = inside;
-    return after;
+    return leave_scopes(frame.exit, locals, statement, [&](const Locals& state) {
+        const std::vector<const LoopFrame*> inside = frames;
+        frames.resize(frame.frames_outside);
+        std::optional<Expr> after = lower_statements(*frame.exit, state, depth + 1);
+        frames = inside;
+        return after;
+    });
 }
 
 // Forgets the switches entered inside `frame`'s loop, for what follows the

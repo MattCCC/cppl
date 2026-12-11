@@ -140,7 +140,7 @@ CONSTRUCT-137	module declaration	refused	x137_module_declaration.cpp	error: unkn
 CONSTRUCT-138	module import	refused	x138_module_import.cpp	fatal error: module 'probe_module' not found
 CONSTRUCT-139	module export	refused	x139_module_export.cpp	error \[unsupported-semantics\]: 'verified' is applied outside namespace scope
 CONSTRUCT-140	constructor	verified	x140_constructor.cpp	error \[kernel-rejection\]: return path 'Meter::Meter path [0-9]+' does not satisfy its contract
-CONSTRUCT-141	destructor	refused	x141_destructor.cpp	error \[unsupported-semantics\]: a verified destructor is not verified by this implementation
+CONSTRUCT-141	destructor	verified	x141_destructor.cpp	error \[kernel-rejection\]: call-site precondition for 'probe -> Meter::~Meter' is not proven
 CONSTRUCT-142	copy constructor	verified	x142_copy_constructor.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-143	move constructor	verified	x143_move_constructor.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-144	copy assignment	verified	x144_copy_assignment.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract

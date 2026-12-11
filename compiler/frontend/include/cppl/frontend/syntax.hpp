@@ -285,6 +285,9 @@ struct VerifiedFunction {
     // body (SPEC.md CONTRACT-011,
     // CLASS-004, WORD-017).
     bool constructor = false;
+    // Whether it is a destructor: it states no return type and no parameter,
+    // and its contract has no `result` (SPEC.md CONTRACT-012, CLASS-005).
+    bool destructor = false;
 
     source::ByteSpan return_type;
     source::ByteSpan parameters;

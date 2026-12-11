@@ -26,8 +26,19 @@ bool is_standard_template(CXType type, std::string_view name);
 
 std::int64_t enumerator_value(CXCursor enumerator, bool underlying_is_signed);
 
+// Whether a record whose destructor the program provides is a modeled type:
+// not where an object of it is destroyed at a point no statement names, and
+// at the top of a local whose verified destructor the body runs where its
+// lifetime ends (SPEC.md CLASS-005, CLASS-015).
+enum class DestructorModel : std::uint8_t { Refused, Scoped };
+
 Type convert_type(CXType type, unsigned depth = 0, ReferenceModel references = ReferenceModel::Opaque,
-                  const std::vector<Selection::Refinement>* known = nullptr);
+                  const std::vector<Selection::Refinement>* known = nullptr,
+                  DestructorModel destructors = DestructorModel::Refused);
+
+std::optional<CXCursor> provided_destructor(CXCursor record);
+
+std::optional<std::string> destroyed_part(CXCursor record);
 
 // While one lives, `wchar_t` is converted as `wide` resolves it, on this
 // thread; before and after, it is not modeled. One parse sets it for the types

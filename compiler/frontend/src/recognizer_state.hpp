@@ -140,9 +140,7 @@ bool record_unchecked_clauses(const TokenStream& stream, std::size_t keyword_ind
 
 bool written_between(const std::vector<Token>& tokens, std::size_t from, std::size_t to, std::string_view word);
 
-void refuse_destructor(const TokenStream& stream, const Token& at, diagnostics::Engine& engine);
-
-bool refused_member(const TokenStream& stream, std::size_t index, std::size_t name, diagnostics::Engine& engine);
+bool refused_member(const TokenStream& stream, std::size_t index, diagnostics::Engine& engine);
 
 // The index of the `{` opening a constructor's body, past the mem-initializer
 // list that begins at `from`, just after its `:`; `tokens.size()` when the
@@ -176,7 +174,11 @@ inline bool try_verified(const TokenStream& stream, std::size_t index, diagnosti
     // states the contract, and this definition inherits it (SPEC.md
     // CONTRACT-005). A contract stated here instead would be resolved in a
     // scope the declaration's members are not named in.
-    if (refuse_unsupported && *name > 0 && tokens[*name - 1].is_punctuator("::")) {
+    // A destructor's name follows its `~`, which follows the `::`.
+    const bool qualified =
+        *name > 0 && (tokens[*name - 1].is_punctuator("::") ||
+                      (*name > 1 && tokens[*name - 1].is_punctuator("~") && tokens[*name - 2].is_punctuator("::")));
+    if (refuse_unsupported && qualified) {
         report(engine, stream, tokens[index], diagnostics::Category::UnsupportedSemantics,
                "'verified' is applied to a qualified declarator, which redeclares a function declared elsewhere",
                "state the contract on the function's declaration -- a member function's on its declaration in the "
@@ -214,7 +216,7 @@ inline bool try_verified(const TokenStream& stream, std::size_t index, diagnosti
     if (close >= tokens.size()) {
         return false;
     }
-    if (member && refuse_unsupported && refused_member(stream, index, *name, engine)) {
+    if (member && refuse_unsupported && refused_member(stream, index, engine)) {
         return false;
     }
 
@@ -241,6 +243,15 @@ inline bool try_verified(const TokenStream& stream, std::size_t index, diagnosti
         constructor = tokens[specifier].is_identifier("explicit") || tokens[specifier].is_identifier("inline") ||
                       tokens[specifier].is_identifier("constexpr");
     }
+    // Nor does a destructor: its name is `~` and its class's, after the
+    // specifiers a destructor admits (SPEC.md CONTRACT-012, CLASS-005).
+    bool destructor = member && !class_name.empty() && *name > type_start && tokens[*name - 1].is_punctuator("~") &&
+                      tokens[*name].is_identifier(class_name) && *name + 1 < tokens.size() &&
+                      tokens[*name + 1].is_punctuator("(");
+    for (std::size_t specifier = type_start; destructor && specifier + 1 < *name; ++specifier) {
+        destructor = tokens[specifier].is_identifier("inline") || tokens[specifier].is_identifier("constexpr") ||
+                     tokens[specifier].is_identifier("virtual");
+    }
     if (type_start >= *name && !constructor) {
         report(engine, stream, tokens[index], diagnostics::Category::CpplSyntax,
                "a verified function states a return type before its name");
@@ -251,7 +262,7 @@ inline bool try_verified(const TokenStream& stream, std::size_t index, diagnosti
     // before the name (GRAMMAR.md 43); only a genuinely deduced return type
     // (no `->` at all) leaves `result`'s type unwritten and unsupported.
     const bool trailing_return = close + 1 < tokens.size() && tokens[close + 1].is_punctuator("->");
-    if (!constructor && tokens[type_start].is_identifier("auto") && !trailing_return) {
+    if (!constructor && !destructor && tokens[type_start].is_identifier("auto") && !trailing_return) {
         report(engine, stream, tokens[type_start], diagnostics::Category::UnsupportedSemantics,
                "a deduced return type is not supported on a verified function",
                "the contract's 'result' is a value of the declared return type, so this "
@@ -345,9 +356,17 @@ inline bool try_verified(const TokenStream& stream, std::size_t index, diagnosti
     verified.member = member;
     verified.static_member = member && written_between(tokens, declaration_start, *name, "static");
     verified.constructor = constructor;
-    verified.return_type = constructor ? source::ByteSpan{tokens[*name].span.offset, 0}
-                                       : source::ByteSpan{tokens[type_start].span.offset,
-                                                          tokens[*name].span.offset - tokens[type_start].span.offset};
+    verified.destructor = destructor;
+    if (destructor) {
+        // Clang places a destructor where its `~` stands.
+        verified.function_name = "~" + verified.function_name;
+        verified.function_location = stream.location_of(tokens[*name - 1]);
+        verified.function_offset = tokens[*name - 1].span.offset;
+    }
+    verified.return_type = constructor || destructor
+                               ? source::ByteSpan{tokens[*name - (destructor ? 1 : 0)].span.offset, 0}
+                               : source::ByteSpan{tokens[type_start].span.offset,
+                                                  tokens[*name].span.offset - tokens[type_start].span.offset};
     verified.parameters =
         source::ByteSpan{tokens[open].span.end(), tokens[close].span.offset - tokens[open].span.end()};
     verified.clause_region = source::ByteSpan{tokens[first_clause].span.offset,

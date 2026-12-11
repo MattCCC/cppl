@@ -481,9 +481,10 @@ struct InitializedRead {
     std::vector<Expr> operands; // whether assigned, value
     // What owes the flag: a read of a local; a read of a member of the object
     // a constructor constructs; a read of a member a constructor left
-    // indeterminate; or a constructor's normal return, of a member its
-    // construction initializes (SPEC.md CONTRACT-011).
-    enum class Site : std::uint8_t { Local, Member, Constructed, Return };
+    // indeterminate; a constructor's normal return, of a member its
+    // construction initializes (SPEC.md CONTRACT-011); or the destructor a
+    // local's lifetime ends with, handed each of its members (CLASS-005).
+    enum class Site : std::uint8_t { Local, Member, Constructed, Return, Destroyed };
     Site site = Site::Local;
 };
 
@@ -606,6 +607,27 @@ struct Function {
     // owed at every normal return and supposed by every caller after it
     // (SPEC.md REFINE-055, REFINEOBL-007; TRUST.md TCB-AGGREGATE-006).
     std::vector<Expr> object_premises;
+
+    // For a destructor, how many of `parameters`, first, are the leaves of the
+    // object it destroys. They hold their values when it is entered, and its
+    // object's lifetime has ended where it returns, so its postcondition reads
+    // them only as `old(...)` (SPEC.md CONTRACT-012). Absent for any other
+    // function.
+    std::optional<std::size_t> destructed;
+
+    // Each call this body makes while a local whose destructor it runs is
+    // alive, to a function not declared not to throw. An exception ending
+    // such a call would run that destructor as it leaves the local's scope,
+    // where nothing shows the destructor's precondition holds or that the
+    // members it is handed hold values, so each callee must be shown not to
+    // throw (SPEC.md CLASS-005, TRUST.md TCB-EXCEPT-003).
+    struct ExposedCall {
+        std::string callee_usr;
+        std::string callee;
+        std::string local;
+        source::SourceLocation location;
+    };
+    std::vector<ExposedCall> exposed_calls;
 
     // For a constructor whose body is lowered, one entry for each of those
     // leaves: whether its construction initializes it, from a mem-initializer,

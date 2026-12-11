@@ -710,6 +710,13 @@ std::vector<std::string> explain(const DefinednessSite& site) {
                         "assigned wherever it returns normally, and a refined member is owed its predicate there "
                         "(SPEC.md CONTRACT-011, REFINEOBL-007, DEFINEDBEHAVIOR-010)"};
             }
+            if (checked != nullptr && checked->site == vir::InitializedRead::Site::Destroyed) {
+                return {"the destructor run where its object's lifetime ends reads member '" + local +
+                            "', which is not shown to have been assigned on every path that reaches that end",
+                        "a destructor runs on its object where the object's lifetime ends and is handed each of its "
+                        "members, as any member function is; a member holding an indeterminate value there is read "
+                        "undefined (SPEC.md CLASS-005, DEFINEDBEHAVIOR-010)"};
+            }
             return {"read of an uninitialized local: '" + local +
                         "', declared without an initializer, is not shown to have been assigned on every path "
                         "that reaches this read",

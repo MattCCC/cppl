@@ -52,6 +52,7 @@ using detail::collect_callees;
 using detail::collect_models;
 using detail::contains_unsafe_region;
 using detail::first_throwing_call;
+using detail::first_unshown_exposed;
 using detail::may_throw;
 using detail::note_model;
 
@@ -265,7 +266,9 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
         if (function->member_rejection.has_value()) {
             report(engine, diagnostics::Category::UnsupportedSemantics,
                    candidate.declaration != nullptr ? candidate.declaration->function_location : function->location,
-                   (function->constructed.has_value() ? "verified constructor '" : "verified member function '") +
+                   (function->constructed.has_value()  ? "verified constructor '"
+                    : function->destructed.has_value() ? "verified destructor '"
+                                                       : "verified member function '") +
                        function->qualified_name +
                        "' is not verified by this "
                        "implementation: " +
@@ -379,6 +382,29 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
             rejection = "it calls '" + call->callee_name +
                         "', which may end by an exception that would escape the construction; an exception "
                         "escaping a constructor is not modeled (SPEC.md CLASS-004, EXCEPT-001)";
+        } else if (function->destructed.has_value() && throwing.contains(function->usr)) {
+            // An exception leaving a destructor ends the program through
+            // std::terminate, which is no exit a path models (SPEC.md
+            // CLASS-005, EXCEPT-001).
+            const clangbridge::Call* thrower = first_throwing_call(*function->returned_value, throwing);
+            rejection = (thrower != nullptr ? "it calls '" + thrower->callee_name + "', which may end by an exception"
+                                            : std::string("it throws")) +
+                        ", and an exception leaving a destructor ends the program through std::terminate, which "
+                        "is not an exit any path models (SPEC.md CLASS-005, EXCEPT-001)";
+        } else if (const clangbridge::Function::ExposedCall* exposed =
+                       first_unshown_exposed(*function, request.unit.functions, throwing);
+                   exposed != nullptr) {
+            // A call made while a local whose destructor the body runs is
+            // alive, which an exception may end: the destructor would run as
+            // it leaves the local's scope, where nothing shows its
+            // precondition holds or that the members it is handed hold
+            // values (SPEC.md CLASS-005, TRUST.md TCB-EXCEPT-003).
+            rejection = "it calls '" + exposed->callee + "' at line " + std::to_string(exposed->location.line) +
+                        " while local '" + exposed->local +
+                        "' is alive, and that call is not shown not to end by an exception, which would run the "
+                        "destructor of '" +
+                        exposed->local +
+                        "' where nothing shows what it is handed (SPEC.md CLASS-005, TRUST.md TCB-EXCEPT-003)";
         }
         // Each error in the body's ghost state stands where it was written,
         // since the body itself may be one the implementation models.

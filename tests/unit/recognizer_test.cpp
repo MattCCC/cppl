@@ -216,16 +216,40 @@ CPPL_TEST(a_verified_constructor_after_ordinary_specifiers_is_recognized) {
     }
 }
 
+// SPEC: CONTRACT-012, CLASS-005, WORD-017
+// A destructor states no return type either: `verified` before it, after the
+// specifiers a destructor admits, is recognized, named by its `~` (SPEC.md
+// CONTRACT-012). Whether it is virtual is Clang's to say.
+CPPL_TEST(a_verified_destructor_after_ordinary_specifiers_is_recognized) {
+    for (const char* text : {"struct Zero { verified ~Zero() {} };\n", "struct Zero { verified inline ~Zero() {} };\n",
+                             "struct Zero { verified ~Zero() ensures (true) {} unsigned value; };\n",
+                             "struct Zero { verified virtual ~Zero() expects (value == 0u) {} unsigned value; };\n",
+                             "struct Zero { verified ~Zero() ensures (true); };\nZero::~Zero() {}\n"}) {
+        Recognized result;
+        recognize(text, result);
+        CPPL_CHECK(!result.engine.has_errors());
+        CPPL_CHECK_EQ(result.syntax.verified_functions.size(), std::size_t{1});
+        if (result.syntax.verified_functions.size() == 1) {
+            const auto& destructor = result.syntax.verified_functions[0];
+            CPPL_CHECK(destructor.destructor);
+            CPPL_CHECK(!destructor.constructor);
+            CPPL_CHECK(destructor.member);
+            CPPL_CHECK_EQ(destructor.function_name, std::string("~Zero"));
+            CPPL_CHECK_EQ(destructor.return_type.length, std::size_t{0});
+        }
+    }
+}
+
 // SPEC: CONTRACT-005, CONTRACT-012, CLASS-015, EXCEPT-001, WORD-015
-// A conversion function or a destructor is never a verified function, a
-// constructor defined outside its class inherits the contract its declaration
+// A conversion function is never a verified function, a constructor or a
+// destructor defined outside its class inherits the contract its declaration
 // states, and a function-try-block's handlers are not modeled: each is refused,
 // after any ordinary specifier, rather than handed to Clang as an unknown type.
-CPPL_TEST(a_verified_conversion_destructor_or_function_try_block_is_refused) {
+CPPL_TEST(a_verified_conversion_out_of_line_special_member_or_function_try_block_is_refused) {
     for (const char* text :
          {"struct Flag { verified explicit operator bool() const { return true; } };\n",
-          "struct Zero { verified ~Zero() {} };\n", "struct Zero { verified inline ~Zero() {} };\n",
           "struct Meter { verified Meter(unsigned v) try : value(v) {} catch (...) {} unsigned value; };\n",
+          "struct Zero { verified ~Zero() try {} catch (...) {} };\n",
           "struct Meter { Meter(unsigned v); unsigned value; };\nverified Meter::Meter(unsigned v) : value(v) {}\n",
           "namespace n { struct M { M(); int v; }; }\nverified inline n::M::M() : v(0) {}\n",
           "struct Zero { ~Zero(); };\nverified Zero::~Zero() {}\n"}) {

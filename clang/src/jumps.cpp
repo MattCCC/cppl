@@ -92,7 +92,11 @@ std::optional<Expr> BodyLowering::lower_goto(CXCursor statement, const Continuat
         }
         Continuation target{level->outer, level->statements, position};
         target.labels = level->labels;
-        return restored(lower_statements(target, locals, depth + 1));
+        // Each block the jump leaves ends the lifetime of the locals it
+        // declares, and the destructor of each that has one runs first
+        // (C++ [stmt.jump], SPEC.md CLASS-005).
+        return restored(leave_scopes(&target, locals, statement,
+                                     [&](const Locals& state) { return lower_statements(target, state, depth + 1); }));
     }
     return restored(reject("a 'goto' to '" + name +
                            "', a label inside another statement rather than in a statement list enclosing the "

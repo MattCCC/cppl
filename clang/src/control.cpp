@@ -126,14 +126,17 @@ std::optional<Expr> BodyLowering::lower_statements(const Continuation& from, con
                                     depth + 1);
     }
     if (from.index == from.statements->size()) {
+        // Where a block ends, the lifetime of each local it declares ends,
+        // and the destructor of each that has one runs (SPEC.md CLASS-005).
         if (from.outer == nullptr) {
             if (result_type.kind == TypeKind::Void) {
                 const CXCursor at = clang_getNullCursor();
-                return completed(void_value(at), locals, at);
+                return returning(void_value(at), locals, at);
             }
             return reject("every path must return a value");
         }
-        return lower_statements(*from.outer, locals, depth + 1);
+        return leave_scopes(from.outer, locals, clang_getNullCursor(),
+                            [&](const Locals& state) { return lower_statements(*from.outer, state, depth + 1); });
     }
     const CXCursor statement = (*from.statements)[from.index];
     if (const std::optional<std::string> marker = contradiction_marker(statement)) {
@@ -168,6 +171,9 @@ std::optional<Expr> BodyLowering::lower_statements(const Continuation& from, con
 // of its own (RFC 0014 §17 step 6).
 std::optional<Expr> BodyLowering::lower_statement(CXCursor statement, const Continuation& next, const Locals& locals,
                                                   unsigned depth) {
+    if (!destructions.empty()) {
+        expose_calls(statement, locals);
+    }
     std::vector<Local> enclosing;
     enclosing.swap(formed_derefs);
     const CXCursor outer = current_statement;
@@ -207,9 +213,17 @@ std::optional<Expr> BodyLowering::lower_statement_form(CXCursor statement, const
             });
         }
     }
-    // `throw e;` ends the path (SPEC.md 33).
-    if (clang_getCursorKind(strip_parens(statement)) == CXCursor_CXXThrowExpr)
+    // `throw e;` ends the path (SPEC.md 33). An exception leaving the scope
+    // of a local whose destructor this body runs would run it as it leaves,
+    // which is not modeled (SPEC.md CLASS-005, EXCEPT-001).
+    if (clang_getCursorKind(strip_parens(statement)) == CXCursor_CXXThrowExpr) {
+        if (const std::optional<std::string> alive = alive_destroyed(locals)) {
+            return reject("a throw while local '" + *alive +
+                          "' is alive would run its destructor as the exception leaves its scope, which is not "
+                          "modeled (SPEC.md CLASS-005, EXCEPT-001)");
+        }
         return lower_throw(strip_parens(statement), locals);
+    }
     if (kind == CXCursor_CallExpr)
         return lower_call(statement, next, locals, depth);
     // A container mutator whose argument is a temporary stands inside the
@@ -256,7 +270,7 @@ std::optional<Expr> BodyLowering::lower_statement_form(CXCursor statement, const
     if (kind == CXCursor_ReturnStmt) {
         const std::vector<CXCursor> returned = children_of(statement);
         if (returned.empty() && result_type.kind == TypeKind::Void)
-            return completed(void_value(statement), locals, statement);
+            return returning(void_value(statement), locals, statement);
         if (returned.size() != 1)
             return reject("a return requires one value");
         return lower_returned(returned.front(), statement, locals, depth);
@@ -305,13 +319,17 @@ std::optional<Expr> BodyLowering::lower_statement_form(CXCursor statement, const
         return lower_for(statement, next, locals, depth);
     }
     if (kind == CXCursor_BreakStmt) {
-        return lower_break(locals, depth);
+        return lower_break(statement, locals, depth);
     }
     if (kind == CXCursor_ContinueStmt) {
         if (frames.empty()) {
             return reject("'continue' outside a modeled loop");
         }
-        return end_iteration(*frames.back(), false, locals, depth);
+        // A `continue` leaves the iteration's blocks, and the lifetime of
+        // each local they declare ends there (SPEC.md CLASS-005).
+        const LoopFrame& frame = *frames.back();
+        return leave_scopes(frame.exit, locals, statement,
+                            [&](const Locals& state) { return end_iteration(frame, false, state, depth); });
     }
     if (kind == CXCursor_DoStmt) {
         if (parts.size() != 2 || clang_isExpression(clang_getCursorKind(parts[1])) == 0) {

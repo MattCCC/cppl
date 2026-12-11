@@ -174,21 +174,25 @@ std::optional<std::vector<vir::Capability>> convert_capabilities(
                                        request.cplusplus, subject, engine);
 }
 
-// Where a read counts: anywhere in an expression, or only inside `old(...)`,
-// which reads the state on entry (SPEC.md CONTRACT-009).
-enum class Read : std::uint8_t { Anywhere, InEntryState };
+// Where a read counts: anywhere in an expression, only inside `old(...)`,
+// which reads the state on entry, or only outside it (SPEC.md CONTRACT-009).
+enum class Read : std::uint8_t { Anywhere, InEntryState, OutsideEntryState };
 
 // The first parameter `expr` reads that `chosen` selects, for a diagnostic to
-// name: in a constructor's contract, a member of its object that holds no
-// value where the clause is evaluated (SPEC.md CONTRACT-011). With
-// Read::InEntryState only a read inside `old(...)` is found.
+// name: in a constructor's or a destructor's contract, a member of its object
+// that holds no value where the clause is evaluated (SPEC.md CONTRACT-011,
+// CONTRACT-012). With Read::InEntryState only a read inside `old(...)` is
+// found, and with Read::OutsideEntryState only one outside it.
 template <typename Chosen>
 const vir::ParameterRef* reads_parameter(const vir::Expr& expr, const Chosen& chosen, Read where = Read::Anywhere) {
     if (std::holds_alternative<vir::EntryValue>(expr.node)) {
+        if (where == Read::OutsideEntryState) {
+            return nullptr;
+        }
         where = Read::Anywhere;
     }
     if (const auto* parameter = std::get_if<vir::ParameterRef>(&expr.node);
-        where == Read::Anywhere && parameter != nullptr && chosen(parameter->parameter)) {
+        where != Read::InEntryState && parameter != nullptr && chosen(parameter->parameter)) {
         return parameter;
     }
     const vir::ParameterRef* found = nullptr;
@@ -412,6 +416,22 @@ void elaborate_contract(const Request& request, const frontend::VerifiedFunction
         report(engine, diagnostics::Category::UnsupportedSemantics, postcondition_location,
                "the postcondition of verified function '" + function.qualified_name +
                    "' nests more deeply than this implementation follows");
+        return;
+    }
+
+    // A destructor's object is dead where it returns, so its postcondition
+    // reads a member only as `old(...)`, the value it held on entry (SPEC.md
+    // CONTRACT-012, CLASS-005).
+    const auto a_destroyed_member = [&](std::uint32_t parameter) {
+        return parameter < function.destructed.value_or(0);
+    };
+    if (const vir::ParameterRef* member = reads_parameter(*ensured, a_destroyed_member, Read::OutsideEntryState);
+        member != nullptr) {
+        report(engine, diagnostics::Category::UnsupportedSemantics, postcondition_location,
+               "the postcondition of destructor '" + function.qualified_name + "' reads member '" + member->name +
+                   "', whose lifetime has ended where the destructor returns",
+               "a destructor's ensures clause reads a member of its object only as `old(...)`, the value it held "
+               "when the destructor was entered (SPEC.md CONTRACT-012, CLASS-005)");
         return;
     }
 

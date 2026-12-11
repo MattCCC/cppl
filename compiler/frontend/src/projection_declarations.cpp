@@ -428,7 +428,8 @@ void Projector::project_contracts() {
             result_parameter += parameter_list;
             result_parameter += ", ";
         }
-        const bool void_result = verified.constructor || options.void_functions.contains(index) ||
+        const bool void_result = verified.constructor || verified.destructor ||
+                                 options.void_functions.contains(index) ||
                                  spelled_tokens(stream, verified.return_type) == "void";
         if (void_result) {
             result_parameter = parameter_list;

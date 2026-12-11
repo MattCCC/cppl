@@ -279,7 +279,9 @@ std::optional<std::string> constructor_refusal(CXCursor constructor, const Recei
     }
     // The object's places are exactly the leaves a local of its class has, so
     // a caller tracks the object it constructs as the constructor did.
-    const Type model = convert_type(record, 0, ReferenceModel::Opaque, &known);
+    // A class whose destructor is user code is modeled where a local of it
+    // is destroyed (destructions.cpp); its places are its members here.
+    const Type model = convert_type(record, 0, ReferenceModel::Opaque, &known, DestructorModel::Scoped);
     std::vector<std::vector<PlaceStep>> paths;
     bool agrees = (receiver.leaves.empty() && record_fields(record).empty()) ||
                   (aggregates::structural(model) && aggregates::leaf_paths(model, {}, paths) &&

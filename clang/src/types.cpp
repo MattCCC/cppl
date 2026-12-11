@@ -218,6 +218,60 @@ std::optional<std::string> sequence_refusal(CXType canonical, CXCursor declarati
 
 } // namespace
 
+// The destructor `record` declares that it neither defaults nor deletes, if it
+// declares one: user code that runs where an object's lifetime ends.
+std::optional<CXCursor> provided_destructor(CXCursor record) {
+    const CXCursor definition = clang_getCursorDefinition(record);
+    if (clang_Cursor_isNull(definition) != 0) {
+        return std::nullopt;
+    }
+    std::optional<CXCursor> found;
+    clang_visitChildren(
+        definition,
+        [](CXCursor child, CXCursor, CXClientData data) {
+            if (clang_getCursorKind(child) == CXCursor_Destructor && clang_CXXMethod_isDefaulted(child) == 0 &&
+                clang_CXXMethod_isDeleted(child) == 0) {
+                *static_cast<std::optional<CXCursor>*>(data) = child;
+                return CXChildVisit_Break;
+            }
+            return CXChildVisit_Continue;
+        },
+        &found);
+    return found;
+}
+
+// The base or member of `record` whose destruction runs code of the program's,
+// which destroying an object of `record` runs after its own destructor's body
+// (C++ [class.dtor]), if there is one.
+std::optional<std::string> destroyed_part(CXCursor record) {
+    const CXCursor definition = clang_getCursorDefinition(record);
+    if (clang_Cursor_isNull(definition) != 0) {
+        return std::nullopt;
+    }
+    std::vector<CXCursor> parts;
+    clang_visitChildren(
+        definition,
+        [](CXCursor child, CXCursor, CXClientData data) {
+            const CXCursorKind kind = clang_getCursorKind(child);
+            if (kind == CXCursor_FieldDecl || kind == CXCursor_CXXBaseSpecifier) {
+                static_cast<std::vector<CXCursor>*>(data)->push_back(child);
+            }
+            return CXChildVisit_Continue;
+        },
+        &parts);
+    for (const CXCursor part : parts) {
+        CXType type = clang_getCanonicalType(clang_getCursorType(part));
+        while (type.kind == CXType_ConstantArray) {
+            type = clang_getCanonicalType(clang_getArrayElementType(type));
+        }
+        if (type.kind == CXType_Record && destruction_runs_user_code(clang_getTypeDeclaration(type))) {
+            return std::string(clang_getCursorKind(part) == CXCursor_CXXBaseSpecifier ? "base '" : "member '") +
+                   take(clang_getCursorSpelling(part)) + "'";
+        }
+    }
+    return std::nullopt;
+}
+
 // Where a cursor stands, as a diagnostic names it.
 std::string describe_location(CXCursor at) {
     const source::SourceLocation where = presumed_location(clang_getCursorLocation(at));
@@ -323,7 +377,7 @@ std::int64_t enumerator_value(CXCursor enumerator, bool underlying_is_signed) {
 // obligation from the member's declared type, at the one site every write
 // already uses.
 Type convert_type(CXType type, unsigned depth, ReferenceModel references,
-                  const std::vector<Selection::Refinement>* known) {
+                  const std::vector<Selection::Refinement>* known, DestructorModel destructors) {
     CXType canonical = clang_getCanonicalType(type);
     if (canonical.kind == CXType_LValueReference || canonical.kind == CXType_RValueReference) {
         if (references != ReferenceModel::Referent) {
@@ -511,8 +565,12 @@ Type convert_type(CXType type, unsigned depth, ReferenceModel references,
                 }
                 // A destructor runs where an object's lifetime ends, at a scope
                 // exit no statement names, and what it does is not modeled
-                // (SPEC.md CLASS-015).
-                if (has_user_provided_destructor(definition)) {
+                // (SPEC.md CLASS-015). A local whose verified destructor the
+                // body runs at each of those exits is converted as its
+                // members, and its members' classes still may not run one
+                // (SPEC.md CLASS-005).
+                if ((destructors != DestructorModel::Scoped || depth != 0) &&
+                    has_user_provided_destructor(definition)) {
                     model.rejection = "it has a user-provided destructor, which runs where an object's lifetime ends "
                                       "and whose effects are not modeled (SPEC.md CLASS-015)";
                     break;

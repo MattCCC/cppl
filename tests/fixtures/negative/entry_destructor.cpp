@@ -1,7 +1,8 @@
 // SPEC: CONTRACT-012
-// A destructor's object is dead after it (SPEC.md 11.10), so it may not write
-// `old(...)` as this implementation states contracts, and it is not a verified
-// function here, so it is refused where it is declared.
+// A destructor's object is dead after it (SPEC.md 11.10), so its postcondition
+// reads a member only as `old(...)`, the value it held on entry. That value is
+// whatever the object held when it was destroyed: nothing here bounds it, so
+// the claim is refused by the kernel.
 struct Counter {
     int count;
 

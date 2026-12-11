@@ -35,7 +35,6 @@ using detail::recognizer::matching_brace;
 using detail::recognizer::matching_parenthesis;
 using detail::recognizer::Recognizer;
 using detail::recognizer::record_unchecked_clauses;
-using detail::recognizer::refuse_destructor;
 using detail::recognizer::report;
 using detail::recognizer::scope_kind_before;
 using detail::recognizer::ScopeKind;
@@ -72,9 +71,8 @@ void Recognizer::read_declarations() {
         // `verified` before a constructor or a destructor of the class it
         // stands in, after any ordinary specifiers. Neither declarator has a
         // return type, so the specifier is not otherwise read as introducing a
-        // declaration. A constructor is recognized as a verified function
-        // below (SPEC.md CONTRACT-011); a destructor is refused here rather
-        // than left for Clang to report as an unknown type.
+        // declaration. Each is recognized as a verified function below
+        // (SPEC.md CONTRACT-011, CONTRACT-012).
         bool constructor_declaration = false;
         // The first token past the ordinary specifiers that may follow it.
         const auto past_specifiers = [&](std::size_t declarator) {
@@ -93,17 +91,12 @@ void Recognizer::read_declarations() {
             const bool destructor = declarator + 2 < tokens.size() && tokens[declarator].is_punctuator("~") &&
                                     tokens[declarator + 1].is_identifier(class_name) &&
                                     tokens[declarator + 2].is_punctuator("(");
-            if (destructor && !tolerant) {
-                refuse_destructor(stream, tokens[index], engine);
-                ++index;
-                continue;
-            }
+            constructor_declaration = constructor_declaration || destructor;
         } else if (!tolerant && tokens[index].is_identifier("verified") && at_declaration_start(tokens, index)) {
             // Outside its class a constructor or a destructor is named by a
             // qualified declarator, `C::C(` or `C::~C(`, which has no return
-            // type either. The constructor is read as a declaration, so its
-            // qualified declarator is refused below with its reason; the
-            // destructor is refused here.
+            // type either. Each is read as a declaration, so its qualified
+            // declarator is refused below with its reason.
             std::size_t declarator = past_specifiers(index + 1);
             while (declarator + 2 < tokens.size() && tokens[declarator].kind == TokenKind::Identifier &&
                    tokens[declarator + 1].is_punctuator("::") && tokens[declarator + 2].kind == TokenKind::Identifier &&
@@ -112,16 +105,15 @@ void Recognizer::read_declarations() {
             }
             const bool qualified = declarator + 2 < tokens.size() && tokens[declarator].kind == TokenKind::Identifier &&
                                    tokens[declarator + 1].is_punctuator("::");
-            if (qualified && declarator + 3 < tokens.size() &&
-                tokens[declarator + 2].is_identifier(tokens[declarator].text) &&
-                tokens[declarator + 3].is_punctuator("(")) {
+            const bool qualified_constructor = qualified && declarator + 3 < tokens.size() &&
+                                               tokens[declarator + 2].is_identifier(tokens[declarator].text) &&
+                                               tokens[declarator + 3].is_punctuator("(");
+            const bool qualified_destructor = qualified && declarator + 4 < tokens.size() &&
+                                              tokens[declarator + 2].is_punctuator("~") &&
+                                              tokens[declarator + 3].is_identifier(tokens[declarator].text) &&
+                                              tokens[declarator + 4].is_punctuator("(");
+            if (qualified_constructor || qualified_destructor) {
                 constructor_declaration = true;
-            } else if (qualified && declarator + 4 < tokens.size() && tokens[declarator + 2].is_punctuator("~") &&
-                       tokens[declarator + 3].is_identifier(tokens[declarator].text) &&
-                       tokens[declarator + 4].is_punctuator("(")) {
-                refuse_destructor(stream, tokens[index], engine);
-                ++index;
-                continue;
             }
         }
 

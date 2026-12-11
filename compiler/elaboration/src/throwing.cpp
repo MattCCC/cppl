@@ -61,10 +61,7 @@ bool runs_throwing(const clangbridge::Call& call, const std::set<std::string>& t
 std::set<std::string> may_throw(const std::vector<clangbridge::Function>& functions) {
     std::set<std::string> throwing;
     for (const clangbridge::Function& function : functions) {
-        const bool throws = !function.returned_value.has_value() ||
-                            any_node(*function.returned_value, [](const clangbridge::Expr& expr) {
-                                return std::holds_alternative<clangbridge::ExceptionalExit>(expr.node);
-                            });
+        const bool throws = !function.returned_value.has_value() || exits_by_exception(*function.returned_value);
         if (throws) {
             throwing.insert(function.usr);
         }
@@ -95,6 +92,27 @@ const clangbridge::Call* first_throwing_call(const clangbridge::Expr& expr, cons
         return false;
     });
     return found;
+}
+
+bool exits_by_exception(const clangbridge::Expr& expr) {
+    return any_node(expr, [](const clangbridge::Expr& node) {
+        return std::holds_alternative<clangbridge::ExceptionalExit>(node.node);
+    });
+}
+
+const clangbridge::Function::ExposedCall* first_unshown_exposed(const clangbridge::Function& function,
+                                                                const std::vector<clangbridge::Function>& functions,
+                                                                const std::set<std::string>& throwing) {
+    const auto shown = [&](const std::string& usr) {
+        return !usr.empty() && !throwing.contains(usr) &&
+               std::ranges::any_of(functions, [&](const clangbridge::Function& candidate) {
+                   return candidate.usr == usr && candidate.returned_value.has_value();
+               });
+    };
+    const auto found =
+        std::ranges::find_if(function.exposed_calls,
+                             [&](const clangbridge::Function::ExposedCall& call) { return !shown(call.callee_usr); });
+    return found == function.exposed_calls.end() ? nullptr : &*found;
 }
 
 } // namespace cppl::elaboration::detail

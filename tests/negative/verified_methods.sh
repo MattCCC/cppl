@@ -106,7 +106,7 @@ fi
 
 # SPEC: CONTRACT-011, CONTRACT-012, CLASS-015, CONTRACTCOMP-011
 refuse methods_lifetime_members \
-    "methods_lifetime_members.cpp:15:5: error [unsupported-semantics]: a verified destructor is not verified by this implementation"
+    "methods_lifetime_members.cpp:17:9: error [unsupported-semantics]: the postcondition of destructor 'Zero::~Zero' reads member 'this->value', whose lifetime has ended where the destructor returns"
 # The constructor beside it is verified (fixtures/constructors.cpp).
 if grep -qF "methods_lifetime_members.cpp:9:" "$run/methods_lifetime_members.log"; then
     echo "a verified constructor was refused" >&2
@@ -115,7 +115,9 @@ fi
 
 # SPEC: CLASS-015, CONTRACT-013, COVERAGE-044, EDGECASE-033
 # A destructor the class provides runs at a scope exit no statement names, so a
-# local of such a type is refused rather than modeled as plain data.
+# local of such a type is refused rather than modeled as plain data, unless the
+# destructor is verified, when it runs at each of those exits
+# (`fixtures/destructors.cpp`).
 refuse methods_destructor_effects \
     "methods_destructor_effects.cpp:22:15: error [unsupported-semantics]: verified function 'set' has a body this implementation cannot state as a value: local 'guard' has type 'Guard', which is not modeled: it has a user-provided destructor" \
     "methods_destructor_effects.cpp:29:14: error [unsupported-semantics]: verified function 'kept' has a body this implementation cannot state as a value: local 'guard' has type 'Guard', which is not modeled: it has a user-provided destructor" \

@@ -7,8 +7,10 @@
 #include <vector>
 
 // Which functions of the unit a call may leave by an exception (SPEC.md
-// EXCEPT-001), so that a construction one may escape is refused rather than
-// verified as though it always completed (CLASS-004, CLASS-015).
+// EXCEPT-001), so that a construction one may escape, or a destruction one may
+// start where nothing shows what the destructor is handed, is refused rather
+// than verified as though every call completed (CLASS-004, CLASS-005,
+// CLASS-015).
 namespace cppl::elaboration::detail {
 
 // The functions of `functions`, by USR, a call may end by an exception: one
@@ -19,5 +21,17 @@ std::set<std::string> may_throw(const std::vector<clangbridge::Function>& functi
 // The first call `expr` makes that may run a function of `throwing`, for a
 // diagnostic to name; null when it makes none.
 const clangbridge::Call* first_throwing_call(const clangbridge::Expr& expr, const std::set<std::string>& throwing);
+
+// Whether `expr` ends a path by an exception, a `throw` on it.
+bool exits_by_exception(const clangbridge::Expr& expr);
+
+// The first call `function` makes while a local whose destructor it runs is
+// alive that is not shown not to end by an exception: one whose callee is not
+// a function of `functions` whose body this unit lowered, or is one of
+// `throwing`. Null when every such call is shown (SPEC.md CLASS-005, TRUST.md
+// TCB-EXCEPT-003).
+const clangbridge::Function::ExposedCall* first_unshown_exposed(const clangbridge::Function& function,
+                                                                const std::vector<clangbridge::Function>& functions,
+                                                                const std::set<std::string>& throwing);
 
 } // namespace cppl::elaboration::detail

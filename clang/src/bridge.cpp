@@ -655,6 +655,11 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
         if (constructor) {
             function.constructed = standing.receiver.has_value() ? standing.receiver->leaves.size() : 0;
         }
+        // So are a destructor's, of the object it destroys (SPEC.md
+        // CONTRACT-012, CLASS-005).
+        if (clang_getCursorKind(cursor) == CXCursor_Destructor) {
+            function.destructed = standing.receiver.has_value() ? standing.receiver->leaves.size() : 0;
+        }
         if (standing.rejection.has_value()) {
             if (executable) {
                 function.member_rejection = std::move(standing.rejection);
@@ -728,6 +733,7 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
                               request.selection.refinements, executable ? &unsafe_effects : nullptr};
             lowered.dispatch = executable ? &dispatch_index : nullptr;
             lowered.ordered_assignment = orders_assignment(request.arguments);
+            lowered.verified = executable ? &request.selection.verified_offsets : nullptr;
             extract_body(function, body_cursor, lowered,
                          request.selection.specification_prefix.empty() ? std::string()
                                                                         : request.selection.specification_prefix,

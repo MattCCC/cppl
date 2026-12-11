@@ -409,7 +409,17 @@ std::optional<Expr> BodyLowering::lower_declaration(const std::vector<CXCursor>&
     const auto canonical = clang_getCanonicalType(written);
     const bool reference = canonical.kind == CXType_LValueReference || canonical.kind == CXType_RValueReference;
     const CXType value_type = reference ? reference_value_type(written) : written;
-    Type type = convert_type(value_type, 0, ReferenceModel::Opaque, refinements);
+    // A local of a class whose verified destructor runs where its lifetime
+    // ends is its members, and that destructor runs at each end (SPEC.md
+    // CLASS-005).
+    const std::optional<CXCursor> destructor = reference ? std::nullopt : scheduled_destructor(written);
+    Type type = convert_type(value_type, 0, ReferenceModel::Opaque, refinements,
+                             destructor.has_value() ? DestructorModel::Scoped : DestructorModel::Refused);
+    if (destructor.has_value()) {
+        if (std::optional<std::string> refused = schedule_destruction(declaration, *destructor, name, next)) {
+            return reject(std::move(*refused));
+        }
+    }
     // A vector, a string or a span local is the root of a modeled sequence,
     // whose versions carry its length (RFC 0020 §3).
     if (!reference && source::is_sequence(type.representation.kind)) {

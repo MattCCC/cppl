@@ -564,7 +564,7 @@ struct BodyLowering {
     std::optional<Expr> lower_loop(const LoopHeader& header, const Locals& locals, unsigned depth);
     std::optional<Expr> end_iteration(const LoopFrame& frame, bool after_increment, const Locals& locals,
                                       unsigned depth);
-    std::optional<Expr> lower_break(const Locals& locals, unsigned depth);
+    std::optional<Expr> lower_break(CXCursor statement, const Locals& locals, unsigned depth);
     std::optional<Expr> lower_goto(CXCursor statement, const Continuation& next, const Locals& locals, unsigned depth);
     void leave_switches_inside(const LoopFrame& frame);
 
@@ -658,6 +658,28 @@ struct BodyLowering {
                                            const std::vector<CXCursor>& statements, const Locals& locals);
     std::optional<Expr> lower_constructed(CXCursor declaration, const std::string& name, CXCursor construction,
                                           const Locals& locals, const Branch& rest, unsigned depth);
+
+    // Destructors (destructions.cpp): a local whose verified destructor runs
+    // where its lifetime ends, at the end of the block declaring it and at
+    // each jump out of that block, the latest declared first, after a
+    // returned value is computed (SPEC.md CLASS-005, CONTRACT-012, STMT-008).
+    struct Destruction {
+        CXCursor declaration = clang_getNullCursor();
+        CXCursor destructor = clang_getNullCursor();
+        const std::vector<CXCursor>* scope = nullptr; // the statement list that declares it
+        std::string name;
+    };
+    std::vector<Destruction> destructions;
+    std::vector<Function::ExposedCall> exposed_calls;
+    [[nodiscard]] std::optional<CXCursor> scheduled_destructor(CXType declared) const;
+    std::optional<std::string> schedule_destruction(CXCursor declaration, CXCursor destructor, const std::string& name,
+                                                    const Continuation& next);
+    [[nodiscard]] std::optional<std::string> alive_destroyed(const Locals& locals) const;
+    void expose_calls(CXCursor statement, const Locals& locals);
+    std::optional<Expr> leave_scopes(const Continuation* to, const Locals& locals, CXCursor at, const Branch& then);
+    std::optional<Expr> destroy_each(const std::vector<const Destruction*>& leaving, std::size_t index,
+                                     const Locals& locals, CXCursor at, const Branch& then);
+    std::optional<Expr> returning(Expr value, const Locals& locals, CXCursor at);
 
     // Ghost state (ghost.cpp).
     std::optional<Expr> lower_ghost(const Continuation& from, const Locals& locals, unsigned depth);

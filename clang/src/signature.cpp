@@ -460,8 +460,27 @@ std::vector<CXCursor> parameters_of(CXCursor cursor) {
 MemberStanding member_standing(CXCursor cursor, const std::vector<Selection::Refinement>& known) {
     MemberStanding standing;
     const bool constructor = clang_getCursorKind(cursor) == CXCursor_Constructor;
-    if (!constructor && (clang_getCursorKind(cursor) != CXCursor_CXXMethod || clang_CXXMethod_isStatic(cursor) != 0)) {
+    const bool destructor = clang_getCursorKind(cursor) == CXCursor_Destructor;
+    if (!constructor && !destructor &&
+        (clang_getCursorKind(cursor) != CXCursor_CXXMethod || clang_CXXMethod_isStatic(cursor) != 0)) {
         return standing;
+    }
+    // A destructor runs on its object where the object's lifetime ends. One
+    // a delete through a base runs by dispatch, and the destructors of its
+    // bases and members that run after its body, are not modeled (SPEC.md
+    // CLASS-005, CLASS-016).
+    if (destructor && clang_CXXMethod_isVirtual(cursor) != 0) {
+        standing.rejection = "it is virtual, so destroying an object through a base may run it in place of the "
+                             "base's destructor, and dispatched destruction is not modeled (SPEC.md CLASS-005, "
+                             "CLASS-016)";
+        return standing;
+    }
+    if (destructor) {
+        if (std::optional<std::string> part = destroyed_part(clang_getCursorSemanticParent(cursor))) {
+            standing.rejection = "destroying its object runs the destructor of its " + *part +
+                                 " after its body, which is not modeled (SPEC.md CLASS-005)";
+            return standing;
+        }
     }
     // Checked on the declaration rather than read off its spelling: a function
     // overriding a virtual one is virtual whether or not it says so. A virtual

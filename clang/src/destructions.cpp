@@ -1,0 +1,307 @@
+#include "access.hpp"
+#include "cppl/clang/ast.hpp"
+#include "lowering.hpp"
+#include "places.hpp"
+#include "refinements.hpp"
+#include "signature.hpp"
+#include "types.hpp"
+
+#include <algorithm>
+#include <clang-c/Index.h>
+#include <cstddef>
+#include <cstdint>
+#include <expected>
+#include <optional>
+#include <string>
+#include <utility>
+#include <variant>
+#include <vector>
+
+// A local whose class's destructor is verified (SPEC.md CLASS-005,
+// CONTRACT-012, STMT-008). C++ runs that destructor where the local's lifetime
+// ends: at the end of the block that declares it, and at every jump that
+// leaves that block, a `return` after its value is computed, a `break`, a
+// `continue` and a `goto`. Several locals end together in the reverse of the
+// order their declarations ran ([stmt.jump], [class.dtor]). Each run is a
+// call: it owes the destructor's precondition at the values its object's
+// members hold there, hands it every member, a read each, and supposes its
+// postcondition, which reads no member but as `old(...)`. The object is dead
+// afterwards, so nothing that follows reads it.
+//
+// Where a local's lifetime ends is decided by the statement list declaring
+// it: a block, or a substatement C++ gives a scope of its own. That list
+// stands in the chain of what follows a point until control leaves it, so a
+// local is destroyed where control passes to a continuation whose chain no
+// longer holds its list. A local declared where its scope runs past the list,
+// an init-statement's or a condition's, is refused, and so is a `throw` while
+// one is alive: what the exception runs as it leaves is not modeled.
+namespace cppl::clangbridge::detail {
+
+using bridge::children_of;
+using bridge::presumed_location;
+using bridge::take;
+
+namespace {
+
+// The statement lists still open at `to`: those its chain of what follows
+// passes through. A local declared in any other is out of scope there.
+std::vector<const std::vector<CXCursor>*> open_scopes(const Continuation* to) {
+    std::vector<const std::vector<CXCursor>*> open;
+    const Continuation* level = to;
+    for (unsigned steps = 0; level != nullptr && steps < kMaxExpressionDepth * 4; ++steps) {
+        if (level->statements != nullptr) {
+            open.push_back(level->statements);
+        }
+        if (level->iteration != nullptr) {
+            level = level->iteration->exit;
+        } else if (level->header != nullptr) {
+            level = level->header->exit;
+        } else if (level->dispatch != nullptr) {
+            level = level->dispatch->exit;
+        } else if (level->left != nullptr) {
+            level = level->left->exit;
+        } else if (level->branch != nullptr) {
+            level = level->branch->exit;
+        } else {
+            level = level->outer;
+        }
+    }
+    return open;
+}
+
+// Whether `function` is declared not to throw: `noexcept`, `noexcept(true)`
+// or `throw()`. A computed specification is taken to throw.
+bool declared_non_throwing(CXCursor function) {
+    switch (clang_getCursorExceptionSpecificationType(function)) {
+        case CXCursor_ExceptionSpecificationKind_BasicNoexcept:
+        case CXCursor_ExceptionSpecificationKind_DynamicNone:
+        case CXCursor_ExceptionSpecificationKind_NoThrow:
+            return true;
+        default:
+            return false;
+    }
+}
+
+// Where the first entry of the live object `declaration` stands in `locals`.
+std::optional<std::size_t> live_entry(const Locals& locals, CXCursor declaration) {
+    for (std::size_t entry = 0; entry < locals.size(); ++entry) {
+        if (!locals[entry].tracks_initialization && !locals[entry].destroyed &&
+            clang_equalCursors(locals[entry].declaration, declaration) != 0) {
+            return entry;
+        }
+    }
+    return std::nullopt;
+}
+
+} // namespace
+
+// The destructor a local of type `declared` runs where its lifetime ends, when
+// that is one this implementation models: one the class provides and the unit
+// marks verified, run on an object of the class itself rather than through a
+// reference.
+std::optional<CXCursor> BodyLowering::scheduled_destructor(CXType declared) const {
+    const CXType canonical = clang_getCanonicalType(declared);
+    if (signature.verified == nullptr || canonical.kind != CXType_Record) {
+        return std::nullopt;
+    }
+    const std::optional<CXCursor> provided = provided_destructor(clang_getTypeDeclaration(canonical));
+    if (!provided ||
+        !std::ranges::contains(*signature.verified, physical_offset(clang_getCanonicalCursor(*provided)))) {
+        return std::nullopt;
+    }
+    return provided;
+}
+
+// Records that `destructor` runs on the local `declaration` where its scope
+// ends, or why it cannot be: the local must be declared by a statement of the
+// list `next` continues, whose end is where its lifetime ends.
+std::optional<std::string> BodyLowering::schedule_destruction(CXCursor declaration, CXCursor destructor,
+                                                              const std::string& name, const Continuation& next) {
+    const auto refusal = [&] {
+        return "local '" + name + "' is declared where its lifetime does not end with a block: the destructor '" +
+               qualified_name_of(destructor) +
+               "' runs where it ends, which is modeled only for a local a statement of a block declares (SPEC.md "
+               "CLASS-005)";
+    };
+    if (next.statements == nullptr || next.index == 0 || next.index > next.statements->size() ||
+        (next.outer != nullptr &&
+         (next.outer->header != nullptr || next.outer->branch != nullptr || next.outer->dispatch != nullptr))) {
+        return refusal();
+    }
+    const CXCursor statement = (*next.statements)[next.index - 1];
+    if (clang_getCursorKind(statement) != CXCursor_DeclStmt ||
+        std::ranges::none_of(children_of(statement),
+                             [&](CXCursor declared) { return clang_equalCursors(declared, declaration) != 0; })) {
+        return refusal();
+    }
+    const bool known = std::ranges::any_of(destructions, [&](const Destruction& scheduled) {
+        return clang_equalCursors(scheduled.declaration, declaration) != 0;
+    });
+    if (!known) {
+        destructions.push_back(Destruction{declaration, destructor, next.statements, name});
+    }
+    return std::nullopt;
+}
+
+// A local whose destructor has yet to run on this path, if there is one: the
+// latest declared.
+std::optional<std::string> BodyLowering::alive_destroyed(const Locals& locals) const {
+    std::optional<std::size_t> latest;
+    const Destruction* found = nullptr;
+    for (const Destruction& scheduled : destructions) {
+        const std::optional<std::size_t> entry = live_entry(locals, scheduled.declaration);
+        if (entry.has_value() && (!latest.has_value() || *entry > *latest)) {
+            latest = entry;
+            found = &scheduled;
+        }
+    }
+    return found == nullptr ? std::nullopt : std::optional<std::string>{found->name};
+}
+
+// Records each call `statement` makes while a local whose destructor this body
+// runs is alive, to a function not declared not to throw: elaboration refuses
+// any of them not shown not to end by an exception, which would run that
+// destructor where nothing is shown of what it is handed (TRUST.md
+// TCB-EXCEPT-003).
+void BodyLowering::expose_calls(CXCursor statement, const Locals& locals) {
+    const std::optional<std::string> alive = alive_destroyed(locals);
+    if (!alive.has_value()) {
+        return;
+    }
+    struct Scan {
+        const std::string* prefix;
+        const std::string* local;
+        std::vector<Function::ExposedCall>* exposed;
+    };
+    Scan scan{&invariant_prefix, &*alive, &exposed_calls};
+    const auto visit = [](CXCursor cursor, CXCursor, CXClientData data) {
+        const auto& found = *static_cast<Scan*>(data);
+        if (clang_getCursorKind(cursor) != CXCursor_CallExpr) {
+            return CXChildVisit_Recurse;
+        }
+        const CXCursor callee = clang_getCursorReferenced(cursor);
+        const bool named = clang_Cursor_isNull(callee) == 0;
+        const std::string spelling = named ? take(clang_getCursorSpelling(callee)) : std::string();
+        if ((named && declared_non_throwing(callee)) ||
+            (!found.prefix->empty() && spelling.starts_with(*found.prefix))) {
+            return CXChildVisit_Recurse;
+        }
+        Function::ExposedCall call{named ? take(clang_getCursorUSR(callee)) : std::string(),
+                                   named ? qualified_name_of(callee) : std::string("a function a value designates"),
+                                   *found.local, presumed_location(clang_getCursorLocation(cursor))};
+        const bool repeated = std::ranges::any_of(*found.exposed, [&](const Function::ExposedCall& known) {
+            return known.callee_usr == call.callee_usr && known.location == call.location;
+        });
+        if (!repeated) {
+            found.exposed->push_back(std::move(call));
+        }
+        return CXChildVisit_Recurse;
+    };
+    if (clang_getCursorKind(statement) == CXCursor_CallExpr) {
+        visit(statement, clang_getNullCursor(), &scan);
+    }
+    clang_visitChildren(statement, visit, &scan);
+}
+
+// What `then` lowers, after the destructor of every local alive here whose
+// scope `to` is outside has run, the latest declared first. `to` is null where
+// the function returns: every local is then out of scope.
+std::optional<Expr> BodyLowering::leave_scopes(const Continuation* to, const Locals& locals, CXCursor at,
+                                               const Branch& then) {
+    if (destructions.empty()) {
+        return then(locals);
+    }
+    const std::vector<const std::vector<CXCursor>*> open = open_scopes(to);
+    std::vector<std::pair<std::size_t, const Destruction*>> ending;
+    for (const Destruction& scheduled : destructions) {
+        if (std::ranges::contains(open, scheduled.scope)) {
+            continue;
+        }
+        if (const std::optional<std::size_t> entry = live_entry(locals, scheduled.declaration)) {
+            ending.emplace_back(*entry, &scheduled);
+        }
+    }
+    if (ending.empty()) {
+        return then(locals);
+    }
+    std::ranges::sort(ending, [](const auto& lhs, const auto& rhs) { return lhs.first > rhs.first; });
+    std::vector<const Destruction*> leaving;
+    leaving.reserve(ending.size());
+    for (const auto& [entry, scheduled] : ending) {
+        leaving.push_back(scheduled);
+    }
+    return destroy_each(leaving, 0, locals, at, then);
+}
+
+// The destructor of `leaving[index]` run on its object, then those after it,
+// then `then`.
+std::optional<Expr> BodyLowering::destroy_each(const std::vector<const Destruction*>& leaving, std::size_t index,
+                                               const Locals& locals, CXCursor at, const Branch& then) {
+    if (index == leaving.size()) {
+        return then(locals);
+    }
+    const Destruction& ending = *leaving[index];
+    const CXCursor where = clang_Cursor_isNull(at) != 0 ? ending.declaration : at;
+    const std::expected<Receiver, std::string> receiver = receiver_of(ending.destructor, refinements);
+    if (!receiver) {
+        return reject("the destructor of local '" + ending.name + "' is run on an object this implementation does " +
+                      "not model: " + receiver.error() + " (SPEC.md CLASS-005)");
+    }
+    Call call;
+    call.callee_usr = take(clang_getCursorUSR(ending.destructor));
+    call.callee_name = qualified_name_of(ending.destructor);
+    for (const ReceiverLeaf& leaf : receiver->leaves) {
+        const std::optional<std::size_t> entry = find_local(locals, ending.declaration, leaf.path);
+        if (!entry.has_value() || locals[*entry].destroyed) {
+            return reject("the destructor of local '" + ending.name + "' is handed '" + leaf.spelling +
+                          "', which this body does not track where the local's lifetime ends");
+        }
+        Expr read = read_place(locals, *entry, where);
+        if (auto* checked = std::get_if<InitializedRead>(&read.node)) {
+            checked->site = InitializedRead::Site::Destroyed;
+        }
+        call.arguments.push_back(std::move(read));
+    }
+    Locals after = locals;
+    for (Local& entry : after) {
+        if (clang_equalCursors(entry.declaration, ending.declaration) != 0) {
+            entry.destroyed = true;
+        }
+    }
+    std::optional<Expr> rest = destroy_each(leaving, index + 1, after, at, then);
+    if (!rest) {
+        return std::nullopt;
+    }
+    Expr value;
+    value.type = convert_type(clang_getCursorResultType(ending.destructor));
+    value.location = presumed_location(clang_getCursorLocation(where));
+    value.node = std::move(call);
+    return bind(next_version++, anonymous_place("the destruction of '" + ending.name + "'"), std::move(value),
+                std::move(*rest), where);
+}
+
+// A normal return of `value`: the value is computed first, then every local
+// still alive is destroyed, then the function returns (C++ [stmt.return],
+// SPEC.md STMT-008).
+std::optional<Expr> BodyLowering::returning(Expr value, const Locals& locals, CXCursor at) {
+    if (!alive_destroyed(locals).has_value()) {
+        return completed(std::move(value), locals, at);
+    }
+    if (value.type.kind == TypeKind::Void) {
+        return leave_scopes(nullptr, locals, at,
+                            [&](const Locals& state) -> std::optional<Expr> { return completed(value, state, at); });
+    }
+    const std::uint32_t version = next_version++;
+    Expr read;
+    read.type = value.type;
+    read.location = value.location;
+    read.node = PlaceRef{version, anonymous_place("return value")};
+    std::optional<Expr> body = leave_scopes(
+        nullptr, locals, at, [&](const Locals& state) -> std::optional<Expr> { return completed(read, state, at); });
+    if (!body) {
+        return std::nullopt;
+    }
+    return bind(version, anonymous_place("return value"), std::move(value), std::move(*body), at);
+}
+
+} // namespace cppl::clangbridge::detail

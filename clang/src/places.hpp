@@ -131,6 +131,9 @@ struct Local {
     // A member of a local the constructor that initialized it left
     // indeterminate, which is what a read of it is told (SPEC.md CONTRACT-011).
     bool left_by_constructor = false;
+    // A place of a local whose destructor has run on this path, where its
+    // lifetime ended: no destructor runs on it again (SPEC.md CLASS-005).
+    bool destroyed = false;
 
     // The entry `initialization` names: not storage, so no name finds it and
     // no write but one to its local reaches it.

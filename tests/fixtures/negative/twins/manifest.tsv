@@ -173,3 +173,4 @@ twin	equivalence/constructors.cpp	negative/twins/equivalence_constructors.cpp	er
 covered	three_way.cpp	negative/three_way_wrong_direction.cpp	negative/three_way.sh	-	-
 covered	structured_bindings.cpp	negative/structured_bindings_copy_reaches.cpp	negative/structured_bindings.sh	-	-
 covered	refined_objects.cpp	negative/refined_object_write.cpp	negative/refined_objects.sh	-	-
+twin	destructors.cpp	negative/twins/destructors.cpp	error \[kernel-rejection\]: call-site precondition for 'released -> Lock::~Lock' is not proven	-	-
