@@ -36,6 +36,8 @@ bool calls_through_member_pointer(CXCursor call);
 
 bool operator_form(CXCursor call, CXCursor callee);
 
+bool static_operator_form(CXCursor call, CXCursor callee);
+
 CXCursor call_argument(CXCursor call, CXCursor callee, unsigned parameter);
 
 int call_argument_count(CXCursor call, CXCursor callee);

@@ -154,12 +154,14 @@ struct Signature {
 
 // A member function's standing as a verified callable: its implicit object, or
 // why this implementation does not verify it (SPEC.md CLASS-008, CLASS-014,
-// CLASS-015). A function that is not a member, and a static member, has no
-// implicit object and nothing to refuse here.
+// CLASS-015). A function that is not a member, a static member and a member
+// with an explicit object parameter have no implicit object.
 struct MemberStanding {
     std::optional<Receiver> receiver;
     std::optional<std::string> rejection;
 };
+
+bool explicit_object_member(CXCursor method);
 
 std::expected<Receiver, std::string> receiver_of(CXCursor method, const std::vector<Selection::Refinement>* known);
 

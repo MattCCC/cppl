@@ -298,6 +298,29 @@ bool volatile_member_function(CXCursor method) {
 
 } // namespace
 
+// Whether `method` is a member function with an explicit object parameter,
+// `f(this C& self)` (C++23). Its object is that written parameter, passed as
+// the parameter declares it, so it has no implicit object: a call `o.f()` hands
+// `o` to the parameter as any argument is handed to its parameter, and the
+// function is verified as a function is (SPEC.md CLASS-003, CLASS-012). The C
+// API reports no such property, so it is read from the first parameter's own
+// tokens, which begin with the keyword `this` only in that declaration.
+bool explicit_object_member(CXCursor method) {
+    if (clang_getCursorKind(method) != CXCursor_CXXMethod || clang_CXXMethod_isStatic(method) != 0 ||
+        clang_Cursor_getNumArguments(method) <= 0) {
+        return false;
+    }
+    const CXCursor first = clang_Cursor_getArgument(method, 0);
+    CXTranslationUnit unit = clang_Cursor_getTranslationUnit(first);
+    CXToken* tokens = nullptr;
+    unsigned count = 0;
+    clang_tokenize(unit, clang_getCursorExtent(first), &tokens, &count);
+    const bool explicit_object = count > 0 && clang_getTokenKind(tokens[0]) == CXToken_Keyword &&
+                                 take(clang_getTokenSpelling(unit, tokens[0])) == "this";
+    clang_disposeTokens(unit, tokens, count);
+    return explicit_object;
+}
+
 // The implicit object of `method`, or why its object is not one this
 // implementation models (SPEC.md CLASS-008, CLASS-015). A static member
 // function has none, and is not asked.
@@ -460,11 +483,12 @@ std::vector<CXCursor> parameters_of(CXCursor cursor) {
 // Whether `function` is a non-static member function, which is called on an
 // object: whether named on it, `o.f()`, written as an operator, `o[i]` and
 // `o(x)`, or run by a conversion of its object, `unsigned(o)` (SPEC.md
-// CLASS-011, CONSTRUCT-056, CONSTRUCT-061, CONSTRUCT-063).
+// CLASS-011, CONSTRUCT-056, CONSTRUCT-061, CONSTRUCT-063). One with an
+// explicit object parameter has none: its object is that parameter.
 bool has_implicit_object(CXCursor function) {
     const CXCursorKind kind = clang_getCursorKind(function);
     return (kind == CXCursor_CXXMethod || kind == CXCursor_ConversionFunction) &&
-           clang_CXXMethod_isStatic(function) == 0;
+           clang_CXXMethod_isStatic(function) == 0 && !explicit_object_member(function);
 }
 
 // Why a conversion function is not modeled, where it is not: one converting
@@ -494,7 +518,7 @@ MemberStanding member_standing(CXCursor cursor, const std::vector<Selection::Ref
     MemberStanding standing;
     const bool constructor = clang_getCursorKind(cursor) == CXCursor_Constructor;
     const bool destructor = clang_getCursorKind(cursor) == CXCursor_Destructor;
-    if (!constructor && !destructor && !has_implicit_object(cursor)) {
+    if (!constructor && !destructor && !has_implicit_object(cursor) && !explicit_object_member(cursor)) {
         return standing;
     }
     if (std::optional<std::string> refused = unmodeled_conversion(cursor)) {
@@ -551,6 +575,9 @@ MemberStanding member_standing(CXCursor cursor, const std::vector<Selection::Ref
         standing.rejection = "its contract is stated on a definition outside its class; a member function's contract "
                              "is stated on its declaration in the class, and the definition inherits it (SPEC.md "
                              "CONTRACT-005, CLASS-008)";
+        return standing;
+    }
+    if (explicit_object_member(cursor)) {
         return standing;
     }
     auto receiver = receiver_of(cursor, &known);

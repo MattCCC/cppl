@@ -2,6 +2,7 @@
 
 #include "access.hpp"
 #include "aggregate_values.hpp"
+#include "call_objects.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/source/storage.hpp"
@@ -381,9 +382,9 @@ bool may_rebind(CXCursor root, CXCursor declaration, unsigned depth) {
         const CXCursor callee = clang_getCursorReferenced(root);
         const std::vector<CXCursor> parameters = parameters_of(callee);
         // An operator's object is its first operand, and the arguments of its
-        // own parameters follow it.
+        // own parameters follow it, a static operator's as well.
         const bool as_operator = called_as_operator(root, callee);
-        const int skipped = as_operator ? 1 : 0;
+        const int skipped = as_operator || static_operator_form(root, callee) ? 1 : 0;
         const int count = clang_Cursor_getNumArguments(root) - skipped;
         for (int index = 0; index >= 0 && index < count; ++index) {
             const CXCursor argument = clang_Cursor_getArgument(root, static_cast<unsigned>(index + skipped));

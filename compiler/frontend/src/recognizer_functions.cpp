@@ -8,6 +8,7 @@
 #include "recognizer_state.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <optional>
 #include <string>
@@ -296,6 +297,94 @@ bool refused_member(const TokenStream& stream, std::size_t index, diagnostics::E
     // one, what it overrides and whether its overrides are checked against it
     // is Clang's resolution, read by the bridge, never this spelling (SPEC.md
     // CONTRACT-014, CLASS-014, CLASS-016).
+    return false;
+}
+
+// The ordinary decl-specifiers written between the C++L modifiers and the
+// declarator name: `verified static unsigned f()`, or `verified unsigned static
+// f()`. C++ admits them in any order among the type specifiers, so they do not
+// decide whether the word before them is a specifier (SPEC.md WORD-015), and
+// they belong to the declaration rather than to its return type: `result` is an
+// `unsigned` either way. `const` and `volatile` qualify the type and stay in it.
+//
+// A C++L modifier after one of them is out of place. `verified pure` states
+// both together, the one directly after the other (GRAMMAR.md 6, 7), and an
+// unsafe function is never verified (SPEC.md UNSAFE-002). Nothing is returned
+// when such a modifier has been reported.
+std::optional<std::vector<source::ByteSpan>> declaration_specifiers_among(const TokenStream& stream, std::size_t from,
+                                                                          std::size_t name,
+                                                                          diagnostics::Engine& engine) {
+    static constexpr auto kDeclarationSpecifiers = std::to_array<std::string_view>(
+        {"static", "extern", "inline", "constexpr", "consteval", "constinit", "virtual", "friend", "mutable",
+         "thread_local", "typedef", "register"});
+    const std::vector<Token>& tokens = stream.tokens();
+    std::vector<source::ByteSpan> found;
+    std::size_t nesting = 0;
+    for (std::size_t cursor = from; cursor < name && cursor < tokens.size(); ++cursor) {
+        const Token& token = tokens[cursor];
+        if (token.is_punctuator("(") || token.is_punctuator("[") || token.is_punctuator("<")) {
+            ++nesting;
+            continue;
+        }
+        if (token.is_punctuator(")") || token.is_punctuator("]") || token.is_punctuator(">")) {
+            nesting = nesting > 0 ? nesting - 1 : 0;
+            continue;
+        }
+        if (token.is_punctuator(">>")) {
+            nesting = nesting > 2 ? nesting - 2 : 0;
+            continue;
+        }
+        if (nesting != 0) {
+            continue;
+        }
+        if (is_specifier(tokens, cursor, "pure") && specifier_introduces_declaration(tokens, cursor)) {
+            report(engine, stream, token, diagnostics::Category::CpplSyntax, "'pure' must follow 'verified' directly",
+                   "a verified pure function is written 'verified pure' after the ordinary prefix specifiers and "
+                   "before the return type, as in 'static verified pure unsigned f(...)' (GRAMMAR.md 6, 7)");
+            return std::nullopt;
+        }
+        if (is_specifier(tokens, cursor, "unsafe") && specifier_introduces_declaration(tokens, cursor)) {
+            report(engine, stream, token, diagnostics::Category::CpplSyntax,
+                   "'unsafe' cannot be combined with 'verified'",
+                   "an unsafe function is not verified: it marks a boundary whose safety is not established, so it "
+                   "cannot also claim what 'verified' asks to be checked (SPEC.md UNSAFE-002)");
+            return std::nullopt;
+        }
+        if (is_one_of(token, kDeclarationSpecifiers)) {
+            found.push_back(token.span);
+        }
+    }
+    return found;
+}
+
+// Whether the explicit object parameter opened by the `this` at `keyword`,
+// `this auto&& self`, has a deduced type, and if so the refusal has been
+// reported. Such a member is a function template whatever its declaration
+// says, and its contract would have to be checked at every specialization of
+// it, as a member function template's would (SPEC.md CLASS-015). The parameter
+// runs to the first `,` outside brackets, or to the list's `)` at `close`.
+bool deduced_explicit_object(const TokenStream& stream, std::size_t keyword, std::size_t close,
+                             diagnostics::Engine& engine) {
+    const std::vector<Token>& tokens = stream.tokens();
+    std::size_t nesting = 0;
+    for (std::size_t cursor = keyword + 1; cursor < close && cursor < tokens.size(); ++cursor) {
+        const Token& token = tokens[cursor];
+        if (token.is_punctuator("(") || token.is_punctuator("[") || token.is_punctuator("<")) {
+            ++nesting;
+        } else if (token.is_punctuator(")") || token.is_punctuator("]") || token.is_punctuator(">")) {
+            nesting = nesting > 0 ? nesting - 1 : 0;
+        } else if (nesting == 0 && token.is_punctuator(",")) {
+            return false;
+        } else if (token.is_identifier("auto")) {
+            report(engine, stream, tokens[keyword], diagnostics::Category::UnsupportedSemantics,
+                   "a verified member function whose explicit object parameter has a deduced type is not verified "
+                   "by this implementation",
+                   "'this auto' makes the member a function template, whose contract would have to be checked at "
+                   "every specialization of the member, which nothing forces here; name the class in the "
+                   "parameter's type, as in 'this C& self' (SPEC.md CLASS-015)");
+            return true;
+        }
+    }
     return false;
 }
 

@@ -147,6 +147,13 @@ bool refused_member(const TokenStream& stream, std::size_t index, diagnostics::E
 // list is not well formed.
 std::size_t mem_initializers_end(const std::vector<Token>& tokens, std::size_t from);
 
+std::optional<std::vector<source::ByteSpan>> declaration_specifiers_among(const TokenStream& stream, std::size_t from,
+                                                                          std::size_t name,
+                                                                          diagnostics::Engine& engine);
+
+bool deduced_explicit_object(const TokenStream& stream, std::size_t keyword, std::size_t close,
+                             diagnostics::Engine& engine);
+
 // `verified` marks a function whose contract this implementation has to
 // discharge. The clauses are delimited here; what they mean is settled once
 // Clang has resolved them, like every other specification expression.
@@ -256,16 +263,32 @@ inline bool try_verified(const TokenStream& stream, std::size_t index, diagnosti
     if (conversion) {
         type_start = *name + 1;
     }
+    const std::size_t type_end = conversion ? open : *name;
+    std::optional<std::vector<source::ByteSpan>> specifiers =
+        constructor || destructor ? std::vector<source::ByteSpan>{}
+                                  : declaration_specifiers_among(stream, type_start, type_end, engine);
+    if (!specifiers.has_value()) {
+        return false;
+    }
     // `auto` naming a trailing return type (`auto f(...) -> T`) still states
     // the return type explicitly, just after the parameter list rather than
     // before the name (GRAMMAR.md 43); only a genuinely deduced return type
-    // (no `->` at all) leaves `result`'s type unwritten and unsupported.
+    // (no `->` at all) leaves `result`'s type unwritten and unsupported,
+    // wherever the `auto` stands among the specifiers.
     const bool trailing_return = close + 1 < tokens.size() && tokens[close + 1].is_punctuator("->");
-    if (!constructor && !destructor && tokens[type_start].is_identifier("auto") && !trailing_return) {
-        report(engine, stream, tokens[type_start], diagnostics::Category::UnsupportedSemantics,
-               "a deduced return type is not supported on a verified function",
-               "the contract's 'result' is a value of the declared return type, so this "
-               "implementation requires one to be written");
+    for (std::size_t cursor = type_start; cursor < type_end && !constructor && !destructor && !trailing_return;
+         ++cursor) {
+        if (tokens[cursor].is_identifier("auto")) {
+            report(engine, stream, tokens[cursor], diagnostics::Category::UnsupportedSemantics,
+                   "a deduced return type is not supported on a verified function",
+                   "the contract's 'result' is a value of the declared return type, so this "
+                   "implementation requires one to be written");
+            return false;
+        }
+    }
+    // An explicit object parameter (C++23) is written first, after `this`.
+    const bool explicit_object = open + 1 < close && tokens[open + 1].is_identifier("this");
+    if (explicit_object && refuse_unsupported && deduced_explicit_object(stream, open + 1, close, engine)) {
         return false;
     }
 
@@ -362,11 +385,14 @@ inline bool try_verified(const TokenStream& stream, std::size_t index, diagnosti
         verified.function_location = stream.location_of(tokens[*name - 1]);
         verified.function_offset = tokens[*name - 1].span.offset;
     }
-    const std::size_t type_end = conversion ? open : *name;
     verified.return_type = constructor || destructor
                                ? source::ByteSpan{tokens[*name - (destructor ? 1 : 0)].span.offset, 0}
                                : source::ByteSpan{tokens[type_start].span.offset,
                                                   tokens[type_end].span.offset - tokens[type_start].span.offset};
+    verified.declaration_specifiers = std::move(*specifiers);
+    if (explicit_object) {
+        verified.explicit_object = tokens[open + 1].span;
+    }
     verified.parameters =
         source::ByteSpan{tokens[open].span.end(), tokens[close].span.offset - tokens[open].span.end()};
     verified.clause_region = source::ByteSpan{tokens[first_clause].span.offset,

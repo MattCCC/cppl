@@ -112,6 +112,35 @@ ProbeParameters without_default_arguments(const TokenStream& stream, const sourc
     return parameters;
 }
 
+// The type `result` has: the verified function's return type as written,
+// without the ordinary decl-specifiers written among it, `static` or `inline`
+// say, which belong to the declaration and not to its type (SPEC.md WORD-015).
+// Each is replaced by a space, so the tokens either side of it stay apart.
+// `spelled` is the type's tokens, as `spelled_tokens` spells them.
+struct ResultType {
+    Generated text;
+    std::string spelled;
+};
+
+ResultType result_type(const TokenStream& stream, const VerifiedFunction& verified) {
+    ResultType type;
+    const auto keep = [&](const source::ByteSpan& piece) {
+        type.text.copy(stream, piece);
+        const std::string tokens = spelled_tokens(stream, piece);
+        if (!tokens.empty()) {
+            type.spelled += type.spelled.empty() ? tokens : " " + tokens;
+        }
+    };
+    std::size_t from = verified.return_type.offset;
+    for (const source::ByteSpan& specifier : verified.declaration_specifiers) {
+        keep(source::ByteSpan{from, specifier.offset - from});
+        type.text += " ";
+        from = specifier.end();
+    }
+    keep(source::ByteSpan{from, verified.return_type.end() - from});
+    return type;
+}
+
 // The names a template header introduces, as an argument list: from
 // `template <unsigned N, typename T>` this yields `N, T`.
 //
@@ -391,10 +420,19 @@ void Projector::project_contracts() {
         template_header = verified.template_header.length == 0 ? std::string()
                                                                : std::string(stream.spelling(verified.template_header));
         template_parameters = verified.template_header.length != 0 && !verified.explicit_specialization;
-        implicit_object = verified.member && !verified.static_member;
+        // A member with an explicit object parameter has no implicit object:
+        // its probes are static members taking the object as the parameter it
+        // is, without the `this` that only a member function's own declaration
+        // may write (SPEC.md CLASS-003, CLASS-012).
+        implicit_object = verified.member && !verified.static_member && verified.explicit_object.length == 0;
+        const source::ByteSpan probe_span =
+            verified.explicit_object.length == 0
+                ? verified.parameters
+                : source::ByteSpan{verified.explicit_object.end(),
+                                   verified.parameters.end() - verified.explicit_object.end()};
 
         const std::string suffix = std::to_string(index) + (options.unit_key.empty() ? "" : "_" + options.unit_key);
-        std::string_view parameters = stream.spelling(verified.parameters);
+        std::string_view parameters = stream.spelling(probe_span);
         const std::size_t first = parameters.find_first_not_of(" \t\r\n");
         const std::size_t last = parameters.find_last_not_of(" \t\r\n");
         if (first != std::string_view::npos && parameters.substr(first, last - first + 1) == "void") {
@@ -406,7 +444,7 @@ void Projector::project_contracts() {
         // R.16); the function's own declaration keeps them.
         Generated parameter_list;
         if (!parameters.empty()) {
-            ProbeParameters probe_parameters = without_default_arguments(stream, verified.parameters);
+            ProbeParameters probe_parameters = without_default_arguments(stream, probe_span);
             if (probe_parameters.ambiguous.has_value()) {
                 diagnostics::Diagnostic diagnostic;
                 diagnostic.severity = diagnostics::Severity::Error;
@@ -428,13 +466,13 @@ void Projector::project_contracts() {
             result_parameter += parameter_list;
             result_parameter += ", ";
         }
+        ResultType declared_result = result_type(stream, verified);
         const bool void_result = verified.constructor || verified.destructor ||
-                                 options.void_functions.contains(index) ||
-                                 spelled_tokens(stream, verified.return_type) == "void";
+                                 options.void_functions.contains(index) || declared_result.spelled == "void";
         if (void_result) {
             result_parameter = parameter_list;
         } else {
-            result_parameter.copy(stream, verified.return_type);
+            result_parameter += declared_result.text;
             result_parameter += " result";
         }
 

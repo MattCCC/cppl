@@ -289,7 +289,20 @@ struct VerifiedFunction {
     // and its contract has no `result` (SPEC.md CONTRACT-012, CLASS-005).
     bool destructor = false;
 
+    // The `this` opening an explicit object parameter, `f(this C& self)`
+    // (C++23), where the member function has one, and empty otherwise. Such a
+    // member has no implicit object: its object is that written parameter, and
+    // its contract reads the object by the parameter's name (SPEC.md CLASS-003,
+    // CLASS-012). Its probes are static members taking the same parameters.
+    source::ByteSpan explicit_object;
+
+    // What the declaration states before its name, after the C++L modifiers,
+    // and the ordinary decl-specifiers written among it (`static`, `inline`,
+    // `constexpr`, ...), which C++ admits in any order. They belong to the
+    // declaration, not to its type, so `result` has the return type without
+    // them (SPEC.md WORD-015).
     source::ByteSpan return_type;
+    std::vector<source::ByteSpan> declaration_specifiers;
     source::ByteSpan parameters;
 
     // The `template <...>` header introducing this function, where it has one.

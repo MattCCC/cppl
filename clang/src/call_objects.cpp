@@ -29,6 +29,8 @@ namespace cppl::clangbridge::detail {
 
 using bridge::children_of;
 using bridge::presumed_location;
+using bridge::record_fields;
+using bridge::record_has_base;
 using bridge::strip_parens;
 using bridge::take;
 
@@ -89,6 +91,140 @@ bool casts_to_rvalue_reference(CXCursor expression) {
     return rvalue;
 }
 
+// Whether evaluating `expression` does nothing a call's value has to account
+// for when its result is discarded: it names an object and reads, writes and
+// owes nothing. A variable or a parameter, a member of one named with `.`, and
+// the implicit object (`*this`, `this->`) qualify, as does a temporary of an
+// empty class made without a constructor, destructor or member of its own to
+// run, `T{}` or `T()`. Anything else may write storage, owe an obligation or
+// read through a pointer, and is not inert.
+bool inert_object(CXCursor expression, unsigned depth = 0) {
+    if (depth > kMaxExpressionDepth) {
+        return false;
+    }
+    expression = strip_parens(expression);
+    const std::vector<CXCursor> children = children_of(expression);
+    switch (clang_getCursorKind(expression)) {
+        case CXCursor_DeclRefExpr: {
+            const CXCursorKind declaration = clang_getCursorKind(clang_getCursorReferenced(expression));
+            return declaration == CXCursor_VarDecl || declaration == CXCursor_ParmDecl;
+        }
+        case CXCursor_MemberRefExpr: {
+            if (children.empty()) {
+                return true; // a member of the implicit object, named alone
+            }
+            if (children.size() != 1) {
+                return false;
+            }
+            const CXCursor object = strip_parens(children.front());
+            if (clang_getCanonicalType(clang_getCursorType(object)).kind == CXType_Pointer) {
+                return clang_getCursorKind(object) == CXCursor_CXXThisExpr;
+            }
+            return inert_object(object, depth + 1);
+        }
+        case CXCursor_UnaryOperator:
+            return clang_getCursorUnaryOperatorKind(expression) == CXUnaryOperator_Deref && children.size() == 1 &&
+                   clang_getCursorKind(strip_parens(children.front())) == CXCursor_CXXThisExpr;
+        case CXCursor_CXXFunctionalCastExpr:
+        case CXCursor_CallExpr:
+        case CXCursor_InitListExpr:
+            break;
+        default:
+            return false;
+    }
+    // A temporary `T{}` or `T()`: its value-initialization runs nothing only
+    // where the class declares no member, base, constructor or destructor.
+    const bool empty_initializer =
+        clang_getCursorKind(expression) == CXCursor_CallExpr
+            ? clang_getCursorKind(clang_getCursorReferenced(expression)) == CXCursor_Constructor &&
+                  clang_Cursor_getNumArguments(expression) == 0
+            : std::ranges::all_of(children, [](CXCursor child) {
+                  return clang_getCursorKind(child) == CXCursor_InitListExpr && children_of(child).empty();
+              });
+    if (!empty_initializer) {
+        return false;
+    }
+    // A specialization of a class template is not read: what its members
+    // are is what the instantiation made of them.
+    const CXType type = clang_getCanonicalType(clang_getCursorType(expression));
+    const CXCursor record = clang_getCursorDefinition(clang_getTypeDeclaration(type));
+    if (type.kind != CXType_Record || clang_Cursor_isNull(record) != 0 || record_has_base(type) ||
+        !record_fields(type).empty() || clang_Cursor_isNull(clang_getSpecializedCursorTemplate(record)) == 0) {
+        return false;
+    }
+    return std::ranges::none_of(children_of(record), [](CXCursor member) {
+        const CXCursorKind kind = clang_getCursorKind(member);
+        return kind == CXCursor_FieldDecl || kind == CXCursor_Constructor || kind == CXCursor_Destructor ||
+               (kind == CXCursor_CXXMethod && clang_CXXMethod_isVirtual(member) != 0);
+    });
+}
+
+// Whether the call `call` of `callee` names it by an expression referring to
+// it, `Twice::operator()(x)` or `o.operator()(x)`, rather than through its
+// operator, where the call's first child is the object it is written on.
+bool names_callee(CXCursor call, CXCursor callee) {
+    const std::vector<CXCursor> children = children_of(call);
+    return !children.empty() &&
+           clang_equalCursors(clang_getCursorReferenced(strip_parens(children.front())), callee) != 0;
+}
+
+} // namespace
+
+// Whether `call` runs static operator `callee`, an `operator()` or an
+// `operator[]` (C++23), through its operator on an object, `Twice{}(x)` or
+// `t[i]`. Clang passes that object first, as for any operator, though the
+// function has no implicit object and no parameter receives it; a call naming
+// the function, `Twice::operator()(x)`, passes none. A variadic one is not read
+// this way: its arguments are not counted against its parameters.
+bool static_operator_form(CXCursor call, CXCursor callee) {
+    if (clang_getCursorKind(callee) != CXCursor_CXXMethod || clang_CXXMethod_isStatic(callee) == 0 ||
+        clang_Cursor_isVariadic(callee) != 0 ||
+        clang_Cursor_getNumArguments(call) != clang_Cursor_getNumArguments(callee) + 1) {
+        return false;
+    }
+    const std::string name = take(clang_getCursorSpelling(callee));
+    return (name == "operator()" || name == "operator[]") && !names_callee(call, callee);
+}
+
+namespace {
+
+// Why the call `call` of static member function `callee` is not modeled, or
+// nothing when it is (SPEC.md CLASS-012, CLASS-015). Such a function has no
+// object, but C++ evaluates the object a call names it through and discards
+// it: `o.f()` evaluates `o`, and `Twice{}(x)` evaluates `Twice{}`
+// ([expr.ref], [over.call.object]). The call's value states only the
+// function's, so that object must be one whose evaluation does nothing. A
+// static operator called through its operator passes the object first, and
+// its parameters receive the arguments after it (`call_argument`); a variadic
+// one is refused there, since its object cannot be told apart that way.
+std::optional<std::string> static_call_refusal(CXCursor call, CXCursor callee) {
+    const std::string name = "'" + qualified_name_of(callee) + "'";
+    std::optional<CXCursor> object;
+    if (static_operator_form(call, callee)) {
+        object = clang_Cursor_getArgument(call, 0);
+    } else if (clang_Cursor_isVariadic(callee) != 0 && !names_callee(call, callee) &&
+               take(clang_getCursorSpelling(callee)).starts_with("operator")) {
+        return name + " is a variadic static operator, and a call of one through its operator is not modeled: its "
+                      "arguments are not counted against its parameters, so the object it is written on is not told "
+                      "apart from them (SPEC.md CONSTRUCT-056, CONSTRUCT-061)";
+    } else if (const std::vector<CXCursor> children = children_of(call); !children.empty()) {
+        const CXCursor named = strip_parens(children.front());
+        if (clang_getCursorKind(named) == CXCursor_MemberRefExpr) {
+            if (const std::vector<CXCursor> member = children_of(named); !member.empty()) {
+                object = member.front();
+            }
+        }
+    }
+    if (object.has_value() && !inert_object(*object)) {
+        return name + " is a static member function, and C++ evaluates the object this call names it through and "
+                      "discards it; that object is not a variable, a parameter, a member of one named with '.', the "
+                      "implicit object or a temporary of an empty class, whose evaluation does nothing, so what "
+                      "evaluating it does is not modeled; name the function by its class instead, as in " +
+               qualified_name_of(callee) + "(...) (SPEC.md CLASS-012, CLASS-015)";
+    }
+    return std::nullopt;
+}
+
 } // namespace
 
 // Whether a call runs the function a pointer to member designates:
@@ -124,16 +260,18 @@ bool operator_form(CXCursor call, CXCursor callee) {
 }
 
 // The argument `call` passes for parameter `parameter` of `callee`: the
-// operator form passes its object first, so its arguments stand one later.
+// operator form passes its object first, so its arguments stand one later, as
+// a static operator's do.
 CXCursor call_argument(CXCursor call, CXCursor callee, unsigned parameter) {
-    return clang_Cursor_getArgument(call, parameter + (operator_form(call, callee) ? 1U : 0U));
+    const bool object_first = operator_form(call, callee) || static_operator_form(call, callee);
+    return clang_Cursor_getArgument(call, parameter + (object_first ? 1U : 0U));
 }
 
 // How many arguments `call` passes for the parameters of `callee`, its object
 // aside; negative where they could not be resolved.
 int call_argument_count(CXCursor call, CXCursor callee) {
     const int count = clang_Cursor_getNumArguments(call);
-    return operator_form(call, callee) ? count - 1 : count;
+    return operator_form(call, callee) || static_operator_form(call, callee) ? count - 1 : count;
 }
 
 // Why the operator `call` runs is not modeled, where it is not: a static
@@ -143,16 +281,11 @@ int call_argument_count(CXCursor call, CXCursor callee) {
 // function calls written another way, and are modeled as those are (SPEC.md
 // CONSTRUCT-056, CONSTRUCT-061).
 std::optional<std::string> unmodeled_operator(CXCursor call, CXCursor callee) {
-    // A static operator, `static operator()` of C++23, has no implicit
-    // object, yet Clang passes the object it is written on first, as for any
-    // operator: an argument more than the function has parameters, evaluated
-    // for nothing.
-    if (clang_getCursorKind(callee) == CXCursor_CXXMethod && clang_CXXMethod_isStatic(callee) != 0 &&
-        take(clang_getCursorSpelling(callee)).starts_with("operator") &&
-        clang_Cursor_getNumArguments(call) == clang_Cursor_getNumArguments(callee) + 1) {
-        return "'" + qualified_name_of(callee) +
-               "' is a static operator, and a call of one through its operator is not modeled: the object it is "
-               "written on is no argument of it (SPEC.md CONSTRUCT-056, CONSTRUCT-061)";
+    // A static member function, a static operator of C++23 included, has no
+    // implicit object, yet the object a call names it through or writes its
+    // operator on is evaluated all the same.
+    if (clang_getCursorKind(callee) == CXCursor_CXXMethod && clang_CXXMethod_isStatic(callee) != 0) {
+        return static_call_refusal(call, callee);
     }
     if (!operator_form(call, callee)) {
         return std::nullopt;
