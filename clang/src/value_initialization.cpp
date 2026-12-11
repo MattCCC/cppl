@@ -225,6 +225,19 @@ std::optional<std::string> BodyLowering::positional_leaves(const Type& type, CXT
         if (member_type.kind == TypeKind::Unsupported) {
             return "member '" + member_written + "' has type '" + member_type.spelling + "', which is not modeled";
         }
+        // A string literal initializes a whole array of characters, braced or
+        // not (C++ [dcl.init.string]): neither the array's first element nor,
+        // given to a member that is a class, that member itself.
+        const bool whole =
+            member_type.kind == TypeKind::Value && member_type.representation.kind == source::RepresentationKind::Array;
+        if (const CXCursor element = bridge::strip_parens(elements[next]);
+            (whole || (!record && member_type.kind != TypeKind::Value)) &&
+            clang_getCursorKind(element) != CXCursor_InitListExpr &&
+            clang_getCanonicalType(clang_getCursorType(element)).kind == CXType_ConstantArray) {
+            return "'" + (whole ? member_written : written) + "' of type '" +
+                   (whole ? member_type.spelling : type.spelling) +
+                   "' is initialized from a string literal, and an array initialized from one is not modeled";
+        }
         if (member_type.kind != TypeKind::Value) {
             leaves.push_back(AggregateLeaf{std::move(path), member_type, elements[next++], member_written, false, false,
                                            std::nullopt});

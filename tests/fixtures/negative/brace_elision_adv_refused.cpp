@@ -5,10 +5,10 @@
 // braces; a nested member of a class that declares a constructor, which would
 // take the element; a value of another record that begins a nested member's
 // members, the same within braces given for the outer member, and a value of
-// the member's own type; and a string literal for a character array member
-// followed by another element. Each is refused by name, before any claim is
-// weighed. The forms the language does match are in
-// `brace_elision_adversarial.cpp`.
+// the member's own type; and a string literal for a character array member,
+// alone, braced, nested or in an array of records, before another element.
+// Each is refused by name, before any claim is weighed. The forms the
+// language does match are in `brace_elision_adversarial.cpp`.
 
 struct A {
     unsigned x;
@@ -112,4 +112,35 @@ verified unsigned text(unsigned x)
 {
     const Bytes b{"abc", 5u};
     return b.n;
+}
+
+struct Text {
+    char s[4];
+    char c;
+};
+
+struct Nest {
+    Text t;
+    char d;
+};
+
+verified unsigned braced_text(unsigned x)
+    ensures (result == 0u)
+{
+    const Text t{{"abc"}, 'x'};
+    return static_cast<unsigned>(t.c);
+}
+
+verified unsigned nested_text(unsigned x)
+    ensures (result == 0u)
+{
+    const Nest n{"abc", 'x', 'y'};
+    return static_cast<unsigned>(n.d);
+}
+
+verified unsigned listed_text(unsigned x)
+    ensures (result == 0u)
+{
+    const Text ts[2] = {"abc", 'x', "def", 'y'};
+    return static_cast<unsigned>(ts[1].c);
 }

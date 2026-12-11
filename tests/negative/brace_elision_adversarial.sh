@@ -11,8 +11,8 @@
 # `fixtures/negative/brace_elision_adv_refused.cpp` leaves out the braces of a
 # member with a base, of a base and of a member whose class declares a
 # constructor, gives a record value where a nested member's members begin,
-# and a string literal for a character array before another element: each is
-# refused by name. None writes a program or is described as proven. The true
+# and a string literal for a character array, alone, braced, nested or in an
+# array of records, before another element: each is refused by name. None writes a program or is described as proven. The true
 # counterparts are proven and run by `e2e/brace_elision_adversarial.sh`.
 set -euo pipefail
 
@@ -79,6 +79,12 @@ unstated() {
     unmodeled "$1" "$2" "local '$3' of type '$4' is not initialized by an aggregate initializer, so this body cannot state what each member holds"
 }
 
+# literal <line:column> <function> <local> <type>: a string literal initializes
+# the character array, not its first element.
+literal() {
+    unmodeled "$1" "$2" "local '$3' of type '$4' is initialized from a string literal, and an array initialized from one is not modeled"
+}
+
 for standard in c++17 c++20; do
     # SPEC: CONSTRUCT-112, REFINEOBL-002, EXPR-002
     # Each position is matched as C++ matches it, and each element owes what
@@ -106,7 +112,10 @@ for standard in c++17 c++20; do
         "$(unstated 86:19 other_record c.b B)" \
         "$(unstated 94:19 mixed c.b.a A)" \
         "$(unstated 102:19 own_type o.in In)" \
-        "$(unmodeled 110:19 text '')"
+        "$(literal 110:19 text b.s 'unsigned char[4]')" \
+        "$(literal 127:19 braced_text t.s 'char[4]')" \
+        "$(literal 134:19 nested_text n.t.s 'char[4]')" \
+        "$(literal 141:19 listed_text 'ts[0].s' 'char[4]')"
 done
 
 echo 'elided braces matched off by one position or past what a member holds are refused'

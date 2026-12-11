@@ -24,6 +24,16 @@ row in `docs/STATUS.md`.
   The matched pairs in `negative_member_storage` and
   `negative_control_effects_adversarial` that pinned the refusal now pin a
   false claim each.
+  A string literal for a character array, as in `Text t{"abc", 'x'};`, alone,
+  braced, nested or in an array of records, initializes the whole array (C++
+  [dcl.init.string]) and is refused by name for that array; it was read as the
+  array's first element and refused for a reason that named another member.
+  A braced list of a class whose objects are not modeled where it stands, as
+  `return Lock{v};` for a class with a destructor, is refused with the reason
+  its class is not modeled, not as a list in a place lists are not values
+  (`negative_brace_elision_adversarial`,
+  `negative_destructor_casts_adversarial`,
+  `negative_member_forms_adversarial`).
 - Control may leave an unsafe block (SPEC.md 26, UNSAFE-005, C.11,
   COVERAGE-040): a `return`, a `goto`, or a `break` or `continue` of an
   enclosing loop or switch inside a block was refused, and is now a path of its

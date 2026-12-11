@@ -89,6 +89,11 @@ enum class Copying : std::uint8_t { Construction, Assignment };
 // functional cast to the very type it initializes. A null cursor otherwise.
 [[nodiscard]] CXCursor braced_list(CXCursor initializer);
 
+// Why a braced list of `type`, a record or an array, is not a value where it
+// stands: the object it forms is of a class not modeled there, or the list is
+// not where its members are bound.
+[[nodiscard]] std::string braced_value_refusal(const Type& type);
+
 // The operand of `construction`, a constructor call, when the constructor copies
 // or moves a value C++ defines memberwise; otherwise why it is not modeled.
 [[nodiscard]] std::expected<CXCursor, std::string> copied_operand(CXCursor construction);

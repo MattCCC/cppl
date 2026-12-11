@@ -151,6 +151,19 @@ std::optional<std::uint32_t> Frame::position_of(CXCursor declaration) const {
     return std::nullopt;
 }
 
+std::string braced_value_refusal(const Type& type) {
+    const std::string list = "a braced list of '" + type.spelling + "' ";
+    if (!type.representation.rejection.empty()) {
+        return list + "forms an object of a type not modeled here: " + type.representation.rejection;
+    }
+    if (!structural(type)) {
+        return list + "forms an object of a type that is not modeled";
+    }
+    return list +
+           "is a value only where it initializes a local, is returned, is assigned, or is passed for a parameter "
+           "taken by value or by const reference of a call evaluated wherever its statement is";
+}
+
 // Only such a value is assembled from its members, and only such a value's copy
 // is read as the value it copies (TRUST.md TCB-AGGREGATE-001).
 bool structural(const Type& type) {

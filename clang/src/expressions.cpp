@@ -618,11 +618,7 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
         const Type type = convert_type(clang_getCursorType(cursor));
         const std::vector<CXCursor> elements = children_of(cursor);
         if (type.kind != TypeKind::Int && type.kind != TypeKind::Bool) {
-            return unsupported_expression(
-                cursor, "a braced list of '" + type.spelling +
-                            "' is a value only where it initializes a local, is returned, is assigned, or is passed "
-                            "for a parameter taken by value or by const reference of a call evaluated wherever its "
-                            "statement is");
+            return unsupported_expression(cursor, aggregates::braced_value_refusal(type));
         }
         if (elements.empty()) {
             if (type.kind == TypeKind::Bool) {

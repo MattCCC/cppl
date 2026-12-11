@@ -100,7 +100,7 @@ standard=c++23
 # nothing; an explicit object through `std::move` is refused, and one through
 # a temporary leaves another local as it was.
 refuse member_forms_adv_objects "$standard" \
-    "$(unmodeled 63:16 pick "a braced list of 'Twice' is a value only where it initializes a local, is returned, is assigned, or is passed for a parameter taken by value or by const reference of a call evaluated wherever its statement is")" \
+    "$(unmodeled 63:16 pick "a braced list of 'Twice' forms an object of a type that is not modeled")" \
     "$(discarded 79:19 picked 'Twice::operator()')" \
     "$(discarded 88:19 tooled 'Tool::scale')" \
     "$(discarded 97:19 data_object 'Tool::scale')" \
