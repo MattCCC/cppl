@@ -44,6 +44,8 @@ twin	equivalence/range_for.cpp	negative/twins/equivalence_range_for.cpp	error \[
 twin	equivalence/refinements.cpp	negative/twins/equivalence_refinements.cpp	error \[proof-failure\]: verified function 'fifty' does not satisfy its contract	-	-
 twin	equivalence/rewritten_proof.cpp	negative/twins/equivalence_rewritten_proof.cpp	error \[kernel-rejection\]: proof 'identity_at_zero_holds' does not establish law 'identity_at_zero'	-	-
 twin	operator_calls.cpp	negative/twins/operator_calls.cpp	error \[kernel-rejection\]: return path 'fourth path [0-9]+' does not satisfy its contract	-	-
+twin	member_specifiers.cpp	negative/twins/member_specifiers.cpp	error \[kernel-rejection\]: return path 'through_objects path [0-9]+' does not satisfy its contract	-	-
+twin	member_forms_cxx23.cpp	negative/twins/member_forms_cxx23.cpp	error \[kernel-rejection\]: return path 'through_operators path [0-9]+' does not satisfy its contract	-	-
 twin	partial_correctness.cpp	negative/twins/partial_correctness.cpp	error \[kernel-rejection\]: return path 'loop_nodec path [0-9]+' does not satisfy its contract	-	-
 twin	if_statements.cpp	negative/twins/if_statements.cpp	error \[proof-failure\]: return path 'expression_init path [0-9]+' does not satisfy its contract	-	-
 twin	switch_statements.cpp	negative/twins/switch_statements.cpp	error \[proof-failure\]: return path 'fall_through path [0-9]+' does not satisfy its contract	-	-

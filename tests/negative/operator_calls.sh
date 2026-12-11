@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPEC: CONSTRUCT-056, CONSTRUCT-061, CONSTRUCT-063, CONSTRUCT-078, CLASS-011, STDMODEL-001
+# SPEC: CONSTRUCT-056, CONSTRUCT-061, CONSTRUCT-063, CONSTRUCT-078, CLASS-011, CLASS-012, STDMODEL-001
 # TRUST.md TCB-OPERATOR-001
 #
 # Member function calls written another way, refused (SPEC.md CONSTRUCT-056,
@@ -9,11 +9,12 @@
 # postcondition, a precondition the caller does not establish, a fact about an
 # object the call wrote, and an object a pointer designates without the
 # capability to read it. Every form this implementation does not model is
-# refused by name: another overloaded operator, a static operator, an
-# operator of a library type, a lambda's call operator, `std::function`, a
-# reference result, a mutating call inside a larger expression, a temporary
-# object, and a conversion to anything other than an integer, `bool` or an
-# enumeration, or a virtual one.
+# refused by name: another overloaded operator, a static operator written on
+# an object whose evaluation is not modeled or a variadic one, an operator of a
+# library type, a lambda's call operator, `std::function`, a reference result,
+# a mutating call inside a larger expression, a temporary object, and a
+# conversion to anything other than an integer, `bool` or an enumeration, or a
+# virtual one.
 # The accepted twins are in tests/e2e/operator_calls.sh.
 set -euo pipefail
 
@@ -559,39 +560,78 @@ CPP
 
 check
 
-# SPEC: CONSTRUCT-056, CONSTRUCT-061
+# SPEC: CONSTRUCT-056, CONSTRUCT-061, CLASS-012
 # A static operator (C++23) has no implicit object, yet Clang passes the
-# object it is written on first, as for any operator: an argument the function
-# does not take. A call through its operator is refused by name rather than
-# read with its arguments one parameter off.
+# object it is written on first, as for any operator: its arguments are read
+# past that object, and the object, which C++ evaluates and discards, is
+# dropped only where its evaluation does nothing (`fixtures/
+# member_forms_cxx23.cpp`). Any other object is refused by name rather than
+# left unevaluated, and so is a call through the operator of a variadic one,
+# whose arguments are not counted against its parameters, and a static
+# lambda's, which is a lambda's call operator.
 begin static_operator
 
-case_of static_call 'static_call(' "$(body static_call "'Twice::operator()' is a static operator, and a call of one through its operator is not modeled: the object it is written on is no argument of it (SPEC.md CONSTRUCT-056, CONSTRUCT-061)")" <<'CPP'
+case_of static_call 'static_call(' "$(body static_call "'Twice::operator()' is a static member function, and C++ evaluates the object this call names it through and discards it; that object is not a parameter, a variable that is not thread-local, a member of one named with '.', the implicit object or a temporary of an empty class, whose evaluation does nothing, so what evaluating it does is not modeled; name the function by its class instead, as in Twice::operator()(...) (SPEC.md CLASS-012, CLASS-015)")" <<'CPP'
 struct Twice {
     pure static unsigned operator()(unsigned x) {
         return x + x;
     }
 };
 
-verified unsigned static_call(Twice t, unsigned x)
+Twice made(unsigned& calls) {
+    calls = calls + 1u;
+    return Twice{};
+}
+
+verified unsigned static_call(unsigned& calls, unsigned x)
     ensures (result == x + x)
 {
-    return t(x);
+    return made(calls)(x);
 }
 
 CPP
 
-case_of static_subscript 'static_subscript(' "$(body static_subscript "'Index::operator[]' is a static operator, and a call of one through its operator is not modeled: the object it is written on is no argument of it (SPEC.md CONSTRUCT-056, CONSTRUCT-061)")" <<'CPP'
+case_of static_subscript 'static_subscript(' "$(body static_subscript "'Index::operator[]' is a static member function, and C++ evaluates the object this call names it through and discards it; that object is not a parameter, a variable that is not thread-local, a member of one named with '.', the implicit object or a temporary of an empty class, whose evaluation does nothing, so what evaluating it does is not modeled; name the function by its class instead, as in Index::operator[](...) (SPEC.md CLASS-012, CLASS-015)")" <<'CPP'
 struct Index {
+    unsigned base;
+
     pure static unsigned operator[](unsigned i) {
         return i;
     }
 };
 
-verified unsigned static_subscript(Index n, unsigned i)
+verified unsigned static_subscript(unsigned i)
     ensures (result == i)
 {
-    return n[i];
+    return Index{i}[i];
+}
+
+CPP
+
+# A static lambda's call operator is a lambda's all the same.
+case_of static_lambda 'static_lambda(' "$(body static_lambda "a lambda's call operator is not modeled: a lambda is a closure, whose captures this implementation does not follow (SPEC.md CONSTRUCT-078)")" <<'CPP'
+using Doubling = decltype([](unsigned v) static { return v + v; });
+
+verified unsigned static_lambda(Doubling twice, unsigned x)
+    expects (x < 100u)
+    ensures (result == x + x)
+{
+    return twice(x);
+}
+
+CPP
+
+case_of static_variadic 'static_variadic(' "$(body static_variadic "'Spread::operator()' is a variadic static operator, and a call of one through its operator is not modeled: its arguments are not counted against its parameters, so the object it is written on is not told apart from them (SPEC.md CONSTRUCT-056, CONSTRUCT-061)")" <<'CPP'
+struct Spread {
+    static unsigned operator()(unsigned x, ...) {
+        return x;
+    }
+};
+
+verified unsigned static_variadic(Spread s, unsigned x)
+    ensures (true)
+{
+    return s(x, 1u);
 }
 
 CPP
