@@ -2513,7 +2513,7 @@ RFC.
 The rest of the test fixtures are held to the same standard. Every fixture the
 compiler accepts has a refused twin, the same program with one thing false,
 listed in `tests/fixtures/negative/twins/manifest.tsv` and checked by
-`negative_refused_twins`: 81 are written out there and compiled beside their
+`negative_refused_twins`: 82 are written out there and compiled beside their
 fixture, units they import included; 76 are refused fixtures written out before
 and run by the negative script that owns them; 18 fixtures are exempt, each
 with its reason, because they state no claim (ordinary C++ clients, among them
@@ -4115,8 +4115,8 @@ below, and a change to a digest needs an RFC and a new version.
 
 | Frozen document | SHA-256 of its text, line endings as LF |
 | --- | --- |
-| `docs/SPEC.md` | `fddf737e21c4ef8297df0641fc8c57d1137b14337b37182c06849531ed82e60f` |
-| `docs/GRAMMAR.md` | `5a461616fae0361d2b53e4bc8c92c3e20bf0c6d8d3177795d445431cc0b25dc5` |
+| `docs/SPEC.md` | `e4f4dbccfc2db17d246fe3c22b1788bfd64b34d37d93e45c99e33fec9b46153f` |
+| `docs/GRAMMAR.md` | `7a82417a4c0baa894247dcbd699a75bf95a43add6f556536b5efe70de284b0c6` |
 | `docs/KERNEL.md` | `e1328c18793c4512da8332d9aedc30771a6ee53f40d4903dfa4662440da7fe58` |
 
 Toward 1.1.0, on `dev`: the frozen documents are amended by the RFCs and
