@@ -163,6 +163,7 @@ exempt	equivalence/tampered/erased.cpp	-	the hand erasure the tampered variants 
 exempt	equivalence/tampered/tagged.cpp	-	an erasure altered with a runtime tag, which the erasure harness must tell apart; it states no claim	-	-
 covered	nested_effects.cpp	negative/effect_wrong_postfix.cpp	negative/nested_effects.sh	-	-
 covered	goto.cpp	negative/goto_join_fact.cpp	negative/goto_statements.sh	-	-
+covered	braced_values.cpp	negative/braced_returned.cpp	negative/braced_values.sh	-	-
 covered	uninitialized_aggregates.cpp	negative/uninit_member.cpp	negative/uninitialized_locals.sh	-	-
 covered	uninitialized_locals.cpp	negative/uninit_unassigned_path.cpp	negative/uninitialized_locals.sh	-	-
 twin	constructors.cpp	negative/twins/constructors.cpp	error \[kernel-rejection\]: return path 'Counter::Counter path [0-9]+' does not satisfy its contract	-	-

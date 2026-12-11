@@ -102,7 +102,7 @@ refuse effect_list_before c++20 "error [proof-failure]: verified function 'liste
 refuse effect_list_unsequenced c++20 "$(body within "$unsequenced")"
 refuse effect_paren_list c++20 "$(body parenthesized "$unsequenced")"
 refuse effect_list_object c++20 "$(body held "an element of a braced list evaluated before a later element's side effect, of a type other than an integer, 'bool' or an enumeration, is not modeled")"
-refuse effect_list_returned c++20 "$(body made "an element of a braced list read before a later element's side effect is not read where the list is built, which is not modeled; write the effect as a statement of its own")"
+refuse effect_list_returned c++20 "return path 'made path 1' does not satisfy its contract"
 refuse effect_comma_beside c++20 "$(body beside_comma "$unsequenced")"
 refuse effect_member_alias c++20 "$(body Counter::reset_beside "$unsequenced")"
 

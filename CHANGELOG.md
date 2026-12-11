@@ -65,6 +65,16 @@ row in `docs/STATUS.md`.
   expression statement, and may follow a `return`. A backward `goto`, a jump
   into a statement or past a declaration, and a computed `goto` are refused.
   RFC 0022's row `CONSTRUCT-099` moves from refused to verified.
+- Braced lists as values (`VERIFIED-022`, `REFINEOBL-002`): a braced list
+  returned or assigned whole (`return {x, y};`, `return T{x, y};`,
+  `p = {p.b, p.a};`) is the object C++ list-initializes from it, each member
+  bound at its declared type so a refined member owes its predicate there,
+  elements evaluated in the order written with their effects; a scalar's
+  braced list is its element or, empty, its zero (`unsigned y{};`,
+  `y = {x++};`). Lists naming their members (`Pair p{.b = 2u};`) initialize
+  each member named and value-initialize the rest; a designator C++ does not
+  have is refused by name. No VIR or kernel change. `TRUST.md` TCB-OBJ-010,
+  TCB-AGGREGATE-001.
 - Side effects inside an expression (`EXPR-002`, `EXPR-020`, `COVERAGE-019`):
   an assignment, a compound assignment, `++` and `--` whose value is read, and
   the comma operator inside another expression, `while`, `for`, `do` and

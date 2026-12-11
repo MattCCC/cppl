@@ -470,8 +470,9 @@ verified unsigned balance_of()
 int main() { return 0; }
 CPP
 
-# A designated element leaves out members that are not the trailing ones.
-refused left_out_designated "designated initializer" <<'CPP'
+# A designated element leaves out members that are not the trailing ones,
+# each at zero, so a claim that one holds another value is false.
+refused left_out_designated "verified function 'first_of' $false_claim" <<'CPP'
 struct Pair {
     unsigned a;
     unsigned b;
@@ -485,13 +486,14 @@ verified unsigned first_of()
 int main() { return 0; }
 CPP
 
-# A scalar member given a braced list beside members left out.
-refused left_out_scalar_braces "gives a scalar member a braced list" <<'CPP'
-verified unsigned first_of()
+# A scalar member given a braced list is its element, beside members left out
+# at zero, so a claim that one left out holds that element is false.
+refused left_out_scalar_braces "verified function 'second_of' $false_claim" <<'CPP'
+verified unsigned second_of()
     ensures (result == 1u)
 {
     unsigned a[3] = {{1u}};
-    return a[0];
+    return a[1];
 }
 int main() { return 0; }
 CPP

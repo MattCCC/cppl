@@ -10,6 +10,7 @@ add_library(cppl_clang STATIC
     src/aggregate_effects.cpp
     src/aggregate_values.cpp
     src/aliasing.cpp
+    src/braced_values.cpp
     src/bridge.cpp
     src/call_objects.cpp
     src/calls.cpp

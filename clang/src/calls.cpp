@@ -619,9 +619,21 @@ std::optional<Expr> BodyLowering::lower_call(CXCursor statement, const Continuat
     }
     if (aggregates::assigns_whole(statement)) {
         StructHooks hooks(*this);
-        return aggregates::lower_whole_assignment(
-            hooks, statement, locals, frame_of(signature),
-            [&](const Locals& assigned) { return lower_statements(next, assigned, depth + 1); });
+        const aggregates::Rest rest = [&](const Locals& assigned) {
+            return lower_statements(next, assigned, depth + 1);
+        };
+        // `a = {x, y}` and `a = T{x, y}` form the value the list initializes,
+        // every member of it, before the assignment reads any (C++
+        // [expr.assign]).
+        const CXCursor list = aggregates::braced_list(designated_object(clang_Cursor_getArgument(statement, 1)));
+        if (clang_Cursor_isNull(list) == 0) {
+            return lower_braced(list, "assigned value", locals, statement,
+                                [&](Expr whole, const Locals& state) -> std::optional<Expr> {
+                                    return aggregates::lower_whole_assignment(hooks, statement, state,
+                                                                              frame_of(signature), rest, &whole);
+                                });
+        }
+        return aggregates::lower_whole_assignment(hooks, statement, locals, frame_of(signature), rest);
     }
     Locals state = locals;
     std::vector<std::size_t> invalidated;

@@ -110,12 +110,8 @@ std::optional<std::int64_t> constant_member_initializer(CXCursor field, const Ty
     return width == 64 || *value < (std::int64_t{1} << width) ? value : std::nullopt;
 }
 
-namespace {
-
-// Whether an initializer element names the member it initializes, `.m = v` or
-// `[i] = v`: the members it leaves out are then not the trailing ones, so the
-// elements are not matched to members by position.
-bool designated(CXCursor element) {
+// The elements are then not matched to members by position.
+bool designated_element(CXCursor element) {
     CXTranslationUnit unit = clang_Cursor_getTranslationUnit(element);
     CXToken* tokens = nullptr;
     unsigned count = 0;
@@ -124,6 +120,8 @@ bool designated(CXCursor element) {
     clang_disposeTokens(unit, tokens, count);
     return first == "." || first == "[";
 }
+
+namespace {
 
 // Whether the class `record`, canonical, declares a constructor of its own. C++
 // then runs a constructor where the class is value-initialized, rather than
@@ -165,12 +163,13 @@ std::optional<std::vector<CXType>> member_types(CXType aggregate, std::size_t co
 
 } // namespace
 
-// Each member past the last element of `list` is value-initialized. A leaf is
-// recorded with no initializer and its zero as its first value; a member that
-// is itself an aggregate is followed into its members, all value-initialized.
-// The rule is refused where C++ does something else: a designated element, a
-// scalar member given a braced list, a default member initializer, a class with
-// a constructor of its own, a bit-field, or a member of a type not tracked.
+// Each member past the last element of `list`, whose elements are matched to
+// members by position, is value-initialized. A leaf is recorded with no
+// initializer and its zero as its first value; a member that is itself an
+// aggregate is followed into its members, all value-initialized. The rule is
+// refused where C++ does something else: a default member initializer that is
+// not a constant, a class with a constructor of its own, a bit-field, or a
+// member of a type not tracked.
 std::optional<std::string> BodyLowering::value_initialized(CXCursor list, const Type& type, const std::string& written,
                                                            const std::vector<PlaceStep>& prefix,
                                                            std::vector<AggregateLeaf>& leaves) {
@@ -180,30 +179,94 @@ std::optional<std::string> BodyLowering::value_initialized(CXCursor list, const 
         return std::nullopt;
     }
     const std::string refused = "'" + written + "' of type '" + type.spelling + "' leaves out ";
-    for (std::size_t member = 0; member < elements.size(); ++member) {
-        if (designated(elements[member])) {
-            return refused + "members with a designated initializer, which is not modeled";
-        }
-        const TypeKind kind = type.projections[member].kind;
-        if ((kind == TypeKind::Int || kind == TypeKind::Bool) &&
-            clang_getCursorKind(elements[member]) == CXCursor_InitListExpr) {
-            return refused + "members, and gives a scalar member a braced list, which is not modeled there";
-        }
-    }
     return left_out(clang_getCursorType(list), type, written, prefix, elements.size(), false, refused, leaves);
 }
 
-// The members of `type` from member `from` on, each left out of what
-// initializes the aggregate: value-initialized, a leaf at the zero of its type,
-// or, where `indeterminate`, default-initialized, a leaf holding no value until
-// a write assigns it. A member that is itself an aggregate is followed into its
-// members, all left out the same way. Refused where C++ does something else: a
-// default member initializer, a class with a constructor of its own, a
-// bit-field, or a member of a type not tracked.
+// A list whose elements name the members they initialize, `.m = v` or `.m{v}`:
+// each element initializes the member it names, in the order C++ requires them
+// written, that of the members' declarations (C++ [dcl.init.aggr]), and each
+// member no element names is left out, value-initialized as one past the last
+// element of a list matched by position is. Refused: a list mixing named and
+// positional elements, a designator that names an element of an array or a
+// member of a member, and members named out of their declaration order, each
+// a form C++ does not have (C++ [dcl.init.general]) that Clang accepts.
+std::optional<std::string> BodyLowering::designated_leaves(CXCursor list, const Type& type, const std::string& written,
+                                                           const std::vector<PlaceStep>& prefix,
+                                                           std::vector<AggregateLeaf>& leaves) {
+    const std::vector<CXCursor> elements = children_of(list);
+    const std::size_t components = type.representation.components.size();
+    const std::string named = "'" + written + "' of type '" + type.spelling + "' is initialized by a list ";
+    if (type.representation.kind != source::RepresentationKind::Record) {
+        return named + "naming elements of an array, which C++ does not have";
+    }
+    const std::vector<CXCursor> fields = record_fields(clang_getCanonicalType(clang_getCursorType(list)));
+    if (fields.size() != components) {
+        return named + "whose members this implementation does not match to the ones it names";
+    }
+    std::vector<CXCursor> by_member(components, clang_getNullCursor());
+    std::size_t next = 0;
+    for (const CXCursor element : elements) {
+        if (!designated_element(element)) {
+            return named + "mixing named and positional elements, which C++ does not have";
+        }
+        const std::vector<CXCursor> parts = children_of(element);
+        if (parts.size() != 2 || clang_getCursorKind(parts[0]) != CXCursor_MemberRef) {
+            return named + "with a designator that names an element or a member of a member, which C++ does not "
+                           "have";
+        }
+        const CXCursor field = clang_getCursorReferenced(parts[0]);
+        const auto found =
+            std::ranges::find_if(fields, [&](CXCursor candidate) { return clang_equalCursors(candidate, field) != 0; });
+        const auto member = static_cast<std::size_t>(found - fields.begin());
+        if (found == fields.end() || member < next) {
+            return named + "naming its members out of their declaration order, or one twice, which C++ does not "
+                           "have";
+        }
+        by_member[member] = parts[1];
+        next = member + 1;
+    }
+    const std::string refused = "'" + written + "' of type '" + type.spelling + "' leaves out ";
+    for (std::size_t member = 0; member < components; ++member) {
+        if (leaves.size() >= kMaxTrackedLeaves) {
+            return "'" + written + "' has more tracked members than the proof resource limit allows";
+        }
+        if (clang_Cursor_isNull(by_member[member]) != 0) {
+            if (auto refusal = left_out(clang_getCursorType(list), type, written, prefix, member, false, refused,
+                                        leaves, member + 1)) {
+                return refusal;
+            }
+            continue;
+        }
+        const Type& member_type = type.projections[member];
+        const std::string member_written = written + "." + type.representation.components[member].name;
+        std::vector<PlaceStep> path = prefix;
+        path.push_back(PlaceStep{PlaceStep::Kind::Field, static_cast<std::uint32_t>(member)});
+        if (member_type.kind == TypeKind::Value) {
+            if (auto refusal = collect_leaves(member_type, by_member[member], member_written, path, leaves)) {
+                return refusal;
+            }
+            continue;
+        }
+        if (member_type.kind != TypeKind::Int && member_type.kind != TypeKind::Bool) {
+            return "member '" + member_written + "' has type '" + member_type.spelling + "', which is not modeled";
+        }
+        leaves.push_back(
+            AggregateLeaf{std::move(path), member_type, by_member[member], member_written, false, false, std::nullopt});
+    }
+    return std::nullopt;
+}
+
+// The members of `type` from member `from` on, and before member `until`, each
+// left out of what initializes the aggregate: value-initialized, a leaf at the
+// zero of its type, or, where `indeterminate`, default-initialized, a leaf
+// holding no value until a write assigns it. A member that is itself an
+// aggregate is followed into its members, all left out the same way. Refused
+// where C++ does something else: a default member initializer, a class with a
+// constructor of its own, a bit-field, or a member of a type not tracked.
 std::optional<std::string> BodyLowering::left_out(CXType aggregate, const Type& type, const std::string& written,
                                                   const std::vector<PlaceStep>& prefix, std::size_t from,
                                                   bool indeterminate, const std::string& refused,
-                                                  std::vector<AggregateLeaf>& leaves) {
+                                                  std::vector<AggregateLeaf>& leaves, std::size_t until) {
     // What is left out of a member that is itself an aggregate is followed into
     // its members, which are all left out.
     struct Pending {
@@ -215,7 +278,8 @@ std::optional<std::string> BodyLowering::left_out(CXType aggregate, const Type& 
     };
     std::vector<Pending> pending;
     const auto enqueue = [&](CXType object, const Type& model, const std::vector<PlaceStep>& at,
-                             const std::string& spelled, std::size_t first) -> std::optional<std::string> {
+                             const std::string& spelled, std::size_t first,
+                             std::size_t last) -> std::optional<std::string> {
         if (at.size() >= kMaxPlaceDepth) {
             return "'" + spelled + "' nests deeper than this implementation tracks";
         }
@@ -230,7 +294,7 @@ std::optional<std::string> BodyLowering::left_out(CXType aggregate, const Type& 
                    "' declares a constructor, which its initialization would run";
         }
         const std::vector<CXCursor> fields = record ? record_fields(canonical) : std::vector<CXCursor>{};
-        for (std::size_t index = model.representation.components.size(); index > first; --index) {
+        for (std::size_t index = std::min(last, model.representation.components.size()); index > first; --index) {
             const std::size_t at_member = index - 1;
             std::vector<PlaceStep> path = at;
             path.push_back(PlaceStep{record ? PlaceStep::Kind::Field : PlaceStep::Kind::Element,
@@ -245,7 +309,7 @@ std::optional<std::string> BodyLowering::left_out(CXType aggregate, const Type& 
         }
         return std::nullopt;
     };
-    if (auto refusal = enqueue(aggregate, type, prefix, written, from)) {
+    if (auto refusal = enqueue(aggregate, type, prefix, written, from, until)) {
         return refusal;
     }
     // Taken last-in first-out, so the leaves are recorded in declaration order.
@@ -281,7 +345,8 @@ std::optional<std::string> BodyLowering::left_out(CXType aggregate, const Type& 
             return refused + "'" + next.spelling + "' of type '" + next.model->spelling +
                    "', whose initialization there is not modeled";
         }
-        if (auto refusal = enqueue(next.type, *next.model, next.path, next.spelling, 0)) {
+        if (auto refusal =
+                enqueue(next.type, *next.model, next.path, next.spelling, 0, std::numeric_limits<std::size_t>::max())) {
             return refusal;
         }
     }

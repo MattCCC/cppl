@@ -1426,11 +1426,28 @@ An aggregate initializer that leaves trailing members out
 value-initializes them, as C++ does: each scalar left out starts at zero, or at
 its default member initializer where that is a constant of its type, owing its
 member's refinement of it, and an aggregate left out is the same rule member by
-member. Where C++ does something else it is refused by name: a default member
-initializer that is not such a constant, a class declaring a constructor, a
-bit-field, a designated element and a scalar given a braced list beside members
-left out
-(`TRUST.md` TCB-OBJ-010, `e2e_member_storage`, `negative_member_storage`).
+member. A list naming its members (`Pair p{.b = 2u};`, `Quad q{.p = {.a = x},
+.c = 2u};`) initializes each member it names and value-initializes every other
+one, in declaration order, and a scalar member given a braced list (`unsigned
+a[3] = {{1u}, x};`) takes its one element. Where C++ does something else it is
+refused by name: a default member initializer that is not such a constant, a
+class declaring a constructor, and a bit-field; and so is a designator C++ does
+not have, which Clang accepts: members named out of their declaration order or
+twice, a member of a member, an element of an array, and a list mixing named
+and positional elements
+(`TRUST.md` TCB-OBJ-010, `e2e_member_storage`, `negative_member_storage`,
+`e2e_braced_values`, `negative_braced_values`).
+
+A braced list is also a value where it is returned or assigned whole
+(`return {x, x + 1u};`, `return Quad{{x}, 3u};`, `p = {p.b, p.a};`, `q.p =
+Pair{x, 0u};`), and a scalar's braced list is its one element or, empty, its
+zero (`unsigned y{};`, `y = {x++};`, `return {x};`). Its members are taken as
+a local's aggregate initializer's are, its elements evaluated in the order
+written with their effects, each member bound at its declared type so a refined
+member owes its predicate where the value enters it; an assignment forms every
+member before it writes any. A braced list of a record or an array anywhere else,
+such as a call's argument, is refused by name (`e2e_braced_values`,
+`negative_braced_values`).
 
 A member of a by-value aggregate *parameter* the body writes is tracked as a
 place, starting from the value the parameter arrived with; a member it never

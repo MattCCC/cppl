@@ -179,9 +179,10 @@ bool post_states(Lowering& body, const GroupCall& call, Locals& state, std::vect
                  std::vector<CallEffect>& effects);
 
 // `a = b` between two values of a struct type whose assignment C++ defines
-// memberwise, then `rest`.
+// memberwise, then `rest`; `b` is `assigned_value` where that is given, a value
+// already formed from it.
 std::optional<Expr> lower_whole_assignment(Lowering& body, CXCursor statement, const Locals& locals, const Frame& frame,
-                                           const Rest& rest);
+                                           const Rest& rest, const Expr* assigned_value = nullptr);
 
 // A struct local `name` declared by `declaration`, initialized from a whole
 // value of its type, then `rest` with its leaves tracked.

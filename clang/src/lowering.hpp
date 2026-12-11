@@ -16,6 +16,7 @@
 #include <cstdint>
 #include <expected>
 #include <functional>
+#include <limits>
 #include <optional>
 #include <set>
 #include <string>
@@ -172,6 +173,10 @@ struct StatedCapability {
     // (SPEC.md 12.10, VERIFIED-038).
     std::vector<Expr> extent;
 };
+
+// Whether an initializer element names what it initializes, `.m = v` or `[i] =
+// v` (value_initialization.cpp).
+[[nodiscard]] bool designated_element(CXCursor element);
 
 // Lowers a resolved function body into the value it returns.
 //
@@ -544,13 +549,22 @@ struct BodyLowering {
     std::optional<std::string> value_initialized(CXCursor list, const Type& type, const std::string& written,
                                                  const std::vector<PlaceStep>& prefix,
                                                  std::vector<AggregateLeaf>& leaves);
+    std::optional<std::string> designated_leaves(CXCursor list, const Type& type, const std::string& written,
+                                                 const std::vector<PlaceStep>& prefix,
+                                                 std::vector<AggregateLeaf>& leaves);
     std::optional<std::string> default_initialized(CXType declared, const Type& type, const std::string& written,
                                                    std::vector<AggregateLeaf>& leaves);
     std::optional<std::string> left_out(CXType aggregate, const Type& type, const std::string& written,
                                         const std::vector<PlaceStep>& prefix, std::size_t from, bool indeterminate,
-                                        const std::string& refused, std::vector<AggregateLeaf>& leaves);
+                                        const std::string& refused, std::vector<AggregateLeaf>& leaves,
+                                        std::size_t until = std::numeric_limits<std::size_t>::max());
     std::optional<Expr> initial_value(const AggregateLeaf& leaf, Locals& state, std::vector<std::size_t>& invalidated,
                                       CXCursor at);
+    // A braced list of a record or an array as the value it forms: each member
+    // bound at its declared type, in order, then `rest` of the value assembled
+    // from them (braced_values.cpp).
+    std::optional<Expr> lower_braced(CXCursor list, const std::string& written, const Locals& locals, CXCursor at,
+                                     const std::function<std::optional<Expr>(Expr, const Locals&)>& rest);
     std::optional<Expr> lower_aggregate(CXCursor declaration, const std::string& name, const Type& type,
                                         const std::vector<CXCursor>& declared, std::size_t index,
                                         const Continuation& next, const Locals& locals, unsigned depth);

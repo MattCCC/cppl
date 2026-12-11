@@ -1,11 +1,14 @@
+#include "aggregate_values.hpp"
 #include "cppl/clang/ast.hpp"
 #include "lowering.hpp"
 #include "places.hpp"
 #include "statements.hpp"
+#include "types.hpp"
 
 #include <clang-c/Index.h>
 #include <cstddef>
 #include <optional>
+#include <string>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -17,6 +20,9 @@
 // reads through a subscript or a pointer is lowered once on each such route,
 // that route's arm evaluated in place of the selection (statements.hpp).
 namespace cppl::clangbridge::detail {
+
+using bridge::same_modeled_value;
+using bridge::take;
 
 // A returned value. `c ? a : b`, `a && b` and `a || b` return what the arm
 // their condition selects evaluates to (C++ [expr.cond], [expr.log.and],
@@ -34,6 +40,21 @@ std::optional<Expr> BodyLowering::lower_returned(CXCursor value, CXCursor statem
         };
         return lower_condition(selected->condition, arm(selected->when_true), arm(selected->when_false), locals,
                                depth + 1);
+    }
+    // `return {a, b};` and `return T{a, b};` initialize the returned object
+    // from the list, through whatever copy or move C++ defines memberwise.
+    if (const CXCursor list = aggregates::braced_list(aggregates::copied_value(value));
+        clang_Cursor_isNull(list) == 0 && aggregates::structural(convert_type(clang_getCursorType(list)))) {
+        if (!same_modeled_value(result_type, convert_type(clang_getCursorType(list)))) {
+            return reject("returning a braced list of '" + take(clang_getTypeSpelling(clang_getCursorType(list))) +
+                          "' from a function returning '" + result_type.spelling + "' is not modeled");
+        }
+        return forming(statement, [&]() -> std::optional<Expr> {
+            return lower_braced(list, "return value", locals, statement,
+                                [&](Expr whole, const Locals& state) -> std::optional<Expr> {
+                                    return completed(std::move(whole), state, statement);
+                                });
+        });
     }
     return forming(statement, [&]() -> std::optional<Expr> {
         Locals state = locals;

@@ -233,12 +233,12 @@ CPP
 
 # SPEC: EXPR-002, EDGECASE-039
 # Designators out of declaration order initialize, and evaluate, in
-# declaration order, not as written; a mixed list's designated element is not
-# an integer read where it stands.
+# declaration order, not as written, and a list mixing named and positional
+# elements is not C++: each is refused by name.
 refuse designators c++20 \
-    "$(body reordered "a side effect inside an operand whose evaluation this implementation does not model is not modeled; write it as a statement of its own")" \
+    "$(body reordered "local 's' of type 'P' is initialized by a list naming its members out of their declaration order, or one twice, which C++ does not have")" \
     "$(body array_reordered "a side effect inside an operand whose evaluation this implementation does not model is not modeled; write it as a statement of its own")" \
-    "$(body mixed "an element of a braced list evaluated before a later element's side effect, of a type other than an integer, 'bool' or an enumeration, is not modeled")" <<'CPP'
+    "$(body mixed "local 't' of type 'T3' is initialized by a list mixing named and positional elements, which C++ does not have")" <<'CPP'
 verified unsigned reordered(unsigned x)
     expects (x < 10u)
     ensures (result == (x + 1u) * 100u + x)
@@ -265,11 +265,12 @@ verified unsigned mixed(unsigned x)
 CPP
 
 # SPEC: EXPR-002
-# A list whose recorded element no builder reads, a reference member bound
+# A returned list read as if built after its later element's effect, a list
+# whose recorded element no builder reads, a reference member bound
 # before a later effect, braces left out of a nested member, a constructor's
 # parenthesized arguments, and a list beside a read outside it.
 refuse list_forms "c++17 c++20" \
-    "$(body returned "$unread")" "$(body passed "$unread")" "$(body passed_braces "$unread")" \
+    "$(path returned 1)" "$(body passed "$unread")" "$(body passed_braces "$unread")" \
     "$(body discarded_comma "$unread")" \
     "$(body bound "local 'q' has type 'R', which is not modeled: component 'r' has an unmodeled type 'unsigned int &'")" \
     "$(body bound_const "local 'q' has type 'CR', which is not modeled: component 'r' has an unmodeled type 'const unsigned int &'")" \
@@ -302,7 +303,7 @@ verified unsigned take(P p)
 
 verified P returned(unsigned x)
     expects (x < 10u)
-    ensures (result.a == x && result.b == x)
+    ensures (result.a == x + 1u && result.b == x)
 {
     return {x, x++};
 }

@@ -604,12 +604,22 @@ nested-effect-list-read	clang/src/nested_effects.cpp	        if (rest && event.k
 nested-effect-condition-variable	clang/src/nested_effects.cpp	    if (kind == CXCursor_DeclStmt || kind == CXCursor_VarDecl) {	    if (kind == CXCursor_DeclStmt) {	^e2e_nested_effects$
 goto-label-expression	clang/src/control.cpp	                                  clang_isExpression(clang_getCursorKind(parts[0])) == 0)) {	                                  true)) {	^e2e_goto_statements$
 goto-label-after-terminator	clang/src/control.cpp	                           clang_getCursorKind((*from.statements)[next.index]) == CXCursor_LabelStmt);	                           false);	^e2e_goto_statements$
+braced-return-lowered	clang/src/selections.cpp	        clang_Cursor_isNull(list) == 0 && aggregates::structural(convert_type(clang_getCursorType(list)))) {	        false) {	^e2e_braced_values$
+braced-refinement-owed	clang/src/braced_values.cpp	                    std::move(*body), at, leaves[leaf - 1].type);	                    std::move(*body), at, Type{});	^negative_braced_values$
+braced-assignment-formed	clang/src/calls.cpp	        if (clang_Cursor_isNull(list) == 0) {	        if (false) {	^e2e_braced_values$
+braced-assigned-value	clang/src/aggregate_effects.cpp	            ? std::optional<Expr>(*assigned_value)	            ? std::optional<Expr>(std::nullopt)	^e2e_braced_values$
+designated-declaration-order	clang/src/value_initialization.cpp	        if (found == fields.end() || member < next) {	        if (found == fields.end() || member + 1 < next) {	^negative_braced_values$
+designated-by-name	clang/src/value_initialization.cpp	        by_member[member] = parts[1];	        by_member[next] = parts[1];	^e2e_braced_values$
+designated-left-out-until	clang/src/value_initialization.cpp	        for (std::size_t index = std::min(last, model.representation.components.size()); index > first; --index) {	        for (std::size_t index = std::min(last + 1, model.representation.components.size()); index > first; --index) {	^e2e_braced_values$
+designated-element-effects	clang/src/nested_effects.cpp	        return parts[1];	        return element;	^e2e_braced_values$
+braced-scalar-zero	clang/src/expressions.cpp	            zero.node = IntLiteral{0};	            zero.node = IntLiteral{1};	^negative_braced_values$
+braced-empty-local	clang/src/declarations.cpp	        if (elements.size() > 1) {	        if (elements.size() != 1) {	^e2e_braced_values$
 nested-effect-ordered-statement	clang/src/nested_effects.cpp	    const bool ordered = ordered_assignment_ && assigns(effect) && operands.size() == 2;	    const bool ordered = false;	^e2e_nested_effects$
 nested-effect-ordered-sides	clang/src/nested_effects.cpp	    here_.commas.back().second = 0;	    here_.commas.back().second = 1;	^e2e_nested_effects$
 nested-effect-ordered-mode	clang/src/bridge.cpp	            return std::ranges::contains(later, std::string_view(*standard).substr(prefix.size()));	            return !later.empty();	^negative_nested_effects$
-reference-cast-read	clang/src/refused_casts.cpp	    return reference ? Written::Reference : written;	    return Written::Value;	^negative_casts$
+reference-cast-read	clang/src/refused_casts.cpp	    return reference ? Written::Reference : written;	    return reference ? Written::Value : written;	^negative_casts$
 reference-cast-unread-name	clang/src/refused_casts.cpp	                const Written read = name == names.end() ? Written::Unread : name->second;	                const Written read = name == names.end() ? Written::Value : name->second;	^negative_casts$
-reference-cast-qualifier	clang/src/refused_casts.cpp	    const bool dropping = drops_qualifier(source, target);	    const bool dropping = false;	^negative_casts$
+reference-cast-qualifier	clang/src/refused_casts.cpp	    const bool dropping = drops_qualifier(source, target);	    const bool dropping = drops_qualifier(source, target) && false;	^negative_casts$
 law-refusal-reason	compiler/elaboration/src/elaborate.cpp	                       : function->body_rejection.value_or("the specification expression produced no value"));	                       : std::string("the specification expression produced no value"));	^negative_casts$
 predicate-refusal-reason	compiler/elaboration/src/elaborate_contracts.cpp	                                       : function->body_rejection.value_or("the predicate produced no value"));	                                       : std::string("the predicate produced no value"));	^negative_casts$
 proposition-refusal-reason	compiler/elaboration/src/elaborate_contracts.cpp	                                       : function->body_rejection.value_or("the proposition produced no value"));	                                       : std::string("the proposition produced no value"));	^negative_casts$
@@ -619,8 +629,8 @@ goto-skipped-declaration	clang/src/jumps.cpp	            if (clang_getCursorKind
 value-init-zero	clang/src/value_initialization.cpp	first.node = IntLiteral{leaf.member_initializer.value_or(0)};	first.node = IntLiteral{leaf.member_initializer.value_or(1)};	^negative_member_storage$
 value-init-default-member-initializer	clang/src/value_initialization.cpp	if (next.field.has_value() && has_default_member_initializer(*next.field)) {	if (next.field.has_value() && (false && has_default_member_initializer(*next.field))) {	^negative_member_storage$
 value-init-constructor	clang/src/value_initialization.cpp	if (record && declares_constructor(canonical)) {	if (false && record && declares_constructor(canonical)) {	^negative_member_storage$
-value-init-designated	clang/src/value_initialization.cpp	if (designated(elements[member])) {	if (false && designated(elements[member])) {	^negative_member_storage$
-value-init-scalar-braces	clang/src/value_initialization.cpp	clang_getCursorKind(elements[member]) == CXCursor_InitListExpr) {	false) {	^negative_member_storage$
+value-init-designated	clang/src/value_initialization.cpp	            if (auto refusal = left_out(clang_getCursorType(list), type, written, prefix, member, false, refused,	            if (auto refusal = left_out(clang_getCursorType(list), type, written, prefix, member, true, refused,	^negative_member_storage$
+value-init-scalar-braces	clang/src/expressions.cpp	        if (elements.size() != 1) {	        if (elements.size() != 2) {	^negative_member_storage$
 std-array-element-not-through-pointer	clang/src/formed_places.cpp	if (access && access->dereferenced && !access->symbolic_indices.empty()) {	if (false) {	^negative_member_storage$
 std-array-write-rests-on-model	clang/src/writes.cpp	        library_models.insert(source::RepresentationKind::StdArray);	        (void)call;	^e2e_member_storage$
 array-element-update-type	clang/src/writes.cpp	        element || array_element	        element || (false && array_element)	^e2e_member_storage$

@@ -10,6 +10,7 @@
 #include <clang-c/Index.h>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <unordered_set>
@@ -146,6 +147,19 @@ bool yields_already(CXCursor cursor) {
 bool integral(CXType type) {
     const CXType canonical = clang_getCanonicalType(type);
     return (canonical.kind >= CXType_Bool && canonical.kind <= CXType_Int128) || canonical.kind == CXType_Enum;
+}
+
+// The element of a braced list as it is evaluated: the value of one that names
+// its member, `.m = v` (Clang's designator, then the value), as the lowering
+// reads it (value_initialization.cpp `designated_leaves`), and the element
+// itself otherwise.
+CXCursor element_value(CXCursor element) {
+    const std::vector<CXCursor> parts = children_of(element);
+    if (clang_getCursorKind(element) == CXCursor_UnexposedExpr && parts.size() == 2 &&
+        clang_getCursorKind(parts[0]) == CXCursor_MemberRef) {
+        return parts[1];
+    }
+    return element;
 }
 
 bool is_array(CXType type) {
@@ -501,16 +515,24 @@ void Walk::visit(CXCursor cursor, Use use, Evaluation evaluation, bool early, un
 
     // A braced list evaluates each element, with its effects, before the
     // next (C++ [dcl.init.list]). An element before a later element's effect
-    // is read where it stands, between the two, as its own step.
-    if (kind == CXCursor_InitListExpr && children.size() > 1 && evaluation == Evaluation::Always) {
+    // is read where it stands, between the two, as its own step. An element
+    // naming its member is its value, evaluated in the same order.
+    std::vector<CXCursor> elements;
+    if (kind == CXCursor_InitListExpr) {
+        std::ranges::transform(children, std::back_inserter(elements), element_value);
+    }
+    if (kind == CXCursor_InitListExpr && evaluation == Evaluation::Always &&
+        (children.size() > 1 || !std::ranges::equal(elements, children, [](CXCursor left, CXCursor right) {
+             return clang_equalCursors(left, right) != 0;
+         }))) {
         const std::size_t id = commas_++;
         here_.commas.emplace_back(id, 0);
         std::vector<std::size_t> ends;
         std::size_t last = 0;
-        for (std::size_t index = 0; index < children.size(); ++index) {
+        for (std::size_t index = 0; index < elements.size(); ++index) {
             here_.commas.back().second = index;
             const std::size_t before = events.size();
-            visit(children[index], Use::Other, Evaluation::Always, early, depth + 1);
+            visit(elements[index], Use::Other, Evaluation::Always, early, depth + 1);
             if (events.size() != before) {
                 last = index;
             }
@@ -518,16 +540,16 @@ void Walk::visit(CXCursor cursor, Use use, Evaluation evaluation, bool early, un
         }
         here_.commas.pop_back();
         for (std::size_t index = last; index-- > 0;) {
-            if (yields_already(children[index])) {
+            if (yields_already(elements[index])) {
                 continue;
             }
-            if (!integral(clang_getCursorType(children[index]))) {
+            if (!integral(clang_getCursorType(elements[index]))) {
                 refuse("an element of a braced list evaluated before a later element's side effect, of a type other "
                        "than an integer, 'bool' or an enumeration, is not modeled");
                 return;
             }
             events.insert(events.begin() + static_cast<std::ptrdiff_t>(ends[index]),
-                          EffectEvent{EffectEvent::Kind::Element, children[index]});
+                          EffectEvent{EffectEvent::Kind::Element, elements[index]});
         }
         return;
     }

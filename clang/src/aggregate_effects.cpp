@@ -210,7 +210,7 @@ bool post_states(Lowering& body, const GroupCall& call, Locals& state, std::vect
 // program provides runs code whose effect is not modeled, and is refused by
 // name.
 std::optional<Expr> lower_whole_assignment(Lowering& body, CXCursor statement, const Locals& locals, const Frame& frame,
-                                           const Rest& rest) {
+                                           const Rest& rest, const Expr* assigned_value) {
     const CXCursor target = clang_Cursor_getArgument(statement, 0);
     const CXType assigned = clang_getCursorType(target);
     const std::string name = take(clang_getTypeSpelling(clang_getCanonicalType(assigned)));
@@ -229,7 +229,9 @@ std::optional<Expr> lower_whole_assignment(Lowering& body, CXCursor statement, c
     // `std::move(b)` designates `b`, whose members a move C++ defines memberwise
     // reads as a copy would.
     std::optional<Expr> evaluated =
-        body.evaluate(designated_object(clang_Cursor_getArgument(statement, 1)), state, invalidated);
+        assigned_value != nullptr
+            ? std::optional<Expr>(*assigned_value)
+            : body.evaluate(designated_object(clang_Cursor_getArgument(statement, 1)), state, invalidated);
     if (!evaluated) {
         return std::nullopt;
     }

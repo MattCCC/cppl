@@ -1,8 +1,8 @@
 // SPEC: EXPR-002, EXPR-020
 // Refused: `return Pair{x, x++}` reads `x` for the first element before the
-// second's increment, so `result.a` is `x`. The returned object is built from
-// its elements where it stands, which would read `x` after the increment and
-// prove this false claim, so the list is refused instead.
+// second's increment, so `result.a` is `x`. Built from its elements where the
+// list stands, the object would read `x` after the increment and prove this
+// false claim; each member is bound to the element read where it was read.
 // The accepted counterpart is fixtures/nested_effects.cpp.
 
 struct Pair {

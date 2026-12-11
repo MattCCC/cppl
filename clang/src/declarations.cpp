@@ -10,6 +10,7 @@
 #include "refinements.hpp"
 #include "types.hpp"
 
+#include <algorithm>
 #include <clang-c/Index.h>
 #include <cstddef>
 #include <cstdint>
@@ -79,6 +80,9 @@ std::optional<std::string> BodyLowering::collect_leaves(const Type& type, CXCurs
                "' is not initialized by an aggregate initializer, so this body cannot state what each member holds";
     }
     const std::vector<CXCursor> elements = children_of(list);
+    if (std::ranges::any_of(elements, designated_element)) {
+        return designated_leaves(list, type, written, prefix, leaves);
+    }
     if (elements.size() > components.size()) {
         return "'" + written + "' of type '" + type.spelling + "' is initialized with " +
                std::to_string(elements.size()) + " values for " + std::to_string(components.size()) +
@@ -463,11 +467,14 @@ std::optional<Expr> BodyLowering::lower_declaration(const std::vector<CXCursor>&
         }
     }
     if (clang_getCursorKind(initializer) == CXCursor_InitListExpr) {
+        // `T x{}` is the zero of its type, which the list itself evaluates to.
         const std::vector<CXCursor> elements = children_of(initializer);
-        if (elements.size() != 1) {
+        if (elements.size() > 1) {
             return reject("the initializer of '" + name + "' is not a single modeled value");
         }
-        initializer = elements[0];
+        if (elements.size() == 1) {
+            initializer = elements[0];
+        }
     }
     std::vector<std::size_t> invalidated;
     auto evaluated = evaluate(initializer, declaring, invalidated);

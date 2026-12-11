@@ -565,6 +565,44 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
         return build_integer_literal(cursor);
     }
 
+    // A braced list of a scalar is its one element converted as an initializer
+    // is, or, empty, the zero of its type (C++ [dcl.init.list]); Clang refuses a
+    // narrowing conversion of anything but a constant the type holds. A braced
+    // list of a record or an array is a value only where its members are bound,
+    // each owing its refinement: a local's initializer, a return and an
+    // assignment (`lower_braced`).
+    if (kind == CXCursor_InitListExpr) {
+        const Type type = convert_type(clang_getCursorType(cursor));
+        const std::vector<CXCursor> elements = children_of(cursor);
+        if (type.kind != TypeKind::Int && type.kind != TypeKind::Bool) {
+            return unsupported_expression(cursor, "a braced list of '" + type.spelling +
+                                                      "' is a value only where it initializes a local, is returned "
+                                                      "or is assigned");
+        }
+        if (elements.empty()) {
+            if (type.kind == TypeKind::Bool) {
+                return boolean_literal(false, cursor);
+            }
+            Expr zero;
+            zero.type = type;
+            zero.location = presumed_location(clang_getCursorLocation(cursor));
+            zero.node = IntLiteral{0};
+            return zero;
+        }
+        if (elements.size() != 1) {
+            return unsupported_expression(cursor, "a braced list of '" + type.spelling + "' has more than one element");
+        }
+        Expr value = build_expression(elements[0], signature, locals, depth + 1, sequenced_call);
+        if (std::holds_alternative<Unsupported>(value.node) || same_modeled_value(type, value.type)) {
+            return value;
+        }
+        if (integral(type) && integral(value.type)) {
+            return integral_conversion(std::move(value), type, cursor, false);
+        }
+        return unsupported_expression(cursor, "a braced list converting '" + value.type.spelling + "' to '" +
+                                                  type.spelling + "' is not modeled");
+    }
+
     // `sizeof`, `alignof`, `noexcept` and a `requires` expression are constants
     // Clang computes for the target the unit is compiled for, and their operand
     // is never evaluated, so it owes nothing. One Clang cannot compute, the size

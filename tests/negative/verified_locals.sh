@@ -87,8 +87,9 @@ reject aggregate_element_is_not_unconstrained 'does not satisfy its contract' \
 # false rejection is preferable to a stale fact (RFC 0014 §4, §17 step 7).
 reject variable_index_names_no_decided_element 'does not satisfy its contract' \
     'verified unsigned f(unsigned x, unsigned i) expects (i < 2u) ensures (result == x) { unsigned y[2] = {x, x}; return y[i]; }'
-reject empty_braces 'single modeled value' \
-    'verified unsigned f(unsigned x) ensures (result == x) { unsigned y{}; return x; }'
+# An empty braced list is its type's zero, not any other value.
+reject empty_braces 'does not satisfy its contract' \
+    'verified unsigned f(unsigned x) expects (x < 100u) ensures (result == x + 1u) { unsigned y{}; return y + x; }'
 reject typedef_declaration 'only variable declarations' \
     'verified unsigned f(unsigned x) ensures (result == x) { typedef unsigned number; return x; }'
 # SPEC: VERIFIED-026

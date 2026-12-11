@@ -205,8 +205,9 @@ struct Element {
 // where it is read: one operand per component of the enclosing `Expr`'s type, in
 // component order, a member that is itself a record or an array being an
 // `Aggregate` of its own. The bridge forms one only for an object it tracks as
-// one place per scalar leaf, from every one of those places, so nothing about
-// the object is left out (TRUST.md TCB-AGGREGATE-001).
+// one place per scalar leaf, from every one of those places, or for the object a
+// braced list initializes, from the version each of its members is bound to, so
+// nothing about the object is left out (TRUST.md TCB-AGGREGATE-001).
 struct Aggregate {
     std::vector<Expr> operands; // one per component, in order
 };
