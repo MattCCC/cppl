@@ -76,6 +76,9 @@ class TermLowering {
     const detail::OpaqueBindings* opaque_;
     std::uint32_t replay_bound_ = std::numeric_limits<std::uint32_t>::max();
     std::size_t nodes_ = 0;
+    // What the shift and bitwise operations of this value state, bounded by
+    // `detail::kMaxBitTermNodes` (bits.hpp).
+    std::uint64_t bit_nodes_ = 0;
 };
 
 // Defined in generate_propositions.cpp.

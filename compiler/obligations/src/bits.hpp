@@ -13,10 +13,38 @@
 #include <cstdint>
 #include <functional>
 #include <optional>
+#include <string>
 
 namespace cppl::obligations::detail {
 
 enum class BitOperation : std::uint8_t { And, Or, Xor };
+
+// The most nodes the shift and bitwise operations of one value may state. The
+// core states `&`, `|` and `^` of two unknown values over every bit position,
+// and a constant mask over each run of its bits, so each restates its operands
+// up to once per bit; a shift by an unknown count restates the count once per
+// count it selects among. Nested, a term grows by the width at every level:
+// four 64-bit operands of `&` would state millions of nodes, and the kernel's
+// arithmetic check of a term this large exhausts memory. An operation that
+// would take a value past this bound is refused before it is built: its claim
+// stays unproven, and nothing is assumed in its place.
+inline constexpr std::uint64_t kMaxBitTermNodes = std::uint64_t{1} << 16U;
+
+// An upper bound on the nodes `bitwise(operation, type, lhs, rhs)` states,
+// judged from its operands before any of it is built.
+[[nodiscard]] std::uint64_t bitwise_nodes(const kernel::IntType& type, const kernel::Term& lhs,
+                                          const kernel::Term& rhs);
+
+// An upper bound on the nodes `shifted(left, every_operand, type, value, ...)`
+// by `count` states, and on those of a left shift's overflow bound at `count`
+// beside its value, judged likewise.
+[[nodiscard]] std::uint64_t shift_nodes(bool left, bool every_operand, const kernel::IntType& type,
+                                        const kernel::Term& value, const kernel::Term& count);
+
+// Why a shift (`shift`) or bitwise operation is not built when the operations
+// of its value would then state `nodes` nodes: nothing when that is within
+// kMaxBitTermNodes.
+[[nodiscard]] std::optional<std::string> oversized_bit_term(std::uint64_t nodes, bool shift);
 
 // The value of `term` where the core's normalization alone decides it to be a
 // literal, and nothing otherwise.

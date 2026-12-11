@@ -9,6 +9,8 @@
 #include <cstdint>
 #include <functional>
 #include <optional>
+#include <string>
+#include <type_traits>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -140,6 +142,37 @@ Term combined(BitOperation operation, const kernel::IntType& bits, const Term& l
                  apply(PrimOp::MulWrap, bits, literal(bits, 2), std::move(both)));
 }
 
+// The nodes of `term`, counted no further than `cap`, so that measuring an
+// operand already past the bound costs no more than the bound. The walk keeps
+// its own stack, since a term may nest deeper than the call stack should go.
+std::uint64_t nodes(const Term& term, std::uint64_t cap) {
+    static_assert(std::variant_size_v<decltype(Term::node)> == 6,
+                  "a kernel term former was added or removed: decide here which of its parts are terms");
+    std::uint64_t counted = 0;
+    std::vector<const Term*> pending{&term};
+    while (!pending.empty() && counted < cap) {
+        const Term* next = pending.back();
+        pending.pop_back();
+        ++counted;
+        const std::vector<Term>* parts = std::visit(
+            [](const auto& node) -> const std::vector<Term>* {
+                using Node = std::decay_t<decltype(node)>;
+                if constexpr (std::is_same_v<Node, kernel::Var> || std::is_same_v<Node, kernel::Literal>) {
+                    return nullptr;
+                } else {
+                    return &node.arguments;
+                }
+            },
+            next->node);
+        if (parts != nullptr) {
+            for (const Term& part : *parts) {
+                pending.push_back(&part);
+            }
+        }
+    }
+    return std::min(counted, cap);
+}
+
 kernel::Wide fold(BitOperation operation, kernel::Wide lhs, kernel::Wide rhs) {
     const auto a = static_cast<kernel::WideUnsigned>(lhs);
     const auto b = static_cast<kernel::WideUnsigned>(rhs);
@@ -244,6 +277,44 @@ Term bitwise(BitOperation operation, const kernel::IntType& type, const Term& lh
     // The bits read back as the signed type: two's-complement reduction, which
     // is how C++ represents a signed value, never a C++ conversion of a value.
     return reinterpreted ? Term::primitive(PrimOp::Convert, type, {std::move(result)}) : result;
+}
+
+std::uint64_t bitwise_nodes(const kernel::IntType& type, const Term& lhs, const Term& rhs) {
+    // `conjoined` restates each operand, reinterpreted at most once, in every
+    // one of the `width` positions with at most 13 nodes of its own there,
+    // `combined` restates both once more, and `masked` restates the one unknown
+    // operand at most twice in each of at most `(width + 1) / 2` runs: all
+    // within `width + 2` copies of both operands and 18 nodes per copy.
+    constexpr std::uint64_t cap = kMaxBitTermNodes + 1;
+    return (std::uint64_t{type.width} + 2) * (nodes(lhs, cap) + nodes(rhs, cap) + 18);
+}
+
+std::uint64_t shift_nodes(bool left, bool every_operand, const kernel::IntType& type, const Term& value,
+                          const Term& count) {
+    // A shift by an unknown count selects among at most `width` counts, with
+    // the count and three nodes at each selection; C++20's signed right shift
+    // restates the value four times and the selection twice. A left shift's
+    // overflow bound is one such selection beside the value.
+    constexpr std::uint64_t cap = kMaxBitTermNodes + 1;
+    const bool floored = !left && every_operand && type.signedness == kernel::Signedness::Signed;
+    const std::uint64_t value_copies = floored ? 4 : 1;
+    const std::uint64_t selections = floored ? 2 : 1;
+    return (value_copies * (nodes(value, cap) + 4)) +
+           (selections * (std::uint64_t{type.width} + 1) * (nodes(count, cap) + 4)) + 32;
+}
+
+std::optional<std::string> oversized_bit_term(std::uint64_t stated, bool shift) {
+    if (stated <= kMaxBitTermNodes) {
+        return std::nullopt;
+    }
+    return std::string(shift ? "the core states a shift by an unknown count as a selection among every count, "
+                               "restating the count once for each"
+                             : "the core states '&', '|' and '^' over every bit of their operands, restating each "
+                               "operand up to once per bit") +
+           ", so the shift and bitwise operations of this value could state more than " +
+           std::to_string(kMaxBitTermNodes) +
+           " nodes, and this one is refused rather than built; a local does not shorten them, since its value is "
+           "substituted where it is read";
 }
 
 kernel::Wide greatest_shifted(const kernel::IntType& type, std::uint16_t count) {

@@ -85,6 +85,16 @@ row in `docs/STATUS.md`.
   (`EXPR-016`, `SPECEXPR-002`). Before, a true second disjunct or a false
   premise could hide an undefined first operand. The proposition proven was
   true either way; the definedness obligation was missing.
+- Chained shifts and bitwise operators no longer exhaust memory. The core
+  restates an operand of `&`, `|` and `^` once per bit, and a shift's count
+  once per selection, so `x & y & z & w` over `unsigned long long` built a term
+  the kernel's arithmetic check could not hold. The compiler aborted under a
+  memory limit and exhausted the machine without one. The shift and bitwise
+  operations of one value are now bounded to 2^16 nodes, and one past the bound
+  is refused as unsupported semantics before its term is built
+  (`negative_bit_term_bound`). Nothing unsound was accepted. Some laws that
+  verified slowly before, such as `Eq(x ^ y ^ z, x ^ y ^ z)` at 64 bits, are
+  now refused.
 
 ### Formal model
 

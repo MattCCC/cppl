@@ -421,6 +421,11 @@ std::expected<kernel::Term, Failure> TermLowering::lower(const vir::Expr& expr) 
             if (!count) {
                 return count;
             }
+            bit_nodes_ += detail::shift_nodes(binary->op == vir::BinaryOp::ShiftLeft, binary->every_operand,
+                                              type->integer_type(), *value, *count);
+            if (const std::optional<std::string> oversized = detail::oversized_bit_term(bit_nodes_, true)) {
+                return fail("'" + vir::describe(expr) + "' is not stated: " + *oversized, location);
+            }
             return detail::shifted(binary->op == vir::BinaryOp::ShiftLeft, binary->every_operand, type->integer_type(),
                                    *value, count_type->integer_type(), *count);
         }
@@ -439,6 +444,10 @@ std::expected<kernel::Term, Failure> TermLowering::lower(const vir::Expr& expr) 
                     return lowered;
                 }
                 operands.push_back(std::move(*lowered));
+            }
+            bit_nodes_ += detail::bitwise_nodes(type->integer_type(), operands[0], operands[1]);
+            if (const std::optional<std::string> oversized = detail::oversized_bit_term(bit_nodes_, false)) {
+                return fail("'" + vir::describe(expr) + "' is not stated: " + *oversized, location);
             }
             return detail::bitwise(*bits, type->integer_type(), operands[0], operands[1]);
         }

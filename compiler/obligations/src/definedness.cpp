@@ -481,6 +481,11 @@ std::expected<kernel::Proposition, Failure> definedness_condition(const Definedn
             if (!shifted || !count) {
                 return std::unexpected(!shifted ? shifted.error() : count.error());
             }
+            if (const std::optional<std::string> oversized =
+                    oversized_bit_term(shift_nodes(true, binary->every_operand, integer, *shifted, *count), true)) {
+                return std::unexpected(Failure{
+                    "'" + written(operation) + "' is not stated: " + *oversized, operation.provenance.range.begin, {}});
+            }
             // A nonnegative value shifted left by `k` stays within the type
             // exactly when it is at most the type's greatest value shifted
             // right by `k`.

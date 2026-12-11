@@ -2005,7 +2005,15 @@ reduced modulo `2^w` and `>>` the quotient rounded down
 elaboration given no mode, which the driver never does, owes the conditions of
 every mode, which asks more and never less. Conversions to a signed type
 owe that the value fits in every mode, as ARITH-008 says. The verification
-semantics is `cppl-verification-10`. Outstanding: proofs
+semantics is `cppl-verification-10`. Because an operand is restated up to once
+per bit, or a count once per selection, each nested operation multiplies the
+term by the width. The shift and bitwise operations of one value are bounded
+to `kMaxBitTermNodes` (2^16) nodes, and one past the bound is refused as
+unsupported semantics before its term is built. Four 64-bit operands of `&` once
+exhausted memory and are now refused (`negative_bit_term_bound`). So are some
+laws that verified slowly before, such as `Eq(x ^ y ^ z, x ^ y ^ z)` at 64
+bits. A local does not shorten the term, since its value is substituted where
+it is read. Outstanding: proofs
 about a shift by a non-constant count need about one case split per bit, more
 than the automation's budget (`kMaxCaseSplits`), so such a claim stays
 `UNRESOLVED` unless it restates the shift; property and differential tests of
