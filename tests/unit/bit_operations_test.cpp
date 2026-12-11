@@ -287,7 +287,8 @@ CPPL_TEST(shift_by_a_constant_is_the_host_shift_wherever_it_is_admitted) {
         const std::vector<Wide> values = operands(type, draw);
         for (unsigned count = 0; count < type.width; ++count) {
             for (const bool left : {true, false}) {
-                const k::Term term = bits::shifted(left, type, var(0), count_type, k::Term::literal(count_type, count));
+                const k::Term term =
+                    bits::shifted(left, false, type, var(0), count_type, k::Term::literal(count_type, count));
                 for (const Wide value : values) {
                     if (!admitted(left, type, value, count)) {
                         continue;
@@ -301,6 +302,34 @@ CPPL_TEST(shift_by_a_constant_is_the_host_shift_wherever_it_is_admitted) {
     }
     // The admission filter must leave most shifts to compare, signed ones too.
     CPPL_CHECK(compared > 20000);
+}
+
+// C++20 defines a shift of every operand by a count below the width: a left
+// shift is the product reduced, a signed right shift rounds down. This test
+// is itself C++23, so the host's operators are that definition, negative
+// operands and results the type cannot hold included.
+//
+// SPEC: ARITH-005, ARITH-014, DEFINEDBEHAVIOR-004
+CPPL_TEST(shift_of_every_operand_is_the_host_shift_from_cplusplus_20) {
+    Draw draw;
+    const k::IntType count_type{32, k::Signedness::Signed};
+    std::size_t negative = 0;
+    for (const k::IntType& type : {k::IntType{32, k::Signedness::Signed}, k::IntType{32, k::Signedness::Unsigned},
+                                   k::IntType{64, k::Signedness::Signed}, k::IntType{64, k::Signedness::Unsigned}}) {
+        const std::vector<Wide> values = operands(type, draw);
+        for (unsigned count = 0; count < type.width; ++count) {
+            for (const bool left : {true, false}) {
+                const k::Term term =
+                    bits::shifted(left, true, type, var(0), count_type, k::Term::literal(count_type, count));
+                for (const Wide value : values) {
+                    expect_value(evaluate(term, value, type), host_shift(left, type, value, count),
+                                 where(left ? "C++20 left shift" : "C++20 right shift", type, value, count));
+                    negative += value < 0 ? 1U : 0U;
+                }
+            }
+        }
+    }
+    CPPL_CHECK(negative > 1000);
 }
 
 // A count that is not a constant selects among the powers of two by its value.
@@ -319,7 +348,7 @@ CPPL_TEST(shift_by_an_unknown_count_selects_the_counted_power) {
         const std::vector<Wide> values = operands(type, draw);
         for (const k::IntType& count_type : count_types) {
             for (const bool left : {true, false}) {
-                const k::Term term = bits::shifted(left, type, var(1), count_type, var(0));
+                const k::Term term = bits::shifted(left, false, type, var(1), count_type, var(0));
                 for (unsigned count = 0; count < type.width && count <= most(count_type); ++count) {
                     for (std::size_t index = count % 3; index < values.size(); index += 5) {
                         const Wide value = values[index];
@@ -374,8 +403,10 @@ CPPL_TEST(an_unknown_operand_is_not_folded_into_a_constant) {
     CPPL_CHECK(!bits::constant_value(bits::bitwise(bits::BitOperation::And, type, var(0), k::Term::literal(type, 255)))
                     .has_value());
     CPPL_CHECK(!bits::constant_value(bits::bitwise(bits::BitOperation::Or, type, var(1), var(0))).has_value());
-    CPPL_CHECK(!bits::constant_value(bits::shifted(true, type, var(0), type, k::Term::literal(type, 3))).has_value());
-    CPPL_CHECK(!bits::constant_value(bits::shifted(false, type, k::Term::literal(type, 64), type, var(0))).has_value());
+    CPPL_CHECK(
+        !bits::constant_value(bits::shifted(true, false, type, var(0), type, k::Term::literal(type, 3))).has_value());
+    CPPL_CHECK(
+        !bits::constant_value(bits::shifted(false, false, type, k::Term::literal(type, 64), type, var(0))).has_value());
     // `x & 0` is 0 for every `x`: that the normalization decides, which is no
     // guess.
     CPPL_CHECK_EQ(bits::constant_value(bits::bitwise(bits::BitOperation::And, type, var(0), k::Term::literal(type, 0))),

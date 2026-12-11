@@ -6,19 +6,16 @@
 # `fixtures/bit_operations_adversarial.cpp` stays inside, driven by
 # `e2e/bit_operations_adversarial.sh`, and must be refused for that reason.
 #
-# Which signed shifts are defined depends on the language mode, and the
-# verifier owes the strictest reading in every mode today (ARITH-008,
-# DEFINEDBEHAVIOR-005). The cases are grouped so that a change to that is one
-# edit here:
+# Which signed shifts are defined depends on the language mode the driver
+# compiles in (ARITH-008, ARITH-014, DEFINEDBEHAVIOR-005). The cases are
+# grouped by it:
 #
 #   every mode     a count out of range, a guard that does not reach the
 #                  shift, a false claim: refused whatever the mode;
-#   before C++20   a shift undefined in C++17: refused at -std=c++17 in every
-#                  version of the rules;
-#   conservative   a shift C++20 defines, refused at -std=c++20 today only
-#                  because the verifier owes the C++17 bound in every mode.
-#                  When C++20 semantics are adopted, these move to the
-#                  accepted fixture for C++20 and stay here for C++17.
+#   before C++20   a shift undefined in C++17: refused at -std=c++17;
+#   from C++20     a shift C++20 defines and C++17 does not: refused at
+#                  -std=c++17 for that reason, and admitted at -std=c++20,
+#                  the same program, so the mode is shown to decide it.
 set -euo pipefail
 
 CPPL="$1"
@@ -27,6 +24,23 @@ WORK="$3"
 
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/bit-operations-adversarial.XXXXXX")
+
+# admit <name> <standard>: the program is proven with nothing unresolved.
+admit() {
+    local name="$1"
+    local standard="$2"
+    local log="$run/$name.$standard.admitted.log"
+    if ! "$CPPL" "-std=$standard" -c --cppl-trust-report "$FIXTURES/$name.cpp" -o "$run/$name.o" > "$log" 2>&1; then
+        echo "$name was refused at $standard" >&2
+        cat "$log" >&2
+        exit 1
+    fi
+    if ! grep -Eq '^Unresolved obligations: +0$' "$log"; then
+        echo "$name left an obligation unresolved at $standard" >&2
+        cat "$log" >&2
+        exit 1
+    fi
+}
 
 # refuse <name> <standard> <diagnostic>...
 refuse() {
@@ -160,21 +174,23 @@ refuse bits_adv_short_left c++17 \
 refuse bits_adv_minus_one_left c++17 \
     "bits_adv_minus_one_left.cpp:8:12: error [kernel-rejection]: $(defined doubled "$(negative x 'x << 1')")"
 
-# ---- conservative -----------------------------------------------------------
+# ---- from C++20 --------------------------------------------------------------
 
-# SPEC: DEFINEDBEHAVIOR-005, ARITH-008
+# SPEC: DEFINEDBEHAVIOR-005, ARITH-008, ARITH-014
 # C++20 defines each of these: the reduced value of `1 << 63` and of
 # `255 << 24`, and the arithmetic right shift of a negative value. Before
-# C++20 each is implementation-defined, which the verifier owes as it owes a
-# conversion (ARITH-008), so the C++17 refusals stand in every version of the
-# rules. The C++20 refusals are today's every-mode reading.
-for standard in c++17 c++20; do
-    refuse bits_adv_signed_top "$standard" \
-        "bits_adv_signed_top.cpp:8:12: error [kernel-rejection]: $(defined to_top "$(overflow 'x << 63' 'long long')")"
-    refuse bits_adv_char_promoted "$standard" \
-        "bits_adv_char_promoted.cpp:8:12: error [kernel-rejection]: $(defined char_top "$(overflow '(int)c << 24' int)")"
-    refuse bits_adv_short_right "$standard" \
-        "bits_adv_short_right.cpp:7:12: error [kernel-rejection]: $(defined short_halved "$(negative '(int)s' '(int)s >> 1')")"
+# C++20 each is undefined or implementation-defined, which the verifier owes
+# as it owes a conversion (ARITH-008), so C++17 refuses them.
+refuse bits_adv_signed_top c++17 \
+    "bits_adv_signed_top.cpp:8:12: error [kernel-rejection]: $(defined to_top "$(overflow 'x << 63' 'long long')")"
+refuse bits_adv_char_promoted c++17 \
+    "bits_adv_char_promoted.cpp:8:12: error [kernel-rejection]: $(defined char_top "$(overflow '(int)c << 24' int)")"
+refuse bits_adv_short_right c++17 \
+    "bits_adv_short_right.cpp:7:12: error [kernel-rejection]: $(defined short_halved "$(negative '(int)s' '(int)s >> 1')")"
+for standard in c++20 c++23; do
+    admit bits_adv_signed_top "$standard"
+    admit bits_adv_char_promoted "$standard"
+    admit bits_adv_short_right "$standard"
 done
 
 # SPEC: ARITH-011
