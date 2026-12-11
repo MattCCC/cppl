@@ -190,6 +190,8 @@ Library-model-dependent claims: 4
   contract of shelf_units
     rests on the std::array model, in its own contract or body
 
+Floating-point-environment-dependent claims: 0
+
 Contracts holding vacuously: 0
 Partial-correctness contracts: 0
 Interface-dependent claims:  0
@@ -220,6 +222,8 @@ Library-model-dependent claims: 2
     rests on the std::basic_string<char> model, in its own contract or body
   contract of side_of
     rests on the std::basic_string<char> model, in its own contract or body
+
+Floating-point-environment-dependent claims: 0
 
 Contracts holding vacuously: 0
 Partial-correctness contracts: 1
@@ -274,6 +278,8 @@ Library-model-dependent claims: 6
     rests on the std::array model, through the imported contract of transfer, imported from stock.cppli, entry #
   contract of larger_of_top_two
     rests on the std::array model, through the imported contract of Shelf::top, imported from stock.cppli, entry #
+
+Floating-point-environment-dependent claims: 0
 
 Contracts holding vacuously: 0
 Partial-correctness contracts: 1
