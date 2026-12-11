@@ -15,6 +15,9 @@
 #include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
+#include "cppl/kernel/substitution.hpp"
+#include "cppl/kernel/term.hpp"
+#include "cppl/kernel/types.hpp"
 #include "cppl/testing/kernel_generator.hpp"
 #include "cppl/testing/kernel_oracle.hpp"
 #include "cppl/testing/test.hpp"
@@ -39,6 +42,17 @@ k::ProofTerm let(const k::Proposition& fact, const k::Proposition& goal, k::Proo
     return k::ProofTerm::implication_elimination(k::Proposition::implication(fact, goal),
                                                  k::ProofTerm::implication_introduction(fact, std::move(rest)),
                                                  std::move(evidence));
+}
+
+// One split of `cases` on `condition` (prove_cases in
+// compiler/obligations/src/generate_cases.cpp; esplit in Derived.v).
+k::ProofTerm split(const k::Term& condition, const k::Proposition& goal, k::ProofTerm when_true,
+                   k::ProofTerm when_false) {
+    const k::Term one = k::Term::literal(k::kBoolean, 1);
+    return k::ProofTerm::conditional_elimination(
+        k::Type{k::kBoolean}, condition, one, one, k::shift(goal, 1),
+        k::ProofTerm::implication_introduction(k::predicate(condition, true), std::move(when_true)),
+        k::ProofTerm::implication_introduction(k::predicate(condition, false), std::move(when_false)));
 }
 
 // What the composed evidence is accepted for must be true in the model too.
@@ -126,4 +140,94 @@ CPPL_TEST(a_let_cannot_name_itself_or_establish_another_goal) {
         CPPL_CHECK(!accepts(context, fact, restated));
         CPPL_CHECK(accepts(context, other, restated) == accepts(context, fact, generated.proof));
     }
+}
+
+// SPEC: CASE-006 CASE-010
+// chk_split: one split of `cases` is accepted exactly when its discriminator is
+// a boolean and each case proves the goal with the discriminator's truth, or
+// its falsity, supposed. The goal is each generated fact; the discriminator
+// compares two literals, so either case may be the one at hand; and the cases
+// are the generated evidence, which ignores the premise, or the premise itself,
+// which proves the goal only where it is the goal. A discriminator of another
+// type splits nothing.
+CPPL_TEST(a_case_split_is_accepted_exactly_when_its_cases_are) {
+    oracle::Statistics statistics;
+    unsigned composed = 0;
+    unsigned accepted = 0;
+    const k::IntType byte{8, k::Signedness::Unsigned};
+    for (unsigned sample = 0; sample < 1500; ++sample) {
+        gen::SeededChoices choices(0xca5e5u * 1000003u + sample);
+        const gen::Sample generated = gen::generate(choices, gen::Mode::Derivation);
+        const k::Context& context = generated.context;
+        const k::Proposition& goal = generated.goal;
+        const k::ProofTerm unused = gen::lift(generated.proof, 1);
+        const k::ProofTerm named = k::ProofTerm::hypothesis(k::HypothesisIndex{0});
+        const k::Term condition =
+            k::Term::primitive(k::PrimOp::Less, byte,
+                               {k::Term::literal(byte, sample % 7), k::Term::literal(byte, (sample / 7) % 7)});
+
+        const std::vector<std::pair<k::ProofTerm, k::ProofTerm>> cases{
+            {unused, unused},
+            {unused, named},
+            {named, unused},
+        };
+        for (const auto& [when_true, when_false] : cases) {
+            const k::ProofTerm whole = split(condition, goal, when_true, when_false);
+            const bool parts =
+                accepts(context, k::Proposition::implication(k::predicate(condition, true), goal),
+                        k::ProofTerm::implication_introduction(k::predicate(condition, true), when_true)) &&
+                accepts(context, k::Proposition::implication(k::predicate(condition, false), goal),
+                        k::ProofTerm::implication_introduction(k::predicate(condition, false), when_false));
+            const bool verdict = accepts(context, goal, whole);
+            if (verdict != parts) {
+                std::cerr << "sample " << sample << ": the split is " << (verdict ? "accepted" : "refused")
+                          << " and its cases are " << (parts ? "accepted" : "refused") << "\n  goal: "
+                          << k::describe(goal) << '\n';
+            }
+            CPPL_CHECK(verdict == parts);
+            ++composed;
+            accepted += verdict ? 1u : 0u;
+            examine(context, goal, whole, statistics);
+        }
+
+        const k::Term not_boolean = k::Term::literal(byte, 1);
+        CPPL_CHECK(!accepts(context, goal, split(not_boolean, goal, unused, unused)));
+    }
+    std::cout << composed << " splits composed, " << accepted << " accepted\n";
+    CPPL_CHECK(accepted * 5 >= composed);
+    CPPL_CHECK(accepted < composed);
+}
+
+// SPEC: CASE-013 CASE-014
+// contradiction_goal_free: a contradiction closes its goal by falsity
+// elimination from a refutation the goal takes no part in, so the same
+// evidence closes every well-formed goal or none. Each generated fact stands
+// beside a premise refuting it, and the refutation closes the fact, its
+// conjunction with itself and False alike: all three or none of them.
+CPPL_TEST(a_contradiction_closes_every_goal_or_none) {
+    unsigned refuted = 0;
+    for (unsigned sample = 0; sample < 1500; ++sample) {
+        gen::SeededChoices choices(0xc0de11u * 1000003u + sample);
+        const gen::Sample generated = gen::generate(choices, gen::Mode::Derivation);
+        const k::Context& context = generated.context;
+        const k::Proposition& fact = generated.goal;
+        const k::Proposition refuting = k::Proposition::implication(fact, k::Proposition::falsity());
+        const auto standing = [&](const k::Proposition& goal) {
+            return k::Proposition::implication(fact, k::Proposition::implication(refuting, goal));
+        };
+        const k::ProofTerm absurd = k::ProofTerm::implication_elimination(
+            refuting, k::ProofTerm::hypothesis(k::HypothesisIndex{0}), k::ProofTerm::hypothesis(k::HypothesisIndex{1}));
+        const k::ProofTerm closed = k::ProofTerm::implication_introduction(
+            fact, k::ProofTerm::implication_introduction(refuting, k::ProofTerm::falsity_elimination(absurd)));
+
+        const bool closes = accepts(context, standing(k::Proposition::falsity()), closed);
+        CPPL_CHECK(accepts(context, standing(fact), closed) == closes);
+        CPPL_CHECK(accepts(context, standing(k::Proposition::conjunction(fact, fact)), closed) == closes);
+        refuted += closes ? 1u : 0u;
+
+        // Evidence for the fact is no refutation: it closes no goal this way.
+        CPPL_CHECK(!accepts(context, fact, k::ProofTerm::falsity_elimination(generated.proof)));
+    }
+    std::cout << refuted << " of 1500 contradictions close their goals\n";
+    CPPL_CHECK(refuted > 1000);
 }
