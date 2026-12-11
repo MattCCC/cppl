@@ -928,6 +928,47 @@ downcast-most-derived	clang/src/base_subobjects.cpp	    if (kind != CXCursor_Dec
 dynamic-cast-upcast	clang/src/base_upcasts.cpp	    if (operand != inner.end() && bridge::base_upcast(clang_getCursorType(cursor), clang_getCursorType(*operand))) {	    if (false) {	^e2e_downcasts$
 dynamic-cast-refused	clang/src/refused_casts.cpp	            return dynamic_cast_refusal(cursor);	            return static_cast<void>(&dynamic_cast_refusal), std::nullopt;	^negative_downcasts$
 typeid-refused	clang/src/refused_casts.cpp	        case CXCursor_CXXTypeidExpr:	        case CXCursor_CXXTypeidExpr: return std::nullopt;	^negative_downcasts$
+lambda-closure-local	clang/src/declarations.cpp	if (closure_lambda(declaration).has_value()) {	if (false) {	^e2e_lambdas$
+lambda-call-followed	clang/src/nested_effects.cpp	if (const std::optional<ClosureCall> call = closure_call(cursor)) {	if (const std::optional<ClosureCall> call = std::optional<ClosureCall>{}) {	^e2e_lambdas$
+lambda-call-closure-class	clang/src/closures.cpp	if (!same_declaration(closure_class(found.lambda), clang_getCursorSemanticParent(callee))) {	if (same_declaration(closure_class(found.lambda), clang_getCursorSemanticParent(callee))) {	^e2e_lambdas$
+lambda-mutable-refused	clang/src/closures.cpp	if (clang_CXXMethod_isConst(call_operator) == 0) {	if (false) {	^(negative_lambdas|negative_operator_calls)$
+lambda-c-variadic-refused	clang/src/closures.cpp	if (clang_Cursor_isVariadic(call_operator) != 0) {	if (false) {	^negative_lambdas$
+lambda-body-statement-refused	clang/src/closures.cpp	if (std::optional<std::string> statement = unmodeled_statement_in(body, prefix, 0)) {	if (std::optional<std::string> statement = std::optional<std::string>{}) {	^negative_lambdas$
+lambda-star-this-refused	clang/src/closures.cpp	if (spelled.size() == 2 && spelled[0] == "*" && spelled[1] == "this") {	if (false) {	^negative_lambdas$
+lambda-pack-capture-refused	clang/src/closures.cpp	if (std::ranges::contains(spelled, "...")) {	if (false) {	^negative_lambdas$
+lambda-reference-init-capture-refused	clang/src/closures.cpp	if (reference) {	if (false) {	^negative_lambdas$
+lambda-acting-init-capture-refused	clang/src/closures.cpp	if (acts(clang_Cursor_getVarDeclInitializer(variable), 0)) {	if (false) {	^negative_lambdas$
+lambda-explicit-copy	clang/src/closures.cpp	if (!reference) {	if (false) {	^(e2e_lambdas|negative_lambdas)$
+lambda-default-copy	clang/src/closures.cpp	if (default_copy == offset_of(clang_getCursorLocation(copy)) &&	if (false &&	^(e2e_lambdas|negative_lambdas)$
+lambda-escape-refused	clang/src/closures.cpp	state.escaped = cursor;	(void)cursor;	^negative_lambdas$
+lambda-escape-call-object	clang/src/closures.cpp	state.calls.push_back(strip_parens(clang_Cursor_getArgument(cursor, 0)));	(void)0;	^e2e_lambdas$
+lambda-unsafe-named-refused	clang/src/closure_lowering.cpp	if (named_declarations(block).contains(clang_hashCursor(declaration))) {	if (false) {	^negative_lambdas$
+lambda-reach-reference-writes	clang/src/closures.cpp	state.reach.named.push_back(declaration);	(void)declaration;	^negative_lambdas$
+lambda-reach-unbounded	clang/src/closures.cpp	state.reach.unnamed = true;	state.reach.unnamed = false;	^negative_lambdas$
+lambda-unbounded-sequenced	clang/src/nested_effects.cpp	if (calls_ || pointers_ || reached) {	if (false) {	^negative_lambdas$
+lambda-conditional-operand-refused	clang/src/nested_effects.cpp	const bool evaluated = evaluation == Evaluation::Always;	const bool evaluated = true;	^negative_lambdas$
+lambda-invoked-argument-effect-refused	clang/src/nested_effects.cpp	if (written_here && events.size() != before) {	if (false) {	^negative_lambdas$
+lambda-copy-hidden-at-creation	clang/src/closure_lowering.cpp	copy.capture = Local::Capture{declaration, variable, false};	copy.capture = Local::Capture{declaration, variable, true};	^e2e_lambdas$
+lambda-copy-visible-in-body	clang/src/closure_lowering.cpp	visible.capture = Local::Capture{call->closure, variable, true};	visible.capture = Local::Capture{call->closure, variable, false};	^e2e_lambdas$
+lambda-copy-leaves-view	clang/src/closure_lowering.cpp	show(copy, false);	show(copy, true);	^e2e_lambdas$
+lambda-outer-copies-hidden	clang/src/closure_lowering.cpp	if (written_inside(call->lambda, around->lambda)) {	if (true) {	^(e2e_lambdas|negative_lambdas)$
+lambda-unassigned-copy-refused	clang/src/closure_lowering.cpp	if (!stored.assigned) {	if (false) {	^negative_lambdas$
+lambda-destructor-alive-refused	clang/src/closure_lowering.cpp	if (const std::optional<std::string> alive = alive_destroyed(locals)) {	if (const std::optional<std::string> alive = std::optional<std::string>{}) {	^negative_lambdas$
+lambda-destructor-in-body-refused	clang/src/closure_lowering.cpp	if (const std::optional<CXCursor> destroyed = destroyed_local(body_of(callee), *this, 0)) {	if (const std::optional<CXCursor> destroyed = std::optional<CXCursor>{}) {	^negative_lambdas$
+lambda-specification-refused	clang/src/closure_lowering.cpp	if (!executable_state) {	if (false) {	^(negative_lambdas|negative_verified_functions)$
+lambda-default-argument	clang/src/closure_lowering.cpp	const bool defaulted = is_default_argument(argument);	const bool defaulted = false;	^e2e_lambdas$
+lambda-reference-default-refused	clang/src/closure_lowering.cpp	if (reference && defaulted) {	if (false) {	^negative_lambdas$
+lambda-reference-parameter-binds	clang/src/closure_lowering.cpp	.referent = referent,	.referent = std::nullopt,	^e2e_lambdas$
+lambda-parameter-refinement	clang/src/closure_lowering.cpp	type.refinements = std::move(*refined);	(void)refined;	^(negative_lambdas|e2e_refinement_flow)$
+lambda-result-refinement	clang/src/closure_lowering.cpp	result.refinements = std::move(*refined);	(void)refined;	^(negative_lambdas|e2e_refinement_flow)$
+lambda-result-type-refused	clang/src/closure_lowering.cpp	if (result.kind != TypeKind::Void && !scalar(result)) {	if (false) {	^negative_lambdas$
+lambda-invoked-init-capture-refused	clang/src/closure_lowering.cpp	if (clang_Cursor_isNull(call->closure) != 0 && !captures->initialized.empty()) {	if (false) {	^negative_lambdas$
+lambda-missing-return-refused	clang/src/control.cpp	const bool returns_nothing = result_type.kind == TypeKind::Void;	const bool returns_nothing = true;	^negative_lambdas$
+lambda-return-resumes-caller	clang/src/selections.cpp	return give_back(std::move(*returned), state, statement);	return returning(std::move(*returned), state, statement);	^e2e_lambdas$
+lambda-loop-writes	clang/src/write_scan.cpp	mark_writes_in(body_of(lambda->call_operator), scan, nesting + 1);	(void)nesting;	^e2e_lambdas$
+lambda-loop-sequence-writes	clang/src/aliasing.cpp	mark_sequence_writes(body_of(lambda->call_operator), locals, written, depth + 1);	(void)lambda;	^e2e_lambdas$
+lambda-copy-unaliased	clang/src/aliasing.cpp	if (target.capture.has_value() || other.capture.has_value()) {	if (false) {	^e2e_lambdas$
+lambda-copy-found-only-in-view	clang/src/places.hpp	return capture->visible && clang_equalCursors(capture->name, object) != 0 && projection.empty();	return clang_equalCursors(capture->name, object) != 0 && projection.empty();	^e2e_lambdas$
 MUTATIONS
 )
 
