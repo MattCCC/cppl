@@ -756,6 +756,11 @@ operator-call-static-refused	clang/src/call_objects.cpp	take(clang_getCursorSpel
 law-proposition-effect-refused	compiler/elaboration/src/elaborate.cpp	if (function != nullptr && function->written_effect.has_value()) {	if (false) {	^negative_specification_admissibility$
 proof-proposition-effect-refused	clang/src/formal.cpp	if (std::optional<std::string> effect = specification_effect(child)) {	if (std::optional<std::string> effect = std::optional<std::string>{}) {	^negative_specification_admissibility$
 proof-proposition-effect-named	compiler/elaboration/src/elaborate_contracts.cpp	if (function != nullptr && function->written_effect.has_value()) {	if (false) {	^negative_specification_admissibility$
+nonlinear-hook	compiler/automation/src/arithmetic.cpp	if (auto products = rewriting_ ? std::nullopt : nonlinear_evidence(context_, binders_, facts(), goal)) {	if (auto products = std::optional<k::ProofTerm>{}) {	^(e2e_nonlinear_arithmetic|unit_nonlinear_arithmetic_test)$
+nonlinear-square-split	compiler/automation/src/nonlinear.cpp	if (u == v && first->low < 0 && first->high > 0) {	if (false) {	^(e2e_nonlinear_arithmetic|unit_nonlinear_arithmetic_test)$
+nonlinear-defined	compiler/automation/src/nonlinear.cpp	return leaf.defined(goal);	return std::nullopt;	^(e2e_nonlinear_arithmetic|unit_nonlinear_arithmetic_test)$
+nonlinear-ordering	compiler/automation/src/nonlinear.cpp	leaf.order(products);	static_cast<void>(products);	^e2e_nonlinear_arithmetic$
+nonlinear-degree	compiler/automation/src/nonlinear.cpp	constexpr std::size_t kMaxDegree = 4;	constexpr std::size_t kMaxDegree = 2;	^e2e_nonlinear_arithmetic$
 MUTATIONS
 )
 
