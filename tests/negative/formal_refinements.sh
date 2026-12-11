@@ -234,8 +234,10 @@ CPP
 
 # SPEC: REFINE-001, EDGECASE-039
 # In C++14 an implication or a quantifier, which the projection states as a
-# lambda, is not resolved, and every use of it fails closed.
+# lambda, is not resolved, and every use of it fails closed. The note says
+# why without naming the projection.
 refuse cxx14 c++14 "the predicate of refinement type 'OutsideGap' was not resolved" \
+    "note: Clang did not resolve this implication or quantifier, which C++L states for it as a closure; before C++17 a closure is not a literal type (C++ [basic.types])" \
     "the predicate of refinement type 'Below' was not resolved" \
     "the predicate of refinement type 'Even' was not resolved" <<'CPP'
 verified OutsideGap thirty() {

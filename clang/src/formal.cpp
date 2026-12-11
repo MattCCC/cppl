@@ -97,7 +97,8 @@ std::expected<Expr, std::string> build_formal(CXCursor cursor, const source::Pro
     }
 
     if (clang_getCursorKind(cursor) != CXCursor_LambdaExpr)
-        return std::unexpected("formal scope is not a projected C++ lambda");
+        return std::unexpected("Clang did not resolve this implication or quantifier, which C++L states for it as a "
+                               "closure; before C++17 a closure is not a literal type (C++ [basic.types])");
     std::vector<CXCursor> binders;
     std::vector<CXCursor> bodies;
     for (const auto child : children_of(cursor)) {

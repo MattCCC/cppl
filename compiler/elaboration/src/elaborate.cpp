@@ -562,8 +562,9 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
         if (function == nullptr || !function->returned_value.has_value()) {
             report(engine, diagnostics::Category::Elaboration, declaration.range.begin,
                    "the proposition of law '" + declaration.name + "' was not resolved",
-                   function == nullptr ? "Clang did not resolve the projected specification function"
-                                       : "the specification expression produced no value");
+                   function == nullptr
+                       ? "Clang did not resolve the projected specification function"
+                       : function->body_rejection.value_or("the specification expression produced no value"));
             continue;
         }
 

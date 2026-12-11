@@ -567,7 +567,7 @@ void elaborate_refinements(const Request& request, std::uint32_t& next_expressio
             report(engine, diagnostics::Category::Elaboration, declaration.predicate_location,
                    "the predicate of " + subject + " was not resolved",
                    function == nullptr ? "Clang did not resolve the projected predicate"
-                                       : "the predicate produced no value");
+                                       : function->body_rejection.value_or("the predicate produced no value"));
             continue;
         }
 
@@ -660,7 +660,7 @@ void elaborate_proofs(const Request& request, const std::map<std::string, vir::L
             report(engine, diagnostics::Category::Elaboration, declaration.range.begin,
                    "the proposition of proof '" + declaration.name + "' was not resolved",
                    function == nullptr ? "Clang did not resolve the projected proposition"
-                                       : "the proposition produced no value");
+                                       : function->body_rejection.value_or("the proposition produced no value"));
             continue;
         }
 

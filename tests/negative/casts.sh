@@ -349,6 +349,91 @@ done
 errors=$(grep -c 'error \[' "$log")
 [ "$errors" -eq "${#expected[@]}" ] || { cat "$log" >&2; fail "$errors errors for ${#expected[@]} refused cases"; }
 
+# SPEC: DEFINEDBEHAVIOR-012, EDGECASE-023
+# The same reference cast in each specification position, every one stated
+# for Clang as a function the scan reads: a postcondition, a precondition, a
+# loop invariant, a law, a refinement's predicate and a proof's proposition.
+# A law, predicate or proposition names the cast in its note. A cast to a
+# const reference converts into a temporary and stays a value.
+cat > "$run/specified.cpp" <<'CPP'
+using Wide = unsigned long long&;
+
+verified unsigned ensured(unsigned (&v)[2])
+    ensures (result == static_cast<unsigned>((unsigned long long&)v[0] >> 32u))
+{
+    return 0u;
+}
+
+verified unsigned ensured_alias(unsigned (&v)[2])
+    ensures (result == static_cast<unsigned>(Wide(v[0]) >> 32u))
+{
+    return 0u;
+}
+
+verified unsigned required(unsigned (&v)[2])
+    expects (static_cast<unsigned>((unsigned long long&)v[0] >> 32u) == 0u)
+    ensures (true)
+{
+    return 0u;
+}
+
+verified unsigned invariant_cast(unsigned (&v)[2])
+    ensures (true)
+{
+    unsigned n = 0u;
+    while (n < 1u)
+        invariant (n <= 1u && static_cast<unsigned>((unsigned long long&)v[0] >> 32u) == 0u)
+        decreases (1u - n)
+    {
+        n = n + 1u;
+    }
+    return n;
+}
+
+law wide_high(unsigned& x)
+    proves (static_cast<unsigned>((unsigned long long&)x >> 32u) == 0u);
+
+type High = unsigned where (static_cast<unsigned>((unsigned long long&)self >> 32u) == 0u);
+
+proof wide_holds(unsigned& x)
+    proves (static_cast<unsigned>((unsigned long long&)x >> 32u) == 0u)
+{
+    refl;
+}
+
+verified unsigned temporary(const unsigned (&v)[2])
+    ensures (result == static_cast<unsigned>((const unsigned long long&)v[0] >> 32u))
+{
+    return 0u;
+}
+
+int main() {
+    const unsigned v[2] = {1u, 7u};
+    return static_cast<int>(temporary(v));
+}
+CPP
+specified="$run/specified.log"
+status=0
+(cd "$run" && "$CPPL" -std=c++20 -c specified.cpp -o specified.o) > "$specified" 2>&1 || status=$?
+[ "$status" -eq 1 ] || { cat "$specified" >&2; fail "the specified unit ended with status $status, not a refusal"; }
+wide="a cast from 'unsigned int' to a reference to 'unsigned long long'"
+not_modeled="is not modeled by this implementation"
+for diagnostic in \
+    "specified.cpp:4:5: error [unsupported-semantics]: the postcondition of verified function 'ensured' $not_modeled: $wide at line 4, $reference" \
+    "specified.cpp:10:5: error [unsupported-semantics]: the postcondition of verified function 'ensured_alias' $not_modeled: $wide at line 10, $reference" \
+    "specified.cpp:16:5: error [unsupported-semantics]: the precondition of verified function 'required' $not_modeled: $wide at line 16, $reference" \
+    "specified.cpp:22:19: error [unsupported-semantics]: verified function 'invariant_cast' has a body this implementation cannot state as a value: $wide at line 27, $reference" \
+    "specified.cpp:35:5: error [elaboration]: the proposition of law 'wide_high' was not resolved" \
+    "  specified.cpp:35:5: note: $wide at line 36, $reference" \
+    "specified.cpp:38:22: error [elaboration]: the predicate of refinement type 'High' was not resolved" \
+    "  specified.cpp:38:22: note: $wide at line 38, $reference" \
+    "specified.cpp:40:7: error [elaboration]: the proposition of proof 'wide_holds' was not resolved" \
+    "  specified.cpp:40:7: note: $wide at line 41, $reference"; do
+    grep -qxF -- "$diagnostic" "$specified" || { cat "$specified" >&2; fail "not refused for the stated reason: $diagnostic"; }
+done
+errors=$(grep -c 'error \[' "$specified")
+[ "$errors" -eq 7 ] || { cat "$specified" >&2; fail "$errors errors in the specified unit, not 7"; }
+
 # The casts verified code uses are modeled, and an unsafe block may cast.
 cat > "$run/kept.cpp" <<'CPP'
 struct Plain {
