@@ -7,7 +7,8 @@
 # acceptances and its near misses (docs/KERNEL.md 17); neither side reads the
 # other.
 #
-# Prefix notation, tokens separated by spaces. A type is uN or iN. A term is vN
+# Prefix notation, tokens separated by spaces. A type is uN, iN, or z for the
+# mathematical integers @Z (docs/KERNEL.md 3). A term is vN
 # (the Nth binder from the innermost), type:value, or a primitive's name, its
 # type and its operands. A proposition is eq type term term, all type P,
 # ex type P, imp P P, and P P, or P P, or false. Evidence is refl,
@@ -132,3 +133,28 @@ imp ex u8 eq u8 v0 u8:3 ex u8 eq u8 v0 u8:3	impi ex u8 eq u8 v0 u8:3 exe ex u8 e
 all u8 imp eq u8 v0 u8:5 imp ex u8 eq u8 v0 v1 eq u8 v0 u8:5	alli u8 impi eq u8 v0 u8:5 impi ex u8 eq u8 v0 v1 exe ex u8 eq u8 v0 v1 hyp 0 alli u8 impi eq u8 v0 v1 hyp 2	accept
 all u8 imp eq u8 v0 u8:5 imp ex u8 eq u8 v0 v1 eq u8 v0 u8:5	alli u8 impi eq u8 v0 u8:5 impi ex u8 eq u8 v0 v1 exe ex u8 eq u8 v0 v1 hyp 0 alli u8 impi eq u8 v0 v1 hyp 0	refuse
 all u8 imp eq u8 v0 u8:5 imp ex u8 eq u8 v0 v1 eq u8 v0 u8:5	alli u8 impi eq u8 v0 u8:5 impi ex u8 eq u8 v0 v1 exe ex u8 eq u8 v0 v1 hyp 0 alli u8 impi eq u8 v0 v1 hyp 1	refuse
+all z eq z SubWrap z AddWrap z v0 z:1 z:1 v0	alli z refl	accept
+all z eq z AddWrap z v0 z:1 v0	alli z refl	refuse
+eq z AddWrap z z:255 z:1 z:256	refl	accept
+eq z AddWrap z z:255 z:1 z:0	refl	refuse
+eq z MulWrap z z:18446744073709551616 z:4611686018427387904 z:85070591730234615865843651857942052864	refl	accept
+eq z AddWrap z z:170141183460469231731687303715884105727 z:1 z:0	refl	refuse
+eq z z:-170141183460469231731687303715884105728 z:-170141183460469231731687303715884105728	refl	refuse
+eq z u8:1 u8:1	refl	refuse
+all z eq z v0 v0	alli u64 refl	refuse
+eq u1 AddFits z z:1 z:1 u1:1	refl	refuse
+eq z Convert z u64:18446744073709551615 z:18446744073709551615	refl	accept
+eq u8 Convert u8 z:256 u8:0	refl	accept
+eq z Quotient z z:-7 z:2 z:-3	refl	accept
+eq z Quotient z z:-7 z:2 z:-4	refl	refuse
+all z eq z Quotient z v0 z:-1 SubWrap z z:0 v0	alli z refl	accept
+all z eq u1 Less z v0 AddWrap z v0 z:1 u1:1	alli z lin 0 farkas 1 0:1	accept
+all u8 eq u1 Less u8 v0 AddWrap u8 v0 u8:1 u1:1	alli u8 lin 0 farkas 1 0:1	refuse
+all u8 eq u1 LessEqual z Convert z v0 z:255 u1:1	alli u8 lin 0 farkas 3 1:1 2:1 4:1	accept
+all u8 eq u1 LessEqual z Convert z v0 z:254 u1:1	alli u8 lin 0 farkas 3 1:1 2:1 4:1	refuse
+all z eq u1 LessEqual z v0 z:255 u1:1	alli z lin 0 farkas 1 0:1	refuse
+all z imp eq u1 Less z v0 z:0 u1:1 eq u1 Less z v0 z:1 u1:1	alli z impi eq u1 Less z v0 z:0 u1:1 lin 1 eq u1 Less z v0 z:0 u1:1 hyp 0 farkas 2 0:1 1:1	accept
+all z eq u1 LessEqual z z:0 Select z Less z v0 z:0 SubWrap z z:0 v0 v0 u1:1	alli z cond z Less z v0 z:0 SubWrap z z:0 v0 v0 eq u1 LessEqual z z:0 v0 u1:1 impi eq u1 Less z v0 z:0 u1:1 lin 1 eq u1 Less z v0 z:0 u1:1 hyp 0 farkas 2 0:1 1:1 impi eq u1 Less z v0 z:0 u1:0 lin 1 eq u1 Less z v0 z:0 u1:0 hyp 0 farkas 2 0:1 1:1	accept
+ex z eq z v0 z:1267650600228229401496703205376	exi z z:1267650600228229401496703205376 eq z v0 z:1267650600228229401496703205376 refl	accept
+ex z eq z v0 z:1267650600228229401496703205376	exi z z:1267650600228229401496703205377 eq z v0 z:1267650600228229401496703205376 refl	refuse
+all z eq u1 LessEqual z z:0 v0 u1:1	ind z refl alli z impi eq u1 Less z v0 z:0 u1:1 impi eq u1 LessEqual z z:0 v0 u1:1 refl	refuse

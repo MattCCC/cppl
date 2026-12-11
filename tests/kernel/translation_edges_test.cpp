@@ -49,7 +49,10 @@ const std::map<std::string, k::PrimOp> kPrimitives = {
     {"Convert", k::PrimOp::Convert},
 };
 
+// uN, iN, or z for the mathematical integers `@Z`.
 k::IntType type_of(const std::string& name) {
+    if (name == "z")
+        return k::kMathInteger;
     const auto width = static_cast<std::uint16_t>(std::stoul(name.substr(1)));
     return k::IntType{width, name.front() == 'i' ? k::Signedness::Signed : k::Signedness::Unsigned};
 }
@@ -60,7 +63,9 @@ k::Wide value_of(const std::string& text) {
     for (std::size_t index = negative ? 1 : 0; index < text.size(); ++index) {
         magnitude = magnitude * 10u + static_cast<unsigned>(text[index] - '0');
     }
-    return negative ? -static_cast<k::Wide>(magnitude) : static_cast<k::Wide>(magnitude);
+    // Negated as unsigned, so that the least value of 128 bits reads without
+    // overflow: rows state it to show the kernel refusing it.
+    return static_cast<k::Wide>(negative ? k::WideUnsigned{0} - magnitude : magnitude);
 }
 
 std::string text_of(k::Wide value) {

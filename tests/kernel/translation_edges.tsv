@@ -10,12 +10,14 @@
 # locals: the binders' types, outermost first (vN is the Nth from the
 # innermost), or -. facts: equalities separated by ;, or -. An equality is its
 # type and two terms; a term is vN, type:value, or a primitive's name, its type
-# and its operands. goal: an equality or False.
+# and its operands. A type is uN, iN, or z for the mathematical integers @Z
+# (docs/KERNEL.md 3). goal: an equality or False.
 # system: the number of variables | the constraints | the disjunctions, each
 # list separated by ; or - when empty. A constraint is variable:coefficient
 # pairs in increasing variable order and =constant, meaning
 # sum(coefficient * variable) + constant <= 0; a disjunction is two
-# constraints joined by or.
+# constraints joined by or. refused: the translation rejects the step, as it
+# does where a value of @Z would leave the magnitude the core holds.
 #
 # locals	facts	goal	system
 u32	u1 LessEqual u32 v0 u32:10 u1:1	u1 Less u32 v0 u32:20 u1:1	1 | 0:-1 =0 ; 0:1 =-4294967295 ; 0:1 =-10 ; 0:-1 =20 | -
@@ -100,3 +102,14 @@ i8 i8	i8 Remainder i8 v0 i8:2 v1	False	4 | 0:-1 =-128 ; 0:1 =-127 ; 1:-1 =-128 ;
 u8 u8 u8	u8 Remainder u8 v1 v0 v2	False	5 | 0:-1 =0 ; 0:1 =-255 ; 1:-1 =0 ; 1:1 =-255 ; 2:-1 =0 ; 2:1 =-255 ; 3:-1 =0 ; 3:1 =-255 ; 0:1 2:-1 =0 ; 4:-1 =0 ; 4:1 =-255 ; 0:1 4:-1 =0 ; 0:-1 4:1 =0 | 3:1 =0 or 0:1 3:-1 =1
 u32 u32	u32 Quotient u32 v0 AddWrap u32 u32:1 u32:1 v1	False	4 | 0:-1 =0 ; 0:1 =-4294967295 ; 1:-1 =0 ; 1:1 =-4294967295 ; 2:-1 =0 ; 2:1 =-4294967295 ; 0:-2 1:-1 2:1 =0 ; 0:2 1:1 2:-1 =0 ; 1:1 =-1 ; 3:-1 =0 ; 3:1 =-4294967295 ; 0:1 3:-1 =0 ; 0:-1 3:1 =0 | -
 i8 i8	-	i8 v0 v1	2 | 0:-1 =-128 ; 0:1 =-127 ; 1:-1 =-128 ; 1:1 =-127 | 0:1 1:-1 =1 or 0:-1 1:1 =1
+z	-	u1 Less z v0 AddWrap z v0 z:1 u1:1	1 | =1 | -
+z	-	u1 LessEqual z v0 z:255 u1:1	1 | 0:-1 =256 | -
+z z	z AddWrap z v0 v1 z:7	False	2 | 0:1 1:1 =-7 ; 0:-1 1:-1 =7 | -
+z	z MulWrap z v0 z:18446744073709551616 z:0	False	1 | 0:18446744073709551616 =0 ; 0:-18446744073709551616 =0 | -
+u8	-	u1 LessEqual z Convert z v0 z:255 u1:1	2 | 1:-1 =0 ; 1:1 =-255 ; 0:1 1:-1 =0 ; 0:-1 1:1 =0 ; 0:-1 =256 | -
+i8	-	u1 LessEqual z z:-128 Convert z v0 u1:1	2 | 1:-1 =-128 ; 1:1 =-127 ; 0:1 1:-1 =0 ; 0:-1 1:1 =0 ; 0:1 =129 | -
+z	z Convert z Convert u8 v0 v0	False	4 | 1:-1 =0 ; 1:1 =-255 ; 1:1 2:-1 3:256 =0 ; 1:-1 2:1 3:-256 =0 ; 0:1 1:-1 =0 ; 0:-1 1:1 =0 ; 0:1 2:-1 =0 ; 0:-1 2:1 =0 | -
+z	-	u1 LessEqual z Remainder z v0 z:3 z:2 u1:1	3 | 0:-1 1:-3 2:1 =0 ; 0:1 1:3 2:-1 =0 ; 0:1 =-2 ; 0:-1 =-2 ; 0:-1 =3 | 2:1 =1 or 0:-1 =0 ; 2:-1 =0 or 0:1 =0
+-	z MulWrap z z:85070591730234615865843651857942052864 z:4 z:0	False	refused
+z	-	z Convert z v0 v0	2 | 0:1 1:-1 =0 ; 0:-1 1:1 =0 | 0:1 1:-1 =1 or 0:-1 1:1 =1
+z z	u1 Less z v0 v1 u1:1	u1 LessEqual z AddWrap z v0 z:1 v1 u1:1	2 | 0:1 1:-1 =1 ; 0:-1 1:1 =0 | -

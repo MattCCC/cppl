@@ -150,3 +150,61 @@ Remainder	u8	v0:u8 u8:0	v0:u8
 Quotient	i8	i8:0 v0:i8	i8:0
 Remainder	u8	u8:0 v0:u8	u8:0
 Remainder	i8	v0:i8 i8:-1	i8:0
+# The mathematical integers @Z, type z (docs/KERNEL.md 3): the same primitives,
+# exact where a machine type wraps, up to the magnitude 2^127 - 1 the core holds.
+AddWrap	z	z:255 z:1	z:256
+AddWrap	z	z:18446744073709551615 z:1	z:18446744073709551616
+AddWrap	z	z:9223372036854775807 z:1	z:9223372036854775808
+AddWrap	z	z:-1 z:1	z:0
+AddWrap	z	z:170141183460469231731687303715884105726 z:1	z:170141183460469231731687303715884105727
+SubWrap	z	z:0 z:1	z:-1
+SubWrap	z	z:-9223372036854775808 z:1	z:-9223372036854775809
+SubWrap	z	z:0 z:170141183460469231731687303715884105727	z:-170141183460469231731687303715884105727
+MulWrap	z	z:18446744073709551616 z:4611686018427387904	z:85070591730234615865843651857942052864
+MulWrap	z	z:-3 z:5	z:-15
+MulWrap	z	z:-4294967296 z:-4294967296	z:18446744073709551616
+Equal	z	z:18446744073709551616 z:0	u1:0
+Equal	z	z:-1 z:-1	u1:1
+NotEqual	z	z:256 z:0	u1:1
+Less	z	z:-1 z:0	u1:1
+Less	z	z:18446744073709551616 z:18446744073709551615	u1:0
+LessEqual	z	z:-5 z:-5	u1:1
+Greater	z	z:0 z:-170141183460469231731687303715884105727	u1:1
+GreaterEqual	z	z:-1 z:0	u1:0
+Select	z	u1:1 z:-1 z:18446744073709551616	z:-1
+Select	z	u1:0 z:-1 z:18446744073709551616	z:18446744073709551616
+Quotient	z	z:-7 z:2	z:-3
+Remainder	z	z:-7 z:2	z:-1
+Quotient	z	z:7 z:-2	z:-3
+Remainder	z	z:7 z:-2	z:1
+Quotient	z	z:7 z:0	z:0
+Remainder	z	z:7 z:0	z:7
+Quotient	z	z:-9223372036854775808 z:-1	z:9223372036854775808
+Quotient	z	z:36893488147419103232 z:3	z:12297829382473034410
+Remainder	z	z:36893488147419103232 z:3	z:2
+Convert	z	u8:255	z:255
+Convert	z	i8:-128	z:-128
+Convert	z	u64:18446744073709551615	z:18446744073709551615
+Convert	z	i64:-9223372036854775808	z:-9223372036854775808
+Convert	z	z:-5	z:-5
+Convert	u8	z:256	u8:0
+Convert	u8	z:-1	u8:255
+Convert	i8	z:200	i8:-56
+Convert	u64	z:18446744073709551616	u64:0
+Convert	i64	z:9223372036854775808	i64:-9223372036854775808
+Convert	u1	z:-3	u1:1
+Convert	u32	z:-170141183460469231731687303715884105727	u32:1
+AddWrap	z	v0:z z:0	v0:z
+SubWrap	z	v0:z v0:z	z:0
+MulWrap	z	v0:z z:1	v0:z
+MulWrap	z	v0:z z:0	z:0
+Equal	z	v0:z v0:z	u1:1
+NotEqual	z	v0:z v0:z	u1:0
+Less	z	v0:z v0:z	u1:0
+LessEqual	z	v0:z v0:z	u1:1
+Select	z	v1:u1 v0:z v0:z	v0:z
+Quotient	z	v0:z z:1	v0:z
+Remainder	z	v0:z z:1	z:0
+Quotient	z	v0:z z:0	z:0
+Remainder	z	v0:z z:0	v0:z
+Remainder	z	v0:z z:-1	z:0
