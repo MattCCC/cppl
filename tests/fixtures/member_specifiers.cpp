@@ -49,6 +49,21 @@ struct Scale {
         return a + b;
     }
 
+    // A trailing return type states the type of `result`, after the
+    // qualifiers where there are some, and after `static` as well.
+    verified auto get() const -> unsigned
+        ensures (result == factor)
+    {
+        return factor;
+    }
+
+    verified static auto plus_two(unsigned x) -> unsigned
+        expects (x < 1000u)
+        ensures (result == x + 2u)
+    {
+        return x + 2u;
+    }
+
     // A static member named through the implicit object and through `this`.
     verified unsigned doubled() const
         expects (factor < 1000u)
@@ -108,5 +123,6 @@ int main() {
     const Holder holder{1u, {7u}};
     std::printf("%u %u %u %u %u %u %u %u\n", quadruple(3u), plus_one(4u), Scale::same(5u), scale.doubled(),
                 through_objects(scale, holder, 2u), summed(6u), cleared, Scale::thrice(1u));
+    std::printf("%u %u\n", scale.get(), Scale::plus_two(5u));
     return 0;
 }

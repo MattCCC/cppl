@@ -249,6 +249,31 @@ CPPL_TEST(a_cppl_modifier_after_an_ordinary_specifier_following_verified_is_refu
     CPPL_CHECK_EQ(named.syntax.verified_functions.size(), std::size_t{1});
 }
 
+// SPEC: WORD-015
+// A trailing return type, after the parameter list or after its qualifiers,
+// states the type of `result`; a virt-specifier after it is no part of it.
+CPPL_TEST(a_trailing_return_type_is_the_type_of_result) {
+    const std::string text = "verified auto f(unsigned x) -> unsigned ensures (result == x) { return x; }\n"
+                             "struct S {\n"
+                             "    unsigned v;\n"
+                             "    verified auto g() const noexcept -> unsigned ensures (result == v) { return v; }\n"
+                             "    verified auto h() const -> unsigned final ensures (result == v) { return v; }\n"
+                             "    verified unsigned k() const ensures (result == v) { return v; }\n"
+                             "};\n";
+    const cppl::frontend::TokenStream stream = cppl::frontend::lex(text, "main.cpp");
+    cppl::diagnostics::Engine engine;
+    const cppl::frontend::Syntax syntax = cppl::frontend::recognize(stream, engine);
+    CPPL_CHECK(!engine.has_errors());
+    CPPL_CHECK_EQ(syntax.verified_functions.size(), std::size_t{4});
+    if (syntax.verified_functions.size() == 4) {
+        for (std::size_t index = 0; index < 3; ++index) {
+            CPPL_CHECK_EQ(std::string(stream.spelling(syntax.verified_functions[index].trailing_return)),
+                          std::string("unsigned"));
+        }
+        CPPL_CHECK_EQ(syntax.verified_functions[3].trailing_return.length, std::size_t{0});
+    }
+}
+
 // SPEC: CLASS-003, CLASS-012
 // A member function whose first parameter is an explicit object parameter,
 // `this C& self` (C++23), has no implicit object: the `this` opening it is

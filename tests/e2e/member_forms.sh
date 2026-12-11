@@ -5,8 +5,9 @@
 # Member function forms (`fixtures/member_specifiers.cpp`,
 # `fixtures/member_forms_cxx23.cpp`): ordinary declaration specifiers written
 # after `verified` -- `static`, `inline`, `constexpr` -- before or after the
-# return type; a static member function called through its class, through an
-# object and through the implicit object; and, in C++23, a static call operator
+# return type, and a trailing return type after the qualifiers; a static
+# member function called through its class, through an object and through the
+# implicit object; and, in C++23, a static call operator
 # and subscript called on an object, and member functions with an explicit
 # object parameter taken by reference, by const reference and by value. In
 # each standard the form exists in, each contract is proven with nothing
@@ -64,13 +65,15 @@ check() {
 }
 
 # quadruple(3) = 12, plus_one(4) = 5, same(5) = 5, doubled of 4 = 4 * 5,
-# through_objects(2) = 2 * 6, summed(6) = 6 + 6, the cleared 9 and thrice(1).
+# through_objects(2) = 2 * 6, summed(6) = 6 + 6, the cleared 9 and thrice(1);
+# then the factor 4 and plus_two(5).
 for standard in c++17 c++20 c++23; do
-    check member_specifiers.cpp "$standard" 10 '12 5 5 20 12 12 0 3' \
+    check member_specifiers.cpp "$standard" 12 $'12 5 5 20 12 12 0 3\n4 7' \
         ' static unsigned twice\(unsigned x\)$' ' unsigned static thrice\(unsigned x\)$' \
         ' const static unsigned same\(unsigned x\)$' ' static unsigned sum\(unsigned a, unsigned b\)$' \
         ' inline unsigned quadruple\(unsigned x\)$' ' constexpr unsigned plus_one\(unsigned x\)$' \
-        ' static void clear\(unsigned& out\)$' 'return s\.twice\(x\) \+ h\.scale\.thrice\(x\)'
+        ' static void clear\(unsigned& out\)$' 'return s\.twice\(x\) \+ h\.scale\.thrice\(x\)' \
+        ' auto get\(\) const -> unsigned$' ' static auto plus_two\(unsigned x\) -> unsigned$'
 done
 
 # Static operators and explicit object parameters are C++23: through_operators
