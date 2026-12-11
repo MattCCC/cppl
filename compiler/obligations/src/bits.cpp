@@ -146,7 +146,7 @@ Term combined(BitOperation operation, const kernel::IntType& bits, const Term& l
 // operand already past the bound costs no more than the bound. The walk keeps
 // its own stack, since a term may nest deeper than the call stack should go.
 std::uint64_t nodes(const Term& term, std::uint64_t cap) {
-    static_assert(std::variant_size_v<decltype(Term::node)> == 6,
+    static_assert(std::variant_size_v<decltype(Term::node)> == 8,
                   "a kernel term former was added or removed: decide here which of its parts are terms");
     std::uint64_t counted = 0;
     std::vector<const Term*> pending{&term};
@@ -157,7 +157,8 @@ std::uint64_t nodes(const Term& term, std::uint64_t cap) {
         const std::vector<Term>* parts = std::visit(
             [](const auto& node) -> const std::vector<Term>* {
                 using Node = std::decay_t<decltype(node)>;
-                if constexpr (std::is_same_v<Node, kernel::Var> || std::is_same_v<Node, kernel::Literal>) {
+                if constexpr (std::is_same_v<Node, kernel::Var> || std::is_same_v<Node, kernel::Literal> ||
+                              std::is_same_v<Node, kernel::FloatLiteral>) {
                     return nullptr;
                 } else {
                     return &node.arguments;

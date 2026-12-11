@@ -40,9 +40,9 @@ namespace {
 // Every alternative of a kernel type, term and proposition is encoded below. A
 // new one must be given an encoding here before this compiles again, or two
 // different statements could share an identity (SPEC.md TUBOUND-004).
-static_assert(std::variant_size_v<decltype(kernel::Type::node)> == 3,
+static_assert(std::variant_size_v<decltype(kernel::Type::node)> == 4,
               "a kernel type former was added or removed: encode it in CanonicalEncoder::type");
-static_assert(std::variant_size_v<decltype(kernel::Term::node)> == 6,
+static_assert(std::variant_size_v<decltype(kernel::Term::node)> == 8,
               "a kernel term former was added or removed: encode it in CanonicalEncoder::term");
 static_assert(std::variant_size_v<decltype(kernel::Proposition::node)> == 7,
               "a kernel proposition former was added or removed: encode it in CanonicalEncoder::proposition");
@@ -72,6 +72,9 @@ class CanonicalEncoder {
             for (const kernel::Type& projection : value->projections) {
                 this->type(projection);
             }
+        } else if (const auto* floating = std::get_if<kernel::FloatType>(&type.node)) {
+            hasher_.update_u8(4);
+            hasher_.update_u8(static_cast<std::uint8_t>(floating->format));
         } else {
             const auto& indexed = std::get<kernel::IndexedType>(type.node);
             hasher_.update_u8(3);
@@ -107,6 +110,15 @@ class CanonicalEncoder {
                     hasher_.update_u8(14);
                     this->type(node.domain);
                     hasher_.update_u64(node.index);
+                    arguments(node.arguments);
+                } else if constexpr (std::is_same_v<Node, kernel::FloatLiteral>) {
+                    hasher_.update_u8(16);
+                    hasher_.update_u8(static_cast<std::uint8_t>(node.format));
+                    hasher_.update_u64(node.bits);
+                } else if constexpr (std::is_same_v<Node, kernel::FloatPrim>) {
+                    hasher_.update_u8(17);
+                    hasher_.update_u8(static_cast<std::uint8_t>(node.op));
+                    this->type(node.type);
                     arguments(node.arguments);
                 } else {
                     static_assert(std::is_same_v<Node, kernel::Element>);

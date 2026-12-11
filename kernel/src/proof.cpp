@@ -73,6 +73,13 @@ std::string describe(const ProofTerm& proof) {
     if (const auto* elimination = std::get_if<ExistentialElimination>(&proof.node)) {
         return "exists_elim(" + describe(*elimination->evidence) + ", " + describe(*elimination->consequence) + ")";
     }
+    if (const auto* fact = std::get_if<FloatFact>(&proof.node)) {
+        std::string text = "float_fact(" + std::to_string(fact->row);
+        for (const Type& type : fact->types) {
+            text += ", " + describe(type);
+        }
+        return text + ")";
+    }
     return "refl";
 }
 

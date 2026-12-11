@@ -54,7 +54,15 @@ Term shift(const Term& term, std::uint32_t amount, std::uint32_t cutoff) {
         return Term{std::move(result)};
     }
 
-    return term; // a literal denotes the same value under any binder
+    if (const auto* primitive = std::get_if<FloatPrim>(&term.node)) {
+        FloatPrim result = *primitive;
+        for (auto& child : result.arguments)
+            child = shift(child, amount, cutoff);
+        return Term{std::move(result)};
+    }
+
+    // A literal, integer or float, denotes the same value under any binder.
+    return term;
 }
 
 Proposition shift(const Proposition& proposition, std::uint32_t amount, std::uint32_t cutoff) {
@@ -132,6 +140,13 @@ Term instantiate(const Term& body, const Term& argument, std::uint32_t depth) {
 
     if (const auto* element = std::get_if<Element>(&body.node)) {
         Element result = *element;
+        for (auto& child : result.arguments)
+            child = instantiate(child, argument, depth);
+        return Term{std::move(result)};
+    }
+
+    if (const auto* primitive = std::get_if<FloatPrim>(&body.node)) {
+        FloatPrim result = *primitive;
         for (auto& child : result.arguments)
             child = instantiate(child, argument, depth);
         return Term{std::move(result)};

@@ -1,0 +1,8 @@
+(cppl-evidence 1
+(kernel 18:cppl-kernel-0.12.0)
+(core 16:cppl-core-0.12.0)
+(definitions)
+(obligations
+(obligation 16:0000000000000001 15:law proposition 9:fadd_comm (at 9:float.cpp 3 5) 21:definitional-equality (forall (float binary64) (forall (float binary64) (eq (float binary64) (fprim fadd (float binary64) (var 1) (var 0)) (fprim fadd (float binary64) (var 0) (var 1))))) (premises) (proof (float_fact 0 (float binary64))))
+(obligation 16:0000000000000002 15:law proposition 6:sample (at 9:float.cpp 4 5) 21:definitional-equality (eq (int 1 u) (fprim flt (float binary32) (flit binary32 1065353216) (flit binary32 0)) (lit 1 u 0)) (premises) (proof (refl)))
+(obligation 16:0000000000000003 15:law proposition 6:sample (at 9:float.cpp 5 5) 21:definitional-equality (eq (int 32 s) (fprim ftrunc (int 32 s) (fprim fof_int (float binary64) (lit 32 s -7))) (lit 32 s -7)) (premises) (proof (refl)))))

@@ -364,12 +364,27 @@ struct ConditionalElimination {
     friend bool operator==(const ConditionalElimination&, const ConditionalElimination&) = default;
 };
 
+// Row `row` of the float lemma table at `types` (RFC 0030, KERNEL.md 11). The
+// row is a closed proposition, each proven by the FloatOps.v theorem it
+// transcribes (formal/coq/FloatFacts.v, `float_row_sound`); the goal must be
+// exactly it, and is instantiated with the eliminations like any other fact.
+struct FloatFact {
+    std::uint32_t row = 0;
+    std::vector<Type> types;
+
+    friend bool operator==(const FloatFact&, const FloatFact&) = default;
+};
+
 struct ProofTerm {
     std::variant<Reflexivity, ForallIntroduction, ForallElimination, Hypothesis, ImplicationIntroduction,
                  ImplicationElimination, EqualityElimination, ConditionalElimination, LinearArithmetic,
                  ConjunctionIntroduction, ConjunctionElimination, DisjunctionIntroduction, DisjunctionElimination,
-                 FalsityElimination, UnsignedInduction, ExistentialIntroduction, ExistentialElimination>
+                 FalsityElimination, UnsignedInduction, ExistentialIntroduction, ExistentialElimination, FloatFact>
         node;
+
+    static ProofTerm float_fact(std::uint32_t row, std::vector<Type> types) {
+        return ProofTerm{FloatFact{row, std::move(types)}};
+    }
 
     static ProofTerm reflexivity() {
         return ProofTerm{Reflexivity{}};
@@ -467,7 +482,7 @@ struct ProofTerm {
 // (TRUST.md TCB-CORE-003). Adding one must fail here first; update the count
 // only together with check_under in check.cpp, describe in proof.cpp, the rule
 // lists in STATUS.md and TRUST.md, and tests/kernel/proof_fuzz_test.cpp.
-static_assert(std::variant_size_v<decltype(ProofTerm::node)> == 17,
+static_assert(std::variant_size_v<decltype(ProofTerm::node)> == 18,
               "a kernel proof constructor was added or removed: review check_under in check.cpp, describe in "
               "proof.cpp, the rule lists in STATUS.md and TRUST.md, and tests/kernel/proof_fuzz_test.cpp");
 

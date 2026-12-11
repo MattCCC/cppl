@@ -374,6 +374,52 @@ CPPL_TEST(evidence_over_the_integers_reads_back_and_rechecks) {
     CPPL_CHECK(off_by_one.obligations[0].status == artifact::RecheckStatus::Proven);
 }
 
+// The float formers of RFC 0030: `(float F)`, `(flit F BITS)`, `(fprim OP TYPE
+// ARGS...)` and the rule `(float_fact ROW TYPES...)`.
+CPPL_TEST(evidence_over_floats_reads_back_and_rechecks) {
+    const Type f64 = Type::floating(kernel::FloatFormat::Binary64);
+    const auto var = [](std::uint32_t index) {
+        return Term::variable(kernel::VarIndex{index});
+    };
+    const auto sum = [&](Term a, Term b) {
+        return Term::float_primitive(kernel::FloatOp::FAdd, f64, {std::move(a), std::move(b)});
+    };
+    const Proposition commutes = Proposition::for_all(
+        f64, Proposition::for_all(f64, Proposition::equality(f64, sum(var(1), var(0)), sum(var(0), var(1)))));
+    const Term one = Term::float_literal(kernel::FloatFormat::Binary64, 0x3FF0'0000'0000'0000U);
+    const Term two = Term::float_literal(kernel::FloatFormat::Binary64, 0x4000'0000'0000'0000U);
+
+    artifact::EvidenceDocument document;
+    document.kernel = std::string(kernel::kKernelVersion);
+    document.core = std::string(kernel::kFormalCoreVersion);
+    document.obligations.push_back(obligation("0000000000000001", commutes, ProofTerm::float_fact(0, {f64})));
+    document.obligations.push_back(
+        obligation("0000000000000002", Proposition::equality(f64, sum(one, one), two), ProofTerm::reflexivity()));
+
+    const std::string text = artifact::write_evidence(document);
+    CPPL_CHECK(text.find("(float_fact 0 (float binary64))") != std::string::npos);
+    CPPL_CHECK(text.find("(fprim fadd (float binary64) (flit binary64 4607182418800017408)") != std::string::npos);
+    const auto read = artifact::read_evidence(text);
+    CPPL_CHECK(read.has_value());
+    CPPL_CHECK_EQ(artifact::write_evidence(*read), text);
+    CPPL_CHECK(artifact::recheck(*read).passed());
+
+    // Another row, another format or a non-canonical literal is rejected; an
+    // unknown format or primitive is refused unread.
+    CPPL_CHECK(recheck_text(replaced(text, "(float_fact 0 (float binary64))", "(float_fact 1 (float binary64))"))
+                   .obligations[0]
+                   .status == artifact::RecheckStatus::Rejected);
+    CPPL_CHECK(recheck_text(replaced(text, "(float_fact 0 (float binary64))", "(float_fact 0 (float binary32))"))
+                   .obligations[0]
+                   .status == artifact::RecheckStatus::Rejected);
+    CPPL_CHECK(recheck_text(replaced(text, "4611686018427387904", "9221120237041090561")).obligations[1].status ==
+               artifact::RecheckStatus::Rejected);
+    CPPL_CHECK(refused_saying(replaced(text, "(float_fact 0 (float binary64))", "(float_fact 0 (float binary16))"),
+                              "unknown float format 'binary16'"));
+    CPPL_CHECK(refused_saying(replaced(text, "(fprim fadd (float binary64) (flit", "(fprim fma (float binary64) (flit"),
+                              "unknown float primitive 'fma'"));
+}
+
 CPPL_TEST(a_changed_literal_is_rejected_by_the_kernel) {
     const std::string text = replaced(artifact::write_evidence(accepted()), "(lit 32 u 5)", "(lit 32 u 6)");
     const artifact::Recheck result = recheck_text(text);

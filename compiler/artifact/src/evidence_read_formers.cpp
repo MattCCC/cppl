@@ -36,6 +36,10 @@ std::optional<kernel::Type> Reader::type() {
     if (*tag == "indexed") {
         return indexed_type();
     }
+    if (*tag == "float") {
+        const std::optional<kernel::FloatFormat> format = float_format();
+        return format ? ended(kernel::Type::floating(*format)) : std::nullopt;
+    }
     fail("unknown type former '" + std::string(*tag) + "'");
     return std::nullopt;
 }
@@ -98,8 +102,49 @@ std::optional<kernel::Term> Reader::term() {
     if (*tag == "elem") {
         return element_term();
     }
+    if (*tag == "flit") {
+        const std::optional<kernel::FloatFormat> format = float_format();
+        const std::optional<std::uint64_t> bits = format ? bounded<std::uint64_t>() : std::nullopt;
+        return bits ? ended(kernel::Term::float_literal(*format, *bits)) : std::nullopt;
+    }
+    if (*tag == "fprim") {
+        return float_primitive_term();
+    }
     fail("unknown term former '" + std::string(*tag) + "'");
     return std::nullopt;
+}
+
+std::optional<kernel::FloatFormat> Reader::float_format() {
+    const std::optional<std::string_view> name = symbol();
+    if (!name) {
+        return std::nullopt;
+    }
+    const std::optional<kernel::FloatFormat> format = float_format_named(*name);
+    if (!format) {
+        fail("unknown float format '" + std::string(*name) + "'");
+    }
+    return format;
+}
+
+std::optional<kernel::Term> Reader::float_primitive_term() {
+    const std::optional<std::string_view> name = symbol();
+    if (!name) {
+        return std::nullopt;
+    }
+    const std::optional<kernel::FloatOp> op = float_primitive_named(*name);
+    if (!op) {
+        fail("unknown float primitive '" + std::string(*name) + "'");
+        return std::nullopt;
+    }
+    std::optional<kernel::Type> annotation = type();
+    if (!annotation) {
+        return std::nullopt;
+    }
+    kernel::FloatPrim primitive{*op, std::move(*annotation), {}};
+    if (!arguments(primitive.arguments)) {
+        return std::nullopt;
+    }
+    return kernel::Term{std::move(primitive)};
 }
 
 std::optional<kernel::Term> Reader::call_term() {
@@ -353,8 +398,24 @@ std::optional<ProofTerm> Reader::proof() {
     if (former == "exists_elim") {
         return existential_elimination();
     }
+    if (former == "float_fact") {
+        return float_fact();
+    }
     fail("unknown proof former '" + std::string(former) + "'");
     return std::nullopt;
+}
+
+// `(float_fact ROW TYPE...)`: the row of the float lemma table and its types.
+std::optional<ProofTerm> Reader::float_fact() {
+    const std::optional<std::uint32_t> row = bounded<std::uint32_t>();
+    if (!row) {
+        return std::nullopt;
+    }
+    kernel::FloatFact fact{*row, {}};
+    if (!rest(fact.types, [this] { return type(); })) {
+        return std::nullopt;
+    }
+    return ProofTerm{std::move(fact)};
 }
 
 std::optional<ProofTerm> Reader::forall_introduction() {

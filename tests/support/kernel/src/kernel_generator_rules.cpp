@@ -3,6 +3,7 @@
 
 #include "cppl/automation/evidence.hpp"
 #include "cppl/kernel/box.hpp"
+#include "cppl/kernel/floating.hpp"
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/substitution.hpp"
@@ -97,8 +98,40 @@ Derivation Generator::derive(Scope& scope, unsigned depth) {
             return existential_introduction(scope, depth);
         case Rule::ExistentialElimination:
             return existential_elimination(scope, depth);
+        case Rule::FloatFact:
+            return float_fact(scope);
     }
     return reflexivity(scope, 0);
+}
+
+// A row of the float lemma table at its types; perturbed, a row named at the
+// other format, a row that does not exist, or a goal the row does not state.
+Derivation Generator::float_fact(Scope& scope) {
+    const k::FloatFormat format = one_in(2) ? k::FloatFormat::Binary32 : k::FloatFormat::Binary64;
+    const std::uint32_t row = below(23);
+    std::vector<k::Type> types{k::Type::floating(format)};
+    if (row == 15 || row == 16) {
+        const auto width = static_cast<std::uint16_t>(1 + below(16));
+        types.push_back(as_type(k::IntType{width, one_in(2) ? k::Signedness::Signed : k::Signedness::Unsigned}));
+    }
+    k::Proposition goal = k::float_row(row, types).value_or(k::Proposition::falsity());
+    std::vector<k::Type> named = types;
+    std::uint32_t claimed = row;
+    if (perturb()) {
+        switch (below(3)) {
+            case 0:
+                named[0] = k::Type::floating(format == k::FloatFormat::Binary32 ? k::FloatFormat::Binary64
+                                                                                : k::FloatFormat::Binary32);
+                break;
+            case 1:
+                claimed = below(26);
+                break;
+            default:
+                goal = proposition(scope.locals, 2);
+                break;
+        }
+    }
+    return Derivation{std::move(goal), k::ProofTerm::float_fact(claimed, std::move(named))};
 }
 
 Derivation Generator::unsigned_induction(Scope& scope) {
@@ -319,7 +352,8 @@ k::Term Generator::unshifted_instantiate(const k::Term& body, const k::Term& arg
     return std::visit(
         [&](const auto& node) -> k::Term {
             using Node = std::decay_t<decltype(node)>;
-            if constexpr (std::is_same_v<Node, k::Var> || std::is_same_v<Node, k::Literal>) {
+            if constexpr (std::is_same_v<Node, k::Var> || std::is_same_v<Node, k::Literal> ||
+                          std::is_same_v<Node, k::FloatLiteral>) {
                 return k::Term{node};
             } else {
                 Node copy = node;

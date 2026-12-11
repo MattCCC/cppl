@@ -130,6 +130,17 @@ target_link_libraries(kernel_check_edges_test PRIVATE cppl_kernel)
 target_compile_definitions(kernel_check_edges_test PRIVATE
     CPPL_CHECK_EDGES="${CMAKE_CURRENT_SOURCE_DIR}/kernel/check_edges.tsv")
 
+# The float vectors of formal/coq/FloatExamples.v, and the evaluation against
+# the host's IEEE 754 hardware (RFC 0030).
+cppl_add_unit_test(kernel_float_edges_test kernel/float_edges_test.cpp)
+target_link_libraries(kernel_float_edges_test PRIVATE cppl_kernel)
+target_compile_definitions(kernel_float_edges_test PRIVATE
+    CPPL_FLOAT_EDGES="${CMAKE_CURRENT_SOURCE_DIR}/kernel/float_edges.tsv")
+cppl_add_unit_test(kernel_float_differential_test kernel/float_differential_test.cpp)
+target_link_libraries(kernel_float_differential_test PRIVATE cppl_kernel cppl_kernel_testing)
+cppl_add_unit_test(kernel_float_test kernel/float_test.cpp)
+target_link_libraries(kernel_float_test PRIVATE cppl_kernel)
+
 cppl_add_unit_test(kernel_definedness_test kernel/definedness_test.cpp)
 target_link_libraries(kernel_definedness_test PRIVATE cppl_kernel)
 

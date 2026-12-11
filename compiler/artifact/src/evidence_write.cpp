@@ -93,6 +93,11 @@ class Writer {
                            }
                            close();
                        },
+                       [&](const kernel::FloatType& floating) {
+                           open("float");
+                           symbol(detail::float_format_name(floating.format));
+                           close();
+                       },
                    },
                    type.node);
     }
@@ -137,6 +142,19 @@ class Writer {
                            open("elem");
                            type(element.domain);
                            terms(element.arguments);
+                           close();
+                       },
+                       [&](const kernel::FloatLiteral& literal) {
+                           open("flit");
+                           symbol(detail::float_format_name(literal.format));
+                           number(static_cast<kernel::Wide>(literal.bits));
+                           close();
+                       },
+                       [&](const kernel::FloatPrim& primitive) {
+                           open("fprim");
+                           symbol(detail::float_primitive_name(primitive.op));
+                           type(primitive.type);
+                           terms(primitive.arguments);
                            close();
                        },
                    },
@@ -341,6 +359,14 @@ class Writer {
                            proposition(*elimination.existential);
                            this->proof(*elimination.evidence);
                            this->proof(*elimination.consequence);
+                           close();
+                       },
+                       [&](const kernel::FloatFact& fact) {
+                           open("float_fact");
+                           number(fact.row);
+                           for (const kernel::Type& type : fact.types) {
+                               this->type(type);
+                           }
                            close();
                        },
                    },

@@ -1,6 +1,7 @@
 #include "cppl/kernel/check.hpp"
 
 #include "cppl/kernel/context.hpp"
+#include "cppl/kernel/floating.hpp"
 #include "cppl/kernel/linear.hpp"
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
@@ -11,6 +12,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <optional>
 #include <string>
 #include <utility>
 #include <variant>
@@ -119,6 +121,22 @@ struct Assumption {
                                                          const CoreLimits& limits, std::uint32_t depth) {
     if (depth > limits.max_term_depth) {
         return reject(RejectionKind::MalformedProofTerm, "proof term nests deeper than the core allows");
+    }
+
+    // A row of the float lemma table is closed and proven (RFC 0030), so it
+    // establishes exactly itself: the goal must be the row, nothing weaker.
+    if (const auto* fact = std::get_if<FloatFact>(&proof.node)) {
+        const std::optional<Proposition> row = float_row(fact->row, fact->types);
+        if (!row) {
+            return reject(RejectionKind::MalformedProofTerm,
+                          "float_fact names no row of the float lemma table at those types");
+        }
+        if (!(*row == proposition)) {
+            return reject(RejectionKind::ProofShapeMismatch, "float_fact row " + std::to_string(fact->row) +
+                                                                 " states " + describe(*row) + ", not " +
+                                                                 describe(proposition));
+        }
+        return {};
     }
 
     if (const auto* branch = std::get_if<ConditionalElimination>(&proof.node)) {

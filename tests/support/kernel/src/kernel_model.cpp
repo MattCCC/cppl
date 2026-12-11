@@ -4,6 +4,7 @@
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
+#include "cppl/testing/host_float.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -232,6 +233,60 @@ std::optional<Value> Evaluator::observe(const k::Type& domain, std::uint64_t sel
     return Wide{hash % model_.abstract_carrier};
 }
 
+namespace {
+
+bool host_canonical(k::FloatFormat format, std::uint64_t bits) {
+    const unsigned fraction = format == k::FloatFormat::Binary32 ? 23 : 52;
+    const std::uint64_t top = format == k::FloatFormat::Binary32 ? 0xFF : 0x7FF;
+    const unsigned width = format == k::FloatFormat::Binary32 ? 32 : 64;
+    if (width == 32 && (bits >> 32U) != 0) {
+        return false;
+    }
+    const bool special = ((bits >> fraction) & top) == top;
+    const bool payload = (bits & ((std::uint64_t{1} << fraction) - 1)) != 0;
+    return !special || !payload || bits == host_float::nan_bits(format);
+}
+
+// A float primitive by the host's IEEE 754 hardware: an oracle apart from the
+// kernel's evaluation. A truncation or conversion does not say its operand's
+// format, so the model leaves both undecided.
+std::optional<Value> host_primitive(const k::FloatPrim& node, std::span<const Value> operands) {
+    if (node.arguments.size() != k::arity(node.op) || node.op == k::FloatOp::FTrunc ||
+        node.op == k::FloatOp::FConvert || !node.type.is_float()) {
+        return std::nullopt;
+    }
+    const k::FloatFormat format = std::get<k::FloatType>(node.type.node).format;
+    if (node.op == k::FloatOp::FOfInt) {
+        return Wide{host_float::of_int(format, operands[0])};
+    }
+    const auto x = static_cast<std::uint64_t>(operands[0]);
+    const auto y = operands.size() == 2 ? static_cast<std::uint64_t>(operands[1]) : x;
+    if (k::yields_boolean(node.op)) {
+        return Wide{host_float::predicate(node.op, format, x, y) ? 1 : 0};
+    }
+    return Wide{host_float::apply(node.op, format, x, y)};
+}
+
+// Floats a quantifier is tried at: the zeros, ones, the least subnormal, the
+// greatest finite value, the infinities and NaN, and a few between.
+std::vector<Value> float_samples(k::FloatFormat format) {
+    const bool narrow = format == k::FloatFormat::Binary32;
+    const std::uint64_t sign = narrow ? 0x8000'0000U : 0x8000'0000'0000'0000U;
+    const std::uint64_t one = narrow ? 0x3F80'0000U : 0x3FF0'0000'0000'0000U;
+    const std::uint64_t largest = narrow ? 0x7F7F'FFFFU : 0x7FEF'FFFF'FFFF'FFFFU;
+    const std::uint64_t infinity = narrow ? 0x7F80'0000U : 0x7FF0'0000'0000'0000U;
+    const std::uint64_t three_halves = narrow ? 0x3FC0'0000U : 0x3FF8'0000'0000'0000U;
+    std::vector<Value> values;
+    for (const std::uint64_t magnitude : {std::uint64_t{0}, one, std::uint64_t{1}, largest, infinity, three_halves}) {
+        values.emplace_back(Wide{magnitude});
+        values.emplace_back(Wide{magnitude | sign});
+    }
+    values.emplace_back(Wide{host_float::nan_bits(format)});
+    return values;
+}
+
+} // namespace
+
 std::optional<Value> Evaluator::evaluate(const k::Term& term, std::span<const Value> environment, std::size_t depth) {
     if (++spent_ > model_.budget || depth > kMaxDepth) {
         return std::nullopt;
@@ -308,6 +363,24 @@ std::optional<Value> Evaluator::evaluate(const k::Term& term, std::span<const Va
                 const std::uint64_t selector =
                     mix(static_cast<std::uint64_t>(bits), static_cast<std::uint64_t>(bits >> 64));
                 return observe(node.domain, selector, *subject, indexed.element[0]);
+
+            } else if constexpr (std::is_same_v<Node, k::FloatLiteral>) {
+                // A float is its encoding, a NaN only the one NaN (RFC 0030).
+                if (!host_canonical(node.format, node.bits)) {
+                    return std::nullopt;
+                }
+                return Wide{node.bits};
+
+            } else if constexpr (std::is_same_v<Node, k::FloatPrim>) {
+                std::vector<Value> operands;
+                for (const k::Term& argument : node.arguments) {
+                    auto evaluated = evaluate(argument, environment, depth + 1);
+                    if (!evaluated) {
+                        return std::nullopt;
+                    }
+                    operands.push_back(*evaluated);
+                }
+                return host_primitive(node, operands);
 
             } else {
                 static_assert(std::is_same_v<Node, k::Prim>);
@@ -389,6 +462,11 @@ std::optional<Value> Evaluator::evaluate(const k::Term& term, std::span<const Va
 
 std::vector<Value> Evaluator::domain(const k::Type& type, bool& exhaustive) const {
     std::vector<Value> values;
+    if (type.is_float()) {
+        // Sampled, so a quantifier over floats is refuted or undecided.
+        exhaustive = false;
+        return float_samples(std::get<k::FloatType>(type.node).format);
+    }
     if (!type.is_integer()) {
         exhaustive = true;
         for (std::uint32_t element = 0; element < model_.abstract_carrier; ++element) {

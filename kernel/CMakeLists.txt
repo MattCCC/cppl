@@ -7,6 +7,9 @@ add_library(cppl_kernel STATIC
     src/arithmetic.cpp
     src/check.cpp
     src/context.cpp
+    src/float_facts.cpp
+    src/float_terms.cpp
+    src/floating.cpp
     src/linear.cpp
     src/proof.cpp
     src/proposition.cpp

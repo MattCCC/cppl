@@ -80,6 +80,10 @@ bool is_supported(const Type& type) {
             return false;
         if (current.is_integer())
             return is_supported(current.integer_type());
+        if (current.is_float()) {
+            const FloatFormat format = std::get<FloatType>(current.node).format;
+            return format == FloatFormat::Binary32 || format == FloatFormat::Binary64;
+        }
         if (current.is_indexed()) {
             const auto& indexed = std::get<IndexedType>(current.node);
             // A domain of no components admits no observation, and a malformed
@@ -170,9 +174,23 @@ std::string describe(const IntType& type) {
     return text;
 }
 
+std::string describe(FloatFormat format) {
+    switch (format) {
+        case FloatFormat::Binary32:
+            return "binary32";
+        case FloatFormat::Binary64:
+            return "binary64";
+    }
+    return "binary?";
+}
+
 std::string describe(const Type& type) {
     if (type.is_integer()) {
         return describe(type.integer_type());
+    }
+    // No integer type prints as `float`, so the printed forms stay distinct.
+    if (type.is_float()) {
+        return "float(" + describe(std::get<FloatType>(type.node).format) + ")";
     }
     if (type.is_indexed()) {
         const auto& indexed = std::get<IndexedType>(type.node);

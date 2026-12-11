@@ -38,6 +38,11 @@ void encode(source::Hasher& hasher, const kernel::Type& type) {
             encode(hasher, projection);
         return;
     }
+    if (const auto* floating = std::get_if<kernel::FloatType>(&type.node)) {
+        hasher.update_u8(4);
+        hasher.update_u8(static_cast<std::uint8_t>(floating->format));
+        return;
+    }
     if (type.is_indexed()) {
         // The extent is part of type identity, so it is hashed: a domain of 4
         // and a domain of 8 must not share an identity.
@@ -95,7 +100,20 @@ void encode(source::Hasher& hasher, const kernel::Term& term) {
                 hasher.update_u64(node.arguments.size());
                 for (const auto& argument : node.arguments)
                     encode(hasher, argument);
+            } else if constexpr (std::is_same_v<Node, kernel::FloatLiteral>) {
+                hasher.update_u8(16);
+                hasher.update_u8(static_cast<std::uint8_t>(node.format));
+                hasher.update_u64(node.bits);
+            } else if constexpr (std::is_same_v<Node, kernel::FloatPrim>) {
+                hasher.update_u8(17);
+                hasher.update_u8(static_cast<std::uint8_t>(node.op));
+                encode(hasher, node.type);
+                hasher.update_u64(node.arguments.size());
+                for (const kernel::Term& argument : node.arguments) {
+                    encode(hasher, argument);
+                }
             } else {
+                static_assert(std::is_same_v<Node, kernel::Prim>);
                 hasher.update_u8(13);
                 hasher.update_u8(static_cast<std::uint8_t>(node.op));
                 encode(hasher, kernel::Type{node.type});

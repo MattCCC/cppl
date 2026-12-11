@@ -114,6 +114,8 @@ class Reader {
     [[gnu::noinline]] std::optional<kernel::Term> primitive_term();
     [[gnu::noinline]] std::optional<kernel::Term> projection_term();
     [[gnu::noinline]] std::optional<kernel::Term> element_term();
+    [[gnu::noinline]] std::optional<kernel::Term> float_primitive_term();
+    std::optional<kernel::FloatFormat> float_format();
 
     std::optional<kernel::Proposition> proposition();
     [[gnu::noinline]] std::optional<kernel::Proposition> equality();
@@ -130,6 +132,7 @@ class Reader {
     // the dispatching production opened.
     std::optional<kernel::ProofTerm> proof();
     [[gnu::noinline]] std::optional<kernel::ProofTerm> forall_introduction();
+    [[gnu::noinline]] std::optional<kernel::ProofTerm> float_fact();
     [[gnu::noinline]] std::optional<kernel::ProofTerm> forall_elimination();
     [[gnu::noinline]] std::optional<kernel::ProofTerm> hypothesis();
     [[gnu::noinline]] std::optional<kernel::ProofTerm> implication_introduction();

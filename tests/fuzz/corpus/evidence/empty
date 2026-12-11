@@ -1,5 +1,5 @@
 (cppl-evidence 1
-(kernel 18:cppl-kernel-0.11.0)
-(core 16:cppl-core-0.11.0)
+(kernel 18:cppl-kernel-0.12.0)
+(core 16:cppl-core-0.12.0)
 (definitions)
 (obligations))

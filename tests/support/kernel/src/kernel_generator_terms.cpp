@@ -335,7 +335,8 @@ k::Term Generator::substitute_parameters(const k::Term& body, const std::vector<
     return std::visit(
         [&](const auto& node) -> k::Term {
             using Node = std::decay_t<decltype(node)>;
-            if constexpr (std::is_same_v<Node, k::Var> || std::is_same_v<Node, k::Literal>) {
+            if constexpr (std::is_same_v<Node, k::Var> || std::is_same_v<Node, k::Literal> ||
+                          std::is_same_v<Node, k::FloatLiteral>) {
                 return k::Term{node};
             } else {
                 Node copy = node;
@@ -360,7 +361,8 @@ k::Term Generator::equivalent(std::span<const k::Type> locals, const k::Term& te
         return std::visit(
             [&](const auto& node) -> k::Term {
                 using Node = std::decay_t<decltype(node)>;
-                if constexpr (std::is_same_v<Node, k::Var> || std::is_same_v<Node, k::Literal>) {
+                if constexpr (std::is_same_v<Node, k::Var> || std::is_same_v<Node, k::Literal> ||
+                              std::is_same_v<Node, k::FloatLiteral>) {
                     return k::Term{node};
                 } else {
                     Node copy = node;
@@ -452,7 +454,8 @@ k::Term Generator::abstract(const k::Term& term, const k::Term& target, std::uin
     return std::visit(
         [&](const auto& node) -> k::Term {
             using Node = std::decay_t<decltype(node)>;
-            if constexpr (std::is_same_v<Node, k::Var> || std::is_same_v<Node, k::Literal>) {
+            if constexpr (std::is_same_v<Node, k::Var> || std::is_same_v<Node, k::Literal> ||
+                          std::is_same_v<Node, k::FloatLiteral>) {
                 return k::Term{node};
             } else {
                 Node copy = node;

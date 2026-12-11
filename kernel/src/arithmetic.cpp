@@ -454,7 +454,24 @@ std::strong_ordering compare(const Term& lhs, const Term& rhs) {
                 if (const auto order = describe(left.domain) <=> describe(right.domain); std::is_neq(order))
                     return order;
                 return compare_lists(left.arguments, right.arguments);
+            } else if constexpr (std::is_same_v<Node, FloatLiteral>) {
+                // (F, b): two literals of a format are one value exactly when
+                // their encodings are equal (`decode_inj`).
+                if (const auto order = left.format <=> right.format; std::is_neq(order)) {
+                    return order;
+                }
+                return left.bits <=> right.bits;
+            } else if constexpr (std::is_same_v<Node, FloatPrim>) {
+                if (const auto order = static_cast<std::uint8_t>(left.op) <=> static_cast<std::uint8_t>(right.op);
+                    std::is_neq(order)) {
+                    return order;
+                }
+                if (const auto order = describe(left.type) <=> describe(right.type); std::is_neq(order)) {
+                    return order;
+                }
+                return compare_lists(left.arguments, right.arguments);
             } else {
+                static_assert(std::is_same_v<Node, Prim>, "every term former is ordered by its own rule");
                 if (const auto order = static_cast<std::uint8_t>(left.op) <=> static_cast<std::uint8_t>(right.op);
                     std::is_neq(order)) {
                     return order;

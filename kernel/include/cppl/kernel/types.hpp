@@ -114,8 +114,24 @@ struct IndexedType {
     friend bool operator==(const IndexedType&, const IndexedType&) = default;
 };
 
+// The IEEE 754 binary interchange formats a float type may have (RFC 0030):
+// binary32 and binary64, C++'s `float` and `double` on an IEC 559 target. No
+// other format is a core type (KERNEL.md 2).
+enum class FloatFormat : std::uint8_t { Binary32, Binary64 };
+
+// `float(F)`: the values of the format as `formal/coq/FloatOps.v` has them --
+// two signed zeros, two signed infinities, one NaN with neither sign nor
+// payload, and the finite values. Never a real number, and distinct from every
+// integer type: a value reaches an integer type only through `ftrunc`, and an
+// integer reaches it only through `fof_int` (RFC 0030, SPEC.md FLOAT-002).
+struct FloatType {
+    FloatFormat format = FloatFormat::Binary64;
+
+    friend bool operator==(const FloatType&, const FloatType&) = default;
+};
+
 struct Type {
-    std::variant<IntType, ValueType, IndexedType> node;
+    std::variant<IntType, ValueType, IndexedType, FloatType> node;
 
     static Type integer(std::uint16_t width, Signedness signedness) {
         return Type{IntType{width, signedness}};
@@ -127,6 +143,14 @@ struct Type {
 
     static Type indexed(Type element, Wide extent) {
         return Type{IndexedType{{std::move(element)}, extent}};
+    }
+
+    static Type floating(FloatFormat format) {
+        return Type{FloatType{format}};
+    }
+
+    [[nodiscard]] bool is_float() const noexcept {
+        return std::holds_alternative<FloatType>(node);
     }
 
     [[nodiscard]] bool is_value() const noexcept {
@@ -157,6 +181,7 @@ bool is_supported(const Type& type);
 std::string describe(Wide value);
 
 std::string describe(const IntType& type);
+std::string describe(FloatFormat format);
 std::string describe(const Type& type);
 
 } // namespace cppl::kernel

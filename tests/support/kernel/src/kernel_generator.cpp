@@ -123,7 +123,8 @@ k::ProofTerm lift(const k::ProofTerm& proof, std::uint32_t amount, std::uint32_t
                 copy.evidence = again(node.evidence, cutoff);
                 copy.consequence = again(node.consequence, cutoff);
             } else {
-                static_assert(std::is_same_v<Node, k::Reflexivity>);
+                // Neither has a premise.
+                static_assert(std::is_same_v<Node, k::Reflexivity> || std::is_same_v<Node, k::FloatFact>);
             }
             return k::ProofTerm{std::move(copy)};
         },

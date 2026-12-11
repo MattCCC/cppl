@@ -1,6 +1,7 @@
 #include "cppl/kernel/context.hpp"
 
 #include "cppl/kernel/arithmetic.hpp"
+#include "cppl/kernel/floating.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
 
@@ -122,7 +123,23 @@ std::unexpected<CoreError> fail(CoreErrorKind kind, std::string detail) {
                 if (!index->is_integer())
                     return fail(CoreErrorKind::TypeMismatch, "element index must be an integer");
                 return std::get<IndexedType>(node.domain.node).element[0];
+            } else if constexpr (std::is_same_v<Node, FloatLiteral>) {
+                return float_literal_type(node);
+            } else if constexpr (std::is_same_v<Node, FloatPrim>) {
+                // RFC 0030: typed apart from the integer primitives, so no
+                // integer rule applies to a float.
+                std::vector<Type> arguments;
+                arguments.reserve(node.arguments.size());
+                for (const Term& argument : node.arguments) {
+                    auto argument_type = type_of_impl(context, locals, argument, limits, depth + 1);
+                    if (!argument_type) {
+                        return argument_type;
+                    }
+                    arguments.push_back(std::move(*argument_type));
+                }
+                return float_primitive_type(node.op, node.type, arguments);
             } else {
+                static_assert(std::is_same_v<Node, Prim>, "every term former is typed by its own rule");
                 const Type type{node.type};
                 if (auto valid = validate_type(type); !valid) {
                     return std::unexpected(valid.error());
@@ -201,7 +218,7 @@ std::unexpected<CoreError> fail(CoreErrorKind kind, std::string detail) {
                 }
                 return arguments[arguments.size() - 1 - node.index.value];
 
-            } else if constexpr (std::is_same_v<Node, Literal>) {
+            } else if constexpr (std::is_same_v<Node, Literal> || std::is_same_v<Node, FloatLiteral>) {
                 return Term{node};
 
             } else {
@@ -235,7 +252,8 @@ std::unexpected<CoreError> fail(CoreErrorKind kind, std::string detail) {
         [&](const auto& node) -> std::expected<Term, CoreError> {
             using Node = std::decay_t<decltype(node)>;
 
-            if constexpr (std::is_same_v<Node, Var> || std::is_same_v<Node, Literal>) {
+            if constexpr (std::is_same_v<Node, Var> || std::is_same_v<Node, Literal> ||
+                          std::is_same_v<Node, FloatLiteral>) {
                 return Term{node};
 
             } else if constexpr (std::is_same_v<Node, Call>) {
@@ -291,7 +309,10 @@ std::unexpected<CoreError> fail(CoreErrorKind kind, std::string detail) {
                     if (!is_supported(node.domain) || !node.domain.is_indexed() || arguments.size() != 2)
                         return fail(CoreErrorKind::MalformedPrimitive, "malformed element");
                     return Term{Element{node.domain, std::move(arguments)}};
+                } else if constexpr (std::is_same_v<Node, FloatPrim>) {
+                    return normalize_float_primitive(node.op, node.type, std::move(arguments));
                 } else {
+                    static_assert(std::is_same_v<Node, Prim>, "every term former is normalized by its own rule");
                     return normalize_primitive(node.op, node.type, std::move(arguments), limits, steps);
                 }
             }
@@ -309,6 +330,9 @@ std::string describe_with_names(const Context& context, const Term& term) {
 
             } else if constexpr (std::is_same_v<Node, Literal>) {
                 return describe(node.value);
+
+            } else if constexpr (std::is_same_v<Node, FloatLiteral>) {
+                return describe(Term{node});
 
             } else {
                 std::string text;

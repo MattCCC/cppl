@@ -64,7 +64,8 @@ void collect_literals(const kernel::Term& root, std::vector<kernel::Literal>& li
                 using Node = std::decay_t<decltype(node)>;
                 if constexpr (std::is_same_v<Node, kernel::Literal>) {
                     literals.push_back(node);
-                } else if constexpr (!std::is_same_v<Node, kernel::Var>) {
+                } else if constexpr (!std::is_same_v<Node, kernel::Var> &&
+                                     !std::is_same_v<Node, kernel::FloatLiteral>) {
                     for (const kernel::Term& argument : std::views::reverse(node.arguments)) {
                         pending.push_back(&argument);
                     }

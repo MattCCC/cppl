@@ -72,6 +72,43 @@ enum class PrimOp : std::uint8_t {
     Convert,
 };
 
+// The float primitives (RFC 0030, "The term formers"). They are an
+// enumeration of their own, beside PrimOp, so that no integer fold, rule or
+// linear translation ever sees a float. The order is fixed: the formal model's
+// float primitives are listed in it (tests/architecture/formal_model.sh).
+//
+// Each denotes the model's total function (formal/coq/FloatOps.v) on values
+// of the format: arithmetic rounds to nearest, ties to even, with the IEEE 754
+// special cases; the comparisons are C++'s, NaN unordered with everything; a
+// conversion to an integer truncates and wraps. The cases C++ leaves undefined
+// are the lowering's obligations, never these definitions (SPEC.md FLOAT-003).
+enum class FloatOp : std::uint8_t {
+    FAdd,
+    FSub,
+    FMul,
+    FDiv,
+    FNeg,
+    FEq,
+    FLt,
+    FLe,
+    FUnord,
+    IsNan,
+    IsInf,
+    IsFinite,
+    Signbit,
+    FOfInt,   // an integer of any type, rounded into the annotated format
+    FTrunc,   // toward zero, wrapped into the annotated machine integer type
+    FConvert, // from the operand's format into the annotated one
+};
+
+std::string describe(FloatOp op);
+
+// The number of arguments a float primitive takes.
+std::size_t arity(FloatOp op);
+
+// Whether a float primitive's value is a boolean, at u1.
+bool yields_boolean(FloatOp op);
+
 std::string describe(PrimOp op);
 bool is_comparison(PrimOp op);
 
@@ -146,8 +183,34 @@ struct Element {
     friend bool operator==(const Element&, const Element&) = default;
 };
 
+// `flit(F, b)`: the value of format F whose IEEE 754 interchange encoding is
+// `b` (RFC 0030, "The literal encoding"; formal/coq/FloatEncode.v). Well typed
+// exactly when `b` is canonical: in the format's width, and a NaN only as the
+// one quiet NaN with no payload. Canonical encodings and values correspond one
+// to one (`decode_encode`), so two literals of a format are the same value
+// exactly when their `bits` are equal. For binary32 the high 32 bits are zero.
+struct FloatLiteral {
+    FloatFormat format = FloatFormat::Binary64;
+    std::uint64_t bits = 0;
+
+    friend bool operator==(const FloatLiteral&, const FloatLiteral&) = default;
+};
+
+// `fprim(op, T, ts)`. `type` follows the integer `prim`: the operands' type
+// `float(F)` for the arithmetic, the comparisons and the classification, and
+// the target for a conversion -- `float(F)` for `FOfInt` and `FConvert`, a
+// machine integer type for `FTrunc`. A conversion's source type is its
+// operand's.
+struct FloatPrim {
+    FloatOp op = FloatOp::FAdd;
+    Type type;
+    std::vector<Term> arguments;
+
+    friend bool operator==(const FloatPrim&, const FloatPrim&) = default;
+};
+
 struct Term {
-    std::variant<Var, Literal, Call, Prim, Projection, Element> node;
+    std::variant<Var, Literal, Call, Prim, Projection, Element, FloatLiteral, FloatPrim> node;
 
     static Term variable(VarIndex index) {
         return Term{Var{index}};
@@ -167,6 +230,12 @@ struct Term {
     static Term element(Type domain, Term subject, Term index) {
         return Term{Element{std::move(domain), {std::move(subject), std::move(index)}}};
     }
+    static Term float_literal(FloatFormat format, std::uint64_t bits) {
+        return Term{FloatLiteral{format, bits}};
+    }
+    static Term float_primitive(FloatOp op, Type type, std::vector<Term> arguments) {
+        return Term{FloatPrim{op, std::move(type), std::move(arguments)}};
+    }
 
     friend bool operator==(const Term&, const Term&) = default;
 };
@@ -179,7 +248,7 @@ struct Term {
 //
 // Adding an alternative must therefore fail here first. Update the count only
 // together with every site that decides what the new former means.
-static_assert(std::variant_size_v<decltype(Term::node)> == 6,
+static_assert(std::variant_size_v<decltype(Term::node)> == 8,
               "a kernel term former was added or removed: review type_of, normalize and describe_with_names in "
               "context.cpp, shift/instantiate in substitution.cpp, compare in arithmetic.cpp, describe in "
               "term.cpp, and the obligation hashing in obligations/generate.cpp");
@@ -190,5 +259,8 @@ static_assert(std::variant_size_v<decltype(Term::node)> == 6,
 VarIndex parameter_reference(std::size_t parameter_count, std::size_t position);
 
 std::string describe(const Term& term);
+
+// A float literal's encoding, as sixteen hexadecimal digits.
+std::string describe_float_bits(std::uint64_t bits);
 
 } // namespace cppl::kernel

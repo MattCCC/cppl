@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <variant>
 #include <vector>
@@ -47,6 +48,84 @@ std::string describe(PrimOp op) {
             return "convert";
     }
     return "<unknown-primitive>";
+}
+
+std::string describe(FloatOp op) {
+    switch (op) {
+        case FloatOp::FAdd:
+            return "fadd";
+        case FloatOp::FSub:
+            return "fsub";
+        case FloatOp::FMul:
+            return "fmul";
+        case FloatOp::FDiv:
+            return "fdiv";
+        case FloatOp::FNeg:
+            return "fneg";
+        case FloatOp::FEq:
+            return "feq";
+        case FloatOp::FLt:
+            return "flt";
+        case FloatOp::FLe:
+            return "fle";
+        case FloatOp::FUnord:
+            return "funord";
+        case FloatOp::IsNan:
+            return "is_nan";
+        case FloatOp::IsInf:
+            return "is_inf";
+        case FloatOp::IsFinite:
+            return "is_finite";
+        case FloatOp::Signbit:
+            return "signbit";
+        case FloatOp::FOfInt:
+            return "fof_int";
+        case FloatOp::FTrunc:
+            return "ftrunc";
+        case FloatOp::FConvert:
+            return "fconvert";
+    }
+    return "<unknown-float-primitive>";
+}
+
+std::size_t arity(FloatOp op) {
+    switch (op) {
+        case FloatOp::FAdd:
+        case FloatOp::FSub:
+        case FloatOp::FMul:
+        case FloatOp::FDiv:
+        case FloatOp::FEq:
+        case FloatOp::FLt:
+        case FloatOp::FLe:
+        case FloatOp::FUnord:
+            return 2;
+        case FloatOp::FNeg:
+        case FloatOp::IsNan:
+        case FloatOp::IsInf:
+        case FloatOp::IsFinite:
+        case FloatOp::Signbit:
+        case FloatOp::FOfInt:
+        case FloatOp::FTrunc:
+        case FloatOp::FConvert:
+            return 1;
+    }
+    return 0;
+}
+
+bool yields_boolean(FloatOp op) {
+    switch (op) {
+        case FloatOp::FEq:
+        case FloatOp::FLt:
+        case FloatOp::FLe:
+        case FloatOp::FUnord:
+        case FloatOp::IsNan:
+        case FloatOp::IsInf:
+        case FloatOp::IsFinite:
+        case FloatOp::Signbit:
+            return true;
+        default:
+            return false;
+    }
 }
 
 bool is_arithmetic(PrimOp op) {
@@ -126,6 +205,15 @@ std::string describe_arguments(const std::vector<Term>& arguments) {
 
 } // namespace
 
+std::string describe_float_bits(std::uint64_t bits) {
+    constexpr std::string_view digits = "0123456789ABCDEF";
+    std::string text = "0x";
+    for (int shift = 60; shift >= 0; shift -= 4) {
+        text.push_back(digits[(bits >> static_cast<unsigned>(shift)) & 0xFU]);
+    }
+    return text;
+}
+
 std::string describe(const Term& term) {
     return std::visit(
         [](const auto& node) -> std::string {
@@ -141,6 +229,8 @@ std::string describe(const Term& term) {
                        describe_arguments(node.arguments);
             } else if constexpr (std::is_same_v<Node, Element>) {
                 return "element[" + describe(node.domain) + "]" + describe_arguments(node.arguments);
+            } else if constexpr (std::is_same_v<Node, FloatLiteral>) {
+                return describe_float_bits(node.bits) + ":" + describe(node.format);
             } else {
                 return describe(node.op) + ":" + describe(node.type) + describe_arguments(node.arguments);
             }
