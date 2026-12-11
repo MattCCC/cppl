@@ -71,7 +71,7 @@ std::optional<std::int64_t> constant_member_initializer(CXCursor field, const Ty
     if (!initializer.has_value()) {
         return std::nullopt;
     }
-    const CXEvalResult result = clang_Cursor_Evaluate(*initializer);
+    CXEvalResult result = clang_Cursor_Evaluate(*initializer);
     if (result == nullptr) {
         return std::nullopt;
     }
