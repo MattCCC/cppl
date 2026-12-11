@@ -16,18 +16,28 @@
 From Coq Require Import ZArith List Bool Lia.
 Import ListNotations.
 From CppL Require Import Syntax Semantics Typing Checker.
+From CppL Require FloatOps.
 
-Definition trivial_interp : interp unit := {|
-  i_call := fun _ _ => VZ 0;
-  i_proj := fun _ _ _ => VZ 0;
-  i_elem := fun _ _ _ => VZ 0;
+(* A value of each type: 0 of an integer, +0 of a float. *)
+Definition inhabitant (T : ty) : val unit :=
+  match T with TFloat F => VF F (FloatOps.FZero false) | _ => VZ 0%Z end.
+
+Definition trivial_interp (sig : nat -> option (list ty * ty)) : interp unit := {|
+  i_call := fun d _ => match sig d with Some (_, R) => inhabitant R | None => VZ 0%Z end;
+  i_proj := fun D i _ =>
+    match D with
+    | TValue _ obs => match nth_error obs i with Some T => inhabitant T | None => VZ 0%Z end
+    | _ => VZ 0%Z
+    end;
+  i_elem := fun D _ _ => match D with TIndexed U _ => inhabitant U | _ => VZ 0%Z end;
   i_dom := fun _ _ => True
 |}.
 
-Lemma zero_inhabits : forall T, ty_ok T = true -> dom unit trivial_interp T (VZ 0%Z).
+Lemma inhabits : forall sig T, ty_ok T = true -> dom unit (trivial_interp sig) T (inhabitant T).
 Proof.
-  intros [w s| |] O; simpl; auto.
-  exists 0%Z. split; [reflexivity|]. apply trange_has_zero.
+  intros sig [w s| | |F] O; simpl; auto.
+  - exists 0%Z. split; [reflexivity|]. apply trange_has_zero.
+  - exists (FloatOps.FZero false). split; [reflexivity|]. exact I.
 Qed.
 
 Lemma ty_ok_observation : forall id obs i T,
@@ -46,11 +56,11 @@ Theorem syntactic_consistency :
   check sig (fun t => t) cert (fun _ _ _ _ => false) PFalse e = false.
 Proof.
   intros sig sig_ok cert e.
-  apply (check_consistent sig sig_ok (fun t => t) cert (fun _ _ _ _ => false) unit trivial_interp).
-  - intros id obs i v T O _ N. simpl. apply zero_inhabits. eapply ty_ok_observation; eauto.
-  - intros U k v X x O _ _ _. simpl. apply zero_inhabits.
+  apply (check_consistent sig sig_ok (fun t => t) cert (fun _ _ _ _ => false) unit (trivial_interp sig)).
+  - intros id obs i v T O _ N. simpl. rewrite N. apply inhabits. eapply ty_ok_observation; eauto.
+  - intros U k v X x O _ _ _. simpl. apply inhabits.
     simpl in O. apply andb_true_iff in O. tauto.
-  - intros d ps R args S _. simpl. apply zero_inhabits. eapply sig_ok; eauto.
+  - intros d ps R args S _. simpl. rewrite S. apply inhabits. eapply sig_ok; eauto.
   - intros. reflexivity.
   - intros G Fs P k rho E. discriminate.
 Qed.

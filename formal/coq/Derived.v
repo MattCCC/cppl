@@ -31,6 +31,9 @@ From CppL Require Import Syntax Semantics Typing Checker Certificate Linear.
 Lemma op_eqb_refl : forall o, op_eqb o o = true.
 Proof. destruct o; reflexivity. Qed.
 
+Lemma fop_eqb_refl : forall o, fop_eqb o o = true.
+Proof. destruct o; reflexivity. Qed.
+
 Lemma term_eqb_refl : forall t, term_eqb t t = true.
 Proof.
   induction t using term_ind'; simpl.
@@ -42,6 +45,9 @@ Proof.
     induction H as [|x xs Hx _ IH]; [reflexivity|]. simpl. rewrite Hx. exact IH.
   - rewrite ty_eqb_refl, Nat.eqb_refl, IHt. reflexivity.
   - rewrite ty_eqb_refl, IHt1, IHt2. reflexivity.
+  - rewrite (proj2 (fmt_eqb_eq Fl Fl) eq_refl), Z.eqb_refl. reflexivity.
+  - rewrite fop_eqb_refl, ty_eqb_refl. simpl.
+    induction H as [|x xs Hx _ IH]; [reflexivity|]. simpl. rewrite Hx. exact IH.
 Qed.
 
 Lemma prop_eqb_refl : forall P, prop_eqb P P = true.
@@ -69,6 +75,9 @@ Proof.
     rewrite Hx. f_equal. exact IH.
   - f_equal. apply IHt.
   - f_equal; [apply IHt1|apply IHt2].
+  - reflexivity.
+  - f_equal. rewrite map_map. induction H as [|x xs Hx _ IH]; simpl; [reflexivity|].
+    rewrite Hx. f_equal. exact IH.
 Qed.
 
 Lemma pinst_pshift : forall P a k, pinst a k (pshift 1 k P) = P.
@@ -89,6 +98,9 @@ Proof.
     rewrite Hx by exact Hc. f_equal. exact IH.
   - f_equal. apply IHt, Hc.
   - f_equal; [apply IHt1, Hc|apply IHt2, Hc].
+  - reflexivity.
+  - f_equal. rewrite map_map. induction H as [|x xs Hx _ IH]; simpl; [reflexivity|].
+    rewrite Hx by exact Hc. f_equal. exact IH.
 Qed.
 
 Lemma shift_succ : forall t k, shift 1 k (shift k 0 t) = shift (S k) 0 t.
@@ -149,6 +161,8 @@ Proof.
     induction H as [|y ys Hy _ IH]; cbn [map]; [reflexivity|]. rewrite Hy. f_equal. exact IH.
   - cbn [shift] in E |- *. cbn [abst]. rewrite E. clear E. cbn [inst]. f_equal. rewrite !map_map.
     induction H as [|y ys Hy _ IH]; cbn [map]; [reflexivity|]. rewrite Hy. f_equal. exact IH.
+  - rewrite abst_leaf; [apply inst_shift|exact E|exact I].
+  - rewrite abst_leaf; [apply inst_shift|exact E|exact I].
   - rewrite abst_leaf; [apply inst_shift|exact E|exact I].
   - rewrite abst_leaf; [apply inst_shift|exact E|exact I].
 Qed.

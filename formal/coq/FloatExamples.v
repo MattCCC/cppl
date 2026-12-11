@@ -299,3 +299,39 @@ Example kernel_binary32 :
   kdiv binary32 1036831949 1045220557 = 1056964608 /\
   kdiv binary32 1065353216 1077936128 = 1051372203.
 Proof. repeat split; vm_compute; reflexivity. Qed.
+
+(* The kernel's normalization (Normalize.v, RFC 0030 Normalization) folds a
+   float primitive on literals and orders the operands of fadd and fmul: 0.1
+   + 0.2 is the literal 0x3FD3333333333334, so 0.1 + 0.2 == 0.3 is false and
+   0.1 + 0.2 > 0.3 is true, NaN == NaN is false, and nothing else is
+   rewritten. *)
+From Coq Require List.
+Import List.ListNotations.
+From CppL Require Syntax Normalize.
+
+Definition fnf : Syntax.term -> Syntax.term := Normalize.nf (fun _ => None) (fun _ => None).
+Definition d64 : Syntax.ty := Syntax.TFloat Syntax.Binary64.
+Definition f64 (b : Z) : Syntax.term := Syntax.FLit Syntax.Binary64 b.
+Definition tenth_fifth : Syntax.term :=
+  Syntax.FPrim Syntax.FAdd d64 [f64 4591870180066957722; f64 4596373779694328218].
+
+Example nf_tenth_fifth : fnf tenth_fifth = f64 4599075939470750516.
+Proof. vm_compute. reflexivity. Qed.
+
+Example nf_comparisons :
+  fnf (Syntax.FPrim Syntax.FEq d64 [tenth_fifth; f64 4599075939470750515]) = Syntax.Lit 1 false 0 /\
+  fnf (Syntax.FPrim Syntax.FLt d64 [f64 4599075939470750515; tenth_fifth]) = Syntax.Lit 1 false 1 /\
+  fnf (Syntax.FPrim Syntax.FEq d64 [f64 9221120237041090560; f64 9221120237041090560]) = Syntax.Lit 1 false 0 /\
+  fnf (Syntax.FPrim Syntax.FEq d64 [f64 0; f64 9223372036854775808]) = Syntax.Lit 1 false 1.
+Proof. repeat split; vm_compute; reflexivity. Qed.
+
+Example nf_symbolic :
+  fnf (Syntax.FPrim Syntax.FAdd d64 [Syntax.Var 1; Syntax.Var 0]) =
+    Syntax.FPrim Syntax.FAdd d64 [Syntax.Var 0; Syntax.Var 1] /\
+  fnf (Syntax.FPrim Syntax.FSub d64 [Syntax.Var 1; Syntax.Var 0]) =
+    Syntax.FPrim Syntax.FSub d64 [Syntax.Var 1; Syntax.Var 0] /\
+  fnf (Syntax.FPrim Syntax.FAdd d64 [Syntax.Var 0; f64 0]) =
+    Syntax.FPrim Syntax.FAdd d64 [Syntax.Var 0; f64 0] /\
+  fnf (Syntax.FPrim Syntax.FEq d64 [Syntax.Var 0; Syntax.Var 0]) =
+    Syntax.FPrim Syntax.FEq d64 [Syntax.Var 0; Syntax.Var 0].
+Proof. repeat split; vm_compute; reflexivity. Qed.

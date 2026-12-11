@@ -7,7 +7,7 @@ From CppL Require Import Syntax Semantics Typing Checker Normalize Consistency C
 
 (* IEEE 754 binary arithmetic (RFC 0030), required without import: its names
    (eval, holds, valid) stay those of the kernel's model above. *)
-From CppL Require FloatRound FloatOps FloatEncode FloatCell FloatKernel FloatExamples.
+From CppL Require FloatRound FloatOps FloatEncode FloatCell FloatKernel FloatExamples FloatFacts.
 
 Print Assumptions check_sound.
 Print Assumptions check_consistent.
@@ -163,3 +163,10 @@ Print Assumptions FloatKernel.kmul_width.
 Print Assumptions FloatKernel.kdiv_width.
 Print Assumptions FloatKernel.norm_width.
 Print Assumptions FloatKernel.shift_wrap.
+
+(* The float sort in the core (RFC 0030, Implementation 3): every row of the
+   float_fact table holds in every interpretation, and a float primitive's
+   fold and operand order keep its type and value. check_sound, nf_sound and
+   the closed theorems above cover the extended core. *)
+Print Assumptions FloatFacts.float_row_sound.
+Print Assumptions nfprim_sound.

@@ -24,7 +24,7 @@
 
 From Coq Require Import ZArith List Bool Lia.
 Import ListNotations.
-From CppL Require Import Syntax Semantics Typing.
+From CppL Require Import Syntax Semantics Typing FloatFacts.
 
 Open Scope Z_scope.
 
@@ -56,7 +56,8 @@ Inductive evid : Type :=
 | EFalseE : evid -> evid                                         (* false_elim(e) *)
 | EInd : ty -> evid -> evid -> evid                              (* unsigned_induction(T, e1, e2) *)
 | EExI : ty -> term -> prop -> evid -> evid                      (* exists_intro(T, t, P, e) *)
-| EExE : prop -> evid -> evid -> evid.                           (* exists_elim(Exists(T, P), e1, e2) *)
+| EExE : prop -> evid -> evid -> evid                            (* exists_elim(Exists(T, P), e1, e2) *)
+| EFloat : nat -> list ty -> evid.                               (* float_fact(k, ts) *)
 
 Section EvidInd.
   Variable Q : evid -> Prop.
@@ -77,6 +78,7 @@ Section EvidInd.
   Hypothesis HInd : forall T e1 e2, Q e1 -> Q e2 -> Q (EInd T e1 e2).
   Hypothesis HExI : forall T t B e, Q e -> Q (EExI T t B e).
   Hypothesis HExE : forall R e1 e2, Q e1 -> Q e2 -> Q (EExE R e1 e2).
+  Hypothesis HFloat : forall k ts, Q (EFloat k ts).
 
   Fixpoint evid_ind' (e : evid) : Q e :=
     match e with
@@ -103,6 +105,7 @@ Section EvidInd.
     | EInd T e1 e2 => HInd T e1 e2 (evid_ind' e1) (evid_ind' e2)
     | EExI T t B e => HExI T t B e (evid_ind' e)
     | EExE R e1 e2 => HExE R e1 e2 (evid_ind' e1) (evid_ind' e2)
+    | EFloat k ts => HFloat k ts
     end.
 End EvidInd.
 
@@ -222,6 +225,11 @@ Fixpoint chk (G : list ty) (H : list (prop * nat)) (P : prop) (e : evid) {struct
       match P with
       | PEq _ a b => term_eqb (nf a) (nf b)
       | _ => false
+      end
+  | EFloat k ts =>
+      match float_row k ts with
+      | Some Q => prop_eqb Q P
+      | None => false
       end
   end.
 
@@ -390,7 +398,7 @@ Proof.
     pose proof (IHe2 G Hs (pinst b 0 C) E2 Vb rho Henv Hh) as HCb.
     apply holds_pinst0 in HCb. apply holds_pinst0. rewrite Hab. exact HCb.
   - (* cond_elim *)
-    destruct T as [w s| |]; try discriminate.
+    destruct T as [w s| | |]; try discriminate.
     cbv beta iota in E. repeat rewrite andb_true_iff in E. destruct E as [[[[Tsel VM] EP] E1] E2].
     apply prop_eqb_eq in EP. subst P.
     apply teq_true in Tsel.
@@ -453,7 +461,7 @@ Proof.
   - (* unsigned_induction *)
     destruct P as [| T' Q| | | | |]; try discriminate.
     apply andb_true_iff in E as [ET E]. apply ty_eqb_eq in ET. subst T.
-    destruct T' as [w [|]| |]; try discriminate.
+    destruct T' as [w [|]| | |]; try discriminate.
     apply andb_true_iff in E as [E1 E2].
     simpl in Hv. apply andb_true_iff in Hv as [O VQ]. simpl in O.
     (* z is signed, so the binder is a machine type. *)
@@ -540,6 +548,9 @@ Proof.
     pose proof (IHe2 G Hs _ E2 VP rho Henv Hh) as Hall. simpl in Hall.
     specialize (Hall v Hdv HB).
     apply holds_pshift0 in Hall. exact Hall.
+  - (* float_fact *)
+    destruct (float_row k ts) as [Q|] eqn:R; [|discriminate].
+    apply prop_eqb_eq in E. subst P. exact (float_row_sound Abs I k ts Q rho R).
 Qed.
 
 Theorem check_sound : forall P e, check P e = true -> holds Abs I [] P.

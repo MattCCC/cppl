@@ -6,6 +6,7 @@
 From Coq Require Import ZArith List Bool Lia.
 Import ListNotations.
 From CppL Require Import Syntax.
+From CppL Require FloatRound FloatOps FloatEncode.
 
 Open Scope Z_scope.
 
@@ -183,6 +184,10 @@ Proof. intros [|w] H; [lia|reflexivity]. Qed.
 Lemma twrap_machine : forall w s z, (1 <= w)%nat -> twrap w s z = wrap w s z.
 Proof. intros [|w] s z H; [lia|reflexivity]. Qed.
 
+(* The format of float(F), as the IEEE 754 model states it (RFC 0030). *)
+Definition fformat (F : fmt) : FloatRound.format :=
+  match F with Binary32 => FloatOps.binary32 | Binary64 => FloatOps.binary64 end.
+
 (* ------------------------------------------------------------------------ *)
 (* Values and interpretations.                                               *)
 
@@ -192,11 +197,17 @@ Section Semantics.
    type chosen by the interpretation: soundness holds for every choice. *)
 Variable Abs : Type.
 
+(* A float value is the model's value with its format (RFC 0030). *)
 Inductive val : Type :=
 | VZ : Z -> val
-| VA : Abs -> val.
+| VA : Abs -> val
+| VF : fmt -> FloatOps.float -> val.
 
-Definition zv (v : val) : Z := match v with VZ z => z | VA _ => 0 end.
+Definition zv (v : val) : Z := match v with VZ z => z | _ => 0 end.
+
+Definition fv (v : val) : FloatOps.float := match v with VF _ x => x | _ => FloatOps.FNaN end.
+
+Definition vfmt (v : val) : fmt := match v with VF F _ => F | _ => Binary64 end.
 
 Definition b2v (b : bool) : val := VZ (if b then 1 else 0).
 
@@ -216,6 +227,7 @@ Variable I : interp.
 Definition dom (T : ty) (v : val) : Prop :=
   match T with
   | TInt w s => exists z, v = VZ z /\ tin_range w s z
+  | TFloat F => exists x, v = VF F x /\ FloatOps.valid (fformat F) x
   | _ => i_dom I T v
   end.
 
@@ -244,6 +256,29 @@ Definition prim_eval (o : op) (w : nat) (s : bool) (vs : list val) : val :=
   | _, _ => VZ 0
   end.
 
+(* The float primitives, each the model's operation (RFC 0030). A
+   conversion reads its source format from its operand. *)
+Definition fprim_eval (o : fop) (T : ty) (vs : list val) : val :=
+  match o, T, vs with
+  | FAdd, TFloat F, [a; b] => VF F (FloatOps.fadd (fformat F) (fv a) (fv b))
+  | FSub, TFloat F, [a; b] => VF F (FloatOps.fsub (fformat F) (fv a) (fv b))
+  | FMul, TFloat F, [a; b] => VF F (FloatOps.fmul (fformat F) (fv a) (fv b))
+  | FDiv, TFloat F, [a; b] => VF F (FloatOps.fdiv (fformat F) (fv a) (fv b))
+  | FNeg, TFloat F, [a] => VF F (FloatOps.fneg (fv a))
+  | FEq, _, [a; b] => b2v (FloatOps.feq (fv a) (fv b))
+  | FLt, _, [a; b] => b2v (FloatOps.flt (fv a) (fv b))
+  | FLe, _, [a; b] => b2v (FloatOps.fle (fv a) (fv b))
+  | FUnord, _, [a; b] => b2v (FloatOps.funordered (fv a) (fv b))
+  | IsNan, _, [a] => b2v (FloatOps.is_nan (fv a))
+  | IsInf, _, [a] => b2v (FloatOps.is_inf (fv a))
+  | IsFinite, _, [a] => b2v (FloatOps.is_finite (fv a))
+  | Signbit, _, [a] => b2v (FloatOps.signbit (fv a))
+  | FOfInt, TFloat F, [a] => VF F (FloatOps.of_int (fformat F) (zv a))
+  | FTrunc, TInt w s, [a] => VZ (twrap w s (FloatOps.trunc (fformat (vfmt a)) (fv a)))
+  | FConvert, TFloat F, [a] => VF F (FloatOps.fconvert (fformat (vfmt a)) (fformat F) (fv a))
+  | _, _, _ => VZ 0
+  end.
+
 Definition dflt : val := VZ 0.
 
 Fixpoint eval (rho : list val) (t : term) : val :=
@@ -254,6 +289,8 @@ Fixpoint eval (rho : list val) (t : term) : val :=
   | Prim o w s ts => prim_eval o w s (map (eval rho) ts)
   | Proj D i u => i_proj I D i (eval rho u)
   | Elem D u x => i_elem I D (eval rho u) (eval rho x)
+  | FLit F b => VF F (FloatEncode.decode (fformat F) b)
+  | FPrim o T ts => fprim_eval o T (map (eval rho) ts)
   end.
 
 Fixpoint holds (rho : list val) (P : prop) : Prop :=
@@ -320,6 +357,8 @@ Proof.
     intros a Ha. simpl in Ha. auto.
   - f_equal. auto.
   - f_equal; auto.
+  - f_equal. apply eval_map. eapply Forall_impl; [|exact H].
+    intros a Ha. simpl in Ha. auto.
 Qed.
 
 (* Substitution at depth k is evaluation with the argument's value placed
@@ -349,6 +388,8 @@ Proof.
     intros b Hb. simpl in Hb. auto.
   - f_equal. auto.
   - f_equal; auto.
+  - f_equal. apply eval_map. eapply Forall_impl; [|exact H].
+    intros b Hb. simpl in Hb. auto.
 Qed.
 
 Lemma holds_pshift : forall P n c rho,
@@ -402,4 +443,5 @@ End Semantics.
 
 Arguments VZ {Abs}.
 Arguments VA {Abs}.
+Arguments VF {Abs}.
 Arguments dflt {Abs}.

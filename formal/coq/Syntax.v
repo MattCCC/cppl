@@ -1,4 +1,4 @@
-(* The syntax of the C++L formal core, cppl-core-0.11.0 (docs/KERNEL.md 2, 4, 7, 8).
+(* The syntax of the C++L formal core, cppl-core-0.12.0 (docs/KERNEL.md 2, 4, 7, 8).
 
    Each definition here restates one in kernel/src; the comment on it names
    which. De Bruijn indices are as in the kernel: #0 is the innermost binder.
@@ -10,16 +10,27 @@ Import ListNotations.
 
 (* The core this model states. tests/architecture/formal_model.sh requires it
    to be kFormalCoreVersion in kernel/include/cppl/kernel/version.hpp, and the
-   term, primitive and evidence formers below to be as many as the kernel's. *)
-Definition core_version : string := "cppl-core-0.11.0".
+   term, primitive, float primitive and evidence formers below to be as many as
+   the kernel's. *)
+Definition core_version : string := "cppl-core-0.12.0".
 
 (* ------------------------------------------------------------------------ *)
 (* Types (KERNEL.md 2, kernel/include/cppl/kernel/types.hpp).               *)
 
+(* The floating-point formats (RFC 0030): IEEE 754 binary32 and binary64. *)
+Inductive fmt : Type := Binary32 | Binary64.
+
+Definition fmt_eqb (a b : fmt) : bool :=
+  match a, b with Binary32, Binary32 | Binary64, Binary64 => true | _, _ => false end.
+
+Lemma fmt_eqb_eq : forall a b, fmt_eqb a b = true <-> a = b.
+Proof. destruct a, b; simpl; split; congruence. Qed.
+
 Inductive ty : Type :=
 | TInt : nat -> bool -> ty            (* width, signed; width 0 signed is z *)
 | TValue : string -> list ty -> ty    (* identity, observation signature *)
-| TIndexed : ty -> nat -> ty.         (* element type, extent *)
+| TIndexed : ty -> nat -> ty          (* element type, extent *)
+| TFloat : fmt -> ty.                 (* float(F) *)
 
 Definition u1 : ty := TInt 1 false.   (* kBoolean *)
 
@@ -28,6 +39,7 @@ Section TyInd.
   Hypothesis HInt : forall w s, P (TInt w s).
   Hypothesis HValue : forall i l, Forall P l -> P (TValue i l).
   Hypothesis HIndexed : forall e k, P e -> P (TIndexed e k).
+  Hypothesis HFloat : forall F, P (TFloat F).
 
   Fixpoint ty_ind' (t : ty) : P t :=
     match t with
@@ -40,6 +52,7 @@ Section TyInd.
               | x :: xs => @Forall_cons ty P x xs (ty_ind' x) (go xs)
               end) l)
     | TIndexed e k => HIndexed e k (ty_ind' e)
+    | TFloat F => HFloat F
     end.
 End TyInd.
 
@@ -55,6 +68,7 @@ Fixpoint ty_eqb (a b : ty) {struct a} : bool :=
          | _, _ => false
          end) l l'
   | TIndexed e k, TIndexed e' k' => ty_eqb e e' && Nat.eqb k k'
+  | TFloat F, TFloat F' => fmt_eqb F F'
   | _, _ => false
   end.
 
@@ -69,6 +83,7 @@ Proof.
     apply andb_true_iff in E2 as [E3 E4]. f_equal; auto.
   - apply andb_true_iff in E as [E1 E2]. apply Nat.eqb_eq in E2. subst.
     f_equal. auto.
+  - apply fmt_eqb_eq in E. subst. reflexivity.
 Qed.
 
 Lemma ty_eqb_refl : forall T, ty_eqb T T = true.
@@ -78,6 +93,7 @@ Proof.
   - rewrite String.eqb_refl. simpl. induction H; simpl; auto.
     rewrite H, IHForall. reflexivity.
   - rewrite IHT, Nat.eqb_refl. reflexivity.
+  - apply fmt_eqb_eq. reflexivity.
 Qed.
 
 (* is_supported (kernel/src/types.cpp): every machine width in 1..64, the
@@ -103,6 +119,7 @@ Fixpoint ty_ok (t : ty) : bool :=
          | x :: xs => ty_ok x && go xs
          end) l
   | TIndexed e k => ty_ok e && Nat.leb 1 k
+  | TFloat _ => true
   end.
 
 (* ------------------------------------------------------------------------ *)
@@ -115,13 +132,23 @@ Inductive op : Type :=
 | AddFits | SubFits | MulFits
 | OQuot | ORem | OConvert.
 
+(* The float primitives (RFC 0030), FloatOp's declaration order in
+   kernel/include/cppl/kernel/term.hpp. *)
+Inductive fop : Type :=
+| FAdd | FSub | FMul | FDiv | FNeg
+| FEq | FLt | FLe | FUnord
+| IsNan | IsInf | IsFinite | Signbit
+| FOfInt | FTrunc | FConvert.
+
 Inductive term : Type :=
 | Var : nat -> term
 | Lit : nat -> bool -> Z -> term                   (* lit(int(w, s), v) *)
 | Call : nat -> list term -> term                  (* d(t1..tn) *)
 | Prim : op -> nat -> bool -> list term -> term    (* prim(op, int(w, s), ts) *)
 | Proj : ty -> nat -> term -> term                 (* proj(D, i, t) *)
-| Elem : ty -> term -> term -> term.               (* elem(D, t, u) *)
+| Elem : ty -> term -> term -> term                (* elem(D, t, u) *)
+| FLit : fmt -> Z -> term                          (* flit(F, b) *)
+| FPrim : fop -> ty -> list term -> term.          (* fprim(op, T, ts) *)
 
 Section TermInd.
   Variable P : term -> Prop.
@@ -131,6 +158,8 @@ Section TermInd.
   Hypothesis HPrim : forall o w s ts, Forall P ts -> P (Prim o w s ts).
   Hypothesis HProj : forall D i t, P t -> P (Proj D i t).
   Hypothesis HElem : forall D t u, P t -> P u -> P (Elem D t u).
+  Hypothesis HFLit : forall Fl bl, P (FLit Fl bl).
+  Hypothesis HFPrim : forall fo Tf tsf, Forall P tsf -> P (FPrim fo Tf tsf).
 
   Fixpoint term_ind' (t : term) : P t :=
     let fix go (l : list term) : Forall P l :=
@@ -145,6 +174,8 @@ Section TermInd.
     | Prim o w s ts => HPrim o w s ts (go ts)
     | Proj D i t => HProj D i t (term_ind' t)
     | Elem D t u => HElem D t u (term_ind' t) (term_ind' u)
+    | FLit F b => HFLit F b
+    | FPrim o T ts => HFPrim o T ts (go ts)
     end.
 End TermInd.
 
@@ -159,6 +190,18 @@ Definition op_eqb (a b : op) : bool :=
   end.
 
 Lemma op_eqb_eq : forall a b, op_eqb a b = true -> a = b.
+Proof. destruct a, b; simpl; congruence. Qed.
+
+Definition fop_eqb (a b : fop) : bool :=
+  match a, b with
+  | FAdd, FAdd | FSub, FSub | FMul, FMul | FDiv, FDiv | FNeg, FNeg
+  | FEq, FEq | FLt, FLt | FLe, FLe | FUnord, FUnord
+  | IsNan, IsNan | IsInf, IsInf | IsFinite, IsFinite | Signbit, Signbit
+  | FOfInt, FOfInt | FTrunc, FTrunc | FConvert, FConvert => true
+  | _, _ => false
+  end.
+
+Lemma fop_eqb_eq : forall a b, fop_eqb a b = true -> a = b.
 Proof. destruct a, b; simpl; congruence. Qed.
 
 Fixpoint term_eqb (a b : term) {struct a} : bool :=
@@ -176,6 +219,8 @@ Fixpoint term_eqb (a b : term) {struct a} : bool :=
       op_eqb o o' && Nat.eqb w w' && Bool.eqb s s' && go ts ts'
   | Proj D i t, Proj D' i' t' => ty_eqb D D' && Nat.eqb i i' && term_eqb t t'
   | Elem D t u, Elem D' t' u' => ty_eqb D D' && term_eqb t t' && term_eqb u u'
+  | FLit F b, FLit F' b' => fmt_eqb F F' && Z.eqb b b'
+  | FPrim o T ts, FPrim o' T' ts' => fop_eqb o o' && ty_eqb T T' && go ts ts'
   | _, _ => false
   end.
 
@@ -210,6 +255,11 @@ Proof.
     apply ty_eqb_eq in E1. apply Nat.eqb_eq in E2. subst. f_equal. auto.
   - repeat rewrite andb_true_iff in E. destruct E as [[E1 E2] E3].
     apply ty_eqb_eq in E1. subst. f_equal; auto.
+  - apply andb_true_iff in E as [E1 E2]. apply fmt_eqb_eq in E1. apply Z.eqb_eq in E2.
+    subst. reflexivity.
+  - repeat rewrite andb_true_iff in E. destruct E as [[E1 E2] E3].
+    apply fop_eqb_eq in E1. apply ty_eqb_eq in E2. subst. f_equal.
+    eapply term_list_eqb_eq; eauto.
 Qed.
 
 (* ------------------------------------------------------------------------ *)
@@ -261,6 +311,8 @@ Fixpoint shift (n c : nat) (t : term) : term :=
   | Prim o w s ts => Prim o w s (map (shift n c) ts)
   | Proj D i u => Proj D i (shift n c u)
   | Elem D u x => Elem D (shift n c u) (shift n c x)
+  | FLit F b => FLit F b
+  | FPrim o T ts => FPrim o T (map (shift n c) ts)
   end.
 
 (* instantiate(t, a, k): the binder k levels out is replaced with a, stated
@@ -275,6 +327,8 @@ Fixpoint inst (a : term) (k : nat) (t : term) : term :=
   | Prim o w s ts => Prim o w s (map (inst a k) ts)
   | Proj D i u => Proj D i (inst a k u)
   | Elem D u x => Elem D (inst a k u) (inst a k x)
+  | FLit F b => FLit F b
+  | FPrim o T ts => FPrim o T (map (inst a k) ts)
   end.
 
 Fixpoint pshift (n c : nat) (P : prop) : prop :=
@@ -307,6 +361,7 @@ Proof.
   - f_equal. induction H; simpl; f_equal; auto.
   - f_equal; auto.
   - f_equal; auto.
+  - f_equal. induction H; simpl; f_equal; auto.
 Qed.
 
 Lemma pshift_zero : forall P c, pshift 0 c P = P.

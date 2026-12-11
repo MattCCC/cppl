@@ -1330,7 +1330,7 @@ Proof.
       [cbn beta iota in E; injection E as <- <-; apply Fin; [exact G2|apply extends_refl]| |
        cbn beta iota in E; injection E as <- <-; apply Fin; [exact G2|apply extends_refl]].
     cbn [rfactors rmul] in *.
-    destruct f as [vi|w' s' v|dc ts|o w' s' ts|D j x|D x y]; cbn beta iota in E;
+    destruct f as [vi|w' s' v|dc ts|o w' s' ts|D j x|D x y|Fl bl|fo Tf tsf]; cbn beta iota in E;
       try (injection E as <- <-; apply Fin; [exact G2|apply extends_refl]).
     destruct ts as [|a [|b [|c ts]]]; destruct o; cbn [is_division andb] in E;
       try (injection E as <- <-; apply Fin; [exact G2|apply extends_refl]).
@@ -1360,7 +1360,7 @@ Lemma conversion_step : forall n, all_ok n -> conv_ok (Datatypes.S n).
 Proof.
   intros n [IHv [IHx [IHc [IHd IHt]]]].
   intros S i w s a S' HG Hw Li Hi E. cbn [define_conversion] in E. refold E.
-  destruct (tyof a) as [[fw fs|id obs|U k]|] eqn:Ta; try discriminate.
+  destruct (tyof a) as [[fw fs|id obs|U k|Ff]|] eqn:Ta; try discriminate.
   destruct (value sig body G n S a fw fs) as [[S1 op]|] eqn:Ev; [|discriminate].
   destruct (IHv _ _ _ _ _ _ HG Ta Ev) as [G1 [X1 [B1 V1]]].
   assert (Hc : forall sg, agrees (svars S1) sg -> sg i = twrap w s (fv a)).
@@ -1449,7 +1449,7 @@ Proof.
     destruct (unknown_sound S4 d s w dv r S5 a b G4 Ta Tb) as [G5 X5]; [|exact E5|].
     - intros sg A. destruct (Sem sg (extends_agrees _ _ _ X4 A)) as [D [_ R]]. auto.
     - split; [exact G5|]. eapply extends_trans; [exact X13|]. eapply extends_trans; eauto. }
-  destruct b as [vi|w' s' v|dc ts|o w' s' ts|D j x|D x y]; try (exact (Unk _ E)).
+  destruct b as [vi|w' s' v|dc ts|o w' s' ts|D j x|D x y|Fl bl|fo Tf tsf]; try (exact (Unk _ E)).
   destruct (Nat.eqb w' w && Bool.eqb s' s) eqn:Ews; [|exact (Unk _ E)].
   destruct (lit_typed _ _ _ _ _ Tb) as [-> [-> Rv]].
   rewrite (twrap_small w s v) in E by exact Rv.
@@ -1472,7 +1472,7 @@ Proof.
     split.
     - apply Good_equal; [exact G1|]. intros sg A. rewrite (V1 sg A), eval_enone. exact Hc.
     - eapply extends_trans; [exact X0|]. eapply extends_trans; [exact X1|]. apply extends_same. reflexivity. }
-  destruct c as [vi|w' s' v|dc ts|o w s ts|D j x|D x y]; cbn beta iota zeta in E;
+  destruct c as [vi|w' s' v|dc ts|o w s ts|D j x|D x y|Fl bl|fo Tf tsf]; cbn beta iota zeta in E;
     try (exact (FB S HG (extends_refl S) E)).
   + (* a literal *)
     change (fv (Lit w' s' v)) with v in Hc. subst v.
@@ -1561,7 +1561,7 @@ Lemma fact_sound : forall n S F S', value_ok n -> truth_ok n -> Good S -> valid 
 Proof.
   intros n S F S' Hv Ht HG VF HF E.
   destruct F as [T a b|T Q|T Q|A B|A B|A B|]; try discriminate E.
-  destruct T as [w s|id obs|U k]; try discriminate E.
+  destruct T as [w s|id obs|U k|Ff]; try discriminate E.
   cbn [valid] in VF. apply andb_true_iff in VF as [Va Vb]. apply teq_true in Va, Vb.
   cbn [holds] in HF.
   assert (Fab : fv a = fv b) by (unfold fvr; rewrite HF; reflexivity).
@@ -1581,9 +1581,9 @@ Proof.
   unfold fact in E.
   destruct (Nat.eqb w 1 && negb s) eqn:U; [|exact (Gen _ E)].
   apply andb_true_iff in U as [U1 U2]. apply Nat.eqb_eq in U1. apply negb_true_iff in U2. subst w s.
-  destruct (nf sig body b) as [vi|w' s' v|dc ts|o w' s' ts|D j x|D x y] eqn:Nb; cbn beta iota zeta in E.
+  destruct (nf sig body b) as [vi|w' s' v|dc ts|o w' s' ts|D j x|D x y|Fl bl|fo Tf tsf] eqn:Nb; cbn beta iota zeta in E.
   2: exact (lit_fact n S a b w' s' v S' Ht HG Va Vb Fab Nb E).
-  all: destruct (nf sig body a) as [vi'|w'' s'' v'|dc' ts'|o' w'' s'' ts'|D' j' x'|D' x' y'] eqn:Na;
+  all: destruct (nf sig body a) as [vi'|w'' s'' v'|dc' ts'|o' w'' s'' ts'|D' j' x'|D' x' y'|Fl' bl'|fo' Tf' tsf'] eqn:Na;
     cbn beta iota zeta in E; try (exact (Gen _ E)); rewrite <- Nb in E;
     exact (lit_fact n S b a w'' s'' v' S' Ht HG Vb Va (eq_sym Fab) Na E).
 Qed.
@@ -1594,7 +1594,7 @@ Proof.
   intros n S P S' Hv Ht HG VP HP E.
   destruct P as [T a b|T Q|T Q|A B|A B|A B|]; try discriminate E.
   2: { cbn [refuted] in E. injection E as <-. split; [exact HG|apply extends_refl]. }
-  destruct T as [w s|id obs|U k]; try discriminate E.
+  destruct T as [w s|id obs|U k|Ff]; try discriminate E.
   cbn [valid] in VP. apply andb_true_iff in VP as [Va Vb]. apply teq_true in Va, Vb.
   assert (Fab : fv a <> fv b).
   { intros Eq. apply HP. cbn [holds]. rewrite (typed_vz _ _ _ Va), (typed_vz _ _ _ Vb), Eq. reflexivity. }
@@ -1614,9 +1614,9 @@ Proof.
   unfold refuted in E.
   destruct (Nat.eqb w 1 && negb s) eqn:U; [|exact (Gen _ E)].
   apply andb_true_iff in U as [U1 U2]. apply Nat.eqb_eq in U1. apply negb_true_iff in U2. subst w s.
-  destruct (nf sig body b) as [vi|w' s' v|dc ts|o w' s' ts|D j x|D x y] eqn:Nb; cbn beta iota zeta in E.
+  destruct (nf sig body b) as [vi|w' s' v|dc ts|o w' s' ts|D j x|D x y|Fl bl|fo Tf tsf] eqn:Nb; cbn beta iota zeta in E.
   2: exact (lit_refuted n S a b w' s' v S' Ht HG Va Vb Fab Nb E).
-  all: destruct (nf sig body a) as [vi'|w'' s'' v'|dc' ts'|o' w'' s'' ts'|D' j' x'|D' x' y'] eqn:Na;
+  all: destruct (nf sig body a) as [vi'|w'' s'' v'|dc' ts'|o' w'' s'' ts'|D' j' x'|D' x' y'|Fl' bl'|fo' Tf' tsf'] eqn:Na;
     cbn beta iota zeta in E; try (exact (Gen _ E)); rewrite <- Nb in E;
     exact (lit_refuted n S b a w'' s'' v' S' Ht HG Vb Va (not_eq_sym Fab) Na E).
 Qed.
@@ -1647,7 +1647,7 @@ Proof.
   cbn beta iota in E.
   assert (Dec : holds Abs I rho P \/ ~ holds Abs I rho P).
   { destruct P as [T a b|T Q|T Q|A B|A B|A B|]; try discriminate E2.
-    - destruct T as [w s|id obs|U k']; try discriminate E2.
+    - destruct T as [w s|id obs|U k'|Ff]; try discriminate E2.
       cbn [valid] in VP. apply andb_true_iff in VP as [Va Vb]. apply teq_true in Va, Vb.
       cbn [holds]. rewrite (typed_vz _ _ _ Va), (typed_vz _ _ _ Vb).
       destruct (Z.eq_dec (fv a) (fv b)) as [Eq|Ne]; [left; rewrite Eq; reflexivity|].

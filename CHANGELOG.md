@@ -775,6 +775,24 @@ row in `docs/STATUS.md`.
   - RFC 0030 states the algorithm for transcription into the C++ kernel.
 
   This adds 22 audited theorems (140 in all, none resting on an axiom).
+- Coq: the float sort in the model's core (RFC 0030, Implementation 3), at
+  `cppl-core-0.12.0`.
+  - The type `float(F)` of binary32 and binary64, the literal `flit(F, b)`,
+    well typed exactly when `b` is canonical, and `fprim(op, T, ts)` with
+    sixteen float primitives.
+  - Normalization folds a float primitive whose operands are literals with
+    the kernel's evaluation, and orders the operands of `fadd` and `fmul`.
+    Nothing else is rewritten, and a float term is never read as a
+    polynomial.
+  - The rule `float_fact(k, ts)` concludes row `k` of a table of 23 closed
+    propositions (`formal/coq/FloatFacts.v`), each proven in every
+    interpretation from the theorem of `FloatOps.v` it transcribes.
+  - `check_sound` and `nf_sound` are proven of the extended core, and
+    `tests/architecture/formal_model.sh` compares the kernel's `FloatOp`
+    members with the model's.
+
+  This adds 2 audited theorems (142 in all, none resting on an axiom). The
+  C++ kernel does not implement the new core yet.
 
 ### Release preparation still owed
 

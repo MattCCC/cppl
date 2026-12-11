@@ -198,5 +198,5 @@ Theorem z_no_induction : forall sig nf cert lin_ok G H P e1 e2,
 Proof.
   intros sig nf cert lin_ok G H P e1 e2.
   destruct P as [T a b|T Q|T Q|A B|A B|A B|]; try reflexivity.
-  destruct T as [[|w] [|]|id obs|U k]; reflexivity.
+  destruct T as [[|w] [|]|id obs|U k|Ff]; reflexivity.
 Qed.

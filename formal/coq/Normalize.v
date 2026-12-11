@@ -10,8 +10,12 @@
    operands, arithmetic of one type is read into a polynomial over its opaque
    subterms with coefficients modulo 2^w (exact at z, whose modulus is 0) and
    rendered back, and comparisons, negation, selection, representability,
-   division and conversion are folded where the kernel folds them. It differs
-   from the kernel in three ways:
+   division and conversion are folded where the kernel folds them. A float
+   primitive whose operands are all literals is folded to its value, computed
+   on the encodings as the kernel computes it (FloatKernel.v), and the operands
+   of fadd and fmul are put in term order; a float term is never read as a
+   polynomial (RFC 0030, Normalization). It differs from the kernel in three
+   ways:
 
    - resource limits: the kernel fails when a budget is exhausted, or when a
      value of z leaves the magnitude 2^127 - 1 its integers hold; the model
@@ -19,7 +23,7 @@
      unfolding by fuel, returning the term unchanged where the fuel runs out;
    - term order: monomials, factors and commutative operands are placed by a
      structural order that does not compare the domains of observations and
-     elements, so two normal forms of one value can differ in placement where
+     elements or the annotations of float primitives, so two normal forms of one value can differ in placement where
      the kernel's would agree, or the other way round;
    - a malformed term, which the kernel refuses to normalize, is left as it
      stands.
@@ -39,6 +43,7 @@
 From Coq Require Import ZArith List Bool Lia Permutation Setoid Morphisms.
 Import ListNotations.
 From CppL Require Import Syntax Semantics Typing Checker.
+From CppL Require FloatRound FloatOps FloatEncode FloatKernel.
 
 Open Scope Z_scope.
 
@@ -48,6 +53,7 @@ Open Scope Z_scope.
 Definition rank (t : term) : nat :=
   match t with
   | Var _ => 0 | Lit _ _ _ => 1 | Call _ _ => 2 | Prim _ _ _ _ => 3 | Proj _ _ _ => 4 | Elem _ _ _ => 5
+  | FLit _ _ => 6 | FPrim _ _ _ => 7
   end%nat.
 
 (* PrimOp's declaration order in kernel/include/cppl/kernel/term.hpp. *)
@@ -57,6 +63,16 @@ Definition op_rank (o : op) : nat :=
   | ONot => 7 | OSelect => 8 | SubWrap => 9 | MulWrap => 10
   | AddFits => 11 | SubFits => 12 | MulFits => 13 | OQuot => 14 | ORem => 15 | OConvert => 16
   end%nat.
+
+(* FloatOp's and FloatFormat's declaration orders. *)
+Definition fop_rank (o : fop) : nat :=
+  match o with
+  | FAdd => 0 | FSub => 1 | FMul => 2 | FDiv => 3 | FNeg => 4 | FEq => 5 | FLt => 6 | FLe => 7
+  | FUnord => 8 | IsNan => 9 | IsInf => 10 | IsFinite => 11 | Signbit => 12 | FOfInt => 13
+  | FTrunc => 14 | FConvert => 15
+  end%nat.
+
+Definition fmt_rank (F : fmt) : nat := match F with Binary32 => 0 | Binary64 => 1 end%nat.
 
 Definition lex (c1 c2 : comparison) : comparison :=
   match c1 with Eq => c2 | _ => c1 end.
@@ -92,6 +108,16 @@ Fixpoint tcmp (a b : term) {struct a} : comparison :=
                   end) ts ts')))
   | Proj _ i u, Proj _ i' u' => lex (Nat.compare i i') (tcmp u u')
   | Elem _ u x, Elem _ u' x' => lex (tcmp u u') (tcmp x x')
+  | FLit F b, FLit F' b' => lex (Nat.compare (fmt_rank F) (fmt_rank F')) (Z.compare b b')
+  | FPrim o _ ts, FPrim o' _ ts' =>
+      lex (Nat.compare (fop_rank o) (fop_rank o'))
+        ((fix go (xs ys : list term) {struct xs} : comparison :=
+            match xs, ys with
+            | [], [] => Eq
+            | [], _ => Lt
+            | _, [] => Gt
+            | x :: xs', y :: ys' => lex (tcmp x y) (go xs' ys')
+            end) ts ts')
   | _, _ => Nat.compare (rank a) (rank b)
   end.
 
@@ -600,6 +626,66 @@ Definition nprim (o : op) (w : nat) (s : bool) (ts : list term) : term :=
        | _, _ => Prim o w s ts
        end.
 
+(* A float primitive (RFC 0030, Normalization): folded when its operands
+   are all literals, computed on the encodings as the kernel computes it
+   (FloatKernel.v); otherwise the operands of fadd and fmul are put in term
+   order, and nothing else is rewritten. *)
+Definition ubit (b : bool) : term := Lit 1 false (b2z b).
+
+Definition flit_bits (t : term) : option Z := match t with FLit _ b => Some b | _ => None end.
+
+Definition fcmp (o : fop) (c : option comparison) : bool :=
+  match o, c with
+  | FEq, Some Eq | FLt, Some Lt | FLe, Some Lt | FLe, Some Eq | FUnord, None => true
+  | _, _ => false
+  end.
+
+Definition fclass (o : fop) (k : FloatKernel.kclass) : bool :=
+  match o, k with
+  | IsNan, FloatKernel.CNaN | IsInf, FloatKernel.CInf
+  | IsFinite, FloatKernel.CZero | IsFinite, FloatKernel.CFin => true
+  | _, _ => false
+  end.
+
+Definition fold2 (o : fop) (F : fmt) (x y : Z) (d : term) : term :=
+  let f := fformat F in
+  match o with
+  | FAdd => FLit F (FloatKernel.kadd f x y)
+  | FSub => FLit F (FloatKernel.ksub f x y)
+  | FMul => FLit F (FloatKernel.kmul f x y)
+  | FDiv => FLit F (FloatKernel.kdiv f x y)
+  | FEq | FLt | FLe | FUnord => ubit (fcmp o (FloatKernel.kcompare f x y))
+  | _ => d
+  end.
+
+Definition order2 (o : fop) (T : ty) (a b : term) : term :=
+  match o with
+  | FAdd | FMul => if tlt b a then FPrim o T [b; a] else FPrim o T [a; b]
+  | _ => FPrim o T [a; b]
+  end.
+
+Definition fold1 (o : fop) (T : ty) (a : term) (d : term) : term :=
+  match o, T, a with
+  | FNeg, TFloat F, FLit _ x => FLit F (FloatKernel.kneg (fformat F) x)
+  | (IsNan | IsInf | IsFinite), TFloat F, FLit _ x => ubit (fclass o (FloatKernel.classify (fformat F) x))
+  | Signbit, TFloat F, FLit _ x => ubit (FloatKernel.ksignbit (fformat F) x)
+  | FOfInt, TFloat F, Lit _ _ v => FLit F (FloatKernel.kof_int (fformat F) v)
+  | FConvert, TFloat F, FLit Fs x => FLit F (FloatKernel.kconvert (fformat Fs) (fformat F) x)
+  | FTrunc, TInt w s, FLit Fs x => Lit w s (twrap w s (FloatKernel.ktrunc (fformat Fs) x))
+  | _, _, _ => d
+  end.
+
+Definition nfprim (o : fop) (T : ty) (ts : list term) : term :=
+  match ts with
+  | [a; b] =>
+      match T, flit_bits a, flit_bits b with
+      | TFloat F, Some x, Some y => fold2 o F x y (FPrim o T ts)
+      | _, _, _ => order2 o T a b
+      end
+  | [a] => fold1 o T a (FPrim o T ts)
+  | _ => FPrim o T ts
+  end.
+
 (* substitute: Var i is the i-th argument from the end. *)
 Definition argsub (ts : list term) (i : nat) : term := nth i (rev ts) (Prim ONot 1 false []).
 
@@ -621,6 +707,8 @@ Fixpoint norm (fuel : nat) (t : term) : term :=
       | Prim o w s ts => nprim o w s (map (norm n) ts)
       | Proj D i u => Proj D i (norm n u)
       | Elem D u x => Elem D (norm n u) (norm n x)
+      | FLit _ _ => t
+      | FPrim o T ts => nfprim o T (map (norm n) ts)
       end
   end.
 
@@ -998,7 +1086,7 @@ Lemma negate_sound : forall G rho c, env_ok Abs I G rho -> tyof G c = Some u1 ->
   tyof G (negate c) = Some u1 /\ ev rho (negate c) = VZ (1 - zval (ev rho c)).
 Proof.
   intros G rho c Henv Hc.
-  destruct c as [i|w s v|d ts|o w s ts|D i u|D u x];
+  destruct c as [i|w s v|d ts|o w s ts|D i u|D u x|F b|o T ts];
     try (split; [apply not_typed; exact Hc|reflexivity]).
   - (* a literal of the boolean type is 0 or 1 *)
     cbn [negate]. pose proof (typed_dom G rho _ _ Henv Hc) as D.
@@ -1079,7 +1167,7 @@ Proof.
                    tyof G (Lit 1 false 0) = Some u1 /\ ev rho (Lit 1 false 0) = ev rho (Prim OLt w s [a; b])).
   { intros F. split; [reflexivity|]. cbn [eval map prim_eval]. rewrite F. reflexivity. }
   unfold less.
-  destruct a as [| wa sa va| | | |]; destruct b as [| wb sb vb| | | |];
+  destruct a as [| wa sa va| | | | | |]; destruct b as [| wb sb vb| | | | | |];
   (* two literals *)
   try (destruct (lit_typed_value G rho w s wa sa va Henv Ha) as [-> [-> [Va _]]];
        destruct (lit_typed_value G rho w s wb sb vb Henv Hb) as [-> [-> [Vb _]]];
@@ -1206,7 +1294,7 @@ Proof.
   - destruct c; try discriminate. cbn [eval zv]. destruct (z =? 1); split; auto.
   - destruct (term_eqb x y) eqn:E.
     + apply term_eqb_eq in E. subst. split; auto. destruct (zval _ =? 1); reflexivity.
-    + destruct c as [| | |o wo so ts| |]; try (split; auto; fail).
+    + destruct c as [| | |o wo so ts| | | |]; try (split; auto; fail).
       destruct o; try (split; auto; fail).
       destruct ts as [|c' [|c'' ts]]; try (split; auto; fail).
       apply not_args in Hc as [_ [-> [-> Hc']]].
@@ -1324,7 +1412,7 @@ Lemma convert_sound : forall G rho w s a T, env_ok Abs I G rho ->
 Proof.
   intros G rho w s a T Henv H. pose proof H as H0. cbn [type_of ty_ok] in H0.
   destruct (int_ty_ok w s) eqn:Hw; cbn [negb] in H0; [|discriminate].
-  destruct (tyof G a) as [[wa sa| |]|] eqn:Ta; try discriminate. inversion H0; subst.
+  destruct (tyof G a) as [[wa sa| | |]|] eqn:Ta; try discriminate. inversion H0; subst.
   unfold convert. destruct a; try (split; auto; fail).
   destruct (int_ty_ok n b) eqn:Hn; [|split; auto].
   destruct (lit_typed_value G rho wa sa n b z Henv Ta) as [-> [-> [R _]]].
@@ -1446,6 +1534,7 @@ Proof.
   - f_equal. rewrite map_map. induction H; cbn [map]; auto. f_equal; auto.
   - f_equal. auto.
   - f_equal; auto.
+  - f_equal. rewrite map_map. induction H; cbn [map]; auto. f_equal; auto.
 Qed.
 
 Lemma forall2_rev : forall (A B : Type) (P : A -> B -> Prop) xs ys, Forall2 P xs ys -> Forall2 P (rev xs) (rev ys).
@@ -1461,11 +1550,178 @@ Proof.
   destruct i; cbn [nth]; auto. apply IHF. lia.
 Qed.
 
+(* ---- float primitives ---- *)
+
+Lemma of_int_valid : forall f n, FloatOps.valid f (FloatOps.of_int f n).
+Proof.
+  intros f n. unfold FloatOps.of_int, FloatOps.of_int_outcome. cbn [FloatOps.eval].
+  apply FloatOps.round_valid. lia.
+Qed.
+
+(* A literal written by a fold: the encoding of a value of the format. *)
+Lemma flit_encode : forall G rho F x, FloatOps.valid (fformat F) x ->
+  tyof G (FLit F (FloatEncode.encode (fformat F) x)) = Some (TFloat F) /\
+  ev rho (FLit F (FloatEncode.encode (fformat F) x)) = VF F x.
+Proof.
+  intros G rho F x V. split.
+  - cbn [type_of]. rewrite (FloatEncode.encode_canonical _ x V). reflexivity.
+  - cbn [eval]. rewrite (FloatEncode.encode_decode _ x V). reflexivity.
+Qed.
+
+Lemma ubit_sound : forall G rho b, tyof G (ubit b) = Some u1 /\ ev rho (ubit b) = b2v Abs b.
+Proof. intros. split; [apply lit_b2z_typed|apply lit_b2z_eval]. Qed.
+
+Lemma flit_operand : forall G a F x, tyof G a = Some (TFloat F) -> flit_bits a = Some x ->
+  a = FLit F x /\ FloatEncode.canonicalb (fformat F) x = true.
+Proof.
+  intros G a F x Ha E. destruct a as [| | | | | |Fa b|]; try discriminate.
+  cbn [flit_bits] in E. inversion E; subst b. cbn [type_of] in Ha.
+  destruct (FloatEncode.canonicalb (fformat Fa) x) eqn:C; [|discriminate].
+  inversion Ha; subst Fa. auto.
+Qed.
+
+Lemma fbin_args : forall G o T a b T', tyof G (FPrim o T [a; b]) = Some T' ->
+  exists F, T = TFloat F /\ tyof G a = Some (TFloat F) /\ tyof G b = Some (TFloat F) /\
+    ((o = FAdd \/ o = FSub \/ o = FMul \/ o = FDiv) /\ T' = TFloat F \/
+     (o = FEq \/ o = FLt \/ o = FLe \/ o = FUnord) /\ T' = u1).
+Proof.
+  intros G o T a b T' H. cbn [type_of] in H.
+  destruct o, T as [| | |F]; cbv beta iota in H; try discriminate;
+    destruct (teq (tyof G a) (TFloat F)) eqn:Ea; cbn [andb] in H; try discriminate;
+    destruct (teq (tyof G b) (TFloat F)) eqn:Eb; try discriminate;
+    cbv beta iota in H; inversion H; subst T'; apply teq_true in Ea; apply teq_true in Eb;
+    exists F; (split; [reflexivity|]); (split; [exact Ea|]); (split; [exact Eb|]); auto 8.
+Qed.
+
+Lemma fun_flit : forall G Fa x U, tyof G (FLit Fa x) = Some U ->
+  U = TFloat Fa /\ FloatEncode.canonicalb (fformat Fa) x = true.
+Proof.
+  intros G Fa x U H. cbn [type_of] in H.
+  destruct (FloatEncode.canonicalb (fformat Fa) x); [|discriminate]. inversion H. auto.
+Qed.
+
+Lemma nfprim_sound : forall G rho o T ts T', env_ok Abs I G rho -> tyof G (FPrim o T ts) = Some T' ->
+  tyof G (nfprim o T ts) = Some T' /\ ev rho (nfprim o T ts) = ev rho (FPrim o T ts).
+Proof.
+  intros G rho o T ts T' Henv H.
+  destruct ts as [|a [|b [|c ts]]]; try (split; [exact H|reflexivity]).
+  - (* one operand: folded on a literal *)
+    cbn [nfprim].
+    destruct o; cbn [fold1]; try (split; [exact H|reflexivity]);
+      destruct T as [w s| | |F]; try (split; [exact H|reflexivity]);
+      destruct a as [| w0 s0 v| | | | |Fa x|]; try (split; [exact H|reflexivity]);
+      cbv beta iota zeta.
+    (* fof_int, ftrunc and fconvert, then fneg, the classification and signbit *)
+    6: { cbn [type_of] in H.
+         destruct (ty_ok (TInt w0 s0) && tin_rangeb w0 s0 v); cbv beta iota in H; [|discriminate].
+         cbv beta iota in H. inversion H; subst T'.
+         rewrite (FloatKernel.kof_int_correct _ v).
+         destruct (flit_encode G rho F _ (of_int_valid _ v)) as [T1 E1].
+         split; [exact T1|]. rewrite E1. reflexivity. }
+    6: { cbn [type_of] in H. destruct (int_ok w) eqn:Hw; cbv beta iota in H; [|discriminate].
+         destruct (FloatEncode.canonicalb (fformat Fa) x) eqn:C; cbv beta iota in H; [|discriminate].
+         cbv beta iota in H. inversion H; subst T'. split.
+         - apply lit_typed; [apply int_ty_ok_machine; exact Hw|apply twrap_in_range].
+         - cbn [eval map fprim_eval fv vfmt].
+           rewrite (FloatKernel.ktrunc_correct _ x (FloatKernel.canonical_range _ x C)). reflexivity. }
+    6: { cbn [type_of] in H.
+         destruct (FloatEncode.canonicalb (fformat Fa) x) eqn:C; cbv beta iota in H; [|discriminate].
+         cbv beta iota in H. inversion H; subst T'.
+         rewrite (FloatKernel.kconvert_correct _ _ x C).
+         destruct (flit_encode G rho F _ (FloatOps.fconvert_valid (fformat F) (fformat Fa) (FloatEncode.decode (fformat Fa) x)))
+           as [T1 E1].
+         split; [exact T1|]. rewrite E1. reflexivity. }
+    all: cbn [type_of] in H;
+      destruct (FloatEncode.canonicalb (fformat Fa) x) eqn:C; cbn [teq ty_eqb] in H; [|discriminate];
+      destruct (ty_eqb (TFloat Fa) (TFloat F)) eqn:EF; cbv beta iota in H; [|discriminate];
+      apply ty_eqb_eq in EF; injection EF as EF; subst Fa;
+      cbv beta iota in H; inversion H; subst T'.
+    1: { (* fneg *)
+      rewrite (FloatKernel.kneg_correct _ x C).
+      destruct (flit_encode G rho F _ (FloatKernel.fneg_valid _ _ (FloatEncode.decode_valid (fformat F) x)))
+        as [T1 E1].
+      split; [exact T1|]. rewrite E1. reflexivity. }
+    (* the classification and signbit *)
+    all: destruct (FloatKernel.classify_correct _ x (FloatKernel.canonical_range _ x C)) as (Cn & Ci & Cf & Cs);
+      match goal with |- type_of _ _ (ubit ?c) = _ /\ _ => destruct (ubit_sound G rho c) as [T1 E1] end;
+      split; [exact T1|]; rewrite E1; cbn [eval map fprim_eval fv];
+      rewrite ?Cn, ?Ci, ?Cf, ?Cs; destruct (FloatKernel.classify _ x); reflexivity.
+  - (* two operands *)
+    destruct (fbin_args G o T a b T' H) as [F [-> [Ta [Tb Ho]]]].
+    cbn [nfprim].
+    destruct (flit_bits a) as [x|] eqn:Ea; [destruct (flit_bits b) as [y|] eqn:Eb|].
+    1: { (* two literals: folded *)
+      destruct (flit_operand G a F x Ta Ea) as [-> Cx]. destruct (flit_operand G b F y Tb Eb) as [-> Cy].
+      set (dx := FloatEncode.decode (fformat F) x). set (dy := FloatEncode.decode (fformat F) y).
+      unfold fold2.
+      destruct Ho as [[Ho ->]|[Ho ->]]; repeat destruct Ho as [Ho|Ho]; subst o; cbv beta iota zeta.
+      1: { rewrite (FloatKernel.kadd_correct _ x y Cx Cy). fold dx dy.
+           destruct (flit_encode G rho F _ (FloatOps.fadd_valid (fformat F) dx dy)) as [T1 E1].
+           split; [exact T1|]. rewrite E1. reflexivity. }
+      1: { rewrite (FloatKernel.ksub_correct _ x y Cx Cy). fold dx dy.
+           assert (V : FloatOps.valid (fformat F) (FloatOps.fsub (fformat F) dx dy)) by apply FloatOps.fadd_valid.
+           destruct (flit_encode G rho F _ V) as [T1 E1].
+           split; [exact T1|]. rewrite E1. reflexivity. }
+      1: { rewrite (FloatKernel.kmul_correct _ x y Cx Cy). fold dx dy.
+           destruct (flit_encode G rho F _ (FloatOps.fmul_valid (fformat F) dx dy)) as [T1 E1].
+           split; [exact T1|]. rewrite E1. reflexivity. }
+      1: { rewrite (FloatKernel.kdiv_correct _ x y Cx Cy). fold dx dy.
+           destruct (flit_encode G rho F _ (FloatOps.fdiv_valid (fformat F) dx dy (FloatEncode.decode_valid _ y))) as [T1 E1].
+           split; [exact T1|]. rewrite E1. reflexivity. }
+      (* the comparisons *)
+      all: match goal with |- type_of _ _ (ubit ?c) = _ /\ _ => destruct (ubit_sound G rho c) as [T1 E1] end;
+        split; [exact T1|]; rewrite E1;
+        rewrite (FloatKernel.kcompare_correct _ x y (FloatKernel.canonical_range _ x Cx)
+                   (FloatKernel.canonical_range _ y Cy));
+        cbn [eval map fprim_eval fv];
+        unfold FloatOps.feq, FloatOps.flt, FloatOps.fle, FloatOps.funordered;
+        destruct (FloatOps.fcompare _ _) as [[]|]; reflexivity. }
+    (* otherwise fadd and fmul are put in term order *)
+    all: cbv beta iota zeta; unfold order2;
+      destruct Ho as [[Ho ->]|[Ho ->]]; repeat destruct Ho as [Ho|Ho]; subst o; cbv beta iota;
+      try (split; [exact H|reflexivity]);
+      (destruct (tlt b a); [|split; [exact H|reflexivity]]);
+      (split; [cbn [type_of]; rewrite Ta, Tb; cbn [teq andb]; rewrite ty_eqb_refl; reflexivity|]);
+      cbn [eval map fprim_eval]; f_equal;
+      first [apply FloatOps.fadd_comm | apply FloatOps.fmul_comm].
+Qed.
+
+Lemma fprim_congr : forall G rho o T ts ts',
+  Forall2 (fun t t' => tyof G t' = tyof G t /\ ev rho t' = ev rho t) ts ts' ->
+  tyof G (FPrim o T ts') = tyof G (FPrim o T ts) /\ ev rho (FPrim o T ts') = ev rho (FPrim o T ts).
+Proof.
+  intros G rho o T ts ts' F. split.
+  - destruct F as [|a a' ts ts' [Ta _] F]; [reflexivity|].
+    destruct F as [|b b' ts ts' [Tb _] F];
+      [destruct o, T; cbn [type_of]; rewrite ?Ta; reflexivity|].
+    destruct F as [|c c' ts ts' [Tc _] F];
+      [destruct o, T; cbn [type_of]; rewrite ?Ta, ?Tb; reflexivity|].
+    destruct o, T; reflexivity.
+  - cbn [eval]. f_equal. induction F as [|t t' ts ts' [_ E] F IH]; cbn [map]; [reflexivity|].
+    rewrite E, IH. reflexivity.
+Qed.
+
+Lemma fprim_args_typed : forall G o T ts T', tyof G (FPrim o T ts) = Some T' ->
+  Forall (fun a => exists U, tyof G a = Some U) ts.
+Proof.
+  intros G o T ts T' H. cbn [type_of] in H.
+  destruct o, T as [w s| | |F]; destruct ts as [|a [|b [|c ts]]]; cbv beta iota in H; try discriminate;
+    repeat match goal with
+           | H : (if ?c then _ else _) = _ |- _ => destruct c eqn:?; [|discriminate]
+           | H : match tyof G ?x with _ => _ end = _ |- _ => destruct (tyof G x) as [[]|] eqn:?; try discriminate
+           end;
+    repeat match goal with
+           | Hb : (_ && _)%bool = true |- _ => apply andb_true_iff in Hb as [? ?]
+           | Ht : teq _ _ = true |- _ => apply teq_true in Ht
+           end;
+    repeat constructor; eauto.
+Qed.
+
 Lemma norm_sound : forall fuel G rho t T, env_ok Abs I G rho -> tyof G t = Some T ->
   tyof G (norm sig body fuel t) = Some T /\ ev rho (norm sig body fuel t) = ev rho t.
 Proof.
   induction fuel as [|n IH]; intros G rho t T Henv Ht; [split; auto|].
-  destruct t as [i|w s v|d ts|o w s ts|D i u|D u x]; cbn [norm]; try (split; auto; fail).
+  destruct t as [i|w s v|d ts|o w s ts|D i u|D u x|F b|o T0 ts]; cbn [norm]; try (split; auto; fail).
   - (* a call is unfolded into its body *)
     destruct (call_args_typed G d ts T Ht) as [ps [S F]]. rewrite S.
     destruct (body d) as [b|] eqn:Bd; [|split; auto].
@@ -1504,19 +1760,26 @@ Proof.
     destruct (prim_congr G rho o w s ts _ F) as [Tc Ec].
     rewrite <- Ec. apply nprim_sound; auto. rewrite Tc. exact Ht.
   - (* an observation normalizes its subject *)
-    cbn [type_of] in Ht. destruct D as [| id obs |]; try discriminate.
+    cbn [type_of] in Ht. destruct D as [| id obs | |]; try discriminate.
     destruct (ty_ok (TValue id obs) && teq (tyof G u) (TValue id obs)) eqn:O; [|discriminate].
     apply andb_true_iff in O as [O1 O2]. apply teq_true in O2.
     destruct (IH G rho u _ Henv O2) as [Tu Eu]. split.
     + cbn [type_of]. rewrite O1, Tu. cbn [teq andb]. rewrite ty_eqb_refl. exact Ht.
     + cbn [eval]. rewrite Eu. reflexivity.
-  - cbn [type_of] in Ht. destruct D as [| | U k]; try discriminate.
+  - cbn [type_of] in Ht. destruct D as [| | U k|]; try discriminate.
     match type of Ht with (if ?c then _ else _) = _ => destruct c eqn:O end; [|discriminate].
     repeat rewrite andb_true_iff in O. destruct O as [[O1 O2] O3]. apply teq_true in O2.
     destruct (tyof G x) as [X|] eqn:TX; [|discriminate].
     destruct (IH G rho u _ Henv O2) as [Tu Eu]. destruct (IH G rho x _ Henv TX) as [Tx Ex]. split.
     + cbn [type_of]. rewrite O1, Tu, Tx. cbn [teq andb]. rewrite ty_eqb_refl. cbn [andb]. rewrite O3. exact Ht.
     + cbn [eval]. rewrite Eu, Ex. reflexivity.
+  - (* a float primitive is rebuilt from normalized operands *)
+    pose proof (fprim_args_typed G o T0 ts T Ht) as A.
+    assert (F : Forall2 (fun t t' => tyof G t' = tyof G t /\ ev rho t' = ev rho t) ts (map (norm sig body n) ts)).
+    { clear -A IH Henv. induction A as [|a ts [U Ha] A IHA]; cbn [map]; constructor; auto.
+      destruct (IH G rho a U Henv Ha) as [T' E']. rewrite T', Ha. auto. }
+    destruct (fprim_congr G rho o T0 ts _ F) as [Tc Ec].
+    rewrite <- Ec. apply nfprim_sound; auto. rewrite Tc. exact Ht.
 Qed.
 
 (* M2, discharged: normalization keeps the meaning of every typed term. *)

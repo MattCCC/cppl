@@ -6,6 +6,7 @@
 From Coq Require Import ZArith List Bool Lia.
 Import ListNotations.
 From CppL Require Import Syntax Semantics.
+From CppL Require FloatRound FloatOps FloatEncode FloatKernel.
 
 Open Scope Z_scope.
 
@@ -79,6 +80,28 @@ Fixpoint type_of (G : list ty) (t : term) {struct t} : option ty :=
           then Some U else None
       | _ => None
       end
+  (* RFC 0030: a literal is its format's canonical encoding of a value, and a
+     float primitive's annotation is its operands' type, or the target of a
+     conversion. *)
+  | FLit F b => if FloatEncode.canonicalb (fformat F) b then Some (TFloat F) else None
+  | FPrim o T ts =>
+      match o, T, ts with
+      | (FAdd | FSub | FMul | FDiv), TFloat _, [a; b] =>
+          if teq (type_of G a) T && teq (type_of G b) T then Some T else None
+      | FNeg, TFloat _, [a] => if teq (type_of G a) T then Some T else None
+      | (FEq | FLt | FLe | FUnord), TFloat _, [a; b] =>
+          if teq (type_of G a) T && teq (type_of G b) T then Some u1 else None
+      | (IsNan | IsInf | IsFinite | Signbit), TFloat _, [a] =>
+          if teq (type_of G a) T then Some u1 else None
+      | FOfInt, TFloat _, [a] =>
+          match type_of G a with Some (TInt _ _) => Some T | _ => None end
+      | FConvert, TFloat _, [a] =>
+          match type_of G a with Some (TFloat _) => Some T | _ => None end
+      | FTrunc, TInt w _, [a] =>
+          if int_ok w then match type_of G a with Some (TFloat _) => Some T | _ => None end
+          else None
+      | _, _, _ => None
+      end
   end.
 
 Fixpoint valid (G : list ty) (P : prop) : bool :=
@@ -109,6 +132,8 @@ Fixpoint tsubst (sg : nat -> term) (t : term) : term :=
   | Prim o w s ts => Prim o w s (map (tsubst sg) ts)
   | Proj D i u => Proj D i (tsubst sg u)
   | Elem D u x => Elem D (tsubst sg u) (tsubst sg x)
+  | FLit F b => FLit F b
+  | FPrim o T ts => FPrim o T (map (tsubst sg) ts)
   end.
 
 Definition shift_sg (n c : nat) (i : nat) : term :=
@@ -124,6 +149,7 @@ Proof.
   - f_equal. induction H; simpl; f_equal; auto.
   - f_equal; auto.
   - f_equal; auto.
+  - f_equal. induction H; simpl; f_equal; auto.
 Qed.
 
 Lemma inst_as_tsubst : forall t a k, inst a k t = tsubst (inst_sg a k) t.
@@ -133,6 +159,7 @@ Proof.
   - f_equal. induction H; simpl; f_equal; auto.
   - f_equal; auto.
   - f_equal; auto.
+  - f_equal. induction H; simpl; f_equal; auto.
 Qed.
 
 Lemma call_args_congr : forall G G' (f : term -> term) ts,
@@ -180,6 +207,20 @@ Proof.
              end; reflexivity.
   - rewrite (IHt G G' sg Hsg). reflexivity.
   - rewrite (IHt1 G G' sg Hsg), (IHt2 G G' sg Hsg). reflexivity.
+  - reflexivity.
+  - destruct tsf as [|a [|b [|c ts]]]; simpl; auto;
+      repeat match goal with
+             | Hf : Forall _ (_ :: _) |- _ =>
+                 let Hh := fresh "Hh" in let Ht := fresh "Ht" in
+                 inversion Hf as [|? ? Hh Ht]; subst; clear Hf
+             end;
+      repeat match goal with
+             | Hh : forall (G0 G0' : list ty) (sg0 : nat -> term), _ |- _ =>
+                 specialize (Hh G G' sg Hsg)
+             end;
+      repeat match goal with
+             | Hh : type_of G' (tsubst sg _) = _ |- _ => rewrite Hh; clear Hh
+             end; reflexivity.
 Qed.
 
 Lemma nth_error_app_ge : forall (A : Type) (l1 l2 : list A) i,
@@ -223,6 +264,14 @@ Proof.
   - destruct D; try discriminate.
     match type of E with (if ?c then _ else _) = _ => destruct c eqn:O end; [|discriminate].
     inversion E; subst. simpl in O. repeat rewrite andb_true_iff in O. tauto.
+  - destruct (FloatEncode.canonicalb (fformat Fl) bl); inversion E; reflexivity.
+  - destruct fo, Tf as [w s| | |F]; destruct tsf as [|a [|b [|c ts]]]; try discriminate;
+      repeat match type of E with
+             | (if ?c then _ else _) = _ => destruct c eqn:?
+             | match ?x with _ => _ end = _ => destruct x
+             end; try discriminate; inversion E; subst; try reflexivity.
+    cbn [ty_ok]. unfold int_ty_ok.
+    match goal with Hw : int_ok _ = true |- _ => rewrite Hw; reflexivity end.
 Qed.
 
 Lemma type_of_inst : forall t G1 U G2 a,
@@ -399,6 +448,42 @@ Proof.
     apply teq_true in O2.
     destruct (type_of G t2) as [X|] eqn:TX; [|discriminate].
     eapply elem_ok; eauto.
+  - destruct (FloatEncode.canonicalb (fformat Fl) bl); inversion E; subst.
+    exists (FloatEncode.decode (fformat Fl) bl). split; [reflexivity|].
+    apply FloatEncode.decode_valid.
+  - destruct fo, Tf as [w s| | |F]; destruct tsf as [|a [|b [|c ts]]]; try discriminate;
+      repeat match goal with
+             | Hf : Forall _ (_ :: _) |- _ =>
+                 let Hh := fresh "Hh" in let Ht := fresh "Ht" in
+                 inversion Hf as [|? ? Hh Ht]; subst; clear Hf
+             end;
+      repeat match type of E with
+             | (if ?c then _ else _) = _ => destruct c eqn:?
+             | match type_of ?G ?x with _ => _ end = _ => destruct (type_of G x) as [[]|] eqn:?
+             end; try discriminate; inversion E; subst; clear E;
+      repeat match goal with
+             | Hb : (_ && _)%bool = true |- _ => apply andb_true_iff in Hb as [? ?]
+             | Ht : teq _ _ = true |- _ => apply teq_true in Ht
+             end;
+      cbn [eval map fprim_eval];
+      try (apply b2v_u1);
+      try (apply dom_int_intro; apply twrap_in_range);
+      repeat match goal with
+             | Hh : forall (G0 : list ty) (rho0 : list (val Abs)) (T0 : ty), _,
+               Ht : type_of G ?x = Some ?U |- _ =>
+                 let D := fresh "D" in
+                 pose proof (Hh G rho U Henv Ht) as D; clear Hh;
+                 destruct D as [? [? ?]]
+             end;
+      eexists; (split; [reflexivity|]); subst;
+      repeat match goal with H : ?v = VF _ _ |- _ => rewrite H end; cbn [fv].
+    + apply FloatOps.fadd_valid.
+    + apply FloatOps.fadd_valid.
+    + apply FloatOps.fmul_valid.
+    + apply FloatOps.fdiv_valid. assumption.
+    + apply FloatKernel.fneg_valid. assumption.
+    + apply FloatOps.round_valid. lia.
+    + apply FloatOps.fconvert_valid.
 Qed.
 
 (* ------------------------------------------------------------------------ *)
@@ -443,7 +528,7 @@ Proof.
                      eval Abs I rho t = VZ (b2z p))).
   { cbn [valid holds]. rewrite Ht, lit_u1. cbn [teq eval]. rewrite ty_eqb_refl.
     simpl. tauto. }
-  destruct t as [| | |o w0 s0 l| |]; try exact Default.
+  destruct t as [| | |o w0 s0 l| | | |]; try exact Default.
   destruct o; try exact Default; destruct l as [|a [|b [|x l]]]; try exact Default;
     simpl in Ht;
     (destruct (int_ty_ok w0 s0) eqn:O; simpl in Ht; [|discriminate]);
