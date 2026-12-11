@@ -3,6 +3,15 @@
   "C_Cpp.formatting": "clangFormat",
   "C_Cpp.clang_format_style": "file",
 
+  // The IntelliSense engine indexed every agent worktree and build tree and
+  // held about 15 GiB; formatting on save does not need it.
+  "C_Cpp.intelliSenseEngine": "disabled",
+  "C_Cpp.files.exclude": {
+    "**/.claude/worktrees": true,
+    "**/build": true,
+    "**/tmp": true
+  },
+
   "[cpp]": {
     "editor.defaultFormatter": "ms-vscode.cpptools",
     "editor.formatOnSave": true
