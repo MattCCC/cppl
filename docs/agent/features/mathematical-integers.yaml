@@ -93,6 +93,7 @@ tests:
     - tests/fixtures/negative/domain_back_to_machine.cpp
     - tests/fixtures/negative/domain_cast_into.cpp
     - tests/fixtures/negative/domain_mixed_operands.cpp
+    - tests/fixtures/negative/domain_bit_operation.cpp
     - tests/fixtures/negative/domain_negative_natural.cpp
     - tests/fixtures/negative/domain_natural_subtraction.cpp
     - tests/fixtures/negative/domain_natural_conversion.cpp
@@ -116,6 +117,6 @@ tests:
 required_test_categories:
   - exact integer arithmetic proves what no machine width does
   - machine values related to integers only through @Z(x) and @N(x)
-  - @N nonnegativity owed where formed and supposed where bound
+  - nonnegativity of @N owed where formed and supposed where bound
   - no runtime representation, and complete erasure
   - the kernel's bound on integer magnitude rejects, never wraps

@@ -73,6 +73,12 @@ refuse domain_cast_into \
 refuse domain_mixed_operands \
     "domain_mixed_operands.cpp:4:37: error [cpp-semantic]: invalid operands to binary expression ('@Z' and '@N')"
 
+# SPEC: CXXTYPE-004
+# @Z has no bits: no shift or bit operation is declared for it.
+refuse domain_bit_operation \
+    "domain_bit_operation.cpp:5:15: error [cpp-semantic]: invalid operands to binary expression ('@Z' and 'int')" \
+    "domain_bit_operation.cpp:8:16: error [cpp-semantic]: invalid operands to binary expression ('@Z' and '@Z')"
+
 # SPEC: CXXTYPE-012
 # @N: a negative literal is not one, and subtraction and @N(x) owe a natural
 # result, which nothing here shows.
