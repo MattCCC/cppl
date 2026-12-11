@@ -459,3 +459,34 @@ verified unsigned templated_tl_held(unsigned v)
     lock.held = 0u;
     return v;
 }
+
+template <typename T>
+thread_local unsigned chosen_tl = 0u;
+
+template <typename T>
+thread_local unsigned chosen_tl<T*> = gated();
+
+template <>
+thread_local unsigned chosen_tl<long> = gated();
+
+verified unsigned partial_tl_held(unsigned v)
+    ensures (result == v)
+{
+    Lock lock{1u, 0u};
+    unsafe {
+        static_cast<void>(chosen_tl<int*>);
+    }
+    lock.held = 0u;
+    return v;
+}
+
+verified unsigned explicit_tl_held(unsigned v)
+    ensures (result == v)
+{
+    Lock lock{1u, 0u};
+    unsafe {
+        static_cast<void>(chosen_tl<long>);
+    }
+    lock.held = 0u;
+    return v;
+}

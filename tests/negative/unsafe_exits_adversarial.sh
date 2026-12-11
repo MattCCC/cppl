@@ -201,6 +201,8 @@ for standard in c++17 c++20; do
         "$(unread 423:19 later_held "the initialization of the 'thread_local' 'later_tl' on its first use" 428)" \
         "$(unread 438:19 elsewhere_held "the initialization of the 'thread_local' 'elsewhere_tl' on its first use" 443)" \
         "$(unread 452:19 templated_tl_held "the initialization of the 'thread_local' 'templated_tl' on its first use" 457)" \
+        "$(unread 472:19 partial_tl_held "the initialization of the 'thread_local' 'chosen_tl' on its first use" 477)" \
+        "$(unread 483:19 explicit_tl_held "the initialization of the 'thread_local' 'chosen_tl' on its first use" 488)" \
         "$(unread 375:19 morphed_held "a conversion a braced list may apply to a value of class 'Morph'" 380)" \
         "$(unread 389:19 inherited_held "a conversion a braced list may apply to a value of class 'Inheriting'" 394)" \
         "unsafe_exits_adv_unread.cpp:217:19: error [unsupported-semantics]: verified function 'ranged_through' has a body this implementation cannot state as a value: it calls 'ranged' at line 221 while local 'lock' is alive, and that call is not shown not to end by an exception" \
