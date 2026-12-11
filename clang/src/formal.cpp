@@ -8,6 +8,7 @@
 #include "places.hpp"
 #include "refinements.hpp"
 #include "signature.hpp"
+#include "specification_effects.hpp"
 #include "types.hpp"
 
 #include <algorithm>
@@ -366,6 +367,13 @@ void extract_formal(Function& function, CXCursor cursor, const Signature& signat
     for (const auto child : children_of(cursor)) {
         if (clang_getCursorKind(child) != CXCursor_CompoundStmt)
             continue;
+        // A proposition states a fact; evaluating it writes nothing (SPEC.md
+        // DOMAIN-004). One that would is refused by the write it makes.
+        if (std::optional<std::string> effect = specification_effect(child)) {
+            function.body_rejection = *effect;
+            function.written_effect = std::move(*effect);
+            return;
+        }
         const auto statements = children_of(child);
         if (statements.size() != 1)
             return;

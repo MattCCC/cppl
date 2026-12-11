@@ -92,6 +92,28 @@ verified int f(int x)
 int main() { return 0; }
 CPP
 
+# A Law's proposition and a proof's are specifications too: one that would
+# write is refused by the write, not left unresolved.
+refuse law_assigned 'bumped(' "unsupported-semantics]: the proposition of law 'bumped' is not modeled by this implementation: $(effect x += 1)" <<'CPP'
+law bumped(int x) proves ((x += 1) > x);
+
+int main() { return 0; }
+CPP
+refuse law_set 'setter(' "unsupported-semantics]: the proposition of law 'setter' is not modeled by this implementation: $(effect x = 1)" <<'CPP'
+law setter(unsigned x) proves ((x = 1u) == 1u);
+
+int main() { return 0; }
+CPP
+refuse proof_incremented 'stepped(' "unsupported-semantics]: the proposition of proof 'stepped' is not modeled by this implementation: $(effect x ++ 2)" <<'CPP'
+proof stepped(unsigned x)
+    proves (x++ >= x)
+{
+    refl;
+}
+
+int main() { return 0; }
+CPP
+
 # SPEC: ADMISSIBLE-001
 # An operation on literals that overflows defines no proposition, and a literal
 # is the value C++ converts it to, not another.

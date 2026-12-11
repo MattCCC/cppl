@@ -572,6 +572,13 @@ struct Function {
     // is set for a function that has a body.
     std::optional<std::string> body_rejection;
 
+    // The first write the body of a function no one executes here would make,
+    // when it makes one. A Law's or a proof's proposition is the body of the
+    // function the projector names after it, and a proposition writes nothing,
+    // so one whose proposition would is refused by that write (SPEC.md
+    // DOMAIN-004).
+    std::optional<std::string> written_effect;
+
     // Why this member function, marked verified, is not one this
     // implementation verifies, when it is not: a virtual function that may
     // write its object, a member of a class template, a contract stated

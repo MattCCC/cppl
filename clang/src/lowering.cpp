@@ -373,6 +373,9 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
     }
 
     function.has_body = true;
+    if (!executable_state) {
+        function.written_effect = specification_effect(members[body_index]);
+    }
 
     const std::vector<CXCursor> statements = children_of(members[body_index]);
     // The body reads a selection as the arm the route being lowered chose.

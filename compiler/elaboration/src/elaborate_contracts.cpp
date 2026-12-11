@@ -771,6 +771,14 @@ void elaborate_proofs(const Request& request, const std::map<std::string, vir::L
                    "one, as an explicit assumption (SPEC.md TRUSTED-003, VERIFIED-044)");
             continue;
         }
+        // A proposition states a fact, and evaluating it writes nothing
+        // (SPEC.md DOMAIN-004): one that would is refused by the write.
+        if (function != nullptr && function->written_effect.has_value()) {
+            report(engine, diagnostics::Category::UnsupportedSemantics, declaration.range.begin,
+                   "the proposition of proof '" + declaration.name +
+                       "' is not modeled by this implementation: " + *function->written_effect);
+            continue;
+        }
         if (function == nullptr || !function->returned_value.has_value()) {
             report(engine, diagnostics::Category::Elaboration, declaration.range.begin,
                    "the proposition of proof '" + declaration.name + "' was not resolved",
