@@ -218,7 +218,7 @@ unsafe-closure-through-calls	compiler/obligations/src/trust.cpp	regions[index].e
 unsafe-not-assumption-free	compiler/driver/src/trust_report.cpp	!obligations::rests_on_unsafe_code(claim) && !obligations::rests_on_library_models(claim);	!obligations::rests_on_library_models(claim);	^e2e_unsafe_boundary$
 unsafe-operator-object-rebinds	clang/src/unsafe.cpp	if (as_operator && rooted_in(clang_Cursor_getArgument(root, 0), declaration) &&	if (false && rooted_in(clang_Cursor_getArgument(root, 0), declaration) &&	^negative_unsafe_boundary$
 unsafe-operator-arguments-follow-object	clang/src/unsafe.cpp	const int skipped = as_operator ? 1 : 0;	const int skipped = 0;	^negative_unsafe_boundary$
-unsafe-library-const-subscript-kept	clang/src/unsafe.cpp	!library_const_subscript(callee)) {	true) {	^negative_unsafe_callees$
+unsafe-library-const-subscript-kept	clang/src/unsafe.cpp	!library_const_subscript(callee)) {	(true || !library_const_subscript(callee))) {	^negative_unsafe_callees$
 library-model-not-assumption-free	compiler/driver/src/trust_report.cpp	!obligations::rests_on_library_models(claim);	true;	^e2e_containers$
 xtu-external-dependency-listed	compiler/driver/src/driver.cpp	std::cout << "    rests on the " << imported_from(imported) << ", "	std::cout << ""	^e2e_cross_tu$|^negative_cross_tu$
 xtu-import-not-assumption-free	compiler/driver/src/trust_report.cpp	return claim.imported.empty() && !obligations::rests_on_trusted_laws(claim) &&	return !obligations::rests_on_trusted_laws(claim) &&	^e2e_cross_tu$|^negative_cross_tu$|^e2e_cross_feature$|^e2e_integration_ledger$|^e2e_containers$
@@ -733,18 +733,18 @@ refined-object-override	compiler/obligations/src/contracts_overrides.cpp	if (!fu
 refined-object-premises	clang/src/bridge.cpp	function.object_premises = std::move(*premises);	static_cast<void>(premises);	^(e2e|negative)_refined_objects$
 constructor-member-list-left-out	clang/src/constructions.cpp	step.constant = inner.member_initializer.value_or(0);	step.constant = std::int64_t{0};	^e2e_constructors$
 constructor-member-copy	clang/src/constructors.cpp	clang_Cursor_isNull(aggregates::braced_list(member.value)) != 0) {	false) {	^negative_constructors$
-operator-call-object-first	clang/src/call_objects.cpp	return clang_Cursor_getArgument(call, parameter + (operator_form(call, callee) ? 1U : 0U));	return clang_Cursor_getArgument(call, parameter);	^(e2e|negative)_operator_calls$
-operator-call-argument-count	clang/src/call_objects.cpp	return operator_form(call, callee) ? count - 1 : count;	return count;	^(e2e|negative)_operator_calls$
+operator-call-object-first	clang/src/call_objects.cpp	return clang_Cursor_getArgument(call, parameter + (operator_form(call, callee) ? 1U : 0U));	return clang_Cursor_getArgument(call, parameter + ((false && operator_form(call, callee)) ? 1U : 0U));	^(e2e|negative)_operator_calls$
+operator-call-argument-count	clang/src/call_objects.cpp	return operator_form(call, callee) ? count - 1 : count;	return (false && operator_form(call, callee)) ? count - 1 : count;	^(e2e|negative)_operator_calls$
 operator-call-form	clang/src/call_objects.cpp	return !children.empty() && (clang_getCursorKind(children.front()) != CXCursor_MemberRefExpr ||	return false && !children.empty() && (clang_getCursorKind(children.front()) != CXCursor_MemberRefExpr ||	^(e2e|negative)_operator_calls$
 operator-call-subscript-and-call-only	clang/src/call_objects.cpp	if (spelled != "operator[]" && spelled != "operator()") {	if (false) {	^(e2e|negative)_operator_calls$
-operator-call-library-type	clang/src/call_objects.cpp	if (library_record(record)) {	if (false) {	^(e2e|negative)_operator_calls$
-operator-call-lambda	clang/src/call_objects.cpp	if (closure_record(record)) {	if (false) {	^(e2e|negative)_operator_calls$
+operator-call-library-type	clang/src/call_objects.cpp	if (library_record(record)) {	if (false && library_record(record)) {	^(e2e|negative)_operator_calls$
+operator-call-lambda	clang/src/call_objects.cpp	if (closure_record(record)) {	if (false && closure_record(record)) {	^(e2e|negative)_operator_calls$
 operator-call-reference-result	clang/src/expressions.cpp	clang_getCanonicalType(returned).kind == CXType_LValueReference ||	false && clang_getCanonicalType(returned).kind == CXType_LValueReference &&	^(e2e|negative)_operator_calls$
 operator-call-conversion-member	clang/src/expressions.cpp	clang_getCursorKind(referenced) == CXCursor_ConversionFunction;	false;	^(e2e|negative)_operator_calls$
 operator-call-conversion-object	clang/src/signature.cpp	return (kind == CXCursor_CXXMethod || kind == CXCursor_ConversionFunction) &&	return (kind == CXCursor_CXXMethod) &&	^(e2e|negative)_operator_calls$
 operator-call-conversion-effects	clang/src/calls.cpp	if (has_implicit_object(callee)) {	if (clang_getCursorKind(callee) == CXCursor_CXXMethod && clang_CXXMethod_isStatic(callee) == 0) {	^(e2e|negative)_operator_calls$
 operator-call-conversion-write-scan	clang/src/write_scan.cpp	if (has_implicit_object(callee)) {	if (clang_getCursorKind(callee) == CXCursor_CXXMethod && clang_CXXMethod_isStatic(callee) == 0) {	^(e2e|negative)_operator_calls$
-operator-call-conversion-scalar-only	clang/src/signature.cpp	if ((kind < CXType_Bool || kind > CXType_Int128) && kind != CXType_Enum) {	if (false) {	^(e2e|negative)_operator_calls$
+operator-call-conversion-scalar-only	clang/src/signature.cpp	if ((kind < CXType_Bool || kind > CXType_Int128) && kind != CXType_Enum) {	if (false && (kind < CXType_Bool || kind > CXType_Int128) && kind != CXType_Enum) {	^(e2e|negative)_operator_calls$
 operator-call-conversion-virtual	clang/src/signature.cpp	if (clang_CXXMethod_isVirtual(function) != 0) {	if (false) {	^(e2e|negative)_operator_calls$
 operator-call-conversion-modifier	compiler/frontend/src/recognizer_declarators.cpp	(tokens[cursor].is_identifier("operator") && conversion_function(tokens, cursor))) {	false) {	^(e2e|negative)_operator_calls$
 operator-call-static-refused	clang/src/call_objects.cpp	take(clang_getCursorSpelling(callee)).starts_with("operator") &&	false &&	^negative_operator_calls$
