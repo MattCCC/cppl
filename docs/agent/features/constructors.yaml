@@ -1,0 +1,161 @@
+# Machine-readable manifest for the constructors feature.
+#
+# Rule IDs are anchors in docs/SPEC.md, the canonical specification. Extract the
+# normative text with:
+#
+#     cppl-spec-rules extract --feature constructors
+
+feature: constructors
+
+summary: >
+  A verified constructor is verified against its contract: its precondition
+  over its parameters, its postcondition over the object it constructs. Its
+  members are initialized in the order C++ runs them, mem-initializers in
+  declaration order, then constant default member initializers, then the body,
+  each starting indeterminate, and a refined member owes its predicate where it
+  is initialized. What it initializes is its summary: it owes each such member
+  assigned at every return, and its postcondition reads no other. A
+  construction in a verified body owes the precondition, supposes the
+  postcondition and leaves every member outside the summary indeterminate.
+  Delegating and inherited constructors, bases and members that construct,
+  copies and moves, exceptions that may escape and virtual calls on the object
+  under construction are refused. The program erases with every constructor
+  unchanged.
+
+normative_sources:
+  spec:
+    - "§11.10 Constructors and destructors"
+    - "Annex F.6 Constructors"
+    - "Annex I.9 Refined members"
+    - "Annex N.55 constructors"
+  grammar:
+    - "§38 Member contracts and constructors"
+  foundations:
+    - "§7.2 Storage/capability context"
+  trust:
+    - "§21 Objects, classes, construction and destruction"
+  rfc:
+    - "docs/rfcs/0027-constructors.md"
+    - "docs/rfcs/0018-verified-member-functions.md"
+
+rule_families:
+  - CLASS
+
+# The rules this feature realizes, within that family and outside it.
+rules:
+  - CONTRACT-011
+  - CLASS-004
+  - CLASS-015
+  - REFINEOBL-007
+  - DEFINEDBEHAVIOR-010
+  - STORAGE-004
+  - COVERAGE-006
+  - COVERAGE-055
+  - EXCEPT-001
+
+depends_on:
+  - verified-methods
+  - refinement-types
+  - verified-call-composition
+  - erasure
+
+implementation:
+  frontend:
+    - compiler/frontend/src/recognizer_state.hpp
+    - compiler/frontend/src/recognizer_scan.cpp
+    - compiler/frontend/src/recognizer_functions.cpp
+    - compiler/frontend/src/projection_declarations.cpp
+  clang:
+    - clang/include/cppl/clang/ast.hpp
+    - clang/src/constructors.hpp
+    - clang/src/constructors.cpp
+    - clang/src/constructions.cpp
+    - clang/src/lowering.cpp
+    - clang/src/declarations.cpp
+    - clang/src/signature.cpp
+    - clang/src/access.cpp
+    - clang/src/bridge.cpp
+  vir:
+    - vir/include/cppl/vir/expr.hpp
+    - vir/include/cppl/vir/module.hpp
+  elaboration:
+    - compiler/elaboration/src/elaborate.cpp
+    - compiler/elaboration/src/elaborate_contracts.cpp
+    - compiler/elaboration/src/throwing.cpp
+  obligations:
+    - compiler/obligations/src/contracts_build.cpp
+    - compiler/obligations/src/definedness.cpp
+
+interactions:
+  - mem-initializers written in an order other than declaration order
+  - default member initializers, of the class and of a member class
+  - refined members initialized by a mem-initializer and by the body
+  - members the construction leaves indeterminate, read by the caller
+  - direct, list, copy and default initialization of a local
+  - copies of a constructed object
+  - erasure with constructors, mem-initializers and symbols unchanged
+
+tests:
+  positive:
+    - tests/fixtures/constructors.cpp
+    - tests/fixtures/equivalence/constructors.cpp
+    - tests/fixtures/subset/x062_constructor_call.cpp
+    - tests/fixtures/subset/x140_constructor.cpp
+  negative:
+    - tests/negative/constructors.sh
+    - tests/fixtures/negative/constructor_postcondition.cpp
+    - tests/fixtures/negative/constructor_postcondition_indeterminate.cpp
+    - tests/fixtures/negative/constructor_refined_member.cpp
+    - tests/fixtures/negative/constructor_refined_unset.cpp
+    - tests/fixtures/negative/constructor_one_path.cpp
+    - tests/fixtures/negative/constructor_initialization_order.cpp
+    - tests/fixtures/negative/constructor_indeterminate_read.cpp
+    - tests/fixtures/negative/constructor_caller_precondition.cpp
+    - tests/fixtures/negative/constructor_precondition_member.cpp
+    - tests/fixtures/negative/constructor_unverified.cpp
+    - tests/fixtures/negative/constructor_delegating.cpp
+    - tests/fixtures/negative/constructor_inherited.cpp
+    - tests/fixtures/negative/constructor_base_initializer.cpp
+    - tests/fixtures/negative/constructor_base_data.cpp
+    - tests/fixtures/negative/constructor_member_constructor.cpp
+    - tests/fixtures/negative/constructor_nonconstant_default.cpp
+    - tests/fixtures/negative/constructor_aggregate_initializer.cpp
+    - tests/fixtures/negative/constructor_pointer_member.cpp
+    - tests/fixtures/negative/constructor_reference_parameter.cpp
+    - tests/fixtures/negative/constructor_copy.cpp
+    - tests/fixtures/negative/constructor_throws.cpp
+    - tests/fixtures/negative/constructor_throwing_callee.cpp
+    - tests/fixtures/negative/constructor_try_block.cpp
+    - tests/fixtures/negative/constructor_virtual_call.cpp
+    - tests/fixtures/negative/constructor_polymorphic_member_call.cpp
+    - tests/fixtures/negative/twins/constructors.cpp
+    - tests/fixtures/negative/twins/equivalence_constructors.cpp
+    - tests/fixtures/negative/subset/x062_constructor_call.cpp
+    - tests/fixtures/negative/subset/x140_constructor.cpp
+  end_to_end:
+    - tests/e2e/constructors.sh
+    - tests/e2e/erasure_equivalence.sh
+    - tests/e2e/safety_subset.sh
+
+required_test_categories:
+  - a postcondition the construction does not establish, refused
+  - a postcondition reading a member the construction leaves indeterminate, refused
+  - a refined member outside its predicate where it is initialized, refused
+  - a member the construction initializes left unassigned on one path, refused
+  - a mem-initializer reading a member declared after it, refused
+  - a caller reading a member the constructor leaves indeterminate, refused
+  - a caller not establishing the precondition, refused
+  - a precondition reading a member, refused
+  - delegating, inherited and base construction refused
+  - members whose class constructs and untracked members refused
+  - copy and move constructors refused
+  - a throw, a throwing callee and a function-try-block refused
+  - a virtual call on the object under construction refused
+  - erasure with constructors, mem-initializers and symbols unchanged
+
+completion_requires:
+  - every construction of a verified constructor is verified in C++ initialization order
+  - no member is supposed initialized that the constructor was not checked to initialize
+  - delegating, inherited and base construction are modeled before they are admitted
+  - exceptions escaping a constructor are modeled before one may throw
+  - destructors are verified, ending the object's lifetime

@@ -343,7 +343,7 @@ callable over its implicit object's storage, with member writes, aliasing and
 member calls on the common storage model (`docs/rfcs/0018-verified-member-functions.md`).
 `old(...)` over the implicit object and reference parameters is implemented
 (`docs/STATUS.md`). Next are override substitutability for virtual functions
-that may write their object, constructors and destructors, member functions of class
+that may write their object, destructors, delegating and inherited constructors, member functions of class
 templates, members of container type, and the disjointness of an object from a
 reference argument where Clang resolves it, as between a local object and a
 reference parameter's referent (`tests/fixtures/cross_feature/client.cpp`,

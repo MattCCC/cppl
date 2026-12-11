@@ -15,10 +15,11 @@ summary: >
   write path, a write owes the member's refinement and invalidates what may
   alias it, and a call on an object passes the object's places and gives them
   the post-call versions the callee's contract describes. The object may alias
-  any reference argument. Constructors, destructors, member templates, members
-  of class templates, unions and classes with a virtual base or a base with
-  data members are refused where written; virtual functions are the
-  virtual-functions feature. The class erases to itself.
+  any reference argument. Destructors, member templates, members of class
+  templates, unions and classes with a virtual base or a base with data
+  members are refused where written; virtual functions are the
+  virtual-functions feature, and constructors the constructors feature. The
+  class erases to itself.
 
 normative_sources:
   spec:

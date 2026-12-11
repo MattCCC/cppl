@@ -1797,9 +1797,10 @@ walk, one call composition, one trust closure. The lowering is proof
 bookkeeping, never a runtime parameter (CLASS-013).
 
 ```text
-recognizer   `verified` on a member declared in a class at namespace scope;
-             virtual, constructor, destructor, member template and qualified
-             out-of-line forms refused where written; `pure` on a static member
+recognizer   `verified` on a member declared in a class at namespace scope,
+             a constructor's clauses before its mem-initializers; destructor,
+             member template and qualified out-of-line forms refused where
+             written; `pure` on a static member
 projection   the contract probes are `const` members of the same class, so a
              clause resolves `this` and member names as the body does
 bridge       the receiver: the class's scalar places by `field_index_of`

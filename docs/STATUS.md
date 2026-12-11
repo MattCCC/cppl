@@ -315,9 +315,13 @@ element's flag to whether it was the one selected or was already assigned, so a
 loop filling an array states its progress by reading the elements it filled
 (`k > 0u -> a[0] == a[0]`). Copying a struct reads every member, as its
 member-wise copy does, and so does a range-based `for` that copies each
-element; one that binds a reference does not. A class declaring a constructor,
-a bit-field and a default member initializer that is not a constant of its
-member's type are refused by name where they are default-initialized. Other
+element; one that binds a reference does not. A local of a class whose
+constructor is verified starts with the flags its construction leaves: each
+member the constructor initializes assigned, every other one false (see
+constructors below). A class whose constructor is not verified, or that
+declares one it does not provide, a bit-field and a default member initializer
+that is not a constant of its member's type are refused where they are
+default-initialized. Other
 uninitialized declarations, `static`, `thread_local`,
 reference, pointer and `volatile` declarations, other compound assignments,
 assignment to a parameter, self-initialization, and initializer conversions
@@ -1190,6 +1194,7 @@ obligation generation and the trust closure, never by the kernel.
 | Contract composition                              | `PROTOTYPE`   |
 | Member-function contracts (non-virtual)           | `PROTOTYPE`   |
 | Virtual-function contracts and overrides          | `PARTIAL`     |
+| Constructor contracts and construction            | `PARTIAL`     |
 | Contract reuse across translation units           | `PROTOTYPE`   |
 
 A verified function declared in one translation unit and defined in another is
@@ -1372,7 +1377,7 @@ plain member with identical generated code.
 
 Refined array elements use the same place model, at constant and at symbolic
 indices alike. General casts, lambdas, virtual functions that may write their
-object, constructors and destructors, alias-return lifetimes, `old` over
+object, destructors, alias-return lifetimes, `old` over
 storage a pointer designates, and dependent object flows remain unimplemented.
 
 A record is decomposed from its resolved type rather than from the cursors of
@@ -1442,8 +1447,9 @@ rebound to its own member of that value; every leaf must be tracked there, or
 the call is refused. Copy and move assignment are verified constructs of the
 subset (CONSTRUCT-144, CONSTRUCT-145). Still refused: a conditional expression
 choosing between two structs; a reference local of struct type, one bound to a
-temporary included; a struct-typed global; a constructor other than a copy or a
-move; a class with a base, a union, an unmodeled member or a user-provided
+temporary included; a struct-typed global; a constructor other than a copy, a
+move or a verified constructor initializing a local (see constructors below); a
+class with a base, a union, an unmodeled member or a user-provided
 destructor; a library type such as `std::pair`, and a struct member of a
 `std::optional`, `std::variant` or `std::expected` type (a `std::array` member
 is modeled, and so is a local or parameter of those three types, as one place);
@@ -1597,7 +1603,44 @@ compared (CONTRACT-015, CLASS-018). `fixtures/virtual_functions.cpp` and
 `negative_virtual_functions` pin each accepted form and each refusal, and
 `fixtures/equivalence/virtual_functions.cpp` pins that the program keeps its
 virtual tables, symbols and code.
-Constructors, destructors, member function templates, members of class
+
+A constructor the program provides and marks `verified` is verified against its
+contract: its precondition reads only its parameters, and its postcondition
+describes the object it constructs (`SPEC.md` CONTRACT-011, CLASS-004,
+REFINEOBL-007, COVERAGE-055, `docs/rfcs/0027-constructors.md`). Its members are initialized in the order C++ runs
+them, whatever order the mem-initializers are written in: each data member in
+declaration order from its mem-initializer, else from a default member
+initializer that is a constant of its type, else not at all; then the body.
+Each member starts indeterminate, with the flag of a default-initialized local
+(DEFINEDBEHAVIOR-010), so a mem-initializer reading a member declared after it
+owes an assignment nothing made, and a refined member owes its predicate where
+it is initialized. What a construction initializes is its summary to callers:
+the members a mem-initializer or a default member initializer gives a value,
+and those its body may write. The constructor owes each of them assigned on
+every path by which it returns, a refined member it leaves out is charged its
+predicate there and fails, and its postcondition may read no other member. A
+construction in a verified body, `T t(a);`, `T t{a};`, `T t = T(a);` or `T t;`,
+is a call whose implicit object is `t`: the caller owes the precondition and
+supposes the postcondition, each member of the summary is assigned afterwards,
+and every other one holds an indeterminate value a read owes a write before. A
+constructor defined in another unit initializes nothing a caller may suppose.
+Refused by name: delegating and inherited constructors; a class whose base
+declares a constructor or has data members; a member whose class declares a
+constructor, a member of pointer or other untracked type, a default member
+initializer that is not a constant, and a mem-initializer of a whole class or
+array member; a parameter that is not an integer or `bool` taken by value; copy
+and move constructors; a function-try-block, a `throw` or `try` in the
+constructor, and a call to a function that may end by an exception, since an
+exception escaping a constructor is not modeled (CLASS-004, EXCEPT-001); a
+virtual call on the object under construction, and any member call on it in a
+polymorphic class (CLASS-015); and a construction of a class whose constructor
+is not verified. A temporary, an array element and a member constructed in
+place stay refused. `fixtures/constructors.cpp` (`e2e_constructors`, in every
+supported standard) and `negative_constructors` pin each accepted form and each
+refusal, and `fixtures/equivalence/constructors.cpp` pins that every
+constructor keeps its mem-initializers, its signature and its symbol.
+
+Destructors, member function templates, members of class
 templates, volatile member functions, member functions of a union or of a class
 with a virtual base or a base with data members, calls through pointers to
 member and `this` as a value are refused by name (CLASS-015), and so are
@@ -1902,7 +1945,8 @@ so a constant index names a place and a write reaches exactly that element. A
 variable index names a symbolic element place instead, which is not resolved to
 any particular element: it owes its bound, its value is opaque, and it is never
 concluded disjoint from a sibling. Only aggregate initialization, or a copy or
-a move C++ defines memberwise of a whole value of the record's own type, is
+a move C++ defines memberwise of a whole value of the record's own type, or a
+construction by a verified constructor, which states what it initialized, is
 admitted for a tracked record, because any other constructor call or default
 initialization would leave a tracked member holding a value the body cannot
 state.
@@ -3550,6 +3594,8 @@ Evidence: `e2e_termination`, `negative_termination`, and the mutation entries
 - paths, locals, loops with invariants, and verified calls;
 - non-virtual member functions (RFC 0018), and virtual functions that do not
   write their object, with every override checked substitutable (RFC 0025);
+- constructors, initializing their object in C++ order and summarizing what
+  they initialize to their callers (RFC 0027);
 - contracts across translation units through verification interfaces
   (RFC 0017), with cycles across units refused.
 

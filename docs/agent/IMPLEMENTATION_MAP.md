@@ -630,7 +630,7 @@ TCB-VIRTUAL-004); RFC 0018.
 
 | Component | Responsibility | Paths |
 | --- | --- | --- |
-| recognizer | Read `verified` on a member function declared in a class at namespace scope or nested in one, and `pure` on a static one, a virtual one and its pure-specifier included; refuse a constructor, a destructor, a member template, a qualified out-of-line declarator and a class local to a body where written. | `compiler/frontend/src/recognizer_functions.cpp` (`try_verified`, `refused_member`), `compiler/frontend/include/cppl/frontend/syntax.hpp` |
+| recognizer | Read `verified` on a member function declared in a class at namespace scope or nested in one, and `pure` on a static one, a virtual one and its pure-specifier included; refuse a destructor, a member template, a qualified out-of-line declarator and a class local to a body where written. | `compiler/frontend/src/recognizer_functions.cpp` (`try_verified`, `refused_member`), `compiler/frontend/include/cppl/frontend/syntax.hpp` |
 | projection | Emit a member function's clause probes as `const` members of its class, so `this` and member names resolve in a clause as in the body. | `compiler/frontend/src/projector.hpp` (`implicit_object`, `probe_qualifier`) |
 | bridge | Lower the receiver to its scalar places and their binding from constness (`receiver_of`); resolve `this->x`, `(*this).x` and `x` to one place rooted in the class (`resolve_access`), and refuse a member with no place where it is named (`unmodeled_member`); track the places as external storage from entry; pass the places of the object a call names -- storage, an xvalue of it (`designated_object`), or what a pointer parameter designates, formed under its capability (`form_pointee_receiver`) -- and give a post-call version to each place the callee may write or that may be one it writes (`call_object`, `receiver_argument`, `evaluate`); keep refinement validity by version and charge a return only for an uncharged one (`valid_versions`, `completed`); refuse volatile functions, virtual functions that may write their object, class-template members, unions and classes with a virtual base or a base with data members (`member_standing`, `base_storage`). | `clang/src/signature.cpp` (`receiver_of`, `unmodeled_member`, `member_standing`), `clang/src/access.cpp` (`resolve_access`), `clang/src/call_objects.cpp` (`designated_object`, `call_object`, `receiver_argument`), `clang/src/lowering.cpp` (`completed`), `clang/src/formed_places.cpp` (`form_pointee_receiver`), `clang/src/calls.cpp` (`evaluate`), `clang/src/bridge.cpp`, `clang/include/cppl/clang/ast.hpp` |
 | elaboration | Report a refused member function by name where it is declared. | `compiler/elaboration/src/elaborate.cpp` |
@@ -658,6 +658,7 @@ a member call               passes the places of the object it names; each
 a refined place             is charged where each value enters it, and at a
                             return only for a version no route charged
 a virtual function or call  is the virtual-functions feature
+a constructor               is the constructors feature
 the class                   erases member for member, layout and symbols unchanged
 ```
 
@@ -673,7 +674,7 @@ tests/fixtures/methods_scalar_disjoint.cpp    scalar members apart beside `[[no_
 ```
 
 Not built: calls in contracts to member functions with an implicit
-object, constructors and destructors, member templates,
+object, destructors, member templates,
 members of class templates, member functions of unions and of classes with
 a virtual base or a base with data members, volatile member functions, a mutating call on an object a parameter
 designates by reference, a call on an element of an array of class type at a
@@ -732,6 +733,61 @@ tests/fixtures/subset/x059, x146, x147             Annex X rows with their refus
 Not built: virtual functions that write their object, capabilities and
 measures on them, effect comparison (CONTRACT-015), open hierarchies across
 units, bases with data members, virtual and multiple inheritance.
+
+---
+
+## constructors
+
+Manifest: `features/constructors.yaml`
+
+Normative sources: `CONTRACT-011` (SPEC §11.10), `CLASS-004` (Annex F.6),
+`CLASS-015`, `REFINEOBL-007` (Annex I.9), `DEFINEDBEHAVIOR-010`,
+`STORAGE-004`, `COVERAGE-006`, `COVERAGE-055`, `EXCEPT-001`; `TRUST.md` §21
+(TCB-OBJ-001–TCB-OBJ-003, TCB-OBJ-011); RFC 0027.
+
+### Components
+
+| Component | Responsibility | Paths |
+| --- | --- | --- |
+| recognizer | Read `verified` before a constructor of the class it stands in, after any specifiers, with its clauses before the mem-initializers; refuse a destructor and a function-try-block where written. | `compiler/frontend/src/recognizer_state.hpp` (`try_verified`), `compiler/frontend/src/recognizer_scan.cpp`, `compiler/frontend/src/recognizer_functions.cpp` (`mem_initializers_end`, `refuse_destructor`) |
+| bridge | Refuse what construction does that is not modeled (`constructor_refusal`); plan the initialization in C++ order, mem-initializers by declaration order, constant default member initializers, the body's writes, and the summary of what it initializes (`plan_construction`); lower it with each member's flag false at entry (`lower_construction`, `extract_body`); owe each member of the summary assigned at every return (`completed`); lower `T t(a);`, `T t{a};`, `T t = T(a);` and `T t;` as a call on `t`'s places whose members outside the summary keep a flag false (`provided_construction`, `lower_constructed`). | `clang/src/constructors.cpp`, `clang/src/constructions.cpp`, `clang/src/lowering.cpp`, `clang/src/declarations.cpp`, `clang/src/signature.cpp`, `clang/src/access.cpp`, `clang/src/bridge.cpp` |
+| elaboration | Refuse a precondition that reads a member and a postcondition that reads one the construction leaves indeterminate; refuse a constructor that calls a function that may end by an exception (`may_throw`, `first_throwing_call`). | `compiler/elaboration/src/elaborate_contracts.cpp`, `compiler/elaboration/src/elaborate.cpp`, `compiler/elaboration/src/throwing.cpp` |
+| obligations | Suppose no refinement of the object's places at entry; state an uninitialized read by where it stands. | `compiler/obligations/src/contracts_build.cpp`, `compiler/obligations/src/definedness.cpp` |
+| kernel, erasure | Unchanged: a constructor erases to itself, mem-initializers included. | — |
+
+### Required behavior
+
+```text
+members                     start indeterminate; mem-initializers run in
+                            declaration order, then constant default member
+                            initializers, then the body
+a refined member            owes its predicate where it is initialized
+the summary                 members a mem-initializer or default member
+                            initializer gives a value, and those the body may
+                            write; each is owed assigned at every return
+the precondition            reads only parameters
+the postcondition           reads only members of the summary
+a construction              owes the precondition, supposes the postcondition,
+                            and leaves members outside the summary indeterminate
+delegating, inherited,      constructing bases and members, copies and moves,
+exceptions, virtual calls   on the object under construction are refused
+```
+
+### Existing surface
+
+```text
+tests/fixtures/constructors.cpp               every accepted form
+tests/e2e/constructors.sh                     counts, output, erasure in c++17/20/23
+tests/negative/constructors.sh                every refusal, tests/fixtures/negative/constructor_*.cpp
+tests/fixtures/equivalence/constructors.cpp   assembly and symbols against a hand-erased twin
+tests/fixtures/subset/x062, x140              Annex X rows with their refused twins
+```
+
+Not built: destructors, delegating and inherited constructors, bases that
+construct or hold data, members whose class constructs, copy and move
+constructors, exceptions escaping a constructor, construction of a temporary,
+an array element or a member in place, and the summary of a constructor
+defined in another unit.
 
 ---
 

@@ -149,6 +149,27 @@ row in `docs/STATUS.md`.
   the form, a variable of static storage and storage a pointer designates are
   refused by name, and constructors and destructors stay refused. No kernel
   change. `docs/TRUST.md` §13.
+- Constructors (RFC 0027, `SPEC.md` CONTRACT-011, CLASS-004, REFINEOBL-007,
+  COVERAGE-055): a constructor marked `verified` is verified against its
+  contract, its precondition over its parameters and its postcondition over the
+  object it constructs, with its members initialized in the order C++ runs
+  them: mem-initializers in declaration order, then constant default member
+  initializers, then the body. Each member starts indeterminate, so a read
+  before its initialization owes an assignment, and a refined member owes its
+  predicate where it is initialized. What a constructor initializes is its
+  summary: it owes each such member assigned wherever it returns, and its
+  postcondition reads no other. A construction in a verified body (`T t(a);`,
+  `T t{a};`, `T t = T(a);`, `T t;`) owes the precondition, supposes the
+  postcondition and seeds each member's `DEFINEDBEHAVIOR-010` flag from the
+  summary, so a member the constructor leaves out owes a write before a read.
+  Delegating and inherited constructors, bases that construct or hold data,
+  members whose class constructs, copy and move constructors, exceptions that
+  may escape a constructor, function-try-blocks and virtual calls on the object
+  under construction are refused by name; destructors stay refused.
+  `docs/TRUST.md` TCB-OBJ-011; RFC 0022's rows `CONSTRUCT-062` and
+  `CONSTRUCT-140` move from refused to verified; status row "Constructor
+  contracts and construction" is `PARTIAL`. A new field on `InitializedRead`
+  names the site of the read for its diagnostic; no kernel change.
 
 ### Tools
 
