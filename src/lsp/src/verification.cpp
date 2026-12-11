@@ -287,6 +287,11 @@ std::string verification_markdown(const Document& document, const CpplDeclaratio
         if (!record.reason.empty()) {
             markdown += "Why: " + record.reason + "  \n";
         }
+        // A diagnostic aid the compile found, never evidence: the status above
+        // is the kernel's either way (SPEC.md CEX-001, CEX-002).
+        if (!record.counterexample.empty()) {
+            markdown += "Counterexample: " + record.counterexample + "  \n";
+        }
         if (record.status == obligations::Status::Proven && !record.strategy.empty()) {
             markdown += "Evidence: " + record.strategy + ", accepted by the kernel  \n";
         }

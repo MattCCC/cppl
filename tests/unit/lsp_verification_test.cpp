@@ -20,6 +20,7 @@
 #include <optional>
 #include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace cppl;
@@ -350,4 +351,36 @@ CPPL_TEST(lenses_of_an_unknown_document_are_null) {
     TextDocumentIdentifier id;
     id.uri = "file:///never-opened.cpp";
     CPPL_CHECK(!server.text_document_code_lens(id).has_value());
+}
+
+// The counterexample the compile found is shown where its diagnostic is, and in
+// hover beside the verdict it leaves unchanged; a proven law gets none.
+// SPEC: CEX-001, CEX-002
+CPPL_TEST(a_counterexample_is_shown_beside_the_verdict_it_does_not_change) {
+    Server server = make_server();
+    std::vector<Diagnostic> published;
+    server.set_diagnostic_publisher(
+        [&published](const std::string&, std::vector<Diagnostic> diagnostics) { published = std::move(diagnostics); });
+    const std::string refused = read_fixture("false_law.cpp");
+    open(server, "file:///false_law.cpp", refused);
+    const auto failure = std::ranges::find_if(published, [](const Diagnostic& diagnostic) {
+        return diagnostic.message == "law 'add_one_changes_nothing' is not proven";
+    });
+    CPPL_CHECK(failure != published.end());
+    if (failure != published.end()) {
+        CPPL_CHECK(std::ranges::any_of(failure->relatedInformation, [](const DiagnosticRelatedInformation& related) {
+            return related.message == "counterexample: the goal is false when x = 0";
+        }));
+    }
+    const std::string shown =
+        hover_text(server, "file:///false_law.cpp", position_of(refused, "law add_one_changes_nothing", 4));
+    CPPL_CHECK(has(shown, "**UNRESOLVED** law proposition"));
+    CPPL_CHECK(has(shown, "Counterexample: the goal is false when x = 0"));
+
+    const std::string proven = read_fixture("identity_law.cpp");
+    open(server, "file:///identity_law.cpp", proven);
+    const std::string held =
+        hover_text(server, "file:///identity_law.cpp", position_of(proven, "law identity_returns_input", 4));
+    CPPL_CHECK(has(held, "**PROVEN**"));
+    CPPL_CHECK(!has(held, "Counterexample"));
 }
