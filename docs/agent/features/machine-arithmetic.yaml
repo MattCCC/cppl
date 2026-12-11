@@ -155,6 +155,7 @@ tests:
     - tests/fixtures/bool_integers.cpp
     - tests/fixtures/bit_bounds.cpp
     - tests/fixtures/unscoped_enumerations.cpp
+    - tests/fixtures/linear_equalities.cpp
   negative:
     - tests/negative/signed_arithmetic.sh
     - tests/negative/nonlinear_arithmetic.sh
@@ -169,6 +170,8 @@ tests:
     - tests/fixtures/negative/bit_bounds_claims.cpp
     - tests/negative/unscoped_enumerations.sh
     - tests/fixtures/negative/unscoped_enumeration_claims.cpp
+    - tests/negative/linear_equalities.sh
+    - tests/fixtures/negative/linear_equalities_claims.cpp
     - tests/fixtures/negative/unscoped_enumerations_unmodeled.cpp
     - tests/negative/enum_casts.sh
     - tests/negative/analysis_target.sh
@@ -229,6 +232,7 @@ tests:
     - tests/unit/arithmetic_test_obligations.cpp
     - tests/unit/arithmetic_test_booleans.cpp
     - tests/unit/bit_bounds_test.cpp
+    - tests/unit/refutation_test.cpp
     - tests/unit/driver_options_test.cpp
   property:
     - tests/property/arithmetic_oracle.cpp
@@ -241,6 +245,7 @@ tests:
     - tests/e2e/bool_integers.sh
     - tests/e2e/bit_bounds.sh
     - tests/e2e/unscoped_enumerations.sh
+    - tests/e2e/linear_equalities.sh
 
 required_test_categories:
   - the boundary of every width, rejected, with its twin one step inside accepted

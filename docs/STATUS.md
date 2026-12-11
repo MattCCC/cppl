@@ -2807,7 +2807,7 @@ The rest of the test fixtures are held to the same standard. Every fixture the
 compiler accepts has a refused twin, the same program with one thing false,
 listed in `tests/fixtures/negative/twins/manifest.tsv` and checked by
 `negative_refused_twins`: 86 are written out there and compiled beside their
-fixture, units they import included; 106 are refused fixtures written out before
+fixture, units they import included; 107 are refused fixtures written out before
 and run by the negative script that owns them; 18 fixtures are exempt, each
 with its reason, because they state no claim (ordinary C++ clients, among them
 programs using C++L words as their own names, tampered erasures, a C++ type
@@ -3189,6 +3189,19 @@ contracts and for Laws without a written proof; there is no proof statement that
 invokes them yet. Proof certificates exist for linear arithmetic only: automation
 finds them by Fourier-Motzkin elimination, and the kernel checks them against a
 system it states itself. No external solver is involved or trusted.
+
+The elimination substitutes each equality a system states for one of its
+unknowns before it combines every row that bounds an unknown from above with
+every row that bounds it from below. Combining every pair multiplies the rows
+at each step, and three equalities among four bounded unknowns already passed
+the search's bound on rows that way, so a claim that followed from them stayed
+unresolved; a substitution is the same projection and leaves no more rows than
+it was given. Where a substitution would leave the core's integers, or the rows
+still outgrow the bound, every pair is combined as before. The search stays
+untrusted and the kernel checks each certificate it finds; there is no kernel
+change (`e2e_linear_equalities`, `negative_linear_equalities`,
+`unit_refutation_test`). This moves the verification semantics on `dev`,
+toward 1.2.0, to `cppl-verification-13`.
 
 Products of unknowns are `PROTOTYPE`, with no kernel change. The linear
 translation reads `x * y` as a value of its type unrelated to `x` and `y`

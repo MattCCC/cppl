@@ -323,7 +323,12 @@ The arithmetic refutation search (`compiler/refutation`) is such a producer. It
 serves automation and the written `contradiction` alike, and it only proposes
 certificates: the kernel states the constraint system itself and checks every
 one, and a search that finds nothing, or runs out of budget, leaves the claim
-unproven.
+unproven. Before it combines every pair of rows, the search substitutes each
+equality the system states for one of its unknowns, and it combines every pair
+only where a substitution would leave the core's integers or the rows outgrow
+its bound. That changes which certificates it finds, never what the kernel
+accepts: a wrong substitution would yield a certificate the kernel rejects, and
+the claim would stay unproven (`unit_refutation_test`, `e2e_linear_equalities`).
 
 The nonlinear automation (`compiler/automation/src/nonlinear.cpp`,
 `nonlinear_lemmas.cpp`) is another, and adds nothing to any TCB. It builds

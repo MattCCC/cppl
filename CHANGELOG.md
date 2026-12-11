@@ -4,6 +4,24 @@ All notable changes to C++L are recorded here. A release's guarantees are
 stated in [`docs/INSTALL.md`](docs/INSTALL.md), "What a release claims", and its
 evidence in [`docs/STATUS.md`](docs/STATUS.md), "V1 closure".
 
+## Unreleased: 1.2.0
+
+### Language and proof system
+
+- Claims that follow from several equalities (`SPEC.md` EQ-010, CASE-015;
+  `KERNEL.md` 13): the refutation search eliminated each unknown by combining
+  every row bounding it from above with every row bounding it from below, which
+  multiplies the rows at each step, so three equalities among four bounded
+  unknowns already passed its bound on rows and a claim that followed from them
+  stayed unresolved. It now substitutes each equality a system states for one
+  of its unknowns first, the same projection, which leaves no more rows than it
+  was given, and combines every pair as before only where a substitution would
+  leave the core's integers or the rows still outgrow the bound. The search
+  stays untrusted and the kernel checks every certificate; no kernel change.
+  The verification semantics moves to `cppl-verification-13`
+  (`e2e_linear_equalities`, `negative_linear_equalities`,
+  `unit_refutation_test`; `docs/TRUST.md` TCB-PRODUCER-001).
+
 ## 1.1.0
 
 Extends V1's verified subset and its proof system. The language specification,
