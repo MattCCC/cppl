@@ -100,6 +100,12 @@ row in `docs/STATUS.md`.
   condition variables, latches, semaphores, barriers, futures and promises.
   Before, each was refused only by whichever part of its library
   implementation the lowering failed on first. Nothing unsound was accepted.
+- The standard library families with no model are refused by name at the use
+  in a verified body (`SPEC.md` STDMODEL-001, Annex Y): the sequences and
+  associative containers other than `std::vector` and `std::basic_string`, the
+  adaptors, `std::mdspan`, `std::string_view`, the smart pointers, the
+  type-erased callables, `std::reference_wrapper`, `std::filesystem`,
+  `std::chrono`, `std::pmr`, `std::ranges` and the standard algorithms.
 
 ### Tools
 

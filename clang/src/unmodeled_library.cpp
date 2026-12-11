@@ -17,7 +17,8 @@
 // whichever part of its implementation the lowering first fails to model: a
 // base subobject, a destructor, a callee that is not pure. Concurrency has no
 // model at all, so no claim is made over a body that touches it (SPEC.md
-// CONCUR-003).
+// CONCUR-003); the other families are ones this implementation has no model of
+// yet, and a use of one fails closed (SPEC.md STDMODEL-001, FAILCLOSED-004).
 namespace cppl::clangbridge::detail {
 
 using bridge::presumed_location;
@@ -33,7 +34,8 @@ struct Family {
 };
 
 // Declared in namespace std, through whatever inline namespaces a library
-// puts them in. A member of one belongs to its family.
+// puts them in. A member of one belongs to its family, so a member function
+// named like an algorithm is not taken for one.
 constexpr auto kEntities = std::to_array<Family>({
     {.name = "atomic", .what = "an atomic object", .rule = "STDOBL-030", .concurrent = true},
     {.name = "atomic_ref", .what = "an atomic reference", .rule = "STDOBL-030", .concurrent = true},
@@ -69,15 +71,145 @@ constexpr auto kEntities = std::to_array<Family>({
     {.name = "async", .what = "an asynchronous call", .rule = "STDOBL-036", .concurrent = true},
     {.name = "promise", .what = "an asynchronous producer", .rule = "STDOBL-037", .concurrent = true},
     {.name = "packaged_task", .what = "an asynchronous producer", .rule = "STDOBL-037", .concurrent = true},
+    {.name = "deque", .what = "a segmented dynamic sequence", .rule = "STDOBL-002"},
+    {.name = "list", .what = "a linked sequence", .rule = "STDOBL-003"},
+    {.name = "forward_list", .what = "a singly linked sequence", .rule = "STDOBL-004"},
+    {.name = "map", .what = "an ordered associative map", .rule = "STDOBL-005"},
+    {.name = "multimap", .what = "an ordered multi-map", .rule = "STDOBL-006"},
+    {.name = "set", .what = "an ordered associative set", .rule = "STDOBL-007"},
+    {.name = "multiset", .what = "an ordered multi-set", .rule = "STDOBL-008"},
+    {.name = "unordered_map", .what = "a hashed associative map", .rule = "STDOBL-009"},
+    {.name = "unordered_multimap", .what = "a hashed associative map", .rule = "STDOBL-009"},
+    {.name = "unordered_set", .what = "a hashed set", .rule = "STDOBL-010"},
+    {.name = "unordered_multiset", .what = "a hashed set", .rule = "STDOBL-010"},
+    {.name = "stack", .what = "a container adaptor", .rule = "STDOBL-011"},
+    {.name = "queue", .what = "a container adaptor", .rule = "STDOBL-012"},
+    {.name = "priority_queue", .what = "a heap adaptor", .rule = "STDOBL-013"},
+    {.name = "mdspan", .what = "a non-owning multidimensional view", .rule = "STDOBL-016"},
+    {.name = "basic_string_view", .what = "a non-owning character view", .rule = "STDOBL-018"},
+    {.name = "unique_ptr", .what = "a unique owning pointer", .rule = "STDOBL-024"},
+    {.name = "shared_ptr", .what = "a shared owning pointer", .rule = "STDOBL-025"},
+    {.name = "weak_ptr", .what = "a non-owning shared observer", .rule = "STDOBL-026"},
+    {.name = "function", .what = "a type-erased callable", .rule = "STDOBL-027"},
+    {.name = "move_only_function", .what = "a move-only type-erased callable", .rule = "STDOBL-028"},
+    {.name = "reference_wrapper", .what = "a reference-like wrapper", .rule = "STDOBL-029"},
 });
 
 // Namespaces nested in std, every declaration of which is one family.
 constexpr auto kNamespaces = std::to_array<Family>({
     {.name = "this_thread", .what = "an operation of the calling thread", .rule = "STDOBL-034", .concurrent = true},
+    {.name = "filesystem", .what = "a filesystem facility", .rule = "STDOBL-038"},
+    {.name = "chrono", .what = "a clock, duration or time point", .rule = "STDOBL-039"},
+    {.name = "pmr", .what = "a memory resource", .rule = "STDOBL-041"},
+    {.name = "ranges", .what = "a ranges library facility", .rule = "STDOBL-042"},
 });
 
 constexpr Family kAtomicOperation{
     .name = "atomic_", .what = "an atomic operation", .rule = "STDOBL-030", .concurrent = true};
+constexpr Family kAlgorithm{.name = "", .what = "a standard algorithm", .rule = "STDOBL-043"};
+
+// The algorithms of <algorithm> and <numeric>. `move` and `swap` are not
+// among them: the utilities of those names are modeled, or refused as calls.
+constexpr auto kAlgorithms = std::to_array<std::string_view>({
+    "accumulate",
+    "adjacent_difference",
+    "adjacent_find",
+    "all_of",
+    "any_of",
+    "binary_search",
+    "clamp",
+    "copy",
+    "copy_backward",
+    "copy_if",
+    "copy_n",
+    "count",
+    "count_if",
+    "equal",
+    "equal_range",
+    "exclusive_scan",
+    "fill",
+    "fill_n",
+    "find",
+    "find_end",
+    "find_first_of",
+    "find_if",
+    "find_if_not",
+    "for_each",
+    "for_each_n",
+    "gcd",
+    "generate",
+    "generate_n",
+    "includes",
+    "inclusive_scan",
+    "inner_product",
+    "inplace_merge",
+    "iota",
+    "is_heap",
+    "is_partitioned",
+    "is_permutation",
+    "is_sorted",
+    "is_sorted_until",
+    "lcm",
+    "lexicographical_compare",
+    "lower_bound",
+    "make_heap",
+    "max",
+    "max_element",
+    "merge",
+    "midpoint",
+    "min",
+    "min_element",
+    "minmax",
+    "minmax_element",
+    "mismatch",
+    "move_backward",
+    "next_permutation",
+    "none_of",
+    "nth_element",
+    "partial_sort",
+    "partial_sort_copy",
+    "partial_sum",
+    "partition",
+    "partition_copy",
+    "partition_point",
+    "pop_heap",
+    "prev_permutation",
+    "push_heap",
+    "reduce",
+    "remove",
+    "remove_copy",
+    "remove_if",
+    "replace",
+    "replace_copy",
+    "replace_if",
+    "reverse",
+    "reverse_copy",
+    "rotate",
+    "rotate_copy",
+    "sample",
+    "search",
+    "search_n",
+    "set_difference",
+    "set_intersection",
+    "set_symmetric_difference",
+    "set_union",
+    "shift_left",
+    "shift_right",
+    "shuffle",
+    "sort",
+    "sort_heap",
+    "stable_partition",
+    "stable_sort",
+    "swap_ranges",
+    "transform",
+    "transform_exclusive_scan",
+    "transform_inclusive_scan",
+    "transform_reduce",
+    "unique",
+    "unique_copy",
+    "upper_bound",
+});
+
 // How far out a declaration's scopes are followed, and how many layers of
 // reference, pointer and array a type is looked through.
 constexpr std::size_t kMaxScopes = 64;
@@ -101,6 +233,9 @@ const Family* entity_family(const std::string& name) {
     }
     if (name.starts_with(kAtomicOperation.name)) {
         return &kAtomicOperation;
+    }
+    if (std::ranges::find(kAlgorithms, name) != kAlgorithms.end()) {
+        return &kAlgorithm;
     }
     return nullptr;
 }
