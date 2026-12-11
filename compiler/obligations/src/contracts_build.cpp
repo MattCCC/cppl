@@ -79,7 +79,7 @@ std::expected<std::optional<kernel::Proposition>, Failure> membership(const Prog
         required = required.has_value() ? kernel::Proposition::conjunction(std::move(*required), std::move(next))
                                         : std::move(next);
     };
-    // `@N` is the core's integers at their nonnegative values (SPEC.md 19.1),
+    // `@N` is the core's integers at their nonnegative values (SPEC.md CXXTYPE-012),
     // so a value of it is one of them that is at least 0.
     if (type.is_domain() && !type.integer_type().is_signed) {
         conjoin(kernel::predicate(kernel::Term::primitive(kernel::PrimOp::LessEqual, kernel::kMathInteger,

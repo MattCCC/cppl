@@ -43,6 +43,8 @@ void divide_magnitudes(Unsigned numerator, Unsigned denominator, Unsigned& quoti
 
 } // namespace
 
+// C++'s quotient, truncated toward zero, which is also the quotient of `@Z` and
+// `@N` (SPEC.md ARITH-007, SPEC.md CXXTYPE-011).
 Wide divide(Wide numerator, Wide denominator) {
     Unsigned quotient = 0;
     Unsigned rest = 0;
@@ -115,6 +117,8 @@ Wide maximum_value(const IntType& type) {
 }
 
 bool is_representable(const IntType& type, Wide value) {
+    // The bound on the integers this core represents (SPEC.md CXXTYPE-014,
+    // KERNEL.md 3): past it a value is refused, never wrapped.
     if (is_unbounded(type)) {
         return value >= -kUnboundedMagnitude && value <= kUnboundedMagnitude;
     }

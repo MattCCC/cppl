@@ -10,7 +10,7 @@
 // (SPEC.md 19.1); the bridge reads each operator back as the exact operation it
 // names (clang/src/domains.cpp). The runtime text keeps none of it: a domain is
 // legal only where the program run has no text, and is refused anywhere else
-// (SPEC.md CXXTYPE-004).
+// (SPEC.md CXXTYPE-004, CXXTYPE-013).
 
 #include "cppl/diagnostics/diagnostic.hpp"
 #include "cppl/frontend/projection.hpp"

@@ -6,14 +6,16 @@
 // every operation on a domain value to one of those declarations, so nothing
 // here re-derives C++'s overload resolution: a call of one is read back as the
 // exact operation it names, at the integer type of width 0 the core gives the
-// integers (KERNEL.md 3). `@N` is that type at its nonnegative values; what
-// keeps a value there is owed where it is formed (obligations/definedness.cpp).
+// integers (KERNEL.md 3), whose quotient truncates (SPEC.md CXXTYPE-011). `@N`
+// is that type at its nonnegative values; what keeps a value there is owed
+// where it is formed (obligations/definedness.cpp).
 //
 // A domain value has no machine representation, so no implicit conversion
-// relates one to a machine integer in either direction (SPEC.md CXXTYPE-007):
-// a machine operand of a domain operation is admitted only as an integer
-// literal, which denotes its exact value, and anything else is refused with
-// the explicit conversion that would say it.
+// relates one to a machine integer in either direction, nor `@N` to `@Z`
+// (SPEC.md CXXTYPE-007, SPEC.md CXXTYPE-012): a machine operand of a domain
+// operation is admitted only as an integer literal, which denotes its exact
+// value, and anything else is refused with the explicit conversion that would
+// say it.
 
 #include "domains.hpp"
 

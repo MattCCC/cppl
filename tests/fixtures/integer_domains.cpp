@@ -1,4 +1,4 @@
-// SPEC: CXXTYPE-004, CXXTYPE-005, CXXTYPE-007, WORD-004
+// SPEC: CXXTYPE-004, CXXTYPE-005, CXXTYPE-007, CXXTYPE-011, CXXTYPE-012, CXXTYPE-013, CXXTYPE-014, WORD-004
 // The proof-only mathematical integers @Z and @N (SPEC.md 19.1): exact
 // arithmetic with no machine width, related to machine values only through the
 // exact conversions @Z(x) and @N(x), and erased from the program entirely.

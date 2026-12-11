@@ -1,4 +1,4 @@
-// SPEC: CXXTYPE-004
+// SPEC: CXXTYPE-012
 // The twin of integer_domains.cpp: without its precondition, predecessor(0u)
 // is 4294967295u while @N(0u) - 1 is no natural number.
 // The proof-only mathematical integers @Z and @N (SPEC.md 19.1): exact

@@ -52,7 +52,7 @@ meaning() {
     echo "error [unsupported-semantics]: law '$1' cannot be given formal meaning: $2"
 }
 
-# SPEC: CXXTYPE-004
+# SPEC: CXXTYPE-004, CXXTYPE-013
 # Where the program run has text, a domain is refused at each place it is written.
 refuse domain_runtime_use \
     "domain_runtime_use.cpp:4:5: error [unsupported-semantics]: @Z is a mathematical domain, which has no runtime representation: it is written only where a specification is, such as a Law or proof parameter, a quantifier binder or a contract (SPEC.md CXXTYPE-004)" \
@@ -68,7 +68,7 @@ refuse domain_back_to_machine \
 refuse domain_cast_into \
     "domain_cast_into.cpp:4:13: $(meaning cast_into "a conversion into @Z is written @Z(x) (SPEC.md 19.1)")"
 
-# SPEC: CXXTYPE-004
+# SPEC: CXXTYPE-012
 # @N: a negative literal is not one, and subtraction and @N(x) owe a natural
 # result, which nothing here shows.
 refuse domain_negative_natural \
@@ -80,7 +80,7 @@ refuse domain_natural_conversion \
     "domain_natural_conversion.cpp:3:5: error [kernel-rejection]: law 'natural_of_int' is not proven" \
     "note: goal: forall i32. (Eq<u1>(le:i32(0:i32, #0), 1:u1) && Eq<u1>(ge:z(convert:z(#0), 0:z), 1:u1))"
 
-# SPEC: CXXTYPE-004
+# SPEC: CXXTYPE-011
 # Division owes a nonzero divisor, and it truncates toward zero.
 refuse domain_division_by_zero \
     "domain_division_by_zero.cpp:3:5: error [kernel-rejection]: law 'divided' is not proven" \

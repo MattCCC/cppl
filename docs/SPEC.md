@@ -2779,6 +2779,14 @@ when their mathematical divisor is nonzero. Integer literals in a context that
 requires `@N` or `@Z` denote the corresponding exact mathematical value; a
 negative value is not a valid `@N` literal.
 
+[CXXTYPE-011] Division of `@N` and `@Z` MUST truncate toward zero, and the remainder MUST have the sign of the dividend, exactly as C++ integer division does; for a nonzero divisor `b`, `(a / b) * b + a % b` equals `a`.
+
+[CXXTYPE-012] `@N` denotes the nonnegative values of `@Z`. A binder or parameter of `@N` ranges over the nonnegative integers, and every `@N` subtraction and every `@N(x)` MUST be proven to yield a nonnegative value. No implicit conversion relates `@N` and `@Z` either: `@Z(n)` and `@N(z)` write each conversion, and `@N(z)` owes that `z` is nonnegative.
+
+[CXXTYPE-013] A mathematical domain written where the program run keeps the text, such as in a statement or a declaration that executes, MUST be diagnosed: only text that erases, such as a Law, a proof, a contract clause, a loop clause or a ghost declaration, may write one.
+
+[CXXTYPE-014] An implementation MAY bound the magnitude of the integers its formal core represents. A proof that needs a value past that bound MUST be refused, never accepted, and the bound MUST be stated in the kernel reference.
+
 [CXXTYPE-006] For `@Seq<T>`, the proof intrinsics `size(s)` and `at(s, i)` are defined, with
 `size(s) : @N`; `at(s, i)` requires `i < size(s)`. For `@Set<T>`,
 `contains(set, value)` is the core membership proposition. For `@Map<K,V>`,

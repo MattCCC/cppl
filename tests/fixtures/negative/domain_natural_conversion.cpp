@@ -1,4 +1,4 @@
-// SPEC: CXXTYPE-004
+// SPEC: CXXTYPE-012
 // @N(x) owes that x is nonnegative.
 law natural_of_int(int x)
     proves (@N(x) >= 0);

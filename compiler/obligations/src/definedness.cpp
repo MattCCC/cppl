@@ -440,7 +440,7 @@ std::expected<kernel::Proposition, Failure> definedness_condition(const Definedn
             break;
         }
         // `a - b` of `@N` is a natural number exactly where `b <= a`, and
-        // `@N(x)` where `0 <= x`, at the type `x` has.
+        // `@N(x)` where `0 <= x`, at the type `x` has (SPEC.md CXXTYPE-012).
         case Definedness::Natural: {
             if (const auto* conversion = std::get_if<vir::Conversion>(&operation.node)) {
                 const std::optional<kernel::Type> from =

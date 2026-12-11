@@ -1,4 +1,4 @@
-// SPEC: CXXTYPE-004
+// SPEC: CXXTYPE-012
 // A negative value is not a valid @N literal.
 law below_zero()
     proves (forall (@N n) { n != -1 });
