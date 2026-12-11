@@ -229,8 +229,11 @@ inside the form, a variable of static storage, storage a pointer designates
 (which no postcondition holds a capability to read), and a constructor's
 member, which holds no value on its entry (CONTRACT-011). A destructor's
 postcondition reads a member only as `old(...)`, since the member's lifetime
-has ended where it returns (CONTRACT-012); an out-parameter has no entry value,
-since passing a local nothing assigned is refused as a read of it.
+has ended where it returns (CONTRACT-012). A local nothing assigned is handed
+by reference only to a parameter its callee assigns for its caller before any
+other use, and there `old(...)` of the parameter is the value handed, which
+nothing constrains, so a precondition on it is not shown and no claim of the
+caller rests on it (`TRUST.md` TCB-EFFECT-007).
 Outside a postcondition `old` stays an ordinary name: in code that runs, in a
 precondition and in a Law (`e2e_entry_values`, `negative_entry_values`, a
 refused twin, `conformance_contextual_identifiers`).
@@ -2448,10 +2451,20 @@ read of a local declared without an initializer -- a scalar, or a member or
 element of a struct or array, through a constant or a variable index -- is
 proven to follow an assignment on every path that evaluates it
 (`DEFINEDBEHAVIOR-010`, `STORAGE-004`), as described under [Refinement
-status](#refinement-status). Passing such a local, by value or by reference, is
-a read of it, because the callee's proof assumes its arguments initialized; an
-out-parameter that the callee only writes is therefore refused unless the
-caller assigned it first. Unverified code is not analysed, the
+status](#refinement-status). Passing such a local by value, or by `const`
+reference, is a read of it. Passed by mutable reference, it is a read too,
+refused where the local is not shown assigned before the call, unless the
+callee assigns that parameter for its caller: a verified function of the unit,
+not a template or a member, whose definition assigns the parameter (an integer,
+`bool` or enumeration) whole, before any other use of it, on every path by which
+it returns. The callee's own verification then enters the parameter holding no
+value and owes it assigned at each return, and the caller reads the local after
+the call at the value the callee's contract states (`VERIFIED-041`,
+`VERIFIED-033`; `TRUST.md` TCB-EFFECT-007; `e2e_out_parameters`,
+`negative_out_parameters`). A callee that reads the parameter first, assigns it
+on some paths or in an unsafe block, the local handed twice to one call, and a
+local whose address is taken are refused at the call. Unverified code is not
+analysed, the
 casts the lowering does not model are refused in verified bodies, and every
 other row stays `SPECIFIED`.
 

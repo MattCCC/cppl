@@ -409,6 +409,16 @@ row in `docs/STATUS.md`.
   read, any value of its type. An object naming what the call writes, and the
   form in C++14, are refused by name. No kernel change (`e2e_indexed_calls`,
   `negative_indexed_calls`).
+- A local declared without an initializer may be handed by mutable reference
+  to a verified function of the unit that assigns that parameter for its
+  caller -- an integer, `bool` or enumeration its definition assigns whole,
+  before any other use, on every path by which it returns -- and read after
+  the call at the value the callee's contract states (`VERIFIED-041`,
+  `VERIFIED-033`, `DEFINEDBEHAVIOR-010`). The callee's verification enters such
+  a parameter holding no value and owes it assigned at each return. Handed to
+  any other call, the local is still owed assigned at the call, now named as
+  handed to a call not shown to assign it. No kernel change; `docs/TRUST.md`
+  TCB-EFFECT-007 (`e2e_out_parameters`, `negative_out_parameters`).
 
 ### Tools
 

@@ -52,6 +52,9 @@ implementation:
     # enters it (braced_arguments, Walk::indexed, lower_effects).
     - clang/src/effect_calls.cpp
     - clang/src/effect_steps.cpp
+    # A local a call assigns for its caller holds the value the callee's
+    # contract states (assigned_parameters, assigns_handed).
+    - clang/src/out_parameters.cpp
     - clang/src/formed_places.cpp
     - clang/src/lowering.cpp
     # A refinement of a whole record or array is owed of every version of an
@@ -110,6 +113,7 @@ tests:
     - tests/e2e/memory_capabilities.sh
     - tests/e2e/braced_arguments.sh
     - tests/e2e/indexed_calls.sh
+    - tests/e2e/out_parameters.sh
   negative:
     - tests/negative/refinement_types.sh
     - tests/negative/refined_objects.sh
@@ -117,6 +121,7 @@ tests:
     - tests/negative/memory_capabilities.sh
     - tests/negative/braced_arguments.sh
     - tests/negative/indexed_calls.sh
+    - tests/negative/out_parameters.sh
   fixtures:
     - tests/fixtures/refinement_types.cpp
     - tests/fixtures/refined_objects.cpp
@@ -124,6 +129,7 @@ tests:
     - tests/fixtures/memory_capabilities.cpp
     - tests/fixtures/braced_arguments.cpp
     - tests/fixtures/indexed_calls.cpp
+    - tests/fixtures/out_parameters.cpp
 
 required_test_categories:
   - local initialization
