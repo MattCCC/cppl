@@ -31,6 +31,7 @@ reject refined_reference_write 'not shown to satisfy refinement type' <<'CPP'
 type Positive = int where (self > 0);
 verified void f(Positive& x, int y) ensures (x > 0) { x = y; }
 CPP
+# SPEC: REFINE-050
 reject maybe_refined_alias 'not shown to satisfy refinement type' <<'CPP'
 type Positive = int where (self > 0);
 verified void f(int& x, const Positive& y) ensures (x == 0) { x = 0; }

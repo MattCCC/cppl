@@ -200,6 +200,7 @@ CPP
 
 # --- A refined member no proof establishes ------------------------------------
 
+# SPEC: REFINE-046
 refuse refined_member_violated_through_a_copy "is not shown to satisfy refinement type 'Percent'" <<'CPP'
 verified unsigned f() ensures (true) { Gauge g{50u, 1u}; unsafe { g.level = 300u; } Gauge h = g; return h.level; }
 CPP
@@ -214,6 +215,7 @@ verified unsigned f() ensures (true) {
 }
 CPP
 
+# SPEC: REFINE-031, REFINE-041, REFINE-053, REFINE-055
 refuse refined_member_owed_where_passed "call-site precondition for 'f -> level_of' is not proven" <<'CPP'
 verified unsigned f() ensures (true) { Gauge g{50u, 1u}; unsafe { g.level = 300u; } return level_of(g); }
 CPP

@@ -145,7 +145,7 @@ case_run refuse container_reference_alias "return path 'through_element path 1' 
 
 # --- Refined elements (STDMODEL-020) ----------------------------------------
 
-# SPEC: STDMODEL-020
+# SPEC: STDMODEL-020, REFINEOBL-008
 case_run refuse container_refined_push "this value is not shown to satisfy refinement type 'Positive'"
 case_run refuse container_refined_write "this value is not shown to satisfy refinement type 'Positive'"
 case_run refuse container_refined_span_write "this value is not shown to satisfy refinement type 'Positive'"

@@ -72,6 +72,7 @@ verified unsigned wrong(unsigned x) ensures (result == 5u) {
 }
 CPP
 
+# SPEC: REFINE-020, REFINE-021, REFINE-030, REFINE-011
 reject inherited_predicate_through_alias <<'CPP'
 type Positive = int where (self > 0);
 using Base = Positive;
@@ -81,6 +82,7 @@ verified int wrong() ensures (result == 0) {
     return value;
 }
 CPP
+# SPEC: REFINEOBL-001
 reject ordinary_alias_cannot_drop_membership <<'CPP'
 type Positive = int where (self > 0);
 typedef Positive First;
@@ -147,6 +149,7 @@ type Positive = int where (self > 0);
 struct S { Positive value; };
 S global{0};
 CPP
+# SPEC: REFINE-012, REFINE-043
 # Construction inside a verified body owes the member's predicate at the
 # member's own place. The declaration is legal; this value is not.
 reject refined_member_construction_is_checked <<'CPP'
@@ -154,6 +157,7 @@ type Positive = int where (self > 0);
 struct S { Positive p; };
 verified int f() ensures (result > 0) { S s{0}; return s.p; }
 CPP
+# SPEC: REFINE-048
 # A write to a member crosses into the member's declared type through the same
 # write path as every other write.
 reject refined_member_write_is_checked <<'CPP'
@@ -194,6 +198,7 @@ verified int wrong() ensures (result == 0) {
     return x;
 }
 CPP
+# SPEC: REFINE-022, REFINE-034
 reject refined_reference_does_not_keep_a_stale_fact <<'CPP'
 type Positive = int where (self > 0);
 verified int wrong() ensures (result > 0) {
@@ -245,6 +250,7 @@ verified int wrong(int x) ensures (result == x) {
     return r;
 }
 CPP
+# SPEC: REFINE-009, REFINEOBL-006
 reject implicit_refined_postcondition <<'CPP'
 type Positive = int where (self > 0);
 verified Positive wrong() { return 0; }
@@ -551,6 +557,7 @@ int main() {
 }
 CPP
 
+# SPEC: REFINE-025, REFINE-035, REFINE-044, REFINE-045, REFINE-047, REFINE-058
 # Refined members are ordinary refined storage (SPEC.md 17.6). Construction and
 # every later write cross into the member's declared type through the same
 # machinery a refined local uses; a verified parameter supplies the validity of
@@ -703,6 +710,7 @@ CPP
 grep -q 'base subobject decomposition' \
     "$run/a_base_subobject_of_a_specialization_is_not_decomposed.log"
 
+# SPEC: REFINE-033
 # A union needs an active-member model before any member of it can be read, in a
 # specialization exactly as in an ordinary union.
 reject a_union_specialization_has_no_active_member_model <<'CPP'
@@ -917,6 +925,7 @@ verified int writes_it_out() ensures (result == 5) { return narrow(5); }
 int main() { return writes_it_out() == 5 ? 0 : 1; }
 CPP
 
+# SPEC: REFINE-029
 # The twin at the base type states nothing to charge, and is proven.
 accept a_class_template_local_at_the_base_type <<'CPP'
 template <class T> struct Box { T value; };

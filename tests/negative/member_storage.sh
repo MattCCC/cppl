@@ -292,6 +292,7 @@ verified void pop_two(Stack& s)
 int main() { return 0; }
 CPP
 
+# SPEC: REFINE-049
 # A refined member of the object owes its refinement where it is written.
 refused refined_member_written "not shown to satisfy refinement type 'Percent'" <<'CPP'
 type Percent = unsigned where (self <= 100u);

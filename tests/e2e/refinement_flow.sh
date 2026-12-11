@@ -663,7 +663,7 @@ CPP
 
 # Evidence for one index argument is not evidence for another. The narrowing
 # direction is unsound and stays refused however the two are spelled.
-# SPEC: REFINEOBL-004, TEMPLATE-003
+# SPEC: REFINEOBL-004, TEMPLATE-003, REFINE-015
 refuse an_indexed_refinement_does_not_narrow 'not shown to satisfy refinement type' <<'CPP'
 type Index(unsigned n) = unsigned where (self < n);
 verified unsigned f(Index<8u> x) ensures (result < 4u) {
@@ -928,7 +928,7 @@ CPP
 # predicate where it was written, so the element holds a value of its type even
 # though which element is undecided. This supposes a fact and charges no new
 # obligation: the crossing was already paid for at the write (SPEC.md 17.2).
-# SPEC: REFINE-060, REFINE-062
+# SPEC: REFINE-060, REFINE-062, REFINE-032
 accept a_symbolic_element_supplies_the_element_predicate <<'CPP'
 type Positive = int where (self > 0);
 verified int f(unsigned i) expects (i < 3u) ensures (result > 0) {
@@ -1005,7 +1005,7 @@ CPP
 # A pointee is supplied nothing: a pointer to a refined type erases to a pointer
 # to its representation, so the declared type says nothing about what is there,
 # and a caller may write the region through another pointer.
-# SPEC: REFINE-061
+# SPEC: REFINE-061, REFINE-037
 refuse a_pointee_element_supplies_no_predicate 'does not satisfy its contract' <<'CPP'
 type Positive = int where (self > 0);
 verified int f(Positive* p, unsigned n, unsigned i) expects (readable(p, n)) ensures (result > 0) {
