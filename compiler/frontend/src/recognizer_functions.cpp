@@ -388,6 +388,33 @@ bool deduced_explicit_object(const TokenStream& stream, std::size_t keyword, std
     return false;
 }
 
+// The trailing return type written after the `->` that follows the parameter
+// list and its qualifiers, `auto f() const -> unsigned`, among the tokens from
+// `from` to `end`, where the declarator's suffix ends; nothing when none is
+// written. A `->` inside parentheses, as of `noexcept(...)`, is not it, and a
+// virt-specifier after the type, `override` or `final`, is no part of it.
+std::optional<source::ByteSpan> trailing_return_type(const std::vector<Token>& tokens, std::size_t from,
+                                                     std::size_t end) {
+    std::size_t arrow = end;
+    for (std::size_t cursor = from; cursor < end && cursor < tokens.size(); ++cursor) {
+        if (tokens[cursor].is_punctuator("(")) {
+            cursor = matching_parenthesis(tokens, cursor);
+        } else if (tokens[cursor].is_punctuator("->")) {
+            arrow = cursor;
+            break;
+        }
+    }
+    std::size_t last = end;
+    while (last > arrow + 1 &&
+           (tokens[last - 1].is_identifier("override") || tokens[last - 1].is_identifier("final"))) {
+        --last;
+    }
+    if (arrow >= end || last <= arrow + 1) {
+        return std::nullopt;
+    }
+    return source::ByteSpan{tokens[arrow + 1].span.offset, tokens[last - 1].span.end() - tokens[arrow + 1].span.offset};
+}
+
 } // namespace detail::recognizer
 
 } // namespace cppl::frontend

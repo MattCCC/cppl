@@ -154,6 +154,9 @@ std::optional<std::vector<source::ByteSpan>> declaration_specifiers_among(const 
 bool deduced_explicit_object(const TokenStream& stream, std::size_t keyword, std::size_t close,
                              diagnostics::Engine& engine);
 
+std::optional<source::ByteSpan> trailing_return_type(const std::vector<Token>& tokens, std::size_t from,
+                                                     std::size_t end);
+
 // `verified` marks a function whose contract this implementation has to
 // discharge. The clauses are delimited here; what they mean is settled once
 // Clang has resolved them, like every other specification expression.
@@ -271,11 +274,13 @@ inline bool try_verified(const TokenStream& stream, std::size_t index, diagnosti
         return false;
     }
     // `auto` naming a trailing return type (`auto f(...) -> T`) still states
-    // the return type explicitly, just after the parameter list rather than
-    // before the name (GRAMMAR.md 43); only a genuinely deduced return type
-    // (no `->` at all) leaves `result`'s type unwritten and unsupported,
-    // wherever the `auto` stands among the specifiers.
-    const bool trailing_return = close + 1 < tokens.size() && tokens[close + 1].is_punctuator("->");
+    // the return type explicitly, just after the parameter list and its
+    // qualifiers rather than before the name (GRAMMAR.md 43); only a genuinely
+    // deduced return type (no `->` at all) leaves `result`'s type unwritten and
+    // unsupported, wherever the `auto` stands among the specifiers.
+    const std::size_t first_clause = skip_ordinary_declarator_suffix(tokens, close + 1);
+    const std::optional<source::ByteSpan> trailing = trailing_return_type(tokens, close + 1, first_clause);
+    const bool trailing_return = trailing.has_value();
     for (std::size_t cursor = type_start; cursor < type_end && !constructor && !destructor && !trailing_return;
          ++cursor) {
         if (tokens[cursor].is_identifier("auto")) {
@@ -292,7 +297,6 @@ inline bool try_verified(const TokenStream& stream, std::size_t index, diagnosti
         return false;
     }
 
-    const std::size_t first_clause = skip_ordinary_declarator_suffix(tokens, close + 1);
     const std::optional<std::size_t> scanned = scan_function_clauses(stream, first_clause, engine, verified.clauses);
     if (!scanned.has_value()) {
         return false;
@@ -390,6 +394,9 @@ inline bool try_verified(const TokenStream& stream, std::size_t index, diagnosti
                                : source::ByteSpan{tokens[type_start].span.offset,
                                                   tokens[type_end].span.offset - tokens[type_start].span.offset};
     verified.declaration_specifiers = std::move(*specifiers);
+    if (trailing.has_value()) {
+        verified.trailing_return = *trailing;
+    }
     if (explicit_object) {
         verified.explicit_object = tokens[open + 1].span;
     }

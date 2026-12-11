@@ -112,9 +112,10 @@ ProbeParameters without_default_arguments(const TokenStream& stream, const sourc
     return parameters;
 }
 
-// The type `result` has: the verified function's return type as written,
-// without the ordinary decl-specifiers written among it, `static` or `inline`
-// say, which belong to the declaration and not to its type (SPEC.md WORD-015).
+// The type `result` has: the verified function's return type as written, or
+// the trailing return type where one is, without the ordinary decl-specifiers
+// written among it, `static` or `inline` say, which belong to the declaration
+// and not to its type (SPEC.md WORD-015, GRAMMAR.md 43).
 // Each is replaced by a space, so the tokens either side of it stay apart.
 // `spelled` is the type's tokens, as `spelled_tokens` spells them.
 struct ResultType {
@@ -131,6 +132,12 @@ ResultType result_type(const TokenStream& stream, const VerifiedFunction& verifi
             type.spelled += type.spelled.empty() ? tokens : " " + tokens;
         }
     };
+    // A trailing return type is the type: the `auto` before the name only
+    // says that one follows.
+    if (verified.trailing_return.length != 0) {
+        keep(verified.trailing_return);
+        return type;
+    }
     std::size_t from = verified.return_type.offset;
     for (const source::ByteSpan& specifier : verified.declaration_specifiers) {
         keep(source::ByteSpan{from, specifier.offset - from});

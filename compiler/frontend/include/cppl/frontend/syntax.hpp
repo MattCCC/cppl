@@ -303,6 +303,10 @@ struct VerifiedFunction {
     // them (SPEC.md WORD-015).
     source::ByteSpan return_type;
     std::vector<source::ByteSpan> declaration_specifiers;
+    // The type a trailing return type names, `auto f() -> unsigned`, where one
+    // is written, and empty otherwise: `result` is a value of that type
+    // (GRAMMAR.md 43).
+    source::ByteSpan trailing_return;
     source::ByteSpan parameters;
 
     // The `template <...>` header introducing this function, where it has one.
