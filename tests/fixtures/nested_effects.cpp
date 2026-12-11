@@ -177,6 +177,40 @@ verified unsigned counted(unsigned n)
     return i;
 }
 
+// A `do` loop's condition runs where each iteration ends, its effects
+// included: `--k` brings `k` to zero on the test that leaves the loop.
+verified unsigned do_countdown(unsigned n)
+    expects (n > 0u && n < 100u)
+    ensures (result == n)
+{
+    unsigned steps = 0u;
+    unsigned k = n;
+    do
+        invariant (steps + k == n && k <= n && k > 0u)
+        decreases (k)
+    {
+        ++steps;
+    } while (--k > 0u);
+    return steps;
+}
+
+// A `switch` evaluates its condition once, with its effects, before any
+// comparison: `x++` compares the value `x` held and leaves it one past.
+verified unsigned switched(unsigned x)
+    expects (x == 3u)
+    ensures (result == 14u)
+{
+    unsigned seen = 0u;
+    switch (x++) {
+        case 3u:
+            seen = 10u;
+            break;
+        default:
+            break;
+    }
+    return seen + x;
+}
+
 struct Counter {
     unsigned count;
 
@@ -191,9 +225,9 @@ struct Counter {
 
 int main() {
     Counter counter{1u};
-    std::printf("%u %u %u %u %u %u %u %u %u %u %u %d %u %u %u %u %u %u\n", postfix(1u), prefix(1u), decremented(4u),
-                assigned(2u), chained(3u), compound(6u), narrowed(0u), returned(4u), comma(5u), index_postfix(1u),
-                element_value(2u), condition(7u) ? 1 : 0, argument(8u), pushed(3u), two_effects(1u, 2u),
-                counter.reset(5u), countdown(6u), counted(7u));
+    std::printf("%u %u %u %u %u %u %u %u %u %u %u %d %u %u %u %u %u %u %u %u\n", postfix(1u), prefix(1u),
+                decremented(4u), assigned(2u), chained(3u), compound(6u), narrowed(0u), returned(4u), comma(5u),
+                index_postfix(1u), element_value(2u), condition(7u) ? 1 : 0, argument(8u), pushed(3u),
+                two_effects(1u, 2u), counter.reset(5u), countdown(6u), counted(7u), do_countdown(5u), switched(3u));
     return 0;
 }

@@ -89,8 +89,22 @@ std::optional<Expr> BodyLowering::case_value(CXCursor value, const Type& type) {
     return literal;
 }
 
+// The condition's effects, each lowered as its own step before the
+// condition is read, then the dispatch from the versions they leave.
 std::optional<Expr> BodyLowering::lower_switch_dispatch(const SwitchHeader& header, const Locals& locals,
                                                         unsigned depth) {
+    const std::optional<std::vector<EffectEvent>> events = condition_effects(header.condition, locals);
+    if (!events) {
+        return std::nullopt;
+    }
+    if (events->empty()) {
+        return dispatch_switch(header, locals, depth);
+    }
+    return lower_effects(*events, 0, locals, depth,
+                         [&](const Locals& state) { return dispatch_switch(header, state, depth + 1); });
+}
+
+std::optional<Expr> BodyLowering::dispatch_switch(const SwitchHeader& header, const Locals& locals, unsigned depth) {
     // The body's statements with every label taken off them, in order,
     // and the labels, each with the position it leads into. A label's
     // statement is the one it is written on; the statements after it in

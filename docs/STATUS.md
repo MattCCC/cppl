@@ -369,8 +369,9 @@ Side effects inside an expression are `IMPLEMENTED` (SPEC.md EXPR-002,
 EXPR-020, COVERAGE-019): an assignment, a compound assignment, `++` and `--`
 whose value is read, and a comma inside another expression, in a declaration's
 initializer, a returned value, an assignment's operands, a call statement's
-arguments, an `if` condition, and a `while` or `for` condition, whose writes
-the loop carries. Each effect is lowered as a write of its own
+arguments, an `if` condition, a `while`, `for` or `do` condition, whose writes
+the loop carries, and a `switch` condition, before any comparison. Each effect
+is lowered as a write of its own
 before the statement that holds it, in the order C++ evaluates it, and the
 statement reads the value it yields: the object it wrote, or for `x++` the
 value before. Every obligation stands where it did: the write's conversion and
@@ -384,11 +385,10 @@ evaluates only on some paths (`&&`, `||`, `?:`), a result used as an object
 (`(x = 1) = 2`, a reference bound to it), a write through a pointer, an effect
 of a type other than an integer, `bool` or an enumeration, a write of storage a
 call, a pointer, a view or a reference parameter in the same expression may
-reach, and effects in a `do` loop's condition, a `switch` condition or a
-`throw`. C++ evaluates a braced list in order, but where one element writes
+reach, and an effect in a `throw`. C++ evaluates a braced list in order, but where one element writes
 what another reads the order is not established and the list is refused
 (`clang/src/nested_effects.cpp`, `e2e_nested_effects`,
-`negative_nested_effects`, 22 refusals). No kernel rule and no runtime change.
+`negative_nested_effects`, 25 refusals). No kernel rule and no runtime change.
 
 An `if` may have an init-statement and a condition variable (C++ [stmt.if]):
 the init-statement runs first, in a scope around the whole statement, so what

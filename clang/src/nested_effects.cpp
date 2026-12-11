@@ -668,10 +668,10 @@ std::optional<std::vector<BodyLowering::EffectEvent>> BodyLowering::nested_effec
     return std::move(walk.events);
 }
 
-// A loop's condition is evaluated where the loop's head stands, once each
-// iteration, and decides whether the body runs; its effects are lowered
-// before it as a statement's are. The loop counts what the condition writes
-// among the places it carries. A `do` loop's condition is not lowered here.
+// A loop's condition is evaluated once each iteration, where the loop's head
+// stands or, in a `do` loop, where an iteration ends, and a `switch`'s once
+// before any comparison; its effects are lowered before it as a statement's
+// are. A loop counts what its condition writes among the places it carries.
 std::optional<std::vector<BodyLowering::EffectEvent>> BodyLowering::condition_effects(CXCursor condition,
                                                                                       const Locals& locals) {
     if (clang_Cursor_isNull(condition) != 0 || clang_isExpression(clang_getCursorKind(condition)) == 0) {

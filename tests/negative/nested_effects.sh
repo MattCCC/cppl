@@ -84,9 +84,10 @@ refuse effect_member_alias c++20 "$(body Counter::reset_beside "$unsequenced")"
 # container's element beside its own subscript.
 refuse effect_call_reaches c++20 "$(body element_beside_call "a side effect inside this expression writes storage that a call, a pointer, a view or a reference in the same expression may also reach, in an order C++ does not fix; write it as a statement of its own (SPEC.md EXPR-002)")"
 
-# A `do` loop's condition is evaluated where the body ends, and its effects are
-# not lowered there.
-refuse effect_do_condition c++20 "verified function 'do_condition' has a body this implementation cannot state as a value: operator '--' is not modeled"
+# A `do` loop's condition, evaluated where each iteration ends, and a
+# `switch`'s, evaluated once before any comparison, are held to the same rule.
+refuse effect_do_unsequenced c++20 "$(body do_unsequenced "$unsequenced")"
+refuse effect_switch_unsequenced c++20 "$(body switch_unsequenced "$unsequenced")"
 
 # SPEC: EXPR-015
 # An effect evaluated only where `&&` or `?:` selects it.
@@ -104,6 +105,8 @@ refuse effect_through_pointer c++20 "$(body through_pointer "a side effect insid
 refuse effect_wrong_postfix c++20 "error [proof-failure]: verified function 'claims_after' does not satisfy its contract"
 refuse effect_wrong_comma c++20 "error [proof-failure]: verified function 'claims_before' does not satisfy its contract"
 refuse effect_loop_wrong c++20 "return path 'counts_one_more path 1' does not satisfy its contract"
+refuse effect_do_condition c++20 "return path 'do_condition path 1' does not satisfy its contract"
+refuse effect_switch_wrong c++20 "return path 'compares_after path 1' does not satisfy its contract"
 
 # SPEC: EXPR-002, DEFINEDBEHAVIOR-010
 # What the effect owes where it stands: no overflow, an assigned operand, and

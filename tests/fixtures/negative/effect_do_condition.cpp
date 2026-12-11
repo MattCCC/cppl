@@ -1,11 +1,11 @@
-// SPEC: EXPR-002
-// Refused: a side effect in a `do` loop's condition, which is evaluated where
-// the body ends and is not lowered with its effects.
+// SPEC: EXPR-002, EXPR-020
+// Refused: a `do` loop's condition runs where each iteration ends, its
+// decrement included, so the loop counts `n`, not `n + 1`.
 // The accepted counterpart is fixtures/nested_effects.cpp.
 
 verified unsigned do_condition(unsigned n)
     expects (n > 0u && n < 100u)
-    ensures (result == n)
+    ensures (result == n + 1u)
 {
     unsigned steps = 0u;
     unsigned k = n;

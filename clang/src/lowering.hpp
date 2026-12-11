@@ -521,6 +521,7 @@ struct BodyLowering {
                                      unsigned depth);
     std::optional<Expr> case_value(CXCursor value, const Type& type);
     std::optional<Expr> lower_switch_dispatch(const SwitchHeader& header, const Locals& locals, unsigned depth);
+    std::optional<Expr> dispatch_switch(const SwitchHeader& header, const Locals& locals, unsigned depth);
     std::optional<Expr> leave_switch(const SwitchFrame& frame, const Locals& locals, unsigned depth);
 
     // Local declarations, aggregate ones included (declarations.cpp).

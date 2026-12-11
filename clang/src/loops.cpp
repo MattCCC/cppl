@@ -310,37 +310,38 @@ std::optional<Expr> BodyLowering::end_iteration(const LoopFrame& frame, bool aft
         incremented.after_increment = true;
         return lower_statement(*frame.increment, incremented, locals, depth + 1);
     }
-    if (locals.size() < frame.head.size()) {
-        return reject("a loop's locals went out of step with its head");
-    }
-    Iterate next;
-    next.loop = frame.id;
-    for (std::size_t index = 0; index < frame.head.size(); ++index) {
-        if (clang_equalCursors(locals[index].declaration, frame.head[index].declaration) == 0) {
+    const Branch again = [&](const Locals& state) -> std::optional<Expr> {
+        if (state.size() < frame.head.size()) {
             return reject("a loop's locals went out of step with its head");
         }
-        const bool carried = std::ranges::find(frame.carried, index) != frame.carried.end();
-        if (!carried && locals[index].version != frame.head[index].version) {
-            return reject("'" + take(clang_getCursorSpelling(locals[index].declaration)) +
-                          "' is written inside a loop in a way this implementation does not track");
+        Iterate next;
+        next.loop = frame.id;
+        for (std::size_t index = 0; index < frame.head.size(); ++index) {
+            if (clang_equalCursors(state[index].declaration, frame.head[index].declaration) == 0) {
+                return reject("a loop's locals went out of step with its head");
+            }
+            const bool carried = std::ranges::find(frame.carried, index) != frame.carried.end();
+            if (!carried && state[index].version != frame.head[index].version) {
+                return reject("'" + take(clang_getCursorSpelling(state[index].declaration)) +
+                              "' is written inside a loop in a way this implementation does not track");
+            }
+            if (carried) {
+                next.operands.push_back(carried_value(state, index, frame.statement));
+            }
         }
-        if (carried) {
-            next.operands.push_back(carried_value(locals, index, frame.statement));
-        }
-    }
-    Expr iterated;
-    iterated.type = result_type;
-    iterated.location = presumed_location(clang_getCursorLocation(frame.statement));
-    iterated.node = std::move(next);
-    if (!frame.condition_last) {
-        return iterated;
-    }
-    // A `do` loop decides here, where its body ends or a `continue` leaves
-    // it, whether another iteration begins; when not, what follows the loop
-    // runs under the versions current here and outside the loop.
-    const Branch again = [&](const Locals&) -> std::optional<Expr> {
+        Expr iterated;
+        iterated.type = result_type;
+        iterated.location = presumed_location(clang_getCursorLocation(frame.statement));
+        iterated.node = std::move(next);
         return iterated;
     };
+    if (!frame.condition_last) {
+        return again(locals);
+    }
+    // A `do` loop decides here, where its body ends or a `continue` leaves
+    // it, whether another iteration begins, after any effect its condition
+    // has; when not, what follows the loop runs under the versions current
+    // then and outside the loop.
     const Branch leave = [&](const Locals& state) {
         const std::vector<const LoopFrame*> inside = frames;
         const std::vector<const SwitchFrame*> switches = switch_frames;
@@ -351,7 +352,7 @@ std::optional<Expr> BodyLowering::end_iteration(const LoopFrame& frame, bool aft
         switch_frames = switches;
         return after;
     };
-    return lower_condition(frame.condition, again, leave, locals, depth + 1);
+    return lower_loop_condition(frame.condition, again, leave, locals, depth + 1);
 }
 
 // `break` continues with what follows the innermost loop or switch, under
