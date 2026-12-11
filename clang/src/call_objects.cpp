@@ -185,7 +185,13 @@ std::expected<CallObject, std::string> call_object(CXCursor call, CXCursor calle
         return std::unexpected("call does not resolve to an ordinary function or to a member function named on its "
                                "object; an overloaded operator and a lambda's call operator are not modeled");
     }
-    const std::vector<CXCursor> member = children_of(children.front());
+    // A qualifier, `Base::` in `b.Base::f()`, names the function, which Clang
+    // has resolved as `callee`; it is no part of the object.
+    std::vector<CXCursor> member = children_of(children.front());
+    std::erase_if(member, [](CXCursor child) {
+        const CXCursorKind kind = clang_getCursorKind(child);
+        return kind == CXCursor_TypeRef || kind == CXCursor_NamespaceRef || kind == CXCursor_TemplateRef;
+    });
     if (member.empty()) {
         // `m()` alone is `this->m()`: the caller's own implicit object.
         return CallObject{callee_record, {}, true};

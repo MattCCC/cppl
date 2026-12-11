@@ -311,9 +311,10 @@ void generate_contracts(const vir::Module& module, const DefinitionMap& pure_def
                     const auto named = contracts.find(target.usr);
                     candidate.undispatched = Failure{
                         "its call to '" + call.callee_name +
-                            "' is dispatched on the object's dynamic type and may run '" +
-                            (named != contracts.end() ? named->second->qualified_name : target.usr) +
-                            "', which is not verified from a body in this translation unit, so it is not checked "
+                            "' is dispatched on the object's dynamic type and may run " +
+                            (named != contracts.end() ? "'" + named->second->qualified_name + "'"
+                                                      : std::string("an override of it")) +
+                            ", which is not verified from a body in this translation unit, so it is not checked "
                             "against the function it overrides here (SPEC.md CLASS-016, TUBOUND-001)",
                         site->provenance.range.begin,
                         {}};
@@ -769,11 +770,11 @@ void generate_contracts(const vir::Module& module, const DefinitionMap& pure_def
                     call.dispatch, [&](const vir::SymbolId& symbol) { return !established.contains(symbol.usr); });
                 if (target != call.dispatch.end()) {
                     location = site->provenance.range.begin;
-                    reason =
-                        "its call to '" + call.callee_name +
-                        "' is dispatched on the object's dynamic type and may run '" +
-                        (contracts.contains(target->usr) ? contracts.at(target->usr)->qualified_name : target->usr) +
-                        "', which has no established contract";
+                    reason = "its call to '" + call.callee_name +
+                             "' is dispatched on the object's dynamic type and may run " +
+                             (contracts.contains(target->usr) ? "'" + contracts.at(target->usr)->qualified_name + "'"
+                                                              : std::string("an override of it")) +
+                             ", which has no established contract";
                     break;
                 }
             }

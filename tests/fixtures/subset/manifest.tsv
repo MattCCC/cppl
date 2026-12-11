@@ -58,7 +58,7 @@ CONSTRUCT-055	built-in subscript	verified	x055_built_in_subscript.cpp	error \[ke
 CONSTRUCT-056	overloaded subscript	refused	x056_overloaded_subscript.cpp	call does not resolve to an ordinary function or to a member function named on i
 CONSTRUCT-057	direct function call	verified	x057_direct_function_call.cpp	error \[proof-failure\]: call-site precondition for 'probe -> successor' is not proven
 CONSTRUCT-058	member function call	verified	x058_member_function_call.cpp	error \[kernel-rejection\]: call-site precondition for 'probe -> Counter::next' is not proven
-CONSTRUCT-059	virtual call	refused	x059_virtual_call.cpp	a virtual call dispatches on the object's dynamic type, and override substitutab
+CONSTRUCT-059	virtual call	verified	x059_virtual_call.cpp	error \[kernel-rejection\]: override 'Square::sides' does not guarantee the postcondition of 'Shape::sides', which it overrides
 CONSTRUCT-060	function pointer call	refused	x060_function_pointer_call.cpp	call does not resolve to an ordinary function
 CONSTRUCT-061	callable object invocation	refused	x061_callable_object_invocation.cpp	call does not resolve to an ordinary function or to a member function named on i
 CONSTRUCT-062	constructor call	refused	x062_constructor_call.cpp	local 'meter' of type 'Meter' is not initialized by an aggregate initializer, so
@@ -145,8 +145,8 @@ CONSTRUCT-142	copy constructor	verified	x142_copy_constructor.cpp	error \[proof-
 CONSTRUCT-143	move constructor	verified	x143_move_constructor.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-144	copy assignment	verified	x144_copy_assignment.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-145	move assignment	verified	x145_move_assignment.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
-CONSTRUCT-146	virtual function	refused	x146_virtual_function.cpp	error \[unsupported-semantics\]: a verified virtual function is not verified by this implementation
-CONSTRUCT-147	pure virtual function	refused	x147_pure_virtual_function.cpp	error \[unsupported-semantics\]: a verified virtual function is not verified by this implementation
+CONSTRUCT-146	virtual function	verified	x146_virtual_function.cpp	error \[kernel-rejection\]: override 'Capped::clamped' requires more than 'Meter::clamped', which it overrides
+CONSTRUCT-147	pure virtual function	verified	x147_pure_virtual_function.cpp	error \[unsupported-semantics\]: 'Square::sides' overrides verified function 'Shape::sides' and is not verified
 CONSTRUCT-148	base class conversion	refused	x148_base_class_conversion.cpp	local 'base' has type 'const Base', which is not modeled
 CONSTRUCT-149	downcast	refused	x149_downcast.cpp	local 'derived' has type 'const Derived', which is not modeled
 CONSTRUCT-150	multiple inheritance	refused	x150_multiple_inheritance.cpp	error \[unsupported-semantics\]: verified member function 'Both::get_left' is not verified by this implementatio

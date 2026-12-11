@@ -484,18 +484,10 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
     // Every virtual member function of the unit with what overrides it, and
     // every override with what it overrides, whether verified or not: a call
     // through a base may run any of them (SPEC.md CLASS-006, CLASS-017).
-    const DispatchIndex dispatch_index(collector.functions);
-    for (const CXCursor& method : collector.functions) {
-        if (clang_getCursorKind(method) != CXCursor_CXXMethod || clang_CXXMethod_isVirtual(method) == 0) {
-            continue;
-        }
-        const CXCursor canonical = clang_getCanonicalCursor(method);
+    const DispatchIndex dispatch_index(clang_getTranslationUnitCursor(unit));
+    for (const CXCursor& canonical : dispatch_index.methods()) {
         Override found;
         found.usr = take(clang_getCursorUSR(canonical));
-        if (found.usr.empty() ||
-            std::ranges::any_of(result.overrides, [&found](const Override& known) { return known.usr == found.usr; })) {
-            continue;
-        }
         for (const CXCursor overridden : overridden_of(canonical)) {
             found.overridden.push_back(take(clang_getCursorUSR(overridden)));
         }

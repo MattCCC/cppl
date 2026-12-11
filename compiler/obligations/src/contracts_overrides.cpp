@@ -77,6 +77,19 @@ std::expected<std::vector<Obligation>, Failure> against(const vir::Function& fun
         base.parameters.size() != stated.parameters.size() || !(plan.result == stated.result)) {
         return refuse("their parameters and results do not correspond");
     }
+    // A refined member of the override's object is supposed valid by its
+    // body, and a call through the base establishes nothing of it.
+    for (std::size_t index = 0; index < object; ++index) {
+        auto refined = membership(program, function.parameters[index].type,
+                                  kernel::Term::variable(kernel::parameter_reference(count, index)));
+        if (!refined) {
+            return std::unexpected(refined.error());
+        }
+        if (refined->has_value()) {
+            return refuse("its object has refined member '" + function.parameters[index].name +
+                          "', whose refinement a call through the overridden function does not establish");
+        }
+    }
     for (std::size_t index = 0; index < stated.parameters.size(); ++index) {
         if (!(plan.parameters[object + index] == stated.parameters[index]) ||
             function.parameters[object + index].passing != base.parameters[index].passing) {

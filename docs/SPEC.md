@@ -6331,6 +6331,35 @@ determined target (CLASS-008), but that target's contract is not verified under 
 rule, so such a call is refused as well. A contract proved from one body is never
 evidence about a call that may run another.
 
+[CLASS-016] A call whose target is decided by dynamic dispatch is verified from the contract
+of the function the call names (CLASS-006) only when every function the call may run is
+visible to the verifying translation unit and checked against that contract: each override
+of the named function, direct or transitive, is declared in the unit, is verified, and is
+checked substitutable for each verified function it overrides (CONTRACT-014). The call owes
+the named function's precondition and supposes its postcondition, and its claim rests on the
+contract of every override it may run. An implementation MUST refuse the call when an
+override could be declared where the unit does not see it -- neither the named function nor
+its class is `final`, and the class is not confined to the unit as a class of an unnamed
+namespace is (TUBOUND-001) -- or could arise in a template specialization no declaration of
+the unit shows, or when an override the call may run is not verified. A call that names a
+virtual function by qualification runs the function it names (CLASS-008); when that
+function is pure virtual and has no definition, the call has no body to run and is refused.
+
+[CLASS-017] Every override of a verified virtual function MUST itself be verified and checked
+against it, whether its declaration says that it overrides (`virtual`, `override`, `final`)
+or overrides without saying so; an override that is not verified is refused where it is
+declared. A verified pure virtual function with no definition states a contract and has no
+body: its contract is the statement its overrides are checked against and a call through it
+relies on, and is not itself a claim of the unit.
+
+[CLASS-018] An implementation that does not compare the effects or the termination of an
+override with those of the function it overrides (CONTRACT-015) MUST refuse `verified` on a
+virtual function whose effects or termination would have to be compared -- one that may
+write its object, one whose contract states a memory capability, one that states
+`decreases` -- and `pure` on a virtual function, and MUST refuse recursion closed by a call
+dispatched on a dynamic type, since no measure is compared across the overrides such a call
+may run (TERMINATION-007).
+
 ## F.11 Multiple inheritance and virtual bases
 
 - Pointer/reference adjustment and base identity follow C++.

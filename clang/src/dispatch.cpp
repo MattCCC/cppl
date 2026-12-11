@@ -31,6 +31,9 @@ namespace {
 // past it is refused rather than followed without bound.
 constexpr std::size_t kMaxOverriders = 4096;
 
+// Deeper than any class hierarchy a unit verifies derives.
+constexpr unsigned kMaxDerivation = 64;
+
 // Whether `cursor`, a class or a member function, is declared `final`.
 bool declared_final(CXCursor cursor) {
     for (const CXCursor child : children_of(cursor)) {
@@ -43,6 +46,26 @@ bool declared_final(CXCursor cursor) {
 
 std::string usr_of(CXCursor cursor) {
     return take(clang_getCursorUSR(cursor));
+}
+
+// Whether class `record` is the class `owner` names, or derives from it. A
+// hierarchy deeper than any the bridge follows is taken to.
+bool derives_from(CXType record, const std::string& owner, unsigned depth) {
+    if (depth > kMaxDerivation) {
+        return true;
+    }
+    if (usr_of(clang_getCanonicalCursor(clang_getTypeDeclaration(record))) == owner) {
+        return true;
+    }
+    std::vector<CXType> bases;
+    clang_visitCXXBaseClasses(
+        record,
+        [](CXCursor base, CXClientData data) {
+            static_cast<std::vector<CXType>*>(data)->push_back(clang_getCanonicalType(clang_getCursorType(base)));
+            return CXVisit_Continue;
+        },
+        &bases);
+    return std::ranges::any_of(bases, [&](CXType base) { return derives_from(base, owner, depth + 1); });
 }
 
 } // namespace
@@ -62,23 +85,74 @@ std::vector<CXCursor> overridden_of(CXCursor method) {
 // Each virtual member function the unit declares is recorded once, by its
 // canonical declaration, under every function it directly overrides. A
 // definition outside the class is the same function as its declaration and
-// adds nothing.
-DispatchIndex::DispatchIndex(const std::vector<CXCursor>& functions) {
-    std::unordered_set<std::string> seen;
-    for (const CXCursor function : functions) {
-        if (clang_getCursorKind(function) != CXCursor_CXXMethod || clang_CXXMethod_isVirtual(function) == 0) {
-            continue;
-        }
-        const CXCursor canonical = clang_getCanonicalCursor(function);
-        const std::string usr = usr_of(canonical);
-        if (usr.empty() || !seen.insert(usr).second) {
-            continue;
-        }
-        order_.emplace(usr, order_.size());
-        for (const CXCursor overridden : overridden_of(canonical)) {
-            overriders_[usr_of(overridden)].push_back(canonical);
+// adds nothing. Every cursor of the unit is visited, statements included,
+// since a class declared in a function body may override as well as any.
+DispatchIndex::DispatchIndex(CXCursor unit) {
+    struct Visit {
+        DispatchIndex* index;
+        std::unordered_set<std::string> seen;
+    } visit{this, {}};
+    clang_visitChildren(
+        unit,
+        [](CXCursor cursor, CXCursor, CXClientData data) {
+            auto& state = *static_cast<Visit*>(data);
+            const CXCursorKind kind = clang_getCursorKind(cursor);
+            if (kind == CXCursor_CXXMethod && clang_CXXMethod_isVirtual(cursor) != 0) {
+                const CXCursor canonical = clang_getCanonicalCursor(cursor);
+                const std::string usr = usr_of(canonical);
+                if (!usr.empty() && state.seen.insert(usr).second) {
+                    state.index->order_.emplace(usr, state.index->order_.size());
+                    state.index->methods_.push_back(canonical);
+                    for (const CXCursor overridden : overridden_of(canonical)) {
+                        state.index->overriders_[usr_of(overridden)].push_back(canonical);
+                    }
+                }
+            }
+            // A class template, or a class declared in one deriving from a
+            // base its arguments decide, overrides in its specializations.
+            const bool templated = kind == CXCursor_ClassTemplate ||
+                                   kind == CXCursor_ClassTemplatePartialSpecialization || kind == CXCursor_StructDecl ||
+                                   kind == CXCursor_ClassDecl;
+            if (templated && clang_Location_isInSystemHeader(clang_getCursorLocation(cursor)) == 0) {
+                Template found{qualified_name_of(cursor), {}, {}};
+                for (const CXCursor child : children_of(cursor)) {
+                    const CXCursorKind member = clang_getCursorKind(child);
+                    if (member == CXCursor_CXXBaseSpecifier) {
+                        found.bases.push_back(clang_getCanonicalType(clang_getCursorType(child)));
+                    }
+                    if (member == CXCursor_CXXMethod || member == CXCursor_FunctionTemplate) {
+                        found.members.push_back(take(clang_getCursorSpelling(child)));
+                    }
+                }
+                const bool pattern =
+                    kind == CXCursor_ClassTemplate || kind == CXCursor_ClassTemplatePartialSpecialization ||
+                    std::ranges::any_of(found.bases, [](CXType base) { return base.kind != CXType_Record; });
+                if (pattern && !found.bases.empty() && !found.members.empty()) {
+                    state.index->templates_.push_back(std::move(found));
+                }
+            }
+            return CXChildVisit_Recurse;
+        },
+        &visit);
+}
+
+std::optional<std::string> DispatchIndex::templated_override(CXCursor method) const {
+    const std::string name = take(clang_getCursorSpelling(method));
+    const std::string owner = usr_of(clang_getCanonicalCursor(clang_getCursorSemanticParent(method)));
+    for (const Template& candidate : templates_) {
+        // A base its arguments decide may be any class; one they do not is
+        // followed to see whether it derives from the method's class.
+        const bool reaches = std::ranges::any_of(candidate.bases, [&owner](CXType base) {
+            return base.kind != CXType_Record || derives_from(base, owner, 0);
+        });
+        if (reaches && std::ranges::find(candidate.members, name) != candidate.members.end()) {
+            return "'" + candidate.name + "', a class template or a class of one, derives from a base and declares " +
+                   "a member '" + name + "', so a specialization of it may override '" + qualified_name_of(method) +
+                   "' in a class no declaration of this unit shows; a call dispatched on the object's dynamic type "
+                   "could run that override, which is not checked against the contract (SPEC.md CLASS-016)";
         }
     }
+    return std::nullopt;
 }
 
 std::optional<std::vector<CXCursor>> DispatchIndex::overriders_of(CXCursor method) const {
@@ -165,6 +239,9 @@ std::expected<std::vector<std::string>, std::string> dispatch_of(CXCursor call, 
     }
     if (auto open = open_dispatch(callee)) {
         return std::unexpected(*open);
+    }
+    if (auto templated = signature.dispatch->templated_override(callee)) {
+        return std::unexpected(*templated);
     }
     const std::optional<std::vector<CXCursor>> overriders = signature.dispatch->overriders_of(callee);
     if (!overriders.has_value()) {

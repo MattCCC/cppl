@@ -17,21 +17,46 @@ namespace cppl::clangbridge::detail {
 std::vector<CXCursor> overridden_of(CXCursor method);
 
 // Every virtual member function of the unit, by USR, with the functions that
-// directly override it. Built once from the declarations the unit holds, so
-// what a call may dispatch to is read from Clang's resolution of each
-// override, never from a spelling (SPEC.md CLASS-006, CLASS-016).
+// directly override it. Built once from every declaration the unit holds, a
+// class local to a function body included, so what a call may dispatch to is
+// read from Clang's resolution of each override, never from a spelling
+// (SPEC.md CLASS-006, CLASS-016).
 class DispatchIndex {
   public:
-    explicit DispatchIndex(const std::vector<CXCursor>& functions);
+    explicit DispatchIndex(CXCursor unit);
+
+    // Every virtual member function of the unit, each once by its canonical
+    // declaration, in the order the unit declares them.
+    [[nodiscard]] const std::vector<CXCursor>& methods() const {
+        return methods_;
+    }
 
     // Every override of `method` in the unit, transitively, each once, in the
     // order the unit declares them; nothing for a hierarchy past the bound
     // the bridge follows, which is refused rather than followed in part.
     [[nodiscard]] std::optional<std::vector<CXCursor>> overriders_of(CXCursor method) const;
 
+    // Why a specialization of a class template of the program may override
+    // `method` where no declaration of the unit shows it, or nothing: a
+    // template deriving from a base its arguments may name, or from one
+    // deriving from `method`'s class, and declaring a member of its name. Clang
+    // resolves the overrides of an instantiation only, and an implicit one is
+    // no declaration the unit holds. A template of the implementation's
+    // standard library is trusted to override no function of the program
+    // (TRUST.md TCB-DISPATCH-002).
+    [[nodiscard]] std::optional<std::string> templated_override(CXCursor method) const;
+
   private:
+    struct Template {
+        std::string name;
+        std::vector<std::string> members;
+        std::vector<CXType> bases;
+    };
+
+    std::vector<CXCursor> methods_;
     std::unordered_map<std::string, std::vector<CXCursor>> overriders_;
     std::unordered_map<std::string, std::size_t> order_;
+    std::vector<Template> templates_;
 };
 
 // Why a call dynamically dispatched on `method` may run a function no

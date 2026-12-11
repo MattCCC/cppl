@@ -126,11 +126,15 @@ std::optional<std::string> collect_receiver_leaves(CXType written, CXCursor fiel
     // shares a memory location with its neighbours, and a reference member,
     // which designates storage outside the object that may be any place,
     // another member of this one included (SPEC.md CLASS-010).
+    // The implicit object's own class may derive from bases that hold no
+    // storage, which `receiver_of` has checked (`base_storage`): its places are
+    // then its own members. A member of class type with a base has none.
     if (canonical.kind == CXType_Record) {
         const CXCursor declaration = clang_getTypeDeclaration(canonical);
         const CXCursor definition = clang_getCursorDefinition(declaration);
         if (clang_Cursor_isNull(definition) != 0 || clang_getCursorKind(definition) == CXCursor_UnionDecl ||
-            record_has_base(canonical) || library_kind(declaration) != source::RepresentationKind::Record) {
+            (record_has_base(canonical) && !path.empty()) ||
+            library_kind(declaration) != source::RepresentationKind::Record) {
             return std::nullopt;
         }
         const auto fields = record_fields(canonical);
