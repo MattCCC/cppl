@@ -61,6 +61,15 @@ verified unsigned summed(unsigned n)
     return total;
 }
 
+// The shift claimed to be four.
+verified int shifted(int x)
+    expects (x > -100 && x < 100)
+    ensures (result == x - 4)
+{
+    static const int shift = -5;
+    return x + shift;
+}
+
 int main() {
     return scaled(2u) == 6u ? 0 : 1;
 }

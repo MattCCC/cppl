@@ -351,13 +351,15 @@ constructors below). A class whose constructor is not verified, or that
 declares one it does not provide, a default member initializer that is not a
 constant of its member's type, and a bit-field's default member initializer,
 which libclang does not expose, are refused where they are default-initialized. A
-local declared `static constexpr`, of an integer, `bool` or enumeration type,
-is a constant C++ initializes before anything reads it -- `constexpr` has C++
-check that its initializer is a constant expression -- so nothing runs where
-it is declared and each read is its value, as a namespace-scope constant's is
-(`SPEC.md` CONSTRUCT-106, `e2e_static_storage`). Every other variable of
-static or thread storage that is not a constant -- a `static` local, one
-`const` but not `constexpr`, a `thread_local` one, a namespace-scope variable
+local `static const` or `static constexpr`, of an integer, `bool` or
+enumeration type, whose initializer C++ checks to be a constant expression --
+declared `constexpr`, or a literal, a negated literal or an enumerator, the
+check a namespace-scope constant passes -- is a constant C++ initializes before
+anything reads it, so nothing runs where it is declared and each read is its
+value, as a namespace-scope constant's is (`SPEC.md` CONSTRUCT-106,
+`e2e_static_storage`). Every other variable of static or thread storage that is
+not such a constant -- a `static` local, one `const` with any other
+initializer, a `thread_local` one, a namespace-scope variable
 read, written or incremented -- keeps its value from one call to the next and
 may be changed by any code with access to it, another thread's included, so
 with no thread model no value read from it is stable: each is refused by name,

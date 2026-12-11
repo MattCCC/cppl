@@ -19,13 +19,13 @@ verified unsigned mutable_static(unsigned x)
     return x;
 }
 
-// `const` without `constexpr`: C++ does not check the initializer is a
-// constant expression.
+// `const` without `constexpr`, initialized by an expression that is not a
+// literal: C++ does not check that the initializer is a constant expression.
 verified unsigned const_static(unsigned x)
     expects (x < 100u)
     ensures (result == x + 3u)
 {
-    static const unsigned three = 3u;
+    static const unsigned three = 1u + 2u;
     return x + three;
 }
 

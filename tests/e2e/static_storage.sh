@@ -2,8 +2,8 @@
 # Constants of static storage in verified bodies, verified and run (SPEC.md
 # E.19, CONCUR-002, X.106 CONSTRUCT-106, X.108 CONSTRUCT-108).
 #
-# Every function in fixtures/static_storage.cpp reads a `static constexpr`
-# local or a namespace-scope constant, each read as the value C++ gives it;
+# Every function in fixtures/static_storage.cpp reads a `static constexpr` or
+# `static const` local or a namespace-scope constant, each read as the value C++ gives it;
 # its twin in fixtures/negative/static_storage_false_claims.cpp claims another.
 # The counts are asserted because a read passed over would otherwise look like
 # one that was proven. The program then runs; the erased program, compiled by
@@ -29,12 +29,12 @@ for standard in c++17 c++20 c++23; do
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
     # SPEC: CONSTRUCT-106, CONSTRUCT-108
     # One contract for each function, each proven with no assumption.
-    expect '^Function contracts proven: +5$'
+    expect '^Function contracts proven: +6$'
     expect '^  partial correctness only: +0$'
-    expect '^  assumption-free: +5$'
+    expect '^  assumption-free: +6$'
     expect '^Library-model-dependent claims: +0$'
-    # `stepped`'s signed addition of the lambda's constant.
-    expect '^Defined operations proven: +1$'
+    # `stepped`'s signed addition of the lambda's constant, and `shifted`'s.
+    expect '^Defined operations proven: +2$'
     expect '^Loop invariants proven: +4$'
     expect '^Loop measures proven: +1$'
     expect '^Unresolved obligations: +0$'
@@ -47,7 +47,8 @@ for standard in c++17 c++20 c++23; do
     awk '/^# [0-9]+ "/ { own = index($0, "static_storage.cpp\"") > 0; next } own { print }' \
         "$run/runtime.cpp" > "$run/own.cpp"
     for written in 'static constexpr unsigned factor = 3u;' 'static constexpr Mode mode = Mode::on;' \
-        'constexpr unsigned kLimit = 10u;' 'static constexpr int step = 7;' 'static constexpr unsigned two = 2u;'; do
+        'constexpr unsigned kLimit = 10u;' 'static constexpr int step = 7;' 'static constexpr unsigned two = 2u;' \
+        'static const int shift = -5;'; do
         if ! grep -Fq -e "$written" "$run/own.cpp"; then
             echo "the runtime program lost: $written" >&2
             exit 1

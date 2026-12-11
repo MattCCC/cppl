@@ -1,8 +1,8 @@
 #include "static_storage.hpp"
 
+#include "domains.hpp"
 #include "places.hpp"
 
-#include <clang-c/CXSourceLocation.h>
 #include <clang-c/Index.h>
 #include <optional>
 #include <string>
@@ -11,36 +11,14 @@ namespace cppl::clangbridge::detail {
 
 using bridge::take;
 
-namespace {
-
-// Whether `constexpr` is written among a declaration's specifiers, before its
-// name.
-bool constexpr_written(CXCursor declaration) {
-    CXTranslationUnit unit = clang_Cursor_getTranslationUnit(declaration);
-    unsigned name_offset = 0;
-    clang_getFileLocation(clang_getCursorLocation(declaration), nullptr, nullptr, nullptr, &name_offset);
-    CXToken* tokens = nullptr;
-    unsigned count = 0;
-    clang_tokenize(unit, clang_getCursorExtent(declaration), &tokens, &count);
-    bool written = false;
-    for (unsigned index = 0; index < count && !written; ++index) {
-        unsigned offset = 0;
-        clang_getFileLocation(clang_getTokenLocation(unit, tokens[index]), nullptr, nullptr, nullptr, &offset);
-        written = offset < name_offset && take(clang_getTokenSpelling(unit, tokens[index])) == "constexpr";
-    }
-    clang_disposeTokens(unit, tokens, count);
-    return written;
-}
-
-} // namespace
-
 // A local of static storage a verified body may declare is a constant C++
-// initializes before anything reads it: `constexpr`, so that C++ itself checks
-// its initializer is a constant expression and nothing runs where it is
-// declared ([basic.start.static], [stmt.dcl]), of a type each read takes as the
-// value Clang computes (expressions.cpp). Anything else keeps its value from
-// one call to the next, where any code with access to it, another thread's
-// included, may change it (SPEC.md CONSTRUCT-106, E.19, CONCUR-002).
+// initializes before anything reads it: its initializer is one C++ checks to
+// be a constant expression, `constexpr` or a literal (initializer_is_checked,
+// the check of a namespace-scope constant), so nothing runs where it is
+// declared ([basic.start.static], [stmt.dcl]), and it has a type each read
+// takes as the value Clang computes (expressions.cpp). Anything else keeps its
+// value from one call to the next, where any code with access to it, another
+// thread's included, may change it (SPEC.md CONSTRUCT-106, E.19, CONCUR-002).
 std::optional<std::string> static_local_refusal(CXCursor declaration, const std::string& name) {
     const std::string local = "local '" + name + "' has static storage";
     if (clang_getCursorTLSKind(declaration) != CXTLS_None) {
@@ -58,10 +36,10 @@ std::optional<std::string> static_local_refusal(CXCursor declaration, const std:
                "'; a constant of static storage is modeled for an integer, 'bool' or an enumeration only "
                "(SPEC.md CONSTRUCT-106)";
     }
-    if (!constexpr_written(declaration)) {
-        return local + " and is 'const' but not 'constexpr': only a 'constexpr' declaration has C++ check that its "
-                       "initializer is a constant expression, so that nothing runs where it is declared and every "
-                       "read is that value; declare it 'constexpr' (SPEC.md CONSTRUCT-106)";
+    if (!initializer_is_checked(declaration)) {
+        return local + " and an initializer that is neither 'constexpr' nor a literal, so C++ does not check that it "
+                       "is a constant expression, and code may run where it is declared; declare it 'constexpr' "
+                       "(SPEC.md CONSTRUCT-106)";
     }
     return std::nullopt;
 }

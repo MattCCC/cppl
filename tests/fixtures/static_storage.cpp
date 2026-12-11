@@ -1,10 +1,11 @@
 // Constants of static storage in verified bodies (SPEC.md E.19, CONCUR-002,
 // X.106 CONSTRUCT-106, X.108 CONSTRUCT-108).
 //
-// A local declared `static constexpr` is a constant C++ initializes before
-// anything reads it: `constexpr` has C++ check that its initializer is a
-// constant expression, so nothing runs where it is declared, and every read is
-// the value Clang computes, as a namespace-scope constant's is. Each function
+// A local declared `static constexpr`, or `static const` with a literal for
+// its initializer, is a constant C++ initializes before anything reads it: C++
+// checks that its initializer is a constant expression, so nothing runs where
+// it is declared, and every read is the value Clang computes, as a
+// namespace-scope constant's is. Each function
 // here reads one, and its twin in negative/static_storage_false_claims.cpp
 // claims another value. A variable of static storage that is not a constant
 // keeps its value from one call to the next, and any code with access to it,
@@ -73,6 +74,19 @@ verified unsigned summed(unsigned n)
     return total;
 }
 
+// A `static const` local a negated literal initializes, which C++ checks as it
+// does a `constexpr` one.
+// SPEC: CONSTRUCT-106
+verified int shifted(int x)
+    expects (x > -100 && x < 100)
+    ensures (result == x - 5)
+{
+    static const int shift = -5;
+    return x + shift;
+}
+
 int main() {
-    return scaled(2u) == 6u && enabled() && limited(3u) == 3u && stepped(1) == 8 && summed(4u) == 8u ? 0 : 1;
+    return scaled(2u) == 6u && enabled() && limited(3u) == 3u && stepped(1) == 8 && summed(4u) == 8u && shifted(1) == -4
+               ? 0
+               : 1;
 }

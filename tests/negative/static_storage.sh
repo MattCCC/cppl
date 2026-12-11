@@ -9,9 +9,9 @@
 # each is refused at its own line. `static_storage_refusals` uses, one function
 # each, every variable of static or thread storage this implementation does not
 # model, and each is refused by name: a static local that is not a constant,
-# one `const` but not `constexpr`, one of class type, a thread-local one, one a
-# lambda's body declares, and a namespace-scope variable read, written or
-# incremented, thread-local or not. Every error is pinned: a unit refused for
+# one `const` whose initializer is neither `constexpr` nor a literal, one of
+# class type, a thread-local one, one a lambda's body declares, and a
+# namespace-scope variable read, written or incremented, thread-local or not. Every error is pinned: a unit refused for
 # more reasons than its cases state is refused for a reason no case checks.
 set -euo pipefail
 
@@ -62,8 +62,8 @@ refuse() {
 }
 
 # SPEC: CONSTRUCT-106, CONSTRUCT-108
-# A factor, a mode, a limit, a lambda's step and a loop's step, each claimed
-# to be another constant than the one declared.
+# A factor, a mode, a limit, a lambda's step, a loop's step and a shift, each
+# claimed to be another constant than the one declared.
 refuse static_storage_false_claims \
     "static_storage_false_claims.cpp:15:12: error [proof-failure]: verified function 'scaled' does not satisfy its contract" \
     "static_storage_false_claims.cpp:15:12: note: counterexample: the goal is false when x = 1" \
@@ -74,12 +74,14 @@ refuse static_storage_false_claims \
     "static_storage_false_claims.cpp:43:12: error [kernel-rejection]: return path 'stepped path 1' does not satisfy its contract" \
     "static_storage_false_claims.cpp:43:12: note: counterexample: the goal is false when x = 0" \
     "static_storage_false_claims.cpp:53:5: error [kernel-rejection]: loop invariant 'summed loop at line 53 invariant 2' is not preserved by an iteration" \
-    "static_storage_false_claims.cpp:61:12: error [kernel-rejection]: return path 'summed path 1' does not satisfy its contract"
+    "static_storage_false_claims.cpp:61:12: error [kernel-rejection]: return path 'summed path 1' does not satisfy its contract" \
+    "static_storage_false_claims.cpp:70:12: error [kernel-rejection]: return path 'shifted path 1' does not satisfy its contract" \
+    "static_storage_false_claims.cpp:70:12: note: counterexample: the goal is false when x = 0"
 
 # SPEC: CONSTRUCT-106, CONSTRUCT-107, CONSTRUCT-108, E.19, E.20, CONCUR-002
 refuse static_storage_refusals \
     "static_storage_refusals.cpp:14:19: error [unsupported-semantics]: verified function 'mutable_static' has a body this implementation cannot state as a value: local 'calls' has static storage and is not a constant: it keeps its value from one call to the next, and any code with access to it, another thread's included, may change it, so no value read from it is stable without a thread model, which is not modeled (SPEC.md E.19, CONCUR-002, CONSTRUCT-106)" \
-    "static_storage_refusals.cpp:24:19: error [unsupported-semantics]: verified function 'const_static' has a body this implementation cannot state as a value: local 'three' has static storage and is 'const' but not 'constexpr': only a 'constexpr' declaration has C++ check that its initializer is a constant expression, so that nothing runs where it is declared and every read is that value; declare it 'constexpr' (SPEC.md CONSTRUCT-106)" \
+    "static_storage_refusals.cpp:24:19: error [unsupported-semantics]: verified function 'const_static' has a body this implementation cannot state as a value: local 'three' has static storage and an initializer that is neither 'constexpr' nor a literal, so C++ does not check that it is a constant expression, and code may run where it is declared; declare it 'constexpr' (SPEC.md CONSTRUCT-106)" \
     "static_storage_refusals.cpp:33:14: error [unsupported-semantics]: verified function 'class_static' has a body this implementation cannot state as a value: local 'pair' has static storage and type 'const Pair'; a constant of static storage is modeled for an integer, 'bool' or an enumeration only (SPEC.md CONSTRUCT-106)" \
     "static_storage_refusals.cpp:41:19: error [unsupported-semantics]: verified function 'static_thread_local' has a body this implementation cannot state as a value: thread-local 'calls' is not modeled" \
     "static_storage_refusals.cpp:50:14: error [unsupported-semantics]: verified function 'lambda_static' has a body this implementation cannot state as a value: local 'seen' has static storage and is not a constant: it keeps its value from one call to the next, and any code with access to it, another thread's included, may change it, so no value read from it is stable without a thread model, which is not modeled (SPEC.md E.19, CONCUR-002, CONSTRUCT-106)" \
