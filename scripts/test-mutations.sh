@@ -856,6 +856,41 @@ float-fact-goal	kernel/src/check.cpp	!(*row == proposition)	false && (!(*row == 
 float-row-types	kernel/src/float_facts.cpp	if (types.size() != 1) {	if (false && types.size() != 1) {	^kernel_float_test$
 float-row-precision	kernel/src/float_facts.cpp	is_machine(n) && n.width <= precision(f)	is_machine(n) && (true || n.width <= precision(f))	^kernel_float_test$
 float-row-integer	kernel/src/float_facts.cpp	row == 15 && is_supported(n)	row == 15 && (true || is_supported(n))	^kernel_float_test$
+float-row-count	kernel/include/cppl/kernel/floating.hpp	kFloatRows = 51;	kFloatRows = 50;	^kernel_float_test$
+float-row-mono-order	kernel/src/float_facts.cpp	implies(fle(f, var(2), var(1)), fle(f, std::move(a)	implies(fle(f, var(1), var(2)), fle(f, std::move(a)	^kernel_float_test$
+float-row-mono-premises	kernel/src/float_facts.cpp	premise = premises.rbegin(); premise != premises.rend();	premise = premises.rbegin(); false && premise != premises.rend();	^kernel_float_test$
+float-row-mono-finite	kernel/src/float_facts.cpp	implies(fin(f, var(0)), std::move(body))	std::move(body)	^kernel_float_test$
+float-row-negation-keeps	kernel/src/float_facts.cpp	f1(predicate, f, f1(FloatOp::FNeg, f, var(0)))	f1(predicate, f, var(0))	^kernel_float_test$
+float-row-finite-not-nan	kernel/src/float_facts.cpp	implies(fin(f, var(0)), is0(f1(FloatOp::IsNan	implies(fin(f, var(0)), is1(f1(FloatOp::IsNan	^kernel_float_test$
+float-row-finite-not-inf	kernel/src/float_facts.cpp	implies(fin(f, var(0)), is0(f1(FloatOp::IsInf	implies(fin(f, var(0)), is1(f1(FloatOp::IsInf	^kernel_float_test$
+float-row-not-nan-inf-finite	kernel/src/float_facts.cpp	implies(is0(f1(FloatOp::IsInf, f, var(0))), fin(f, var(0)))	fin(f, var(0))	^kernel_float_test$
+float-row-finite-between	kernel/src/float_facts.cpp	implies(fle(f, var(0), var(1)), fin(f, var(0)))	implies(fle(f, var(1), var(0)), fin(f, var(0)))	^kernel_float_test$
+float-row-fneg-nan	kernel/src/float_facts.cpp	return negation_keeps(FloatOp::IsNan, f);	return negation_keeps(FloatOp::IsInf, f);	^kernel_float_test$
+float-row-fneg-inf	kernel/src/float_facts.cpp	return negation_keeps(FloatOp::IsInf, f);	return negation_keeps(FloatOp::IsFinite, f);	^kernel_float_test$
+float-row-fneg-finite	kernel/src/float_facts.cpp	return negation_keeps(FloatOp::IsFinite, f);	return negation_keeps(FloatOp::IsNan, f);	^kernel_float_test$
+float-row-fneg-antitone	kernel/src/float_facts.cpp	fle(f, f1(FloatOp::FNeg, f, var(0)), f1(FloatOp::FNeg, f, var(1)))	fle(f, f1(FloatOp::FNeg, f, var(1)), f1(FloatOp::FNeg, f, var(0)))	^kernel_float_test$
+float-row-flt-feq	kernel/src/float_facts.cpp	implies(flt(f, var(1), var(0)), is0(f2(FloatOp::FEq, f, var(1), var(0))))	implies(flt(f, var(0), var(1)), is0(f2(FloatOp::FEq, f, var(1), var(0))))	^kernel_float_test$
+float-row-flt-feq-sym	kernel/src/float_facts.cpp	implies(flt(f, var(1), var(0)), is0(f2(FloatOp::FEq, f, var(0), var(1))))	implies(flt(f, var(1), var(0)), is1(f2(FloatOp::FEq, f, var(0), var(1))))	^kernel_float_test$
+float-row-fle-trans	kernel/src/float_facts.cpp	implies(fle(f, var(1), var(0)), fle(f, var(2), var(0)))	implies(fle(f, var(1), var(0)), fle(f, var(0), var(2)))	^kernel_float_test$
+float-row-fle-flt-trans	kernel/src/float_facts.cpp	implies(flt(f, var(1), var(0)), flt(f, var(2), var(0)))	implies(flt(f, var(1), var(0)), flt(f, var(0), var(2)))	^kernel_float_test$
+float-row-flt-fle-trans	kernel/src/float_facts.cpp	implies(flt(f, var(2), var(1)),	implies(fle(f, var(2), var(1)),	^kernel_float_test$
+float-row-flt-fle	kernel/src/float_facts.cpp	implies(flt(f, var(1), var(0)), fle(f, var(1), var(0)))	implies(flt(f, var(1), var(0)), fle(f, var(0), var(1)))	^kernel_float_test$
+float-row-fadd-monotone-r	kernel/src/float_facts.cpp	f2(FloatOp::FAdd, f, var(0), var(2)), f2(FloatOp::FAdd, f, var(0), var(1))	f2(FloatOp::FAdd, f, var(0), var(1)), f2(FloatOp::FAdd, f, var(0), var(2))	^kernel_float_test$
+float-row-fsub-monotone-l	kernel/src/float_facts.cpp	f2(FloatOp::FSub, f, var(2), var(0)), f2(FloatOp::FSub, f, var(1), var(0))	f2(FloatOp::FSub, f, var(1), var(0)), f2(FloatOp::FSub, f, var(2), var(0))	^kernel_float_test$
+float-row-fsub-antitone-r	kernel/src/float_facts.cpp	f2(FloatOp::FSub, f, var(0), var(1)), f2(FloatOp::FSub, f, var(0), var(2))	f2(FloatOp::FSub, f, var(0), var(2)), f2(FloatOp::FSub, f, var(0), var(1))	^kernel_float_test$
+float-row-fmul-monotone-r	kernel/src/float_facts.cpp	mono(f, {fle(f, zero(f), var(0))}, f2(FloatOp::FMul, f, var(0), var(2)),	mono(f, {}, f2(FloatOp::FMul, f, var(0), var(2)),	^kernel_float_test$
+float-row-fmul-antitone-l	kernel/src/float_facts.cpp	mono(f, {fle(f, var(0), zero(f))}, f2(FloatOp::FMul, f, var(1), var(0)),	mono(f, {fle(f, zero(f), var(0))}, f2(FloatOp::FMul, f, var(1), var(0)),	^kernel_float_test$
+float-row-fmul-antitone-r	kernel/src/float_facts.cpp	mono(f, {fle(f, var(0), zero(f))}, f2(FloatOp::FMul, f, var(0), var(1)),	mono(f, {}, f2(FloatOp::FMul, f, var(0), var(1)),	^kernel_float_test$
+float-row-fdiv-monotone-l	kernel/src/float_facts.cpp	mono(f, {flt(f, zero(f), var(0))}, f2(FloatOp::FDiv, f, var(2), var(0)),	mono(f, {fle(f, zero(f), var(0))}, f2(FloatOp::FDiv, f, var(2), var(0)),	^kernel_float_test$
+float-row-fdiv-antitone-l	kernel/src/float_facts.cpp	mono(f, {flt(f, var(0), zero(f))}, f2(FloatOp::FDiv, f, var(1), var(0)),	mono(f, {fle(f, var(0), zero(f))}, f2(FloatOp::FDiv, f, var(1), var(0)),	^kernel_float_test$
+float-row-fdiv-antitone-r	kernel/src/float_facts.cpp	fle(f, zero(f), var(0)), flt(f, zero(f), var(2))}	fle(f, zero(f), var(0))}	^kernel_float_test$
+float-row-fdiv-monotone-r	kernel/src/float_facts.cpp	fle(f, var(0), zero(f)), flt(f, zero(f), var(2))}	fle(f, var(0), zero(f)), fle(f, zero(f), var(2))}	^kernel_float_test$
+float-row-fdiv-antitone-r-neg	kernel/src/float_facts.cpp	fle(f, zero(f), var(0)), flt(f, var(1), zero(f))}	fle(f, zero(f), var(0)), flt(f, var(2), zero(f))}	^kernel_float_test$
+float-row-fdiv-monotone-r-neg	kernel/src/float_facts.cpp	fle(f, var(0), zero(f)), flt(f, var(1), zero(f))}	flt(f, var(1), zero(f))}	^kernel_float_test$
+float-row-fsub-fadd	kernel/src/float_facts.cpp	f2(FloatOp::FAdd, f, var(1), f1(FloatOp::FNeg, f, var(0)))	f2(FloatOp::FAdd, f, var(1), var(0))	^kernel_float_test$
+float-row-of-int-finite	kernel/src/float_facts.cpp	fin(f, f1(FloatOp::FOfInt, f, var(0)))	fin(f, var(0))	^kernel_float_test$
+float-row-of-int-finite-machine	kernel/src/float_facts.cpp	row == 50 && is_machine(n)	row == 50 && (true || is_machine(n))	^kernel_float_test$
+float-row-of-int-finite-integer	kernel/src/float_facts.cpp	row == 15 || row == 16 || row == 50	row == 15 || row == 16	^kernel_float_test$
 float-literal-canonical	kernel/src/float_terms.cpp	if (!floating::canonicalb(literal.format, literal.bits)) {	if (false && !floating::canonicalb(literal.format, literal.bits)) {	^kernel_float
 float-operand-canonical	kernel/src/float_terms.cpp	if (literal->format != format || !floating::canonicalb(format, literal->bits)) {	if (false && (literal->format != format || !floating::canonicalb(format, literal->bits))) {	^kernel_float
 float-canonical-nan	kernel/src/floating.cpp	|| b == top(f) * hp(f) + hp(f) / 2U)	|| true || b == top(f) * hp(f) + hp(f) / 2U)	^kernel_float
