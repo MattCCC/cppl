@@ -197,6 +197,16 @@ CPPL_TEST(an_omission_concludes_false_by_ordinary_linear_arithmetic) {
             CPPL_CHECK(std::holds_alternative<k::Hypothesis>(support.node));
         }
     }
+
+    // The named evidence is the first fact and the premises standing in the
+    // case follow it, innermost first, the case's discriminator before `is_a`:
+    // `is_a`, named and standing, is stated first and last, so what the claim
+    // names is never left out of the step (econtra in formal/coq/Derived.v).
+    CPPL_CHECK(step.facts.size() >= 3);
+    if (step.facts.size() >= 3) {
+        CPPL_CHECK(step.facts.front().proposition == step.facts.back().proposition);
+        CPPL_CHECK(!(step.facts.front().proposition == step.facts[1].proposition));
+    }
 }
 
 // SPEC: CASE-014, CASE-015
