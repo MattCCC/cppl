@@ -1078,7 +1078,7 @@ TCB-OBJ-006, TCB-OBJ-007, TCB-OBJ-010.
 | Component | Responsibility | Paths |
 | --- | --- | --- |
 | bridge | Type a narrow bit-field's storage as its declared type with its width recorded (`Type::bit_width`) wherever the member is typed; refuse one wider than its type, a refined one, one of a union and one of another type; widen a read to the declared type; convert every store into the storage at the one write; bind a `const` reference to a temporary; leave unnamed bit-fields out of the members; refuse a bit-field's default member initializer. | `clang/src/bit_fields.cpp`, `clang/src/types.cpp`, `clang/src/signature.cpp`, `clang/src/formed_places.cpp`, `clang/src/expressions.cpp`, `clang/src/lowering.cpp` (`bind`), `clang/src/call_objects.cpp` (`is_prvalue`), `clang/src/cursors.cpp` (`record_fields`), `clang/src/access.cpp`, `clang/src/value_initialization.cpp` |
-| elaboration | State a marked storage as the integer of its width; refuse an operation stated at a bit-field's storage, which is an update in the promoted type. | `compiler/elaboration/src/elaborate_expressions.cpp` |
+| elaboration | State a marked storage as the integer of its width; refuse a binary operation stated at a bit-field's storage, which is an update in the promoted type. | `compiler/elaboration/src/elaborate_expressions.cpp` |
 | VIR | Mark a conversion that stores into a bit-field. | `vir/include/cppl/vir/expr.hpp` (`Conversion::stored`) |
 | obligations | Owe at every store that the storage holds the value, signed or unsigned. | `compiler/obligations/src/definedness.cpp` (`Definedness::BitField`, `store_needs_room`) |
 | kernel, erasure | Unchanged: the integer types of each width carry the range, and the declarations erase as written. | — |
