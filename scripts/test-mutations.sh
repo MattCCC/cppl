@@ -477,6 +477,11 @@ driver-option-kept-with-values	compiler/driver/src/arguments.cpp	const std::size
 driver-runtime-option-kept-with-values	compiler/driver/src/arguments.cpp	if (!option_value(options, index) &&	if (true &&	^negative_analysis_options$
 analysis-configuration-found-once	compiler/driver/src/target.cpp	if (!names_configuration) {	if (true || !names_configuration) {	^negative_analysis_options$
 analysis-response-file-refused	compiler/driver/src/driver.cpp	if (response.has_value()) {	if (false) {	^negative_analysis_options$
+counterexample-implication-unknown	compiler/automation/src/counterexample.cpp	return premise == Truth::True && conclusion == Truth::False ? Truth::False : Truth::Unknown;	return conclusion == Truth::False ? Truth::False : Truth::Unknown;	^unit_counterexample_test$
+counterexample-disjunction-unknown	compiler/automation/src/counterexample.cpp	return left == Truth::False && right == Truth::False ? Truth::False : Truth::Unknown;	return right == Truth::False ? Truth::False : Truth::Unknown;	^unit_counterexample_test$
+counterexample-conjunction-unknown	compiler/automation/src/counterexample.cpp	return left == Truth::True && right == Truth::True ? Truth::True : Truth::Unknown;	return right == Truth::True ? Truth::True : Truth::Unknown;	^unit_counterexample_test$
+verify-only-writes-no-output	compiler/driver/src/arguments.cpp	if (!names_an_output(options.arguments[index]) || option_value(options, index)) {	if (!(false && names_an_output(options.arguments[index])) || option_value(options, index)) {	^e2e_cli_commands$
+verify-only-refuses-cppl-outputs	compiler/driver/src/arguments.cpp	if (!path->empty()) {	if (false) {	^e2e_cli_commands$
 analysis-override-environment-refused	compiler/driver/src/pipeline.cpp	if (const std::optional<std::string> variable = argument_editing_environment()) {	if (const std::optional<std::string> variable = (false ? argument_editing_environment() : std::nullopt)) {	^negative_analysis_options$
 lsp-machine-options-kept	src/lsp/src/compile_commands.cpp	one_of(argument, kSwitches) || machine_option(argument) ||	one_of(argument, kSwitches) || (false && machine_option(argument)) ||	^lsp_compile_commands_test$|^lsp_interfaces_test$
 lsp-architecture-kept	src/lsp/src/compile_commands.cpp	({"-target", "-arch", "-mthread-model", "--std"});	({"-target", "-mthread-model", "--std"});	^lsp_compile_commands_test$

@@ -224,9 +224,28 @@ CPPL_TEST(what_the_search_cannot_evaluate_is_never_reported_false) {
     // An ill-typed equality is not evaluated, though its sides would fold to
     // different literals.
     CPPL_CHECK(!search(over(kI32, k::Proposition::equality(k::Type{kI32}, lit(kU8, 1), lit(kU8, 2)))).has_value());
+    // Operands of another type than the operation's: the normalizer would fold
+    // them to 2:i32, which is not 3, but the goal is not well typed.
+    CPPL_CHECK(!search(over(kI32, k::Proposition::equality(k::Type{kI32},
+                                                           prim(k::PrimOp::AddWrap, kI32, {lit(kU8, 1), lit(kU8, 1)}),
+                                                           lit(kI32, 3))))
+                    .has_value());
     // A call to a definition the context does not hold does not normalize.
     CPPL_CHECK(
         !search(over(kI32, k::Proposition::equality(k::Type{kI32}, k::Term::call(k::DefId{7}, {var(0)}), var(0))))
+             .has_value());
+    // A disjunction with an unknown side and a false one is unknown.
+    CPPL_CHECK(
+        !search(over(kI32, k::Proposition::disjunction(over(kI32, k::Proposition::falsity()),
+                                                       k::Proposition::equality(k::Type{kI32}, var(0), lit(kI32, 99)))))
+             .has_value());
+    // So is a conjunction with an unknown side and a true one, and a goal
+    // supposing it.
+    CPPL_CHECK(
+        !search(over(kI32, k::Proposition::implication(
+                               k::Proposition::conjunction(over(kI32, k::Proposition::falsity()),
+                                                           k::Proposition::equality(k::Type{kI32}, var(0), var(0))),
+                               k::Proposition::equality(k::Type{kI32}, var(0), lit(kI32, 99)))))
              .has_value());
     // An unknown premise with a false conclusion is unknown.
     CPPL_CHECK(
