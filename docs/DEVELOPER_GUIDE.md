@@ -4732,6 +4732,45 @@ pure
 Any future concurrency model must make its synchronization and interference rules
 explicit rather than implicitly extending sequential proofs.
 
+### 19.9. Optional verification in an existing build
+
+A project can adopt C++L without making it its compiler. Its contracts are
+written through macros of its own that expand to nothing unless the build that
+verifies defines a switch (`SPEC.md` 3.2: a macro may expand into C++L syntax):
+
+```cpp
+// contracts.h
+#if defined(PROJECT_VERIFY)
+#define PROJECT_VERIFIED verified
+#define PROJECT_EXPECTS(...) expects(__VA_ARGS__)
+#define PROJECT_ENSURES(...) ensures(__VA_ARGS__)
+#else
+#define PROJECT_VERIFIED
+#define PROJECT_EXPECTS(...)
+#define PROJECT_ENSURES(...)
+#endif
+
+PROJECT_VERIFIED std::int64_t add_minor(std::int64_t a, std::int64_t b)
+    PROJECT_EXPECTS(a >= 0 && b >= 0 && a <= 1000000000000 && b <= 1000000000000)
+    PROJECT_ENSURES(result == a + b && result >= a)
+{
+    return a + b;
+}
+```
+
+- The project's usual compilers see ordinary C++ and build what they built
+  before. They check nothing, a false contract included.
+- A separate target, run in CI, compiles the same sources, or an entry file that
+  includes only the annotated ones, with `cppl -DPROJECT_VERIFY
+  --cppl-trust-report`. A contract it cannot prove fails that build (18.3), and
+  the report counts what was proven.
+- Only the annotated functions are verified, each within the verified subset
+  ([RFC 0022](rfcs/0022-v1-verified-subset.md)); everything else stays ordinary
+  C++ and is never counted as verified. A contract the switch hides is checked
+  only where that target runs, so it belongs among the gates a change must pass.
+
+`e2e_optional_annotations` builds such a file both ways in C++17 and C++20.
+
 ## 20. C++L cheat sheet
 
 ### Core constructs

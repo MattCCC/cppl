@@ -575,6 +575,11 @@ row in `docs/STATUS.md`.
 
 ### Tools
 
+- Optional verification in an existing build (`docs/DEVELOPER_GUIDE.md` 19.9;
+  `SPEC.md` 3.2): contracts written through a project's own macros, empty for
+  its usual compilers and expanding to C++L syntax where a build that verifies
+  defines a switch, so a project keeps its toolchain and runs `cppl` as a
+  separate gate (`e2e_optional_annotations`).
 - Proof evidence: `--cppl-emit-evidence` writes every proof the kernel
   accepted, with its proposition, trusted premises and certificates, as the
   versioned canonical text `cppl-evidence 1`, and `cppl-recheck` puts each to
