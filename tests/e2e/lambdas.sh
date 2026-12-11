@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# Lambdas in verified bodies, verified and run (SPEC.md B.23 EXPR-029, F.13,
+# N.71 COVERAGE-071, N.72 COVERAGE-072, X.78 CONSTRUCT-078).
+#
+# Every function in fixtures/lambdas.cpp calls a lambda, whose body is verified
+# where each call stands, as Clang resolved the call; each is one step inside
+# the claim its twin in fixtures/negative/lambda_false_claims.cpp makes. The
+# counts are asserted because a call passed over would otherwise look like one
+# that was proven. The program then runs and checks the values its contracts
+# state; the erased program, compiled by Clang alone, runs the same, with every
+# lambda as written.
+set -euo pipefail
+CPPL="$1"
+FIXTURES="$2"
+WORK="$3"
+CLANG="$4"
+mkdir -p "$WORK"
+run=$(mktemp -d "$WORK/lambdas.XXXXXX")
+
+expect() {
+    if ! grep -Eq "$1" "$run/report"; then
+        echo "the report does not state: $1" >&2
+        cat "$run/report" >&2
+        exit 1
+    fi
+}
+
+for standard in c++17 c++20 c++23; do
+    "$CPPL" "-std=$standard" "$FIXTURES/lambdas.cpp" -o "$run/program" \
+        --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
+    # SPEC: CONSTRUCT-078, COVERAGE-071, COVERAGE-072, TEMPLATE-001
+    # One contract for each function, `successor` once for each of its two
+    # specializations; `marked_in_loop` rests on the std::array model, and
+    # every other is proven with no assumption.
+    expect '^Function contracts proven: +39$'
+    expect '^  partial correctness only: +0$'
+    expect '^  assumption-free: +38$'
+    expect '^Library-model-dependent claims: +1$'
+    expect '^  contract of marked_in_loop '
+    # `through_callee`'s lambda owes `positive` its precondition.
+    expect '^Call preconditions proven: +1$'
+    # Each signed addition, subtraction, multiplication and negation the
+    # lambdas' bodies and their callers perform.
+    expect '^Defined operations proven: +39$'
+    expect '^Loop invariants proven: +20$'
+    expect '^Loop measures proven: +6$'
+    expect '^Unresolved obligations: +0$'
+    expect '^Trusted solvers: +0$'
+    expect '^Trusted external axioms: +0$'
+    "$run/program"
+
+    # SPEC: RUNTIMECHECK-009, ERASE-003
+    # The lambdas are the program's own, unchanged, and nothing checks them.
+    awk '/^# [0-9]+ "/ { own = index($0, "lambdas.cpp\"") > 0; next } own { print }' \
+        "$run/runtime.cpp" > "$run/own.cpp"
+    for written in 'auto add = [base](int y) {' 'auto add = [&base](int y) {' 'auto copy_all = [=]() {' \
+        'auto refer_all = [&]() {' 'auto mix = [&, a]() {' 'auto plus = [n = y + 5](int z) {' \
+        'auto next = [x = x + 1]() {' 'auto next = [this]() {' 'auto twice = [](auto v) {' \
+        'auto sum = [](auto... values) {' 'return [x]() {' '}();' 'auto plus = [](int v, int w = 3) {' \
+        'auto widen = [](int v) -> long {' 'auto second = [value, &first]() {' 'return next(next(x));' \
+        'while (step())' 'for (; i < n; i = next(i))'; do
+        if ! grep -Fq -e "$written" "$run/own.cpp"; then
+            echo "the runtime program lost: $written" >&2
+            exit 1
+        fi
+    done
+    if grep -Eq '\b(verified|ensures|expects|invariant|decreases|assert|abort|__builtin_trap)\b' "$run/own.cpp"; then
+        echo 'formal syntax or a runtime check survived erasure' >&2
+        exit 1
+    fi
+    "$CLANG" "-std=$standard" -x c++-cpp-output -pedantic-errors -Werror "$run/runtime.cpp" -o "$run/erased"
+    "$run/erased"
+done
+echo 'lambdas verified where each is called, with the runtime program unchanged'

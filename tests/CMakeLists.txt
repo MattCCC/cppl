@@ -671,6 +671,10 @@ cppl_add_script_test(negative_nonlinear_arithmetic negative/nonlinear_arithmetic
 # (SPEC.md G.9, G.10 TEMPLATE-004).
 cppl_add_script_test(e2e_fold_expressions e2e/fold_expressions.sh)
 cppl_add_script_test(negative_fold_expressions negative/fold_expressions.sh)
+# Lambdas, each call verified where it stands with the lambda's body as Clang
+# resolved it (SPEC.md B.23 EXPR-029, X.78 CONSTRUCT-078).
+cppl_add_script_test(e2e_lambdas e2e/lambdas.sh)
+cppl_add_script_test(negative_lambdas negative/lambdas.sh)
 # A unit is verified for the target its program is compiled for, whatever
 # selects it: an option, the driver's name or a configuration file.
 cppl_add_script_test(negative_analysis_target negative/analysis_target.sh)

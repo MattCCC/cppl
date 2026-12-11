@@ -1,0 +1,429 @@
+// What this implementation does not model of a lambda in a verified body,
+// each refused by name by tests/negative/lambdas.sh rather than passed over
+// (SPEC.md EXPR-029, CONSTRUCT-078).
+
+#include <algorithm>
+#include <array>
+#include <functional>
+
+int observed(int v) {
+    return v;
+}
+
+template <typename F> int apply(F function) {
+    return function();
+}
+
+struct Pair {
+    int a;
+    int b;
+};
+
+struct Lock {
+    unsigned held;
+
+    verified ~Lock()
+        expects (held == 0u)
+        ensures (old(held) == 0u);
+};
+
+Lock::~Lock() {}
+
+// A copy a call writes is kept for the next call.
+verified int mutable_lambda(int x)
+    expects (x >= 0 && x < 100)
+    ensures (result == x + 1)
+{
+    auto next = [x]() mutable {
+        x = x + 1;
+        return x;
+    };
+    return next();
+}
+
+// A closure copied, passed, or passed to itself may be called where what it
+// captured no longer exists, or recursively.
+verified int copied_closure(int x)
+    expects (x >= 0 && x < 100)
+    ensures (result == x)
+{
+    auto same = [x]() {
+        return x;
+    };
+    auto other = same;
+    return other();
+}
+
+verified int passed_closure(int x)
+    expects (x >= 0 && x < 100)
+    ensures (result == x)
+{
+    auto same = [x]() {
+        return x;
+    };
+    return apply(same);
+}
+
+verified int recursive_closure(int x)
+    expects (x >= 0 && x < 10)
+    ensures (result == x)
+{
+    auto count = [](auto self, int n) -> int {
+        return n == 0 ? 0 : 1 + self(self, n - 1);
+    };
+    return count(count, x);
+}
+
+// A closure an unsafe block names.
+verified int unsafe_call(int x)
+    expects (x >= 0 && x < 100)
+    ensures (result == x)
+{
+    auto same = [x]() {
+        return x;
+    };
+    int y = 0;
+    unsafe {
+        y = same();
+    }
+    return y;
+}
+
+// A closure returned from a lambda.
+verified int returned_closure(int x)
+    expects (x >= 0 && x < 100)
+    ensures (result == x)
+{
+    auto make = [x]() {
+        return [x]() {
+            return x;
+        };
+    };
+    return make()();
+}
+
+// Captures not modeled: an init-capture by reference, one whose initializer
+// calls a function, a copy of `*this`, a pack, and a copy of a class.
+verified int reference_init_capture(int x)
+    expects (x >= 0 && x < 100)
+    ensures (result == x)
+{
+    int value = x;
+    auto read = [&r = value]() {
+        return r;
+    };
+    return read();
+}
+
+verified int acting_init_capture(int x)
+    expects (x >= 0 && x < 100)
+    ensures (result == x)
+{
+    auto read = [n = observed(x)]() {
+        return n;
+    };
+    return read();
+}
+
+struct Counter {
+    int value;
+
+    verified int peek() const
+        expects (value >= 0 && value < 100)
+        ensures (result == value)
+    {
+        auto read = [*this]() {
+            return value;
+        };
+        return read();
+    }
+};
+
+template <typename... Values>
+verified int pack_capture(Values... values)
+    ensures (result >= 0)
+{
+    auto count = [values...]() {
+        return static_cast<int>(sizeof...(values));
+    };
+    return count();
+}
+
+verified int class_copy(int x)
+    expects (x >= 0 && x < 100)
+    ensures (result == x)
+{
+    Pair pair{x, 0};
+    auto first = [pair]() {
+        return pair.a;
+    };
+    return first();
+}
+
+// A copy of a variable that may not hold a value yet.
+verified int uninitialized_copy(int x)
+    expects (x >= 0 && x < 100)
+    ensures (result == x)
+{
+    int y;
+    auto read = [y]() {
+        return y;
+    };
+    y = x;
+    return read();
+}
+
+// A parameter or a result of a class type.
+verified int class_parameter(int x)
+    expects (x >= 0 && x < 100)
+    ensures (result == x)
+{
+    auto first = [](Pair p) {
+        return p.a;
+    };
+    return first(Pair{x, 0});
+}
+
+verified int class_result(int x)
+    expects (x >= 0 && x < 100)
+    ensures (result == x)
+{
+    auto make = [x]() {
+        return Pair{x, 0};
+    };
+    return make().a;
+}
+
+// Statements a lambda's body is not followed through: a loop, a switch, a
+// throw.
+verified unsigned looping_body(unsigned x)
+    expects (x < 100u)
+    ensures (result == x)
+{
+    auto count = [](unsigned n) {
+        unsigned total = 0u;
+        for (unsigned i = 0u; i < n; ++i) {
+            total = total + 1u;
+        }
+        return total;
+    };
+    return count(x);
+}
+
+verified int switching_body(int x)
+    expects (x >= 0 && x < 100)
+    ensures (result >= 0)
+{
+    auto pick = [](int v) {
+        switch (v) {
+            case 0:
+                return 1;
+            default:
+                return v;
+        }
+    };
+    return pick(x);
+}
+
+verified int throwing_body(int x)
+    expects (x >= 0 && x < 100)
+    ensures (result == x)
+{
+    auto check = [](int v) {
+        if (v < 0) {
+            throw 1;
+        }
+        return v;
+    };
+    return check(x);
+}
+
+verified int jumping_body(int x)
+    expects (x >= 0 && x < 100)
+    ensures (result == x)
+{
+    auto same = [](int v) {
+        goto done;
+done:
+        return v;
+    };
+    return same(x);
+}
+
+verified int unsafe_body(int x)
+    expects (x >= 0 && x < 100)
+    ensures (result == x)
+{
+    auto same = [](int v) {
+        unsafe {
+            v = v + 0;
+        }
+        return v;
+    };
+    return same(x);
+}
+
+// A C variadic call operator.
+verified int c_variadic(int x)
+    expects (x >= 0 && x < 100)
+    ensures (result == x)
+{
+    auto first = [](int v, ...) {
+        return v;
+    };
+    return first(x, 1);
+}
+
+// A lambda called where it is written with an init-capture, or with an
+// argument that writes.
+verified int invoked_init_capture(int x)
+    expects (x >= 0 && x < 100)
+    ensures (result == x)
+{
+    return [n = x]() {
+        return n;
+    }();
+}
+
+verified int invoked_writing_argument(int x)
+    expects (x >= 0 && x < 100)
+    ensures (result == x + 1)
+{
+    int t = x;
+    return [](int v) {
+        return v;
+    }(++t);
+}
+
+// A body that calls a function, beside another call in an order C++ does not
+// fix.
+verified int unbounded_beside_call(int x)
+    expects (x > 0 && x < 100)
+    ensures (result == x + x)
+{
+    auto call = [](int v) {
+        return observed(v);
+    };
+    return call(x) + observed(x);
+}
+
+// A body that reaches its end without the value it owes.
+verified int missing_return(int x)
+    expects (x >= 0 && x < 100)
+    ensures (result == x)
+{
+    auto pick = [](int v) -> int {
+        if (v >= 0) {
+            return v;
+        }
+    };
+    return pick(x);
+}
+
+// A call in an operand C++ evaluates on some paths only.
+verified bool conditional_operand(int x)
+    expects (x >= 0 && x < 100)
+    ensures (result)
+{
+    auto small = [](int v) {
+        return v < 100;
+    };
+    return x >= 0 && small(x);
+}
+
+// A call whose write an unsequenced read of the same expression meets.
+verified int unsequenced_write(int x)
+    expects (x >= 0 && x < 100)
+    ensures (result == x + x + 1)
+{
+    int total = x;
+    auto bump = [&total]() {
+        total = total + 1;
+        return 0;
+    };
+    return bump() + total + x;
+}
+
+// Destructors around a call or in its body.
+verified unsigned destroyed_around(unsigned x)
+    expects (x < 100u)
+    ensures (result == x)
+{
+    Lock lock{0u};
+    auto same = [](unsigned v) {
+        return v;
+    };
+    return same(x);
+}
+
+verified unsigned destroyed_inside(unsigned x)
+    expects (x < 100u)
+    ensures (result == x)
+{
+    auto same = [](unsigned v) {
+        Lock lock{0u};
+        return v;
+    };
+    return same(x);
+}
+
+// A reference parameter's default binds storage the call does not name.
+int shared = 3;
+
+verified int defaulted_reference(int x)
+    expects (x >= 0 && x < 100)
+    ensures (result == 3)
+{
+    auto read = [](const int& v = shared) {
+        return v;
+    };
+    return read();
+}
+
+// A specification: a clause, and the definition of a `pure` function a clause
+// calls.
+verified int clause_lambda(int x)
+    expects (x >= 0 && x < 100)
+    ensures ([](int v) {
+    return v >= 0;
+}(result))
+{
+    return x;
+}
+
+pure int identity(int v) {
+    auto same = [](int w) {
+        return w;
+    };
+    return same(v);
+}
+
+verified int pure_lambda(int x)
+    expects (x >= 0 && x < 100)
+    ensures (result == identity(x))
+{
+    return x;
+}
+
+// The standard library's callables and algorithms.
+verified int std_algorithm(int x)
+    expects (x >= 0 && x < 100)
+    ensures (result >= 0)
+{
+    std::array<int, 3> values{x, 1, 2};
+    return static_cast<int>(std::count_if(values.begin(), values.end(), [](int v) { return v > 0; }));
+}
+
+verified int std_function(int x)
+    expects (x >= 0 && x < 100)
+    ensures (result == x)
+{
+    std::function<int(int)> same = [](int v) {
+        return v;
+    };
+    return same(x);
+}
+
+int main() {
+    return pack_capture(1, 2) >= 0 ? 0 : 1;
+}

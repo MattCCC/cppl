@@ -1,0 +1,169 @@
+#!/usr/bin/env bash
+# What a lambda in a verified body cannot let through (SPEC.md B.23 EXPR-029,
+# F.13, N.71 COVERAGE-071, N.72 COVERAGE-072, X.78 CONSTRUCT-078).
+#
+# `lambda_false_claims` makes, for each function of `fixtures/lambdas.cpp`
+# (driven by `e2e/lambdas.sh`), one claim past what C++ computes where its
+# lambda is called, and each is refused for that reason at its own line.
+# `lambda_refusals` uses, one function each, every form of lambda this
+# implementation does not model, and each is refused by name: a closure that
+# escapes, a mutable lambda, recursion through a closure, the captures, the
+# parameters, the results and the statements of a body that are not modeled, a
+# call where C++ evaluates it on some paths only or in an order it does not
+# fix, a destructor around a call or in its body, and the standard library's
+# algorithms and `std::function`. Every error is pinned: a unit refused for
+# more reasons than its cases state is refused for a reason no case checks.
+set -euo pipefail
+
+CPPL="$1"
+FIXTURES="$2/negative"
+WORK="$3"
+
+mkdir -p "$WORK"
+run=$(cd "$(mktemp -d "$WORK/lambdas.XXXXXX")" && pwd)
+
+refuse() {
+    local name="$1"
+    shift
+    local status=0
+    (cd "$FIXTURES" && "$CPPL" "-std=${STANDARD:-c++20}" --cppl-trust-report "$name.cpp" -o "$run/$name") \
+        > "$run/$name.log" 2>&1 || status=$?
+
+    if [ "$status" -ne 1 ]; then
+        echo "$name ended with status $status, not a refusal" >&2
+        cat "$run/$name.log" >&2
+        exit 1
+    fi
+    if [ -e "$run/$name" ]; then
+        echo "a program was produced for $name" >&2
+        exit 1
+    fi
+    if grep -qE "PROVEN|C\+\+L Trust Report" "$run/$name.log"; then
+        echo "$name was described as proven" >&2
+        cat "$run/$name.log" >&2
+        exit 1
+    fi
+    local diagnostic errors=0
+    for diagnostic in "$@"; do
+        if ! grep -qF -- "$diagnostic" "$run/$name.log"; then
+            echo "$name did not fail for the stated reason: $diagnostic" >&2
+            cat "$run/$name.log" >&2
+            exit 1
+        fi
+        case "$diagnostic" in
+        *'error ['*) errors=$((errors + 1)) ;;
+        esac
+    done
+    if [ "$(grep -c 'error \[' "$run/$name.log")" -ne "$errors" ]; then
+        echo "$name was refused for more reasons than its cases state" >&2
+        cat "$run/$name.log" >&2
+        exit 1
+    fi
+}
+
+# SPEC: CONSTRUCT-078, EXPR-029, COVERAGE-071, COVERAGE-072, REFINEOBL-002
+# One false claim for each accepted function: a copy claimed to see a later
+# write and a reference capture claimed not to, writes miscounted, an
+# init-capture claimed to see a later write or to be what it shadows, a copy
+# claimed reached through a reference parameter, a member write through `this`
+# claimed absent, a generic lambda's addition and a negation past `int`, a
+# default argument, a conversion and a refined parameter claimed past what they
+# are, an assignment claimed before the call it assigns, a callee's
+# precondition unmet, nested lambdas' copies confused, a template's lambda
+# owing its subtraction, an element written past a container's end, and calls
+# in branches, loops, a loop's condition and its increment claimed to do other
+# than they do.
+refuse lambda_false_claims \
+    "lambda_false_claims.cpp:17:12: error [kernel-rejection]: return path 'copied_before_write path 1' does not satisfy its contract" \
+    "lambda_false_claims.cpp:30:12: error [kernel-rejection]: return path 'referenced_after_write path 1' does not satisfy its contract" \
+    "lambda_false_claims.cpp:44:12: error [kernel-rejection]: return path 'written_twice path 1' does not satisfy its contract" \
+    "lambda_false_claims.cpp:61:12: error [kernel-rejection]: return path 'capture_defaults path 1' does not satisfy its contract" \
+    "lambda_false_claims.cpp:81:26: error [kernel-rejection]: return path 'mixed_defaults path 1' does not satisfy its contract" \
+    "lambda_false_claims.cpp:94:12: error [kernel-rejection]: return path 'init_captured path 1' does not satisfy its contract" \
+    "lambda_false_claims.cpp:105:12: error [kernel-rejection]: return path 'shadowing_init path 1' does not satisfy its contract" \
+    "lambda_false_claims.cpp:119:12: error [proof-failure]: verified function 'reference_to_copy' does not satisfy its contract" \
+    "lambda_false_claims.cpp:132:12: error [proof-failure]: verified function 'copy_beside_reference' does not satisfy its contract" \
+    "lambda_false_claims.cpp:146:12: error [proof-failure]: verified function 'aliased_capture' does not satisfy its contract" \
+    "lambda_false_claims.cpp:160:9: error [kernel-rejection]: return path 'Account::peek path 1' does not satisfy its contract" \
+    "lambda_false_claims.cpp:172:6: error [kernel-rejection]: return path 'Account::deposit path 1' does not satisfy its contract" \
+    "lambda_false_claims.cpp:180:16: error [kernel-rejection]: an operation in verified function 'generic' is not shown to have defined behavior: signed overflow: 'v#0 + v#0' on the signed type 'int' is not shown to stay within 'int'" \
+    "lambda_false_claims.cpp:193:12: error [kernel-rejection]: return path 'variadic path 1' does not satisfy its contract" \
+    "lambda_false_claims.cpp:201:12: error [kernel-rejection]: return path 'immediately_invoked path 1' does not satisfy its contract" \
+    "lambda_false_claims.cpp:214:12: error [kernel-rejection]: return path 'defaulted path 1' does not satisfy its contract" \
+    "lambda_false_claims.cpp:225:12: error [proof-failure]: verified function 'widened' does not satisfy its contract" \
+    "lambda_false_claims.cpp:238:17: error [kernel-rejection]: this value is not shown to satisfy refinement type 'Positive'" \
+    "lambda_false_claims.cpp:236:16: error [kernel-rejection]: this value is not shown to satisfy refinement type 'Positive'" \
+    "lambda_false_claims.cpp:238:12: error [proof-failure]: verified function 'refined' does not satisfy its contract" \
+    "lambda_false_claims.cpp:247:20: error [kernel-rejection]: an operation in verified function 'magnitude' is not shown to have defined behavior: signed overflow: '-v#0' on the signed type 'int' is not shown to stay within 'int'" \
+    "lambda_false_claims.cpp:267:12: error [proof-failure]: return path 'early_void path 1' does not satisfy its contract" \
+    "lambda_false_claims.cpp:257:5: error [proof-failure]: verified function 'early_void' does not satisfy its contract" \
+    "lambda_false_claims.cpp:279:2: error [kernel-rejection]: return path 'bumped path 1' does not satisfy its contract" \
+    "lambda_false_claims.cpp:293:12: error [kernel-rejection]: return path 'assigned_over path 1' does not satisfy its contract" \
+    "lambda_false_claims.cpp:304:12: error [kernel-rejection]: return path 'nested_calls path 1' does not satisfy its contract" \
+    "lambda_false_claims.cpp:320:16: error [proof-failure]: call-site precondition for 'through_callee -> positive' is not proven" \
+    "lambda_false_claims.cpp:322:12: error [proof-failure]: verified function 'through_callee' does not satisfy its contract" \
+    "lambda_false_claims.cpp:336:12: error [kernel-rejection]: return path 'nested_lambdas path 1' does not satisfy its contract" \
+    "lambda_false_claims.cpp:350:12: error [kernel-rejection]: return path 'parameter_captured path 1' does not satisfy its contract" \
+    "lambda_false_claims.cpp:366:12: error [kernel-rejection]: return path 'two_copies path 1' does not satisfy its contract" \
+    "lambda_false_claims.cpp:383:12: error [kernel-rejection]: return path 'read_through_another path 1' does not satisfy its contract" \
+    "lambda_false_claims.cpp:394:16: error [kernel-rejection]: an operation in verified function 'successor' is not shown to have defined behavior: signed overflow: 'x - 1' on the signed type 'int' is not shown to stay within 'int'" \
+    "lambda_false_claims.cpp:396:12: error [kernel-rejection]: return path 'successor path 1' does not satisfy its contract" \
+    "lambda_false_claims.cpp:410:12: error [proof-failure]: return path 'in_condition path 2' does not satisfy its contract" \
+    "lambda_false_claims.cpp:402:5: error [proof-failure]: verified function 'in_condition' does not satisfy its contract" \
+    "lambda_false_claims.cpp:430:12: error [kernel-rejection]: return path 'closure_in_branches path 1' does not satisfy its contract" \
+    "lambda_false_claims.cpp:430:12: error [kernel-rejection]: return path 'closure_in_branches path 2' does not satisfy its contract" \
+    "lambda_false_claims.cpp:442:5: error [kernel-rejection]: loop invariant 'counted loop at line 442 invariant 2' is not preserved by an iteration" \
+    "lambda_false_claims.cpp:461:5: error [kernel-rejection]: loop invariant 'copied_before_loop loop at line 461 invariant 3' is not preserved by an iteration" \
+    "lambda_false_claims.cpp:486:12: error [kernel-rejection]: return path 'created_in_loop path 1' does not satisfy its contract" \
+    "lambda_false_claims.cpp:496:15: error [kernel-rejection]: law 'marked_in_loop element index' is not proven" \
+    "lambda_false_claims.cpp:523:12: error [kernel-rejection]: return path 'stepped_condition path 1' does not satisfy its contract" \
+    "lambda_false_claims.cpp:535:5: error [kernel-rejection]: loop invariant 'stepped_increment loop at line 535 invariant 1' is not preserved by an iteration" \
+    "lambda_false_claims.cpp:537:20: error [kernel-rejection]: loop measure 'stepped_increment loop at line 535 measure' is not shown to decrease on every iteration" \
+    "lambda_false_claims.cpp:17:12: note: counterexample: the goal is false when x = 0" \
+    "lambda_false_claims.cpp:172:6: note: counterexample: the goal is false when this->balance = 0, amount = 1" \
+    "lambda_false_claims.cpp:180:16: note: counterexample: the goal is false when x = -2147483648" \
+    "lambda_false_claims.cpp:201:12: note: counterexample: the goal is false when x = 1" \
+    "lambda_false_claims.cpp:279:2: note: counterexample: the goal is false when out = 0" \
+    "lambda_false_claims.cpp:383:12: note: counterexample: the goal is false when x = 0" \
+    "lambda_false_claims.cpp:410:12: note: counterexample: the goal is false when x = 100"
+
+# SPEC: CONSTRUCT-078, EXPR-029, EXPR-002, EXPR-015, CLASS-005, UNSAFE-003, R.16, COVERAGE-071, STDOBL-027, STDOBL-043
+# Each form this implementation does not model, refused by name, a lambda in a
+# specification among them: a clause and a `pure` function's definition.
+refuse lambda_refusals \
+    "lambda_refusals.cpp:33:14: error [unsupported-semantics]: verified function 'mutable_lambda' has a body this implementation cannot state as a value: the lambda at line 37 is 'mutable': what a call writes to its copies is kept for the next call, which is not modeled (SPEC.md CONSTRUCT-078)" \
+    "lambda_refusals.cpp:46:14: error [unsupported-semantics]: verified function 'copied_closure' has a body this implementation cannot state as a value: closure 'same' is named at line 53 other than to call it: a closure copied, passed, returned or stored may be called where what it captured no longer exists, which is not modeled (SPEC.md CONSTRUCT-078)" \
+    "lambda_refusals.cpp:57:14: error [unsupported-semantics]: verified function 'passed_closure' has a body this implementation cannot state as a value: closure 'same' is named at line 64 other than to call it: a closure copied, passed, returned or stored may be called where what it captured no longer exists, which is not modeled (SPEC.md CONSTRUCT-078)" \
+    "lambda_refusals.cpp:67:14: error [unsupported-semantics]: verified function 'recursive_closure' has a body this implementation cannot state as a value: closure 'count' is named at line 74 other than to call it: a closure copied, passed, returned or stored may be called where what it captured no longer exists, which is not modeled (SPEC.md CONSTRUCT-078)" \
+    "lambda_refusals.cpp:78:14: error [unsupported-semantics]: verified function 'unsafe_call' has a body this implementation cannot state as a value: closure 'same' is named inside the unsafe block at line 86, which may change what it holds; a closure is followed only where every use of it is a call (SPEC.md CONSTRUCT-078, UNSAFE-003)" \
+    "lambda_refusals.cpp:93:14: error [unsupported-semantics]: verified function 'returned_closure' has a body this implementation cannot state as a value: the lambda at line 97 returns '" \
+    "lambda_refusals.cpp:107:14: error [unsupported-semantics]: verified function 'reference_init_capture' has a body this implementation cannot state as a value: the lambda at line 112 declares 'r' by an init-capture by reference, which is not modeled (SPEC.md CONSTRUCT-078)" \
+    "lambda_refusals.cpp:118:14: error [unsupported-semantics]: verified function 'acting_init_capture' has a body this implementation cannot state as a value: the lambda at line 122 initializes its init-capture 'n' with an expression that does more than compute a value, which is not modeled (SPEC.md CONSTRUCT-078)" \
+    "lambda_refusals.cpp:131:18: error [unsupported-semantics]: verified function 'Counter::peek' has a body this implementation cannot state as a value: the lambda at line 135 captures '*this', a copy of the object it is written in, which is not modeled (SPEC.md CONSTRUCT-078)" \
+    "lambda_refusals.cpp:143:14: error [unsupported-semantics]: verified function 'pack_capture' has a body this implementation cannot state as a value: the lambda at line 146 captures a pack, which is not modeled (SPEC.md CONSTRUCT-078)" \
+    "lambda_refusals.cpp:152:14: error [unsupported-semantics]: verified function 'class_copy' has a body this implementation cannot state as a value: the lambda at line 157 captures 'pair' by copy, of type 'Pair'; a copy is modeled for an integer, 'bool' or an enumeration only (SPEC.md CONSTRUCT-078)" \
+    "lambda_refusals.cpp:164:14: error [unsupported-semantics]: verified function 'uninitialized_copy' has a body this implementation cannot state as a value: the lambda at line 169 captures 'y' by copy where it may not hold a value yet, which is not modeled (SPEC.md DEFINEDBEHAVIOR-010)" \
+    "lambda_refusals.cpp:177:14: error [unsupported-semantics]: verified function 'class_parameter' has a body this implementation cannot state as a value: the lambda at line 181 has parameter 'p' of type 'Pair'; a lambda's parameter is modeled for an integer, 'bool' or an enumeration, or a reference to one, only (SPEC.md CONSTRUCT-078)" \
+    "lambda_refusals.cpp:187:14: error [unsupported-semantics]: verified function 'class_result' has a body this implementation cannot state as a value: the lambda at line 191 returns 'Pair'; a lambda is modeled where it returns an integer, 'bool', an enumeration or nothing (SPEC.md CONSTRUCT-078)" \
+    "lambda_refusals.cpp:199:19: error [unsupported-semantics]: verified function 'looping_body' has a body this implementation cannot state as a value: the lambda at line 203 has a loop in its body, which is not modeled where a lambda is called (SPEC.md CONSTRUCT-078)" \
+    "lambda_refusals.cpp:213:14: error [unsupported-semantics]: verified function 'switching_body' has a body this implementation cannot state as a value: the lambda at line 217 has a 'switch' in its body, which is not modeled where a lambda is called (SPEC.md CONSTRUCT-078)" \
+    "lambda_refusals.cpp:228:14: error [unsupported-semantics]: verified function 'throwing_body' has a body this implementation cannot state as a value: the lambda at line 232 has a 'throw' or a 'try' in its body, which is not modeled where a lambda is called (SPEC.md CONSTRUCT-078)" \
+    "lambda_refusals.cpp:241:14: error [unsupported-semantics]: verified function 'jumping_body' has a body this implementation cannot state as a value: the lambda at line 245 has a 'goto' or a label in its body, which is not modeled where a lambda is called (SPEC.md CONSTRUCT-078)" \
+    "lambda_refusals.cpp:253:14: error [unsupported-semantics]: verified function 'unsafe_body' has a body this implementation cannot state as a value: the lambda at line 257 has a loop clause, a ghost declaration, an unsafe block or a path marker in its body, which is not modeled where a lambda is called (SPEC.md CONSTRUCT-078)" \
+    "lambda_refusals.cpp:267:14: error [unsupported-semantics]: verified function 'c_variadic' has a body this implementation cannot state as a value: the lambda at line 271 takes a C variadic argument list, which is not modeled (SPEC.md CONSTRUCT-078)" \
+    "lambda_refusals.cpp:279:14: error [unsupported-semantics]: verified function 'invoked_init_capture' has a body this implementation cannot state as a value: the lambda at line 283 is called where it is written and declares an init-capture, which is not modeled (SPEC.md CONSTRUCT-078)" \
+    "lambda_refusals.cpp:288:14: error [unsupported-semantics]: verified function 'invoked_writing_argument' has a body this implementation cannot state as a value: an argument of a lambda called where it is written has a side effect, which is not modeled; write it as a statement of its own (SPEC.md CONSTRUCT-078)" \
+    "lambda_refusals.cpp:300:14: error [unsupported-semantics]: verified function 'unbounded_beside_call' has a body this implementation cannot state as a value: a lambda whose body calls a function or reaches storage through a pointer or 'this' is called in an expression that also calls one or reaches storage such a body may reach, in an order C++ does not fix; call it in a statement of its own (SPEC.md EXPR-002, CONSTRUCT-078)" \
+    "lambda_refusals.cpp:311:14: error [unsupported-semantics]: verified function 'missing_return' has a body this implementation cannot state as a value: the lambda called at line 320 reaches the end of its body without returning a value, which is undefined behavior (C++ [stmt.return])" \
+    "lambda_refusals.cpp:324:15: error [unsupported-semantics]: verified function 'conditional_operand' has a body this implementation cannot state as a value: a lambda called in an operand C++ evaluates only on some paths, the right operand of '&&' or '||' or an arm of '?:', or in one whose evaluation is not modeled, is not modeled; call it in a statement of its own (SPEC.md EXPR-015, CONSTRUCT-078)" \
+    "lambda_refusals.cpp:335:14: error [unsupported-semantics]: verified function 'unsequenced_write' has a body this implementation cannot state as a value: a side effect inside this expression writes storage the same expression also reads or writes, and this implementation does not establish that C++ orders the two (C++ [intro.execution]); write it as a statement of its own (SPEC.md EXPR-002)" \
+    "lambda_refusals.cpp:348:19: error [unsupported-semantics]: verified function 'destroyed_around' has a body this implementation cannot state as a value: the lambda at line 353 is called while local 'lock', whose destructor this body runs, is alive, which is not modeled (SPEC.md CLASS-005, CONSTRUCT-078)" \
+    "lambda_refusals.cpp:359:19: error [unsupported-semantics]: verified function 'destroyed_inside' has a body this implementation cannot state as a value: the lambda at line 363 declares local 'lock', whose destructor would run where its body ends, which is not modeled where a lambda is called (SPEC.md CLASS-005, CONSTRUCT-078)" \
+    "lambda_refusals.cpp:373:14: error [unsupported-semantics]: verified function 'defaulted_reference' has a body this implementation cannot state as a value: the default argument of reference parameter 'v' of '" \
+    "lambda_refusals.cpp:387:5: error [unsupported-semantics]: the postcondition of verified function 'clause_lambda' is not modeled by this implementation: a lambda's call operator is not modeled in a contract clause or in the definition of a 'pure' function: a lambda is followed only in a verified body's statements (SPEC.md CONSTRUCT-078)" \
+    "lambda_refusals.cpp:409:14: error [unsupported-semantics]: verified function 'std_algorithm' has a body this implementation cannot state as a value: it uses 'std::count_if' at line 414, a standard algorithm (SPEC.md STDOBL-043), which this implementation does not model" \
+    "lambda_refusals.cpp:417:14: error [unsupported-semantics]: verified function 'std_function' has a body this implementation cannot state as a value: it uses 'std::function' at line 421, a type-erased callable (SPEC.md STDOBL-027), which this implementation does not model" \
+    "lambda_refusals.cpp:403:24: error [unsupported-semantics]: verified function 'pure_lambda' cannot be stated to the formal core: 'identity' is not available to the formal core as a definition" \
+    "lambda_refusals.cpp:403:24: note: 'identity' was not admitted because a lambda's call operator is not modeled in a contract clause or in the definition of a 'pure' function: a lambda is followed only in a verified body's statements (SPEC.md CONSTRUCT-078)"
+
+echo 'false lambda claims and unmodeled lambda forms refused'
