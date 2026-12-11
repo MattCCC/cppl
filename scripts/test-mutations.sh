@@ -799,6 +799,13 @@ brace-elision-direct	clang/src/value_initialization.cpp	        if (clang_getCur
 brace-elision-left-out	clang/src/value_initialization.cpp	    return left_out(object, type, written, prefix, member, false, refused, leaves);	    return std::nullopt;	^(e2e_brace_elision|e2e_member_storage)$
 brace-elision-constructor-refused	clang/src/value_initialization.cpp	        if (inner.kind == CXType_Record && (declares_constructor(inner) || bridge::prefix_base(inner).has_value())) {	        if (false) {	^negative_brace_elision$
 destruction-labelled-declaration	clang/src/destructions.cpp	    for (unsigned depth = 0; depth < kMaxExpressionDepth && clang_getCursorKind(statement) == CXCursor_LabelStmt;	    for (unsigned depth = 0; depth < kMaxExpressionDepth && clang_getCursorKind(statement) == CXCursor_Invalid;	^(e2e_destructors|negative_destructors)$
+pack-probe-expansion	compiler/frontend/src/projection_declarations.cpp	names += "...";	names += "";	^e2e_fold_expressions$
+pack-argument-elements	clang/src/collect.cpp	argument.spelling = (**printed)[position];	argument.spelling = std::to_string(index);	^e2e_fold_expressions$
+fold-empty-comma	clang/src/statements.cpp	const bool ellipsis = count == 1 && take(clang_getTokenSpelling(unit, tokens[0])) == "...";	const bool ellipsis = false;	^e2e_fold_expressions$
+fold-if-condition	clang/src/control.cpp	(inside == 1 && within_fold(start_of(parts[0]), *head));	false;	^e2e_fold_expressions$
+fold-sizeof-pack	clang/src/expressions.cpp	kind == CXCursor_UnaryExpr || kind == CXCursor_RequiresExpr || kind == CXCursor_SizeOfPackExpr	kind == CXCursor_UnaryExpr || kind == CXCursor_RequiresExpr	^e2e_fold_expressions$
+fold-parenthesized-statement	clang/src/control.cpp	return lower_statement_form(inner.front(), next, locals, depth + 1);	static_cast<void>(inner.front());	^e2e_fold_expressions$
+pack-element-name	clang/src/cursors.cpp	return spelling + "...[" + std::to_string(*position) + "]";	return spelling;	^negative_fold_expressions$
 MUTATIONS
 )
 
