@@ -885,7 +885,7 @@ base-decomposed-virtual-first	clang/src/base_subobjects.cpp	    for (const CXTyp
 base-decomposed-access-position	clang/src/access.cpp	    return static_cast<std::uint32_t>((*positions)[*own]);	    return own;	^e2e_multiple_inheritance$
 base-decomposed-receiver-position	clang/src/access.cpp	                path.front().index = static_cast<std::uint32_t>((*positions)[path.front().index]);	                (void)positions;	^e2e_multiple_inheritance$
 base-decomposed-receiver-storage	clang/src/signature.cpp	    if (decomposed.has_value()) {	    if (false) {	^e2e_multiple_inheritance$
-base-decomposed-left-out	clang/src/declarations.cpp	                                         : left_out(base, base_type, written, prefix, 0, false,	                                         : left_out(base, base_type, written, prefix, 0, true,	^e2e_multiple_inheritance$
+base-decomposed-left-out	clang/src/declarations.cpp	                              : left_out(base, base_type, written, prefix, 0, false,	                              : left_out(base, base_type, written, prefix, 0, true,	^e2e_multiple_inheritance$
 value-initialized-implicitly	clang/src/declarations.cpp	    } else if (implicitly_value_initializes(initializer)) {	    } else if (false) {	^e2e_multiple_inheritance$
 value-initialized-zero	clang/src/value_initialization.cpp	    return left_out(declared, type, written, {}, 0, false,	    return left_out(declared, type, written, {}, 0, true,	^e2e_multiple_inheritance$
 downcast-defined-only	clang/src/base_subobjects.cpp	    if (!same_class(object, target) &&	    if (false &&	^negative_downcasts$

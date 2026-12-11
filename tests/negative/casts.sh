@@ -5,11 +5,13 @@
 # to Z.24). None is modeled, so each is refused by name at the cast or the
 # call, reached or not, rather than by whatever its result is then used as: a
 # pointer or reference formed to another type proves no alignment, provenance
-# or type access, removing `const` grants no permission to write, a downcast owes a
-# dynamic type no fact states, and an object's bytes are not its value. An
-# unsafe block may still do any of them, and the integer, `void` and
-# same-class casts verified code uses stay modeled. The subset rows are
-# tests/fixtures/negative/subset/x065, x066, x067 and x149.
+# or type access, removing `const` grants no permission to write, a downcast of
+# an object a reference or a pointer names owes a dynamic type no fact states,
+# and an object's bytes are not its value. An unsafe block may still do any of
+# them, and the integer, `void` and same-class casts verified code uses stay
+# modeled, as does a downcast whose object's class is known
+# (`negative/downcasts.sh`). The subset rows are
+# tests/fixtures/negative/subset/x065, x066 and x067.
 set -euo pipefail
 
 CPPL="$1"
@@ -63,7 +65,8 @@ refused() {
 }
 
 pointer="which forms a pointer to, or a value from, storage of another type: it proves no alignment, provenance or type access (SPEC.md DEFINEDBEHAVIOR-012, EDGECASE-023)"
-downcast="a downcast: the dynamic type it requires of the object is not modeled (SPEC.md DEFINEDBEHAVIOR-017)"
+downcast="a downcast of an object that may be a base subobject of an object of any class deriving from its own: its dynamic type, which the cast requires to be the target class or one deriving from it, is not known here (SPEC.md DEFINEDBEHAVIOR-017)"
+pointed="a downcast of a pointer: the dynamic type it requires of the object pointed to is not modeled (SPEC.md DEFINEDBEHAVIOR-017)"
 bytes="an object's bytes are not its value (SPEC.md DEFINEDBEHAVIOR-024, EDGECASE-024)"
 
 # SPEC: DEFINEDBEHAVIOR-012, EDGECASE-023
@@ -234,7 +237,7 @@ CPP
 # SPEC: DEFINEDBEHAVIOR-017
 # A dynamic type tested or assumed: dynamic_cast, and a downcast by
 # static_cast or a C-style cast, of a reference and of a pointer.
-refused tested 'dynamic_cast' "a dynamic_cast at line @: the dynamic type it tests is not modeled (SPEC.md DEFINEDBEHAVIOR-017)" <<'CPP'
+refused tested 'dynamic_cast' "a dynamic_cast at line @ converts a pointer, whose result is null where the dynamic type it tests is not the one named: the dynamic type of an object pointed to is not modeled (SPEC.md DEFINEDBEHAVIOR-017)" <<'CPP'
 verified unsigned tested(const Base& base)
     ensures (result <= 1u)
 {
@@ -253,7 +256,7 @@ verified unsigned narrowed(const Plain& plain)
 }
 
 CPP
-refused narrowed_pointer 'static_cast<const Extended*>' "a cast from 'const Plain *' to 'const Extended *' at line @, $downcast" <<'CPP'
+refused narrowed_pointer 'static_cast<const Extended*>' "a cast from 'const Plain *' to 'const Extended *' at line @, $pointed" <<'CPP'
 verified unsigned narrowed_pointer(const Plain* plain)
     expects (readable(plain))
     ensures (true)

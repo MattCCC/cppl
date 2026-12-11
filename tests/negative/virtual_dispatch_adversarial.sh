@@ -259,7 +259,7 @@ CPP
 # A downcast to a final class would bind the call to its override, whatever
 # the object is.
 refuse downcast \
-    "verified function 'through' has a body this implementation cannot state as a value: a cast from 'const Base' to 'const Derived' at line 27, a downcast: the dynamic type it requires of the object is not modeled (SPEC.md DEFINEDBEHAVIOR-017)" <<'CPP'
+    "verified function 'through' has a body this implementation cannot state as a value: a cast from 'const Base' to 'const Derived' at line 27, a downcast of an object that may be a base subobject of an object of any class deriving from its own: its dynamic type, which the cast requires to be the target class or one deriving from it, is not known here (SPEC.md DEFINEDBEHAVIOR-017)" <<'CPP'
 namespace {
 struct Base {
     virtual ~Base() = default;
