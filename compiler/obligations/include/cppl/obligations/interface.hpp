@@ -76,7 +76,10 @@ namespace cppl::obligations {
 // expression writes of what it is handed to the sequencing rule, so a contract
 // version 11 recorded may rest on a read beside such a call in a comma's
 // operand, in an order C++ does not fix (SPEC.md EXPR-002; TRUST.md
-// TCB-EFFECT-006).
+// TCB-EFFECT-006). And it enters a reference parameter its function assigns
+// for its caller holding no value, owed assigned at each return, which version
+// 11 did not check of that function (SPEC.md VERIFIED-041; TRUST.md
+// TCB-EFFECT-007).
 inline constexpr std::string_view kVerificationSemanticsVersion = "cppl-verification-12";
 
 // A contract another translation unit proved, offered to this one by the

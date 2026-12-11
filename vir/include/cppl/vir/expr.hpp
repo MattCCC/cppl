@@ -207,9 +207,12 @@ struct InitializedRead {
     // What owes the flag: a read of a local; a read of a member of the object
     // a constructor constructs; a read of a member a constructor left
     // indeterminate; a constructor's normal return, of a member its
-    // construction initializes (SPEC.md CONTRACT-011); or the destructor a
-    // local's lifetime ends with, handed each of its members (CLASS-005).
-    enum class Site : std::uint8_t { Local, Member, Constructed, Return, Destroyed };
+    // construction initializes (SPEC.md CONTRACT-011); the destructor a
+    // local's lifetime ends with, handed each of its members (CLASS-005); a
+    // read of a parameter its function assigns for its caller; that
+    // function's normal return, of such a parameter; or a call handed a
+    // local by reference that is not shown to assign it (VERIFIED-041).
+    enum class Site : std::uint8_t { Local, Member, Constructed, Return, Destroyed, Parameter, Assigned, Handed };
     Site site = Site::Local;
     friend bool operator==(const InitializedRead&, const InitializedRead&) = default;
 };

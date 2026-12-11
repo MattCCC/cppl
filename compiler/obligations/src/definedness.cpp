@@ -710,6 +710,29 @@ std::vector<std::string> explain(const DefinednessSite& site) {
                         "assigned wherever it returns normally, and a refined member is owed its predicate there "
                         "(SPEC.md CONTRACT-011, REFINEOBL-007, DEFINEDBEHAVIOR-010)"};
             }
+            if (checked != nullptr && checked->site == vir::InitializedRead::Site::Parameter) {
+                return {"read of parameter '" + local + "' before this function assigns it",
+                        "a function that assigns a reference parameter for its caller on every path by which it "
+                        "returns may be handed a local holding no value yet, so it may not read the parameter "
+                        "before it assigns it (SPEC.md VERIFIED-041, DEFINEDBEHAVIOR-010)"};
+            }
+            if (checked != nullptr && checked->site == vir::InitializedRead::Site::Assigned) {
+                return {"parameter '" + local +
+                            "', which this function assigns for its caller, is not shown to have been assigned on "
+                            "every path by which it returns",
+                        "a caller may hand such a parameter a local declared without an initializer and read the "
+                        "local after the call, so every normal return owes it assigned (SPEC.md VERIFIED-041, "
+                        "DEFINEDBEHAVIOR-010)"};
+            }
+            if (checked != nullptr && checked->site == vir::InitializedRead::Site::Handed) {
+                return {"local '" + local +
+                            "', declared without an initializer, is handed by reference to a call that is not shown "
+                            "to assign it before reading it, and is not shown to have been assigned before the call",
+                        "binding a reference gives the local no value (SPEC.md VERIFIED-033); it may be handed "
+                        "unassigned only to a verified function of this unit whose definition assigns that "
+                        "parameter, before any other use of it, on every path by which it returns, which its own "
+                        "verification checks (SPEC.md VERIFIED-041, DEFINEDBEHAVIOR-010, STORAGE-004)"};
+            }
             if (checked != nullptr && checked->site == vir::InitializedRead::Site::Destroyed) {
                 return {"the destructor run where its object's lifetime ends reads member '" + local +
                             "', which is not shown to have been assigned on every path that reaches that end",

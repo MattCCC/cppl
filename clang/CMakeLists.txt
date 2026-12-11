@@ -43,6 +43,7 @@ add_library(cppl_clang STATIC
     src/loops.cpp
     src/lowering.cpp
     src/nested_effects.cpp
+    src/out_parameters.cpp
     src/effect_calls.cpp
     src/effect_steps.cpp
     src/noexcept_bodies.cpp

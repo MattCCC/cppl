@@ -548,6 +548,8 @@ Expr read_place(const Locals& locals, std::size_t entry, CXCursor at) {
     checked.location = value.location;
     // Only a constructor's object has a member that may hold no value yet: a
     // place rooted in a class rather than in a variable (SPEC.md CONTRACT-011).
+    // A parameter holds none where its function assigns it for its caller
+    // (out_parameters.cpp).
     const CXCursorKind root = clang_getCursorKind(locals[entry].declaration);
     const bool member = root == CXCursor_StructDecl || root == CXCursor_ClassDecl || root == CXCursor_UnionDecl;
     InitializedRead::Site site = InitializedRead::Site::Local;
@@ -555,6 +557,8 @@ Expr read_place(const Locals& locals, std::size_t entry, CXCursor at) {
         site = InitializedRead::Site::Member;
     } else if (locals[entry].left_by_constructor) {
         site = InitializedRead::Site::Constructed;
+    } else if (root == CXCursor_ParmDecl) {
+        site = InitializedRead::Site::Parameter;
     }
     checked.node = InitializedRead{{assigned_value(locals, entry, at), std::move(value)}, site};
     return checked;

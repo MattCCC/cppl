@@ -8,6 +8,7 @@
 #include "default_arguments.hpp"
 #include "expressions.hpp"
 #include "lowering.hpp"
+#include "out_parameters.hpp"
 #include "places.hpp"
 #include "sequences.hpp"
 #include "signature.hpp"
@@ -357,6 +358,15 @@ std::optional<Expr> BodyLowering::evaluate(CXCursor cursor, Locals& state, std::
     // The arguments handing the callee a derived object as one of its bases,
     // each with that object.
     std::vector<std::pair<CXCursor, CXCursor>> upcasts;
+    // The locals declared without an initializer the call is handed by
+    // mutable reference while they hold no value yet, each with its position
+    // and its parameter.
+    struct Unassigned {
+        std::uint32_t argument = 0;
+        std::size_t storage = 0;
+        std::size_t parameter = 0;
+    };
+    std::vector<Unassigned> unassigned;
     // The receiver and the object are resolved together, or neither is.
     if (callee_receiver.has_value() && object.has_value()) {
         for (std::size_t leaf = 0; leaf < callee_receiver->leaves.size(); ++leaf) {
@@ -427,6 +437,9 @@ std::optional<Expr> BodyLowering::evaluate(CXCursor cursor, Locals& state, std::
             target = written_local(argument, state);
             if (!target)
                 return std::nullopt;
+            if (const std::size_t storage = state[*target].referent.value_or(*target); !state[storage].assigned) {
+                unassigned.push_back(Unassigned{offset + static_cast<std::uint32_t>(index), storage, index});
+            }
         } else {
             // A reference the callee only reads: the caller storage it
             // designates, or none for a temporary, which no one names after
@@ -594,6 +607,35 @@ std::optional<Expr> BodyLowering::evaluate(CXCursor cursor, Locals& state, std::
         }
         const std::uint32_t version = target_version(position.storage);
         call->effects.push_back(CallEffect{position.argument, version, state[position.storage].type});
+    }
+    // A local declared without an initializer, handed to a parameter the
+    // callee assigns for its caller on every path by which it returns and
+    // reads only after, holds the value the call leaves there: the call reads
+    // nothing of it, and afterwards it is assigned (out_parameters.cpp;
+    // SPEC.md VERIFIED-041, VERIFIED-033). Handed to any other call, its
+    // value is read where the call is made, and owed assigned there.
+    for (const Unassigned& handed : unassigned) {
+        Local& local = state[handed.storage];
+        auto* checked = std::get_if<InitializedRead>(&call->arguments[handed.argument].node);
+        const bool assigns =
+            checked != nullptr && !unsafe_callee && !callee_receiver.has_value() && local.path.empty() &&
+            local.initialization.has_value() && !local.external &&
+            clang_getCursorKind(local.declaration) == CXCursor_VarDecl &&
+            !escaped.contains(clang_hashCursor(local.declaration)) &&
+            assigns_handed(cursor, callee, handed.parameter, local.declaration, signature.verified, invariant_prefix);
+        if (!assigns) {
+            if (checked != nullptr) {
+                checked->site = InitializedRead::Site::Handed;
+            }
+            continue;
+        }
+        Expr carried = std::move(checked->operands[1]);
+        call->arguments[handed.argument] = std::move(carried);
+        local.assigned = true;
+        const std::size_t flag = *local.initialization;
+        state[flag].version = next_version++;
+        rebound_leaves.insert_or_assign(state[flag].version, boolean_literal(true, cursor));
+        invalidated.push_back(flag);
     }
     // A struct handed by reference leaves one post-state value, of which only
     // the callee's postcondition is supposed (TRUST.md TCB-AGGREGATE-001).

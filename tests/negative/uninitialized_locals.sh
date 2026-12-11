@@ -56,7 +56,7 @@ unassigned() {
 refuse uninit_unassigned_path "$(unassigned both_branches x)"
 refuse uninit_compound "$(unassigned updated x)"
 refuse uninit_by_value "$(unassigned passed x)"
-refuse uninit_by_reference "$(unassigned handed x)"
+refuse uninit_by_reference "error [kernel-rejection]: an operation in verified function 'handed' is not shown to have defined behavior: local 'x', declared without an initializer, is handed by reference to a call that is not shown to assign it before reading it, and is not shown to have been assigned before the call"
 refuse uninit_reference_read "$(unassigned bound x)"
 refuse uninit_condition "$(unassigned chosen b)"
 refuse uninit_short_circuit "$(unassigned guarded x)"

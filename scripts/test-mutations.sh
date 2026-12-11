@@ -823,6 +823,13 @@ indexed-call-ordered	clang/src/nested_effects.cpp	    if (!ordered_assignment_ |
 indexed-call-object-written	clang/src/nested_effects.cpp	            if (touches_[written].call.has_value() && touches_[written].key == touches_[read].key) {	            if (false) {	^negative_indexed_calls$
 indexed-call-step	clang/src/nested_effects.cpp	    events.push_back(EffectEvent{EffectEvent::Kind::Index, computed});	    static_cast<void>(computed);	^e2e_indexed_calls$
 indexed-call-writes-kept	clang/src/effect_steps.cpp	                *rest = unknown(state, changed, std::move(*rest), event.cursor);	                static_cast<void>(changed);	^e2e_indexed_calls$
+out-parameter-handed-summary	clang/src/calls.cpp	assigns_handed(cursor, callee, handed.parameter, local.declaration, signature.verified, invariant_prefix);	true;	^negative_out_parameters$
+out-parameter-handed-site	clang/src/calls.cpp	                checked->site = InitializedRead::Site::Handed;	                static_cast<void>(checked);	^negative_out_parameters$
+out-parameter-flag-set	clang/src/calls.cpp	rebound_leaves.insert_or_assign(state[flag].version, boolean_literal(true, cursor));	rebound_leaves.insert_or_assign(state[flag].version, boolean_literal(false, cursor));	^e2e_out_parameters$
+out-parameter-other-argument	clang/src/out_parameters.cpp	        if (static_cast<std::size_t>(other) != index &&	        if (false &&	^negative_out_parameters$
+out-parameter-branch-merge	clang/src/out_parameters.cpp	            return Flow{true, taken.assigned && other.assigned, true};	            return Flow{true, taken.assigned || other.assigned, true};	^negative_out_parameters$
+out-parameter-assigned-value-read	clang/src/out_parameters.cpp	return names(operands[1], parameter_) ? kRefused : Flow{true, true, true};	return Flow{true, true, true};	^e2e_out_parameters$
+out-parameter-unsafe-block	clang/src/out_parameters.cpp	        if (unsafe_marker_of(statement, *prefix_).has_value()) {	        if (false) {	^e2e_out_parameters$
 MUTATIONS
 )
 

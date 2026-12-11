@@ -12,6 +12,7 @@
 #include "decompositions.hpp"
 #include "ghost.hpp"
 #include "noexcept_bodies.hpp"
+#include "out_parameters.hpp"
 #include "places.hpp"
 #include "refinements.hpp"
 #include "refused_casts.hpp"
@@ -179,7 +180,14 @@ Expr BodyLowering::completed(Expr value, const Locals& locals, CXCursor at) {
         if (!valid_versions.contains(locals[local].version) && carries_refinement(locals[local].type)) {
             unestablished.push_back(local);
         }
-        state.operands.push_back(read_place(locals, local, at));
+        // A parameter this function assigns for its caller is owed assigned
+        // wherever it returns (out_parameters.cpp).
+        Expr handed_back = read_place(locals, local, at);
+        if (auto* checked = std::get_if<InitializedRead>(&handed_back.node);
+            checked != nullptr && clang_getCursorKind(locals[local].declaration) == CXCursor_ParmDecl) {
+            checked->site = InitializedRead::Site::Assigned;
+        }
+        state.operands.push_back(std::move(handed_back));
     };
     // The implicit object's leaves first, each at the version current where
     // the function returns: the post-state its postcondition describes
@@ -724,7 +732,30 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
             entry.back().initialization = std::nullopt;
         }
     }
-    for (std::size_t index = 0, places = entry.size(); constructing && index < places; ++index) {
+    // A parameter the definition assigns for its caller enters holding no
+    // value: the caller may hand it a local declared without an initializer.
+    // A read of it before the body assigns it is a read of that value, and
+    // each return owes it assigned, which the caller then supposes
+    // (out_parameters.cpp; SPEC.md VERIFIED-041, DEFINEDBEHAVIOR-010).
+    const std::vector<bool> handed_out =
+        executable_state ? assigned_parameters(cursor, invariant_prefix) : std::vector<bool>{};
+    for (std::size_t index = 0; index < handed_out.size() && index < parameters.size(); ++index) {
+        if (!handed_out[index]) {
+            continue;
+        }
+        const auto handed = std::ranges::find_if(entry, [&](const Local& local) {
+            return clang_equalCursors(local.declaration, parameters[index]) != 0 && local.path.empty() &&
+                   !local.referent.has_value();
+        });
+        if (handed == entry.end()) {
+            function.body_rejection = "parameter '" + take(clang_getCursorSpelling(parameters[index])) +
+                                      "', which this function assigns for its caller, is not tracked by its body";
+            return;
+        }
+        handed->assigned = false;
+        handed->initialization = std::nullopt;
+    }
+    for (std::size_t index = 0, places = entry.size(); index < places; ++index) {
         if (entry[index].assigned) {
             continue;
         }
