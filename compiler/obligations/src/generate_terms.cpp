@@ -410,12 +410,17 @@ std::expected<kernel::Term, Failure> TermLowering::lower(const vir::Expr& expr) 
         // operand times, or truncated over, `2^count`: C++'s wherever the
         // shift's obligations hold (definedness.cpp), which are owed apart.
         if (binary->op == vir::BinaryOp::ShiftLeft || binary->op == vir::BinaryOp::ShiftRight) {
+            // Shifts and bit operations are stated over a machine word's
+            // bits; `@Z` has none, so neither its operand nor its count is
+            // ever lowered here (RFC 0025).
             if (binary->operands.size() != 2 || !type || !type->is_integer() || expr.type.is_boolean() ||
-                binary->operands[0].type.is_boolean() || lower_type(binary->operands[0].type) != type) {
+                !kernel::is_machine(type->integer_type()) || binary->operands[0].type.is_boolean() ||
+                lower_type(binary->operands[0].type) != type) {
                 return fail("a shift requires an integer operand of its own promoted type", location);
             }
             const std::optional<kernel::Type> count_type = lower_type(binary->operands[1].type);
-            if (!count_type || !count_type->is_integer() || binary->operands[1].type.is_boolean()) {
+            if (!count_type || !count_type->is_integer() || !kernel::is_machine(count_type->integer_type()) ||
+                binary->operands[1].type.is_boolean()) {
                 return fail("a shift count requires a modeled integer type", location);
             }
             auto value = lower(binary->operands[0]);
@@ -435,7 +440,8 @@ std::expected<kernel::Term, Failure> TermLowering::lower(const vir::Expr& expr) 
                                    *value, count_type->integer_type(), *count);
         }
         if (const std::optional<detail::BitOperation> bits = bit_operation(binary->op)) {
-            if (binary->operands.size() != 2 || !type || !type->is_integer() || expr.type.is_boolean()) {
+            if (binary->operands.size() != 2 || !type || !type->is_integer() || expr.type.is_boolean() ||
+                !kernel::is_machine(type->integer_type())) {
                 return fail(operation(binary->op) + " at type '" + vir::describe(expr.type) + "' is not modeled",
                             location);
             }
