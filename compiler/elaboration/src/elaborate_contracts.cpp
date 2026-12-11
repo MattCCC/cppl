@@ -174,19 +174,28 @@ std::optional<std::vector<vir::Capability>> convert_capabilities(
                                        request.cplusplus, subject, engine);
 }
 
+// Where a read counts: anywhere in an expression, or only inside `old(...)`,
+// which reads the state on entry (SPEC.md CONTRACT-009).
+enum class Read : std::uint8_t { Anywhere, InEntryState };
+
 // The first parameter `expr` reads that `chosen` selects, for a diagnostic to
 // name: in a constructor's contract, a member of its object that holds no
-// value where the clause is evaluated (SPEC.md CONTRACT-011).
-template <typename Chosen> const vir::ParameterRef* reads_parameter(const vir::Expr& expr, const Chosen& chosen) {
+// value where the clause is evaluated (SPEC.md CONTRACT-011). With
+// Read::InEntryState only a read inside `old(...)` is found.
+template <typename Chosen>
+const vir::ParameterRef* reads_parameter(const vir::Expr& expr, const Chosen& chosen, Read where = Read::Anywhere) {
+    if (std::holds_alternative<vir::EntryValue>(expr.node)) {
+        where = Read::Anywhere;
+    }
     if (const auto* parameter = std::get_if<vir::ParameterRef>(&expr.node);
-        parameter != nullptr && chosen(parameter->parameter)) {
+        where == Read::Anywhere && parameter != nullptr && chosen(parameter->parameter)) {
         return parameter;
     }
     const vir::ParameterRef* found = nullptr;
     const auto search = [&](const std::vector<vir::Expr>& children) {
         for (const vir::Expr& child : children) {
             if (found == nullptr) {
-                found = reads_parameter(child, chosen);
+                found = reads_parameter(child, chosen, where);
             }
         }
     };
@@ -403,6 +412,21 @@ void elaborate_contract(const Request& request, const frontend::VerifiedFunction
         report(engine, diagnostics::Category::UnsupportedSemantics, postcondition_location,
                "the postcondition of verified function '" + function.qualified_name +
                    "' nests more deeply than this implementation follows");
+        return;
+    }
+
+    // A constructor's members have no value on its entry, before it
+    // initializes them, so `old(member)` names no value (SPEC.md CONTRACT-011).
+    const auto a_constructed_member = [&](std::uint32_t parameter) {
+        return parameter < converted.constructed.value_or(0);
+    };
+    if (const vir::ParameterRef* member = reads_parameter(*ensured, a_constructed_member, Read::InEntryState);
+        member != nullptr) {
+        report(engine, diagnostics::Category::UnsupportedSemantics, postcondition_location,
+               "the postcondition of constructor '" + function.qualified_name + "' reads member '" + member->name +
+                   "' in its entry state, where it holds no value",
+               "`old(member)` is invalid in a constructor: no member of its object holds a value before the "
+               "constructor initializes it (SPEC.md CONTRACT-011)");
         return;
     }
 
