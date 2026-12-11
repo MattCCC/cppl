@@ -1,14 +1,12 @@
-// SPEC: CONTRACT-011, CONTRACT-012
-// A constructor's members have no entry value before it initializes them, and
-// a destructor's object is dead after it (SPEC.md 11.10): neither may write
-// `old(...)` as this implementation states contracts, and neither is a verified
-// function here, so both are refused where they are declared.
+// SPEC: CONTRACT-011
+// A constructor's members have no entry value before it initializes them
+// (SPEC.md 11.10), so its postcondition may not read one with `old(...)`: the
+// constructor is verified, and the clause is refused where it is written. The
+// destructor's case is `entry_destructor.cpp`.
 struct Counter {
     int count;
 
     verified Counter(int start) expects(start >= 0) ensures(count == old(count) + start) : count(start) {}
-
-    verified ~Counter() ensures(old(count) >= 0) {}
 };
 
 int main() {

@@ -8,8 +8,8 @@
 # establish is refused by the kernel, and so is a caller relying on more than
 # the postcondition says. `old` outside a postcondition is an ordinary name.
 # State with no modeled entry value is refused by name: storage a pointer
-# designates, a variable of static storage, `result`, a nested `old`, and the
-# object of a constructor or destructor. The accepted programs are in
+# designates, a variable of static storage, `result`, a nested `old`, a
+# constructor's members and a destructor's object. The accepted programs are in
 # `fixtures/entry_values.cpp`, driven by `e2e/entry_values.sh`.
 set -euo pipefail
 
@@ -117,12 +117,14 @@ refuse entry_result \
     "entry_result.cpp:6:28: error [unsupported-semantics]: verified function 'bump' cannot be stated to the formal core: 'old(...)' cannot read 'result', which has no value in the entry state (SPEC.md 11.4)"
 
 # SPEC: CONTRACT-011, CONTRACT-012, DEFINEDBEHAVIOR-010, EDGECASE-071
-# A constructor's members have no entry value and a destructor's object is dead
-# after it, and neither is a verified function here. An out-parameter has none
-# either: passing a local nothing assigned is a read of it.
+# A constructor's members have no entry value, so its postcondition may not read
+# one, and a destructor's object is dead after it, which is not a verified
+# function here. An out-parameter has none either: passing a local nothing
+# assigned is a read of it.
 refuse entry_constructor \
-    "entry_constructor.cpp:9:5: error [unsupported-semantics]: a verified constructor is not verified by this implementation" \
-    "entry_constructor.cpp:11:5: error [unsupported-semantics]: a verified destructor is not verified by this implementation"
+    "entry_constructor.cpp:9:53: error [unsupported-semantics]: the postcondition of constructor 'Counter::Counter' reads member 'this->count' in its entry state, where it holds no value"
+refuse entry_destructor \
+    "entry_destructor.cpp:10:5: error [unsupported-semantics]: a verified destructor is not verified by this implementation"
 refuse entry_out_parameter \
     "entry_out_parameter.cpp:16:10: error [kernel-rejection]: an operation in verified function 'fills' is not shown to have defined behavior: read of an uninitialized local: 'value', declared without an initializer, is not shown to have been assigned on every path that reaches this read"
 

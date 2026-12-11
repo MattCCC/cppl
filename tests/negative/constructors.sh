@@ -68,6 +68,13 @@ refuse constructor_postcondition_indeterminate \
     "constructor_postcondition_indeterminate.cpp:10:9: error [unsupported-semantics]: the postcondition of constructor 'Counter::Counter' reads member 'this->limit', which its construction leaves without a value" \
     "constructor_postcondition_indeterminate.cpp:10:9: note: a constructor's ensures clause describes the object it initialized: the members a mem-initializer or a default member initializer gives a value and those its body writes; any other holds an indeterminate value (SPEC.md CONTRACT-011, CLASS-004)"
 
+# SPEC: CONTRACT-011, CONTRACT-009
+# No member holds a value on the constructor's entry, so `old(member)` names
+# none, while `old` of a parameter does.
+refuse constructor_entry_member \
+    "constructor_entry_member.cpp:10:9: error [unsupported-semantics]: the postcondition of constructor 'Counter::Counter' reads member 'this->count' in its entry state, where it holds no value" \
+    "constructor_entry_member.cpp:10:9: note: \`old(member)\` is invalid in a constructor: no member of its object holds a value before the constructor initializes it (SPEC.md CONTRACT-011)"
+
 # SPEC: REFINEOBL-007, CONTRACT-011
 # A refined member owes its predicate where it is initialized, from a
 # mem-initializer or from the body.

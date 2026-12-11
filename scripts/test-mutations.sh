@@ -418,6 +418,7 @@ constructor-summary-owed	clang/src/lowering.cpp	uninitialized.push_back(*local);
 constructor-caller-flags	clang/src/constructions.cpp	        if (initialized[leaf]) {	        if (true) {	^negative_constructors$
 constructor-precondition-member	compiler/elaboration/src/elaborate_contracts.cpp	return converted.constructed.has_value() && parameter < *converted.constructed;	return false && parameter < *converted.constructed;	^negative_constructors$
 constructor-postcondition-indeterminate	compiler/elaboration/src/elaborate_contracts.cpp	return parameter < initialized.size() && !initialized[parameter];	return false && !initialized[parameter];	^negative_constructors$
+constructor-entry-member	compiler/elaboration/src/elaborate_contracts.cpp	where = Read::Anywhere;	(void)where;	^negative_constructors$
 constructor-entry-unrefined	compiler/obligations/src/contracts_build.cpp	for (std::size_t index = function.constructed.value_or(0); index < function.parameters.size(); ++index) {	for (std::size_t index = 0; index < function.parameters.size(); ++index) {	^e2e_constructors$|^negative_constructors$
 constructor-throwing-callee	compiler/elaboration/src/elaborate.cpp	? first_throwing_call(*function->returned_value, throwing)	? nullptr	^negative_constructors$
 constructor-virtual-call	clang/src/constructors.cpp	if (on_object && clang_CXXMethod_isVirtual(callee) != 0) {	if (false && on_object && clang_CXXMethod_isVirtual(callee) != 0) {	^negative_constructors$

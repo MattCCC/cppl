@@ -84,7 +84,7 @@ struct Reading {
 
     verified explicit Reading(unsigned raw)
         expects (raw <= 1000u)
-        ensures (value == raw && scale == 2u);
+        ensures (value == old(raw) && scale == 2u);
 };
 
 Reading::Reading(unsigned raw) : value(raw), scale(2u) {}
