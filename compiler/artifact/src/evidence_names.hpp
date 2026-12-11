@@ -20,9 +20,9 @@ namespace cppl::artifact::detail {
 // tests/fuzz/corpus/evidence.
 static_assert(std::variant_size_v<decltype(kernel::Type::node)> == 3, "serialize the new type former as evidence");
 static_assert(std::variant_size_v<decltype(kernel::Term::node)> == 6, "serialize the new term former as evidence");
-static_assert(std::variant_size_v<decltype(kernel::Proposition::node)> == 6,
+static_assert(std::variant_size_v<decltype(kernel::Proposition::node)> == 7,
               "serialize the new proposition former as evidence");
-static_assert(std::variant_size_v<decltype(kernel::ProofTerm::node)> == 15,
+static_assert(std::variant_size_v<decltype(kernel::ProofTerm::node)> == 17,
               "serialize the new proof former as evidence");
 static_assert(std::variant_size_v<decltype(kernel::ArithmeticCertificate::node)> == 3,
               "serialize the new certificate former as evidence");

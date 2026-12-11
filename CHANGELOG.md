@@ -41,6 +41,14 @@ row in `docs/STATUS.md`.
   observation, payload reads that owe their state, and writes
   (`docs/TRUST.md` §28.2, TCB-LIB-012 to TCB-LIB-014).
 
+### Tools
+
+- Proof evidence: `--cppl-emit-evidence` writes every proof the kernel
+  accepted, with its proposition, trusted premises and certificates, as the
+  versioned canonical text `cppl-evidence 1`, and `cppl-recheck` puts each to
+  the kernel again in a process that links nothing but the kernel and the
+  format (`docs/TRUST.md` 32.3, TCB-RECHECK-001 to TCB-RECHECK-005).
+
 ### Fixes
 
 - A specification's `A || B` now owes `A`'s operations defined whatever `B`

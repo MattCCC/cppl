@@ -119,9 +119,9 @@ artifact::EvidenceDocument every_former() {
          Term::project(pair, widest, Term::element(array, Term::variable(kernel::VarIndex{0}), number(greatest))),
          Term::call(kernel::DefId{widest}, {})});
     const Proposition equal = Proposition::equality(u32(), every_term, number(0));
-    const Proposition every_proposition =
-        Proposition::for_all(array, Proposition::implication(Proposition::conjunction(equal, Proposition::falsity()),
-                                                             Proposition::disjunction(equal, Proposition::falsity())));
+    const Proposition every_proposition = Proposition::for_all(
+        array, Proposition::implication(Proposition::conjunction(equal, Proposition::falsity()),
+                                        Proposition::disjunction(equal, Proposition::exists(array, equal))));
 
     kernel::ArithmeticCertificate farkas{kernel::FarkasSum{{{0, least}, {widest, greatest}}}};
     kernel::ArithmeticCertificate cases{kernel::DisjunctionCases{widest, kernel::Box(farkas), kernel::Box(farkas)}};
@@ -146,7 +146,9 @@ artifact::EvidenceDocument every_former() {
             ProofTerm::disjunction_elimination(
                 Proposition::disjunction(equal, equal),
                 ProofTerm::conjunction_elimination(Proposition::conjunction(equal, equal), hypothesis, true),
-                ProofTerm::disjunction_introduction(hypothesis, false),
+                ProofTerm::existential_elimination(Proposition::exists(array, equal),
+                                                   ProofTerm::existential_introduction(array, x, equal, hypothesis),
+                                                   ProofTerm::disjunction_introduction(hypothesis, false)),
                 ProofTerm::falsity_elimination(ProofTerm::conditional_elimination(
                     u32(), x, every_term, number(1), equal,
                     ProofTerm::unsigned_induction(u32(), ProofTerm::reflexivity(), hypothesis), hypothesis)))));

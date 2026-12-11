@@ -170,6 +170,12 @@ class Writer {
                            open("false");
                            close();
                        },
+                       [&](const kernel::Exists& quantified) {
+                           open("exists");
+                           type(quantified.binder);
+                           this->proposition(*quantified.body);
+                           close();
+                       },
                    },
                    proposition.node);
     }
@@ -310,6 +316,21 @@ class Writer {
                            type(induction.binder);
                            this->proof(*induction.base);
                            this->proof(*induction.step);
+                           close();
+                       },
+                       [&](const kernel::ExistentialIntroduction& introduction) {
+                           open("exists_intro");
+                           type(introduction.binder);
+                           term(introduction.witness);
+                           proposition(*introduction.body);
+                           this->proof(*introduction.evidence);
+                           close();
+                       },
+                       [&](const kernel::ExistentialElimination& elimination) {
+                           open("exists_elim");
+                           proposition(*elimination.existential);
+                           this->proof(*elimination.evidence);
+                           this->proof(*elimination.consequence);
                            close();
                        },
                    },

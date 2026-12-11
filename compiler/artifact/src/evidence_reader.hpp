@@ -117,7 +117,7 @@ class Reader {
 
     std::optional<kernel::Proposition> proposition();
     [[gnu::noinline]] std::optional<kernel::Proposition> equality();
-    [[gnu::noinline]] std::optional<kernel::Proposition> quantified();
+    [[gnu::noinline]] std::optional<kernel::Proposition> quantified(bool universal);
     [[gnu::noinline]] std::optional<kernel::Proposition> connective(std::string_view former);
 
     std::optional<std::pair<std::uint32_t, kernel::Wide>> pair();
@@ -144,6 +144,8 @@ class Reader {
     [[gnu::noinline]] std::optional<kernel::ProofTerm> disjunction_elimination();
     [[gnu::noinline]] std::optional<kernel::ProofTerm> falsity_elimination();
     [[gnu::noinline]] std::optional<kernel::ProofTerm> unsigned_induction();
+    [[gnu::noinline]] std::optional<kernel::ProofTerm> existential_introduction();
+    [[gnu::noinline]] std::optional<kernel::ProofTerm> existential_elimination();
 };
 
 } // namespace cppl::artifact::detail

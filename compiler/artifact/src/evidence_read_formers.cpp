@@ -171,8 +171,8 @@ std::optional<kernel::Proposition> Reader::proposition() {
     if (*tag == "eq") {
         return equality();
     }
-    if (*tag == "forall") {
-        return quantified();
+    if (*tag == "forall" || *tag == "exists") {
+        return quantified(*tag == "forall");
     }
     if (*tag == "implies" || *tag == "and" || *tag == "or") {
         return connective(*tag);
@@ -194,13 +194,16 @@ std::optional<kernel::Proposition> Reader::equality() {
     return ended(kernel::Proposition{kernel::Eq{std::move(*domain), std::move(*lhs), std::move(*rhs)}});
 }
 
-std::optional<kernel::Proposition> Reader::quantified() {
+std::optional<kernel::Proposition> Reader::quantified(bool universal) {
     std::optional<kernel::Type> binder = type();
     std::optional<kernel::Proposition> body = binder ? proposition() : std::nullopt;
     if (!body) {
         return std::nullopt;
     }
-    return ended(kernel::Proposition{kernel::Forall{std::move(*binder), Box(std::move(*body))}});
+    if (universal) {
+        return ended(kernel::Proposition{kernel::Forall{std::move(*binder), Box(std::move(*body))}});
+    }
+    return ended(kernel::Proposition{kernel::Exists{std::move(*binder), Box(std::move(*body))}});
 }
 
 std::optional<kernel::Proposition> Reader::connective(std::string_view former) {
@@ -343,6 +346,12 @@ std::optional<ProofTerm> Reader::proof() {
     }
     if (former == "induction") {
         return unsigned_induction();
+    }
+    if (former == "exists_intro") {
+        return existential_introduction();
+    }
+    if (former == "exists_elim") {
+        return existential_elimination();
     }
     fail("unknown proof former '" + std::string(former) + "'");
     return std::nullopt;
@@ -503,6 +512,29 @@ std::optional<ProofTerm> Reader::unsigned_induction() {
     }
     return ended(
         ProofTerm{kernel::UnsignedInduction{std::move(*binder), Box(std::move(*base)), Box(std::move(*step))}});
+}
+
+std::optional<ProofTerm> Reader::existential_introduction() {
+    std::optional<kernel::Type> binder = type();
+    std::optional<kernel::Term> witness = binder ? term() : std::nullopt;
+    std::optional<kernel::Proposition> body = witness ? proposition() : std::nullopt;
+    std::optional<ProofTerm> evidence = body ? proof() : std::nullopt;
+    if (!evidence) {
+        return std::nullopt;
+    }
+    return ended(ProofTerm{kernel::ExistentialIntroduction{std::move(*binder), std::move(*witness),
+                                                           Box(std::move(*body)), Box(std::move(*evidence))}});
+}
+
+std::optional<ProofTerm> Reader::existential_elimination() {
+    std::optional<kernel::Proposition> existential = proposition();
+    std::optional<ProofTerm> evidence = existential ? proof() : std::nullopt;
+    std::optional<ProofTerm> consequence = evidence ? proof() : std::nullopt;
+    if (!consequence) {
+        return std::nullopt;
+    }
+    return ended(ProofTerm{kernel::ExistentialElimination{Box(std::move(*existential)), Box(std::move(*evidence)),
+                                                          Box(std::move(*consequence))}});
 }
 
 } // namespace cppl::artifact::detail
