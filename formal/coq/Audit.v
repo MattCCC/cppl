@@ -54,6 +54,8 @@ Print Assumptions chk_induction.
 Print Assumptions induction_sound.
 Print Assumptions chk_apply.
 Print Assumptions chk_instantiate.
+Print Assumptions chk_convert.
+Print Assumptions convert_sound.
 
 (* Bits.v: the identities the obligation generator lowers shifts and bitwise
    operators by. Correspondence lemmas about those formulas, not about the

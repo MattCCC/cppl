@@ -316,6 +316,39 @@ Proof.
         (args_ok G (pinst t 0 B) (t' :: ts)); reflexivity.
 Qed.
 
+(* Definitional conversion of an equality (convert_equality in
+   generate_evidence.cpp): evidence for a = b offered for the goal c = d, two
+   equality eliminations at reflexivity, the right side rewritten first, then
+   the left. *)
+Definition econvert (T : ty) (a b c d : term) (e : evid cert) : evid cert :=
+  EEqE cert T c a (PEq T (Var 0) (shift 1 0 d)) (ERefl cert)
+    (EEqE cert T d b (PEq T (shift 1 0 a) (Var 0)) (ERefl cert) e).
+
+(* Where every definition has a supported result type, the conversion is
+   accepted exactly when both equalities are well formed, their sides have the
+   same normal forms, and the evidence proves the equality it offers. *)
+Theorem chk_convert :
+  (forall d ps R, sig d = Some (ps, R) -> ty_ok R = true) ->
+  forall G H T a b c d e,
+  chk sig nf cert lin_ok G H (PEq T c d) (econvert T a b c d e) =
+  valid sig G (PEq T c d) && valid sig G (PEq T a b) &&
+  term_eqb (nf c) (nf a) && term_eqb (nf d) (nf b) &&
+  chk sig nf cert lin_ok G H (PEq T a b) e.
+Proof.
+  intros sig_ok G H T a b c d e. unfold econvert. cbn [chk valid pinst inst Nat.eqb].
+  rewrite !shift_zero, !inst_shift, !prop_eqb_refl.
+  pose proof (type_of_shift sig a [] [T] G) as Sa. pose proof (type_of_shift sig d [] [T] G) as Sd.
+  cbn [app length] in Sa, Sd. rewrite Sa, Sd. cbn [type_of nth_error].
+  destruct (teq (type_of sig G a) T) eqn:A.
+  - rewrite (type_of_ok sig sig_ok a G T (teq_true _ _ A)). cbn [teq]. rewrite ty_eqb_refl.
+    destruct (teq (type_of sig G c) T), (teq (type_of sig G b) T), (teq (type_of sig G d) T),
+      (term_eqb (nf c) (nf a)), (term_eqb (nf d) (nf b)), (chk sig nf cert lin_ok G H (PEq T a b) e);
+      reflexivity.
+  - destruct (teq (type_of sig G c) T), (teq (type_of sig G b) T), (teq (type_of sig G d) T),
+      (term_eqb (nf c) (nf a)), (term_eqb (nf d) (nf b)), (ty_ok T),
+      (chk sig nf cert lin_ok G H (PEq T a b) e); reflexivity.
+Qed.
+
 End Compositions.
 
 (* The rule is sound in any context: P established and the rest established
@@ -395,6 +428,19 @@ Proof.
   apply (chk_sound sig sig_ok nf cert lin_ok Abs I proj_ok elem_ok call_ok nf_sound lin_sound
            (einduction cert w Q zero arm) G H); [|exact V|exact Henv|exact Hh].
   rewrite chk_induction, E0, E1. reflexivity.
+Qed.
+
+(* A conversion establishes the goal it is offered for. *)
+Theorem convert_sound : forall G H T a b c d e,
+  valid sig G (PEq T c d) = true -> valid sig G (PEq T a b) = true ->
+  term_eqb (nf c) (nf a) = true -> term_eqb (nf d) (nf b) = true ->
+  chk sig nf cert lin_ok G H (PEq T a b) e = true ->
+  forall rho, env_ok Abs I G rho -> hyps_ok Abs I G rho H -> holds Abs I rho (PEq T c d).
+Proof.
+  intros G H T a b c d e Vcd Vab Eca Edb E rho Henv Hh.
+  apply (chk_sound sig sig_ok nf cert lin_ok Abs I proj_ok elem_ok call_ok nf_sound lin_sound
+           (econvert cert T a b c d e) G H (PEq T c d)); [|exact Vcd|exact Henv|exact Hh].
+  rewrite (chk_convert sig nf cert lin_ok sig_ok), Vcd, Vab, Eca, Edb, E. reflexivity.
 Qed.
 
 End Soundness.
