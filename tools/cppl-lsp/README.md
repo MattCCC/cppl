@@ -665,8 +665,13 @@ evidence, why it is not proven when it is not, and the proof written for a Law
 
 A lens runs no command. A verdict is shown only for the version of the buffer
 it was computed for, so text edited since the last compile shows none rather
-than one that no longer applies. Counterexamples are not shown: no part of the
-compiler produces one.
+than one that no longer applies. When the compiler's bounded search finds
+values that make a refused obligation's goal false, hover adds
+`Counterexample: the goal is false when x = 0, y = 0` after the reason, and the
+diagnostic carries the same note as related information. It is a hint about
+the case a proof misses, never evidence: it changes no verdict, and an
+obligation with no counterexample shown is not thereby closer to proven
+(`docs/TRUST.md` §6).
 
 ---
 

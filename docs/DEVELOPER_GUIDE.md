@@ -4333,6 +4333,79 @@ compiled with explicit trust dependencies
 compiled with unsafe runtime operations
 ```
 
+### 18.4. The cppl command
+
+`cppl` takes the arguments `clang++` takes. A first argument of `build`,
+`check`, `prove` or `explain` names a command; any other first argument, and
+any of these words later on the line, is Clang's.
+
+```sh
+cppl -std=c++20 source.cpp -o program          # compile, as always
+cppl build -std=c++20 source.cpp -o program    # the same compile
+cppl check -std=c++20 source.cpp               # verify, write nothing
+cppl prove -std=c++20 source.cpp               # verify, and say how each obligation ended
+cppl explain -std=c++20 source.cpp             # take apart each obligation not proven
+cppl explain --cppl-obligation=<id> source.cpp # take apart one obligation
+```
+
+`check`, `prove` and `explain` keep every other flag, so the same build line
+works with the command put in front of it. They run Clang with `-fsyntax-only`,
+drop the options that name an output (`-o`, `-c`, `-MD`, `-MF` and the like)
+and refuse those of C++L's that write a file (`--cppl-emit-interface`,
+`--cppl-emit-trust-report`, `--cppl-emit-projection`, `--cppl-emit-evidence`).
+They verify every translation unit given, even after one fails, and fail if any
+does. None of them decides anything itself: each prints the verdicts the same
+compile reaches.
+
+`cppl prove` prints one line per obligation, then a count:
+
+```text
+identity.cpp:7:5: PROVEN law proposition 'identity_returns_input' [obligation 7c6e1d768bcf7950]: definitional-equality
+1 obligation: 1 PROVEN, 0 TRUSTED, 0 UNRESOLVED
+```
+
+A proven line names the strategy and, after `relative to`, every trusted law,
+imported contract, model, unsafe block and validation the claim rests on, as
+the trust report does. A line that is not proven gives the reason.
+
+`cppl explain` takes an obligation apart: the variables its goal is stated for,
+the hypotheses the goal is stated under, and the goal they must establish. In
+the goal a variable is written by its position, `#0` for the innermost, and
+`for all:` gives the name it stands for.
+
+```text
+obligation c3dfaf03af0ad0d0: UNRESOLVED
+  claim:          operation has defined behavior 'divided_by_nonnegative'
+  at:             arith_division_by_zero.cpp:7:12
+  for all:        x: i32 (#1)
+  for all:        y: i32 (#0)
+  hypothesis 1:   Eq<u1>(ge:i32(#0, 0:i32), 1:u1)
+  goal:           Eq<u1>(eq:i32(#0, 0:i32), 0:u1)
+  context:        division by zero: the divisor 'y' of 'x / y' ('int') is not shown to be nonzero
+  why:            reflexivity requires definitionally equal terms, but eq(#0, 0) reduces to eq(#0, 0) while 0 reduces to 0
+  counterexample: the goal is false when x = 0, y = 0
+```
+
+The identity in the first line is the one every diagnostic of the obligation
+ends with (`obligation c3dfaf03af0ad0d0, status UNRESOLVED`), and
+`--cppl-obligation=` takes it to explain that obligation alone, proven or not.
+
+A counterexample is values for the goal's variables that make it false. When an
+obligation is not proven and its goal is stated for machine integers, the
+compiler tries edge values and the goal's own literals, and if one combination
+makes the goal false it adds the note to the diagnostic, to `cppl explain` and
+to editor hover:
+
+```text
+note: counterexample: the goal is false when x = 0, y = 0
+```
+
+Read it as a hint about which case the proof or the contract misses: here the
+precondition admits `y == 0`. It is not evidence and it changes no verdict. The
+obligation was already refused; a counterexample only shows one reason why.
+When none is reported, nothing is known either way (`SPEC.md` CEX-001,
+CEX-002; `TRUST.md` §6).
+
 ## 19. Practical recipes
 
 The previous sections describe individual language features. This section shows
