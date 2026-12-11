@@ -113,6 +113,17 @@ verified void from_device(unsigned& r)
     }
 }
 
+// Written in an unsafe block, the parameter holds a value afterwards, as any
+// reference parameter does: the body after the block reads it.
+verified void halved(unsigned& r)
+    ensures (r == r)
+{
+    unsafe {
+        r = device();
+    }
+    r = r / 2u;
+}
+
 verified unsigned in_out(unsigned x)
     expects (x < 100u)
     ensures (result == x + 1u)
@@ -127,6 +138,7 @@ verified unsigned through_unsafe(unsigned x)
 {
     unsigned r = x;
     from_device(r);
+    halved(r);
     return r;
 }
 

@@ -176,18 +176,20 @@ Expr BodyLowering::completed(Expr value, const Locals& locals, CXCursor at) {
         }
         return read;
     };
+    // The parameters this function assigns for its caller that this path
+    // does not know are assigned: each is owed assigned here, where the
+    // function returns, as a constructor's members are (out_parameters.cpp).
+    std::vector<std::size_t> handed_out;
     const auto returned = [&](std::size_t local) {
         if (!valid_versions.contains(locals[local].version) && carries_refinement(locals[local].type)) {
             unestablished.push_back(local);
         }
-        // A parameter this function assigns for its caller is owed assigned
-        // wherever it returns (out_parameters.cpp).
-        Expr handed_back = read_place(locals, local, at);
-        if (auto* checked = std::get_if<InitializedRead>(&handed_back.node);
-            checked != nullptr && clang_getCursorKind(locals[local].declaration) == CXCursor_ParmDecl) {
-            checked->site = InitializedRead::Site::Assigned;
+        if (const Local& storage = locals[locals[local].referent.value_or(local)];
+            !storage.assigned && storage.initialization.has_value() &&
+            clang_getCursorKind(storage.declaration) == CXCursor_ParmDecl) {
+            handed_out.push_back(local);
         }
-        state.operands.push_back(std::move(handed_back));
+        state.operands.push_back(read_place(locals, local, at));
     };
     // The implicit object's leaves first, each at the version current where
     // the function returns: the post-state its postcondition describes
@@ -283,6 +285,16 @@ Expr BodyLowering::completed(Expr value, const Locals& locals, CXCursor at) {
         handed_back.location = where;
         result = bind(next_version++, anonymous_place("the post-state of '" + locals[local].spelling + "'"),
                       std::move(handed_back), std::move(result), at, locals[local].type);
+        result.location = where;
+    }
+    for (const std::size_t local : std::ranges::reverse_view(handed_out)) {
+        Expr owed = read_place(locals, local, at);
+        if (auto* checked = std::get_if<InitializedRead>(&owed.node)) {
+            checked->site = InitializedRead::Site::Assigned;
+        }
+        owed.location = where;
+        result = bind(next_version++, anonymous_place("the assignment of '" + locals[local].spelling + "'"),
+                      std::move(owed), std::move(result), at);
         result.location = where;
     }
     for (const std::size_t local : std::ranges::reverse_view(uninitialized)) {

@@ -10,10 +10,11 @@
 # invariant states where it is assigned, for an integer, a `bool` and an
 # enumeration. A callee that reads its parameter first or writes it only in an
 # unsafe block assigns nothing for its caller, and is handed an assigned
-# local, verified as before. Every function of
-# `fixtures/out_parameters.cpp` is proven with nothing unresolved, in each
-# language mode, and the program prints what the contracts state. The refused
-# twins are driven by `negative/out_parameters.sh`.
+# local, verified as before, reading it after the block as any reference.
+# Every function of `fixtures/out_parameters.cpp` is proven with nothing
+# unresolved, in each language mode, and the program prints what the
+# contracts state. The refused twins are driven by
+# `negative/out_parameters.sh`.
 set -euo pipefail
 
 CPPL="$1"
@@ -29,15 +30,15 @@ for standard in c++17 c++20 c++23; do
     "$CPPL" "-std=$standard" "$FIXTURES/out_parameters.cpp" -o "$binary" --cppl-trust-report > "$report"
 
     # SPEC: VERIFIED-041, VERIFIED-033, DEFINEDBEHAVIOR-010, STORAGE-004
-    grep -Eq "^Function contracts proven: +24$" "$report"
+    grep -Eq "^Function contracts proven: +25$" "$report"
     grep -Eq "^Unresolved obligations: +0$" "$report"
     grep -Eq "^Trusted external axioms: +0$" "$report"
     grep -Eq "^Trusted solvers: +0$" "$report"
-    # The callee assigning its parameter in an unsafe block, and its caller.
-    grep -Eq "^Unsafe-dependent claims: +2$" "$report"
+    # The two callees writing their parameter in an unsafe block, and their caller.
+    grep -Eq "^Unsafe-dependent claims: +3$" "$report"
     grep -Eq "^Assumption-free claims: +22$" "$report"
 
-    expected="1 3 5 2 8 5 9 4 1 1 5 7 5 3"
+    expected="1 3 5 2 8 5 9 4 1 1 5 3 5 3"
     output=$("$binary")
     if [ "$output" != "$expected" ]; then
         echo "expected the verified program to print '$expected', got '$output'" >&2
