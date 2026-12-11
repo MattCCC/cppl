@@ -2600,17 +2600,17 @@ literal 0; and `<=>` of floating-point values or pointers
 The constructs a verified body may use are listed, one row for each construct
 of `SPEC.md` Annex X, in `tests/fixtures/subset/manifest.tsv`, and
 `e2e_safety_subset` checks every row on every run (RFC 0022). Of the 151
-constructs, 118 are verified: each has a fixture that is proven with nothing
+constructs, 120 are verified: each has a fixture that is proven with nothing
 unresolved and runs, and a refused twin, the same program with one thing
 changed, that shows the construct is modeled rather than passed over. The other
-33 are refused wherever a verified body uses them, each with the diagnostic its
+31 are refused wherever a verified body uses them, each with the diagnostic its
 row pins, and never written to an object: among them floating point, pointers
 other than parameters read under `readable`,
 `try` and `catch`, dynamic allocation, lambdas,
 virtual inheritance, casts between class types other than a conversion to a
 reference to a prefix base, unions,
 static and thread-local storage, globals,
-coroutines, variadic verified templates and modules. The manifest
+coroutines and modules. The manifest
 must name each construct of Annex X exactly once, so a construct the
 specification adds is refused until it is classified. `PARTIAL` above is the
 share of Annex X verified, not a weakness of the matrix: widening it is a later
@@ -4004,7 +4004,7 @@ and `negative_trusted_dependencies`, and the `unsafe-*` mutation entries.
 
 `IMPLEMENTED` for the explicit subset: RFC 0022 and
 [Verified C++ subset status](#verified-c-subset-status). All 151 constructs of
-Annex X are classified: 118 are verified, each with a refused twin, and 33 are
+Annex X are classified: 120 are verified, each with a refused twin, and 31 are
 refused, each with its diagnostic (96 and 55 at 1.0.0).
 
 Evidence:

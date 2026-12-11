@@ -78,9 +78,9 @@ CONSTRUCT-075	new expression	refused	x075_new_expression.cpp	local 'cell' has ty
 CONSTRUCT-076	delete expression	refused	x076_delete_expression.cpp	only if/else, while and for loops, blocks, local declarations, assignments, and
 CONSTRUCT-077	placement construction	refused	x077_placement_construction.cpp	local 'cell' has type 'unsigned int \*', which is not modeled
 CONSTRUCT-078	lambda expression	refused	x078_lambda_expression.cpp	local 'same' has type '\(lambda at
-CONSTRUCT-079	fold expression	refused	x079_fold_expression.cpp	error \[elaboration\]: the postcondition of verified function 'probe' was not resolved
+CONSTRUCT-079	fold expression	verified	x079_fold_expression.cpp	error \[kernel-rejection\]: an operation in verified function 'probe' is not shown to have defined behavior: signed overflow: '\(0 \+ values\.\.\.\[0\]\) \+ values\.\.\.\[1\]' on the signed type 'int'
 CONSTRUCT-080	requires expression	verified	x080_requires_expression.cpp	error \[proof-failure\]: return path 'probe path [0-9]+' does not satisfy its contract
-CONSTRUCT-081	pack expansion	refused	x081_pack_expansion.cpp	error \[elaboration\]: the postcondition of verified function 'probe' was not resolved
+CONSTRUCT-081	pack expansion	verified	x081_pack_expansion.cpp	error \[proof-failure\]: call-site precondition for 'probe -> sum' is not proven
 CONSTRUCT-082	co_await	refused	x082_co_await.cpp	error \[verification-interface\]: verified function 'probe' is declared but not defined in this translation unit
 CONSTRUCT-083	co_yield	refused	x083_co_yield.cpp	error \[verification-interface\]: verified function 'probe' is declared but not defined in this translation unit
 CONSTRUCT-084	co_return	refused	x084_co_return.cpp	error \[verification-interface\]: verified function 'probe' is declared but not defined in this translation unit

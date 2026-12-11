@@ -1,12 +1,16 @@
-// SPEC: CONSTRUCT-079, TEMPLATE-004, COVERAGE-070
-// RFC 0022, the V1 verified subset: a verified body that uses this construct,
-// fold expression, is refused.
+// SPEC: CONSTRUCT-079
+// RFC 0022: the refused twin of subset/x079_fold_expression.cpp (fold expression), the
+// same program with one thing changed, so the construct is shown modeled rather than
+// passed over: each addition the fold expands to owes that it stays within 'int'.
 
 template <typename... Values>
-verified unsigned probe(Values... values)
-    ensures (result == result)
+verified int probe(Values... values)
+    expects (((values >= 0 && values <= 2147483647) && ...))
+    ensures (result == (0 + ... + values))
 {
-    return (0u + ... + values);
+    return (0 + ... + values);
 }
 
-int main() { return probe(1u, 2u) == 3u ? 0 : 1; }
+int main() {
+    return probe(1, 2, 3) == 6 && probe() == 0 ? 0 : 1;
+}

@@ -79,7 +79,7 @@ so a construct the specification adds is refused until it is classified.
 
 ## The subset
 
-At acceptance 84 constructs were verified and 67 refused. The manifest is the normative list, and this table follows it: 118 verified and 33 refused.
+At acceptance 84 constructs were verified and 67 refused. The manifest is the normative list, and this table follows it: 120 verified and 31 refused.
 
 | Construct | Name | V1 | Refused with |
 | --- | --- | --- | --- |
@@ -161,9 +161,9 @@ At acceptance 84 constructs were verified and 67 refused. The manifest is the no
 | CONSTRUCT-076 | delete expression | refused | only if/else, while and for loops, blocks, local declarations, assignments, and  |
 | CONSTRUCT-077 | placement construction | refused | local 'cell' has type 'unsigned int *', which is not modeled |
 | CONSTRUCT-078 | lambda expression | refused | local 'same' has type '(lambda at  |
-| CONSTRUCT-079 | fold expression | refused | error [elaboration]: the postcondition of verified function 'probe' was not resolved |
+| CONSTRUCT-079 | fold expression | verified | -- |
 | CONSTRUCT-080 | requires expression | verified | -- |
-| CONSTRUCT-081 | pack expansion | refused | error [elaboration]: the postcondition of verified function 'probe' was not resolved |
+| CONSTRUCT-081 | pack expansion | verified | -- |
 | CONSTRUCT-082 | co_await | refused | error [verification-interface]: verified function 'probe' is declared but not defined in this translation unit |
 | CONSTRUCT-083 | co_yield | refused | error [verification-interface]: verified function 'probe' is declared but not defined in this translation unit |
 | CONSTRUCT-084 | co_return | refused | error [verification-interface]: verified function 'probe' is declared but not defined in this translation unit |
