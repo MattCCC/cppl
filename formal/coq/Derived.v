@@ -426,6 +426,35 @@ Proof.
   - reflexivity.
 Qed.
 
+(* Automation's case analysis on a boolean condition (cases_on in
+   compiler/automation/src/arithmetic.cpp): conditional elimination between
+   one and zero under a motive that ignores the value, each case an
+   implication from the condition's truth or falsity. *)
+Definition ecases_on (c : term) (Q : prop) (e1 e2 : evid cert) : evid cert :=
+  ECond cert u1 c (Lit 1 false 1) (Lit 1 false 0) (pshift 1 0 Q)
+    (EImpI cert (pred c true) e1) (EImpI cert (pred c false) e2).
+
+Lemma teq_select10 : forall G c,
+  teq (type_of sig G (Prim OSelect 1 false [c; Lit 1 false 1; Lit 1 false 0])) (TInt 1 false) =
+  teq (type_of sig G c) (TInt 1 false).
+Proof.
+  intros G c. cbn [type_of]. change u1 with (TInt 1 false). cbn.
+  destruct (teq (type_of sig G c) (TInt 1 false)); reflexivity.
+Qed.
+
+Theorem chk_cases_on : forall G H c Q e1 e2,
+  chk sig nf cert lin_ok G H Q (ecases_on c Q e1 e2) =
+  teq (type_of sig G c) u1 && valid sig G Q &&
+  chk sig nf cert lin_ok G ((pred c true, length G) :: H) Q e1 &&
+  chk sig nf cert lin_ok G ((pred c false, length G) :: H) Q e2.
+Proof.
+  intros. unfold ecases_on, u1. cbn [chk]. rewrite teq_select10, !pinst_pshift, !prop_eqb_refl.
+  pose proof (valid_pshift sig Q [] [TInt 1 false] G) as V. cbn [app length] in V. rewrite V.
+  destruct (teq (type_of sig G c) (TInt 1 false)), (valid sig G Q),
+    (chk sig nf cert lin_ok G ((pred c true, length G) :: H) Q e1),
+    (chk sig nf cert lin_ok G ((pred c false, length G) :: H) Q e2); reflexivity.
+Qed.
+
 End Compositions.
 
 (* The rule is sound in any context: P established and the rest established

@@ -60,6 +60,7 @@ Print Assumptions convert_sound.
 Print Assumptions chk_symmetry.
 Print Assumptions chk_linkage.
 Print Assumptions chk_definitional.
+Print Assumptions chk_cases_on.
 Print Assumptions holds_plex.
 Print Assumptions unsigned_nonneg.
 Print Assumptions descent_wf.
