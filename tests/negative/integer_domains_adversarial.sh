@@ -1,0 +1,491 @@
+#!/usr/bin/env bash
+# SPEC: CXXTYPE-004, CXXTYPE-011, CXXTYPE-012, CXXTYPE-014, CONTRACT-001, CONTRACTCOMP-003
+#
+# The mathematical integers @Z and @N (RFC 0026), attacked. Each program claims
+# what holds only if @Z of a machine expression were the exact value of its
+# operands rather than the value the expression wraps to, if @Z division and
+# remainder rounded toward negative infinity, if the most negative `long long`
+# had a negation, if the core's 128-bit integers wrapped, or if an @N
+# subtraction, an @N(x) or a divisor owed nothing where a short-circuit operator,
+# an implication, a conditional, a quantifier, a loop invariant or an existential
+# puts it. Each is refused with its exact diagnostics in C++17 and C++20, writes
+# no program and is never described as proven. The true claims of the same
+# functions are proven, hold when the program runs, and hold again when its
+# erased program is built by Clang alone.
+set -euo pipefail
+
+CPPL="$1"
+WORK="$3"
+CLANG="$4"
+mkdir -p "$WORK"
+run=$(mktemp -d "$WORK/integer-domains-adversarial.XXXXXX")
+
+fail() {
+    echo "$1" >&2
+    [ -z "${2:-}" ] || cat "$2" >&2
+    exit 1
+}
+
+# refuse <name> <diagnostic>...: the program on standard input, refused in
+# C++17 and C++20 with every diagnostic.
+refuse() {
+    local name="$1"
+    shift
+    {
+        cat
+        printf '\nint main() {\n    return 0;\n}\n'
+    } > "$run/$name.cpp"
+    local standard status diagnostic log
+    for standard in c++17 c++20; do
+        log="$run/$name.$standard.log"
+        status=0
+        "$CPPL" "-std=$standard" --cppl-trust-report "$run/$name.cpp" -o "$run/$name.$standard" > "$log" 2>&1 ||
+            status=$?
+        [ "$status" -ne 0 ] || fail "$name was accepted in $standard" "$log"
+        [ ! -e "$run/$name.$standard" ] || fail "a program was produced for $name in $standard"
+        if grep -qE "PROVEN|C\+\+L Trust Report" "$log"; then
+            fail "$name was described as proven in $standard" "$log"
+        fi
+        for diagnostic in "$@"; do
+            grep -qF -- "$diagnostic" "$log" || fail "$name was not refused in $standard with: $diagnostic" "$log"
+        done
+    done
+}
+
+# SPEC: CXXTYPE-004
+# @Z(x) is the exact value of the machine value x, after C++ computed it.
+
+# `x + 1u` wraps to 0 at the largest `unsigned`; @Z of the result is not @Z(x)
+# + 1.
+refuse wrapped_sum \
+    "verified function 'successor' does not satisfy its contract" <<'CPP'
+verified unsigned successor(unsigned x)
+    ensures (@Z(result) == @Z(x) + 1)
+{
+    return x + 1u;
+}
+CPP
+
+# @Z of a machine sum is the wrapped sum, in a postcondition too.
+refuse wrapped_operand \
+    "verified function 'successor' does not satisfy its contract" <<'CPP'
+verified unsigned successor(unsigned x)
+    ensures (@Z(x + 1u) == @Z(x) + 1)
+{
+    return x + 1u;
+}
+CPP
+
+# `x * x` wraps at 65536.
+refuse wrapped_product \
+    "verified function 'square' does not satisfy its contract" <<'CPP'
+verified unsigned square(unsigned x)
+    ensures (@Z(result) == @Z(x) * @Z(x))
+{
+    return x * x;
+}
+CPP
+
+# `-x` of an `unsigned` is 2^32 - x.
+refuse wrapped_negation \
+    "verified function 'negate' does not satisfy its contract" <<'CPP'
+verified unsigned negate(unsigned x)
+    expects (x > 0u)
+    ensures (@Z(result) == -@Z(x))
+{
+    return -x;
+}
+CPP
+
+# `signed char` -1 widens to -1, not 255.
+refuse signed_char_value \
+    "return path 'probe path 1' does not satisfy its contract" <<'CPP'
+verified int widen(signed char c)
+    ensures (@Z(result) == @Z(c))
+{
+    return c;
+}
+
+verified int probe()
+    ensures (result == 255)
+{
+    return widen(static_cast<signed char>(-1));
+}
+CPP
+
+# SPEC: CXXTYPE-011
+# Division and remainder truncate toward zero, as C++'s do.
+
+# @Z division truncates toward zero: -7 / 2 is -3.
+refuse floor_quotient \
+    "verified function 'quotient' does not satisfy its contract" <<'CPP'
+verified int quotient(int x)
+    expects (x == -7)
+    ensures (@Z(result) == @Z(x) / 2)
+{
+    return -4;
+}
+CPP
+
+# The remainder takes the dividend's sign: -7 % 2 is -1.
+refuse floor_remainder \
+    "verified function 'remainder' does not satisfy its contract" <<'CPP'
+verified int remainder(int x)
+    expects (x == -7)
+    ensures (@Z(result) == @Z(x) % 2)
+{
+    return 1;
+}
+CPP
+
+# And 7 % -2 is 1.
+refuse divisor_sign_remainder \
+    "verified function 'remainder' does not satisfy its contract" <<'CPP'
+verified int remainder(int x)
+    expects (x == 7)
+    ensures (@Z(result) == @Z(x) % -2)
+{
+    return -1;
+}
+CPP
+
+# The most negative `long long` has no negation, whatever @Z says of it.
+refuse least_negation \
+    "call-site precondition for 'probe -> negate' is not proven" <<'CPP'
+verified long long negate(long long x)
+    expects (x > -9223372036854775807 - 1)
+    ensures (@Z(result) == -@Z(x))
+{
+    return -x;
+}
+
+verified long long probe()
+    ensures (@Z(result) == 9223372036854775807)
+{
+    return negate(-9223372036854775807 - 1);
+}
+CPP
+
+# SPEC: CXXTYPE-014
+# The core's integers stop at magnitude 2^127 - 1.
+
+# (2^64 - 1)^2 * 2 passes 2^127: the check is rejected, never wrapped to a
+# negative value.
+refuse wrapped_fold \
+    "law 'big' is not proven" <<'CPP'
+law big()
+    proves (@Z(18446744073709551615ull) * @Z(18446744073709551615ull) * 2 < 0);
+CPP
+
+# Nor is (2^64 - 1)^3 wrapped to 0.
+refuse wrapped_cube \
+    "law 'big' is not proven" <<'CPP'
+law big()
+    proves (@Z(18446744073709551615ull) * @Z(18446744073709551615ull) * @Z(18446744073709551615ull) == 0);
+CPP
+
+# Nor a coefficient past 2^127 wrapped to a contradiction.
+refuse wrapped_coefficients \
+    "law 'big' is not proven" <<'CPP'
+law big()
+    proves (forall (@Z a, @Z b) { a * 9223372036854775807 * 9223372036854775807 + b * 4 == 1 -> false });
+CPP
+
+# SPEC: CXXTYPE-012, CXXTYPE-011
+# @N owes that each value it forms is a natural number.
+
+# @N subtraction owes `b <= a`; it is not a natural number otherwise.
+refuse natural_difference \
+    "law 'difference' is not proven" <<'CPP'
+law difference()
+    proves (forall (@N a, @N b) { a - b >= 0 });
+CPP
+
+# Nor does @N membership make one natural number never less than another.
+refuse natural_order \
+    "law 'order' is not proven" <<'CPP'
+law order()
+    proves (forall (@N a, @N b) { a < b -> false });
+CPP
+
+# @N(z) owes 0 <= z.
+refuse natural_conversion \
+    "law 'conversion' is not proven" <<'CPP'
+law conversion()
+    proves (forall (@Z z) { @N(z) >= 0 });
+CPP
+
+# No natural number is -1.
+refuse natural_witness \
+    "law 'witness' is not proven" <<'CPP'
+law witness()
+    proves (exists (@N n) { @Z(n) + 1 == 0 });
+CPP
+
+# @N and @Z division owe a nonzero divisor.
+refuse natural_divisor \
+    "law 'quotient' is not proven" <<'CPP'
+law quotient()
+    proves (forall (@N n) { n / 0 == 0 });
+CPP
+
+# So does @Z remainder.
+refuse integer_divisor \
+    "law 'remainder' is not proven" <<'CPP'
+law remainder()
+    proves (forall (@Z z) { z % 0 == z });
+CPP
+
+# SPEC: CXXTYPE-012, CONTRACT-001, CONTRACTCOMP-003
+# Where an owed natural or divisor sits in a contract, and who owes it.
+
+# A precondition's left disjunct owes its @N subtraction at the call even
+# where the right disjunct holds, since the callee relies on it.
+refuse short_circuit_caller \
+    "call-site precondition for 'g -> f' is not proven" \
+    "verified function 'g' does not satisfy its contract" <<'CPP'
+verified unsigned f(unsigned x, unsigned y)
+    expects (@N(x) - @N(y) >= 0 || x < y)
+    ensures (result >= y)
+{
+    return x;
+}
+
+verified unsigned g()
+    ensures (result >= 5u)
+{
+    return f(1u, 5u);
+}
+CPP
+
+# So does an @N(x) there.
+refuse conversion_caller \
+    "call-site precondition for 'g -> f' is not proven" \
+    "verified function 'g' does not satisfy its contract" <<'CPP'
+verified int f(int x)
+    expects (@N(x) >= 0 || x < 0)
+    ensures (result >= 0)
+{
+    return x;
+}
+
+verified int g()
+    ensures (result >= 0)
+{
+    return f(-3);
+}
+CPP
+
+# A subtraction guarded by `x < y ||` owes nothing, so the callee may not rely
+# on it.
+refuse guarded_callee \
+    "verified function 'f' does not satisfy its contract" <<'CPP'
+verified unsigned f(unsigned x, unsigned y)
+    expects (x < y || @N(x) - @N(y) >= 0)
+    ensures (result >= y)
+{
+    return x;
+}
+CPP
+
+# Nor one under an implication's antecedent.
+refuse implication_callee \
+    "verified function 'f' does not satisfy its contract" <<'CPP'
+verified unsigned f(unsigned x, unsigned y)
+    expects (x < y -> @N(x) - @N(y) >= 0)
+    ensures (result >= y)
+{
+    return x;
+}
+CPP
+
+# Nor one in a conditional's arm.
+refuse conditional_callee \
+    "verified function 'f' does not satisfy its contract" <<'CPP'
+verified unsigned f(unsigned x, unsigned y)
+    expects ((x < y ? true : @N(x) - @N(y) >= 0) && (x < y ? @N(x) - @N(y) >= 0 : true))
+    ensures (result >= y)
+{
+    return x;
+}
+CPP
+
+# Nor one inside a quantifier in a disjunct.
+refuse quantified_callee \
+    "verified function 'f' does not satisfy its contract" <<'CPP'
+verified unsigned f(unsigned x, unsigned y)
+    expects (forall (@N k) { @N(x) - @N(y) + k >= 0 } || x < y)
+    ensures (result >= y)
+{
+    return x;
+}
+CPP
+
+# A postcondition owes its own subtraction, whatever disjunct follows, or a
+# caller would learn `y <= x` from it.
+refuse postcondition_owed \
+    "verified function 'f' does not satisfy its contract" <<'CPP'
+verified unsigned f(unsigned x, unsigned y)
+    ensures (@N(x) - @N(y) >= 0 || true)
+{
+    return 0u;
+}
+CPP
+
+# A loop invariant owes it on entry.
+refuse invariant_owed \
+    "loop invariant 'f loop at line 6 invariant 1' does not hold on entry" \
+    "return path 'f path 1' does not satisfy its contract" <<'CPP'
+verified unsigned f(unsigned x)
+    expects (x < 10u)
+    ensures (result >= 100u)
+{
+    unsigned i = 0u;
+    while (i < x)
+        invariant (@N(i) - @N(x) >= 0)
+        decreases (x - i)
+    {
+        i = i + 1u;
+    }
+    return i;
+}
+CPP
+
+# `old(x)` is the entry value: decrementing does not make the difference 1.
+refuse entry_difference \
+    "return path 'f path 1' does not satisfy its contract" <<'CPP'
+verified unsigned f(unsigned& x)
+    expects (x < 10u)
+    ensures (@N(x) - @N(old(x)) == 1 && result == 0u)
+{
+    x = x - 1u;
+    return 0u;
+}
+CPP
+
+# SPEC: CXXTYPE-004, CXXTYPE-011, CXXTYPE-012, CONTRACTCOMP-003
+# The true claims: the wrapped values stated exactly, truncating division and
+# remainder, a negation short of the least value, a precondition whose owed
+# subtraction the caller shows, a divisor owed in a disjunct, and the entry
+# value of a reference, each value printed as it runs and again by the erased
+# program.
+cat > "$run/accepted.cpp" <<'CPP'
+#include <cstdio>
+
+verified unsigned successor(unsigned x)
+    ensures (@Z(result) == (@Z(x) + 1) % 4294967296)
+{
+    return x + 1u;
+}
+
+verified unsigned triple(unsigned x)
+    expects (x < 1000u)
+    ensures (@Z(result) == @Z(x) * 3)
+{
+    return x * 3u;
+}
+
+verified unsigned negate(unsigned x)
+    expects (x > 0u)
+    ensures (@Z(result) == 4294967296 - @Z(x))
+{
+    return -x;
+}
+
+verified int widen(signed char c)
+    ensures (@Z(result) == @Z(c))
+{
+    return c;
+}
+
+verified int quotient(int x)
+    expects (x == -7)
+    ensures (@Z(result) == @Z(x) / 2 && result == -3)
+{
+    return x / 2;
+}
+
+verified int remainder(int x, int y)
+    expects ((x == -7 && y == 2) || (x == 7 && y == -2))
+    ensures (@Z(result) == @Z(x) % @Z(y))
+{
+    return x % y;
+}
+
+verified long long negate_wide(long long x)
+    expects (x > -9223372036854775807 - 1)
+    ensures (@Z(result) == -@Z(x))
+{
+    return -x;
+}
+
+verified unsigned difference(unsigned x, unsigned y)
+    expects (@N(x) - @N(y) >= 0 || x < y)
+    ensures (result >= y)
+{
+    return x;
+}
+
+verified unsigned quotient_or(unsigned x, unsigned y)
+    expects (@Z(x) / @Z(y) >= 0 || y == 0u)
+    ensures (result == x / y)
+{
+    return x / y;
+}
+
+verified unsigned increment(unsigned& x)
+    expects (x < 10u)
+    ensures (@N(x) - @N(old(x)) == 1 && result == 0u)
+{
+    x = x + 1u;
+    return 0u;
+}
+
+verified unsigned probe()
+    ensures (result == 7u)
+{
+    unsigned v = 4u;
+    const unsigned r = increment(v);
+    return quotient_or(15u, 2u) + r + v - 5u;
+}
+
+verified unsigned at_least()
+    ensures (result >= 1u)
+{
+    return difference(5u, 1u);
+}
+
+int main() {
+    std::printf("%u %u %u %d\n", successor(4294967295u), triple(999u), negate(1u), widen(static_cast<signed char>(-1)));
+    std::printf("%d %d %d %lld %u %u\n", quotient(-7), remainder(-7, 2), remainder(7, -2),
+                negate_wide(-9223372036854775807), probe(), at_least());
+    return successor(4294967295u) == 0u && negate(1u) == 4294967295u && remainder(-7, 2) == -1 &&
+                   remainder(7, -2) == 1 && probe() == 7u && at_least() >= 1u
+               ? 0
+               : 1;
+}
+CPP
+expected=$(printf '%s\n' \
+    '0 2997 4294967295 -1' \
+    '-3 -1 1 9223372036854775807 7 5')
+for standard in c++17 c++20; do
+    log="$run/accepted.$standard.log"
+    "$CPPL" "-std=$standard" --cppl-trust-report "--cppl-emit-projection=$run/accepted.$standard.runtime.cpp" \
+        "$run/accepted.cpp" -o "$run/accepted.$standard" > "$log" 2>&1 ||
+        fail "the true claims were refused in $standard" "$log"
+    grep -Eq '^Function contracts proven: +12$' "$log" ||
+        fail "the true claims were not all proven in $standard" "$log"
+    grep -Eq '^Unresolved obligations: +0$' "$log" ||
+        fail "the true claims left obligations unresolved in $standard" "$log"
+    grep -Eq '^Contracts holding vacuously: 0$' "$log" || fail "a true claim held vacuously in $standard" "$log"
+    [ "$("$run/accepted.$standard")" = "$expected" ] ||
+        fail "the true claims did not print what they claim in $standard"
+    "$CLANG" "-std=$standard" -x c++-cpp-output -pedantic-errors -Werror=unsequenced \
+        "$run/accepted.$standard.runtime.cpp" -o "$run/accepted.$standard.erased" \
+        > "$run/accepted.$standard.erased.log" 2>&1 ||
+        fail "the erased program did not build in $standard" "$run/accepted.$standard.erased.log"
+    [ "$("$run/accepted.$standard.erased")" = "$expected" ] ||
+        fail "the erased program printed otherwise in $standard"
+done
+
+echo 'integers claimed past a wrap, a rounding or an owed natural are refused; true claims hold'
