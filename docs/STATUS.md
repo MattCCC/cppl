@@ -1084,7 +1084,7 @@ This table records the mathematical theory as written down in `FOUNDATIONS.md`,
 `Inductive reasoning` here are the formal accounts, and the implemented
 capabilities of the same names are under Refinement status and Case analysis
 and induction status. The four exact-calculus rows are `SPECIFIED` for the core
-the kernel implements, `cppl-core-0.11.0`: `KERNEL.md` states its types, terms,
+the kernel implements, `cppl-core-0.12.0`: `KERNEL.md` states its types, terms,
 typing, substitution and shifting, normalization, rules, arithmetic translation
 and certificate checking exactly, `@Z` among the types. The parts of
 `FOUNDATIONS.md` that core does not implement, such as the `@Seq`, `@Set` and
@@ -3991,16 +3991,26 @@ Evidence:
 ## V1 closure: Laws and kernel-checked proofs (G2)
 
 `IMPLEMENTED`. Every PROVEN claim comes from a kernel acceptance of exactly its
-goal (`TRUST.md` 36.3). The kernel checks 17 rules and adds no axiom
-(cppl-kernel-0.11.0, cppl-core-0.11.0, `KERNEL.md`; 15 rules and 0.9.0 at
+goal (`TRUST.md` 36.3). The kernel checks 18 rules and adds no axiom
+(cppl-kernel-0.12.0, cppl-core-0.12.0, `KERNEL.md`; 15 rules and 0.9.0 at
 1.0.0). 0.11.0 adds the integers `@Z` as a type and no rule (RFC 0026).
+0.12.0 adds the IEEE 754 formats binary32 and binary64 as types, their
+literals and sixteen primitives as terms, and the rule `float_fact` (RFC
+0030): normalization folds a primitive on literals by an integer
+transcription of the proven evaluation, and `float_fact` concludes one of 23
+proven rows exactly. Verified code does not yet use floats: the bridge still
+refuses them by name.
 
 Evidence:
 
 - tests: `kernel_check_test`, `kernel_malformed_test`, `kernel_adversarial_test`,
   `kernel_substitution_property_test`, `kernel_evidence_regression_test`,
-  `e2e_valid_law`, `e2e_invalid_law` and `negative_written_proofs`;
-- mutation entries: one for each rule's check.
+  `e2e_valid_law`, `e2e_invalid_law` and `negative_written_proofs`; for the
+  floats `kernel_float_test`, `kernel_float_edges_test` (the vectors of
+  `formal/coq/FloatExamples.v`), `kernel_float_differential_test` (against the
+  host's binary64 and binary32 hardware) and `unit_evidence_test`;
+- mutation entries: one for each rule's check, and the `float-*` set for the
+  float typing, folds, operand order, rounding, rows and substitution.
 
 ## V1 closure: dependent and indexed relationships (G3)
 
@@ -4380,8 +4390,9 @@ header says the language specification and the proof system are frozen at it.
 The kernel and formal-core versions change only with the calculus
 (`KERNEL.md` 18): 1.0.0 froze `cppl-kernel-0.9.0` and `cppl-core-0.9.0`,
 existential quantification (RFC 0023) moves them to `cppl-kernel-0.10.0`
-and `cppl-core-0.10.0`, and the mathematical integers `@Z` (RFC 0026) to
-`cppl-kernel-0.11.0` and `cppl-core-0.11.0`. `ci_frozendocuments`
+and `cppl-core-0.10.0`, the mathematical integers `@Z` (RFC 0026) to
+`cppl-kernel-0.11.0` and `cppl-core-0.11.0`, and the floats (RFC 0030) to
+`cppl-kernel-0.12.0` and `cppl-core-0.12.0`. `ci_frozendocuments`
 (`cmake/ci/CheckFrozenDocuments.cmake`) fails on any change to a frozen document that does not change its digest
 below, and a change to a digest needs an RFC and a new version.
 

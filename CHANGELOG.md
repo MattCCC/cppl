@@ -32,6 +32,19 @@ row in `docs/STATUS.md`.
   type, member by member for a record. A refined record returned there and a
   computed `goto` are refused by name (`e2e_unsafe_exits`,
   `negative_unsafe_boundary`).
+- Floats in the kernel (RFC 0030): the core gains the types `float(binary32)`
+  and `float(binary64)`, the literal `flit`, well typed only when canonical,
+  the sixteen primitives `fprim` (`fadd` to `fconvert`), and the rule
+  `float_fact`, which concludes one of 23 rows proven in
+  `formal/coq/FloatFacts.v`. Normalization folds a primitive on literals by an
+  integer-only transcription of the proven evaluation (`FloatKernel.v`), and
+  otherwise only orders the operands of `fadd` and `fmul`. Kernel and core
+  `0.12.0`; evidence gains `(float F)`, `(flit F BITS)`, `(fprim OP TYPE ...)`
+  and `(float_fact K TYPE ...)`. Tested by the vectors of `FloatExamples.v`, by
+  comparison with the host's IEEE hardware, and against the finite model.
+  Verified code does not use floats yet. `KERNEL.md` 2 to 15, `TRUST.md`
+  TCB-CORE-003, 004, 008 and 009; STATUS "V1 closure: Laws and kernel-checked
+  proofs (G2)".
 - Proof `let` (RFC 0024): `let h : P = e;` and `let h : P = { ... }` establish
   and name an intermediate proposition. Elaborates to implication introduction
   and elimination; no kernel change. `SPEC.md` WORD-002, 15.6.7 (`PROOF-012` to
