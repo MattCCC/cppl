@@ -239,9 +239,7 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
         if (std::optional<Expr> whole = aggregates::member_value(cursor, locals, frame_of(signature))) {
             return whole;
         }
-        // A member of a prefix base read through a derived object is the
-        // derived object's member of that name, which is unique among its
-        // members (`prefix_base`).
+        // A base member read through a derived object is its member of that name.
         const CXCursor object = upcast_operand(children[0]).value_or(children[0]);
         Expr subject = build_expression(object, signature, locals, depth + 1);
         const auto& components = subject.type.representation.components;
@@ -371,7 +369,11 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
     // -> exact underlying-type cast, or a conversion between two modeled
     // integer types, which denotes exactly what the implicit conversion between
     // them would (SPEC.md ARITH-008). Clang resolves both types; every other
-    // cast still fails closed.
+    // cast still fails closed. A cast between a class and its base, either
+    // way, is the conversion it names (TRUST.md TCB-OBJ-013).
+    if (std::optional<Expr> converted = class_cast_value(cursor, signature, locals, depth)) {
+        return std::move(*converted);
+    }
     if (kind == CXCursor_CXXStaticCastExpr || kind == CXCursor_CStyleCastExpr ||
         kind == CXCursor_CXXFunctionalCastExpr) {
         const auto children = children_of(cursor);
@@ -420,10 +422,9 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
                     return expression;
                 }
             }
-            // A cast of a derived object to a reference to a prefix base of
-            // its class is the conversion Clang puts beneath it (C++
-            // [expr.static.cast], [expr.cast]). A cast to the base by value
-            // copies it, through a constructor beneath, and is refused below.
+            // A cast of a derived object to a reference to its base is the
+            // conversion Clang puts beneath it ([expr.static.cast],
+            // [expr.cast]); one to the base by value copies it, refused below.
             if (kind != CXCursor_CXXFunctionalCastExpr && upcast_operand(*operand).has_value()) {
                 return build_expression(*operand, signature, locals, depth + 1);
             }
@@ -469,11 +470,9 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
         const CXType nested = clang_getCanonicalType(clang_getCursorType(inner[0]));
         const Type converted = convert_type(outer);
         const Type original = convert_type(nested);
-        // A derived object converted to a prefix base of its class is its base
-        // subobject, whose members are the object's first ones (TRUST.md
-        // TCB-OBJ-013).
-        if (kind == CXCursor_UnexposedExpr && bridge::prefix_upcast(outer, nested)) {
-            return upcast_value(cursor, inner[0], signature, locals, depth);
+        // A derived object converted to a base of its class (TRUST.md TCB-OBJ-013).
+        if (std::optional<Expr> base = implicit_upcast_value(cursor, inner[0], signature, locals, depth)) {
+            return std::move(*base);
         }
         if (clang_equalTypes(outer, nested) == 0 && !same_modeled_value(converted, original)) {
             if (kind == CXCursor_UnexposedExpr && integral(converted) && integral(original)) {

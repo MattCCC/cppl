@@ -305,8 +305,10 @@ struct ResolvedAccess {
 namespace bridge {
 // What libclang reports, read one way (cursors.cpp): a string, the location a
 // diagnostic names, a cursor's children, the data members of a record type in
-// declaration order, whether a record type has any base subobject and which
-// base its members begin with, an expression without the parentheses and
+// declaration order, whether a record type has any base subobject, which bases
+// it holds the members of and where each base member stands among them, the
+// object a downcast converts and whether its most-derived type is known
+// (base_subobjects.cpp), an expression without the parentheses and
 // implicit nodes around it, and the name a parameter is shown by: an element
 // of an expanded function parameter pack, one of the parameters sharing the
 // pack's name, is shown as C++26 indexes a pack, `values...[1]` (SPEC.md G.9).
@@ -315,11 +317,17 @@ source::SourceLocation presumed_location(CXSourceLocation location);
 std::vector<CXCursor> children_of(CXCursor cursor);
 std::vector<CXCursor> record_fields(CXType record);
 bool record_has_base(CXType record);
-std::expected<CXType, std::string> prefix_base_of(CXType record);
-std::optional<CXType> prefix_base(CXType record);
-bool prefix_upcast(CXType to, CXType from);
+std::expected<std::vector<CXType>, std::string> base_decomposition(CXType record);
+std::vector<CXType> decomposed_bases(CXType record);
+std::optional<std::vector<std::size_t>> base_positions(CXType to, CXType from);
+bool base_upcast(CXType to, CXType from);
+bool derives_from_class(CXType derived, CXType base);
 std::optional<CXCursor> upcast_operand(CXCursor cursor);
 std::optional<CXCursor> handed_upcast(CXCursor argument);
+std::optional<CXCursor> downcast_operand(CXCursor cast);
+CXCursor beneath_upcasts(CXCursor operand);
+bool most_derived_object(CXCursor origin);
+std::optional<CXCursor> downcast_origin(CXCursor cast);
 CXCursor strip_parens(CXCursor cursor);
 std::string parameter_spelling(CXCursor parameter);
 

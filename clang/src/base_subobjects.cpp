@@ -1,0 +1,549 @@
+#include "places.hpp"
+
+#include <algorithm>
+#include <clang-c/Index.h>
+#include <cstddef>
+#include <expected>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+// The base subobjects of a class, read from what libclang reports: which
+// bases a class has, which of them hold data, and where Clang lays each out
+// (SPEC.md CLASS-015, C++ [class.derived], [class.mi]; TRUST.md TCB-OBJ-013).
+namespace cppl::clangbridge::detail::bridge {
+
+namespace {
+
+// How many bases deep a class's bases are followed.
+constexpr unsigned kMaxBaseDepth = 8;
+
+// The data members `record` declares itself, in declaration order. An unnamed
+// bit-field is not a member ([class.bit]): it holds no value, an aggregate
+// initializer skips it and a copy need not copy it, so it is left out, and the
+// members are numbered as C++ numbers them.
+std::vector<CXCursor> own_fields(CXType record) {
+    std::vector<CXCursor> fields;
+    clang_Type_visitFields(
+        clang_getCanonicalType(record),
+        [](CXCursor field, CXClientData data) {
+            if (clang_Cursor_isBitField(field) == 0 || !take(clang_getCursorSpelling(field)).empty()) {
+                static_cast<std::vector<CXCursor>*>(data)->push_back(field);
+            }
+            return CXVisit_Continue;
+        },
+        &fields);
+    return fields;
+}
+
+// The base specifiers of `record`, in declaration order.
+std::vector<CXCursor> bases_of(CXType record) {
+    std::vector<CXCursor> bases;
+    clang_visitCXXBaseClasses(
+        clang_getCanonicalType(record),
+        [](CXCursor base, CXClientData data) {
+            static_cast<std::vector<CXCursor>*>(data)->push_back(base);
+            return CXVisit_Continue;
+        },
+        &bases);
+    return bases;
+}
+
+// Why the class `definition`, the base `name`, does not hold only data a base
+// may hold as members of its derived class, or nothing when it does: it is no
+// template specialization, whose members a cursor walk does not see, and
+// declares no constructor, destructor or virtual function, so creating,
+// destroying and dispatching on an object of the derived class runs none of
+// its code.
+std::optional<std::string> not_data_only(CXCursor definition, const std::string& name) {
+    if (clang_Cursor_isNull(clang_getSpecializedCursorTemplate(definition)) == 0) {
+        return "its base '" + name + "' is a template specialization, whose members are not followed through a base";
+    }
+    bool plain = true;
+    clang_visitChildren(
+        definition,
+        [](CXCursor child, CXCursor, CXClientData data) {
+            const CXCursorKind kind = clang_getCursorKind(child);
+            if (kind == CXCursor_Constructor || kind == CXCursor_Destructor || kind == CXCursor_FunctionTemplate ||
+                (kind == CXCursor_CXXMethod && clang_CXXMethod_isVirtual(child) != 0)) {
+                *static_cast<bool*>(data) = false;
+                return CXChildVisit_Break;
+            }
+            return CXChildVisit_Continue;
+        },
+        &plain);
+    if (!plain) {
+        return "its base '" + name +
+               "' declares a constructor, a destructor, a member template or a virtual function, which creating, "
+               "destroying or dispatching on the object may run";
+    }
+    return std::nullopt;
+}
+
+// Whether the class `definition` declares a virtual function, so an object of
+// it is polymorphic.
+bool declares_virtual(CXCursor definition) {
+    bool found = false;
+    clang_visitChildren(
+        definition,
+        [](CXCursor child, CXCursor, CXClientData data) {
+            const CXCursorKind kind = clang_getCursorKind(child);
+            if ((kind == CXCursor_CXXMethod || kind == CXCursor_Destructor) && clang_CXXMethod_isVirtual(child) != 0) {
+                *static_cast<bool*>(data) = true;
+                return CXChildVisit_Break;
+            }
+            return CXChildVisit_Continue;
+        },
+        &found);
+    return found;
+}
+
+// What a walk of a class's bases gathers: the class of every base subobject
+// that is no virtual base, and each virtual base once, in the order Clang
+// initializes them, each before the class it is a virtual base of
+// ([class.base.init]).
+struct BaseWalk {
+    std::vector<CXCursor> subobjects;
+    std::vector<CXCursor> shared;
+    std::vector<CXType> virtual_bases;
+};
+
+bool among(const std::vector<CXCursor>& cursors, CXCursor identity) {
+    return std::ranges::any_of(cursors, [&](CXCursor other) { return clang_equalCursors(other, identity) != 0; });
+}
+
+// Why the bases of `record`, at most `depth` deep, are not ones whose members
+// it holds as its own, or nothing when they are; `walk` gathers them. A
+// virtual base is one subobject however many paths reach it, so it is walked
+// once; a class that is a base subobject twice, or virtually and otherwise
+// both, is two subobjects, whose members one name does not select.
+std::optional<std::string> walk_bases(CXType record, unsigned depth, BaseWalk& walk) {
+    for (const CXCursor specifier : bases_of(clang_getCanonicalType(record))) {
+        const CXType base = clang_getCanonicalType(clang_getCursorType(specifier));
+        const std::string name = take(clang_getTypeSpelling(base));
+        if (depth == 0) {
+            return std::string("it derives through more bases than are followed");
+        }
+        const CXCursor declaration = clang_getTypeDeclaration(base);
+        const CXCursor definition = clang_getCursorDefinition(declaration);
+        const CXCursorKind kind = clang_getCursorKind(declaration);
+        if (base.kind != CXType_Record || clang_Cursor_isNull(definition) != 0 ||
+            (kind != CXCursor_StructDecl && kind != CXCursor_ClassDecl)) {
+            return "its base '" + name + "' is not a class this implementation models";
+        }
+        if (std::optional<std::string> refused = not_data_only(definition, name)) {
+            return refused;
+        }
+        const CXCursor identity = clang_getCanonicalCursor(declaration);
+        const bool shared = clang_isVirtualBase(specifier) != 0;
+        if (shared && among(walk.shared, identity)) {
+            continue;
+        }
+        if (among(walk.subobjects, identity) || (!shared && among(walk.shared, identity))) {
+            return "its base '" + name +
+                   "' is a base subobject of it more than once, so a member of it names no one member";
+        }
+        if (std::optional<std::string> refused = walk_bases(base, depth - 1, walk)) {
+            return refused;
+        }
+        if (shared) {
+            walk.shared.push_back(identity);
+            walk.virtual_bases.push_back(base);
+        } else {
+            walk.subobjects.push_back(identity);
+        }
+    }
+    return std::nullopt;
+}
+
+// The data members of `record` but those of its virtual bases: those of each
+// base that is not virtual, in the order Clang lays the bases out, which is
+// the order they are declared and initialized in, then its own; or why Clang
+// reports no layout that orders them so.
+std::expected<std::vector<CXCursor>, std::string> unshared_fields(CXType record, unsigned depth) {
+    const CXType canonical = clang_getCanonicalType(record);
+    const CXCursor parent = clang_getCursorDefinition(clang_getTypeDeclaration(canonical));
+    std::vector<CXCursor> fields;
+    // Where the last base holding data begins, in bits: each one after it
+    // must begin later, so the order the members are listed in is the order
+    // Clang lays them out in.
+    long long after = -1;
+    for (const CXCursor specifier : bases_of(canonical)) {
+        if (clang_isVirtualBase(specifier) != 0) {
+            continue;
+        }
+        if (depth == 0) {
+            return std::unexpected(std::string("it derives through more bases than are followed"));
+        }
+        const CXType base = clang_getCanonicalType(clang_getCursorType(specifier));
+        std::expected<std::vector<CXCursor>, std::string> inherited = unshared_fields(base, depth - 1);
+        if (!inherited.has_value()) {
+            return inherited;
+        }
+        if (inherited->empty()) {
+            continue;
+        }
+        const long long offset = clang_getOffsetOfBase(parent, specifier);
+        if (offset < 0 || offset <= after) {
+            return std::unexpected("Clang reports no layout of its base '" + take(clang_getTypeSpelling(base)) +
+                                   "' after the bases declared before it, so its members are not listed in the "
+                                   "order they are stored");
+        }
+        after = offset;
+        for (const CXCursor field : *inherited) {
+            fields.push_back(field);
+        }
+    }
+    for (const CXCursor field : own_fields(canonical)) {
+        const long long offset = clang_Cursor_getOffsetOfField(field);
+        if (after >= 0 && (offset < 0 || offset <= after)) {
+            return std::unexpected("Clang reports no layout of its member '" + take(clang_getCursorSpelling(field)) +
+                                   "' after its bases, so its members are not listed in the order they are stored");
+        }
+        fields.push_back(field);
+    }
+    return fields;
+}
+
+// The data members of `record`, its bases' included: those of each virtual
+// base first, once, in the order they are initialized, as the most-derived
+// class initializes them before any other base ([class.base.init]), and where
+// it places them; then those of every other base and its own, in the order
+// Clang lays them out (`unshared_fields`). Or why its bases are not ones whose
+// members it holds so (`walk_bases`).
+std::expected<std::vector<CXCursor>, std::string> decomposed_fields(CXType record) {
+    BaseWalk walk;
+    if (std::optional<std::string> refused = walk_bases(record, kMaxBaseDepth, walk)) {
+        return std::unexpected(std::move(*refused));
+    }
+    std::vector<CXCursor> fields;
+    for (const CXType shared : walk.virtual_bases) {
+        std::expected<std::vector<CXCursor>, std::string> members = unshared_fields(shared, kMaxBaseDepth);
+        if (!members.has_value()) {
+            return members;
+        }
+        fields.insert(fields.end(), members->begin(), members->end());
+    }
+    std::expected<std::vector<CXCursor>, std::string> members = unshared_fields(record, kMaxBaseDepth);
+    if (!members.has_value()) {
+        return members;
+    }
+    fields.insert(fields.end(), members->begin(), members->end());
+    return fields;
+}
+
+// Whether `base` is a base class of `record`, at any depth.
+bool derives_from(CXType record, CXCursor base, unsigned depth) {
+    if (depth == 0) {
+        return false;
+    }
+    return std::ranges::any_of(bases_of(record), [&](CXCursor specifier) {
+        const CXType type = clang_getCanonicalType(clang_getCursorType(specifier));
+        return clang_equalCursors(clang_getCanonicalCursor(clang_getTypeDeclaration(type)), base) != 0 ||
+               derives_from(type, base, depth - 1);
+    });
+}
+
+} // namespace
+
+// The direct bases of `record` whose members it holds as its own: every base
+// is a class that is no union and holds only data (`not_data_only`), itself
+// deriving from such bases or from none; those not virtual are laid out by
+// Clang in the order they are declared; a virtual base is one subobject
+// however many paths reach it, and no other class is a base subobject twice.
+// `record` is no template specialization and declares no virtual function, so
+// no dispatch reads the object, and no two of its members, its bases'
+// included, share a name, so a name selects one member. Anything else is why
+// `record` is refused where its bases are asked for (SPEC.md CLASS-015, C++
+// [class.mi]).
+std::expected<std::vector<CXType>, std::string> base_decomposition(CXType record) {
+    const CXType canonical = clang_getCanonicalType(record);
+    const std::vector<CXCursor> specifiers = bases_of(canonical);
+    const CXCursor definition = clang_getCursorDefinition(clang_getTypeDeclaration(canonical));
+    if (specifiers.empty() || clang_Cursor_isNull(definition) != 0) {
+        return std::unexpected(std::string("it has no base this implementation models"));
+    }
+    if (clang_Cursor_isNull(clang_getSpecializedCursorTemplate(definition)) == 0) {
+        return std::unexpected(
+            std::string("it is a template specialization, whose members are not followed through a base"));
+    }
+    if (declares_virtual(definition)) {
+        return std::unexpected(std::string("it declares a virtual function, so dispatch reads an object of it"));
+    }
+    const std::expected<std::vector<CXCursor>, std::string> fields = decomposed_fields(canonical);
+    if (!fields.has_value()) {
+        return std::unexpected(fields.error());
+    }
+    const CXCursor identity = clang_getCanonicalCursor(definition);
+    std::vector<std::string> names;
+    for (const CXCursor field : *fields) {
+        std::string name = take(clang_getCursorSpelling(field));
+        if (!name.empty() && std::ranges::contains(names, name)) {
+            // Its own member hides the base's; two bases' members of one name
+            // make the name ambiguous ([class.member.lookup]).
+            const bool own =
+                clang_equalCursors(clang_getCanonicalCursor(clang_getCursorSemanticParent(field)), identity) != 0;
+            return std::unexpected("its member '" + name +
+                                   (own ? "' has the name of a member of its base"
+                                        : "' has the name of a member of another of its bases") +
+                                   ", so the name selects no one member");
+        }
+        names.push_back(std::move(name));
+    }
+    std::vector<CXType> bases;
+    bases.reserve(specifiers.size());
+    for (const CXCursor specifier : specifiers) {
+        bases.push_back(clang_getCanonicalType(clang_getCursorType(specifier)));
+    }
+    return bases;
+}
+
+std::vector<CXType> decomposed_bases(CXType record) {
+    std::expected<std::vector<CXType>, std::string> bases = base_decomposition(record);
+    return bases.has_value() ? std::move(*bases) : std::vector<CXType>{};
+}
+
+// This asks the type rather than walking the definition's cursor children,
+// because an instantiated class template specialization has no children: Clang
+// instantiates the members without exposing cursors for them, so a cursor walk
+// reports a specialization as having no members at all (SPEC.md TEMPLATE-001).
+// A record and an instantiation of a class template are the same kind of
+// product here, so both are decomposed by the one route. A record whose bases
+// decompose (`base_decomposition`) has each base's members first, in the
+// order the bases are laid out, then its own, so a member of a base is one
+// component of the derived class, found by its declaration
+// (`base_positions`); any other base adds nothing here, and is refused where
+// the record is decomposed (`record_has_base`).
+std::vector<CXCursor> record_fields(CXType record) {
+    if (!decomposed_bases(record).empty()) {
+        if (std::expected<std::vector<CXCursor>, std::string> fields = decomposed_fields(record)) {
+            return std::move(*fields);
+        }
+    }
+    return own_fields(record);
+}
+
+// Where each member of the class `to` stands among the members of the class
+// `from`, when `to` is a base `from` holds the members of (`base_decomposition`),
+// at any depth: each of its members is one member of `from`, the same
+// declaration, since no class is a base of `from` twice.
+std::optional<std::vector<std::size_t>> base_positions(CXType to, CXType from) {
+    const CXType derived = clang_getCanonicalType(from);
+    const CXType base = clang_getCanonicalType(to);
+    if (derived.kind != CXType_Record || base.kind != CXType_Record || decomposed_bases(derived).empty() ||
+        !derives_from(derived, clang_getCanonicalCursor(clang_getTypeDeclaration(base)), kMaxBaseDepth)) {
+        return std::nullopt;
+    }
+    const std::vector<CXCursor> members = record_fields(derived);
+    std::vector<std::size_t> positions;
+    for (const CXCursor field : record_fields(base)) {
+        const auto found =
+            std::ranges::find_if(members, [&](CXCursor member) { return clang_equalCursors(member, field) != 0; });
+        if (found == members.end()) {
+            return std::nullopt;
+        }
+        positions.push_back(static_cast<std::size_t>(found - members.begin()));
+    }
+    return positions;
+}
+
+// Whether converting an object of class `from` to class `to` is a conversion to
+// a base whose members `from` holds (`base_positions`).
+bool base_upcast(CXType to, CXType from) {
+    return base_positions(to, from).has_value();
+}
+
+// Whether the class `derived` has the class `base` among its bases, at any
+// depth.
+bool derives_from_class(CXType derived, CXType base) {
+    const CXType record = clang_getCanonicalType(derived);
+    const CXType ancestor = clang_getCanonicalType(base);
+    return record.kind == CXType_Record && ancestor.kind == CXType_Record &&
+           derives_from(record, clang_getCanonicalCursor(clang_getTypeDeclaration(ancestor)), kMaxBaseDepth);
+}
+
+// The object `cursor` converts to a base of its class, when it is that
+// conversion, which Clang leaves implicit beneath a member access, an argument
+// or a cast to a reference to the base.
+std::optional<CXCursor> upcast_operand(CXCursor cursor) {
+    while (clang_getCursorKind(cursor) == CXCursor_ParenExpr) {
+        const std::vector<CXCursor> inner = children_of(cursor);
+        if (inner.size() != 1) {
+            return std::nullopt;
+        }
+        cursor = inner[0];
+    }
+    if (clang_getCursorKind(cursor) != CXCursor_UnexposedExpr) {
+        return std::nullopt;
+    }
+    const std::vector<CXCursor> inner = children_of(cursor);
+    if (inner.size() != 1 || !base_upcast(clang_getCursorType(cursor), clang_getCursorType(inner[0]))) {
+        return std::nullopt;
+    }
+    return inner[0];
+}
+
+// The derived object an argument hands on as a base of its class, by that
+// conversion beneath any parentheses, implicit nodes and casts to a reference
+// to the base around it.
+std::optional<CXCursor> handed_upcast(CXCursor argument) {
+    for (unsigned depth = 0; depth < kMaxBaseDepth; ++depth) {
+        if (std::optional<CXCursor> derived = upcast_operand(argument)) {
+            return derived;
+        }
+        const CXCursorKind kind = clang_getCursorKind(argument);
+        if (kind != CXCursor_ParenExpr && kind != CXCursor_UnexposedExpr && kind != CXCursor_CStyleCastExpr &&
+            kind != CXCursor_CXXStaticCastExpr) {
+            return std::nullopt;
+        }
+        const std::vector<CXCursor> inner = children_of(argument);
+        const auto operand = std::ranges::find_if(
+            inner, [](CXCursor child) { return clang_isExpression(clang_getCursorKind(child)) != 0; });
+        if (operand == inner.end()) {
+            return std::nullopt;
+        }
+        argument = *operand;
+    }
+    return std::nullopt;
+}
+
+namespace {
+
+// The class `type`, or the one it refers or points to, is of.
+CXType class_type(CXType type) {
+    type = clang_getCanonicalType(type);
+    if (type.kind == CXType_LValueReference || type.kind == CXType_RValueReference || type.kind == CXType_Pointer) {
+        type = clang_getCanonicalType(clang_getPointeeType(type));
+    }
+    return type;
+}
+
+// Whether the classes `lhs` and `rhs` are one class, whatever their
+// qualifiers.
+bool same_class(CXType lhs, CXType rhs) {
+    return clang_equalCursors(clang_getCanonicalCursor(clang_getTypeDeclaration(lhs)),
+                              clang_getCanonicalCursor(clang_getTypeDeclaration(rhs))) != 0;
+}
+
+} // namespace
+
+// The operand of the cast `cast` when it converts an object of a class to a
+// reference to a class deriving from it, a downcast, or to such a class by
+// value; nothing when it is no downcast or converts a pointer. A downcast of a
+// pointer is refused by name where it is written (refused_casts.cpp).
+std::optional<CXCursor> downcast_operand(CXCursor cast) {
+    const CXCursorKind kind = clang_getCursorKind(cast);
+    if (kind != CXCursor_CXXStaticCastExpr && kind != CXCursor_CStyleCastExpr && kind != CXCursor_CXXDynamicCastExpr) {
+        return std::nullopt;
+    }
+    std::optional<CXCursor> operand;
+    for (const CXCursor child : children_of(cast)) {
+        if (clang_isExpression(clang_getCursorKind(child)) != 0) {
+            operand = child;
+        }
+    }
+    if (!operand.has_value() || clang_getCanonicalType(clang_getCursorType(*operand)).kind == CXType_Pointer) {
+        return std::nullopt;
+    }
+    const CXType target = class_type(clang_getCursorType(cast));
+    const CXType source = class_type(clang_getCursorType(*operand));
+    if (target.kind != CXType_Record || source.kind != CXType_Record ||
+        !derives_from(target, clang_getCanonicalCursor(clang_getTypeDeclaration(source)), kMaxBaseDepth)) {
+        return std::nullopt;
+    }
+    return operand;
+}
+
+// The object `operand` designates beneath every conversion of it to a base of
+// its class: the implicit one, and a cast to a reference to a base, which has
+// that conversion beneath it.
+CXCursor beneath_upcasts(CXCursor operand) {
+    for (unsigned depth = 0; depth < 2 * kMaxBaseDepth; ++depth) {
+        operand = strip_parens(operand);
+        const CXCursorKind kind = clang_getCursorKind(operand);
+        if (kind != CXCursor_UnexposedExpr && kind != CXCursor_CXXStaticCastExpr && kind != CXCursor_CStyleCastExpr) {
+            break;
+        }
+        std::optional<CXCursor> inner;
+        for (const CXCursor child : children_of(operand)) {
+            if (clang_isExpression(clang_getCursorKind(child)) != 0) {
+                inner = child;
+            }
+        }
+        if (!inner.has_value()) {
+            break;
+        }
+        const CXType outer = class_type(clang_getCursorType(operand));
+        const CXType nested = class_type(clang_getCursorType(*inner));
+        // An implicit node or a cast that adds `const` converts to the class
+        // the object has.
+        const bool upcast =
+            outer.kind == CXType_Record && nested.kind == CXType_Record &&
+            (same_class(outer, nested) ||
+             derives_from(nested, clang_getCanonicalCursor(clang_getTypeDeclaration(outer)), kMaxBaseDepth));
+        if (!upcast) {
+            break;
+        }
+        operand = *inner;
+    }
+    return operand;
+}
+
+// Whether the object `origin` names is a most-derived object, so its dynamic
+// type is the class its expression has ([intro.object]): a variable or a
+// parameter that is no reference, or a member, which no object holds as a
+// base subobject. An object reached through a reference, a pointer or `this`
+// may be a base subobject of an object of any class deriving from its own.
+bool most_derived_object(CXCursor origin) {
+    const CXCursorKind kind = clang_getCursorKind(origin);
+    if (kind != CXCursor_DeclRefExpr && kind != CXCursor_MemberRefExpr) {
+        return false;
+    }
+    const CXCursor named = clang_getCursorReferenced(origin);
+    const CXCursorKind declared = clang_getCursorKind(named);
+    return (declared == CXCursor_VarDecl || declared == CXCursor_ParmDecl || declared == CXCursor_FieldDecl) &&
+           clang_getCanonicalType(clang_getCursorType(named)).kind == CXType_Record;
+}
+
+// The object the downcast `cast` designates part of, when the cast is defined
+// (C++ [expr.static.cast]/2, [expr.dynamic.cast]/9): the object it converts,
+// beneath its conversions to bases, is of the class cast to or of one deriving
+// from it, so its dynamic type, that class or one deriving from it, is too. The
+// cast then designates that object, or its subobject of the class cast to.
+// Nothing otherwise, which refused_casts.cpp refuses by name: undefined where
+// the object is a most-derived object (`most_derived_object`), whose dynamic
+// type is its own class, and not known here where it is not.
+std::optional<CXCursor> downcast_origin(CXCursor cast) {
+    const std::optional<CXCursor> operand = downcast_operand(cast);
+    if (!operand.has_value()) {
+        return std::nullopt;
+    }
+    const CXCursor origin = beneath_upcasts(*operand);
+    const CXType target = class_type(clang_getCursorType(cast));
+    const CXType object = class_type(clang_getCursorType(origin));
+    if (!same_class(object, target) &&
+        !derives_from(object, clang_getCanonicalCursor(clang_getTypeDeclaration(target)), kMaxBaseDepth)) {
+        return std::nullopt;
+    }
+    return origin;
+}
+
+// A base carries state that `record_fields` does not report, so a record with
+// one is not decomposed by its members alone. Asking the type matters for the
+// same reason: an instantiation exposes no base-specifier cursor either, so a
+// cursor walk would report a derived specialization as having no base and would
+// silently model it as its own members (AGENTS.md 8).
+bool record_has_base(CXType record) {
+    unsigned bases = 0;
+    clang_visitCXXBaseClasses(
+        clang_getCanonicalType(record),
+        [](CXCursor, CXClientData data) {
+            ++*static_cast<unsigned*>(data);
+            return CXVisit_Break;
+        },
+        &bases);
+    return bases != 0;
+}
+
+} // namespace cppl::clangbridge::detail::bridge

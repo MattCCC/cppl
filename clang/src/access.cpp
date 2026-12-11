@@ -11,11 +11,14 @@
 #include "types.hpp"
 
 #include <algorithm>
+#include <clang-c/CXFile.h>
+#include <clang-c/CXSourceLocation.h>
 #include <clang-c/Index.h>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <utility>
 #include <variant>
@@ -49,6 +52,47 @@ std::optional<std::uint32_t> field_index_of(CXCursor field) {
         if (clang_equalCursors(fields[index], field) != 0)
             return static_cast<std::uint32_t>(index);
     return std::nullopt;
+}
+
+// The class an object of type `type`, or the one it points to, is of.
+CXType object_class_type(CXType type) {
+    type = clang_getCanonicalType(type);
+    return type.kind == CXType_Pointer ? clang_getCanonicalType(clang_getPointeeType(type)) : type;
+}
+
+// A field's position among the members of the object `object` names, which
+// may be of a class deriving from the field's: a member of a base the class
+// holds the members of is the class's member where `base_positions` lists it
+// (SPEC.md CLASS-015). Clang may convert the object, or the pointer to it, to
+// the base beneath the access, so the object is read beneath that conversion.
+std::optional<std::uint32_t> field_index_of(CXCursor field, CXCursor object) {
+    const std::optional<std::uint32_t> own = field_index_of(field);
+    if (!own.has_value()) {
+        return std::nullopt;
+    }
+    for (unsigned depth = 0; depth < 8; ++depth) {
+        object = strip_parens(object);
+        if (clang_getCursorKind(object) != CXCursor_UnexposedExpr) {
+            break;
+        }
+        const std::vector<CXCursor> inner = children_of(object);
+        if (inner.size() != 1 || !bridge::base_upcast(object_class_type(clang_getCursorType(object)),
+                                                      object_class_type(clang_getCursorType(inner[0])))) {
+            break;
+        }
+        object = inner[0];
+    }
+    const CXType type = object_class_type(clang_getCursorType(object));
+    const CXCursor parent = clang_getCanonicalCursor(clang_getCursorSemanticParent(field));
+    if (type.kind != CXType_Record ||
+        clang_equalCursors(clang_getCanonicalCursor(clang_getTypeDeclaration(type)), parent) != 0) {
+        return own;
+    }
+    const std::optional<std::vector<std::size_t>> positions = bridge::base_positions(clang_getCursorType(parent), type);
+    if (!positions.has_value() || *own >= positions->size()) {
+        return std::nullopt;
+    }
+    return static_cast<std::uint32_t>((*positions)[*own]);
 }
 
 bool same_terms(const std::vector<Expr>& lhs, const std::vector<Expr>& rhs) {
@@ -210,6 +254,77 @@ CXCursor enclosing_record(CXCursor member) {
     return clang_getCanonicalCursor(clang_getCursorSemanticParent(member));
 }
 
+namespace {
+
+// Where `location` is in the file holding it, and that file.
+std::pair<CXFile, unsigned> file_offset(CXSourceLocation location) {
+    CXFile file = nullptr;
+    unsigned offset = 0;
+    clang_getExpansionLocation(location, &file, nullptr, nullptr, &offset);
+    return {file, offset};
+}
+
+// The class whose object `this` points to where the expression `at` stands:
+// that of the innermost class definition or member function holding it, the
+// member function's class where it is defined outside its class, and none in a
+// function that is no member ([expr.prim.this], [class.mfct.non.static]). A
+// lambda is no class definition here, so `this` in one is its enclosing member
+// function's. libclang names no declaration an expression stands in, so each
+// is found by where Clang reports its extent, descending only into those
+// holding `at`, statements included, so a local class is found.
+std::optional<CXCursor> enclosing_object_class(CXCursor at) {
+    const auto [file, offset] = file_offset(clang_getCursorLocation(at));
+    if (file == nullptr) {
+        return std::nullopt;
+    }
+    struct Search {
+        CXFile file = nullptr;
+        unsigned offset = 0;
+        std::optional<CXCursor> found;
+    } search{file, offset, std::nullopt};
+    clang_visitChildren(
+        clang_getTranslationUnitCursor(clang_Cursor_getTranslationUnit(at)),
+        [](CXCursor child, CXCursor, CXClientData data) {
+            auto& state = *static_cast<Search*>(data);
+            const CXSourceRange extent = clang_getCursorExtent(child);
+            const auto [begin_file, begin] = file_offset(clang_getRangeStart(extent));
+            const auto [end_file, end] = file_offset(clang_getRangeEnd(extent));
+            if (clang_File_isEqual(begin_file, state.file) == 0 || clang_File_isEqual(end_file, state.file) == 0 ||
+                state.offset < begin || state.offset > end) {
+                return CXChildVisit_Continue;
+            }
+            switch (clang_getCursorKind(child)) {
+                case CXCursor_StructDecl:
+                case CXCursor_ClassDecl:
+                case CXCursor_UnionDecl:
+                case CXCursor_ClassTemplate:
+                case CXCursor_ClassTemplatePartialSpecialization:
+                    state.found = clang_getCanonicalCursor(child);
+                    break;
+                case CXCursor_CXXMethod:
+                case CXCursor_Constructor:
+                case CXCursor_Destructor:
+                case CXCursor_ConversionFunction:
+                case CXCursor_FunctionTemplate:
+                case CXCursor_FunctionDecl: {
+                    const CXCursor parent = clang_getCursorSemanticParent(child);
+                    const CXCursorKind kind = clang_getCursorKind(parent);
+                    const bool member = kind == CXCursor_StructDecl || kind == CXCursor_ClassDecl ||
+                                        kind == CXCursor_UnionDecl || kind == CXCursor_ClassTemplate ||
+                                        kind == CXCursor_ClassTemplatePartialSpecialization;
+                    state.found = member ? std::optional<CXCursor>{clang_getCanonicalCursor(parent)} : std::nullopt;
+                    break;
+                }
+                default:
+                    break;
+            }
+            return CXChildVisit_Recurse;
+        },
+        &search);
+    return search.found;
+}
+} // namespace
+
 // The constant element index a subscript selects, when Clang evaluated one.
 //
 // A variable index selects no single element, so it becomes a symbolic element
@@ -259,10 +374,34 @@ std::optional<ResolvedAccess> resolve_access(CXCursor cursor) {
     const auto finish_receiver = [&](CXCursor at, std::optional<CXCursor> record) {
         std::ranges::reverse(path);
         std::ranges::reverse(symbolic);
-        const CXCursor root = clang_Cursor_isNull(outermost_field) == 0 ? enclosing_record(outermost_field)
-                                                                        : record.value_or(clang_getNullCursor());
+        CXCursor root = clang_Cursor_isNull(outermost_field) == 0 ? enclosing_record(outermost_field)
+                                                                  : record.value_or(clang_getNullCursor());
         if (clang_Cursor_isNull(root) != 0) {
             return std::optional<ResolvedAccess>{};
+        }
+        // A member of a base the implicit object's class holds the members of
+        // is the class's own member where `base_positions` lists it. The class
+        // is the one `this` points to, written or not: for `x` alone, the one
+        // the member function holding the access is declared in.
+        if (clang_Cursor_isNull(outermost_field) == 0 && !path.empty() && path.front().kind == PlaceStep::Kind::Field) {
+            std::optional<CXCursor> object_class;
+            if (record.has_value()) {
+                object_class = clang_getCanonicalCursor(*record);
+            } else {
+                object_class = enclosing_object_class(at);
+            }
+            if (!object_class.has_value()) {
+                return std::optional<ResolvedAccess>{};
+            }
+            if (clang_equalCursors(*object_class, root) == 0) {
+                const std::optional<std::vector<std::size_t>> positions =
+                    bridge::base_positions(clang_getCursorType(root), clang_getCursorType(*object_class));
+                if (!positions.has_value() || path.front().index >= positions->size()) {
+                    return std::optional<ResolvedAccess>{};
+                }
+                path.front().index = static_cast<std::uint32_t>((*positions)[path.front().index]);
+                root = *object_class;
+            }
         }
         return std::optional<ResolvedAccess>{
             ResolvedAccess{at, std::move(path), false, std::move(symbolic), true, root}};
@@ -349,7 +488,7 @@ std::optional<ResolvedAccess> resolve_access(CXCursor cursor) {
             const auto field = clang_getCursorReferenced(cursor);
             if (clang_getCursorKind(field) != CXCursor_FieldDecl || children.size() != 1)
                 return std::nullopt;
-            const auto index = field_index_of(field);
+            const auto index = field_index_of(field, children[0]);
             if (!index)
                 return std::nullopt;
             path.push_back(PlaceStep{PlaceStep::Kind::Field, *index});
@@ -637,12 +776,12 @@ Expr assigned_value(const Locals& locals, std::size_t entry, CXCursor at) {
     Expr chosen = boolean_literal(false, at);
     if (place.symbolic && !place.index_value.empty()) {
         const auto selectable = selectable_elements(locals, place);
-        for (auto selected = selectable.rbegin(); selected != selectable.rend(); ++selected) {
+        for (const auto& selected : std::views::reverse(selectable)) {
             Expr choice;
             choice.type = boolean_type();
             choice.location = chosen.location;
             choice.node = Conditional{
-                {selects(place, selected->second, at), assigned_value(locals, selected->first, at), std::move(chosen)}};
+                {selects(place, selected.second, at), assigned_value(locals, selected.first, at), std::move(chosen)}};
             chosen = std::move(choice);
         }
     }

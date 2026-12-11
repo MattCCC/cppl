@@ -257,7 +257,7 @@ std::optional<std::string> BodyLowering::positional_leaves(const Type& type, CXT
                    "' has members this implementation does not match to the elements initializing them";
         }
         const CXType inner = clang_getCanonicalType((*members)[member]);
-        if (inner.kind == CXType_Record && (declares_constructor(inner) || bridge::prefix_base(inner).has_value())) {
+        if (inner.kind == CXType_Record && (declares_constructor(inner) || !bridge::decomposed_bases(inner).empty())) {
             return "'" + member_written + "' of type '" + member_type.spelling +
                    "' is given an element without braces of its own, and its class declares a constructor, which "
                    "would take that element, or has a base, whose braces would be left out too; neither is modeled";
@@ -491,6 +491,42 @@ std::optional<Expr> BodyLowering::initial_value(const AggregateLeaf& leaf, Local
     first.location = presumed_location(clang_getCursorLocation(at));
     first.node = IntLiteral{leaf.member_initializer.value_or(0)};
     return first;
+}
+
+// A class declaring no constructor is value-initialized by `T x = T()`, and by
+// `T x{}` where it is no aggregate, as a class with a virtual base is not
+// ([dcl.init.aggr]): zero-initialized, then default-initialized by the
+// constructor C++ declares for it, which initializes each member that has a
+// default member initializer from it and leaves the others zero
+// ([dcl.init.general]). That is what leaving out every member of an aggregate
+// initializer gives.
+bool implicitly_value_initializes(CXCursor initializer) {
+    CXCursor construction = bridge::strip_parens(initializer);
+    for (unsigned depth = 0; depth < 4 && clang_getCursorKind(construction) == CXCursor_UnexposedExpr; ++depth) {
+        const std::vector<CXCursor> inner = children_of(construction);
+        if (inner.size() != 1) {
+            return false;
+        }
+        construction = bridge::strip_parens(inner[0]);
+    }
+    const CXCursor constructor = clang_getCursorReferenced(construction);
+    const CXType record = clang_getCanonicalType(clang_getCursorType(construction));
+    return clang_getCursorKind(construction) == CXCursor_CallExpr &&
+           clang_getCursorKind(constructor) == CXCursor_Constructor &&
+           clang_CXXConstructor_isDefaultConstructor(constructor) != 0 &&
+           clang_Cursor_getNumArguments(construction) == 0 && record.kind == CXType_Record &&
+           !declares_constructor(record);
+}
+
+std::optional<std::string> BodyLowering::value_initialized(CXType declared, const Type& type,
+                                                           const std::string& written,
+                                                           std::vector<AggregateLeaf>& leaves) {
+    if (!aggregates::structural(type) || type.representation.kind != source::RepresentationKind::Record) {
+        return "'" + written + "' of type '" + type.spelling +
+               "' is value-initialized, and its members are not ones this implementation tracks";
+    }
+    return left_out(declared, type, written, {}, 0, false,
+                    "'" + written + "' of type '" + type.spelling + "' is value-initialized, and leaves ", leaves);
 }
 
 } // namespace cppl::clangbridge::detail

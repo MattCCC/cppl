@@ -65,28 +65,56 @@ std::optional<std::string> BodyLowering::collect_leaves(const Type& type, CXCurs
     if (std::ranges::any_of(elements, designated_element)) {
         return designated_leaves(list, type, written, prefix, leaves);
     }
-    // A prefix base is initialized first, from an element of its own, and its
-    // members are the record's first components (`record_fields`, C++
-    // [dcl.init.aggr]): that element is followed into the base, and the
-    // record's own members are initialized from the elements after it.
+    // Each base the record holds the members of is initialized first, in the
+    // order the bases are declared, from an element of its own (C++
+    // [dcl.init.aggr]): that element is followed into the base, whose members
+    // stand among the record's where `base_positions` lists them, and the
+    // record's own members, after every base's, are initialized from the
+    // elements after the bases.
     std::size_t first = 0;
     std::size_t offset = 0;
     if (!array && !elements.empty()) {
-        if (const std::optional<CXType> base = bridge::prefix_base(clang_getCursorType(list))) {
-            if (clang_getCursorKind(strip_parens(elements.front())) != CXCursor_InitListExpr) {
+        const CXType record = clang_getCanonicalType(clang_getCursorType(list));
+        for (const CXType base : bridge::decomposed_bases(record)) {
+            // A base no element is left for is value-initialized, as a member
+            // left out is ([dcl.init.aggr]).
+            const bool given = first < elements.size();
+            if (given && clang_getCursorKind(strip_parens(elements[first])) != CXCursor_InitListExpr) {
                 return "'" + written + "' of type '" + type.spelling + "' initializes its base '" +
-                       take(clang_getTypeSpelling(*base)) +
+                       take(clang_getTypeSpelling(base)) +
                        "' without braces of its own, and an initializer that leaves out a base's braces is not "
                        "modeled";
             }
-            const Type base_type = convert_type(*base, 0, ReferenceModel::Opaque, refinements);
-            offset = base_type.representation.components.size();
-            if (offset != 0) {
-                if (auto refusal = collect_leaves(base_type, elements.front(), written, prefix, leaves)) {
+            const Type base_type = convert_type(base, 0, ReferenceModel::Opaque, refinements);
+            const std::size_t members = base_type.representation.components.size();
+            offset += members;
+            if (members != 0) {
+                const std::optional<std::vector<std::size_t>> positions = bridge::base_positions(base, record);
+                if (!positions.has_value() || positions->size() != members) {
+                    return "'" + written + "' of type '" + type.spelling + "' holds the members of its base '" +
+                           take(clang_getTypeSpelling(base)) + "' where this implementation does not place them";
+                }
+                std::vector<AggregateLeaf> inherited;
+                if (auto refusal =
+                        given ? collect_leaves(base_type, elements[first], written, prefix, inherited)
+                              : left_out(base, base_type, written, prefix, 0, false,
+                                         "'" + written + "' of type '" + type.spelling + "' leaves out its base '" +
+                                             take(clang_getTypeSpelling(base)) + "', and leaves ",
+                                         inherited)) {
                     return refusal;
                 }
+                // The base's member `i` is the record's member `positions[i]`.
+                for (AggregateLeaf& leaf : inherited) {
+                    if (leaf.path.size() <= prefix.size() || leaf.path[prefix.size()].index >= members) {
+                        return "'" + written + "' of type '" + type.spelling + "' initializes a member of its base '" +
+                               take(clang_getTypeSpelling(base)) + "' this implementation does not place";
+                    }
+                    PlaceStep& step = leaf.path[prefix.size()];
+                    step.index = static_cast<std::uint32_t>((*positions)[step.index]);
+                    leaves.push_back(std::move(leaf));
+                }
             }
-            first = 1;
+            first += given ? 1 : 0;
         }
     }
     std::size_t next = first;
@@ -279,6 +307,10 @@ std::optional<Expr> BodyLowering::lower_object(CXCursor declaration, const std::
                           take(clang_getTypeSpelling(clang_getCursorType(declaration))) +
                           "', which states a refinement of the whole object, is default-initialized, leaving members "
                           "with no value its refinement could be owed of, which is not modeled");
+        }
+    } else if (implicitly_value_initializes(initializer)) {
+        if (auto refusal = value_initialized(clang_getCursorType(declaration), type, name, leaves)) {
+            return reject("local " + *refusal);
         }
     } else if (auto refusal = collect_leaves(type, initializer, name, {}, leaves)) {
         return reject("local " + *refusal);

@@ -245,6 +245,76 @@ Written written_type(CXCursor cast, CXCursor operand) {
     return reference ? Written::Reference : written;
 }
 
+// Why the downcast `cast` is not one whose object is known to be of the
+// class it converts to (`downcast_origin`): it converts a pointer; the object
+// it converts is reached through a reference, a pointer or `this`, so it may
+// be a base subobject of an object of any class deriving from its own; or it
+// is a most-derived object of a class that is not the target and does not
+// derive from it, so the cast's behavior is undefined (C++
+// [expr.static.cast]/2, [expr.dynamic.cast]/9).
+std::string unknown_dynamic_type(CXCursor cast) {
+    const std::optional<CXCursor> operand = bridge::downcast_operand(cast);
+    if (!operand.has_value()) {
+        return " of a pointer: the dynamic type it requires of the object pointed to is not modeled (SPEC.md "
+               "DEFINEDBEHAVIOR-017)";
+    }
+    const CXCursor origin = bridge::beneath_upcasts(*operand);
+    if (!bridge::most_derived_object(origin)) {
+        return " of an object that may be a base subobject of an object of any class deriving from its own: its "
+               "dynamic type, which the cast requires to be the target class or one deriving from it, is not known "
+               "here (SPEC.md DEFINEDBEHAVIOR-017)";
+    }
+    return " of an object whose dynamic type is '" + spelling_of(clang_getCursorType(origin)) +
+           "', which is not the target class and does not derive from it: the cast's behavior is undefined (SPEC.md "
+           "DEFINEDBEHAVIOR-017)";
+}
+
+// Why a dynamic_cast is refused, if it is. A conversion to a reference to a
+// base of the operand's class tests nothing and is the derived-to-base
+// conversion ([expr.dynamic.cast]/5); one to a reference to a class deriving
+// from the operand's is defined where the object's dynamic type is known to be
+// that class or to derive from it (`downcast_origin`), and is then that
+// object. Anything else tests a dynamic type this implementation does not
+// know: a conversion of a pointer, whose result is null where the test fails,
+// one to a class the dynamic type does not derive from, which throws
+// `std::bad_cast`, and one of an object whose dynamic type is not known.
+std::optional<std::string> dynamic_cast_refusal(CXCursor cast) {
+    const std::string at = "a dynamic_cast at line " + line_of(cast);
+    std::optional<CXCursor> operand;
+    for (const CXCursor child : bridge::children_of(cast)) {
+        if (clang_isExpression(clang_getCursorKind(child)) != 0) {
+            operand = child;
+        }
+    }
+    if (!operand.has_value()) {
+        return at + ": its operand is not one this implementation reads (SPEC.md DEFINEDBEHAVIOR-017)";
+    }
+    const CXType source = clang_getCursorType(*operand);
+    const CXType target = clang_getCursorType(cast);
+    if (is_pointer(source) || is_pointer(target)) {
+        return at + " converts a pointer, whose result is null where the dynamic type it tests is not the one "
+                    "named: the dynamic type of an object pointed to is not modeled (SPEC.md DEFINEDBEHAVIOR-017)";
+    }
+    const std::optional<CXCursor> source_class = class_of(source);
+    const std::optional<CXCursor> target_class = class_of(target);
+    if (source_class.has_value() && target_class.has_value() &&
+        (clang_equalCursors(*source_class, *target_class) != 0 || derives_from(*source_class, *target_class, 0))) {
+        return std::nullopt;
+    }
+    if (bridge::downcast_origin(cast).has_value()) {
+        return std::nullopt;
+    }
+    const std::optional<CXCursor> downcast = bridge::downcast_operand(cast);
+    if (downcast.has_value() && bridge::most_derived_object(bridge::beneath_upcasts(*downcast))) {
+        return at + " converts an object whose dynamic type is '" +
+               spelling_of(clang_getCursorType(bridge::beneath_upcasts(*downcast))) +
+               "', which is not the target class and does not derive from it, so it throws std::bad_cast, and an "
+               "exception is not modeled (SPEC.md DEFINEDBEHAVIOR-017, EXCEPT-001)";
+    }
+    return at + ": the object it converts may be a base subobject of an object of any class deriving from its "
+                "own, so the dynamic type it tests is not known here (SPEC.md DEFINEDBEHAVIOR-017)";
+}
+
 // Why a static, C-style or functional cast is refused, if it is: a downcast;
 // a conversion to or from a pointer that is not to the type its operand
 // already has; a reference to storage of another type, as a reinterpret_cast
@@ -271,9 +341,10 @@ std::optional<std::string> converting_cast(CXCursor cast) {
     const std::optional<CXCursor> source_class = class_of(source);
     const std::optional<CXCursor> target_class = class_of(target);
     if (source_class.has_value() && target_class.has_value() && derives_from(*target_class, *source_class, 0)) {
-        return from + "'" + spelling_of(target) + "'" + at +
-               ", a downcast: the dynamic type it requires of the object is not modeled (SPEC.md "
-               "DEFINEDBEHAVIOR-017)";
+        if (bridge::downcast_origin(cast).has_value()) {
+            return std::nullopt;
+        }
+        return from + "'" + spelling_of(target) + "'" + at + ", a downcast" + unknown_dynamic_type(cast);
     }
     const bool same = clang_equalTypes(clang_getUnqualifiedType(clang_getCanonicalType(source)),
                                        clang_getUnqualifiedType(clang_getCanonicalType(target))) != 0;
@@ -311,7 +382,7 @@ std::optional<std::string> converting_cast(CXCursor cast) {
            "DEFINEDBEHAVIOR-012, EDGECASE-023)";
 }
 
-// Why a cursor is refused, if it is one of the casts or byte views.
+// Why a cursor is refused, if it is one of the casts, a typeid or a byte view.
 std::optional<std::string> refusal_of(CXCursor cursor) {
     switch (clang_getCursorKind(cursor)) {
         case CXCursor_CXXReinterpretCastExpr:
@@ -322,8 +393,11 @@ std::optional<std::string> refusal_of(CXCursor cursor) {
             return "a const_cast at line " + line_of(cursor) +
                    ": removing const grants no permission to write the object (SPEC.md EDGECASE-022)";
         case CXCursor_CXXDynamicCastExpr:
-            return "a dynamic_cast at line " + line_of(cursor) +
-                   ": the dynamic type it tests is not modeled (SPEC.md DEFINEDBEHAVIOR-017)";
+            return dynamic_cast_refusal(cursor);
+        case CXCursor_CXXTypeidExpr:
+            return "a typeid at line " + line_of(cursor) +
+                   ": the std::type_info object it yields, which identifies a type, the dynamic type of a "
+                   "polymorphic object's included, is not modeled (SPEC.md EXPR-025)";
         case CXCursor_BuiltinBitCastExpr:
             return "a bit cast at line " + line_of(cursor) +
                    ": an object's bytes are not its value (SPEC.md DEFINEDBEHAVIOR-024, EDGECASE-024)";

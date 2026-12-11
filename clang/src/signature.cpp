@@ -139,7 +139,7 @@ std::optional<std::string> collect_receiver_leaves(CXType written, CXCursor fiel
         const CXCursor declaration = clang_getTypeDeclaration(canonical);
         const CXCursor definition = clang_getCursorDefinition(declaration);
         if (clang_Cursor_isNull(definition) != 0 || clang_getCursorKind(definition) == CXCursor_UnionDecl ||
-            (record_has_base(canonical) && !path.empty()) ||
+            (record_has_base(canonical) && !path.empty() && bridge::decomposed_bases(canonical).empty()) ||
             library_kind(declaration) != source::RepresentationKind::Record) {
             return std::nullopt;
         }
@@ -208,11 +208,12 @@ std::optional<std::string> collect_receiver_leaves(CXType written, CXCursor fiel
 
 // Why the base subobjects of class `record` hold storage the receiver model
 // does not follow, or nothing when they hold none (SPEC.md CLASS-008,
-// CLASS-015). A base with no data member, as an interface class is, adds no
-// place to the object: its only storage is what dispatch reads, which no
-// statement of C++ names. A base with a data member would need places of its
-// own projected through the base, and a virtual base is shared between
-// subobjects, so either refuses the object.
+// CLASS-015). A class holding its bases' members as its own
+// (`base_decomposition`) has them as places of its own. Otherwise a base with
+// no data member, as an interface class is, adds no place to the object: its
+// only storage is what dispatch reads, which no statement of C++ names. A base
+// with a data member the class does not hold so, and a virtual base it does
+// not hold so, shared between subobjects, refuse the object.
 std::optional<std::string> base_storage(CXType record, unsigned depth) {
     if (depth > kMaxPlaceDepth) {
         return "its class derives through more bases than places are tracked to";
@@ -225,6 +226,12 @@ std::optional<std::string> base_storage(CXType record, unsigned depth) {
             return CXVisit_Continue;
         },
         &bases);
+    // A class holding its bases' members as its own has them as places of its
+    // own, listed where `record_fields` lists them (SPEC.md CLASS-015).
+    const std::expected<std::vector<CXType>, std::string> decomposed = bridge::base_decomposition(record);
+    if (decomposed.has_value()) {
+        return std::nullopt;
+    }
     for (const CXCursor base : bases) {
         const CXType type = clang_getCanonicalType(clang_getCursorType(base));
         const std::string name = take(clang_getTypeSpelling(type));
@@ -239,7 +246,7 @@ std::optional<std::string> base_storage(CXType record, unsigned depth) {
         }
         if (!record_fields(type).empty()) {
             return "its class has a base subobject '" + name +
-                   "' with data members, whose storage the receiver model does not follow";
+                   "' with data members, whose storage the receiver model does not follow: " + decomposed.error();
         }
         if (auto refused = base_storage(type, depth + 1)) {
             return refused;

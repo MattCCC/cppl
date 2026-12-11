@@ -403,8 +403,8 @@ std::optional<Expr> BodyLowering::evaluate(CXCursor cursor, Locals& state, std::
             return reject("the default argument of reference " + default_owner(callee, static_cast<unsigned>(index)) +
                           " binds storage this call does not name, which is not modeled (SPEC.md R.16)");
         }
-        // A derived object handed on as a prefix base of its class is the
-        // base's value assembled from its first members (TRUST.md
+        // A derived object handed on as a base of its class is the base's
+        // value assembled from its members the base's are (TRUST.md
         // TCB-OBJ-013), whose post-state no place of this body states: the
         // callee may not write it, and no write of the call may reach it.
         if (const std::optional<CXCursor> derived = bridge::handed_upcast(argument)) {

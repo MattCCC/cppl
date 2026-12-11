@@ -22,10 +22,10 @@ namespace cppl::clangbridge::detail::aggregates {
 
 using bridge::children_of;
 using bridge::convert_type;
+using bridge::decomposed_bases;
 using bridge::designated_object;
 using bridge::find_binding;
 using bridge::passing_of;
-using bridge::prefix_base;
 using bridge::presumed_location;
 using bridge::read_place;
 using bridge::record_fields;
@@ -329,11 +329,13 @@ std::optional<std::string> user_provided_copy(CXType type, Copying copying, unsi
     if (clang_Cursor_isNull(definition) != 0) {
         return "'" + name + "' is incomplete";
     }
-    // A copy of a prefix base's members is the base's own copy, which runs no
-    // code of the program's only where the base's does not.
-    if (const std::optional<CXType> base = prefix_base(canonical)) {
-        if (std::optional<std::string> inner = user_provided_copy(*base, copying, depth + 1)) {
-            return inner;
+    // A copy of a base's members is the base's own copy, which runs no code of
+    // the program's only where the base's does not.
+    if (const std::vector<CXType> bases = decomposed_bases(canonical); !bases.empty()) {
+        for (const CXType base : bases) {
+            if (std::optional<std::string> inner = user_provided_copy(base, copying, depth + 1)) {
+                return inner;
+            }
         }
     } else if (record_has_base(canonical)) {
         return "'" + name + "' has a base class, whose copy is not modeled";

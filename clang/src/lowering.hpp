@@ -195,6 +195,11 @@ struct StatedCapability {
 // v` (value_initialization.cpp).
 [[nodiscard]] bool designated_element(CXCursor element);
 
+// Whether `initializer` value-initializes an object of a class declaring no
+// constructor by the one C++ declares for it, `T x = T()`, or `T x{}` where the
+// class is no aggregate (value_initialization.cpp).
+[[nodiscard]] bool implicitly_value_initializes(CXCursor initializer);
+
 // Whether `type` states a refinement over an object rather than over one scalar
 // (refined_objects.cpp).
 [[nodiscard]] bool refines_an_object(const Type& type, unsigned depth = 0);
@@ -596,6 +601,8 @@ struct BodyLowering {
                                                  std::vector<AggregateLeaf>& leaves);
     std::optional<std::string> default_initialized(CXType declared, const Type& type, const std::string& written,
                                                    std::vector<AggregateLeaf>& leaves);
+    std::optional<std::string> value_initialized(CXType declared, const Type& type, const std::string& written,
+                                                 std::vector<AggregateLeaf>& leaves);
     std::optional<std::string> left_out(CXType aggregate, const Type& type, const std::string& written,
                                         const std::vector<PlaceStep>& prefix, std::size_t from, bool indeterminate,
                                         const std::string& refused, std::vector<AggregateLeaf>& leaves,
