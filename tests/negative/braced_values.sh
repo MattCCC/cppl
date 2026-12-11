@@ -3,7 +3,8 @@
 # through (C++ [dcl.init.list], [dcl.init.aggr]): a claim about members it
 # initializes in another order, a member it leaves out, an element read before
 # a later one's effect, a refined member's predicate not owed where the value
-# enters it, and a designator C++ does not have. The accepted twin is
+# enters it, a bit-field not owed that it holds the value stored into it, and a
+# designator C++ does not have. The accepted twin is
 # `fixtures/braced_values.cpp`, driven by `e2e/braced_values.sh`.
 set -euo pipefail
 
@@ -53,6 +54,9 @@ body() {
 path() {
     echo "return path '$1 path 1' does not satisfy its contract"
 }
+store() {
+    echo "braced_bit_field.cpp:$1: error [kernel-rejection]: an operation in verified function"
+}
 contract() {
     echo "error [proof-failure]: verified function '$1' does not satisfy its contract"
 }
@@ -84,6 +88,10 @@ for standard in c++17 c++20; do
         "$(body indexed "local 'a' of type 'unsigned int[2]' is initialized by a list naming elements of an array, which C++ does not have")"
     # A scalar's list is its zero or its one element.
     refuse braced_scalar "$standard" "$(contract zeroed)" "$(contract element)" "$(contract left_out)"
+    # SPEC: ARITH-008, DECLCOVER-011
+    # A bit-field a list initializes, returned, assigned or named, owes that
+    # it holds the value.
+    refuse braced_bit_field "$standard" "$(store 10:5)" "$(store 18:5)" "$(store 26:10)"
 done
 
 echo 'braced lists returned, assigned or naming their members that claim another value, owe no refinement, or name members C++ does not let them name are refused'

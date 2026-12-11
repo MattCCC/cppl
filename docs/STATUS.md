@@ -1459,8 +1459,8 @@ Pair{x, 0u};`), and a scalar's braced list is its one element or, empty, its
 zero (`unsigned y{};`, `y = {x++};`, `return {x};`). Its members are taken as
 a local's aggregate initializer's are, its elements evaluated in the order
 written with their effects, each member bound at its declared type so a refined
-member owes its predicate where the value enters it; an assignment forms every
-member before it writes any. A braced list of a record or an array anywhere else,
+member owes its predicate where the value enters it and a bit-field owes that it
+holds the value; an assignment forms every member before it writes any. A braced list of a record or an array anywhere else,
 such as a call's argument, is refused by name (`e2e_braced_values`,
 `negative_braced_values`).
 

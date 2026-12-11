@@ -3,7 +3,8 @@
 // A braced list is a value where it initializes, is returned or is assigned
 // (C++ [dcl.init.list]): each element in the order written, a member it leaves
 // out value-initialized, a member it names by name, and each member owing its
-// refinement where the value enters it. The refused twins are
+// refinement where the value enters it, and a bit-field owing that it holds
+// the value stored into it. The refused twins are
 // `negative/braced_*.cpp`, driven by `negative/braced_values.sh`.
 
 type Small = unsigned where (self < 10u);
@@ -21,6 +22,17 @@ struct Quad {
 struct Held {
     Small s;
     unsigned t;
+};
+
+struct Bits {
+    unsigned low : 3;
+    unsigned high : 5;
+};
+
+struct Gapped {
+    unsigned a : 4;
+    unsigned : 4;
+    unsigned b : 4;
 };
 
 verified unsigned bump(unsigned& v)
@@ -164,6 +176,21 @@ verified unsigned array_braced(unsigned x)
     return a[0] + a[1] + a[2];
 }
 
+verified Bits bits_returned(unsigned x)
+    expects (x < 7u)
+    ensures (result.low == x && result.high == x + 1u)
+{
+    return {x, x + 1u};
+}
+
+verified unsigned bits_designated(unsigned x)
+    expects (x < 16u)
+    ensures (result == x + 3u)
+{
+    Gapped g{.a = x, .b = 3u};
+    return g.a + g.b;
+}
+
 int main() {
     const Pair r = returned(3u);
     const Pair n = returned_named(4u);
@@ -171,9 +198,10 @@ int main() {
     const Pair e = returned_effects(7u);
     const Quad d = designated_returned(8u);
     const Quad g = designated_gap_returned(17u);
-    std::printf("%u %u %u %u %u %u %u %u %u %u %u %u %u %u %u %u %u %u %u %u %u %u %u %u\n", r.a, r.b, n.a, n.b, q.p.a,
-                q.p.b, q.c, refined_sum(6u), swapped(9u), member_assigned(10u), e.a, e.b, assigned_effects(11u),
-                designated(12u), designated_gap(13u), d.p.a, d.p.b, d.c, scalar(14u), scalar_returned(15u),
-                array_braced(16u), g.p.a, g.p.b, g.c);
+    const Bits bits = bits_returned(3u);
+    std::printf("%u %u %u %u %u %u %u %u %u %u %u %u %u %u %u %u %u %u %u %u %u %u %u %u %u %u %u\n", r.a, r.b, n.a,
+                n.b, q.p.a, q.p.b, q.c, refined_sum(6u), swapped(9u), member_assigned(10u), e.a, e.b,
+                assigned_effects(11u), designated(12u), designated_gap(13u), d.p.a, d.p.b, d.c, scalar(14u),
+                scalar_returned(15u), array_braced(16u), g.p.a, g.p.b, g.c, bits.low, bits.high, bits_designated(4u));
     return 0;
 }

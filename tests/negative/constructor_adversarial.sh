@@ -807,15 +807,31 @@ CPP
 # SPEC: CLASS-015
 # A bit-field holds fewer bits than its type.
 
-# A bit-field holds fewer bits than its type.
+# A bit-field holds fewer bits than its type: a mem-initializer owes that the
+# value fits.
 refuse bit_field \
-    "verified constructor 'S::S' is not verified by this implementation: its class's member 'a' is a bit-field, which shares a memory location with the bit-fields beside it" <<'CPP'
+    "an operation in verified function 'S::S' is not shown to have defined behavior: unrepresentable bit-field store" <<'CPP'
 struct S {
     unsigned a : 3;
     unsigned b;
 
     verified S(unsigned v)
         ensures (a == v && b == v) : a(v), b(v)
+    {
+    }
+};
+CPP
+
+# A value that fits is the bit-field's value, and no other.
+refuse bit_field_claim \
+    "return path 'S::S path 1' does not satisfy its contract" <<'CPP'
+struct S {
+    unsigned a : 3;
+    unsigned b;
+
+    verified S(unsigned v)
+        expects (v < 8u)
+        ensures (a == v + 1u && b == v) : a(v), b(v)
     {
     }
 };
