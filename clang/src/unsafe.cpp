@@ -1,6 +1,7 @@
 #include "unsafe.hpp"
 
 #include "access.hpp"
+#include "aggregate_values.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/source/storage.hpp"
@@ -12,6 +13,8 @@
 #include <clang-c/CXSourceLocation.h>
 #include <clang-c/Index.h>
 #include <cstddef>
+#include <cstdint>
+#include <expected>
 #include <map>
 #include <optional>
 #include <ranges>
@@ -59,10 +62,71 @@ std::vector<CXCursor> called_functions(CXCursor definition) {
     return called;
 }
 
-// How control leaves an unsafe block other than by reaching its end, if it can.
-// A `break` or `continue` belonging to a loop or a `switch` inside the block
-// stays inside it; a lambda's `return` is the lambda's own.
-std::optional<std::string> leaves_block(CXCursor cursor, unsigned loops, unsigned breakable, unsigned depth) {
+unsigned file_offset(CXSourceLocation location) {
+    unsigned offset = 0;
+    clang_getFileLocation(location, nullptr, nullptr, nullptr, &offset);
+    return offset;
+}
+
+// Whether the label a `goto` names is written inside `block`, so the jump
+// stays in it.
+bool label_inside(CXCursor jump, CXCursor block) {
+    const std::vector<CXCursor> parts = children_of(jump);
+    if (parts.size() != 1 || clang_getCursorKind(parts.front()) != CXCursor_LabelRef) {
+        return false;
+    }
+    const CXCursor label = clang_getCursorReferenced(parts.front());
+    const CXSourceRange extent = clang_getCursorExtent(block);
+    const unsigned at = file_offset(clang_getCursorLocation(label));
+    return clang_getCursorKind(label) == CXCursor_LabelStmt && file_offset(clang_getRangeStart(extent)) <= at &&
+           at < file_offset(clang_getRangeEnd(extent));
+}
+
+// A value of `type` nothing establishes: a fresh version for each scalar leaf,
+// recorded in `leaves` to be bound around the path that reads it, assembled
+// member by member for a record or an array (TRUST.md TCB-AGGREGATE-001). A
+// record or array type that states a refinement, of the whole or of a member, is
+// not formed: the value would claim to satisfy it, and a scalar's refinement is
+// owed where the value is returned, a member's is not.
+std::expected<Expr, std::string> unknown_value(const Type& type, const std::string& spelling, CXCursor at,
+                                               std::uint32_t& next, std::vector<UnknownVersion>& leaves,
+                                               unsigned depth) {
+    Expr value;
+    value.type = type;
+    value.location = presumed_location(clang_getCursorLocation(at));
+    const bool scalar = type.kind == TypeKind::Int || type.kind == TypeKind::Bool;
+    if (!type.refinements.empty() && (depth > 0 || !scalar)) {
+        return std::unexpected("the value would have to satisfy the refinement '" + type.refinements.front().name +
+                               "', which nothing establishes of it");
+    }
+    if (scalar) {
+        Place place = BodyLowering::anonymous_place(spelling);
+        value.node = PlaceRef{next, place};
+        leaves.push_back(UnknownVersion{next++, std::move(place), type, {}});
+        return value;
+    }
+    if (type.kind != TypeKind::Value || !aggregates::structural(type) || depth > kMaxPlaceDepth) {
+        return std::unexpected("a value of type '" + type.spelling + "' is not modeled");
+    }
+    Aggregate assembled;
+    for (const Type& projection : type.projections) {
+        std::expected<Expr, std::string> part = unknown_value(projection, spelling, at, next, leaves, depth + 1);
+        if (!part) {
+            return part;
+        }
+        assembled.operands.push_back(std::move(*part));
+    }
+    value.node = std::move(assembled);
+    return value;
+}
+
+// The statements by which control may leave an unsafe block other than by
+// reaching its end, in the order they are written. A `break` or `continue`
+// belonging to a loop or a `switch` inside the block stays inside it, and so
+// does a `goto` to a label inside it; a lambda's `return` is the lambda's own.
+// A computed `goto` names no label, so where it goes is not known.
+std::optional<std::string> collect_exits(CXCursor cursor, CXCursor block, unsigned loops, unsigned breakable,
+                                         unsigned depth, std::vector<CXCursor>& exits) {
     if (depth > kMaxExpressionDepth) {
         return "statements nested too deeply to follow";
     }
@@ -70,25 +134,21 @@ std::optional<std::string> leaves_block(CXCursor cursor, unsigned loops, unsigne
     if (kind == CXCursor_LambdaExpr) {
         return std::nullopt;
     }
-    if (kind == CXCursor_ReturnStmt) {
-        return "a return";
+    if (kind == CXCursor_IndirectGotoStmt) {
+        return "a computed goto, whose target is not known";
     }
-    if (kind == CXCursor_GotoStmt || kind == CXCursor_IndirectGotoStmt) {
-        return "a goto";
-    }
-    if (kind == CXCursor_BreakStmt && breakable == 0) {
-        return "a break";
-    }
-    if (kind == CXCursor_ContinueStmt && loops == 0) {
-        return "a continue";
+    if (kind == CXCursor_ReturnStmt || (kind == CXCursor_GotoStmt && !label_inside(cursor, block)) ||
+        (kind == CXCursor_BreakStmt && breakable == 0) || (kind == CXCursor_ContinueStmt && loops == 0)) {
+        exits.push_back(cursor);
+        return std::nullopt;
     }
     const bool loop = kind == CXCursor_WhileStmt || kind == CXCursor_ForStmt || kind == CXCursor_DoStmt ||
                       kind == CXCursor_CXXForRangeStmt;
     const bool switches = kind == CXCursor_SwitchStmt;
     for (const CXCursor child : children_of(cursor)) {
-        if (auto left =
-                leaves_block(child, loops + (loop ? 1U : 0U), breakable + (loop || switches ? 1U : 0U), depth + 1)) {
-            return left;
+        if (auto refused = collect_exits(child, block, loops + (loop ? 1U : 0U),
+                                         breakable + (loop || switches ? 1U : 0U), depth + 1, exits)) {
+            return refused;
         }
     }
     return std::nullopt;
@@ -427,18 +487,20 @@ std::vector<std::size_t> BodyLowering::unsafe_reach(const Locals& locals) const 
 // describes, which inherits nothing -- not even its declared refinement, since
 // nothing charged the predicate at the block's writes (TRUST.md
 // TCB-UNSAFE-003). From here on the path holds none of its contract's
-// capabilities either. A block the path does not simply pass through is
-// refused: one a return, a goto, or a break or continue of an enclosing loop
-// leaves would make what follows depend on code nobody checked.
+// capabilities either. Control may also leave the block by a `return`, a
+// `goto`, or a `break` or `continue` of an enclosing loop or switch, at a moment
+// nothing checked chooses: each such exit is a path of its own, taken or not as
+// an unknown condition says, that leaves from the block's end state. It owes
+// what that jump owes anywhere, at values nothing establishes, and a value it
+// returns is unknown within the function's result type (SPEC.md UNSAFE-005).
 std::optional<Expr> BodyLowering::lower_unsafe(CXCursor block, CXCursor marker, const Continuation& next,
                                                const Locals& locals, unsigned depth) {
     const std::string name = take(clang_getCursorSpelling(marker));
     const source::SourceLocation where = presumed_location(clang_getCursorLocation(marker));
     const std::string at = where.file + ":" + std::to_string(where.line);
-    if (const std::optional<std::string> left = leaves_block(block, 0, 0, 0)) {
-        return reject("control leaves the unsafe block at " + at + " through " + *left +
-                      "; a verified body passes through an unsafe block and goes on after it, so nothing in it "
-                      "may return or jump out of it");
+    std::vector<CXCursor> exits;
+    if (const std::optional<std::string> refused = collect_exits(block, block, 0, 0, 0, exits)) {
+        return reject("control leaves the unsafe block at " + at + " through " + *refused + ", which is not modeled");
     }
     // Proof syntax inside the block is refused where it is recognized; a
     // generated declaration found here anyway is never read as a statement.
@@ -487,7 +549,58 @@ std::optional<Expr> BodyLowering::lower_unsafe(CXCursor block, CXCursor marker, 
     if (!revoked_by.has_value()) {
         revoked_by = where;
     }
+    const auto leaving = [&](CXCursor exit) -> std::optional<Expr> {
+        if (clang_getCursorKind(exit) != CXCursor_ReturnStmt) {
+            return lower_statement(exit, next, state, depth + 1);
+        }
+        if (result_type.kind == TypeKind::Void) {
+            return returning(void_value(exit), state, exit);
+        }
+        std::vector<UnknownVersion> leaves;
+        std::expected<Expr, std::string> returned = unknown_value(
+            result_type, "the value the unsafe block at " + at + " returns", exit, next_version, leaves, 0);
+        if (!returned) {
+            return reject("a return from inside the unsafe block at " + at + ": " + returned.error());
+        }
+        std::optional<Expr> path = returning(std::move(*returned), state, exit);
+        for (UnknownVersion& leaf : std::views::reverse(leaves)) {
+            if (!path) {
+                break;
+            }
+            Expr chosen;
+            chosen.type = path->type;
+            chosen.location = presumed_location(clang_getCursorLocation(exit));
+            leaf.operands.push_back(std::move(*path));
+            chosen.node = std::move(leaf);
+            path = std::move(chosen);
+        }
+        return path;
+    };
     std::optional<Expr> body = lower_statements(next, state, depth + 1);
+    for (const CXCursor exit : std::views::reverse(exits)) {
+        std::optional<Expr> left = body ? leaving(exit) : std::nullopt;
+        if (!left) {
+            body = std::nullopt;
+            break;
+        }
+        const std::uint32_t version = next_version++;
+        const source::SourceLocation from = presumed_location(clang_getCursorLocation(exit));
+        Place taken = anonymous_place("whether control leaves the unsafe block at " + at + " at line " +
+                                      std::to_string(from.line));
+        Expr whether;
+        whether.type = boolean_type();
+        whether.location = from;
+        whether.node = PlaceRef{version, taken};
+        Expr branch;
+        branch.type = body->type;
+        branch.location = from;
+        branch.node = Conditional{{std::move(whether), std::move(*left), std::move(*body)}};
+        Expr chosen;
+        chosen.type = branch.type;
+        chosen.location = from;
+        chosen.node = UnknownVersion{version, std::move(taken), boolean_type(), {std::move(branch)}};
+        body = std::move(chosen);
+    }
     revoked_by = enclosing;
     if (!body) {
         return std::nullopt;

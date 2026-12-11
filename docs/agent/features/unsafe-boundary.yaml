@@ -12,7 +12,9 @@ summary: >
   whose safety C++L does not establish. The code runs as written and erases to
   the C++ it marks. In a verified body a block establishes nothing: every place
   it could have written is unknown after it and keeps no refinement, no memory
-  capability survives it, and control goes on after it. An unsafe function is
+  capability survives it, and control goes on after it or leaves it by a
+  return, goto, break or continue, each a path from the block's end state taken
+  on an unknown condition. An unsafe function is
   neither verified nor pure, states no contract, and is called from a verified
   path only inside a block. Every claim resting on a block, its own or a
   verified callee's, is reported with each block and never as assumption-free,

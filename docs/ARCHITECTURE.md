@@ -2367,8 +2367,10 @@ recognizer   an `unsafe` block or function declaration, decided C++-first once
 projection   the keyword is blanked; in the analysis text each block opens with
              a marker declaration whose name stands where `unsafe` was written
 bridge       a marked block is never lowered: every place it may reach gets an
-             unknown version, the path after it holds no capability, and control
-             leaving it is refused; the body records it as an UnsafeRegion
+             unknown version, the path after it holds no capability, and each
+             return, goto, break or continue leaving it is a path of its own,
+             taken on an unknown condition from the block's end state; the body
+             records it as an UnsafeRegion
 elaboration  vir::UnsafeRegion; unsafe functions resolved by identity and
              refused as verified, as pure, and as callees outside a block
 obligations  the path walk revokes call capabilities after a region and records

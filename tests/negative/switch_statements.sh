@@ -298,12 +298,13 @@ verified unsigned guarded(unsigned x)
 int main() { return 0; }
 CPP
 
-# A `break` in an unsafe block in a case would leave the block, and a verified
-# body goes on after an unsafe block.
-refused break_out_of_an_unsafe_block 'control leaves the unsafe block at .* through a break' <<'CPP'
+# A `break` in an unsafe block in a case leaves the block and the switch, at a
+# moment nothing checked chooses: what follows the switch must meet the
+# contract on that path too, and here it does not.
+refused break_out_of_an_unsafe_block "return path 'probe path [0-9]+' does not satisfy its contract" <<'CPP'
 unsafe unsigned sample();
 verified unsigned probe(unsigned x)
-    ensures (result <= 1u)
+    ensures (x != 1u || result == 1u)
 {
     switch (x) {
     case 1u:

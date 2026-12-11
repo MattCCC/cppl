@@ -112,14 +112,14 @@ refuse unsafe_capability_revoked_read \
 refuse unsafe_call_outside_block \
     "it calls unsafe function 'read_device' outside an unsafe block; a verified body crosses that boundary only inside one (SPEC.md UNSAFE-002)"
 
-# SPEC: UNSAFE-003
-# Control goes on after the block: a return, or a break of an enclosing loop,
-# would continue from code nothing checked. A break of a loop inside the block
-# stays inside it, so only the second break is reported.
+# SPEC: UNSAFE-003, UNSAFE-005
+# Control may leave the block by a return, or by a break of an enclosing loop,
+# and may also reach its end: each path must meet the contract and return a
+# value. A break of a loop inside the block stays inside it.
 refuse unsafe_block_return \
-    "unsafe_block_return.cpp:7 through a return; a verified body passes through an unsafe block and goes on after it"
+    "unsafe_block_return.cpp:5:19: error [unsupported-semantics]: verified function 'returns_inside' has a body this implementation cannot state as a value: every path must return a value"
 refuse unsafe_block_break \
-    "unsafe_block_break.cpp:11 through a break; a verified body passes through an unsafe block and goes on after it"
+    "unsafe_block_break.cpp:20:12: error [kernel-rejection]: return path 'breaks_out path 1' does not satisfy its contract"
 
 # SPEC: UNSAFE-002
 # `unsafe` never waives what `verified` or `pure` asks for, however the
@@ -148,5 +148,28 @@ refuse unsafe_loop_specification \
 # SPEC: UNSAFE-001
 refuse unsafe_member_function \
     "unsafe_member_function.cpp:6:5: error [unsupported-semantics]: 'unsafe' is applied outside namespace scope"
+
+# SPEC: UNSAFE-005, C.11, COVERAGE-040
+# Control leaving a block leaves from its end state: what the block may have
+# written, and what it returns, is unknown on that path, and the jump owes what
+# it owes anywhere.
+refuse unsafe_exit_claims \
+    "unsafe_exit_claims.cpp:28:12: error [kernel-rejection]: return path 'switched_one path 1' does not satisfy its contract" \
+    "unsafe_exit_claims.cpp:42:12: error [kernel-rejection]: return path 'escaped path 1' does not satisfy its contract" \
+    "unsafe_exit_claims.cpp:52:13: error [kernel-rejection]: return path 'given path 1' does not satisfy its contract" \
+    "unsafe_exit_claims.cpp:55:12: error [kernel-rejection]: return path 'given path 2' does not satisfy its contract" \
+    "unsafe_exit_claims.cpp:75:12: error [kernel-rejection]: return path 'stopped_early path 1' does not satisfy its contract" \
+    "unsafe_exit_claims.cpp:85:5: error [kernel-rejection]: loop invariant 'havocked_continue loop at line 85 invariant 1' is not preserved by an iteration" \
+    "unsafe_exit_claims.cpp:87:20: error [kernel-rejection]: loop measure 'havocked_continue loop at line 85 measure' is not shown to decrease on every iteration" \
+    "unsafe_exit_claims.cpp:106:13: error [kernel-rejection]: return path 'paired_wrong path 1' does not satisfy its contract" \
+    "unsafe_exit_claims.cpp:119:13: error [kernel-rejection]: return path 'small path 1' does not satisfy its contract"
+refuse unsafe_exit_backward \
+    "unsafe_exit_backward.cpp:5:19: error [unsupported-semantics]: verified function 'backward' has a body this implementation cannot state as a value: a 'goto' to 'again', a label before it, forms a loop that states no invariant"
+refuse unsafe_exit_refined_record \
+    "unsafe_exit_refined_record.cpp:13:18: error [unsupported-semantics]: verified function 'paired' has a body this implementation cannot state as a value: a return from inside the unsafe block at " \
+    "unsafe_exit_refined_record.cpp:16: the value would have to satisfy the refinement 'Ordered', which nothing establishes of it"
+refuse unsafe_exit_computed \
+    "unsafe_exit_computed.cpp:3:19: error [unsupported-semantics]: verified function 'computed' has a body this implementation cannot state as a value: control leaves the unsafe block at " \
+    "unsafe_exit_computed.cpp:6 through a computed goto, whose target is not known, which is not modeled"
 
 echo 'no fact crosses an unsafe boundary into verified code unchecked'

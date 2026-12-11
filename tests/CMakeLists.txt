@@ -564,6 +564,7 @@ cppl_add_script_test(e2e_provenance_matrix e2e/provenance_matrix.sh)
 # RFC 0022: the V1 verified C++ subset, one fixture for each construct of SPEC.md Annex X.
 cppl_add_script_test(e2e_safety_subset e2e/safety_subset.sh)
 cppl_add_script_test(e2e_unsafe_boundary e2e/unsafe_boundary.sh)
+cppl_add_script_test(e2e_unsafe_exits e2e/unsafe_exits.sh)
 cppl_add_script_test(e2e_ghost_state e2e/ghost_state.sh)
 cppl_add_script_test(e2e_termination e2e/termination.sh)
 # A contract proven for partial correctness only is warned about where it is

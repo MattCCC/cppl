@@ -1,6 +1,7 @@
-// SPEC: UNSAFE-003
-// A verified body passes through an unsafe block and goes on after it. A return
-// from inside would end the path with a value nothing checked.
+// SPEC: UNSAFE-003, UNSAFE-005
+// A return from inside an unsafe block is one way out of it, and reaching its
+// end is another: on that path control falls off the end of a function that
+// returns a value, which C++ leaves undefined.
 verified unsigned returns_inside(unsigned a)
     ensures (result == a)
 {

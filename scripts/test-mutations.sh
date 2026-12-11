@@ -210,7 +210,11 @@ unsafe-revokes-capabilities	clang/src/unsafe.cpp	revoked_by = where;	(void)where
 capability-rechecked-on-reuse	clang/src/formed_places.cpp	if (!held) {	if (false && !held) {	^negative_unsafe_boundary$|^negative_memory_capabilities$
 capability-reuse-callable-position	clang/src/formed_places.cpp	granted(signature.position(static_cast<std::size_t>(at - parameters.begin())), required);	granted(static_cast<std::uint32_t>(at - parameters.begin()), required);	^e2e_memory_capabilities$
 unsafe-revokes-call-capabilities	compiler/obligations/src/contracts_conditions.cpp	scope.unsafe = location;	(void)location;	^negative_unsafe_boundary$
-unsafe-control-stays-in-block	clang/src/unsafe.cpp	left = leaves_block(block, 0, 0, 0)	left = (false ? leaves_block(block, 0, 0, 0) : std::optional<std::string>{})	^negative_unsafe_boundary$
+unsafe-exit-paths	clang/src/unsafe.cpp	    for (const CXCursor exit : std::views::reverse(exits)) {	    for (const CXCursor exit : std::views::reverse(std::vector<CXCursor>{})) {	^negative_unsafe_boundary$|^negative_switch_statements$|^negative_control_effects_adversarial$
+unsafe-exit-inner-label-stays	clang/src/unsafe.cpp	    return clang_getCursorKind(label) == CXCursor_LabelStmt &&	    return false && clang_getCursorKind(label) == CXCursor_LabelStmt &&	^e2e_unsafe_exits$
+unsafe-exit-inner-break-stays	clang/src/unsafe.cpp	(kind == CXCursor_BreakStmt && breakable == 0)	(kind == CXCursor_BreakStmt)	^e2e_unsafe_exits$
+unsafe-exit-refined-record-refused	clang/src/unsafe.cpp	    if (!type.refinements.empty() && (depth > 0 || !scalar)) {	    if (false) {	^negative_unsafe_boundary$
+unsafe-exit-computed-goto-refused	clang/src/unsafe.cpp	    if (kind == CXCursor_IndirectGotoStmt) {	    if (false) {	^negative_unsafe_boundary$
 unsafe-call-outside-block	compiler/elaboration/src/elaborate.cpp	if (unsafe_call != callees.end()) {	if (false && unsafe_call != callees.end()) {	^negative_unsafe_boundary$
 unsafe-pure-refused	compiler/elaboration/src/elaborate.cpp	candidate.pure && contains_unsafe_region(	false && contains_unsafe_region(	^negative_unsafe_boundary$
 unsafe-contract-refused	compiler/frontend/src/recognizer_settle.cpp	if (std::size_t clause_index = 0; has_specification_clause(tokens, *name, clause_index)) {	if (std::size_t clause_index = 0; false && has_specification_clause(tokens, *name, clause_index)) {	^negative_unsafe_boundary$|^unit_recognizer_test$

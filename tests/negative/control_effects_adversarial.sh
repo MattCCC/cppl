@@ -650,12 +650,12 @@ verified unsigned stalled(unsigned x)
 CPP
 
 # SPEC: COVERAGE-040, UNSAFE-005
-# A jump out of an unsafe block, which a verified body passes through, is not
-# lowered; a label only a jump reaches after a return is, and its path must
-# meet the contract.
+# A jump out of an unsafe block leaves from the block's end state, and the path
+# it takes must meet the contract: here it skips the assignment the claim rests
+# on. A label only a jump reaches after a return is lowered too, and its path
+# must meet the contract.
 refuse jumps "c++17 c++20" \
-    "$(body escaped "control leaves the unsafe block at")" \
-    "through a goto; a verified body passes through an unsafe block and goes on after it, so nothing in it may return or jump out of it" \
+    "$(path escaped 1)" \
     "$(path after_return 1)" <<'CPP'
 verified unsigned escaped(unsigned x)
     expects (x < 10u)

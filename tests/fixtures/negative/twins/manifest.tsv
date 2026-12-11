@@ -128,6 +128,7 @@ covered	untracked_members.cpp	negative/member_numbering_gap.cpp	negative/verifie
 covered	verified_methods.cpp	negative/methods_call_through_alias_member.cpp	negative/verified_methods.sh	-	-
 covered	termination.cpp	negative/termination_false_base_case.cpp	negative/termination.sh	-	-
 covered	unsafe_boundary.cpp	negative/unsafe_false_postcondition.cpp	negative/unsafe_boundary.sh	-	-
+covered	unsafe_exits.cpp	negative/unsafe_exit_claims.cpp	negative/unsafe_boundary.sh	-	-
 covered	ghost_state.cpp	negative/ghost_false_postcondition.cpp	negative/ghost_state.sh	-	-
 covered	methods_scalar_disjoint.cpp	negative/methods_overlapping_members.cpp	negative/verified_methods.sh	-	-
 covered	methods_cross_tu/counter.cpp	negative/methods_cross_tu_precondition.cpp	negative/verified_methods.sh	-	-

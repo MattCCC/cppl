@@ -11,6 +11,14 @@ row in `docs/STATUS.md`.
 
 ### Language and proof system
 
+- Control may leave an unsafe block (SPEC.md 26, UNSAFE-005, C.11,
+  COVERAGE-040): a `return`, a `goto`, or a `break` or `continue` of an
+  enclosing loop or switch inside a block was refused, and is now a path of its
+  own, taken on an unknown condition from the block's end state. It owes what
+  the jump owes anywhere, and a value it returns is unknown within the result
+  type, member by member for a record. A refined record returned there and a
+  computed `goto` are refused by name (`e2e_unsafe_exits`,
+  `negative_unsafe_boundary`).
 - Proof `let` (RFC 0024): `let h : P = e;` and `let h : P = { ... }` establish
   and name an intermediate proposition. Elaborates to implication introduction
   and elimination; no kernel change. `SPEC.md` WORD-002, 15.6.7 (`PROOF-012` to

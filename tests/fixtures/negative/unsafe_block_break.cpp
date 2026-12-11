@@ -1,8 +1,9 @@
-// SPEC: UNSAFE-003
-// A `break` of the enclosing loop leaves the block for a place the verified
-// path never reaches from it. A `break` of a loop inside the block stays in it.
+// SPEC: UNSAFE-003, UNSAFE-005
+// A `break` of the enclosing loop leaves the block, and the loop, before `i`
+// reaches `n`: the claim fails on that path. A `break` of a loop inside the
+// block stays in it.
 verified unsigned breaks_out(unsigned n)
-    ensures (result <= n)
+    ensures (result == n)
 {
     unsigned i = 0u;
     while (i < n)

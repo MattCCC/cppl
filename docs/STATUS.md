@@ -2656,9 +2656,21 @@ that a block may rebind is refused, and writing a member or an element of one,
 taking its address, binding a reference to it or calling a member function on
 it is rebinding it: a member is part of its object. No memory capability of the
 contract holds
-after a block, for a dereference or for a verified call. Control passes through a
-block: a `return`, a `goto`, or a `break` or `continue` leaving it is refused,
-and so is proof syntax inside it. A contract proven across a block is partial
+after a block, for a dereference or for a verified call. Control may leave a
+block by a `return`, a `goto`, or a `break` or `continue` of an enclosing loop
+or switch, at a moment nothing checked chooses: each such exit is a path of its
+own, taken or not as an unknown condition says, that leaves from the block's end
+state, where every place the block may have written is unknown. It owes what
+that jump owes anywhere: the postcondition and the result type's refinement at
+a return, the invariant and the decrease at a `continue`, what follows the
+label or the loop otherwise. A value it returns is unknown within the result
+type, member by member for a record; a record type that states a refinement is
+refused there, since nothing owes it of that value. A `break`, `continue` or
+`goto` that stays inside the block is not an exit. Refused by name: a computed
+`goto`, whose target is not known, and a jump to a label before the block,
+which forms a loop that states no invariant (`clang/src/unsafe.cpp`,
+`e2e_unsafe_exits`, `negative_unsafe_boundary`). Proof syntax inside a block is
+refused. A contract proven across a block is partial
 correctness only, since nothing says the block terminates. What follows a block
 is established only by explicit means (UNSAFE-004): a runtime check on the path
 after it, or a claim that the path cannot occur, which may rest on a trusted
