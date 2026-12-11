@@ -2008,8 +2008,11 @@ owe that the value fits in every mode, as ARITH-008 says. The verification
 semantics is `cppl-verification-10`. Outstanding: proofs
 about a shift by a non-constant count need about one case split per bit, more
 than the automation's budget (`kMaxCaseSplits`), so such a claim stays
-`UNRESOLVED` unless it restates the shift; a model of the lowering's identities
-in Coq; property and differential tests against executed C++. A conversion between `bool` and an integer
+`UNRESOLVED` unless it restates the shift; property and differential tests of
+shifts and bitwise operators against executed C++, which the arithmetic oracle
+(`tests/property/arithmetic_oracle.cpp`) does not yet generate. The lowering's
+identities are proven over the model's integers in `formal/coq/Bits.v`, as
+correspondence lemmas outside the trusted base. A conversion between `bool` and an integer
 type, implicit or written, is what C++ defines it to be: an integer converts
 to `bool` as whether it is nonzero, and `bool` to an integer as 1 when true and
 0 when false (`negative_boolean_conversions`). An enumeration, scoped or not, is a value of
