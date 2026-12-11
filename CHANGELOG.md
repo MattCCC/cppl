@@ -240,6 +240,20 @@ row in `docs/STATUS.md`.
   `docs/TRUST.md` TCB-OBJ-012; RFC 0022's row `CONSTRUCT-141` moves from
   refused to verified; status row "Destructor contracts and scope-exit
   destruction" is `PARTIAL`. No kernel change.
+- Derived-to-base conversion (RFC 0029, `SPEC.md` CLASS-015): a class whose
+  one base is not virtual, holds only data and declares no constructor,
+  destructor or virtual function has the base's members first among its own,
+  so a base member is read and written through a derived object, in a body and
+  in a contract, a derived object is handed to a `const Base&` parameter
+  implicitly or by a cast to the reference, and a derived aggregate is
+  initialized with its base's own braces. Multiple, virtual, polymorphic and
+  constructing bases, a member shadowing a base's, pointer upcasts, copies of
+  a base, base member calls on a derived object, member functions and
+  constructors of a class whose base holds data, and a base handed to a call
+  that may write it, by its own reference, by unsafe code or by another
+  argument that may alias it, are refused by name. `docs/TRUST.md` TCB-OBJ-013;
+  RFC 0022's row `CONSTRUCT-148` moves from refused to verified; status row
+  "Derived-to-base conversion (prefix bases)" is `PARTIAL`. No kernel change.
 
 ### Tools
 

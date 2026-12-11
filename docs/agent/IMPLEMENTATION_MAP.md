@@ -842,6 +842,51 @@ members, and by `delete`.
 
 ---
 
+## base-conversion
+
+Manifest: `features/base-conversion.yaml`
+
+Normative sources: `CLASS-015` (Annex F.5.1), `CONSTRUCT-148` (Annex X.148),
+`COVERAGE-053` (Annex N.53); `TRUST.md` §21 (TCB-OBJ-013, TCB-AGGREGATE-001);
+RFC 0029.
+
+### Components
+
+| Component | Responsibility | Paths |
+| --- | --- | --- |
+| bridge | Decide a prefix base, or why a base is not one (`prefix_base_of`); list a record's members with its prefix base's first (`record_fields`); refuse any other base where a record is decomposed (`convert_type`); read a base member through a derived object by its name (`upcast_operand`); assemble the base's value from a derived object's first components at a conversion to a reference to the base, implicit or written (`prefix_upcast`); initialize a derived aggregate's base from its own braced element (`collect_leaves`, `value_initialized`); hand a base to a call by reference only where the call may write none of the derived object (`handed_upcast`, `evaluate`). | `clang/src/cursors.cpp`, `clang/src/types.cpp`, `clang/src/expressions.cpp`, `clang/src/calls.cpp`, `clang/src/declarations.cpp`, `clang/src/value_initialization.cpp`, `clang/src/aggregate_values.cpp` |
+| kernel, erasure | Unchanged. | — |
+
+### Required behavior
+
+```text
+a prefix base                its members are the derived class's first ones
+a base member                read and written through a derived object
+a conversion to const B&     the base's value assembled from the first members
+an aggregate initializer     gives the base its own braced first element
+a base handed by reference  read at the value it had; refused where the call
+                             may write it or a write of the call may reach it
+other bases, pointer         upcasts, copies of a base, base member calls and
+                             member functions of a class whose base holds data
+                             are refused
+```
+
+### Existing surface
+
+```text
+tests/fixtures/base_conversion.cpp      every accepted form
+tests/e2e/base_conversion.sh            counts, output, erasure in c++17/20/23
+tests/negative/base_conversion.sh       every refusal, tests/fixtures/negative/base_conversion_*.cpp
+tests/fixtures/subset/x148              Annex X row with its refused twin
+```
+
+Not built: multiple, virtual and polymorphic bases, bases that construct or
+destroy, pointer upcasts, base member calls on a derived object, member
+functions and constructors of a class whose base holds data, and a base handed
+to a call that may write it.
+
+---
+
 ## machine-arithmetic
 
 Manifest: `features/machine-arithmetic.yaml`

@@ -1,0 +1,93 @@
+# Machine-readable manifest for the base-conversion feature.
+#
+# Rule IDs are anchors in docs/SPEC.md, the canonical specification. Extract the
+# normative text with:
+#
+#     cppl-spec-rules extract --feature base-conversion
+
+feature: base-conversion
+
+summary: >
+  A class whose one base is not virtual, holds only data and declares no
+  constructor, destructor or virtual function, with no virtual function of its
+  own and no member named as a base member, has the base's members first among
+  its own, so a base member is read and written through a derived object and a
+  derived object converts to a reference to its base as its first members.
+  Other bases, pointer upcasts, copies of a base, base member calls on a
+  derived object, member functions of a class whose base holds data and a base
+  handed to a call that may write it are refused.
+
+normative_sources:
+  spec:
+    - "Annex F.5.1 Verified member functions"
+    - "Annex N.53 inheritance"
+    - "Annex X.148 base class conversion"
+  foundations:
+    - "§7.2 Storage/capability context"
+  trust:
+    - "§21 Objects, classes, construction and destruction"
+  rfc:
+    - "docs/rfcs/0029-base-conversion.md"
+    - "docs/rfcs/0022-v1-verified-subset.md"
+
+rule_families:
+  - CLASS
+
+# The rules this feature realizes, within that family and outside it.
+rules:
+  - CLASS-015
+  - CONSTRUCT-148
+  - COVERAGE-053
+
+depends_on:
+  - verified-methods
+  - erasure
+
+implementation:
+  clang:
+    - clang/src/cursors.cpp
+    - clang/src/places.hpp
+    - clang/src/types.cpp
+    - clang/src/expressions.cpp
+    - clang/src/calls.cpp
+    - clang/src/declarations.cpp
+    - clang/src/value_initialization.cpp
+    - clang/src/aggregate_values.cpp
+
+interactions:
+  - a chain of prefix bases
+  - base members read and written through a derived reference parameter
+  - base members in contracts, `old` included
+  - implicit and written conversions to a reference to the base at an argument
+  - a base handed beside a write of the same call that cannot reach it
+  - aggregate initialization with the base's own braces
+  - a default-initialized derived local
+  - erasure with bases and casts unchanged
+
+tests:
+  positive:
+    - tests/fixtures/base_conversion.cpp
+    - tests/fixtures/subset/x148_base_class_conversion.cpp
+  negative:
+    - tests/negative/base_conversion.sh
+    - tests/fixtures/negative/base_conversion_bases.cpp
+    - tests/fixtures/negative/base_conversion_uses.cpp
+    - tests/fixtures/negative/twins/base_conversion.cpp
+    - tests/fixtures/negative/subset/x148_base_class_conversion.cpp
+  end_to_end:
+    - tests/e2e/base_conversion.sh
+    - tests/e2e/safety_subset.sh
+
+required_test_categories:
+  - a derived member claimed where a base member is read, refused
+  - a shadowing member, a second, virtual, polymorphic and constructing base refused
+  - pointer upcasts and casts by value refused
+  - a base initialized without its own braces refused
+  - base member calls on a derived object and member functions of a class whose base holds data refused
+  - a base handed to a call that may write it, by its own reference, by unsafe code or by an aliasing argument, refused
+  - erasure with bases and casts unchanged
+
+completion_requires:
+  - a derived class's member functions and constructors take a base holding data as part of their object
+  - a base's member function is called on a derived object with the prefix as its object
+  - a derived object is handed to a call that may write its base, which leaves the prefix a post-state

@@ -79,7 +79,7 @@ so a construct the specification adds is refused until it is classified.
 
 ## The subset
 
-At acceptance 84 constructs were verified and 67 refused. The manifest is the normative list, and this table follows it: 114 verified and 37 refused.
+At acceptance 84 constructs were verified and 67 refused. The manifest is the normative list, and this table follows it: 115 verified and 36 refused.
 
 | Construct | Name | V1 | Refused with |
 | --- | --- | --- | --- |
@@ -230,7 +230,7 @@ At acceptance 84 constructs were verified and 67 refused. The manifest is the no
 | CONSTRUCT-145 | move assignment | verified | -- |
 | CONSTRUCT-146 | virtual function | verified | -- |
 | CONSTRUCT-147 | pure virtual function | verified | -- |
-| CONSTRUCT-148 | base class conversion | refused | local 'base' has type 'const Base', which is not modeled |
+| CONSTRUCT-148 | base class conversion | verified | -- |
 | CONSTRUCT-149 | downcast | refused | a cast from 'const Base' to 'const Derived' at line 15, a downcast: the dynamic |
 | CONSTRUCT-150 | multiple inheritance | refused | error [unsupported-semantics]: verified member function 'Both::get_left' is not verified by this implementatio |
 | CONSTRUCT-151 | virtual inheritance | refused | error [unsupported-semantics]: verified member function 'Middle::get_root' is not verified by this implementat |
