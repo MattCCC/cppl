@@ -59,7 +59,8 @@ No new syntax. `virtual`, `override`, `final` and the pure-specifier are C++'s:
 namespace {
 struct Shape {
     virtual ~Shape() = default;
-    virtual verified unsigned sides() const ensures(result >= 3u) = 0;
+    virtual verified unsigned sides() const
+        ensures (result >= 3u) = 0;
 };
 struct Square final : Shape {
     verified unsigned sides() const override
@@ -68,7 +69,9 @@ struct Square final : Shape {
         return 4u;
     }
 };
-verified unsigned through(const Shape& shape) ensures(result >= 3u) {
+verified unsigned through(const Shape& shape)
+    ensures (result >= 3u)
+{
     return shape.sides();
 }
 } // namespace

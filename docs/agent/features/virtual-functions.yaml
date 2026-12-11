@@ -1,0 +1,160 @@
+# Machine-readable manifest for the virtual-functions feature.
+#
+# Rule IDs are anchors in docs/SPEC.md, the canonical specification. Extract the
+# normative text with:
+#
+#     cppl-spec-rules extract --feature virtual-functions
+
+feature: virtual-functions
+
+summary: >
+  A verified virtual function is a verified member function whose contract
+  binds every override. Each override, implicit ones included, is checked
+  substitutable for each verified function it overrides by two kernel
+  obligations: the base's precondition implies the override's, and under it the
+  override's postcondition implies the base's. A pure virtual function with no
+  definition states a contract and is no claim. A call dispatched on the
+  object's dynamic type owes the static type's precondition, supposes its
+  postcondition and relies on every override's contract, and is admitted only
+  where the unit sees every override: the function or its class is final, or
+  the class has internal linkage, and no class template may override it.
+  Virtual functions that may write their object, capabilities and measures on
+  them, and recursion closed by dispatch are refused. The program erases with
+  its virtual tables unchanged.
+
+normative_sources:
+  spec:
+    - "§11.11 Virtual functions and overriding contracts"
+    - "Annex F.10 Virtual overriding contracts"
+    - "Annex L.1 Public contracts"
+  grammar:
+    - "§8 Verified functions"
+  foundations:
+    - "§7.2 Storage/capability context"
+  trust:
+    - "§21 Objects, classes, construction and destruction"
+    - "§21.1 Virtual dispatch"
+  rfc:
+    - "docs/rfcs/0025-virtual-functions.md"
+    - "docs/rfcs/0018-verified-member-functions.md"
+
+rule_families:
+  - CLASS
+
+# The rules this feature realizes, within that family and outside it.
+rules:
+  - CLASS-006
+  - CLASS-013
+  - CLASS-014
+  - CLASS-016
+  - CLASS-017
+  - CLASS-018
+  - CONTRACT-014
+  - CONTRACT-015
+  - TERMINATION-006
+  - TERMINATION-007
+  - TUBOUND-001
+  - PURE-005
+  - VERIFIED-038
+
+depends_on:
+  - verified-methods
+  - verified-call-composition
+  - termination
+  - unsafe-boundary
+  - trust-propagation
+  - erasure
+
+implementation:
+  frontend:
+    - compiler/frontend/src/recognizer_functions.cpp
+  clang:
+    - clang/include/cppl/clang/ast.hpp
+    - clang/src/dispatch.hpp
+    - clang/src/dispatch.cpp
+    - clang/src/bridge.cpp
+    - clang/src/signature.cpp
+    - clang/src/expressions.cpp
+    - clang/src/call_objects.cpp
+    - clang/src/formed_places.cpp
+  vir:
+    - vir/include/cppl/vir/expr.hpp
+    - vir/include/cppl/vir/module.hpp
+  elaboration:
+    - compiler/elaboration/src/elaborate.cpp
+    - compiler/elaboration/src/elaborate_contracts.cpp
+  obligations:
+    - compiler/obligations/src/contracts.cpp
+    - compiler/obligations/src/contracts_overrides.cpp
+    - compiler/obligations/src/contracts_evaluation.cpp
+  automation:
+    - compiler/automation/src/composition.cpp
+    - compiler/automation/src/evidence.cpp
+
+interactions:
+  - overrides that say override, final or nothing, and local classes that override
+  - abstract interfaces and abstract overrides of them
+  - calls through a base reference, a base pointer under readable, and the implicit object
+  - qualified calls, which run the function they name
+  - final classes and final functions of external linkage
+  - class templates that may override in a specialization
+  - overrides with unsafe code
+  - recursion closed by a dispatched call
+  - totality and trust closure through every override a call may run
+  - contracts of final virtual functions across translation units
+  - erasure with virtual tables, symbols and code unchanged
+
+tests:
+  positive:
+    - tests/fixtures/virtual_functions.cpp
+    - tests/fixtures/equivalence/virtual_functions.cpp
+    - tests/fixtures/subset/x059_virtual_call.cpp
+    - tests/fixtures/subset/x146_virtual_function.cpp
+    - tests/fixtures/subset/x147_pure_virtual_function.cpp
+  negative:
+    - tests/negative/virtual_functions.sh
+    - tests/fixtures/negative/virtual_precondition_strengthened.cpp
+    - tests/fixtures/negative/virtual_postcondition_weakened.cpp
+    - tests/fixtures/negative/virtual_unverified_override.cpp
+    - tests/fixtures/negative/virtual_local_override.cpp
+    - tests/fixtures/negative/virtual_open_dispatch.cpp
+    - tests/fixtures/negative/virtual_template_override.cpp
+    - tests/fixtures/negative/virtual_qualified_abstract.cpp
+    - tests/fixtures/negative/virtual_unsafe_override.cpp
+    - tests/fixtures/negative/virtual_pointer_unreadable.cpp
+    - tests/fixtures/negative/virtual_base_with_members.cpp
+    - tests/fixtures/negative/virtual_effects.cpp
+    - tests/fixtures/negative/virtual_dispatch_recursion.cpp
+    - tests/fixtures/negative/methods_virtual_function.cpp
+    - tests/fixtures/negative/methods_implicit_override.cpp
+    - tests/fixtures/negative/methods_virtual_call.cpp
+    - tests/fixtures/negative/twins/virtual_functions.cpp
+    - tests/fixtures/negative/twins/equivalence_virtual_functions.cpp
+    - tests/fixtures/negative/subset/x059_virtual_call.cpp
+    - tests/fixtures/negative/subset/x146_virtual_function.cpp
+    - tests/fixtures/negative/subset/x147_pure_virtual_function.cpp
+  end_to_end:
+    - tests/e2e/virtual_functions.sh
+    - tests/e2e/erasure_equivalence.sh
+    - tests/e2e/safety_subset.sh
+
+required_test_categories:
+  - an override weakening the precondition and strengthening the postcondition, accepted
+  - an override strengthening the precondition, refused
+  - an override weakening the postcondition, refused, directly and one level down
+  - an implicit override checked as an explicit one
+  - an unverified override refused where declared, local classes included
+  - a dispatched call through an open class refused, through a final class or function accepted
+  - a call a class template may reach refused
+  - a qualified call accepted, and one naming a pure virtual function refused
+  - a call through a pointer with and without readable
+  - an override with unsafe code refused at the dispatched call
+  - virtual functions that may write their object, mutable members, capabilities and measures refused
+  - recursion closed by a dispatched call refused
+  - erasure with virtual tables, symbols and code unchanged
+
+completion_requires:
+  - every override of a verified function is verified and checked against it
+  - a dispatched call relies on every override it may run
+  - no dispatched call is admitted where another unit or a specialization may override
+  - effects and termination of overrides are compared before a virtual function may write its object or state a measure

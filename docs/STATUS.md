@@ -1482,10 +1482,11 @@ compared (CONTRACT-015, CLASS-018). `fixtures/virtual_functions.cpp` and
 virtual tables, symbols and code.
 Constructors, destructors, member function templates, members of class
 templates, volatile member functions, member functions of a union or of a class
-with a virtual base or a base with data members, calls through pointers to member and `this` as a value are refused
-by name (CLASS-015), and so are members whose storage may overlap another place
-or change unseen: reference members, bit-fields, members of anonymous unions and
-structs, and volatile members. These receivers are refused as limitations of
+with a virtual base or a base with data members, calls through pointers to
+member and `this` as a value are refused by name (CLASS-015), and so are
+members whose storage may overlap another place or change unseen: reference
+members, bit-fields, members of anonymous unions and structs, and volatile
+members. These receivers are refused as limitations of
 this implementation, not of `SPEC.md`: a call on an element of an array of
 class type selected at a term, whose members get no place; and a call through a
 pointer that is not a parameter, which no contract names a capability for. A
@@ -2093,8 +2094,8 @@ RFC.
 The rest of the test fixtures are held to the same standard. Every fixture the
 compiler accepts has a refused twin, the same program with one thing false,
 listed in `tests/fixtures/negative/twins/manifest.tsv` and checked by
-`negative_refused_twins`: 70 are written out there and compiled beside their
-fixture, units they import included; 55 are refused fixtures written out before
+`negative_refused_twins`: 73 are written out there and compiled beside their
+fixture, units they import included; 66 are refused fixtures written out before
 and run by the negative script that owns them; 18 fixtures are exempt, each
 with its reason, because they state no claim (ordinary C++ clients, among them
 programs using C++L words as their own names, tampered erasures, a C++ type

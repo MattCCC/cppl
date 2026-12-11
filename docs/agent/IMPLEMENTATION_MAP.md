@@ -597,9 +597,9 @@ TCB-VIRTUAL-004); RFC 0018.
 
 | Component | Responsibility | Paths |
 | --- | --- | --- |
-| recognizer | Read `verified` on a member function declared in a class at namespace scope or nested in one, and `pure` on a static one; refuse a virtual one, a constructor, a destructor, a member template, a qualified out-of-line declarator and a class local to a body where written. | `compiler/frontend/src/recognizer_functions.cpp` (`try_verified`, `refused_member`), `compiler/frontend/include/cppl/frontend/syntax.hpp` |
+| recognizer | Read `verified` on a member function declared in a class at namespace scope or nested in one, and `pure` on a static one, a virtual one and its pure-specifier included; refuse a constructor, a destructor, a member template, a qualified out-of-line declarator and a class local to a body where written. | `compiler/frontend/src/recognizer_functions.cpp` (`try_verified`, `refused_member`), `compiler/frontend/include/cppl/frontend/syntax.hpp` |
 | projection | Emit a member function's clause probes as `const` members of its class, so `this` and member names resolve in a clause as in the body. | `compiler/frontend/src/projector.hpp` (`implicit_object`, `probe_qualifier`) |
-| bridge | Lower the receiver to its scalar places and their binding from constness (`receiver_of`); resolve `this->x`, `(*this).x` and `x` to one place rooted in the class (`resolve_access`), and refuse a member with no place where it is named (`unmodeled_member`); track the places as external storage from entry; pass the places of the object a call names -- storage, an xvalue of it (`designated_object`), or what a pointer parameter designates, formed under its capability (`form_pointee_receiver`) -- and give a post-call version to each place the callee may write or that may be one it writes (`call_object`, `receiver_argument`, `evaluate`); keep refinement validity by version and charge a return only for an uncharged one (`valid_versions`, `completed`); refuse virtual and volatile functions and calls, class-template members, unions and classes with bases (`member_standing`). | `clang/src/signature.cpp` (`receiver_of`, `unmodeled_member`, `member_standing`), `clang/src/access.cpp` (`resolve_access`), `clang/src/call_objects.cpp` (`designated_object`, `call_object`, `receiver_argument`), `clang/src/lowering.cpp` (`completed`), `clang/src/formed_places.cpp` (`form_pointee_receiver`), `clang/src/calls.cpp` (`evaluate`), `clang/src/bridge.cpp`, `clang/include/cppl/clang/ast.hpp` |
+| bridge | Lower the receiver to its scalar places and their binding from constness (`receiver_of`); resolve `this->x`, `(*this).x` and `x` to one place rooted in the class (`resolve_access`), and refuse a member with no place where it is named (`unmodeled_member`); track the places as external storage from entry; pass the places of the object a call names -- storage, an xvalue of it (`designated_object`), or what a pointer parameter designates, formed under its capability (`form_pointee_receiver`) -- and give a post-call version to each place the callee may write or that may be one it writes (`call_object`, `receiver_argument`, `evaluate`); keep refinement validity by version and charge a return only for an uncharged one (`valid_versions`, `completed`); refuse volatile functions, virtual functions that may write their object, class-template members, unions and classes with a virtual base or a base with data members (`member_standing`, `base_storage`). | `clang/src/signature.cpp` (`receiver_of`, `unmodeled_member`, `member_standing`), `clang/src/access.cpp` (`resolve_access`), `clang/src/call_objects.cpp` (`designated_object`, `call_object`, `receiver_argument`), `clang/src/lowering.cpp` (`completed`), `clang/src/formed_places.cpp` (`form_pointee_receiver`), `clang/src/calls.cpp` (`evaluate`), `clang/src/bridge.cpp`, `clang/include/cppl/clang/ast.hpp` |
 | elaboration | Report a refused member function by name where it is declared. | `compiler/elaboration/src/elaborate.cpp` |
 | obligations | A return owes the stated postcondition; callers suppose it with the validity of every refined place received by reference (`owed_at_return`). | `compiler/obligations/src/contracts_build.cpp` |
 | kernel, erasure | Unchanged: the implicit object's places are reference parameters. | — |
@@ -624,7 +624,7 @@ a member call               passes the places of the object it names; each
                             the callee's ensures; the rest keep theirs
 a refined place             is charged where each value enters it, and at a
                             return only for a version no route charged
-a virtual function or call  is refused
+a virtual function or call  is the virtual-functions feature
 the class                   erases member for member, layout and symbols unchanged
 ```
 
@@ -640,12 +640,65 @@ tests/fixtures/methods_scalar_disjoint.cpp    scalar members apart beside `[[no_
 ```
 
 Not built: `old(...)`, calls in contracts to member functions with an implicit
-object, virtual functions, constructors and destructors, member templates,
+object, constructors and destructors, member templates,
 members of class templates, member functions of unions and of classes with
-bases, volatile member functions, a mutating call on an object a parameter
+a virtual base or a base with data members, volatile member functions, a mutating call on an object a parameter
 designates by reference, a call on an element of an array of class type at a
 term, a call through a pointer that is not a parameter, and loop clauses in an
 out-of-line member definition; each is refused.
+
+---
+
+## virtual-functions
+
+Manifest: `features/virtual-functions.yaml`
+
+Normative sources: `CLASS-006`, `CLASS-016`–`CLASS-018` (SPEC Annex F.10),
+`CONTRACT-014`, `CONTRACT-015` (SPEC §11.11), `TUBOUND-001` (Annex L.1),
+`TERMINATION-007`; `TRUST.md` §21.1 (TCB-VIRTUAL-004, TCB-DISPATCH-001–
+TCB-DISPATCH-003); RFC 0025.
+
+### Components
+
+| Component | Responsibility | Paths |
+| --- | --- | --- |
+| recognizer | Read `verified` after `virtual` and before a pure-specifier, like any member function's. | `compiler/frontend/src/recognizer_functions.cpp` (`try_verified`, `refused_member`) |
+| bridge | Index every virtual member function of the unit with what it overrides (`DispatchIndex`); record each function's dispatch, abstract or not (`Function::dispatch`), and the unit's overrides (`TranslationUnit::overrides`); admit a dynamic call only in a closed world and name its targets (`dispatch_of`, `open_dispatch`, `templated_override`); refuse a virtual function that may write its object (`member_standing`). | `clang/src/dispatch.cpp`, `clang/src/bridge.cpp`, `clang/src/signature.cpp`, `clang/src/expressions.cpp`, `clang/src/call_objects.cpp` |
+| elaboration | Carry dispatch into VIR; refuse an unverified override where declared, `pure` and `decreases` and capabilities on a virtual function, and a body calling an unverified target. | `compiler/elaboration/src/elaborate.cpp`, `compiler/elaboration/src/elaborate_contracts.cpp` |
+| obligations | Build the two substitution obligations of each override (`check_overrides`), an abstract function's contract (`build_abstract`); rely on every dispatch target (`contracts_evaluation.cpp`); refuse recursion closed by dispatch. | `compiler/obligations/src/contracts_overrides.cpp`, `compiler/obligations/src/contracts.cpp`, `compiler/obligations/src/contracts_evaluation.cpp` |
+| automation | Establish an abstract function with no conditions; explain a failed substitution. | `compiler/automation/src/composition.cpp`, `compiler/automation/src/evidence.cpp` |
+| kernel, erasure | Unchanged. | — |
+
+### Required behavior
+
+```text
+an override                 owes P_base -> P_over and, under P_base,
+                            Q_over -> Q_base, whatever it says it is
+an unverified override      of a verified function is refused where declared
+a pure virtual function     with no definition states a contract, no claim
+a dispatched call           owes P_static, supposes Q_static, relies on every
+                            override's contract
+an open class               (external linkage, not final) refuses the call
+a class template            that may override refuses the call
+a qualified call            runs the function it names
+writes, capabilities,       on a virtual function are refused, and so is
+measures                    recursion closed by dispatch
+the program                 erases with virtual tables and symbols unchanged
+```
+
+### Existing surface
+
+```text
+tests/fixtures/virtual_functions.cpp               every accepted form
+tests/e2e/virtual_functions.sh                     counts, output, erasure in c++17/20/23
+tests/negative/virtual_functions.sh                every refusal, tests/fixtures/negative/virtual_*.cpp
+tests/fixtures/equivalence/virtual_functions.cpp   assembly and symbols against a hand-erased twin
+tests/fixtures/subset/x059, x146, x147             Annex X rows with their refused twins
+```
+
+Not built: virtual functions that write their object, capabilities and
+measures on them, effect comparison (CONTRACT-015), open hierarchies across
+units, bases with data members, virtual and multiple inheritance.
 
 ---
 

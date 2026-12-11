@@ -15,9 +15,10 @@ summary: >
   write path, a write owes the member's refinement and invalidates what may
   alias it, and a call on an object passes the object's places and gives them
   the post-call versions the callee's contract describes. The object may alias
-  any reference argument. Virtual functions and calls, constructors,
-  destructors, member templates, members of class templates, unions and classes
-  with bases are refused where written. The class erases to itself.
+  any reference argument. Constructors, destructors, member templates, members
+  of class templates, unions and classes with a virtual base or a base with
+  data members are refused where written; virtual functions are the
+  virtual-functions feature. The class erases to itself.
 
 normative_sources:
   spec:
@@ -109,7 +110,7 @@ interactions:
   - by-reference aggregate parameters read after a write that may reach them
   - reference members, bit-fields, anonymous unions and structs, volatile members, which have no place
   - static pure member functions used in contracts
-  - virtual dispatch, which is refused
+  - virtual functions and dispatched calls (feature virtual-functions)
   - member functions defined in another translation unit, through its verification interface
   - erasure and layout
 
@@ -185,7 +186,7 @@ required_test_categories:
   - decreases, and a non-decreasing twin refused
   - refined return
   - a stale member fact refused
-  - virtual function and virtual call refused
+  - virtual functions checked as overrides, and a call through a class another unit may extend refused
   - a member function defined in another translation unit, used and refused through its interface
   - an rvalue receiver named by std::move, and a copy refused
   - a receiver through a pointer, with and without its capability
@@ -201,5 +202,5 @@ completion_requires:
   - no disjointness is assumed between the object and any reference argument beyond the common alias model
   - a call leaves only what the callee's postcondition states of every place it may write
   - every version of a refined place is charged where it is established, or charged at the return
-  - virtual dispatch is refused until override substitutability is checked
+  - a virtual function and a dispatched call meet the completion requirements of virtual-functions
   - the class erases member for member, with no verification-only parameter

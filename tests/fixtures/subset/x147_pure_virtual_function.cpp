@@ -7,7 +7,8 @@ namespace {
 struct Shape {
     virtual ~Shape() = default;
 
-    virtual verified unsigned sides() const ensures(result >= 3u) = 0;
+    virtual verified unsigned sides() const
+        ensures (result >= 3u) = 0;
 };
 
 struct Triangle final : Shape {

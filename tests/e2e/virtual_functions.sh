@@ -56,8 +56,10 @@ for standard in c++17 c++20 c++23; do
         echo "analysis scaffolding reached the runtime program ($standard)" >&2
         exit 1
     fi
-    grep -Eq '^ *virtual +unsigned sides\(\) const += 0;' "$run/runtime.cpp"
-    grep -Eq '^ *unsigned sides\(\) const override += 0;' "$run/runtime.cpp"
+    # A pure-specifier stays after the blanked clause, on the line it was written.
+    grep -Eq '^ *virtual +unsigned sides\(\) const$' "$run/runtime.cpp"
+    grep -Eq '^ *unsigned sides\(\) const override$' "$run/runtime.cpp"
+    test "$(grep -Ec '^ += 0;$' "$run/runtime.cpp")" = 2
     grep -Eq '^ *virtual +unsigned code\(\) const final$' "$run/runtime.cpp"
     grep -q '^struct Triangle final : Shape {' "$run/runtime.cpp"
     "$CLANG" "-std=$standard" -x c++-cpp-output "$run/runtime.cpp" -o "$run/erased"

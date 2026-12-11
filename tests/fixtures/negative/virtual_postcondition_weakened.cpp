@@ -7,11 +7,13 @@ namespace {
 struct Shape {
     virtual ~Shape() = default;
 
-    virtual verified unsigned sides() const ensures(result >= 3u) = 0;
+    virtual verified unsigned sides() const
+        ensures (result >= 3u) = 0;
 };
 
 struct Polygon : Shape {
-    verified unsigned sides() const override ensures(result >= 4u) = 0;
+    verified unsigned sides() const override
+        ensures (result >= 4u) = 0;
 };
 
 struct Square final : Polygon {

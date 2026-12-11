@@ -53,6 +53,25 @@ row in `docs/STATUS.md`.
 - `std::optional`, `std::variant` and `std::expected` with scalar payloads:
   observation, payload reads that owe their state, and writes
   (`docs/TRUST.md` §28.2, TCB-LIB-012 to TCB-LIB-014).
+- Virtual functions and their overrides (RFC 0025, `SPEC.md` CLASS-016 to
+  CLASS-018, `CONTRACT-014`): a verified virtual function, with or without a
+  body, is verified against its contract, and every override, whether it says
+  `override`, `final` or nothing, is checked substitutable for each verified
+  function it overrides by two kernel obligations (precondition no stronger,
+  postcondition no weaker); an unverified override is refused where it is
+  declared. A call dispatched through a base reference, a pointer under
+  `readable` or the implicit object owes the static type's precondition,
+  supposes its postcondition and rests on every override's contract. It is
+  admitted only where the unit sees every override: the function or its class
+  is `final`, or the class has internal linkage, and no class template may
+  override it (`docs/TRUST.md` TCB-VIRTUAL-004, TCB-DISPATCH-001 to
+  TCB-DISPATCH-003). Virtual functions that may write their object, capabilities
+  and measures on them, and recursion closed by dispatch stay refused. A member
+  function of a class whose bases hold no data members is now modeled, and a
+  qualified call `object.Base::f()` is the statically bound call it is. RFC
+  0022's rows `CONSTRUCT-059`, `CONSTRUCT-146` and `CONSTRUCT-147` move from
+  refused to verified; "Virtual-function contracts and overrides" moves from
+  `SPECIFIED` to `PARTIAL`. No kernel change.
 
 ### Tools
 

@@ -62,21 +62,21 @@ refuse virtual_precondition_strengthened \
 
 # SPEC: CONTRACT-014, CLASS-006, CLASS-017, CORPUS-030
 refuse virtual_postcondition_weakened \
-    "virtual_postcondition_weakened.cpp:19:9: error [kernel-rejection]: override 'Square::sides' does not guarantee the postcondition of 'Polygon::sides', which it overrides" \
-    "virtual_postcondition_weakened.cpp:19:9: note: a call through 'Polygon::sides' supposes its postcondition, so under its precondition the override must guarantee it (SPEC.md CONTRACT-014)" \
-    "virtual_postcondition_weakened.cpp:28:5: note: the kernel did not accept the evidence: callee 'Square::sides' is not proven"
+    "virtual_postcondition_weakened.cpp:21:9: error [kernel-rejection]: override 'Square::sides' does not guarantee the postcondition of 'Polygon::sides', which it overrides" \
+    "virtual_postcondition_weakened.cpp:21:9: note: a call through 'Polygon::sides' supposes its postcondition, so under its precondition the override must guarantee it (SPEC.md CONTRACT-014)" \
+    "virtual_postcondition_weakened.cpp:30:5: note: the kernel did not accept the evidence: callee 'Square::sides' is not proven"
 
 # SPEC: CLASS-016, CLASS-017
 # An override not verified is refused where it is declared, whether or not it
 # says it overrides, and a call that may dispatch to it is refused too.
 refuse virtual_unverified_override \
-    "virtual_unverified_override.cpp:15:14: error [unsupported-semantics]: 'Square::sides' overrides verified function 'Shape::sides' and is not verified" \
-    "virtual_unverified_override.cpp:15:14: note: a call through a verified virtual function relies on its contract for every override it may run, so each override states a contract checked against it (SPEC.md CONTRACT-014, CLASS-017)" \
-    "virtual_unverified_override.cpp:21:14: error [unsupported-semantics]: 'Pentagon::sides' overrides verified function 'Shape::sides' and is not verified" \
-    "virtual_unverified_override.cpp:26:19: error [unsupported-semantics]: verified function 'probe' has a body this implementation cannot state as a value: its call to 'Shape::sides' is dispatched on the object's dynamic type and may run 'Square::sides', which is not verified (SPEC.md CLASS-016)"
+    "virtual_unverified_override.cpp:16:14: error [unsupported-semantics]: 'Square::sides' overrides verified function 'Shape::sides' and is not verified" \
+    "virtual_unverified_override.cpp:16:14: note: a call through a verified virtual function relies on its contract for every override it may run, so each override states a contract checked against it (SPEC.md CONTRACT-014, CLASS-017)" \
+    "virtual_unverified_override.cpp:22:14: error [unsupported-semantics]: 'Pentagon::sides' overrides verified function 'Shape::sides' and is not verified" \
+    "virtual_unverified_override.cpp:27:19: error [unsupported-semantics]: verified function 'probe' has a body this implementation cannot state as a value: its call to 'Shape::sides' is dispatched on the object's dynamic type and may run 'Square::sides', which is not verified (SPEC.md CLASS-016)"
 refuse virtual_local_override \
-    "virtual_local_override.cpp:12:19: error [unsupported-semantics]: verified function 'probe' has a body this implementation cannot state as a value: its call to 'Shape::sides' is dispatched on the object's dynamic type and may run 'main::Line::sides', which is not verified (SPEC.md CLASS-016)" \
-    "virtual_local_override.cpp:22:18: error [unsupported-semantics]: 'main::Line::sides' overrides verified function 'Shape::sides' and is not verified"
+    "virtual_local_override.cpp:13:19: error [unsupported-semantics]: verified function 'probe' has a body this implementation cannot state as a value: its call to 'Shape::sides' is dispatched on the object's dynamic type and may run 'main::Line::sides', which is not verified (SPEC.md CLASS-016)" \
+    "virtual_local_override.cpp:23:18: error [unsupported-semantics]: 'main::Line::sides' overrides verified function 'Shape::sides' and is not verified"
 
 # SPEC: CLASS-016, TUBOUND-001
 refuse virtual_open_dispatch \
@@ -85,20 +85,20 @@ refuse virtual_open_dispatch \
 # SPEC: CLASS-016
 # TRUST.md TCB-DISPATCH-002
 refuse virtual_template_override \
-    "virtual_template_override.cpp:20:19: error [unsupported-semantics]: verified function 'probe' has a body this implementation cannot state as a value: 'Wrapped', a class template or a class of one, derives from a base and declares a member 'sides', so a specialization of it may override 'Shape::sides' in a class no declaration of this unit shows; a call dispatched on the object's dynamic type could run that override, which is not checked against the contract (SPEC.md CLASS-016)"
+    "virtual_template_override.cpp:21:19: error [unsupported-semantics]: verified function 'probe' has a body this implementation cannot state as a value: 'Wrapped', a class template or a class of one, derives from a base and declares a member 'sides', so a specialization of it may override 'Shape::sides' in a class no declaration of this unit shows; a call dispatched on the object's dynamic type could run that override, which is not checked against the contract (SPEC.md CLASS-016)"
 
 # SPEC: CLASS-016, CLASS-017, EDGECASE-037
 refuse virtual_qualified_abstract \
-    "virtual_qualified_abstract.cpp:21:19: error [unsupported-semantics]: verified function 'probe' has a body this implementation cannot state as a value: the call names pure virtual function 'Shape::sides' by qualification, and it has no body in this unit to run; its contract describes its overrides (SPEC.md CLASS-014, CLASS-016)"
+    "virtual_qualified_abstract.cpp:22:19: error [unsupported-semantics]: verified function 'probe' has a body this implementation cannot state as a value: the call names pure virtual function 'Shape::sides' by qualification, and it has no body in this unit to run; its contract describes its overrides (SPEC.md CLASS-014, CLASS-016)"
 
 # SPEC: CLASS-016, UNSAFE-003
 # TRUST.md TCB-UNSAFE-004
 refuse virtual_unsafe_override \
-    "virtual_unsafe_override.cpp:23:19: error [unsupported-semantics]: verified function 'probe' has a body this implementation cannot state as a value: a call dispatched on the object's dynamic type may run 'Square::sides', which has unsafe code that may write the object it runs on, storage of a derived class included; such a call is verified only where its target is statically determined (TRUST.md TCB-UNSAFE-004, SPEC.md CLASS-016)"
+    "virtual_unsafe_override.cpp:24:19: error [unsupported-semantics]: verified function 'probe' has a body this implementation cannot state as a value: a call dispatched on the object's dynamic type may run 'Square::sides', which has unsafe code that may write the object it runs on, storage of a derived class included; such a call is verified only where its target is statically determined (TRUST.md TCB-UNSAFE-004, SPEC.md CLASS-016)"
 
 # SPEC: CLASS-011, CLASS-016, VERIFIED-038
 refuse virtual_pointer_unreadable \
-    "virtual_pointer_unreadable.cpp:20:19: error [unsupported-semantics]: verified function 'probe' has a body this implementation cannot state as a value: reading 'shape' requires 'readable(shape)', which was not established; 'p != nullptr' does not imply it"
+    "virtual_pointer_unreadable.cpp:21:19: error [unsupported-semantics]: verified function 'probe' has a body this implementation cannot state as a value: reading 'shape' requires 'readable(shape)', which was not established; 'p != nullptr' does not imply it"
 
 # SPEC: CLASS-015, CLASS-017
 refuse virtual_base_with_members \

@@ -18,7 +18,8 @@ namespace {
 struct Shape {
     virtual ~Shape() = default;
 
-    virtual verified unsigned sides() const ensures(result >= 3u) = 0;
+    virtual verified unsigned sides() const
+        ensures (result >= 3u) = 0;
 };
 
 // An override's object may have members of its own.
@@ -40,7 +41,8 @@ struct Triangle final : Shape {
 
 // An abstract override, checked against what it overrides like any other.
 struct Polygon : Shape {
-    verified unsigned sides() const override ensures(result >= 4u) = 0;
+    verified unsigned sides() const override
+        ensures (result >= 4u) = 0;
 
     // A call on the object a member function runs on dispatches too.
     verified unsigned corners() const
