@@ -837,6 +837,16 @@ set_tests_properties(ci_filelength_fixtures PROPERTIES
     LABELS "ci;repository"
     TIMEOUT ${CPPL_TEST_TIMEOUT})
 
+# Every mutation entry names the check it breaks by an exact source string. One
+# that no longer matches leaves that check untested and fails nothing until the
+# next mutation run, so the ordinary suite checks that every anchor occurs
+# exactly once, building nothing (docs/MUTATION_TESTING.md 2).
+add_test(NAME ci_mutation_anchors
+         COMMAND bash "${CPPL_BOUNDED}" bash "${CMAKE_SOURCE_DIR}/scripts/test-mutations.sh" --check-anchors)
+set_tests_properties(ci_mutation_anchors PROPERTIES
+    LABELS "ci;repository"
+    TIMEOUT ${CPPL_TEST_TIMEOUT})
+
 # The editors' shared TextMate grammar decides what is colored as C++L. Its
 # regression cases pin the contextual-word boundary (GRAMMAR.md 1): a grammar
 # that colored every `result` or `law` would mis-highlight ordinary C++.

@@ -63,7 +63,13 @@ script instead, with the same five parts.
 
 Reformatting code an anchor names changes the anchor. The anchor is updated in
 the same commit, and the anchor check (step 1) confirms it before the commit
-lands.
+lands. The same check runs alone, building nothing, as
+`scripts/test-mutations.sh --check-anchors`, and CTest runs it as
+`ci_mutation_anchors`, so a change that leaves an anchor matching nothing, or
+more than once, fails the ordinary suite rather than waiting for the next
+mutation run. An anchor whose code was rewritten is moved to the code that now
+does what the check did, with a mutation that breaks it the same way; it is
+never deleted for not matching.
 
 ## 3. When an entry is required
 
@@ -162,6 +168,7 @@ happens to fail.
 make test-mutations JOBS=4                               # every entry
 scripts/test-mutations.sh --only hypothesis-scope --only substitution-capture
 scripts/test-mutations.sh --list                         # every entry's name
+scripts/test-mutations.sh --check-anchors                # every anchor, nothing built
 ```
 
 - The control configure uses the host's default compilers with warnings as
