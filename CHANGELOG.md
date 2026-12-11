@@ -805,6 +805,16 @@ row in `docs/STATUS.md`.
   the row's result, and the row's term is typed and normalized as the kernel
   test requires. Its normalization-edge table may now hold rows of the float
   primitives. `KERNEL.md` 17 describes the table.
+- `FOUNDATIONS.md` 110 states the IEEE 754 model of RFC 0030: the formats
+  binary32 and binary64 and their values, rounding to nearest with ties to
+  even, each primitive's value and special cases, identity as equality,
+  canonical literals, no identity of the reals, definedness owed where C++
+  leaves an operation undefined, and the default environment as a target
+  assumption. `TRUST.md` states that the kernel evaluates floats by its proven
+  integer algorithm only (TCB-CORE-008), the target items TCB-ARITH-007 to
+  TCB-ARITH-010, which hold by refusal until the bridge step, what the Coq
+  model proves of floats and what stays trusted (41), and the floating-point
+  items of B.6.
 
 ### Release preparation still owed
 

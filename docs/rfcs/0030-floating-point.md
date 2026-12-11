@@ -769,7 +769,9 @@ What the kernel step needs, in order:
 6. **Documents**: `KERNEL.md` 2 to 5, 7, 9, 11, 12, 14 and 15 (no reals, no
    rounding mode but to nearest, no NaN payload) and 17; `TRUST.md` (the
    correspondence items and TCB-CORE-008); `SPEC.md` 30 where it states the
-   target assumption; `STATUS.md`.
+   target assumption; `STATUS.md`. `KERNEL.md`, `FOUNDATIONS.md` 110 (the
+   model) and `TRUST.md` (TCB-CORE-008, TCB-ARITH-007 to TCB-ARITH-010, 41
+   and B.6) are written; `SPEC.md` and `STATUS.md` land with the kernel.
 
 ## Decisions
 
