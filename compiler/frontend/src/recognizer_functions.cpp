@@ -237,11 +237,13 @@ bool written_between(const std::vector<Token>& tokens, std::size_t from, std::si
 }
 
 // A member function this implementation does not verify, refused where it is
-// written rather than recognized and left unchecked. A constructor and a destructor begin and end an object's lifetime,
-// which the receiver model does not follow (SPEC.md CONTRACT-011, CONTRACT-012, CLASS-015). A member function
-// template's probes would have to be forced at every specialization of a member, which nothing here does (CLASS-015).
-// Whether `verified` on the member at `index`, whose declarator name is `name`,
-// is one of those, and if so the diagnostic has been reported.
+// written rather than recognized and left unchecked. A constructor and a
+// destructor begin and end an object's lifetime, which the receiver model does
+// not follow (SPEC.md CONTRACT-011, CONTRACT-012, CLASS-015). A member function
+// template's probes would have to be forced at every specialization of a
+// member, which nothing here does (CLASS-015). Whether `verified` on the member
+// at `index`, whose declarator name is `name`, is one of those, and if so the
+// diagnostic has been reported.
 void refuse_lifetime_member(const TokenStream& stream, const Token& at, bool destructor, diagnostics::Engine& engine) {
     report(engine, stream, at, diagnostics::Category::UnsupportedSemantics,
            std::string("a verified ") + (destructor ? "destructor" : "constructor") +

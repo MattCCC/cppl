@@ -270,7 +270,7 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
             report(engine, diagnostics::Category::UnsupportedSemantics, function->location,
                    "pure function '" + function->qualified_name + "' is virtual",
                    "the formal core unfolds a pure function's one body, and a call through a virtual function may "
-                   "run an override instead; state a contract with 'verified' (SPEC.md PURE-005, CLASS-016)");
+                   "run an override instead; state a contract with 'verified' (SPEC.md PURE-005, CLASS-018)");
             continue;
         }
         vir::Function converted;

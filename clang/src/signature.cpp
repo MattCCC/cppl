@@ -454,7 +454,7 @@ MemberStanding member_standing(CXCursor cursor, const std::vector<Selection::Ref
         standing.rejection = "it is a virtual function that may write its object: an override could write storage of "
                              "a derived class that a caller through the base contract does not know it may, and "
                              "this implementation does not compare what overrides write (SPEC.md CONTRACT-015, "
-                             "CLASS-014)";
+                             "CLASS-018)";
         return standing;
     }
     if (volatile_member_function(cursor)) {
@@ -488,7 +488,7 @@ MemberStanding member_standing(CXCursor cursor, const std::vector<Selection::Ref
         if (written != receiver->leaves.end()) {
             standing.rejection = "it is a virtual function whose object has mutable member '" + written->spelling +
                                  "', which it may write though it is const; what overrides write is not compared "
-                                 "(SPEC.md CONTRACT-015, CLASS-014)";
+                                 "(SPEC.md CONTRACT-015, CLASS-018)";
             return standing;
         }
     }

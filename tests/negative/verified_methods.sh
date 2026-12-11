@@ -85,18 +85,24 @@ refuse methods_unsafe_block \
     "methods_unsafe_block.cpp:21:9: error [kernel-rejection]: return path 'Cursor::after_unsafe path 1' does not satisfy its contract" \
     "methods_unsafe_block.cpp:31:9: error [kernel-rejection]: return path 'Cursor::after_unnamed path 1' does not satisfy its contract"
 
-# SPEC: CONTRACT-014, CLASS-006, CLASS-014
-# Virtual dispatch stays closed: a verified virtual function, however it says it
-# is one, and a call that dispatches or names a function with overrides.
+# SPEC: CONTRACT-014, CLASS-006, CLASS-014, CLASS-016, CLASS-017
+# Every override is checked against the function it overrides, however its
+# declaration says it is one -- `override`, `final` or nothing at all -- and a
+# call dispatched through a class another unit may extend is refused. The
+# accepted half is in `fixtures/virtual_functions.cpp`; the full set of
+# refusals is driven by `negative/virtual_functions.sh`.
 refuse methods_virtual_function \
-    "methods_virtual_function.cpp:10:5: error [unsupported-semantics]: a verified virtual function is not verified by this implementation" \
-    "methods_virtual_function.cpp:20:5: error [unsupported-semantics]: a verified virtual function is not verified by this implementation" \
-    "methods_virtual_function.cpp:28:5: error [unsupported-semantics]: a verified virtual function is not verified by this implementation"
+    "methods_virtual_function.cpp:23:9: error [kernel-rejection]: override 'Derived::get' does not guarantee the postcondition of 'Base::get', which it overrides" \
+    "methods_virtual_function.cpp:31:9: error [kernel-rejection]: override 'Final::get' requires more than 'Base::get', which it overrides: its precondition is not shown to follow from the overridden function's"
 refuse methods_implicit_override \
-    "methods_implicit_override.cpp:16:23: error [unsupported-semantics]: verified member function 'Derived::get' is not verified by this implementation: it is virtual"
+    "methods_implicit_override.cpp:20:9: error [kernel-rejection]: override 'Derived::get' does not guarantee the postcondition of 'Base::get', which it overrides"
 refuse methods_virtual_call \
-    "methods_virtual_call.cpp:14:23: error [unsupported-semantics]: verified function 'Shape::dispatched' has a body this implementation cannot state as a value: a virtual call dispatches on the object's dynamic type" \
-    "methods_virtual_call.cpp:20:23: error [unsupported-semantics]: verified function 'Shape::qualified' has a body this implementation cannot state as a value: a call to a virtual function names one whose overrides depend on the object's dynamic type"
+    "methods_virtual_call.cpp:24:23: error [unsupported-semantics]: verified function 'Shape::dispatched' has a body this implementation cannot state as a value: 'Shape::count' may be overridden in a class another translation unit declares, since 'Shape' has external linkage and neither it nor the function is final" \
+    "methods_virtual_call.cpp:36:23: error [unsupported-semantics]: verified function 'Shape::unverified' has a body this implementation cannot state as a value: it calls a function that is not declared pure, so its value is not a mathematical function of its arguments: 'Shape::plain'"
+if grep -qF "methods_virtual_call.cpp:30:" "$run/methods_virtual_call.log"; then
+    echo "a qualified call to a verified virtual function was refused" >&2
+    exit 1
+fi
 
 # SPEC: CONTRACT-011, CONTRACT-012, CLASS-015
 refuse methods_lifetime_members \

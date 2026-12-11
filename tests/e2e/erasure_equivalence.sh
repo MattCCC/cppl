@@ -195,6 +195,13 @@ equivalent unsafe_boundaries '42 3 9 4' \
 equivalent methods $'6 6 7 8 5 2 9\n6 0' \
     'Function contracts proven: +11' 'Call preconditions proven: +2' 'Loop invariants proven: +2'
 
+# SPEC: CLASS-013, CLASS-016, ABI-001, ERASE-004
+# A verified virtual function erases to the virtual function as written: each
+# class keeps its virtual table and each override its slot, `override`, `final`
+# and the pure-specifier stay, and a call through a base still dispatches.
+equivalent virtual_functions $'3 4 4\n6 4 8' \
+    'Function contracts proven: +7' 'Call preconditions proven: +1'
+
 # SPEC: CLASS-013, ABI-002
 # The places the verifier passes for an implicit object are no parameter of the
 # program: each member function keeps the mangled name of its written signature
@@ -202,7 +209,8 @@ equivalent methods $'6 6 7 8 5 2 9\n6 0' \
 # the program defines exactly the symbols its erasure by hand defines. A member
 # function defined in its class is inline, which ELF marks `.weak` and Mach-O
 # marks `.globl`.
-# The comparisons of `methods` have to have ended before their files are read.
+# The comparisons of `methods` and `virtual_functions` have to have ended before
+# their files are read.
 cases_end
 for level in -O0; do
     [ "$SELECTED" = core ] || break
@@ -216,6 +224,19 @@ for level in -O0; do
     defined='^[[:space:]]*\.(globl|weak)[[:space:]]'
     if [ "$(grep -E "$defined" "$base.cppl")" != "$(grep -E "$defined" "$base.reference")" ]; then
         echo "the methods program and its erasure by hand define different symbols ($level)" >&2
+        exit 1
+    fi
+    # The virtual tables and the virtual functions of the classes of external
+    # linkage are the program's own, under the names their erasure gives them.
+    base="$run/virtual_functions-c++20$level"
+    for symbol in ZTV5Meter ZTV5Exact ZNK5Meter7readingEj ZNK5Exact7readingEj; do
+        grep -Eq "^[[:space:]]*\\.(globl|weak)[[:space:]]+_+$symbol([[:space:]]|\$)" "$base.cppl" || {
+            echo "a virtual table or virtual function lost its symbol: $symbol ($level)" >&2
+            exit 1
+        }
+    done
+    if [ "$(grep -E "$defined" "$base.cppl")" != "$(grep -E "$defined" "$base.reference")" ]; then
+        echo "the virtual_functions program and its erasure by hand define different symbols ($level)" >&2
         exit 1
     fi
 done

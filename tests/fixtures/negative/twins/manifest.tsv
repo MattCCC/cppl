@@ -71,6 +71,8 @@ twin	verified_loops.cpp	negative/twins/verified_loops.cpp	error \[kernel-rejecti
 twin	verified_paths.cpp	negative/twins/verified_paths.cpp	error \[proof-failure\]: call-site precondition for 'false_guard_evidence -> above' is not proven	-	-
 twin	verified_storage.cpp	negative/twins/verified_storage.cpp	error \[kernel-rejection\]: return path 'by_value_does_not_mutate path [0-9]+' does not satisfy its contrac	-	-
 twin	written_proof.cpp	negative/twins/written_proof.cpp	error \[kernel-rejection\]: proof 'identity_is_its_own_inverse_holds' does not establish law 'identity	-	-
+twin	equivalence/virtual_functions.cpp	negative/twins/equivalence_virtual_functions.cpp	error \[kernel-rejection\]: override 'Exact::reading' requires more than 'Meter::reading', which it overrides	-	-
+twin	virtual_functions.cpp	negative/twins/virtual_functions.cpp	error \[kernel-rejection\]: override 'Cube::sides' does not guarantee the postcondition of 'Square::sides', which it overrides	-	-
 covered	case_split.cpp	negative/split_after_call.cpp	negative/case_splits.sh	-	-
 covered	container_crossings.cpp	negative/capability_non_null.cpp	negative/containers.sh	-	-
 covered	containers.cpp	negative/container_array_out_of_bounds.cpp	negative/containers.sh	-	-

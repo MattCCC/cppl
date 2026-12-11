@@ -1,37 +1,44 @@
-// SPEC: CONTRACT-014, CLASS-006, CLASS-014
+// SPEC: CONTRACT-014, CLASS-006, CLASS-014, CLASS-016
 // A call through a base interface runs whichever override the dynamic type
-// selects, so a contract proved from one body says nothing about the call.
-// Override substitutability is not checked by this implementation, so a
-// verified virtual function is refused where it is declared, however the
-// declaration says it is virtual.
+// selects, so every override is checked against the function it overrides,
+// however its declaration says it is one: `override` and `final` are checked
+// alike. This override's postcondition is weaker and that one's precondition
+// stronger than the base's, so both are refused.
+namespace {
+
 struct Base {
-    unsigned value;
-
-    verified virtual unsigned get() const
-        ensures (result == value)
-    {
-        return value;
-    }
-
     virtual ~Base() = default;
+
+    virtual verified unsigned get(unsigned limit) const
+        expects (limit > 0u)
+        ensures (result < 10u)
+    {
+        return 1u;
+    }
 };
 
 struct Derived : Base {
-    verified unsigned get() const override
-        ensures (result == 2u)
+    verified unsigned get(unsigned limit) const override
+        expects (limit > 0u)
+        ensures (result < 20u)
     {
-        return 2u;
+        return 12u;
     }
 };
 
-struct Final : Base {
-    verified unsigned get() const final
-        ensures (result == 3u)
+struct Final final : Base {
+    verified unsigned get(unsigned limit) const final
+        expects (limit > 5u)
+        ensures (result < 10u)
     {
         return 3u;
     }
 };
 
+} // namespace
+
 int main() {
-    return 0;
+    const Derived derived;
+    const Final last;
+    return static_cast<int>(derived.get(1u) + last.get(6u));
 }

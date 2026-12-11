@@ -349,7 +349,7 @@ void generate_contracts(const vir::Module& module, const DefinitionMap& pure_def
         }
         // A call dispatched into the group may run any override, and the
         // measures that make recursion sound are compared only along calls
-        // whose target is known (SPEC.md TERMINATION-007, CLASS-016).
+        // whose target is known (SPEC.md TERMINATION-007, CLASS-018).
         const vir::Expr* dispatched = nullptr;
         const vir::Function* through = nullptr;
         for (const std::size_t member : group) {
@@ -372,7 +372,7 @@ void generate_contracts(const vir::Module& module, const DefinitionMap& pure_def
                                dispatched->provenance.range.begin,
                                "recursion through a virtual function is not verified: a recursive call is verified "
                                "only at a smaller measure, and none is compared across the overrides a call through a "
-                               "virtual function may run (SPEC.md TERMINATION-007, CLASS-016)");
+                               "virtual function may run (SPEC.md TERMINATION-007, CLASS-018)");
             continue;
         }
         bool admitted = true;

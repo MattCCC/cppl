@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# SPEC: CONTRACT-014, CLASS-006, CLASS-013, CLASS-016, CLASS-017, CONTRACTCOMP-009
+# SPEC: BOUNDARYEX-007, CORPUS-031, CONSTRUCT-059, CONSTRUCT-146, CONSTRUCT-147
+#
+# Verified virtual functions (`fixtures/virtual_functions.cpp`): each is
+# verified against its own contract, each override is checked substitutable
+# for the function it overrides, and a call through a base is verified from
+# the base's contract. In every supported standard each contract is proven with
+# nothing unresolved, the program runs as written, and the runtime program C++L
+# hands to Clang is the source with the contracts blanked: every class keeps its
+# virtual functions, `override`, `final` and pure-specifiers, and it compiles as
+# ordinary C++ on its own. The refused halves are in
+# `negative/virtual_functions.sh`.
+set -euo pipefail
+CPPL="$1"
+FIXTURES="$2"
+WORK="$3"
+CLANG="$4"
+mkdir -p "$WORK"
+run=$(mktemp -d "$WORK/virtual-functions.XXXXXX")
+
+expected=$'3 4 4\n5 6\n4 4\n4 4 5\n7 9'
+
+for standard in c++17 c++20 c++23; do
+    "$CPPL" "-std=$standard" "$FIXTURES/virtual_functions.cpp" -o "$run/program" \
+        --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
+    for line in 'Function contracts proven: +16' '  partial correctness only: +0' 'Call preconditions proven: +2' \
+        'Unresolved obligations: +0' 'Trusted external axioms: +0' 'Unsafe regions: +0'; do
+        if ! grep -Eq "^$line\$" "$run/report"; then
+            echo "virtual_functions ($standard) does not report '$line'" >&2
+            cat "$run/report" >&2
+            exit 1
+        fi
+    done
+    # Every function with a body is a claim of its own, named by its class; an
+    # abstract function has no body, so its contract is a statement its
+    # overrides are checked against and no claim.
+    for claim in Triangle::sides Square::sides Cube::sides Meter::reading Exact::reading Polygon::corners \
+        through_reference through_pointer through_polygon qualified through_final Sealed::code Settled::code; do
+        grep -q "contract of $claim (" "$run/report"
+    done
+    if grep -Eq 'contract of (Shape|Polygon)::sides' "$run/report"; then
+        echo "an abstract function is reported as a proven claim ($standard)" >&2
+        exit 1
+    fi
+
+    output=$("$run/program")
+    if [ "$output" != "$expected" ]; then
+        printf 'virtual_functions (%s) printed\n%s\nexpected\n%s\n' "$standard" "$output" "$expected" >&2
+        exit 1
+    fi
+
+    # The runtime program is ordinary C++: no probe reaches it, every virtual
+    # function stands as written, and it compiles on its own.
+    if grep -q '__cppl_' "$run/runtime.cpp"; then
+        echo "analysis scaffolding reached the runtime program ($standard)" >&2
+        exit 1
+    fi
+    grep -Eq '^ *virtual +unsigned sides\(\) const += 0;' "$run/runtime.cpp"
+    grep -Eq '^ *unsigned sides\(\) const override += 0;' "$run/runtime.cpp"
+    grep -Eq '^ *virtual +unsigned code\(\) const final$' "$run/runtime.cpp"
+    grep -q '^struct Triangle final : Shape {' "$run/runtime.cpp"
+    "$CLANG" "-std=$standard" -x c++-cpp-output "$run/runtime.cpp" -o "$run/erased"
+    if [ "$("$run/erased")" != "$output" ]; then
+        echo "the erased program behaves differently ($standard)" >&2
+        exit 1
+    fi
+done

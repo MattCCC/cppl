@@ -351,7 +351,7 @@ void elaborate_contract(const Request& request, const frontend::VerifiedFunction
                    "a memory capability in the contract of virtual function '" + function.qualified_name +
                        "' is not verified by this implementation",
                    "an override's precondition must be implied by the overridden function's, and this "
-                   "implementation does not compare capabilities between them (SPEC.md CONTRACT-014, CLASS-016)");
+                   "implementation does not compare capabilities between them (SPEC.md CONTRACT-014, CLASS-018)");
             return;
         }
         if (!capabilities->empty()) {
@@ -389,7 +389,7 @@ void elaborate_contract(const Request& request, const frontend::VerifiedFunction
                        "' is not verified by this implementation",
                    "a call through it may run any override, and termination is not checked across them; the "
                    "requested termination obligation must not be accepted unchecked (SPEC.md TERMINATION-006, "
-                   "CLASS-016)");
+                   "CLASS-018)");
             return;
         }
         if (declaration.template_header.length != 0 && !declaration.explicit_specialization) {
