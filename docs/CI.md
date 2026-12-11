@@ -389,6 +389,7 @@ report":
 | `lsp_uri` | the `file://` URI of each document | a path holds no NUL; a path's URI converts back to the path |
 | `frontend` | any source text: lex, recognize, project, erase | tokens tile the input; projection is deterministic and only blanks characters; erasure only deletes and keeps lines |
 | `interface` | every verification interface a unit imports, as written and with its checksum recomputed | a refusal says why; only canonical text is accepted, so what was read is what the writer produces for it, and it reads back the same |
+| `proof_cache` | every proof-search cache entry, alone and as the proof of an entry otherwise this compiler's, for a goal that holds and one that does not | a refusal says why; an entry is read only when it is the entry this compiler writes for the goal asked; no entry read for a false goal holds a proof the kernel accepts |
 | `kernel_proof` | a derivation the bytes choose rule by rule, sometimes with a deliberate defect | the verdict is deterministic; an acceptance carries the goal; no accepted goal is false in any interpretation of the independent model |
 | `kernel_terms` | a term the bytes choose | normalization keeps a term's type and value and is idempotent; substitution and shifting mean what the independent model evaluates them to; a budget refusal is not a finding |
 | `kernel_arithmetic` | machine-integer facts and a goal, with evidence from the untrusted refutation search or automation, sometimes corrupted | those of `kernel_proof`: the kernel accepts no certificate for a false goal |
