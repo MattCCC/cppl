@@ -71,7 +71,7 @@ count() {
 
 # Every boundary but the operand's is drawn alike in every mode.
 for standard in c++17 c++20 c++23; do
-    # SPEC: ARITH-005, DEFINEDBEHAVIOR-004, ARITH-012
+    # SPEC: ARITH-005, DEFINEDBEHAVIOR-004, ARITH-012, EXPR-011
     # A count not known to be below the width, one that may be negative, and one
     # equal to the width. Each diagnostic names the operation, the count, the
     # width and the rule.

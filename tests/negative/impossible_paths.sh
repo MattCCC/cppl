@@ -72,7 +72,7 @@ refuse impossible_path_too_many_arguments "proof 'pinned' is instantiated at mor
 refuse impossible_path_not_an_equality "'everything_equals_itself' does not establish an equality"
 refuse impossible_path_refused_proof "proof 'false_claim' was not admitted"
 
-# SPEC: VERIFIED-014, VERIFIED-045
+# SPEC: VERIFIED-014, VERIFIED-045, VERIFIED-011
 # A callee's postcondition is a fact of the path only once it is proven, so a
 # claim resting on an unproven one is not established.
 refuse impossible_path_unproven_callee "runtime path 'uses_call path 1' is not shown to be unreachable"

@@ -17,6 +17,7 @@ reject() {
         exit 1
     fi
 }
+# SPEC: VERIFIED-024, VERIFIED-028
 reject stale_reference 'does not satisfy its contract' <<'CPP'
 verified int f(int& x) expects (x > 0) ensures (result > 0) { x = 0; return x; }
 CPP
@@ -36,6 +37,7 @@ reject maybe_refined_alias 'not shown to satisfy refinement type' <<'CPP'
 type Positive = int where (self > 0);
 verified void f(int& x, const Positive& y) ensures (x == 0) { x = 0; }
 CPP
+# SPEC: EXPR-022
 reject stale_call 'does not satisfy its contract' <<'CPP'
 verified void zero(int& x) ensures (x == 0) { x = 0; }
 verified int f() ensures (result > 0) { int x = 1; zero(x); return x; }
@@ -57,6 +59,7 @@ reject failed_void_callee 'does not satisfy its contract|unproven contract' <<'C
 verified void liar(int& x) ensures (x > 0) { x = 0; }
 verified int f() ensures (result > 0) { int x = 0; liar(x); return x; }
 CPP
+# SPEC: VERIFIED-010
 reject early_return_not_checked 'does not satisfy its contract' <<'CPP'
 verified void f(int& x, bool b) ensures (x > 0) { if (b) return; x = 1; }
 CPP
@@ -248,7 +251,7 @@ CPP
 # What a caller may rely on is exactly the callee's `ensures`, never more. The
 # callee here promises only that its result is non-negative, so the crossing
 # into a type requiring a positive value is not discharged by the call.
-# SPEC: REFINEOBL-004
+# SPEC: REFINEOBL-004, VERIFIED-015
 reject a_callers_fact_is_only_the_callees_ensures 'not shown to satisfy refinement type' <<'CPP'
 type Positive = int where (self > 0);
 verified int weak(int x) expects (x >= 0) ensures (result >= 0) { return x; }

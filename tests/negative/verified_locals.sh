@@ -18,6 +18,7 @@ reject() {
         exit 1
     fi
 }
+# SPEC: VERIFIED-025, VERIFIED-027
 # The version a return observes is the one its path established, never an
 # earlier or a sibling path's.
 reject stale_version 'does not satisfy its contract' \
@@ -89,6 +90,7 @@ reject empty_braces 'single modeled value' \
     'verified unsigned f(unsigned x) ensures (result == x) { unsigned y{}; return x; }'
 reject typedef_declaration 'only variable declarations' \
     'verified unsigned f(unsigned x) ensures (result == x) { typedef unsigned number; return x; }'
+# SPEC: VERIFIED-026
 # Mutations outside the closed local model.
 # An update is the assignment it abbreviates, and is refused wherever that
 # assignment would be.

@@ -19,6 +19,7 @@ reject() {
     fi
 }
 count='verified unsigned f(unsigned n) ensures (result == n) { unsigned i = 0u;'
+# SPEC: STMT-004
 # An invariant is established on entry and re-established by every iteration.
 reject not_on_entry 'does not hold on entry' \
     "$count while (i < n) invariant (i == 1u) { ++i; } return i; }"
@@ -39,6 +40,7 @@ reject condition_after_exit 'return path.*does not satisfy' \
     "$count while (i < n) invariant (i <= n) { ++i; } if (i < n) return n; return 0u; }"
 reject invariant_too_weak 'return path.*does not satisfy' \
     "$count while (i < n) invariant (i >= 0u) { ++i; } return i; }"
+# SPEC: STMT-007
 reject break_skips_the_exit_knowledge 'return path.*does not satisfy' \
     "$count while (i < n) invariant (i <= n) { if (i == 5u) break; ++i; } return i; }"
 reject return_inside_loop 'return path.*does not satisfy' \

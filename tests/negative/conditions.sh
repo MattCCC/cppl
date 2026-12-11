@@ -110,6 +110,7 @@ verified bool holds_at(const std::vector<int>& v, std::size_t i, int key)
 int main() { return 0; }
 CPP
 
+# SPEC: EXPR-017
 # The arms swapped: the element is read where the index is out of range.
 refused returned_conditional_reads_other_arm "$unbounded" <<'CPP'
 #include <cstddef>
@@ -289,6 +290,7 @@ verified unsigned count_up(unsigned n)
 int main() { return 0; }
 CPP
 
+# SPEC: VERIFIED-012
 # A parenthesized `a -> b` with a name on each side is member access, as C++
 # reads it, and the diagnostic says how an implication is written there.
 refused parenthesized_names_member_access "keeps its C\+\+ meaning, member access \(GRAMMAR.md 29\)" <<'CPP'

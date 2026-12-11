@@ -109,6 +109,7 @@ verified unsigned wrong() ensures (result == 5u) {
 }
 CPP
 
+# SPEC: STMT-008
 # A refined result must hold on the path that returns.
 reject false_refined_result <<'CPP'
 type Small = unsigned where (self < 10u);
@@ -234,6 +235,7 @@ verified unsigned wrong() ensures (result == 2u) {
     return x;
 }
 CPP
+# SPEC: VERIFIED-033
 # A reference bound to a temporary names a new object of its type, so the
 # temporary owes the refinement where it is bound (C++ [class.temporary]).
 reject reference_to_a_temporary_owes_its_refinement <<'CPP'

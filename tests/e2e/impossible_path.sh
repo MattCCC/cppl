@@ -37,6 +37,7 @@ if [ "$output" != "3 2 3 7 4" ]; then
     exit 1
 fi
 
+# SPEC: STMT-001
 # The claim erases, and only its words do: the `;` stays as an empty statement,
 # so an unbraced `if` whose body was the claim still has a body, and the return
 # after it is not pulled into the `if`.

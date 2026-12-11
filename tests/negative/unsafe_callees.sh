@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # A call to a function whose unsafe code may write what it is handed.
 #
-# SPEC: UNSAFE-003, UNSAFE-005
+# SPEC: UNSAFE-003, UNSAFE-005, VERIFIED-042
 # TRUST.md TCB-UNSAFE-004
 #
 # An unsafe block is not trusted to respect the signature of the function that

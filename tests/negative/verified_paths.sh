@@ -18,6 +18,7 @@ reject() {
         exit 1
     fi
 }
+# SPEC: VERIFIED-019, VERIFIED-022
 reject false_else 'return path.*does not satisfy' \
     'verified unsigned f(unsigned x) ensures (result <= 10u) { if (x <= 10u) return x; else return 11u; }'
 reject false_then 'return path.*does not satisfy' \
@@ -98,6 +99,7 @@ reject pure_branch 'single return|not available' \
     'pure unsigned g(unsigned x) { if (x <= 10u) return x; return 10u; } law l(unsigned x) proves (g(x) <= 10u);'
 reject recursive_branch 'recursive|not available' \
     'verified unsigned f(unsigned x) ensures (result <= 10u) { if (x <= 10u) return x; return f(x); }'
+# SPEC: VERIFIED-020
 # A guard holds only inside its arm. Each case below is rejected at the one
 # path whose goal is false, so the rejection is the leak and not an
 # incompleteness elsewhere in the body.

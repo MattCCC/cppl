@@ -18,12 +18,14 @@ reject() {
     grep -Eq "$pattern" "$run/$name.err"
 }
 
+# SPEC: VERIFIED-001, VERIFIED-008
 reject wrong_body 'does not satisfy its contract' \
     'verified unsigned f(unsigned x) ensures (result == x) { return 0u; }'
 reject unused_result 'does not satisfy its contract' \
     'verified unsigned f(unsigned x) ensures (x == 0u) { return x; }'
 reject wrong_premise 'does not satisfy its contract' \
     'verified unsigned f(unsigned x) expects (x == 1u) ensures (result == 0u) { return x; }'
+# SPEC: VERIFIED-009
 reject parameter_capture 'does not satisfy its contract' \
     'verified unsigned f(unsigned x, unsigned y) ensures (result == x) { return y; }'
 reject bad_rewrite 'does not satisfy its contract' \
@@ -139,6 +141,7 @@ reject uninstantiated_function_template 'is not instantiated in this translation
 # `verified` keyword, so this is refused for the same stated reason.
 reject specified_uninstantiated_template 'is not instantiated in this translation unit' \
     'template <typename T> inline verified T id(T x) ensures (result == x) { return x; }'
+# SPEC: EXPR-029
 # A lambda is a closure object with its own call operator, which this
 # implementation does not model. Every route one can take into a verified body
 # is refused, so none of them silently becomes verified: a named local holding

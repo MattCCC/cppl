@@ -49,7 +49,7 @@ body() {
     echo "error [unsupported-semantics]: verified function '$1' has a body this implementation cannot state as a value: $2"
 }
 
-# SPEC: EXCEPT-001
+# SPEC: EXCEPT-001, STMT-009
 # Every path that returns owes the postcondition, whatever other paths throw,
 # and a loop path that continues owes the invariant.
 refuse throws_returning_path_wrong \
