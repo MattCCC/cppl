@@ -172,9 +172,20 @@ else()
             -Wsign-conversion
     )
 
-    # Clang 22 added -Wmissing-designated-field-initializers to -Wextra. It
-    # fires on a designated initializer that omits a trailing field, which is
-    # how this codebase says "this field keeps its in-class default". Spelling
+    if(CPPL_WARNINGS_AS_ERRORS)
+        target_compile_options(
+            cppl_project_options
+            INTERFACE
+                -Werror
+        )
+    endif()
+endif()
+
+if(NOT MSVC OR CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+    # Clang 22 added -Wmissing-designated-field-initializers to -Wextra, which
+    # clang-cl's /W4 turns on as well. It fires on a designated initializer
+    # that omits a trailing field, which is how this codebase says "this field
+    # keeps its in-class default". Spelling
     # every defaulted field out at each site would make adding a struct member
     # break unrelated call sites, so the warning is declined rather than the
     # idiom abandoned. Every other warning, and -Werror, stay in force.
@@ -196,14 +207,6 @@ else()
             cppl_project_options
             INTERFACE
                 -Wno-missing-designated-field-initializers
-        )
-    endif()
-
-    if(CPPL_WARNINGS_AS_ERRORS)
-        target_compile_options(
-            cppl_project_options
-            INTERFACE
-                -Werror
         )
     endif()
 endif()
