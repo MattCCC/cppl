@@ -79,7 +79,12 @@ namespace cppl::obligations {
 // TCB-EFFECT-006). And it enters a reference parameter its function assigns
 // for its caller holding no value, owed assigned at each return, which version
 // 11 did not check of that function (SPEC.md VERIFIED-041; TRUST.md
-// TCB-EFFECT-007).
+// TCB-EFFECT-007). And it admits a verified pure function stating
+// preconditions as a definition each application in a specification owes them
+// for, so a contract version 11 refused may be proven, and identifies a
+// contract by whether each definition it reaches is so guarded and by what, so
+// the identity of one reaching a pure definition differs from version 11's
+// (SPEC.md PURE-008, TUBOUND-004).
 inline constexpr std::string_view kVerificationSemanticsVersion = "cppl-verification-12";
 
 // A contract another translation unit proved, offered to this one by the
