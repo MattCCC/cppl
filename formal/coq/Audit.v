@@ -5,6 +5,10 @@
 
 From CppL Require Import Syntax Semantics Typing Checker Normalize Consistency Certificate Linear Bits Domains Derived.
 
+(* IEEE 754 binary arithmetic (RFC 0030), required without import: its names
+   (eval, holds, valid) stay those of the kernel's model above. *)
+From CppL Require FloatRound FloatOps FloatExamples.
+
 Print Assumptions check_sound.
 Print Assumptions check_consistent.
 Print Assumptions syntactic_consistency.
@@ -102,3 +106,34 @@ Print Assumptions by_count_sound.
 Print Assumptions shl_by_count.
 Print Assumptions shl_by_count_exact.
 Print Assumptions shr_by_count.
+Print Assumptions FloatRound.round_pos_correct.
+Print Assumptions FloatRound.round_pos_unique.
+Print Assumptions FloatRound.round_pos_none.
+Print Assumptions FloatRound.round_pos_monotone.
+Print Assumptions FloatRound.round_pos_exact.
+Print Assumptions FloatOps.round_rounds.
+Print Assumptions FloatOps.rounds_round.
+Print Assumptions FloatOps.eval_holds.
+Print Assumptions FloatOps.fadd_correct.
+Print Assumptions FloatOps.fmul_correct.
+Print Assumptions FloatOps.fdiv_correct.
+Print Assumptions FloatOps.of_int_correct.
+Print Assumptions FloatOps.fconvert_correct.
+Print Assumptions FloatOps.fadd_comm.
+Print Assumptions FloatOps.fmul_comm.
+Print Assumptions FloatOps.round_exact.
+Print Assumptions FloatOps.fmul_one_r.
+Print Assumptions FloatOps.fadd_zero_r.
+Print Assumptions FloatOps.of_int_exact.
+Print Assumptions FloatOps.trunc_spec.
+Print Assumptions FloatOps.round_monotone.
+Print Assumptions FloatOps.fadd_monotone.
+Print Assumptions FloatOps.fmul_monotone.
+Print Assumptions FloatOps.of_int_monotone.
+Print Assumptions FloatOps.fmul_sign.
+Print Assumptions FloatOps.fdiv_sign.
+Print Assumptions FloatOps.fadd_cancel.
+Print Assumptions FloatOps.flt_trans.
+Print Assumptions FloatOps.fle_total.
+Print Assumptions FloatExamples.fmul_one_r_binary64.
+Print Assumptions FloatExamples.of_int_exact_binary64.

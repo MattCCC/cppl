@@ -575,6 +575,26 @@ row in `docs/STATUS.md`.
   motive, contract linkage, both case analyses' motives, the trusted closure's
   order, the discharge's hypotheses, an omitted case's binders and both
   lexicographic comparisons.
+- Coq: IEEE 754 binary arithmetic, the model floating point is to rest on (RFC
+  0030, draft; `SPEC.md` 30, FLOAT-001, FLOAT-002, COVERAGE-012), built from
+  `Z` alone (`formal/coq/FloatRound.v`, `FloatOps.v`, `FloatExamples.v`).
+  - Rounding to nearest, ties to even, of an exact quotient is proven to give a
+    representable value; no other value is strictly closer; a tie goes to the
+    even one; that value is unique; and it overflows exactly at half a spacing
+    past the largest value.
+  - Addition, subtraction, multiplication, division, and conversion from an
+    integer and between formats each round their exact result once. The IEEE
+    special cases for NaN, infinities and signed zeros apply. Each operation
+    has a relation and an evaluator, proven to agree.
+  - Comparisons leave NaN unordered and make the two zeros equal. Truncation
+    to an integer is stated with its definedness.
+  - Monotonicity, exactness, commutativity and the special-case table are
+    proven. binary64 and binary32 are evaluated by computation: 0.1 + 0.2 is
+    not 0.3.
+
+  This adds 31 audited theorems (114 in all, none resting on an axiom).
+  Nothing in the kernel or the bridge changes, and floating-point values stay
+  refused (STATUS "V1 closure: kernel assurance, mechanized model (G13)").
 
 ### Release preparation still owed
 
