@@ -255,7 +255,7 @@ static-assertion-decided-by-clang	clang/src/declarations.cpp	    if (clang_getCu
 unsafe-callee-const-view-refined-elements	clang/src/calls.cpp	if (const auto& held = *state[root].sequence; !held.element.refinements.empty()) {	if (const auto& held = *state[root].sequence; false && !held.element.refinements.empty()) {	^negative_unsafe_callees$
 global-constant-read	clang/src/expressions.cpp	            clang_Cursor_hasVarDeclGlobalStorage(referenced) != 0) {	            clang_Cursor_hasVarDeclGlobalStorage(referenced) != 0 && false) {	^negative_global_constants$
 global-constant-const-only	clang/src/expressions.cpp	            if (clang_isConstQualifiedType(declared) != 0 && clang_isVolatileQualifiedType(declared) == 0) {	            if (clang_isVolatileQualifiedType(declared) == 0) {	^negative_global_constants$
-unscoped-enumeration-converts	clang/src/expressions.cpp	            if (kind == CXCursor_UnexposedExpr && integral(converted) && nested.kind == CXType_Enum &&	            if (false && kind == CXCursor_UnexposedExpr && integral(converted) && nested.kind == CXType_Enum &&	^negative_global_constants$
+unscoped-enumeration-converts	clang/src/enumerations.cpp	if (nested.kind != CXType_Enum || clang_EnumDecl_isScoped(clang_getTypeDeclaration(nested)) != 0 ||	if (true || nested.kind != CXType_Enum || clang_EnumDecl_isScoped(clang_getTypeDeclaration(nested)) != 0 ||	^(negative_global_constants|e2e_unscoped_enumerations)$
 unscoped-enumeration-modeled	clang/src/types.cpp	const bool opaque_enumeration = clang_Cursor_isNull(definition) != 0;	const bool opaque_enumeration = clang_EnumDecl_isScoped(declaration) == 0 || clang_Cursor_isNull(definition) != 0;	^negative_global_constants$|^negative_proof_cases$
 boolean-conversion-direction	clang/src/conversions.cpp	    if (type.kind == TypeKind::Bool) {	    if (type.kind != TypeKind::Bool) {	^negative_boolean_conversions$
 integer-to-boolean-nonzero	clang/src/conversions.cpp	nonzero.node = Binary{BinaryOp::NotEqual, {std::move(operand), std::move(zero)}};	nonzero.node = Binary{BinaryOp::Equal, {std::move(operand), std::move(zero)}};	^negative_boolean_conversions$
@@ -969,6 +969,14 @@ lambda-loop-writes	clang/src/write_scan.cpp	mark_writes_in(body_of(lambda->call_
 lambda-loop-sequence-writes	clang/src/aliasing.cpp	mark_sequence_writes(body_of(lambda->call_operator), locals, written, depth + 1);	(void)lambda;	^e2e_lambdas$
 lambda-copy-unaliased	clang/src/aliasing.cpp	if (target.capture.has_value() || other.capture.has_value()) {	if (false) {	^e2e_lambdas$
 lambda-copy-found-only-in-view	clang/src/places.hpp	return capture->visible && clang_equalCursors(capture->name, object) != 0 && projection.empty();	return clang_equalCursors(capture->name, object) != 0 && projection.empty();	^e2e_lambdas$
+unscoped-enumeration-narrowed	clang/src/types.cpp	if (const std::optional<bool> fixed = fixed_underlying_type(declaration); fixed && !*fixed) {	if (const std::optional<bool> fixed = fixed_underlying_type(declaration); false) {	^e2e_unscoped_enumerations$
+unscoped-enumeration-sign-bit	clang/src/enumerations.cpp	static_cast<std::uint16_t>(1 + std::max(std::bit_width(greatest), std::bit_width(most_negative)));	static_cast<std::uint16_t>(std::max(std::bit_width(greatest), std::bit_width(most_negative)));	^e2e_unscoped_enumerations$
+unscoped-enumeration-unfixed-shape	clang/src/enumerations.cpp	if (text == head) {	if (text.starts_with(head)) {	^(e2e|negative)_unscoped_enumerations$
+unscoped-enumeration-cast-marked	clang/src/enumerations.cpp	std::get<Conversion>(converted.node).enumerated = true;	(void)std::get<Conversion>(converted.node).enumerated;	^(negative_unscoped_enumerations|negative_enum_casts)$
+unscoped-enumeration-cast-elaborated	compiler/elaboration/src/elaborate_expressions.cpp	vir::Conversion{{std::move(*operand)}, conversion->written, conversion->stored, conversion->enumerated};	vir::Conversion{{std::move(*operand)}, conversion->written, conversion->stored, false};	^(negative_unscoped_enumerations|negative_enum_casts)$
+unscoped-enumeration-cast-owed	compiler/obligations/src/definedness.cpp	site(Definedness::Enumeration);	(void)0;	^(negative_unscoped_enumerations|negative_enum_casts)$
+unscoped-enumeration-only-zero-refused	clang/src/enumerations.cpp	if (unfixed_values(clang_getCursorDefinition(declaration), underlying.is_signed).only_zero) {	if (false) {	^negative_unscoped_enumerations$
+unscoped-enumeration-bit-field-holds	clang/src/bit_fields.cpp	width > declared.width && enumeration.kind == CXType_Enum &&	false && enumeration.kind == CXType_Enum &&	^e2e_unscoped_enumerations$
 MUTATIONS
 )
 
