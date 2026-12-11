@@ -2853,7 +2853,13 @@ them: a `throw`, a `new`, a `dynamic_cast` to a reference, a `typeid`, a call
 to a function not declared not to throw or to any override a virtual call may
 run, and what Clang runs there that no call spells, a default argument, a
 default member initializer and the destruction of an object or temporary whose
-destructor may throw; a default argument is read wherever a call stands. A
+destructor may throw; a default argument is read wherever a call stands. The
+block is read closed: a statement or expression this implementation does not
+read as unable to throw, a `delete` of a class object, a range-based `for`, a
+structured binding, a lambda, a `try` block, and the initialization of an
+object whose class, a member's or a base's declares a constructor, a
+constructor template or a destructor, or that is a closure, is itself a site,
+refused by name (`negative_unsafe_exits_adversarial`). A
 `throw` there while a local whose destructor the body runs is alive is refused,
 as a `throw` the body states is, and a call or `new` then is refused unless
 shown not to end by an exception. A function whose block holds any of them,

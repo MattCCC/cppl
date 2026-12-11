@@ -351,6 +351,31 @@ verified unsigned calm_held(unsigned v)
     return gentle(v);
 }
 
+struct Twin {
+    unsigned a;
+    unsigned b;
+};
+
+// A `delete` of a scalar, a counted loop and a copy of a plain object run
+// nothing that may throw, so they leave the lock's scope by no exception.
+verified unsigned plainly_held(unsigned v)
+    ensures (result == v)
+{
+    Lock lock{0u};
+    unsafe {
+        unsigned* none = nullptr;
+        delete none;
+        unsigned sum = 0u;
+        for (unsigned i = 0u; i < 3u; ++i) {
+            sum += i;
+        }
+        const Twin twin{sum, 1u};
+        const Twin copy = twin;
+        static_cast<void>(copy);
+    }
+    return v;
+}
+
 // A function declared not to throw, and a destructor, leave no caller by an
 // exception, whatever their blocks call: one reaching their end ends the
 // program.
@@ -430,6 +455,7 @@ int main() {
         check("quietly", x, quietly(x), quietly(x) == x);
         check("hushedly", x, hushedly(x), hushedly(x) == x);
         check("calm_held", x, calm_held(x), calm_held(x) == x);
+        check("plainly_held", x, plainly_held(x), plainly_held(x) == x);
     }
     std::printf("%u failures, digest %llu\n", failures, digest);
     return failures == 0u ? 0 : 1;

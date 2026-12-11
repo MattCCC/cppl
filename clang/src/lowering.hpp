@@ -680,8 +680,11 @@ struct BodyLowering {
                                                     const Continuation& next);
     [[nodiscard]] std::optional<std::string> alive_destroyed(const Locals& locals) const;
     void expose_calls(CXCursor statement, const Locals& locals);
-    void throwing_sites(CXCursor root, bool throws, std::vector<Function::ExposedCall>& sites, unsigned depth) const;
-    void throwing_at(CXCursor cursor, bool throws, std::vector<Function::ExposedCall>& sites, unsigned depth) const;
+    static constexpr std::string_view kThrowSite = "a 'throw'";
+    void throwing_sites(CXCursor root, bool throws, bool closed, std::vector<Function::ExposedCall>& sites,
+                        unsigned depth) const;
+    CXChildVisitResult throwing_at(CXCursor cursor, bool throws, bool closed, std::vector<Function::ExposedCall>& sites,
+                                   unsigned depth) const;
     [[nodiscard]] std::vector<Function::ExposedCall> unsafe_throwing(const std::vector<CXCursor>& blocks,
                                                                      bool leaving) const;
     std::optional<Expr> leave_scopes(const Continuation* to, const Locals& locals, CXCursor at, const Branch& then);

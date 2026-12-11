@@ -461,8 +461,9 @@ row in `docs/STATUS.md`.
 - Soundness: a name a structured binding declares, written inside an unsafe
   block, did not reach the object it binds, so a claim that the object kept
   its value was proven though the block had changed it. The name now counts as
-  the member or element it designates, and a copy's decomposition as an object
-  of its own (`SPEC.md` UNSAFE-003, UNSAFE-005; `TRUST.md` TCB-UNSAFE-002;
+  the member or element it designates, which reaches every place of the object
+  its decomposition makes or designates (`SPEC.md` UNSAFE-003, UNSAFE-005;
+  `TRUST.md` TCB-UNSAFE-002;
   `negative_unsafe_exits_adversarial`).
 - Soundness: an exception an unsafe block may raise was invisible to the
   may-throw analysis, which read only lowered code, so a verified destructor
@@ -471,7 +472,14 @@ row in `docs/STATUS.md`.
   refused, a call or `new` there is refused unless shown not to end by an
   exception, as is a `dynamic_cast` to a reference, a `typeid`, an override a
   virtual call may run, a default argument (wherever a call stands), a default
-  member initializer and a destruction that may throw, and a function whose
+  member initializer and a destruction that may throw. A block is read
+  closed: what it holds that this implementation does not read as unable to
+  throw, a `delete` of a class object, a range-based `for`, a structured
+  binding, a lambda, a `try` block, or the initialization of an object of a
+  class that declares a constructor, a constructor template or a destructor,
+  its own, a member's or a base's, or of a closure, is refused by name, so the
+  code an increment, a tuple's `get`, a capture's copy or a member's
+  constructor runs out of sight is never taken not to throw. A function whose
   unsafe block may throw, other than one
   declared not to throw or a destructor, may end by an exception in the unit's
   fixpoint, so a caller holding such a local or a constructor cannot call it

@@ -32,6 +32,10 @@ struct CallObject {
 
 bool declared_in_std(CXCursor function);
 
+// Whether `record` is the closure type of a lambda, which Clang names by
+// where the lambda stands rather than by a name of its own.
+bool closure_record(CXCursor record);
+
 bool calls_through_member_pointer(CXCursor call);
 
 bool operator_form(CXCursor call, CXCursor callee);

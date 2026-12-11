@@ -389,8 +389,8 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
                            : nullptr;
                    site != nullptr) {
             rejection = "an unsafe block of it " +
-                        (site->callee.empty() ? std::string("throws")
-                                              : "calls '" + site->callee + "', which may end by an exception,") +
+                        (site->construct.empty() ? "calls '" + site->callee + "', which may end by an exception,"
+                                                 : "runs " + site->construct + ", which may end by an exception,") +
                         " at line " + std::to_string(site->location.line) +
                         ", and an exception escaping a constructor is not modeled (SPEC.md CLASS-004, EXCEPT-001)";
         } else if (function->destructed.has_value() && throwing.contains(function->usr)) {
@@ -410,12 +410,12 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
             // it leaves the local's scope, where nothing shows its
             // precondition holds or that the members it is handed hold
             // values (SPEC.md CLASS-005, TRUST.md TCB-EXCEPT-003).
-            rejection = "it calls '" + exposed->callee + "' at line " + std::to_string(exposed->location.line) +
-                        " while local '" + exposed->local +
-                        "' is alive, and that call is not shown not to end by an exception, which would run the "
-                        "destructor of '" +
-                        exposed->local +
-                        "' where nothing shows what it is handed (SPEC.md CLASS-005, TRUST.md TCB-EXCEPT-003)";
+            rejection =
+                (exposed->construct.empty() ? "it calls '" + exposed->callee + "'" : "it runs " + exposed->construct) +
+                " at line " + std::to_string(exposed->location.line) + " while local '" + exposed->local +
+                "' is alive, and " + (exposed->construct.empty() ? "that call" : "that") +
+                " is not shown not to end by an exception, which would run the destructor of '" + exposed->local +
+                "' where nothing shows what it is handed (SPEC.md CLASS-005, TRUST.md TCB-EXCEPT-003)";
         }
         // Each error in the body's ghost state stands where it was written,
         // since the body itself may be one the implementation models.

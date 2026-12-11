@@ -10,7 +10,8 @@
 # handed what the block's end resets, if storage the block reaches through a
 # reference, a member reference, a pointer, a structured binding's object or a
 # bound array, or a name a binding declares, kept its value, if an exception
-# the block may raise, by a `throw`, a call or a `new`, left a lock's scope or
+# the block may raise, by a `throw`, a call, a `new` or a construct this
+# implementation does not read, left a lock's scope or
 # a constructor, if a constructor's or member function's block
 # left a member, a refined one included, as it was or a constructor's `return`
 # from the block owed nothing, or if a `continue` from a block inside a switch
@@ -95,6 +96,12 @@ hidden() {
     echo "unsafe_exits_adv_hidden.cpp:$1: error [unsupported-semantics]: verified function '$2' has a body this implementation cannot state as a value: it calls '$3' at line $4 while local 'lock' is alive, and that call is not shown not to end by an exception"
 }
 
+# unread <line:column> <function> <what> <line>: what the block runs there is
+# no construct this implementation reads as unable to throw.
+unread() {
+    echo "unsafe_exits_adv_unread.cpp:$1: error [unsupported-semantics]: verified function '$2' has a body this implementation cannot state as a value: it runs $3 at line $4 while local 'lock' is alive, and that is not shown not to end by an exception, which would run the destructor of 'lock' where nothing shows what it is handed (SPEC.md CLASS-005, TRUST.md TCB-EXCEPT-003)"
+}
+
 # revoked <line:column> <function> <block line>: the read after the block
 # needs a capability the block revoked; the block is named by the path given.
 revoked() {
@@ -159,14 +166,34 @@ for standard in c++17 c++20; do
     # What Clang runs that no call spells may throw: a cast, a typeid, a
     # default argument or member initializer, a destruction, an override.
     refuse unsafe_exits_adv_hidden "$standard" \
-        "$(hidden 74:19 cast_held dynamic_cast 80)" \
-        "$(hidden 86:19 typeid_held typeid 92)" \
-        "$(hidden 98:19 defaulted_held thrower 33)" \
-        "$(hidden 109:19 initialized_held thrower 38)" \
-        "$(hidden 121:19 temporary_held Raising::~Raising 126)" \
-        "$(hidden 132:19 local_held Raising::~Raising 137)" \
-        "$(hidden 144:19 dispatched_held Shape::sides 151)" \
-        "$(hidden 174:19 argued_held may_throw_value 168)"
+        "$(hidden 78:19 cast_held dynamic_cast 83)" \
+        "$(hidden 89:19 typeid_held typeid 95)" \
+        "$(hidden 101:19 defaulted_held thrower 35)" \
+        "$(hidden 112:19 initialized_held thrower 40)" \
+        "$(hidden 124:19 temporary_held Raising::~Raising 129)" \
+        "unsafe_exits_adv_hidden.cpp:135:19: error [unsupported-semantics]: verified function 'local_held' has a body this implementation cannot state as a value: it runs the initialization of an object of class 'Raising' at line 140 while local 'lock' is alive, and that is not shown not to end by an exception" \
+        "$(hidden 147:19 dispatched_held Shape::sides 152)" \
+        "$(hidden 175:19 argued_held may_throw_value 169)"
+
+    # SPEC: CLASS-005, EXCEPT-001
+    # What the block runs that no construct this implementation reads shows
+    # unable to throw, a destructor a 'delete' runs, an iterator's increment,
+    # a tuple's 'get', a capture's copy, a member's or base's constructor, a
+    # constructor template, a closure's copy, is refused by name, in the
+    # block, through a function whose block holds it and in a constructor's
+    # block.
+    refuse unsafe_exits_adv_unread "$standard" \
+        "$(unread 121:19 deleted_held "a 'delete'" 126)" \
+        "$(unread 132:19 member_held "the initialization of an object of class 'Holder'" 137)" \
+        "$(unread 144:19 base_held "the initialization of an object of class 'Heir'" 149)" \
+        "$(unread 156:19 argument_held "the initialization of an object of class 'Outer'" 161)" \
+        "$(unread 168:19 ranged_held "a range-based 'for'" 173)" \
+        "$(unread 181:19 bound_held "a structured binding" 187)" \
+        "$(unread 194:19 captured_held "a lambda expression" 199)" \
+        "$(unread 250:19 templated_held "the initialization of an object of class 'Templated'" 255)" \
+        "$(unread 275:19 closure_held "the initialization of a lambda's closure" 280)" \
+        "unsafe_exits_adv_unread.cpp:217:19: error [unsupported-semantics]: verified function 'ranged_through' has a body this implementation cannot state as a value: it calls 'ranged' at line 221 while local 'lock' is alive, and that call is not shown not to end by an exception" \
+        "unsafe_exits_adv_unread.cpp:229:14: error [unsupported-semantics]: verified function 'Counted::Counted' has a body this implementation cannot state as a value: an unsafe block of it runs a range-based 'for', which may end by an exception, at line 233, and an exception escaping a constructor is not modeled (SPEC.md CLASS-004, EXCEPT-001)"
 
     # SPEC: UNSAFE-003, CONTRACT-011, REFINEOBL-002
     # The block may write any member of the object, and its `return` leaves a

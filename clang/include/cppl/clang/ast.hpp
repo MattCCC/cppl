@@ -638,16 +638,19 @@ struct Function {
         std::string callee;
         std::string local;
         source::SourceLocation location;
+        // What runs there, where it is no call: a `throw`, a range-based
+        // `for`, an object's construction. Empty for a call.
+        std::string construct = {};
     };
     std::vector<ExposedCall> exposed_calls;
 
     // What may end an unsafe block of this body by an exception, where the
-    // function is not declared not to throw: each `throw` there, whose
-    // `callee` is empty, each `new`, and each call to a function not declared
-    // not to throw, whose `callee_usr` is empty when no function is named. That
-    // code is not lowered, so the unit's fixpoint over which functions may end
-    // by an exception reads it from here (SPEC.md EXCEPT-001, TRUST.md
-    // TCB-EXCEPT-003). `local` is empty.
+    // function is not declared not to throw: each call to a function not
+    // declared not to throw, whose `callee_usr` is empty when no function is
+    // named, and each construct the block runs that is not read as unable to
+    // throw. That code is not lowered, so the unit's fixpoint over which
+    // functions may end by an exception reads it from here (SPEC.md
+    // EXCEPT-001, TRUST.md TCB-EXCEPT-003). `local` is empty.
     std::vector<ExposedCall> unsafe_throwing;
 
     // For a constructor whose body is lowered, one entry for each of those

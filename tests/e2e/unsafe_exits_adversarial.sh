@@ -40,14 +40,14 @@ for standard in c++17 c++20 c++23; do
     # SPEC: CORRECT-003, CORRECT-005
     # Every contract but the destructor's rests on an unsafe block, its own or
     # a callee's.
-    for line in '^Function contracts proven: +26$' '^  partial correctness only: +24$' \
+    for line in '^Function contracts proven: +27$' '^  partial correctness only: +25$' \
         '^Unresolved obligations: +0$' '^Contracts holding vacuously: 0$' '^Trusted solvers: +0$' \
         '^Trusted external axioms: +0$'; do
         grep -Eq "$line" "$report" || fail "the $standard report does not state: $line" "$report"
     done
 
     verified=$("$run/verified.$standard") || fail "a contract does not hold at runtime in $standard: $verified"
-    [ "$verified" = "0 failures, digest 16692635056609216476" ] ||
+    [ "$verified" = "0 failures, digest 10198894174964476548" ] ||
         fail "the program verified in $standard computed other values: $verified"
 
     # SPEC: ERASE-003

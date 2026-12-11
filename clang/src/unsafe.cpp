@@ -327,10 +327,9 @@ bool writes_unsafely(UnsafeEffects* effects, CXCursor callee) {
 }
 
 // The variables and parameters a subtree names, by Clang's resolution. A name
-// a structured binding declares counts, and so does its decomposition, which
-// a copy makes an object of its own: the name designates a member or element
-// of that object, or of the one a reference decomposition designates, whose
-// address `escaped_locals` follows through the name.
+// a structured binding declares counts: it designates a member or element of
+// the object the decomposition makes or designates, which `unsafe_reach`
+// follows to every place of that object.
 std::unordered_set<unsigned> named_declarations(CXCursor root) {
     std::unordered_set<unsigned> named;
     clang_visitChildren(
@@ -342,11 +341,8 @@ std::unordered_set<unsigned> named_declarations(CXCursor root) {
             }
             const CXCursor declaration = clang_getCursorReferenced(cursor);
             const CXCursorKind kind = clang_getCursorKind(declaration);
-            if (kind == CXCursor_VarDecl || kind == CXCursor_ParmDecl) {
+            if (kind == CXCursor_VarDecl || kind == CXCursor_ParmDecl || decomposition_of(declaration).has_value()) {
                 found.insert(clang_hashCursor(declaration));
-            } else if (const std::optional<CXCursor> decomposition = decomposition_of(declaration)) {
-                found.insert(clang_hashCursor(declaration));
-                found.insert(clang_hashCursor(*decomposition));
             }
             return CXChildVisit_Recurse;
         },
@@ -519,7 +515,7 @@ std::optional<Expr> BodyLowering::lower_unsafe(CXCursor block, CXCursor marker, 
     // exposed with its statement (SPEC.md CLASS-005, EXCEPT-001).
     if (const std::optional<std::string> alive = alive_destroyed(locals)) {
         for (const Function::ExposedCall& site : unsafe_throwing({block}, false)) {
-            if (site.callee.empty()) {
+            if (site.construct == kThrowSite) {
                 return reject("the unsafe block at " + at + " throws at line " + std::to_string(site.location.line) +
                               " while local '" + *alive +
                               "' is alive, which would run its destructor as the exception leaves its scope, which is "

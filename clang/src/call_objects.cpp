@@ -65,12 +65,6 @@ bool library_record(CXCursor record) {
     return declared_in_std(outer) || clang_Location_isInSystemHeader(clang_getCursorLocation(record)) != 0;
 }
 
-// Whether `record` is the closure type of a lambda, which Clang names by
-// where the lambda stands rather than by a name of its own.
-bool closure_record(CXCursor record) {
-    return take(clang_getTypeSpelling(clang_getCursorType(record))).starts_with("(lambda");
-}
-
 // Whether the cast `expression` converts to an rvalue reference type:
 // `static_cast<T&&>(o)`. Clang reports such a cast's type without the
 // reference, as the type of the xvalue it forms, so the written target is read
@@ -173,6 +167,10 @@ bool names_callee(CXCursor call, CXCursor callee) {
 }
 
 } // namespace
+
+bool closure_record(CXCursor record) {
+    return take(clang_getTypeSpelling(clang_getCursorType(record))).starts_with("(lambda");
+}
 
 // Whether `call` runs static operator `callee`, an `operator()` or an
 // `operator[]` (C++23), through its operator on an object, `Twice{}(x)` or

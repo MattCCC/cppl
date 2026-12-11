@@ -1,4 +1,5 @@
 #include "access.hpp"
+#include "call_objects.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/location.hpp"
 #include "dispatch.hpp"
@@ -7,6 +8,7 @@
 #include "refinements.hpp"
 #include "signature.hpp"
 #include "types.hpp"
+#include "unsafe.hpp"
 
 #include <algorithm>
 #include <clang-c/Index.h>
@@ -176,13 +178,13 @@ namespace {
 // function not declared not to throw, a `new`, which may throw
 // std::bad_alloc, a `dynamic_cast` to a reference, which may throw
 // std::bad_cast, a `typeid`, which may throw std::bad_typeid, and, where
-// `throws` is set, a `throw`, whose `callee` is empty. A call of what the
-// projector declared is none.
+// `throws` is set, a `throw`. A call of what the projector declared is none.
 std::optional<Function::ExposedCall> throwing_site(CXCursor cursor, const std::string& prefix, bool throws) {
     const CXCursorKind kind = clang_getCursorKind(cursor);
     const source::SourceLocation at = presumed_location(clang_getCursorLocation(cursor));
     if (kind == CXCursor_CXXThrowExpr && throws) {
-        return Function::ExposedCall{std::string(), std::string(), std::string(), at};
+        return Function::ExposedCall{std::string(), std::string(), std::string(), at,
+                                     std::string(BodyLowering::kThrowSite)};
     }
     if (kind == CXCursor_CXXNewExpr) {
         return Function::ExposedCall{std::string(), "operator new", std::string(), at};
@@ -261,6 +263,32 @@ bool destruction_may_throw(CXType type, unsigned depth) {
     });
 }
 
+// Whether an object of `type` is a scalar, or of a class whose construction,
+// copy and destruction run only what C++ supplies for its members: neither it
+// nor any member's or base's class declares a constructor, a constructor
+// template or a destructor, so
+// no code of the program's is hidden in an initialization Clang does not show.
+// Its default member initializers are read where it is initialized. A
+// closure's captures are members Clang shows no cursor of, so none is plain.
+bool plain_object(CXType type, unsigned depth) {
+    const std::optional<CXCursor> record = class_of(type);
+    if (!record.has_value()) {
+        return true;
+    }
+    if (depth > kMaxExpressionDepth || closure_record(*record)) {
+        return false;
+    }
+    return std::ranges::all_of(children_of(*record), [&](CXCursor part) {
+        const CXCursorKind kind = clang_getCursorKind(part);
+        if (kind == CXCursor_Constructor || kind == CXCursor_Destructor ||
+            (kind == CXCursor_FunctionTemplate && clang_getTemplateCursorKind(part) == CXCursor_Constructor)) {
+            return false;
+        }
+        return (kind != CXCursor_FieldDecl && kind != CXCursor_CXXBaseSpecifier) ||
+               plain_object(clang_getCursorType(part), depth + 1);
+    });
+}
+
 // The default member initializers initializing an object of `type` may run,
 // its members' and its bases' included, where Clang supplies them.
 void member_initializers(CXType type, std::vector<CXCursor>& found, unsigned depth) {
@@ -283,9 +311,100 @@ void member_initializers(CXType type, std::vector<CXCursor>& found, unsigned dep
     }
 }
 
+// The statements and expressions unsafe code may hold that this
+// implementation reads: each is either unable to raise an exception of its
+// own or a site `throwing_site` names, and what it holds is read in turn.
+// Anything else may run what Clang does not show, an iterator's increment, a
+// tuple's `get`, a capture's copy, a destruction a `delete` runs, so it is a
+// site of its own (SPEC.md EXCEPT-001: exception freedom is never assumed).
+bool read_construct(CXCursorKind kind) {
+    switch (kind) {
+        case CXCursor_CompoundStmt:
+        case CXCursor_IfStmt:
+        case CXCursor_WhileStmt:
+        case CXCursor_DoStmt:
+        case CXCursor_ForStmt:
+        case CXCursor_NullStmt:
+        case CXCursor_DeclStmt:
+        case CXCursor_ReturnStmt:
+        case CXCursor_BreakStmt:
+        case CXCursor_ContinueStmt:
+        case CXCursor_GotoStmt:
+        case CXCursor_LabelStmt:
+        case CXCursor_SwitchStmt:
+        case CXCursor_CaseStmt:
+        case CXCursor_DefaultStmt:
+        case CXCursor_StaticAssert:
+        case CXCursor_TypedefDecl:
+        case CXCursor_TypeAliasDecl:
+        case CXCursor_UsingDeclaration:
+        case CXCursor_UsingDirective:
+        case CXCursor_NamespaceAlias:
+        case CXCursor_IntegerLiteral:
+        case CXCursor_FloatingLiteral:
+        case CXCursor_CharacterLiteral:
+        case CXCursor_StringLiteral:
+        case CXCursor_CXXBoolLiteralExpr:
+        case CXCursor_CXXNullPtrLiteralExpr:
+        case CXCursor_DeclRefExpr:
+        case CXCursor_MemberRefExpr:
+        case CXCursor_ParenExpr:
+        case CXCursor_UnaryOperator:
+        case CXCursor_BinaryOperator:
+        case CXCursor_CompoundAssignOperator:
+        case CXCursor_ConditionalOperator:
+        case CXCursor_ArraySubscriptExpr:
+        case CXCursor_CStyleCastExpr:
+        case CXCursor_CXXStaticCastExpr:
+        case CXCursor_CXXConstCastExpr:
+        case CXCursor_CXXReinterpretCastExpr:
+        case CXCursor_CXXFunctionalCastExpr:
+        case CXCursor_UnexposedExpr:
+        case CXCursor_UnaryExpr:
+        case CXCursor_CXXThisExpr:
+        case CXCursor_InitListExpr:
+        case CXCursor_CallExpr:
+        case CXCursor_VarDecl:
+        case CXCursor_CXXThrowExpr:
+        case CXCursor_CXXNewExpr:
+        case CXCursor_CXXTypeidExpr:
+        case CXCursor_CXXDynamicCastExpr:
+            return true;
+        default:
+            return clang_isReference(kind) != 0 || clang_isAttribute(kind) != 0;
+    }
+}
+
+// Names what the author wrote at a construct `read_construct` does not read.
+std::string construct_named(CXCursorKind kind) {
+    switch (kind) {
+        case CXCursor_CXXForRangeStmt:
+            return "a range-based 'for'";
+        case CXCursor_LambdaExpr:
+            return "a lambda expression";
+        case CXCursor_CXXDeleteExpr:
+            return "a 'delete'";
+        case CXCursor_CXXTryStmt:
+            return "a 'try' block";
+        case CXCursor_UnexposedDecl:
+            return "a structured binding";
+        default:
+            return "a construct this implementation does not read";
+    }
+}
+
+// Whether `cursor` is a `delete` of a scalar, which runs only a deallocation
+// function, one declared not to throw ([basic.stc.dynamic.deallocation]).
+bool deletes_scalar(CXCursor cursor) {
+    const std::vector<CXCursor> operand = children_of(cursor);
+    return clang_getCursorKind(cursor) == CXCursor_CXXDeleteExpr && operand.size() == 1 &&
+           !class_of(clang_getPointeeType(clang_getCursorType(operand.front()))).has_value();
+}
+
 struct ThrowScan {
     const BodyLowering* lowering;
     bool throws;
+    bool closed;
     std::vector<Function::ExposedCall>* sites;
     unsigned depth;
 };
@@ -296,30 +415,47 @@ struct ThrowScan {
 // there that no cursor of it shows: each override a virtual call may run, a
 // default argument of a call, a default member initializer of an object it
 // initializes, and the destruction of an object or a temporary it makes
-// whose destruction may throw (SPEC.md EXCEPT-001).
-void BodyLowering::throwing_sites(CXCursor root, bool throws, std::vector<Function::ExposedCall>& sites,
+// whose destruction may throw (SPEC.md EXCEPT-001). An unsafe block is read
+// `closed`: what it holds that `read_construct` does not read is a site, and
+// so is the initialization of an object that is not plain.
+void BodyLowering::throwing_sites(CXCursor root, bool throws, bool closed, std::vector<Function::ExposedCall>& sites,
                                   unsigned depth) const {
     if (depth > kMaxExpressionDepth) {
-        sites.push_back(Function::ExposedCall{std::string(), "code nested too deeply to read", std::string(),
-                                              presumed_location(clang_getCursorLocation(root))});
+        sites.push_back(Function::ExposedCall{std::string(), std::string(), std::string(),
+                                              presumed_location(clang_getCursorLocation(root)),
+                                              "code nested too deeply to read"});
         return;
     }
-    ThrowScan scan{this, throws, &sites, depth};
+    ThrowScan scan{this, throws, closed, &sites, depth};
     const auto visit = [](CXCursor cursor, CXCursor, CXClientData data) {
         const auto& found = *static_cast<ThrowScan*>(data);
-        found.lowering->throwing_at(cursor, found.throws, *found.sites, found.depth);
-        return CXChildVisit_Recurse;
+        return found.lowering->throwing_at(cursor, found.throws, found.closed, *found.sites, found.depth);
     };
-    visit(root, clang_getNullCursor(), &scan);
-    clang_visitChildren(root, visit, &scan);
+    if (visit(root, clang_getNullCursor(), &scan) == CXChildVisit_Recurse) {
+        clang_visitChildren(root, visit, &scan);
+    }
 }
 
-void BodyLowering::throwing_at(CXCursor cursor, bool throws, std::vector<Function::ExposedCall>& sites,
-                               unsigned depth) const {
-    std::optional<Function::ExposedCall> site = throwing_site(cursor, invariant_prefix, throws);
+CXChildVisitResult BodyLowering::throwing_at(CXCursor cursor, bool throws, bool closed,
+                                             std::vector<Function::ExposedCall>& sites, unsigned depth) const {
     const CXCursorKind kind = clang_getCursorKind(cursor);
     const source::SourceLocation at = presumed_location(clang_getCursorLocation(cursor));
+    if (!closed && unsafe_marker_of(cursor, invariant_prefix).has_value()) {
+        throwing_sites(cursor, throws, true, sites, depth + 1);
+        return CXChildVisit_Continue;
+    }
+    if (closed && !read_construct(kind) && !deletes_scalar(cursor)) {
+        sites.push_back(Function::ExposedCall{std::string(), std::string(), std::string(), at, construct_named(kind)});
+        return CXChildVisit_Continue;
+    }
+    std::optional<Function::ExposedCall> site = throwing_site(cursor, invariant_prefix, throws);
     const CXCursor callee = kind == CXCursor_CallExpr ? clang_getCursorReferenced(cursor) : clang_getNullCursor();
+    // A constructor of a plain class is one C++ supplies, running nothing of
+    // the program's but the default member initializers read below.
+    if (site.has_value() && clang_getCursorKind(callee) == CXCursor_Constructor &&
+        plain_object(clang_getCursorType(clang_getCursorSemanticParent(callee)), 0)) {
+        site.reset();
+    }
     // A call dispatched on the object's dynamic type may run any override; one
     // of a function declared not to throw runs only overrides declared so.
     if (site.has_value() && clang_getCursorKind(callee) == CXCursor_CXXMethod &&
@@ -342,7 +478,7 @@ void BodyLowering::throwing_at(CXCursor cursor, bool throws, std::vector<Functio
         for (const CXCursor parameter : parameters_of(callee)) {
             for (const CXCursor part : children_of(parameter)) {
                 if (clang_isExpression(clang_getCursorKind(part)) != 0) {
-                    throwing_sites(part, throws, sites, depth + 1);
+                    throwing_sites(part, throws, closed, sites, depth + 1);
                 }
             }
         }
@@ -354,14 +490,21 @@ void BodyLowering::throwing_at(CXCursor cursor, bool throws, std::vector<Functio
             : clang_isExpression(kind) != 0 && kind != CXCursor_DeclRefExpr && kind != CXCursor_MemberRefExpr;
     const std::optional<CXCursor> record = object ? class_of(type) : std::nullopt;
     if (!record.has_value()) {
-        return;
+        return CXChildVisit_Recurse;
     }
-    if (kind == CXCursor_VarDecl || kind == CXCursor_InitListExpr ||
-        clang_getCursorKind(callee) == CXCursor_Constructor) {
+    const bool initializes = kind == CXCursor_VarDecl || kind == CXCursor_InitListExpr ||
+                             clang_getCursorKind(callee) == CXCursor_Constructor;
+    if (initializes && closed && !plain_object(type, 0)) {
+        sites.push_back(Function::ExposedCall{
+            std::string(), std::string(), std::string(), at,
+            closure_record(*record) ? std::string("the initialization of a lambda's closure")
+                                    : "the initialization of an object of class '" + qualified_name_of(*record) + "'"});
+    }
+    if (initializes) {
         std::vector<CXCursor> initializers;
         member_initializers(type, initializers, 0);
         for (const CXCursor initializer : initializers) {
-            throwing_sites(initializer, throws, sites, depth + 1);
+            throwing_sites(initializer, throws, closed, sites, depth + 1);
         }
     }
     if (destruction_may_throw(type, 0)) {
@@ -369,25 +512,25 @@ void BodyLowering::throwing_at(CXCursor cursor, bool throws, std::vector<Functio
             std::string(), qualified_name_of(*record) + "::~" + take(clang_getCursorSpelling(*record)), std::string(),
             at});
     }
+    return CXChildVisit_Recurse;
 }
 
-// Records each call `statement` makes while a local whose destructor this body
-// runs is alive, to a function not declared not to throw, and each other site
-// `throwing_sites` finds but a `throw`: elaboration refuses any of them not
-// shown not to end by an exception, which would run that destructor where
-// nothing is shown of what it is handed (TRUST.md TCB-EXCEPT-003).
+// Records each site `throwing_sites` finds in `statement` but a `throw`, while
+// a local whose destructor this body runs is alive: elaboration refuses any of
+// them not shown not to end by an exception, which would run that destructor
+// where nothing is shown of what it is handed (TRUST.md TCB-EXCEPT-003).
 void BodyLowering::expose_calls(CXCursor statement, const Locals& locals) {
     const std::optional<std::string> alive = alive_destroyed(locals);
     if (!alive.has_value()) {
         return;
     }
     std::vector<Function::ExposedCall> found;
-    throwing_sites(statement, false, found, 0);
+    throwing_sites(statement, false, false, found, 0);
     for (Function::ExposedCall& call : found) {
         call.local = *alive;
         const bool repeated = std::ranges::any_of(exposed_calls, [&](const Function::ExposedCall& known) {
             return known.callee_usr == call.callee_usr && known.callee == call.callee &&
-                   known.location == call.location;
+                   known.construct == call.construct && known.location == call.location;
         });
         if (!repeated) {
             exposed_calls.push_back(std::move(call));
@@ -396,11 +539,11 @@ void BodyLowering::expose_calls(CXCursor statement, const Locals& locals) {
 }
 
 // What may end one of `blocks`, unsafe blocks of this body, by an exception:
-// each site `throwing_sites` finds in them, a `throw` included and a lambda's
-// body as well (SPEC.md EXCEPT-001). Asked what may leave the function, none
-// for one declared not to throw, a destructor without a specification that
-// lets it throw among them: an exception reaching its end ends the program
-// through std::terminate and leaves it to no caller (SPEC.md EXCEPT-002).
+// each site `throwing_sites` finds in them, read closed, a `throw` included
+// (SPEC.md EXCEPT-001). Asked what may leave the function, none for one
+// declared not to throw, a destructor without a specification that lets it
+// throw among them: an exception reaching its end ends the program through
+// std::terminate and leaves it to no caller (SPEC.md EXCEPT-002).
 std::vector<Function::ExposedCall> BodyLowering::unsafe_throwing(const std::vector<CXCursor>& blocks,
                                                                  bool leaving) const {
     const int specification = clang_getCursorExceptionSpecificationType(function);
@@ -414,9 +557,7 @@ std::vector<Function::ExposedCall> BodyLowering::unsafe_throwing(const std::vect
     }
     std::vector<Function::ExposedCall> sites;
     for (const CXCursor block : blocks) {
-        for (const CXCursor statement : children_of(block)) {
-            throwing_sites(statement, true, sites, 0);
-        }
+        throwing_sites(block, true, true, sites, 0);
     }
     return sites;
 }

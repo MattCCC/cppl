@@ -1,12 +1,14 @@
 // What may throw that no expression of an unsafe block spells as a call,
 // attacked (SPEC.md CLASS-005, EXCEPT-001; TRUST.md TCB-OBJ-012,
 // TCB-EXCEPT-003). A `dynamic_cast` to a reference, a `typeid`, a default
-// argument, a default member initializer, the destruction of a temporary or a
-// local whose destructor may throw, and an override a virtual call may run:
-// each may end the block by an exception while the lock is alive, which would
-// run its destructor handed a member nothing establishes, and so may a default
-// argument of a call outside any block, whatever its callee declares. The
-// accepted counterparts are in `unsafe_exits_adversarial.cpp`.
+// argument, a default member initializer, the destruction of a temporary whose
+// destructor may throw, the initialization of an object of a class that
+// declares a constructor or a destructor, and an override a virtual call may
+// run, one whose callee another unit defines included: each may end the block
+// by an exception while the lock is alive, which would run its destructor
+// handed a member nothing establishes, and so may a default argument of a call
+// outside any block, whatever its callee declares. The accepted counterparts
+// are in `unsafe_exits_adversarial.cpp`.
 #include <typeinfo>
 
 struct Lock {
@@ -44,6 +46,13 @@ struct Raising {
     }
 };
 
+Raising raised() noexcept {
+    return Raising{};
+}
+
+verified unsigned elsewhere(unsigned x)
+    ensures (result >= 3u);
+
 namespace {
 
 struct Shape {
@@ -60,23 +69,17 @@ struct Thrower final : Shape {
     verified unsigned sides(unsigned x) const override
         ensures (result >= 3u)
     {
-        unsafe {
-            if (x == 1u) {
-                throw 5;
-            }
-        }
-        return 4u;
+        return elsewhere(x);
     }
 };
 
 } // namespace
 
-verified unsigned cast_held(unsigned v)
+verified unsigned cast_held(Base& b, unsigned v)
     ensures (result == v)
 {
     Lock lock{1u, 0u};
     unsafe {
-        Base b;
         static_cast<void>(dynamic_cast<Derived&>(b));
     }
     lock.held = 0u;
@@ -123,7 +126,7 @@ verified unsigned temporary_held(unsigned v)
 {
     Lock lock{1u, 0u};
     unsafe {
-        Raising{};
+        raised();
     }
     lock.held = 0u;
     return v;
@@ -141,13 +144,11 @@ verified unsigned local_held(unsigned v)
     return v;
 }
 
-verified unsigned dispatched_held(unsigned v)
+verified unsigned dispatched_held(const Shape& s, unsigned v)
     ensures (result == v)
 {
     Lock lock{1u, 0u};
     unsafe {
-        const Thrower t;
-        const Shape& s = t;
         static_cast<void>(s.sides(1u));
     }
     lock.held = 0u;
