@@ -87,6 +87,10 @@ void Conditions::emit(const Scope& scope, Origin origin, std::string subject, co
     obligation.range = range;
     obligation.goal = close(scope, std::move(goal));
     obligation.explanation = std::move(explanation);
+    // `close` quantifies over the parameters outermost.
+    for (const auto& parameter : function_.parameters) {
+        obligation.binder_names.push_back(parameter.name);
+    }
     source::Hasher hasher;
     hasher.update_field("partial-correctness-v1");
     hasher.update_field(identify_goal(program_.context, obligation.subject, obligation.goal).digest.to_short_hex(64));

@@ -81,6 +81,11 @@ struct ObligationResult {
     Obligation obligation;
     Verdict verdict;
     std::string strategy; // what produced the evidence, for reporting only
+    // Values at which the goal of an obligation that is not proven is false,
+    // in words, when a search found them; empty otherwise. A diagnostic aid,
+    // for reporting only: nothing reads it back, and it changes no verdict
+    // (SPEC.md CEX-001, CEX-002).
+    std::string counterexample = {};
 };
 
 } // namespace cppl::obligations

@@ -623,6 +623,9 @@ Program generate(const vir::Module& module, const elaboration::Result& elaborate
         obligation.trusted = law.trusted;
         obligation.id = identify(program.context, law.name, goal);
         obligation.goal = std::move(goal);
+        for (const vir::Parameter& parameter : law.parameters) {
+            obligation.binder_names.push_back(parameter.name);
+        }
         program.obligations.push_back(std::move(obligation));
     }
 
@@ -681,6 +684,9 @@ Program generate(const vir::Module& module, const elaboration::Result& elaborate
         obligation.range = proof.range;
         obligation.id = identify(program.context, "proof:" + proof.name, *goal);
         obligation.goal = std::move(*goal);
+        for (const vir::Parameter& parameter : proof.parameters) {
+            obligation.binder_names.push_back(parameter.name);
+        }
         program.obligations.push_back(std::move(obligation));
     }
 

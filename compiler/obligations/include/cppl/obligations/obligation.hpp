@@ -153,6 +153,13 @@ struct Obligation {
     // What the goal compares, in the terms the author wrote, for a diagnostic
     // when it is not proven: a descent names the measure before and after.
     std::vector<std::string> explanation;
+
+    // The source names of the goal's outermost quantifiers, outermost first,
+    // as far as the obligation knows them: a law's or a proof's parameters, a
+    // verified function's. For a diagnostic only, such as a counterexample
+    // naming the values it gives them; never part of the obligation's identity
+    // and never read by anything that decides it.
+    std::vector<std::string> binder_names = {};
 };
 
 // A claim that a runtime path cannot occur, `contradiction evidence;` written

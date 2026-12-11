@@ -7,7 +7,8 @@ add_library(cppl_automation STATIC
     src/arithmetic.cpp
     src/evidence.cpp
     src/composition.cpp
-    src/witnesses.cpp)
+    src/witnesses.cpp
+    src/counterexample.cpp)
 
 target_include_directories(cppl_automation PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)

@@ -501,7 +501,12 @@ std::expected<ContractVerification, Failure> build(const vir::Function& function
         obligation.id = ObligationId{hasher.finish()};
         obligations.push_back(std::move(obligation));
     }
+    // Every goal above is closed over the function's parameters, outermost
+    // first, and nothing else ahead of them.
     for (auto& obligation : obligations) {
+        for (const auto& parameter : function.parameters) {
+            obligation.binder_names.push_back(parameter.name);
+        }
         program.obligations.push_back(std::move(obligation));
     }
     return plan;

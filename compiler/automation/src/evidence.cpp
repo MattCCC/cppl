@@ -2,6 +2,7 @@
 
 #include "arithmetic.hpp"
 #include "composition.hpp"
+#include "counterexample.hpp"
 #include "cppl/diagnostics/diagnostic.hpp"
 #include "cppl/kernel/check.hpp"
 #include "cppl/kernel/context.hpp"
@@ -161,6 +162,7 @@ std::vector<obligations::ObligationResult> verify(const obligations::Program& pr
 
         obligations::Verdict verdict = obligations::Verdict::unresolved(failure);
         std::string strategy;
+        std::string counterexample;
 
         if (evidence.has_value()) {
             strategy = evidence->strategy;
@@ -240,6 +242,14 @@ std::vector<obligations::ObligationResult> verify(const obligations::Program& pr
                 diagnostic.notes.push_back(diagnostics::Note{obligation.explanation[line], location});
             }
             diagnostic.notes.push_back(diagnostics::Note{"goal: " + kernel::describe(obligation.goal), location});
+            // Values that make the goal false, when a bounded search finds
+            // them. A diagnostic only: the verdict above is already decided,
+            // and finding none establishes nothing (SPEC.md CEX-001, CEX-002).
+            if (const std::optional<Counterexample> refuted =
+                    find_counterexample(program.context, obligation.goal, obligation.binder_names)) {
+                counterexample = describe(*refuted);
+                diagnostic.notes.push_back(diagnostics::Note{"counterexample: " + counterexample, location});
+            }
             diagnostic.notes.push_back(
                 diagnostics::Note{"the kernel did not accept the evidence: " + verdict.reason(), location});
             diagnostic.notes.push_back(diagnostics::Note{"obligation " + obligation.id.text() + ", status " +
@@ -248,7 +258,8 @@ std::vector<obligations::ObligationResult> verify(const obligations::Program& pr
             engine.report(std::move(diagnostic));
         }
 
-        results.push_back(obligations::ObligationResult{obligation, std::move(verdict), std::move(strategy)});
+        results.push_back(obligations::ObligationResult{obligation, std::move(verdict), std::move(strategy),
+                                                        std::move(counterexample)});
     }
 
     if (transitions != nullptr) {
