@@ -41,10 +41,11 @@ Definition eplus (e : expr) (i : nat) (c : Z) : expr := mkE (eterms e ++ [(i, c)
 (* finish: expression + extra <= 0. *)
 Definition finish (e : expr) (extra : Z) : constraint := {| terms := eterms e; constant := econst e + extra |}.
 
-(* A value variable stands for the machine value of its term at its type. A
-   wrap variable stands for the multiple of 2^w by which its ghost expression,
-   read over the integers, exceeds the machine value of its term. The ghost is
-   the model's: it records what the kernel's comment says the variable is. *)
+(* A value variable stands for the value of its term at its type, a machine
+   type or z. A wrap variable, only ever of a machine type, stands for the
+   multiple of 2^w by which its ghost expression, read over the integers,
+   exceeds the machine value of its term. The ghost is the model's: it records
+   what the kernel's comment says the variable is. *)
 Inductive role : Type := RValue | RWrap.
 Record avar : Type := mkV { arole : role; aw : nat; asg : bool; aterm : term; aghost : expr }.
 
@@ -101,21 +102,32 @@ Definition with_range (S : state) (i : nat) (r : Z * Z) : state :=
   mkS (svars S) (svalues S) (svarmap S) (sdivs S) (sranges S ++ [(i, r)]) (scons S) (sdisj S).
 
 (* constrain, bound, before, equal, differ, outside, and the `either` of
-   define_division. *)
+   define_division. Every integer is a value of z: bound states nothing there,
+   and outside is false. *)
 Definition constrain (S : state) (e : expr) (extra : Z) : state := with_cons S (finish e extra).
 Definition bound (S : state) (e : expr) (w : nat) (s : bool) : state :=
-  constrain (constrain S (eneg e) (min_int w s)) e (- max_int w s).
+  match w with
+  | O => S
+  | Datatypes.S _ => constrain (constrain S (eneg e) (min_int w s)) e (- max_int w s)
+  end.
 Definition before (S : state) (l r : expr) (margin : Z) : state := constrain S (esub l r) margin.
 Definition equal (S : state) (l r : expr) : state := before (before S l r 0) r l 0.
 Definition differ (S : state) (l r : expr) : state := with_disj S (finish (esub l r) 1, finish (esub r l) 1).
 Definition outside (S : state) (e : expr) (w : nat) (s : bool) : state :=
-  with_disj S (finish e (1 - min_int w s), finish (eneg e) (max_int w s + 1)).
+  match w with
+  | O => constrain S (enone 0) 1
+  | Datatypes.S _ => with_disj S (finish e (1 - min_int w s), finish (eneg e) (max_int w s + 1))
+  end.
 Definition either (S : state) (a : expr) (x : Z) (b : expr) (y : Z) : state :=
   with_disj S (finish a x, finish b y).
 
-(* centered: the representative of a residue closest to zero. *)
+(* centered: the representative of a residue closest to zero; at z the
+   coefficient itself. *)
 Definition centered (w : nat) (c : Z) : Z :=
-  let r := c mod modulus w in if modulus w / 2 <? r then r - modulus w else r.
+  match w with
+  | O => c
+  | Datatypes.S _ => let r := c mod modulus w in if modulus w / 2 <? r then r - modulus w else r
+  end.
 
 Definition is_comparison (o : op) : bool :=
   match o with OEq | ONe | OLt | OLe | OGt | OGe => true | _ => false end.
@@ -139,7 +151,18 @@ Definition exact (o : op) (l r : expr) : option expr :=
   end.
 
 (* static_range: the least and greatest value an expression can take, from the
-   range each of its variables is always in. *)
+   range each of its variables is always in. A value of z is always within a
+   range only where a conversion from a machine type recorded one. *)
+Definition var_range (S : state) (v : nat) (x : avar) : option (Z * Z) :=
+  match find_range (sranges S) v with
+  | Some r => Some r
+  | None =>
+      match aw x with
+      | O => None
+      | Datatypes.S _ => Some (min_int (aw x) (asg x), max_int (aw x) (asg x))
+      end
+  end.
+
 Fixpoint range_terms (S : state) (ts : list (nat * Z)) (lo hi : Z) : option (Z * Z) :=
   match ts with
   | [] => Some (lo, hi)
@@ -148,12 +171,12 @@ Fixpoint range_terms (S : state) (ts : list (nat * Z)) (lo hi : Z) : option (Z *
       | Some x =>
           match arole x with
           | RValue =>
-              let r := match find_range (sranges S) v with
-                       | Some r => r
-                       | None => (min_int (aw x) (asg x), max_int (aw x) (asg x))
-                       end in
-              range_terms S ts' (lo + c * (if 0 <=? c then fst r else snd r))
-                                (hi + c * (if 0 <=? c then snd r else fst r))
+              match var_range S v x with
+              | Some r =>
+                  range_terms S ts' (lo + c * (if 0 <=? c then fst r else snd r))
+                                    (hi + c * (if 0 <=? c then snd r else fst r))
+              | None => None
+              end
           | RWrap => None
           end
       | None => None
@@ -237,7 +260,7 @@ Fixpoint value (n : nat) (S : state) (t : term) (w : nat) (s : bool) {struct n} 
       | None =>
           let p := read w s u in
           match fst p with
-          | [] => let e := enone (wrap w s (snd p)) in Some (with_value S w s u e, e)
+          | [] => let e := enone (twrap w s (snd p)) in Some (with_value S w s u e, e)
           | ms =>
               match single ms (snd p) with
               | Some fs =>
@@ -249,10 +272,14 @@ Fixpoint value (n : nat) (S : state) (t : term) (w : nat) (s : bool) {struct n} 
                   match each_var (fun S fs => variable n' S w s fs) w S ms with
                   | Some (S1, ts) =>
                       let e0 := mkE ts (centered w (snd p)) in
-                      let k := length (svars S1) in
-                      let e := eplus e0 k (- modulus w) in
-                      let S2 := bound (with_var S1 (mkV RWrap w s u e0)) e w s in
-                      Some (with_value S2 w s u e, e)
+                      match w with
+                      | O => Some (with_value S1 w s u e0, e0)   (* z: exact *)
+                      | Datatypes.S _ =>
+                          let k := length (svars S1) in
+                          let e := eplus e0 k (- modulus w) in
+                          let S2 := bound (with_var S1 (mkV RWrap w s u e0)) e w s in
+                          Some (with_value S2 w s u e, e)
+                      end
                   | None => None
                   end
               end
@@ -292,11 +319,19 @@ with define_conversion (n : nat) (S : state) (i : nat) (w : nat) (s : bool) (a :
       | Some (TInt fw fs) =>
           match value n' S a fw fs with
           | Some (S1, op) =>
-              if (min_int w s <=? min_int fw fs) && (max_int fw fs <=? max_int w s) then
-                Some (equal (with_range S1 i (min_int fw fs, max_int fw fs)) (evar i) op)
-              else
-                let j := length (svars S1) in
-                Some (equal (with_var S1 (mkV RWrap w s (Prim OConvert w s [a]) op)) (evar i) (eplus op j (- modulus w)))
+              let j := length (svars S1) in
+              let wrapped := Some (equal (with_var S1 (mkV RWrap w s (Prim OConvert w s [a]) op)) (evar i)
+                                         (eplus op j (- modulus w))) in
+              match fw, w with
+              | O, O => Some (equal S1 (evar i) op)              (* z into z *)
+              | O, Datatypes.S _ => wrapped                      (* z into a machine type *)
+              | Datatypes.S _, O =>                              (* a machine type into z *)
+                  Some (equal (with_range S1 i (min_int fw fs, max_int fw fs)) (evar i) op)
+              | Datatypes.S _, Datatypes.S _ =>
+                  if (min_int w s <=? min_int fw fs) && (max_int fw fs <=? max_int w s) then
+                    Some (equal (with_range S1 i (min_int fw fs, max_int fw fs)) (evar i) op)
+                  else wrapped
+              end
           | None => None
           end
       | _ => None
@@ -321,7 +356,7 @@ with define_division (n : nat) (S : state) (w : nat) (s : bool) (a b : term) {st
                 | Some (S3, dividend) =>
                     match b with
                     | Lit w' s' v =>
-                        if Nat.eqb w' w && Bool.eqb s' s then known_divisor S3 s (wrap w s v) q r dividend
+                        if Nat.eqb w' w && Bool.eqb s' s then known_divisor S3 s (twrap w s v) q r dividend
                         else unknown_divisor (value n' S3 b w s) s dividend (evar r)
                     | _ => unknown_divisor (value n' S3 b w s) s dividend (evar r)
                     end
@@ -536,7 +571,7 @@ Notation tyof := (type_of sig G).
 Notation fv := (fvr Abs I rho).
 Notation nfn := (nf sig body).
 
-Lemma typed_range : forall t w s, tyof t = Some (TInt w s) -> in_range w s (fv t).
+Lemma typed_range : forall t w s, tyof t = Some (TInt w s) -> tin_range w s (fv t).
 Proof. intros t w s H. apply (typed_int sig Abs I proj_ok elem_ok call_ok G rho t w s Henv H). Qed.
 
 Lemma typed_vz : forall t w s, tyof t = Some (TInt w s) -> eval Abs I rho t = VZ (fv t).
@@ -555,12 +590,6 @@ Proof.
   reflexivity.
 Qed.
 
-Lemma in_range_int_ok : forall w s z, int_ok w = true -> in_range w s z -> (1 <= w)%nat.
-Proof. intros w s z H _. apply int_ok_width. exact H. Qed.
-
-Lemma cong_in_range : forall w s x y, int_ok w = true -> in_range w s x -> in_range w s y ->
-  cong (modulus w) x y -> x = y.
-Proof. intros w s x y Hw Hx Hy C. apply (range_unique w s); auto. apply int_ok_width. exact Hw. Qed.
 
 (* ---- the intended assignment ---- *)
 
@@ -637,10 +666,10 @@ Definition holds_all (S : state) (sg : nat -> Z) : Prop :=
   Forall (fun r => fst (snd r) <= sg (fst r) <= snd (snd r)) (sranges S).
 
 Definition var_ok (vs : list avar) (i : nat) (v : avar) : Prop :=
-  int_ok (aw v) = true /\ tyof (aterm v) = Some (TInt (aw v) (asg v)) /\
+  int_ty_ok (aw v) (asg v) = true /\ tyof (aterm v) = Some (TInt (aw v) (asg v)) /\
   match arole v with
   | RValue => True
-  | RWrap => bounded i (aghost v) /\
+  | RWrap => int_ok (aw v) = true /\ bounded i (aghost v) /\
              cong (modulus (aw v)) (eval_e (fun j => nth j (build (firstn i vs)) 0) (aghost v)) (fv (aterm v))
   end.
 
@@ -648,7 +677,7 @@ Definition Good (S : state) : Prop :=
   (forall sg, agrees (svars S) sg -> holds_all S sg) /\
   (forall i v, nth_error (svars S) i = Some v -> var_ok (svars S) i v) /\
   (forall w s u e, In (w, s, u, e) (svalues S) ->
-     int_ok w = true /\ tyof u = Some (TInt w s) /\ bounded (length (svars S)) e /\
+     int_ty_ok w s = true /\ tyof u = Some (TInt w s) /\ bounded (length (svars S)) e /\
      forall sg, agrees (svars S) sg -> eval_e sg e = fv u) /\
   (forall w s k i, In (w, s, k, i) (svarmap S) ->
      exists v, nth_error (svars S) i = Some v /\ arole v = RValue /\ aw v = w /\ asg v = s /\ aterm v = k).
@@ -687,7 +716,7 @@ Lemma wrap_var : forall S sg i v, Good S -> agrees (svars S) sg -> nth_error (sv
   arole v = RWrap -> eval_e sg (aghost v) - modulus (aw v) * sg i = fv (aterm v).
 Proof.
   intros S sg i v [_ [Hv _]] A N R.
-  destruct (Hv i v N) as [Hw [_ Hr]]. rewrite R in Hr. destruct Hr as [B C].
+  destruct (Hv i v N) as [_ [_ Hr]]. rewrite R in Hr. destruct Hr as [Hw [B C]].
   assert (L : (i < length (svars S))%nat) by (apply nth_error_Some; congruence).
   rewrite (agrees_nth _ _ _ _ A N). unfold var_value. rewrite R.
   assert (E : eval_e sg (aghost v) = eval_e (fun j => nth j (build (firstn i (svars S))) 0) (aghost v)).
@@ -726,7 +755,7 @@ Qed.
 Lemma Good_div : forall S w s t, Good S -> Good (with_div S w s t).
 Proof. intros S w s t [H1 [H2 [H3 H4]]]. split; [|split; [|split]]; cbn [with_div svars svalues svarmap]; auto. Qed.
 
-Lemma Good_value : forall S w s u e, Good S -> int_ok w = true -> tyof u = Some (TInt w s) ->
+Lemma Good_value : forall S w s u e, Good S -> int_ty_ok w s = true -> tyof u = Some (TInt w s) ->
   bounded (length (svars S)) e -> (forall sg, agrees (svars S) sg -> eval_e sg e = fv u) ->
   Good (with_value S w s u e).
 Proof.
@@ -747,7 +776,7 @@ Proof.
   - intros sg A. apply H1. eapply agrees_app. exact A.
   - intros i x N. destruct (Nat.lt_ge_cases i (length (svars S))) as [L|L].
     + rewrite nth_error_app1 in N by exact L. destruct (H2 i x N) as [Hw [Ht Hr]]. split; [exact Hw|split; [exact Ht|]].
-      destruct (arole x); [exact Logic.I|]. destruct Hr as [B C]. split; [exact B|].
+      destruct (arole x); [exact Logic.I|]. destruct Hr as [Hw' [B C]]. split; [exact Hw'|split; [exact B|]].
       rewrite firstn_app, (proj2 (Nat.sub_0_le i (length (svars S)))) by lia. cbn [firstn]. rewrite app_nil_r.
       exact C.
     + rewrite nth_error_app2 in N by exact L. destruct (i - length (svars S))%nat eqn:D; [|destruct n; discriminate].
@@ -767,12 +796,12 @@ Lemma Good_constrain : forall S e x, Good S -> (forall sg, agrees (svars S) sg -
   Good (constrain S e x).
 Proof. intros S e x HG H. apply Good_cons; [exact HG|]. intros sg A. apply sat_finish. auto. Qed.
 
-Lemma Good_bound : forall S e w s, Good S -> (forall sg, agrees (svars S) sg -> in_range w s (eval_e sg e)) ->
+Lemma Good_bound : forall S e w s, Good S -> (forall sg, agrees (svars S) sg -> tin_range w s (eval_e sg e)) ->
   Good (bound S e w s).
 Proof.
-  intros S e w s HG H. unfold bound. apply Good_constrain.
-  - apply Good_constrain; [exact HG|]. intros sg A. rewrite eval_eneg. specialize (H sg A). unfold in_range in H. lia.
-  - intros sg A. specialize (H sg A). unfold in_range in H. lia.
+  intros S e [|w] s HG H; [exact HG|]. unfold bound. apply Good_constrain.
+  - apply Good_constrain; [exact HG|]. intros sg A. rewrite eval_eneg. specialize (H sg A). unfold tin_range, in_range in H. lia.
+  - intros sg A. specialize (H sg A). unfold tin_range, in_range in H. lia.
 Qed.
 
 Lemma Good_before : forall S l r m, Good S -> (forall sg, agrees (svars S) sg -> eval_e sg l + m <= eval_e sg r) ->
@@ -794,11 +823,13 @@ Proof.
   specialize (H sg A). lia.
 Qed.
 
-Lemma Good_outside : forall S e w s, Good S -> (forall sg, agrees (svars S) sg -> ~ in_range w s (eval_e sg e)) ->
+Lemma Good_outside : forall S e w s, Good S -> (forall sg, agrees (svars S) sg -> ~ tin_range w s (eval_e sg e)) ->
   Good (outside S e w s).
 Proof.
-  intros S e w s HG H. apply Good_disj; [exact HG|]. intros sg A. rewrite !sat_finish, eval_eneg.
-  specialize (H sg A). unfold in_range in H. lia.
+  intros S e [|w] s HG H.
+  - apply Good_constrain; [exact HG|]. intros sg A. exfalso. exact (H sg A Logic.I).
+  - apply Good_disj; [exact HG|]. intros sg A. rewrite !sat_finish, eval_eneg.
+    specialize (H sg A). unfold tin_range, in_range in H. lia.
 Qed.
 
 Lemma Good_either : forall S a x b y, Good S ->
@@ -813,11 +844,11 @@ Lemma vars_with_varmap : forall S w s k i, svars (with_varmap S w s k i) = svars
 Lemma vars_with_div : forall S w s t, svars (with_div S w s t) = svars S. Proof. reflexivity. Qed.
 Lemma vars_with_range : forall S i r, svars (with_range S i r) = svars S. Proof. reflexivity. Qed.
 Lemma vars_constrain : forall S e x, svars (constrain S e x) = svars S. Proof. reflexivity. Qed.
-Lemma vars_bound : forall S e w s, svars (bound S e w s) = svars S. Proof. reflexivity. Qed.
+Lemma vars_bound : forall S e w s, svars (bound S e w s) = svars S. Proof. intros S e [|w] s; reflexivity. Qed.
 Lemma vars_before : forall S l r m, svars (before S l r m) = svars S. Proof. reflexivity. Qed.
 Lemma vars_equal : forall S l r, svars (equal S l r) = svars S. Proof. reflexivity. Qed.
 Lemma vars_differ : forall S l r, svars (differ S l r) = svars S. Proof. reflexivity. Qed.
-Lemma vars_outside : forall S e w s, svars (outside S e w s) = svars S. Proof. reflexivity. Qed.
+Lemma vars_outside : forall S e w s, svars (outside S e w s) = svars S. Proof. intros S e [|w] s; reflexivity. Qed.
 Lemma vars_either : forall S a x b y, svars (either S a x b y) = svars S. Proof. reflexivity. Qed.
 
 (* ---- lookups ---- *)
@@ -863,59 +894,69 @@ Proof. intros l x. rewrite firstn_app, firstn_all, Nat.sub_diag. cbn [firstn]. a
 
 (* ---- typing ---- *)
 
-Lemma int_typed_ok : forall t w s, tyof t = Some (TInt w s) -> int_ok w = true.
+Lemma int_typed_ok : forall t w s, tyof t = Some (TInt w s) -> int_ty_ok w s = true.
 Proof. intros t w s H. exact (type_of_ok sig sig_ok t G _ H). Qed.
 
 Lemma prim2_typed : forall o w s a b T, tyof (Prim o w s [a; b]) = Some T ->
-  int_ok w = true /\ tyof a = Some (TInt w s) /\ tyof b = Some (TInt w s).
+  int_ty_ok w s = true /\ tyof a = Some (TInt w s) /\ tyof b = Some (TInt w s).
 Proof.
   intros o w s a b T H.
   destruct o; cbn [type_of ty_ok] in H;
-    destruct (int_ok w) eqn:Hw; cbn [negb] in H; try discriminate;
+    destruct (int_ty_ok w s) eqn:Hw; cbn [negb] in H; try discriminate;
+    try (destruct (int_ok w); cbn [andb] in H; [|discriminate]);
     destruct (teq (tyof a) (TInt w s)) eqn:Ea; cbn [andb] in H; try discriminate;
     destruct (teq (tyof b) (TInt w s)) eqn:Eb; try discriminate;
     apply teq_true in Ea; apply teq_true in Eb; repeat split; assumption.
 Qed.
 
-Lemma div_typed : forall o w s a b, o = OQuot \/ o = ORem -> int_ok w = true ->
+(* Representability is typed at a machine type only. *)
+Lemma fits_machine : forall o w s a b T, is_fits o = true -> tyof (Prim o w s [a; b]) = Some T ->
+  (1 <= w)%nat.
+Proof.
+  intros o w s a b T F H. apply int_ok_width.
+  destruct o; try discriminate F; cbn [type_of ty_ok] in H;
+    destruct (int_ty_ok w s); cbn [negb] in H; try discriminate;
+    (destruct (int_ok w); [reflexivity|discriminate]).
+Qed.
+
+Lemma div_typed : forall o w s a b, o = OQuot \/ o = ORem -> int_ty_ok w s = true ->
   tyof a = Some (TInt w s) -> tyof b = Some (TInt w s) -> tyof (Prim o w s [a; b]) = Some (TInt w s).
 Proof.
   intros o w s a b [-> | ->] Hw Ha Hb; cbn [type_of ty_ok]; rewrite Hw; cbn [negb];
     rewrite Ha, Hb; cbn [teq]; rewrite ty_eqb_refl; reflexivity.
 Qed.
 
-Lemma convert_typed : forall w s a fw fs, int_ok w = true -> tyof a = Some (TInt fw fs) ->
+Lemma convert_typed : forall w s a fw fs, int_ty_ok w s = true -> tyof a = Some (TInt fw fs) ->
   tyof (Prim OConvert w s [a]) = Some (TInt w s).
 Proof. intros w s a fw fs Hw Ha. cbn [type_of ty_ok]. rewrite Hw. cbn [negb]. rewrite Ha. reflexivity. Qed.
 
 Lemma not_typed : forall w s a T, tyof (Prim ONot w s [a]) = Some T -> tyof a = Some u1.
 Proof.
-  intros w s a T H. cbn [type_of ty_ok] in H. destruct (int_ok w); cbn [negb] in H; [|discriminate].
+  intros w s a T H. cbn [type_of ty_ok] in H. destruct (int_ty_ok w s); cbn [negb] in H; [|discriminate].
   destruct (ty_eqb (TInt w s) u1) eqn:E1; cbn [andb] in H; [|discriminate].
   destruct (teq (tyof a) (TInt w s)) eqn:E2; [|discriminate].
   apply ty_eqb_eq in E1. apply teq_true in E2. rewrite E2, E1. reflexivity.
 Qed.
 
-Lemma lit_typed : forall w' s' v w s, tyof (Lit w' s' v) = Some (TInt w s) -> w' = w /\ s' = s /\ in_range w s v.
+Lemma lit_typed : forall w' s' v w s, tyof (Lit w' s' v) = Some (TInt w s) -> w' = w /\ s' = s /\ tin_range w s v.
 Proof.
   intros w' s' v w s H. cbn [type_of] in H.
-  destruct (ty_ok (TInt w' s') && in_rangeb w' s' v) eqn:E; [|discriminate].
-  injection H as <- <-. apply andb_true_iff in E as [_ R]. apply in_rangeb_iff in R. auto.
+  destruct (ty_ok (TInt w' s') && tin_rangeb w' s' v) eqn:E; [|discriminate].
+  injection H as <- <-. apply andb_true_iff in E as [_ R]. apply tin_rangeb_iff in R. auto.
 Qed.
 
 Lemma u1_range : forall t, tyof t = Some u1 -> fv t = 0 \/ fv t = 1.
-Proof.
-  intros t H. pose proof (typed_range t 1 false H) as R. unfold in_range, min_int, max_int in R. cbn in R. lia.
-Qed.
+Proof. intros t H. apply (Typing.u1_range). exact (typed_range t 1 false H). Qed.
 
 (* ---- arithmetic ---- *)
 
-Lemma centered_cong : forall w c, cong (modulus w) (centered w c) c.
+Lemma centered_cong : forall w c, cong (tmod w) (centered w c) c.
 Proof.
-  intros w c. pose proof (modulus_pos w) as Hm. unfold centered.
-  destruct (modulus w / 2 <? c mod modulus w).
+  intros [|w] c; [reflexivity|]. change (tmod (Datatypes.S w)) with (modulus (Datatypes.S w)).
+  pose proof (modulus_pos (Datatypes.S w)) as Hm. unfold centered.
+  destruct (modulus (Datatypes.S w) / 2 <? c mod modulus (Datatypes.S w)).
   - constructor. rewrite Zminus_mod, Z_mod_same_full, Z.sub_0_r, !Z.mod_mod by lia. reflexivity.
-  - apply (cong_mod (modulus w) Hm).
+  - apply (cong_mod (modulus (Datatypes.S w))).
 Qed.
 
 Lemma corners : forall l0 l1 r0 r1 x y lo hi, l0 <= x <= l1 -> r0 <= y <= r1 ->
@@ -982,16 +1023,15 @@ Proof.
   - injection E as <- <-. unfold linear. cbn [fold_right]. lia.
   - destruct (nth_error (svars S) v) as [x|] eqn:N; [|discriminate].
     destruct (arole x) eqn:R; [|discriminate].
-    set (rr := match find_range (sranges S) v with
-               | Some r => r
-               | None => (min_int (aw x) (asg x), max_int (aw x) (asg x))
-               end) in E.
+    destruct (var_range S v x) as [rr|] eqn:Vr; [|discriminate].
     assert (Hr : fst rr <= sg v <= snd rr).
-    { subst rr. destruct (find_range (sranges S) v) as [[r0 r1]|] eqn:F.
-      - apply find_range_in in F. destruct HG as [H1 _]. destruct (H1 sg A) as [_ [_ H3]].
+    { unfold var_range in Vr. destruct (find_range (sranges S) v) as [[r0 r1]|] eqn:F.
+      - injection Vr as <-. apply find_range_in in F. destruct HG as [H1 _]. destruct (H1 sg A) as [_ [_ H3]].
         rewrite Forall_forall in H3. exact (H3 _ F).
-      - cbn [fst snd]. rewrite (value_var S sg v x HG A N R).
-        destruct HG as [_ [H2 _]]. destruct (H2 v x N) as [_ [Ht _]]. exact (typed_range _ _ _ Ht). }
+      - destruct HG as [H1 [H2 H34]]. destruct (H2 v x N) as [_ [Ht _]].
+        destruct (aw x) as [|xw] eqn:Wx; [discriminate|]. injection Vr as <-. cbn [fst snd].
+        rewrite (value_var S sg v x (conj H1 (conj H2 H34)) A N R).
+        exact (typed_range _ _ _ Ht). }
     assert (Hn : lo + c * (if 0 <=? c then fst rr else snd rr) <= z + c * sg v <=
                  hi + c * (if 0 <=? c then snd rr else fst rr)).
     { destruct (0 <=? c) eqn:C; [apply Z.leb_le in C|apply Z.leb_gt in C]; nia. }
@@ -1022,7 +1062,7 @@ Qed.
 
 (* ---- a fresh value variable ---- *)
 
-Lemma fresh_var : forall S w s k, Good S -> int_ok w = true -> tyof k = Some (TInt w s) ->
+Lemma fresh_var : forall S w s k, Good S -> int_ty_ok w s = true -> tyof k = Some (TInt w s) ->
   let i := length (svars S) in
   let S2 := bound (with_varmap (with_var S (mkV RValue w s k (enone 0))) w s k i) (evar i) w s in
   Good S2 /\ extends S S2 /\ (i < length (svars S2))%nat /\ (forall sg, agrees (svars S2) sg -> sg i = fv k).
@@ -1034,11 +1074,12 @@ Proof.
   { intros sg A. exact (value_var _ sg i _ G1 A (nth_snoc _ _) eq_refl). }
   assert (G2 : Good (with_varmap (with_var S (mkV RValue w s k (enone 0))) w s k i)).
   { eapply Good_varmap; [exact G1|apply nth_snoc|reflexivity..]. }
+  assert (VS : svars S2 = svars S ++ [mkV RValue w s k (enone 0)]) by (unfold S2; rewrite vars_bound; reflexivity).
   split; [|split; [|split]].
   - apply Good_bound; [exact G2|]. intros sg A. rewrite eval_evar, (V1 sg A). apply typed_range. exact Hk.
-  - exists [mkV RValue w s k (enone 0)]. reflexivity.
-  - cbn [S2 bound constrain with_cons with_varmap with_var svars]. rewrite app_length. cbn. lia.
-  - exact V1.
+  - exists [mkV RValue w s k (enone 0)]. exact VS.
+  - rewrite VS, app_length. cbn. lia.
+  - rewrite VS. exact V1.
 Qed.
 
 (* ---- the divisor's constraints ---- *)
@@ -1075,6 +1116,9 @@ Proof.
       pose proof (Z.rem_bound_abs (fv a) (fv b) Z0). lia.
     + intros sg A. destruct (Sem sg A) as [_ [D R]]. auto.
   - split; [|apply extends_same; reflexivity].
+    assert (W : (1 <= w)%nat)
+      by (apply int_ok_width; rewrite <- int_ty_ok_unsigned; exact (int_typed_ok _ _ _ Ta)).
+    apply (tin_range_machine w false _ W) in Ra. apply (tin_range_machine w false _ W) in Rb.
     apply Good_constrain; [exact G5|]. intros sg A. destruct (Sem sg A) as [_ [D R]].
     rewrite eval_esub, eval_evar, D, R. unfold in_range, min_int in Ra, Rb.
     destruct (fv b =? 0) eqn:Z0; [lia|]. apply Z.eqb_neq in Z0.
@@ -1082,9 +1126,9 @@ Proof.
 Qed.
 
 Lemma known_sound : forall S3 s w c q r dv a S5,
-  Good S3 -> tyof a = Some (TInt w s) -> in_range w s c ->
+  Good S3 -> tyof a = Some (TInt w s) -> tin_range w s c ->
   (forall sg, agrees (svars S3) sg -> eval_e sg dv = fv a /\
-     sg q = (if c =? 0 then 0 else wrap w s (Z.quot (fv a) c)) /\
+     sg q = (if c =? 0 then 0 else twrap w s (Z.quot (fv a) c)) /\
      sg r = (if c =? 0 then fv a else Z.rem (fv a) c)) ->
   known_divisor S3 s c q r dv = Some S5 -> Good S5 /\ extends S3 S5.
 Proof.
@@ -1094,12 +1138,13 @@ Proof.
   assert (C2 : 2 <= Z.abs c).
   { destruct (Z_le_gt_dec (-1) c); destruct (Z_le_gt_dec c 1); lia. }
   assert (Hc : (c =? 0) = false) by (apply Z.eqb_neq; lia).
-  pose proof (typed_range _ _ _ Ta) as Ra. pose proof (int_typed_ok _ _ _ Ta) as Hw.
-  assert (Qr : in_range w s (Z.quot (fv a) c)) by (apply quot_in_range; auto; apply int_ok_width; exact Hw).
+  pose proof (typed_range _ _ _ Ta) as Ra.
+  assert (Qr : tin_range w s (Z.quot (fv a) c)).
+  { destruct w as [|w']; [exact Logic.I|]. apply quot_in_range; [lia|exact Ra|exact Rc|exact C2]. }
   assert (Sem' : forall sg, agrees (svars S3) sg ->
             eval_e sg dv = fv a /\ sg q = Z.quot (fv a) c /\ sg r = Z.rem (fv a) c).
   { intros sg A. destruct (Sem sg A) as [D [Q R]]. rewrite Hc in Q, R.
-    rewrite wrap_small in Q by (auto; apply int_ok_width; exact Hw). auto. }
+    rewrite twrap_small in Q by exact Qr. auto. }
   pose proof (Z.rem_bound_abs (fv a) c ltac:(lia)) as Rb.
   assert (G5 : Good (constrain (equal S3 dv (mkE [(q, c); (r, 1)] 0)) (evar r) (- (Z.abs c - 1)))).
   { apply Good_constrain; [apply Good_equal; [exact HG|]|].
@@ -1121,13 +1166,13 @@ Definition value_ok (n : nat) : Prop :=
     forall sg, agrees (svars S') sg -> eval_e sg e = fv t.
 
 Definition variable_ok (n : nat) : Prop :=
-  forall S w s fs S' i, Good S -> int_ok w = true -> Forall (fun f => tyof f = Some (TInt w s)) fs ->
+  forall S w s fs S' i, Good S -> int_ty_ok w s = true -> Forall (fun f => tyof f = Some (TInt w s)) fs ->
     variable sig body G n S w s fs = Some (S', i) ->
     Good S' /\ extends S S' /\ (i < length (svars S'))%nat /\
     forall sg, agrees (svars S') sg -> sg i = fv (rfactors w s fs).
 
 Definition conv_ok (n : nat) : Prop :=
-  forall S i w s a S', Good S -> int_ok w = true -> (i < length (svars S))%nat ->
+  forall S i w s a S', Good S -> int_ty_ok w s = true -> (i < length (svars S))%nat ->
     (forall sg, agrees (svars S) sg -> sg i = fv (Prim OConvert w s [a])) ->
     define_conversion sig body G n S i w s a = Some S' -> Good S' /\ extends S S'.
 
@@ -1139,11 +1184,11 @@ Definition truth_ok (n : nat) : Prop :=
   forall S c (h : bool) S', Good S -> tyof c = Some u1 -> fv c = (if h then 1 else 0) ->
     truth sig body G n S c h = Some S' -> Good S' /\ extends S S'.
 
-Lemma each_var_sound : forall n w s, variable_ok n -> int_ok w = true ->
+Lemma each_var_sound : forall n w s, variable_ok n -> int_ty_ok w s = true ->
   forall ms S S' ts, Good S -> Forall (fun kc => Forall (fun f => tyof f = Some (TInt w s)) (fst kc)) ms ->
   each_var (fun S fs => variable sig body G n S w s fs) w S ms = Some (S', ts) ->
   Good S' /\ extends S S' /\ Forall (fun vc => (fst vc < length (svars S'))%nat) ts /\
-  forall sg, agrees (svars S') sg -> cong (modulus w) (linear sg ts) (lval fv ms).
+  forall sg, agrees (svars S') sg -> cong (tmod w) (linear sg ts) (lval fv ms).
 Proof.
   intros n w s Hvar Hw. induction ms as [|[fs c] ms IH]; intros S S' ts HG Hms E; cbn [each_var] in E.
   - injection E as <- <-. split; [exact HG|split; [apply extends_refl|split; [constructor|]]].
@@ -1191,9 +1236,9 @@ Proof.
     intros sg A. rewrite (Ev sg A). exact Eu.
   + pose proof (read_val Abs I rho w s u) as Rp. pose proof (read_atoms sig G w s u Hu) as Ap.
     revert Rp Ap E. generalize (read w s u) as p. intros p Rp Ap E.
-    assert (Same : forall z, tyof z = Some (TInt w s) -> cong (modulus w) (fv z) (pval fv p) -> fv z = fv u).
-    { intros z Tz Cz. apply (range_unique w s); [apply int_ok_width; exact Hw|apply typed_range; exact Tz|
-        apply typed_range; exact Hu|]. rewrite Cz, Rp. reflexivity. }
+    assert (Same : forall z, tyof z = Some (TInt w s) -> cong (tmod w) (fv z) (pval fv p) -> fv z = fv u).
+    { intros z Tz Cz. apply (trange_unique w s); [apply typed_range; exact Tz|apply typed_range; exact Hu|].
+      rewrite Cz, Rp. reflexivity. }
     assert (Fin : forall S1 e1, Good S1 -> extends S S1 -> bounded (length (svars S1)) e1 ->
               (forall sg, agrees (svars S1) sg -> eval_e sg e1 = fv u) ->
               Good (with_value S1 w s u e1) /\ extends S (with_value S1 w s u e1) /\
@@ -1206,9 +1251,8 @@ Proof.
     * (* a constant *)
       injection E as <- <-. apply Fin; [exact HG|apply extends_refl|constructor|].
       intros sg _. rewrite eval_enone.
-      apply (range_unique w s); [apply int_ok_width; exact Hw|apply wrap_in_range, int_ok_width; exact Hw|
-        apply typed_range; exact Hu|].
-      rewrite wrap_cong, Rp. unfold pval. rewrite Ep. cbn [lval]. apply eq_cong. lia.
+      apply (trange_unique w s); [apply twrap_in_range|apply typed_range; exact Hu|].
+      rewrite twrap_cong, Rp. unfold pval. rewrite Ep. cbn [lval]. apply eq_cong. lia.
     * unfold atoms in Ap. rewrite Ep in Ap.
       destruct (single (m :: ms) (snd p)) as [fs|] eqn:Es.
       -- (* a single variable *)
@@ -1222,25 +1266,35 @@ Proof.
          apply Fin; [exact G1|exact X1|repeat constructor; exact L1|].
          intros sg A. rewrite eval_evar, (V1 sg A). apply Same; [apply rfactors_typed; assumption|].
          rewrite rfactors_val. unfold pval. rewrite Ep, K2. cbn [lval fst snd]. apply eq_cong. lia.
-      -- (* a sum, wrapped *)
+      -- (* a sum *)
          cbn beta iota in E.
          destruct (each_var (fun S fs => variable sig body G n S w s fs) w S (m :: ms)) as [[S1 ts]|] eqn:Ee;
            [|discriminate].
-         injection E as <- <-.
          destruct (each_var_sound n w s IHx Hw _ _ _ _ HG Ap Ee) as [G1 [X1 [B1 V1]]].
-         set (e0 := mkE ts (centered w (snd p))).
+         set (e0 := mkE ts (centered w (snd p))) in *.
+         assert (C0 : forall sg, agrees (svars S1) sg -> cong (tmod w) (eval_e sg e0) (fv u)).
+         { intros sg A. unfold e0, eval_e. cbn [eterms econst].
+           rewrite (V1 _ A), centered_cong, Rp. unfold pval. rewrite Ep. reflexivity. }
+         destruct w as [|w'].
+         { (* at z the sum is the value, exact *)
+           injection E as <- <-. apply Fin; [exact G1|exact X1|exact B1|].
+           intros sg A. specialize (C0 sg A). destruct C0 as [C0]. cbn [tmod] in C0.
+           rewrite !Zmod_0_r in C0. exact C0. }
+         assert (Hw' : int_ok (Datatypes.S w') = true).
+         { destruct (int_ty_ok_cases _ _ Hw) as [H|[H _]]; [exact H|discriminate]. }
+         set (w := Datatypes.S w') in *.
+         injection E as <- <-.
          set (v := mkV RWrap w s u e0).
          assert (Gv : Good (with_var S1 v)).
          { apply Good_var; [exact G1|]. unfold var_ok. cbn [v aw asg aterm arole aghost].
-           split; [exact Hw|split; [exact Hu|split; [exact B1|]]].
-           rewrite firstn_snoc. unfold e0, eval_e. cbn [eterms econst].
-           rewrite (V1 _ (agrees_build _)), centered_cong, Rp. unfold pval. rewrite Ep. reflexivity. }
+           split; [exact Hw|split; [exact Hu|split; [exact Hw'|split; [exact B1|]]]].
+           rewrite firstn_snoc. exact (C0 _ (agrees_build _)). }
          assert (Ve : forall sg, agrees (svars S1 ++ [v]) sg -> eval_e sg (eplus e0 (length (svars S1)) (- modulus w)) = fv u).
          { intros sg A. rewrite eval_eplus.
            pose proof (wrap_var (with_var S1 v) sg _ v Gv A (nth_snoc _ _) eq_refl) as W.
            cbn [v aghost aw aterm] in W. rewrite <- W. lia. }
          apply Fin.
-         ++ apply Good_bound; [exact Gv|]. intros sg A. rewrite (Ve sg A). apply typed_range. exact Hu.
+         ++ apply (Good_bound _ _ w s); [exact Gv|]. intros sg A. rewrite (Ve sg A). apply typed_range. exact Hu.
          ++ eapply extends_trans; [exact X1|]. exists [v]. reflexivity.
          ++ unfold bounded. cbn [eplus eterms bound constrain with_cons with_var svars].
             rewrite app_length. cbn [length]. apply Forall_app. split.
@@ -1308,36 +1362,58 @@ Proof.
   destruct (tyof a) as [[fw fs|id obs|U k]|] eqn:Ta; try discriminate.
   destruct (value sig body G n S a fw fs) as [[S1 op]|] eqn:Ev; [|discriminate].
   destruct (IHv _ _ _ _ _ _ HG Ta Ev) as [G1 [X1 [B1 V1]]].
-  assert (Hc : forall sg, agrees (svars S1) sg -> sg i = wrap w s (fv a)).
+  assert (Hc : forall sg, agrees (svars S1) sg -> sg i = twrap w s (fv a)).
   { intros sg A. rewrite (Hi sg (extends_agrees _ _ _ X1 A)). reflexivity. }
-  destruct ((min_int w s <=? min_int fw fs) && (max_int fw fs <=? max_int w s)) eqn:Er.
-  + injection E as <-. apply andb_true_iff in Er as [R1 R2]. apply Z.leb_le in R1, R2.
-    pose proof (typed_range _ _ _ Ta) as Ra.
-    assert (Hs : forall sg, agrees (svars S1) sg -> sg i = fv a).
-    { intros sg A. rewrite (Hc sg A). apply wrap_small; [apply int_ok_width; exact Hw|].
-      unfold in_range in *. lia. }
-    split.
-    * apply Good_equal.
-      -- apply Good_range; [exact G1|]. intros sg A. rewrite (Hs sg A). exact Ra.
-      -- intros sg A. rewrite eval_evar, (V1 sg A). exact (Hs sg A).
-    * eapply extends_trans; [exact X1|]. apply extends_same. reflexivity.
-  + injection E as <-.
-    pose proof (convert_typed w s a fw fs Hw Ta) as Tc.
-    set (v := mkV RWrap w s (Prim OConvert w s [a]) op).
-    assert (Gv : Good (with_var S1 v)).
-    { apply Good_var; [exact G1|]. unfold var_ok. cbn [v aw asg aterm arole aghost].
-      split; [exact Hw|split; [exact Tc|split; [exact B1|]]].
-      rewrite firstn_snoc, (V1 _ (agrees_build _)).
-      change (fv (Prim OConvert w s [a])) with (wrap w s (fv a)). symmetry. apply wrap_cong. }
-    split.
-    * apply Good_equal; [exact Gv|]. intros sg A.
-      rewrite eval_evar, eval_eplus.
-      pose proof (wrap_var (with_var S1 v) sg _ v Gv A (nth_snoc _ _) eq_refl) as W.
-      cbn [v aghost aw aterm] in W.
-      rewrite (Hc sg (extends_agrees _ _ _ (extends_with_var _ _) A)).
-      change (wrap w s (fv a)) with (fv (Prim OConvert w s [a])). rewrite <- W. lia.
-    * eapply extends_trans; [exact X1|]. eapply extends_trans; [apply extends_with_var|].
-      apply extends_same. reflexivity.
+  pose proof (typed_range _ _ _ Ta) as Ra.
+  (* the conversion is its operand's value *)
+  assert (Same : forall S2, Good S2 -> svars S2 = svars S1 -> (forall sg, agrees (svars S1) sg -> sg i = fv a) ->
+            Good (equal S2 (evar i) op) /\ extends S (equal S2 (evar i) op)).
+  { intros S2 G2 E2 H2. split.
+    - apply Good_equal; [exact G2|]. intros sg A. rewrite E2 in A. rewrite eval_evar, (V1 sg A). exact (H2 sg A).
+    - eapply extends_trans; [exact X1|]. apply extends_same. exact E2. }
+  (* from a machine type, within that type's range *)
+  assert (Ranged : (1 <= fw)%nat -> (forall sg, agrees (svars S1) sg -> sg i = fv a) ->
+            Good (equal (with_range S1 i (min_int fw fs, max_int fw fs)) (evar i) op) /\
+            extends S (equal (with_range S1 i (min_int fw fs, max_int fw fs)) (evar i) op)).
+  { intros W Hs. apply Same; [|reflexivity|exact Hs].
+    apply Good_range; [exact G1|]. intros sg A. rewrite (Hs sg A).
+    apply (tin_range_machine fw fs _ W) in Ra. exact Ra. }
+  destruct w as [|w'].
+  - (* into z every integer is a value *)
+    destruct fw as [|fw']; cbn beta iota zeta in E; injection E as <-.
+    + apply Same; [exact G1|reflexivity|]. intros sg A. exact (Hc sg A).
+    + apply Ranged; [lia|]. intros sg A. exact (Hc sg A).
+  - assert (Hw' : int_ok (Datatypes.S w') = true).
+    { destruct (int_ty_ok_cases _ _ Hw) as [H|[H _]]; [exact H|discriminate]. }
+    pose proof (convert_typed (Datatypes.S w') s a fw fs Hw Ta) as Tc.
+    set (v := mkV RWrap (Datatypes.S w') s (Prim OConvert (Datatypes.S w') s [a]) op) in *.
+    (* into a machine type by a multiple of 2^w *)
+    assert (Wr : Good (equal (with_var S1 v) (evar i) (eplus op (length (svars S1)) (- modulus (Datatypes.S w')))) /\
+                 extends S (equal (with_var S1 v) (evar i) (eplus op (length (svars S1)) (- modulus (Datatypes.S w'))))).
+    { assert (Gv : Good (with_var S1 v)).
+      { apply Good_var; [exact G1|]. unfold var_ok. cbn [v aw asg aterm arole aghost].
+        split; [exact Hw|split; [exact Tc|split; [exact Hw'|split; [exact B1|]]]].
+        rewrite firstn_snoc, (V1 _ (agrees_build _)).
+        change (fv (Prim OConvert (Datatypes.S w') s [a])) with (wrap (Datatypes.S w') s (fv a)).
+        symmetry. apply wrap_cong. }
+      split.
+      * apply Good_equal; [exact Gv|]. intros sg A.
+        rewrite eval_evar, eval_eplus.
+        pose proof (wrap_var (with_var S1 v) sg _ v Gv A (nth_snoc _ _) eq_refl) as W.
+        cbn [v aghost aw aterm] in W.
+        rewrite (Hc sg (extends_agrees _ _ _ (extends_with_var _ _) A)).
+        change (twrap (Datatypes.S w') s (fv a)) with (fv (Prim OConvert (Datatypes.S w') s [a])).
+        rewrite <- W. lia.
+      * eapply extends_trans; [exact X1|]. eapply extends_trans; [apply extends_with_var|].
+        apply extends_same. reflexivity. }
+    destruct fw as [|fw']; cbn beta iota zeta in E.
+    + injection E as <-. exact Wr.
+    + destruct ((min_int (Datatypes.S w') s <=? min_int (Datatypes.S fw') fs) &&
+                (max_int (Datatypes.S fw') fs <=? max_int (Datatypes.S w') s)) eqn:Er.
+      * injection E as <-. apply andb_true_iff in Er as [R1 R2]. apply Z.leb_le in R1, R2.
+        apply Ranged; [lia|]. intros sg A. rewrite (Hc sg A). apply twrap_small.
+        unfold tin_range, in_range in *. lia.
+      * injection E as <-. exact Wr.
 Qed.
 
 Lemma division_step : forall n, all_ok n -> div_ok (Datatypes.S n).
@@ -1360,7 +1436,7 @@ Proof.
   { eapply extends_trans; [exact X1|]. eapply extends_trans; eauto. }
   assert (Sem : forall sg, agrees (svars S3) sg ->
             eval_e sg dv = fv a /\
-            sg q = (if fv b =? 0 then 0 else wrap w s (Z.quot (fv a) (fv b))) /\
+            sg q = (if fv b =? 0 then 0 else twrap w s (Z.quot (fv a) (fv b))) /\
             sg r = (if fv b =? 0 then fv a else Z.rem (fv a) (fv b))).
   { intros sg A. split; [exact (V3 sg A)|split].
     - rewrite (Vq sg (extends_agrees _ _ _ X2 (extends_agrees _ _ _ X3 A))). reflexivity.
@@ -1375,7 +1451,7 @@ Proof.
   destruct b as [vi|w' s' v|dc ts|o w' s' ts|D j x|D x y]; try (exact (Unk _ E)).
   destruct (Nat.eqb w' w && Bool.eqb s' s) eqn:Ews; [|exact (Unk _ E)].
   destruct (lit_typed _ _ _ _ _ Tb) as [-> [-> Rv]].
-  rewrite (wrap_small w s v) in E by (auto; apply int_ok_width; exact Hw).
+  rewrite (twrap_small w s v) in E by exact Rv.
   destruct (known_sound S3 s w v q r dv a S' G3 Ta Rv) as [G5 X5]; [|exact E|].
   + intros sg A. exact (Sem sg A).
   + split; [exact G5|]. eapply extends_trans; eauto.
@@ -1430,17 +1506,18 @@ Proof.
     all: destruct (exact _ l r) as [x|] eqn:Ex;
       [pose proof (fun sg => exact_sound _ _ _ _ sg Ex) as Xs; cbn beta iota in Xs;
        destruct h; cbn beta iota in E; injection E as <-;
-       (split; [|eapply extends_trans; [exact X|apply extends_same; reflexivity]]);
+       (split; [|eapply extends_trans; [exact X|apply extends_same; first [apply vars_bound|apply vars_outside]]]);
        (match type of Hc with (if ?c then _ else _) = _ => destruct c eqn:B end); try discriminate Hc;
        [apply Good_bound|apply Good_outside]; try exact G2;
        intros sg A; rewrite Xs; destruct (Ev sg A) as [El Er]; rewrite El, Er;
-       [apply in_rangeb_iff; exact B|intros R; apply in_rangeb_iff in R; congruence]
+       [apply tin_rangeb_iff; exact B|intros R; apply tin_rangeb_iff in R; congruence]
       |try (cbn [exact] in Ex; discriminate Ex)].
     destruct (product_fits S2 l r w s) eqn:PF; [|exact (FB S2 G2 X E)].
     destruct h; cbn beta iota in E; injection E as <-; [split; [exact G2|exact X]|exfalso].
     pose proof (product_fits_sound S2 l r w s G2 PF _ (agrees_build _)) as R.
     destruct (Ev _ (agrees_build _)) as [El Er]. rewrite El, Er in R.
-    apply in_rangeb_iff in R. rewrite R in Hc. discriminate Hc.
+    apply (proj2 (tin_range_machine w s _ (fits_machine MulFits w s a b _ eq_refl Tc))) in R.
+    apply tin_rangeb_iff in R. rewrite R in Hc. discriminate Hc.
 Qed.
 
 Lemma translation_sound : forall n, all_ok n.
@@ -1460,7 +1537,7 @@ Proof.
   intros n S x y w' s' v S' Ht HG Tx Ty Exy Ny E.
   apply (Ht S (nfn x) (negb (v =? 0)) S' HG (nf_typed _ _ Tx)); [|exact E].
   pose proof (nf_typed _ _ Ty) as Tn. rewrite Ny in Tn.
-  destruct (lit_typed _ _ _ _ _ Tn) as [_ [_ Rv]]. unfold in_range, min_int, max_int in Rv. cbn in Rv.
+  destruct (lit_typed _ _ _ _ _ Tn) as [_ [_ Rv]]. apply Typing.u1_range in Rv.
   rewrite (nf_val _ _ Tx), Exy, <- (nf_val _ _ Ty), Ny. change (fv (Lit w' s' v)) with v.
   destruct (v =? 0) eqn:V; zbool; cbn [negb]; lia.
 Qed.
@@ -1472,7 +1549,7 @@ Proof.
   intros n S x y w' s' v S' Ht HG Tx Ty Exy Ny E.
   apply (Ht S (nfn x) (v =? 0) S' HG (nf_typed _ _ Tx)); [|exact E].
   pose proof (nf_typed _ _ Ty) as Tn. rewrite Ny in Tn.
-  destruct (lit_typed _ _ _ _ _ Tn) as [_ [_ Rv]]. unfold in_range, min_int, max_int in Rv. cbn in Rv.
+  destruct (lit_typed _ _ _ _ _ Tn) as [_ [_ Rv]]. apply Typing.u1_range in Rv.
   pose proof (nf_val _ _ Ty) as Vy. rewrite Ny in Vy. change (fv (Lit w' s' v)) with v in Vy.
   rewrite (nf_val _ _ Tx). pose proof (u1_range x Tx).
   destruct (v =? 0) eqn:V; zbool; lia.
