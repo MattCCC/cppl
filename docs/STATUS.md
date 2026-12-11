@@ -1474,10 +1474,11 @@ yields a goal nested deeper than the kernel's `max_term_depth`; the kernel
 refuses it and the claim is unresolved, true or not (`docs/KERNEL.md`).
 
 Refined array elements use the same place model, at constant and at symbolic
-indices alike. General casts, lambdas, virtual functions that may write their
-object, destructors other than verified ones run at a local's scope exit,
-alias-return lifetimes, `old` over
-storage a pointer designates, and dependent object flows remain unimplemented.
+indices alike. General casts, lambdas other than those a verified body creates
+and calls (below), virtual functions that may write their object, destructors
+other than verified ones run at a local's scope exit, alias-return lifetimes,
+`old` over storage a pointer designates, and dependent object flows remain
+unimplemented.
 
 A record is decomposed from its resolved type rather than from the cursors of
 its definition, so an instantiated class template is decomposed like any other
@@ -1723,11 +1724,44 @@ the two state the same contract. A specialization of a template a unit only
 declares is not instantiated there, so its contract cannot be stated to compare
 with a record, and it is refused rather than guessed.
 
-A lambda is a closure object with its own call operator, and it is refused on
-every route into a verified body: bound to a local, called without ever
-becoming one, and written inside a clause. A by-reference capture is why this
-has to be closed rather than merely unimplemented, since one can write a
-refined local after its fact was established; regression tests pin each route.
+Lambdas in verified bodies are `PROTOTYPE` (`SPEC.md` B.23 EXPR-029, F.13,
+COVERAGE-071, COVERAGE-072, CONSTRUCT-078; `TRUST.md` "Lambdas, as
+implemented"). A call of a lambda is a member call whose callee, the lambda's
+body, carries no contract, so the body is verified where each call stands, as
+Clang resolved the call: for a generic lambda, the specialization that call
+runs, variadic ones included. Its arguments are evaluated where the caller
+stands, a default argument as if written there; a parameter by value holds its
+argument and one by reference binds the place its argument names; a refined
+parameter is owed where the call binds it and a refined result where the body
+returns it; and every operation and call of the body owes there what it owes
+anywhere. A copy the lambda captures, explicitly, by `[=]` or by an
+init-capture, holds the value where the closure is created, and no later write
+or alias reaches it; a capture by reference is the caller's own storage, so the
+body's writes are the caller's and owe what any write owes, the refinement of a
+refined local among them; `this`, captured, is the caller's implicit object.
+What a called body writes is carried by any loop around the call, including a
+call in the loop's condition or increment, and a call in an expression writes,
+for the expression's sequencing, every local its body names by reference. A
+lambda is followed where the body creates it as a local and only calls it, or
+calls it where it is written. Refused by name: a closure named other than to
+call it -- copied, passed, returned or stored -- or named in an unsafe block,
+since it may be called where what it captured no longer exists, which also
+closes recursion through a closure; a `mutable` lambda; a capture of `*this` or
+of a pack, an init-capture by reference and one whose initializer does more
+than compute a value; copies, parameters and results other than integers,
+`bool` and enumerations (or references to them, for parameters); a body with a
+loop, a `switch`, a `goto`, a `throw` or `try`, inline assembly or a C++L
+clause, ghost, unsafe block or path marker; a C variadic call operator; a call
+in an operand C++ evaluates on some paths only, or whose body calls a function
+or reaches storage through a pointer or `this` beside anything else of its
+expression that may reach storage; a call while a local whose destructor the
+body runs is alive, or of a body that declares one; a lambda in a clause or in
+a `pure` function's definition, a closure a parameter holds and a static
+lambda's call operator; a copy of a variable not yet assigned; and the
+standard library's algorithms and `std::function`. `e2e_lambdas` proves the
+accepted forms at C++17, C++20 and C++23 and runs the program and its erased
+text, and `negative_lambdas` refuses each false claim at its line and each
+unmodeled form by name. Before, every lambda was refused.
 A lambda spelled to resemble the text a capability probe is projected to grants
 no capability either, because a capability comes from the recognized
 `readable`/`writable` form and never from what the projection happens to emit.
@@ -1745,7 +1779,8 @@ the post-state its contract states. A conversion function is a verified member
 function whose `result` is a value of the type it converts to, whichever of
 `explicit` and `verified` is written first (WORD-015). Refused by name: any
 other overloaded operator; an operator of a library type the model lacks
-(STDMODEL-001); a lambda's call operator (CONSTRUCT-078) and `std::function`
+(STDMODEL-001); a lambda's call operator other than where a verified body
+creates the lambda and calls it, below (CONSTRUCT-078), and `std::function`
 (STDOBL-027); a subscript or call operator returning a reference
 (CONTRACTCOMP-012); a conversion to any other type, a virtual conversion
 function and a deduced one; a call through an operator that writes its object
@@ -2712,13 +2747,13 @@ literal 0; and `<=>` of floating-point values or pointers
 The constructs a verified body may use are listed, one row for each construct
 of `SPEC.md` Annex X, in `tests/fixtures/subset/manifest.tsv`, and
 `e2e_safety_subset` checks every row on every run (RFC 0022). Of the 151
-constructs, 123 are verified: each has a fixture that is proven with nothing
+constructs, 124 are verified: each has a fixture that is proven with nothing
 unresolved and runs, and a refused twin, the same program with one thing
 changed, that shows the construct is modeled rather than passed over. The other
-28 are refused wherever a verified body uses them, each with the diagnostic its
+27 are refused wherever a verified body uses them, each with the diagnostic its
 row pins, and never written to an object: among them floating point, pointers
 other than parameters read under `readable`,
-`try` and `catch`, dynamic allocation, lambdas,
+`try` and `catch`, dynamic allocation,
 `typeid`, a `dynamic_cast` that tests a dynamic type, casts between class types
 other than a conversion to a reference to a base whose members the class holds
 and a downcast of an object known to be of the class cast to or of one deriving
@@ -2734,7 +2769,7 @@ The rest of the test fixtures are held to the same standard. Every fixture the
 compiler accepts has a refused twin, the same program with one thing false,
 listed in `tests/fixtures/negative/twins/manifest.tsv` and checked by
 `negative_refused_twins`: 84 are written out there and compiled beside their
-fixture, units they import included; 85 are refused fixtures written out before
+fixture, units they import included; 87 are refused fixtures written out before
 and run by the negative script that owns them; 18 fixtures are exempt, each
 with its reason, because they state no claim (ordinary C++ clients, among them
 programs using C++L words as their own names, tampered erasures, a C++ type
@@ -4147,7 +4182,7 @@ and `negative_trusted_dependencies`, and the `unsafe-*` mutation entries.
 
 `IMPLEMENTED` for the explicit subset: RFC 0022 and
 [Verified C++ subset status](#verified-c-subset-status). All 151 constructs of
-Annex X are classified: 123 are verified, each with a refused twin, and 28 are
+Annex X are classified: 124 are verified, each with a refused twin, and 27 are
 refused, each with its diagnostic (96 and 55 at 1.0.0).
 
 Evidence:

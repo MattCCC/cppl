@@ -503,6 +503,33 @@ row in `docs/STATUS.md`.
   any other call, the local is still owed assigned at the call, now named as
   handed to a call not shown to assign it. No kernel change; `docs/TRUST.md`
   TCB-EFFECT-007 (`e2e_out_parameters`, `negative_out_parameters`).
+- Lambdas (`SPEC.md` B.23 EXPR-029, F.13, COVERAGE-071, COVERAGE-072,
+  CONSTRUCT-078): every lambda in a verified body was refused, and a lambda the
+  body creates as a local and only calls, or calls where it is written, is now
+  verified where each call stands, its body lowered as Clang resolved the call
+  -- a generic lambda's specialization, variadic ones included. Each operation
+  and call of the body owes its obligations there; arguments, default
+  arguments and refined parameters and results are bound as any call binds
+  them; a copy, explicit, by `[=]` or by an init-capture, holds the value where
+  the closure is created; a capture by reference is the caller's storage, its
+  writes owing what any write owes; `this`, captured, is the caller's implicit
+  object; and a call's writes are carried by loops and counted in an
+  expression's sequencing. Refused by name: a closure named other than to call
+  it (copied, passed, returned or stored, which also closes recursion through
+  one) or in an unsafe block, a `mutable` lambda, a capture of `*this` or a
+  pack, an init-capture by reference or one that acts, copies, parameters and
+  results other than integers, `bool` and enumerations, a body with a loop,
+  `switch`, `goto`, `throw`, `try`, inline assembly or C++L clause, a C
+  variadic operator, a call evaluated on some paths only or unordered beside
+  what its body may reach, a call around or with a destructor the body runs,
+  a lambda in a clause or a `pure` function's definition, and the standard
+  library's algorithms and `std::function`. No kernel change.
+  RFC 0022's row `CONSTRUCT-078` moves from refused to verified; the earlier
+  refusals in `negative_verified_functions`, `negative_verified_locals`,
+  `negative_operator_calls` and `e2e_refinement_flow` now pin a false claim
+  each, or a form still refused. `docs/TRUST.md` "Lambdas, as implemented";
+  status row "C++ template interoperability" (`e2e_lambdas`,
+  `negative_lambdas`).
 
 ### Tools
 
