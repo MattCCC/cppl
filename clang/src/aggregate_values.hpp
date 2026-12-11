@@ -46,6 +46,12 @@ bool leaf_paths(const Type& type, const std::vector<PlaceStep>& prefix, std::vec
 // component of the value's type.
 [[nodiscard]] std::optional<Expr> member_at(Expr whole, const std::vector<PlaceStep>& path);
 
+// The value the object `declaration` designates at `path`, of `type`, holds
+// where `at` stands, assembled from the places this body tracks it as; an
+// `Unsupported` expression naming the member it cannot state where it cannot.
+[[nodiscard]] Expr object_at(const Locals& locals, const Frame& frame, CXCursor declaration,
+                             const std::vector<PlaceStep>& path, const Type& type, CXCursor at);
+
 // How the storage `declaration` designates at `path` is written, for a
 // diagnostic.
 [[nodiscard]] std::string spelled_access(CXCursor declaration, const std::vector<PlaceStep>& path);
@@ -154,6 +160,9 @@ class Lowering {
     virtual Expr unknown(const Locals& state, std::size_t entry, Expr body, CXCursor at) = 0;
     virtual std::optional<Expr> write_then(std::size_t local, Expr value, CXCursor statement, const Locals& state,
                                            const Rest& rest) = 0;
+    // `rest` in `state`, once every object an earlier write left unowed owes
+    // its refinement at `at` (refined_objects.cpp).
+    virtual std::optional<Expr> owing_objects(const Locals& state, CXCursor at, const Rest& rest) = 0;
     virtual std::optional<std::string> type_leaves(const Type& type, const std::string& name,
                                                    std::vector<TypeLeaf>& leaves) = 0;
 

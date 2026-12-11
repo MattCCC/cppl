@@ -49,6 +49,9 @@ implementation:
     - clang/src/declarations.cpp
     - clang/src/formed_places.cpp
     - clang/src/lowering.cpp
+    # A refinement of a whole record or array is owed of every version of an
+    # object tracked member by member (owing_objects, owing_in_turn).
+    - clang/src/refined_objects.cpp
     - clang/src/refinements.cpp
     - clang/src/types.cpp
     - clang/src/writes.cpp
@@ -97,14 +100,17 @@ tests:
   e2e:
     - tests/e2e/refinement_types.sh
     - tests/e2e/refinement_flow.sh
+    - tests/e2e/refined_objects.sh
     - tests/e2e/verified_templates.sh
     - tests/e2e/memory_capabilities.sh
   negative:
     - tests/negative/refinement_types.sh
+    - tests/negative/refined_objects.sh
     - tests/negative/verified_storage.sh
     - tests/negative/memory_capabilities.sh
   fixtures:
     - tests/fixtures/refinement_types.cpp
+    - tests/fixtures/refined_objects.cpp
     - tests/fixtures/verified_storage.cpp
     - tests/fixtures/memory_capabilities.cpp
 

@@ -214,6 +214,11 @@ std::optional<Expr> member_at(Expr whole, const std::vector<PlaceStep>& path) {
     return whole;
 }
 
+Expr object_at(const Locals& locals, const Frame& frame, CXCursor declaration, const std::vector<PlaceStep>& path,
+               const Type& type, CXCursor at) {
+    return assemble_object(locals, frame, declaration, path, type, spelled_access(declaration, path), at);
+}
+
 // Its name, then each member or element the path selects; storage rooted in the
 // implicit object is spelled through `this`.
 std::string spelled_access(CXCursor declaration, const std::vector<PlaceStep>& path) {

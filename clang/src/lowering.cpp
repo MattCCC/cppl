@@ -47,24 +47,6 @@ using bridge::children_of;
 using bridge::presumed_location;
 using bridge::take;
 
-namespace {
-
-// Whether a value of `type` states a refinement of an object rather than of a
-// scalar: its own, where it is a record or an array, or that of a member or an
-// element that is one. Past the depth places are tracked to, the answer is yes.
-bool refines_an_object(const Type& type, unsigned depth = 0) {
-    if (type.kind != TypeKind::Value) {
-        return false;
-    }
-    if (!type.refinements.empty() || depth > kMaxPlaceDepth) {
-        return true;
-    }
-    return std::ranges::any_of(type.projections,
-                               [depth](const Type& component) { return refines_an_object(component, depth + 1); });
-}
-
-} // namespace
-
 std::size_t return_paths(const Expr& expression) {
     if (const auto* branch = std::get_if<Conditional>(&expression.node)) {
         return return_paths(branch->operands[1]) + return_paths(branch->operands[2]);
@@ -523,6 +505,15 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
                                        .path = leaf.path,
                                        .spelling = leaf.spelling});
         }
+        // A member whose type states a refinement of the whole relates the
+        // object's leaves as a local's refined member does, so a write to one
+        // owes it (refined_objects.cpp).
+        std::expected<Type, std::string> object = receiver_object(signature.receiver->record, &refinements);
+        if (!object) {
+            function.body_rejection = std::move(object.error());
+            return;
+        }
+        lowering.register_refined_object(signature.receiver->record, std::move(*object));
     }
     for (std::size_t index = 0; index < parameters.size(); ++index) {
         if (!executable_state) {
@@ -597,6 +588,7 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
         // A type whose members cannot all be enumerated is left untracked, and
         // a write to it is refused where it is written, as before.
         if (parameter.type.kind == TypeKind::Value && !source::aliases_storage(parameter.passing)) {
+            lowering.register_refined_object(parameters[index], parameter.type);
             std::vector<BodyLowering::AggregateLeaf> leaves;
             const std::string name = take(clang_getCursorSpelling(parameters[index]));
             if (!lowering.collect_type_leaves(parameter.type, name, {}, leaves)) {
@@ -720,6 +712,9 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
             lowering.valid_versions.insert(candidates[index].version);
         }
         entry.push_back(candidates[index]);
+        // A place enters with the value the caller passed, which no write of
+        // this body left: an object it lies in owes nothing for it here.
+        entry.back().refinement_owed = entry.back().version;
         if (constructed) {
             entry.back().assigned = false;
             entry.back().initialization = std::nullopt;

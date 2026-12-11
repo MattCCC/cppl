@@ -289,6 +289,26 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
         converted.range.begin = function->location;
         converted.external_linkage = function->external_linkage;
         converted.constructed = function->constructed;
+        // What the contract states of each member of the implicit object whose
+        // type states a refinement of the whole (TRUST.md TCB-AGGREGATE-006).
+        bool premises_stated = true;
+        for (const clangbridge::Expr& premise : function->object_premises) {
+            ExpressionElaborator elaborator(next_expression_id, request.cplusplus);
+            std::optional<vir::Expr> stated = elaborator.convert(premise);
+            if (!stated.has_value()) {
+                premises_stated = false;
+                break;
+            }
+            converted.object_premises.push_back(std::move(*stated));
+        }
+        if (!premises_stated) {
+            report(engine, diagnostics::Category::UnsupportedSemantics, function->location,
+                   "'" + function->qualified_name +
+                       "' is not verified by this implementation: the validity of a member of its object whose "
+                       "type states a refinement of the whole could not be stated",
+                   "a member function's contract states that each such member satisfies its refinement");
+            continue;
+        }
         // A virtual function's dispatch, as Clang resolved it (SPEC.md
         // CONTRACT-014, CLASS-016). An abstract one has no body: its contract
         // is a statement every override is checked against, and it never

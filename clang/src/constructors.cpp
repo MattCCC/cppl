@@ -298,14 +298,17 @@ std::optional<std::string> constructor_refusal(CXCursor constructor, const Recei
     if (!parts) {
         return parts.error();
     }
-    // A member of class or array type is initialized whole by its
-    // mem-initializer, which is not modeled; its own members are, in the body.
+    // A member of class or array type is initialized by a braced list of its
+    // members, leaf by leaf as a local of its type is (`plan_construction`);
+    // any other mem-initializer of it, a copy or a constructor's call, is not
+    // modeled.
     for (const MemberInitializer& member : parts->members) {
         const CXTypeKind kind = clang_getCanonicalType(clang_getCursorType(member.field)).kind;
-        if (kind == CXType_Record || kind == CXType_ConstantArray) {
+        if ((kind == CXType_Record || kind == CXType_ConstantArray) &&
+            clang_Cursor_isNull(aggregates::braced_list(member.value)) != 0) {
             return "its mem-initializer of member '" + take(clang_getCursorSpelling(member.field)) +
-                   "', of class or array type, is not modeled; initialize that member's own members in the body "
-                   "instead";
+                   "', of class or array type, initializes it other than by a braced list of its members, which is "
+                   "not modeled";
         }
     }
     Refused refused{polymorphic(record), std::nullopt};

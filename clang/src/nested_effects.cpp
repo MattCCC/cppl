@@ -902,7 +902,11 @@ std::optional<Expr> BodyLowering::lower_effects(const std::vector<EffectEvent>& 
         if (event.kind != EffectEvent::Kind::Discard) {
             return yielding(state, std::move(*value));
         }
-        std::optional<Expr> rest = lower_effects(events, index + 1, state, depth + 1, finish);
+        // A call discarded here that wrote an object made an update, owed of
+        // what it left before the next operand runs.
+        std::optional<Expr> rest = owing_objects(state, event.cursor, [&](const Locals& owed) {
+            return lower_effects(events, index + 1, owed, depth + 1, finish);
+        });
         if (!rest) {
             return std::nullopt;
         }

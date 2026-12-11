@@ -186,6 +186,10 @@ std::optional<Expr> BodyLowering::lower_loop(const LoopHeader& header, const Loc
             // generation no view formed before the loop was formed at.
             new_generation(frame.head[index],
                            "the loop at " + describe_location(header.statement) + ", which may change it");
+            // The head version is the value any iteration leaves, each of
+            // whose writes owed the refinement of every object it lies in:
+            // the head owes nothing more of it (refined_objects.cpp).
+            frame.head[index].refinement_owed = frame.head[index].version;
         }
     }
 

@@ -104,6 +104,13 @@ struct Function {
     // body nor owed by its callers there; each is owed at its normal return.
     std::optional<std::size_t> constructed;
 
+    // Each member of the implicit object whose type states a refinement of
+    // the whole, as an `Aggregate` of `ParameterRef`s at that member's type.
+    // Its membership is a precondition, except of a constructor, and a
+    // postcondition, as a refined leaf parameter's is (SPEC.md REFINE-055,
+    // REFINEOBL-007; TRUST.md TCB-AGGREGATE-006).
+    std::vector<Expr> object_premises;
+
     // A verified function this unit declares and does not define. Its contract is
     // stated from the declaration, and it is established here only by a validated
     // verification interface of the unit that defines it (SPEC.md TUBOUND-003); it

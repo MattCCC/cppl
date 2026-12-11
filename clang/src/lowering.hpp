@@ -195,6 +195,14 @@ struct StatedCapability {
 // v` (value_initialization.cpp).
 [[nodiscard]] bool designated_element(CXCursor element);
 
+// Whether `type` states a refinement over an object rather than over one scalar
+// (refined_objects.cpp).
+[[nodiscard]] bool refines_an_object(const Type& type, unsigned depth = 0);
+[[nodiscard]] std::expected<Type, std::string> receiver_object(CXCursor record,
+                                                               const std::vector<Selection::Refinement>* known);
+[[nodiscard]] std::expected<std::vector<Expr>, std::string> receiver_premises(
+    const Receiver& receiver, const std::vector<Selection::Refinement>* known, CXCursor at);
+
 // Lowers a resolved function body into the value it returns.
 //
 // Statements are taken in program order, threading the logical version of each
@@ -215,6 +223,16 @@ struct BodyLowering {
     // body carries: loop clauses, contradiction blocks, instantiation markers.
     std::string invariant_prefix;
     const std::vector<Selection::Refinement>* refinements = nullptr;
+    // Each local and by-value parameter whose type, or a member's at some
+    // depth, states a refinement over a whole object rather than over one
+    // scalar, with that type and its refinements, and the statement being
+    // lowered, where what it wrote owes them (refined_objects.cpp).
+    struct RefinedObject {
+        CXCursor declaration = clang_getNullCursor();
+        Type type;
+    };
+    std::vector<RefinedObject> refined_objects;
+    CXCursor current_statement = clang_getNullCursor();
     // Which callees may write through a `const` access path they are handed,
     // through an unsafe block (TRUST.md TCB-UNSAFE-004).
     UnsafeEffects* unsafe_effects = nullptr;
@@ -346,6 +364,9 @@ struct BodyLowering {
         std::optional<Expr> write_then(std::size_t local, Expr value, CXCursor statement, const Locals& state,
                                        const aggregates::Rest& rest) override {
             return lowering.write_then(local, std::move(value), statement, state, rest);
+        }
+        std::optional<Expr> owing_objects(const Locals& state, CXCursor at, const aggregates::Rest& rest) override {
+            return lowering.owing_objects(state, at, rest);
         }
         std::optional<std::string> type_leaves(const Type& type, const std::string& name,
                                                std::vector<aggregates::TypeLeaf>& leaves) override {
@@ -587,6 +608,19 @@ struct BodyLowering {
                                         const Continuation& next, const Locals& locals, unsigned depth);
     std::optional<Expr> lower_object(CXCursor declaration, const std::string& name, const Type& type,
                                      const Locals& locals, const Branch& rest, unsigned depth);
+
+    // Objects whose type states a refinement over the whole (refined_objects.cpp):
+    // each one a write left at a version its refinement was not owed of owes it
+    // there, of the value it then holds (SPEC.md REFINEOBL-002, Annex I.6).
+    struct ObjectLevel {
+        CXCursor declaration = clang_getNullCursor();
+        std::vector<PlaceStep> path;
+        Type type;
+    };
+    void register_refined_object(CXCursor declaration, Type type);
+    [[nodiscard]] std::vector<ObjectLevel> unowed_objects(const Locals& locals) const;
+    std::optional<Expr> owing_objects(const Locals& locals, CXCursor at, const Branch& rest);
+    std::optional<Expr> owing_in_turn(const Locals& before, const Locals& after, CXCursor at, const Branch& rest);
     std::optional<Expr> lower_declaration(const std::vector<CXCursor>& declared, std::size_t index,
                                           const Continuation& next, const Locals& locals, unsigned depth);
 
@@ -618,6 +652,8 @@ struct BodyLowering {
         std::vector<bool> initialized; // by receiver leaf
     };
     std::expected<ConstructionPlan, std::string> plan_construction(CXCursor definition, const Receiver& receiver);
+    [[nodiscard]] std::optional<std::string> default_initialized_member(const ConstructionPlan& plan,
+                                                                        const Locals& locals) const;
     std::optional<Expr> lower_construction(const ConstructionPlan& plan, std::size_t step,
                                            const std::vector<CXCursor>& statements, const Locals& locals);
     std::optional<Expr> lower_constructed(CXCursor declaration, const std::string& name, CXCursor construction,

@@ -89,6 +89,29 @@ struct Reading {
 
 Reading::Reading(unsigned raw) : value(raw), scale(2u) {}
 
+// A member of class or array type a braced list initializes takes each of its
+// members from the list, and one the list leaves out from its default member
+// initializer, else the zero of its type, as a local of its type does.
+struct Point {
+    unsigned x;
+    unsigned y = 7u;
+};
+
+struct Segment {
+    Point from;
+    Point to;
+    unsigned marks[3];
+    bool closed;
+
+    verified Segment(unsigned start, unsigned length)
+        expects (start <= 1000u && length <= 1000u)
+        ensures (from.x == start && from.y == 7u && to.x == start + length && to.y == start && marks[0] == length &&
+                marks[1] == 0u && marks[2] == 0u && !closed) : from{start},
+          to{start + length, from.x},
+          marks{length},
+          closed{} {}
+};
+
 verified unsigned gauge_level(unsigned x)
     expects (x <= 100u)
     ensures (result == x)
@@ -138,9 +161,18 @@ verified unsigned reading_scaled(unsigned raw)
     return reading.value * reading.scale;
 }
 
+verified unsigned segment_length(unsigned start)
+    expects (start <= 100u)
+    ensures (result == 12u)
+{
+    const Segment segment(start, 5u);
+    return segment.to.x - segment.from.x + segment.from.y + segment.marks[1];
+}
+
 int main() {
     std::printf("%u %u\n", gauge_level(40u), gauge_scaled(6u));
     std::printf("%u %u\n", span_width(3u), counted(4u));
     std::printf("%u %u\n", window_sum(5u), reading_scaled(21u));
+    std::printf("%u\n", segment_length(3u));
     return 0;
 }

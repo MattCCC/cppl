@@ -15,7 +15,9 @@ A verified constructor is verified against its contract like a member function
 CONTRACT-011, CLASS-004). Its members are initialized in the order C++ runs
 them: each data member in declaration order from its mem-initializer, else from
 a default member initializer that is a constant of its type, else not at all;
-then the body. Each place carries the `DEFINEDBEHAVIOR-010` flag a
+then the body. A member of class or array type a braced list initializes takes
+each of its members from the list as a local of its type does, one the list
+leaves out from its default member initializer, else the zero of its type. Each place carries the `DEFINEDBEHAVIOR-010` flag a
 default-initialized local does, false at entry, so a read before the place's
 initialization owes an assignment nothing made, and a refined member owes its
 predicate where it is initialized (REFINEOBL-007). What a construction

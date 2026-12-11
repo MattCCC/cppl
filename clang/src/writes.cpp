@@ -300,8 +300,13 @@ std::optional<Expr> BodyLowering::assign_then(CXCursor statement, const Locals& 
     }
     const std::size_t written = *local;
     const Expr previous = carried_value(state, state[written].referent.value_or(written), statement);
-    return write_then(written, std::move(value), statement, state,
-                      [&](const Locals& assigned) { return rest(assigned, written, previous); });
+    // An assignment is one update of every object the place lies in, which
+    // owes its refinement of the value the update leaves, after what a call in
+    // the assigned value left (refined_objects.cpp).
+    return write_then(written, std::move(value), statement, state, [&](const Locals& assigned) {
+        return owing_in_turn(state, assigned, statement,
+                             [&](const Locals& settled) { return rest(settled, written, previous); });
+    });
 }
 
 // `x += e`, `x -= e`, `x *= e`, `x /= e`, `x %= e`, `x <<= e`, `x >>= e`,
@@ -446,8 +451,10 @@ std::optional<Expr> BodyLowering::update_then(CXCursor statement, const Locals& 
     value.location = presumed_location(clang_getCursorLocation(statement));
     value.node = Binary{op, {std::move(current), std::move(amount)}};
     const std::size_t written = *local;
-    return write_then(written, std::move(value), statement, state,
-                      [&](const Locals& updated) { return rest(updated, written, previous); });
+    return write_then(written, std::move(value), statement, state, [&](const Locals& updated) {
+        return owing_objects(updated, statement,
+                             [&](const Locals& settled) { return rest(settled, written, previous); });
+    });
 }
 
 } // namespace cppl::clangbridge::detail

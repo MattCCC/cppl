@@ -687,6 +687,29 @@ binding-unsequenced	clang/src/decompositions.cpp	if (std::ranges::none_of(operan
 binding-call-may-write	clang/src/decompositions.cpp	            return call_may_write(cursor);	            return false && call_may_write(cursor);	^negative_structured_bindings$
 binding-written-storage	clang/src/write_scan.cpp	if (const auto bound = binding_access(declaration))	if (const auto bound = std::optional<ResolvedAccess>{})	^e2e_structured_bindings$
 binding-parameter-followed	clang/src/lowering.cpp	if (is_decomposition(child)) {	if (false) {	^e2e_structured_bindings$
+refined-object-boundary	clang/src/control.cpp	    if (!unowed_objects(locals).empty()) {	    if (unowed_objects(locals).empty() && false) {	^negative_refined_objects$
+refined-object-initialization	clang/src/declarations.cpp	        return owing_objects(declaring, declaration, rest);	        return rest(declaring);	^negative_refined_objects$
+refined-object-assignment	clang/src/writes.cpp	        return owing_in_turn(state, assigned, statement,	        return [&](const Branch& owed) { return owed(assigned); }(	^negative_refined_objects$
+refined-object-update	clang/src/writes.cpp	        return owing_objects(updated, statement,	        return [&](const Branch& owed) { return owed(updated); }(	^negative_refined_objects$
+refined-object-head-settled	clang/src/loops.cpp	            frame.head[index].refinement_owed = frame.head[index].version;	            frame.head[index].refinement_owed = std::nullopt;	^e2e_refined_objects$
+refined-object-parameter	clang/src/lowering.cpp	            lowering.register_refined_object(parameters[index], parameter.type);	            lowering.register_refined_object(parameters[index], Type{});	^negative_refined_objects$
+refined-object-whole-refinements	clang/src/declarations.cpp	        object.refinements = std::move(*resolved);	        object.refinements.clear();	^negative_refined_objects$
+refined-object-indeterminate	clang/src/declarations.cpp	        if (refines_an_object(object) && std::ranges::any_of(leaves, &AggregateLeaf::indeterminate)) {	        if (false && refines_an_object(object) && std::ranges::any_of(leaves, &AggregateLeaf::indeterminate)) {	^negative_refined_objects$
+refined-object-levels	clang/src/refined_objects.cpp	            if (!level->refinements.empty() && !listed) {	            if (!level->refinements.empty() && !listed && prefix.empty()) {	^negative_refined_objects$
+refined-object-call-before-write	clang/src/refined_objects.cpp	    return owing_objects(before, at, [&](const Locals& settled) {	    return [&](const Branch& owed) { return owed(before); }([&](const Locals& settled) {	^negative_refined_objects$
+refined-object-call-discarded	clang/src/nested_effects.cpp	        std::optional<Expr> rest = owing_objects(state, event.cursor, [&](const Locals& owed) {	        std::optional<Expr> rest = [&](const Branch& go) { return go(state); }([&](const Locals& owed) {	^negative_refined_objects$
+refined-object-call-returned	clang/src/selections.cpp	        std::optional<Expr> body = owing_objects(state, statement, [&](const Locals& owed) -> std::optional<Expr> {	        std::optional<Expr> body = [&](const Branch& go) { return go(state); }([&](const Locals& owed) -> std::optional<Expr> {	^negative_refined_objects$
+refined-object-call-whole	clang/src/aggregate_effects.cpp	    std::optional<Expr> lowered = body.owing_objects(state, statement, [&](const Locals& owed) {	    std::optional<Expr> lowered = [&](const Rest& go) { return go(state); }([&](const Locals& owed) {	^negative_refined_objects$
+refined-object-receiver	clang/src/lowering.cpp	lowering.register_refined_object(signature.receiver->record, std::move(*object));	static_cast<void>(object);	^negative_refined_objects$
+refined-object-member-completed	clang/src/constructions.cpp	return owing_objects(written, initialization.at,	return [&](const Branch& go) { return go(written); }(	^negative_refined_objects$
+refined-object-default-member	clang/src/constructions.cpp	if (std::optional<std::string> refused = default_initialized_member(plan, locals)) {	if (std::optional<std::string> refused = std::optional<std::string>{}) {	^negative_refined_objects$
+refined-object-entry-premise	compiler/obligations/src/contracts_build.cpp	if (!function.constructed.has_value()) {	if (false) {	^e2e_refined_objects$
+refined-object-exit-premise	compiler/obligations/src/contracts_build.cpp	plan.postcondition = kernel::Proposition::conjunction(std::move(plan.postcondition), std::move(*left));	static_cast<void>(left);	^e2e_refined_objects$
+refined-object-premise-leaves	compiler/obligations/src/contracts_build.cpp	path.push_back(static_cast<std::uint32_t>(index));	path.push_back(static_cast<std::uint32_t>(aggregate->operands.size() - 1 - index));	^e2e_refined_objects$
+refined-object-override	compiler/obligations/src/contracts_overrides.cpp	if (!function.object_premises.empty()) {	if (false) {	^negative_refined_objects$
+refined-object-premises	clang/src/bridge.cpp	function.object_premises = std::move(*premises);	static_cast<void>(premises);	^(e2e|negative)_refined_objects$
+constructor-member-list-left-out	clang/src/constructions.cpp	step.constant = inner.member_initializer.value_or(0);	step.constant = std::int64_t{0};	^e2e_constructors$
+constructor-member-copy	clang/src/constructors.cpp	clang_Cursor_isNull(aggregates::braced_list(member.value)) != 0) {	false) {	^negative_constructors$
 MUTATIONS
 )
 

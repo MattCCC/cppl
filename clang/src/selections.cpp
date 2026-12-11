@@ -70,10 +70,16 @@ std::optional<Expr> BodyLowering::lower_returned(CXCursor value, CXCursor statem
         read.type = returned->type;
         read.location = returned->location;
         read.node = PlaceRef{version, anonymous_place("return value")};
-        Expr body = completed(std::move(read), state, statement);
+        // A returned call that wrote an object made an update of it, owed of
+        // what it left even though the object ends here.
+        std::optional<Expr> body = owing_objects(state, statement, [&](const Locals& owed) -> std::optional<Expr> {
+            return completed(std::move(read), owed, statement);
+        });
+        if (!body)
+            return std::nullopt;
         for (auto changed : invalidated)
-            body = unknown(state, changed, std::move(body), statement);
-        return bind(version, anonymous_place("return value"), std::move(*returned), std::move(body), statement);
+            *body = unknown(state, changed, std::move(*body), statement);
+        return bind(version, anonymous_place("return value"), std::move(*returned), std::move(*body), statement);
     });
 }
 

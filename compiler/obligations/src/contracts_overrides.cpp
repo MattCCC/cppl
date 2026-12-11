@@ -13,6 +13,7 @@
 #include "cppl/source/storage.hpp"
 #include "cppl/vir/ids.hpp"
 #include "cppl/vir/module.hpp"
+#include "cppl/vir/types.hpp"
 #include "lowering.hpp"
 #include "walks.hpp"
 
@@ -88,6 +89,12 @@ std::expected<std::vector<Obligation>, Failure> against(const vir::Function& fun
             return refuse("its object has refined member '" + function.parameters[index].name +
                           "', whose refinement a call through the overridden function does not establish");
         }
+    }
+    if (!function.object_premises.empty()) {
+        const vir::Type& refined = function.object_premises.front().type;
+        return refuse("its object has a member of type '" +
+                      (refined.refinements.empty() ? std::string("a refinement") : refined.refinements.front().name) +
+                      "', whose refinement of the whole a call through the overridden function does not establish");
     }
     for (std::size_t index = 0; index < stated.parameters.size(); ++index) {
         if (!(plan.parameters[object + index] == stated.parameters[index]) ||

@@ -277,7 +277,11 @@ std::optional<Expr> lower_whole_assignment(Lowering& body, CXCursor statement, c
         }
         values.push_back(std::move(*member));
     }
-    std::optional<Expr> lowered = write_leaves(body, group->leaves, 0, values, statement, state, rest);
+    // A call in the assigned value that wrote an object made an update of its
+    // own, owed of what it left before the assignment writes any member.
+    std::optional<Expr> lowered = body.owing_objects(state, statement, [&](const Locals& owed) {
+        return write_leaves(body, group->leaves, 0, values, statement, owed, rest);
+    });
     if (!lowered) {
         return std::nullopt;
     }

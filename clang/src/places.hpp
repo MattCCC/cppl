@@ -136,6 +136,13 @@ struct Local {
     // no write but one to its local reaches it.
     bool tracks_initialization = false;
 
+    // The version of this place at which the refinement of each object
+    // enclosing it that states one over the whole was last owed
+    // (refined_objects.cpp). A version since then is one a write left, and the
+    // object owes its refinement again of the value it then holds; nothing
+    // until a route settles it, so a place none settled is owed.
+    std::optional<std::uint32_t> refinement_owed = std::nullopt;
+
     // The root of a modeled sequence (RFC 0020 §3): the entry whose versions
     // carry a vector's, a string's or a span's abstract value, its length. The
     // version of a root is the storage generation of what it owns or views

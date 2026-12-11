@@ -91,6 +91,8 @@ interactions:
   - mem-initializers written in an order other than declaration order
   - default member initializers, of the class and of a member class
   - refined members initialized by a mem-initializer and by the body
+  - a member of class or array type initialized by a braced list, a member it
+    leaves out from its default member initializer or its zero
   - members the construction leaves indeterminate, read by the caller
   - direct, list, copy and default initialization of a local
   - a constructor defined outside its class, under its declaration's contract

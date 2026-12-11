@@ -98,6 +98,14 @@ std::optional<Expr> BodyLowering::lower_statements(const Continuation& from, con
         return reject("more than " + std::to_string(kMaxExpressionDepth) +
                       " nested or consecutive statements on one path are not modeled");
     }
+    // An object whose type refines the whole, which the statement before left
+    // at a version its refinement was not owed of -- through a call, an
+    // assignment of the whole or an unsafe block -- owes it here, before
+    // anything after that statement runs (refined_objects.cpp).
+    if (!unowed_objects(locals).empty()) {
+        return owing_objects(locals, current_statement,
+                             [&](const Locals& settled) { return lower_statements(from, settled, depth); });
+    }
     if (from.header != nullptr) {
         return lower_loop(*from.header, locals, depth + 1);
     }
@@ -162,7 +170,10 @@ std::optional<Expr> BodyLowering::lower_statement(CXCursor statement, const Cont
                                                   unsigned depth) {
     std::vector<Local> enclosing;
     enclosing.swap(formed_derefs);
+    const CXCursor outer = current_statement;
+    current_statement = statement;
     std::optional<Expr> lowered = lower_statement_form(statement, next, locals, depth);
+    current_statement = outer;
     if (lowered) {
         lowered = bind_formed_derefs(std::move(*lowered), statement);
     }

@@ -101,6 +101,7 @@ using detail::parameters_of;
 using detail::passing_of;
 using detail::physical_offset;
 using detail::qualified_name_of;
+using detail::receiver_premises;
 using detail::ReceiverLeaf;
 using detail::reference_value_type;
 using detail::ReferenceModel;
@@ -667,6 +668,15 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
         if (standing.receiver.has_value()) {
             for (const ReceiverLeaf& leaf : standing.receiver->leaves) {
                 function.parameters.push_back(Parameter{leaf.spelling, leaf.type, standing.receiver->passing(leaf)});
+            }
+            std::expected<std::vector<Expr>, std::string> premises =
+                receiver_premises(*standing.receiver, &request.selection.refinements, cursor);
+            if (premises) {
+                function.object_premises = std::move(*premises);
+            } else {
+                result.has_errors = true;
+                result.diagnostics.push_back({Severity::Error, Category::UnsupportedSemantics, premises.error(),
+                                              presumed_location(clang_getCursorLocation(cursor))});
             }
         }
         if (function.dispatch.has_value()) {

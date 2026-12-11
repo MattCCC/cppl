@@ -219,6 +219,13 @@ row in `docs/STATUS.md`.
   change. `docs/TRUST.md` TCB-AGGREGATE-004. RFC 0022's row `CONSTRUCT-112`
   moves from refused to verified.
 
+- A member of class or array type a verified constructor initializes by a
+  braced list, `: level{x, x + 1u}`, is initialized leaf by leaf as a local of
+  its type is, a member the list leaves out from its default member initializer,
+  else the zero of its type (`SPEC.md` CONTRACT-011, CLASS-015, RFC 0027;
+  `e2e_constructors`, `negative_constructors`; `docs/TRUST.md` TCB-OBJ-011).
+  Any other mem-initializer of such a member, such as a copy, is still refused.
+
 ### Tools
 
 - Proof evidence: `--cppl-emit-evidence` writes every proof the kernel
@@ -257,6 +264,24 @@ row in `docs/STATUS.md`.
 
 ### Fixes
 
+- A refinement a record or array type states of the whole, such as
+  `type Ordered = Pair where (self.a <= self.b)`, is now owed of every version
+  of an object tracked member by member (`REFINEOBL-002`, `REFINEOBL-007`,
+  `REFINE-055`, Annex I.6): a local, a by-value parameter, the variable a
+  structured binding declares and a member function's implicit object, at its
+  initialization and at each update of any member -- an assignment, a compound
+  update, an increment, a call that writes it, a whole assignment, an unsafe
+  block -- before anything later in the same expression writes it again. A
+  member function's contract states each such member of its object, supposed
+  at entry and owed at return, and an override whose object has one is
+  refused. A local, or a member a constructor leaves, default-initialized with
+  such a type is refused by name. Before, the object owed it only where it
+  crossed into another refined place, so `Ordered o{x + 5u, x};`, an update
+  breaking it and a member function leaving its object's member outside it
+  were accepted, although no fact rested on the refinement in between
+  (`e2e_refined_objects`, `negative_refined_objects`; `docs/TRUST.md`
+  TCB-AGGREGATE-006). The verification semantics moves to
+  `cppl-verification-11`.
 - An unsafe block that calls an operator on a parameter the body does not
   track is now refused as one that may change it (`UNSAFE-005`,
   `TRUST.md` TCB-UNSAFE-002). Before, the block was checked only for writes,

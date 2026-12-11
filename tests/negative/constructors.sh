@@ -167,13 +167,13 @@ refuse constructor_base_data \
 # SPEC: CONTRACT-011, CLASS-015
 # A member whose initialization the model does not follow: one whose class
 # declares a constructor, one with a default member initializer that is not a
-# constant, and an aggregate a mem-initializer initializes whole.
+# constant, and an aggregate a mem-initializer initializes whole by a copy.
 refuse constructor_member_constructor \
     "constructor_member_constructor.cpp:14:23: $unmodeled: its class's member 'inner' has class type 'Inner', which declares a constructor that constructing it runs, and which is not modeled"
 refuse constructor_nonconstant_default \
     "constructor_nonconstant_default.cpp:11:23: $unmodeled: its class's member 'reading' has a default member initializer that is not a constant of its scalar type, which is not modeled"
 refuse constructor_aggregate_initializer \
-    "constructor_aggregate_initializer.cpp:12:23: $unmodeled: its mem-initializer of member 'pair', of class or array type, is not modeled; initialize that member's own members in the body instead"
+    "constructor_aggregate_initializer.cpp:14:23: $unmodeled: its mem-initializer of member 'pair', of class or array type, initializes it other than by a braced list of its members, which is not modeled"
 
 # SPEC: CLASS-015
 # Storage and parameters the model does not track.

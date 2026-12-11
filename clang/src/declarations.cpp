@@ -249,6 +249,22 @@ std::optional<Expr> BodyLowering::lower_aggregate(CXCursor declaration, const st
 // initializer, then `rest` with them in scope.
 std::optional<Expr> BodyLowering::lower_object(CXCursor declaration, const std::string& name, const Type& type,
                                                const Locals& locals, const Branch& rest, unsigned depth) {
+    // An object whose type, or a member's, states a refinement of the whole
+    // owes it of the value its initialization leaves, by whichever route, as a
+    // refined scalar local does, and again at every write (SPEC.md Annex I.6,
+    // refined_objects.cpp).
+    Type object = type;
+    if (refinements != nullptr) {
+        auto resolved = refinements_of(declaration, clang_getCursorType(declaration), *refinements);
+        if (!resolved) {
+            return reject(resolved.error().message);
+        }
+        object.refinements = std::move(*resolved);
+    }
+    register_refined_object(declaration, object);
+    const Branch initialized = [&](const Locals& declaring) {
+        return owing_objects(declaring, declaration, rest);
+    };
     // A local initialized from a whole value of its type -- a copy or a
     // move of another object, or a call's result -- takes each member from
     // that value rather than from an initializer per member (TRUST.md
@@ -257,12 +273,12 @@ std::optional<Expr> BodyLowering::lower_object(CXCursor declaration, const std::
     // A constructor the program provides initializes the local by its call
     // (SPEC.md CONTRACT-011).
     if (const std::optional<CXCursor> construction = provided_construction(initializer)) {
-        return lower_constructed(declaration, name, *construction, locals, rest, depth);
+        return lower_constructed(declaration, name, *construction, locals, initialized, depth);
     }
     if (aggregates::initializes_whole(initializer)) {
         StructHooks hooks(*this);
         return aggregates::lower_initialization(hooks, declaration, name, type, initializer, locals,
-                                                [&](const Locals& declaring) { return rest(declaring); });
+                                                [&](const Locals& declaring) { return initialized(declaring); });
     }
     // An array is a record whose members are its elements, so a constant
     // index names a place exactly as a field name does. A variable index
@@ -272,6 +288,12 @@ std::optional<Expr> BodyLowering::lower_object(CXCursor declaration, const std::
     if (default_initializes(declaration, initializer)) {
         if (auto refusal = default_initialized(clang_getCursorType(declaration), type, name, leaves)) {
             return reject("local " + *refusal);
+        }
+        if (refines_an_object(object) && std::ranges::any_of(leaves, &AggregateLeaf::indeterminate)) {
+            return reject("local '" + name + "' of type '" +
+                          take(clang_getTypeSpelling(clang_getCursorType(declaration))) +
+                          "', which states a refinement of the whole object, is default-initialized, leaving members "
+                          "with no value its refinement could be owed of, which is not modeled");
         }
     } else if (auto refusal = collect_leaves(type, initializer, name, {}, leaves)) {
         return reject("local " + *refusal);
@@ -326,7 +348,7 @@ std::optional<Expr> BodyLowering::lower_object(CXCursor declaration, const std::
                                   .spelling = leaf.spelling});
     }
 
-    std::optional<Expr> body = rest(declaring);
+    std::optional<Expr> body = initialized(declaring);
     if (!body)
         return std::nullopt;
     // Innermost member last, so each member's version is established before

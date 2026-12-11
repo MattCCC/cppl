@@ -54,7 +54,13 @@ namespace cppl::obligations {
 // one the Clang driver compiles in, not how the arguments spell it, so a
 // contract version 9 stated of a C++20 shift owed what C++20 does not, and its
 // recorded mode may name none (SPEC.md ARITH-005, ARITH-014).
-inline constexpr std::string_view kVerificationSemanticsVersion = "cppl-verification-10";
+// Version 11 owes a refinement a record or array type states of the whole of
+// every version of an object tracked member by member, and states in a member
+// function's contract that each such member of its implicit object holds it at
+// entry and at return, so a contract version 10 recorded may rest on an object
+// that left its refinement, and its parameters' contract states no such member's
+// validity (SPEC.md REFINE-055, REFINEOBL-002; TRUST.md TCB-AGGREGATE-006).
+inline constexpr std::string_view kVerificationSemanticsVersion = "cppl-verification-11";
 
 // A contract another translation unit proved, offered to this one by the
 // verification interface that recorded it (SPEC.md TUBOUND-003).

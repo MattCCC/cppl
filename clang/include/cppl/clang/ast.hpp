@@ -599,6 +599,14 @@ struct Function {
     // other function.
     std::optional<std::size_t> constructed;
 
+    // Each member of the implicit object whose type states a refinement of
+    // the whole, outermost first: an `Aggregate` of the `ParameterRef`s of its
+    // leaves, at that member's type. Its validity is part of the contract, as a
+    // refined leaf's is: supposed at entry and owed by every caller there,
+    // owed at every normal return and supposed by every caller after it
+    // (SPEC.md REFINE-055, REFINEOBL-007; TRUST.md TCB-AGGREGATE-006).
+    std::vector<Expr> object_premises;
+
     // For a constructor whose body is lowered, one entry for each of those
     // leaves: whether its construction initializes it, from a mem-initializer,
     // a default member initializer or a write of its body. Its postcondition

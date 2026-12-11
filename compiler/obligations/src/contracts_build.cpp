@@ -32,6 +32,7 @@
 #include <string>
 #include <type_traits>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace cppl::obligations::detail {
@@ -298,6 +299,181 @@ namespace contracts {
 
 // The contract itself: its types, postcondition and precondition, lowered
 // from the specification expressions alone.
+//
+// The leaves of `assembled`, a `vir::Aggregate` of parameter reads at type
+// `domain`, by the projection path that reaches each, as terms with `scope`
+// binders outside them and `count` parameters outermost. Each must stand for
+// the member at its position, with that member's type.
+std::expected<void, Failure> leaf_terms(const vir::Expr& assembled, const kernel::Type& domain, std::size_t count,
+                                        std::size_t scope, std::vector<std::uint32_t>& path,
+                                        std::map<std::vector<std::uint32_t>, kernel::Term>& leaves) {
+    const source::SourceLocation& location = assembled.provenance.range.begin;
+    const auto* aggregate = std::get_if<vir::Aggregate>(&assembled.node);
+    const auto* value = std::get_if<kernel::ValueType>(&domain.node);
+    if (aggregate == nullptr || value == nullptr || aggregate->operands.size() != value->projections.size()) {
+        return std::unexpected(
+            Failure{"a member of the implicit object is not stated member by member at its type", location, {}});
+    }
+    for (std::size_t index = 0; index < aggregate->operands.size(); ++index) {
+        const vir::Expr& member = aggregate->operands[index];
+        const std::optional<kernel::Type> type = core_type(member.type);
+        if (!type.has_value() || !(*type == value->projections[index])) {
+            return std::unexpected(
+                Failure{"a member of the implicit object is stated with another type than the member it stands for",
+                        location,
+                        {}});
+        }
+        path.push_back(static_cast<std::uint32_t>(index));
+        if (std::holds_alternative<vir::Aggregate>(member.node)) {
+            if (auto nested = leaf_terms(member, *type, count, scope, path, leaves); !nested) {
+                return nested;
+            }
+        } else {
+            const auto* parameter = std::get_if<vir::ParameterRef>(&member.node);
+            if (parameter == nullptr || parameter->parameter >= count || type->is_value()) {
+                return std::unexpected(Failure{
+                    "a member of the implicit object is not stated from the parameters its leaves are", location, {}});
+            }
+            leaves.emplace(path, kernel::Term::variable(kernel::parameter_reference(scope, parameter->parameter)));
+        }
+        path.pop_back();
+    }
+    return {};
+}
+
+// `term`, under `depth` binders inside the one that stands for an assembled
+// member, with each projection path out of that binder replaced by the leaf it
+// reaches; nothing where the member is read any other way.
+std::optional<kernel::Term> through_leaves(const kernel::Term& term, std::uint32_t depth,
+                                           const std::map<std::vector<std::uint32_t>, kernel::Term>& leaves) {
+    if (const auto* variable = std::get_if<kernel::Var>(&term.node)) {
+        return variable->index.value == depth ? std::nullopt : std::optional<kernel::Term>(term);
+    }
+    if (std::holds_alternative<kernel::Projection>(term.node)) {
+        std::vector<std::uint32_t> path;
+        const kernel::Term* reached = &term;
+        while (const auto* projection = std::get_if<kernel::Projection>(&reached->node)) {
+            if (projection->arguments.size() != 1) {
+                return std::nullopt;
+            }
+            path.insert(path.begin(), projection->index);
+            reached = &projection->arguments.front();
+        }
+        if (const auto* variable = std::get_if<kernel::Var>(&reached->node);
+            variable != nullptr && variable->index.value == depth) {
+            const auto leaf = leaves.find(path);
+            if (leaf == leaves.end()) {
+                return std::nullopt;
+            }
+            return kernel::shift(leaf->second, depth + 1);
+        }
+    }
+    kernel::Term rewritten = term;
+    bool stated = true;
+    std::visit(
+        [&](auto& node) {
+            if constexpr (requires { node.arguments; }) {
+                for (kernel::Term& argument : node.arguments) {
+                    std::optional<kernel::Term> inner = through_leaves(argument, depth, leaves);
+                    if (!inner.has_value()) {
+                        stated = false;
+                        return;
+                    }
+                    argument = std::move(*inner);
+                }
+            }
+        },
+        rewritten.node);
+    return stated ? std::optional<kernel::Term>(std::move(rewritten)) : std::nullopt;
+}
+
+std::optional<kernel::Proposition> through_leaves(const kernel::Proposition& proposition, std::uint32_t depth,
+                                                  const std::map<std::vector<std::uint32_t>, kernel::Term>& leaves) {
+    return std::visit(
+        [&](const auto& node) -> std::optional<kernel::Proposition> {
+            using Node = std::decay_t<decltype(node)>;
+            if constexpr (std::is_same_v<Node, kernel::Eq>) {
+                auto lhs = through_leaves(node.lhs, depth, leaves);
+                auto rhs = through_leaves(node.rhs, depth, leaves);
+                if (!lhs || !rhs) {
+                    return std::nullopt;
+                }
+                return kernel::Proposition::equality(node.type, std::move(*lhs), std::move(*rhs));
+            } else if constexpr (std::is_same_v<Node, kernel::Forall> || std::is_same_v<Node, kernel::Exists>) {
+                auto body = through_leaves(*node.body, depth + 1, leaves);
+                if (!body) {
+                    return std::nullopt;
+                }
+                return std::is_same_v<Node, kernel::Forall>
+                           ? kernel::Proposition::for_all(node.binder, std::move(*body))
+                           : kernel::Proposition::exists(node.binder, std::move(*body));
+            } else if constexpr (std::is_same_v<Node, kernel::Implies>) {
+                auto premise = through_leaves(*node.premise, depth, leaves);
+                auto conclusion = through_leaves(*node.conclusion, depth, leaves);
+                if (!premise || !conclusion) {
+                    return std::nullopt;
+                }
+                return kernel::Proposition::implication(std::move(*premise), std::move(*conclusion));
+            } else if constexpr (std::is_same_v<Node, kernel::And> || std::is_same_v<Node, kernel::Or>) {
+                auto left = through_leaves(*node.left, depth, leaves);
+                auto right = through_leaves(*node.right, depth, leaves);
+                if (!left || !right) {
+                    return std::nullopt;
+                }
+                return std::is_same_v<Node, kernel::And>
+                           ? kernel::Proposition::conjunction(std::move(*left), std::move(*right))
+                           : kernel::Proposition::disjunction(std::move(*left), std::move(*right));
+            } else {
+                return proposition;
+            }
+        },
+        proposition.node);
+}
+
+// That `premise`, a member of the implicit object assembled from the leaves
+// among `count` parameters, satisfies the refinement its type states of the
+// whole, with `scope` binders outside it, the parameters outermost. The formal
+// core has no struct constructor, so no term is the member: its membership is
+// stated of a binder standing for it, then each projection path out of that
+// binder is replaced by the leaf parameter it reaches, which is the member's
+// value there (TRUST.md TCB-AGGREGATE-001, TCB-AGGREGATE-006). A refinement
+// that reads the member other than through its members is refused.
+std::expected<kernel::Proposition, Failure> object_membership(const Program& program, const vir::Expr& premise,
+                                                              std::size_t count, std::size_t scope) {
+    const source::SourceLocation& location = premise.provenance.range.begin;
+    const std::optional<kernel::Type> type = core_type(premise.type);
+    if (!type.has_value() || !type->is_value()) {
+        return std::unexpected(
+            Failure{"a member of the implicit object is not stated as a struct value", location, {}});
+    }
+    std::vector<std::uint32_t> path;
+    std::map<std::vector<std::uint32_t>, kernel::Term> leaves;
+    if (auto stated = leaf_terms(premise, *type, count, scope, path, leaves); !stated) {
+        return std::unexpected(stated.error());
+    }
+    auto member = membership(program, premise.type, kernel::Term::variable(kernel::VarIndex{0}));
+    if (!member) {
+        return std::unexpected(member.error());
+    }
+    if (!member->has_value()) {
+        return std::unexpected(
+            Failure{"a member of the implicit object stated as refined states no refinement", location, {}});
+    }
+    std::optional<kernel::Proposition> stated = through_leaves(**member, 0, leaves);
+    if (!stated.has_value()) {
+        return std::unexpected(Failure{"the refinement '" +
+                                           (premise.type.refinements.empty() ? std::string("of a member")
+                                                                             : premise.type.refinements.front().name) +
+                                           "' of a member of the implicit object reads the member other than "
+                                           "through its members, which is not stated of the leaves it is held as",
+                                       location,
+                                       {}});
+    }
+    // The binder no longer occurs: instantiating it only closes the gap it
+    // leaves among the variables outside it.
+    return kernel::instantiate(*stated, kernel::Term::variable(kernel::VarIndex{0}));
+}
+
 std::expected<void, Failure> state_contract(const vir::Function& function, const DefinitionMap& pure_definitions,
                                             const Program& program, ContractVerification& plan) {
     plan.function = function.id;
@@ -378,6 +554,26 @@ std::expected<void, Failure> state_contract(const vir::Function& function, const
         if (refined->has_value()) {
             plan.preconditions.push_back(**refined);
         }
+    }
+    // A member of the implicit object whose type states a refinement of the
+    // whole is valid where the function is entered and where it returns, as a
+    // refined leaf is: supposed by the body and owed by every caller at entry,
+    // owed at every normal return and supposed by every caller after it. A
+    // constructor's object holds no value at entry, so its members' validity
+    // is owed at its return only (SPEC.md REFINE-055, REFINEOBL-007).
+    for (const vir::Expr& premise : function.object_premises) {
+        if (!function.constructed.has_value()) {
+            auto entry = object_membership(program, premise, plan.parameters.size(), plan.parameters.size());
+            if (!entry) {
+                return std::unexpected(entry.error());
+            }
+            plan.preconditions.push_back(std::move(*entry));
+        }
+        auto left = object_membership(program, premise, plan.parameters.size(), plan.parameters.size() + 1);
+        if (!left) {
+            return std::unexpected(left.error());
+        }
+        plan.postcondition = kernel::Proposition::conjunction(std::move(plan.postcondition), std::move(*left));
     }
     plan.owed_at_return = plan.postcondition;
     for (std::size_t index = 0; index < function.parameters.size(); ++index) {

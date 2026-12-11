@@ -1,17 +1,19 @@
 // SPEC: CONTRACT-011, CLASS-015
-// A mem-initializer of a member of class type initializes it whole, which is
-// not modeled; its own members are initialized in the body instead.
+// A mem-initializer copying another member into a member of class type
+// initializes it whole by a copy, which is not modeled; a braced list of its
+// members initializes it member by member, which is.
 struct Pair {
     unsigned first;
     unsigned second;
 };
 
 struct Meter {
+    Pair spare;
     Pair pair;
 
     verified explicit Meter(unsigned value)
         ensures (pair.first == value)
-        : pair{value, value}
+        : spare{value, value}, pair(spare)
     {
     }
 };

@@ -118,10 +118,32 @@ std::expected<BodyLowering::ConstructionPlan, std::string> BodyLowering::plan_co
             return clang_equalCursors(member.field, field) != 0;
         });
         if (written != parts->members.end()) {
+            // A member of class or array type a braced list initializes takes
+            // each of its leaves from the list as a local of its type does: an
+            // element, a default member initializer or the zero of its type.
+            // All are initializations of the one member, so it is complete
+            // after the last.
             if (!leaf.has_value()) {
-                return std::unexpected("its mem-initializer of member '" + spelled +
-                                       "', of class or array type, is not modeled; initialize that member's own "
-                                       "members in the body instead");
+                const Type model = convert_type(clang_getCursorType(field), 0, ReferenceModel::Opaque, refinements);
+                std::vector<AggregateLeaf> leaves;
+                if (std::optional<std::string> refused = collect_leaves(model, written->value, spelled, path, leaves)) {
+                    return std::unexpected("its mem-initializer of member '" + spelled +
+                                           "' is not modeled: " + *refused);
+                }
+                for (const AggregateLeaf& inner : leaves) {
+                    const std::optional<std::size_t> at = receiver.leaf_at(inner.path);
+                    if (!at.has_value() || inner.indeterminate) {
+                        return std::unexpected("its member '" + inner.spelling + "' is not one of its object's places");
+                    }
+                    ConstructionStep step{*at, inner.initializer, std::nullopt, written->value};
+                    if (inner.value_initialized || inner.member_initializer.has_value()) {
+                        step.written = clang_getNullCursor();
+                        step.constant = inner.member_initializer.value_or(0);
+                    }
+                    plan.steps.push_back(step);
+                    plan.initialized[*at] = true;
+                }
+                continue;
             }
             ConstructionStep step{*leaf, written->value, std::nullopt, written->value};
             // `m{v}` initializes `m` as `m(v)` does, and `m{}` and `m()` give
@@ -206,6 +228,11 @@ std::expected<BodyLowering::ConstructionPlan, std::string> BodyLowering::plan_co
 // Each initialization the plan makes, from `step` on, then the body.
 std::optional<Expr> BodyLowering::lower_construction(const ConstructionPlan& plan, std::size_t step,
                                                      const std::vector<CXCursor>& statements, const Locals& locals) {
+    if (step == 0) {
+        if (std::optional<std::string> refused = default_initialized_member(plan, locals)) {
+            return reject(std::move(*refused));
+        }
+    }
     if (step == plan.steps.size()) {
         return lower_statements(Continuation{nullptr, &statements, 0}, locals, 0);
     }
@@ -242,8 +269,17 @@ std::optional<Expr> BodyLowering::lower_construction(const ConstructionPlan& pla
         }
         value = std::move(*evaluated);
     }
-    return write_then(*local, std::move(value), initialization.at, state,
-                      [&](const Locals& written) { return lower_construction(plan, step + 1, statements, written); });
+    // The last initialization of a member completes it, and a member whose
+    // type states a refinement of the whole owes it there (refined_objects.cpp).
+    const bool completes =
+        step + 1 == plan.steps.size() || clang_equalCursors(plan.steps[step + 1].at, initialization.at) == 0;
+    return write_then(*local, std::move(value), initialization.at, state, [&](const Locals& written) {
+        if (!completes) {
+            return lower_construction(plan, step + 1, statements, written);
+        }
+        return owing_objects(written, initialization.at,
+                             [&](const Locals& owed) { return lower_construction(plan, step + 1, statements, owed); });
+    });
 }
 
 // `T t(a);`, `T t{a};`, `T t;` and `T t = T(a);` call the constructor on the

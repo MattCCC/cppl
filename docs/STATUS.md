@@ -1397,6 +1397,31 @@ ordinary C++ establishes its members without proof. Permanent regression tests
 pin both directions, and the erasure test shows a refined member lowering to a
 plain member with identical generated code.
 
+A refinement a record or array type states of the whole, `type Ordered = Pair
+where (self.a <= self.b)`, is owed of every logical version of an object the
+bridge tracks member by member (`SPEC.md` Annex I.6, I.9, REFINEOBL-002,
+REFINEOBL-007, REFINE-055): a local, a by-value parameter, the variable a
+structured binding declares and a member function's implicit object, whether
+the refinement is the object's own type or that of a member or element at any
+depth. It is owed where the initialization completes and after each update of
+any of its members: an assignment, a compound update, an increment, a call
+writing a member or the whole object, a whole assignment, a constructor's
+mem-initializer or default member initializers of the member, and an unsafe
+block, which the end of its statement bounds. Each is owed even where a later
+write in the same statement restores the refinement, and a call writing the
+object owes it of what it leaves before anything later in the same expression
+writes the object again. A member function's contract states that each such
+member of its object holds the refinement, over the leaves the object is held
+as: supposed at entry, except by a constructor, and owed at every return. A
+predicate that reads the member other than through its members is refused. A
+local declared without an initializer, or a member a constructor leaves
+default-initialized, whose type states such a refinement is refused by name,
+and so is an override whose object has such a member. A value carried through a
+loop owes the refinement where it is written; as for a refined scalar, only the
+invariant is supposed after the loop, so an invariant restates the refinement
+where the code after the loop needs it. Regressions: `e2e_refined_objects`,
+`negative_refined_objects` (`docs/TRUST.md` TCB-AGGREGATE-006).
+
 Refined array elements use the same place model, at constant and at symbolic
 indices alike. General casts, lambdas, virtual functions that may write their
 object, destructors, alias-return lifetimes, `old` over
@@ -1677,7 +1702,10 @@ class states, and `verified` on the out-of-line definition is refused as on any
 member function's (CONTRACT-005). Its members are initialized in the order C++ runs
 them, whatever order the mem-initializers are written in: each data member in
 declaration order from its mem-initializer, else from a default member
-initializer that is a constant of its type, else not at all; then the body.
+initializer that is a constant of its type, else not at all; then the body. A
+member of class or array type a braced list initializes, `m{a, b}`, takes each
+of its members from the list as a local of its type does, one the list leaves
+out from its default member initializer, else the zero of its type.
 Each member starts indeterminate, with the flag of a default-initialized local
 (DEFINEDBEHAVIOR-010), so a mem-initializer reading a member declared after it
 owes an assignment nothing made, and a refined member owes its predicate where
@@ -1694,8 +1722,8 @@ constructor defined in another unit initializes nothing a caller may suppose.
 Refused by name: delegating and inherited constructors; a class whose base
 declares a constructor or has data members; a member whose class declares a
 constructor, a member of pointer or other untracked type, a default member
-initializer that is not a constant, and a mem-initializer of a whole class or
-array member; a parameter that is not an integer or `bool` taken by value; copy
+initializer that is not a constant, and a mem-initializer of a class or array
+member other than a braced list of its members, such as a copy; a parameter that is not an integer or `bool` taken by value; copy
 and move constructors; a function-try-block, a `throw` or `try` in the
 constructor, and a call to a function that may end by an exception, since an
 exception escaping a constructor is not modeled (CLASS-004, EXCEPT-001); a
@@ -2329,8 +2357,8 @@ reduced modulo `2^w` and `>>` the quotient rounded down
 (`e2e_shift_modes`, `e2e_bit_operations`, `negative_bit_operations`). An
 elaboration given no mode, which the driver never does, owes the conditions of
 every mode, which asks more and never less. Conversions to a signed type
-owe that the value fits in every mode, as ARITH-008 says. The verification
-semantics is `cppl-verification-10`. Because an operand is restated up to once
+owe that the value fits in every mode, as ARITH-008 says. This moved the
+verification semantics to `cppl-verification-10`. Because an operand is restated up to once
 per bit, or a count once per selection, each nested operation multiplies the
 term by the width. The shift and bitwise operations of one value are bounded
 to `kMaxBitTermNodes` (2^16) nodes, and one past the bound is refused as
@@ -2407,7 +2435,7 @@ The rest of the test fixtures are held to the same standard. Every fixture the
 compiler accepts has a refused twin, the same program with one thing false,
 listed in `tests/fixtures/negative/twins/manifest.tsv` and checked by
 `negative_refused_twins`: 79 are written out there and compiled beside their
-fixture, units they import included; 75 are refused fixtures written out before
+fixture, units they import included; 76 are refused fixtures written out before
 and run by the negative script that owns them; 18 fixtures are exempt, each
 with its reason, because they state no claim (ordinary C++ clients, among them
 programs using C++L words as their own names, tampered erasures, a C++ type
