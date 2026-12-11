@@ -115,7 +115,14 @@ struct Counter {
         return self.count;
     }
 
-    // By value: the call copies its object, and the copy is the parameter.
+    // By value and alone: the call copies its object, and the copy is the
+    // parameter.
+    verified unsigned value(this Counter self)
+        ensures (result == self.count)
+    {
+        return self.count;
+    }
+
     verified unsigned plus(this Counter self, unsigned k)
         expects (self.count < 1000u && k < 1000u)
         ensures (result == self.count + k)
@@ -162,10 +169,10 @@ verified unsigned through_pointer(Counter* p, unsigned v)
 
 verified unsigned by_value(unsigned v)
     expects (v < 100u)
-    ensures (result == v + 2u)
+    ensures (result == v + 2u + v)
 {
     const Counter c{v};
-    return c.plus(2u);
+    return c.plus(2u) + c.value();
 }
 
 int main() {

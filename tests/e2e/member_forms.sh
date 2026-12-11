@@ -75,11 +75,12 @@ done
 
 # Static operators and explicit object parameters are C++23: through_operators
 # (3, 4) = 3 + 3 + 3 + 4 + 1 + 3 + 7 + 4 + 4, through_named(5) = 5 * 4 + 1 + 3,
-# counted(6) = 10 + 16; then the 9 set through a pointer, tripled and 3 + 2.
-check member_forms_cxx23.cpp c++23 16 $'32 24 26\n9 27 5' \
+# counted(6) = 10 + 16; then the 9 set through a pointer, tripled and 3 + 2 + 3.
+check member_forms_cxx23.cpp c++23 17 $'32 24 26\n9 27 8' \
     'static +unsigned operator\(\)\(unsigned x\)$' 'static +unsigned operator\[\]\(unsigned i\)$' \
     'return Twice\{\}\(x\) \+ Difference\{\}\(x \+ y, y\) \+ Successor\{\}\[y\]' \
     'void bump\(this Counter& self\)$' 'unsigned get\(this const Counter& self\)$' \
-    'unsigned plus\(this Counter self, unsigned k\)$' 'return c\.plus\(2u\) \+ c\.doubled\(\);'
+    'unsigned value\(this Counter self\)$' 'unsigned plus\(this Counter self, unsigned k\)$' \
+    'return c\.plus\(2u\) \+ c\.doubled\(\);'
 
 echo 'specifiers after verified, static members, static operators and explicit object parameters are proven, and the erased programs agree'

@@ -395,6 +395,20 @@ struct Gauge {
 CPP
 instead_past '    }'
 
+# A false postcondition of one taking its object alone, by value.
+case_of copied 'level;' "proof-failure]: verified function 'Reading::copied' does not satisfy its contract" <<'CPP'
+struct Reading {
+    verified unsigned copied(this Reading self)
+        ensures (result == self.level + 1u)
+    {
+        return self.level;
+    }
+
+    unsigned level;
+};
+
+CPP
+
 # Nothing bounds the count the caller passes as the object.
 case_of unchecked 'c.step()' "kernel-rejection]: call-site precondition for 'unchecked -> Counter::step' is not proven" <<'CPP'
 verified unsigned unchecked(unsigned start)
