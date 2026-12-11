@@ -27,15 +27,25 @@ evidence in [`docs/STATUS.md`](docs/STATUS.md), "V1 closure".
   initializer, of an integer, `bool` or enumeration type, is a constant whose
   declaration runs nothing and whose reads are its value, in a verified body
   and in a lambda the body calls; its initializer passes the check a
-  namespace-scope constant's does. Every other variable of static or thread storage that is not
-  a constant is still refused, now by name and with the reason: any code with
-  access to it, another thread's included, may change it, so without a thread
-  model no value read from it is stable. A `static const` local with any other
-  initializer, which C++ does not check is a constant expression, and a
-  constant of class type are refused by name. RFC 0022's rows
-  `CONSTRUCT-106` and `CONSTRUCT-108` stay refused with the new diagnostics.
-  No kernel change. `docs/TRUST.md` "Static and thread storage, as
-  implemented" (`e2e_static_storage`, `negative_static_storage`).
+  namespace-scope constant's does. Every other variable of static or thread
+  storage that is not a constant is still refused, now by name and with the
+  reason: any code with access to it, another thread's included, may change
+  it, so without a thread model no value read from it is stable. A `static
+  const` local with any other initializer, which C++ does not check is a
+  constant expression, and a constant of class type are refused by name. A
+  `thread_local` local of an integer, `bool` or enumeration type, with no
+  initializer or one that passes the same check, in a body that makes no call,
+  has no lambda, `new`, `delete` or `throw`, uses no value or local of class
+  type and declares no class or local array, and named only to read, assign or
+  update it, is verified as this thread's own instance holding, where it is
+  declared, an arbitrary value of its type; every other thread-local local is
+  refused by name, and so is a `pure` function that declares one, whose value
+  would not be one of its arguments alone (`SPEC.md` PURE-002). RFC 0022's row
+  `CONSTRUCT-107` moves to verified, with a refused twin that reads the
+  counter as if each call found it at its initializer; `CONSTRUCT-106` and
+  `CONSTRUCT-108` stay refused with the new diagnostics. No kernel change.
+  `docs/TRUST.md` "Static and thread storage, as implemented"
+  (`e2e_static_storage`, `negative_static_storage`).
 
 ## 1.1.0
 

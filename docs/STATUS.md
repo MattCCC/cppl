@@ -359,11 +359,20 @@ anything reads it, so nothing runs where it is declared and each read is its
 value, as a namespace-scope constant's is (`SPEC.md` CONSTRUCT-106,
 `e2e_static_storage`). Every other variable of static or thread storage that is
 not such a constant -- a `static` local, one `const` with any other
-initializer, a `thread_local` one, a namespace-scope variable
+initializer, a namespace-scope variable
 read, written or incremented -- keeps its value from one call to the next and
 may be changed by any code with access to it, another thread's included, so
 with no thread model no value read from it is stable: each is refused by name,
-citing `SPEC.md` E.19 or E.20 and CONCUR-002 (`negative_static_storage`). Other
+citing `SPEC.md` E.19 or E.20 and CONCUR-002 (`negative_static_storage`). A
+`thread_local` local of an integer, `bool` or enumeration type, with no
+initializer or one that passes the same check, in a body that makes no call,
+has no lambda, `new`, `delete` or `throw`, uses no value or local of class
+type and declares no class or local array, and named only to read, assign or
+update it, is this thread's own instance, which nothing else
+reaches while the body runs: where it is declared it holds an arbitrary value
+of its type, since what an earlier call left is not followed (`SPEC.md` E.20,
+CONSTRUCT-107); every other thread-local local is refused by name, and so is a
+`pure` function that declares one (`SPEC.md` PURE-002). Other
 uninitialized declarations,
 reference, pointer and `volatile` declarations, other compound assignments,
 assignment to a parameter, self-initialization, and initializer conversions
@@ -2798,10 +2807,10 @@ literal 0; and `<=>` of floating-point values or pointers
 The constructs a verified body may use are listed, one row for each construct
 of `SPEC.md` Annex X, in `tests/fixtures/subset/manifest.tsv`, and
 `e2e_safety_subset` checks every row on every run (RFC 0022). Of the 151
-constructs, 124 are verified: each has a fixture that is proven with nothing
+constructs, 125 are verified: each has a fixture that is proven with nothing
 unresolved and runs, and a refused twin, the same program with one thing
 changed, that shows the construct is modeled rather than passed over. The other
-27 are refused wherever a verified body uses them, each with the diagnostic its
+26 are refused wherever a verified body uses them, each with the diagnostic its
 row pins, and never written to an object: among them floating point, pointers
 other than parameters read under `readable`,
 `try` and `catch`, dynamic allocation,
@@ -2809,7 +2818,8 @@ other than parameters read under `readable`,
 other than a conversion to a reference to a base whose members the class holds
 and a downcast of an object known to be of the class cast to or of one deriving
 from it, unions,
-static and thread-local storage and globals other than constants,
+static storage and globals other than constants, thread-local storage other
+than the `thread_local` locals described under locals above,
 coroutines and modules. The manifest
 must name each construct of Annex X exactly once, so a construct the
 specification adds is refused until it is classified. `PARTIAL` above is the
@@ -4266,7 +4276,7 @@ and `negative_trusted_dependencies`, and the `unsafe-*` mutation entries.
 
 `IMPLEMENTED` for the explicit subset: RFC 0022 and
 [Verified C++ subset status](#verified-c-subset-status). All 151 constructs of
-Annex X are classified: 124 are verified, each with a refused twin, and 27 are
+Annex X are classified: 125 are verified, each with a refused twin, and 26 are
 refused, each with its diagnostic (96 and 55 at 1.0.0).
 
 Evidence:

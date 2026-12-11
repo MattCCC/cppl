@@ -81,7 +81,7 @@ so a construct the specification adds is refused until it is classified.
 
 ## The subset
 
-At acceptance 84 constructs were verified and 67 refused. The manifest is the normative list, and this table follows it: 124 verified and 27 refused.
+At acceptance 84 constructs were verified and 67 refused. The manifest is the normative list, and this table follows it: 125 verified and 26 refused.
 
 | Construct | Name | V1 | Refused with |
 | --- | --- | --- | --- |
@@ -191,7 +191,7 @@ At acceptance 84 constructs were verified and 67 refused. The manifest is the no
 | CONSTRUCT-104 | inline asm | refused | only if/else, while and for loops, blocks, local declarations, assignments, and  |
 | CONSTRUCT-105 | local variable declaration | verified | -- |
 | CONSTRUCT-106 | static local declaration | refused | local 'calls' has static storage and is not a constant |
-| CONSTRUCT-107 | thread_local declaration | refused | thread-local 'calls' is not modeled |
+| CONSTRUCT-107 | thread_local declaration | verified | -- |
 | CONSTRUCT-108 | global variable declaration | refused | 'configured' has static storage and is not a constant |
 | CONSTRUCT-109 | reference declaration | verified | -- |
 | CONSTRUCT-110 | pointer variable declaration | refused | local 'none' has type 'const unsigned int *', which is not modeled |
