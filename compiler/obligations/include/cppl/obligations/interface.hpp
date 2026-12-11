@@ -87,7 +87,12 @@ namespace cppl::obligations {
 // (SPEC.md PURE-008, TUBOUND-004). It also proves bounds of `&`, `|` and `^`
 // of two unknowns by lemmas over their bits, and a goal about a shift by an
 // unknown count by splitting on the count (SPEC.md ARITH-005).
-inline constexpr std::string_view kVerificationSemanticsVersion = "cppl-verification-12";
+// Version 13 refutes a linear system by substituting each equality it states
+// for a variable of it before combining every pair of rows, and combines every
+// pair only where that is abandoned, so a contract version 12 left unresolved
+// at the bound on rows may be proven; the kernel still checks each certificate
+// (TRUST.md TCB-PRODUCER-001).
+inline constexpr std::string_view kVerificationSemanticsVersion = "cppl-verification-13";
 
 // A contract another translation unit proved, offered to this one by the
 // verification interface that recorded it (SPEC.md TUBOUND-003).

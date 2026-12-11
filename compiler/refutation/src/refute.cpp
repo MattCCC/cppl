@@ -81,9 +81,93 @@ void reduce(Row& row) {
     row.constant = k::divide(row.constant, divisor);
 }
 
+// `upper` and `lower` combined so that `variable`, positive in the first and
+// negative in the second, cancels: each scaled by the other's coefficient over
+// their common divisor, the least that cancels it. None where a value leaves
+// the core's integers.
+std::optional<Row> combined(const Row& upper, const Row& lower, std::size_t variable) {
+    const Wide common = gcd(upper.coefficients[variable], lower.coefficients[variable]);
+    const Wide a = k::divide(upper.coefficients[variable], common);
+    const Wide b = k::divide(-lower.coefficients[variable], common);
+    Row row{std::vector<Wide>(upper.coefficients.size(), 0), 0, std::vector<Wide>(upper.origin.size(), 0)};
+    const auto mix = [&](Wide first, Wide second, Wide& into) {
+        Wide right = 0;
+        return multiply(b, first, into) && multiply(a, second, right) && add(into, right);
+    };
+    for (std::size_t index = 0; index < row.coefficients.size(); ++index) {
+        if (!mix(upper.coefficients[index], lower.coefficients[index], row.coefficients[index])) {
+            return std::nullopt;
+        }
+    }
+    for (std::size_t index = 0; index < row.origin.size(); ++index) {
+        if (!mix(upper.origin[index], lower.origin[index], row.origin[index])) {
+            return std::nullopt;
+        }
+    }
+    if (!mix(upper.constant, lower.constant, row.constant)) {
+        return std::nullopt;
+    }
+    reduce(row);
+    return row;
+}
+
+// An equality the rows state, `e <= 0` and `-e <= 0`, and a variable of it to
+// substitute away: the one fewest rows mention, as the positions of the row in
+// which it is positive and of the one in which it is negative.
+struct Substitution {
+    std::size_t variable = 0;
+    std::size_t positive = 0;
+    std::size_t negative = 0;
+};
+
+std::optional<Substitution> substitution(const std::vector<Row>& rows, const std::vector<bool>& gone) {
+    std::map<std::pair<std::vector<Wide>, Wide>, std::size_t> stated;
+    for (std::size_t index = 0; index < rows.size(); ++index) {
+        stated.try_emplace(std::pair{rows[index].coefficients, rows[index].constant}, index);
+    }
+    std::vector<std::size_t> mentions(gone.size(), 0);
+    for (const Row& row : rows) {
+        for (std::size_t variable = 0; variable < gone.size(); ++variable) {
+            mentions[variable] += row.coefficients[variable] != 0 ? 1u : 0u;
+        }
+    }
+    std::optional<Substitution> chosen;
+    for (std::size_t index = 0; index < rows.size(); ++index) {
+        std::vector<Wide> opposite = rows[index].coefficients;
+        bool representable = true;
+        for (Wide& value : opposite) {
+            representable = representable && value != std::numeric_limits<Wide>::min();
+            value = -value;
+        }
+        if (!representable || rows[index].constant == std::numeric_limits<Wide>::min()) {
+            continue;
+        }
+        const auto partner = stated.find(std::pair{std::move(opposite), -rows[index].constant});
+        if (partner == stated.end() || partner->second == index) {
+            continue;
+        }
+        for (std::size_t variable = 0; variable < gone.size(); ++variable) {
+            const Wide coefficient = rows[index].coefficients[variable];
+            if (gone[variable] || coefficient <= 0 || (chosen && mentions[variable] >= mentions[chosen->variable])) {
+                continue;
+            }
+            chosen = Substitution{variable, index, partner->second};
+        }
+    }
+    return chosen;
+}
+
 // Fourier-Motzkin elimination. Returns the multiples of `active` that sum to a
-// positive constant, if the rational relaxation is already infeasible.
-std::optional<std::vector<Wide>> eliminate(const std::vector<k::LinearConstraint>& active, std::size_t variables) {
+// positive constant, if the rational relaxation is already infeasible. With
+// `substituting`, a variable an equality states is eliminated first, by
+// substituting the equality into each other row that mentions it: that is the
+// same projection, and leaves at most as many rows as it was given, where
+// combining every pair would multiply them at each step. `abandoned` is set
+// when the rows outgrow the bound or a value the core's integers, so that the
+// relaxation is neither refuted nor shown feasible.
+std::optional<std::vector<Wide>> eliminate(const std::vector<k::LinearConstraint>& active, std::size_t variables,
+                                           bool substituting, bool& abandoned) {
+    abandoned = false;
     std::vector<Row> rows;
     rows.reserve(active.size());
     for (std::size_t index = 0; index < active.size(); ++index) {
@@ -104,8 +188,10 @@ std::optional<std::vector<Wide>> eliminate(const std::vector<k::LinearConstraint
         }
 
         std::optional<std::size_t> chosen;
+        const std::optional<Substitution> substituted =
+            substituting ? substitution(rows, gone) : std::optional<Substitution>{};
         std::size_t cheapest = 0;
-        for (std::size_t variable = 0; variable < variables; ++variable) {
+        for (std::size_t variable = 0; !substituted && variable < variables; ++variable) {
             if (gone[variable]) {
                 continue;
             }
@@ -125,6 +211,9 @@ std::optional<std::vector<Wide>> eliminate(const std::vector<k::LinearConstraint
                 cheapest = cost;
             }
         }
+        if (substituted) {
+            chosen = substituted->variable;
+        }
         if (!chosen) {
             return std::nullopt;
         }
@@ -134,7 +223,11 @@ std::optional<std::vector<Wide>> eliminate(const std::vector<k::LinearConstraint
         std::vector<const Row*> positive;
         std::vector<const Row*> negative;
         std::vector<Row> next;
-        for (const Row& row : rows) {
+        for (std::size_t index = 0; index < rows.size(); ++index) {
+            const Row& row = rows[index];
+            if (substituted && (index == substituted->positive || index == substituted->negative)) {
+                continue;
+            }
             if (row.coefficients[variable] > 0) {
                 positive.push_back(&row);
             } else if (row.coefficients[variable] < 0) {
@@ -143,45 +236,48 @@ std::optional<std::vector<Wide>> eliminate(const std::vector<k::LinearConstraint
                 next.push_back(row);
             }
         }
+        // Substituting, each row is combined with the side of the equality
+        // that cancels the variable in it.
+        if (substituted) {
+            const Row* equal_above = &rows[substituted->positive];
+            const Row* equal_below = &rows[substituted->negative];
+            std::vector<std::pair<const Row*, const Row*>> pairs;
+            pairs.reserve(positive.size() + negative.size());
+            for (const Row* row : positive) {
+                pairs.emplace_back(row, equal_below);
+            }
+            for (const Row* row : negative) {
+                pairs.emplace_back(equal_above, row);
+            }
+            positive.clear();
+            negative.clear();
+            for (const auto& [upper, lower] : pairs) {
+                auto row = combined(*upper, *lower, variable);
+                if (!row) {
+                    abandoned = true;
+                    return std::nullopt;
+                }
+                if (vanishes(*row) && row->constant <= 0) {
+                    continue;
+                }
+                next.push_back(std::move(*row));
+            }
+        }
         // A variable bounded on one side only can always be chosen to satisfy
         // the rows that mention it, so those rows say nothing more.
         for (const Row* upper : positive) {
             for (const Row* lower : negative) {
-                // Each row is scaled by the other's coefficient over their
-                // common divisor, the least that cancels the variable.
-                const Wide common = gcd(upper->coefficients[variable], lower->coefficients[variable]);
-                const Wide a = k::divide(upper->coefficients[variable], common);
-                const Wide b = k::divide(-lower->coefficients[variable], common);
-                Row combined{std::vector<Wide>(variables, 0), 0, std::vector<Wide>(active.size(), 0)};
-                bool fits = true;
-                for (std::size_t index = 0; fits && index < variables; ++index) {
-                    Wide left = 0;
-                    Wide right = 0;
-                    fits = multiply(b, upper->coefficients[index], left) &&
-                           multiply(a, lower->coefficients[index], right) && add(left, right);
-                    combined.coefficients[index] = left;
-                }
-                for (std::size_t index = 0; fits && index < active.size(); ++index) {
-                    Wide left = 0;
-                    Wide right = 0;
-                    fits = multiply(b, upper->origin[index], left) && multiply(a, lower->origin[index], right) &&
-                           add(left, right);
-                    combined.origin[index] = left;
-                }
-                Wide left = 0;
-                Wide right = 0;
-                fits = fits && multiply(b, upper->constant, left) && multiply(a, lower->constant, right) &&
-                       add(left, right);
-                if (!fits) {
+                auto row = combined(*upper, *lower, variable);
+                if (!row) {
+                    abandoned = true;
                     return std::nullopt;
                 }
-                combined.constant = left;
-                reduce(combined);
-                if (vanishes(combined) && combined.constant <= 0) {
+                if (vanishes(*row) && row->constant <= 0) {
                     continue;
                 }
-                next.push_back(std::move(combined));
+                next.push_back(std::move(*row));
                 if (next.size() > kMaxRows) {
+                    abandoned = true;
                     return std::nullopt;
                 }
             }
@@ -300,8 +396,16 @@ class Search {
         if (++nodes_ > kMaxSearchNodes) {
             return std::nullopt;
         }
-        if (auto multipliers = eliminate(active_, system_.variables.size())) {
+        // Substituting equalities first, and combining every pair of rows
+        // only where that is abandoned.
+        bool abandoned = false;
+        if (auto multipliers = eliminate(active_, system_.variables.size(), true, abandoned)) {
             return farkas(*multipliers);
+        }
+        if (abandoned) {
+            if (auto multipliers = eliminate(active_, system_.variables.size(), false, abandoned)) {
+                return farkas(*multipliers);
+            }
         }
         for (std::size_t index = 0; index < system_.disjunctions.size(); ++index) {
             if (split_[index]) {
