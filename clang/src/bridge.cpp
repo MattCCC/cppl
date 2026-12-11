@@ -19,6 +19,7 @@
 #include "unsafe.hpp"
 
 #include <algorithm>
+#include <array>
 #include <clang-c/CXDiagnostic.h>
 #include <clang-c/CXErrorCode.h>
 #include <clang-c/Index.h>
@@ -235,6 +236,35 @@ std::optional<std::vector<std::pair<std::string, CXCursor>>> indexed_specializat
     }
     return std::move(found.specializations);
 }
+
+namespace {
+
+// Whether the language mode the unit is compiled in, its last `-std=`,
+// sequences an assignment's right operand before its left (C++17
+// [expr.ass]). A mode not named, or named in a form not listed here, is taken
+// to be earlier, which only refuses more.
+bool orders_assignment(const std::vector<std::string>& arguments) {
+    std::optional<std::string> standard;
+    for (const std::string& argument : arguments) {
+        for (const std::string_view flag : {std::string_view("-std="), std::string_view("--std=")}) {
+            if (argument.starts_with(flag)) {
+                standard = argument.substr(flag.size());
+            }
+        }
+    }
+    if (!standard) {
+        return false;
+    }
+    static constexpr std::array<std::string_view, 9> later{"17", "1z", "20", "2a", "23", "2b", "26", "2c", "latest"};
+    for (const std::string_view prefix : {std::string_view("c++"), std::string_view("gnu++")}) {
+        if (standard->starts_with(prefix)) {
+            return std::ranges::contains(later, std::string_view(*standard).substr(prefix.size()));
+        }
+    }
+    return false;
+}
+
+} // namespace
 
 std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
     CXIndex index = clang_createIndex(/*excludeDeclarationsFromPCH=*/0, /*displayDiagnostics=*/0);
@@ -681,6 +711,7 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
             Signature lowered{parameters_of(body_cursor), std::move(standing.receiver), !executable,
                               request.selection.refinements, executable ? &unsafe_effects : nullptr};
             lowered.dispatch = executable ? &dispatch_index : nullptr;
+            lowered.ordered_assignment = orders_assignment(request.arguments);
             extract_body(function, body_cursor, lowered,
                          request.selection.specification_prefix.empty() ? std::string()
                                                                         : request.selection.specification_prefix,

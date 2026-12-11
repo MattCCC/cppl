@@ -244,6 +244,44 @@ verified unsigned listed_vector(unsigned x)
     return v[0] + x;
 }
 
+// From C++17 an assignment's right operand, with its effects, is evaluated
+// before its left (C++17 [expr.ass]): `a[i] = i++` assigns the element after
+// the one `i` designated, `a[i++] = i` assigns the value `i` held first, and
+// `x = x++` leaves `x` as it was.
+verified unsigned assigned_after(unsigned i)
+    expects (i < 3u)
+    ensures (result == i)
+{
+    unsigned a[4] = {0u, 0u, 0u, 0u};
+    a[i] = i++;
+    return a[i];
+}
+
+verified unsigned index_after(unsigned i)
+    expects (i < 3u)
+    ensures (result == i + 1u)
+{
+    unsigned a[4] = {9u, 9u, 9u, 9u};
+    a[i++] = i;
+    return i;
+}
+
+verified unsigned self_postfix(unsigned x)
+    expects (x < 100u)
+    ensures (result == x)
+{
+    x = x++;
+    return x;
+}
+
+verified unsigned add_postfix(unsigned x)
+    expects (x < 100u)
+    ensures (result == x + x + 1u)
+{
+    x += x++;
+    return x;
+}
+
 struct Counter {
     unsigned count;
 
@@ -258,10 +296,11 @@ struct Counter {
 
 int main() {
     Counter counter{1u};
-    std::printf("%u %u %u %u %u %u %u %u %u %u %u %d %u %u %u %u %u %u %u %u %u %u %u\n", postfix(1u), prefix(1u),
-                decremented(4u), assigned(2u), chained(3u), compound(6u), narrowed(0u), returned(4u), comma(5u),
-                index_postfix(1u), element_value(2u), condition(7u) ? 1 : 0, argument(8u), pushed(3u),
+    std::printf("%u %u %u %u %u %u %u %u %u %u %u %d %u %u %u %u %u %u %u %u %u %u %u %u %u %u %u\n", postfix(1u),
+                prefix(1u), decremented(4u), assigned(2u), chained(3u), compound(6u), narrowed(0u), returned(4u),
+                comma(5u), index_postfix(1u), element_value(2u), condition(7u) ? 1 : 0, argument(8u), pushed(3u),
                 two_effects(1u, 2u), counter.reset(5u), countdown(6u), counted(7u), do_countdown(5u), switched(3u),
-                listed(4u), listed_before(4u), listed_vector(4u));
+                listed(4u), listed_before(4u), listed_vector(4u), assigned_after(1u), index_after(1u), self_postfix(5u),
+                add_postfix(5u));
     return 0;
 }

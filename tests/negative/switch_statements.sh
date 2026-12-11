@@ -402,12 +402,28 @@ verified unsigned probe(unsigned x)
 int main() { return 0; }
 CPP
 
-# A comma inside an expression is modeled (negative/nested_effects.sh), but not
-# one whose left operand writes the object the statement assigns: two writes of
-# one object in one full-expression are refused in every language mode.
-refused nested_comma "a side effect inside this expression writes storage the same expression also reads or writes, and this implementation does not establish" <<'CPP'
+# A comma inside an expression is modeled (negative/nested_effects.sh). One
+# whose left operand writes the object the statement assigns is verified from
+# C++17, which sequences an assignment's right operand before it, and refused in
+# C++14, where this implementation does not establish the order of the two
+# writes.
+refused nested_comma "a side effect inside this expression writes storage the same expression also reads or writes, and this implementation does not establish" c++14 <<'CPP'
 verified unsigned probe(unsigned x)
     ensures (result == x)
+{
+    unsigned copy = 0u;
+    copy = (copy = 1u, x);
+    return copy;
+}
+int main() { return 0; }
+CPP
+
+# From C++17 the outer assignment is made after the comma's left write, so the
+# object holds `x`, not the 1 the inner write stored.
+refused nested_comma_order "$false_claim" <<'CPP'
+verified unsigned probe(unsigned x)
+    expects (x != 1u)
+    ensures (result == 1u)
 {
     unsigned copy = 0u;
     copy = (copy = 1u, x);

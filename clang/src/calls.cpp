@@ -229,6 +229,12 @@ std::optional<std::string> BodyLowering::view_arguments(CXCursor call, const std
 // Evaluate a full expression once, then advance the storage touched by its
 // call. The continuation sees only these post-call versions.
 std::optional<Expr> BodyLowering::evaluate(CXCursor cursor, Locals& state, std::vector<std::size_t>& invalidated) {
+    // A value an earlier step yielded for this operand, recorded on it as it
+    // is written, conversions included, is that value.
+    if (const ChosenArm* chosen = chosen_for(chosen_arms, cursor); chosen != nullptr && !chosen->arm) {
+        chosen->read = true;
+        return chosen->constant;
+    }
     while (clang_getCursorKind(cursor) == CXCursor_UnexposedExpr || clang_getCursorKind(cursor) == CXCursor_ParenExpr) {
         const auto children = children_of(cursor);
         if (children.size() != 1 || !same_modeled_value(convert_type(clang_getCursorType(cursor)),

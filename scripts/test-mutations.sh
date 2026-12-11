@@ -587,6 +587,9 @@ nested-effect-do-carried	clang/src/loops.cpp	                next.operands.push_
 nested-effect-switch-state	clang/src/switches.cpp	                         [&](const Locals& state) { return dispatch_switch(header, state, depth + 1); });	                         [&](const Locals&) { return dispatch_switch(header, locals, depth + 1); });	^e2e_nested_effects$
 nested-effect-list-capture	clang/src/nested_effects.cpp	        for (std::size_t index = last; index-- > 0;) {	        for (std::size_t index = 0; index-- > 0;) {	^(e2e_nested_effects|negative_nested_effects)$
 nested-effect-list-read	clang/src/nested_effects.cpp	        if (rest && event.kind == EffectEvent::Kind::Element && !read) {	        if (false) {	^negative_nested_effects$
+nested-effect-ordered-statement	clang/src/nested_effects.cpp	    const bool ordered = ordered_assignment_ && assigns(effect) && operands.size() == 2;	    const bool ordered = false;	^e2e_nested_effects$
+nested-effect-ordered-sides	clang/src/nested_effects.cpp	    here_.commas.back().second = 0;	    here_.commas.back().second = 1;	^e2e_nested_effects$
+nested-effect-ordered-mode	clang/src/bridge.cpp	            return std::ranges::contains(later, std::string_view(*standard).substr(prefix.size()));	            return true;	^negative_nested_effects$
 goto-forward-only	clang/src/jumps.cpp	        if (position < level->index) {	        if (false) {	^negative_goto_statements$
 goto-leaves-loops	clang/src/jumps.cpp	            level = frame.exit;	            level = level->outer;	^e2e_goto_statements$
 goto-skipped-declaration	clang/src/jumps.cpp	            if (clang_getCursorKind(list[skipped]) == CXCursor_DeclStmt) {	            if (false) {	^negative_goto_statements$

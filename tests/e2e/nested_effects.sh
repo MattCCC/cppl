@@ -20,12 +20,12 @@ for standard in c++17 c++20 c++23; do
     "$CPPL" "-std=$standard" "$FIXTURES/nested_effects.cpp" -o "$binary" --cppl-trust-report > "$report"
 
     # SPEC: EXPR-002, EXPR-020, COVERAGE-019
-    grep -Eq "^Function contracts proven: +24$" "$report"
+    grep -Eq "^Function contracts proven: +28$" "$report"
     grep -Eq "^Unresolved obligations: +0$" "$report"
     grep -Eq "^Trusted external axioms: +0$" "$report"
     grep -Eq "^Trusted solvers: +0$" "$report"
 
-    expected="1 2 3 7 10 9 44 4 7 2 3 1 9 4 4 5 6 7 5 14 9 13 9"
+    expected="1 2 3 7 10 9 44 4 7 2 3 1 9 4 4 5 6 7 5 14 9 13 9 1 2 5 11"
     output=$("$binary")
     if [ "$output" != "$expected" ]; then
         echo "expected the verified program to print '$expected', got '$output'" >&2

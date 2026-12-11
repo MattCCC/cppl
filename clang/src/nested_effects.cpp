@@ -131,6 +131,18 @@ CXCursor unwrapped(CXCursor cursor) {
     return cursor;
 }
 
+// An assignment or a compound assignment, whose right operand C++17 sequences
+// before its left ([expr.ass]); `++` and `--` have one operand.
+bool assigns(CXCursor cursor) {
+    return effect_of(cursor) == Effect::Assignment || clang_getCursorKind(cursor) == CXCursor_CompoundAssignOperator;
+}
+
+// An operand whose value an earlier step already yields: an effect or a comma.
+bool yields_already(CXCursor cursor) {
+    const CXCursor inner = unwrapped(cursor);
+    return effect_of(inner) != Effect::None || is_comma(inner);
+}
+
 bool integral(CXType type) {
     const CXType canonical = clang_getCanonicalType(type);
     return (canonical.kind >= CXType_Bool && canonical.kind <= CXType_Int128) || canonical.kind == CXType_Enum;
@@ -193,11 +205,12 @@ bool plain_storage(CXType type, unsigned depth = 0) {
 class Walk {
   public:
     Walk(const Locals& locals, const std::vector<ChosenArm>& chosen, const std::unordered_set<unsigned>& escaped,
-         const std::unordered_set<unsigned>& unconfined)
+         const std::unordered_set<unsigned>& unconfined, bool ordered_assignment)
         : locals_(locals),
           chosen_(chosen),
           escaped_(escaped),
-          unconfined_(unconfined) {}
+          unconfined_(unconfined),
+          ordered_assignment_(ordered_assignment) {}
 
     std::vector<EffectEvent> events;
     std::optional<std::string> refusal;
@@ -208,6 +221,10 @@ class Walk {
     void statement(CXCursor effect);
 
     void finish();
+
+    // An assignment's operands where the mode sequences its right operand
+    // before its left: on the two sides of one sequencing point, right first.
+    void ordered_operands(const std::vector<CXCursor>& operands, bool early, unsigned depth);
 
   private:
     struct Target {
@@ -229,6 +246,7 @@ class Walk {
     const std::vector<ChosenArm>& chosen_;
     const std::unordered_set<unsigned>& escaped_;
     const std::unordered_set<unsigned>& unconfined_;
+    bool ordered_assignment_ = false;
     std::vector<Touch> touches_;
     Position here_;
     std::size_t effects_ = 0;
@@ -317,15 +335,49 @@ void Walk::statement(CXCursor effect) {
     const Target target = target_of(operands.front(), 0);
     pointers_ = pointers_ || target.through_pointer;
     const std::size_t id = effects_++;
+    const bool ordered = ordered_assignment_ && assigns(effect) && operands.size() == 2;
+    if (ordered) {
+        here_.commas.emplace_back(commas_++, 1);
+    }
     if (target.key) {
         touches_.push_back(Touch{*target.key, here_, effect, target.declaration, id, true, false});
     }
     here_.effects.push_back(id);
     // The object assigned is designated; the value assigned is read.
-    for (std::size_t index = 0; index < operands.size(); ++index) {
-        visit(operands[index], index == 0 ? Use::Other : Use::Value, Evaluation::Always, false, 1);
+    if (ordered) {
+        ordered_operands(operands, false, 0);
+    } else {
+        for (std::size_t index = 0; index < operands.size(); ++index) {
+            visit(operands[index], index == 0 ? Use::Other : Use::Value, Evaluation::Always, false, 1);
+        }
     }
     here_.effects.pop_back();
+    if (ordered) {
+        here_.commas.pop_back();
+    }
+}
+
+// The right operand, with its effects, is sequenced before the left (C++17
+// [expr.ass]), and the assignment's own write, recorded on the left's side,
+// after both. Where the left has an effect, the right's value is read as a step
+// of its own before that effect, since the assignment itself is lowered after
+// it and would read what it wrote.
+void Walk::ordered_operands(const std::vector<CXCursor>& operands, bool early, unsigned depth) {
+    here_.commas.back().second = 0;
+    visit(operands[1], Use::Value, Evaluation::Always, early, depth + 1);
+    const std::size_t right = events.size();
+    here_.commas.back().second = 1;
+    visit(operands[0], Use::Other, Evaluation::Always, early, depth + 1);
+    if (events.size() == right || yields_already(operands[1])) {
+        return;
+    }
+    if (!integral(clang_getCursorType(operands[1]))) {
+        refuse("a value assigned to an object whose designation has a side effect, of a type other than an integer, "
+               "'bool' or an enumeration, is not modeled; write the effect as a statement of its own");
+        return;
+    }
+    events.insert(events.begin() + static_cast<std::ptrdiff_t>(right),
+                  EffectEvent{EffectEvent::Kind::Assigned, operands[1]});
 }
 
 void Walk::visit(CXCursor cursor, Use use, Evaluation evaluation, bool early, unsigned depth) {
@@ -392,12 +444,23 @@ void Walk::visit(CXCursor cursor, Use use, Evaluation evaluation, bool early, un
             return;
         }
         const std::size_t id = effects_++;
+        const bool ordered = ordered_assignment_ && assigns(cursor) && children.size() == 2;
+        if (ordered) {
+            here_.commas.emplace_back(commas_++, 1);
+        }
         touches_.push_back(Touch{*target.key, here_, cursor, target.declaration, id, false, false});
         here_.effects.push_back(id);
-        for (std::size_t index = 0; index < children.size(); ++index) {
-            visit(children[index], index == 0 ? Use::Other : Use::Value, Evaluation::Always, early, depth + 1);
+        if (ordered) {
+            ordered_operands(children, early, depth);
+        } else {
+            for (std::size_t index = 0; index < children.size(); ++index) {
+                visit(children[index], index == 0 ? Use::Other : Use::Value, Evaluation::Always, early, depth + 1);
+            }
         }
         here_.effects.pop_back();
+        if (ordered) {
+            here_.commas.pop_back();
+        }
         events.push_back(EffectEvent{EffectEvent::Kind::Write, cursor});
         return;
     }
@@ -455,6 +518,9 @@ void Walk::visit(CXCursor cursor, Use use, Evaluation evaluation, bool early, un
         }
         here_.commas.pop_back();
         for (std::size_t index = last; index-- > 0;) {
+            if (yields_already(children[index])) {
+                continue;
+            }
             if (!integral(clang_getCursorType(children[index]))) {
                 refuse("an element of a braced list evaluated before a later element's side effect, of a type other "
                        "than an integer, 'bool' or an enumeration, is not modeled");
@@ -641,7 +707,7 @@ bool postfix(CXCursor cursor) {
 
 std::optional<std::vector<BodyLowering::EffectEvent>> BodyLowering::nested_effects(CXCursor statement,
                                                                                    const Locals& locals) {
-    Walk walk(locals, chosen_arms, escaped, unconfined);
+    Walk walk(locals, chosen_arms, escaped, unconfined, signature.ordered_assignment);
     const CXCursorKind kind = clang_getCursorKind(statement);
     const std::vector<CXCursor> parts = children_of(statement);
     if (kind == CXCursor_DeclStmt) {
@@ -710,7 +776,7 @@ std::optional<std::vector<BodyLowering::EffectEvent>> BodyLowering::condition_ef
     if (clang_Cursor_isNull(condition) != 0 || clang_isExpression(clang_getCursorKind(condition)) == 0) {
         return std::vector<EffectEvent>{};
     }
-    Walk walk(locals, chosen_arms, escaped, unconfined);
+    Walk walk(locals, chosen_arms, escaped, unconfined, signature.ordered_assignment);
     walk.visit(condition, Use::Value, Evaluation::Always, false, 0);
     walk.finish();
     if (walk.refusal) {
@@ -756,6 +822,11 @@ std::optional<Expr> BodyLowering::lower_effects(const std::vector<EffectEvent>& 
             return reject("an element of a braced list read before a later element's side effect is not read where "
                           "the list is built, which is not modeled; write the effect as a statement of its own");
         }
+        if (rest && event.kind == EffectEvent::Kind::Assigned && !read) {
+            return reject("the value assigned, read before a side effect in the object it is assigned to, is not read "
+                          "where the assignment is made, which is not modeled; write the effect as a statement of its "
+                          "own");
+        }
         return rest;
     };
     if (event.kind == EffectEvent::Kind::Write) {
@@ -796,10 +867,13 @@ std::optional<Expr> BodyLowering::lower_effects(const std::vector<EffectEvent>& 
             return reject(event.kind == EffectEvent::Kind::Element
                               ? "an element of this braced list calls a function that writes storage, which is not "
                                 "modeled inside an expression; write the call as a statement of its own"
+                          : event.kind == EffectEvent::Kind::Assigned
+                              ? "the value assigned here calls a function that writes storage, which is not modeled "
+                                "inside an expression; write the call as a statement of its own"
                               : "an operand of this comma operator calls a function that writes storage, which is not "
                                 "modeled inside an expression; write the call as a statement of its own");
         }
-        if (event.kind == EffectEvent::Kind::Value || event.kind == EffectEvent::Kind::Element) {
+        if (event.kind != EffectEvent::Kind::Discard) {
             return yielding(state, std::move(*value));
         }
         std::optional<Expr> rest = lower_effects(events, index + 1, state, depth + 1, finish);

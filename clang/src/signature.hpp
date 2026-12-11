@@ -122,6 +122,10 @@ struct Signature {
     // dispatched on the object's dynamic type names every function it may run
     // (SPEC.md CLASS-016). Set for a body that runs; a clause calls none.
     const DispatchIndex* dispatch = nullptr;
+    // Whether the unit's language mode sequences an assignment's right operand
+    // before its left (C++17 [expr.ass]). False where the mode is earlier or
+    // could not be read from the unit's arguments.
+    bool ordered_assignment = false;
 
     [[nodiscard]] std::uint32_t leaves() const {
         return receiver.has_value() ? static_cast<std::uint32_t>(receiver->leaves.size()) : 0;

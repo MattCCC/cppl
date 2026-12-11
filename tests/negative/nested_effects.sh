@@ -58,12 +58,21 @@ conditional="a side effect in an operand C++ evaluates only on some paths, the r
 # A write and another access to the same storage that C++ does not sequence:
 # a read beside an increment, two writes, an alias through a reference, two
 # arguments, a read beside a comma, and a member beside a reference parameter
-# that may name it. C++17 sequences `a[i] = i++` and C++14 does not; it is
-# refused in every mode, never verified by the mode.
+# that may name it. C++17 sequences an assignment's right operand before its
+# left, so `a[i] = i++` and `x = x++` are defined from C++17 and undefined in
+# C++14, where they are refused; from C++17 a claim that reads the operands in
+# another order is false.
 for standard in c++14 c++17 c++20; do
     refuse effect_unsequenced_read "$standard" "$(body read_beside "$unsequenced")"
-    refuse effect_unsequenced_index "$standard" "$(body index_beside "$unsequenced")"
-    refuse effect_self_assignment "$standard" "$(body self_assigned "$unsequenced")"
+done
+refuse effect_unsequenced_index c++14 "$(body index_beside "$unsequenced")"
+refuse effect_self_assignment c++14 "$(body self_assigned "$unsequenced")"
+for standard in c++17 c++20; do
+    refuse effect_ordered_index "$standard" "return path 'left_first path 1' does not satisfy its contract"
+    refuse effect_ordered_value "$standard" "return path 'value_after path 1' does not satisfy its contract"
+    refuse effect_ordered_self "$standard" "error [proof-failure]: verified function 'incremented_self' does not satisfy its contract"
+    refuse effect_unsequenced_index "$standard" "return path 'index_beside path 1' does not satisfy its contract"
+    refuse effect_self_assignment "$standard" "error [proof-failure]: verified function 'self_assigned' does not satisfy its contract"
 done
 refuse effect_two_writes c++20 "$(body written_twice "$unsequenced")"
 refuse effect_reference_alias c++20 "$(body through_alias "$unsequenced")"

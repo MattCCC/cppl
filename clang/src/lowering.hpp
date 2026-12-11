@@ -578,7 +578,7 @@ struct BodyLowering {
     // Side effects inside a full-expression, performed in an order C++
     // allows before the statement that holds them (nested_effects.cpp).
     struct EffectEvent {
-        enum class Kind : std::uint8_t { Write, Discard, Value, Element };
+        enum class Kind : std::uint8_t { Write, Discard, Value, Element, Assigned };
         Kind kind;
         CXCursor cursor;
     };

@@ -67,8 +67,10 @@ row in `docs/STATUS.md`.
 - Side effects inside an expression (`EXPR-002`, `EXPR-020`, `COVERAGE-019`):
   an assignment, a compound assignment, `++` and `--` whose value is read, and
   the comma operator inside another expression, `while`, `for`, `do` and
-  `switch` conditions included, and the elements of a braced list in the
-  order C++ gives them. Each is lowered as a write of its own in the order C++ evaluates
+  `switch` conditions included, the elements of a braced list in the order C++
+  gives them, and, from C++17, an assignment's right operand before its left
+  (`a[i] = i++`, `x = x++`, `x += x++`; still refused in C++14, where they are
+  undefined). Each is lowered as a write of its own in the order C++ evaluates
   it, and the expression reads the value it yields. A write another access to the same storage is not sequenced with is
   refused, so no unsequenced modification is accepted, and so is an effect
   `&&`, `||` or `?:` evaluates only on some paths. No kernel change. RFC

@@ -405,9 +405,11 @@ value before. Every obligation stands where it did: the write's conversion and
 refinement, the read's initialization, the operation's definedness and the
 element's bound. A write is lowered early only where every other access to its
 storage in the full-expression is inside the effect or on the other side of a
-comma; anything else, every unsequenced modification included, is refused,
-whatever the language mode sequences (`a[i] = i++` is defined since C++17 and
-refused in every mode). Also refused by name: an effect in an operand C++
+comma, or, from C++17, on the other side of an assignment, whose right operand
+C++17 sequences before its left (`a[i] = i++`, `x = x++` and `x += x++` are
+verified from C++17 and refused in C++14, read from the unit's `-std=`, and a
+mode not named is taken to be earlier); anything else, every unsequenced
+modification included, is refused. Also refused by name: an effect in an operand C++
 evaluates only on some paths (`&&`, `||`, `?:`), a result used as an object
 (`(x = 1) = 2`, a reference bound to it), a write through a pointer, an effect
 of a type other than an integer, `bool` or an enumeration, a write of storage a
@@ -418,7 +420,7 @@ before that effect; an object element there, an element the list is built
 from elsewhere than its recorded value, and a parenthesized aggregate
 initialization are refused
 (`clang/src/nested_effects.cpp`, `e2e_nested_effects`,
-`negative_nested_effects`, 30 refusals). No kernel rule and no runtime change.
+`negative_nested_effects`, 33 refusals). No kernel rule and no runtime change.
 
 An `if` may have an init-statement and a condition variable (C++ [stmt.if]):
 the init-statement runs first, in a scope around the whole statement, so what
