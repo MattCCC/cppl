@@ -116,6 +116,12 @@ refuse constructor_precondition_member \
     "constructor_precondition_member.cpp:8:9: error [unsupported-semantics]: the precondition of constructor 'Meter::Meter' reads member 'this->reading', which holds no value before the object is initialized" \
     "constructor_precondition_member.cpp:8:9: note: a constructor's expects clause is evaluated before its object is initialized, using only values valid in that entry state: its parameters (SPEC.md CONTRACT-011)"
 
+# SPEC: CONTRACT-005, CONTRACT-011
+# The contract is stated where the class declares the constructor; a definition
+# outside the class inherits it and states none of its own.
+refuse constructor_out_of_line \
+    "constructor_out_of_line.cpp:11:1: error [unsupported-semantics]: 'verified' is applied to a qualified declarator, which redeclares a function declared elsewhere"
+
 # SPEC: CONTRACT-011, VERIFIED-001
 # A constructor that is not verified has no summary a verified caller may use.
 refuse constructor_unverified \

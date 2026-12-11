@@ -295,8 +295,14 @@ inline bool try_verified(const TokenStream& stream, std::size_t index, diagnosti
     }
     // A function-try-block's handlers catch what the body throws, and in a
     // constructor what its mem-initializers throw too (SPEC.md EXCEPT-001).
-    if (refuse_unsupported && body < tokens.size() && tokens[body].is_identifier("try")) {
-        report(engine, stream, tokens[body], diagnostics::Category::UnsupportedSemantics,
+    // Its `try` stands before the clauses' end or, with none, before a
+    // constructor's `:`, where the declarator's suffix was read past it.
+    std::size_t handled = close + 1;
+    while (handled < body && handled < tokens.size() && !tokens[handled].is_identifier("try")) {
+        ++handled;
+    }
+    if (refuse_unsupported && handled < tokens.size() && tokens[handled].is_identifier("try")) {
+        report(engine, stream, tokens[handled], diagnostics::Category::UnsupportedSemantics,
                "a function-try-block is not modeled on a verified function",
                "its handlers catch the exceptions its body, and a constructor's mem-initializers, throw, and "
                "exception handlers are not modeled (SPEC.md EXCEPT-001, CLASS-015)");

@@ -76,20 +76,49 @@ void Recognizer::read_declarations() {
         // below (SPEC.md CONTRACT-011); a destructor is refused here rather
         // than left for Clang to report as an unknown type.
         bool constructor_declaration = false;
-        if (tokens[index].is_identifier("verified") && at_member_scope() && at_declaration_start(tokens, index) &&
-            !scope_names.back().empty()) {
-            const std::string_view class_name = scope_names.back();
-            std::size_t declarator = index + 1;
+        // The first token past the ordinary specifiers that may follow it.
+        const auto past_specifiers = [&](std::size_t declarator) {
             while (declarator < tokens.size() && (is_one_of(tokens[declarator], kSpecifiersAfterType) ||
                                                   tokens[declarator].is_identifier("explicit"))) {
                 ++declarator;
             }
+            return declarator;
+        };
+        if (tokens[index].is_identifier("verified") && at_member_scope() && at_declaration_start(tokens, index) &&
+            !scope_names.back().empty()) {
+            const std::string_view class_name = scope_names.back();
+            const std::size_t declarator = past_specifiers(index + 1);
             constructor_declaration = declarator + 1 < tokens.size() && tokens[declarator].is_identifier(class_name) &&
                                       tokens[declarator + 1].is_punctuator("(");
             const bool destructor = declarator + 2 < tokens.size() && tokens[declarator].is_punctuator("~") &&
                                     tokens[declarator + 1].is_identifier(class_name) &&
                                     tokens[declarator + 2].is_punctuator("(");
             if (destructor && !tolerant) {
+                refuse_destructor(stream, tokens[index], engine);
+                ++index;
+                continue;
+            }
+        } else if (!tolerant && tokens[index].is_identifier("verified") && at_declaration_start(tokens, index)) {
+            // Outside its class a constructor or a destructor is named by a
+            // qualified declarator, `C::C(` or `C::~C(`, which has no return
+            // type either. The constructor is read as a declaration, so its
+            // qualified declarator is refused below with its reason; the
+            // destructor is refused here.
+            std::size_t declarator = past_specifiers(index + 1);
+            while (declarator + 2 < tokens.size() && tokens[declarator].kind == TokenKind::Identifier &&
+                   tokens[declarator + 1].is_punctuator("::") && tokens[declarator + 2].kind == TokenKind::Identifier &&
+                   !tokens[declarator + 2].is_identifier(tokens[declarator].text)) {
+                declarator += 2;
+            }
+            const bool qualified = declarator + 2 < tokens.size() && tokens[declarator].kind == TokenKind::Identifier &&
+                                   tokens[declarator + 1].is_punctuator("::");
+            if (qualified && declarator + 3 < tokens.size() &&
+                tokens[declarator + 2].is_identifier(tokens[declarator].text) &&
+                tokens[declarator + 3].is_punctuator("(")) {
+                constructor_declaration = true;
+            } else if (qualified && declarator + 4 < tokens.size() && tokens[declarator + 2].is_punctuator("~") &&
+                       tokens[declarator + 3].is_identifier(tokens[declarator].text) &&
+                       tokens[declarator + 4].is_punctuator("(")) {
                 refuse_destructor(stream, tokens[index], engine);
                 ++index;
                 continue;

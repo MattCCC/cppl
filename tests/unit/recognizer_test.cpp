@@ -216,15 +216,19 @@ CPPL_TEST(a_verified_constructor_after_ordinary_specifiers_is_recognized) {
     }
 }
 
-// SPEC: CONTRACT-012, CLASS-015, EXCEPT-001, WORD-015
-// A conversion function or a destructor is never a verified function, and a
-// function-try-block's handlers are not modeled: each is refused, after any
-// ordinary specifier, rather than handed to Clang as an unknown type.
+// SPEC: CONTRACT-005, CONTRACT-012, CLASS-015, EXCEPT-001, WORD-015
+// A conversion function or a destructor is never a verified function, a
+// constructor defined outside its class inherits the contract its declaration
+// states, and a function-try-block's handlers are not modeled: each is refused,
+// after any ordinary specifier, rather than handed to Clang as an unknown type.
 CPPL_TEST(a_verified_conversion_destructor_or_function_try_block_is_refused) {
     for (const char* text :
          {"struct Flag { verified explicit operator bool() const { return true; } };\n",
           "struct Zero { verified ~Zero() {} };\n", "struct Zero { verified inline ~Zero() {} };\n",
-          "struct Meter { verified Meter(unsigned v) try : value(v) {} catch (...) {} unsigned value; };\n"}) {
+          "struct Meter { verified Meter(unsigned v) try : value(v) {} catch (...) {} unsigned value; };\n",
+          "struct Meter { Meter(unsigned v); unsigned value; };\nverified Meter::Meter(unsigned v) : value(v) {}\n",
+          "namespace n { struct M { M(); int v; }; }\nverified inline n::M::M() : v(0) {}\n",
+          "struct Zero { ~Zero(); };\nverified Zero::~Zero() {}\n"}) {
         Recognized result;
         recognize(text, result);
         CPPL_CHECK(result.engine.has_errors());
