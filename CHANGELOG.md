@@ -389,8 +389,8 @@ row in `docs/STATUS.md`.
   the pack's length, and a fold may be a whole `if` condition. An element of an
   expanded pack is shown as `values...[1]` in diagnostics and counterexamples.
   C++26 pack indexing is refused by name. No kernel change. RFC 0022's rows
-  `CONSTRUCT-079` and `CONSTRUCT-081` move from refused to verified, and the
-  verification semantics moves to `cppl-verification-13`; status row "C++
+  `CONSTRUCT-079` and `CONSTRUCT-081` move from refused to verified, as part
+  of `cppl-verification-12`; status row "C++
   template interoperability" (`e2e_fold_expressions`,
   `negative_fold_expressions`).
 

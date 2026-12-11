@@ -1666,8 +1666,8 @@ which Clang instantiates without the fold's parentheses, is read as that
 condition. An element of an expanded parameter pack is named as C++26 indexes a
 pack, `values...[1]`, in diagnostics and counterexamples
 (`e2e_fold_expressions`, `negative_fold_expressions`; RFC 0022 rows
-CONSTRUCT-079 and CONSTRUCT-081). This moved the verification semantics to
-`cppl-verification-13`. Still refused: a member function of a class template,
+CONSTRUCT-079 and CONSTRUCT-081). This is part of
+`cppl-verification-12`. Still refused: a member function of a class template,
 variadic or not (CLASS-015), and C++26 pack indexing, `values...[0]`, by name.
 
 Verified function templates are `PROTOTYPE`. An explicit specialization declared
