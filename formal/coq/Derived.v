@@ -228,6 +228,94 @@ Proof.
   reflexivity.
 Qed.
 
+(* The premises an implication chain supposes, outermost first. *)
+Fixpoint pimps (As : list prop) (B : prop) : prop :=
+  match As with
+  | [] => B
+  | A :: As' => PImp A (pimps As' B)
+  end.
+
+(* `apply q;` (apply in generate_proofs.cpp): the evidence for the chain
+   eliminated at each premise in turn, outermost first, each discharged by the
+   evidence the statements after it build. *)
+Fixpoint eapply (ps : list (prop * evid cert)) (B : prop) (e : evid cert) : evid cert :=
+  match ps with
+  | [] => e
+  | (A, d) :: ps' => eapply ps' B (EImpE cert (PImp A (pimps (map fst ps') B)) e d)
+  end.
+
+Theorem chk_apply : forall ps A d G H B e,
+  chk sig nf cert lin_ok G H B (eapply ((A, d) :: ps) B e) =
+  valid sig G (pimps (A :: map fst ps) B) &&
+  chk sig nf cert lin_ok G H (pimps (A :: map fst ps) B) e &&
+  forallb (fun p => chk sig nf cert lin_ok G H (fst p) (snd p)) ((A, d) :: ps).
+Proof.
+  induction ps as [|[A' d'] ps IH]; intros A d G H B e.
+  - cbn [eapply map fst snd pimps forallb chk valid]. rewrite prop_eqb_refl.
+    destruct (valid sig G A), (valid sig G B), (chk sig nf cert lin_ok G H (PImp A B) e),
+      (chk sig nf cert lin_ok G H A d); reflexivity.
+  - change (eapply ((A, d) :: (A', d') :: ps) B e) with
+      (eapply ((A', d') :: ps) B (EImpE cert (PImp A (pimps (map fst ((A', d') :: ps)) B)) e d)).
+    rewrite IH. cbn [map fst snd pimps forallb chk valid]. rewrite prop_eqb_refl.
+    destruct (valid sig G A), (valid sig G A'), (valid sig G (pimps (map fst ps) B)),
+      (chk sig nf cert lin_ok G H (PImp A (PImp A' (pimps (map fst ps) B))) e),
+      (chk sig nf cert lin_ok G H A d), (chk sig nf cert lin_ok G H A' d'),
+      (forallb (fun p => chk sig nf cert lin_ok G H (fst p) (snd p)) ps); reflexivity.
+Qed.
+
+(* `q(t1, ..., tn)` (instantiate_evidence in generate_evidence.cpp): universal
+   elimination at each argument in turn, the proposition instantiated by the
+   generator as it goes. *)
+Fixpoint instantiated (P : prop) (ts : list term) : option prop :=
+  match ts with
+  | [] => Some P
+  | t :: ts' => match P with PAll _ B => instantiated (pinst t 0 B) ts' | _ => None end
+  end.
+
+Fixpoint einst (P : prop) (e : evid cert) (ts : list term) : evid cert :=
+  match ts with
+  | [] => e
+  | t :: ts' => match P with PAll _ B => einst (pinst t 0 B) (EAllE cert P e t) ts' | _ => e end
+  end.
+
+(* Each argument has the type its quantifier binds. *)
+Fixpoint args_ok (G : list ty) (P : prop) (ts : list term) : bool :=
+  match ts with
+  | [] => true
+  | t :: ts' =>
+      match P with
+      | PAll T B => teq (type_of sig G t) T && args_ok G (pinst t 0 B) ts'
+      | _ => false
+      end
+  end.
+
+(* Instantiating a proposition keeps it well formed only where every admitted
+   definition has a supported result type, as Context::define ensures. *)
+Theorem chk_instantiate :
+  (forall d ps R, sig d = Some (ps, R) -> ty_ok R = true) ->
+  forall ts t G H P e R,
+  instantiated P (t :: ts) = Some R ->
+  chk sig nf cert lin_ok G H R (einst P e (t :: ts)) =
+  valid sig G P && chk sig nf cert lin_ok G H P e && args_ok G P (t :: ts).
+Proof.
+  intros sig_ok. induction ts as [|t' ts IH]; intros t G H P e R HR;
+    (destruct P as [|T B| | | | | ]; try (cbn in HR; discriminate HR)).
+  - cbn [instantiated] in HR. injection HR as <-. cbn [einst args_ok chk]. rewrite prop_eqb_refl.
+    destruct (valid sig G (PAll T B)), (chk sig nf cert lin_ok G H (PAll T B) e),
+      (teq (type_of sig G t) T); reflexivity.
+  - change (einst (PAll T B) e (t :: t' :: ts)) with
+      (einst (pinst t 0 B) (EAllE cert (PAll T B) e t) (t' :: ts)).
+    rewrite (IH t' G H (pinst t 0 B) _ R HR).
+    change (args_ok G (PAll T B) (t :: t' :: ts)) with
+      (teq (type_of sig G t) T && args_ok G (pinst t 0 B) (t' :: ts)).
+    cbn [chk]. rewrite prop_eqb_refl.
+    destruct (valid sig G (PAll T B)) eqn:V, (teq (type_of sig G t) T) eqn:Tt;
+      [cbn [valid] in V; apply andb_true_iff in V as [_ VB];
+       rewrite (valid_pinst0 sig sig_ok B G T t (teq_true _ _ Tt) VB)|..];
+      destruct (valid sig G (pinst t 0 B)), (chk sig nf cert lin_ok G H (PAll T B) e),
+        (args_ok G (pinst t 0 B) (t' :: ts)); reflexivity.
+Qed.
+
 End Compositions.
 
 (* The rule is sound in any context: P established and the rest established
