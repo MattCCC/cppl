@@ -44,11 +44,11 @@ verified unsigned below_zero()
     return static_cast<unsigned>(-1.0);
 }
 
-verified int bounded(double x)
-    expects (x < 100.0 && x > -100.0)
+verified unsigned bounded(double x)
+    expects (x < 100.0 && x > -2.0)
     ensures (true)
 {
-    return static_cast<int>(x);
+    return static_cast<unsigned>(x);
 }
 
 verified float narrowing()

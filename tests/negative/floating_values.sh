@@ -6,8 +6,9 @@
 # shows it: a divisor that may be +0 or -0, an overflow, a NaN from no NaN
 # operand, a truncation `int` or `unsigned` cannot hold, a narrowing overflow,
 # a negation whose operand is unknown, and the precondition of a call inside a
-# conversion. Operations on unknowns that literal bounds make defined are left
-# unproven too, until the core states rows that bound them. A claim true of real numbers or of
+# conversion, and operations on unknowns whose literal bounds still admit an
+# undefined evaluation, one step past the bounds the accepted fixture proves
+# defined. A claim true of real numbers or of
 # values that are never a NaN is refused. A construct not lowered is refused
 # by name. A target whose floating semantics are not established for the
 # options, configuration files and pragmas the unit is compiled with refuses
@@ -67,7 +68,7 @@ for standard in c++17 c++20 c++23; do
         "floating_obligations.cpp:32:12: error [kernel-rejection]: an operation in verified function 'difference' $undefined: floating overflow or invalid operation: '(x - y)'" \
         "floating_obligations.cpp:38:29: error [kernel-rejection]: an operation in verified function 'out_of_range' $undefined: unrepresentable floating conversion: '2147483648.0' of type 'double' is not shown to be finite with a truncation that is a value of 'int'" \
         "floating_obligations.cpp:44:34: error [kernel-rejection]: an operation in verified function 'below_zero' $undefined: unrepresentable floating conversion: '-1.0' of type 'double' is not shown to be finite with a truncation that is a value of 'unsigned int'" \
-        "floating_obligations.cpp:51:29: error [kernel-rejection]: an operation in verified function 'bounded' $undefined: unrepresentable floating conversion: 'x' of type 'double'" \
+        "floating_obligations.cpp:51:34: error [kernel-rejection]: an operation in verified function 'bounded' $undefined: unrepresentable floating conversion: 'x' of type 'double' is not shown to be finite with a truncation that is a value of 'unsigned int'" \
         "floating_obligations.cpp:57:31: error [kernel-rejection]: an operation in verified function 'narrowing' $undefined: floating overflow or invalid operation: '(float)1e+39' ('float')" \
         "floating_obligations.cpp:63:12: error [kernel-rejection]: an operation in verified function 'negated' $undefined: floating overflow or invalid operation: '-x' ('double')" \
         "floating_obligations.cpp:76:32: error [proof-failure]: call-site precondition for 'converted_call -> identity' is not proven" \
@@ -79,18 +80,19 @@ for standard in c++17 c++20 c++23; do
         exit 1
     }
 
-    # Defined, but not yet shown: no row of the core bounds an unknown.
+    # Bounds that still admit an undefined evaluation, each one step past a
+    # proven counterpart in the accepted fixture, and a claim they falsify.
     refuse floating_bounded "$NEGATIVE/floating_bounded.cpp" "$standard" -ffp-contract=off \
-        "floating_bounded.cpp:15:12: error [kernel-rejection]: an operation in verified function 'sum' $undefined: floating overflow or invalid operation: '(x + y)' ('double')" \
-        "floating_bounded.cpp:22:12: error [kernel-rejection]: an operation in verified function 'difference' $undefined: floating overflow or invalid operation: '(x - y)' ('double')" \
-        "floating_bounded.cpp:29:12: error [kernel-rejection]: an operation in verified function 'product' $undefined: floating overflow or invalid operation: '(x * y)' ('double')" \
-        "floating_bounded.cpp:36:12: error [kernel-rejection]: an operation in verified function 'quotient' $undefined: floating division by zero: the divisor 'y' of '(x / y)' ('double')" \
-        "floating_bounded.cpp:36:12: error [kernel-rejection]: an operation in verified function 'quotient' $undefined: floating overflow or invalid operation: '(x / y)' ('double')" \
-        "floating_bounded.cpp:43:12: error [kernel-rejection]: an operation in verified function 'negated' $undefined: floating overflow or invalid operation: '-x' ('double')" \
-        "floating_bounded.cpp:50:12: error [kernel-rejection]: an operation in verified function 'positive_divisor' $undefined: floating division by zero: the divisor 'y' of '(x / y)' ('double')" \
-        "floating_bounded.cpp:50:12: error [kernel-rejection]: an operation in verified function 'positive_divisor' $undefined: floating overflow or invalid operation: '(x / y)' ('double')" \
-        "floating_bounded.cpp:57:29: error [kernel-rejection]: an operation in verified function 'truncated' $undefined: unrepresentable floating conversion: 'x' of type 'float'"
-    [ "$(grep -c "$undefined" "$run/floating_bounded.log")" = 9 ] || {
+        "floating_bounded.cpp:19:12: error [kernel-rejection]: an operation in verified function 'positive_divisor' $undefined: floating overflow or invalid operation: '(x / y)' ('double')" \
+        "floating_bounded.cpp:26:12: error [kernel-rejection]: an operation in verified function 'overflowing_sum' $undefined: floating overflow or invalid operation: '(x + y)' ('double')" \
+        "floating_bounded.cpp:33:12: error [kernel-rejection]: an operation in verified function 'straddling_divisor' $undefined: floating division by zero: the divisor 'y' of '(x / y)' ('double')" \
+        "floating_bounded.cpp:33:12: error [kernel-rejection]: an operation in verified function 'straddling_divisor' $undefined: floating overflow or invalid operation: '(x / y)' ('double')" \
+        "floating_bounded.cpp:40:12: error [kernel-rejection]: an operation in verified function 'unbounded_factor' $undefined: floating overflow or invalid operation: '(x * y)' ('double')" \
+        "floating_bounded.cpp:47:29: error [kernel-rejection]: an operation in verified function 'edge_truncated' $undefined: unrepresentable floating conversion: 'x' of type 'float' is not shown to be finite with a truncation that is a value of 'int'" \
+        "floating_bounded.cpp:54:12: error [kernel-rejection]: return path 'bounded_past path 1' does not satisfy its contract"
+    # The divisor bounded below by +0 is shown nonzero; only its quotient's
+    # range is left.
+    [ "$(grep -c "$undefined" "$run/floating_bounded.log")" = 6 ] || {
         echo "floating_bounded.cpp left another number of operations unproven" >&2
         cat "$run/floating_bounded.log" >&2
         exit 1
@@ -125,7 +127,7 @@ done
 # accepted fixture is compiled without contraction turned off, or with an
 # option, a macro or a pragma that relaxes IEEE 754.
 accepted="$FIXTURES/floating_values.cpp"
-returns="floating_values.cpp:54:17: error [unsupported-semantics]: 'halved' returns 'double', which is not modeled"
+returns="floating_values.cpp:55:17: error [unsupported-semantics]: 'halved' returns 'double', which is not modeled"
 contraction="floating-point contraction is not turned off, so 'a * b + c' may be evaluated with one rounding; compile with -ffp-contract=off (SPEC.md FLOAT-004)"
 refuse default_contraction "$accepted" c++20 "" "$returns" "$contraction"
 refuse contraction_after "$accepted" c++20 "-ffp-contract=off -ffp-contract=fast" "$returns" "$contraction"
@@ -166,7 +168,7 @@ for pragma in 'STDC FENV_ACCESS ON' 'STDC FP_CONTRACT ON' 'STDC CX_LIMITED_RANGE
     'clang fp reassociate(on)' 'float_control(precise, off)' 'fenv_access(on)' 'GCC optimize("fast-math")'; do
     printf '#pragma %s\n' "$pragma" | cat - "$accepted" > "$run/pragma.cpp"
     refuse pragma "$run/pragma.cpp" c++20 -ffp-contract=off \
-        "pragma.cpp:55:17: error [unsupported-semantics]: 'halved' returns 'double', which is not modeled" \
+        "pragma.cpp:56:17: error [unsupported-semantics]: 'halved' returns 'double', which is not modeled" \
         "the unit has '#pragma $pragma', which bears on how floating-point code is evaluated (SPEC.md FLOAT-004)"
 done
 printf '#define CONTRACTED _Pragma("clang fp contract(fast)")\nCONTRACTED\n' | cat - "$accepted" > "$run/macro.cpp"

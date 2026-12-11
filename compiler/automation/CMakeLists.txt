@@ -10,6 +10,7 @@ add_library(cppl_automation STATIC
     src/evidence.cpp
     src/bit_bounds.cpp
     src/float_rows.cpp
+    src/float_bounds.cpp
     src/nonlinear.cpp
     src/nonlinear_lemmas.cpp
     src/composition.cpp

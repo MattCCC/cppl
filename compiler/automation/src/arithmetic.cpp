@@ -11,6 +11,7 @@
 #include "cppl/kernel/types.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/refutation/refute.hpp"
+#include "float_bounds.hpp"
 #include "float_rows.hpp"
 #include "nonlinear.hpp"
 #include "selections.hpp"
@@ -860,6 +861,13 @@ class Prover {
                 continue;
             known.push_back(Equality{equality.type, equality.lhs, equality.rhs, *fact.evidence});
         }
+        // The float comparisons and classes literal bounds decide, each by
+        // rows of the kernel's table, rewritten first (float_bounds.hpp).
+        FloatDecisions floats = float_decisions(goal, float_search());
+        for (FloatDecision& decided : floats.decided) {
+            known.push_back(Equality{k::Type{k::kBoolean}, std::move(decided.atom), std::move(decided.value),
+                                     std::move(decided.evidence)});
+        }
 
         std::vector<Rewrite> steps;
         k::Proposition current = goal;
@@ -880,7 +888,7 @@ class Prover {
                 return float_row_evidence(current, float_search(), float_budget_);
             });
         if (!proof)
-            return std::nullopt;
+            return float_cases(goal, floats.cases, float_search(), float_budget_);
         for (auto& step : std::views::reverse(steps)) {
             proof = k::ProofTerm::equality_elimination(step.equality.type, step.equality.lhs, step.equality.rhs,
                                                        step.motive, step.equality.evidence, std::move(*proof));

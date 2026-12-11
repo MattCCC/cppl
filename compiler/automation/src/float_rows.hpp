@@ -25,11 +25,13 @@ struct FloatSearch {
     std::function<std::optional<kernel::ProofTerm>(const kernel::Proposition&)> prove;
 };
 
-// What one proof search has spent on rows: the rows instantiated, and those
-// whose premises are being proven around the current goal.
+// What one proof search has spent on rows: the rows instantiated, those whose
+// premises are being proven around the current goal, and the cases taken
+// around it (float_bounds.hpp).
 struct FloatBudget {
     std::size_t uses = 0;
     std::size_t open = 0;
+    std::size_t cases = 0;
 };
 
 // Evidence for `goal` by a row of the kernel's float lemma table (RFC 0030,

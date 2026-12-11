@@ -7,8 +7,9 @@
 // real number (FLOAT-002): 0.1 + 0.2 is not 0.3 in binary64 and is in
 // binary32, and half the least subnormal rounds to +0. What C++ leaves
 // undefined of each operation is owed (FLOAT-003) and decided by the kernel's
-// own evaluation on literal operands; an order is proven from a row of the
-// kernel's float lemma table. Each claim is reported resting on the default
+// own evaluation on literal operands; an order, and an operation on unknowns
+// that literal bounds make defined, is proven from rows of the kernel's float
+// lemma table. Each claim is reported resting on the default
 // floating-point environment, in its contract or body or through a call. The
 // refused counterparts are driven by `negative/floating_values.sh`.
 
@@ -249,6 +250,78 @@ verified int least_float()
     return static_cast<int>(-2147483648.0f);
 }
 
+// Unknowns that literal bounds make defined. Each operand's bounds bound the
+// operation's value through rows of the kernel's float lemma table: its
+// monotonicity in each operand, chained, and finiteness between finite
+// bounds. So none overflows, has no NaN, divides by zero or truncates out of
+// range, and the bounds prove the claims. A product of operands of either
+// sign is taken by cases on one's sign.
+verified double bounded_sum(double x, double y)
+    expects (x > -1.0 && x < 1.0 && y > -1.0 && y < 1.0)
+    ensures (result >= -2.0 && result <= 2.0)
+{
+    return x + y;
+}
+
+verified double bounded_difference(double x, double y)
+    expects (x > -1.0 && x < 1.0 && y > -1.0 && y < 1.0)
+    ensures (result >= -2.0 && result <= 2.0)
+{
+    return x - y;
+}
+
+verified double bounded_product(double x, double y)
+    expects (x > -1.0 && x < 1.0 && y > -1.0 && y < 1.0)
+    ensures (result >= -1.0 && result <= 1.0)
+{
+    return x * y;
+}
+
+verified double bounded_quotient(double x, double y)
+    expects (x > -1.0 && x < 1.0 && y > 0.5 && y < 2.0)
+    ensures (result >= -2.0 && result <= 2.0)
+{
+    return x / y;
+}
+
+// A factor that is itself an operation is taken by cases on its sign too.
+verified double bounded_compound_product(double x, double y, double z)
+    expects (x > -1.0 && x < 1.0 && y > -1.0 && y < 1.0 && z > -1.0 && z < 1.0)
+    ensures (result >= -2.0 && result <= 2.0)
+{
+    return z * (x + y);
+}
+
+// A divisor bounded to one strict sign, here negative, bounds the quotient.
+verified double bounded_negative_quotient(double x, double y)
+    expects (x > -1.0 && x < 1.0 && y >= -2.0 && y <= -0.5)
+    ensures (result >= -2.0 && result <= 2.0)
+{
+    return x / y;
+}
+
+verified double bounded_negation(double x)
+    expects (x > -1.0 && x < 1.0)
+    ensures (result >= -1.0 && result <= 1.0)
+{
+    return -x;
+}
+
+verified int bounded_truncation(float x)
+    expects (x > -100.0f && x < 100.0f)
+    ensures (true)
+{
+    return static_cast<int>(x);
+}
+
+// Above -1, a value truncates toward zero to an `unsigned` value.
+verified unsigned bounded_unsigned(double x)
+    expects (x > -1.0 && x < 100.0)
+    ensures (true)
+{
+    return static_cast<unsigned>(x);
+}
+
 int main() {
     std::printf("%d %d %.1f %d %d %.2f %.2f\n", tenths_double(), tenths_float(), past_precision(), zeros_equal(),
                 zeros_ordered(), halved(), updated());
@@ -259,5 +332,9 @@ int main() {
     const Point p = moved(Point{0.0, 2.5f});
     std::printf("%d %d %d %.2f %.2f %.2f %.2f %d\n", sign(-2.0), sign(0.0), unordered_or_zero(-0.0), p.x,
                 static_cast<double>(p.y), scaled(), static_cast<double>(stepped()), least_float());
+    std::printf("%.2f %.2f %.2f %.2f %.2f %.2f %.2f %d %u\n", bounded_sum(0.5, 0.25), bounded_difference(0.5, 0.25),
+                bounded_product(-0.5, 0.5), bounded_compound_product(0.5, 0.5, -0.5), bounded_quotient(0.5, 1.0),
+                bounded_negative_quotient(0.5, -1.0), bounded_negation(0.75), bounded_truncation(-99.5f),
+                bounded_unsigned(-0.5));
     return 0;
 }
