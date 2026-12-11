@@ -50,6 +50,7 @@ add_library(cppl_clang STATIC
     src/out_parameters.cpp
     src/effect_calls.cpp
     src/effect_nodes.cpp
+    src/static_storage.cpp
     src/effect_steps.cpp
     src/noexcept_bodies.cpp
     src/path_markers.cpp

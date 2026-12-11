@@ -104,7 +104,7 @@ scoped="is declared where its lifetime does not end with a block: the destructor
 refuse destructor_scopes \
     "destructor_scopes.cpp:17:19: error [unsupported-semantics]: verified function 'selected' $body: local 'lock' $scoped" \
     "destructor_scopes.cpp:26:19: error [unsupported-semantics]: verified function 'counted' $body: local 'lock' $scoped" \
-    "destructor_scopes.cpp:37:19: error [unsupported-semantics]: verified function 'kept' $body: local 'lock' does not have automatic storage" \
+    "destructor_scopes.cpp:37:19: error [unsupported-semantics]: verified function 'kept' $body: local 'lock' has static storage and is not a constant: it keeps its value from one call to the next, and any code with access to it, another thread's included, may change it, so no value read from it is stable without a thread model, which is not modeled (SPEC.md E.19, CONCUR-002, CONSTRUCT-106)" \
     "destructor_scopes.cpp:44:19: error [unsupported-semantics]: verified function 'temporary' $body: 'Lock' is not decomposed: it has a user-provided destructor, which runs where an object's lifetime ends and whose effects are not modeled (SPEC.md CLASS-015)" \
     "destructor_scopes.cpp:50:19: error [unsupported-semantics]: verified function 'ended_twice' $body: call does not resolve to an ordinary function" \
     "destructor_scopes.cpp:63:19: error [unsupported-semantics]: verified function 'arrayed' $body: local 'locks[0]' has type 'Lock', which is not modeled: it has a user-provided destructor, which runs where an object's lifetime ends and whose effects are not modeled (SPEC.md CLASS-015)" \

@@ -888,7 +888,7 @@ CPP
 
 # A static local is constructed once, on the first call.
 refuse static_local \
-    "verified function 'probe' has a body this implementation cannot state as a value: local 'p' does not have automatic storage" <<'CPP'
+    "verified function 'probe' has a body this implementation cannot state as a value: local 'p' has static storage and is not a constant: it keeps its value from one call to the next, and any code with access to it, another thread's included, may change it, so no value read from it is stable without a thread model, which is not modeled (SPEC.md E.19, CONCUR-002, CONSTRUCT-106)" <<'CPP'
 struct P {
     unsigned a;
     unsigned b;

@@ -190,9 +190,9 @@ At acceptance 84 constructs were verified and 67 refused. The manifest is the no
 | CONSTRUCT-103 | throw expression | verified | -- |
 | CONSTRUCT-104 | inline asm | refused | only if/else, while and for loops, blocks, local declarations, assignments, and  |
 | CONSTRUCT-105 | local variable declaration | verified | -- |
-| CONSTRUCT-106 | static local declaration | refused | local 'calls' does not have automatic storage |
+| CONSTRUCT-106 | static local declaration | refused | local 'calls' has static storage and is not a constant |
 | CONSTRUCT-107 | thread_local declaration | refused | thread-local 'calls' is not modeled |
-| CONSTRUCT-108 | global variable declaration | refused | 'configured' is not a parameter or local of the enclosing declaration |
+| CONSTRUCT-108 | global variable declaration | refused | 'configured' has static storage and is not a constant |
 | CONSTRUCT-109 | reference declaration | verified | -- |
 | CONSTRUCT-110 | pointer variable declaration | refused | local 'none' has type 'const unsigned int *', which is not modeled |
 | CONSTRUCT-111 | array declaration | verified | -- |

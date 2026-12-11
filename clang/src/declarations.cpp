@@ -10,6 +10,7 @@
 #include "lowering.hpp"
 #include "places.hpp"
 #include "refinements.hpp"
+#include "static_storage.hpp"
 #include "types.hpp"
 
 #include <algorithm>
@@ -418,7 +419,12 @@ std::optional<Expr> BodyLowering::lower_declaration(const std::vector<CXCursor>&
     }
     const enum CX_StorageClass storage = clang_Cursor_getStorageClass(declaration);
     if (storage != CX_SC_None && storage != CX_SC_Auto) {
-        return reject("local '" + name + "' does not have automatic storage");
+        if (const std::optional<std::string> refused = static_local_refusal(declaration, name)) {
+            return reject(*refused);
+        }
+        // A constant of static storage: nothing runs where it is declared,
+        // and each read is its value (expressions.cpp).
+        return lower_declaration(declared, index + 1, next, locals, depth);
     }
     if (clang_getCursorTLSKind(declaration) != CXTLS_None) {
         return reject("thread-local '" + name + "' is not modeled");

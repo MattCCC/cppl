@@ -86,7 +86,7 @@ CPP
 # SPEC: INTERACT-001, INTERACT-002
 # A `verified pure` function owes its purity, refused here at the write of
 # storage that is not its own, and its contract, refused by the kernel.
-refuse impure 'bump(' "unsupported-semantics]: verified function 'bump' has a body this implementation cannot state as a value: 'counter' is not a local of this body" <<'CPP'
+refuse impure 'bump(' "unsupported-semantics]: verified function 'bump' has a body this implementation cannot state as a value: 'counter' has static storage and is not a constant: any code with access to it may change it, another thread's included, so no value read from it is stable without a thread model, which is not modeled (SPEC.md E.19, CONCUR-002, CONSTRUCT-108)" <<'CPP'
 int counter = 0;
 
 verified pure int bump(int x)

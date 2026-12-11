@@ -9,6 +9,7 @@
 #include "places.hpp"
 #include "sequences.hpp"
 #include "signature.hpp"
+#include "static_storage.hpp"
 #include "types.hpp"
 
 #include <algorithm>
@@ -165,6 +166,9 @@ std::optional<std::size_t> BodyLowering::written_local(CXCursor target, Locals& 
         }
         if (clang_getCursorKind(declaration) == CXCursor_ParmDecl) {
             return reject("parameter '" + name + "' has no modeled writable storage");
+        }
+        if (const std::optional<std::string> shared = shared_storage_refusal(declaration)) {
+            return reject(*shared);
         }
         return reject("'" + name + "' is not a local of this body");
     }

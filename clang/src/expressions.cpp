@@ -19,6 +19,7 @@
 #include "sequences.hpp"
 #include "signature.hpp"
 #include "statements.hpp"
+#include "static_storage.hpp"
 #include "sum_types.hpp"
 #include "three_way.hpp"
 #include "types.hpp"
@@ -559,6 +560,9 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
             return unsupported_expression(cursor, "local '" + take(clang_getCursorSpelling(referenced)) +
                                                       "' is read where it holds no modeled value, such as in its own "
                                                       "initializer");
+        }
+        if (std::optional<std::string> shared = shared_storage_refusal(referenced)) {
+            return unsupported_expression(cursor, *shared);
         }
         return unsupported_expression(cursor, "'" + take(clang_getCursorSpelling(referenced)) +
                                                   "' is not a parameter or local of the enclosing "

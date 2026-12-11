@@ -141,7 +141,7 @@ int main() {
     return 0;
 }
 CPP
-refuse mutable_global "'counter' is not a parameter or local of the enclosing declaration" <<'CPP'
+refuse mutable_global "'counter' has static storage and is not a constant: any code with access to it may change it, another thread's included, so no value read from it is stable without a thread model, which is not modeled (SPEC.md E.19, CONCUR-002, CONSTRUCT-108)" <<'CPP'
 unsigned counter = 3u;
 verified unsigned read_counter() ensures (result == 3u) { return counter; }
 CPP

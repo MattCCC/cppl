@@ -156,7 +156,7 @@ CPP
 
 # SPEC: ADMISSIBLE-004
 # A global that may change has no value a clause can read.
-refuse global_read 'limit)' "unsupported-semantics]: the precondition of verified function 'f' is not modeled by this implementation: 'limit' is not a parameter or local of the enclosing declaration" <<'CPP'
+refuse global_read 'limit)' "unsupported-semantics]: the precondition of verified function 'f' is not modeled by this implementation: 'limit' has static storage and is not a constant: any code with access to it may change it, another thread's included, so no value read from it is stable without a thread model, which is not modeled (SPEC.md E.19, CONCUR-002, CONSTRUCT-108)" <<'CPP'
 int limit = 10;
 
 verified int f(int x)
