@@ -2386,7 +2386,7 @@ status).
 | Z3 integration                   | `NOT STARTED` |
 | Proof certificates               | `PROTOTYPE`   |
 | Independent certificate checking | `PROTOTYPE`   |
-| Counterexample extraction        | `NOT STARTED` |
+| Counterexample extraction        | `PARTIAL`     |
 
 Automation must not weaken the meaning of `PROVEN`.
 
@@ -2395,6 +2395,25 @@ contracts and for Laws without a written proof; there is no proof statement that
 invokes them yet. Proof certificates exist for linear arithmetic only: automation
 finds them by Fourier-Motzkin elimination, and the kernel checks them against a
 system it states itself. No external solver is involved or trusted.
+
+Counterexample extraction (`SPEC.md` CEX-001, CEX-002) is a bounded search, not
+a model from a solver, and it is `PARTIAL`. For an obligation that is not
+proven, it takes the goal's leading universal quantifiers, provided each ranges
+over a machine integer, and tries for each the values 0, 1, 2, -1, -2, the
+type's minimum and maximum and their neighbours, and every literal of that type
+in the goal and its neighbours. It caps the combinations at 50,000 and the
+normalizations at 400,000. It substitutes each combination with the kernel's
+instantiation and evaluates the instance with the kernel's normalization,
+three-valued, and reports an assignment only when the instance is definitely
+false: `counterexample: the goal is false when x = 2147483647, y = 1`, by the
+source's parameter names or, where an obligation has none, by binder
+position (`compiler/automation/src/counterexample.cpp`). It is a diagnostic and
+never evidence, and it changes no verdict (`TRUST.md` §6). Missing: goals whose
+leading quantifier ranges over anything but a machine integer (a value type or
+an indexed type), quantifiers nested under a connective, an existential goal, and values
+that only a solver would find, for example ones that must satisfy several
+premises at once away from the edges. For these the search reports nothing,
+which establishes nothing.
 
 ---
 
@@ -2405,7 +2424,7 @@ system it states itself. No external solver is involved or trusted.
 | AI-oriented proof workflow   | `SPECIFIED`   |
 | Structured proof goals       | `PARTIAL`     |
 | Machine-readable diagnostics | `PARTIAL`     |
-| Counterexample feedback      | `SPECIFIED`   |
+| Counterexample feedback      | `PARTIAL`     |
 | AI patch loop                | `NOT STARTED` |
 | AI-generated proof checking  | `SPECIFIED`   |
 | AI as trusted authority      | `NOT PLANNED` |
@@ -2417,6 +2436,12 @@ structured LSP diagnostics; the trust report has a JSON form
 (`--cppl-emit-trust-report=<file>`, `trust_report.cpp`). The command line prints
 text only, so both rows are `PARTIAL`.
 
+Counterexample feedback is `PARTIAL` for the same reason: a counterexample the
+search finds (Automation status) is the note `counterexample: ...` on the
+failed obligation's diagnostic, a line of `cppl explain` and of editor hover,
+always as text. No structured form names each variable and its value, and
+most goals that are not proven get none (Counterexample extraction).
+
 ---
 
 # Developer tooling status
@@ -2424,10 +2449,10 @@ text only, so both rows are `PARTIAL`.
 | Tool                                 | Status        |
 | ------------------------------------ | ------------- |
 | Clang-compatible driver              | `PROTOTYPE`   |
-| `cppl build`                         | `SPECIFIED`   |
-| `cppl check`                         | `SPECIFIED`   |
-| `cppl prove`                         | `SPECIFIED`   |
-| `cppl explain`                       | `SPECIFIED`   |
+| `cppl build`                         | `PROTOTYPE`   |
+| `cppl check`                         | `PROTOTYPE`   |
+| `cppl prove`                         | `PROTOTYPE`   |
+| `cppl explain`                       | `PROTOTYPE`   |
 | `cppl trust-report`                  | `PARTIAL`     |
 | LSP: sync and diagnostics            | `PARTIAL`     |
 | LSP/CLI: canonical clause formatting | `PROTOTYPE`   |
@@ -2450,7 +2475,7 @@ text only, so both rows are `PARTIAL`.
 | LSP: rename                          | `PROTOTYPE`   |
 | IDE proof goals                      | `PROTOTYPE`   |
 | Proof navigation                     | `PROTOTYPE`   |
-| Counterexample UI                    | `NOT STARTED` |
+| Counterexample UI                    | `PROTOTYPE`   |
 | Structured diagnostics               | `PROTOTYPE`   |
 | Installed package and archive        | `PARTIAL`     |
 
@@ -2466,9 +2491,27 @@ file and drives `cppl-lsp` through `initialize`, a refused document,
 `shutdown` and `exit`. It is `PARTIAL` because only Linux x86_64 with LLVM 22
 has been installed and tested; no archive is produced for another platform.
 
-The driver is Clang-compatible rather than subcommand-based: `cppl` takes the
-arguments `clang++` takes. Trust reporting exists as `--cppl-trust-report`; the
-subcommand forms above are not implemented. The report counts partial-
+The driver is Clang-compatible: `cppl` takes the arguments `clang++` takes. A
+first argument of `build`, `check`, `prove` or `explain`, and only the first,
+names a command (`DEVELOPER_GUIDE.md` 18.4); every other first argument is
+Clang's, so `cppl file.cpp -o out` compiles exactly as before. `cppl build` is
+that compile. `cppl check`, `cppl prove` and `cppl explain` run the same
+pipeline with Clang told `-fsyntax-only`, keep every other flag, drop each
+option that names an output (`-o`, `-c`, `-MD`, `-MF`, ...), refuse an option of
+C++L's that writes a file, and verify every translation unit given even after
+one fails. `prove` adds a line per obligation: where it is, its status, its
+claim, its id, and the strategy and trusted grounds that decided it or why it
+is not proven, and then a count by status. `explain` prints, for each
+obligation that is not proven, or for the one `--cppl-obligation=<id>` names,
+its claim, the variables it quantifies over, its hypotheses, the goal they must
+establish, its context lines, why it is not proven and any counterexample. All
+four are `PROTOTYPE` because the driver is. What is missing: none prints JSON;
+`prove` reports obligations, not a claim's obligations grouped under it;
+`explain` gives the goal an obligation starts from, not a proof's state after
+each of its statements, and writes a quantified variable inside the goal as its
+de Bruijn position `#k`, with the name it stands for listed under "for all:".
+Trust reporting exists as `--cppl-trust-report`; `cppl trust-report` is not
+implemented as a command. The report counts partial-
 correctness contracts and loop-invariant obligations separately, lists every
 proven claim with the content identity of what it states, apart by whether it
 rests on trusted laws and, if so, with each law it rests on, and lists every
@@ -2603,8 +2646,12 @@ models, the unsafe blocks and the runtime validations, including those that
 come through a proof it uses or a verified function it calls (`TRUST.md` 36.3).
 A verdict is shown only for the buffer version it was computed for. This is the goal of each
 obligation, not an interactive proof state: the goal a proof has reached after
-each of its statements is not reported. Counterexamples are not reported
-because nothing in the compiler produces one.
+each of its statements is not reported. A counterexample, when the bounded
+search finds one (Automation status, Counterexample extraction), is shown in
+hover as `Counterexample:` beside the verdict, and as related information of
+the diagnostic. It is the only counterexample UI: there is no view of the
+instance evaluated, and nothing is shown where the search finds none. The row
+Counterexample UI is `PROTOTYPE`.
 
 `semanticTokensProvider` colors every name by what it names.
 
