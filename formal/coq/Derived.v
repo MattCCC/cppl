@@ -10,10 +10,16 @@
    neither weaker nor stronger than its specification says, and the rule is
    sound read on its own.
 
+   Automation composes kernel rules the same way where it rewrites, closes a
+   goal by definition, or links a contract's theorem to its body, and those
+   compositions are stated here too. Termination measures are not composed:
+   each descent is an obligation of its own, and what is proven of them is that
+   the order they descend in is well founded.
+
    That the generator builds these compositions, and no others, rests on
    reading it: the definitions below name the C++ function each one mirrors. *)
 
-From Coq Require Import ZArith List Bool Lia.
+From Coq Require Import ZArith Zwf List Bool Lia.
 Import ListNotations.
 From CppL Require Import Syntax Semantics Typing Checker Certificate Linear.
 
@@ -349,6 +355,77 @@ Proof.
       (chk sig nf cert lin_ok G H (PEq T a b) e); reflexivity.
 Qed.
 
+(* Symmetry (shaped_evidence in status.cpp, where automation rewrites with an
+   available equality in the opposite direction): evidence for a = b rewritten
+   into evidence for b = a at reflexivity. It is accepted exactly when the
+   evidence is. *)
+Definition esym (T : ty) (a b : term) (e : evid cert) : evid cert :=
+  EEqE cert T a b (PEq T (shift 1 0 b) (Var 0)) e (ERefl cert).
+
+Theorem chk_symmetry :
+  (forall d ps R, sig d = Some (ps, R) -> ty_ok R = true) ->
+  forall G H T a b e,
+  chk sig nf cert lin_ok G H (PEq T b a) (esym T a b e) =
+  valid sig G (PEq T a b) && chk sig nf cert lin_ok G H (PEq T a b) e.
+Proof.
+  intros sig_ok G H T a b e. unfold esym. cbn [chk valid pinst inst Nat.eqb].
+  rewrite !shift_zero, !inst_shift, prop_eqb_refl, term_eqb_refl.
+  pose proof (type_of_shift sig b [] [T] G) as Sb. cbn [app length] in Sb. rewrite Sb. cbn [type_of nth_error].
+  destruct (teq (type_of sig G b) T) eqn:B.
+  - rewrite (type_of_ok sig sig_ok b G T (teq_true _ _ B)). cbn [teq]. rewrite ty_eqb_refl.
+    destruct (teq (type_of sig G a) T), (chk sig nf cert lin_ok G H (PEq T a b) e); reflexivity.
+  - destruct (teq (type_of sig G a) T), (ty_ok T), (chk sig nf cert lin_ok G H (PEq T a b) e); reflexivity.
+Qed.
+
+(* A total contract's theorem (Composition::accept in
+   compiler/automation/src/composition.cpp): the postcondition at the call is
+   the postcondition at the body's value, rewritten at reflexivity. It is
+   accepted exactly when the call and the value have the same normal form, both
+   are of the result type, the postcondition is well formed and its evidence
+   proves it of the value. *)
+Theorem chk_linkage : forall G H T named value Post e,
+  chk sig nf cert lin_ok G H (pinst named 0 Post) (EEqE cert T named value Post (ERefl cert) e) =
+  valid sig G (PEq T named value) && term_eqb (nf named) (nf value) &&
+  valid sig (T :: G) Post && chk sig nf cert lin_ok G H (pinst value 0 Post) e.
+Proof. intros. cbn [chk]. rewrite prop_eqb_refl, andb_true_r. reflexivity. Qed.
+
+(* Definitional evidence (definitional_evidence in status.cpp): the goal's
+   quantifiers, premises and conjunctions introduced, one side of each
+   disjunction chosen, and reflexivity at every equality reached. *)
+Fixpoint edef (right : bool) (P : prop) : evid cert :=
+  match P with
+  | PAll T Q => EAllI cert T (edef right Q)
+  | PImp A B => EImpI cert A (edef right B)
+  | PAnd A B => EAndI cert (edef right A) (edef right B)
+  | POr A B => EOrI cert (edef right (if right then B else A)) right
+  | _ => ERefl cert
+  end.
+
+(* What it decides: every equality it reaches has sides of one normal form,
+   whatever the context. *)
+Fixpoint definitional (right : bool) (P : prop) : bool :=
+  match P with
+  | PEq _ a b => term_eqb (nf a) (nf b)
+  | PAll _ Q => definitional right Q
+  | PImp _ B => definitional right B
+  | PAnd A B => definitional right A && definitional right B
+  | POr A B => definitional right (if right then B else A)
+  | _ => false
+  end.
+
+Theorem chk_definitional : forall right P G H,
+  chk sig nf cert lin_ok G H P (edef right P) = definitional right P.
+Proof.
+  intros right P. induction P; intros G H; cbn [edef definitional chk].
+  - reflexivity.
+  - rewrite ty_eqb_refl. apply IHP.
+  - reflexivity.
+  - rewrite prop_eqb_refl. apply IHP2.
+  - rewrite IHP1, IHP2. reflexivity.
+  - destruct right; [apply IHP2|apply IHP1].
+  - reflexivity.
+Qed.
+
 End Compositions.
 
 (* The rule is sound in any context: P established and the rest established
@@ -462,3 +539,121 @@ Proof.
   assert (E : kernel_check C Q (elet certificate P Q rest ev) = true) by (rewrite kernel_let, EP, ER; reflexivity).
   split; [exact E|]. exact (kernel_sound C M Q _ E).
 Qed.
+
+(* Termination measures (contracts_termination.cpp). Each loop iteration and
+   each recursive call owes that the measure's next value is below its current
+   one in the lexicographic order of its unsigned components
+   (lexicographically_below, SPEC.md TERMINATION-005). The kernel checks each
+   descent on its own; no evidence composes them. What makes them enough is
+   that the order they state is well founded on the values of unsigned types,
+   so no sequence of states descends forever. *)
+
+Definition below_at (w : nat) (n h : term) : prop := pred (Prim OLt w false [n; h]) true.
+
+(* The first component falls, or it stays and the rest fall. *)
+Fixpoint plex (ws : list nat) (ns hs : list term) : prop :=
+  match ws, ns, hs with
+  | [w], [n], [h] => below_at w n h
+  | w :: ws', n :: ns', h :: hs' =>
+      POr (below_at w n h) (PAnd (pred (Prim OEq w false [n; h]) true) (plex ws' ns' hs'))
+  | _, _, _ => PFalse
+  end.
+
+Section Measures.
+
+Variable Abs : Type.
+Variable I : interp Abs.
+
+Fixpoint lexv (xs ys : list (val Abs)) : Prop :=
+  match xs, ys with
+  | [x], [y] => zv Abs x < zv Abs y
+  | x :: xs', y :: ys' => zv Abs x < zv Abs y \/ (x = y /\ lexv xs' ys')
+  | _, _ => False
+  end.
+
+Lemma b2v_lt : forall a b, b2v Abs (a <? b) = VZ 1 <-> a < b.
+Proof.
+  intros a b. unfold b2v. destruct (a <? b) eqn:E.
+  - apply Z.ltb_lt in E. split; [intros _; exact E|reflexivity].
+  - apply Z.ltb_ge in E. split; [intros F; inversion F|lia].
+Qed.
+
+(* The descent obligation means the lexicographic order of the measure's
+   values. *)
+Theorem holds_plex : forall ws ns hs rho,
+  length ns = length ws -> length hs = length ws ->
+  (holds Abs I rho (plex ws ns hs) <-> lexv (map (eval Abs I rho) ns) (map (eval Abs I rho) hs)).
+Proof.
+  induction ws as [|w ws IH]; intros ns hs rho Ln Lh.
+  - destruct ns, hs; try discriminate. cbn. tauto.
+  - destruct ns as [|n ns]; [discriminate|]. destruct hs as [|h hs]; [discriminate|].
+    cbn in Ln, Lh. injection Ln as Ln. injection Lh as Lh.
+    destruct ws as [|w2 ws].
+    + destruct ns, hs; try discriminate. unfold plex, below_at, pred.
+      cbn [strip_not holds eval map prim_eval lexv]. apply b2v_lt.
+    + destruct ns as [|n2 ns]; [discriminate|]. destruct hs as [|h2 hs]; [discriminate|].
+      change (plex (w :: w2 :: ws) (n :: n2 :: ns) (h :: h2 :: hs)) with
+        (POr (below_at w n h) (PAnd (pred (Prim OEq w false [n; h]) true) (plex (w2 :: ws) (n2 :: ns) (h2 :: hs)))).
+      change (map (eval Abs I rho) (n :: n2 :: ns)) with (eval Abs I rho n :: map (eval Abs I rho) (n2 :: ns)).
+      change (map (eval Abs I rho) (h :: h2 :: hs)) with (eval Abs I rho h :: map (eval Abs I rho) (h2 :: hs)).
+      cbn [holds]. rewrite (IH (n2 :: ns) (h2 :: hs) rho Ln Lh).
+      unfold below_at, pred. cbn [strip_not holds eval map prim_eval lexv]. rewrite b2v_lt. tauto.
+Qed.
+
+Definition nonneg (v : val Abs) : Prop := exists z, v = VZ z /\ 0 <= z.
+
+(* A value of a supported unsigned type is nonnegative. *)
+Lemma unsigned_nonneg : forall w v, (1 <= w)%nat -> dom Abs I (TInt w false) v -> nonneg v.
+Proof.
+  intros w v Hw [z [-> Hz]]. exists z. split; [reflexivity|].
+  destruct w as [|w]; [lia|]. destruct Hz as [Hz _]. exact Hz.
+Qed.
+
+(* One step of descent: the next values are of the same number, nonnegative,
+   and lexicographically below. *)
+Definition descends (xs ys : list (val Abs)) : Prop :=
+  length xs = length ys /\ Forall nonneg xs /\ lexv xs ys.
+
+Lemma descends_acc : forall k xs, length xs = k -> Forall nonneg xs -> Acc descends xs.
+Proof.
+  induction k as [|k IHk]; intros xs Lx Nx.
+  - destruct xs; [|discriminate]. constructor. intros ys [L [_ D]].
+    destruct ys; [cbn in D; contradiction|discriminate].
+  - destruct xs as [|x xs]; [discriminate|]. cbn in Lx. injection Lx as Lx.
+    apply Forall_cons_iff in Nx as [[z [-> Hz]] Nxs].
+    revert Hz xs Lx Nxs. pattern z. apply (well_founded_ind (Zwf_well_founded 0)).
+    clear z. intros z IHz Hz xs Lx Nxs.
+    pose proof (IHk xs Lx Nxs) as Axs. revert Lx Nxs.
+    induction Axs as [xs _ IHxs]; intros Lx Nxs.
+    constructor. intros ys [L [Nys D]].
+    destruct ys as [|y ys]; [discriminate|]. cbn in L. injection L as L.
+    apply Forall_cons_iff in Nys as [[zy [-> Hzy]] Nys'].
+    destruct xs as [|x2 xs2].
+    + destruct ys; [|discriminate]. cbn in D.
+      apply (IHz zy); [unfold Zwf; lia|exact Hzy|exact Lx|constructor].
+    + destruct ys as [|y2 ys2]; [discriminate|]. cbn [lexv] in D.
+      destruct D as [Dlt|[Deq Drest]].
+      * cbn [zv] in Dlt. apply (IHz zy); [unfold Zwf; lia|exact Hzy| |exact Nys'].
+        rewrite L. exact Lx.
+      * injection Deq as ->. apply IHxs; [|rewrite L; exact Lx|exact Nys'].
+        split; [exact L|split; [exact Nys'|exact Drest]].
+Qed.
+
+Theorem descent_wf : well_founded descends.
+Proof.
+  intros ys. constructor. intros xs [_ [N _]]. exact (descends_acc (length xs) xs eq_refl N).
+Qed.
+
+(* So no sequence of measure values descends forever: a loop or a recursion
+   whose every step discharges its descent obligation stops. *)
+Corollary no_infinite_descent : forall f : nat -> list (val Abs),
+  ~ (forall n, descends (f (S n)) (f n)).
+Proof.
+  intros f Hf.
+  assert (A : forall a, Acc descends a -> forall n, f n = a -> False).
+  { intros a Aa. induction Aa as [a _ IH]. intros n E.
+    apply (IH (f (S n)) ltac:(rewrite <- E; apply Hf) (S n) eq_refl). }
+  exact (A (f 0%nat) (descent_wf (f 0%nat)) 0%nat eq_refl).
+Qed.
+
+End Measures.

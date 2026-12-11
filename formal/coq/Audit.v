@@ -34,8 +34,9 @@ Print Assumptions z_embedding.
 Print Assumptions z_narrow.
 Print Assumptions z_no_induction.
 
-(* Derived.v: the compositions of kernel rules proof statements elaborate to,
-   each accepted exactly when its parts are, and sound as a rule. *)
+(* Derived.v: the compositions of kernel rules proof statements and automation
+   build, each accepted exactly when its parts are, and the order termination
+   measures descend in, well founded. *)
 Print Assumptions chk_quantify.
 Print Assumptions chk_let.
 Print Assumptions chk_let_quantified.
@@ -56,6 +57,13 @@ Print Assumptions chk_apply.
 Print Assumptions chk_instantiate.
 Print Assumptions chk_convert.
 Print Assumptions convert_sound.
+Print Assumptions chk_symmetry.
+Print Assumptions chk_linkage.
+Print Assumptions chk_definitional.
+Print Assumptions holds_plex.
+Print Assumptions unsigned_nonneg.
+Print Assumptions descent_wf.
+Print Assumptions no_infinite_descent.
 
 (* Bits.v: the identities the obligation generator lowers shifts and bitwise
    operators by. Correspondence lemmas about those formulas, not about the
