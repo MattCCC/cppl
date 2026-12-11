@@ -21,6 +21,19 @@ evidence in [`docs/STATUS.md`](docs/STATUS.md), "V1 closure".
   The verification semantics moves to `cppl-verification-13`
   (`e2e_linear_equalities`, `negative_linear_equalities`,
   `unit_refutation_test`; `docs/TRUST.md` TCB-PRODUCER-001).
+- Static and thread storage (`SPEC.md` E.19, E.20, CONCUR-002, CONSTRUCT-106,
+  CONSTRUCT-107, CONSTRUCT-108): a local declared `static constexpr`, of an
+  integer, `bool` or enumeration type, is a constant whose declaration runs
+  nothing and whose reads are its value, in a verified body and in a lambda
+  the body calls. Every other variable of static or thread storage that is not
+  a constant is still refused, now by name and with the reason: any code with
+  access to it, another thread's included, may change it, so without a thread
+  model no value read from it is stable. A `static const` local not declared
+  `constexpr`, whose initializer C++ does not check is a constant expression,
+  and a constant of class type are refused by name. RFC 0022's rows
+  `CONSTRUCT-106` and `CONSTRUCT-108` stay refused with the new diagnostics.
+  No kernel change. `docs/TRUST.md` "Static and thread storage, as
+  implemented" (`e2e_static_storage`, `negative_static_storage`).
 
 ## 1.1.0
 

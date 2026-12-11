@@ -350,8 +350,19 @@ member the constructor initializes assigned, every other one false (see
 constructors below). A class whose constructor is not verified, or that
 declares one it does not provide, a default member initializer that is not a
 constant of its member's type, and a bit-field's default member initializer,
-which libclang does not expose, are refused where they are default-initialized. Other
-uninitialized declarations, `static`, `thread_local`,
+which libclang does not expose, are refused where they are default-initialized. A
+local declared `static constexpr`, of an integer, `bool` or enumeration type,
+is a constant C++ initializes before anything reads it -- `constexpr` has C++
+check that its initializer is a constant expression -- so nothing runs where
+it is declared and each read is its value, as a namespace-scope constant's is
+(`SPEC.md` CONSTRUCT-106, `e2e_static_storage`). Every other variable of
+static or thread storage that is not a constant -- a `static` local, one
+`const` but not `constexpr`, a `thread_local` one, a namespace-scope variable
+read, written or incremented -- keeps its value from one call to the next and
+may be changed by any code with access to it, another thread's included, so
+with no thread model no value read from it is stable: each is refused by name,
+citing `SPEC.md` E.19 or E.20 and CONCUR-002 (`negative_static_storage`). Other
+uninitialized declarations,
 reference, pointer and `volatile` declarations, other compound assignments,
 assignment to a parameter, self-initialization, and initializer conversions
 other than integral ones are rejected. Every value is modeled where it is written, read or not. Each read repeats its
@@ -2796,7 +2807,7 @@ other than parameters read under `readable`,
 other than a conversion to a reference to a base whose members the class holds
 and a downcast of an object known to be of the class cast to or of one deriving
 from it, unions,
-static and thread-local storage, globals,
+static and thread-local storage and globals other than constants,
 coroutines and modules. The manifest
 must name each construct of Annex X exactly once, so a construct the
 specification adds is refused until it is classified. `PARTIAL` above is the
