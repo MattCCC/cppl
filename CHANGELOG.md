@@ -988,15 +988,6 @@ row in `docs/STATUS.md`.
   the model's. This adds 29 audited theorems (171 in all, none resting on an
   axiom).
 
-### Release preparation still owed
-
-- CMake `VERSION 1.1.0`; `**Frozen:** C++L 1.1.0` in `SPEC.md`, `GRAMMAR.md`
-  and `KERNEL.md`; the freeze statements in `docs/STATUS.md`.
-- Reseal `tests/fixtures/negative/xtu_*.cppli` for the new compiler version.
-- `docs/DEVELOPER_GUIDE.md`'s example trust report still names compiler
-  1.0.0.
-- Release metadata table for 1.1.0.
-
 ## 1.0.0 — V1
 
 The first stable release. Gates G1 to G17 of `docs/ROADMAP.md`, "V1 release
