@@ -125,10 +125,19 @@ reject union_member "a union requires an independently justified active-member m
 union U { int a; bool b; };
 proof bad(U v) proves (true) { decompose v { components(a, b) => { refl; } } }
 CPP
-reject base_subobject "base subobject decomposition requires an explicit accessible projection" <<'CPP'
+# A second base holds storage the record's members leave out, so it is refused
+# by name; a prefix base's members are the record's first components (RFC
+# 0029), so an arm binds them too.
+reject base_subobject "its base subobject is not modeled: it has more than one base" <<'CPP'
+struct Base { int x; };
+struct Other { int z; };
+struct Derived : Base, Other { int y; };
+proof bad(Derived v) proves (true) { decompose v { components(x, y) => { refl; } } }
+CPP
+reject prefix_base_components "product binds 2 value(s), but this arm names 1" <<'CPP'
 struct Base { int x; };
 struct Derived : Base { int y; };
-proof bad(Derived v) proves (true) { decompose v { components(x, y) => { refl; } } }
+proof bad(Derived v) proves (true) { decompose v { components(y) => { refl; } } }
 CPP
 # 7/11. A reference member's referent can be written elsewhere, so it is not a
 # component this framework can project.

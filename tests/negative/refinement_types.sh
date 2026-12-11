@@ -685,20 +685,22 @@ CPP
 grep -q 'ordinary function.*return cannot establish refinement' \
     "$run/a_header_declaration_does_not_carry_evidence.log"
 
-# A record with a base subobject is not decomposed by its own members: the base
-# carries state no member names, so modelling the record as its members alone
-# would identify values that differ in the part left out. The member is refused
-# by name rather than read out of an incomplete decomposition.
+# A record with a base subobject other than a prefix base (RFC 0029) is not
+# decomposed by its own members: the base carries state no member names, so
+# modelling the record as its members alone would identify values that differ
+# in the part left out. The member is refused by name rather than read out of
+# an incomplete decomposition.
 # SPEC: REFINE-008
 reject a_base_subobject_is_not_decomposed <<'CPP'
 type Positive = int where (self > 0);
 struct Base { Positive b; };
-struct Derived : Base { Positive p; };
+struct Other { Positive o; };
+struct Derived : Base, Other { Positive p; };
 verified int read_it(Derived d) ensures (result > 0) {
     return d.p;
 }
 CPP
-grep -q 'base subobject decomposition' \
+grep -q 'its base subobject is not modeled: it has more than one base' \
     "$run/a_base_subobject_is_not_decomposed.log"
 
 # The same holds for a class template: a specialization is decomposed from the
@@ -712,8 +714,45 @@ verified int read_it(Derived<int> d) ensures (result > 0) {
     return d.p;
 }
 CPP
-grep -q 'base subobject decomposition' \
+grep -q 'its base subobject is not modeled: it is a template specialization' \
     "$run/a_base_subobject_of_a_specialization_is_not_decomposed.log"
+
+# A prefix base's members are the record's first ones (RFC 0029, TRUST.md
+# TCB-OBJ-013): a refined base member read through a derived object carries its
+# refinement, and one written through it owes it.
+# SPEC: REFINE-008, CLASS-015
+accept a_refined_prefix_base_member_is_read_through_a_derived_object <<'CPP'
+type Positive = int where (self > 0);
+struct Base { Positive b; };
+struct Derived : Base { Positive p; };
+verified int read_base(const Derived& d) ensures (result > 0) {
+    return d.b;
+}
+verified int read_value(Derived d) ensures (result > 0) {
+    return d.b;
+}
+verified int first() ensures (result > 0) {
+    Derived d{{1}, 2};
+    return read_base(d);
+}
+verified int second() ensures (result > 0) {
+    Derived d{{3}, 2};
+    return read_value(d);
+}
+int main() {
+    return first() == 1 && second() == 3 ? 0 : 1;
+}
+CPP
+reject a_refined_prefix_base_member_written_through_a_derived_object_owes_it <<'CPP'
+type Positive = int where (self > 0);
+struct Base { Positive b; };
+struct Derived : Base { Positive p; };
+verified void zero(Derived& d) ensures (true) {
+    d.b = 0;
+}
+CPP
+grep -q "5:11: error \[kernel-rejection\]: this value is not shown to satisfy refinement type 'Positive'" \
+    "$run/a_refined_prefix_base_member_written_through_a_derived_object_owes_it.log"
 
 # SPEC: REFINE-033, EDGECASE-068
 # A union needs an active-member model before any member of it can be read, in a
