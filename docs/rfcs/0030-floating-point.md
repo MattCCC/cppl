@@ -188,8 +188,36 @@ the core is the reals.
 ### Terms and primitives (`KERNEL.md` 4, 5)
 
 ```text
-t ::= ... | flit(F, b)      F in {binary32, binary64}; b the canonical encoding of a value of F
+t ::= ... | flit(F, b)          F in {binary32, binary64}; b the canonical encoding of a value of F
+        | fprim(op, T, ts)    op a float primitive; T its annotation type
 ```
+
+#### The term formers (fixed)
+
+The core version becomes `cppl-core-0.12.0`, with eight term formers instead
+of six:
+
+- `flit(F, b)` is well typed, at `float(F)`, exactly when `b` is canonical
+  (`canonicalb`). Its value is `decode F b`. In C++ it is
+  `FloatLiteral { FloatFormat format; std::uint64_t bits; }`.
+- `fprim(op, T, ts)` is a float primitive. In C++ it is
+  `FloatPrim { FloatOp op; Type type; std::vector<Term> arguments; }`, with
+  its own enumeration. These are its 16 members, in this order:
+  `FAdd, FSub, FMul, FDiv, FNeg, FEq, FLt, FLe, FUnord, IsNan, IsInf,
+  IsFinite, Signbit, FOfInt, FTrunc, FConvert`.
+  The integer `prim` and its `PrimOp` do not change, so no integer fold, rule
+  or translation sees a float.
+- The annotation `T` follows the integer `prim`. For the arithmetic, the
+  comparisons and the classification, it is the operands' type `float(F)`.
+  For a conversion, it is the target: `float(F)` for `fof_int` and
+  `fconvert`, and a machine integer type `int(w, s)`, `1 <= w <= 64`, for
+  `ftrunc`. A conversion's source type is its operand's.
+- A float value carries its format beside the model's value, so `ftrunc` and
+  `fconvert` read the source format from the operand.
+
+The evidence formers gain `float_fact` (Rules, below).
+`tests/architecture/formal_model.sh` also compares the number of `FloatOp`
+members with the model's float primitives.
 
 #### The literal encoding (fixed)
 
