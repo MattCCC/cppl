@@ -6,10 +6,10 @@
 // `operator()` and `operator[]` through a comma expression whose left operand
 // writes; static `operator()` through an element its subscript increments,
 // through `*p` and a static member through `p->` of a pointer nothing shows
-// readable; a by-value explicit object through a temporary, and an rvalue
-// explicit object through `std::move`. Each is refused by name: none of these
-// objects is dropped unevaluated. The forms the language does model are in
-// `member_forms_adversarial.cpp`.
+// readable; and an rvalue explicit object through `std::move`. Each is
+// refused by name. A by-value explicit object through a temporary is claimed
+// to drain another local of the same value, and the claim is refused. The
+// forms the language does model are in `member_forms_adversarial.cpp`.
 #include <utility>
 
 struct Twice {

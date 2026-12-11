@@ -100,7 +100,7 @@ for standard in c++17 c++20; do
     refuse destructor_casts_adv_refused "$standard" \
         "$(unmodeled "$refused" 26:19 temp_member "$undecomposed")" \
         "$(unmodeled "$refused" 33:19 temp_statement "only if/else, while and for loops, blocks, local declarations, assignments, and return statements are modeled; found 'UnexposedExpr'")" \
-        "$(unmodeled "$refused" 40:19 assign_temp "a call statement creates a temporary whose destruction at the statement's end runs a user-provided destructor, which is not modeled (SPEC.md STDMODEL-023)")" \
+        "$(unmodeled "$refused" 40:19 assign_temp "'argument' has type 'Lock', which is not modeled: it has a user-provided destructor, which runs where an object's lifetime ends and whose effects are not modeled (SPEC.md CLASS-015)")" \
         "$(unmodeled "$refused" 49:19 comma_temp "a comma operator inside an expression whose value is of a type other than an integer, 'bool' or an enumeration is not modeled")" \
         "$(unmodeled "$refused" 56:19 cond_temp "initializing 'lock' from a conditional expression choosing between two values of type 'Lock' is not modeled")" \
         "$(unmodeled "$refused" 63:19 const_ref "local 'r' has type 'const Lock', which is not modeled")" \
@@ -108,7 +108,7 @@ for standard in c++17 c++20; do
         "$(unmodeled "$refused" 78:19 copied "copying 'Lock' is not modeled: only a record or an array whose members are all modeled is copied or moved in a verified body")" \
         "$(unmodeled "$refused" 87:19 in_init "local 'lock' is declared where its lifetime does not end with a block: the destructor 'Lock::~Lock' runs where it ends, which is modeled only for a local a statement of a block declares (SPEC.md CLASS-005)")" \
         "$(unmodeled "$refused" 96:19 outer "local 'o.inner' has type 'Lock', which is not modeled: it has a user-provided destructor, which runs where an object's lifetime ends and whose effects are not modeled (SPEC.md CLASS-015)")" \
-        "$(unmodeled "$refused" 103:15 make "a braced list of 'Lock' is a value only where it initializes a local, is returned or is assigned")" \
+        "$(unmodeled "$refused" 103:15 make "a braced list of 'Lock' is a value only where it initializes a local, is returned, is assigned, or is passed for a parameter taken by value or by const reference of a call evaluated wherever its statement is")" \
         "$(unmodeled "$refused" 109:19 use_make "'lock.held' is not a member of the value initializing 'lock' this implementation can state")"
 done
 

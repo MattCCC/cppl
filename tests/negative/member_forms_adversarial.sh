@@ -7,8 +7,9 @@
 # `fixtures/negative/member_forms_adv_objects.cpp` calls static members through
 # objects C++ evaluates and discards -- a call that writes, a temporary of a
 # class with data, a comma expression, an element its subscript increments,
-# `*p` and `p->` of pointers nothing shows readable -- and explicit objects
-# through a temporary and `std::move`: each is refused by name.
+# `*p` and `p->` of pointers nothing shows readable -- and an explicit object
+# through `std::move`: each is refused by name. A by-value explicit object
+# through a temporary, claimed to drain another local, is refused as false.
 # `fixtures/negative/member_forms_adv_claims.cpp` claims one step past what a
 # by-value, reference, `const` or implicit object, an unsafe block writing
 # through one, a static member and a trailing return type give, and each claim
@@ -96,9 +97,10 @@ standard=c++23
 
 # SPEC: CLASS-012, CLASS-015, CONSTRUCT-061
 # An object a static call evaluates is refused unless its evaluation does
-# nothing; explicit objects through a temporary or `std::move` are refused.
+# nothing; an explicit object through `std::move` is refused, and one through
+# a temporary leaves another local as it was.
 refuse member_forms_adv_objects "$standard" \
-    "$(unmodeled 63:16 pick "a braced list of 'Twice' is a value only where it initializes a local, is returned or is assigned")" \
+    "$(unmodeled 63:16 pick "a braced list of 'Twice' is a value only where it initializes a local, is returned, is assigned, or is passed for a parameter taken by value or by const reference of a call evaluated wherever its statement is")" \
     "$(discarded 79:19 picked 'Twice::operator()')" \
     "$(discarded 88:19 tooled 'Tool::scale')" \
     "$(discarded 97:19 data_object 'Tool::scale')" \
@@ -107,7 +109,7 @@ refuse member_forms_adv_objects "$standard" \
     "$(unmodeled 124:19 indexed_object "local 'ts' of type 'Twice[2]' leaves out 'ts[0]', whose members are not ones this implementation initializes there")" \
     "$(unmodeled 134:19 through_null "reading 'p' requires 'readable(p)', which was not established; 'p != nullptr' does not imply it")" \
     "$(unmodeled 141:19 through_arrow 'dereferencing this expression requires a pointer whose storage this implementation can identify')" \
-    "$(unmodeled 148:19 temp_drain "a braced list of 'Counter' is a value only where it initializes a local, is returned or is assigned")" \
+    "$(path member_forms_adv_objects kernel-rejection 153:12 temp_drain)" \
     "$(unmodeled 156:19 taken 'a mutating call requires a sequenced statement, initializer or assignment')"
 
 # SPEC: CLASS-003, CLASS-012, CONSTRUCT-056
