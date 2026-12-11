@@ -356,8 +356,16 @@ struct Twin {
     unsigned b;
 };
 
-// A `delete` of a scalar, a counted loop and a copy of a plain object run
-// nothing that may throw, so they leave the lock's scope by no exception.
+template <typename T> struct Kept {
+    T value;
+};
+
+thread_local unsigned visits = 0u;
+
+// A `delete` of a scalar, a counted loop, a copy of a plain object, a plain
+// specialization of a class template and a `thread_local` a literal
+// initializes run nothing that may throw, so they leave the lock's scope by no
+// exception.
 verified unsigned plainly_held(unsigned v)
     ensures (result == v)
 {
@@ -371,7 +379,8 @@ verified unsigned plainly_held(unsigned v)
         }
         const Twin twin{sum, 1u};
         const Twin copy = twin;
-        static_cast<void>(copy);
+        const Kept<unsigned> kept{copy.a};
+        visits += kept.value;
     }
     return v;
 }

@@ -179,9 +179,10 @@ for standard in c++17 c++20; do
     # What the block runs that no construct this implementation reads shows
     # unable to throw, a destructor a 'delete' runs, an iterator's increment,
     # a tuple's 'get', a capture's copy, a member's or base's constructor, a
-    # constructor template, a closure's copy, is refused by name, in the
-    # block, through a function whose block holds it and in a constructor's
-    # block.
+    # constructor template, a closure's copy, a specialization of a class
+    # template, a conversion a braced list applies and a 'thread_local'
+    # initialized on its first use, is refused by name, in the block, through
+    # a function whose block holds it and in a constructor's block.
     refuse unsafe_exits_adv_unread "$standard" \
         "$(unread 121:19 deleted_held "a 'delete'" 126)" \
         "$(unread 132:19 member_held "the initialization of an object of class 'Holder'" 137)" \
@@ -192,6 +193,12 @@ for standard in c++17 c++20; do
         "$(unread 194:19 captured_held "a lambda expression" 199)" \
         "$(unread 250:19 templated_held "the initialization of an object of class 'Templated'" 255)" \
         "$(unread 275:19 closure_held "the initialization of a lambda's closure" 280)" \
+        "unsafe_exits_adv_unread.cpp:296:19: error [unsupported-semantics]: verified function 'specialized_held' has a body this implementation cannot state as a value: it calls 'thrower' at line 293 while local 'lock' is alive, and that call is not shown not to end by an exception" \
+        "$(unread 317:19 raises_held "the initialization of an object of class 'Raises'" 322)" \
+        "$(unread 337:19 converted_held "a conversion a braced list may apply to a value of class 'Conv'" 342)" \
+        "$(unread 357:19 lazy_held "the initialization of the 'thread_local' 'lazy' on its first use" 362)" \
+        "$(unread 375:19 morphed_held "a conversion a braced list may apply to a value of class 'Morph'" 380)" \
+        "$(unread 389:19 inherited_held "a conversion a braced list may apply to a value of class 'Inheriting'" 394)" \
         "unsafe_exits_adv_unread.cpp:217:19: error [unsupported-semantics]: verified function 'ranged_through' has a body this implementation cannot state as a value: it calls 'ranged' at line 221 while local 'lock' is alive, and that call is not shown not to end by an exception" \
         "unsafe_exits_adv_unread.cpp:229:14: error [unsupported-semantics]: verified function 'Counted::Counted' has a body this implementation cannot state as a value: an unsafe block of it runs a range-based 'for', which may end by an exception, at line 233, and an exception escaping a constructor is not modeled (SPEC.md CLASS-004, EXCEPT-001)"
 

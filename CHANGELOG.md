@@ -479,7 +479,11 @@ row in `docs/STATUS.md`.
   class that declares a constructor, a constructor template or a destructor,
   its own, a member's or a base's, or of a closure, is refused by name, so the
   code an increment, a tuple's `get`, a capture's copy or a member's
-  constructor runs out of sight is never taken not to throw. A function whose
+  constructor runs out of sight is never taken not to throw. A specialization
+  of a class template is read as Clang instantiated it, its members, bases and
+  destructor included, a value of a class with a conversion function is a site
+  where a braced list may convert it, and so is a use of a `thread_local`
+  initialized there. A function whose
   unsafe block may throw, other than one
   declared not to throw or a destructor, may end by an exception in the unit's
   fixpoint, so a caller holding such a local or a constructor cannot call it

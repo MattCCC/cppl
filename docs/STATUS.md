@@ -2859,7 +2859,11 @@ read as unable to throw, a `delete` of a class object, a range-based `for`, a
 structured binding, a lambda, a `try` block, and the initialization of an
 object whose class, a member's or a base's declares a constructor, a
 constructor template or a destructor, or that is a closure, is itself a site,
-refused by name (`negative_unsafe_exits_adversarial`). A
+refused by name, and so are a value of a class that converts by a function of
+its own, which a braced list may apply out of sight, and a use of a
+`thread_local` whose dynamic initialization runs there. A specialization of a
+class template is read as Clang instantiated it
+(`negative_unsafe_exits_adversarial`). A
 `throw` there while a local whose destructor the body runs is alive is refused,
 as a `throw` the body states is, and a call or `new` then is refused unless
 shown not to end by an exception. A function whose block holds any of them,

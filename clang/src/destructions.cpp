@@ -212,102 +212,211 @@ std::optional<Function::ExposedCall> throwing_site(CXCursor cursor, const std::s
                                  std::string(), at};
 }
 
-// The definition of the class an object of `type` is, through any array.
-std::optional<CXCursor> class_of(CXType type) {
+// The class type an object of `type` is, through any array.
+std::optional<CXType> record_type(CXType type) {
     CXType canonical = clang_getCanonicalType(type);
     for (unsigned depth = 0; canonical.kind == CXType_ConstantArray && depth < kMaxExpressionDepth; ++depth) {
         canonical = clang_getCanonicalType(clang_getArrayElementType(canonical));
     }
-    if (canonical.kind != CXType_Record) {
+    return canonical.kind == CXType_Record ? std::optional<CXType>(canonical) : std::nullopt;
+}
+
+// The definition of the class an object of `type` is, through any array.
+std::optional<CXCursor> class_of(CXType type) {
+    const std::optional<CXType> record = record_type(type);
+    if (!record.has_value()) {
         return std::nullopt;
     }
-    const CXCursor declaration = clang_getTypeDeclaration(canonical);
+    const CXCursor declaration = clang_getTypeDeclaration(*record);
     const CXCursor definition = clang_getCursorDefinition(declaration);
     return clang_Cursor_isNull(definition) == 0 ? definition : declaration;
 }
 
-// Whether destroying an object of `type` may end by an exception: its class
-// declares a destructor whose specification lets it throw, a computed one
-// taken to, or declares one without a specification, or none, and a member's
-// or a base's destruction may throw ([except.spec]).
+// The members and bases of class type `record`, as Clang instantiated them: a
+// specialization of a class template shows no member cursor of its own.
+std::vector<CXCursor> parts_of(CXType record) {
+    std::vector<CXCursor> parts;
+    const auto collect = [](CXCursor part, CXClientData data) {
+        static_cast<std::vector<CXCursor>*>(data)->push_back(part);
+        return CXVisit_Continue;
+    };
+    clang_Type_visitFields(record, collect, &parts);
+    clang_visitCXXBaseClasses(record, collect, &parts);
+    return parts;
+}
+
+// The constructors and the destructor class type `record` has, those C++
+// declares for it and those it inherits included, as Clang instantiated them.
+std::vector<CXCursor> special_members(CXType record) {
+    std::vector<CXCursor> members;
+    clang_visitCXXMethods(
+        record,
+        [](CXCursor method, CXClientData data) {
+            const CXCursorKind kind = clang_getCursorKind(method);
+            if (kind == CXCursor_Constructor || kind == CXCursor_Destructor) {
+                static_cast<std::vector<CXCursor>*>(data)->push_back(method);
+            }
+            return CXVisit_Continue;
+        },
+        &members);
+    return members;
+}
+
+// Whether class `record`, or the template it instantiates, declares a
+// constructor template, which no specialization lists among its methods.
+bool declares_constructor_template(CXCursor record) {
+    const auto templated = [](CXCursor part) {
+        return clang_getCursorKind(part) == CXCursor_FunctionTemplate &&
+               clang_getTemplateCursorKind(part) == CXCursor_Constructor;
+    };
+    const CXCursor pattern = clang_getSpecializedCursorTemplate(record);
+    return std::ranges::any_of(children_of(record), templated) ||
+           (clang_Cursor_isNull(pattern) == 0 && std::ranges::any_of(children_of(pattern), templated));
+}
+
+// Whether destroying an object of `type` may end by an exception: its class's
+// destructor, as Clang resolved its specification, lets it throw, or one C++
+// supplies, whose specification is not yet resolved, or none is declared, and
+// a member's or a base's destruction may throw ([except.spec]). A destructor
+// the program provides whose specification is not resolved may throw.
 bool destruction_may_throw(CXType type, unsigned depth) {
-    const std::optional<CXCursor> record = class_of(type);
+    const std::optional<CXType> record = record_type(type);
     if (!record.has_value()) {
         return false;
     }
     if (depth > kMaxExpressionDepth) {
         return true;
     }
-    const std::vector<CXCursor> parts = children_of(*record);
-    for (const CXCursor part : parts) {
-        if (clang_getCursorKind(part) != CXCursor_Destructor) {
+    for (const CXCursor member : special_members(*record)) {
+        if (clang_getCursorKind(member) != CXCursor_Destructor) {
             continue;
         }
-        switch (clang_getCursorExceptionSpecificationType(part)) {
-            case CXCursor_ExceptionSpecificationKind_BasicNoexcept:
-            case CXCursor_ExceptionSpecificationKind_DynamicNone:
-            case CXCursor_ExceptionSpecificationKind_NoThrow:
-                return false;
-            case CXCursor_ExceptionSpecificationKind_ComputedNoexcept:
-            case CXCursor_ExceptionSpecificationKind_Dynamic:
-            case CXCursor_ExceptionSpecificationKind_MSAny:
-                return true;
-            default:
-                break;
+        const int specification = clang_getCursorExceptionSpecificationType(member);
+        if (specification == CXCursor_ExceptionSpecificationKind_BasicNoexcept ||
+            specification == CXCursor_ExceptionSpecificationKind_DynamicNone ||
+            specification == CXCursor_ExceptionSpecificationKind_NoThrow) {
+            return false;
+        }
+        const bool unresolved = specification == CXCursor_ExceptionSpecificationKind_None ||
+                                specification == CXCursor_ExceptionSpecificationKind_Unevaluated;
+        if (!unresolved || clang_CXXMethod_isDefaulted(member) == 0) {
+            return true;
         }
     }
-    return std::ranges::any_of(parts, [&](CXCursor part) {
-        const CXCursorKind kind = clang_getCursorKind(part);
-        return (kind == CXCursor_FieldDecl || kind == CXCursor_CXXBaseSpecifier) &&
-               destruction_may_throw(clang_getCursorType(part), depth + 1);
-    });
+    return std::ranges::any_of(
+        parts_of(*record), [&](CXCursor part) { return destruction_may_throw(clang_getCursorType(part), depth + 1); });
 }
 
 // Whether an object of `type` is a scalar, or of a class whose construction,
-// copy and destruction run only what C++ supplies for its members: neither it
-// nor any member's or base's class declares a constructor, a constructor
-// template or a destructor, so
-// no code of the program's is hidden in an initialization Clang does not show.
-// Its default member initializers are read where it is initialized. A
-// closure's captures are members Clang shows no cursor of, so none is plain.
+// copy and destruction run only what C++ supplies for its members: it has no
+// constructor or destructor the program provides, inherits none, declares no
+// constructor template, and its members and bases are plain, so no code of the
+// program's is hidden in an initialization Clang does not show. Its default
+// member initializers are read where it is initialized. A closure's captures
+// are members Clang shows no cursor of, so none is plain.
 bool plain_object(CXType type, unsigned depth) {
-    const std::optional<CXCursor> record = class_of(type);
-    if (!record.has_value()) {
+    const std::optional<CXType> record = record_type(type);
+    const std::optional<CXCursor> definition = class_of(type);
+    if (!record.has_value() || !definition.has_value()) {
         return true;
     }
-    if (depth > kMaxExpressionDepth || closure_record(*record)) {
+    if (depth > kMaxExpressionDepth || closure_record(*definition) || declares_constructor_template(*definition)) {
         return false;
     }
-    return std::ranges::all_of(children_of(*record), [&](CXCursor part) {
-        const CXCursorKind kind = clang_getCursorKind(part);
-        if (kind == CXCursor_Constructor || kind == CXCursor_Destructor ||
-            (kind == CXCursor_FunctionTemplate && clang_getTemplateCursorKind(part) == CXCursor_Constructor)) {
-            return false;
-        }
-        return (kind != CXCursor_FieldDecl && kind != CXCursor_CXXBaseSpecifier) ||
-               plain_object(clang_getCursorType(part), depth + 1);
-    });
+    const auto provided = [](CXCursor member) {
+        return clang_CXXMethod_isDefaulted(member) == 0;
+    };
+    return std::ranges::none_of(special_members(*record), provided) &&
+           std::ranges::all_of(parts_of(*record),
+                               [&](CXCursor part) { return plain_object(clang_getCursorType(part), depth + 1); });
+}
+
+// Whether a value of class type `type` converts to another type by a function
+// of its class or a base's, or a template of one: a conversion a braced list
+// applies to an element stands in no cursor Clang shows ([dcl.init.list]).
+bool converts(CXType type, unsigned depth) {
+    const CXType canonical = clang_getCanonicalType(type);
+    const std::optional<CXCursor> definition = class_of(canonical);
+    if (canonical.kind != CXType_Record || !definition.has_value()) {
+        return false;
+    }
+    if (depth > kMaxExpressionDepth) {
+        return true;
+    }
+    bool found = false;
+    clang_visitCXXMethods(
+        canonical,
+        [](CXCursor method, CXClientData data) {
+            if (clang_getCursorKind(method) != CXCursor_ConversionFunction) {
+                return CXVisit_Continue;
+            }
+            *static_cast<bool*>(data) = true;
+            return CXVisit_Break;
+        },
+        &found);
+    const auto templated = [](CXCursor part) {
+        return clang_getCursorKind(part) == CXCursor_FunctionTemplate &&
+               clang_getTemplateCursorKind(part) == CXCursor_ConversionFunction;
+    };
+    const CXCursor pattern = clang_getSpecializedCursorTemplate(*definition);
+    found = found || std::ranges::any_of(children_of(*definition), templated) ||
+            (clang_Cursor_isNull(pattern) == 0 && std::ranges::any_of(children_of(pattern), templated));
+    return found || std::ranges::any_of(parts_of(canonical), [&](CXCursor part) {
+               return clang_getCursorKind(part) == CXCursor_CXXBaseSpecifier &&
+                      converts(clang_getCursorType(part), depth + 1);
+           });
+}
+
+// Whether `reference` names a variable of thread storage duration declared
+// outside any function, whose initialization runs where a thread first uses
+// it and, as Clang compiles it, may end that use by an exception: one with a
+// dynamic initialization, unless it is a scalar initialized by a literal or by
+// nothing.
+bool initialized_on_use(CXCursor reference) {
+    const CXCursor variable = clang_getCursorReferenced(reference);
+    if (clang_getCursorKind(variable) != CXCursor_VarDecl || clang_getCursorTLSKind(variable) == CXTLS_None) {
+        return false;
+    }
+    const CXCursorKind scope = clang_getCursorKind(clang_getCursorSemanticParent(variable));
+    if (scope == CXCursor_FunctionDecl || scope == CXCursor_CXXMethod || scope == CXCursor_Constructor ||
+        scope == CXCursor_Destructor || scope == CXCursor_ConversionFunction || scope == CXCursor_FunctionTemplate) {
+        return false;
+    }
+    if (record_type(clang_getCursorType(variable)).has_value()) {
+        return true;
+    }
+    CXCursor initializer = clang_Cursor_getVarDeclInitializer(variable);
+    for (unsigned depth = 0; depth < kMaxExpressionDepth && clang_Cursor_isNull(initializer) == 0 &&
+                             clang_getCursorKind(initializer) == CXCursor_UnexposedExpr;
+         ++depth) {
+        const std::vector<CXCursor> inner = children_of(initializer);
+        initializer = inner.size() == 1 ? inner.front() : clang_getNullCursor();
+    }
+    if (clang_Cursor_isNull(clang_Cursor_getVarDeclInitializer(variable)) != 0) {
+        return false;
+    }
+    const CXCursorKind kind = clang_getCursorKind(initializer);
+    return clang_Cursor_isNull(initializer) != 0 ||
+           (kind != CXCursor_IntegerLiteral && kind != CXCursor_FloatingLiteral && kind != CXCursor_CharacterLiteral &&
+            kind != CXCursor_CXXBoolLiteralExpr && kind != CXCursor_CXXNullPtrLiteralExpr);
 }
 
 // The default member initializers initializing an object of `type` may run,
 // its members' and its bases' included, where Clang supplies them.
 void member_initializers(CXType type, std::vector<CXCursor>& found, unsigned depth) {
-    const std::optional<CXCursor> record = class_of(type);
+    const std::optional<CXType> record = record_type(type);
     if (!record.has_value() || depth > kMaxExpressionDepth) {
         return;
     }
-    for (const CXCursor part : children_of(*record)) {
-        const CXCursorKind kind = clang_getCursorKind(part);
-        if (kind == CXCursor_FieldDecl) {
+    for (const CXCursor part : parts_of(*record)) {
+        if (clang_getCursorKind(part) == CXCursor_FieldDecl) {
             for (const CXCursor initializer : children_of(part)) {
                 if (clang_isExpression(clang_getCursorKind(initializer)) != 0) {
                     found.push_back(initializer);
                 }
             }
         }
-        if (kind == CXCursor_FieldDecl || kind == CXCursor_CXXBaseSpecifier) {
-            member_initializers(clang_getCursorType(part), found, depth + 1);
-        }
+        member_initializers(clang_getCursorType(part), found, depth + 1);
     }
 }
 
@@ -448,14 +557,21 @@ CXChildVisitResult BodyLowering::throwing_at(CXCursor cursor, bool throws, bool 
         sites.push_back(Function::ExposedCall{std::string(), std::string(), std::string(), at, construct_named(kind)});
         return CXChildVisit_Continue;
     }
+    if (const std::optional<CXCursor> converting = class_of(clang_getCursorType(cursor));
+        closed && clang_isExpression(kind) != 0 && converting.has_value() && converts(clang_getCursorType(cursor), 0)) {
+        sites.push_back(Function::ExposedCall{std::string(), std::string(), std::string(), at,
+                                              "a conversion a braced list may apply to a value of class '" +
+                                                  qualified_name_of(*converting) + "'"});
+        return CXChildVisit_Continue;
+    }
+    if (closed && kind == CXCursor_DeclRefExpr && initialized_on_use(cursor)) {
+        sites.push_back(Function::ExposedCall{std::string(), std::string(), std::string(), at,
+                                              "the initialization of the 'thread_local' '" +
+                                                  take(clang_getCursorSpelling(cursor)) + "' on its first use"});
+        return CXChildVisit_Continue;
+    }
     std::optional<Function::ExposedCall> site = throwing_site(cursor, invariant_prefix, throws);
     const CXCursor callee = kind == CXCursor_CallExpr ? clang_getCursorReferenced(cursor) : clang_getNullCursor();
-    // A constructor of a plain class is one C++ supplies, running nothing of
-    // the program's but the default member initializers read below.
-    if (site.has_value() && clang_getCursorKind(callee) == CXCursor_Constructor &&
-        plain_object(clang_getCursorType(clang_getCursorSemanticParent(callee)), 0)) {
-        site.reset();
-    }
     // A call dispatched on the object's dynamic type may run any override; one
     // of a function declared not to throw runs only overrides declared so.
     if (site.has_value() && clang_getCursorKind(callee) == CXCursor_CXXMethod &&

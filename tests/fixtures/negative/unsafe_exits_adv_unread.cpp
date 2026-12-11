@@ -1,13 +1,13 @@
 // What an unsafe block runs that this implementation does not read, attacked
-// (SPEC.md CLASS-005, EXCEPT-001; TRUST.md TCB-EXCEPT-003). A `delete` runs a
-// destructor, a range-based `for` an iterator's increment, a structured
-// binding a tuple's `get`, a lambda or a copy of its closure a capture's copy,
-// an object's initialization a constructor or a constructor template its
-// class, a member's or a base's declares, with its default arguments: none is
-// a call the block spells, and each may end it by an exception while the lock
-// is alive, which would run the lock's destructor handed a member nothing
-// establishes. Each is refused by name, in the block, through a function whose
-// block holds it and in a constructor's; twins: `unsafe_exits_adversarial.cpp`.
+// (SPEC.md CLASS-005, EXCEPT-001; TRUST.md TCB-EXCEPT-003): a `delete`, a
+// range-based `for`, a tuple's `get`, a lambda or its closure's copy, an
+// object's construction by a constructor or constructor template its class, a
+// member's or a base's declares, a class template's specialization, a
+// conversion a braced list applies, a `thread_local` initialized on first use.
+// None is a call the block spells; each may end it by an exception while the
+// lock is alive, running the lock's destructor on a member nothing establishes.
+// Each is refused by name, in the block, through a function whose block holds
+// it and in a constructor's; twins: `unsafe_exits_adversarial.cpp`.
 #include <cstddef>
 #include <tuple>
 #include <utility>
@@ -279,6 +279,120 @@ verified unsigned closure_held(unsigned v)
     unsafe {
         const auto again = reader;
         static_cast<void>(again);
+    }
+    lock.held = 0u;
+    return v;
+}
+
+template <typename T>
+struct Boxed {
+    T items[2];
+};
+
+struct Seeded {
+    int v = thrower();
+};
+
+verified unsigned specialized_held(unsigned v)
+    ensures (result == v)
+{
+    Lock lock{1u, 0u};
+    unsafe {
+        const Boxed<Seeded> boxed{};
+        static_cast<void>(boxed);
+    }
+    lock.held = 0u;
+    return v;
+}
+
+template <typename T>
+struct Raises {
+    T t;
+
+    ~Raises() noexcept(false) {
+        throw 3;
+    }
+};
+
+verified unsigned raises_held(unsigned v)
+    ensures (result == v)
+{
+    Lock lock{1u, 0u};
+    unsafe {
+        const Raises<unsigned> raises{1u};
+        static_cast<void>(raises);
+    }
+    lock.held = 0u;
+    return v;
+}
+
+struct Conv {
+    unsigned x;
+
+    operator unsigned() const {
+        throw 6;
+    }
+};
+
+verified unsigned converted_held(const Conv& conv, unsigned v)
+    ensures (result == v)
+{
+    Lock lock{1u, 0u};
+    unsafe {
+        const unsigned converted{conv};
+        static_cast<void>(converted);
+    }
+    lock.held = 0u;
+    return v;
+}
+
+struct Lazy {
+    unsigned v;
+
+    Lazy() noexcept(false) : v(0u) {}
+};
+
+thread_local Lazy lazy;
+
+verified unsigned lazy_held(unsigned v)
+    ensures (result == v)
+{
+    Lock lock{1u, 0u};
+    unsafe {
+        static_cast<void>(lazy.v);
+    }
+    lock.held = 0u;
+    return v;
+}
+
+struct Morph {
+    template <typename T>
+    operator T() const {
+        throw 7;
+    }
+};
+
+verified unsigned morphed_held(const Morph& morph, unsigned v)
+    ensures (result == v)
+{
+    Lock lock{1u, 0u};
+    unsafe {
+        const unsigned morphed{morph};
+        static_cast<void>(morphed);
+    }
+    lock.held = 0u;
+    return v;
+}
+
+struct Inheriting : Conv {};
+
+verified unsigned inherited_held(const Inheriting& inheriting, unsigned v)
+    ensures (result == v)
+{
+    Lock lock{1u, 0u};
+    unsafe {
+        const unsigned inherited{inheriting};
+        static_cast<void>(inherited);
     }
     lock.held = 0u;
     return v;
