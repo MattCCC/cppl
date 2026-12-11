@@ -119,3 +119,42 @@ CPPL_TEST(evidence_is_written_for_exactly_one_unit) {
     CPPL_CHECK_EQ(read({"main.cpp", "--cppl-emit-evidence="}).errors.size(), 1U);
     CPPL_CHECK_EQ(read({"main.cpp", "--cppl-emit-evidence=x", "--cppl-emit-evidence=y"}).errors.size(), 1U);
 }
+
+// The first argument alone names a command, and only as one of its four exact
+// words: anything else, there or later, is read as Clang reads it.
+CPPL_TEST(only_the_first_argument_names_a_command) {
+    using cppl::driver::Command;
+    CPPL_CHECK(read({"x.cpp", "-o", "x"}).command == Command::Build);
+    CPPL_CHECK(read({"build", "x.cpp"}).command == Command::Build);
+    const Options checked = read({"check", "-std=c++20", "x.cpp"});
+    CPPL_CHECK(checked.command == Command::Check);
+    CPPL_CHECK_EQ(checked.arguments.size(), std::size_t{2});
+    CPPL_CHECK_EQ(checked.inputs.size(), std::size_t{1});
+    CPPL_CHECK(read({"prove", "x.cpp"}).command == Command::Prove);
+    CPPL_CHECK(read({"explain", "x.cpp"}).command == Command::Explain);
+    // A later word is an argument, an input to Clang.
+    const Options later = read({"x.cpp", "check"});
+    CPPL_CHECK(later.command == Command::Build);
+    CPPL_CHECK_EQ(later.positional.size(), std::size_t{2});
+    // Not a command: another spelling, a path.
+    CPPL_CHECK(read({"Check", "x.cpp"}).command == Command::Build);
+    CPPL_CHECK(read({"./check", "x.cpp"}).command == Command::Build);
+    CPPL_CHECK(read({"--check", "x.cpp"}).command == Command::Build);
+}
+
+CPPL_TEST(an_obligation_is_named_only_to_explain_it_and_only_by_its_identity) {
+    const Options named = read({"explain", "--cppl-obligation=0123456789abcdef", "x.cpp"});
+    CPPL_CHECK(named.errors.empty());
+    CPPL_CHECK_EQ(named.obligation, std::string("0123456789abcdef"));
+    for (const std::string& malformed :
+         {std::string("--cppl-obligation="), std::string("--cppl-obligation=0123456789abcde"),
+          std::string("--cppl-obligation=0123456789abcdef0"), std::string("--cppl-obligation=0123456789ABCDEF"),
+          std::string("--cppl-obligation=0123456789abcdeg")}) {
+        CPPL_CHECK_EQ(read({"explain", malformed, "x.cpp"}).errors.size(), std::size_t{1});
+    }
+    CPPL_CHECK_EQ(read({"explain", "--cppl-obligation=0123456789abcdef", "--cppl-obligation=0123456789abcdef", "x.cpp"})
+                      .errors.size(),
+                  std::size_t{1});
+    CPPL_CHECK_EQ(read({"prove", "--cppl-obligation=0123456789abcdef", "x.cpp"}).errors.size(), std::size_t{1});
+    CPPL_CHECK_EQ(read({"--cppl-obligation=0123456789abcdef", "x.cpp"}).errors.size(), std::size_t{1});
+}
