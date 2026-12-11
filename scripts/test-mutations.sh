@@ -933,7 +933,7 @@ lambda-call-followed	clang/src/nested_effects.cpp	if (const std::optional<Closur
 lambda-call-closure-class	clang/src/closures.cpp	if (!same_declaration(closure_class(found.lambda), clang_getCursorSemanticParent(callee))) {	if (same_declaration(closure_class(found.lambda), clang_getCursorSemanticParent(callee))) {	^e2e_lambdas$
 lambda-mutable-refused	clang/src/closures.cpp	if (clang_CXXMethod_isConst(call_operator) == 0) {	if (false) {	^(negative_lambdas|negative_operator_calls)$
 lambda-c-variadic-refused	clang/src/closures.cpp	if (clang_Cursor_isVariadic(call_operator) != 0) {	if (false) {	^negative_lambdas$
-lambda-body-statement-refused	clang/src/closures.cpp	if (std::optional<std::string> statement = unmodeled_statement_in(body, prefix, 0)) {	if (std::optional<std::string> statement = std::optional<std::string>{}) {	^negative_lambdas$
+lambda-body-statement-refused	clang/src/closures.cpp	if (std::optional<std::string> statement = unmodeled_statement_in(body, prefix, 0)) {	if (std::optional<std::string> statement = ((void)prefix, std::optional<std::string>{})) {	^negative_lambdas$
 lambda-star-this-refused	clang/src/closures.cpp	if (spelled.size() == 2 && spelled[0] == "*" && spelled[1] == "this") {	if (false) {	^negative_lambdas$
 lambda-pack-capture-refused	clang/src/closures.cpp	if (std::ranges::contains(spelled, "...")) {	if (false) {	^negative_lambdas$
 lambda-reference-init-capture-refused	clang/src/closures.cpp	if (reference) {	if (false) {	^negative_lambdas$
@@ -945,16 +945,16 @@ lambda-escape-call-object	clang/src/closures.cpp	state.calls.push_back(strip_par
 lambda-unsafe-named-refused	clang/src/closure_lowering.cpp	if (named_declarations(block).contains(clang_hashCursor(declaration))) {	if (false) {	^negative_lambdas$
 lambda-reach-reference-writes	clang/src/closures.cpp	state.reach.named.push_back(declaration);	(void)declaration;	^negative_lambdas$
 lambda-reach-unbounded	clang/src/closures.cpp	state.reach.unnamed = true;	state.reach.unnamed = false;	^negative_lambdas$
-lambda-unbounded-sequenced	clang/src/nested_effects.cpp	if (calls_ || pointers_ || reached) {	if (false) {	^negative_lambdas$
-lambda-conditional-operand-refused	clang/src/nested_effects.cpp	const bool evaluated = evaluation == Evaluation::Always;	const bool evaluated = true;	^negative_lambdas$
-lambda-invoked-argument-effect-refused	clang/src/nested_effects.cpp	if (written_here && events.size() != before) {	if (false) {	^negative_lambdas$
+lambda-unbounded-sequenced	clang/src/nested_effects.cpp	if (calls_ || pointers_ || reached) {	if (false && (calls_ || pointers_ || reached)) {	^negative_lambdas$
+lambda-conditional-operand-refused	clang/src/nested_effects.cpp	const bool evaluated = evaluation == Evaluation::Always;	const bool evaluated = ((void)evaluation, true);	^negative_lambdas$
+lambda-invoked-argument-effect-refused	clang/src/nested_effects.cpp	if (written_here && events.size() != before) {	if (false && written_here && events.size() != before) {	^negative_lambdas$
 lambda-copy-hidden-at-creation	clang/src/closure_lowering.cpp	copy.capture = Local::Capture{declaration, variable, false};	copy.capture = Local::Capture{declaration, variable, true};	^e2e_lambdas$
 lambda-copy-visible-in-body	clang/src/closure_lowering.cpp	visible.capture = Local::Capture{call->closure, variable, true};	visible.capture = Local::Capture{call->closure, variable, false};	^e2e_lambdas$
 lambda-copy-leaves-view	clang/src/closure_lowering.cpp	show(copy, false);	show(copy, true);	^e2e_lambdas$
 lambda-outer-copies-hidden	clang/src/closure_lowering.cpp	if (written_inside(call->lambda, around->lambda)) {	if (true) {	^(e2e_lambdas|negative_lambdas)$
 lambda-unassigned-copy-refused	clang/src/closure_lowering.cpp	if (!stored.assigned) {	if (false) {	^negative_lambdas$
 lambda-destructor-alive-refused	clang/src/closure_lowering.cpp	if (const std::optional<std::string> alive = alive_destroyed(locals)) {	if (const std::optional<std::string> alive = std::optional<std::string>{}) {	^negative_lambdas$
-lambda-destructor-in-body-refused	clang/src/closure_lowering.cpp	if (const std::optional<CXCursor> destroyed = destroyed_local(body_of(callee), *this, 0)) {	if (const std::optional<CXCursor> destroyed = std::optional<CXCursor>{}) {	^negative_lambdas$
+lambda-destructor-in-body-refused	clang/src/closure_lowering.cpp	if (const std::optional<CXCursor> destroyed = destroyed_local(body_of(callee), *this, 0)) {	if (const std::optional<CXCursor> destroyed = false ? destroyed_local(body_of(callee), *this, 0) : std::optional<CXCursor>{}) {	^negative_lambdas$
 lambda-specification-refused	clang/src/closure_lowering.cpp	if (!executable_state) {	if (false) {	^(negative_lambdas|negative_verified_functions)$
 lambda-default-argument	clang/src/closure_lowering.cpp	const bool defaulted = is_default_argument(argument);	const bool defaulted = false;	^e2e_lambdas$
 lambda-reference-default-refused	clang/src/closure_lowering.cpp	if (reference && defaulted) {	if (false) {	^negative_lambdas$
