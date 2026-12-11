@@ -314,9 +314,9 @@ bool refused_member(const TokenStream& stream, std::size_t index, diagnostics::E
 std::optional<std::vector<source::ByteSpan>> declaration_specifiers_among(const TokenStream& stream, std::size_t from,
                                                                           std::size_t name,
                                                                           diagnostics::Engine& engine) {
-    static constexpr auto kDeclarationSpecifiers = std::to_array<std::string_view>(
-        {"static", "extern", "inline", "constexpr", "consteval", "constinit", "virtual", "friend", "mutable",
-         "thread_local", "typedef", "register"});
+    static constexpr auto kDeclarationSpecifiers =
+        std::to_array<std::string_view>({"static", "extern", "inline", "constexpr", "consteval", "constinit", "virtual",
+                                         "friend", "mutable", "thread_local", "typedef", "register"});
     const std::vector<Token>& tokens = stream.tokens();
     std::vector<source::ByteSpan> found;
     std::size_t nesting = 0;
