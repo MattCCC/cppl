@@ -222,11 +222,11 @@ unsafe-call-outside-block	compiler/elaboration/src/elaborate.cpp	if (unsafe_call
 unsafe-pure-refused	compiler/elaboration/src/elaborate.cpp	candidate.pure && contains_unsafe_region(	false && contains_unsafe_region(	^negative_unsafe_boundary$
 unsafe-contract-refused	compiler/frontend/src/recognizer_settle.cpp	if (std::size_t clause_index = 0; has_specification_clause(tokens, *name, clause_index)) {	if (std::size_t clause_index = 0; false && has_specification_clause(tokens, *name, clause_index)) {	^negative_unsafe_boundary$|^unit_recognizer_test$
 unsafe-closure-through-calls	compiler/obligations/src/trust.cpp	regions[index].emplace(where, UnsafeDependency{region.location, false}).second	(false && regions[index].emplace(where, UnsafeDependency{region.location, false}).second)	^e2e_unsafe_boundary$
-unsafe-not-assumption-free	compiler/driver/src/trust_report.cpp	!obligations::rests_on_unsafe_code(claim) && !obligations::rests_on_library_models(claim);	!obligations::rests_on_library_models(claim);	^e2e_unsafe_boundary$
+unsafe-not-assumption-free	compiler/driver/src/trust_report.cpp	!obligations::rests_on_unsafe_code(claim) && !obligations::rests_on_library_models(claim) &&	!obligations::rests_on_library_models(claim) &&	^e2e_unsafe_boundary$
 unsafe-operator-object-rebinds	clang/src/unsafe.cpp	if (as_operator && rooted_in(clang_Cursor_getArgument(root, 0), declaration) &&	if (false && rooted_in(clang_Cursor_getArgument(root, 0), declaration) &&	^negative_unsafe_boundary$
 unsafe-operator-arguments-follow-object	clang/src/unsafe.cpp	const int skipped = as_operator || static_operator_form(root, callee) ? 1 : 0;	const int skipped = static_operator_form(root, callee) ? 1 : 0;	^negative_unsafe_boundary$
 unsafe-library-const-subscript-kept	clang/src/unsafe.cpp	!library_const_subscript(callee)) {	(true || !library_const_subscript(callee))) {	^negative_unsafe_callees$
-library-model-not-assumption-free	compiler/driver/src/trust_report.cpp	!obligations::rests_on_library_models(claim);	true;	^e2e_containers$
+library-model-not-assumption-free	compiler/driver/src/trust_report.cpp	!obligations::rests_on_library_models(claim) &&	true &&	^e2e_containers$
 xtu-external-dependency-listed	compiler/driver/src/driver.cpp	std::cout << "    rests on the " << imported_from(imported) << ", "	std::cout << ""	^e2e_cross_tu$|^negative_cross_tu$
 xtu-import-not-assumption-free	compiler/driver/src/trust_report.cpp	return claim.imported.empty() && !obligations::rests_on_trusted_laws(claim) &&	return !obligations::rests_on_trusted_laws(claim) &&	^e2e_cross_tu$|^negative_cross_tu$|^e2e_cross_feature$|^e2e_integration_ledger$|^e2e_containers$
 xtu-provenance-stated	compiler/driver/src/driver.cpp	if (summary.imports.empty() && summary.interfaces_imported == 0) {	if (true) {	^e2e_cross_tu$|^negative_cross_tu$|^e2e_containers$|^e2e_trust_report_json$
@@ -616,7 +616,7 @@ forall-binder-refinement-kept	clang/src/formal.cpp	binder_type.refinements = std
 equality-operand-refinement-kept	clang/src/formal.cpp	equality.operand_type.refinements = std::move(*refined);	(void)refined;	^negative_quantified_propositions$
 formal-equality-refinement-refused	compiler/obligations/src/generate_propositions.cpp	if (carries_refinement(equality->operand_type)) {	if (false && carries_refinement(equality->operand_type)) {	^negative_quantified_propositions$|^unit_quantified_propositions_test$
 entry-values-post-state-shifted	compiler/obligations/src/entry_values.cpp	parameter->parameter += static_cast<std::uint32_t>(parameters_);	(void)parameters_;	^(e2e|negative)_entry_values$
-entry-values-read-at-entry	compiler/obligations/src/entry_values.cpp	if (scoped_ && !(entry && parameter->parameter < parameters_)) {	if (scoped_) {	^(e2e|negative)_entry_values$
+entry-values-read-at-entry	compiler/obligations/src/entry_values.cpp	if (scoped_ && (!entry || parameter->parameter >= parameters_)) {	if (scoped_) {	^(e2e|negative)_entry_values$
 entry-values-result-refused	compiler/obligations/src/entry_values.cpp	if (entry && parameter->parameter == parameters_) {	if (false) {	^(e2e|negative)_entry_values$
 entry-values-where-written	compiler/obligations/src/contracts_build.cpp	return source::may_write(parameter.passing);	return false && source::may_write(parameter.passing);	^(e2e|negative)_entry_values$
 entry-values-bound-outermost	compiler/obligations/src/contracts_build.cpp	values = entry;	values = arguments; (void)entry;	^(e2e|negative)_entry_values$
@@ -740,7 +740,7 @@ value-init-scalar-braces	clang/src/expressions.cpp	        if (elements.size() !
 std-array-element-not-through-pointer	clang/src/formed_places.cpp	if (access && access->dereferenced && !access->symbolic_indices.empty()) {	if (false) {	^negative_member_storage$
 std-array-write-rests-on-model	clang/src/writes.cpp	        library_models.insert(source::RepresentationKind::StdArray);	        (void)call;	^e2e_member_storage$
 array-element-update-type	clang/src/writes.cpp	        element || array_element	        element || (false && array_element)	^e2e_member_storage$
-array-element-update-promotion-checked	clang/src/writes.cpp	    if (promoted_before_arithmetic(updated_type)) {	    if (!array_element && promoted_before_arithmetic(updated_type)) {	^negative_member_storage$
+array-element-update-promotion-checked	clang/src/writes.cpp	    if (target.type.kind != TypeKind::Float && promoted_before_arithmetic(updated_type)) {	    if (target.type.kind != TypeKind::Float && !array_element && promoted_before_arithmetic(updated_type)) {	^negative_member_storage$
 proof-cache-recall-checked	compiler/automation/src/evidence.cpp	const bool holds = recallable(recalled->strategy) && kernel_accepts(context, goal, recalled->proof);	const bool holds = recallable(recalled->strategy);	^unit_proof_cache_test$|^e2e_proof_cache$
 proof-cache-recall-strategy	compiler/automation/src/evidence.cpp	const bool holds = recallable(recalled->strategy) && 	const bool holds = true && 	^unit_proof_cache_test$
 proof-cache-entry-rewritten	compiler/artifact/src/proof_cache.cpp	if (*expected != text) {	if (false) {	^unit_proof_cache_test$|^e2e_proof_cache$
@@ -1026,6 +1026,50 @@ thread-local-arbitrary-entry	clang/src/thread_locals.cpp	return unknown(declarin
 thread-local-pure	compiler/elaboration/src/elaborate.cpp	if (candidate.pure && function->hidden_state.has_value()) {	if (false && function->hidden_state.has_value()) {	^negative_static_storage$
 thread-local-state-found	clang/src/static_storage.cpp	if (clang_getCursorKind(body) == CXCursor_VarDecl && clang_getCursorTLSKind(body) != CXTLS_None) {	if (false) {	^negative_static_storage$
 thread-local-state-recorded	clang/src/lowering.cpp	function.hidden_state = thread_local_in(members[body_index]);	function.hidden_state = std::nullopt;	^negative_static_storage$
+float-bridge-divisor-owed	compiler/obligations/src/float_definedness.cpp	return {Definedness::FloatDivisor, Definedness::FloatRange};	return {Definedness::FloatRange};	^negative_floating_values$
+float-bridge-divisor-condition	compiler/obligations/src/float_definedness.cpp	operands[1].second, zero), false);	operands[1].second, zero), true);	^e2e_floating_values$|^negative_floating_values$
+float-bridge-divisor-zero	compiler/obligations/src/float_definedness.cpp	const kernel::Term zero = kernel::Term::float_literal(format_of(operand_type), 0);	const kernel::Term zero = kernel::Term::float_literal(format_of(operand_type), 1);	^negative_floating_values$
+float-bridge-range-arithmetic	compiler/obligations/src/float_definedness.cpp	        case Op::Neg:	        case Op::Neg: return {};	^negative_floating_values$
+float-bridge-range-infinite	compiler/obligations/src/float_definedness.cpp	kernel::Term infinite = only_from(kernel::FloatOp::IsInf, *result_type, *result, operands);	kernel::Term infinite = bit(1);	^negative_floating_values$
+float-bridge-range-invalid	compiler/obligations/src/float_definedness.cpp	kernel::Term invalid = only_from(kernel::FloatOp::IsNan, *result_type, *result, operands);	kernel::Term invalid = bit(1);	^negative_floating_values$
+float-bridge-range-result	compiler/obligations/src/float_definedness.cpp	return select(classify(op, result_type, result), std::move(inherited), bit(1));	return select(classify(op, result_type, result), bit(1), bit(1));	^negative_floating_values$
+float-bridge-truncation-owed	compiler/obligations/src/float_definedness.cpp	return {Definedness::FloatTruncation};	return {};	^negative_floating_values$
+float-bridge-narrowing-owed	compiler/obligations/src/float_definedness.cpp	to->width < from->width	to->width > from->width	^negative_floating_values$
+float-bridge-truncation-top	compiler/obligations/src/float_definedness.cpp	const unsigned top = integer.is_signed ? integer.width - 1U : integer.width;	const unsigned top = integer.width;	^negative_floating_values$
+float-bridge-truncation-upper	compiler/obligations/src/float_definedness.cpp	kernel::Term upper = compare(kernel::FloatOp::FLt, operand_type, value,	kernel::Term upper = compare(kernel::FloatOp::FLe, operand_type, value,	^negative_floating_values$
+float-bridge-truncation-signed-least	compiler/obligations/src/float_definedness.cpp	encoding(format, true, top, top)), value);	encoding(format, true, top, 0)), value);	^e2e_floating_values$
+float-bridge-truncation-unsigned-least	compiler/obligations/src/float_definedness.cpp	encoding(format, true, 0, 0)), value);	encoding(format, true, 1, 0)), value);	^negative_floating_values$
+float-bridge-truncation-wide-least	compiler/obligations/src/float_definedness.cpp	lower_bound = compare(kernel::FloatOp::FLe, operand_type,	lower_bound = compare(kernel::FloatOp::FLt, operand_type,	^e2e_floating_values$
+float-bridge-truncation-offset	compiler/obligations/src/float_definedness.cpp	bits |= std::uint64_t{1} << (fraction_bits - offset);	bits |= std::uint64_t{0} << (fraction_bits - offset);	^e2e_floating_values$
+float-bridge-contraction-default	compiler/driver/src/floating_target.cpp	    if (!contraction_off) {	    if (false && !contraction_off) {	^negative_floating_values$
+float-bridge-contraction-reset	compiler/driver/src/floating_target.cpp	            contraction_off = false;	            static_cast<void>(contraction_off);	^negative_floating_values$
+float-bridge-option-family	compiler/driver/src/floating_target.cpp	std::ranges::any_of(kFamily,	false && std::ranges::any_of(kFamily,	^negative_floating_values$
+float-bridge-option-harmless	compiler/driver/src/floating_target.cpp	} else if (std::ranges::find(kHarmless, argument) == kHarmless.end() &&	} else if (true &&	^e2e_floating_values$
+float-bridge-fast-math-macro	compiler/driver/src/floating_target.cpp	if (defined_value(dump, "__FAST_MATH__").has_value()) {	if (false && defined_value(dump, "__FAST_MATH__").has_value()) {	^negative_floating_values$
+float-bridge-expected-macros	compiler/driver/src/floating_target.cpp	if (!value.has_value() || *value != expected.value) {	if (false && (!value.has_value() || *value != expected.value)) {	^negative_floating_values$
+float-bridge-x87	compiler/driver/src/floating_target.cpp	    if (x86 &&	    if (false && x86 &&	^negative_floating_values$
+float-bridge-configuration-file	compiler/driver/src/floating_target.cpp	    if (!configuration_files.empty()) {	    if (false && !configuration_files.empty()) {	^negative_floating_values$
+float-bridge-pragma-words	compiler/driver/src/floating_target.cpp	if (floating_pragma_words(words(text))) {	if (false && floating_pragma_words(words(text))) {	^negative_floating_values$
+float-bridge-pragma-gate	compiler/driver/src/pipeline.cpp	    if (parse_request.floating.modeled) {	    if (false && parse_request.floating.modeled) {	^negative_floating_values$
+float-bridge-type-gate	clang/src/types.cpp	if (!floating_target().modeled) {	if (false && !floating_target().modeled) {	^negative_floating_values$
+float-bridge-claim-floating	compiler/obligations/src/contracts_build.cpp	plan.floating = mentions_floating(function);	plan.floating = false;	^e2e_floating_values$
+float-bridge-claim-through-call	compiler/obligations/src/trust.cpp	if (callee != index && floating[callee].has_value() && !floating[index].has_value()) {	if (false && callee != index && floating[callee].has_value() && !floating[index].has_value()) {	^e2e_floating_values$
+float-bridge-assumption-free	compiler/driver/src/trust_report.cpp	           !obligations::rests_on_floating_environment(claim);	           true;	^e2e_floating_values$
+float-bridge-interface-export	compiler/obligations/src/interface.cpp	        if (claim.floating_environment.has_value()) {	        if (false && claim.floating_environment.has_value()) {	^e2e_floating_values$
+float-bridge-environment-not-library	compiler/obligations/src/trust.cpp	{ return !(model == environment); });	{ return !(model == environment) || true; });	^e2e_floating_values$
+float-bridge-row-prover	compiler/automation/src/arithmetic.cpp	return float_row_evidence(current, float_search(), float_budget_);	return std::optional<k::ProofTerm>{};	^e2e_floating_values$
+float-bridge-row-closed-premise	compiler/automation/src/float_rows.cpp	k::check(*search_.context, premise, k::ProofTerm::reflexivity(), k::CoreLimits{}).has_value()) {	true) {	^e2e_floating_values$|^negative_floating_values$
+float-bridge-greater-order	compiler/obligations/src/float_terms.cpp	return comparison(kernel::FloatOp::FLt, true);	return comparison(kernel::FloatOp::FLt, false);	^e2e_floating_values$|^negative_floating_values$
+float-bridge-not-equal	compiler/obligations/src/float_terms.cpp	return kernel::Term::primitive(kernel::PrimOp::Not, kernel::kBoolean, {std::move(*equal)});	return std::move(*equal);	^e2e_floating_values$|^negative_floating_values$
+float-bridge-update-operation	clang/src/writes.cpp	op == BinaryOp::Add   ? FloatOperation::Add	op == BinaryOp::Add   ? FloatOperation::Sub	^e2e_floating_values$
+float-bridge-increment-binary32	clang/src/writes.cpp	std::uint64_t{0x3F80'0000U}	std::uint64_t{0x4000'0000U}	^e2e_floating_values$
+float-bridge-increment-binary64	clang/src/writes.cpp	std::uint64_t{0x3FF0'0000'0000'0000U}	std::uint64_t{0x4000'0000'0000'0000U}	^e2e_floating_values$
+float-bridge-literal-exponent	clang/src/floating.cpp	return sign | (static_cast<std::uint32_t>(power + 127) << 23U)	return sign | (static_cast<std::uint32_t>(power + 126) << 23U)	^e2e_floating_values$
+float-bridge-literal-subnormal	clang/src/floating.cpp	const auto shift = static_cast<unsigned>(-(power + 97));	const auto shift = static_cast<unsigned>(-(power + 98));	^e2e_floating_values$
+float-bridge-literal-sign	clang/src/floating.cpp	bits ^= std::uint64_t{1} << (type.width == 32 ? 31U : 63U);	bits ^= std::uint64_t{1} << (type.width == 32 ? 30U : 63U);	^e2e_floating_values$
+float-bridge-literal-range	clang/src/floating.cpp	if (((value >> 52U) & 0x7FFU) == 0x7FFU) {	if (false && ((value >> 52U) & 0x7FFU) == 0x7FFU) {	^negative_floating_values$
+float-bridge-call-in-operation	compiler/obligations/src/walks.cpp	} else if (const auto* floating = std::get_if<vir::Floating>(&expression.node)) {	} else if (const auto* floating = std::get_if<vir::Floating>(&expression.node); false && floating != nullptr) {	^e2e_floating_values$|^negative_floating_values$
+float-bridge-rewrite-inside	compiler/obligations/src/generate_evidence.cpp	    if (const auto* floating = std::get_if<kernel::FloatPrim>(&term.node)) {	    if (const auto* floating = std::get_if<kernel::FloatPrim>(&term.node); false && floating != nullptr) {	^e2e_floating_values$
 MUTATIONS
 )
 

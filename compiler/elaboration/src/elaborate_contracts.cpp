@@ -37,6 +37,16 @@ using detail::elaborator::report;
 
 namespace detail::elaborator {
 
+// Why a type is not modeled: the reason the bridge gave, such as the
+// floating-point semantics a unit is compiled with not being established
+// (SPEC.md FLOAT-004), or else what is modeled.
+std::string unmodeled_note(const clangbridge::Type& type) {
+    if (!type.representation.rejection.empty()) {
+        return type.representation.rejection;
+    }
+    return "this implementation models built-in integer and boolean types only";
+}
+
 std::optional<std::vector<vir::Parameter>> convert_parameters(const clangbridge::Function& function,
                                                               diagnostics::Engine& engine, std::string_view subject) {
     std::vector<vir::Parameter> parameters;
@@ -46,7 +56,7 @@ std::optional<std::vector<vir::Parameter>> convert_parameters(const clangbridge:
             report(engine, diagnostics::Category::UnsupportedSemantics, function.location,
                    std::string(subject) + " has a parameter of type '" + parameter.type.spelling +
                        "', which is not modeled",
-                   "this implementation models built-in integer and boolean types only");
+                   unmodeled_note(parameter.type));
             return std::nullopt;
         }
         parameters.push_back(vir::Parameter{parameter.name, *type, parameter.passing});

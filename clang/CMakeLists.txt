@@ -40,6 +40,7 @@ add_library(cppl_clang STATIC
     src/editor_navigation.cpp
     src/editor_structure.cpp
     src/expressions.cpp
+    src/floating.cpp
     src/formal.cpp
     src/formed_places.cpp
     src/ghost.cpp

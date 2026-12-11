@@ -8,6 +8,7 @@
 #include "cppl/source/representation.hpp"
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -165,7 +166,24 @@ struct ClaimClosure {
     // 33). Never set for a body with a path that returns, whether or not that
     // path can be reached: that it cannot is not proven.
     bool vacuous = false;
+
+    // For a contract, whether it rests on floating-point semantics, its own or
+    // those of a verified function it calls, so holds only where every
+    // floating operation it evaluates runs in the default floating-point
+    // environment: rounding to nearest with ties to even, subnormals neither
+    // flushed nor read as zero, no exception trapped. No unit can establish
+    // that, so it is an assumption beside the claim and never a kernel fact
+    // (SPEC.md FLOAT-004). True where the contract's own signature, contract
+    // or body has a floating value; false where only a call reaches one. A
+    // claim that a path or a case of a verified body cannot occur rests on its
+    // body's.
+    std::optional<bool> floating_environment = std::nullopt;
 };
+
+// Whether a claim rests on the default floating-point environment, by itself
+// or through a contract it was proven through, of this unit or another (SPEC.md
+// FLOAT-004).
+[[nodiscard]] bool rests_on_floating_environment(const ClaimClosure& claim);
 
 // Whether a claim rests on a trusted law, of this unit or of another unit whose
 // contract it was proven through (TRUST.md 3.2, TCB-REPORT-002).

@@ -29,4 +29,9 @@ void collect_calls(const vir::Expr& expression, const Contracts& contracts, std:
 // Every function a pure body calls, by symbol.
 void collect_callees(const vir::Expr& expr, std::set<std::string>& callees);
 
+// Whether a function's signature, contract or body has a floating value, so
+// that what is proven of it holds only in the default floating-point
+// environment (SPEC.md FLOAT-004).
+[[nodiscard]] bool mentions_floating(const vir::Function& function);
+
 } // namespace cppl::obligations::detail

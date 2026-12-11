@@ -1,6 +1,8 @@
 #include "walks.hpp"
 
 #include "cppl/vir/expr.hpp"
+#include "cppl/vir/module.hpp"
+#include "cppl/vir/types.hpp"
 
 #include <algorithm>
 #include <set>
@@ -53,6 +55,9 @@ void collect_calls(const vir::Expr& expression, const Contracts& contracts, std:
             collect_calls(operand, contracts, calls);
     } else if (const auto* conversion = std::get_if<vir::Conversion>(&expression.node)) {
         for (const auto& operand : conversion->operands)
+            collect_calls(operand, contracts, calls);
+    } else if (const auto* floating = std::get_if<vir::Floating>(&expression.node)) {
+        for (const auto& operand : floating->operands)
             collect_calls(operand, contracts, calls);
     } else if (const auto* aggregate = std::get_if<vir::Aggregate>(&expression.node)) {
         for (const auto& operand : aggregate->operands)
@@ -172,6 +177,10 @@ void collect_callees(const vir::Expr& expr, std::set<std::string>& callees) {
         for (const auto& operand : conversion->operands)
             collect_callees(operand, callees);
     }
+    if (const auto* floating = std::get_if<vir::Floating>(&expr.node)) {
+        for (const auto& operand : floating->operands)
+            collect_callees(operand, callees);
+    }
     if (const auto* aggregate = std::get_if<vir::Aggregate>(&expr.node)) {
         for (const auto& operand : aggregate->operands)
             collect_callees(operand, callees);
@@ -188,6 +197,67 @@ void collect_callees(const vir::Expr& expr, std::set<std::string>& callees) {
         for (const auto& operand : next->operands)
             collect_callees(operand, callees);
     }
+}
+
+namespace {
+
+bool floating_type(const vir::Type& type) {
+    if (type.is_float()) {
+        return true;
+    }
+    const auto* value = std::get_if<vir::ValueType>(&type.node);
+    return value != nullptr && std::ranges::any_of(value->projections, floating_type);
+}
+
+bool floating_expression(const vir::Expr& expression) {
+    if (floating_type(expression.type) || std::holds_alternative<vir::Floating>(expression.node)) {
+        return true;
+    }
+    return std::visit(
+        [](const auto& node) {
+            const auto any = [](const std::vector<vir::Expr>& children) {
+                return std::ranges::any_of(children, floating_expression);
+            };
+            bool found = false;
+            if constexpr (requires { node.operands; }) {
+                found = found || any(node.operands);
+            }
+            if constexpr (requires { node.arguments; }) {
+                found = found || any(node.arguments);
+            }
+            if constexpr (requires { node.extent; }) {
+                found = found || any(node.extent);
+            }
+            if constexpr (requires { node.body; }) {
+                found = found || any(node.body);
+            }
+            if constexpr (requires { node.binders; }) {
+                found = found || std::ranges::any_of(node.binders, floating_type);
+            }
+            if constexpr (requires { node.value_type; }) {
+                found = found || floating_type(node.value_type);
+            }
+            return found;
+        },
+        expression.node);
+}
+
+} // namespace
+
+bool mentions_floating(const vir::Function& function) {
+    if (floating_type(function.result) || std::ranges::any_of(function.parameters, [](const vir::Parameter& parameter) {
+            return floating_type(parameter.type);
+        })) {
+        return true;
+    }
+    if (function.returned_value.has_value() && floating_expression(*function.returned_value)) {
+        return true;
+    }
+    const auto contract = [](const vir::Contract& stated) {
+        return std::ranges::any_of(stated.preconditions, floating_expression) ||
+               floating_expression(stated.postcondition);
+    };
+    return function.contract.has_value() && contract(*function.contract);
 }
 
 } // namespace cppl::obligations::detail

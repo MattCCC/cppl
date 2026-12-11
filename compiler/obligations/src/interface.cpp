@@ -373,7 +373,16 @@ artifact::Model library_model(source::RepresentationKind model) {
     return artifact::Model{hasher.finish(), name + " model"};
 }
 
+artifact::Model floating_environment_model() {
+    source::Hasher hasher;
+    hasher.update_field("cppl-floating-environment-v1");
+    return artifact::Model{hasher.finish(), "default floating-point environment"};
+}
+
 bool known_library_model(const artifact::Model& model) {
+    if (model == floating_environment_model()) {
+        return true;
+    }
     return std::ranges::any_of(std::array{source::RepresentationKind::StdArray, source::RepresentationKind::Vector,
                                           source::RepresentationKind::String, source::RepresentationKind::Span,
                                           source::RepresentationKind::Optional, source::RepresentationKind::Variant,
@@ -415,6 +424,9 @@ std::vector<artifact::Entry> exported_contracts(const Program& program, const Tr
         // STDMODEL-018).
         for (const LibraryDependency& dependency : claim.library) {
             entry.models.push_back(library_model(dependency.model));
+        }
+        if (claim.floating_environment.has_value()) {
+            entry.models.push_back(floating_environment_model());
         }
         for (const UnsafeDependency& dependency : claim.unsafe) {
             entry.unsafe.push_back(

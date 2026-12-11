@@ -614,7 +614,8 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
         // STDMODEL-003 to STDMODEL-005).
         const bool whole_sum =
             source::is_sum(parameter.type.representation.kind) && parameter.type.representation.rejection.empty();
-        if (parameter.type.kind == TypeKind::Int || parameter.type.kind == TypeKind::Bool || whole_sum) {
+        if (parameter.type.kind == TypeKind::Int || parameter.type.kind == TypeKind::Bool ||
+            parameter.type.kind == TypeKind::Float || whole_sum) {
             candidates.push_back(Local{.declaration = parameters[index],
                                        .type = parameter.type,
                                        .external = source::aliases_storage(parameter.passing),

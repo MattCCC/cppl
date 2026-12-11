@@ -14,6 +14,10 @@
 #             `negative/subset/<fixture>` is refused with the diagnostic the
 #             row names.
 #
+# A row may name, in a sixth column, the options both halves are compiled
+# with: a construct whose semantics the options establish, as `float` and
+# `double` are established by `-ffp-contract=off` (SPEC.md FLOAT-004).
+#
 # Either way a refused program writes no object. The manifest names each
 # construct of Annex X once, and every fixture of either directory belongs to a
 # row, so a construct the specification adds is not verified until it is
@@ -63,26 +67,32 @@ if ! diff -u "$run/listed" "$run/present" > "$run/fixtures.diff"; then
     fail "the fixtures of the matrix are not exactly those manifest.tsv names"
 fi
 
-# compile <source> <stem>: succeeds when the compiler accepts the program.
+# compile <source> <stem> [options...]: succeeds when the compiler accepts
+# the program.
 compile() {
-    "$CPPL" -std=c++23 -c "$1" -o "$run/$2.o" --cppl-trust-report > "$run/$2.report" 2> "$run/$2.err"
+    local source="$1" stem="$2"
+    shift 2
+    "$CPPL" -std=c++23 "$@" -c "$source" -o "$run/$stem.o" --cppl-trust-report > "$run/$stem.report" \
+        2> "$run/$stem.err"
 }
 
-# row <id> <construct> <verdict> <fixture> <diagnostic>: the row's fixtures, as
-# the manifest classifies them. Each row is a case of its own, in files of its
-# own, so the rows are checked side by side (support/parallel.sh).
+# row <id> <construct> <verdict> <fixture> <diagnostic> [options]: the row's
+# fixtures, as the manifest classifies them. Each row is a case of its own, in
+# files of its own, so the rows are checked side by side (support/parallel.sh).
 row() {
     local id="$1" construct="$2" verdict="$3" fixture="$4" diagnostic="$5"
     local stem="${fixture%.cpp}"
+    local -a options=()
+    [ -z "${6:-}" ] || read -ra options <<< "$6"
     case "$verdict" in
         verified)
-            if ! compile "$FIXTURES/subset/$fixture" "$stem"; then
+            if ! compile "$FIXTURES/subset/$fixture" "$stem" "${options[@]}"; then
                 cat "$run/$stem.err" >&2
                 fail "$id ($construct): subset/$fixture is refused"
             fi
             grep -Eq '^Unresolved obligations: +0$' "$run/$stem.report" ||
                 fail "$id ($construct): subset/$fixture leaves an obligation unresolved"
-            "$CPPL" -std=c++23 "$FIXTURES/subset/$fixture" -o "$run/$stem" 2> "$run/$stem.link.err" ||
+            "$CPPL" -std=c++23 "${options[@]}" "$FIXTURES/subset/$fixture" -o "$run/$stem" 2> "$run/$stem.link.err" ||
                 fail "$id ($construct): subset/$fixture does not link"
             "$run/$stem" || fail "$id ($construct): subset/$fixture does not run as its main expects"
             ;;
@@ -93,7 +103,7 @@ row() {
             fail "$id ($construct): unknown verdict '$verdict'"
             ;;
     esac
-    if compile "$FIXTURES/negative/subset/$fixture" "$stem.refused"; then
+    if compile "$FIXTURES/negative/subset/$fixture" "$stem.refused" "${options[@]}"; then
         fail "$id ($construct): negative/subset/$fixture is accepted"
     fi
     [ ! -e "$run/$stem.refused.o" ] || fail "$id ($construct): negative/subset/$fixture wrote an object"
@@ -106,12 +116,12 @@ row() {
 cases_begin "$run/cases"
 verified=0
 refused=0
-while IFS=$'\t' read -r id construct verdict fixture diagnostic; do
+while IFS=$'\t' read -r id construct verdict fixture diagnostic options; do
     case "$verdict" in
         verified) verified=$((verified + 1)) ;;
         refused) refused=$((refused + 1)) ;;
     esac
-    case_run row "$id" "$construct" "$verdict" "$fixture" "$diagnostic"
+    case_run row "$id" "$construct" "$verdict" "$fixture" "$diagnostic" "$options"
 done < <(rows)
 cases_end
 

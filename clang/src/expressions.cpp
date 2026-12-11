@@ -15,6 +15,7 @@
 #include "domains.hpp"
 #include "entry_values.hpp"
 #include "enumerations.hpp"
+#include "floating.hpp"
 #include "places.hpp"
 #include "sequences.hpp"
 #include "signature.hpp"
@@ -71,8 +72,6 @@ std::string unmodeled_expression(CXCursor cursor, CXCursorKind kind) {
         case CXCursor_CXXReinterpretCastExpr:
         case CXCursor_CXXDynamicCastExpr:
             return "an explicit conversion is not modeled";
-        case CXCursor_FloatingLiteral:
-            return "floating-point values are not modeled";
         case CXCursor_CXXBoolLiteralExpr:
             return "'bool' literals are not modeled";
         case CXCursor_MemberRefExpr:
@@ -140,10 +139,11 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
 
     const CXCursorKind kind = clang_getCursorKind(cursor);
 
-    // An operation on `@Z` or `@N`, or a conversion into or out of one, is
-    // read as the domain gives it before anything a machine value has applies.
-    if (std::optional<Expr> domain = domain_expression(cursor, signature, locals, depth)) {
-        return std::move(*domain);
+    // `@Z`, `@N` and floats, as the domain and IEC 559 give them, come first.
+    if (std::optional<Expr> read = domain_expression(cursor, signature, locals, depth).or_else([&] {
+            return floating_expression(cursor, signature, locals, depth);
+        })) {
+        return std::move(*read);
     }
     // `old(e)` in a postcondition, written for Clang as `$ol(e)`.
     if (std::optional<Expr> snapshot = entry_value_expression(cursor, signature, locals, depth)) {

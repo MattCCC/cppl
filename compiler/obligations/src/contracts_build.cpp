@@ -480,6 +480,7 @@ std::expected<void, Failure> state_contract(const vir::Function& function, const
     plan.name = function.qualified_name;
     plan.symbol = function.symbol.usr;
     plan.library_models = function.library_models;
+    plan.floating = mentions_floating(function);
     if (!function.contract.has_value()) {
         return std::unexpected(Failure{"the function states no contract", function.range.begin, {}});
     }

@@ -86,6 +86,9 @@ struct CompileTarget {
     LanguageMode language;
     // What the driver resolves `wchar_t` to, where it says.
     std::optional<clangbridge::WideCharacter> wide_character;
+    // Whether the driver compiles `float` and `double` as the verifier models
+    // them (SPEC.md FLOAT-004), before any pragma of the unit is read.
+    clangbridge::FloatingTarget floating;
 };
 
 // Asks `clang` what it compiles for, and in which language mode, under

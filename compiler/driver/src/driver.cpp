@@ -481,11 +481,33 @@ void print_trust_report(const Options& options, const TrustSummary& summary) {
         // proof that rests on it was made (SPEC.md TUBOUND-006).
         for (const obligations::ImportedDependency& imported : claim.imported) {
             for (const artifact::Model& model : imported.models) {
+                if (model == obligations::floating_environment_model()) {
+                    continue;
+                }
                 std::cout << "    rests on the " << artifact::displayed(model.name) << ", identity "
                           << model.identity.to_short_hex(16) << ", through the imported " << imported_from(imported)
                           << "\n";
             }
         }
+    }
+    std::cout << "\n";
+    // Each claim on floating values holds only where every floating operation
+    // it evaluates runs in the default floating-point environment, which no
+    // unit can establish: it is assumed beside the claim, never proven (SPEC.md
+    // FLOAT-004). One another unit's proof assumed arrives with its contract.
+    const auto floating_reliant = std::ranges::count_if(summary.claims, obligations::rests_on_floating_environment);
+    std::cout << "Floating-point-environment-dependent claims: " << floating_reliant << "\n";
+    for (const obligations::ClaimClosure& claim : summary.claims) {
+        if (!obligations::rests_on_floating_environment(claim)) {
+            continue;
+        }
+        std::cout << "  " << claim_name(claim) << ", identity " << claim.identity.text() << "\n";
+        std::cout << "    assumes the default floating-point environment (rounding to nearest, ties to even; "
+                     "subnormals neither flushed nor read as zero; no exception trapped), "
+                  << (!claim.floating_environment.has_value() ? "through an imported contract"
+                      : *claim.floating_environment           ? "in its own contract or body"
+                                                              : "through a verified call it makes")
+                  << "\n";
     }
     std::cout << "\n";
     // Each contract whose body has no path that returns normally: `ensures`

@@ -119,6 +119,7 @@ Unsafe-dependent claims:|unsafe_dependent_claims
 Assumption-free claims:|assumption_free_claims
 Unused trusted laws:|unused_trusted_laws
 Library-model-dependent claims:|library_model_dependent_claims
+Floating-point-environment-dependent claims:|floating_environment_dependent_claims
 Contracts holding vacuously:|vacuous_contracts
 Partial-correctness contracts:|partial_correctness_contracts
 Interface-dependent claims:|interface_dependent_claims

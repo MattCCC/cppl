@@ -1,6 +1,8 @@
 #include "cppl/obligations/trust.hpp"
 
+#include "cppl/artifact/interface.hpp"
 #include "cppl/obligations/contracts.hpp"
+#include "cppl/obligations/interface.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/obligations/status.hpp"
 #include "cppl/source/location.hpp"
@@ -382,6 +384,26 @@ TrustClosure close_trust(const Program& program, const std::vector<ObligationRes
             }
         }
     }
+    // The default floating-point environment travels the same edges: a caller
+    // proven from a callee's contract on floating values holds only where the
+    // callee's operations run in it (SPEC.md FLOAT-004).
+    std::vector<std::optional<bool>> floating(program.contracts.size());
+    for (std::size_t index = 0; index < program.contracts.size(); ++index) {
+        if (program.contracts[index].floating) {
+            floating[index] = true;
+        }
+    }
+    for (bool changed = true; changed;) {
+        changed = false;
+        for (std::size_t index = 0; index < floating.size(); ++index) {
+            for (const std::size_t callee : callees[index]) {
+                if (callee != index && floating[callee].has_value() && !floating[index].has_value()) {
+                    floating[index] = false;
+                    changed = true;
+                }
+            }
+        }
+    }
     const auto listed_models = [](const Models& found) {
         std::vector<LibraryDependency> library;
         library.reserve(found.size());
@@ -439,6 +461,7 @@ TrustClosure close_trust(const Program& program, const std::vector<ObligationRes
         closure.claims[claim].imported = imported_list(through[contract]);
         closure.claims[claim].library = listed_models(models[contract]);
         closure.claims[claim].runtime = listed_sites(sites[contract]);
+        closure.claims[claim].floating_environment = floating[contract];
     }
 
     // Where a contract is reported: the first obligation of its body.
@@ -496,6 +519,7 @@ TrustClosure close_trust(const Program& program, const std::vector<ObligationRes
             contract.symbol, listed_models(models[index]), listed_sites(sites[index]),
             std::move(contract_uses[index])});
         closure.claims.back().vacuous = !contract.returns;
+        closure.claims.back().floating_environment = floating[index];
         // The contracts of this unit it was proven through, by name; another
         // unit's are listed with what they rest on (`imported`).
         std::vector<ClaimUse> called;
@@ -538,9 +562,21 @@ bool rests_on_runtime_checks(const ClaimClosure& claim) {
     });
 }
 
+bool rests_on_floating_environment(const ClaimClosure& claim) {
+    const artifact::Model environment = floating_environment_model();
+    return claim.floating_environment.has_value() ||
+           std::ranges::any_of(claim.imported, [&environment](const ImportedDependency& imported) {
+               return std::ranges::find(imported.models, environment) != imported.models.end();
+           });
+}
+
 bool rests_on_library_models(const ClaimClosure& claim) {
-    return !claim.library.empty() || std::ranges::any_of(claim.imported, [](const ImportedDependency& imported) {
-        return !imported.models.empty();
+    // The default floating-point environment travels in an interface as a
+    // model, and is reported as the assumption it is, not as a library's.
+    const artifact::Model environment = floating_environment_model();
+    return !claim.library.empty() || std::ranges::any_of(claim.imported, [&](const ImportedDependency& imported) {
+        return std::ranges::any_of(imported.models,
+                                   [&](const artifact::Model& model) { return !(model == environment); });
     });
 }
 

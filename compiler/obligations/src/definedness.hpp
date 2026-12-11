@@ -65,6 +65,15 @@ enum class Definedness : std::uint8_t {
     // specification is searched for these; a body's call owes them where the
     // path makes it, as every verified call does.
     Precondition,
+    // A floating `/`: the divisor is not a zero (SPEC.md FLOAT-003).
+    FloatDivisor,
+    // A floating `+`, `-`, `*`, `/`, unary `-` or narrowing conversion: the
+    // result is an infinity only if an operand is one, and a NaN only if an
+    // operand is one (FLOAT-003).
+    FloatRange,
+    // A floating value converted to an integer type: it is finite and the
+    // type holds its truncation (FLOAT-003).
+    FloatTruncation,
 };
 
 // One operation an expression evaluates whose behavior is defined only under a
@@ -98,6 +107,15 @@ struct DefinednessSite {
 [[nodiscard]] bool sequenced_before(const DefinednessSite& site, const vir::Expr& call);
 
 using TermLowerer = std::function<std::expected<kernel::Term, Failure>(const vir::Expr&)>;
+
+// Defined in float_definedness.cpp (SPEC.md FLOAT-003): whether a kind is a
+// floating operation's, the kinds a floating operation owes, the condition
+// one owes unguarded, and what a failed one says.
+[[nodiscard]] bool is_floating(Definedness kind);
+[[nodiscard]] std::vector<Definedness> floating_definedness(const vir::Expr& expression);
+[[nodiscard]] std::expected<kernel::Proposition, Failure> floating_condition(const DefinednessSite& site,
+                                                                             const TermLowerer& lower);
+[[nodiscard]] std::vector<std::string> explain_floating(const DefinednessSite& site);
 
 // The condition a site owes, supposing each of its guards: `g1 -> ... -> c`.
 [[nodiscard]] std::expected<kernel::Proposition, Failure> definedness_condition(const DefinednessSite& site,

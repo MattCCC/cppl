@@ -90,6 +90,16 @@ struct WideCharacter {
     bool is_signed = false;
 };
 
+// Whether the driver compiles `float` and `double` as IEC 559 binary32 and
+// binary64, evaluated with no excess precision and no contraction, under no
+// option or pragma that relaxes IEEE 754 (SPEC.md FLOAT-004), and why not
+// where it does not. Unestablished, nothing floating is modeled.
+struct FloatingTarget {
+    bool modeled = false;
+    std::string refusal = "the floating-point semantics the program is compiled with were not established "
+                          "(SPEC.md FLOAT-004)";
+};
+
 struct ParseRequest {
     std::string path;
     std::vector<std::string> arguments;
@@ -101,6 +111,10 @@ struct ParseRequest {
     // `wchar_t` value is modeled only where it is given and the analysis gives
     // the type the same width; otherwise it is refused.
     std::optional<WideCharacter> wide_character;
+    // What the driver compiles `float` and `double` as, for the same
+    // arguments; a floating value is modeled only where it says they are
+    // modeled exactly.
+    FloatingTarget floating;
 };
 
 // Parses with Clang and returns the resolved semantic facts.

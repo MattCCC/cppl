@@ -89,6 +89,7 @@ void own_sites(const vir::Expr& expression, const Guards& guards, std::vector<De
         site(Definedness::Initialization);
         return;
     }
+    std::ranges::for_each(floating_definedness(expression), site);
     if (const auto* binary = std::get_if<vir::Binary>(&expression.node)) {
         switch (binary->op) {
             case vir::BinaryOp::Add:
@@ -200,7 +201,8 @@ void collect(const vir::Expr& expression, Guards& guards, std::vector<Definednes
                    std::is_same_v<Node, vir::Minus> || std::is_same_v<Node, vir::Conversion> ||
                    std::is_same_v<Node, vir::Call> || std::is_same_v<Node, vir::Projection> ||
                    std::is_same_v<Node, vir::Element> || std::is_same_v<Node, vir::FormalEquality> ||
-                   std::is_same_v<Node, vir::Aggregate> || std::is_same_v<Node, vir::InitializedRead>;
+                   std::is_same_v<Node, vir::Aggregate> || std::is_same_v<Node, vir::InitializedRead> ||
+                   std::is_same_v<Node, vir::Floating>;
         },
         expression.node);
     if (!value) {
@@ -432,6 +434,11 @@ std::expected<kernel::Proposition, Failure> definedness_condition(const Definedn
         }
         return guarded(site, std::move(*condition), lower);
     }
+    if (is_floating(site.kind)) {
+        return floating_condition(site, lower).and_then([&](kernel::Proposition condition) {
+            return guarded(site, std::move(condition), lower);
+        });
+    }
     const std::optional<kernel::Type> type = core_type(operation.type);
     if (!type || !type->is_integer()) {
         return malformed(operation);
@@ -627,6 +634,9 @@ std::expected<kernel::Proposition, Failure> definedness_condition(const Definedn
         }
         case Definedness::Initialization:
         case Definedness::Precondition:
+        case Definedness::FloatDivisor:
+        case Definedness::FloatRange:
+        case Definedness::FloatTruncation:
             // Stated above, apart from the integer operations.
             return malformed(operation);
     }
@@ -640,6 +650,10 @@ std::vector<std::string> explain(const DefinednessSite& site) {
     const vir::Expr& operation = *site.operation;
     const std::string type = vir::spelled(operation.type);
     switch (site.kind) {
+        case Definedness::FloatDivisor:
+        case Definedness::FloatRange:
+        case Definedness::FloatTruncation:
+            return explain_floating(site);
         case Definedness::SignedOverflow:
             return {"signed overflow: '" + written(operation) + "' on the signed type '" + type +
                         "' is not shown to stay within '" + type + "'",

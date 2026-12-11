@@ -11,6 +11,7 @@
 #include "cppl/kernel/types.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/refutation/refute.hpp"
+#include "float_rows.hpp"
 #include "nonlinear.hpp"
 #include "selections.hpp"
 #include "witnesses.hpp"
@@ -872,12 +873,12 @@ class Prover {
                 known.push_back(std::move(equality));
         }
 
-        std::optional<k::ProofTerm> proof;
-        if (definitional(current)) {
-            proof = k::ProofTerm::reflexivity();
-        } else {
-            proof = by_arithmetic(current);
-        }
+        // A goal arithmetic does not close may be a row of the float lemma
+        // table once rewritten (float_rows.hpp).
+        std::optional<k::ProofTerm> proof =
+            definitional(current) ? k::ProofTerm::reflexivity() : by_arithmetic(current).or_else([&] {
+                return float_row_evidence(current, float_search(), float_budget_);
+            });
         if (!proof)
             return std::nullopt;
         for (auto& step : std::views::reverse(steps)) {
@@ -885,6 +886,11 @@ class Prover {
                                                        step.motive, step.equality.evidence, std::move(*proof));
         }
         return proof;
+    }
+
+    FloatSearch float_search() {
+        return {&context_, [this] { return premises_in_scope(); }, binders_,
+                [this](const k::Proposition& next) { return prove(next); }};
     }
 
     // Rewrites left to right wherever a left side occurs, never with an
@@ -962,6 +968,7 @@ class Prover {
     std::size_t witness_attempts_ = 0;
     std::vector<k::Proposition> implying_;
     BooleanBudget boolean_budget_;
+    FloatBudget float_budget_;
 };
 
 } // namespace

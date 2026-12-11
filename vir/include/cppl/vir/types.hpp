@@ -22,6 +22,15 @@ struct VoidType {
     friend bool operator==(const VoidType&, const VoidType&) = default;
 };
 
+// `float` or `double` as IEC 559 binary32 or binary64, by `width` (SPEC.md
+// FLOAT-004, RFC 0030). Its values are the format's, never real numbers
+// (FLOAT-002): no integer reasoning applies to them.
+struct FloatType {
+    std::uint16_t width = 64;
+
+    friend bool operator==(const FloatType&, const FloatType&) = default;
+};
+
 struct BoolType {
     friend bool operator==(const BoolType&, const BoolType&) = default;
 };
@@ -87,7 +96,7 @@ struct ValueType {
 };
 
 struct Type {
-    std::variant<IntType, BoolType, PropositionType, ValueType, VoidType> node;
+    std::variant<IntType, BoolType, PropositionType, ValueType, VoidType, FloatType> node;
 
     // Outermost refinement first, so a refinement of a refinement keeps every
     // predicate that applies to the value (SPEC.md 17.5).
@@ -114,6 +123,12 @@ struct Type {
     }
     [[nodiscard]] bool is_value() const noexcept {
         return std::holds_alternative<ValueType>(node);
+    }
+    static Type floating(std::uint16_t width) {
+        return Type{FloatType{width}, {}, {}};
+    }
+    [[nodiscard]] bool is_float() const noexcept {
+        return std::holds_alternative<FloatType>(node);
     }
     static Type proposition() {
         return Type{PropositionType{}, {}, {}};

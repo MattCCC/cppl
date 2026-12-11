@@ -248,6 +248,7 @@ void counts(Writer& json, const TrustSummary& summary) {
         {"assumption_free_claims", claims_where(assumption_free)},
         {"unused_trusted_laws", unused + summary.memory_trusted.size()},
         {"library_model_dependent_claims", claims_where(obligations::rests_on_library_models)},
+        {"floating_environment_dependent_claims", claims_where(obligations::rests_on_floating_environment)},
         {"vacuous_contracts", claims_where(&obligations::ClaimClosure::vacuous)},
         {"partial_correctness_contracts", claims_where([](const obligations::ClaimClosure& claim) {
              return claim.kind == obligations::ClaimKind::Contract && !claim.total;
@@ -427,6 +428,22 @@ void claim_record(Writer& json, const obligations::ClaimClosure& claim) {
         json.end_object();
     }
     json.end_array();
+    // The default floating-point environment the claim assumes, if it does,
+    // and where it rests on it: in its own contract or body, through a
+    // verified call or through an imported contract (SPEC.md FLOAT-004).
+    json.key("floating_environment");
+    if (obligations::rests_on_floating_environment(claim)) {
+        json.begin_object();
+        json.key("assumption");
+        json.string("default floating-point environment");
+        json.key("through");
+        json.string(!claim.floating_environment.has_value() ? "imported_contract"
+                    : *claim.floating_environment           ? "own_contract_or_body"
+                                                            : "verified_call");
+        json.end_object();
+    } else {
+        json.null();
+    }
     json.key("runtime_checks");
     json.begin_array();
     for (const obligations::RuntimeCheck& check : claim.runtime) {
@@ -558,7 +575,8 @@ void runtime_sites(Writer& json, const TrustSummary& summary) {
 
 bool assumption_free(const obligations::ClaimClosure& claim) {
     return claim.imported.empty() && !obligations::rests_on_trusted_laws(claim) &&
-           !obligations::rests_on_unsafe_code(claim) && !obligations::rests_on_library_models(claim);
+           !obligations::rests_on_unsafe_code(claim) && !obligations::rests_on_library_models(claim) &&
+           !obligations::rests_on_floating_environment(claim);
 }
 
 std::string render_trust_report(const TrustSummary& summary, const BuildRecord& build) {

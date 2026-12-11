@@ -91,7 +91,12 @@ namespace cppl::obligations {
 // for a variable of it before combining every pair of rows, and combines every
 // pair only where that is abandoned, so a contract version 12 left unresolved
 // at the bound on rows may be proven; the kernel still checks each certificate
-// (TRUST.md TCB-PRODUCER-001).
+// (TRUST.md TCB-PRODUCER-001). It also models `float` and `double` as binary32
+// and binary64 where the options a unit is compiled with establish them, owing
+// each floating operation's definedness and recording the default
+// floating-point environment as a model of every contract that rests on it,
+// where version 12 refused every floating value (SPEC.md FLOAT-001 to
+// FLOAT-004; TRUST.md TCB-ARITH-007 to TCB-ARITH-010).
 inline constexpr std::string_view kVerificationSemanticsVersion = "cppl-verification-13";
 
 // A contract another translation unit proved, offered to this one by the
@@ -139,6 +144,11 @@ struct Imports {
 // model both, so a record naming any other was not written by one (SPEC.md
 // TUBOUND-005), and a model a report names is never a name an interface chose.
 [[nodiscard]] bool known_library_model(const artifact::Model& model);
+
+// The default floating-point environment as a verification interface records
+// it among what a contract rests on, beside the library models: what another
+// unit's claim on floating values holds only within (SPEC.md FLOAT-004).
+[[nodiscard]] artifact::Model floating_environment_model();
 
 // The contracts this unit proved, as its own verification interface records
 // them (SPEC.md TUBOUND-002): each with its statement identity, whether it is total,

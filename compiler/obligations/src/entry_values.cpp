@@ -48,7 +48,7 @@ constexpr bool kSpecification =
     std::is_same_v<Node, vir::Aggregate> || std::is_same_v<Node, vir::FormalEquality> ||
     std::is_same_v<Node, vir::Universal> || std::is_same_v<Node, vir::Existential> ||
     std::is_same_v<Node, vir::Implication> || std::is_same_v<Node, vir::Connective> ||
-    std::is_same_v<Node, vir::Conditional>;
+    std::is_same_v<Node, vir::Conditional> || std::is_same_v<Node, vir::Floating>;
 
 class Scoping {
   public:
@@ -70,7 +70,7 @@ class Scoping {
             // index it already has; everything else moves past the entry
             // values: the post-state parameters, the result and every
             // quantifier binder, wherever it stands.
-            if (scoped_ && !(entry && parameter->parameter < parameters_)) {
+            if (scoped_ && (!entry || parameter->parameter >= parameters_)) {
                 parameter->parameter += static_cast<std::uint32_t>(parameters_);
             }
             return rewritten;

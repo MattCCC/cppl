@@ -228,6 +228,9 @@ bool mentions_variable(const kernel::Term& term) {
     if (const auto* primitive = std::get_if<kernel::Prim>(&term.node))
         return std::ranges::any_of(primitive->arguments,
                                    [](const auto& argument) { return mentions_variable(argument); });
+    if (const auto* floating = std::get_if<kernel::FloatPrim>(&term.node))
+        return std::ranges::any_of(floating->arguments,
+                                   [](const auto& argument) { return mentions_variable(argument); });
     return std::holds_alternative<kernel::Var>(term.node);
 }
 
@@ -352,6 +355,14 @@ kernel::Term abstract_occurrences(const kernel::Term& term, const kernel::Term& 
             arguments.push_back(abstract_occurrences(argument, target, depth, found));
         }
         return kernel::Term::primitive(primitive->op, primitive->type, std::move(arguments));
+    }
+    if (const auto* floating = std::get_if<kernel::FloatPrim>(&term.node)) {
+        std::vector<kernel::Term> arguments;
+        arguments.reserve(floating->arguments.size());
+        for (const kernel::Term& argument : floating->arguments) {
+            arguments.push_back(abstract_occurrences(argument, target, depth, found));
+        }
+        return kernel::Term::float_primitive(floating->op, floating->type, std::move(arguments));
     }
     return term;
 }

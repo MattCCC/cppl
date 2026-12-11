@@ -431,6 +431,40 @@ struct EntryValue {
     friend bool operator==(const EntryValue&, const EntryValue&) = default;
 };
 
+// An operation on `float` or `double`, at IEC 559's meaning (SPEC.md 30,
+// RFC 0030). A node of its own, so that nothing stated of a machine integer
+// applies to a floating value: a literal is its interchange encoding `bits` of
+// the expression's type; arithmetic and the comparisons take two floating
+// operands of one type (`Neg` one); `FromInteger` rounds an integer operand
+// into the expression's floating type, `Convert` a floating one, and
+// `Truncate` takes a floating operand to the expression's integer type. What
+// C++ leaves undefined of each is owed apart (obligations/float_definedness).
+struct Floating {
+    enum class Op : std::uint8_t {
+        Literal,
+        Add,
+        Sub,
+        Mul,
+        Div,
+        Neg,
+        Equal,
+        NotEqual,
+        Less,
+        LessEqual,
+        Greater,
+        GreaterEqual,
+        FromInteger,
+        Truncate,
+        Convert,
+    };
+    Op op = Op::Literal;
+    std::uint64_t bits = 0;
+    std::vector<Expr> operands;
+    friend bool operator==(const Floating&, const Floating&) = default;
+};
+
+std::string describe(Floating::Op op);
+
 struct Expr {
     ExprId id;
     Type type;
@@ -438,7 +472,7 @@ struct Expr {
     std::variant<ParameterRef, IntLiteral, Call, Binary, Negation, Conditional, PlaceVersion, PlaceRef, Loop, Iterate,
                  Projection, Element, FormalEquality, Universal, Implication, Connective, ReturnState, UnknownVersion,
                  ElementBound, PathContradiction, CaseSplit, UnsafeRegion, Minus, Conversion, Aggregate,
-                 ExceptionalExit, Existential, InitializedRead, EntryValue>
+                 ExceptionalExit, Existential, InitializedRead, EntryValue, Floating>
         node;
 
     friend bool operator==(const Expr&, const Expr&) = default;
@@ -454,7 +488,7 @@ struct Expr {
 // alternative fail here first, so the author has to visit every dispatch site
 // and decide what the new node means to each (AGENTS.md 7 "exhaustive
 // handling"). Update the count only together with those sites.
-static_assert(std::variant_size_v<decltype(Expr::node)> == 29,
+static_assert(std::variant_size_v<decltype(Expr::node)> == 30,
               "a VIR expression alternative was added or removed: review every dispatch over Expr::node, "
               "including describe() in vir.cpp, lowering in obligations/generate.cpp, the walk in "
               "obligations/contracts.cpp, and conversion in elaboration/elaborate.cpp");

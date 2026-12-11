@@ -5,7 +5,11 @@
 #include "cppl/vir/place.hpp"
 #include "cppl/vir/types.hpp"
 
+#include <array>
+#include <bit>
+#include <charconv>
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -28,6 +32,9 @@ std::string describe(const Type& type) {
         return "Prop";
     if (type.is_boolean()) {
         return "bool";
+    }
+    if (const auto* floating = std::get_if<FloatType>(&type.node)) {
+        return "binary" + std::to_string(floating->width);
     }
     const IntType& integer = type.integer_type();
     if (integer.width == 0) {
@@ -129,6 +136,82 @@ std::string spelled(const Type& type) {
     return type.representation.name.empty() ? describe(type) : type.representation.name;
 }
 
+namespace {
+
+// A floating literal as the shortest decimal that reads back as its value,
+// marked `f` where it is binary32, as C++ would spell it.
+std::string spelled_floating(std::uint64_t bits, const Type& type) {
+    std::array<char, 64> text{};
+    const auto* floating = std::get_if<FloatType>(&type.node);
+    const bool single = floating != nullptr && floating->width == 32;
+    const std::to_chars_result written =
+        single ? std::to_chars(text.data(), text.data() + text.size(),
+                               std::bit_cast<float>(static_cast<std::uint32_t>(bits)))
+               : std::to_chars(text.data(), text.data() + text.size(), std::bit_cast<double>(bits));
+    std::string spelled(text.data(), written.ptr);
+    if (spelled.find_first_of(".ein") == std::string::npos) {
+        spelled += ".0";
+    }
+    return single ? spelled + "f" : spelled;
+}
+
+// A floating operation as C++ spells it: a literal, `-x`, `(T)x` for a
+// conversion to `type`, or `(x op y)`.
+std::string describe_floating(const Floating& node, const Type& type) {
+    using Op = Floating::Op;
+    if (node.op == Op::Literal) {
+        return spelled_floating(node.bits, type);
+    }
+    if (node.operands.size() == 1) {
+        return (node.op == Op::Neg ? "-" : "(" + spelled(type) + ")") + describe(node.operands[0]);
+    }
+    if (node.operands.size() != 2) {
+        return "<malformed-floating>";
+    }
+    std::string_view infix = "?";
+    switch (node.op) {
+        case Op::Add:
+            infix = "+";
+            break;
+        case Op::Sub:
+            infix = "-";
+            break;
+        case Op::Mul:
+            infix = "*";
+            break;
+        case Op::Div:
+            infix = "/";
+            break;
+        case Op::Equal:
+            infix = "==";
+            break;
+        case Op::NotEqual:
+            infix = "!=";
+            break;
+        case Op::Less:
+            infix = "<";
+            break;
+        case Op::LessEqual:
+            infix = "<=";
+            break;
+        case Op::Greater:
+            infix = ">";
+            break;
+        case Op::GreaterEqual:
+            infix = ">=";
+            break;
+        case Op::Literal:
+        case Op::Neg:
+        case Op::FromInteger:
+        case Op::Truncate:
+        case Op::Convert:
+            return "<malformed-floating>";
+    }
+    return "(" + describe(node.operands[0]) + " " + std::string(infix) + " " + describe(node.operands[1]) + ")";
+}
+
+} // namespace
+
 std::string describe(const Expr& expr) {
     // A conversion is spelled as the cast it is, or would be if written, so a
     // diagnostic shows where C++ converted a value and to what.
@@ -137,7 +220,7 @@ std::string describe(const Expr& expr) {
                                                 : "<malformed-conversion>";
     }
     return std::visit(
-        [](const auto& node) -> std::string {
+        [&expr](const auto& node) -> std::string {
             using Node = std::decay_t<decltype(node)>;
 
             if constexpr (std::is_same_v<Node, ParameterRef>) {
@@ -262,6 +345,8 @@ std::string describe(const Expr& expr) {
                                                  : "<malformed-entry-value>";
             } else if constexpr (std::is_same_v<Node, Minus>) {
                 return node.operands.size() == 1 ? "-" + describe(node.operands[0]) : "<malformed-minus>";
+            } else if constexpr (std::is_same_v<Node, Floating>) {
+                return describe_floating(node, expr.type);
             } else if constexpr (std::is_same_v<Node, Conversion>) {
                 // Spelled with its target type above, where the type is known.
                 return node.operands.size() == 1 ? describe(node.operands[0]) : "<malformed-conversion>";
@@ -283,6 +368,42 @@ std::string describe(const Expr& expr) {
             }
         },
         expr.node);
+}
+
+std::string describe(Floating::Op op) {
+    switch (op) {
+        case Floating::Op::Literal:
+            return "flit";
+        case Floating::Op::Add:
+            return "fadd";
+        case Floating::Op::Sub:
+            return "fsub";
+        case Floating::Op::Mul:
+            return "fmul";
+        case Floating::Op::Div:
+            return "fdiv";
+        case Floating::Op::Neg:
+            return "fneg";
+        case Floating::Op::Equal:
+            return "feq";
+        case Floating::Op::NotEqual:
+            return "fne";
+        case Floating::Op::Less:
+            return "flt";
+        case Floating::Op::LessEqual:
+            return "fle";
+        case Floating::Op::Greater:
+            return "fgt";
+        case Floating::Op::GreaterEqual:
+            return "fge";
+        case Floating::Op::FromInteger:
+            return "fof_int";
+        case Floating::Op::Truncate:
+            return "ftrunc";
+        case Floating::Op::Convert:
+            return "fconvert";
+    }
+    return "<malformed-float>";
 }
 
 const Function* Module::find(const SymbolId& symbol) const {

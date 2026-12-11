@@ -416,7 +416,7 @@ std::optional<Expr> BodyLowering::update_then(CXCursor statement, const Locals& 
         element || array_element
             ? clang_getCursorType(updated)
             : clang_getCursorType(target.path.empty() ? target.declaration : clang_getCursorReferenced(operands[0]));
-    if (promoted_before_arithmetic(updated_type)) {
+    if (target.type.kind != TypeKind::Float && promoted_before_arithmetic(updated_type)) {
         return reject("updating '" + name + "' of type '" + target.type.spelling +
                       "' is computed after promotion to a wider type and converted back, which is not modeled");
     }
@@ -453,7 +453,28 @@ std::optional<Expr> BodyLowering::update_then(CXCursor statement, const Locals& 
     Expr value;
     value.type = target.type;
     value.location = presumed_location(clang_getCursorLocation(statement));
-    value.node = Binary{op, {std::move(current), std::move(amount)}};
+    // A floating update is the floating operation it names, by one where it
+    // is an increment or a decrement (floating.cpp).
+    if (target.type.kind == TypeKind::Float) {
+        const std::optional<FloatOperation> floating = op == BinaryOp::Add   ? FloatOperation::Add
+                                                       : op == BinaryOp::Sub ? FloatOperation::Sub
+                                                       : op == BinaryOp::Mul ? FloatOperation::Mul
+                                                       : op == BinaryOp::Div ? std::optional{FloatOperation::Div}
+                                                                             : std::nullopt;
+        if (!floating.has_value()) {
+            return reject("updating '" + name + "' of type '" + target.type.spelling +
+                          "' is modeled only by '+=', '-=', '*=', '/=', '++' and '--'");
+        }
+        if (operands.size() == 1) {
+            amount.node =
+                Floating{FloatOperation::Literal,
+                         target.type.width == 32 ? std::uint64_t{0x3F80'0000U} : std::uint64_t{0x3FF0'0000'0000'0000U},
+                         {}};
+        }
+        value.node = Floating{*floating, 0, {std::move(current), std::move(amount)}};
+    } else {
+        value.node = Binary{op, {std::move(current), std::move(amount)}};
+    }
     const std::size_t written = *local;
     return write_then(written, std::move(value), statement, state, [&](const Locals& updated) {
         return owing_objects(updated, statement,

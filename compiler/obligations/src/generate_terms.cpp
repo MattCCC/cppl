@@ -58,6 +58,13 @@ std::optional<kernel::Type> lower_type(const vir::Type& type) {
         }
         return kernel::Type::value(type.representation.identity, std::move(projections));
     }
+    if (const auto* floating = std::get_if<vir::FloatType>(&type.node)) {
+        if (floating->width != 32 && floating->width != 64) {
+            return std::nullopt;
+        }
+        return kernel::Type::floating(floating->width == 32 ? kernel::FloatFormat::Binary32
+                                                            : kernel::FloatFormat::Binary64);
+    }
     if (!type.is_integer()) {
         return std::nullopt;
     }
@@ -497,6 +504,10 @@ std::expected<kernel::Term, Failure> TermLowering::lower(const vir::Expr& expr) 
             operands.push_back(std::move(*lowered));
         }
         return kernel::Term::primitive(*primitive, integer, std::move(operands));
+    }
+
+    if (const auto* floating = std::get_if<vir::Floating>(&expr.node)) {
+        return lower_floating(expr, *floating);
     }
 
     if (const auto* negation = std::get_if<vir::Negation>(&expr.node)) {

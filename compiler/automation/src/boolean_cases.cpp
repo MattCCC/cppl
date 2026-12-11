@@ -266,6 +266,10 @@ bool occurs(const k::Term& inside, const k::Term& target) {
         return std::ranges::any_of(primitive->arguments,
                                    [&](const k::Term& argument) { return occurs(argument, target); });
     }
+    if (const auto* floating = std::get_if<k::FloatPrim>(&inside.node)) {
+        return std::ranges::any_of(floating->arguments,
+                                   [&](const k::Term& argument) { return occurs(argument, target); });
+    }
     return false;
 }
 
@@ -277,6 +281,9 @@ void variables_of(const k::Term& term, std::set<std::uint32_t>& found) {
             variables_of(argument, found);
     } else if (const auto* primitive = std::get_if<k::Prim>(&term.node)) {
         for (const auto& argument : primitive->arguments)
+            variables_of(argument, found);
+    } else if (const auto* floating = std::get_if<k::FloatPrim>(&term.node)) {
+        for (const auto& argument : floating->arguments)
             variables_of(argument, found);
     }
 }

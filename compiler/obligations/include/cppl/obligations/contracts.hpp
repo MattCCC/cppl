@@ -193,6 +193,11 @@ struct ContractVerification {
     // The fields below are byte-aligned, and stand together so the record
     // carries little padding.
 
+    // Whether the function's contract or body states anything of a floating
+    // value, so that the claim holds only in the default floating-point
+    // environment, which no unit establishes (SPEC.md FLOAT-004).
+    bool floating = false;
+
     // A body that is not one total core term: it contains a loop, or calls a
     // function whose contract is itself partial. Its contract states partial
     // correctness and holds when every condition in `conditions` is proven and

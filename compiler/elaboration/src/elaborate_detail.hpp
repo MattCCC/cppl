@@ -137,6 +137,9 @@ class ExpressionElaborator {
     // but that value.
     std::optional<vir::Expr> convert_split(const clangbridge::CaseSplit& split, const clangbridge::Expr& expr,
                                            vir::Expr result);
+    // A floating operation, its operands and types checked against what its
+    // operation takes (SPEC.md 30).
+    std::optional<vir::Expr> convert_floating(const clangbridge::Floating& floating, vir::Expr result);
 
     std::uint32_t& next_id_;
     std::uint32_t cplusplus_;
@@ -190,6 +193,7 @@ inline const clangbridge::Function* find_projected(
 }
 
 // Defined in elaborate_contracts.cpp.
+std::string unmodeled_note(const clangbridge::Type& type);
 std::optional<std::vector<vir::Parameter>> convert_parameters(const clangbridge::Function& function,
                                                               diagnostics::Engine& engine, std::string_view subject);
 

@@ -106,6 +106,12 @@ std::optional<vir::Type> convert_type(const clangbridge::Type& type) {
                 std::get<vir::ValueType>(converted->node).projections.push_back(std::move(*component));
             }
             break;
+        case clangbridge::TypeKind::Float:
+            if (type.width != 32 && type.width != 64) {
+                return std::nullopt;
+            }
+            converted = vir::Type::floating(type.width);
+            break;
         case clangbridge::TypeKind::Unsupported:
             return std::nullopt;
     }
@@ -438,6 +444,13 @@ std::optional<vir::Expr> ExpressionElaborator::convert(const clangbridge::Expr& 
                                expr.location};
             return std::nullopt;
         }
+        // Nothing stated of a machine integer applies to a floating value: an
+        // operation on one is a `Floating` node, never this (SPEC.md FLOAT-002).
+        if (type->is_float() || binary->operands[0].type.kind == clangbridge::TypeKind::Float ||
+            binary->operands[1].type.kind == clangbridge::TypeKind::Float) {
+            failure_ = Failure{"an integer operation on a floating value is not modeled", expr.location};
+            return std::nullopt;
+        }
         vir::Binary converted;
         converted.op = convert_operator(binary->op);
         constexpr std::uint32_t kCxx20 = 202002;
@@ -496,6 +509,11 @@ std::optional<vir::Expr> ExpressionElaborator::convert(const clangbridge::Expr& 
         return result;
     }
     if (const auto* branch = std::get_if<clangbridge::Conditional>(&expr.node)) {
+        // The core selects between integers only.
+        if (type->is_float()) {
+            failure_ = Failure{"a '?:' whose value is a floating value is not modeled", expr.location};
+            return std::nullopt;
+        }
         vir::Conditional converted;
         for (const auto& operand : branch->operands) {
             auto value = convert(operand);
@@ -505,6 +523,10 @@ std::optional<vir::Expr> ExpressionElaborator::convert(const clangbridge::Expr& 
         }
         result.node = std::move(converted);
         return result;
+    }
+
+    if (const auto* floating = std::get_if<clangbridge::Floating>(&expr.node)) {
+        return convert_floating(*floating, std::move(result));
     }
 
     if (const auto* bound = std::get_if<clangbridge::PlaceVersion>(&expr.node)) {
@@ -667,6 +689,123 @@ std::optional<vir::Expr> ExpressionElaborator::convert(const clangbridge::Expr& 
     }
     failure_ = Failure{"this expression form has no formal meaning in this implementation", expr.location};
     return std::nullopt;
+}
+
+std::optional<vir::Expr> ExpressionElaborator::convert_floating(const clangbridge::Floating& floating,
+                                                                vir::Expr result) {
+    using Op = vir::Floating::Op;
+    const source::SourceLocation location = result.provenance.range.begin;
+    const auto malformed = [&]() -> std::optional<vir::Expr> {
+        failure_ = Failure{"malformed floating operation", location};
+        return std::nullopt;
+    };
+    vir::Floating converted;
+    switch (floating.op) {
+        case clangbridge::FloatOperation::Literal:
+            converted.op = Op::Literal;
+            break;
+        case clangbridge::FloatOperation::Add:
+            converted.op = Op::Add;
+            break;
+        case clangbridge::FloatOperation::Sub:
+            converted.op = Op::Sub;
+            break;
+        case clangbridge::FloatOperation::Mul:
+            converted.op = Op::Mul;
+            break;
+        case clangbridge::FloatOperation::Div:
+            converted.op = Op::Div;
+            break;
+        case clangbridge::FloatOperation::Neg:
+            converted.op = Op::Neg;
+            break;
+        case clangbridge::FloatOperation::Equal:
+            converted.op = Op::Equal;
+            break;
+        case clangbridge::FloatOperation::NotEqual:
+            converted.op = Op::NotEqual;
+            break;
+        case clangbridge::FloatOperation::Less:
+            converted.op = Op::Less;
+            break;
+        case clangbridge::FloatOperation::LessEqual:
+            converted.op = Op::LessEqual;
+            break;
+        case clangbridge::FloatOperation::Greater:
+            converted.op = Op::Greater;
+            break;
+        case clangbridge::FloatOperation::GreaterEqual:
+            converted.op = Op::GreaterEqual;
+            break;
+        case clangbridge::FloatOperation::FromInteger:
+            converted.op = Op::FromInteger;
+            break;
+        case clangbridge::FloatOperation::Truncate:
+            converted.op = Op::Truncate;
+            break;
+        case clangbridge::FloatOperation::Convert:
+            converted.op = Op::Convert;
+            break;
+    }
+    converted.bits = floating.bits;
+    for (const clangbridge::Expr& operand : floating.operands) {
+        std::optional<vir::Expr> value = convert(operand);
+        if (!value) {
+            return std::nullopt;
+        }
+        converted.operands.push_back(std::move(*value));
+    }
+    const vir::Type& type = result.type;
+    const auto width = [](const vir::Type& checked) -> std::uint16_t {
+        const auto* format = std::get_if<vir::FloatType>(&checked.node);
+        return format != nullptr ? format->width : std::uint16_t{0};
+    };
+    const std::size_t count = converted.operands.size();
+    const auto operand_width = [&](std::size_t index) {
+        return index < count ? width(converted.operands[index].type) : std::uint16_t{0};
+    };
+    bool shaped = false;
+    switch (converted.op) {
+        case Op::Literal:
+            shaped = count == 0 && width(type) != 0 && (width(type) == 64 || converted.bits >> 32U == 0);
+            break;
+        case Op::Add:
+        case Op::Sub:
+        case Op::Mul:
+        case Op::Div:
+            shaped =
+                count == 2 && width(type) != 0 && operand_width(0) == width(type) && operand_width(1) == width(type);
+            break;
+        case Op::Neg:
+            shaped = count == 1 && width(type) != 0 && operand_width(0) == width(type);
+            break;
+        case Op::Equal:
+        case Op::NotEqual:
+        case Op::Less:
+        case Op::LessEqual:
+        case Op::Greater:
+        case Op::GreaterEqual:
+            shaped = count == 2 && type.is_boolean() && operand_width(0) != 0 && operand_width(0) == operand_width(1);
+            break;
+        case Op::FromInteger:
+            shaped = count == 1 && width(type) != 0 &&
+                     ((converted.operands[0].type.is_integer() && !converted.operands[0].type.is_domain() &&
+                       converted.operands[0].type.integer_type().width <= 64) ||
+                      converted.operands[0].type.is_boolean());
+            break;
+        case Op::Truncate:
+            shaped = count == 1 && operand_width(0) != 0 && type.is_integer() && !type.is_domain() &&
+                     type.integer_type().width <= 64;
+            break;
+        case Op::Convert:
+            shaped = count == 1 && width(type) != 0 && operand_width(0) != 0 && operand_width(0) != width(type);
+            break;
+    }
+    if (!shaped) {
+        return malformed();
+    }
+    result.node = std::move(converted);
+    return result;
 }
 
 } // namespace cppl::elaboration

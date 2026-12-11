@@ -4,6 +4,7 @@
 #include "cppl/driver/options.hpp"
 #include "cppl/driver/process.hpp"
 #include "cppl/driver/scratch.hpp"
+#include "floating_target.hpp"
 
 #include <algorithm>
 #include <array>
@@ -268,6 +269,7 @@ std::expected<CompileTarget, std::string> compile_target(const std::string& clan
     target.configuration_files = configuration_files(*version);
     target.language = *language;
     target.wide_character = wide_character_of(*macros);
+    target.floating = floating_target(clang, arguments, *macros, target.configuration_files);
     return target;
 }
 

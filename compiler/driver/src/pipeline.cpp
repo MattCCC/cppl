@@ -29,6 +29,7 @@
 #include "cppl/vir/module.hpp"
 #include "evidence_io.hpp"
 #include "explain.hpp"
+#include "floating_target.hpp"
 #include "target.hpp"
 
 #include <algorithm>
@@ -392,6 +393,16 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
     parse_request.path = analysis_path.string();
     parse_request.arguments = analysis_arguments(request.clang_arguments, *target);
     parse_request.wide_character = target->wide_character;
+    parse_request.floating = target->floating;
+    // A pragma changes how floating-point code after it is evaluated, or lets
+    // it read the environment, whatever the options say (SPEC.md FLOAT-004).
+    if (parse_request.floating.modeled) {
+        if (const std::optional<std::string> pragma = floating_pragma(initial_projection.analysis)) {
+            parse_request.floating = clangbridge::FloatingTarget{
+                false, "the unit has '#pragma " + *pragma +
+                           "', which bears on how floating-point code is evaluated (SPEC.md FLOAT-004)"};
+        }
+    }
     parse_request.arguments.emplace_back("-x");
     parse_request.arguments.emplace_back("c++-cpp-output");
     parse_request.arguments.emplace_back("-w");

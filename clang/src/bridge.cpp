@@ -309,6 +309,7 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
 
     TranslationUnit result;
     const detail::WideCharacterScope wide(request.wide_character);
+    const detail::FloatingTargetScope floating(request.floating);
 
     // What every type below was resolved for. The caller compares it with the
     // target the program is compiled for (TRUST.md TCB-CLANG-006).

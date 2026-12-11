@@ -45,6 +45,7 @@ using detail::elaborator::report_conjoined_capabilities;
 using detail::elaborator::ResolvedClaim;
 using detail::elaborator::ResolvedClaims;
 using detail::elaborator::ResolvedSplits;
+using detail::elaborator::unmodeled_note;
 
 namespace {
 
@@ -363,7 +364,7 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
                 report(engine, diagnostics::Category::UnsupportedSemantics, function->location,
                        "'" + function->qualified_name + "' returns '" + function->result.spelling +
                            "', which is not modeled",
-                       "this implementation models built-in integer and boolean types only");
+                       unmodeled_note(function->result));
             }
             continue;
         }

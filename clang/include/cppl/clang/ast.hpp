@@ -27,6 +27,9 @@ enum class TypeKind : std::uint8_t {
     Proposition,
     Value,
     Void,
+    // `float` or `double` on a target whose floating types the verifier models
+    // exactly (SPEC.md FLOAT-004): IEC 559 binary32 or binary64, by `width`.
+    Float,
     Unsupported,
 };
 
@@ -478,6 +481,34 @@ struct Unsupported {
     std::string reason;
 };
 
+// An operation on `float` or `double`, read as IEC 559 gives it (SPEC.md 30,
+// RFC 0030). Kept apart from the integer nodes so that nothing stated of a
+// machine integer is ever applied to a floating value: each consumer that
+// gives this node a meaning names it.
+enum class FloatOperation : std::uint8_t {
+    Literal, // `bits`, the IEEE 754 interchange encoding of the expression's type
+    Add,
+    Sub,
+    Mul,
+    Div,
+    Neg,
+    Equal,
+    NotEqual,
+    Less,
+    LessEqual,
+    Greater,
+    GreaterEqual,
+    FromInteger, // an integer operand rounded into the expression's floating type
+    Truncate,    // a floating operand truncated into the expression's integer type
+    Convert,     // a floating operand rounded into the expression's floating type
+};
+
+struct Floating {
+    FloatOperation op = FloatOperation::Literal;
+    std::uint64_t bits = 0;
+    std::vector<Expr> operands;
+};
+
 // A read of a local declared without an initializer, where the path does not
 // know it has been assigned: the value read, and whether the local has been
 // assigned, which every evaluation of the read owes (SPEC.md
@@ -511,7 +542,7 @@ struct Expr {
     std::variant<ParameterRef, IntLiteral, Call, Binary, Negation, Conditional, PlaceVersion, PlaceRef, Loop, Iterate,
                  Projection, Element, FormalEquality, Universal, Implication, Connective, ReturnState, UnknownVersion,
                  ElementBound, PathContradiction, CaseSplit, CaseBinder, UnsafeRegion, Minus, Conversion, Aggregate,
-                 ExceptionalExit, Unsupported, Existential, InitializedRead, EntryValue>
+                 ExceptionalExit, Unsupported, Existential, InitializedRead, EntryValue, Floating>
         node;
 };
 

@@ -40,6 +40,15 @@ namespace {
 // How `wchar_t` is resolved for the parse converting types on this thread.
 thread_local std::optional<WideCharacter> wide_character;
 
+// Whether `float` and `double` are modeled for the parse converting types on
+// this thread: the target and the options the driver compiles with make them
+// IEC 559 binary32 and binary64 with no excess precision, no contraction and
+// nothing relaxing IEEE 754 (SPEC.md FLOAT-004). Refused until a parse says.
+FloatingTarget& floating_target() {
+    thread_local FloatingTarget target;
+    return target;
+}
+
 // The width of an integer type of `size` bytes, or 0 for none modeled.
 std::uint16_t integer_width(long long size) {
     return size > 0 && size <= 8 ? static_cast<std::uint16_t>(size * 8) : std::uint16_t{0};
@@ -674,6 +683,33 @@ Type convert_type(CXType type, unsigned depth, ReferenceModel references,
             }
             break;
 
+        // `float` and `double` are binary32 and binary64 only where the
+        // driver's target and options make them so (SPEC.md FLOAT-004), and
+        // the analysis must lay them out alike. No other floating type is.
+        case CXType_Float:
+        case CXType_Double:
+            size = clang_Type_getSizeOf(canonical);
+            if (!floating_target().modeled) {
+                converted.representation.rejection = floating_target().refusal;
+            } else if ((canonical.kind == CXType_Float && size == 4) ||
+                       (canonical.kind == CXType_Double && size == 8)) {
+                converted.kind = TypeKind::Float;
+                converted.width = static_cast<std::uint16_t>(size * 8);
+            } else {
+                converted.representation.rejection = "the analysis does not lay '" + converted.spelling +
+                                                     "' out as IEC 559 binary32 or binary64 (SPEC.md FLOAT-004)";
+            }
+            break;
+        case CXType_LongDouble:
+        case CXType_Half:
+        case CXType_Float16:
+        case CXType_Float128:
+        case CXType_BFloat16:
+        case CXType_Ibm128:
+            converted.representation.rejection = "only 'float' and 'double' are modeled floating types, as IEC 559 "
+                                                 "binary32 and binary64 (SPEC.md FLOAT-004)";
+            break;
+
         // Whether `wchar_t` is signed is the target's, and only the driver
         // says it; the analysis must give it the width the driver does.
         case CXType_WChar:
@@ -702,6 +738,13 @@ WideCharacterScope::WideCharacterScope(const std::optional<WideCharacter>& wide)
 
 WideCharacterScope::~WideCharacterScope() {
     wide_character = previous_;
+}
+
+FloatingTargetScope::FloatingTargetScope(FloatingTarget target)
+    : previous_(std::exchange(floating_target(), std::move(target))) {}
+
+FloatingTargetScope::~FloatingTargetScope() {
+    floating_target() = std::move(previous_);
 }
 
 std::string qualified_name_of(CXCursor cursor) {

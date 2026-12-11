@@ -77,6 +77,9 @@ class TermLowering {
     }
 
   private:
+    // Defined in float_terms.cpp.
+    std::expected<kernel::Term, Failure> lower_floating(const vir::Expr& expr, const vir::Floating& floating);
+
     const DefinitionMap& definitions_;
     const std::vector<GuardedDefinition>* guarded_ = nullptr;
     std::size_t parameter_count_;

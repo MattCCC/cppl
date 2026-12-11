@@ -56,6 +56,21 @@ class WideCharacterScope {
     std::optional<WideCharacter> previous_;
 };
 
+// Sets whether `float` and `double` are modeled for the parse on this thread,
+// for as long as it lives (SPEC.md FLOAT-004).
+class FloatingTargetScope {
+  public:
+    explicit FloatingTargetScope(FloatingTarget target);
+    ~FloatingTargetScope();
+    FloatingTargetScope(const FloatingTargetScope&) = delete;
+    FloatingTargetScope& operator=(const FloatingTargetScope&) = delete;
+    FloatingTargetScope(FloatingTargetScope&&) = delete;
+    FloatingTargetScope& operator=(FloatingTargetScope&&) = delete;
+
+  private:
+    FloatingTarget previous_;
+};
+
 std::string qualified_name_of(CXCursor cursor);
 
 Expr unsupported_expression(CXCursor cursor, std::string reason);

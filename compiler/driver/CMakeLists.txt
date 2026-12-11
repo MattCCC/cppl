@@ -11,6 +11,7 @@ add_library(cppl_driver STATIC
     src/driver.cpp
     src/evidence_io.cpp
     src/explain.cpp
+    src/floating_target.cpp
     src/interface_io.cpp
     src/options.cpp
     src/pipeline.cpp

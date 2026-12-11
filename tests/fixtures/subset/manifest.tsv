@@ -1,7 +1,7 @@
 # The V1 verified C++ subset (RFC 0022): one row for each construct of SPEC.md Annex X.
-# construct	name	verdict	fixture	diagnostic its refused fixture must produce (extended regular expression)
+# construct	name	verdict	fixture	diagnostic its refused fixture must produce (extended regular expression)	options both halves are compiled with, if any
 CONSTRUCT-001	integer literal	verified	x001_integer_literal.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
-CONSTRUCT-002	floating literal	refused	x002_floating_literal.cpp	local 'scale' has type 'double', which is not modeled
+CONSTRUCT-002	floating literal	verified	x002_floating_literal.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract	-ffp-contract=off
 CONSTRUCT-003	character literal	verified	x003_character_literal.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-004	string literal	refused	x004_string_literal.cpp	local 'text' has type 'const char \*', which is not modeled
 CONSTRUCT-005	boolean literal	verified	x005_boolean_literal.cpp	error \[proof-failure\]: return path 'probe path [0-9]+' does not satisfy its contract
