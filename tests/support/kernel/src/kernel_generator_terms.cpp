@@ -30,6 +30,21 @@ using detail::value_v;
 using detail::value_w;
 
 k::Term Generator::literal(const k::IntType& type) {
+    if (type == k::kMathInteger) {
+        // `@Z`: around zero, just beyond 64 bits, and up to 2^124.
+        switch (below(5)) {
+            case 0:
+                return k::Term::literal(type, Wide{below(5)} - 2);
+            case 1:
+                return k::Term::literal(type, Wide{1} << 64);
+            case 2:
+                return k::Term::literal(type, -(Wide{1} << 64));
+            case 3:
+                return k::Term::literal(type, Wide{bits64()} << below(60));
+            default:
+                return k::Term::literal(type, Wide{static_cast<std::int64_t>(bits64())});
+        }
+    }
     const Wide least = kernel_model::machine::lowest(type);
     const Wide greatest = kernel_model::machine::highest(type);
     Wide value = 0;
@@ -146,7 +161,7 @@ k::Term Generator::integer_term(std::span<const k::Type> locals, const k::IntTyp
             return k::Term::primitive(op, type, {sub(type), one_in(2) ? literal(type) : sub(type)});
         }
         case 6:
-            return k::Term::primitive(k::PrimOp::Convert, type, {sub(any_integer())});
+            return k::Term::primitive(k::PrimOp::Convert, type, {sub(one_in(6) ? k::kMathInteger : any_integer())});
         case 7: {
             for (const k::Definition& definition : context_.definitions()) {
                 if (definition.result == as_type(type) && one_in(2)) {
@@ -216,7 +231,7 @@ std::optional<k::Term> Generator::observation(std::span<const k::Type> locals, c
 k::Term Generator::comparison(std::span<const k::Type> locals, unsigned depth) {
     static constexpr k::PrimOp orders[] = {k::PrimOp::Equal,     k::PrimOp::NotEqual, k::PrimOp::Less,
                                            k::PrimOp::LessEqual, k::PrimOp::Greater,  k::PrimOp::GreaterEqual};
-    const k::IntType at = one_in(3) ? any_integer() : small_integer();
+    const k::IntType at = one_in(8) ? k::kMathInteger : one_in(3) ? any_integer() : small_integer();
     const unsigned below_depth = depth == 0 ? 0 : depth - 1;
     return k::Term::primitive(orders[below(6)], at,
                               {integer_term(locals, at, below_depth), integer_term(locals, at, below_depth)});

@@ -30,6 +30,13 @@ bool supported(const k::IntType& type) {
            (type.signedness == k::Signedness::Signed || type.signedness == k::Signedness::Unsigned);
 }
 
+// `@Z`, the integer type of width 0, signed (docs/KERNEL.md 3): its values are
+// the integers themselves. The model computes them exactly in 128 bits and
+// gives up, never wraps, where a result would leave them.
+bool mathematical(const k::IntType& type) {
+    return type.width == 0 && type.signedness == k::Signedness::Signed;
+}
+
 // 2^width, which every supported width keeps well inside a Wide.
 Wide modulus(const k::IntType& type) {
     return Wide{1} << type.width;
@@ -154,6 +161,50 @@ bool fits(const k::IntType& type, k::PrimOp op, Wide lhs, Wide rhs) {
 
 } // namespace machine
 
+namespace {
+
+// The primitives at `@Z`, by the arithmetic of the integers: exact sums,
+// differences and products, the quotient truncated toward zero with `x / 0`
+// equal to 0, and the remainder `x` less the quotient times the divisor. A
+// result beyond 128 bits is unknown. Representability and negation are not
+// primitives of `@Z`, so they have no value there.
+std::optional<Wide> integer_primitive(k::PrimOp op, const std::vector<Value>& operands) {
+    Wide out = 0;
+    if (op == k::PrimOp::Convert) {
+        return operands.size() == 1 ? std::optional{operands[0]} : std::nullopt;
+    }
+    if (operands.size() != 2) {
+        return std::nullopt;
+    }
+    const Wide lhs = operands[0];
+    const Wide rhs = operands[1];
+    switch (op) {
+        case k::PrimOp::AddWrap:
+            return __builtin_add_overflow(lhs, rhs, &out) ? std::nullopt : std::optional{out};
+        case k::PrimOp::SubWrap:
+            return __builtin_sub_overflow(lhs, rhs, &out) ? std::nullopt : std::optional{out};
+        case k::PrimOp::MulWrap:
+            return __builtin_mul_overflow(lhs, rhs, &out) ? std::nullopt : std::optional{out};
+        case k::PrimOp::Quotient:
+            if (rhs == 0) {
+                return Wide{0};
+            }
+            if (rhs == -1) {
+                return __builtin_sub_overflow(Wide{0}, lhs, &out) ? std::nullopt : std::optional{out};
+            }
+            return lhs / rhs;
+        case k::PrimOp::Remainder:
+            if (rhs == 0) {
+                return lhs;
+            }
+            return rhs == -1 ? Wide{0} : lhs % rhs;
+        default:
+            return std::nullopt;
+    }
+}
+
+} // namespace
+
 Evaluator::Evaluator(const k::Context& context, Model model) : context_(context), model_(model) {}
 
 std::optional<Value> Evaluator::value(const k::Term& term, std::span<const Value> environment) {
@@ -167,6 +218,9 @@ std::optional<Value> Evaluator::observe(const k::Type& domain, std::uint64_t sel
     hash = mix(hash, low_bits(subject));
     if (result.is_integer()) {
         const k::IntType& type = result.integer_type();
+        if (mathematical(type)) {
+            return Wide{static_cast<std::int64_t>(hash)};
+        }
         if (!supported(type)) {
             return std::nullopt;
         }
@@ -194,6 +248,9 @@ std::optional<Value> Evaluator::evaluate(const k::Term& term, std::span<const Va
                 return environment[environment.size() - 1 - node.index.value];
 
             } else if constexpr (std::is_same_v<Node, k::Literal>) {
+                if (mathematical(node.type)) {
+                    return node.value;
+                }
                 if (!supported(node.type) || node.value < machine::lowest(node.type) ||
                     node.value > machine::highest(node.type)) {
                     return std::nullopt;
@@ -255,7 +312,7 @@ std::optional<Value> Evaluator::evaluate(const k::Term& term, std::span<const Va
             } else {
                 static_assert(std::is_same_v<Node, k::Prim>);
                 const k::IntType& type = node.type;
-                if (!supported(type)) {
+                if (!supported(type) && !mathematical(type)) {
                     return std::nullopt;
                 }
                 std::vector<Value> operands;
@@ -270,6 +327,13 @@ std::optional<Value> Evaluator::evaluate(const k::Term& term, std::span<const Va
                 const auto binary = [&]() {
                     return operands.size() == 2;
                 };
+                const bool ordered = node.op == k::PrimOp::Equal || node.op == k::PrimOp::NotEqual ||
+                                     node.op == k::PrimOp::Less || node.op == k::PrimOp::LessEqual ||
+                                     node.op == k::PrimOp::Greater || node.op == k::PrimOp::GreaterEqual ||
+                                     node.op == k::PrimOp::Select;
+                if (mathematical(type) && !ordered) {
+                    return integer_primitive(node.op, operands);
+                }
                 switch (node.op) {
                     case k::PrimOp::AddWrap:
                         return binary() ? std::optional{machine::add(type, operands[0], operands[1])} : std::nullopt;
@@ -333,6 +397,25 @@ std::vector<Value> Evaluator::domain(const k::Type& type, bool& exhaustive) cons
         return values;
     }
     const k::IntType& integer = type.integer_type();
+    if (mathematical(integer)) {
+        // The integers are sampled: around zero, at every machine type's
+        // edges, beyond them, and at a few seeded values of varying size.
+        exhaustive = false;
+        const Wide two64 = Wide{1} << 64;
+        values = {
+            -(Wide{1} << 100), -two64, -two64 / 2 - 1, -256, -129, -128, -2, -1, 0, 1, 2, 127, 128, 255, 256, two64 / 2,
+            two64 - 1,         two64,  Wide{1} << 100};
+        std::uint64_t state = mix(model_.seed, name_of(type));
+        for (int sample = 0; sample < 4; ++sample) {
+            state = mix(state, static_cast<std::uint64_t>(sample));
+            const auto shift = static_cast<unsigned>(state % 64U);
+            values.push_back(static_cast<Wide>(static_cast<std::int64_t>(state)) >> shift);
+        }
+        std::ranges::sort(values);
+        const auto [first, last] = std::ranges::unique(values);
+        values.erase(first, last);
+        return values;
+    }
     if (!supported(integer)) {
         exhaustive = false;
         return values;

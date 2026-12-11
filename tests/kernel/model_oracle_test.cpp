@@ -27,6 +27,8 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace {
 
@@ -108,6 +110,40 @@ CPPL_TEST(the_model_computes_machine_arithmetic_as_the_host_does) {
     CPPL_CHECK(model::machine::remainder(-(Wide{1} << 63), -1) == 0);
     CPPL_CHECK(model::machine::wrap(s(64), Wide{1} << 63) == -(Wide{1} << 63));
     CPPL_CHECK(!model::machine::fits(u(64), k::PrimOp::MulFits, greatest, greatest));
+}
+
+// `@Z` is the integers: exact, truncating, unknown beyond 128 bits, and
+// sampled under a quantifier, never enumerated.
+CPPL_TEST(the_model_computes_z_arithmetic_exactly) {
+    const k::Context context;
+    model::Evaluator evaluator(context, model::Model{});
+    const k::IntType z = k::kMathInteger;
+    const auto at = [&](k::PrimOp op, k::IntType type, std::vector<k::Term> operands) {
+        return evaluator.value(k::Term::primitive(op, type, std::move(operands)), {});
+    };
+    const Wide two64 = Wide{1} << 64;
+    CPPL_CHECK(at(k::PrimOp::AddWrap, z, {lit(z, two64 - 1), lit(z, 1)}) == two64);
+    CPPL_CHECK(at(k::PrimOp::SubWrap, z, {lit(z, 0), lit(z, two64)}) == -two64);
+    CPPL_CHECK(at(k::PrimOp::MulWrap, z, {lit(z, two64), lit(z, Wide{1} << 62)}) == Wide{1} << 126);
+    CPPL_CHECK(!at(k::PrimOp::MulWrap, z, {lit(z, two64), lit(z, two64)}).has_value());
+    CPPL_CHECK(at(k::PrimOp::Quotient, z, {lit(z, -7), lit(z, 2)}) == -3);
+    CPPL_CHECK(at(k::PrimOp::Remainder, z, {lit(z, -7), lit(z, 2)}) == -1);
+    CPPL_CHECK(at(k::PrimOp::Quotient, z, {lit(z, 7), lit(z, 0)}) == 0);
+    CPPL_CHECK(at(k::PrimOp::Remainder, z, {lit(z, 7), lit(z, 0)}) == 7);
+    CPPL_CHECK(at(k::PrimOp::Quotient, z, {lit(z, -(Wide{1} << 63)), lit(z, -1)}) == Wide{1} << 63);
+    CPPL_CHECK(at(k::PrimOp::Less, z, {lit(z, -1), lit(z, two64)}) == 1);
+    CPPL_CHECK(at(k::PrimOp::Convert, z, {lit(u(8), 255)}) == 255);
+    CPPL_CHECK(at(k::PrimOp::Convert, z, {lit(s(64), -(Wide{1} << 63))}) == -(Wide{1} << 63));
+    CPPL_CHECK(at(k::PrimOp::Convert, u(8), {lit(z, -1)}) == 255);
+    CPPL_CHECK(at(k::PrimOp::Convert, s(8), {lit(z, 200)}) == -56);
+    CPPL_CHECK(!at(k::PrimOp::AddFits, z, {lit(z, 1), lit(z, 1)}).has_value());
+    const auto integers = k::Type{z};
+    CPPL_CHECK(evaluator.truth(k::Proposition::for_all(integers, k::Proposition::equality(integers, var(0), var(0)))) ==
+               Truth::Unknown);
+    const auto below_two64 = k::Proposition::equality(
+        k::Type{k::kBoolean}, k::Term::primitive(k::PrimOp::Less, z, {var(0), lit(z, two64)}), lit(k::kBoolean, 1));
+    CPPL_CHECK(evaluator.truth(k::Proposition::for_all(integers, below_two64)) == Truth::False);
+    CPPL_CHECK(evaluator.truth(k::Proposition::exists(integers, below_two64)) == Truth::True);
 }
 
 // It decides what it can decide, and says Unknown about what it only samples.

@@ -10,7 +10,8 @@
 //
 // Soundness of the kernel means that a proposition it accepts is true in every
 // model of the core. This is one family of such models: machine integers are
-// exactly the machine's, and each abstract or indexed type is a small carrier
+// exactly the machine's, `@Z` is the integers, computed exactly in 128 bits and
+// unknown beyond them, and each abstract or indexed type is a small carrier
 // whose observations are fixed pseudo-random functions chosen by `seed`. So a
 // proposition the kernel accepts and this model finds false is a soundness
 // defect, whichever interpretation found it (TRUST.md TCB-CORE-001,

@@ -176,6 +176,10 @@ Derivation Generator::arithmetic() {
     Scope scope;
     const std::uint32_t binders = 1 + below(3);
     for (std::uint32_t index = 0; index < binders; ++index) {
+        if (one_in(8)) {
+            scope.locals.push_back(as_type(k::kMathInteger));
+            continue;
+        }
         scope.locals.push_back(one_in(6)
                                    ? as_type(k::IntType{8, one_in(2) ? k::Signedness::Signed : k::Signedness::Unsigned})
                                    : as_type(small_integer()));
