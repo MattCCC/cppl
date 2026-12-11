@@ -15,6 +15,7 @@
 
 namespace cppl::frontend {
 
+using detail::recognizer::conversion_function;
 using detail::recognizer::is_one_of;
 using detail::recognizer::is_type_keyword;
 using detail::recognizer::kSpecifiersAfterType;
@@ -151,7 +152,10 @@ bool begins_return_type(const std::vector<Token>& tokens, std::size_t cursor) {
     if (cursor >= tokens.size()) {
         return false;
     }
-    if (is_type_keyword(tokens[cursor])) {
+    // A conversion function, `operator unsigned()`, has no return type either:
+    // C++ gives the word before its `operator` no meaning as a type.
+    if (is_type_keyword(tokens[cursor]) ||
+        (tokens[cursor].is_identifier("operator") && conversion_function(tokens, cursor))) {
         return true;
     }
     const std::optional<std::size_t> past = past_qualified_name(tokens, cursor);

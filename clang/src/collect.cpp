@@ -116,14 +116,16 @@ CXChildVisitResult collect(CXCursor cursor, CXCursor, CXClientData data) {
 
     // A member function is selected like any other: a verified member by the
     // offset of its declaration in the class, and a contract probe of one --
-    // itself a member of that class -- by its generated name.
-    if ((kind == CXCursor_FunctionDecl || kind == CXCursor_CXXMethod || kind == CXCursor_Constructor ||
-         kind == CXCursor_Destructor) &&
+    // itself a member of that class -- by its generated name. A conversion
+    // function is a member function named by the type it converts to (SPEC.md
+    // CONSTRUCT-063).
+    const bool member = kind == CXCursor_CXXMethod || kind == CXCursor_ConversionFunction;
+    if ((kind == CXCursor_FunctionDecl || member || kind == CXCursor_Constructor || kind == CXCursor_Destructor) &&
         is_selected(cursor, *collector.selection)) {
         collector.selected.push_back(cursor);
     }
-    if (kind == CXCursor_FunctionDecl || kind == CXCursor_CXXMethod || kind == CXCursor_FunctionTemplate ||
-        kind == CXCursor_Constructor || kind == CXCursor_Destructor) {
+    if (kind == CXCursor_FunctionDecl || member || kind == CXCursor_FunctionTemplate || kind == CXCursor_Constructor ||
+        kind == CXCursor_Destructor) {
         collector.functions.push_back(cursor);
         const auto name = take(clang_getCursorSpelling(cursor));
         const bool generated = !collector.selection->specification_prefix.empty() &&

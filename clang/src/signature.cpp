@@ -457,12 +457,48 @@ std::vector<CXCursor> parameters_of(CXCursor cursor) {
     return parameters;
 }
 
+// Whether `function` is a non-static member function, which is called on an
+// object: whether named on it, `o.f()`, written as an operator, `o[i]` and
+// `o(x)`, or run by a conversion of its object, `unsigned(o)` (SPEC.md
+// CLASS-011, CONSTRUCT-056, CONSTRUCT-061, CONSTRUCT-063).
+bool has_implicit_object(CXCursor function) {
+    const CXCursorKind kind = clang_getCursorKind(function);
+    return (kind == CXCursor_CXXMethod || kind == CXCursor_ConversionFunction) &&
+           clang_CXXMethod_isStatic(function) == 0;
+}
+
+// Why a conversion function is not modeled, where it is not: one converting
+// to a type other than an integer, `bool` or an enumeration, whose value this
+// implementation does not state as a call's result, or a virtual one, whose
+// overrides no dispatch here follows (SPEC.md CONSTRUCT-063, CLASS-016).
+std::optional<std::string> unmodeled_conversion(CXCursor function) {
+    if (clang_getCursorKind(function) != CXCursor_ConversionFunction) {
+        return std::nullopt;
+    }
+    const std::string name = "'" + qualified_name_of(function) + "'";
+    const CXType target = clang_getCursorResultType(function);
+    const CXTypeKind kind = clang_getCanonicalType(target).kind;
+    if ((kind < CXType_Bool || kind > CXType_Int128) && kind != CXType_Enum) {
+        return name + " converts its object to '" + take(clang_getTypeSpelling(target)) +
+               "', and only a conversion to an integer, 'bool' or an enumeration type is modeled (SPEC.md "
+               "CONSTRUCT-063)";
+    }
+    if (clang_CXXMethod_isVirtual(function) != 0) {
+        return name + " is a virtual conversion function, and a call of one is not modeled: which override it runs "
+                      "is the dynamic type's (SPEC.md CONSTRUCT-063, CLASS-016)";
+    }
+    return std::nullopt;
+}
+
 MemberStanding member_standing(CXCursor cursor, const std::vector<Selection::Refinement>& known) {
     MemberStanding standing;
     const bool constructor = clang_getCursorKind(cursor) == CXCursor_Constructor;
     const bool destructor = clang_getCursorKind(cursor) == CXCursor_Destructor;
-    if (!constructor && !destructor &&
-        (clang_getCursorKind(cursor) != CXCursor_CXXMethod || clang_CXXMethod_isStatic(cursor) != 0)) {
+    if (!constructor && !destructor && !has_implicit_object(cursor)) {
+        return standing;
+    }
+    if (std::optional<std::string> refused = unmodeled_conversion(cursor)) {
+        standing.rejection = std::move(*refused);
         return standing;
     }
     // A destructor runs on its object where the object's lifetime ends. One

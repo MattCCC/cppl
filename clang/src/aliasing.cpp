@@ -1,4 +1,5 @@
 #include "access.hpp"
+#include "call_objects.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/storage.hpp"
 #include "lowering.hpp"
@@ -67,10 +68,11 @@ void BodyLowering::mark_sequence_writes(CXCursor root, const Locals& locals, std
             }
         }
     } else if (kind == CXCursor_CallExpr) {
-        const std::vector<CXCursor> formals = parameters_of(clang_getCursorReferenced(root));
+        const CXCursor callee = clang_getCursorReferenced(root);
+        const std::vector<CXCursor> formals = parameters_of(callee);
         for (std::size_t index = 0; index < formals.size(); ++index) {
             if (source::may_write(passing_of(clang_getCursorType(formals[index])))) {
-                container(clang_Cursor_getArgument(root, static_cast<unsigned>(index)));
+                container(call_argument(root, callee, static_cast<unsigned>(index)));
             }
         }
     }

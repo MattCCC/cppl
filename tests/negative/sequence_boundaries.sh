@@ -1077,7 +1077,7 @@ verified unsigned n_back()
 }
 
 CPP
-refused n_begin "call does not resolve to an ordinary function or to a member function named on its object" <<'CPP'
+refused n_begin "::operator*' is an operator of library type" <<'CPP'
 verified unsigned n_begin()
     ensures (result == result)
 {

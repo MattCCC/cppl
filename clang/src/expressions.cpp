@@ -796,7 +796,10 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
             }
             return build_expression(*operand, signature, locals, depth + 1, sequenced_call);
         }
-        const bool member = clang_getCursorKind(referenced) == CXCursor_CXXMethod;
+        // A conversion function is a member function its object's conversion
+        // runs, implicitly or by a cast (SPEC.md CONSTRUCT-063).
+        const bool member = clang_getCursorKind(referenced) == CXCursor_CXXMethod ||
+                            clang_getCursorKind(referenced) == CXCursor_ConversionFunction;
         if (clang_getCursorKind(referenced) != CXCursor_FunctionDecl && !member) {
             return unsupported_expression(cursor, "call does not resolve to an ordinary function");
         }
@@ -806,7 +809,26 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
         std::optional<Receiver> callee_receiver;
         std::optional<CallObject> object;
         std::vector<std::string> dispatched;
-        if (member && clang_CXXMethod_isStatic(referenced) == 0) {
+        if (has_implicit_object(referenced)) {
+            if (std::optional<std::string> refused = unmodeled_conversion(referenced)) {
+                return unsupported_expression(cursor, std::move(*refused));
+            }
+            if (std::optional<std::string> refused = unmodeled_operator(cursor, referenced)) {
+                return unsupported_expression(cursor, std::move(*refused));
+            }
+            // A subscript returning a reference designates storage, as any
+            // member function returning one does, and is refused for it, here
+            // as where it is defined (SPEC.md CONTRACTCOMP-012, CONSTRUCT-056).
+            if (const CXType returned = clang_getCursorResultType(referenced);
+                clang_getCanonicalType(returned).kind == CXType_LValueReference ||
+                clang_getCanonicalType(returned).kind == CXType_RValueReference) {
+                return unsupported_expression(cursor, "'" + qualified_name_of(referenced) +
+                                                          "' returns the reference '" +
+                                                          take(clang_getTypeSpelling(returned)) +
+                                                          "', which is not modeled: a reference result is an alias "
+                                                          "of storage that must outlive the call (SPEC.md "
+                                                          "CONTRACTCOMP-012, EDGECASE-005)");
+            }
             if (clang_CXXMethod_isVirtual(referenced) != 0) {
                 auto targets = dispatch_of(cursor, referenced, signature);
                 if (!targets) {
@@ -877,12 +899,14 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
             }
         }
 
-        const int argument_count = clang_Cursor_getNumArguments(cursor);
+        // An operator's object is its first operand, and the arguments of its
+        // own parameters follow it (SPEC.md CONSTRUCT-056, CONSTRUCT-061).
+        const int argument_count = call_argument_count(cursor, referenced);
         if (argument_count < 0) {
             return unsupported_expression(cursor, "call arguments could not be resolved");
         }
         for (int index = 0; index < argument_count; ++index) {
-            const CXCursor argument = clang_Cursor_getArgument(cursor, static_cast<unsigned>(index));
+            const CXCursor argument = call_argument(cursor, referenced, static_cast<unsigned>(index));
             // An argument the call does not write is its parameter's default,
             // evaluated here as though written here (SPEC.md R.16).
             if (is_default_argument(argument)) {

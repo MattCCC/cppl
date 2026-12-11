@@ -262,7 +262,8 @@ refuse_unit methods_cross_tu_no_interface \
 # `operator()` and the `[]` of `operator[]` are its name, never its parameter
 # list, so its contract is stated over what it takes. Its false twin is refused
 # as any member function's is, and a call through its operator from a verified
-# body is refused by name rather than read as another call.
+# body is that function called on its object, its precondition put to the
+# caller (SPEC.md CONSTRUCT-061).
 operators="$run/methods_operator_functions"
 cat > "$operators.cpp" <<'CPP'
 struct Adder {
@@ -307,6 +308,6 @@ done
 refuse methods_operator_false_contract \
     "methods_operator_false_contract.cpp:11:9: error [kernel-rejection]: return path 'Adder::operator() path 1' does not satisfy its contract"
 refuse methods_operator_call \
-    "an overloaded operator and a lambda's call operator are not modeled"
+    "methods_operator_call.cpp:20:12: error [kernel-rejection]: call-site precondition for 'call_it -> Adder::operator()' is not proven"
 
 echo 'member functions fail closed: false claims about objects, aliased and stale members, virtual dispatch and unmodeled objects'

@@ -287,7 +287,9 @@ decl-specifiers C++ admits after a type name (`const`, `volatile`, `static`,
 whether that is an operator-function-id (`verified operator*(verified, verified)`),
 a template-id (`template <> verified f<int>(int)`), a qualified name
 (`verified C::make()`) or a parenthesized declarator. `explicit` after the word
-makes it a specifier: only a declaration with no return type is `explicit`.
+makes it a specifier: only a declaration with no return type is `explicit`. So
+does a conversion-function-id after it (`verified operator unsigned() const`):
+a conversion function has no return type, so the word cannot be one.
 
 [WORD-016] A loop with one clause whose parentheses hold a declarator, a name
 after any `*`, `&`, `&&` or cv-qualifiers and before any array bounds, and whose

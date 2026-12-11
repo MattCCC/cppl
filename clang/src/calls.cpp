@@ -106,6 +106,7 @@ std::optional<BodyLowering::HandedStorage> BodyLowering::handed_storage(CXCursor
 std::optional<std::string> BodyLowering::view_arguments(CXCursor call, const std::vector<CXCursor>& formals,
                                                         Locals& state, std::vector<std::size_t>& invalidated,
                                                         std::vector<std::size_t>& written_roots, bool unsafe_callee) {
+    const CXCursor callee = clang_getCursorReferenced(call);
     // The containers the callee receives by mutable reference, or by any
     // reference when its unsafe code may write through one, and so may
     // reallocate (TRUST.md TCB-UNSAFE-004).
@@ -115,13 +116,13 @@ std::optional<std::string> BodyLowering::view_arguments(CXCursor call, const std
         if (!source::may_write(passing) && !(unsafe_callee && source::aliases_storage(passing))) {
             continue;
         }
-        if (const auto root = owning_root(clang_Cursor_getArgument(call, static_cast<unsigned>(index)), state)) {
+        if (const auto root = owning_root(call_argument(call, callee, static_cast<unsigned>(index)), state)) {
             reallocatable.push_back(*root);
         }
     }
     std::vector<CXCursor> written_span_parameters;
     for (std::size_t index = 0; index < formals.size(); ++index) {
-        const CXCursor argument = clang_Cursor_getArgument(call, static_cast<unsigned>(index));
+        const CXCursor argument = call_argument(call, callee, static_cast<unsigned>(index));
         const CXType written = clang_getCanonicalType(clang_getCursorType(formals[index]));
         const Type formal = convert_type(written);
         const bool span = formal.representation.kind == source::RepresentationKind::Span;
@@ -320,7 +321,7 @@ std::optional<Expr> BodyLowering::evaluate(CXCursor cursor, Locals& state, std::
     // above resolved both already, or the value would not be a call.
     std::optional<Receiver> callee_receiver;
     std::optional<CallObject> object;
-    if (clang_getCursorKind(callee) == CXCursor_CXXMethod && clang_CXXMethod_isStatic(callee) == 0) {
+    if (has_implicit_object(callee)) {
         auto receiver = receiver_of(callee, nullptr);
         auto resolved = call_object(cursor, callee);
         if (!receiver || !resolved) {
@@ -387,11 +388,11 @@ std::optional<Expr> BodyLowering::evaluate(CXCursor cursor, Locals& state, std::
         // name -- a global, or a temporary -- so there is no place of this
         // body to hand the callee, as for a written argument that is not
         // one (SPEC.md R.16).
-        if (is_default_argument(clang_Cursor_getArgument(cursor, static_cast<unsigned>(index)))) {
+        const CXCursor argument = call_argument(cursor, callee, static_cast<unsigned>(index));
+        if (is_default_argument(argument)) {
             return reject("the default argument of reference " + default_owner(callee, static_cast<unsigned>(index)) +
                           " binds storage this call does not name, which is not modeled (SPEC.md R.16)");
         }
-        const CXCursor argument = clang_Cursor_getArgument(cursor, static_cast<unsigned>(index));
         // A derived object handed on as a prefix base of its class is the
         // base's value assembled from its first members (TRUST.md
         // TCB-OBJ-013), whose post-state no place of this body states: the

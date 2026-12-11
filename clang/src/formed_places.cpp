@@ -483,7 +483,7 @@ bool BodyLowering::is_sequence_subscript(CXCursor cursor) {
 // reason in `rejection`, when a place cannot be formed.
 std::optional<bool> BodyLowering::form_pointee_receiver(CXCursor call, Locals& state) {
     const CXCursor callee = clang_getCursorReferenced(call);
-    if (clang_getCursorKind(callee) != CXCursor_CXXMethod || clang_CXXMethod_isStatic(callee) != 0) {
+    if (!has_implicit_object(callee)) {
         return false;
     }
     const auto object = call_object(call, callee);

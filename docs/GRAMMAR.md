@@ -249,7 +249,8 @@ prefixes a function declaration. These are not interchangeable function flags.
 A modifier is one only where a return type follows it (SPEC.md WORD-015):
 `verified const int f()` is verified, while `verified const c{};`,
 `verified static s;` and `verified operator*(verified, verified)` use a type
-named `verified`.
+named `verified`. A conversion function has no return type, so `verified` before
+its `operator` is the modifier (`verified operator unsigned() const`).
 
 ## 8. `verified`
 
@@ -275,6 +276,7 @@ Use one predicate; combine independent conditions with `&&`.
 ## 12. `result`
 
 The return-value identifier exists only in non-void function postconditions.
+A conversion function's `result` is a value of the type it converts to.
 It has no special meaning in Laws, preconditions, refinements or runtime bodies.
 An ordinary C++ declaration named `result` remains valid outside that context.
 A void postcondition cannot refer to a return value.

@@ -241,14 +241,13 @@ CPPL_TEST(a_verified_destructor_after_ordinary_specifiers_is_recognized) {
 }
 
 // SPEC: CONTRACT-005, CONTRACT-012, CLASS-015, EXCEPT-001, WORD-015
-// A conversion function is never a verified function, a constructor or a
-// destructor defined outside its class inherits the contract its declaration
-// states, and a function-try-block's handlers are not modeled: each is refused,
-// after any ordinary specifier, rather than handed to Clang as an unknown type.
-CPPL_TEST(a_verified_conversion_out_of_line_special_member_or_function_try_block_is_refused) {
+// A constructor or a destructor defined outside its class inherits the contract
+// its declaration states, and a function-try-block's handlers are not modeled:
+// each is refused, after any ordinary specifier, rather than handed to Clang as
+// an unknown type.
+CPPL_TEST(a_verified_out_of_line_special_member_or_function_try_block_is_refused) {
     for (const char* text :
-         {"struct Flag { verified explicit operator bool() const { return true; } };\n",
-          "struct Meter { verified Meter(unsigned v) try : value(v) {} catch (...) {} unsigned value; };\n",
+         {"struct Meter { verified Meter(unsigned v) try : value(v) {} catch (...) {} unsigned value; };\n",
           "struct Zero { verified ~Zero() try {} catch (...) {} };\n",
           "struct Meter { Meter(unsigned v); unsigned value; };\nverified Meter::Meter(unsigned v) : value(v) {}\n",
           "namespace n { struct M { M(); int v; }; }\nverified inline n::M::M() : v(0) {}\n",
@@ -257,6 +256,21 @@ CPPL_TEST(a_verified_conversion_out_of_line_special_member_or_function_try_block
         recognize(text, result);
         CPPL_CHECK(result.engine.has_errors());
         CPPL_CHECK(result.syntax.verified_functions.empty());
+    }
+}
+
+// SPEC: WORD-015, CONSTRUCT-063
+// A conversion function has no return type either, so the word before
+// `explicit` or before its conversion-function-id is the specifier, and the
+// function is verified whichever of `explicit` and the word comes first.
+CPPL_TEST(a_verified_conversion_function_is_verified_in_either_specifier_order) {
+    for (const char* text : {"struct Flag { verified explicit operator bool() const { return true; } };\n",
+                             "struct Flag { explicit verified operator bool() const { return true; } };\n",
+                             "struct Meter { verified operator unsigned() const { return 1u; } };\n"}) {
+        Recognized result;
+        recognize(text, result);
+        CPPL_CHECK(!result.engine.has_errors());
+        CPPL_CHECK_EQ(result.syntax.verified_functions.size(), std::size_t{1});
     }
 }
 

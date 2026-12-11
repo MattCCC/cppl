@@ -173,6 +173,10 @@ Expr read_receiver(const ResolvedAccess& access, CXCursor cursor, const Signatur
 
 std::vector<CXCursor> parameters_of(CXCursor cursor);
 
+bool has_implicit_object(CXCursor function);
+
+std::optional<std::string> unmodeled_conversion(CXCursor function);
+
 MemberStanding member_standing(CXCursor cursor, const std::vector<Selection::Refinement>& known);
 
 } // namespace cppl::clangbridge::detail

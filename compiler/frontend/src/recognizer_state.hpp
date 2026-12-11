@@ -193,14 +193,10 @@ inline bool try_verified(const TokenStream& stream, std::size_t index, diagnosti
     // `operator()` is its name, not its parameters.
     const bool operator_function = tokens[*name].is_identifier("operator");
     // A conversion function names a type where an operator function names its
-    // operator, and states no return type of its own for `result` to have.
-    if (operator_function && conversion_function(tokens, *name)) {
-        report(engine, stream, tokens[*name], diagnostics::Category::UnsupportedSemantics,
-               "a verified conversion function is not modeled",
-               "a conversion function states no return type before its name, so a contract would have no "
-               "'result' type to read; state the property on a member function instead");
-        return false;
-    }
+    // operator, and states no return type before its name: the type it
+    // converts to is the type it returns, and the contract's `result` is a
+    // value of it (SPEC.md CONSTRUCT-063).
+    const bool conversion = operator_function && conversion_function(tokens, *name);
     std::size_t open = declarator_parameters(tokens, *name);
     if (!operator_function && open < tokens.size() && tokens[open].is_punctuator("<")) {
         const std::size_t arguments_close = matching_angle_bracket(tokens, open);
@@ -252,10 +248,13 @@ inline bool try_verified(const TokenStream& stream, std::size_t index, diagnosti
         destructor = tokens[specifier].is_identifier("inline") || tokens[specifier].is_identifier("constexpr") ||
                      tokens[specifier].is_identifier("virtual");
     }
-    if (type_start >= *name && !constructor) {
+    if (type_start >= *name && !constructor && !conversion) {
         report(engine, stream, tokens[index], diagnostics::Category::CpplSyntax,
                "a verified function states a return type before its name");
         return false;
+    }
+    if (conversion) {
+        type_start = *name + 1;
     }
     // `auto` naming a trailing return type (`auto f(...) -> T`) still states
     // the return type explicitly, just after the parameter list rather than
@@ -363,10 +362,11 @@ inline bool try_verified(const TokenStream& stream, std::size_t index, diagnosti
         verified.function_location = stream.location_of(tokens[*name - 1]);
         verified.function_offset = tokens[*name - 1].span.offset;
     }
+    const std::size_t type_end = conversion ? open : *name;
     verified.return_type = constructor || destructor
                                ? source::ByteSpan{tokens[*name - (destructor ? 1 : 0)].span.offset, 0}
                                : source::ByteSpan{tokens[type_start].span.offset,
-                                                  tokens[*name].span.offset - tokens[type_start].span.offset};
+                                                  tokens[type_end].span.offset - tokens[type_start].span.offset};
     verified.parameters =
         source::ByteSpan{tokens[open].span.end(), tokens[close].span.offset - tokens[open].span.end()};
     verified.clause_region = source::ByteSpan{tokens[first_clause].span.offset,

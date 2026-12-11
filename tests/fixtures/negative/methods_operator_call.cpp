@@ -1,7 +1,8 @@
-// SPEC: CLASS-015
-// A verified operator function is verified, but a call through its operator
-// from a verified body is not modeled, and is refused by name rather than read
-// as some other call.
+// SPEC: CLASS-011, CONSTRUCT-061
+// A call through a verified operator function from a verified body is that
+// function called on its object, as a call that names it is: its precondition
+// is put to the caller, and an argument that cannot meet it is refused rather
+// than the call read as some other call.
 struct Adder {
     unsigned base;
     verified unsigned operator()(unsigned k) const
@@ -13,12 +14,12 @@ struct Adder {
 };
 
 verified unsigned call_it()
-    ensures (result == 4u)
+    ensures (result == 301u)
 {
     Adder add{1u};
-    return add(3u);
+    return add(300u);
 }
 
 int main() {
-    return call_it() == 4u ? 0 : 1;
+    return call_it() == 301u ? 0 : 1;
 }

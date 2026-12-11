@@ -256,7 +256,7 @@ bool writes_unsafely(UnsafeEffects* effects, CXCursor callee) {
     if (effects == nullptr) {
         return false;
     }
-    const bool member = clang_getCursorKind(callee) == CXCursor_CXXMethod && clang_CXXMethod_isStatic(callee) == 0;
+    const bool member = has_implicit_object(callee);
     const bool hands = member || std::ranges::any_of(parameters_of(callee), [](CXCursor parameter) {
                            const CXType declared = clang_getCursorType(parameter);
                            return source::aliases_storage(passing_of(declared)) || designates_storage(declared);
@@ -343,8 +343,8 @@ bool may_rebind(CXCursor root, CXCursor declaration, unsigned depth) {
             !library_const_subscript(callee)) {
             return true;
         }
-        if (clang_getCursorKind(callee) == CXCursor_CXXMethod && clang_CXXMethod_isStatic(callee) == 0 &&
-            !children.empty() && clang_getCursorKind(children.front()) == CXCursor_MemberRefExpr) {
+        if (has_implicit_object(callee) && !children.empty() &&
+            clang_getCursorKind(children.front()) == CXCursor_MemberRefExpr) {
             const std::vector<CXCursor> object = children_of(children.front());
             if (object.size() == 1 && rooted_in(object.front(), declaration)) {
                 return true;

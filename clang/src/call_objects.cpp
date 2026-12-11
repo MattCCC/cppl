@@ -10,6 +10,7 @@
 #include "types.hpp"
 
 #include <algorithm>
+#include <clang-c/CXSourceLocation.h>
 #include <clang-c/Index.h>
 #include <cstddef>
 #include <cstdint>
@@ -46,6 +47,28 @@ bool declared_in_std(CXCursor function) {
 
 namespace {
 
+// Whether `record` is a class the library declares rather than the program:
+// one in namespace `std`, or one a system header declares.
+bool library_record(CXCursor record) {
+    CXCursor outer = record;
+    for (unsigned depth = 0; depth < kMaxExpressionDepth; ++depth) {
+        const CXCursor parent = clang_getCursorSemanticParent(outer);
+        const CXCursorKind kind = clang_getCursorKind(parent);
+        if (kind != CXCursor_StructDecl && kind != CXCursor_ClassDecl && kind != CXCursor_ClassTemplate &&
+            kind != CXCursor_ClassTemplatePartialSpecialization) {
+            break;
+        }
+        outer = parent;
+    }
+    return declared_in_std(outer) || clang_Location_isInSystemHeader(clang_getCursorLocation(record)) != 0;
+}
+
+// Whether `record` is the closure type of a lambda, which Clang names by
+// where the lambda stands rather than by a name of its own.
+bool closure_record(CXCursor record) {
+    return take(clang_getTypeSpelling(clang_getCursorType(record))).starts_with("(lambda");
+}
+
 // Whether the cast `expression` converts to an rvalue reference type:
 // `static_cast<T&&>(o)`. Clang reports such a cast's type without the
 // reference, as the type of the xvalue it forms, so the written target is read
@@ -81,6 +104,61 @@ bool calls_through_member_pointer(CXCursor call) {
     }
     const enum CXBinaryOperatorKind op = clang_getCursorBinaryOperatorKind(callee);
     return op == CXBinaryOperator_PtrMemD || op == CXBinaryOperator_PtrMemI;
+}
+
+// Whether `call` runs member function `callee` written as an operator, `o[i]`
+// or `o(x)`, rather than named on its object, `o.f()`. A call that names its
+// function does so by a member access to it; an operator names none, and
+// Clang passes its object as the call's first argument, before the arguments
+// of the operator's own parameters (SPEC.md CONSTRUCT-056, CONSTRUCT-061).
+bool operator_form(CXCursor call, CXCursor callee) {
+    if (!has_implicit_object(callee) || clang_Cursor_getNumArguments(call) < 1) {
+        return false;
+    }
+    const std::vector<CXCursor> children = children_of(call);
+    return !children.empty() && (clang_getCursorKind(children.front()) != CXCursor_MemberRefExpr ||
+                                 clang_equalCursors(clang_getCursorReferenced(children.front()), callee) == 0);
+}
+
+// The argument `call` passes for parameter `parameter` of `callee`: the
+// operator form passes its object first, so its arguments stand one later.
+CXCursor call_argument(CXCursor call, CXCursor callee, unsigned parameter) {
+    return clang_Cursor_getArgument(call, parameter + (operator_form(call, callee) ? 1U : 0U));
+}
+
+// How many arguments `call` passes for the parameters of `callee`, its object
+// aside; negative where they could not be resolved.
+int call_argument_count(CXCursor call, CXCursor callee) {
+    const int count = clang_Cursor_getNumArguments(call);
+    return operator_form(call, callee) ? count - 1 : count;
+}
+
+// Why the operator `call` runs is not modeled, where it is not: a lambda's
+// call operator, an operator of a class the library declares, or an operator
+// other than a subscript or a call operator. The subscript and the call
+// operator of the program's own classes are member function calls written
+// another way, and are modeled as those are (SPEC.md CONSTRUCT-056,
+// CONSTRUCT-061).
+std::optional<std::string> unmodeled_operator(CXCursor call, CXCursor callee) {
+    if (!operator_form(call, callee)) {
+        return std::nullopt;
+    }
+    const CXCursor record = enclosing_record(callee);
+    const std::string name = "'" + qualified_name_of(callee) + "'";
+    if (closure_record(record)) {
+        return "a lambda's call operator is not modeled: a lambda is a closure, whose captures this implementation "
+               "does not follow (SPEC.md CONSTRUCT-078)";
+    }
+    if (library_record(record)) {
+        return name + " is an operator of library type '" + take(clang_getTypeSpelling(clang_getCursorType(record))) +
+               "', which this implementation does not model (SPEC.md STDMODEL-001)";
+    }
+    const std::string spelled = take(clang_getCursorSpelling(callee));
+    if (spelled != "operator[]" && spelled != "operator()") {
+        return name + " is an overloaded operator, and of those only a subscript, 'operator[]', and a call operator, "
+                      "'operator()', of the program's own classes are modeled (SPEC.md CONSTRUCT-056, CONSTRUCT-061)";
+    }
+    return std::nullopt;
 }
 
 // Whether `expression` forms a new value rather than naming storage, so that a
@@ -198,17 +276,25 @@ std::expected<CallObject, std::string> call_object(CXCursor call, CXCursor calle
     const CXCursor callee_record = enclosing_record(callee);
     const std::string base_class =
         "this call converts its object to a base class, and a base subobject is not modeled (SPEC.md CLASS-015)";
-    if (children.empty() || clang_getCursorKind(children.front()) != CXCursor_MemberRefExpr) {
-        return std::unexpected("call does not resolve to an ordinary function or to a member function named on its "
-                               "object; an overloaded operator and a lambda's call operator are not modeled");
+    if (std::optional<std::string> refused = unmodeled_operator(call, callee)) {
+        return std::unexpected(std::move(*refused));
     }
-    // A qualifier, `Base::` in `b.Base::f()`, names the function, which Clang
-    // has resolved as `callee`; it is no part of the object.
-    std::vector<CXCursor> member = children_of(children.front());
-    std::erase_if(member, [](CXCursor child) {
-        const CXCursorKind kind = clang_getCursorKind(child);
-        return kind == CXCursor_TypeRef || kind == CXCursor_NamespaceRef || kind == CXCursor_TemplateRef;
-    });
+    std::vector<CXCursor> member;
+    if (operator_form(call, callee)) {
+        // An operator's object is its first operand, `o` in `o[i]` and `o(x)`.
+        member.push_back(clang_Cursor_getArgument(call, 0));
+    } else if (children.empty() || clang_getCursorKind(children.front()) != CXCursor_MemberRefExpr) {
+        return std::unexpected("call does not resolve to an ordinary function or to a member function named on its "
+                               "object");
+    } else {
+        // A qualifier, `Base::` in `b.Base::f()`, names the function, which
+        // Clang has resolved as `callee`; it is no part of the object.
+        member = children_of(children.front());
+        std::erase_if(member, [](CXCursor child) {
+            const CXCursorKind kind = clang_getCursorKind(child);
+            return kind == CXCursor_TypeRef || kind == CXCursor_NamespaceRef || kind == CXCursor_TemplateRef;
+        });
+    }
     if (member.empty()) {
         // `m()` alone is `this->m()`: the caller's own implicit object.
         return CallObject{callee_record, {}, true};

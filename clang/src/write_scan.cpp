@@ -100,7 +100,7 @@ void mark_write(CXCursor cursor, const WriteScan& scan) {
                 mark_access(*access, scan);
             }
         }
-        if (clang_getCursorKind(callee) == CXCursor_CXXMethod && clang_CXXMethod_isStatic(callee) == 0) {
+        if (has_implicit_object(callee)) {
             const auto receiver = receiver_of(callee, nullptr);
             const auto object = call_object(cursor, callee);
             if (receiver && object && (writes || receiver->writes())) {
@@ -113,7 +113,7 @@ void mark_write(CXCursor cursor, const WriteScan& scan) {
             for (std::size_t index = 0; index < parameters.size(); ++index) {
                 if (!source::aliases_storage(passing_of(clang_getCursorType(parameters[index]))))
                     continue;
-                auto argument = clang_Cursor_getArgument(cursor, static_cast<unsigned>(index));
+                auto argument = call_argument(cursor, callee, static_cast<unsigned>(index));
                 while (clang_getCursorKind(argument) == CXCursor_UnexposedExpr ||
                        clang_getCursorKind(argument) == CXCursor_ParenExpr) {
                     const auto inner = children_of(argument);

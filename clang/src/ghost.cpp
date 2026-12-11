@@ -1,6 +1,7 @@
 #include "ghost.hpp"
 
 #include "access.hpp"
+#include "call_objects.hpp"
 #include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
 #include "default_arguments.hpp"
@@ -107,9 +108,9 @@ std::optional<std::string> ghost_effect(CXCursor cursor, unsigned depth) {
     // effects are the initializer's too (SPEC.md R.16).
     if (kind == CXCursor_CallExpr) {
         const CXCursor callee = clang_getCursorReferenced(cursor);
-        const int count = clang_Cursor_getNumArguments(cursor);
+        const int count = call_argument_count(cursor, callee);
         for (int index = 0; index < count; ++index) {
-            const CXCursor argument = clang_Cursor_getArgument(cursor, static_cast<unsigned>(index));
+            const CXCursor argument = call_argument(cursor, callee, static_cast<unsigned>(index));
             if (!is_default_argument(argument)) {
                 continue;
             }
@@ -221,9 +222,9 @@ void GhostScan::collect_calls(CXCursor cursor, const std::string& ghost, unsigne
         // What a default argument the call relies on calls, the initializer
         // calls too (SPEC.md R.16). One that is not resolved has been
         // refused by `ghost_effect` already.
-        const int count = clang_Cursor_getNumArguments(cursor);
+        const int count = call_argument_count(cursor, callee);
         for (int index = 0; index < count; ++index) {
-            const CXCursor argument = clang_Cursor_getArgument(cursor, static_cast<unsigned>(index));
+            const CXCursor argument = call_argument(cursor, callee, static_cast<unsigned>(index));
             if (!is_default_argument(argument)) {
                 continue;
             }
