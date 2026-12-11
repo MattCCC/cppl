@@ -483,7 +483,9 @@ row in `docs/STATUS.md`.
   of a class template is read as Clang instantiated it, its members, bases and
   destructor included, a value of a class with a conversion function is a site
   where a braced list may convert it, and so is a use of a `thread_local`
-  initialized there. A function whose
+  initialized there, a static member reached through an object, a variable
+  template's specialization and one defined later or in another unit
+  included. A function whose
   unsafe block may throw, other than one
   declared not to throw or a destructor, may end by an exception in the unit's
   fixpoint, so a caller holding such a local or a constructor cannot call it

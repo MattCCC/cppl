@@ -197,6 +197,10 @@ for standard in c++17 c++20; do
         "$(unread 317:19 raises_held "the initialization of an object of class 'Raises'" 322)" \
         "$(unread 337:19 converted_held "a conversion a braced list may apply to a value of class 'Conv'" 342)" \
         "$(unread 357:19 lazy_held "the initialization of the 'thread_local' 'lazy' on its first use" 362)" \
+        "$(unread 410:19 member_lazy_held "the initialization of the 'thread_local' 'member_tl' on its first use" 415)" \
+        "$(unread 423:19 later_held "the initialization of the 'thread_local' 'later_tl' on its first use" 428)" \
+        "$(unread 438:19 elsewhere_held "the initialization of the 'thread_local' 'elsewhere_tl' on its first use" 443)" \
+        "$(unread 452:19 templated_tl_held "the initialization of the 'thread_local' 'templated_tl' on its first use" 457)" \
         "$(unread 375:19 morphed_held "a conversion a braced list may apply to a value of class 'Morph'" 380)" \
         "$(unread 389:19 inherited_held "a conversion a braced list may apply to a value of class 'Inheriting'" 394)" \
         "unsafe_exits_adv_unread.cpp:217:19: error [unsupported-semantics]: verified function 'ranged_through' has a body this implementation cannot state as a value: it calls 'ranged' at line 221 while local 'lock' is alive, and that call is not shown not to end by an exception" \

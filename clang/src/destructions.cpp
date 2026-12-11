@@ -313,14 +313,14 @@ bool destruction_may_throw(CXType type, unsigned depth) {
 // constructor template, and its members and bases are plain, so no code of the
 // program's is hidden in an initialization Clang does not show. Its default
 // member initializers are read where it is initialized. A closure's captures
-// are members Clang shows no cursor of, so none is plain.
+// are its members, so a closure is plain only if each capture is.
 bool plain_object(CXType type, unsigned depth) {
     const std::optional<CXType> record = record_type(type);
     const std::optional<CXCursor> definition = class_of(type);
     if (!record.has_value() || !definition.has_value()) {
         return true;
     }
-    if (depth > kMaxExpressionDepth || closure_record(*definition) || declares_constructor_template(*definition)) {
+    if (depth > kMaxExpressionDepth || declares_constructor_template(*definition)) {
         return false;
     }
     const auto provided = [](CXCursor member) {
@@ -369,12 +369,13 @@ bool converts(CXType type, unsigned depth) {
 
 // Whether `reference` names a variable of thread storage duration declared
 // outside any function, whose initialization runs where a thread first uses
-// it and, as Clang compiles it, may end that use by an exception: one with a
-// dynamic initialization, unless it is a scalar initialized by a literal or by
-// nothing.
+// it and, as Clang compiles it, may end that use by an exception: one whose
+// initialization is dynamic, or that this unit does not show, as for a
+// specialization of a variable template or a variable another unit defines.
+// A scalar initialized by a literal or by nothing is not.
 bool initialized_on_use(CXCursor reference) {
     const CXCursor variable = clang_getCursorReferenced(reference);
-    if (clang_getCursorKind(variable) != CXCursor_VarDecl || clang_getCursorTLSKind(variable) == CXTLS_None) {
+    if (clang_Cursor_isNull(variable) != 0 || clang_getCursorTLSKind(variable) == CXTLS_None) {
         return false;
     }
     const CXCursorKind scope = clang_getCursorKind(clang_getCursorSemanticParent(variable));
@@ -382,18 +383,22 @@ bool initialized_on_use(CXCursor reference) {
         scope == CXCursor_Destructor || scope == CXCursor_ConversionFunction || scope == CXCursor_FunctionTemplate) {
         return false;
     }
-    if (record_type(clang_getCursorType(variable)).has_value()) {
+    if (clang_getCursorKind(variable) != CXCursor_VarDecl || record_type(clang_getCursorType(variable)).has_value()) {
         return true;
     }
-    CXCursor initializer = clang_Cursor_getVarDeclInitializer(variable);
+    const CXCursor definition = clang_getCursorDefinition(variable);
+    if (clang_Cursor_isNull(definition) != 0 || clang_getCursorKind(definition) != CXCursor_VarDecl) {
+        return true;
+    }
+    CXCursor initializer = clang_Cursor_getVarDeclInitializer(definition);
+    if (clang_Cursor_isNull(initializer) != 0) {
+        return false;
+    }
     for (unsigned depth = 0; depth < kMaxExpressionDepth && clang_Cursor_isNull(initializer) == 0 &&
                              clang_getCursorKind(initializer) == CXCursor_UnexposedExpr;
          ++depth) {
         const std::vector<CXCursor> inner = children_of(initializer);
         initializer = inner.size() == 1 ? inner.front() : clang_getNullCursor();
-    }
-    if (clang_Cursor_isNull(clang_Cursor_getVarDeclInitializer(variable)) != 0) {
-        return false;
     }
     const CXCursorKind kind = clang_getCursorKind(initializer);
     return clang_Cursor_isNull(initializer) != 0 ||
@@ -564,7 +569,7 @@ CXChildVisitResult BodyLowering::throwing_at(CXCursor cursor, bool throws, bool 
                                                   qualified_name_of(*converting) + "'"});
         return CXChildVisit_Continue;
     }
-    if (closed && kind == CXCursor_DeclRefExpr && initialized_on_use(cursor)) {
+    if (closed && (kind == CXCursor_DeclRefExpr || kind == CXCursor_MemberRefExpr) && initialized_on_use(cursor)) {
         sites.push_back(Function::ExposedCall{std::string(), std::string(), std::string(), at,
                                               "the initialization of the 'thread_local' '" +
                                                   take(clang_getCursorSpelling(cursor)) + "' on its first use"});

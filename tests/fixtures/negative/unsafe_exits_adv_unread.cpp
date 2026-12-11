@@ -397,3 +397,65 @@ verified unsigned inherited_held(const Inheriting& inheriting, unsigned v)
     lock.held = 0u;
     return v;
 }
+
+unsigned gated();
+
+struct Statics {
+    unsigned w;
+    static thread_local Lazy member_tl;
+};
+
+thread_local Lazy Statics::member_tl;
+
+verified unsigned member_lazy_held(const Statics& statics, unsigned v)
+    ensures (result == v)
+{
+    Lock lock{1u, 0u};
+    unsafe {
+        static_cast<void>(statics.member_tl.v);
+    }
+    lock.held = 0u;
+    return v;
+}
+
+extern thread_local unsigned later_tl;
+
+verified unsigned later_held(unsigned v)
+    ensures (result == v)
+{
+    Lock lock{1u, 0u};
+    unsafe {
+        static_cast<void>(later_tl);
+    }
+    lock.held = 0u;
+    return v;
+}
+
+thread_local unsigned later_tl = gated();
+
+extern thread_local unsigned elsewhere_tl;
+
+verified unsigned elsewhere_held(unsigned v)
+    ensures (result == v)
+{
+    Lock lock{1u, 0u};
+    unsafe {
+        static_cast<void>(elsewhere_tl);
+    }
+    lock.held = 0u;
+    return v;
+}
+
+template <typename T>
+thread_local unsigned templated_tl = gated();
+
+verified unsigned templated_tl_held(unsigned v)
+    ensures (result == v)
+{
+    Lock lock{1u, 0u};
+    unsafe {
+        static_cast<void>(templated_tl<int>);
+    }
+    lock.held = 0u;
+    return v;
+}
