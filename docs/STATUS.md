@@ -1967,6 +1967,17 @@ fact is added: each case supposes only what the kernel derives for it
 (`e2e_bool_call_conditions`, `negative_bool_call_conditions`,
 `unit_arithmetic_test`).
 
+A `bool` used as an integer, which C++ promotes or converts to 0 or 1
+(`SPEC.md` EXPR-007), is proven to be 1 where it holds and 0 where it fails:
+a comparison written in place, `(x != 0u) + 7u`, a local holding one, a
+negated one, two added or subtracted, a local a branch sets, a parameter, a
+verified call's result and a loop adding one each iteration. The same split
+applies to a goal that computes a comparison as a value: where a premise
+decides the comparison, the goal is restated with its value and the proof
+carried back by equality elimination; where none does, cases are taken on it
+first. A claim giving the `bool` another value is refused
+(`e2e_bool_integers`, `negative_bool_integers`, `unit_arithmetic_test`).
+
 Nested effectful expressions without represented C++ sequencing are rejected.
 Route splitting and proof composition derive branch structure separately and
 must agree, so a body whose splits cannot be kept in step with the `select`

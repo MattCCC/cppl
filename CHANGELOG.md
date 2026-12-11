@@ -317,6 +317,16 @@ row in `docs/STATUS.md`.
   a precondition `x < y -> @N(x) - @N(y) >= 0`, or a conditional arm that puts
   the subtraction under `x < y`, says `y <= x`. They are now among its true
   claims, and the refused cases put the subtraction where nothing owes it.
+- A `bool` used as an integer (`SPEC.md` EXPR-007): a comparison written in
+  place, `(x != 0u) + 7u`, a local holding one, a negated one, two added or
+  subtracted, a local a branch sets, a parameter, a verified call's result and
+  a loop adding one each iteration are proven to be 1 where the `bool` holds
+  and 0 where it fails. Before, a comparison C++ converts to an integer was an
+  unknown zero or one to the kernel's arithmetic, so `const bool f = x != 0u;
+  return f + 7u;` was not shown to be `x != 0u ? 8u : 7u`. The case split
+  above now also restates the goal with each case's value and carries the
+  proof back by equality elimination. No kernel change (`e2e_bool_integers`,
+  `negative_bool_integers`).
 - A structured binding of a class with bit-fields: each name designates the
   bit-field, of the object or of the copy ([dcl.struct.bind]), read as the
   bit-field widened and promoted by its width, and written as a store into it
@@ -325,8 +335,8 @@ row in `docs/STATUS.md`.
   such a binding was refused. A refined bit-field, one wider than its type, and
   an increment or compound assignment through a name bound to a narrow
   bit-field stay refused by name (`e2e_bit_field_bindings`,
-  `negative_bit_field_bindings`). The two entries above change what verifies, also
-  under `cppl-verification-12`.
+  `negative_bit_field_bindings`). This entry and the two above change what
+  verifies, also under `cppl-verification-12`.
 
 ### Tools
 
