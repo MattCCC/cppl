@@ -250,7 +250,7 @@ unsafe-callee-through-calls	clang/src/unsafe.cpp	node.effects = std::ranges::any
 unsafe-callee-from-interface	clang/src/unsafe.cpp	if (current_key.empty() || imported_.contains(current_key)) {	if (current_key.empty()) {	^negative_unsafe_callees$
 unsafe-callee-temporary-post-state	clang/src/calls.cpp	std::move(declared)});	std::move(declared)}), call->effects.pop_back();	^negative_unsafe_callees$
 call-statement-silent-temporaries	clang/src/control.cpp	if (clang_getCursorKind(inner) == CXCursor_CallExpr && temporaries_destroy_silently(statement)) {	if (clang_getCursorKind(inner) == CXCursor_CallExpr && (temporaries_destroy_silently(statement) || true)) {	^negative_sequence_generations$
-compile-time-constant-expression	clang/src/expressions.cpp	if (kind == CXCursor_UnaryExpr || kind == CXCursor_RequiresExpr) {	if (false && (kind == CXCursor_UnaryExpr || kind == CXCursor_RequiresExpr)) {	^e2e_safety_subset$
+compile-time-constant-expression	clang/src/expressions.cpp	if (kind == CXCursor_UnaryExpr || kind == CXCursor_RequiresExpr || kind == CXCursor_SizeOfPackExpr) {	if (false && (kind == CXCursor_UnaryExpr || kind == CXCursor_RequiresExpr || kind == CXCursor_SizeOfPackExpr)) {	^e2e_safety_subset$
 static-assertion-decided-by-clang	clang/src/declarations.cpp	    if (clang_getCursorKind(declaration) == CXCursor_StaticAssert) {	    if (false && clang_getCursorKind(declaration) == CXCursor_StaticAssert) {	^e2e_safety_subset$
 unsafe-callee-const-view-refined-elements	clang/src/calls.cpp	if (const auto& held = *state[root].sequence; !held.element.refinements.empty()) {	if (const auto& held = *state[root].sequence; false && !held.element.refinements.empty()) {	^negative_unsafe_callees$
 global-constant-read	clang/src/expressions.cpp	            clang_Cursor_hasVarDeclGlobalStorage(referenced) != 0) {	            clang_Cursor_hasVarDeclGlobalStorage(referenced) != 0 && false) {	^negative_global_constants$
@@ -261,7 +261,7 @@ boolean-conversion-direction	clang/src/conversions.cpp	    if (type.kind == Type
 integer-to-boolean-nonzero	clang/src/conversions.cpp	nonzero.node = Binary{BinaryOp::NotEqual, {std::move(operand), std::move(zero)}};	nonzero.node = Binary{BinaryOp::Equal, {std::move(operand), std::move(zero)}};	^negative_boolean_conversions$
 boolean-conversion-implicit	clang/src/expressions.cpp	if (kind == CXCursor_UnexposedExpr && boolean_pair(original, converted)) {	if (false && kind == CXCursor_UnexposedExpr && boolean_pair(original, converted)) {	^negative_boolean_conversions$
 boolean-conversion-written	clang/src/expressions.cpp	            if (destination.kind == TypeKind::Bool && source.kind == TypeKind::Bool) {	            if (false && destination.kind == TypeKind::Bool && source.kind == TypeKind::Bool) {	^negative_boolean_conversions$
-requires-expression-constant	clang/src/expressions.cpp	if (kind == CXCursor_UnaryExpr || kind == CXCursor_RequiresExpr) {	if (kind == CXCursor_UnaryExpr || false) {	^e2e_safety_subset$
+requires-expression-constant	clang/src/expressions.cpp	if (kind == CXCursor_UnaryExpr || kind == CXCursor_RequiresExpr || kind == CXCursor_SizeOfPackExpr) {	if (kind == CXCursor_UnaryExpr || false || kind == CXCursor_SizeOfPackExpr) {	^e2e_safety_subset$
 label-names-statement	clang/src/control.cpp	    if (kind == CXCursor_LabelStmt) {	    if (false && kind == CXCursor_LabelStmt) {	^e2e_safety_subset$
 reference-binds-temporary	clang/src/declarations.cpp	const bool binds_temporary = reference && is_prvalue(initializer);	const bool binds_temporary = false && reference && is_prvalue(initializer);	^e2e_safety_subset$
 linkage-specification-is-namespace-scope	compiler/frontend/src/recognizer_statements.cpp	if (brace >= 2 && tokens[brace - 1].kind == TokenKind::StringLiteral && tokens[brace - 2].is_identifier("extern")) {	if (false && brace >= 2 && tokens[brace - 1].kind == TokenKind::StringLiteral && tokens[brace - 2].is_identifier("extern")) {	^e2e_safety_subset$
@@ -803,7 +803,7 @@ pack-probe-expansion	compiler/frontend/src/projection_declarations.cpp	names += 
 pack-argument-elements	clang/src/collect.cpp	argument.spelling = (**printed)[position];	argument.spelling = std::to_string(index);	^e2e_fold_expressions$
 fold-empty-comma	clang/src/statements.cpp	const bool ellipsis = count == 1 && take(clang_getTokenSpelling(unit, tokens[0])) == "...";	const bool ellipsis = false;	^e2e_fold_expressions$
 fold-if-condition	clang/src/control.cpp	(inside == 1 && within_fold(start_of(parts[0]), *head));	false;	^e2e_fold_expressions$
-fold-sizeof-pack	clang/src/expressions.cpp	kind == CXCursor_UnaryExpr || kind == CXCursor_RequiresExpr || kind == CXCursor_SizeOfPackExpr	kind == CXCursor_UnaryExpr || kind == CXCursor_RequiresExpr	^e2e_fold_expressions$
+fold-sizeof-pack	clang/src/expressions.cpp	if (kind == CXCursor_UnaryExpr || kind == CXCursor_RequiresExpr || kind == CXCursor_SizeOfPackExpr) {	if (kind == CXCursor_UnaryExpr || kind == CXCursor_RequiresExpr || false) {	^e2e_fold_expressions$
 fold-parenthesized-statement	clang/src/control.cpp	return lower_statement_form(inner.front(), next, locals, depth + 1);	static_cast<void>(inner.front());	^e2e_fold_expressions$
 pack-element-name	clang/src/cursors.cpp	return spelling + "...[" + std::to_string(*position) + "]";	return spelling;	^negative_fold_expressions$
 MUTATIONS
