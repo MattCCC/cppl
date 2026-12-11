@@ -114,6 +114,13 @@ row in `docs/STATUS.md`.
   their builtins. The RFC 0022 rows `CONSTRUCT-065` to `CONSTRUCT-067` and
   `CONSTRUCT-149` now name the cast; before, most were refused only by the
   type of the local they initialized.
+- A verified function returning a reference is refused by name (`SPEC.md`
+  CONTRACTCOMP-012, Annex Z.5): its result is an alias of storage that must
+  outlive the call, which no contract here states. Before, it was refused as a
+  type that is not modeled. Pointer results, and temporaries bound to local
+  references, are tested: a pointer result proven not null grants no
+  capability over its pointee, and a temporary is exactly the value computed
+  (`e2e_reference_results`, `negative_reference_results`).
 
 ### Tools
 

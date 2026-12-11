@@ -302,7 +302,18 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
             convert_parameters(*function, engine, "'" + function->qualified_name + "'");
 
         if (!result_type.has_value() || !parameters.has_value()) {
-            if (!result_type.has_value()) {
+            // A reference result is an alias of storage that must outlive the
+            // call, a temporary's or a local's included; no contract here can
+            // say which storage, or for how long, so none is proven
+            // (SPEC.md CONTRACTCOMP-012, EDGECASE-005).
+            if (!result_type.has_value() && function->result.spelling.ends_with('&')) {
+                report(engine, diagnostics::Category::UnsupportedSemantics, function->location,
+                       "'" + function->qualified_name + "' returns the reference '" + function->result.spelling +
+                           "', which is not modeled: a reference result is an alias of storage that must outlive "
+                           "the call (SPEC.md CONTRACTCOMP-012, EDGECASE-005)",
+                       "return the value instead; no contract states which storage a reference designates or "
+                       "for how long");
+            } else if (!result_type.has_value()) {
                 report(engine, diagnostics::Category::UnsupportedSemantics, function->location,
                        "'" + function->qualified_name + "' returns '" + function->result.spelling +
                            "', which is not modeled",
