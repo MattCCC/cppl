@@ -4360,7 +4360,7 @@ compile reaches.
 `cppl prove` prints one line per obligation, then a count:
 
 ```text
-identity.cpp:7:5: PROVEN law proposition 'identity_returns_input' [obligation 7c6e1d768bcf7950]: definitional-equality
+identity.cpp:7:5: PROVEN law proposition 'identity_returns_input' [obligation 30246514ee3f17c5]: definitional-equality
 1 obligation: 1 PROVEN, 0 TRUSTED, 0 UNRESOLVED
 ```
 
@@ -4374,7 +4374,7 @@ the goal a variable is written by its position, `#0` for the innermost, and
 `for all:` gives the name it stands for.
 
 ```text
-obligation c3dfaf03af0ad0d0: UNRESOLVED
+obligation 3062e81f3036206c: UNRESOLVED
   claim:          operation has defined behavior 'divided_by_nonnegative'
   at:             arith_division_by_zero.cpp:7:12
   for all:        x: i32 (#1)
@@ -4382,12 +4382,13 @@ obligation c3dfaf03af0ad0d0: UNRESOLVED
   hypothesis 1:   Eq<u1>(ge:i32(#0, 0:i32), 1:u1)
   goal:           Eq<u1>(eq:i32(#0, 0:i32), 0:u1)
   context:        division by zero: the divisor 'y' of 'x / y' ('int') is not shown to be nonzero
+  context:        C++ leaves '/' and '%' by zero undefined, so every evaluation owes a nonzero divisor (SPEC.md ARITH-007, DEFINEDBEHAVIOR-002)
   why:            reflexivity requires definitionally equal terms, but eq(#0, 0) reduces to eq(#0, 0) while 0 reduces to 0
   counterexample: the goal is false when x = 0, y = 0
 ```
 
 The identity in the first line is the one every diagnostic of the obligation
-ends with (`obligation c3dfaf03af0ad0d0, status UNRESOLVED`), and
+ends with (`obligation 3062e81f3036206c, status UNRESOLVED`), and
 `--cppl-obligation=` takes it to explain that obligation alone, proven or not.
 
 A counterexample is values for the goal's variables that make it false. When an
