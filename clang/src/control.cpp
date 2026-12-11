@@ -197,6 +197,15 @@ std::optional<Expr> BodyLowering::lower_statement_form(CXCursor statement, const
         const std::vector<CXCursor> nested = children_of(statement);
         return lower_statements(Continuation{&next, &nested, 0}, locals, depth + 1);
     }
+    // A parenthesized expression is the expression it holds (C++
+    // [expr.prim.paren]). A comma fold, `((total += values), ...)`, is
+    // instantiated as commas between parenthesized operands (SPEC.md G.10).
+    if (kind == CXCursor_ParenExpr) {
+        const std::vector<CXCursor> inner = children_of(statement);
+        if (inner.size() == 1) {
+            return lower_statement_form(inner.front(), next, locals, depth + 1);
+        }
+    }
     if (const auto selected = selection_to_split(statement))
         return lower_selected_statement(statement, *selected, next, locals, depth);
     // Side effects inside the statement's expressions are lowered first, each
@@ -250,7 +259,7 @@ std::optional<Expr> BodyLowering::lower_statement_form(CXCursor statement, const
                           "user-provided destructor, which is not modeled (SPEC.md STDMODEL-023)");
         }
     }
-    if (kind == CXCursor_NullStmt || is_fallthrough(statement))
+    if (kind == CXCursor_NullStmt || is_fallthrough(statement) || is_empty_comma_fold(statement))
         return lower_statements(next, locals, depth + 1);
     // `a, b;` as a statement, and as a `for` increment, runs `a` and then
     // `b`, each as a statement of its own (C++ [expr.comma]); `a, b, c` is
@@ -474,7 +483,11 @@ std::optional<Expr> BodyLowering::lower_if(CXCursor statement, const Continuatio
         ++inside;
     }
     const std::size_t branches = parts.size() - inside;
-    if (inside == 0 || (branches != 1 && branches != 2) || !stands_at(start_of(parts[0]), head->file, head->first)) {
+    // A fold that is the whole condition is instantiated without its own
+    // parentheses, so the condition, its only part, starts inside them.
+    const bool opens = stands_at(start_of(parts[0]), head->file, head->first) ||
+                       (inside == 1 && within_fold(start_of(parts[0]), *head));
+    if (inside == 0 || (branches != 1 && branches != 2) || !opens) {
         return reject("the parts of this 'if' statement could not be resolved");
     }
     // The parts in the parentheses: the init-statement, which ends before

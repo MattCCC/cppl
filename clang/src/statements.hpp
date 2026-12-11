@@ -45,7 +45,17 @@ struct SelectionHead {
     unsigned first = 0; // where the first token inside the parentheses stands
     std::optional<unsigned> separator;
     unsigned close = 0;
+    // The parentheses hold one fold expression and nothing else, `if (((v >
+    // 0) && ...))`, which Clang instantiates without the fold's own
+    // parentheses: the condition then starts inside them (C++
+    // [expr.prim.fold]).
+    bool fold = false;
 };
+
+// Whether the part at `position` is the condition a fold expression that is
+// the whole head was instantiated as: it stands inside the head, after the
+// fold's opening parenthesis.
+[[nodiscard]] bool within_fold(const FilePosition& position, const SelectionHead& head);
 
 // Nothing when the head cannot be read, which the caller refuses rather than
 // guessing.
@@ -63,6 +73,12 @@ struct SelectionHead {
 // label is reached by falling into it (C++ [dcl.attr.fallthrough]). Any other
 // attribute on an empty statement, such as `[[assume(e)]]`, is not this one.
 [[nodiscard]] bool is_fallthrough(CXCursor statement);
+
+// Whether `statement` is a comma fold over an empty pack, which C++ gives the
+// value `void()`: it evaluates nothing (C++ [temp.variadic], SPEC.md G.10).
+// Clang instantiates it as a `void` expression with no operands spelled by
+// the fold's ellipsis alone.
+[[nodiscard]] bool is_empty_comma_fold(CXCursor statement);
 
 // The parts of a `for` header. libclang omits an empty part instead of marking
 // it, so each part is placed by where it starts relative to the header's two

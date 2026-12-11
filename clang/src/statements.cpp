@@ -67,6 +67,14 @@ Expr short_circuit(Expr value, unsigned depth = 0) {
     return chosen;
 }
 
+// The operators a fold expression may fold over (C++ [expr.prim.fold]).
+bool is_fold_operator(const std::string& spelled) {
+    static const std::vector<std::string> operators{
+        "+",  "-",  "*",   "/",   "%", "^",  "&",  "|", "<<", ">>", "+=", "-=", "*=", "/=", "%=", "^=",
+        "&=", "|=", "<<=", ">>=", "=", "==", "!=", "<", ">",  "<=", ">=", "&&", "||", ",",  ".*", "->*"};
+    return std::ranges::contains(operators, spelled);
+}
+
 FilePosition file_position(CXSourceLocation location) {
     FilePosition position;
     clang_getFileLocation(location, &position.file, nullptr, nullptr, &position.offset);
@@ -105,6 +113,11 @@ bool stands_at(const FilePosition& position, CXFile file, unsigned offset) {
     return position.file != nullptr && clang_File_isEqual(position.file, file) != 0 && position.offset == offset;
 }
 
+bool within_fold(const FilePosition& position, const SelectionHead& head) {
+    return head.fold && position.file != nullptr && clang_File_isEqual(position.file, head.file) != 0 &&
+           position.offset > head.first && position.offset < head.close;
+}
+
 std::optional<SelectionHead> selection_head(CXCursor statement) {
     const std::vector<CXCursor> parts = children_of(statement);
     if (parts.empty()) {
@@ -119,8 +132,24 @@ std::optional<SelectionHead> selection_head(CXCursor statement) {
     SelectionHead head;
     bool read = false;
     std::size_t nesting = 0;
+    // A fold: the first token inside is `(`, its match is the last, and an
+    // ellipsis beside a fold operator stands directly inside that group.
+    std::optional<unsigned> group;
+    std::optional<unsigned> group_end;
+    bool ellipsis = false;
+    const auto spelling = [&](unsigned index) {
+        return index < count ? take(clang_getTokenSpelling(unit, tokens[index])) : std::string{};
+    };
     for (unsigned index = 0; index < count && !read; ++index) {
         const std::string spelled = take(clang_getTokenSpelling(unit, tokens[index]));
+        if (nesting == 1 && head.file == nullptr && spelled == "(") {
+            group = index;
+        }
+        if (nesting == 2 && group.has_value() && !group_end.has_value() && spelled == "..." && index > 0 &&
+            spelling(index - 1) != "sizeof" &&
+            (is_fold_operator(spelling(index - 1)) || is_fold_operator(spelling(index + 1)))) {
+            ellipsis = true;
+        }
         if (index == 1 && spelled == "constexpr") {
             head.constant = true;
         }
@@ -142,8 +171,12 @@ std::optional<SelectionHead> selection_head(CXCursor statement) {
         } else if ((spelled == ")" || spelled == "]" || spelled == "}") && nesting > 0) {
             if (--nesting == 0) {
                 head.close = at.offset;
+                head.fold = ellipsis && group_end.has_value() && *group_end + 1 == index;
                 read = head.file != nullptr && at.file != nullptr && clang_File_isEqual(at.file, head.file) != 0;
                 break;
+            }
+            if (nesting == 1 && group.has_value() && !group_end.has_value()) {
+                group_end = index;
             }
         } else if (spelled == ";" && nesting == 1) {
             if (!head.separator.has_value()) {
@@ -182,6 +215,20 @@ bool is_fallthrough(CXCursor statement) {
     const std::vector<std::string> standard{"[", "[", "fallthrough", "]", "]"};
     const std::vector<std::string> qualified{"[", "[", "clang", "::", "fallthrough", "]", "]"};
     return spelled == standard || spelled == qualified;
+}
+
+bool is_empty_comma_fold(CXCursor statement) {
+    if (clang_getCursorKind(statement) != CXCursor_UnexposedExpr ||
+        clang_getCursorType(statement).kind != CXType_Void || !children_of(statement).empty()) {
+        return false;
+    }
+    CXTranslationUnit unit = clang_Cursor_getTranslationUnit(statement);
+    CXToken* tokens = nullptr;
+    unsigned count = 0;
+    clang_tokenize(unit, clang_getCursorExtent(statement), &tokens, &count);
+    const bool ellipsis = count == 1 && take(clang_getTokenSpelling(unit, tokens[0])) == "...";
+    clang_disposeTokens(unit, tokens, count);
+    return ellipsis;
 }
 
 std::optional<ForParts> for_parts(CXCursor statement) {

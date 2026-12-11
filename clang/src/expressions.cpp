@@ -648,8 +648,9 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
     // `sizeof`, `alignof`, `noexcept` and a `requires` expression are constants
     // Clang computes for the target the unit is compiled for, and their operand
     // is never evaluated, so it owes nothing. One Clang cannot compute, the size
-    // of a variable-length array, is refused.
-    if (kind == CXCursor_UnaryExpr || kind == CXCursor_RequiresExpr) {
+    // of a variable-length array, is refused. `sizeof...(pack)` is the number
+    // of elements of the pack in this specialization (C++ [expr.sizeof]).
+    if (kind == CXCursor_UnaryExpr || kind == CXCursor_RequiresExpr || kind == CXCursor_SizeOfPackExpr) {
         Expr constant = build_integer_literal(cursor);
         if (std::holds_alternative<Unsupported>(constant.node)) {
             return unsupported_expression(cursor, "this 'sizeof', 'alignof', 'noexcept' or 'requires' expression "
