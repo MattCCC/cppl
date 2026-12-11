@@ -148,6 +148,13 @@ row in `docs/STATUS.md`.
   lowering identities, including the shift-count selection for a variable
   count (`formal/coq/Bits.v`, `Audit.v`): 32 theorems, none resting on an
   axiom. The existential rules have rows in the kernel/model edge table.
+- Coq: the mathematical integers `@Z` (`cppl-core-0.11.0`) as the integer type
+  of width 0. Typing, checking, normalization and the arithmetic translation
+  are exact there, and `kernel_sound` covers `@Z` with no new premise.
+  `z_exact` and `z_typing` are added (34 theorems, none resting on an axiom).
+  `tools/formal/check.sh` reads the `z` rows of the three edge tables, and does
+  not state the two rows that pin the kernel's 2^127 - 1 limit
+  (`docs/KERNEL.md` 17; STATUS "Mechanized soundness model").
 
 ### Release preparation still owed
 

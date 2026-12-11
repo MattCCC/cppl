@@ -830,7 +830,7 @@ generated derivations cover what the generator can build.
 
 The core is mechanized in part, in Coq 8.18.0, in `formal/coq`
 (`tools/formal/check.sh`, CTest `formal_kernel_model`, CI job *Formal model*).
-The model states `cppl-core-0.10.0` (`core_version` in `Syntax.v`), and
+The model states `cppl-core-0.11.0` (`core_version` in `Syntax.v`), and
 `tests/architecture/formal_model.sh` fails if the kernel's core version or its
 number of term formers, primitives or evidence formers differs from the model's,
 so a core change cannot leave the model describing another core
@@ -840,7 +840,7 @@ to rest on nothing but Coq's kernel: no axiom and no admitted proof
 
 | Milestone | State | Where |
 | --- | --- | --- |
-| M1 syntax and semantics | done | `Syntax.v`, `Semantics.v`: types, terms, propositions, evidence; machine integers, every primitive, `wrap` in range and exact on representable values, `rem` in range |
+| M1 syntax and semantics | done | `Syntax.v`, `Semantics.v`: types, terms, propositions, evidence; machine integers and `@Z`, every primitive, `wrap` in range and exact on representable values, `rem` in range; `Typing.v` (`z_exact`, `z_typing`) |
 | M2 term operations | done | `Semantics.v` (`eval_shift`, `eval_inst`, `holds_pshift`, `holds_pinst`), `Typing.v` (typing preserved by both), `Normalize.v` (`nf_sound`: normalization keeps the type and the meaning of every typed term) |
 | M3 arithmetic | done | `Linear.v` (`lin_sound_model`: the translation of section 12), `Certificate.v` (`check_certificate_sound`: certificate checking, section 13) |
 | M4 the rules | done, with no premise about normalization or arithmetic left | `Checker.v` (`check_sound`, `check_consistent`), `Consistency.v`, `Normalize.v` (`check_sound_normalized`), `Linear.v` (`check_sound_closed`, `check_consistent_closed`, `kernel_sound`, `kernel_consistent`) |
@@ -877,25 +877,46 @@ The cases of `chk_sound` for them take the witness's value as the value
 `e1` provides, which the shifted goal cannot name. Every theorem below covers
 them with no new premise.
 
+The mathematical integers `@Z` are the integer type of width 0, signed
+(`TInt 0 true`, `z_ty` in `Syntax.v`); width 0 unsigned is no type. Their
+domain is every integer, and the type-level modulus, range and wrap
+(`tmod`, `tin_range`, `twrap` in `Semantics.v`) are 0, every integer and the
+identity at width 0 and the machine ones at every other width, so each
+primitive of section 4 is the exact operation at `@Z`: the ring operations,
+truncating quotient and remainder with their total definition at a zero
+divisor, and a conversion into `@Z`, while a conversion out of it wraps.
+`z_exact` states that, and `z_typing` that `@Z` is a type, width 0 unsigned is
+not, and `add_fits`, `sub_fits` and `mul_fits` are ill typed at `@Z`, since
+representability is asked of a machine type only. Induction stays at unsigned
+machine types. Every theorem below covers `@Z` with no new premise; the
+machine-only functions `Bits.v` reasons with are unchanged, and `prims_agree`
+states its agreement at the widths C++ shifts and bitwise operators have, 1
+and above.
+
 `Normalize.v` models the normalization of section 9 (`normalize_impl` in
 `kernel/src/context.cpp`, `normalize_primitive` and the polynomial reader in
 `kernel/src/arithmetic.cpp`): definitions unfolded into their bodies, operands
 normalized, arithmetic of one type read into a polynomial modulo `2^w` over its
-opaque subterms and rendered back, and comparisons, negation, selection,
-representability, division and conversion folded where the kernel folds them.
+opaque subterms (modulo 0 at `@Z`, where its coefficients are exact) and
+rendered back, and comparisons, negation, selection, representability,
+division and conversion folded where the kernel folds them; at `@Z`, which has
+no bounds, a comparison is folded only between literals and between identical
+operands.
 `nf_sound` proves that it keeps the type and the meaning of every typed term,
 and `check_sound_normalized` is `check_sound` with reflexivity deciding equality
 by it, so the M2 premise is discharged. Its remaining conditions are on the
 interpretation, not the checker: it gives each admitted definition the meaning
 of its body, as it already gives each observation and call a value of its type.
 Termination is by construction: unfolding is bounded by fuel, where the kernel
-bounds it by the limits of section 14. One table of 141 terms,
+bounds it by the limits of section 14. One table of 197 terms,
 `tests/kernel/normalization_edges.tsv`, ties the model's computation to the
 kernel's: every primitive at widths 1 to 64, signed and unsigned, at the edges
 of its type (wrapping at the maximum and minimum, the least signed value over
--1, division and remainder by zero, narrowing and sign-changing conversion), and
-the folds that hold for every value of a variable (`x - x`, `x * 0`, `x + x` at
-width 1, comparisons against the bounds, equal selection arms, `x / 1`, `x % 0`).
+-1, division and remainder by zero, narrowing and sign-changing conversion), the
+folds that hold for every value of a variable (`x - x`, `x * 0`, `x + x` at
+width 1, comparisons against the bounds, equal selection arms, `x / 1`, `x % 0`),
+and every primitive typed at `@Z` past the machine widths' edges, up to the magnitude
+`2^127 - 1` the core holds, with conversions into it and out of it.
 `kernel_normalization_edges_test` normalizes each with the kernel, and
 `tools/formal/check.sh` states each as an `Example` of the model's normalizer
 proven by computation, so either side disagreeing with a row fails. The model's term order does not compare
@@ -939,10 +960,16 @@ admits it. A coefficient list in the model may repeat a variable or hold a zero
 coefficient where the kernel's map would not; the constraint means the same.
 Where the two normal forms differ in placement, the sharing of variables can
 differ too, which bears on which certificates the two accept, not on
-soundness.
+soundness. At `@Z` the translation is exact, as the kernel's is: a value
+variable is not bounded, a sum is its monomials' variables with exact
+coefficients and no wrap variable, a conversion into `@Z` equals its operand
+and records the source's range where the source is a machine type, a
+conversion out of it is the wrap-variable path of any narrowing, a static range
+over a value of `@Z` exists only where such a range was recorded, and a
+division by a literal states the signed constraints.
 
 A second table, `tests/kernel/translation_edges.tsv`, ties the model's
-translation to the kernel's as the first ties normalization: 82 steps, each its
+translation to the kernel's as the first ties normalization: 93 steps, each its
 binders' types, its facts and its goal, with the system the translation builds
 from them, its number of variables and every constraint and disjunction in the
 kernel's order, which is what a certificate's positions name. The rows cover
@@ -954,22 +981,24 @@ decided by the operands' ranges either way, and left to its value; widening,
 narrowing and sign-changing conversion; division and remainder by a literal of
 either sign, by one of the folded divisors, by an unknown divisor, signed and
 unsigned, and sharing one division; a goal of `False`, of a condition and of
-an equality. `kernel_translation_edges_test` translates each with the kernel,
+an equality; and each of those paths at `@Z`. `kernel_translation_edges_test`
+translates each with the kernel,
 and `tools/formal/check.sh` states each as an `Example` of the model's
 `arithmetic_system` proven by computation, comparing each constraint as the
 kernel keeps it, its variables merged, in increasing order and with nonzero
 coefficients; either side disagreeing with a row fails.
 
 A third, `tests/kernel/check_edges.tsv`, ties the model's checker to the
-kernel's: 106 propositions, each with evidence and whether the checker accepts
+kernel's: 131 propositions, each with evidence and whether the checker accepts
 it. Every rule has an acceptance and its near misses: a binder, hypothesis,
 side, restatement, motive, premise, witness or certificate that is wrong in
 exactly one place, a hypothesis out of scope or shifted wrongly under a binder
 or across the premise an existential elimination opens, reflexivity across a
 fold and against one, induction over a signed type or another width, linear
 arithmetic over a fact or goal it does not admit, Farkas sums, integer splits
-and disjunction cases that do and do not refute, and goals that are ill typed,
-open or at an unsupported width. `kernel_check_edges_test` checks each with
+and disjunction cases that do and do not refute, goals that are ill typed,
+open or at an unsupported width, and reflexivity, induction, linear arithmetic
+and existentials at `@Z`. `kernel_check_edges_test` checks each with
 the kernel, and `tools/formal/check.sh` states each verdict as an `Example` of
 the model's `check`, with its normalizer and its translation, proven by
 computation.
@@ -980,7 +1009,11 @@ bounds the kernel's. Its recursion is bounded by fuel instead: the
 translation's by `max_linear_depth`, 4096 levels, where it descends three for
 each level of a term and the kernel bounds a term's depth by `max_term_depth`.
 Its arithmetic, in the translation and in certificate checking, is unbounded
-where the kernel's is 128-bit and rejects on overflow, with the same effect.
+where the kernel's is 128-bit and rejects on overflow, with the same effect, and
+so is `@Z`, whose literals and folds the kernel refuses beyond the magnitude
+`2^127 - 1`. The two table rows that pin such a refusal, one step of the
+translation and one verdict, are not stated of the model; `tools/formal/check.sh`
+names them in the files it generates and counts them in its last line.
 
 What the model does not establish is that the C++ kernel implements it. The
 model's checker is transcribed rule by rule from `check_under`, with the C++

@@ -782,9 +782,11 @@ normalization preserving meaning and the arithmetic translation being exact;
 discharges both for models of the kernel's normalization, its arithmetic
 translation and its certificate checker (`check_sound_closed`), leaving only
 conditions on the interpretation and the definitions; and proves, with no
-premise, that rules 2 to 8 and 10 to 15 cannot establish `False`. It rests on
-no axiom. The C++ kernel is not proven to implement the model, so it stays in
-the logical TCB (`TRUST.md` 41).
+premise, that rules 2 to 8 and 10 to 15 cannot establish `False`. It covers
+the mathematical integers `@Z` of `cppl-core-0.11.0`, exact where a machine
+type wraps, with no new premise (`z_exact`, `z_typing`). It rests on no axiom.
+The C++ kernel is not proven to implement the model, so it stays in the logical
+TCB (`TRUST.md` 41).
 
 They act over propositions built from equality, universal quantification,
 implication, conjunction, disjunction and `False`. `False` has no introduction
@@ -931,14 +933,15 @@ This table records the mathematical theory as written down in `FOUNDATIONS.md`,
 `Inductive reasoning` here are the formal accounts, and the implemented
 capabilities of the same names are under Refinement status and Case analysis
 and induction status. The four exact-calculus rows are `SPECIFIED` for the core
-the kernel implements, `cppl-core-0.10.0`: `KERNEL.md` states its types, terms,
+the kernel implements, `cppl-core-0.11.0`: `KERNEL.md` states its types, terms,
 typing, substitution and shifting, normalization, rules, arithmetic translation
-and certificate checking exactly. The parts of `FOUNDATIONS.md` that core does
-not implement, such as the `@` domains, are
-stated mathematically but not as exact rules. The mechanized soundness model
+and certificate checking exactly, `@Z` among the types. The parts of
+`FOUNDATIONS.md` that core does not implement, such as the `@Seq`, `@Set` and
+`@Map` domains, are stated mathematically but not as exact rules. The mechanized soundness model
 is `PARTIAL`: the checking judgment, normalization, the arithmetic translation
-and certificate checking are mechanized, and the checker is proven sound with
-no premise about normalization or arithmetic (`KERNEL.md` 17); the C++ kernel
+and certificate checking are mechanized, at the machine integer types and at
+`@Z`, and the checker is proven sound with no premise about normalization or
+arithmetic (`KERNEL.md` 17); the C++ kernel
 is not proven to implement the model, and the reference checker and
 re-checkable evidence (M5, M6) are not started.
 
@@ -3341,8 +3344,8 @@ Evidence:
 
 `IMPLEMENTED`. Every PROVEN claim comes from a kernel acceptance of exactly its
 goal (`TRUST.md` 36.3). The kernel checks 17 rules and adds no axiom
-(cppl-kernel-0.10.0, cppl-core-0.10.0, `KERNEL.md`; 15 rules and 0.9.0 at
-1.0.0).
+(cppl-kernel-0.11.0, cppl-core-0.11.0, `KERNEL.md`; 15 rules and 0.9.0 at
+1.0.0). 0.11.0 adds the integers `@Z` as a type and no rule (RFC 0025).
 
 Evidence:
 
@@ -3521,7 +3524,11 @@ admitted definition the meaning of its body (`proj_ok`, `elem_ok`, `call_ok`,
 `call_body`), and that every definition has a supported result type and a body
 of that type (`sig_ok`, `body_typed`). `check_consistent_closed`: no evidence
 establishes `False` in that checker. `syntactic_consistency` is unconditional
-for rules 2 to 8 and 10 to 15.
+for rules 2 to 8 and 10 to 15. Each of these covers `@Z`, the integer type of
+width 0 whose domain is every integer, with no new premise: `z_exact` states
+that the ring operations and a conversion into it are exact there, and
+`z_typing` that representability is ill typed there and width 0 unsigned is no
+type.
 
 Evidence: `formal/coq/Linear.v`; `formal/coq/Audit.v` prints the assumptions
 of `lin_sound_model`, `check_sound_closed`, `check_consistent_closed`,
@@ -3700,7 +3707,7 @@ in its own build tree.
 | `ci-ubsan` | native | 200 of 200 tests pass |
 | `ci-fuzz` | native | all 9 searches of 200000 inputs pass with no finding; `kernel_terms` took 593 s and `kernel_proof` 265 s |
 | Full mutation suite | native | all 349 entries caught, none equivalent, on `113c15a`. The candidate differs from it only in the fuzz searches' time limit and test preset, `CI.md` and the GitHub workflow, which no mutation build configures or runs |
-| Formal model | Ubuntu 24.04 image, Coq 8.18.0 (`tools/formal/check.sh`) | 32 theorems checked, none resting on an axiom; 141 normalization edges, 82 translations and 106 verdicts computed. Run on `aa1ad27`, merged into `dev` as `671252c`; at 1.0.0, 12 theorems and 85 verdicts |
+| Formal model | Ubuntu 24.04 image, Coq 8.18.0 (`tools/formal/check.sh`) | 34 theorems checked, none resting on an axiom; 197 normalization edges, 92 translations and 130 verdicts computed; 2 rows at the kernel's limits not stated. Run on the model and edge tables of `@Z` (RFC 0025); at 1.0.0, 12 theorems and 85 verdicts |
 
 The native runs are on Fedora 44 x86_64 with Homebrew's LLVM 22.1.8, whose
 compiled programs use the libstdc++ of GCC 16.2. On the same host, GCC 16.2
