@@ -158,3 +158,14 @@ all z eq u1 LessEqual z z:0 Select z Less z v0 z:0 SubWrap z z:0 v0 v0 u1:1	alli
 ex z eq z v0 z:1267650600228229401496703205376	exi z z:1267650600228229401496703205376 eq z v0 z:1267650600228229401496703205376 refl	accept
 ex z eq z v0 z:1267650600228229401496703205376	exi z z:1267650600228229401496703205377 eq z v0 z:1267650600228229401496703205376 refl	refuse
 all z eq u1 LessEqual z z:0 v0 u1:1	ind z refl alli z impi eq u1 Less z v0 z:0 u1:1 impi eq u1 LessEqual z z:0 v0 u1:1 refl	refuse
+# @N as z at its nonnegative values (formal/coq/Domains.v): a - b at @N is
+# natural from b <= a and not without it, a sum of naturals is natural, @N(x)
+# of an unsigned machine value is natural and of a signed one is not shown so,
+# and an existential over @N is witnessed by a natural only.
+all z all z imp eq u1 LessEqual z v0 v1 u1:1 eq u1 LessEqual z z:0 SubWrap z v1 v0 u1:1	alli z alli z impi eq u1 LessEqual z v0 v1 u1:1 lin 1 eq u1 LessEqual z v0 v1 u1:1 hyp 0 farkas 2 0:1 1:1	accept
+all z all z eq u1 LessEqual z z:0 SubWrap z v1 v0 u1:1	alli z alli z lin 0 farkas 1 0:1	refuse
+all z all z imp eq u1 LessEqual z z:0 v0 u1:1 imp eq u1 LessEqual z z:0 v1 u1:1 eq u1 LessEqual z z:0 AddWrap z v1 v0 u1:1	alli z alli z impi eq u1 LessEqual z z:0 v0 u1:1 impi eq u1 LessEqual z z:0 v1 u1:1 lin 2 eq u1 LessEqual z z:0 v0 u1:1 hyp 1 eq u1 LessEqual z z:0 v1 u1:1 hyp 0 farkas 3 0:1 1:1 2:1	accept
+all u8 eq u1 LessEqual z z:0 Convert z v0 u1:1	alli u8 lin 0 farkas 3 0:1 3:1 4:1	accept
+all i8 eq u1 LessEqual z z:0 Convert z v0 u1:1	alli i8 lin 0 farkas 3 0:1 3:1 4:1	refuse
+ex z and eq u1 LessEqual z z:0 v0 u1:1 eq z v0 z:3	exi z z:3 and eq u1 LessEqual z z:0 v0 u1:1 eq z v0 z:3 andi refl refl	accept
+ex z and eq u1 LessEqual z z:0 v0 u1:1 eq z v0 z:-3	exi z z:-3 and eq u1 LessEqual z z:0 v0 u1:1 eq z v0 z:-3 andi refl refl	refuse
