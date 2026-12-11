@@ -20,7 +20,7 @@ refuse() {
     local name="$1"
     shift
     local status=0
-    "$CPPL" -std=c++20 --cppl-trust-report "$FIXTURES/$name.cpp" -o "$run/$name" > "$run/$name.log" 2>&1 ||
+    "$CPPL" "-std=${STANDARD:-c++20}" --cppl-trust-report "$FIXTURES/$name.cpp" -o "$run/$name" > "$run/$name.log" 2>&1 ||
         status=$?
 
     if [ "$status" -eq 0 ]; then
@@ -83,5 +83,10 @@ refuse fold_false_claims \
 refuse fold_comma_value \
     "fold_comma_value.cpp:11:14: error [proof-failure]: verified function 'running_total' does not satisfy its contract" \
     "fold_comma_value.cpp:11:14: note: counterexample: the goal is false when first = 0, rest...[0] = 0, rest...[1] = 1"
+
+# SPEC: COVERAGE-070
+# C++26 pack indexing is not modeled, and is refused by name.
+STANDARD=c++2c refuse fold_pack_indexing \
+    "fold_pack_indexing.cpp:7:19: error [unsupported-semantics]: verified function 'first_of' has a body this implementation cannot state as a value: 'PackIndexingExpr' is not modeled"
 
 echo 'false fold and pack expansion claims refused'
