@@ -58,7 +58,7 @@ for standard in c++17 c++20 c++23; do
             exit 1
         fi
     done
-    if grep -Eq 'expects|ensures|[^[:alnum:]_]old\('"$run/runtime.cpp"; then
+    if grep -Eq 'expects|ensures|[^[:alnum:]_]old\(' "$run/runtime.cpp"; then
         echo "a contract clause reached the runtime program ($standard)" >&2
         exit 1
     fi
