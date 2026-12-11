@@ -282,6 +282,11 @@ target_link_libraries(unit_bit_operations_test PRIVATE cppl_obligations)
 target_include_directories(unit_bit_operations_test PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/../compiler/obligations/src)
 
+cppl_add_unit_test(unit_bit_bounds_test unit/bit_bounds_test.cpp)
+target_link_libraries(unit_bit_bounds_test PRIVATE cppl_automation cppl_obligations)
+target_include_directories(unit_bit_bounds_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../compiler/obligations/src)
+
 cppl_add_unit_test(unit_formal_equality_test unit/formal_equality_test.cpp)
 target_link_libraries(unit_formal_equality_test PRIVATE cppl_automation)
 
@@ -659,6 +664,10 @@ cppl_add_script_test(negative_verified_pure_applications negative/verified_pure_
 cppl_add_script_test(e2e_bit_operations_adversarial e2e/bit_operations_adversarial.sh)
 cppl_add_script_test(negative_bit_operations_adversarial negative/bit_operations_adversarial.sh)
 cppl_add_script_test(negative_bit_term_bound negative/bit_term_bound.sh)
+# Bounds of `&`, `|`, `^` of two unknowns and of shifts by an unknown count,
+# from lemmas the kernel checks (KERNEL.md 12).
+cppl_add_script_test(e2e_bit_bounds e2e/bit_bounds.sh)
+cppl_add_script_test(negative_bit_bounds negative/bit_bounds.sh)
 cppl_add_script_test(e2e_feature_interactions e2e/feature_interactions.sh)
 cppl_add_script_test(negative_feature_interactions negative/feature_interactions.sh)
 # Pins a known defect and fails until it is fixed: an undefined operand of a

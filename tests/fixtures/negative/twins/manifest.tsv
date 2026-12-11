@@ -1,5 +1,6 @@
 # A refused twin for every accepted fixture (tests/negative/refused_twins.sh).
 # kind	fixture	refused counterpart	diagnostic, script or reason	imports	flags
+covered	bit_bounds.cpp	negative/bit_bounds_claims.cpp	negative/bit_bounds.sh	-	-
 covered	bit_field_bindings.cpp	negative/bit_field_bindings_claims.cpp	negative/bit_field_bindings.sh	-	-
 twin	bit_fields.cpp	negative/twins/bit_fields.cpp	error \[kernel-rejection\]: an operation in verified function 'advance' is not shown to have defined behavior: unrepresentable bit-field store: '\(unsigned int\)flags\.count#1 \+ 1' of type 'unsigned int' is not shown to be a value of the unsigned 3-bit bit-field it is stored into	-	-
 covered	bool_call_conditions.cpp	negative/bool_call_claims.cpp	negative/bool_call_conditions.sh	-	-
