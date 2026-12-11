@@ -95,6 +95,7 @@ tests:
     - tests/fixtures/negative/domain_negative_natural.cpp
     - tests/fixtures/negative/domain_natural_subtraction.cpp
     - tests/fixtures/negative/domain_natural_conversion.cpp
+    - tests/fixtures/negative/domain_natural_instantiation.cpp
     - tests/fixtures/negative/domain_division_by_zero.cpp
     - tests/fixtures/negative/domain_truncating_quotient.cpp
     - tests/fixtures/negative/domain_sequence_unimplemented.cpp

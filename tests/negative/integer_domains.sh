@@ -84,6 +84,9 @@ refuse domain_natural_subtraction \
 refuse domain_natural_conversion \
     "domain_natural_conversion.cpp:3:5: error [kernel-rejection]: law 'natural_of_int' is not proven" \
     "note: goal: forall i32. (Eq<u1>(le:i32(0:i32, #0), 1:u1) && Eq<u1>(ge:z(convert:z(#0), 0:z), 1:u1))"
+refuse domain_natural_instantiation \
+    "domain_natural_instantiation.cpp:8:7: error [proof-failure]: proof 'everything_nonneg' leaves a goal open" \
+    "note: nothing in its body establishes Eq<u1>(le:z(0:z, convert:z(#0)), 1:u1)"
 
 # SPEC: CXXTYPE-011
 # Division owes a nonzero divisor, and it truncates toward zero.

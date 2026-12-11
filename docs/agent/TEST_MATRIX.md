@@ -201,7 +201,7 @@ Manifest: `features/mathematical-integers.yaml`
 | Required case | Category | Status |
 | --- | --- | --- |
 | Exact arithmetic | positive, unit | covered — `z < z + 1`, a constant past every width, negation, remainder bounds, an existential witness, a proof by computation and contracts stated over `@Z` (`fixtures/integer_domains.cpp`, `e2e/integer_domains.sh` citing `CXXTYPE-011`, `CXXTYPE-014`); the kernel's folds, translation and verdicts at `z` (`kernel/integer_domain_test.cpp`, the `z` rows of `kernel/*_edges.tsv`, `kernel/model_oracle_test.cpp`); each check is mutation-checked (`integers-*` in `scripts/test-mutations.sh`) |
-| Naturals | positive, negative | covered — binders suppose nonnegativity; an unproven subtraction or `@N(x)` and a negative literal are refused (`negative/integer_domains.sh` citing `CXXTYPE-012`; `domains-natural-*`) |
+| Naturals | positive, negative, adversarial | covered — binders suppose nonnegativity; an unproven subtraction or `@N(x)`, a negative literal, and a claim about `@N` used at `@N(z)` of an arbitrary integer are refused (`negative/integer_domains.sh` citing `CXXTYPE-012`; `domains-natural-*`) |
 | No implicit conversion | negative | covered — a machine operand, a cast into a domain and a cast out of one are refused (`negative/integer_domains.sh` citing `CXXTYPE-007`; `domains-no-implicit-conversion`) |
 | Division | negative, adversarial | covered — an unknown divisor and a floored reading of the quotient are not proven (`negative/integer_domains.sh` citing `CXXTYPE-011`) |
 | Spellings | negative | covered — `@Seq`, an unknown `@` spelling and a program's `$Z` are refused (`negative/integer_domains.sh` citing `CXXTYPE-005`, `WORD-004`) |
