@@ -262,6 +262,11 @@ CPPL_TEST(z_order_folds_only_literals_and_identical_operands) {
     CPPL_CHECK(normal(prim(k::PrimOp::Less, kI8, {lit(kI8, 127), var(0)})) == lit(k::kBoolean, 0));
     CPPL_CHECK(normal(prim(k::PrimOp::Less, kZ, {lit(kZ, 127), var(0)})) ==
                prim(k::PrimOp::Less, kZ, {lit(kZ, 127), var(0)}));
+    // Nor is zero a least or greatest value of z.
+    CPPL_CHECK(normal(prim(k::PrimOp::Less, kZ, {var(0), lit(kZ, 0)})) ==
+               prim(k::PrimOp::Less, kZ, {var(0), lit(kZ, 0)}));
+    CPPL_CHECK(normal(prim(k::PrimOp::Less, kZ, {lit(kZ, 0), var(0)})) ==
+               prim(k::PrimOp::Less, kZ, {lit(kZ, 0), var(0)}));
 }
 
 CPPL_TEST(z_division_is_total_and_truncating) {

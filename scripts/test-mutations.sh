@@ -60,6 +60,16 @@ existential-elimination-evidence	kernel/src/check.cpp	*opening->existential, *op
 existential-premise-lift	kernel/src/proof.cpp	shift(goal, 1, 0)	goal	^kernel_
 existential-goal-refused	kernel/src/check.cpp	if (std::holds_alternative<Exists>(proposition.node)) {	if (std::holds_alternative<Exists>(proposition.node)) { return {};	^kernel_
 existential-binder-supported	kernel/src/check.cpp	if (!is_supported(existential->binder)) {	if (false && !is_supported(existential->binder)) {	^kernel_
+integers-signed-only	kernel/src/types.cpp	return type == kMathInteger;	return type.width == 0;	^(kernel_|unit_evidence_test$)
+integers-literal-magnitude	kernel/src/types.cpp	return value >= -kUnboundedMagnitude && value <= kUnboundedMagnitude;	return true;	^kernel_
+integers-representability-ill-typed	kernel/src/context.cpp	if (is_representability(node.op) && is_unbounded(node.type)) {	if (false && is_representability(node.op) && is_unbounded(node.type)) {	^kernel_
+integers-sum-magnitude	kernel/src/arithmetic.cpp	if (__builtin_add_overflow(lhs, rhs, &sum) || !is_representable(type, sum)) {	if (false) {	^kernel_
+integers-product-magnitude	kernel/src/arithmetic.cpp	if (__builtin_mul_overflow(lhs, rhs, &product) || !is_representable(type, product)) {	if (false) {	^kernel_
+integers-no-least-value	kernel/src/arithmetic.cpp	if (is_machine(type) && right != nullptr && value(*right) == lowest(type)) {	if (right != nullptr && value(*right) == lowest(type)) {	^kernel_
+integers-no-greatest-value	kernel/src/arithmetic.cpp	if (is_machine(type) && left != nullptr && value(*left) == highest(type)) {	if (left != nullptr && value(*left) == highest(type)) {	^kernel_
+integers-sum-exact	kernel/src/linear.cpp	} else if (is_unbounded(type)) {	} else if (false && is_unbounded(type)) {	^kernel_
+integers-unbounded	kernel/src/linear.cpp	if (!is_machine(type)) {	if (false) {	^kernel_
+integers-conversion-out-wraps	kernel/src/linear.cpp	if (is_unbounded(from)) {	if (false && is_unbounded(from)) {	^kernel_
 spend-dependency-proven	compiler/automation/src/composition.cpp	dependency.has_value() && !proven_.contains(*dependency)	false && (dependency.has_value() && !proven_.contains(*dependency))	^unit_contracts_test$
 erasure-span-blank	compiler/erasure/src/erase.cpp	spans_erased = false; // proof-only text left in the program	(void)spans_erased;	^unit_projection_test$
 erasure-lowering-canonical	compiler/erasure/src/erase.cpp	runtime.substr(runtime_offset, lowering.expected.size()) != lowering.expected	false && (runtime.substr(runtime_offset, lowering.expected.size()) != lowering.expected)	^unit_projection_test$

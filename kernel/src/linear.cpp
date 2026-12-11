@@ -685,10 +685,10 @@ class Builder {
         return result;
     }
 
-    // lowest(type) <= expression <= highest(type). Every integer is a value of
-    // `@Z`, so there it states nothing.
+    // lowest(type) <= expression <= highest(type) for a machine type. Every
+    // integer is a value of `@Z`, the one other type, so there it states nothing.
     std::expected<void, CoreError> bound(const Expression& expression, const IntType& type) {
-        if (is_unbounded(type)) {
+        if (!is_machine(type)) {
             return {};
         }
         Expression below = negated(expression);
