@@ -54,7 +54,7 @@ refuse() {
 
 # --- Bounds are proved, whatever the container (STDMODEL-011, STDMODEL-012) --
 
-# SPEC: STDMODEL-011
+# SPEC: STDMODEL-011, STDOBL-014
 case_run refuse container_array_out_of_bounds "law 'array_unguarded element index' is not proven"
 # SPEC: STDMODEL-012
 case_run refuse container_vector_out_of_bounds "law 'vector_unguarded element index' is not proven"
@@ -134,8 +134,9 @@ case_run refuse container_stale_after_mutable_call "which may have been realloca
 # A vector that may be the one a call may write is stale with it, for the reason
 # that one is.
 case_run refuse container_view_of_alias_after_pointer_call "'s' views the storage of 'c', which may have been reallocated or ended by passing it by mutable reference to 'peek' at"
+# SPEC: STDOBL-017, STDMODEL-007
 case_run refuse container_string_stale_view "'view' views the storage of 's', which may have been reallocated or ended by 'std::basic_string<char>::operator+='"
-# SPEC: STDMODEL-014
+# SPEC: STDMODEL-014, STDOBL-015, STDMODEL-002
 case_run refuse container_span_outlives_vector "span 's' is modeled only as a view of a whole vector or string this body tracks"
 case_run refuse container_returned_span "it returns a span, and a view is not returned"
 case_run refuse container_view_by_reference "span parameter 's' is modeled only by value"
@@ -166,6 +167,7 @@ case_run refuse container_moved_from_size "return path 'moved_from path 1' does 
 case_run refuse container_unmodeled_member "'std::vector::at' is not a modeled operation of std::vector"
 # SPEC: STDMODEL-010
 case_run refuse container_vector_bool "std::vector<bool> is not modeled"
+# SPEC: STDOBL-001
 case_run refuse container_custom_allocator "a vector with an allocator other than std::allocator is not modeled"
 
 cases_end

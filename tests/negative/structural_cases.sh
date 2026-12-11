@@ -33,6 +33,7 @@ proof bad(std::variant<int, bool> v) proves (true) {
     cases v { alternative<0>(a) => { refl; } valueless => { refl; } }
 }
 CPP
+# SPEC: STDOBL-020
 # 3. `valueless` is a real state of every variant and may never be omitted.
 reject variant_missing_valueless "non-exhaustive cases: 'valueless' has no arm" <<'CPP'
 #include <variant>
