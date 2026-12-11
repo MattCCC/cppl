@@ -222,3 +222,8 @@ all u32 imp eq u32 u32:3 v0 eq u32 v0 u32:3	alli u32 impi eq u32 u32:3 v0 eqe u3
 # equality; refused where the side chosen is not definitional.
 all u32 and eq u32 AddWrap u32 v0 u32:0 v0 or eq u32 u32:1 u32:2 eq u32 MulWrap u32 v0 u32:1 v0	alli u32 andi refl ori refl right	accept
 all u32 and eq u32 AddWrap u32 v0 u32:0 v0 or eq u32 u32:1 u32:2 eq u32 MulWrap u32 v0 u32:1 v0	alli u32 andi refl ori refl left	refuse
+# Automation's case analysis on a boolean (formal/coq/Derived.v, cases_on):
+# the split between one and zero, the motive ignoring the value; refused with
+# the cases' bodies traded.
+all u8 eq u8 Select u8 Equal u8 v0 u8:0 u8:0 v0 v0	alli u8 cond u1 Equal u8 v0 u8:0 u1:1 u1:0 eq u8 Select u8 Equal u8 v1 u8:0 u8:0 v1 v1 impi eq u8 v0 u8:0 eqe u8 v0 u8:0 eq u8 Select u8 Equal u8 v0 u8:0 u8:0 v0 v0 hyp 0 refl impi eq u1 Equal u8 v0 u8:0 u1:0 eqe u1 Equal u8 v0 u8:0 u1:0 eq u8 Select u8 v0 u8:0 v1 v1 hyp 0 refl	accept
+all u8 eq u8 Select u8 Equal u8 v0 u8:0 u8:0 v0 v0	alli u8 cond u1 Equal u8 v0 u8:0 u1:1 u1:0 eq u8 Select u8 Equal u8 v1 u8:0 u8:0 v1 v1 impi eq u8 v0 u8:0 eqe u1 Equal u8 v0 u8:0 u1:0 eq u8 Select u8 v0 u8:0 v1 v1 hyp 0 refl impi eq u1 Equal u8 v0 u8:0 u1:0 eqe u8 v0 u8:0 eq u8 Select u8 Equal u8 v0 u8:0 u8:0 v0 v0 hyp 0 refl	refuse
