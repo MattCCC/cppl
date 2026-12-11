@@ -237,6 +237,11 @@ target_link_libraries(unit_contracts_test PRIVATE cppl_automation)
 target_include_directories(unit_contracts_test PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/../compiler/automation/src)
 
+# Automation's compositions of kernel rules, built by the functions that build
+# them and put to the kernel (formal/coq/Derived.v).
+cppl_add_unit_test(unit_automation_compositions_test unit/automation_compositions_test.cpp)
+target_link_libraries(unit_automation_compositions_test PRIVATE cppl_automation cppl_kernel_testing)
+
 # The counterexample search is a diagnostic aid with its own contract: what it
 # reports is a real counterexample, and a goal that holds gets none.
 cppl_add_unit_test(unit_counterexample_test unit/counterexample_test.cpp)
