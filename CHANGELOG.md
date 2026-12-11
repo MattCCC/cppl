@@ -61,6 +61,22 @@ row in `docs/STATUS.md`.
   versioned canonical text `cppl-evidence 1`, and `cppl-recheck` puts each to
   the kernel again in a process that links nothing but the kernel and the
   format (`docs/TRUST.md` 32.3, TCB-RECHECK-001 to TCB-RECHECK-005).
+- `cppl build`, `cppl check`, `cppl prove` and `cppl explain` (`ROADMAP.md`
+  Phase 18), on the existing driver and its flags; `cppl file.cpp -o out` is
+  unchanged. `build` compiles as the driver always has. The other three run
+  Clang with `-fsyntax-only` and write nothing: `check` verifies, `prove` adds
+  a line per obligation with its status and what decided it, and `explain`
+  prints each unproven obligation's quantified variables, hypotheses, goal and
+  why it failed, or one obligation named by `--cppl-obligation=<id>`. Status
+  rows `cppl build`, `cppl check`, `cppl prove`, `cppl explain`.
+- Counterexamples (`SPEC.md` CEX-001, CEX-002): when an obligation is not
+  proven and its goal quantifies over integers, a bounded search over edge
+  values and the goal's own literals may add the note `counterexample: the
+  goal is false when x = ..., y = ...`. It appears in diagnostics,
+  `cppl explain`, and editor hover and related information. A counterexample is
+  a diagnostic and never evidence: finding one, or not finding one, changes no
+  verdict (`docs/TRUST.md` §6). Status rows Counterexample extraction,
+  Counterexample feedback, Counterexample UI.
 
 ### Fixes
 
