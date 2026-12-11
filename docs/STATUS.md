@@ -719,7 +719,7 @@ own, being two mechanized rules composed) and no property tests yet.
 | Mechanized core calculus             | `PARTIAL`     |
 | Meta-theory / soundness proofs       | `PARTIAL`     |
 
-The kernel implements fifteen rules:
+The kernel implements seventeen rules:
 
 ```text
 1. Reflexivity
@@ -738,6 +738,10 @@ The kernel implements fifteen rules:
 14. Falsity elimination (any goal, from evidence for False)
 15. Unsigned induction (a universal over an unsigned machine integer type,
     from P(0) and the step below the type's maximum, both stated by the kernel)
+16. Existential introduction (a witness of the binder's type, and evidence for
+    the body at it)
+17. Existential elimination (evidence for the existential, and for the goal
+    from any value satisfying its body, stated by the kernel)
 ```
 
 `KERNEL.md` states each rule with its side conditions exactly, and how far they
@@ -3117,8 +3121,9 @@ Evidence:
 ## V1 closure: Laws and kernel-checked proofs (G2)
 
 `IMPLEMENTED`. Every PROVEN claim comes from a kernel acceptance of exactly its
-goal (`TRUST.md` 36.3). The kernel checks 15 rules and adds no axiom
-(cppl-kernel-0.9.0, cppl-core-0.9.0, `KERNEL.md`).
+goal (`TRUST.md` 36.3). The kernel checks 17 rules and adds no axiom
+(cppl-kernel-0.10.0, cppl-core-0.10.0, `KERNEL.md`; 15 rules and 0.9.0 at
+1.0.0).
 
 Evidence:
 
@@ -3265,7 +3270,7 @@ consumable.
 
 `IMPLEMENTED`; the gate is met. `kernel_sound` (`Linear.v`) is the pass
 condition: for every context of definitions as the kernel admits them and every
-model of it, evidence the checker of all fifteen rules accepts establishes a
+model of it, evidence the checker of all seventeen rules accepts establishes a
 proposition that holds in that model. Its only premise is that the checker
 accepted. A model is an interpretation of the context, one that gives every
 observation, element and call a value of its type and every definition the
@@ -3341,8 +3346,8 @@ attributed to its own case by source location and each accepted twin run:
   which the kernel and the Coq model's translation build the same system,
   constraint for constraint and in order (`kernel_translation_edges_test`,
   `formal_kernel_model`);
-- the checking rules: 85 verdicts, an acceptance and its near misses for each
-  of the fifteen rules, on which the kernel and the Coq model's checker agree
+- the checking rules: 106 verdicts, an acceptance and its near misses for each
+  of the seventeen rules, on which the kernel and the Coq model's checker agree
   (`kernel_check_edges_test`, `formal_kernel_model`).
 
 The matrices found one soundness defect, fixed with permanent regressions and a
@@ -3418,7 +3423,7 @@ below, and a change to a digest needs an RFC and a new version.
 | --- | --- |
 | `docs/SPEC.md` | `e15ebdc5222bf444cbbf15ebff83b16eab6ce64190991226795354d4f89406ad` |
 | `docs/GRAMMAR.md` | `5a461616fae0361d2b53e4bc8c92c3e20bf0c6d8d3177795d445431cc0b25dc5` |
-| `docs/KERNEL.md` | `03292c7a6ea569173f96f3ab5698e9328b15198e1a0f19d4502639f5a942779b` |
+| `docs/KERNEL.md` | `dc2af347993695ac9dd1f41d2ccf6c06fdae6daea2d32bba85d14c71f55770f0` |
 
 Toward 1.1.0, on `dev`: the frozen documents are amended by the RFCs and
 slices `CHANGELOG.md` lists under "Unreleased: 1.1.0", and the digests above
@@ -3474,7 +3479,7 @@ in its own build tree.
 | `ci-ubsan` | native | 200 of 200 tests pass |
 | `ci-fuzz` | native | all 9 searches of 200000 inputs pass with no finding; `kernel_terms` took 593 s and `kernel_proof` 265 s |
 | Full mutation suite | native | all 349 entries caught, none equivalent, on `113c15a`. The candidate differs from it only in the fuzz searches' time limit and test preset, `CI.md` and the GitHub workflow, which no mutation build configures or runs |
-| Formal model | Ubuntu 24.04 image, Coq 8.18.0 (`tools/formal/check.sh`) | 12 theorems checked, none resting on an axiom; 141 normalization edges, 82 translations and 85 verdicts computed. Run on `20fdcf2`; nothing it reads has changed since |
+| Formal model | Ubuntu 24.04 image, Coq 8.18.0 (`tools/formal/check.sh`) | 32 theorems checked, none resting on an axiom; 141 normalization edges, 82 translations and 106 verdicts computed. Run on `aa1ad27`, merged into `dev` as `671252c`; at 1.0.0, 12 theorems and 85 verdicts |
 
 The native runs are on Fedora 44 x86_64 with Homebrew's LLVM 22.1.8, whose
 compiled programs use the libstdc++ of GCC 16.2. On the same host, GCC 16.2

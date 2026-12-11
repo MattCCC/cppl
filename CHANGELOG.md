@@ -23,14 +23,46 @@ row in `docs/STATUS.md`.
   `CONSTRUCT-033` to `CONSTRUCT-037` move from refused to verified.
 - `throw` on a verified path (`SPEC.md` 33, Annex K.1): the path owes no
   postcondition; the thrown value's evaluation owes its obligations. Handlers
-  stay refused. `docs/TRUST.md` §23.
+  stay refused. `docs/TRUST.md` §23. RFC 0022's row `CONSTRUCT-103` moves from
+  refused to verified.
+- Existential quantification (RFC 0023): `exists (T x) { P }` in laws, proofs
+  and contracts, proven only by a witness the kernel checks, and opened as a
+  premise. Two kernel rules, existential introduction and elimination
+  (`KERNEL.md` rules 16 and 17), proven sound in the Coq model; the kernel and
+  formal core move to `cppl-kernel-0.10.0` and `cppl-core-0.10.0`. `SPEC.md`
+  EXISTS-004, EXISTS-005.
+- Signed shifts follow the language mode the Clang driver compiles in
+  (`ARITH-014`): from C++20 a signed shift owes only its count. `char8_t`,
+  `char16_t`, `char32_t` and `wchar_t` are modeled as the integers Clang gives
+  them, and an integer cast to a scoped enumeration as the conversion to its
+  fixed underlying type. The verification semantics moves to
+  `cppl-verification-10`.
+- `std::optional`, `std::variant` and `std::expected` with scalar payloads:
+  observation, payload reads that owe their state, and writes
+  (`docs/TRUST.md` §28.2, TCB-LIB-012 to TCB-LIB-014).
+
+### Fixes
+
+- A specification's `A || B` now owes `A`'s operations defined whatever `B`
+  states, and an implication its premise's whatever it concludes
+  (`EXPR-016`, `SPECEXPR-002`). Before, a true second disjunct or a false
+  premise could hide an undefined first operand. The proposition proven was
+  true either way; the definedness obligation was missing.
+
+### Formal model
+
+- Coq: existential introduction and elimination sound; the shift and bitwise
+  lowering identities, including the shift-count selection for a variable
+  count (`formal/coq/Bits.v`, `Audit.v`): 32 theorems, none resting on an
+  axiom. The existential rules have rows in the kernel/model edge table.
 
 ### Release preparation still owed
 
 - CMake `VERSION 1.1.0`; `**Frozen:** C++L 1.1.0` in `SPEC.md`, `GRAMMAR.md`
   and `KERNEL.md`; the freeze statements in `docs/STATUS.md`.
 - Reseal `tests/fixtures/negative/xtu_*.cppli` for the new compiler version.
-- The verification-semantics version, if no slice has bumped it.
+- `docs/DEVELOPER_GUIDE.md`'s example trust report still names compiler
+  1.0.0.
 - Release metadata table for 1.1.0.
 
 ## 1.0.0 — V1
