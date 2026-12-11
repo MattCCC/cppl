@@ -368,6 +368,25 @@ row in `docs/STATUS.md`.
   `kernel_derived_rules_test` checks conversion and symmetry of the C++ kernel
   over generated derivations, and a mutation leaves the conversion's goal side
   unshifted.
+- Coq: automation's rewrite through the motive it builds, its split on a
+  selection inside a premise, a proof's closure over its trusted laws, their
+  discharge where a relative proof is used, and an omitted case's closure, as
+  derived rules (`formal/coq/Derived.v`); the goal is shown to be the instance
+  of the motive a rewrite builds, and an omitted case to be accepted whatever
+  its goal. A proven descent is shown to be a step of the measure order, and a
+  recursion group's establishment to be well-founded induction in it over any
+  descending relation of calls; which calls a body makes needs an execution
+  semantics of VIR the model does not have, so that correspondence rests on
+  reading. This adds 13 audited theorems (83 in all, none resting on an axiom)
+  and 16 verdict rows; `kernel_derived_rules_test` checks boolean case
+  analysis, premise splits, trusted closures and their discharge, and omitted
+  cases of the C++ kernel over generated derivations,
+  `unit_automation_compositions_test` puts goals to the producers and rewrites
+  generated facts through the motives they build, and twelve mutations break
+  the conversion's kept side, symmetry, the definitional side, the rewrite
+  motive, contract linkage, both case analyses' motives, the trusted closure's
+  order, the discharge's hypotheses, an omitted case's binders and both
+  lexicographic comparisons.
 
 ### Release preparation still owed
 

@@ -11,10 +11,15 @@
    sound read on its own.
 
    Automation composes kernel rules the same way where it rewrites, closes a
-   goal by definition, or links a contract's theorem to its body, and those
+   goal by definition, takes cases, or links a contract's theorem to its body,
+   and the generator where it closes a proof over the trusted laws it rests on,
+   discharges them where that proof is used, and closes an omitted case; those
    compositions are stated here too. Termination measures are not composed:
    each descent is an obligation of its own, and what is proven of them is that
-   the order they descend in is well founded.
+   the order they descend in is well founded, and that a recursion group whose
+   calls all descend supports well-founded induction over its invocations.
+   Which calls a body makes is a matter of VIR's execution, which the model
+   does not state.
 
    That the generator builds these compositions, and no others, rests on
    reading it: the definitions below name the C++ function each one mirrors. *)

@@ -980,6 +980,32 @@ chooses a side of each disjunction and closes each equality by reflexivity:
 every equality it reaches is definitional. Case analysis on a boolean is
 conditional elimination between one and zero, and `chk_cases_on` shows that it
 is accepted exactly when each case is, as `chk_split` shows of `cases`.
+Rewriting builds its own motive: `rewrite_context` restates the goal beneath
+the hole and takes every occurrence of the side rewritten out of it, as
+`make_rewrite_context` does, and `rewrite_context_inst` shows that the goal is
+the motive's instance at that side. So `chk_rewrite_context` shows that the
+rewrite is accepted exactly when the equality's evidence, the motive and the
+rest at the other side are, and `chk_rewrite_context_back` the same where the
+right side is the one found, rewritten from the equality turned around.
+Splitting on a selection a premise states something about is conditional
+elimination under the motive `stated -> goal`, the goal shifted past the hole,
+then implication elimination at the premise: `chk_premise_split` shows that it
+is accepted exactly when the premise and the goal are well formed, the
+selection is typed, each case proves the goal with the condition's outcome and
+the premise at that case's value supposed, and the premise's evidence proves
+it.
+
+A proof resting on trusted laws is closed over their statements, the first
+outermost: `chk_relative` shows that it is accepted exactly when its evidence
+proves the claim with the laws supposed, the last the newest hypothesis. A
+proof so closed is used by another resting on the same laws by discharging
+each law at the hypothesis supposing it, outermost first: `chk_discharge`
+shows that this is accepted exactly when the closed proof is and each
+hypothesis states its law. An omitted case is its refutation closed over the
+path's binders and premises, outermost first, and then over the trusted laws:
+`chk_intros` shows that introductions are checked beneath them, and
+`chk_omitted_case` and `omitted_case_goal_free` that the case is accepted
+exactly when the refutation is, beneath both, whatever the goal.
 
 Termination measures are not composed: each descent a loop iteration or a
 recursive call owes is an obligation the kernel checks on its own. What the
@@ -988,7 +1014,19 @@ state is well founded. `holds_plex` shows that the descent obligation
 `lexicographically_below` states means that order of the measures' values,
 `unsigned_nonneg` that a value of a supported unsigned type is nonnegative,
 and `descent_wf` and `no_infinite_descent` that the order is well founded, so
-no sequence of states descends forever.
+no sequence of states descends forever. `descent_of_obligation` shows that a
+descent the kernel proved, read where each component of the next measure is a
+value of its unsigned type, is a step of that order. A recursion group is
+established once every member's conditions and descents are proven:
+`calls_wf`, `group_induction` and `group_terminates` show, for any relation of
+calls within the group each of which descends, that a contract holding of an
+invocation whenever it holds of every call the invocation makes holds of every
+invocation, and that no chain of calls goes on forever. Applying them to a
+program needs what the model does not have: an execution semantics of VIR
+giving the calls a member's body makes at its arguments and what it is for a
+contract to hold of an invocation, and a proof that the condition obligations
+the generator states, once proven, are the induction's step. That rests on
+reading.
 
 That the generator and automation build these compositions and state these
 descents rests on reading; `kernel_derived_rules_test` checks the same
@@ -996,7 +1034,11 @@ equations of the C++ kernel over the derivations of section 16, each put as a
 `let`'s evidence and as its rest, as a split's cases, beside a premise
 refuting it, instantiated at an argument of its binder's type and of another,
 converted to an equality with a side of the same normal form and of another,
-and reversed.
+reversed, split on a boolean between one and zero, supposed beside a premise
+split on its selection, closed over trusted laws and discharged at them, and
+refuted beneath an omitted case's introductions; `unit_automation_compositions_test`
+puts goals to the producers that build them and rewrites generated facts
+through the motives `rewrite_context` builds.
 
 `Normalize.v` models the normalization of section 9 (`normalize_impl` in
 `kernel/src/context.cpp`, `normalize_primitive` and the polynomial reader in
@@ -1096,7 +1138,7 @@ kernel keeps it, its variables merged, in increasing order and with nonzero
 coefficients; either side disagreeing with a row fails.
 
 A third, `tests/kernel/check_edges.tsv`, ties the model's checker to the
-kernel's: 163 propositions, each with evidence and whether the checker accepts
+kernel's: 179 propositions, each with evidence and whether the checker accepts
 it. Every rule has an acceptance and its near misses: a binder, hypothesis,
 side, restatement, motive, premise, witness or certificate that is wrong in
 exactly one place, a hypothesis out of scope or shifted wrongly under a binder

@@ -954,7 +954,10 @@ equality, a split of `cases`, `contradiction` and `induction` with written
 arms as derived rules, and proves each accepted exactly when its parts are,
 and the `let`, the conversion, the split, the contradiction and the induction
 sound (`KERNEL.md` 17). Automation's symmetry, definitional evidence, boolean
-case analysis and contract linkage are stated the same way.
+case analysis, contract linkage, rewriting through the motive it builds and
+splitting on a selection inside a premise are stated the same way, and so are
+a proof's closure over the trusted laws it rests on, the discharge of those
+laws where a relative proof is used, and an omitted case's closure.
 
 Proof terms, arithmetic certificates included, have a versioned canonical
 serialization: the proof evidence of one compile
@@ -2092,8 +2095,16 @@ warning names why. That the descents are enough rests on the order they state
 being well founded: `formal/coq/Derived.v` proves that the descent obligation
 means the lexicographic order of the measure's values, and that this order on
 nonnegative values admits no infinite descent (`holds_plex`, `descent_wf`,
-`no_infinite_descent`; `KERNEL.md` 17). That every continuing path and every
-call in a group owes a descent rests on reading the obligation layer. Nontermination is isolated because a function with a loop or recursion
+`no_infinite_descent`; `KERNEL.md` 17). It also proves the induction a
+recursion group's establishment stands for, over any relation of calls each of
+which descends: a contract that holds of an invocation whenever it holds of
+every call the invocation makes holds of every invocation, and no chain of
+calls goes on forever (`descent_of_obligation`, `group_induction`,
+`group_terminates`). Relating those calls and that contract to a program needs
+an execution semantics of VIR the model does not have, so that every
+continuing path and every call in a group owes a descent, and that the
+conditions proven are the induction's step, rest on reading the obligation
+layer. Nontermination is isolated because a function with a loop or recursion
 is never a core definition, so the kernel unfolds nothing that could diverge.
 Structural recursion without a written measure is not inferred.
 
@@ -3781,13 +3792,25 @@ fits (`chk_apply`, `chk_instantiate`); evidence for one equality offered for
 another of the same normal forms is accepted exactly when the evidence is
 (`chk_convert`, `convert_sound`). Automation's compositions are stated too:
 symmetry (`chk_symmetry`), a contract's theorem linked to its body
-(`chk_linkage`), definitional evidence (`chk_definitional`) and case analysis
-on a boolean (`chk_cases_on`). The descents termination measures owe are
-obligations of their own, not a composition; the lexicographic order of
-unsigned values they state is proven well founded (`holds_plex`,
-`unsigned_nonneg`, `descent_wf`, `no_infinite_descent`). That the
-generator builds those compositions rests on reading too, and
-`kernel_derived_rules_test` checks the same equations of the C++ kernel.
+(`chk_linkage`), definitional evidence (`chk_definitional`), case analysis
+on a boolean (`chk_cases_on`), a rewrite through the motive it builds, which
+the goal is the instance of (`rewrite_context_inst`, `chk_rewrite_context`,
+`chk_rewrite_context_back`), and a split on a selection inside a premise
+(`chk_premise_split`). So are a proof's closure over its trusted laws
+(`chk_relative`), their discharge where a relative proof is used
+(`chk_discharge`) and an omitted case's closure, accepted whatever the goal
+(`chk_intros`, `chk_omitted_case`, `omitted_case_goal_free`). The descents
+termination measures owe are obligations of their own, not a composition; the
+lexicographic order of unsigned values they state is proven well founded
+(`holds_plex`, `unsigned_nonneg`, `descent_wf`, `no_infinite_descent`), a
+proven descent is a step of it (`descent_of_obligation`), and a recursion
+group's establishment is well-founded induction in it over any descending
+relation of calls (`calls_wf`, `group_induction`, `group_terminates`); which
+calls a body makes and what its contract means of them need an execution
+semantics of VIR the model lacks. That the generator builds those
+compositions rests on reading too; `kernel_derived_rules_test` checks the same
+equations of the C++ kernel, and `unit_automation_compositions_test` the
+compositions automation builds.
 
 Evidence: `formal/coq/Linear.v`; `formal/coq/Audit.v` prints the assumptions
 of `lin_sound_model`, `check_sound_closed`, `check_consistent_closed`,
@@ -3910,7 +3933,7 @@ below, and a change to a digest needs an RFC and a new version.
 | --- | --- |
 | `docs/SPEC.md` | `fddf737e21c4ef8297df0641fc8c57d1137b14337b37182c06849531ed82e60f` |
 | `docs/GRAMMAR.md` | `5a461616fae0361d2b53e4bc8c92c3e20bf0c6d8d3177795d445431cc0b25dc5` |
-| `docs/KERNEL.md` | `0adf58bfca1216b2a32e8bcf3e065e0a20ff4b90c9d929ef65521753b1d8d70e` |
+| `docs/KERNEL.md` | `e1328c18793c4512da8332d9aedc30771a6ee53f40d4903dfa4662440da7fe58` |
 
 Toward 1.1.0, on `dev`: the frozen documents are amended by the RFCs and
 slices `CHANGELOG.md` lists under "Unreleased: 1.1.0", and the digests above
@@ -3966,7 +3989,7 @@ in its own build tree.
 | `ci-ubsan` | native | 200 of 200 tests pass |
 | `ci-fuzz` | native | all 9 searches of 200000 inputs pass with no finding; `kernel_terms` took 593 s and `kernel_proof` 265 s |
 | Full mutation suite | native | all 349 entries caught, none equivalent, on `113c15a`. The candidate differs from it only in the fuzz searches' time limit and test preset, `CI.md` and the GitHub workflow, which no mutation build configures or runs |
-| Formal model | Ubuntu 24.04 image, Coq 8.18.0 (`tools/formal/check.sh`) | 70 theorems checked, none resting on an axiom; 197 normalization edges, 96 translations and 162 verdicts computed; 2 rows at the kernel's limits not stated. Run on the model and edge tables of `@Z` and `@N` (RFC 0026, `Domains.v`) and of the derived rules of proof statements and automation (`Derived.v`); at 1.0.0, 12 theorems and 85 verdicts |
+| Formal model | Ubuntu 24.04 image, Coq 8.18.0 (`tools/formal/check.sh`) | 83 theorems checked, none resting on an axiom; 197 normalization edges, 96 translations and 178 verdicts computed; 2 rows at the kernel's limits not stated. Run on the model and edge tables of `@Z` and `@N` (RFC 0026, `Domains.v`) and of the derived rules of proof statements and automation (`Derived.v`); at 1.0.0, 12 theorems and 85 verdicts |
 
 The native runs are on Fedora 44 x86_64 with Homebrew's LLVM 22.1.8, whose
 compiled programs use the libstdc++ of GCC 16.2. On the same host, GCC 16.2
