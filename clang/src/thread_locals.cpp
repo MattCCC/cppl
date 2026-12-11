@@ -10,6 +10,7 @@
 #include <clang-c/Index.h>
 #include <cstddef>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <utility>
 #include <vector>
@@ -74,47 +75,79 @@ std::optional<std::string> reentry_in(CXCursor cursor, unsigned depth) {
     return std::nullopt;
 }
 
-// Whether the name of `variable`, an operand of `parent` at `position`, is
-// there read, assigned or updated: under the conversion that loads its value,
-// whose type is the variable's own without its qualifiers, as the left operand
-// of an assignment or compound assignment, or as the operand of `++` or `--`.
-bool accessed(CXCursor parent, std::size_t position, CXCursor variable) {
-    const CXCursorKind kind = clang_getCursorKind(parent);
-    if (is_wrapper(parent, children_of(parent))) {
-        const CXType loaded = clang_getCursorType(parent);
-        const CXType own = clang_getUnqualifiedType(clang_getCanonicalType(clang_getCursorType(variable)));
-        return clang_isConstQualifiedType(loaded) == 0 && clang_isVolatileQualifiedType(loaded) == 0 &&
-               clang_equalTypes(clang_getCanonicalType(loaded), own) != 0;
-    }
-    if ((kind == CXCursor_BinaryOperator && clang_getCursorBinaryOperatorKind(parent) == CXBinaryOperator_Assign) ||
-        kind == CXCursor_CompoundAssignOperator) {
-        return position == 0;
-    }
-    if (kind != CXCursor_UnaryOperator) {
-        return false;
-    }
-    const CXUnaryOperatorKind op = clang_getCursorUnaryOperatorKind(parent);
-    return op == CXUnaryOperator_PreInc || op == CXUnaryOperator_PostInc || op == CXUnaryOperator_PreDec ||
-           op == CXUnaryOperator_PostDec;
+// A node around a name of the variable, and where among its operands the one
+// holding the name stands.
+struct Around {
+    CXCursor node;
+    std::size_t position = 0;
+};
+
+// Whether `wrapper` loads the value of `variable`: the implicit conversion
+// Clang places around its name, of its own type without qualifiers. One that
+// keeps it an object, `const` or `volatile` added, designates it.
+bool loads(CXCursor wrapper, CXCursor variable) {
+    const CXType loaded = clang_getCursorType(wrapper);
+    const CXType own = clang_getUnqualifiedType(clang_getCanonicalType(clang_getCursorType(variable)));
+    return clang_isConstQualifiedType(loaded) == 0 && clang_isVolatileQualifiedType(loaded) == 0 &&
+           clang_equalTypes(clang_getCanonicalType(loaded), own) != 0;
 }
 
-// Whether `variable` is named under `cursor` other than to read, assign or
-// update it: its address taken, a reference bound to it, or it
-// handed on as an object. `parent` is the nearest node around `cursor` that is
-// not a parenthesis, and `position` where among its operands `cursor` stands.
-bool escapes(CXCursor cursor, CXCursor parent, std::size_t position, CXCursor variable, unsigned depth) {
+// Whether the object a name of `variable` designates, under the nodes
+// `around`, innermost last, stays where only this body reads and writes it:
+// its value loaded, its old value taken by `++` or `--` after it, or its
+// designation discarded as a statement; or it still designated, through
+// parentheses, an assignment or compound assignment whose left operand it is
+// and `++` or `--` before it, by a node around that keeps it so. Anything
+// else, a reference bound or an address taken among it, could hand it on.
+bool kept(const std::vector<Around>& around, CXCursor variable) {
+    for (const Around& step : std::views::reverse(around)) {
+        const CXCursor node = step.node;
+        const CXCursorKind kind = clang_getCursorKind(node);
+        if (kind == CXCursor_ParenExpr) {
+            continue;
+        }
+        if (is_wrapper(node, children_of(node))) {
+            return loads(node, variable);
+        }
+        if ((kind == CXCursor_BinaryOperator && clang_getCursorBinaryOperatorKind(node) == CXBinaryOperator_Assign) ||
+            kind == CXCursor_CompoundAssignOperator) {
+            if (step.position != 0) {
+                return false;
+            }
+            continue;
+        }
+        if (kind == CXCursor_UnaryOperator) {
+            const CXUnaryOperatorKind op = clang_getCursorUnaryOperatorKind(node);
+            if (op == CXUnaryOperator_PreInc || op == CXUnaryOperator_PreDec) {
+                continue;
+            }
+            return op == CXUnaryOperator_PostInc || op == CXUnaryOperator_PostDec;
+        }
+        // A statement that evaluates an expression for its effects alone.
+        return kind == CXCursor_CompoundStmt || kind == CXCursor_IfStmt || kind == CXCursor_WhileStmt ||
+               kind == CXCursor_DoStmt || kind == CXCursor_ForStmt || kind == CXCursor_SwitchStmt ||
+               kind == CXCursor_CaseStmt || kind == CXCursor_DefaultStmt || kind == CXCursor_LabelStmt;
+    }
+    return false;
+}
+
+// Whether `variable` is named under `cursor`, the nodes `around` it, other
+// than to read, assign or update it: its address taken, a reference bound to
+// it, or it handed on as an object.
+bool escapes(CXCursor cursor, std::vector<Around>& around, CXCursor variable, unsigned depth) {
     if (depth > kMaxExpressionDepth) {
         return true;
     }
-    const CXCursorKind kind = clang_getCursorKind(cursor);
-    if (kind == CXCursor_DeclRefExpr && clang_equalCursors(clang_getCursorReferenced(cursor), variable) != 0) {
-        return !accessed(parent, position, variable);
+    if (clang_getCursorKind(cursor) == CXCursor_DeclRefExpr &&
+        clang_equalCursors(clang_getCursorReferenced(cursor), variable) != 0) {
+        return !kept(around, variable);
     }
     const std::vector<CXCursor> children = children_of(cursor);
-    const bool parenthesis = kind == CXCursor_ParenExpr && children.size() == 1;
     for (std::size_t index = 0; index < children.size(); ++index) {
-        if (parenthesis ? escapes(children[index], parent, position, variable, depth + 1)
-                        : escapes(children[index], cursor, index, variable, depth + 1)) {
+        around.push_back(Around{cursor, index});
+        const bool escaped = escapes(children[index], around, variable, depth + 1);
+        around.pop_back();
+        if (escaped) {
             return true;
         }
     }
@@ -174,7 +207,8 @@ std::optional<Expr> BodyLowering::lower_thread_local(CXCursor declaration, const
                       "CONCUR-002, CONSTRUCT-107)");
     }
     // An address or a reference could hand the instance to another thread.
-    if (escapes(body, body, 0, declaration, 0)) {
+    std::vector<Around> around;
+    if (escapes(body, around, declaration, 0)) {
         return reject(local + " is named other than to read, assign or update its value: its address or a "
                               "reference to it could reach another thread, which is not modeled (SPEC.md E.20, "
                               "CONCUR-002, CONSTRUCT-107)");

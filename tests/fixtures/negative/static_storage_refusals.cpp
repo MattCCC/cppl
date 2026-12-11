@@ -82,6 +82,15 @@ verified unsigned const_reference_bound(unsigned x)
     return r;
 }
 
+// One a reference is bound to through the assignment that writes it.
+verified unsigned assignment_bound(unsigned x)
+    ensures (result == x)
+{
+    thread_local unsigned calls = 0u;
+    unsigned& r = (calls = x);
+    return r;
+}
+
 // One initialized by an expression that is not a literal.
 verified unsigned computed_initializer(unsigned x)
     ensures (result == x)

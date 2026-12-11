@@ -1012,12 +1012,15 @@ thread-local-no-initializer	clang/src/thread_locals.cpp	if (clang_Cursor_isNull(
 thread-local-reentry	clang/src/thread_locals.cpp	if (const std::optional<std::string> reentry = reentry_in(body, 0)) {	if (const std::optional<std::string> reentry = false ? reentry_in(body, 0) : std::optional<std::string>{}) {	^negative_static_storage$
 thread-local-call	clang/src/thread_locals.cpp	            return "makes a call";	            break;	^negative_static_storage$
 thread-local-class-value	clang/src/thread_locals.cpp	if ((clang_isExpression(kind) != 0 || kind == CXCursor_VarDecl) && type == CXType_Record) {	if (false) {	^negative_static_storage$
-thread-local-escape	clang/src/thread_locals.cpp	if (escapes(body, body, 0, declaration, 0)) {	if (false && escapes(body, body, 0, declaration, 0)) {	^negative_static_storage$
-thread-local-load-unqualified	clang/src/thread_locals.cpp	        return clang_isConstQualifiedType(loaded) == 0 && clang_isVolatileQualifiedType(loaded) == 0 &&	        return clang_isVolatileQualifiedType(loaded) == 0 &&	^negative_static_storage$
+thread-local-escape	clang/src/thread_locals.cpp	if (escapes(body, around, declaration, 0)) {	if (false && escapes(body, around, declaration, 0)) {	^negative_static_storage$
+thread-local-load-unqualified	clang/src/thread_locals.cpp	    return clang_isConstQualifiedType(loaded) == 0 && clang_isVolatileQualifiedType(loaded) == 0 &&	    return clang_isVolatileQualifiedType(loaded) == 0 &&	^negative_static_storage$
 thread-local-load-recognized	clang/src/thread_locals.cpp	clang_equalTypes(clang_getCanonicalType(loaded), own) != 0;	clang_equalTypes(clang_getCanonicalType(loaded), own) == 0;	^e2e_static_storage$
-thread-local-assigned-left	clang/src/thread_locals.cpp	        return position == 0;	        return position == 1;	^e2e_static_storage$
-thread-local-updated	clang/src/thread_locals.cpp	    return op == CXUnaryOperator_PreInc || op == CXUnaryOperator_PostInc || op == CXUnaryOperator_PreDec ||	    return op == CXUnaryOperator_AddrOf || op == CXUnaryOperator_PostInc || op == CXUnaryOperator_PreDec ||	^e2e_static_storage$
-thread-local-parenthesis	clang/src/thread_locals.cpp	const bool parenthesis = kind == CXCursor_ParenExpr && children.size() == 1;	const bool parenthesis = false;	^e2e_static_storage$
+thread-local-assigned-left	clang/src/thread_locals.cpp	            if (step.position != 0) {	            if (step.position == 0) {	^e2e_static_storage$
+thread-local-updated	clang/src/thread_locals.cpp	if (op == CXUnaryOperator_PreInc || op == CXUnaryOperator_PreDec) {	if (op == CXUnaryOperator_AddrOf || op == CXUnaryOperator_PreDec) {	^e2e_static_storage$
+thread-local-parenthesis	clang/src/thread_locals.cpp	if (kind == CXCursor_ParenExpr) {	if (false) {	^e2e_static_storage$
+thread-local-postfix	clang/src/thread_locals.cpp	return op == CXUnaryOperator_PostInc || op == CXUnaryOperator_PostDec;	return op == CXUnaryOperator_PostInc;	^e2e_static_storage$
+thread-local-statement	clang/src/thread_locals.cpp	return kind == CXCursor_CompoundStmt || kind == CXCursor_IfStmt || kind == CXCursor_WhileStmt ||	return kind == CXCursor_NullStmt || kind == CXCursor_IfStmt || kind == CXCursor_WhileStmt ||	^e2e_static_storage$
+thread-local-wrapper-load	clang/src/thread_locals.cpp	return loads(node, variable);	return true || loads(node, variable);	^negative_static_storage$
 thread-local-refined	clang/src/thread_locals.cpp	if (!resolved->empty()) {	if (false) {	^negative_static_storage$
 thread-local-arbitrary-entry	clang/src/thread_locals.cpp	return unknown(declaring, entry, std::move(*rest), declaration);	return false ? std::optional<Expr>{unknown(declaring, entry, std::move(*rest), declaration)} : rest;	^(e2e_static_storage|negative_static_storage|e2e_safety_subset)$
 thread-local-pure	compiler/elaboration/src/elaborate.cpp	if (candidate.pure && function->hidden_state.has_value()) {	if (false && function->hidden_state.has_value()) {	^negative_static_storage$

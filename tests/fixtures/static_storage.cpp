@@ -102,8 +102,7 @@ verified unsigned counted(unsigned x)
 {
     thread_local unsigned calls = 0u;
     calls = x;
-    ++calls;
-    return calls;
+    return ++calls;
 }
 
 // Where it is declared, only what holds of every value of its type is known
@@ -141,7 +140,7 @@ verified int counted_down(int n)
         invariant (i >= 0 && i <= n && last == i - n)
         decreases (static_cast<unsigned>(i))
     {
-        --last;
+        last--;
         --i;
     }
     return last;
