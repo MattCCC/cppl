@@ -450,7 +450,8 @@ verified int f() ensures (result == 1) { S s{1}; return s.y; }
 CPP
 
 # Construction this body cannot see the effect of on every member is refused,
-# rather than leaving a member tracked at an unconstrained value. A member that
+# rather than leaving a member tracked at an unconstrained value: a constructor
+# that is not verified states nothing about what it initializes. A member that
 # default initialization leaves indeterminate is never read as one: the read
 # owes that something assigned it (SPEC.md DEFINEDBEHAVIOR-010).
 
@@ -459,7 +460,7 @@ struct S { int x; };
 verified int f() ensures (result == 0) { S s; return s.x; }
 CPP
 
-refuse aggregate_from_a_constructor 'cannot state what each member holds' <<'CPP'
+refuse aggregate_from_a_constructor "it calls a function that is not declared pure, so its value is not a mathematical function of its arguments: 'S::S'" <<'CPP'
 struct S { int x; S(int v) : x(v) {} };
 verified int f() ensures (result == 1) { S s(1); return s.x; }
 CPP
