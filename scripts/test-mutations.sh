@@ -1003,6 +1003,26 @@ shared-storage-constant-read	clang/src/static_storage.cpp	if (clang_isConstQuali
 shared-storage-thread-named	clang/src/static_storage.cpp	const bool thread = clang_getCursorTLSKind(variable) != CXTLS_None;	const bool thread = false;	^negative_static_storage$
 shared-storage-read-refused	clang/src/expressions.cpp	if (std::optional<std::string> shared = shared_storage_refusal(referenced)) {	if (std::optional<std::string> shared = std::optional<std::string>{}) {	^negative_static_storage$
 shared-storage-write-refused	clang/src/writes.cpp	if (const std::optional<std::string> shared = shared_storage_refusal(declaration)) {	if (const std::optional<std::string> shared = std::optional<std::string>{}) {	^negative_static_storage$
+thread-local-lowered	clang/src/declarations.cpp	if (clang_getCursorTLSKind(declaration) != CXTLS_None) {	if (false) {	^(e2e_static_storage|negative_static_storage|e2e_safety_subset)$
+thread-local-lambda-body	clang/src/thread_locals.cpp	if (!inlines.empty()) {	if (false) {	^negative_static_storage$
+thread-local-scalar-type	clang/src/thread_locals.cpp	if (((canonical < CXType_Bool || canonical > CXType_Int128) && canonical != CXType_Enum) ||	if ((canonical == CXType_Invalid) ||	^negative_static_storage$
+thread-local-volatile	clang/src/thread_locals.cpp	        clang_isVolatileQualifiedType(written) != 0) {	        false) {	^negative_static_storage$
+thread-local-checked-initializer	clang/src/thread_locals.cpp	        !initializer_is_checked(declaration)) {	        false) {	^negative_static_storage$
+thread-local-no-initializer	clang/src/thread_locals.cpp	if (clang_Cursor_isNull(clang_Cursor_getVarDeclInitializer(declaration)) == 0 &&	if (true &&	^e2e_static_storage$
+thread-local-reentry	clang/src/thread_locals.cpp	if (const std::optional<std::string> reentry = reentry_in(body, 0)) {	if (const std::optional<std::string> reentry = false ? reentry_in(body, 0) : std::optional<std::string>{}) {	^negative_static_storage$
+thread-local-call	clang/src/thread_locals.cpp	            return "makes a call";	            break;	^negative_static_storage$
+thread-local-class-value	clang/src/thread_locals.cpp	if ((clang_isExpression(kind) != 0 || kind == CXCursor_VarDecl) && type == CXType_Record) {	if (false) {	^negative_static_storage$
+thread-local-escape	clang/src/thread_locals.cpp	if (escapes(body, body, 0, declaration, 0)) {	if (false && escapes(body, body, 0, declaration, 0)) {	^negative_static_storage$
+thread-local-load-unqualified	clang/src/thread_locals.cpp	        return clang_isConstQualifiedType(loaded) == 0 && clang_isVolatileQualifiedType(loaded) == 0 &&	        return clang_isVolatileQualifiedType(loaded) == 0 &&	^negative_static_storage$
+thread-local-load-recognized	clang/src/thread_locals.cpp	clang_equalTypes(clang_getCanonicalType(loaded), own) != 0;	clang_equalTypes(clang_getCanonicalType(loaded), own) == 0;	^e2e_static_storage$
+thread-local-assigned-left	clang/src/thread_locals.cpp	        return position == 0;	        return position == 1;	^e2e_static_storage$
+thread-local-updated	clang/src/thread_locals.cpp	    return op == CXUnaryOperator_PreInc || op == CXUnaryOperator_PostInc || op == CXUnaryOperator_PreDec ||	    return op == CXUnaryOperator_AddrOf || op == CXUnaryOperator_PostInc || op == CXUnaryOperator_PreDec ||	^e2e_static_storage$
+thread-local-parenthesis	clang/src/thread_locals.cpp	const bool parenthesis = kind == CXCursor_ParenExpr && children.size() == 1;	const bool parenthesis = false;	^e2e_static_storage$
+thread-local-refined	clang/src/thread_locals.cpp	if (!resolved->empty()) {	if (false) {	^negative_static_storage$
+thread-local-arbitrary-entry	clang/src/thread_locals.cpp	return unknown(declaring, entry, std::move(*rest), declaration);	return false ? std::optional<Expr>{unknown(declaring, entry, std::move(*rest), declaration)} : rest;	^(e2e_static_storage|negative_static_storage|e2e_safety_subset)$
+thread-local-pure	compiler/elaboration/src/elaborate.cpp	if (candidate.pure && function->hidden_state.has_value()) {	if (false && function->hidden_state.has_value()) {	^negative_static_storage$
+thread-local-state-found	clang/src/static_storage.cpp	if (clang_getCursorKind(body) == CXCursor_VarDecl && clang_getCursorTLSKind(body) != CXTLS_None) {	if (false) {	^negative_static_storage$
+thread-local-state-recorded	clang/src/lowering.cpp	function.hidden_state = thread_local_in(members[body_index]);	function.hidden_state = std::nullopt;	^negative_static_storage$
 MUTATIONS
 )
 
