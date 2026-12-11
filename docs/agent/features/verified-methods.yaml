@@ -54,6 +54,10 @@ rules:
   - CLASS-013
   - CLASS-014
   - CLASS-015
+  - CLASS-003
+  - WORD-015
+  - CONSTRUCT-056
+  - CONSTRUCT-061
   - CONTRACT-005
   - CONTRACT-008
   - CONTRACT-009
@@ -111,6 +115,10 @@ interactions:
   - by-reference aggregate parameters read after a write that may reach them
   - reference members, bit-fields not modeled, anonymous unions and structs, volatile members, which have no place; a modeled bit-field is a place of its width (feature bit-fields)
   - static pure member functions used in contracts
+  - ordinary decl-specifiers after verified, kept out of the type of result
+  - static member functions called through an object, which C++ evaluates and discards
+  - static call operators and subscripts (C++23) written on an object
+  - explicit object parameters (C++23), by reference, const reference and value
   - virtual functions and dispatched calls (feature virtual-functions)
   - member functions defined in another translation unit, through its verification interface
   - erasure and layout
@@ -125,6 +133,8 @@ tests:
     - tests/fixtures/methods_cross_tu/client.cpp
     - tests/fixtures/methods_scalar_disjoint.cpp
     - tests/fixtures/post_state_calls.cpp
+    - tests/fixtures/member_specifiers.cpp
+    - tests/fixtures/member_forms_cxx23.cpp
   negative:
     - tests/negative/verified_methods.sh
     - tests/fixtures/negative/methods_false_postcondition.cpp
@@ -170,8 +180,11 @@ tests:
     - tests/fixtures/negative/unsafe_member_write.cpp
     - tests/negative/refused_declarations.sh
     - tests/negative/verified_functions.sh
+    - tests/negative/member_forms.sh
+    - tests/negative/operator_calls.sh
   end_to_end:
     - tests/e2e/verified_methods.sh
+    - tests/e2e/member_forms.sh
     - tests/e2e/erasure_equivalence.sh
 
 required_test_categories:
@@ -196,6 +209,9 @@ required_test_categories:
   - members whose storage may overlap refused, and scalar members kept apart
   - volatile member functions refused
   - static pure member functions in contracts
+  - decl-specifiers after verified, and a C++L modifier after one refused
+  - a static member through an object, and an object whose evaluation does something refused
+  - static operators and explicit object members, each with a false claim refused, and a deduced explicit object refused
   - erasure to ordinary C++ with unchanged layout and symbols
 
 completion_requires:

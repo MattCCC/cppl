@@ -626,9 +626,9 @@ Manifest: `features/verified-methods.yaml`
 
 Normative sources: `CLASS-008`–`CLASS-015` (SPEC Annex F.5.1, F.10),
 `CONTRACT-005`, `CONTRACT-008`–`CONTRACT-010`, `CONTRACT-014` (SPEC §11.9,
-§11.11), `REFINE-060`–`REFINE-062`, `VERIFIED-038`; `ARCHITECTURE.md` §43
-(`ARCH-OBJ-002`); `TRUST.md` §21, §21.1 (TCB-OBJ-006–TCB-OBJ-009,
-TCB-VIRTUAL-004); RFC 0018.
+§11.11), `REFINE-060`–`REFINE-062`, `VERIFIED-038`, `CLASS-003` and `WORD-015`
+for the member forms; `ARCHITECTURE.md` §43 (`ARCH-OBJ-002`); `TRUST.md` §21,
+§21.1 (TCB-OBJ-006–TCB-OBJ-009, TCB-OBJ-014, TCB-VIRTUAL-004); RFC 0018.
 
 ### Components
 
@@ -637,6 +637,7 @@ TCB-VIRTUAL-004); RFC 0018.
 | recognizer | Read `verified` on a member function declared in a class at namespace scope or nested in one, and `pure` on a static one, a virtual one and its pure-specifier included; refuse a member template, a qualified out-of-line declarator and a class local to a body where written. | `compiler/frontend/src/recognizer_functions.cpp` (`try_verified`, `refused_member`), `compiler/frontend/include/cppl/frontend/syntax.hpp` |
 | projection | Emit a member function's clause probes as `const` members of its class, so `this` and member names resolve in a clause as in the body. | `compiler/frontend/src/projector.hpp` (`implicit_object`, `probe_qualifier`) |
 | bridge | Lower the receiver to its scalar places and their binding from constness (`receiver_of`); resolve `this->x`, `(*this).x` and `x` to one place rooted in the class (`resolve_access`), and refuse a member with no place where it is named (`unmodeled_member`); track the places as external storage from entry; pass the places of the object a call names -- storage, an xvalue of it (`designated_object`), or what a pointer parameter designates, formed under its capability (`form_pointee_receiver`) -- and give a post-call version to each place the callee may write or that may be one it writes (`call_object`, `receiver_argument`, `evaluate`); keep refinement validity by version and charge a return only for an uncharged one (`valid_versions`, `completed`); refuse volatile functions, virtual functions that may write their object, class-template members, unions and classes with a virtual base or a base with data members (`member_standing`, `base_storage`). | `clang/src/signature.cpp` (`receiver_of`, `unmodeled_member`, `member_standing`), `clang/src/access.cpp` (`resolve_access`), `clang/src/call_objects.cpp` (`designated_object`, `call_object`, `receiver_argument`), `clang/src/lowering.cpp` (`completed`), `clang/src/formed_places.cpp` (`form_pointee_receiver`), `clang/src/calls.cpp` (`evaluate`), `clang/src/bridge.cpp`, `clang/include/cppl/clang/ast.hpp` |
+| member forms | Record the ordinary decl-specifiers written after `verified` apart from the return type, and refuse `pure` or `unsafe` after one; record an explicit object parameter's `this` and refuse a deduced one. Give `result` the type without the specifiers, and emit an explicit object member's probes as static members taking the parameters without `this`. Give an explicit object member no receiver, so a call hands its object to the first parameter; read a static operator written on an object with its arguments after the object; drop the object of a static member's call only where evaluating it does nothing, and refuse any other. | `compiler/frontend/src/recognizer_functions.cpp` (`declaration_specifiers_among`, `deduced_explicit_object`), `compiler/frontend/src/recognizer_state.hpp` (`try_verified`), `compiler/frontend/src/projection_declarations.cpp` (`result_type`, `project_contracts`), `clang/src/signature.cpp` (`explicit_object_member`, `has_implicit_object`, `member_standing`), `clang/src/call_objects.cpp` (`static_operator_form`, `inert_object`, `static_call_refusal`, `call_argument`), `clang/src/unsafe.cpp` (`may_rebind`) |
 | elaboration | Report a refused member function by name where it is declared. | `compiler/elaboration/src/elaborate.cpp` |
 | obligations | A return owes the stated postcondition; callers suppose it with the validity of every refined place received by reference (`owed_at_return`). | `compiler/obligations/src/contracts_build.cpp` |
 | kernel, erasure | Unchanged: the implicit object's places are reference parameters. | — |
@@ -663,6 +664,13 @@ a refined place             is charged where each value enters it, and at a
                             return only for a version no route charged
 a virtual function or call  is the virtual-functions feature
 a constructor               is the constructors feature
+a static member called      is the call its class names; the object is dropped
+through an object           only where evaluating it does nothing, else refused
+a static operator (C++23)   on such an object is that call, its arguments after
+                            the object
+an explicit object member   is a function whose first parameter is its object;
+(C++23)                     a deduced one is refused
+specifiers after verified   stay on the declaration and out of result's type
 the class                   erases member for member, layout and symbols unchanged
 ```
 
@@ -675,6 +683,10 @@ tests/negative/verified_methods.sh            every rejection, written out in te
 tests/fixtures/equivalence/methods.cpp        erasure and layout against a hand-erased twin
 tests/fixtures/methods_cross_tu/              a class defined in one unit, called from another through its interface
 tests/fixtures/methods_scalar_disjoint.cpp    scalar members apart beside `[[no_unique_address]]` and a bit-field
+tests/fixtures/member_specifiers.cpp          specifiers after verified, static members through objects
+tests/fixtures/member_forms_cxx23.cpp         static operators and explicit object members (C++23)
+tests/e2e/member_forms.sh                     both, proven, run and erased
+tests/negative/member_forms.sh                each false claim and unmodeled member form, refused by name
 ```
 
 Not built: calls in contracts to member functions with an implicit
@@ -682,8 +694,11 @@ object, destructors other than verified ones (see destructors), member templates
 members of class templates, member functions of unions and of classes with
 a virtual base or a base with data members, volatile member functions, a mutating call on an object a parameter
 designates by reference, a call on an element of an array of class type at a
-term, a call through a pointer that is not a parameter, and loop clauses in an
-out-of-line member definition; each is refused.
+term, a call through a pointer that is not a parameter, loop clauses in an
+out-of-line member definition, a static member called through an object whose
+evaluation does something, a variadic static operator, an explicit object
+parameter of deduced type, and an explicit object given as a temporary or a
+cast; each is refused.
 
 ---
 

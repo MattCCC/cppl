@@ -1720,6 +1720,39 @@ of its matched pair beside it (`negative_verified_methods`), and
 functions compiles to the same code and the same symbols as the class written
 without them.
 
+The ordinary decl-specifiers C++ admits among a return type -- `static`,
+`inline`, `constexpr` and the rest -- may follow `verified`, before or after
+the type, `verified static unsigned f()` or `verified unsigned static f()`;
+they do not decide whether `verified` is a specifier (WORD-015), they stay on
+the declaration as written, and `result` has the type without them. A C++L
+modifier after one of them is refused by name: `pure` follows `verified`
+directly (`GRAMMAR.md` 6, 7) and `unsafe` is never combined with it
+(UNSAFE-002); a return type deduced from `auto` is refused wherever among the
+specifiers the `auto` stands. A static member function named through an object,
+`o.f(x)`, is the call its class names: C++ evaluates the object and discards
+it, so the object must be one whose evaluation does nothing -- a variable that
+is not thread-local, a parameter, a member of one named with `.`, the implicit
+object, or a temporary `T{}` of a class with no member, base, constructor or
+destructor -- and any other, such as a call's result, an element or a
+conditional, is refused by name rather than dropped (CLASS-012, CLASS-015;
+before, the object was dropped whatever it was, so a write its evaluation made
+was lost). In C++23 a static `operator()` or `operator[]` written on such an
+object, `Twice{}(x)` or `next[i]`, is that call too, its arguments the ones
+after the object (CONSTRUCT-056, CONSTRUCT-061); a variadic one and a static
+lambda's are refused by name. A member function with an explicit object
+parameter of the class's own type, `this C& self`, `this const C& self` or
+`this C self`, is a function whose first parameter is its object: `o.f(x)`
+hands `o` to that parameter as any argument is handed to its parameter, and its
+contract reads the object through the parameter's name (CLASS-003); an object
+written as a temporary or a cast, `C{v}.f()`, is refused as such an argument
+is, and one whose explicit object's type is deduced, `this auto&& self`, or
+names a template parameter is a member template and refused by name. `fixtures/
+member_specifiers.cpp` (in every supported standard) and `fixtures/
+member_forms_cxx23.cpp` (C++23) are proven by `e2e_member_forms`, which runs
+the program and its erased text against each other, and `negative_member_forms`
+and `negative_operator_calls` refuse each false claim and each unmodeled form
+(`TRUST.md` TCB-OBJ-014, TCB-OPERATOR-001).
+
 A virtual function is verified against its own contract like any member
 function, and each of its overrides, whether it says `override`, `final` or
 nothing, is checked against the contract of every function it overrides by two

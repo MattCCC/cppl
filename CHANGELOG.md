@@ -278,6 +278,21 @@ row in `docs/STATUS.md`.
   rows `CONSTRUCT-056`, `CONSTRUCT-061` and `CONSTRUCT-063` move from refused to
   verified. No kernel change. `docs/TRUST.md` TCB-OPERATOR-001 (`e2e_operator_calls`,
   `negative_operator_calls`).
+- Member function forms (`SPEC.md` WORD-015, CLASS-003, CLASS-012,
+  CONSTRUCT-056, CONSTRUCT-061): ordinary decl-specifiers after `verified`,
+  `verified static unsigned f()` or `verified unsigned static f()`, stay on the
+  declaration and out of the type of `result`, where before the contract's
+  probes failed with a raw C++ error; `pure` or `unsafe` after one, and a
+  return type deduced from `auto` after one, are refused by name. In C++23 a
+  static `operator()` or `operator[]` written on an object, `Twice{}(x)` or
+  `t[i]`, is verified as the call its class names, with its arguments past the
+  object; before, it was refused. A member function with an explicit object
+  parameter of its class's type, `this C& self`, `this const C& self` or
+  `this C self`, is verified as a function whose first parameter is its
+  object, and `o.f()` passes `o` there; one whose object's type is deduced,
+  `this auto&& self`, is refused by name. No kernel change. `docs/TRUST.md`
+  TCB-OBJ-014, TCB-OPERATOR-001 (`e2e_member_forms`, `negative_member_forms`,
+  `negative_operator_calls`).
 - A side effect written in a law's proposition, in either form, or in a
   proof's is refused by name (`SPEC.md` DOMAIN-004). Before, it was refused as
   a proposition the implementation did not resolve.
@@ -383,6 +398,16 @@ row in `docs/STATUS.md`.
   C++17 that form copies a temporary that is then destroyed and stays refused.
   A `T{a, b}` of a record or an array used as a value elsewhere is refused as
   its braced list, rather than as a conversion from `T` to `T`.
+- A static member function called through an object, `o.f(x)`, or a static
+  operator written on one dropped the object, which C++ evaluates and
+  discards, so whatever evaluating it did was lost: `made(calls).twice(x)`,
+  with `made` a verified function writing `calls`, was proven to leave `calls`
+  unchanged. The object is now dropped only where evaluating it does nothing
+  -- a variable that is not thread-local, a parameter, a member of one named
+  with `.`, the implicit object or a temporary of an empty class -- and any
+  other is refused by name (`SPEC.md` CLASS-012, CLASS-015; `docs/TRUST.md`
+  TCB-OBJ-014; `negative_member_forms`). This is also part of
+  `cppl-verification-12`.
 - A refinement a record or array type states of the whole, such as
   `type Ordered = Pair where (self.a <= self.b)`, is now owed of every version
   of an object tracked member by member (`REFINEOBL-002`, `REFINEOBL-007`,
