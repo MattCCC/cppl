@@ -659,6 +659,9 @@ cppl_add_script_test(e2e_verified_methods e2e/verified_methods.sh)
 # Virtual functions, their overrides' substitutability and calls through a base
 # (SPEC.md CONTRACT-014, CLASS-016, CLASS-017, CLASS-018).
 cppl_add_script_test(e2e_virtual_functions e2e/virtual_functions.sh)
+# User-provided constructors, their initialization order and their summaries
+# at construction sites (SPEC.md CONTRACT-011, CLASS-004, REFINEOBL-007).
+cppl_add_script_test(e2e_constructors e2e/constructors.sh)
 # Whole struct values initialized, passed, returned and assigned
 # (TRUST.md TCB-AGGREGATE-001).
 cppl_add_script_test(e2e_struct_values e2e/struct_values.sh)
@@ -729,6 +732,7 @@ cppl_add_script_test(negative_if_statements negative/if_statements.sh)
 cppl_add_script_test(negative_conditions negative/conditions.sh)
 cppl_add_script_test(negative_verified_methods negative/verified_methods.sh)
 cppl_add_script_test(negative_virtual_functions negative/virtual_functions.sh)
+cppl_add_script_test(negative_constructors negative/constructors.sh)
 cppl_add_script_test(negative_struct_values negative/struct_values.sh)
 cppl_add_script_test(negative_member_storage negative/member_storage.sh)
 # A signed index proven only below the extent, in every subscript form (TRUST.md 36.4).

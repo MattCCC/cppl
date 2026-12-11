@@ -1,0 +1,183 @@
+#!/usr/bin/env bash
+# User-provided constructors that must be refused (SPEC.md CONTRACT-011,
+# CLASS-004, CLASS-015, REFINEOBL-007, DEFINEDBEHAVIOR-010).
+#
+# A verified constructor is checked against its contract with its members
+# initialized in the order C++ runs, and tells its callers which members it
+# initializes. Each program here breaks that: a constructor whose path leaves a
+# member it initializes unassigned or a refined member outside its predicate, a
+# caller that reads a member the constructor left indeterminate or does not
+# establish its precondition, and every construction whose meaning the model
+# does not follow: delegating, inherited and base construction, member
+# constructors, copies, exceptions and virtual calls on the object under
+# construction. Each must fail for its own reason, stated where it was written,
+# and none may be described as proven. The accepted half is
+# `fixtures/constructors.cpp`, driven by `e2e/constructors.sh`.
+set -euo pipefail
+
+CPPL="$1"
+FIXTURES="$2/negative"
+WORK="$3"
+
+mkdir -p "$WORK"
+run=$(mktemp -d "$WORK/constructors.XXXXXX")
+
+refuse() {
+    local name="$1"
+    shift
+    local status=0
+    "$CPPL" -std=c++20 --cppl-trust-report "$FIXTURES/$name.cpp" -o "$run/$name" > "$run/$name.log" 2>&1 ||
+        status=$?
+
+    if [ "$status" -eq 0 ]; then
+        echo "$name was accepted" >&2
+        cat "$run/$name.log" >&2
+        exit 1
+    fi
+    if [ -e "$run/$name" ]; then
+        echo "a program was produced for $name" >&2
+        exit 1
+    fi
+    if grep -qE "PROVEN|C\+\+L Trust Report" "$run/$name.log"; then
+        echo "$name was described as proven" >&2
+        cat "$run/$name.log" >&2
+        exit 1
+    fi
+    local diagnostic
+    for diagnostic in "$@"; do
+        if ! grep -qF "$diagnostic" "$run/$name.log"; then
+            echo "$name did not fail for the stated reason: $diagnostic" >&2
+            cat "$run/$name.log" >&2
+            exit 1
+        fi
+    done
+}
+
+unmodeled="error [unsupported-semantics]: verified constructor 'Meter::Meter' is not verified by this implementation"
+
+# SPEC: CONTRACT-011, CLASS-004
+# The postcondition describes the constructed object, and this one does not
+# hold of it.
+refuse constructor_postcondition \
+    "constructor_postcondition.cpp:11:6: error [kernel-rejection]: return path 'Meter::Meter path 1' does not satisfy its contract"
+
+# SPEC: CONTRACT-011, CLASS-004, STORAGE-004
+# The postcondition describes the object the construction initialized, and may
+# not read a member it leaves indeterminate.
+refuse constructor_postcondition_indeterminate \
+    "constructor_postcondition_indeterminate.cpp:10:9: error [unsupported-semantics]: the postcondition of constructor 'Counter::Counter' reads member 'this->limit', which its construction leaves without a value" \
+    "constructor_postcondition_indeterminate.cpp:10:9: note: a constructor's ensures clause describes the object it initialized: the members a mem-initializer or a default member initializer gives a value and those its body writes; any other holds an indeterminate value (SPEC.md CONTRACT-011, CLASS-004)"
+
+# SPEC: REFINEOBL-007, CONTRACT-011
+# A refined member owes its predicate where it is initialized, from a
+# mem-initializer or from the body.
+refuse constructor_refined_member \
+    "constructor_refined_member.cpp:11:17: error [kernel-rejection]: this value is not shown to satisfy refinement type 'Percent'" \
+    "constructor_refined_member.cpp:13:6: error [kernel-rejection]: this value is not shown to satisfy refinement type 'Percent'"
+
+# SPEC: REFINEOBL-007, DEFINEDBEHAVIOR-010
+# A refined member a path leaves unwritten is owed both its assignment and its
+# predicate where the constructor returns.
+refuse constructor_refined_unset \
+    "constructor_refined_unset.cpp:14:6: error [kernel-rejection]: an operation in verified function 'Gauge::Gauge' is not shown to have defined behavior: member 'this->level', which this constructor initializes, is not shown to have been assigned on every path by which it returns" \
+    "constructor_refined_unset.cpp:14:6: error [kernel-rejection]: this value is not shown to satisfy refinement type 'Percent'"
+
+# SPEC: CONTRACT-011, DEFINEDBEHAVIOR-010
+# A member the body writes on one path only is still one the construction
+# initializes, so the other path owes it.
+refuse constructor_one_path \
+    "constructor_one_path.cpp:13:6: error [kernel-rejection]: an operation in verified function 'Meter::Meter' is not shown to have defined behavior: member 'this->reading', which this constructor initializes, is not shown to have been assigned on every path by which it returns" \
+    "constructor_one_path.cpp:13:6: note: a constructor tells its callers which members it initializes: those a mem-initializer or a default member initializer gives a value, and those its body writes; each is owed assigned wherever it returns normally, and a refined member is owed its predicate there (SPEC.md CONTRACT-011, REFINEOBL-007, DEFINEDBEHAVIOR-010)"
+
+# SPEC: CONTRACT-011, CLASS-004, DEFINEDBEHAVIOR-010
+# Members are initialized in declaration order whatever order the
+# mem-initializers are written in, so this one reads a member not yet
+# initialized.
+refuse constructor_initialization_order \
+    "constructor_initialization_order.cpp:11:35: error [kernel-rejection]: an operation in verified function 'Span::Span' is not shown to have defined behavior: read of a member before it is initialized: 'this->high' is not shown to have been assigned on every path that reaches this read" \
+    "constructor_initialization_order.cpp:11:35: note: a constructor's object holds no value until its construction gives it one: each member in declaration order from its mem-initializer or its default member initializer, then the body's writes; reading a member before then is undefined (SPEC.md CONTRACT-011, DEFINEDBEHAVIOR-010)"
+
+# SPEC: CONTRACT-011, DEFINEDBEHAVIOR-010, STORAGE-004
+# A member the constructor does not initialize holds an indeterminate value in
+# the caller until the caller assigns it.
+refuse constructor_indeterminate_read \
+    "constructor_indeterminate_read.cpp:19:20: error [kernel-rejection]: an operation in verified function 'limit_of' is not shown to have defined behavior: read of a member its constructor left uninitialized: 'counter.limit' is not shown to have been assigned on every path that reaches this read" \
+    "constructor_indeterminate_read.cpp:19:20: note: a constructor tells its callers which members it initializes; any other holds an indeterminate value until it is assigned, and C++ leaves reading one undefined (SPEC.md CONTRACT-011, DEFINEDBEHAVIOR-010)"
+
+# SPEC: CONTRACT-011
+# A construction owes the constructor's precondition like any call.
+refuse constructor_caller_precondition \
+    "constructor_caller_precondition.cpp:17:17: error [kernel-rejection]: call-site precondition for 'measured -> Meter::Meter' is not proven"
+
+# SPEC: CONTRACT-011
+# The precondition is evaluated before the object is initialized, so it may not
+# read a member.
+refuse constructor_precondition_member \
+    "constructor_precondition_member.cpp:8:9: error [unsupported-semantics]: the precondition of constructor 'Meter::Meter' reads member 'this->reading', which holds no value before the object is initialized" \
+    "constructor_precondition_member.cpp:8:9: note: a constructor's expects clause is evaluated before its object is initialized, using only values valid in that entry state: its parameters (SPEC.md CONTRACT-011)"
+
+# SPEC: CONTRACT-011, VERIFIED-001
+# A constructor that is not verified has no summary a verified caller may use.
+refuse constructor_unverified \
+    "constructor_unverified.cpp:10:19: error [unsupported-semantics]: verified function 'measured' has a body this implementation cannot state as a value: it calls a function that is not declared pure, so its value is not a mathematical function of its arguments: 'Meter::Meter'"
+
+# SPEC: CONTRACT-011, CLASS-015
+# Delegating, inherited and base construction run constructors this one does
+# not summarize.
+refuse constructor_delegating \
+    "constructor_delegating.cpp:13:14: $unmodeled: it delegates to another constructor of its class, and delegating construction is not modeled (SPEC.md CONTRACT-011, CLASS-015)"
+refuse constructor_inherited \
+    "constructor_inherited.cpp:15:19: error [unsupported-semantics]: verified function 'inherited' has a body this implementation cannot state as a value: local 'meter' is initialized by 'Meter::Base', a constructor its class inherits, and inherited construction is not modeled (SPEC.md CONTRACT-011, CLASS-015)"
+refuse constructor_base_initializer \
+    "constructor_base_initializer.cpp:11:23: $unmodeled: its class's base 'Base' declares a constructor, which runs before this one and is not modeled (SPEC.md CONTRACT-011, CLASS-015)"
+
+# SPEC: CLASS-008, CLASS-015
+# A base subobject with data members is storage the receiver model does not
+# follow.
+refuse constructor_base_data \
+    "constructor_base_data.cpp:11:23: $unmodeled: its implicit object is not one this implementation models: its class has a base subobject 'Base' with data members, whose storage the receiver model does not follow (SPEC.md CLASS-015)"
+
+# SPEC: CONTRACT-011, CLASS-015
+# A member whose initialization the model does not follow: one whose class
+# declares a constructor, one with a default member initializer that is not a
+# constant, and an aggregate a mem-initializer initializes whole.
+refuse constructor_member_constructor \
+    "constructor_member_constructor.cpp:14:23: $unmodeled: its class's member 'inner' has class type 'Inner', which declares a constructor that constructing it runs, and which is not modeled"
+refuse constructor_nonconstant_default \
+    "constructor_nonconstant_default.cpp:11:23: $unmodeled: its class's member 'reading' has a default member initializer that is not a constant of its scalar type, which is not modeled"
+refuse constructor_aggregate_initializer \
+    "constructor_aggregate_initializer.cpp:12:23: $unmodeled: its mem-initializer of member 'pair', of class or array type, is not modeled; initialize that member's own members in the body instead"
+
+# SPEC: CLASS-015
+# Storage and parameters the model does not track.
+refuse constructor_pointer_member \
+    "constructor_pointer_member.cpp:8:23: $unmodeled: its class's member 'source' has type 'unsigned int *', which a verified constructor does not initialize: only integer and boolean members, and arrays and classes of them, are tracked as storage of its object"
+refuse constructor_reference_parameter \
+    "constructor_reference_parameter.cpp:6:23: $unmodeled: its parameter 'value' has type 'const unsigned int &', and a verified constructor takes integer and boolean parameters by value only"
+
+# SPEC: CLASS-015
+# C++ runs a copy or move constructor wherever an object is copied or moved,
+# and a copy is modeled as the value it copies.
+refuse constructor_copy \
+    "constructor_copy.cpp:9:14: $unmodeled: it is a copy or move constructor, which C++ also runs wherever an object of its class is copied or moved, and a copy is modeled only as the value it copies (SPEC.md CLASS-015, TRUST.md TCB-AGGREGATE-002)"
+
+# SPEC: CLASS-004, EXCEPT-001
+# A throwing constructor has no normal post-state: neither a throw it makes nor
+# one a function it calls may make is modeled.
+refuse constructor_throws \
+    "constructor_throws.cpp:9:23: $unmodeled: it may throw: an exception escaping a constructor ends construction before the object's lifetime begins, which is not modeled (SPEC.md CLASS-004, EXCEPT-001)"
+refuse constructor_throwing_callee \
+    "constructor_throwing_callee.cpp:17:23: error [unsupported-semantics]: verified function 'Meter::Meter' has a body this implementation cannot state as a value: it calls 'checked', which may end by an exception that would escape the construction; an exception escaping a constructor is not modeled (SPEC.md CLASS-004, EXCEPT-001)"
+
+# SPEC: EXCEPT-001, CLASS-015
+refuse constructor_try_block \
+    "constructor_try_block.cpp:9:5: error [unsupported-semantics]: a function-try-block is not modeled on a verified function" \
+    "constructor_try_block.cpp:9:5: note: its handlers catch the exceptions its body, and a constructor's mem-initializers, throw, and exception handlers are not modeled (SPEC.md EXCEPT-001, CLASS-015)"
+
+# SPEC: CLASS-006, CLASS-015
+# During construction the object's dynamic type is the constructor's class, so
+# a virtual call on it, or any member call in a polymorphic class, is refused.
+refuse constructor_virtual_call \
+    "constructor_virtual_call.cpp:14:23: $unmodeled: it calls virtual function 'Meter::scale' on the object it constructs, whose dynamic type during construction is the constructor's own class, and that is not modeled (SPEC.md CLASS-015)"
+refuse constructor_polymorphic_member_call \
+    "constructor_polymorphic_member_call.cpp:19:23: $unmodeled: it calls member function 'Meter::doubled' on the object it constructs, of a polymorphic class whose dynamic type during construction is not modeled (SPEC.md CLASS-015)"

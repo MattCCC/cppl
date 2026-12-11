@@ -203,6 +203,13 @@ equivalent methods $'6 6 7 8 5 2 9\n6 0' \
 equivalent virtual_functions $'3 4 4\n6 4 8' \
     'Function contracts proven: +7' 'Call preconditions proven: +1'
 
+# SPEC: CONTRACT-011, CLASS-013, ABI-001, ERASE-004
+# A verified constructor erases to the constructor as written: its signature,
+# its mem-initializers as they are written and its body stay, and each class
+# keeps its members, its default member initializers and its layout.
+equivalent constructors '40 7 5' \
+    'Function contracts proven: +7' 'Call preconditions proven: +2'
+
 # SPEC: CLASS-013, ABI-002
 # The places the verifier passes for an implicit object are no parameter of the
 # program: each member function keeps the mangled name of its written signature
@@ -210,8 +217,8 @@ equivalent virtual_functions $'3 4 4\n6 4 8' \
 # the program defines exactly the symbols its erasure by hand defines. A member
 # function defined in its class is inline, which ELF marks `.weak` and Mach-O
 # marks `.globl`.
-# The comparisons of `methods` and `virtual_functions` have to have ended before
-# their files are read.
+# The comparisons of `methods`, `virtual_functions` and `constructors` have to
+# have ended before their files are read.
 cases_end
 for level in -O0; do
     [ "$SELECTED" = core ] || break
@@ -238,6 +245,19 @@ for level in -O0; do
     done
     if [ "$(grep -E "$defined" "$base.cppl")" != "$(grep -E "$defined" "$base.reference")" ]; then
         echo "the virtual_functions program and its erasure by hand define different symbols ($level)" >&2
+        exit 1
+    fi
+    # Each constructor keeps the mangled name of its written signature: the
+    # places of the object it constructs are no parameter of the program.
+    base="$run/constructors-c++20$level"
+    for symbol in ZN5GaugeC2Ej ZN4SpanC2Ejj ZN4SpanC2Ev ZN7CounterC2Ev; do
+        grep -Eq "^[[:space:]]*\\.(globl|weak)[[:space:]]+_+$symbol([[:space:]]|\$)" "$base.cppl" || {
+            echo "a constructor does not keep the mangled name of its written signature: $symbol ($level)" >&2
+            exit 1
+        }
+    done
+    if [ "$(grep -E "$defined" "$base.cppl")" != "$(grep -E "$defined" "$base.reference")" ]; then
+        echo "the constructors program and its erasure by hand define different symbols ($level)" >&2
         exit 1
     fi
 done

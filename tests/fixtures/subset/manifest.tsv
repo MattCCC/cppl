@@ -61,7 +61,7 @@ CONSTRUCT-058	member function call	verified	x058_member_function_call.cpp	error 
 CONSTRUCT-059	virtual call	verified	x059_virtual_call.cpp	error \[kernel-rejection\]: override 'Square::sides' does not guarantee the postcondition of 'Shape::sides', which it overrides
 CONSTRUCT-060	function pointer call	refused	x060_function_pointer_call.cpp	call does not resolve to an ordinary function
 CONSTRUCT-061	callable object invocation	refused	x061_callable_object_invocation.cpp	call does not resolve to an ordinary function or to a member function named on i
-CONSTRUCT-062	constructor call	refused	x062_constructor_call.cpp	local 'meter' of type 'Meter' is not initialized by an aggregate initializer, so
+CONSTRUCT-062	constructor call	verified	x062_constructor_call.cpp	error \[kernel-rejection\]: return path 'probe path [0-9]+' does not satisfy its contract
 CONSTRUCT-063	conversion function call	refused	x063_conversion_function_call.cpp	call does not resolve to an ordinary function
 CONSTRUCT-064	static_cast	verified	x064_static_cast.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-065	dynamic_cast	refused	x065_dynamic_cast.cpp	a dynamic_cast at line 13: the dynamic type it tests is not modeled \(SPEC\.md DEFINEDBEHAVIOR-017\)
@@ -139,7 +139,7 @@ CONSTRUCT-136	deduction guide	verified	x136_deduction_guide.cpp	error \[proof-fa
 CONSTRUCT-137	module declaration	refused	x137_module_declaration.cpp	error: unknown type name 'verified'
 CONSTRUCT-138	module import	refused	x138_module_import.cpp	fatal error: module 'probe_module' not found
 CONSTRUCT-139	module export	refused	x139_module_export.cpp	error \[unsupported-semantics\]: 'verified' is applied outside namespace scope
-CONSTRUCT-140	constructor	refused	x140_constructor.cpp	error \[unsupported-semantics\]: a verified constructor is not verified by this implementation
+CONSTRUCT-140	constructor	verified	x140_constructor.cpp	error \[kernel-rejection\]: return path 'Meter::Meter path [0-9]+' does not satisfy its contract
 CONSTRUCT-141	destructor	refused	x141_destructor.cpp	error \[unsupported-semantics\]: a verified destructor is not verified by this implementation
 CONSTRUCT-142	copy constructor	verified	x142_copy_constructor.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-143	move constructor	verified	x143_move_constructor.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
