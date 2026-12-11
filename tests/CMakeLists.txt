@@ -476,6 +476,25 @@ cppl_test_tier(e2e_proof_evidence proof_evidence_tier)
 set_tests_properties(e2e_proof_evidence PROPERTIES
     LABELS "${proof_evidence_tier};script"
     TIMEOUT ${CPPL_TEST_TIMEOUT})
+# The proof-search cache: hits, misses, invalidation, corrupt, rejected and
+# concurrently written entries (TRUST.md 32.4).
+add_test(NAME e2e_proof_cache
+         COMMAND bash "${CPPL_BOUNDED}" bash "${CMAKE_CURRENT_SOURCE_DIR}/e2e/proof_cache.sh"
+                 $<TARGET_FILE:cppl> "${CPPL_TEST_FIXTURES}" "${CPPL_TEST_WORK}" $<TARGET_FILE:cppl-recheck>)
+cppl_test_tier(e2e_proof_cache proof_cache_tier)
+set_tests_properties(e2e_proof_cache PROPERTIES
+    LABELS "${proof_cache_tier};script"
+    TIMEOUT ${CPPL_TEST_TIMEOUT})
+# Every fixture compiles to the same bytes without the cache, filling it and
+# from it, in three groups so each fits a test's time.
+foreach(group IN ITEMS root subset negative)
+    add_test(NAME e2e_proof_cache_corpus_${group}
+             COMMAND bash "${CPPL_BOUNDED}" bash "${CMAKE_CURRENT_SOURCE_DIR}/e2e/proof_cache_corpus.sh"
+                     $<TARGET_FILE:cppl> "${CPPL_TEST_FIXTURES}" "${CPPL_TEST_WORK}" ${group})
+    set_tests_properties(e2e_proof_cache_corpus_${group} PROPERTIES
+        LABELS "${proof_cache_tier};script"
+        TIMEOUT ${CPPL_TEST_TIMEOUT})
+endforeach()
 cppl_add_script_test(e2e_invalid_law e2e/invalid_law.sh)
 # `cppl build`, `check`, `prove` and `explain`, and the counterexamples a
 # refused claim's diagnostics name (SPEC.md CEX-001, CEX-002).
