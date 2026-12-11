@@ -703,7 +703,7 @@ braced-assigned-value	clang/src/aggregate_effects.cpp	            ? std::optiona
 designated-declaration-order	clang/src/value_initialization.cpp	        if (found == fields.end() || member < next) {	        if (found == fields.end() || member + 1 < next) {	^negative_braced_values$
 designated-by-name	clang/src/value_initialization.cpp	        by_member[member] = parts[1];	        by_member[next] = parts[1];	^e2e_braced_values$
 designated-left-out-until	clang/src/value_initialization.cpp	        for (std::size_t index = std::min(last, model.representation.components.size()); index > first; --index) {	        for (std::size_t index = std::min(last + 1, model.representation.components.size()); index > first; --index) {	^e2e_braced_values$
-designated-element-effects	clang/src/nested_effects.cpp	        return parts[1];	        return element;	^e2e_braced_values$
+designated-element-effects	clang/src/effect_nodes.cpp	        return parts[1];	        return element;	^e2e_braced_values$
 braced-scalar-zero	clang/src/expressions.cpp	            zero.node = IntLiteral{0};	            zero.node = IntLiteral{1};	^negative_braced_values$
 braced-empty-local	clang/src/declarations.cpp	        if (elements.size() > 1) {	        if (elements.size() != 1) {	^e2e_braced_values$
 loop-variable-while	clang/src/control.cpp	        const bool declares = parts.size() == 3 && clang_getCursorKind(parts[0]) == CXCursor_VarDecl;	        const bool declares = false && clang_getCursorKind(parts[0]) == CXCursor_VarDecl;	^e2e_loop_variables$
