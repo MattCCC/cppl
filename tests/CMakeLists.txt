@@ -654,6 +654,10 @@ cppl_add_script_test(negative_sum_type_operations negative/sum_type_operations.s
 # Products of unknowns bounded by lemmas the kernel checks (KERNEL.md 12).
 cppl_add_script_test(e2e_nonlinear_arithmetic e2e/nonlinear_arithmetic.sh)
 cppl_add_script_test(negative_nonlinear_arithmetic negative/nonlinear_arithmetic.sh)
+# Folds and pack expansions, read as C++ expands them in each specialization
+# (SPEC.md G.9, G.10 TEMPLATE-004).
+cppl_add_script_test(e2e_fold_expressions e2e/fold_expressions.sh)
+cppl_add_script_test(negative_fold_expressions negative/fold_expressions.sh)
 # A unit is verified for the target its program is compiled for, whatever
 # selects it: an option, the driver's name or a configuration file.
 cppl_add_script_test(negative_analysis_target negative/analysis_target.sh)
