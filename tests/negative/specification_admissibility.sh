@@ -114,6 +114,24 @@ proof stepped(unsigned x)
 int main() { return 0; }
 CPP
 
+# A quantified proposition is read as the formula it states rather than as a
+# C++ condition, and a write inside its body is refused the same way.
+refuse law_quantified 'grows(' "unsupported-semantics]: the proposition of law 'grows' is not modeled by this implementation: $(effect y += 2)" <<'CPP'
+law grows(unsigned x)
+    proves (forall (unsigned y) { (y += x) >= 0u });
+
+int main() { return 0; }
+CPP
+refuse proof_quantified 'sets(' "unsupported-semantics]: the proposition of proof 'sets' is not modeled by this implementation: $(effect y = 2)" <<'CPP'
+proof sets(unsigned x)
+    proves (forall (unsigned y) { (y = x) == x })
+{
+    refl;
+}
+
+int main() { return 0; }
+CPP
+
 # SPEC: ADMISSIBLE-001
 # An operation on literals that overflows defines no proposition, and a literal
 # is the value C++ converts it to, not another.
