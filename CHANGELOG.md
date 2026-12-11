@@ -283,7 +283,10 @@ row in `docs/STATUS.md`.
   `verified static unsigned f()` or `verified unsigned static f()`, stay on the
   declaration and out of the type of `result`, where before the contract's
   probes failed with a raw C++ error; `pure` or `unsafe` after one, and a
-  return type deduced from `auto` after one, are refused by name. In C++23 a
+  return type deduced from `auto` after one, are refused by name. A trailing
+  return type, `verified auto f() -> unsigned`, is the type of `result`, after
+  a member's qualifiers too; before, the probes declared `result` as `auto`,
+  and one after qualifiers was refused as deduced. In C++23 a
   static `operator()` or `operator[]` written on an object, `Twice{}(x)` or
   `t[i]`, is verified as the call its class names, with its arguments past the
   object; before, it was refused. A member function with an explicit object

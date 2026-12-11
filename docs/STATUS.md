@@ -1728,7 +1728,11 @@ the declaration as written, and `result` has the type without them. A C++L
 modifier after one of them is refused by name: `pure` follows `verified`
 directly (`GRAMMAR.md` 6, 7) and `unsafe` is never combined with it
 (UNSAFE-002); a return type deduced from `auto` is refused wherever among the
-specifiers the `auto` stands. A static member function named through an object,
+specifiers the `auto` stands. A trailing return type, after the parameter list
+or after its qualifiers, `verified auto get() const -> unsigned`, is the type of
+`result` (`GRAMMAR.md` 43); before, the contract's probes declared `result` as
+`auto`, a raw C++ error in C++17 and an unresolved postcondition after it, and
+one after qualifiers was refused as deduced. A static member function named through an object,
 `o.f(x)`, is the call its class names: C++ evaluates the object and discards
 it, so the object must be one whose evaluation does nothing -- a variable that
 is not thread-local, a parameter, a member of one named with `.`, the implicit
