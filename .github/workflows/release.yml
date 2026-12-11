@@ -37,6 +37,8 @@ jobs:
 
       - name: Install LLVM/Clang
         run: |
+          # The image's Microsoft apt source serves nothing installed here, and its outages fail apt-get update.
+          sudo find /etc/apt/sources.list.d -type f -exec grep -q packages.microsoft.com {} \; -delete
           wget -q https://apt.llvm.org/llvm.sh
           chmod +x llvm.sh
           sudo ./llvm.sh "${CPPL_LLVM_MAJOR}"
