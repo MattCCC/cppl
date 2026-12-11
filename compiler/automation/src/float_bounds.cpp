@@ -88,17 +88,16 @@ bool closed(const k::Term& term) {
     return operation != nullptr && operation->type.is_float() && std::ranges::all_of(operation->arguments, closed);
 }
 
-// `lower <= term <= upper` for literal bounds, with the evidence for each, for
-// the term's finiteness and, where a premise states it so, for each bound
-// held strictly.
+// `lower <= term <= upper` for literal bounds, with the evidence for each and
+// for the term's finiteness. A strict premise is read as its `<=`: an order a
+// strict premise gives is the generic row search's, which chains the premise
+// with `fle_flt_trans` or `flt_fle_trans` and asks these bounds for the rest.
 struct Range {
     k::Term lower;
     k::ProofTerm below;
     k::Term upper;
     k::ProofTerm above;
     k::ProofTerm finite;
-    std::optional<k::ProofTerm> strictly_below;
-    std::optional<k::ProofTerm> strictly_above;
 };
 
 // `low <= term <= high` where each bound is an operation at a literal
@@ -280,7 +279,7 @@ class Bounds {
                 return std::nullopt;
             }
             const k::ProofTerm same = k::ProofTerm::reflexivity();
-            return Range{term, same, term, same, same, std::nullopt, std::nullopt};
+            return Range{term, same, term, same, same};
         }
         return premised(term, type, through_operands(term, type));
     }
@@ -321,8 +320,7 @@ class Bounds {
         if (!finite.has_value()) {
             return std::nullopt;
         }
-        return Range{lower,        std::move(*below), upper, std::move(*above), std::move(*finite),
-                     std::nullopt, std::nullopt};
+        return Range{lower, std::move(*below), upper, std::move(*above), std::move(*finite)};
     }
 
     // The tightest literal bounds of `term`: those its operands give it, if
@@ -330,14 +328,13 @@ class Bounds {
     std::optional<Range> premised(const k::Term& term, const k::Type& type, std::optional<Range> base) {
         struct Side {
             std::optional<k::Term> bound;
-            std::optional<k::ProofTerm> weak;
-            std::optional<k::ProofTerm> strict;
+            std::optional<k::ProofTerm> evidence;
         };
         Side lower;
         Side upper;
         if (base.has_value()) {
-            lower = Side{base->lower, base->below, base->strictly_below};
-            upper = Side{base->upper, base->above, base->strictly_above};
+            lower = Side{base->lower, base->below};
+            upper = Side{base->upper, base->above};
         }
         bool changed = false;
         const auto consider = [&](Side& side, const k::Term& bound, bool strict, const k::ProofTerm& evidence,
@@ -348,10 +345,7 @@ class Bounds {
             if (side.bound.has_value()) {
                 const k::Term& held = *side.bound;
                 const bool tighter = is_lower ? holds_lt(held, bound, type) : holds_lt(bound, held, type);
-                // A bound equal to the one held is taken only to make it strict.
-                const bool stricter =
-                    strict && !side.strict.has_value() && holds_le(held, bound, type) && holds_le(bound, held, type);
-                if (!tighter && !stricter) {
+                if (!tighter) {
                     return;
                 }
             }
@@ -361,7 +355,7 @@ class Bounds {
                                 : apply(kLtToLe, type, {term, bound}, {evidence});
             }
             if (weak.has_value()) {
-                side = Side{bound, std::move(weak), strict ? std::optional{evidence} : std::nullopt};
+                side = Side{bound, std::move(weak)};
                 changed = true;
             }
         };
@@ -383,12 +377,7 @@ class Bounds {
         if (!changed) {
             return base;
         }
-        std::optional<Range> bounded = finish(term, type, *lower.bound, lower.weak, *upper.bound, upper.weak);
-        if (bounded.has_value()) {
-            bounded->strictly_below = lower.strict;
-            bounded->strictly_above = upper.strict;
-        }
-        return bounded;
+        return finish(term, type, *lower.bound, lower.evidence, *upper.bound, upper.evidence);
     }
 
     std::optional<Range> negation(const k::Term& term, const k::Term& operand, const k::Type& type) {
@@ -494,7 +483,7 @@ class Bounds {
         return std::nullopt;
     }
 
-    // A strict literal bound of `term` decides its sign strictly: `0 < term`
+    // A literal bound of `term` past zero decides its sign strictly: `0 < term`
     // where positive, `term < 0` where negative.
     std::optional<Sign> strict_sign(const k::Term& term, const Range& bounded, const k::Type& type) {
         const k::Term origin = zero(type);
@@ -502,16 +491,10 @@ class Bounds {
         const auto signed_by = [](bool positive, std::optional<k::ProofTerm> evidence) {
             return evidence ? std::optional{Sign{positive, std::move(*evidence)}} : std::nullopt;
         };
-        if (bounded.strictly_below && holds_le(origin, bounded.lower, type)) {
-            return signed_by(true, apply(kLeLt, type, {origin, bounded.lower, term}, {same, *bounded.strictly_below}));
-        }
         if (holds_lt(origin, bounded.lower, type)) {
             return closed(term)
                        ? Sign{true, same}
                        : signed_by(true, apply(kLtLe, type, {origin, bounded.lower, term}, {same, bounded.below}));
-        }
-        if (bounded.strictly_above && holds_le(bounded.upper, origin, type)) {
-            return signed_by(false, apply(kLtLe, type, {term, bounded.upper, origin}, {*bounded.strictly_above, same}));
         }
         if (holds_lt(bounded.upper, origin, type)) {
             return closed(term)
@@ -684,23 +667,6 @@ class Bounds {
                 return std::nullopt;
             }
             return apply(kLeLt, type, {a, ra->upper, b}, {ra->above, std::move(*right)});
-        }
-        if (!holds_le(ra->upper, rb->lower, type)) {
-            return std::nullopt;
-        }
-        if (ra->strictly_above.has_value()) {
-            std::optional<k::ProofTerm> right = chain(type, ra->upper, rb->lower, b, same, rb->below);
-            if (!right.has_value()) {
-                return std::nullopt;
-            }
-            return apply(kLtLe, type, {a, ra->upper, b}, {*ra->strictly_above, std::move(*right)});
-        }
-        if (rb->strictly_below.has_value()) {
-            std::optional<k::ProofTerm> left = chain(type, a, ra->upper, rb->lower, ra->above, same);
-            if (!left.has_value()) {
-                return std::nullopt;
-            }
-            return apply(kLeLt, type, {a, rb->lower, b}, {std::move(*left), *rb->strictly_below});
         }
         return std::nullopt;
     }
