@@ -747,6 +747,7 @@ operator-call-conversion-write-scan	clang/src/write_scan.cpp	if (has_implicit_ob
 operator-call-conversion-scalar-only	clang/src/signature.cpp	if ((kind < CXType_Bool || kind > CXType_Int128) && kind != CXType_Enum) {	if (false) {	^(e2e|negative)_operator_calls$
 operator-call-conversion-virtual	clang/src/signature.cpp	if (clang_CXXMethod_isVirtual(function) != 0) {	if (false) {	^(e2e|negative)_operator_calls$
 operator-call-conversion-modifier	compiler/frontend/src/recognizer_declarators.cpp	(tokens[cursor].is_identifier("operator") && conversion_function(tokens, cursor))) {	false) {	^(e2e|negative)_operator_calls$
+operator-call-static-refused	clang/src/call_objects.cpp	take(clang_getCursorSpelling(callee)).starts_with("operator") &&	false &&	^negative_operator_calls$
 law-proposition-effect-refused	compiler/elaboration/src/elaborate.cpp	if (function != nullptr && function->written_effect.has_value()) {	if (false) {	^negative_specification_admissibility$
 proof-proposition-effect-refused	clang/src/formal.cpp	if (std::optional<std::string> effect = specification_effect(child)) {	if (std::optional<std::string> effect = std::optional<std::string>{}) {	^negative_specification_admissibility$
 proof-proposition-effect-named	compiler/elaboration/src/elaborate_contracts.cpp	if (function != nullptr && function->written_effect.has_value()) {	if (false) {	^negative_specification_admissibility$

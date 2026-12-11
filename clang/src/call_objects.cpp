@@ -110,9 +110,12 @@ bool calls_through_member_pointer(CXCursor call) {
 // or `o(x)`, rather than named on its object, `o.f()`. A call that names its
 // function does so by a member access to it; an operator names none, and
 // Clang passes its object as the call's first argument, before the arguments
-// of the operator's own parameters (SPEC.md CONSTRUCT-056, CONSTRUCT-061).
+// of the operator's own parameters (SPEC.md CONSTRUCT-056, CONSTRUCT-061):
+// one argument more than the function has parameters, a default argument
+// counted where it is used.
 bool operator_form(CXCursor call, CXCursor callee) {
-    if (!has_implicit_object(callee) || clang_Cursor_getNumArguments(call) < 1) {
+    if (!has_implicit_object(callee) || clang_Cursor_getNumArguments(call) < 1 ||
+        clang_Cursor_getNumArguments(call) != clang_Cursor_getNumArguments(callee) + 1) {
         return false;
     }
     const std::vector<CXCursor> children = children_of(call);
@@ -133,13 +136,24 @@ int call_argument_count(CXCursor call, CXCursor callee) {
     return operator_form(call, callee) ? count - 1 : count;
 }
 
-// Why the operator `call` runs is not modeled, where it is not: a lambda's
-// call operator, an operator of a class the library declares, or an operator
-// other than a subscript or a call operator. The subscript and the call
-// operator of the program's own classes are member function calls written
-// another way, and are modeled as those are (SPEC.md CONSTRUCT-056,
-// CONSTRUCT-061).
+// Why the operator `call` runs is not modeled, where it is not: a static
+// operator, a lambda's call operator, an operator of a class the library
+// declares, or an operator other than a subscript or a call operator. The
+// subscript and the call operator of the program's own classes are member
+// function calls written another way, and are modeled as those are (SPEC.md
+// CONSTRUCT-056, CONSTRUCT-061).
 std::optional<std::string> unmodeled_operator(CXCursor call, CXCursor callee) {
+    // A static operator, `static operator()` of C++23, has no implicit
+    // object, yet Clang passes the object it is written on first, as for any
+    // operator: an argument more than the function has parameters, evaluated
+    // for nothing.
+    if (clang_getCursorKind(callee) == CXCursor_CXXMethod && clang_CXXMethod_isStatic(callee) != 0 &&
+        take(clang_getCursorSpelling(callee)).starts_with("operator") &&
+        clang_Cursor_getNumArguments(call) == clang_Cursor_getNumArguments(callee) + 1) {
+        return "'" + qualified_name_of(callee) +
+               "' is a static operator, and a call of one through its operator is not modeled: the object it is "
+               "written on is no argument of it (SPEC.md CONSTRUCT-056, CONSTRUCT-061)";
+    }
     if (!operator_form(call, callee)) {
         return std::nullopt;
     }

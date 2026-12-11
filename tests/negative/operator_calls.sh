@@ -9,10 +9,11 @@
 # postcondition, a precondition the caller does not establish, a fact about an
 # object the call wrote, and an object a pointer designates without the
 # capability to read it. Every form this implementation does not model is
-# refused by name: another overloaded operator, an operator of a library type,
-# a lambda's call operator, `std::function`, a reference result, a mutating
-# call inside a larger expression, a temporary object, and a conversion to
-# anything other than an integer, `bool` or an enumeration, or a virtual one.
+# refused by name: another overloaded operator, a static operator, an
+# operator of a library type, a lambda's call operator, `std::function`, a
+# reference result, a mutating call inside a larger expression, a temporary
+# object, and a conversion to anything other than an integer, `bool` or an
+# enumeration, or a virtual one.
 # The accepted twins are in tests/e2e/operator_calls.sh.
 set -euo pipefail
 
@@ -69,10 +70,12 @@ also() {
     expected+=("$unit.cpp:$(at "$first" "$1"): error [$2")
 }
 
+# check [<standard>]: the unit is refused, at C++20 unless <standard> is named,
+# with exactly the errors its cases expect.
 check() {
-    local log="$run/$unit.log" status=0 diagnostic errors
+    local standard="${1:-c++20}" log="$run/$unit.log" status=0 diagnostic errors
     echo 'int main() { return 0; }' >> "$run/$unit.cpp"
-    (cd "$run" && "$CPPL" -std=c++20 -c "$unit.cpp" -o "$unit.o") > "$log" 2>&1 || status=$?
+    (cd "$run" && "$CPPL" "-std=$standard" -c "$unit.cpp" -o "$unit.o") > "$log" 2>&1 || status=$?
     # A refusal is an ordinary failure; a crash or a missing tool is not one.
     [ "$status" -eq 1 ] || { cat "$log" >&2; fail "unit '$unit' ended with status $status, not a refusal"; }
     [ ! -e "$run/$unit.o" ] || fail "an object was written for unit '$unit'"
@@ -555,6 +558,45 @@ struct Held {
 CPP
 
 check
+
+# SPEC: CONSTRUCT-056, CONSTRUCT-061
+# A static operator (C++23) has no implicit object, yet Clang passes the
+# object it is written on first, as for any operator: an argument the function
+# does not take. A call through its operator is refused by name rather than
+# read with its arguments one parameter off.
+begin static_operator
+
+case_of static_call 'static_call(' "$(body static_call "'Twice::operator()' is a static operator, and a call of one through its operator is not modeled: the object it is written on is no argument of it (SPEC.md CONSTRUCT-056, CONSTRUCT-061)")" <<'CPP'
+struct Twice {
+    pure static unsigned operator()(unsigned x) {
+        return x + x;
+    }
+};
+
+verified unsigned static_call(Twice t, unsigned x)
+    ensures (result == x + x)
+{
+    return t(x);
+}
+
+CPP
+
+case_of static_subscript 'static_subscript(' "$(body static_subscript "'Index::operator[]' is a static operator, and a call of one through its operator is not modeled: the object it is written on is no argument of it (SPEC.md CONSTRUCT-056, CONSTRUCT-061)")" <<'CPP'
+struct Index {
+    pure static unsigned operator[](unsigned i) {
+        return i;
+    }
+};
+
+verified unsigned static_subscript(Index n, unsigned i)
+    ensures (result == i)
+{
+    return n[i];
+}
+
+CPP
+
+check c++23
 
 # A conversion function states the type it converts to, and its `result` is a
 # value of that type; one whose type is deduced states none. The projector

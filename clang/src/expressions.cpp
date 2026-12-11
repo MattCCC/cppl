@@ -809,11 +809,11 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
         std::optional<Receiver> callee_receiver;
         std::optional<CallObject> object;
         std::vector<std::string> dispatched;
+        if (std::optional<std::string> refused = unmodeled_operator(cursor, referenced)) {
+            return unsupported_expression(cursor, std::move(*refused));
+        }
         if (has_implicit_object(referenced)) {
             if (std::optional<std::string> refused = unmodeled_conversion(referenced)) {
-                return unsupported_expression(cursor, std::move(*refused));
-            }
-            if (std::optional<std::string> refused = unmodeled_operator(cursor, referenced)) {
                 return unsupported_expression(cursor, std::move(*refused));
             }
             // A subscript returning a reference designates storage, as any
