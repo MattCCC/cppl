@@ -506,13 +506,37 @@ std::optional<std::size_t> object_place(const Locals& locals, const std::vector<
 
 // What a member call passes for one leaf of the callee's implicit object: the
 // caller's own storage at `path`, read at its current version, or in a clause
-// the caller's leaf standing there (SPEC.md CLASS-011).
+// the caller's leaf standing there, or the member of a parameter passed by
+// value at `path` (SPEC.md CLASS-011).
 Expr receiver_argument(const CallObject& object, const std::vector<PlaceStep>& path, const ReceiverLeaf& leaf,
                        const Signature& signature, const Locals& locals, CXCursor at) {
-    if (signature.clause) {
-        if (!object.receiver || !signature.receiver.has_value() ||
+    std::optional<Expr> whole_value;
+    std::size_t from = 0;
+    // A clause reads a parameter passed by value as the one value it holds,
+    // which a call made on it is handed member by member; no clause writes it.
+    const auto by_value = [&]() -> std::optional<Expr> {
+        const std::optional<std::uint32_t> position = signature.position_of(object.declaration);
+        if (!position.has_value() || object.receiver || object.through_pointer ||
+            passing_of(clang_getCursorType(object.declaration)) != source::ParameterPassing::Value) {
+            return std::nullopt;
+        }
+        Expr parameter;
+        parameter.type = convert_type(clang_getCursorType(object.declaration));
+        parameter.location = presumed_location(clang_getCursorLocation(at));
+        parameter.node = ParameterRef{*position, bridge::parameter_spelling(object.declaration)};
+        return parameter;
+    };
+    if (signature.clause && !object.receiver) {
+        whole_value = by_value();
+        if (!whole_value.has_value()) {
+            return unsupported_expression(
+                at, "a clause calls a member function only on the implicit object or on a parameter passed by value");
+        }
+    } else if (signature.clause) {
+        if (!signature.receiver.has_value() ||
             clang_equalCursors(object.declaration, signature.receiver->record) == 0) {
-            return unsupported_expression(at, "a clause calls a member function only on the implicit object");
+            return unsupported_expression(
+                at, "a clause calls a member function only on the implicit object or on a parameter passed by value");
         }
         const std::optional<std::size_t> index = signature.receiver->leaf_at(path);
         if (!index.has_value()) {
@@ -525,37 +549,26 @@ Expr receiver_argument(const CallObject& object, const std::vector<PlaceStep>& p
         expr.location = presumed_location(clang_getCursorLocation(at));
         expr.node = ParameterRef{static_cast<std::uint32_t>(*index), signature.receiver->leaves[*index].spelling};
         return expr;
-    }
-    if (const std::optional<std::size_t> entry = object_place(locals, signature.parameters, object, path)) {
+    } else if (const std::optional<std::size_t> entry = object_place(locals, signature.parameters, object, path)) {
         return read_place(locals, *entry, at);
-    }
-    if (object.through_pointer) {
+    } else if (object.through_pointer) {
         return unsupported_expression(at, "the place the callee's '" + leaf.spelling +
                                               "' stands at in the object this call is made on was not formed");
-    }
-    // An object this body reads as one whole value is projected to the leaf:
-    // one a parameter designates by reference, at the value its place holds
-    // where the call is made, and a parameter passed by value that is not
-    // tracked member by member, at the value it arrived with -- nothing writes
-    // that one, since a write to it is refused and an unsafe block that may
-    // change it refuses the body (SPEC.md UNSAFE-005).
-    std::optional<Expr> whole_value;
-    std::size_t from = 0;
-    if (const std::optional<std::size_t> whole = find_local(locals, object.declaration);
-        whole.has_value() && locals[*whole].read_only) {
+    } else if (const std::optional<std::size_t> whole = find_local(locals, object.declaration);
+               whole.has_value() && locals[*whole].read_only) {
+        // An object this body reads as one whole value is projected to the
+        // leaf: one a parameter designates by reference, at the value its
+        // place holds where the call is made, and a parameter passed by value
+        // that is not tracked member by member, at the value it arrived with
+        // -- nothing writes that one, since a write to it is refused and an
+        // unsafe block that may change it refuses the body (SPEC.md
+        // UNSAFE-005).
         whole_value = read_place(locals, *whole, at);
         from = locals[*whole].path.size();
-    } else if (const std::optional<std::uint32_t> position = signature.position_of(object.declaration);
-               position.has_value() && !object.receiver &&
-               passing_of(clang_getCursorType(object.declaration)) == source::ParameterPassing::Value &&
-               std::ranges::none_of(locals, [&](const Local& entry) {
+    } else if (std::ranges::none_of(locals, [&](const Local& entry) {
                    return clang_equalCursors(entry.declaration, object.declaration) != 0;
                })) {
-        Expr parameter;
-        parameter.type = convert_type(clang_getCursorType(object.declaration));
-        parameter.location = presumed_location(clang_getCursorLocation(at));
-        parameter.node = ParameterRef{*position, bridge::parameter_spelling(object.declaration)};
-        whole_value = std::move(parameter);
+        whole_value = by_value();
     }
     if (whole_value.has_value() && path.size() >= from) {
         Expr value = std::move(*whole_value);
