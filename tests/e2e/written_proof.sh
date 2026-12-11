@@ -20,8 +20,8 @@ report="$run/written_proof.report"
 # refl, apply and exact each close a Law, exact by converting a premise to the
 # goal once, and every one of them was closed by
 # the evidence the author wrote rather than by the compiler's own strategy.
-grep -Eq "^Laws proven: +4$" "$report"
-grep -Eq "^ +by a written proof: +4$" "$report"
+grep -Eq "^Laws proven: +5$" "$report"
+grep -Eq "^ +by a written proof: +5$" "$report"
 grep -Eq "^Unresolved obligations: +0$" "$report"
 grep -Eq "^Laws trusted: +0$" "$report"
 grep -Eq "^Trusted external axioms: +0$" "$report"
@@ -36,7 +36,7 @@ fi
 for standard in c++20 c++23; do
     "$CPPL" "-std=$standard" "$FIXTURES/written_proof.cpp" -o "$run/written_proof_$standard" \
         --cppl-trust-report > "$run/report_$standard"
-    grep -Eq "^ +by a written proof: +4$" "$run/report_$standard"
+    grep -Eq "^ +by a written proof: +5$" "$run/report_$standard"
     "$run/written_proof_$standard" > /dev/null
 done
 

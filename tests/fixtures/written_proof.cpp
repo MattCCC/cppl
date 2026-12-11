@@ -55,6 +55,20 @@ proof identity_follows_its_argument_holds(int x)
     exact same;
 }
 
+law identity_leads_to_its_argument(int x)
+    expects (x == 3)
+    proves (identity(x) == identity(3));
+
+// The mirror image: here the premise's left side mentions `x`, and the
+// conversion keeps that side while it rewrites the right, so it too must be
+// carried past the hole intact.
+proof identity_leads_to_its_argument_holds(int x)
+    proves (identity_leads_to_its_argument(x))
+{
+    assume same : x == 3;
+    exact same;
+}
+
 int main() {
     std::cout << twice_identity(41) << "\n";
     return 0;
