@@ -556,7 +556,7 @@ Expr receiver_argument(const CallObject& object, const std::vector<PlaceStep>& p
         Expr parameter;
         parameter.type = convert_type(clang_getCursorType(object.declaration));
         parameter.location = presumed_location(clang_getCursorLocation(at));
-        parameter.node = ParameterRef{*position, take(clang_getCursorSpelling(object.declaration))};
+        parameter.node = ParameterRef{*position, bridge::parameter_spelling(object.declaration)};
         whole_value = std::move(parameter);
     }
     if (whole_value.has_value() && path.size() >= from) {

@@ -700,7 +700,7 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
             attach_refinements(parameter_type, parameter,
                                source::aliases_storage(passing) ? reference_value_type(written) : written);
             function.parameters.push_back(
-                Parameter{take(clang_getCursorSpelling(parameter)), std::move(parameter_type), passing});
+                Parameter{detail::bridge::parameter_spelling(parameter), std::move(parameter_type), passing});
         }
 
         // The projector's invariant declarations share the generated prefix,

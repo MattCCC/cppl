@@ -306,8 +306,10 @@ namespace bridge {
 // What libclang reports, read one way (cursors.cpp): a string, the location a
 // diagnostic names, a cursor's children, the data members of a record type in
 // declaration order, whether a record type has any base subobject and which
-// base its members begin with, and an
-// expression without the parentheses and implicit nodes around it.
+// base its members begin with, an expression without the parentheses and
+// implicit nodes around it, and the name a parameter is shown by: an element
+// of an expanded function parameter pack, one of the parameters sharing the
+// pack's name, is shown as C++26 indexes a pack, `values...[1]` (SPEC.md G.9).
 std::string take(CXString value);
 source::SourceLocation presumed_location(CXSourceLocation location);
 std::vector<CXCursor> children_of(CXCursor cursor);
@@ -319,6 +321,7 @@ bool prefix_upcast(CXType to, CXType from);
 std::optional<CXCursor> upcast_operand(CXCursor cursor);
 std::optional<CXCursor> handed_upcast(CXCursor argument);
 CXCursor strip_parens(CXCursor cursor);
+std::string parameter_spelling(CXCursor parameter);
 
 // The body lowering's own, to which bridge.cpp forwards; each is documented
 // where it is defined.

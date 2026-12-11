@@ -102,7 +102,7 @@ Expr assemble_object(const Locals& locals, const Frame& frame, CXCursor declarat
             Expr passed;
             passed.type = convert_type(clang_getCursorType(declaration));
             passed.location = presumed_location(clang_getCursorLocation(at));
-            passed.node = ParameterRef{*parameter, take(clang_getCursorSpelling(declaration))};
+            passed.node = ParameterRef{*parameter, bridge::parameter_spelling(declaration)};
             std::optional<Expr> projected = member_at(std::move(passed), reached);
             if (!projected.has_value() || !same_modeled_value(member_type, projected->type)) {
                 return unsupported_expression(at, "'" + written + "' is not a member of parameter '" +

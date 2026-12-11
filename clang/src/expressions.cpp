@@ -552,7 +552,7 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
             Expr expr;
             expr.type = convert_type(clang_getCursorType(cursor));
             expr.location = presumed_location(clang_getCursorLocation(cursor));
-            expr.node = ParameterRef{*position, take(clang_getCursorSpelling(referenced))};
+            expr.node = ParameterRef{*position, bridge::parameter_spelling(referenced)};
             return expr;
         }
         // In a specialization a non-type template parameter denotes the value it

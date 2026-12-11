@@ -5,6 +5,7 @@
 #include <clang-c/CXSourceLocation.h>
 #include <clang-c/CXString.h>
 #include <clang-c/Index.h>
+#include <cstddef>
 #include <expected>
 #include <optional>
 #include <string>
@@ -348,6 +349,31 @@ CXCursor strip_parens(CXCursor cursor) {
         cursor = inner[0];
     }
     return cursor;
+}
+
+std::string parameter_spelling(CXCursor parameter) {
+    std::string spelling = take(clang_getCursorSpelling(parameter));
+    const CXCursor function = clang_getCursorSemanticParent(parameter);
+    const int count = clang_Cursor_getNumArguments(function);
+    if (spelling.empty() || count < 2) {
+        return spelling;
+    }
+    std::size_t shared = 0;
+    std::optional<std::size_t> position;
+    for (int index = 0; index < count; ++index) {
+        const CXCursor sibling = clang_Cursor_getArgument(function, static_cast<unsigned>(index));
+        if (take(clang_getCursorSpelling(sibling)) != spelling) {
+            continue;
+        }
+        if (clang_equalCursors(sibling, parameter) != 0) {
+            position = shared;
+        }
+        ++shared;
+    }
+    if (shared < 2 || !position.has_value()) {
+        return spelling;
+    }
+    return spelling + "...[" + std::to_string(*position) + "]";
 }
 
 } // namespace cppl::clangbridge::detail::bridge

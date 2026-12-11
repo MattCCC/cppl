@@ -252,7 +252,7 @@ Expr BodyLowering::completed(Expr value, const Locals& locals, CXCursor at) {
             Expr input;
             input.type = convert_type(clang_getCursorType(parameters[index]), 0, ReferenceModel::Referent);
             input.location = presumed_location(clang_getCursorLocation(at));
-            input.node = ParameterRef{signature.position(index), take(clang_getCursorSpelling(parameters[index]))};
+            input.node = ParameterRef{signature.position(index), bridge::parameter_spelling(parameters[index])};
             state.operands.push_back(std::move(input));
         }
     }
