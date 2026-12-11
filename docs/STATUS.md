@@ -1500,6 +1500,27 @@ function whose body assembles a struct value, which is not a definition a
 contract may unfold. `e2e_struct_values` runs each accepted flow and
 `negative_struct_values` refuses each false claim through one.
 
+A structured binding (CONSTRUCT-112, `TRUST.md` TCB-AGGREGATE-004) of a class
+of the program's own or of a built-in array is modeled as C++ defines it: `auto
+[a, b] = e;` declares an aggregate local of its own, copied from `e` as any
+copy is, and `auto& [a, b] = e;`, `const auto& [a, b] = e;` and `auto&& [a, b]
+= e;` of an object name the object `e` designates, which must be a local, a
+parameter, or a member or element of one at a fixed place. Each name is then a
+reference to the member or element its position selects, so every read, write,
+loop and call through it reaches exactly that place of the copy or of the
+original; a reference bound to a temporary names a new object, as a copy does.
+The write scans that decide which places a loop carries and which parameter
+members a body follows resolve a name to its member too. Refused by name: a
+class the standard library declares (`std::pair`, `std::tuple`, `std::array`)
+and any class in a program that specializes `std::tuple_size`, since either may
+be decomposed through `get`; a class with a base; a name bound to a bit-field
+or to a member that is an object of its own; a decomposition with static or
+thread storage, or of an object reached through a pointer or the implicit
+object; a range-based for whose loop variable is a structured binding; and an
+expression naming a binding with a side effect inside it other than its own
+outermost one, which the walk ordering such effects would not see beside the
+name (`e2e_structured_bindings`, `negative_structured_bindings`).
+
 A type with a member this implementation does not model -- a floating-point
 value, a union, a base subobject -- is never tracked as places, at any depth.
 Its representation leaves that member out of its components, so the components
@@ -2365,10 +2386,10 @@ literal 0; and `<=>` of floating-point values or pointers
 The constructs a verified body may use are listed, one row for each construct
 of `SPEC.md` Annex X, in `tests/fixtures/subset/manifest.tsv`, and
 `e2e_safety_subset` checks every row on every run (RFC 0022). Of the 151
-constructs, 111 are verified: each has a fixture that is proven with nothing
+constructs, 113 are verified: each has a fixture that is proven with nothing
 unresolved and runs, and a refused twin, the same program with one thing
 changed, that shows the construct is modeled rather than passed over. The other
-40 are refused wherever a verified body uses them, each with the diagnostic its
+38 are refused wherever a verified body uses them, each with the diagnostic its
 row pins, and never written to an object: among them floating point, pointers
 other than parameters read under `readable`,
 `try` and `catch`, dynamic allocation, lambdas,
@@ -2384,7 +2405,7 @@ The rest of the test fixtures are held to the same standard. Every fixture the
 compiler accepts has a refused twin, the same program with one thing false,
 listed in `tests/fixtures/negative/twins/manifest.tsv` and checked by
 `negative_refused_twins`: 75 are written out there and compiled beside their
-fixture, units they import included; 68 are refused fixtures written out before
+fixture, units they import included; 69 are refused fixtures written out before
 and run by the negative script that owns them; 18 fixtures are exempt, each
 with its reason, because they state no claim (ordinary C++ clients, among them
 programs using C++L words as their own names, tampered erasures, a C++ type
@@ -3716,7 +3737,7 @@ and `negative_trusted_dependencies`, and the `unsafe-*` mutation entries.
 
 `IMPLEMENTED` for the explicit subset: RFC 0022 and
 [Verified C++ subset status](#verified-c-subset-status). All 151 constructs of
-Annex X are classified: 111 are verified, each with a refused twin, and 40 are
+Annex X are classified: 113 are verified, each with a refused twin, and 38 are
 refused, each with its diagnostic (96 and 55 at 1.0.0).
 
 Evidence:

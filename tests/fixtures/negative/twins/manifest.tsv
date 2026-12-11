@@ -171,3 +171,4 @@ covered	uninitialized_locals.cpp	negative/uninit_unassigned_path.cpp	negative/un
 twin	constructors.cpp	negative/twins/constructors.cpp	error \[kernel-rejection\]: return path 'Counter::Counter path [0-9]+' does not satisfy its contract	-	-
 twin	equivalence/constructors.cpp	negative/twins/equivalence_constructors.cpp	error \[kernel-rejection\]: return path 'Span::Span path [0-9]+' does not satisfy its contract	-	-
 covered	three_way.cpp	negative/three_way_wrong_direction.cpp	negative/three_way.sh	-	-
+covered	structured_bindings.cpp	negative/structured_bindings_copy_reaches.cpp	negative/structured_bindings.sh	-	-

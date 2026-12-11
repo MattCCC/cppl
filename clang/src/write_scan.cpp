@@ -5,6 +5,7 @@
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/representation.hpp"
 #include "cppl/source/storage.hpp"
+#include "decompositions.hpp"
 #include "places.hpp"
 #include "sequences.hpp"
 #include "signature.hpp"
@@ -282,6 +283,10 @@ std::unordered_set<unsigned> unconfined_locals(CXCursor body) {
 std::optional<std::size_t> written_storage(CXCursor declaration, const Locals& locals, unsigned depth) {
     if (const auto local = find_local(locals, declaration))
         return local;
+    // A name a decomposition binds, declared where the scan does not hold it
+    // yet, designates the member or element its decomposition selects.
+    if (const auto bound = binding_access(declaration))
+        return find_local(locals, bound->declaration, bound->path);
     if (depth > kMaxExpressionDepth || clang_getCursorKind(declaration) != CXCursor_VarDecl)
         return std::nullopt;
     const auto type = clang_getCanonicalType(clang_getCursorType(declaration));

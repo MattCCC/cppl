@@ -5,12 +5,14 @@
 #include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/representation.hpp"
+#include "decompositions.hpp"
 #include "lowering.hpp"
 #include "places.hpp"
 #include "refinements.hpp"
 #include "types.hpp"
 
 #include <algorithm>
+#include <clang-c/CXSourceLocation.h>
 #include <clang-c/Index.h>
 #include <cstddef>
 #include <cstdint>
@@ -238,6 +240,15 @@ bool default_initializes(CXCursor declaration, CXCursor initializer) {
 std::optional<Expr> BodyLowering::lower_aggregate(CXCursor declaration, const std::string& name, const Type& type,
                                                   const std::vector<CXCursor>& declared, std::size_t index,
                                                   const Continuation& next, const Locals& locals, unsigned depth) {
+    return lower_object(declaration, name, type, locals, [&](const Locals& declaring) {
+        return lower_declaration(declared, index + 1, next, declaring, depth);
+    });
+}
+
+// The aggregate object `declaration` declares, its leaves tracked from its
+// initializer, then `rest` with them in scope.
+std::optional<Expr> BodyLowering::lower_object(CXCursor declaration, const std::string& name, const Type& type,
+                                               const Locals& locals, const Branch& rest) {
     // A local initialized from a whole value of its type -- a copy or a
     // move of another object, or a call's result -- takes each member from
     // that value rather than from an initializer per member (TRUST.md
@@ -250,9 +261,8 @@ std::optional<Expr> BodyLowering::lower_aggregate(CXCursor declaration, const st
     }
     if (aggregates::initializes_whole(initializer)) {
         StructHooks hooks(*this);
-        return aggregates::lower_initialization(
-            hooks, declaration, name, type, initializer, locals,
-            [&](const Locals& declaring) { return lower_declaration(declared, index + 1, next, declaring, depth); });
+        return aggregates::lower_initialization(hooks, declaration, name, type, initializer, locals,
+                                                [&](const Locals& declaring) { return rest(declaring); });
     }
     // An array is a record whose members are its elements, so a constant
     // index names a place exactly as a field name does. A variable index
@@ -316,7 +326,7 @@ std::optional<Expr> BodyLowering::lower_aggregate(CXCursor declaration, const st
                                   .spelling = leaf.spelling});
     }
 
-    std::optional<Expr> body = lower_declaration(declared, index + 1, next, declaring, depth);
+    std::optional<Expr> body = rest(declaring);
     if (!body)
         return std::nullopt;
     // Innermost member last, so each member's version is established before
@@ -347,6 +357,11 @@ std::optional<Expr> BodyLowering::lower_declaration(const std::vector<CXCursor>&
     // that fails is a compile error: there is nothing left to model.
     if (clang_getCursorKind(declaration) == CXCursor_StaticAssert) {
         return lower_declaration(declared, index + 1, next, locals, depth);
+    }
+    // A structured binding declaration names the members of an object
+    // (decompositions.cpp).
+    if (is_decomposition(declaration)) {
+        return lower_decomposition(declared, index, next, locals, depth);
     }
     if (clang_getCursorKind(declaration) != CXCursor_VarDecl) {
         return reject("only variable declarations are modeled inside a verified body; found '" +

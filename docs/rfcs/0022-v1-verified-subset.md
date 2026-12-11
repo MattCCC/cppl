@@ -79,7 +79,7 @@ so a construct the specification adds is refused until it is classified.
 
 ## The subset
 
-At acceptance 84 constructs were verified and 67 refused. The manifest is the normative list, and this table follows it: 111 verified and 40 refused.
+At acceptance 84 constructs were verified and 67 refused. The manifest is the normative list, and this table follows it: 113 verified and 38 refused.
 
 | Construct | Name | V1 | Refused with |
 | --- | --- | --- | --- |
@@ -194,7 +194,7 @@ At acceptance 84 constructs were verified and 67 refused. The manifest is the no
 | CONSTRUCT-109 | reference declaration | verified | -- |
 | CONSTRUCT-110 | pointer variable declaration | refused | local 'none' has type 'const unsigned int *', which is not modeled |
 | CONSTRUCT-111 | array declaration | verified | -- |
-| CONSTRUCT-112 | structured binding | refused | only variable declarations are modeled inside a verified body; found 'UnexposedD |
+| CONSTRUCT-112 | structured binding | verified | -- |
 | CONSTRUCT-113 | namespace declaration | verified | -- |
 | CONSTRUCT-114 | namespace alias | verified | -- |
 | CONSTRUCT-115 | using declaration | verified | -- |

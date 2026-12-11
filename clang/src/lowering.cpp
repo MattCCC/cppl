@@ -9,6 +9,7 @@
 #include "cppl/source/location.hpp"
 #include "cppl/source/representation.hpp"
 #include "cppl/source/storage.hpp"
+#include "decompositions.hpp"
 #include "ghost.hpp"
 #include "noexcept_bodies.hpp"
 #include "places.hpp"
@@ -689,6 +690,14 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
                 source::aliases_storage(passing_of(clang_getCursorType(child)))) {
                 if (auto target = written_storage(child, *scan.locals))
                     (*scan.written)[*target] = true;
+            }
+            // A name a reference decomposition binds designates the member it
+            // names as a reference local does.
+            if (is_decomposition(child)) {
+                for (const CXCursor binding : children_of(child)) {
+                    if (auto target = written_storage(binding, *scan.locals))
+                        (*scan.written)[*target] = true;
+                }
             }
             return CXChildVisit_Recurse;
         },

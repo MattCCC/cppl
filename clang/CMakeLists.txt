@@ -22,6 +22,7 @@ add_library(cppl_clang STATIC
     src/conversions.cpp
     src/cursors.cpp
     src/declarations.cpp
+    src/decompositions.cpp
     src/default_arguments.cpp
     src/dispatch.cpp
     src/domains.cpp

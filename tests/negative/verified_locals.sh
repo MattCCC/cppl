@@ -133,8 +133,8 @@ reject forwarding_reference 'does not satisfy its contract' \
     'verified unsigned f(unsigned x) ensures (result == x) { unsigned y = x; auto&& r = y; r = 0u; return y; }'
 reject lambda_capture "local 'g' has type .*lambda.*which is not modeled" \
     'verified unsigned f(unsigned x) ensures (result == x) { unsigned y = x; auto g = [&] { y = 0u; }; g(); return y; }'
-reject structured_binding 'only variable declarations' \
-    'struct P { unsigned a, b; }; verified unsigned f(unsigned x) ensures (result == x) { auto [a, b] = P{x, x}; return a; }'
+reject structured_binding 'does not satisfy its contract' \
+    'struct P { unsigned a, b; }; verified unsigned f(unsigned x) ensures (result == x) { P p{x, x}; auto& [a, b] = p; a = 0u; return p.a; }'
 reject global_assignment 'not a local of this body' \
     'unsigned g = 0u; verified unsigned f(unsigned x) ensures (result == x) { g = x; return x; }'
 reject global_read 'not a parameter or local' \

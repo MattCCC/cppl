@@ -210,6 +210,14 @@ row in `docs/STATUS.md`.
   same relation between its operands; any other use of an ordering stays
   refused by name. No kernel change. `docs/TRUST.md` TCB-ARITH-006. RFC 0022's
   row `CONSTRUCT-044` moves from refused to verified.
+- Structured bindings in verified code: `auto [a, b] = e;` copies `e`, and
+  `auto& [a, b] = e;` and `const auto& [a, b] = e;` alias it, for a class of
+  the program's own and a built-in array; each name is the member or element
+  its position selects, so writes reach the copy or the original as C++ says.
+  Library and tuple-like classes, bases, bit-fields, object members and
+  expressions with a side effect beside a name stay refused by name. No kernel
+  change. `docs/TRUST.md` TCB-AGGREGATE-004. RFC 0022's row `CONSTRUCT-112`
+  moves from refused to verified.
 
 ### Tools
 

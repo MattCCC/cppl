@@ -748,6 +748,8 @@ cppl_add_script_test(negative_virtual_dispatch_adversarial negative/virtual_disp
 cppl_add_script_test(negative_integer_domains_adversarial negative/integer_domains_adversarial.sh)
 cppl_add_script_test(e2e_three_way e2e/three_way.sh)
 cppl_add_script_test(negative_three_way negative/three_way.sh)
+cppl_add_script_test(e2e_structured_bindings e2e/structured_bindings.sh)
+cppl_add_script_test(negative_structured_bindings negative/structured_bindings.sh)
 cppl_add_script_test(negative_verified_loops negative/verified_loops.sh)
 cppl_add_script_test(negative_switch_statements negative/switch_statements.sh)
 cppl_add_script_test(negative_if_statements negative/if_statements.sh)

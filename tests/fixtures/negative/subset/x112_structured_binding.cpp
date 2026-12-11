@@ -1,6 +1,8 @@
 // SPEC: CONSTRUCT-112, COVERAGE-009
-// RFC 0022, the V1 verified subset: a verified body that uses this construct,
-// structured binding, is refused.
+// RFC 0022: the refused twin of subset/x112_structured_binding.cpp
+// (structured binding), the same program with one thing changed, so the
+// construct is shown modeled rather than passed over: the names bind a copy,
+// so the write never reaches 'pair'.
 
 struct Pair {
     unsigned first;
@@ -8,11 +10,13 @@ struct Pair {
 };
 
 verified unsigned probe(Pair pair)
-    ensures (result == pair.first)
+    ensures (result == 7u)
 {
     auto [first, second] = pair;
-    (void)second;
-    return first;
+    first = 7u;
+    return pair.first;
 }
 
-int main() { return probe(Pair{2u, 3u}) == 2u ? 0 : 1; }
+int main() {
+    return probe(Pair{2u, 3u}) == 7u ? 0 : 1;
+}

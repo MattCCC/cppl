@@ -111,7 +111,7 @@ CONSTRUCT-108	global variable declaration	refused	x108_global_variable_declarati
 CONSTRUCT-109	reference declaration	verified	x109_reference_declaration.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-110	pointer variable declaration	refused	x110_pointer_variable_declaration.cpp	local 'none' has type 'const unsigned int \*', which is not modeled
 CONSTRUCT-111	array declaration	verified	x111_array_declaration.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
-CONSTRUCT-112	structured binding	refused	x112_structured_binding.cpp	only variable declarations are modeled inside a verified body; found 'UnexposedD
+CONSTRUCT-112	structured binding	verified	x112_structured_binding.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-113	namespace declaration	verified	x113_namespace_declaration.cpp	error \[proof-failure\]: verified function 'billing::probe' does not satisfy its contract
 CONSTRUCT-114	namespace alias	verified	x114_namespace_alias.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-115	using declaration	verified	x115_using_declaration.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract

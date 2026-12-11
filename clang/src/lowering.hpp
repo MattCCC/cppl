@@ -585,8 +585,19 @@ struct BodyLowering {
     std::optional<Expr> lower_aggregate(CXCursor declaration, const std::string& name, const Type& type,
                                         const std::vector<CXCursor>& declared, std::size_t index,
                                         const Continuation& next, const Locals& locals, unsigned depth);
+    std::optional<Expr> lower_object(CXCursor declaration, const std::string& name, const Type& type,
+                                     const Locals& locals, const Branch& rest);
     std::optional<Expr> lower_declaration(const std::vector<CXCursor>& declared, std::size_t index,
                                           const Continuation& next, const Locals& locals, unsigned depth);
+
+    // Structured bindings (decompositions.cpp).
+    std::optional<Expr> lower_decomposition(const std::vector<CXCursor>& declared, std::size_t index,
+                                            const Continuation& next, const Locals& locals, unsigned depth);
+    std::optional<Expr> lower_bindings(const std::vector<CXCursor>& bindings, std::size_t position, CXCursor root,
+                                       const std::vector<PlaceStep>& prefix, const std::vector<PlaceStep>& steps,
+                                       const Locals& locals, const Branch& rest);
+    std::optional<Expr> lower_array_copy(CXCursor declaration, const std::string& name, CXCursor source,
+                                         const Locals& locals, const Branch& rest);
     std::optional<Expr> lower_unassigned(CXCursor declaration, const std::string& name, const Type& type,
                                          const std::vector<CXCursor>& declared, std::size_t index,
                                          const Continuation& next, const Locals& locals, unsigned depth);
