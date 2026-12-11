@@ -56,6 +56,15 @@ bool runs_throwing(const clangbridge::Call& call, const std::set<std::string>& t
            std::ranges::any_of(call.dispatch, [&](const std::string& target) { return throwing.contains(target); });
 }
 
+// Whether a call of `usr` is shown not to end by an exception: it names a
+// function of this unit whose body is lowered and not in `throwing`.
+bool shown(const std::string& usr, const std::vector<clangbridge::Function>& functions,
+           const std::set<std::string>& throwing) {
+    return !usr.empty() && !throwing.contains(usr) && std::ranges::any_of(functions, [&](const auto& candidate) {
+        return candidate.usr == usr && candidate.returned_value.has_value();
+    });
+}
+
 } // namespace
 
 std::set<std::string> may_throw(const std::vector<clangbridge::Function>& functions) {
@@ -72,7 +81,8 @@ std::set<std::string> may_throw(const std::vector<clangbridge::Function>& functi
             if (throwing.contains(function.usr) || !function.returned_value.has_value()) {
                 continue;
             }
-            if (first_throwing_call(*function.returned_value, throwing) != nullptr) {
+            if (first_throwing_call(*function.returned_value, throwing) != nullptr ||
+                first_unshown_unsafe(function, functions, throwing) != nullptr) {
                 throwing.insert(function.usr);
                 grew = true;
             }
@@ -103,16 +113,17 @@ bool exits_by_exception(const clangbridge::Expr& expr) {
 const clangbridge::Function::ExposedCall* first_unshown_exposed(const clangbridge::Function& function,
                                                                 const std::vector<clangbridge::Function>& functions,
                                                                 const std::set<std::string>& throwing) {
-    const auto shown = [&](const std::string& usr) {
-        return !usr.empty() && !throwing.contains(usr) &&
-               std::ranges::any_of(functions, [&](const clangbridge::Function& candidate) {
-                   return candidate.usr == usr && candidate.returned_value.has_value();
-               });
-    };
-    const auto found =
-        std::ranges::find_if(function.exposed_calls,
-                             [&](const clangbridge::Function::ExposedCall& call) { return !shown(call.callee_usr); });
+    const auto found = std::ranges::find_if(
+        function.exposed_calls, [&](const auto& call) { return !shown(call.callee_usr, functions, throwing); });
     return found == function.exposed_calls.end() ? nullptr : &*found;
+}
+
+const clangbridge::Function::ExposedCall* first_unshown_unsafe(const clangbridge::Function& function,
+                                                               const std::vector<clangbridge::Function>& functions,
+                                                               const std::set<std::string>& throwing) {
+    const auto found = std::ranges::find_if(
+        function.unsafe_throwing, [&](const auto& site) { return !shown(site.callee_usr, functions, throwing); });
+    return found == function.unsafe_throwing.end() ? nullptr : &*found;
 }
 
 } // namespace cppl::elaboration::detail

@@ -6,6 +6,7 @@
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/source/storage.hpp"
+#include "decompositions.hpp"
 #include "lowering.hpp"
 #include "places.hpp"
 #include "signature.hpp"
@@ -325,18 +326,27 @@ bool writes_unsafely(UnsafeEffects* effects, CXCursor callee) {
     return hands && effects->of(callee);
 }
 
-// The variables and parameters a subtree names, by Clang's resolution.
+// The variables and parameters a subtree names, by Clang's resolution. A name
+// a structured binding declares counts, and so does its decomposition, which
+// a copy makes an object of its own: the name designates a member or element
+// of that object, or of the one a reference decomposition designates, whose
+// address `escaped_locals` follows through the name.
 std::unordered_set<unsigned> named_declarations(CXCursor root) {
     std::unordered_set<unsigned> named;
     clang_visitChildren(
         root,
         [](CXCursor cursor, CXCursor, CXClientData data) {
-            if (clang_getCursorKind(cursor) == CXCursor_DeclRefExpr) {
-                const CXCursor declaration = clang_getCursorReferenced(cursor);
-                if (clang_getCursorKind(declaration) == CXCursor_VarDecl ||
-                    clang_getCursorKind(declaration) == CXCursor_ParmDecl) {
-                    static_cast<std::unordered_set<unsigned>*>(data)->insert(clang_hashCursor(declaration));
-                }
+            auto& found = *static_cast<std::unordered_set<unsigned>*>(data);
+            if (clang_getCursorKind(cursor) != CXCursor_DeclRefExpr) {
+                return CXChildVisit_Recurse;
+            }
+            const CXCursor declaration = clang_getCursorReferenced(cursor);
+            const CXCursorKind kind = clang_getCursorKind(declaration);
+            if (kind == CXCursor_VarDecl || kind == CXCursor_ParmDecl) {
+                found.insert(clang_hashCursor(declaration));
+            } else if (const std::optional<CXCursor> decomposition = decomposition_of(declaration)) {
+                found.insert(clang_hashCursor(declaration));
+                found.insert(clang_hashCursor(*decomposition));
             }
             return CXChildVisit_Recurse;
         },
@@ -502,6 +512,20 @@ std::optional<Expr> BodyLowering::lower_unsafe(CXCursor block, CXCursor marker, 
     std::vector<CXCursor> exits;
     if (const std::optional<std::string> refused = collect_exits(block, block, 0, 0, 0, exits)) {
         return reject("control leaves the unsafe block at " + at + " through " + *refused + ", which is not modeled");
+    }
+    // A `throw` there while a local whose destructor this body runs is alive
+    // would run that destructor as the exception leaves the local's scope, as
+    // a `throw` the body states would; a call or `new` the block makes then is
+    // exposed with its statement (SPEC.md CLASS-005, EXCEPT-001).
+    if (const std::optional<std::string> alive = alive_destroyed(locals)) {
+        for (const Function::ExposedCall& site : unsafe_throwing({block}, false)) {
+            if (site.callee.empty()) {
+                return reject("the unsafe block at " + at + " throws at line " + std::to_string(site.location.line) +
+                              " while local '" + *alive +
+                              "' is alive, which would run its destructor as the exception leaves its scope, which is "
+                              "not modeled (SPEC.md CLASS-005, EXCEPT-001)");
+            }
+        }
     }
     // Proof syntax inside the block is refused where it is recognized; a
     // generated declaration found here anyway is never read as a statement.

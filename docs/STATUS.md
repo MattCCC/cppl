@@ -2757,8 +2757,12 @@ describes and that keeps no refinement (`TRUST.md` TCB-UNSAFE-002,
 TCB-UNSAFE-003): what a pointer designates, the storage a reference parameter
 designates, and every local whose address the body takes or that any unsafe
 block of the body names, since a block may keep an address and write through it
-later from a block that never names it. A parameter the body does not follow
-that a block may rebind is refused, and writing a member or an element of one,
+later from a block that never names it. A name a structured binding declares is
+the member or element it designates, and a copy's decomposition is an object of
+its own that a block naming one of its names may reach whole, an array's next
+element included; a write through a binding reaches its object as a write
+through a reference does (`negative_unsafe_exits_adversarial`). A parameter the
+body does not follow that a block may rebind is refused, and writing a member or an element of one,
 taking its address, binding a reference to it or calling a member function on
 it is rebinding it: a member is part of its object. No memory capability of the
 contract holds
@@ -2775,8 +2779,18 @@ refused there, since nothing owes it of that value. A `break`, `continue` or
 `goto` that stays inside the block is not an exit. Refused by name: a computed
 `goto`, whose target is not known, and a jump to a label before the block,
 which forms a loop that states no invariant (`clang/src/unsafe.cpp`,
-`e2e_unsafe_exits`, `negative_unsafe_boundary`). Proof syntax inside a block is
-refused. A contract proven across a block is partial
+`e2e_unsafe_exits`, `negative_unsafe_boundary`). An exception may leave a block
+too, and since its statements are not lowered, what may raise one is read from
+them: a `throw`, a `new`, and a call to a function not declared not to throw. A
+`throw` there while a local whose destructor the body runs is alive is refused,
+as a `throw` the body states is, and a call or `new` then is refused unless
+shown not to end by an exception. A function whose block holds any of them,
+unless it is declared not to throw or is a destructor, which an exception ends
+through std::terminate rather than leaves, may end by an exception in the
+unit's fixpoint: a caller cannot call it while such a local is alive or from a
+constructor, and a constructor whose own block may throw is refused
+(`negative_unsafe_exits_adversarial`, `e2e_unsafe_exits_adversarial`). Proof
+syntax inside a block is refused. A contract proven across a block is partial
 correctness only, since nothing says the block terminates. What follows a block
 is established only by explicit means (UNSAFE-004): a runtime check on the path
 after it, or a claim that the path cannot occur, which may rest on a trusted

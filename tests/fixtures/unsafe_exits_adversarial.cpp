@@ -261,6 +261,117 @@ verified unsigned bumped(unsigned x)
 
 void release(unsigned*) {}
 
+struct Pair {
+    unsigned a;
+    unsigned b;
+};
+
+// The block writes the copy a binding names, never the object it was copied
+// from.
+verified unsigned copied_source(unsigned x)
+    ensures (result == 5u)
+{
+    Pair pair{5u, 6u};
+    auto [a, b] = pair;
+    unsafe {
+        a = x;
+    }
+    return pair.a;
+}
+
+// The block may throw before the lock is declared, never while it is alive.
+verified unsigned thrown_before(unsigned x)
+    ensures (result == 5u)
+{
+    unsigned t = x;
+    unsafe {
+        if (t == 100u) {
+            throw 5;
+        }
+    }
+    Lock lock{0u};
+    return 5u;
+}
+
+// A callee whose block neither throws nor calls what may is shown not to end
+// by an exception, so it may run while the lock is alive and in a constructor.
+verified unsigned quiet(unsigned x)
+    ensures (result == x)
+{
+    unsigned spare = 0u;
+    unsafe {
+        spare = 1u;
+    }
+    return x;
+}
+
+verified unsigned held_quiet(unsigned x)
+    ensures (result == x)
+{
+    Lock lock{0u};
+    return quiet(x);
+}
+
+struct Quietly {
+    unsigned a;
+
+    verified Quietly(unsigned x)
+        ensures (a == x) : a(0u)
+    {
+        a = quiet(x);
+    }
+};
+
+verified unsigned quietly(unsigned x)
+    ensures (result == x)
+{
+    const Quietly q(x);
+    return q.a;
+}
+
+// A function declared not to throw, and a destructor, leave no caller by an
+// exception, whatever their blocks call: one reaching their end ends the
+// program.
+verified unsigned hushed(unsigned x) noexcept
+    ensures (result == x)
+{
+    unsafe {
+        release(nullptr);
+    }
+    return x;
+}
+
+struct Logged {
+    unsigned held;
+
+    verified ~Logged()
+        expects (held == 0u)
+    {
+        unsafe {
+            release(nullptr);
+        }
+    }
+};
+
+struct Hushed {
+    unsigned a;
+
+    verified Hushed(unsigned x)
+        ensures (a == x) : a(0u)
+    {
+        a = hushed(x);
+    }
+};
+
+verified unsigned hushedly(unsigned x)
+    ensures (result == x)
+{
+    Logged logged{0u};
+    const Hushed h(x);
+    return h.a;
+}
+
+
 unsigned failures = 0u;
 unsigned long long digest = 0u;
 
@@ -293,6 +404,11 @@ int main() {
         check("read_first", x, first, first < 10u);
         check("untouched", x, untouched(x), untouched(x) == 5u);
         check("bumped", x, bumped(x), bumped(x) == x);
+        check("copied_source", x, copied_source(x), copied_source(x) == 5u);
+        check("thrown_before", x, thrown_before(x), thrown_before(x) == 5u);
+        check("held_quiet", x, held_quiet(x), held_quiet(x) == x);
+        check("quietly", x, quietly(x), quietly(x) == x);
+        check("hushedly", x, hushedly(x), hushedly(x) == x);
     }
     std::printf("%u failures, digest %llu\n", failures, digest);
     return failures == 0u ? 0 : 1;

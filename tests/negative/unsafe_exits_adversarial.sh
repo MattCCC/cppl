@@ -9,7 +9,9 @@
 # if a destructor at the block's `return`, `break`, `continue` or `goto` were
 # handed what the block's end resets, if storage the block reaches through a
 # reference, a member reference, a pointer, a structured binding's object or a
-# bound array kept its value, if a constructor's or member function's block
+# bound array, or a name a binding declares, kept its value, if an exception
+# the block may raise, by a `throw`, a call or a `new`, left a lock's scope or
+# a constructor, if a constructor's or member function's block
 # left a member, a refined one included, as it was or a constructor's `return`
 # from the block owed nothing, or if a `continue` from a block inside a switch
 # inside a loop did not skip what follows the switch. Each is refused with its
@@ -75,6 +77,18 @@ positive() {
     echo "unsafe_exits_adv_members.cpp:$1: error [kernel-rejection]: this value is not shown to satisfy refinement type 'Positive'"
 }
 
+# unwound <line:column> <function> <reason>: the body is refused, since an
+# exception may leave it where it is not modeled.
+unwound() {
+    echo "unsafe_exits_adv_unwinding.cpp:$1: error [unsupported-semantics]: verified function '$2' has a body this implementation cannot state as a value: $3"
+}
+
+# exposed <line:column> <function> <callee> <line>: the call may end by an
+# exception while the lock is alive.
+exposed() {
+    unwound "$1" "$2" "it calls '$3' at line $4 while local 'lock' is alive, and that call is not shown not to end by an exception, which would run the destructor of 'lock' where nothing shows what it is handed (SPEC.md CLASS-005, TRUST.md TCB-EXCEPT-003)"
+}
+
 # revoked <line:column> <function> <block line>: the read after the block
 # needs a capability the block revoked; the block is named by the path given.
 revoked() {
@@ -113,6 +127,27 @@ for standard in c++17 c++20; do
         "$(path unsafe_exits_adv_aliases 65:12 'array_binding path 1')" \
         "$(path unsafe_exits_adv_aliases 85:12 'reference_exit path 1')" \
         "$(path unsafe_exits_adv_aliases 85:12 'reference_exit path 2')"
+
+    # SPEC: UNSAFE-003, UNSAFE-005
+    # A name a structured binding declares designates the member of the
+    # object, or of the copy, the block writes, and a copied array's next
+    # element is reached through the one handed over.
+    refuse unsafe_exits_adv_bindings "$standard" \
+        "$(path unsafe_exits_adv_bindings 21:17 'through_binding path 1')" \
+        "$(path unsafe_exits_adv_bindings 32:17 'second_binding path 1')" \
+        "$(path unsafe_exits_adv_bindings 43:12 'copied_binding path 1')" \
+        "$(path unsafe_exits_adv_bindings 58:12 'copied_array path 1')"
+
+    # SPEC: CLASS-004, CLASS-005, EXCEPT-001
+    # The block throws, or calls what may, or allocates, while the lock is
+    # alive or in a constructor.
+    refuse unsafe_exits_adv_unwinding "$standard" \
+        "$(unwound 31:19 direct "the unsafe block at $FIXTURES/unsafe_exits_adv_unwinding.cpp:35 throws at line 37 while local 'lock' is alive, which would run its destructor as the exception leaves its scope, which is not modeled (SPEC.md CLASS-005, EXCEPT-001)")" \
+        "$(exposed 44:19 nested risky 49)" \
+        "$(exposed 55:19 called risky 59)" \
+        "$(exposed 64:19 allocated 'operator new' 69)" \
+        "$(unwound 78:14 Made::Made "it calls 'risky', which may end by an exception that would escape the construction; an exception escaping a constructor is not modeled (SPEC.md CLASS-004, EXCEPT-001)")" \
+        "$(unwound 88:14 Blocked::Blocked "an unsafe block of it calls 'risky', which may end by an exception, at line 92, and an exception escaping a constructor is not modeled (SPEC.md CLASS-004, EXCEPT-001)")"
 
     # SPEC: UNSAFE-003, CONTRACT-011, REFINEOBL-002
     # The block may write any member of the object, and its `return` leaves a

@@ -417,6 +417,23 @@ row in `docs/STATUS.md`.
 
 ### Fixes
 
+- Soundness: a name a structured binding declares, written inside an unsafe
+  block, did not reach the object it binds, so a claim that the object kept
+  its value was proven though the block had changed it. The name now counts as
+  the member or element it designates, and a copy's decomposition as an object
+  of its own (`SPEC.md` UNSAFE-003, UNSAFE-005; `TRUST.md` TCB-UNSAFE-002;
+  `negative_unsafe_exits_adversarial`).
+- Soundness: an exception an unsafe block may raise was invisible to the
+  may-throw analysis, which read only lowered code, so a verified destructor
+  could run during unwinding with its precondition false. A `throw` in an
+  unsafe block while a local whose destructor the body runs is alive is now
+  refused, a call or `new` there is refused unless shown not to end by an
+  exception, and a function whose unsafe block may throw, other than one
+  declared not to throw or a destructor, may end by an exception in the unit's
+  fixpoint, so a caller holding such a local or a constructor cannot call it
+  (`SPEC.md` CLASS-004, CLASS-005, EXCEPT-001; `TRUST.md` TCB-OBJ-012,
+  TCB-EXCEPT-003; `negative_unsafe_exits_adversarial`,
+  `e2e_unsafe_exits_adversarial`).
 - A local of a class whose destructor is verified, declared by a labelled
   declaration (`ready: Lock lock{0u};`), was refused as one whose lifetime does
   not end with a block. A label opens no scope ([stmt.label]), so the local is

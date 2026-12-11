@@ -53,6 +53,7 @@ using detail::collect_models;
 using detail::contains_unsafe_region;
 using detail::first_throwing_call;
 using detail::first_unshown_exposed;
+using detail::first_unshown_unsafe;
 using detail::may_throw;
 using detail::note_model;
 
@@ -382,6 +383,16 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
             rejection = "it calls '" + call->callee_name +
                         "', which may end by an exception that would escape the construction; an exception "
                         "escaping a constructor is not modeled (SPEC.md CLASS-004, EXCEPT-001)";
+        } else if (const clangbridge::Function::ExposedCall* site =
+                       function->constructed.has_value()
+                           ? first_unshown_unsafe(*function, request.unit.functions, throwing)
+                           : nullptr;
+                   site != nullptr) {
+            rejection = "an unsafe block of it " +
+                        (site->callee.empty() ? std::string("throws")
+                                              : "calls '" + site->callee + "', which may end by an exception,") +
+                        " at line " + std::to_string(site->location.line) +
+                        ", and an exception escaping a constructor is not modeled (SPEC.md CLASS-004, EXCEPT-001)";
         } else if (function->destructed.has_value() && throwing.contains(function->usr)) {
             // An exception leaving a destructor ends the program through
             // std::terminate, which is no exit a path models (SPEC.md

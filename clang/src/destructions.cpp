@@ -1,5 +1,6 @@
 #include "access.hpp"
 #include "cppl/clang/ast.hpp"
+#include "cppl/source/location.hpp"
 #include "lowering.hpp"
 #include "places.hpp"
 #include "refinements.hpp"
@@ -168,11 +169,42 @@ std::optional<std::string> BodyLowering::alive_destroyed(const Locals& locals) c
     return found == nullptr ? std::nullopt : std::optional<std::string>{found->name};
 }
 
+namespace {
+
+// A site at `cursor` itself that may end by an exception: a call of a
+// function not declared not to throw, a `new`, which may throw
+// std::bad_alloc, and, where `throws` is set, a `throw`, whose `callee` is
+// empty. A call of what the projector declared is none.
+std::optional<Function::ExposedCall> throwing_site(CXCursor cursor, const std::string& prefix, bool throws) {
+    const CXCursorKind kind = clang_getCursorKind(cursor);
+    const source::SourceLocation at = presumed_location(clang_getCursorLocation(cursor));
+    if (kind == CXCursor_CXXThrowExpr && throws) {
+        return Function::ExposedCall{std::string(), std::string(), std::string(), at};
+    }
+    if (kind == CXCursor_CXXNewExpr) {
+        return Function::ExposedCall{std::string(), "operator new", std::string(), at};
+    }
+    if (kind != CXCursor_CallExpr) {
+        return std::nullopt;
+    }
+    const CXCursor callee = clang_getCursorReferenced(cursor);
+    const bool named = clang_Cursor_isNull(callee) == 0;
+    const std::string spelling = named ? take(clang_getCursorSpelling(callee)) : std::string();
+    if ((named && declared_non_throwing(callee)) || (!prefix.empty() && spelling.starts_with(prefix))) {
+        return std::nullopt;
+    }
+    return Function::ExposedCall{named ? take(clang_getCursorUSR(callee)) : std::string(),
+                                 named ? qualified_name_of(callee) : std::string("a function a value designates"),
+                                 std::string(), at};
+}
+
+} // namespace
+
 // Records each call `statement` makes while a local whose destructor this body
-// runs is alive, to a function not declared not to throw: elaboration refuses
-// any of them not shown not to end by an exception, which would run that
-// destructor where nothing is shown of what it is handed (TRUST.md
-// TCB-EXCEPT-003).
+// runs is alive, to a function not declared not to throw, and each `new`:
+// elaboration refuses any of them not shown not to end by an exception, which
+// would run that destructor where nothing is shown of what it is handed
+// (TRUST.md TCB-EXCEPT-003).
 void BodyLowering::expose_calls(CXCursor statement, const Locals& locals) {
     const std::optional<std::string> alive = alive_destroyed(locals);
     if (!alive.has_value()) {
@@ -186,31 +218,59 @@ void BodyLowering::expose_calls(CXCursor statement, const Locals& locals) {
     Scan scan{&invariant_prefix, &*alive, &exposed_calls};
     const auto visit = [](CXCursor cursor, CXCursor, CXClientData data) {
         const auto& found = *static_cast<Scan*>(data);
-        if (clang_getCursorKind(cursor) != CXCursor_CallExpr) {
+        std::optional<Function::ExposedCall> call = throwing_site(cursor, *found.prefix, false);
+        if (!call.has_value()) {
             return CXChildVisit_Recurse;
         }
-        const CXCursor callee = clang_getCursorReferenced(cursor);
-        const bool named = clang_Cursor_isNull(callee) == 0;
-        const std::string spelling = named ? take(clang_getCursorSpelling(callee)) : std::string();
-        if ((named && declared_non_throwing(callee)) ||
-            (!found.prefix->empty() && spelling.starts_with(*found.prefix))) {
-            return CXChildVisit_Recurse;
-        }
-        Function::ExposedCall call{named ? take(clang_getCursorUSR(callee)) : std::string(),
-                                   named ? qualified_name_of(callee) : std::string("a function a value designates"),
-                                   *found.local, presumed_location(clang_getCursorLocation(cursor))};
+        call->local = *found.local;
         const bool repeated = std::ranges::any_of(*found.exposed, [&](const Function::ExposedCall& known) {
-            return known.callee_usr == call.callee_usr && known.location == call.location;
+            return known.callee_usr == call->callee_usr && known.location == call->location;
         });
         if (!repeated) {
-            found.exposed->push_back(std::move(call));
+            found.exposed->push_back(std::move(*call));
         }
         return CXChildVisit_Recurse;
     };
-    if (clang_getCursorKind(statement) == CXCursor_CallExpr) {
-        visit(statement, clang_getNullCursor(), &scan);
-    }
+    visit(statement, clang_getNullCursor(), &scan);
     clang_visitChildren(statement, visit, &scan);
+}
+
+// What may end one of `blocks`, unsafe blocks of this body, by an exception:
+// each `throw`, `new` and call of a function not declared not to throw they
+// hold, a lambda's body included (SPEC.md EXCEPT-001). Asked what may leave
+// the function, none for one declared not to throw, a destructor without a
+// specification that lets it throw among them: an exception reaching its end
+// ends the program through std::terminate and leaves it to no caller (SPEC.md
+// EXCEPT-002).
+std::vector<Function::ExposedCall> BodyLowering::unsafe_throwing(const std::vector<CXCursor>& blocks,
+                                                                 bool leaving) const {
+    const int specification = clang_getCursorExceptionSpecificationType(function);
+    const bool terminates =
+        declared_non_throwing(function) || (clang_getCursorKind(function) == CXCursor_Destructor &&
+                                            specification != CXCursor_ExceptionSpecificationKind_ComputedNoexcept &&
+                                            specification != CXCursor_ExceptionSpecificationKind_Dynamic &&
+                                            specification != CXCursor_ExceptionSpecificationKind_MSAny);
+    if (leaving && terminates) {
+        return {};
+    }
+    struct Scan {
+        const std::string* prefix;
+        std::vector<Function::ExposedCall> sites;
+    };
+    Scan scan{&invariant_prefix, {}};
+    for (const CXCursor block : blocks) {
+        clang_visitChildren(
+            block,
+            [](CXCursor cursor, CXCursor, CXClientData data) {
+                auto& found = *static_cast<Scan*>(data);
+                if (std::optional<Function::ExposedCall> site = throwing_site(cursor, *found.prefix, true)) {
+                    found.sites.push_back(std::move(*site));
+                }
+                return CXChildVisit_Recurse;
+            },
+            &scan);
+    }
+    return std::move(scan.sites);
 }
 
 // What `then` lowers, after the destructor of every local alive here whose

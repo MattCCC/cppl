@@ -636,6 +636,15 @@ struct Function {
     };
     std::vector<ExposedCall> exposed_calls;
 
+    // What may end an unsafe block of this body by an exception, where the
+    // function is not declared not to throw: each `throw` there, whose
+    // `callee` is empty, each `new`, and each call to a function not declared
+    // not to throw, whose `callee_usr` is empty when no function is named. That
+    // code is not lowered, so the unit's fixpoint over which functions may end
+    // by an exception reads it from here (SPEC.md EXCEPT-001, TRUST.md
+    // TCB-EXCEPT-003). `local` is empty.
+    std::vector<ExposedCall> unsafe_throwing;
+
     // For a constructor whose body is lowered, one entry for each of those
     // leaves: whether its construction initializes it, from a mem-initializer,
     // a default member initializer or a write of its body. Its postcondition

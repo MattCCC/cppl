@@ -424,6 +424,7 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
             lowering.unconfined.insert(named);
         }
     }
+    function.unsafe_throwing = lowering.unsafe_throwing(unsafe_blocks, true);
     // Ghost state is decided for the whole body before any path is lowered: a
     // use by code that runs is an error wherever it stands, reached or not.
     if (!invariant_prefix.empty()) {
