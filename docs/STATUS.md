@@ -2341,6 +2341,18 @@ compute is refused by name (`negative_global_constants`). `Wrapping arithmetic`
 above means the explicit `Wrapping<T>` facility of the roadmap, which is not the
 same as C++ unsigned arithmetic.
 
+A three-way comparison (CONSTRUCT-044, `TRUST.md` TCB-ARITH-006) of integers,
+`bool` values or enumerations, whose result is tested against literal 0 where it
+stands -- by `<`, `<=`, `>`, `>=`, `==` or `!=`, with the 0 on either side, or
+by `std::is_lt`, `std::is_lteq`, `std::is_gt`, `std::is_gteq`, `std::is_eq` or
+`std::is_neq` -- is the same relation between its operands as Clang converted
+them, the 0 on the left swapping the operands; it owes nothing more, since the
+comparison of integers is defined for every value. Refused by name: an ordering
+stored, passed or returned, or produced by a class's `operator<=>`, defaulted
+or not; two orderings compared with each other, or one with anything but
+literal 0; and `<=>` of floating-point values or pointers
+(`e2e_three_way`, `negative_three_way`).
+
 ---
 
 # Verified C++ subset status
@@ -2371,8 +2383,8 @@ RFC.
 The rest of the test fixtures are held to the same standard. Every fixture the
 compiler accepts has a refused twin, the same program with one thing false,
 listed in `tests/fixtures/negative/twins/manifest.tsv` and checked by
-`negative_refused_twins`: 73 are written out there and compiled beside their
-fixture, units they import included; 66 are refused fixtures written out before
+`negative_refused_twins`: 75 are written out there and compiled beside their
+fixture, units they import included; 68 are refused fixtures written out before
 and run by the negative script that owns them; 18 fixtures are exempt, each
 with its reason, because they state no claim (ordinary C++ clients, among them
 programs using C++L words as their own names, tampered erasures, a C++ type

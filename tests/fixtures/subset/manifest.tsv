@@ -43,7 +43,7 @@ CONSTRUCT-040	greater-than	verified	x040_greater_than.cpp	error \[proof-failure\
 CONSTRUCT-041	greater-or-equal	verified	x041_greater_or_equal.cpp	error \[proof-failure\]: return path 'probe path [0-9]+' does not satisfy its contract
 CONSTRUCT-042	equality operator	verified	x042_equality_operator.cpp	error \[proof-failure\]: return path 'probe path [0-9]+' does not satisfy its contract
 CONSTRUCT-043	inequality operator	verified	x043_inequality_operator.cpp	error \[proof-failure\]: return path 'probe path [0-9]+' does not satisfy its contract
-CONSTRUCT-044	three-way comparison	refused	x044_three_way_comparison.cpp	operator '<=>' is not modeled
+CONSTRUCT-044	three-way comparison	verified	x044_three_way_comparison.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-045	logical and runtime	verified	x045_logical_and_runtime.cpp	error \[proof-failure\]: return path 'probe path [0-9]+' does not satisfy its contract
 CONSTRUCT-046	logical or runtime	verified	x046_logical_or_runtime.cpp	error \[proof-failure\]: return path 'probe path [0-9]+' does not satisfy its contract
 CONSTRUCT-047	logical conjunction formal	verified	x047_logical_conjunction_formal.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract

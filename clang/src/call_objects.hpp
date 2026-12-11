@@ -30,6 +30,8 @@ struct CallObject {
     bool through_pointer = false;
 };
 
+bool declared_in_std(CXCursor function);
+
 bool calls_through_member_pointer(CXCursor call);
 
 bool is_prvalue(CXCursor expression);

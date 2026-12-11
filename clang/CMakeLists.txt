@@ -57,6 +57,7 @@ add_library(cppl_clang STATIC
     src/statements.cpp
     src/sum_types.cpp
     src/switches.cpp
+    src/three_way.cpp
     src/types.cpp
     src/unmodeled_library.cpp
     src/unsafe.cpp

@@ -204,6 +204,12 @@ row in `docs/STATUS.md`.
   (ARITH-013). No kernel change: the core's integer types of each width carry
   the range. RFC 0022's row `CONSTRUCT-122` moves from refused to verified.
   `docs/TRUST.md` TCB-AGGREGATE-004.
+- Three-way comparison in verified code: a built-in `<=>` of integers, `bool`
+  values or enumerations tested against literal 0 where it stands, by a
+  comparison operator on either side or by `std::is_lt` and its kin, is the
+  same relation between its operands; any other use of an ordering stays
+  refused by name. No kernel change. `docs/TRUST.md` TCB-ARITH-006. RFC 0022's
+  row `CONSTRUCT-044` moves from refused to verified.
 
 ### Tools
 

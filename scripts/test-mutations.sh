@@ -671,6 +671,12 @@ array-element-update-promotion-checked	clang/src/writes.cpp	    if (promoted_bef
 proof-cache-recall-checked	compiler/automation/src/evidence.cpp	const bool holds = recallable(recalled->strategy) && kernel_accepts(context, goal, recalled->proof);	const bool holds = recallable(recalled->strategy);	^unit_proof_cache_test$|^e2e_proof_cache$
 proof-cache-recall-strategy	compiler/automation/src/evidence.cpp	const bool holds = recallable(recalled->strategy) && 	const bool holds = true && 	^unit_proof_cache_test$
 proof-cache-entry-rewritten	compiler/artifact/src/proof_cache.cpp	if (*expected != text) {	if (false) {	^unit_proof_cache_test$|^e2e_proof_cache$
+three-way-zero-first-swap	clang/src/three_way.cpp	: ThreeWayTest{*op, operands->second, operands->first};	: ThreeWayTest{*op, operands->first, operands->second};	^e2e_three_way$|^negative_three_way$
+three-way-relation-table	clang/src/three_way.cpp	{"operator<=", BinaryOp::LessEqual},	{"operator<=", BinaryOp::Less},	^e2e_three_way$|^negative_three_way$
+three-way-named-table	clang/src/three_way.cpp	{"is_gteq", BinaryOp::GreaterEqual},	{"is_gteq", BinaryOp::Greater},	^e2e_three_way$|^negative_three_way$
+three-way-literal-zero	clang/src/three_way.cpp	if (!literal_zero(first_ordering ? second : first)) {	if (false) {	^negative_three_way$
+three-way-orderings-pair	clang/src/three_way.cpp	if (first_ordering && second_ordering) {	if (false) {	^negative_three_way$
+three-way-operand-integral	clang/src/three_way.cpp	if (!integral(convert_type(clang_getCursorType(operand)))) {	if (false) {	^negative_three_way$
 MUTATIONS
 )
 

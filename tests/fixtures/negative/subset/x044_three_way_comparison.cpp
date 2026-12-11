@@ -1,13 +1,14 @@
 // SPEC: CONSTRUCT-044, COVERAGE-017
-// RFC 0022, the V1 verified subset: a verified body that uses this construct,
-// three-way comparison, is refused.
+// RFC 0022: the refused twin of subset/x044_three_way_comparison.cpp
+// (three-way comparison), the same program with one thing changed, so the
+// construct is shown modeled rather than passed over.
 
 #include <compare>
 
 verified unsigned probe(unsigned a, unsigned b)
-    ensures (result <= 1u)
+    ensures ((a < b && result == 1u) || (a >= b && result == 0u))
 {
-    if ((a <=> b) < 0) {
+    if ((a <=> b) <= 0) {
         return 1u;
     }
     return 0u;

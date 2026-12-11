@@ -31,8 +31,6 @@ using bridge::presumed_location;
 using bridge::strip_parens;
 using bridge::take;
 
-namespace {
-
 // Whether `function` is declared in namespace `std`, directly or in one of the
 // inline namespaces a library puts its declarations in.
 bool declared_in_std(CXCursor function) {
@@ -45,6 +43,8 @@ bool declared_in_std(CXCursor function) {
     }
     return outermost == "std" && clang_getCursorKind(parent) == CXCursor_TranslationUnit;
 }
+
+namespace {
 
 // Whether the cast `expression` converts to an rvalue reference type:
 // `static_cast<T&&>(o)`. Clang reports such a cast's type without the

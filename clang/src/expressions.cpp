@@ -18,6 +18,7 @@
 #include "signature.hpp"
 #include "statements.hpp"
 #include "sum_types.hpp"
+#include "three_way.hpp"
 #include "types.hpp"
 #include "unsafe.hpp"
 
@@ -335,6 +336,14 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
     if (kind == CXCursor_CallExpr) {
         if (const std::optional<SumCall> call = sum_call(cursor)) {
             return sum_expression(*call, cursor, signature, locals, depth);
+        }
+        // A three-way comparison's result tested against literal 0 is the
+        // comparison of its operands (SPEC.md CONSTRUCT-044).
+        if (const auto test = three_way_test(cursor)) {
+            if (!*test) {
+                return unsupported_expression(cursor, test->error());
+            }
+            return build_three_way_test(**test, cursor, signature, locals, depth);
         }
     }
 
@@ -903,6 +912,11 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
         if (op == CXBinaryOperator_Comma) {
             return unsupported_expression(cursor, "the comma operator inside an expression is not modeled; write "
                                                   "its operands as statements of their own");
+        }
+        if (op == CXBinaryOperator_Cmp) {
+            return unsupported_expression(cursor, "a three-way comparison is modeled only where its result is tested "
+                                                  "against literal 0, by a comparison operator or by 'std::is_lt' "
+                                                  "and its kin (SPEC.md CONSTRUCT-044)");
         }
         if (mapped == BinaryOp::Unsupported) {
             return unsupported_expression(cursor, "operator '" + take(clang_getBinaryOperatorKindSpelling(op)) +

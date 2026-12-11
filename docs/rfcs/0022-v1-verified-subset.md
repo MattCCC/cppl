@@ -126,7 +126,7 @@ At acceptance 84 constructs were verified and 67 refused. The manifest is the no
 | CONSTRUCT-041 | greater-or-equal | verified | -- |
 | CONSTRUCT-042 | equality operator | verified | -- |
 | CONSTRUCT-043 | inequality operator | verified | -- |
-| CONSTRUCT-044 | three-way comparison | refused | operator '<=>' is not modeled |
+| CONSTRUCT-044 | three-way comparison | verified | -- |
 | CONSTRUCT-045 | logical and runtime | verified | -- |
 | CONSTRUCT-046 | logical or runtime | verified | -- |
 | CONSTRUCT-047 | logical conjunction formal | verified | -- |
