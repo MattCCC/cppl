@@ -79,7 +79,7 @@ so a construct the specification adds is refused until it is classified.
 
 ## The subset
 
-At acceptance 84 constructs were verified and 67 refused. The manifest is the normative list, and this table follows it: 123 verified and 28 refused.
+At acceptance 84 constructs were verified and 67 refused. The manifest is the normative list, and this table follows it: 124 verified and 27 refused.
 
 | Construct | Name | V1 | Refused with |
 | --- | --- | --- | --- |
@@ -160,7 +160,7 @@ At acceptance 84 constructs were verified and 67 refused. The manifest is the no
 | CONSTRUCT-075 | new expression | refused | local 'cell' has type 'unsigned int *', which is not modeled |
 | CONSTRUCT-076 | delete expression | refused | only if/else, while and for loops, blocks, local declarations, assignments, and  |
 | CONSTRUCT-077 | placement construction | refused | local 'cell' has type 'unsigned int *', which is not modeled |
-| CONSTRUCT-078 | lambda expression | refused | local 'same' has type '(lambda at  |
+| CONSTRUCT-078 | lambda expression | verified | -- |
 | CONSTRUCT-079 | fold expression | verified | -- |
 | CONSTRUCT-080 | requires expression | verified | -- |
 | CONSTRUCT-081 | pack expansion | verified | -- |
