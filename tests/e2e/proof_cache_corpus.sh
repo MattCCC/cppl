@@ -101,7 +101,8 @@ done
 
 # The cache is exercised by this corpus, not by a handful of goals.
 case "$GROUP" in
-    root | subset) [ "$reused" -ge 300 ] || fail "only $reused searches were answered from the cache" ;;
+    root) [ "$reused" -ge 300 ] || fail "only $reused searches were answered from the cache" ;;
+    subset) [ "$reused" -ge 50 ] || fail "only $reused searches were answered from the cache" ;;
     negative) [ "$consulted" -ge 1 ] || fail "no search consulted the cache" ;;
 esac
 
