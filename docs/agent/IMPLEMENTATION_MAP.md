@@ -412,7 +412,7 @@ Not built: an unsafe member function, which is refused rather than recognized.
 Manifest: `features/mathematical-integers.yaml`
 
 Normative sources: `CXXTYPE-004` to `CXXTYPE-008`, `CXXTYPE-011` to
-`CXXTYPE-014` (SPEC §19.1), `WORD-004`; KERNEL §3; RFC 0025; `TRUST.md` §5.1.
+`CXXTYPE-014` (SPEC §19.1), `WORD-004`; KERNEL §3; RFC 0026; `TRUST.md` §5.1.
 
 ### Components
 

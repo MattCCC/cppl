@@ -1849,7 +1849,7 @@ refinement, a pointer and a class have no principle and are refused (INDUCT-004)
 and induction over pointer structures and the `@` domains is not started, so
 both rows stay `PARTIAL`.
 
-The mathematical integers `@Z` and `@N` (RFC 0025, `SPEC.md` 19.1, CXXTYPE-004
+The mathematical integers `@Z` and `@N` (RFC 0026, `SPEC.md` 19.1, CXXTYPE-004
 to CXXTYPE-008 and CXXTYPE-011 to CXXTYPE-014) are written in Law and proof
 parameters, quantifier binders, contract and loop clauses and ghost
 declarations, with exact `+`, `-`, `*`, truncating `/` and `%`, unary `-` on
@@ -3321,7 +3321,7 @@ mutation-tested rules.
 Added since 1.0.0, each with its own status row: proof `let` (RFC 0024, no
 kernel change), shifts and bitwise operators (lowered exactly onto the
 existing ring, quotient and remainder primitives, no kernel change) and the
-mathematical integers `@Z` and `@N` and conversions into them (RFC 0025, the
+mathematical integers `@Z` and `@N` and conversions into them (RFC 0026, the
 integer type of width 0 in core/kernel 0.11.0, no new rule).
 
 ## V1 closure: syntax (G1)
@@ -3345,7 +3345,7 @@ Evidence:
 `IMPLEMENTED`. Every PROVEN claim comes from a kernel acceptance of exactly its
 goal (`TRUST.md` 36.3). The kernel checks 17 rules and adds no axiom
 (cppl-kernel-0.11.0, cppl-core-0.11.0, `KERNEL.md`; 15 rules and 0.9.0 at
-1.0.0). 0.11.0 adds the integers `@Z` as a type and no rule (RFC 0025).
+1.0.0). 0.11.0 adds the integers `@Z` as a type and no rule (RFC 0026).
 
 Evidence:
 
@@ -3642,7 +3642,7 @@ header says the language specification and the proof system are frozen at it.
 The kernel and formal-core versions change only with the calculus
 (`KERNEL.md` 18): 1.0.0 froze `cppl-kernel-0.9.0` and `cppl-core-0.9.0`,
 existential quantification (RFC 0023) moves them to `cppl-kernel-0.10.0`
-and `cppl-core-0.10.0`, and the mathematical integers `@Z` (RFC 0025) to
+and `cppl-core-0.10.0`, and the mathematical integers `@Z` (RFC 0026) to
 `cppl-kernel-0.11.0` and `cppl-core-0.11.0`. `ci_frozendocuments`
 (`cmake/ci/CheckFrozenDocuments.cmake`) fails on any change to a frozen document that does not change its digest
 below, and a change to a digest needs an RFC and a new version.
@@ -3707,7 +3707,7 @@ in its own build tree.
 | `ci-ubsan` | native | 200 of 200 tests pass |
 | `ci-fuzz` | native | all 9 searches of 200000 inputs pass with no finding; `kernel_terms` took 593 s and `kernel_proof` 265 s |
 | Full mutation suite | native | all 349 entries caught, none equivalent, on `113c15a`. The candidate differs from it only in the fuzz searches' time limit and test preset, `CI.md` and the GitHub workflow, which no mutation build configures or runs |
-| Formal model | Ubuntu 24.04 image, Coq 8.18.0 (`tools/formal/check.sh`) | 34 theorems checked, none resting on an axiom; 197 normalization edges, 92 translations and 130 verdicts computed; 2 rows at the kernel's limits not stated. Run on the model and edge tables of `@Z` (RFC 0025); at 1.0.0, 12 theorems and 85 verdicts |
+| Formal model | Ubuntu 24.04 image, Coq 8.18.0 (`tools/formal/check.sh`) | 34 theorems checked, none resting on an axiom; 197 normalization edges, 92 translations and 130 verdicts computed; 2 rows at the kernel's limits not stated. Run on the model and edge tables of `@Z` (RFC 0026); at 1.0.0, 12 theorems and 85 verdicts |
 
 The native runs are on Fedora 44 x86_64 with Homebrew's LLVM 22.1.8, whose
 compiled programs use the libstdc++ of GCC 16.2. On the same host, GCC 16.2

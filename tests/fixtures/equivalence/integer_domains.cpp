@@ -2,7 +2,7 @@
 // `integer_domains.reference.cpp`, its erasure by hand (SPEC.md ERASE-001,
 // CXXTYPE-004, CXXTYPE-013, Annex M).
 //
-// The mathematical integers @Z and @N (SPEC.md 19.1; RFC 0025). Every domain
+// The mathematical integers @Z and @N (SPEC.md 19.1; RFC 0026). Every domain
 // below is in a Law, a contract clause or a ghost declaration, all of which
 // leave the program, so nothing of @Z or @N is computed, stored or declared
 // when it runs. The refusals are `negative/integer_domains.sh`.

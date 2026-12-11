@@ -412,7 +412,7 @@ std::expected<kernel::Term, Failure> TermLowering::lower(const vir::Expr& expr) 
         if (binary->op == vir::BinaryOp::ShiftLeft || binary->op == vir::BinaryOp::ShiftRight) {
             // Shifts and bit operations are stated over a machine word's
             // bits; `@Z` has none, so neither its operand nor its count is
-            // ever lowered here (RFC 0025).
+            // ever lowered here (RFC 0026).
             if (binary->operands.size() != 2 || !type || !type->is_integer() || expr.type.is_boolean() ||
                 !kernel::is_machine(type->integer_type()) || binary->operands[0].type.is_boolean() ||
                 lower_type(binary->operands[0].type) != type) {

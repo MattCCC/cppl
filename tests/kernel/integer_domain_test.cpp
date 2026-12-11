@@ -1,5 +1,5 @@
 // The mathematical integers `@Z` in the kernel (SPEC.md 19.1, ARITH-001;
-// KERNEL.md 2-5, 9, 12; RFC 0025).
+// KERNEL.md 2-5, 9, 12; RFC 0026).
 //
 // `@Z` is the integer type of width 0, signed: every integer is a value, and
 // wrapping into it is the identity. The primitives keep their definitions, so

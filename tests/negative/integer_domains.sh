@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # What the proof-only mathematical integers @Z and @N cannot let through
-# (SPEC.md 19.1, WORD-004, RFC 0025).
+# (SPEC.md 19.1, WORD-004, RFC 0026).
 #
 # A domain has no runtime representation, no implicit conversion relates it to a
 # machine integer in either direction, @N owes that every value it forms is a

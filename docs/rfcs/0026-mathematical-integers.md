@@ -1,4 +1,4 @@
-# RFC 0025: The mathematical integers @Z and @N
+# RFC 0026: The mathematical integers @Z and @N
 
 ## Status
 

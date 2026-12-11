@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The proof-only mathematical integers @Z and @N (SPEC.md 19.1, RFC 0025):
+# The proof-only mathematical integers @Z and @N (SPEC.md 19.1, RFC 0026):
 # every claim of the fixture is proven by the formal core over the integer type
 # of width 0, and the program the build produces has no trace of either domain.
 set -euo pipefail

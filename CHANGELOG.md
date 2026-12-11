@@ -31,7 +31,7 @@ row in `docs/STATUS.md`.
   (`KERNEL.md` rules 16 and 17), proven sound in the Coq model; the kernel and
   formal core move to `cppl-kernel-0.10.0` and `cppl-core-0.10.0`. `SPEC.md`
   EXISTS-004, EXISTS-005.
-- The mathematical integers `@Z` and `@N` (RFC 0025) in laws, proofs,
+- The mathematical integers `@Z` and `@N` (RFC 0026) in laws, proofs,
   contracts, loop clauses and ghost declarations, with exact arithmetic,
   truncating division and the conversions `@Z(x)` and `@N(x)`; refused where
   the program runs, and erased completely. The kernel gains the integer type

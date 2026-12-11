@@ -1425,7 +1425,7 @@ Subtraction is partial in the sense specified by `SPEC.md`: using a result as
 
 The formal core has no type of its own for `@N`: it is `@Z` at its nonnegative
 values, stated as a premise of each binder and owed by each value formed
-(`KERNEL.md` 3, RFC 0025).
+(`KERNEL.md` 3, RFC 0026).
 
 ---
 

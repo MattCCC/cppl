@@ -23,7 +23,7 @@ normative_sources:
   kernel:
     - "§3 Integer types"
   rfc:
-    - "docs/rfcs/0025-mathematical-integers.md"
+    - "docs/rfcs/0026-mathematical-integers.md"
   trust:
     - "§5.1 Proof checker"
 

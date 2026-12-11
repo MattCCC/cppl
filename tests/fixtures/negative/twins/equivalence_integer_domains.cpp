@@ -2,7 +2,7 @@
 // its precondition, predecessor(0u) is 4294967295u while @N(0u) - 1 is no
 // natural number.
 //
-// The mathematical integers @Z and @N (SPEC.md 19.1; RFC 0025). Every domain
+// The mathematical integers @Z and @N (SPEC.md 19.1; RFC 0026). Every domain
 // below is in a Law, a contract clause or a ghost declaration, all of which
 // leave the program, so nothing of @Z or @N is computed, stored or declared
 // when it runs. The refusals are `negative/integer_domains.sh`.
