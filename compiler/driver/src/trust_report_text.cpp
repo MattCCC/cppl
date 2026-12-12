@@ -133,6 +133,21 @@ void print_closure_counts(const TrustSummary& summary, obligations::ClaimKind ki
 
 void print_trust_report(const Options& options, const TrustSummary& summary) {
     std::cout << "C++L Trust Report\n\n";
+    // An Objective-C++ unit is checked only where it is C++L, and every count
+    // below is of that. Its Objective-C, and each function in it that is not
+    // verified, is native code that no claim covers (RFC 0032 CLI-019).
+    bool objective_cpp = false;
+    for (const Input& input : options.inputs) {
+        if (input.language == Language::ObjectiveCpp) {
+            objective_cpp = true;
+            std::cout << "Objective-C++ unit:          " << input.path
+                      << ": only its verified functions, laws and proof declarations are checked; its Objective-C "
+                         "and its other functions are native code that no claim below covers\n";
+        }
+    }
+    if (objective_cpp) {
+        std::cout << "\n";
+    }
     std::cout << "Laws proven:                 " << summary.proven << "\n";
     std::cout << "  by a written proof:        " << summary.proven_by_written_proof << "\n";
     print_closure_counts(summary, obligations::ClaimKind::Law);

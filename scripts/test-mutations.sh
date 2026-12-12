@@ -1369,6 +1369,7 @@ linkage-extension-attribute-unread	compiler/frontend/src/recognizer.cpp	return a
 linkage-before-erased-unseen	compiler/frontend/src/recognizer.cpp	if ((tokens[at].is_identifier("extern") && at + 1 < index && tokens[at + 1].kind == TokenKind::StringLiteral) ||	if ((false && tokens[at].is_identifier("extern") && at + 1 < index && tokens[at + 1].kind == TokenKind::StringLiteral) ||	^negative_linkage_specification$
 linkage-before-erased-accepted	compiler/frontend/src/recognizer_scan.cpp	if (!linkage_or_attribute_before(tokens, keyword)) {	if (true || !linkage_or_attribute_before(tokens, keyword)) {	^negative_linkage_specification$
 linkage-attribute-as-declarator	compiler/frontend/src/recognizer_declarators.cpp	"__attribute__", "__declspec"});	"__declspec"});	^e2e_objective_cpp_c_linkage$
+objc-report-scope-unstated	compiler/driver/src/trust_report_text.cpp	if (input.language == Language::ObjectiveCpp) {	if (false && input.language == Language::ObjectiveCpp) {	^e2e_objective_cpp$
 MUTATIONS
 )
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# RFC 0032: CLI-001, CLI-002, CLI-003, CLI-004, CLI-006, CLI-007, CLI-008, CLI-010
+# RFC 0032: CLI-001, CLI-002, CLI-003, CLI-004, CLI-006, CLI-007, CLI-008, CLI-010, CLI-019
 #
 # Objective-C++ units compiled by `cppl`: experimental Objective-C++
 # compilation with checked C++ regions. Ordinary Objective-C++ is the code
@@ -8,7 +8,8 @@
 # makes of the same program written by hand without its C++L. Objective-C
 # names that are C++L words, and C++L words in strings and comments, are left
 # as they are. An explicit language selects Objective-C++ for any file name,
-# and the mathematical domains mean the same in both kinds of unit.
+# and the mathematical domains mean the same in both kinds of unit. The trust
+# report of an Objective-C++ unit says that only its C++L is checked.
 #
 # Nothing here runs a program, so it needs no Objective-C runtime;
 # e2e/objective_cpp_programs.sh runs them where one is installed.
@@ -147,5 +148,22 @@ for standard in c++17 c++20 c++23; do
             exit 1
         fi
     done
+
+    # RFC 0032: CLI-019
+    # The report says what an Objective-C++ unit's claims are of: its C++L,
+    # never the unit. A C++ unit's report is as it was.
+    scope="only its verified functions, laws and proof declarations are checked; its Objective-C and its other"
+    scope+=" functions are native code that no claim below covers"
+    for report in "$out/verified.report" "$out/domain.mm.report"; do
+        if [ "$(grep -c '^Objective-C++ unit: ' "$report")" != 1 ] || ! grep -Fq ".mm: $scope" "$report"; then
+            echo "the report of an Objective-C++ unit does not say what it checked:" >&2
+            cat "$report" >&2
+            exit 1
+        fi
+    done
+    if grep -q '^Objective-C++ unit: ' "$out/domain.cpp.report"; then
+        echo "the report of a C++ unit names an Objective-C++ unit" >&2
+        exit 1
+    fi
 done
 echo 'Objective-C++ units compiled natively, with their C++ regions checked and erased'
