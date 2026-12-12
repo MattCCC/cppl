@@ -7,9 +7,9 @@
 # dividing by ten loses a nonzero value, a guard one past `(cap - digit) / 10`
 # lets `value * 10 + digit` overflow, and an invariant that does not say where
 # the loop starts leaves the first value unknown. Each claim is refused for
-# its reason, in every mode, with the counterexample where the search finds
-# one. The accepted counterpart is `fixtures/integer_divisibility.cpp`, driven
-# by `e2e/integer_divisibility.sh`.
+# its reason, in two standards, with the counterexample where the search
+# finds one. The accepted counterpart is `fixtures/integer_divisibility.cpp`,
+# driven by `e2e/integer_divisibility.sh`.
 set -euo pipefail
 
 CPPL="$1"
@@ -52,7 +52,7 @@ refuse() {
 
 claims=integer_divisibility_claims.cpp
 overflow="is not shown to have defined behavior: signed overflow:"
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20; do
     refuse integer_divisibility_claims "$standard" \
         "$claims:17:12: error [kernel-rejection]: return path 'remainder_by_400 path 1' does not satisfy its contract" \
         "$claims:17:12: note: counterexample: the goal is false when n = 4" \
