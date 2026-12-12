@@ -82,6 +82,12 @@ expect 'rests on the std::expected model, in its own contract or body'
 erased expected_operations.cpp c++23 'std::expected<unsigned, int> x = std::unexpected(e);' 'return x.error();' \
     'return *x + x.value();' 'x = std::unexpected(e);'
 # SPEC: STDMODEL-003, SPECEXPR-002
+# A postcondition reading a payload whose state the precondition shows is
+# proven (its twin without the precondition is refused).
+"$CPPL" -std=c++17 -c "$FIXTURES/sum_payload_in_clause.cpp" -o "$run/clause.o" --cppl-trust-report > "$run/report"
+expect '^Function contracts proven: +1$'
+expect '^Unresolved obligations: +0$'
+# SPEC: STDMODEL-003, SPECEXPR-002
 # A struct payload, and payloads read in contracts under the state that holds
 # them, over a struct of a count and its level.
 "$CPPL" -std=c++17 "$FIXTURES/optional_struct_payloads.cpp" -o "$run/program" \

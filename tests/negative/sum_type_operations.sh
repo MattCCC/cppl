@@ -81,7 +81,7 @@ refuse sum_value_of_error "sum_value_of_error.cpp:11:12: $(owed replaced 'std::e
 # where nothing does, not under the outcome of `||` that rules it out, and not
 # where the state it shows is another path's. A wrong member is not the one the
 # payload's summary states. A write is a statement of its own.
-refuse sum_payload_in_clause "error [kernel-rejection]: return path 'engaged_parameter path 2' does not satisfy its contract"
+refuse sum_payload_in_clause_unguarded "error [kernel-rejection]: return path 'engaged_parameter path 2' does not satisfy its contract"
 refuse optional_payload_unguarded \
     "optional_payload_unguarded.cpp:19:9: error [kernel-rejection]: return path 'at_level path 1' does not satisfy its contract" \
     "optional_payload_unguarded.cpp:19:9: error [kernel-rejection]: return path 'at_level path 2' does not satisfy its contract"
