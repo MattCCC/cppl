@@ -40,12 +40,16 @@ The words MUST, MUST NOT, SHOULD and MAY describe normative requirements of this
 - Ordinary Objective-C declarations, methods, messages and ARC code outside checked regions.
 - Calls from ordinary Objective-C++ into verified C++ through normal native interfaces, with existing contract and trust limitations.
 - Correct native compilation, diagnostics, dependency handling and trust reporting.
+- Verified functions with C linkage callable from C, Objective-C and other C foreign-function interfaces (CLI-029).
+- Native static and shared libraries, frameworks and DLLs built by the native toolchain, with contract evidence bound to the built implementation (CLI-030).
+- Erased headers for native consumers of headers that carry C++L constructs (CLI-032).
+- A Swift program calling verified C++L through an Objective-C++ bridge, run on macOS and the iOS simulator (CLI-033).
 
 ### 3.2 Non-goals
 
 - Verification of Objective-C method bodies, dynamic dispatch, blocks, ARC ownership or Apple framework implementations.
 - New C++L syntax for Objective-C methods, ownership, language selection or foreign calls.
-- Full C or Objective-C verification, CUDA/HIP device verification, Swift or Rust compiler integration.
+- Full C or Objective-C verification, CUDA/HIP device verification, Swift or Rust compiler integration. Swift and Rust consume verified code through native interfaces (CLI-029, CLI-033), not through C++L.
 - A new ABI, runtime contract checker, bridge generator, language server, build system or generalized plugin framework.
 - Guaranteeing that an arbitrary Xcode project works without integration changes.
 
@@ -119,6 +123,18 @@ Pure Objective-C `.m` files remain native compiler inputs. A mixed build MAY com
 
 **CLI-028 — Accurate publication.** Documentation and release notes MUST state the supported language modes, checked subset, validated targets and known limitations. Experimental support MUST NOT be described as full Objective-C verification or whole-program memory safety.
 
+### 4.6 Native interfaces and distribution
+
+**CLI-029 — Native C interfaces.** A verified function declared with C language linkage in a supported C++ or Objective-C++ unit MUST keep its unmangled symbol, visibility, calling convention and the layout of its parameter and result types exactly as the native compiler gives them, so that C, Objective-C and any language with a C foreign-function interface can call it without C++L installed. Its contract is checked at its definition. A call from such a consumer is an unchecked caller under CLI-013. Erasure MUST NOT change the symbol table, type layout or visibility of any declaration.
+
+**CLI-030 — Native libraries and bound evidence.** Objects compiled by C++L MUST be ordinary native objects that the native toolchain archives or links, unchanged, into static libraries, shared libraries, macOS dynamic libraries, frameworks, XCFrameworks and Windows DLLs, on every platform profile the release advertises. C++L implements no packaging of its own and requires no C++L runtime. A library's contract evidence MUST be bound to the implementation it describes: each exported interface record MUST identify, by digest, the object that defines its symbol, and a library's interface MUST identify, by digest, the built library and each object it was built from. A consumer MUST NOT rely on a record unless validation establishes that the library or object actually linked is the one the record identifies and that it defines the record's symbol. A record whose binding is missing, stale or unchecked MUST be refused. A binary, a symbol name or a header alone is not evidence. Binding checked at build time does not cover a library substituted at load time; the trust report MUST state that the loaded implementation is assumed to be the bound one (`SPEC.md` Annex L.5).
+
+**CLI-031 — One trust policy.** This RFC adds no trust rule of its own for any language. Trust classification, boundaries and evidence identity for Objective-C++ units, C interfaces and native libraries are those of `SPEC.md` and `TRUST.md`, and RFC 0031 governs them exactly as it governs C++ units: independent evidence checking (MSP-048), compilation-domain and linked-domain closure (MSP-041, MSP-042), binding to the actual native implementation (MSP-043), classification of library and foreign models (MSP-053), strict rejection of unresolved dependencies (MSP-044), invalidation after unchecked execution (MSP-026, MSP-054) and the sequential execution restriction (MSP-032). An Objective-C callback, block or message send reachable from checked code is unchecked execution: checked code MUST NOT assume it free of interference with checked state, nor rely on any fact it could invalidate.
+
+**CLI-032 — Shared headers.** A header shared between C++L and native consumers MUST be usable by them unchanged where it carries no C++L construct. For a header that carries C++L constructs, C++L MUST emit on request an erased header: the same declarations, linkage, macros, conditional structure and includes, no C++L construct, accepted by native C, Objective-C, C++ and Objective-C++ compilers and by binding generators, and identical for identical input and configuration. The contracts the original declares remain available to C++L consumers through bound interface evidence (CLI-030), never through the erased header. Evidence checked for a header under one language mode or configuration MUST NOT be reused under another (CLI-020).
+
+**CLI-033 — Native iOS and Swift validation.** The release MUST include a test in which a Swift program calls verified C++L functions through an Objective-C++ bridge that C++L compiles, including a function with C linkage (CLI-029) declared in a shared header (CLI-032). The test is built and run on macOS, and built, linked and run on the iOS simulator, and its results are compared with native compilation of the same sources. A configuration the test cannot run is reported as skipped, never as passed.
+
 ## 5. Illustrative source
 
 The following example uses existing C++L syntax; it illustrates intended support, not a claim that the current compiler already accepts `.mm` files.
@@ -190,6 +206,7 @@ Inspect the current driver, language selection, preprocessing, recognition, Clan
 | B: Recognition and erasure | Objective-C lexical/context compatibility, header handling and correct source mapping. |
 | C: Verification boundaries | Unsupported AST and implicit-effect rejection, trust reporting and evidence identity. |
 | D: Integration and fixtures | Portable tests, native macOS build/run, documentation and regression measurements. |
+| E: Native interfaces and distribution | C-linkage fixtures, library evidence binding and link validation, erased headers, Swift and iOS simulator tests. |
 
 Workstreams may proceed concurrently once shared interface assumptions are agreed. The final integration gate is mandatory; passing one workstream does not authorize publication of the feature.
 
@@ -214,6 +231,11 @@ Workstreams may proceed concurrently once shared interface assumptions are agree
 | Memory-safe profile over unsupported native code, once implemented | Fail closed according to selected profile. |
 | Mixed `.cpp`, `.mm` and native `.m` build | Correct native linking with documented toolchain. |
 | macOS SDK compile/link/run | Pass on a documented supported target. |
+| Verified `extern "C"` function in `.cpp` and `.mm`, called from C and Objective-C | Symbol, visibility and layout identical to native compilation; contract checked at the definition. |
+| Static library, shared library, framework and DLL built from C++L objects | Built by the native toolchain; a consumer relies on a contract only through evidence bound to the library it links. |
+| Interface record for a different, rebuilt or missing object or library | Refused; nothing reused. |
+| Header with C++L constructs consumed by a C compiler | Erased header accepted; declarations, linkage and macros preserved. |
+| Swift caller through an Objective-C++ bridge, on macOS and the iOS simulator | Built, run and matching native compilation; skipped configurations reported as skipped. |
 | Existing C++ regression suite | Pass without weakened assurance. |
 
 Tests should include malformed source, nested Objective-C constructs, blocks, autorelease pools, ARC-qualified aggregates and native exceptions. Native behavior should be compared against equivalent ordinary Clang inputs. Platform-specific tests should clearly report skipped configurations rather than counting them as passes.
@@ -231,7 +253,7 @@ Where existing formal models do not cover Objective-C-specific operations, rejec
 | C | Native C inputs and proof contracts for a supported C subset | C memory, integer and object-model verification |
 | Objective-C | Direct verification of supported Objective-C methods | Dispatch, ARC and runtime modeling |
 | CUDA C++ / HIP C++ | Host-side compatibility followed by checked device subsets | GPU address spaces, synchronization and device execution proofs |
-| Swift / Rust | Native ABI or existing FFI interoperability | Verification of Swift or Rust source |
+| Swift / Rust | Consumption through C interfaces and Objective-C++ bridges is in this RFC (CLI-029, CLI-033) | Verification of Swift or Rust source |
 
 The driver should represent effective language mode without hardcoding C++ everywhere, but no speculative frontend framework or additional language implementation is required. Each candidate needs its own scope, semantics and acceptance gates.
 
@@ -245,9 +267,9 @@ The driver should represent effective language mode without hardcoding C++ every
 
 ## 11. Release gates and open decisions
 
-The initial feature is complete only when CLI-001 through CLI-028 applicable to the initial delivery are satisfied, the acceptance matrix passes for the supported configuration, and documentation accurately describes coverage. Requirements conditional on the future memory safety profiles become binding when those profiles are integrated; they are not claims of current support.
+The initial feature is complete only when CLI-001 through CLI-033 applicable to the initial delivery are satisfied, the acceptance matrix passes for the supported configuration, and documentation accurately describes coverage. Requirements conditional on the future memory safety profiles become binding when those profiles are integrated; they are not claims of current support.
 
-The exact driver spelling beyond native language selection, supported SDK/toolchain versions, first validated target architectures and build integration details must be established through repository inspection and executable tests. The RFC number is intentionally unassigned. The 1.2.0 target is a proposal, not a delivery guarantee. iOS runtime validation and broader Objective-C verification are not implied by initial macOS support.
+The exact driver spelling beyond native language selection, supported SDK/toolchain versions, first validated target architectures and build integration details must be established through repository inspection and executable tests. The RFC number is intentionally unassigned. The 1.2.0 target is a proposal, not a delivery guarantee. iOS simulator validation is required by CLI-033; broader Objective-C verification is not implied by it.
 
 ## 12. References
 
