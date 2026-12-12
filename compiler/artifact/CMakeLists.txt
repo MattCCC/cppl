@@ -21,6 +21,7 @@ add_library(cppl_artifact STATIC
     src/evidence_recheck.cpp
     src/evidence_write.cpp
     src/interface.cpp
+    src/interface_text.cpp
     src/proof_cache.cpp)
 
 target_include_directories(cppl_artifact PUBLIC

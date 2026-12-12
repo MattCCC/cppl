@@ -1,13 +1,13 @@
 #include "cppl/artifact/interface.hpp"
 
 #include "cppl/source/digest.hpp"
+#include "interface_text.hpp"
 
 #include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
-#include <limits>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -17,113 +17,18 @@
 namespace cppl::artifact {
 namespace {
 
-constexpr std::string_view kUpperHex = "0123456789ABCDEF";
-constexpr std::string_view kLowerHex = "0123456789abcdef";
-
-// The most fields any line has:
-// `runtime <line> <column> <file> <refinement> <predicate>`.
-constexpr std::size_t kMaxFields = 6;
-
-// A byte a token may hold as itself. Everything else, the separator and the
-// escape character included, is written as `%XX`.
-bool plain(unsigned char byte) {
-    return byte >= 0x21U && byte <= 0x7EU && byte != '%';
-}
-
-std::string encode(std::string_view text) {
-    std::string encoded;
-    encoded.reserve(text.size());
-    for (const char character : text) {
-        const auto byte = static_cast<unsigned char>(character);
-        if (plain(byte)) {
-            encoded.push_back(character);
-            continue;
-        }
-        encoded.push_back('%');
-        encoded.push_back(kUpperHex[static_cast<std::size_t>(byte >> 4U)]);
-        encoded.push_back(kUpperHex[static_cast<std::size_t>(byte & 0x0FU)]);
-    }
-    return encoded;
-}
-
-std::optional<unsigned> digit_value(char character, std::string_view digits) {
-    const std::size_t position = digits.find(character);
-    if (position == std::string_view::npos) {
-        return std::nullopt;
-    }
-    return static_cast<unsigned>(position);
-}
-
-// The one spelling `encode` gives a text: no raw byte that must be escaped, no
-// escape of a byte that need not be, upper-case hex only, and never empty.
-std::optional<std::string> decode(std::string_view token) {
-    if (token.empty()) {
-        return std::nullopt;
-    }
-    std::string decoded;
-    decoded.reserve(token.size());
-    for (std::size_t index = 0; index < token.size(); ++index) {
-        const auto byte = static_cast<unsigned char>(token[index]);
-        if (byte != '%') {
-            if (!plain(byte)) {
-                return std::nullopt;
-            }
-            decoded.push_back(token[index]);
-            continue;
-        }
-        if (token.size() - index < 3) {
-            return std::nullopt;
-        }
-        const std::optional<unsigned> high = digit_value(token[index + 1], kUpperHex);
-        const std::optional<unsigned> low = digit_value(token[index + 2], kUpperHex);
-        if (!high.has_value() || !low.has_value()) {
-            return std::nullopt;
-        }
-        const auto value = static_cast<unsigned char>((*high << 4U) | *low);
-        if (plain(value)) {
-            return std::nullopt;
-        }
-        decoded.push_back(static_cast<char>(value));
-        index += 2;
-    }
-    return decoded;
-}
-
-std::optional<source::Digest> parse_digest(std::string_view token) {
-    source::Digest digest;
-    if (token.size() != digest.bytes.size() * 2) {
-        return std::nullopt;
-    }
-    for (std::size_t index = 0; index < digest.bytes.size(); ++index) {
-        const std::optional<unsigned> high = digit_value(token[2 * index], kLowerHex);
-        const std::optional<unsigned> low = digit_value(token[(2 * index) + 1], kLowerHex);
-        if (!high.has_value() || !low.has_value()) {
-            return std::nullopt;
-        }
-        digest.bytes[index] = static_cast<std::uint8_t>((*high << 4U) | *low);
-    }
-    return digest;
-}
-
-// A decimal with no sign, no leading zero and no more than a 32-bit value.
-std::optional<std::uint32_t> parse_number(std::string_view token, std::uint32_t least) {
-    constexpr std::size_t kMaxDigits = 10;
-    if (token.empty() || token.size() > kMaxDigits || (token.size() > 1 && token.front() == '0')) {
-        return std::nullopt;
-    }
-    std::uint64_t value = 0;
-    for (const char character : token) {
-        const std::optional<unsigned> digit = digit_value(character, kLowerHex.substr(0, 10));
-        if (!digit.has_value()) {
-            return std::nullopt;
-        }
-        value = (value * 10U) + *digit;
-    }
-    if (value > std::numeric_limits<std::uint32_t>::max() || value < least) {
-        return std::nullopt;
-    }
-    return static_cast<std::uint32_t>(value);
-}
+using detail::digest_field;
+using detail::encode;
+using detail::in_order;
+using detail::kUpperHex;
+using detail::Line;
+using detail::malformed;
+using detail::number_field;
+using detail::parse_digest;
+using detail::Parser;
+using detail::quoted;
+using detail::single_text;
+using detail::text_field;
 
 std::string_view describe(Correctness correctness) {
     return correctness == Correctness::Total ? "total" : "partial";
@@ -240,170 +145,6 @@ std::optional<std::string> entry_problem(const Entry& entry) {
         return "'" + entry.name + "' rests on more than " + std::to_string(kMaxEntryItems) + " items of one kind";
     }
     return std::nullopt;
-}
-
-// A text taken from the input, shortened and kept printable for a diagnostic.
-std::string quoted(std::string_view text) {
-    constexpr std::size_t kShown = 64;
-    std::string shown;
-    for (const char character : text.substr(0, kShown)) {
-        const auto byte = static_cast<unsigned char>(character);
-        shown.push_back(byte >= 0x20U && byte <= 0x7EU ? character : '?');
-    }
-    if (text.size() > kShown) {
-        shown += "...";
-    }
-    return "'" + shown + "'";
-}
-
-struct Line {
-    std::size_t number = 0;
-    std::string_view text;
-    std::array<std::string_view, kMaxFields> fields{};
-    std::size_t count = 0;
-
-    [[nodiscard]] std::string_view key() const {
-        return fields[0];
-    }
-};
-
-// Reads the body one line at a time. Nothing is split up front, so memory does
-// not grow with the number of lines an input has.
-class Parser {
-  public:
-    Parser(std::string_view body, std::size_t first_number) : rest_(body), number_(first_number) {}
-
-    [[nodiscard]] bool done() const {
-        return rest_.empty();
-    }
-
-    // The next line, whatever its key, without consuming it.
-    [[nodiscard]] std::expected<Line, ParseError> peek() const {
-        const std::size_t end = rest_.find('\n');
-        if (end == std::string_view::npos) {
-            // The body is the text between the first and the checksum line, so
-            // every line of it ends in a newline.
-            return std::unexpected(ParseError{"a line is not terminated", number_});
-        }
-        if (end > kMaxLineBytes) {
-            return std::unexpected(
-                ParseError{"a line is longer than the " + std::to_string(kMaxLineBytes) + " bytes allowed", number_});
-        }
-        Line line;
-        line.number = number_;
-        line.text = rest_.substr(0, end);
-        for (const char character : line.text) {
-            const auto byte = static_cast<unsigned char>(character);
-            if (byte < 0x20U || byte > 0x7EU) {
-                return std::unexpected(ParseError{"a line holds a byte that must be escaped", number_});
-            }
-        }
-        std::string_view remaining = line.text;
-        while (true) {
-            const std::size_t space = remaining.find(' ');
-            const std::string_view field = remaining.substr(0, space);
-            if (field.empty()) {
-                return std::unexpected(ParseError{"a line has an empty field", number_});
-            }
-            if (line.count == kMaxFields) {
-                return std::unexpected(ParseError{"a line has too many fields", number_});
-            }
-            line.fields[line.count++] = field;
-            if (space == std::string_view::npos) {
-                break;
-            }
-            remaining.remove_prefix(space + 1);
-        }
-        return line;
-    }
-
-    // The next line, which must have `key` and exactly `arity` fields after it.
-    [[nodiscard]] std::expected<Line, ParseError> take(std::string_view key, std::size_t arity) {
-        if (done()) {
-            return std::unexpected(ParseError{"it ends where '" + std::string(key) + "' was expected", number_});
-        }
-        std::expected<Line, ParseError> line = peek();
-        if (!line) {
-            return line;
-        }
-        if (line->key() != key) {
-            return std::unexpected(ParseError{
-                "found " + quoted(line->key()) + " where '" + std::string(key) + "' was expected", line->number});
-        }
-        return consume(*line, arity);
-    }
-
-    // The next line when it has `key`; nothing, and nothing consumed, otherwise.
-    [[nodiscard]] std::expected<std::optional<Line>, ParseError> take_if(std::string_view key, std::size_t arity) {
-        if (done()) {
-            return std::optional<Line>{};
-        }
-        std::expected<Line, ParseError> line = peek();
-        if (!line) {
-            return std::unexpected(line.error());
-        }
-        if (line->key() != key) {
-            return std::optional<Line>{};
-        }
-        std::expected<Line, ParseError> taken = consume(*line, arity);
-        if (!taken) {
-            return std::unexpected(taken.error());
-        }
-        return std::optional<Line>{*taken};
-    }
-
-  private:
-    // A line only views the text, so the one consumed is returned as a copy.
-    std::expected<Line, ParseError> consume(const Line& line, std::size_t arity) {
-        if (line.count != arity + 1) {
-            return std::unexpected(ParseError{"'" + std::string(line.key()) + "' has " +
-                                                  std::to_string(line.count - 1) + " fields, not " +
-                                                  std::to_string(arity),
-                                              line.number});
-        }
-        rest_.remove_prefix(line.text.size() + 1);
-        ++number_;
-        return line;
-    }
-
-    std::string_view rest_;
-    std::size_t number_;
-};
-
-std::unexpected<ParseError> malformed(std::string what, const Line& line) {
-    return std::unexpected(ParseError{std::move(what), line.number});
-}
-
-std::expected<std::string, ParseError> text_field(const Line& line, std::size_t index) {
-    std::optional<std::string> decoded = decode(line.fields[index]);
-    if (!decoded.has_value()) {
-        return malformed("'" + std::string(line.key()) + "' holds a field that is not canonically encoded", line);
-    }
-    return std::move(*decoded);
-}
-
-std::expected<source::Digest, ParseError> digest_field(const Line& line, std::size_t index) {
-    const std::optional<source::Digest> digest = parse_digest(line.fields[index]);
-    if (!digest.has_value()) {
-        return malformed("'" + std::string(line.key()) + "' holds a malformed digest", line);
-    }
-    return *digest;
-}
-
-std::expected<std::uint32_t, ParseError> number_field(const Line& line, std::size_t index, std::uint32_t least) {
-    const std::optional<std::uint32_t> number = parse_number(line.fields[index], least);
-    if (!number.has_value()) {
-        return malformed("'" + std::string(line.key()) + "' holds a malformed number", line);
-    }
-    return *number;
-}
-
-// Items of one kind are written in the byte order of their lines, each once.
-std::expected<void, ParseError> in_order(std::string_view previous, const Line& line, std::string_view what) {
-    if (!previous.empty() && !(previous < line.text)) {
-        return malformed(std::string(what) + " are not in canonical order, or one is repeated", line);
-    }
-    return {};
 }
 
 // One entry's fields after its opening line, in the order the format fixes.
@@ -618,14 +359,6 @@ std::expected<Entry, ParseError> parse_entry(Parser& parser, const Line& opening
         return std::unexpected(end.error());
     }
     return entry;
-}
-
-std::expected<std::string, ParseError> single_text(Parser& parser, std::string_view key) {
-    auto line = parser.take(key, 1);
-    if (!line) {
-        return std::unexpected(line.error());
-    }
-    return text_field(*line, 1);
 }
 
 } // namespace
