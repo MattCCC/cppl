@@ -5,6 +5,7 @@
 #include "cppl/source/projection.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -193,6 +194,127 @@ std::size_t capability_comma(const std::vector<Token>& tokens, std::size_t begin
     return end;
 }
 
+// The resource specification intrinsics of the memory safety profile and their
+// arities (SPEC.md MEM-024, MEM-025).
+struct Intrinsic {
+    std::string_view name;
+    std::size_t arity;
+    Kind kind;
+};
+
+constexpr std::array<Intrinsic, 5> kIntrinsics{{{"owns", 1, Kind::Owns},
+                                                {"alive", 1, Kind::Alive},
+                                                {"aliases", 2, Kind::Aliases},
+                                                {"disjoint", 4, Kind::Disjoint},
+                                                {"borrows", 2, Kind::Borrows}}};
+
+bool is_intrinsic(Kind kind) {
+    return std::ranges::any_of(kIntrinsics, [&](const Intrinsic& intrinsic) { return intrinsic.kind == kind; });
+}
+
+std::string_view intrinsic_name(Kind kind) {
+    const auto* found =
+        std::ranges::find_if(kIntrinsics, [&](const Intrinsic& intrinsic) { return intrinsic.kind == kind; });
+    return found == kIntrinsics.end() ? std::string_view{} : found->name;
+}
+
+// Whether a projected shape states an intrinsic anywhere in it.
+bool states_intrinsic(const source::ProjectionShape& shape, unsigned depth = 0) {
+    if (is_intrinsic(shape.kind) || depth > 128) {
+        return true;
+    }
+    return std::ranges::any_of(
+        shape.children, [&](const source::ProjectionShape& child) { return states_intrinsic(child, depth + 1); });
+}
+
+// The first intrinsic a shape states, for a diagnostic.
+std::string_view first_intrinsic(const source::ProjectionShape& shape, unsigned depth = 0) {
+    if (is_intrinsic(shape.kind)) {
+        return intrinsic_name(shape.kind);
+    }
+    for (const source::ProjectionShape& child : shape.children) {
+        if (depth < 128) {
+            if (const std::string_view name = first_intrinsic(child, depth + 1); !name.empty()) {
+                return name;
+            }
+        }
+    }
+    return {};
+}
+
+// The operands of the argument list whose parentheses stand at `open` and
+// `close`, each a run of tokens between commas outside every bracket, or nothing
+// when the brackets do not nest.
+std::optional<std::vector<std::pair<std::size_t, std::size_t>>> operands_of(const std::vector<Token>& tokens,
+                                                                            std::size_t open, std::size_t close) {
+    std::vector<std::pair<std::size_t, std::size_t>> operands;
+    if (open + 1 == close) {
+        return operands;
+    }
+    std::size_t start = open + 1;
+    for (std::size_t index = open + 1; index < close; ++index) {
+        const auto token = tokens[index].text;
+        if (token == "(" || token == "{" || token == "[") {
+            index = matching(tokens, index, close);
+            if (index == close) {
+                return std::nullopt;
+            }
+        } else if (token == ",") {
+            operands.emplace_back(start, index);
+            start = index + 1;
+        }
+    }
+    operands.emplace_back(start, close);
+    return operands;
+}
+
+struct IntrinsicCall {
+    const Intrinsic* intrinsic = nullptr;
+    std::size_t close = 0; // the index of its closing parenthesis
+    std::vector<std::pair<std::size_t, std::size_t>> operands;
+};
+
+// A candidate intrinsic at `at` (SPEC.md MEM-025): the bare name, neither
+// qualified nor a member nor a template-id, called with the intrinsic's arity,
+// its argument list closing before `end`. Every other use of the name is
+// ordinary C++. The proposition being read begins at `begin`: what stands
+// before it, such as the `->` of an implication, is not part of the call.
+std::optional<IntrinsicCall> intrinsic_at(const std::vector<Token>& tokens, std::size_t begin, std::size_t at,
+                                          std::size_t end) {
+    if (at + 1 >= end || !tokens[at].is(TokenKind::Identifier) || tokens[at + 1].text != "(") {
+        return std::nullopt;
+    }
+    const auto* found = std::ranges::find_if(
+        kIntrinsics, [&](const Intrinsic& intrinsic) { return tokens[at].text == intrinsic.name; });
+    if (found == kIntrinsics.end()) {
+        return std::nullopt;
+    }
+    if (at > begin && (tokens[at - 1].is_punctuator("::") || tokens[at - 1].is_punctuator(".") ||
+                       tokens[at - 1].is_punctuator("->") || tokens[at - 1].is_punctuator(".*") ||
+                       tokens[at - 1].is_punctuator("->*"))) {
+        return std::nullopt;
+    }
+    const std::size_t close = matching(tokens, at + 1, end);
+    if (close == end) {
+        return std::nullopt;
+    }
+    const auto operands = operands_of(tokens, at + 1, close);
+    if (!operands.has_value() || operands->size() != found->arity) {
+        return std::nullopt;
+    }
+    return IntrinsicCall{found, close, *operands};
+}
+
+// The first candidate intrinsic in [begin, end), at any depth, or `end`.
+std::size_t nested_intrinsic(const std::vector<Token>& tokens, std::size_t begin, std::size_t end) {
+    for (std::size_t index = begin; index < end; ++index) {
+        if (intrinsic_at(tokens, begin, index, end).has_value()) {
+            return index;
+        }
+    }
+    return end;
+}
+
 source::ByteSpan span_of(const std::vector<Token>& tokens, std::size_t begin, std::size_t end) {
     if (begin == end)
         return {tokens[begin].span.offset, 0};
@@ -360,7 +482,8 @@ std::size_t connective_operator(const std::vector<Token>& tokens, std::size_t be
     return found;
 }
 
-FormulaProjection formula(const TokenStream& stream, source::ByteSpan expression, unsigned depth) {
+FormulaProjection formula(const TokenStream& stream, source::ByteSpan expression, unsigned depth,
+                          FormulaContext context) {
     if (depth > 128)
         return {{}, {}, "proposition nesting exceeds the supported limit"};
     const auto& tokens = stream.tokens();
@@ -372,17 +495,61 @@ FormulaProjection formula(const TokenStream& stream, source::ByteSpan expression
         return {{}, {}, "a proposition cannot be empty"};
     expression = span_of(tokens, begin, end);
 
+    // A resource intrinsic travels with the capabilities: it states resources,
+    // not a value, and combines with them only by a top-level `&&` (SPEC.md
+    // MEM-028).
     const auto is_capability = [](Kind kind) {
         return kind == Kind::Readable || kind == Kind::Writable || kind == Kind::Capabilities ||
-               kind == Kind::NullableCapability;
+               kind == Kind::NullableCapability || is_intrinsic(kind);
+    };
+    const auto connective_word = [](Kind kind) -> std::string {
+        return kind == Kind::Disjunction ? "'||'" : kind == Kind::Implication ? "'->'" : "'<->'";
     };
     const auto paired = [&](Kind kind, std::size_t before, std::size_t after) {
-        auto left = formula(stream, span_of(tokens, begin, before), depth + 1);
-        auto right = formula(stream, span_of(tokens, after, end), depth + 1);
+        auto left = formula(stream, span_of(tokens, begin, before), depth + 1, context);
+        auto right = formula(stream, span_of(tokens, after, end), depth + 1, context);
         if (left.failure)
             return left;
         if (right.failure)
             return right;
+        // Inside the profile a resource clause stands only as a top-level
+        // conjunct, except the guarded nullable capability (SPEC.md MEM-028,
+        // MEM-031). Each refusal names the rule it applies.
+        if (context.intrinsics && kind != Kind::Conjunction) {
+            const auto tested =
+                (kind == Kind::Disjunction || kind == Kind::Implication) && left.shape.kind == Kind::Expression
+                    ? null_tested(tokens, begin, before, kind == Kind::Disjunction)
+                    : std::nullopt;
+            if (tested && is_intrinsic(right.shape.kind)) {
+                return FormulaProjection{
+                    {},
+                    {},
+                    "'" + std::string(intrinsic_name(right.shape.kind)) +
+                        "' under a null test is refused: a guarded capability states only 'readable(p)' or "
+                        "'writable(p)' of one object, until a rule of its own is specified (SPEC.md MEM-031)"};
+            }
+            if (tested && (right.shape.kind == Kind::Readable || right.shape.kind == Kind::Writable)) {
+                const auto named = capability_pointer(tokens, after, end);
+                if (!(named && *named == *tested)) {
+                    return FormulaProjection{{},
+                                             {},
+                                             "a guarded capability states 'readable(p)' or 'writable(p)' of one "
+                                             "object of the pointer its null test tests; a sized range or another "
+                                             "pointer is refused until a rule of its own is specified (SPEC.md "
+                                             "MEM-031)"};
+                }
+            }
+            if (states_intrinsic(left.shape) || states_intrinsic(right.shape)) {
+                const std::string_view name =
+                    states_intrinsic(left.shape) ? first_intrinsic(left.shape) : first_intrinsic(right.shape);
+                return FormulaProjection{{},
+                                         {},
+                                         "'" + std::string(name) +
+                                             "' states resources, so it stands only as a top-level conjunct of "
+                                             "the clause, never under " +
+                                             connective_word(kind) + " (SPEC.md MEM-028)"};
+            }
+        }
         // `p == nullptr || writable(p)` and `p != nullptr -> writable(p)`
         // state one object's capability of `p` wherever `p` is not null,
         // the same name on both sides (SPEC.md VERIFIED-046). Only the
@@ -402,7 +569,13 @@ FormulaProjection formula(const TokenStream& stream, source::ByteSpan expression
         // different channels and only one of them reaches the kernel.
         if (is_capability(left.shape.kind) || is_capability(right.shape.kind)) {
             if (kind != Kind::Conjunction) {
-                return FormulaProjection{{}, {}, "a memory capability combines only with '&&'"};
+                return FormulaProjection{{},
+                                         {},
+                                         context.intrinsics
+                                             ? "a memory capability stands only as a top-level conjunct of the "
+                                               "clause or in a guarded capability, never under " +
+                                                   connective_word(kind) + " (SPEC.md MEM-028, MEM-031)"
+                                             : "a memory capability combines only with '&&'"};
             }
             // A capability conjoined with an ordinary predicate is an ordinary
             // conjunction whose capability operands the contract reads apart:
@@ -441,9 +614,16 @@ FormulaProjection formula(const TokenStream& stream, source::ByteSpan expression
         if (close == begin + 2)
             return {
                 {}, {}, existential ? "exists requires at least one binder" : "forall requires at least one binder"};
-        auto body = formula(stream, span_of(tokens, close + 2, end - 1), depth + 1);
+        auto body = formula(stream, span_of(tokens, close + 2, end - 1), depth + 1, context);
         if (body.failure)
             return body;
+        if (context.intrinsics && states_intrinsic(body.shape)) {
+            return {{},
+                    {},
+                    "'" + std::string(first_intrinsic(body.shape)) +
+                        "' states resources, so it stands only as a top-level conjunct of the clause, never under '" +
+                        std::string(existential ? "exists" : "forall") + "' (SPEC.md MEM-028)"};
+        }
         return {{existential ? Kind::Existential : Kind::Universal, {body.shape}},
                 "[=](" + copied(stream, span_of(tokens, begin + 2, close)) + ") { return (" + body.expression + "); }",
                 {}};
@@ -486,13 +666,59 @@ FormulaProjection formula(const TokenStream& stream, source::ByteSpan expression
         return {{kind, {}}, "([](" + operands + ") {})(" + arguments + ")", {}};
     }
 
+    // A resource specification intrinsic, inside the profile and in a contract
+    // clause only (SPEC.md MEM-025). Its operands are copied into a lambda
+    // that is called for their types and does nothing, as a capability's are.
+    // Beside it stands a generic lambda that is never called, whose body calls
+    // the name as ordinary C++ would: Clang's unqualified lookup of it there is
+    // what tells the bridge whether an ordinary interpretation coexists
+    // (MEM-026). Being never instantiated, it resolves no overload and
+    // instantiates nothing. It captures by reference so that a member function
+    // the name finds in a member's contract is named through `this`, as an
+    // ordinary call there would be, rather than rejected.
+    if (context.intrinsics) {
+        if (const auto call = intrinsic_at(tokens, begin, begin, end); call.has_value() && call->close == end - 1) {
+            std::string arguments;
+            for (const auto& [first, last] : call->operands) {
+                if (first == last) {
+                    return {{},
+                            {},
+                            "an operand of '" + std::string(call->intrinsic->name) + "' is empty; it takes " +
+                                std::to_string(call->intrinsic->arity) + " (SPEC.md MEM-027)"};
+                }
+                arguments += (arguments.empty() ? "" : ", ") + copied(stream, span_of(tokens, first, last));
+            }
+            const std::string name(call->intrinsic->name);
+            return {{call->intrinsic->kind, {}},
+                    "(([](auto&&...) {})(" + arguments + "), (void)[&](auto&&... cppl_lookup) { (void)" + name +
+                        "(static_cast<decltype(cppl_lookup)&&>(cppl_lookup)...); })",
+                    {}};
+        }
+        // Anywhere else in a proposition with no `&&` or `||` of its own, a
+        // candidate stands inside a C++ expression, an entry value or a formal
+        // equality's operand, where no resource may (MEM-028).
+        if (connective_operator(tokens, begin, end, Kind::Disjunction) == end &&
+            connective_operator(tokens, begin, end, Kind::Conjunction) == end) {
+            if (const std::size_t at = nested_intrinsic(tokens, begin, end); at != end) {
+                const std::string name(tokens[at].text);
+                return {{},
+                        {},
+                        "'" + name +
+                            "(...)' stands inside an expression here, where no resource may: an intrinsic stands "
+                            "only as a top-level conjunct of the clause (SPEC.md MEM-028); to call an ordinary "
+                            "function, qualify it, as in '::" +
+                            name + "(...)'"};
+            }
+        }
+    }
+
     if (const auto eq = equality_syntax(stream, expression); eq && !contains_formal_equality(stream, eq->arguments)) {
         const auto type = std::string(stream.spelling(eq->type));
         return {{Kind::Equality, {}},
                 "([](" + type + " const&, " + type + " const&) {})(" + copied(stream, eq->arguments) + ")",
                 {}};
     }
-    if (contains_formal_syntax(stream, expression)) {
+    if (contains_formal_syntax(stream, expression, context)) {
         // `||` is looser than `&&` (GRAMMAR.md 33), so when both stand at this
         // level the disjunction is the outer one.
         for (const Kind kind : {Kind::Disjunction, Kind::Conjunction}) {
@@ -514,7 +740,7 @@ FormulaProjection formula(const TokenStream& stream, source::ByteSpan expression
 // `->` inside an expression keeps its own meaning (SPEC.md 3.1).
 namespace {
 
-bool formal_at(const TokenStream& stream, source::ByteSpan expression, unsigned depth) {
+bool formal_at(const TokenStream& stream, source::ByteSpan expression, unsigned depth, FormulaContext context) {
     // Nested past the depth a proposition is read to, the form is taken to be
     // formal, so the reading refuses it rather than leaving it to Clang unread.
     if (depth > 128)
@@ -530,6 +756,8 @@ bool formal_at(const TokenStream& stream, source::ByteSpan expression, unsigned 
         if (capability_form(tokens, index, end) != index)
             return true;
         if (tokens[index].is_identifier("Eq") && index + 1 < end && tokens[index + 1].text == "<")
+            return true;
+        if (context.intrinsics && intrinsic_at(tokens, begin, index, end).has_value())
             return true;
     }
     // An operand of the proposition's own `&&` or `||` that is a parenthesized
@@ -548,7 +776,8 @@ bool formal_at(const TokenStream& stream, source::ByteSpan expression, unsigned 
         if (!last && tokens[index].text != "&&" && tokens[index].text != "||")
             continue;
         if (operand < index && tokens[operand].text == "(" && matching(tokens, operand, index) == index - 1 &&
-            (operand != begin || index != end) && formal_at(stream, span_of(tokens, operand, index), depth + 1))
+            (operand != begin || index != end) &&
+            formal_at(stream, span_of(tokens, operand, index), depth + 1, context))
             return true;
         operand = index + 1;
     }
@@ -557,12 +786,12 @@ bool formal_at(const TokenStream& stream, source::ByteSpan expression, unsigned 
 
 } // namespace
 
-bool contains_formal_syntax(const TokenStream& stream, source::ByteSpan expression) {
-    return formal_at(stream, expression, 0);
+bool contains_formal_syntax(const TokenStream& stream, source::ByteSpan expression, FormulaContext context) {
+    return formal_at(stream, expression, 0, context);
 }
 
-FormulaProjection project_formula(const TokenStream& stream, source::ByteSpan expression) {
-    return formula(stream, expression, 0);
+FormulaProjection project_formula(const TokenStream& stream, source::ByteSpan expression, FormulaContext context) {
+    return formula(stream, expression, 0, context);
 }
 
 } // namespace cppl::frontend::detail

@@ -2780,10 +2780,23 @@ type; a call is instantiated only where the caller holds a chunk of exactly
 each footprint required, an array's bounds spelled alike wherever the contract
 names them twice, and an empty range only by an empty chunk; and a guarded
 requirement met by a null argument is instantiated as the lowering proposes,
-which the calculus's call rule does not yet state. Not yet met, and so not
-claimed: their recognition, call-site satisfaction, and every verdict resting
-on them, which waits on the profile's activation and on the certificate
-checker (MSP-055).
+which the calculus's call rule does not yet state. Under
+`--cppl-profile=` the front end reads each of the five as an intrinsic where
+MEM-025 places one, an unqualified call of its arity in an `expects` or
+`ensures` clause, and refuses by the rule it breaks one under any connective
+but a top-level `&&`, under a quantifier, `old` or a C++ operator, and every
+guarded form but `readable(p)` or `writable(p)` of the tested pointer
+(`unit_resource_intrinsics_projection_test`). The bridge then refuses every
+contract stating one by name, so no verdict rests on an intrinsic until the
+certificate checker checks it (MSP-055; `negative_resource_intrinsics`, in
+C++17, C++20 and C++23). Outside the profile the five names are ordinary C++
+and nothing changes. Not yet complete: ordinary lookup is not yet consulted
+(MEM-026), so under the profile a call of a function named like an intrinsic,
+in a contract clause, is read as the intrinsic and refused rather than kept as
+the ordinary call or refused as ambiguous; its operands are not yet resolved
+(MEM-027). Not yet met, and so not claimed: call-site satisfaction and every
+verdict resting on an intrinsic, which wait on the certificate checker
+(MSP-055).
 
 The memory safety profile's policy, runtime domain, closure and claim (RFC 0031
 workstream A; `SPEC.md` 32.9, MEM-034 to MEM-046; MSP-001 to MSP-005, MSP-025

@@ -313,6 +313,11 @@ target_compile_definitions(unit_projection_test PRIVATE
 cppl_add_unit_test(unit_header_erasure_test unit/header_erasure_test.cpp)
 target_link_libraries(unit_header_erasure_test PRIVATE cppl_erasure cppl_diagnostics)
 
+# The resource specification intrinsics' recognition, in the memory safety
+# profile and in contract clauses only (SPEC.md MEM-024 to MEM-031).
+cppl_add_unit_test(unit_resource_intrinsics_projection_test unit/resource_intrinsics_projection_test.cpp)
+target_link_libraries(unit_resource_intrinsics_projection_test PRIVATE cppl_frontend cppl_diagnostics)
+
 cppl_add_unit_test(unit_frontend_property_test unit/frontend_property_test.cpp)
 target_link_libraries(unit_frontend_property_test PRIVATE cppl_frontend cppl_erasure cppl_diagnostics)
 
@@ -856,6 +861,7 @@ cppl_add_script_test(negative_overflow_builtins negative/overflow_builtins.sh)
 # held on the routes a null test selects (SPEC.md VERIFIED-046).
 cppl_add_script_test(e2e_nullable_capabilities e2e/nullable_capabilities.sh)
 cppl_add_script_test(negative_nullable_capabilities negative/nullable_capabilities.sh)
+cppl_add_script_test(negative_resource_intrinsics negative/resource_intrinsics.sh)
 # Claims that follow from several equalities, refuted by substituting each
 # equality before combining every pair of rows (KERNEL.md 13).
 cppl_add_script_test(e2e_linear_equalities e2e/linear_equalities.sh)

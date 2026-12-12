@@ -121,9 +121,12 @@ text and its status row in `docs/STATUS.md`.
   obligations layer, to the summary the resource calculus checks calls
   against, and a call to the instantiation of that summary by what the caller
   holds, refusing by name a clause the calculus has no form for and a call
-  whose caller does not hold what the callee requires. Nothing calls the
-  lowering yet, and no verdict rests on it (`STATUS.md`, "Memory model
-  status").
+  whose caller does not hold what the callee requires. Under
+  `--cppl-profile=` each intrinsic is read where it may stand and refused by
+  the rule it breaks elsewhere, and every contract stating one is refused by
+  name, so no verdict rests on one until the certificate checker checks it;
+  outside the profile the five names are ordinary C++. Nothing calls the
+  lowering yet (`STATUS.md`, "Memory model status").
 - Library models of the memory safety profile (RFC 0031 workstream D;
   `SPEC.md` Y.44, STDOBL-044 to STDOBL-063; `TRUST.md` TCB-LIB-016 to 019):
   one reviewed table, in `resource/models`, of what `std::unique_ptr` with

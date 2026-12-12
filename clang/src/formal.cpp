@@ -34,6 +34,33 @@ using bridge::take;
 
 namespace {
 
+// Whether a shape is one of the resource specification intrinsics of the
+// memory safety profile (SPEC.md MEM-024).
+bool is_intrinsic(source::ProjectionKind kind) {
+    using Kind = source::ProjectionKind;
+    return kind == Kind::Owns || kind == Kind::Alive || kind == Kind::Aliases || kind == Kind::Disjoint ||
+           kind == Kind::Borrows;
+}
+
+std::string intrinsic_name(source::ProjectionKind kind) {
+    using Kind = source::ProjectionKind;
+    return kind == Kind::Owns       ? "owns"
+           : kind == Kind::Alive    ? "alive"
+           : kind == Kind::Aliases  ? "aliases"
+           : kind == Kind::Disjoint ? "disjoint"
+                                    : "borrows";
+}
+
+// No resource intrinsic is lowered yet, so every clause stating one is refused
+// by name, never read as a capability or a proposition (SPEC.md MEM-024; RFC
+// 0031 MSP-055).
+std::string intrinsic_refusal(source::ProjectionKind kind) {
+    return "'" + intrinsic_name(kind) +
+           "' is a resource specification intrinsic of the memory safety profile (SPEC.md MEM-024); no contract "
+           "stating one is checked yet, since the resource certificate checker that must check it is not "
+           "implemented (RFC 0031 MSP-055)";
+}
+
 // The schema describes only syntax emitted by the projector. Every C++ leaf,
 // parameter type and declaration reference is resolved independently by Clang.
 std::expected<Expr, std::string> build_formal(CXCursor cursor, const source::ProjectionShape& shape,
@@ -176,6 +203,12 @@ std::expected<Expr, std::string> build_formal(CXCursor cursor, const source::Pro
 // `Expr` that could reach the kernel.
 std::expected<Capability, std::string> build_capability(CXCursor cursor, source::ProjectionKind kind,
                                                         const Signature& signature) {
+    // Only `readable` and `writable` are capabilities this decodes; any other
+    // kind reaching here is refused, never read as one of them.
+    if (kind != source::ProjectionKind::Readable && kind != source::ProjectionKind::Writable) {
+        return std::unexpected(is_intrinsic(kind) ? intrinsic_refusal(kind)
+                                                  : std::string("malformed memory capability probe"));
+    }
     const std::vector<CXCursor>& parameters = signature.parameters;
     while (clang_getCursorKind(cursor) == CXCursor_UnexposedExpr || clang_getCursorKind(cursor) == CXCursor_ParenExpr) {
         const auto children = children_of(cursor);
@@ -299,7 +332,7 @@ std::expected<std::vector<Capability>, std::string> build_capabilities(CXCursor 
 bool is_capability_shape(const source::ProjectionShape& shape) {
     return shape.kind == source::ProjectionKind::Readable || shape.kind == source::ProjectionKind::Writable ||
            shape.kind == source::ProjectionKind::Capabilities ||
-           shape.kind == source::ProjectionKind::NullableCapability;
+           shape.kind == source::ProjectionKind::NullableCapability || is_intrinsic(shape.kind);
 }
 
 // A conjunction of memory capabilities and ordinary predicates, read apart
@@ -372,9 +405,7 @@ void extract_formal(Function& function, CXCursor cursor, const Signature& signat
                     const source::ProjectionShape& shape) {
     function.has_body = true;
     function.body_rejection = "malformed formal proposition probe";
-    const bool is_capability =
-        shape.kind == source::ProjectionKind::Readable || shape.kind == source::ProjectionKind::Writable ||
-        shape.kind == source::ProjectionKind::Capabilities || shape.kind == source::ProjectionKind::NullableCapability;
+    const bool is_capability = is_capability_shape(shape);
     const bool mixed = mixes_capabilities(shape);
     for (const auto child : children_of(cursor)) {
         if (clang_getCursorKind(child) != CXCursor_CompoundStmt)

@@ -17,8 +17,15 @@ struct FormulaProjection {
     std::optional<std::string> failure;
 };
 
+// Where a proposition stands. Only a contract clause of a unit compiled in the
+// memory safety profile reads the resource specification intrinsics
+// (SPEC.md MEM-025); everywhere else their names are ordinary C++.
+struct FormulaContext {
+    bool intrinsics = false;
+};
+
 std::string line_directive(std::uint32_t line, std::string_view file);
-bool contains_formal_syntax(const TokenStream& stream, source::ByteSpan expression);
-FormulaProjection project_formula(const TokenStream& stream, source::ByteSpan expression);
+bool contains_formal_syntax(const TokenStream& stream, source::ByteSpan expression, FormulaContext context = {});
+FormulaProjection project_formula(const TokenStream& stream, source::ByteSpan expression, FormulaContext context = {});
 
 } // namespace cppl::frontend::detail

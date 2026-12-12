@@ -4,6 +4,7 @@
 #include "cppl/frontend/syntax.hpp"
 #include "cppl/frontend/token.hpp"
 #include "cppl/source/location.hpp"
+#include "cppl/source/profile.hpp"
 #include "cppl/source/projection.hpp"
 #include "formal_projection.hpp"
 #include "projector.hpp"
@@ -353,7 +354,7 @@ std::optional<std::size_t> Projection::declaration_offset(std::size_t original) 
 
 Generated Projector::emit(std::string_view name, const Generated& parameters, const source::ByteSpan& expression,
                           const source::SourceLocation& begin, std::uint32_t end_line, std::size_t* name_offset,
-                          std::string* proposition_name) {
+                          std::string* proposition_name, bool contract_clause) {
     const std::string prefix = declaration_prefix();
     const std::string qualifier = probe_qualifier();
     Generated replacement;
@@ -365,7 +366,8 @@ Generated Projector::emit(std::string_view name, const Generated& parameters, co
     replacement += name;
     replacement += "(";
     replacement += parameters;
-    const auto formula = detail::project_formula(stream, expression);
+    const auto formula = detail::project_formula(
+        stream, expression, {contract_clause && options.profile != source::MemoryProfile::Ordinary});
     if (formula.failure) {
         diagnostics::Diagnostic diagnostic;
         diagnostic.severity = diagnostics::Severity::Error;
@@ -388,10 +390,16 @@ Generated Projector::emit(std::string_view name, const Generated& parameters, co
         // A memory capability states storage permission, not a value, so its
         // probe body is a statement: there is nothing to return, and the
         // operands are present only so Clang resolves them (SPEC.md 12.10).
+        // So does a resource specification intrinsic (SPEC.md MEM-024).
         const bool capability = formula.shape.kind == source::ProjectionKind::Readable ||
                                 formula.shape.kind == source::ProjectionKind::Writable ||
                                 formula.shape.kind == source::ProjectionKind::Capabilities ||
-                                formula.shape.kind == source::ProjectionKind::NullableCapability;
+                                formula.shape.kind == source::ProjectionKind::NullableCapability ||
+                                formula.shape.kind == source::ProjectionKind::Owns ||
+                                formula.shape.kind == source::ProjectionKind::Alive ||
+                                formula.shape.kind == source::ProjectionKind::Aliases ||
+                                formula.shape.kind == source::ProjectionKind::Disjoint ||
+                                formula.shape.kind == source::ProjectionKind::Borrows;
         replacement += capability ? ")" + qualifier + " { " + formula.expression + "; }\n"
                                   : ")" + qualifier + " { return (" + formula.expression + "); }\n";
         replacement += line_directive(end_line, begin.file);

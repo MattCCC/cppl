@@ -1288,6 +1288,11 @@ contract (`SPEC.md` 32.8) is lowered to its summary, and a call to its
 instantiation from what the caller holds, in
 `compiler/obligations/include/cppl/obligations/resource_contract.hpp`: a
 producer, so `cppl_obligations` links `resource/` and never the reverse. The
+projector reads the intrinsics only under the profile and only in `expects`
+and `ensures`. Each one becomes a probe of its operands, like a capability's,
+next to a generic lambda that is never called. That lambda is where Clang does
+the ordinary lookup of the name (ARCH-PROBE-004). The bridge refuses by name
+every contract that states an intrinsic, until such contracts are checked. The
 checker that decides a
 certificate links `resource/` and the kernel and nothing else of the compiler,
 as `cppl-recheck` does (68.1); `TRUST.md` 15.1 classifies it. Producers call the

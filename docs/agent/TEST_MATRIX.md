@@ -112,8 +112,10 @@ Manifest: `features/resource-intrinsics.yaml`
 | Guarded capability: one guarded resource, met by a null argument or a capability, not by a capability held only under a test for an outright requirement | positive, negative | covered (`unit/resource_lowering_test.cpp` citing `MEM-031`) |
 | Call satisfaction: bound from what the caller holds; refused without it, for a share against a whole, for reused storage, for two allocations where one is stated | positive, negative, adversarial | covered (`unit/resource_lowering_test.cpp` citing `MEM-030`, `MEM-032`) |
 | Inferred and explicit contracts alike, atom by atom | positive | covered for clause order (`unit/resource_lowering_test.cpp` citing `MEM-033`); against an inferred summary, not yet |
-| Mutation checks | mutation | covered (`resource-contract-*`, `resource-call-*` in `scripts/test-mutations.sh`) |
-| Recognition after ordinary lookup, grammar placement, erasure, every verdict refused until the checker checks it, in C++17, C++20 and C++23 | positive, negative, erasure | not yet (`STATUS.md` "Memory model status") |
+| Mutation checks | mutation | covered (`resource-contract-*`, `resource-call-*`, `resource-intrinsic-*` in `scripts/test-mutations.sh`) |
+| Recognition in the profile only, in contract clauses only, unqualified and of its arity; placement as a top-level conjunct; the guarded forms; erasure of the probes | positive, negative, erasure | covered (`unit/resource_intrinsics_projection_test.cpp` citing `MEM-024`, `MEM-025`, `MEM-028`, `MEM-031`) |
+| Every contract stating an intrinsic refused by name under the profile, the names ordinary C++ outside it, each in C++17, C++20 and C++23 | negative | covered (`negative/resource_intrinsics.sh` citing `MEM-024`, `MEM-025`, `MEM-028`, `MEM-031`) |
+| Ordinary lookup consulted, ambiguity refused, operands resolved | positive, negative | not yet (`STATUS.md` "Memory model status"; `MEM-026`, `MEM-027`) |
 
 ### resource-lowering
 

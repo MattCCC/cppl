@@ -33,7 +33,19 @@ enum class ProjectionKind : std::uint8_t {
     NullableCapability,
     // `exists (parameters) { proposition }` (SPEC.md 9). Projected exactly as
     // a universal is, and never confused with one.
-    Existential
+    Existential,
+    // The resource specification intrinsics of the memory safety profile
+    // (SPEC.md 32.8, MEM-024 to MEM-030): `owns(p)`, `alive(p)`,
+    // `aliases(p, q)`, `disjoint(p, n, q, m)` and `borrows(result, source)`.
+    // Each is projected only inside the profile and only as a top-level
+    // conjunct of a contract clause. Like a capability, none ever becomes a
+    // kernel proposition or a runtime call; code that does not know these
+    // kinds refuses them.
+    Owns,
+    Alive,
+    Aliases,
+    Disjoint,
+    Borrows
 };
 
 struct ProjectionShape {

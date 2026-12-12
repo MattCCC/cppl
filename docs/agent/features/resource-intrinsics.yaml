@@ -51,6 +51,14 @@ depends_on:
   - memory-capabilities
 
 implementation:
+  frontend:
+    - compiler/source/include/cppl/source/projection.hpp
+    - compiler/frontend/src/formal_projection.hpp
+    - compiler/frontend/src/formal_projection.cpp
+    - compiler/frontend/src/projection.cpp
+    - compiler/frontend/src/projection_declarations.cpp
+  clang:
+    - clang/src/formal.cpp
   obligations:
     - compiler/obligations/include/cppl/obligations/resource_contract.hpp
     - compiler/obligations/src/resource_contract.cpp
@@ -64,6 +72,9 @@ interactions:
 
 tests:
   positive:
+    - tests/unit/resource_intrinsics_projection_test.cpp
     - tests/unit/resource_lowering_test.cpp
   negative:
+    - tests/unit/resource_intrinsics_projection_test.cpp
     - tests/unit/resource_lowering_test.cpp
+    - tests/negative/resource_intrinsics.sh

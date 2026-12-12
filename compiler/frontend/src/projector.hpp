@@ -224,9 +224,12 @@ struct Projector {
     // A declaration becomes an ordinary C++ function stating the proposition it
     // carries, emitted where the declaration stood. Everything after this point
     // in the analysis text is C++ that Clang resolves on its own.
+    // A contract clause of a unit compiled in the memory safety profile reads
+    // the resource specification intrinsics (SPEC.md MEM-025); every other
+    // proposition, and every clause outside the profile, does not.
     Generated emit(std::string_view name, const Generated& parameters, const source::ByteSpan& expression,
                    const source::SourceLocation& begin, std::uint32_t end_line, std::size_t* name_offset = nullptr,
-                   std::string* proposition_name = nullptr);
+                   std::string* proposition_name = nullptr, bool contract_clause = false);
 
     // A directive written inside the declaration follows the namespace, in the
     // namespace the declaration stands in, as it does in the program.

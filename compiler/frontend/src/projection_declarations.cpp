@@ -509,7 +509,7 @@ void Projector::project_contracts() {
         Generated replacement;
         if (postcondition != nullptr) {
             replacement = emit(projected.postcondition_name, result_parameter, postcondition->expression,
-                               postcondition->location, verified.body_end_line);
+                               postcondition->location, verified.body_end_line, nullptr, nullptr, true);
             // Each entry value the postcondition writes is written for Clang
             // as `$ol(...)`, never as a call of whatever `old` is visible
             // (SPEC.md 11.4, WORD-001; entry_values.cpp). The probe copies
@@ -539,8 +539,8 @@ void Projector::project_contracts() {
             if (!projected.precondition_names.empty()) {
                 name += "_" + std::to_string(projected.precondition_names.size());
             }
-            replacement +=
-                emit(name, parameter_list, precondition->expression, precondition->location, verified.body_end_line);
+            replacement += emit(name, parameter_list, precondition->expression, precondition->location,
+                                verified.body_end_line, nullptr, nullptr, true);
             projected.precondition_names.push_back(std::move(name));
         }
         // Each component of a `decreases` measure is a function of the
