@@ -329,6 +329,9 @@ only where a substitution would leave the core's integers or the rows outgrow
 its bound. That changes which certificates it finds, never what the kernel
 accepts: a wrong substitution would yield a certificate the kernel rejects, and
 the claim would stay unproven (`unit_refutation_test`, `e2e_linear_equalities`).
+Where its search refutes nothing, it searches again pinning first each wrap of
+a comparison the rows leave a single integer, which changes the order of its
+cases and, likewise, never what the kernel accepts (`e2e_settled_refutation`).
 
 The nonlinear automation (`compiler/automation/src/nonlinear.cpp`,
 `nonlinear_lemmas.cpp`) is another, and adds nothing to any TCB. It builds

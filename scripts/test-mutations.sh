@@ -1012,6 +1012,9 @@ shift-count-root	compiler/automation/src/selections.cpp	if (counting && counts_r
 shift-count-excluded-case	compiler/automation/src/arithmetic.cpp	auto excluded = by_arithmetic(k::Proposition::falsity());	std::optional<k::ProofTerm> excluded;	^e2e_bit_bounds$
 refutation-equality-substituted	compiler/refutation/src/refute.cpp	substituting ? substitution(rows, gone) : std::optional<Substitution>{};	(false && substituting) ? substitution(rows, gone) : std::optional<Substitution>{};	^(unit_refutation_test|e2e_linear_equalities)$
 refutation-abandoned-falls-back	compiler/refutation/src/refute.cpp	if (abandoned) {	if (false) {	^unit_refutation_test$
+refutation-settled-fallback	compiler/refutation/src/refute.cpp	return settled.settle();	return std::optional<kernel::ArithmeticCertificate>{};	^e2e_settled_refutation$
+refutation-settled-wrap-fixed	compiler/refutation/src/refute.cpp	if (interval.lowest && interval.highest && *interval.lowest == *interval.highest) {	if (false) {	^e2e_settled_refutation$
+refutation-settled-lowest-rounded	compiler/refutation/src/refute.cpp	const Wide lowest = -floor_divide(-least, -own);	const Wide lowest = -floor_divide(least, -own);	^e2e_settled_refutation$
 decided-first-pass-runs	compiler/automation/src/evidence.cpp	if (decided_first && !concludes_with_selection(goal)) {	if (decided_first) {	^e2e_decided_selections$
 decided-first-taken-arm	compiler/automation/src/decided_cases.cpp	const bool taken = !excluded;	const bool taken = excluded;	^e2e_decided_selections$
 decided-first-arm-refuted	compiler/automation/src/decided_cases.cpp	auto contradiction = search.arithmetic(k::Proposition::falsity());	auto contradiction = std::optional<k::ProofTerm>{k::ProofTerm::reflexivity()};	^e2e_decided_selections$

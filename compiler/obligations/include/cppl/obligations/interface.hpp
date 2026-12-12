@@ -115,6 +115,9 @@ namespace cppl::obligations {
 // unproven, it takes first each outermost selection the premises decide, so a
 // contract version 12 left unresolved past the bound on case splits may be
 // proven (SPEC.md PROOF-002).
+// Where its refutation search refutes nothing, it searches again pinning first
+// each wrap of a comparison the rows leave a single integer, so a claim version
+// 12 left unresolved at the bound on nodes may be proven (SPEC.md EQ-010).
 inline constexpr std::string_view kVerificationSemanticsVersion = "cppl-verification-13";
 
 // A contract another translation unit proved, offered to this one by the

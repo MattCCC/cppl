@@ -384,6 +384,60 @@ std::optional<Interval> project(const std::vector<k::LinearConstraint>& active, 
     return interval;
 }
 
+// The bounds each variable has from the rows that name it alone, and each
+// row's bound on `target` given those of its other variables: the least and
+// greatest integer the rows leave `target`, where they bound it. Arithmetic
+// that would leave the core's integers bounds nothing.
+Interval propagated(const std::vector<k::LinearConstraint>& active, const k::ArithmeticSystem& system,
+                    std::size_t target) {
+    std::vector<Interval> alone(system.variables.size());
+    for (const k::LinearConstraint& row : active) {
+        if (row.terms.size() != 1) {
+            continue;
+        }
+        const auto& [variable, coefficient] = row.terms.front();
+        Interval& bound = alone[variable];
+        if (coefficient > 0) {
+            const Wide highest = floor_divide(-row.constant, coefficient);
+            bound.highest = bound.highest ? std::min(*bound.highest, highest) : highest;
+        } else if (coefficient < 0) {
+            const Wide lowest = -floor_divide(-row.constant, -coefficient);
+            bound.lowest = bound.lowest ? std::max(*bound.lowest, lowest) : lowest;
+        }
+    }
+    Interval result = alone[target];
+    if (const k::ArithmeticVariable& variable = system.variables[target]; variable.lowest <= variable.highest) {
+        result.lowest = result.lowest ? std::max(*result.lowest, variable.lowest) : variable.lowest;
+        result.highest = result.highest ? std::min(*result.highest, variable.highest) : variable.highest;
+    }
+    for (const k::LinearConstraint& row : active) {
+        Wide own = 0;
+        Wide least = row.constant; // the row's least value apart from `target`
+        bool bounded = true;
+        for (const auto& [variable, coefficient] : row.terms) {
+            if (variable == target) {
+                own = coefficient;
+                continue;
+            }
+            const auto& extreme = coefficient > 0 ? alone[variable].lowest : alone[variable].highest;
+            Wide product = 0;
+            bounded = bounded && extreme && multiply(coefficient, *extreme, product) && add(least, product);
+        }
+        if (own == 0 || !bounded) {
+            continue;
+        }
+        // own * target + least <= 0
+        if (own > 0) {
+            const Wide highest = floor_divide(-least, own);
+            result.highest = result.highest ? std::min(*result.highest, highest) : highest;
+        } else {
+            const Wide lowest = -floor_divide(-least, -own);
+            result.lowest = result.lowest ? std::max(*result.lowest, lowest) : lowest;
+        }
+    }
+    return result;
+}
+
 class Search {
   public:
     explicit Search(const k::ArithmeticSystem& system)
@@ -396,16 +450,8 @@ class Search {
         if (++nodes_ > kMaxSearchNodes) {
             return std::nullopt;
         }
-        // Substituting equalities first, and combining every pair of rows
-        // only where that is abandoned.
-        bool abandoned = false;
-        if (auto multipliers = eliminate(active_, system_.variables.size(), true, abandoned)) {
-            return farkas(*multipliers);
-        }
-        if (abandoned) {
-            if (auto multipliers = eliminate(active_, system_.variables.size(), false, abandoned)) {
-                return farkas(*multipliers);
-            }
+        if (auto refuted = relaxation_refuted()) {
+            return refuted;
         }
         for (std::size_t index = 0; index < system_.disjunctions.size(); ++index) {
             if (split_[index]) {
@@ -538,10 +584,65 @@ class Search {
                                                         k::Box<k::ArithmeticCertificate>{std::move(*second)}}};
     }
 
+  public:
+    // Every wrap the rows leave one integer, pinned to it before anything
+    // else, then the search: a comparison of machine integers wraps their
+    // difference, and its disequality refutes nothing until that wrap is
+    // known, which splitting disjunctions in order reaches last. The rows
+    // themselves refute every other value, so the pins add no case.
+    std::optional<k::ArithmeticCertificate> settle() {
+        std::vector<std::pair<std::uint32_t, Wide>> fixed;
+        for (std::size_t index = 0; index < system_.variables.size(); ++index) {
+            if (system_.variables[index].role != k::VariableRole::Wrap) {
+                continue;
+            }
+            const Interval interval = propagated(active_, system_, index);
+            if (interval.lowest && interval.highest && *interval.lowest == *interval.highest) {
+                fixed.emplace_back(static_cast<std::uint32_t>(index), *interval.highest);
+            }
+        }
+        return pin_fixed(fixed, 0);
+    }
+
+  private:
     std::optional<k::ArithmeticCertificate> descend(const k::LinearConstraint& added) {
         active_.push_back(added);
         auto result = solve();
         active_.pop_back();
+        return result;
+    }
+
+    // The rational relaxation of the standing rows, refuted: substituting
+    // equalities first, and combining every pair of rows only where that is
+    // abandoned.
+    std::optional<k::ArithmeticCertificate> relaxation_refuted() const {
+        bool abandoned = false;
+        if (auto multipliers = eliminate(active_, system_.variables.size(), true, abandoned)) {
+            return farkas(*multipliers);
+        }
+        if (abandoned) {
+            if (auto multipliers = eliminate(active_, system_.variables.size(), false, abandoned)) {
+                return farkas(*multipliers);
+            }
+        }
+        return std::nullopt;
+    }
+
+    // variable <= value - 1 | variable >= value, and then variable <= value |
+    // variable >= value + 1, where the rows refute the outer two.
+    std::optional<k::ArithmeticCertificate> pin_fixed(const std::vector<std::pair<std::uint32_t, Wide>>& fixed,
+                                                      std::size_t next) {
+        if (next == fixed.size()) {
+            return solve();
+        }
+        const auto [variable, value] = fixed[next];
+        pinned_[variable] = true;
+        auto result = split(
+            variable, value - 1, [&] { return solve(); },
+            [&] {
+                return split(variable, value, [&] { return pin_fixed(fixed, next + 1); }, [&] { return solve(); });
+            });
+        pinned_[variable] = false;
         return result;
     }
 
@@ -573,7 +674,17 @@ class Search {
 
 std::optional<kernel::ArithmeticCertificate> refute(const kernel::ArithmeticSystem& system) {
     Search search(system);
-    return search.solve();
+    if (auto refuted = search.solve()) {
+        return refuted;
+    }
+    // Where splitting disjunctions in order, and pinning only after, refutes
+    // nothing within its bound, the system is searched again, settled, with a
+    // bound of its own. A refutation found before is found exactly as before.
+    if (system.disjunctions.empty()) {
+        return std::nullopt;
+    }
+    Search settled(system);
+    return settled.settle();
 }
 
 } // namespace cppl::refutation

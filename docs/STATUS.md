@@ -3323,6 +3323,16 @@ change (`e2e_linear_equalities`, `negative_linear_equalities`,
 `unit_refutation_test`). This moved the verification semantics, at 1.2.0, to
 `cppl-verification-13`.
 
+A comparison of two machine integers wraps their difference, so a premise that
+two differ is a disjunction over that wrap, and the search splits disjunctions
+in the order the system states them, reaching the wraps last: one such premise
+per `switch` label the path does not take passed its bound on nodes. Where the
+search refutes nothing, it searches again pinning first each wrap that the rows
+naming it alone, and each row's bound given theirs, leave a single integer; the
+rows refute every other value, so a pin adds no case. A system refuted before
+is refuted exactly as before, and the kernel checks each certificate
+(`e2e_settled_refutation`; `compiler/refutation/src/refute.cpp`).
+
 Products of unknowns are `PROTOTYPE`, with no kernel change. The linear
 translation reads `x * y` as a value of its type unrelated to `x` and `y`
 (`KERNEL.md` 12), so automation proves lemmas relating them and the kernel

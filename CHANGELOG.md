@@ -69,6 +69,19 @@ text and its status row in `docs/STATUS.md`.
   The verification semantics moves to `cppl-verification-13`
   (`e2e_linear_equalities`, `negative_linear_equalities`,
   `unit_refutation_test`; `docs/TRUST.md` TCB-PRODUCER-001).
+- Claims a comparison's wrap decides (`SPEC.md` EQ-010, CASE-015): each
+  comparison of two machine integers wraps their difference, so a premise that
+  two differ is a disjunction over that wrap, and the refutation search splits
+  disjunctions in the order the system states them and reaches the wraps last.
+  A `switch` whose default path the contract bounds by a list of its labels
+  stated one such premise per label, splitting them passed the search's bound
+  on nodes, and the claim stayed unresolved. Where that search refutes nothing,
+  it now searches again pinning first each wrap the rows leave a single
+  integer, bounding it by the rows that name it alone and by each row's bound
+  given theirs; the rows refute every other value, so a pin adds no case. A
+  claim refuted before is refuted exactly as before. The search stays
+  untrusted and the kernel checks every certificate; no kernel change
+  (`e2e_settled_refutation`; `docs/TRUST.md` TCB-PRODUCER-001).
 - Contracts decided by early returns (`SPEC.md` PROOF-002, CONTRACT-002): the
   automatic search splits a goal on its innermost selection first, so a
   contract stated as one `&&` chain of bounds over nested `?:` choices, at a
