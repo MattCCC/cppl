@@ -797,6 +797,12 @@ cppl_add_script_test(e2e_objective_cpp_swift_macos e2e/objective_cpp_swift_macos
 cppl_add_script_test(e2e_objective_cpp_swift_ios_simulator e2e/objective_cpp_swift_ios_simulator.sh)
 set_tests_properties(e2e_objective_cpp_swift_macos e2e_objective_cpp_swift_ios_simulator PROPERTIES
     SKIP_RETURN_CODE 77)
+# Objective-C++ under ARC, compared with native compilation everywhere; and a
+# Foundation program run on macOS with ARC and without it, skipped (exit 77)
+# anywhere else (RFC 0032 CLI-003, CLI-008, CLI-010, CLI-026).
+cppl_add_script_test(e2e_objective_cpp_arc e2e/objective_cpp_arc.sh)
+cppl_add_script_test(e2e_objective_cpp_foundation_macos e2e/objective_cpp_foundation_macos.sh)
+set_tests_properties(e2e_objective_cpp_foundation_macos PROPERTIES SKIP_RETURN_CODE 77)
 cppl_add_script_test(e2e_concurrency e2e/concurrency.sh)
 cppl_add_script_test(negative_concurrency negative/concurrency.sh)
 cppl_add_script_test(negative_unmodeled_library negative/unmodeled_library.sh)
