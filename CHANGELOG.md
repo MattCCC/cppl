@@ -8,7 +8,8 @@ evidence in [`docs/STATUS.md`](docs/STATUS.md), "V1 closure".
 
 Extends 1.1.0's verified subset and its proof system. It amends the language
 specification and the kernel calculus by the RFCs and slices below, each
-naming the normative text it changes; the grammar is the text 1.1.0 froze, and
+naming the normative text it changes; the grammar is the text 1.1.0 froze,
+amended only by the specification-intrinsic review RFC 0031 allows, and
 the freeze statements of all three move to 1.2.0 (`docs/STATUS.md`, "V1
 closure: stability"). Kernel `cppl-kernel-0.14.0` and formal core
 `cppl-core-0.14.0`, which add rule 19, the integer lemma table (RFC 0033), and
@@ -37,6 +38,17 @@ text and its status row in `docs/STATUS.md`.
   `formal/coq/Resource.v`. Specified only: no checker accepts a certificate yet,
   and nothing the compiler accepts rests on it (`STATUS.md`, "Memory model
   status").
+- Resource specification intrinsics and resource contracts of the memory
+  safety profile (RFC 0031 MSP-045, MSP-046, MSP-047, MSP-056; `SPEC.md` 32.9,
+  MEM-060 to MEM-069; `GRAMMAR.md` 1 and 32): `owns(p)`, `alive(p)`,
+  `aliases(p, q)`, `disjoint(p, n, q, m)` and `borrows(result, source)` are
+  intrinsics only in the profile, only as unqualified calls of their arity in
+  `expects` and `ensures`, after ordinary C++ lookup has been considered, and
+  never reserved words or runtime functions. Resource clauses stand only as
+  top-level conjuncts, except the guarded nullable capability; each intrinsic's
+  meaning is stated in the resource state of 32.7; a contract transfers,
+  retains or consumes exactly what its clauses state, and no clause
+  manufactures authority. Specified only (`STATUS.md`, "Memory model status").
 - Checked arithmetic builtins (RFC 0034; `SPEC.md` 29.8, ARITH-015 to
   ARITH-017): `__builtin_add_overflow(a, b, &x)`, `__builtin_sub_overflow` and
   `__builtin_mul_overflow` were refused, since `&` is not modeled, so a

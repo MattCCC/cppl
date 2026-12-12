@@ -2615,6 +2615,7 @@ never silently verified.
 | Capabilities under a null test | `PROTOTYPE`   |
 | Bit-fields                     | `PARTIAL`     |
 | Resource calculus (RFC 0031)   | `SPECIFIED`   |
+| Resource intrinsics (RFC 0031) | `SPECIFIED`   |
 
 The mutation model is the storage model of `SPEC.md` 12.10 (RFC 0014): places,
 versions and one write path that invalidates whatever may alias the storage
@@ -2692,6 +2693,16 @@ checker (MSP-049); the certificate mutation tests (RFC 0031 section 12); the
 certificate's text encoding; and every producer of certificates, which other
 workstreams build on this contract. Nothing the compiler accepts today rests on
 the resource calculus.
+
+The resource specification intrinsics and resource contracts of the profile
+(RFC 0031 MSP-045, MSP-046, MSP-047, MSP-056; `SPEC.md` 32.9, MEM-060 to
+MEM-069) are `SPECIFIED`: `owns`, `alive`, `aliases`, `disjoint` and `borrows`,
+their recognition after ordinary lookup, the contract grammar, the guarded
+nullable capability in the profile, contract transfer and the equivalence of
+inferred and explicit contracts. Not yet met, and so not claimed: their
+recognition, their lowering into the resource state, call-site satisfaction,
+and every verdict resting on them, which waits on the profile's activation and
+on the certificate checker (MSP-055).
 
 The exact formal memory calculus is not yet frozen.
 
@@ -4816,13 +4827,15 @@ below, and a change to a digest needs an RFC and a new version.
 
 | Frozen document | SHA-256 of its text, line endings as LF |
 | --- | --- |
-| `docs/SPEC.md` | `eb21c6d9f3b163a841b2b7775ec4737177c132e4a03a185338724cc7b221cc9d` |
-| `docs/GRAMMAR.md` | `119daaa9efaeb9626177ff5fd12ffe6a3d56fb0fff990c76d68702507266e1a4` |
+| `docs/SPEC.md` | `e381791c79967fe20b0e799c4a624ba9b82e3c4c5d8f41d73c40312a2d8a5d4c` |
+| `docs/GRAMMAR.md` | `27047d878965ca18db03d340bf97ab6360d8af0257a0d7ddfc4ac1a41af9622c` |
 | `docs/KERNEL.md` | `dfa028ba6996542c5d053cb3c3d0963e61d9d2160b1fc26cef79277bd39dd413` |
 
 1.1.0 amended the frozen documents by the RFCs and slices `CHANGELOG.md` lists
 under "1.1.0", and 1.2.0 amends `SPEC.md` and `KERNEL.md` by those it lists
-under "1.2.0", leaves `GRAMMAR.md` as 1.1.0 froze it, and moves the freeze
+under "1.2.0", amends `GRAMMAR.md` only by the specification-intrinsic review
+RFC 0031 allows (the memory safety profile's resource contract clauses, section
+32), and moves the freeze
 statements of all three to 1.2.0, with the project version and the
 verification semantics; the digests above are of that text.
 

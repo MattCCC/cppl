@@ -4388,6 +4388,140 @@ prefix of an execution, and of the checking procedure is proven there, with no a
 unfinished proof. A proof about the calculus is not a proof about the checker that
 implements it: their correspondence is established and classified separately (`TRUST.md`).
 
+## 32.9 Resource specification intrinsics and resource contracts
+
+Here the specification vocabulary of the memory safety profile (RFC 0031 section 4.2) is
+stated: five intrinsics, the contract clauses that carry resources, and what each means in the
+resource state of §32.7. None of it exists outside the profile.
+
+[MEM-060] Inside the memory safety profile, `owns(p)`, `alive(p)`, `aliases(p, q)`,
+`disjoint(p, n, q, m)` and `borrows(result, source)` are **specification intrinsics**. They are
+not globally reserved identifiers, not runtime functions, and not propositions of the logical
+kernel: each states a requirement on, or a guarantee about, the resource state, and is checked
+only through it (MEM-016, MEM-021). None has a runtime representation; erasure removes them
+with the contract that states them (RFC 0031 MSP-033). Outside the profile none of the five is
+an intrinsic: each name is an ordinary C++ identifier wherever it is written, and no program's
+meaning changes (MSP-004).
+
+[MEM-061] A call is a candidate intrinsic only where all of the following hold: the unit is
+compiled in the profile; the call stands in an `expects` or `ensures` clause of a function
+declaration; its callee is the bare identifier, not preceded by `::`, a nested-name-specifier,
+`.` or `->`, and not followed by a template argument list; and it has the intrinsic's arity,
+one operand for `owns` and `alive`, two for `aliases` and `borrows`, four for `disjoint`. Every
+other use of these names is ordinary C++ and stays Clang's, including a qualified call, a
+member call, a call through a function object or a function pointer, and the same spelling in
+a Law, a proof, a refinement predicate, a loop clause or runtime code. A Law, `trusted` or not,
+therefore cannot state an intrinsic. `readable` and `writable` keep the resolution
+VERIFIED-036 gives them.
+
+[MEM-062] Before a candidate is read as the intrinsic, ordinary C++ lookup of its name is
+considered where the clause stands (RFC 0031 MSP-047): unqualified lookup in the clause's scope,
+and argument-dependent lookup for its operands. If a viable ordinary interpretation and a valid
+intrinsic one (MEM-063) both exist, the clause is refused as ambiguous, and the diagnostic says
+how to keep the ordinary call by qualifying it (`::owns(p)`, `ns::owns(p)`) or to have the
+intrinsic by renaming the colliding declaration. If only the ordinary interpretation exists, the
+call is ordinary C++, subject to the verification restrictions on any other call in a contract.
+If only the intrinsic interpretation exists, it is the intrinsic. If neither exists, the clause
+is refused by name, never compiled as an unchecked call.
+
+[MEM-063] An intrinsic's operands are resolved by Clang. A pointer operand is a parameter of
+pointer type, or, in an `ensures` clause of a function returning a pointer, `result`. The
+extents `n` and `m` of `disjoint` are integral element counts of the operand's pointee type, as
+the extent of `readable(p, n)` is. `borrows` stands only in an `ensures` clause; its first
+operand is `result`, which designates the pointer the function returns, and its second, the
+source, is a pointer parameter or a reference parameter. `result` is valid only where §12
+binds it. Any other operand makes the intrinsic interpretation invalid (MEM-062).
+
+[MEM-064] A **resource clause** is `readable(...)`, `writable(...)`, `owns(...)` or
+`borrows(...)`; an **observation** is `alive(...)`, `aliases(...)` or `disjoint(...)`. Inside the
+profile, a resource clause or an observation stands only as a top-level conjunct of an `expects`
+or `ensures` clause: the clause itself, or an operand of a conjunction written with `&&`,
+parentheses around it or around a conjunction of them changing nothing. The conjunction is
+flattened, its resource clauses are read together as one resource state, and its other
+conjuncts are propositions in that state (RFC 0031 MSP-045). This is not a Boolean connective
+over resources and not a general separating conjunction. A resource clause or an observation
+under `!`, `||`, `->`, `<->`, a quantifier, `old`, or as the operand of a C++ operator or call is
+refused by name, with the one exception of MEM-067.
+
+[MEM-065] Clauses never manufacture authority. Two resource clauses of one contract that state
+more than one whole permission over a leaf, or release authority twice over one region, as
+`writable(p) && writable(p)` and `owns(p) && owns(p)` do, are refused where they are stated: no
+state can hold both, so no caller can meet them and no callee may suppose them. Shared reads may
+be stated more than once, `readable(p) && readable(p)` being two shares of one leaf whose sum
+cannot exceed `1` (MEM-010), and observations stated more than once state one fact.
+
+[MEM-066] In the resource state of §32.7, where a precondition's clause states what the caller
+supplies and the callee's entry state holds, and a postcondition's clause states what the
+normal outcome holds:
+
+```text
+readable(p[, n])  MEM-010, unchanged (VERIFIED-036)
+writable(p[, n])  MEM-010, unchanged (VERIFIED-036)
+owns(p)           the release authority of the region p designates, p designating its
+                  first leaf; linear; no chunk, no access, and no release form stated
+alive(p)          a chunk of the region and generation p designates covers p's leaf with
+                  objects live; nothing is transferred and nothing is granted
+aliases(p, q)     p and q have provenances naming one region, generation and offset, and
+                  that object is alive; nothing is transferred and nothing is granted
+disjoint(p, n,    n == 0, or m == 0, or the leaves of n elements at p and of m elements at q,
+         q, m)    computed in the mathematical integers, share none: their regions differ,
+                  or in one region their intervals do not overlap whatever generations
+                  they name; nothing is granted
+borrows(result,   the provenance of the returned pointer names the region and generation
+        source)   of the storage the source designates: a pointer source's, or a reference
+                  source's referent's
+```
+
+`owns(p)` is release authority and nothing else (MSP-008): it implies no chunk, no live or
+initialized object, and not the form the authority releases by. The authority keeps the form it
+was created with (MEM-012) through every transfer, but `owns(p)` does not state it, so a body
+whose only premise about `p`'s storage is `owns(p)` cannot release it by any form (RFC 0031
+section 6.8). `alive(p)` establishes neither initialization nor access permission; `aliases(p,
+q)` neither establishes writable access nor stands for a range-overlap analysis; distinct pointer
+values alone never establish `disjoint`; and `borrows` grants no ownership, readability,
+writability or exclusivity. An observation describes the state where it is read: exporting it in
+a postcondition or keeping it in a fact does not keep it true after a later event ends what it
+observed (MSP-037). A dependency `borrows` states is provenance, so it is kept by every copy,
+offset, member access and call that keeps provenance, and every event ending the source's
+generation or releasing its region ends what the returned pointer may reach (MEM-013).
+
+[MEM-067] The guarded nullable capability (RFC 0031 MSP-056, VERIFIED-046) is admitted in a
+precondition of the profile as `p == nullptr || C(p)` or `p != nullptr -> C(p)`, with `nullptr`
+on either side of the test, `p` a pointer parameter named alike in the test and in `C(p)`, and
+`C(p)` exactly `readable(p)` or `writable(p)`. It is not a disjunction or an implication over
+resources: it is one guarded resource of `p` (MEM-014), opened only on the edge where a test of
+`p` finds it not null, contributing nothing on the null edge or where `p` is untested, and it
+cannot be split, duplicated or moved to another pointer. The caller owes `C(p)` only for an
+argument it has not established to be null, and meets it only with a capability it holds on that
+route; a capability it holds only under a test meets only a guarded requirement. Refused by
+name until a rule of their own is specified: a guarded sized range, a guarded `owns`, `borrows`,
+`alive`, `aliases` or `disjoint`, a test of another pointer, a guard in a postcondition, a guard
+nested in another guard, and a guard under any connective but a top-level `&&`.
+
+[MEM-068] **Contract transfer** (RFC 0031 MSP-046). A callee's entry state is exactly the
+resources its precondition's clauses state; whatever else the caller holds is the caller's
+frame (MEM-019). At a call, the caller holds, on the route of the call, resources meeting every
+clause of the precondition, and they leave its state; a requirement is met only by resources
+held, never by the requirement itself (MSP-009). On normal return the caller holds its frame and
+exactly the resources the postcondition's clauses state. So authority stated in the
+precondition and not in the postcondition is consumed by the call, and authority stated in both
+is retained by the caller; nothing unmentioned is restored or duplicated. A body is checked to
+hold, at each normal return, every resource its postcondition states, from resources it holds
+there: a postcondition clause the body cannot meet is refused, so `ensures (owns(result))` is
+met only by authority the body obtained by an allocation, a transfer or a call, and a
+`borrows` only by the provenance the body's own derivation of the returned pointer has. An
+exceptional exit is checked against the function's exceptional summary (MEM-019), never against
+`ensures`.
+
+[MEM-069] **Inference and explicit contracts** (RFC 0031 section 4.2). A function whose
+contract states no resource clause has the summary its checked body establishes. Where its
+contract states resource clauses, they are its summary's resource requirements and guarantees,
+which its body is checked against. An explicit contract and an inferred summary stating the
+same resources are the same summary, compared atom by atom as multisets (MEM-018), so a caller
+can tell no difference between them; an explicit clause is never required merely to restate a
+fact the summary already establishes. An inferred summary is no more authoritative than an
+explicit one: each is accepted only when the body's certificate is.
+
 ---
 
 # 33. Exceptions

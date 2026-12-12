@@ -26,7 +26,11 @@ precedence; `case` remains a runtime switch label. None of these additions
 globally reserves an ordinary C++ identifier. A word immediately followed by
 `::` is the first component of a C++ nested-name-specifier and begins no C++L
 construct (SPEC.md WORD-014): `pure::inner g();` returns `pure::inner`, and
-`ghost::T g;` declares a local.
+`ghost::T g;` declares a local. `owns`, `alive`, `aliases`, `disjoint` and
+`borrows` are specification intrinsics only in a unit compiled in the memory
+safety profile, and there only as unqualified calls of their arity in an
+`expects` or `ensures` clause (section 32, SPEC.md MEM-061); everywhere else, and
+outside the profile, they are ordinary C++ names.
 
 ## 2. Extended declarations
 
@@ -517,6 +521,33 @@ C++ `a == b` retains its Boolean semantics.
 Specification expressions extend side-effect-free modeled C++ expressions with
 quantifiers, formal equality, implication, equivalence and contextual `old`.
 Unsupported semantics are errors, never implicit assumptions.
+
+In the memory safety profile (RFC 0031) a contract clause may also state
+resources (SPEC.md 32.9):
+
+```ebnf
+resource-contract   ::= resource-conjunct {"&&" resource-conjunct}
+resource-conjunct   ::= resource-clause | observation | guarded-capability
+                      | specification-expression
+                      | "(" resource-contract ")"
+resource-clause     ::= ("readable" | "writable") "(" expression ["," expression] ")"
+                      | "owns" "(" expression ")"
+                      | "borrows" "(" "result" "," expression ")"
+observation         ::= "alive" "(" expression ")"
+                      | "aliases" "(" expression "," expression ")"
+                      | "disjoint" "(" expression "," expression ","
+                                       expression "," expression ")"
+guarded-capability  ::= null-test "||" capability | non-null-test "->" capability
+null-test           ::= identifier "==" "nullptr" | "nullptr" "==" identifier
+non-null-test       ::= identifier "!=" "nullptr" | "nullptr" "!=" identifier
+capability          ::= ("readable" | "writable") "(" identifier ")"
+```
+
+A resource clause, an observation or a guarded capability stands only as a
+top-level conjunct; under any other connective, a quantifier, `old` or a C++
+operator it is refused by name (SPEC.md MEM-064, MEM-067). A
+`specification-expression` conjunct contains none of them. `borrows` stands
+only in `ensures`, and a guarded capability only in `expects`.
 
 ## 33. Precedence
 
