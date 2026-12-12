@@ -230,3 +230,11 @@ covered	optional_struct_payloads.cpp	negative/optional_payload_unguarded.cpp	neg
 covered	quotient_bounds.cpp	negative/quotient_off_by_one_guard.cpp	negative/quotient_bounds.sh	-	-
 twin	settled_refutation.cpp	negative/twins/settled_refutation.cpp	error \[proof-failure\]: verified function 'weight' does not satisfy its contract	-	-
 twin	decided_selections.cpp	negative/twins/decided_selections.cpp	error \[kernel-rejection\]: return path 'fits path 6' does not satisfy its contract	-	-
+twin	memory_safety/no_runtime.cpp	negative/twins/memory_safety_no_runtime.cpp	error \[unsupported-semantics\]: memory-safe-strict profile: variable of static storage duration 'zeroed' is not covered: its initializer calls 'scale' when the program starts	-	--cppl-profile=memory-safe-strict
+twin	memory_safety/unsafe_boundary.cpp	negative/twins/memory_safety_unsafe_boundary.cpp	error \[unsupported-semantics\]: memory-safe profile: function 'read_cell' is not covered: its runtime operations are not modeled by the profile yet	-	--cppl-profile=memory-safe
+twin	memory_safety/unsafe_main.cpp	negative/twins/memory_safety_unsafe_main.cpp	error \[unsupported-semantics\]: memory-safe profile: function 'main' is not covered: its runtime operations are not modeled by the profile yet	-	--cppl-profile=memory-safe
+refused	memory_safety/runtime_definitions.cpp	memory_safety/no_runtime.cpp	e2e/memory_safety_profile.sh	-	-
+refused	memory_safety/contextual_names.cpp	memory_safety/no_runtime.cpp	e2e/memory_safety_profile.sh	-	-
+refused	memory_safety/system_header.cpp	memory_safety/no_runtime.cpp	e2e/memory_safety_profile.sh	-	-
+refused	memory_safety/unsafe_block.cpp	memory_safety/unsafe_boundary.cpp	e2e/memory_safety_profile.sh	-	-
+refused	memory_safety/plain_value.cpp	memory_safety/no_runtime.cpp	e2e/memory_safety_profile.sh	-	-

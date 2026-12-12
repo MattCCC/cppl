@@ -1717,6 +1717,20 @@ with what either adds, and libclang, which makes the analysis, reads neither.
 Its options are written on the command line instead. A unit without C++L is
 compiled with them as Clang compiles it.
 
+`--cppl-profile=memory-safe` and `--cppl-profile=memory-safe-strict` select the
+memory safety profile (RFC 0031). They are C++L's own options, removed from
+what Clang receives like every `--cppl-` option, and change nothing for a
+build that names neither: such a build compiles, verifies and reports exactly
+as before, its JSON trust report still version 1 (MSP-004). Clang's own
+`--profile` is Clang's and reaches it unchanged. Under a profile every unit is
+in the profile's domain, with or without C++L, and a command is refused whose
+compile the domain cannot account for: a link input or link option, an
+instrumentation option, a forced include, a precompiled header or a module, a
+response file, a configuration file the driver reads, arguments the
+environment edits, a unit compiled as a language other than C++ or
+Objective-C++, a header compiled on its own, and a command that hands its
+arguments to Clang unread (`TRUST.md` 37.1).
+
 ---
 
 # 65. Argument ordering

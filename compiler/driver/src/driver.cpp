@@ -233,7 +233,7 @@ UnitOutcome compile_unit(const Options& options, const Input& input, const std::
     // (RFC 0031 MSP-041).
     if (summary.memory_safety.has_value() && !outcome.failed) {
         const Stage scanning{"scanning the runtime domain"};
-        detail::scan_unit(options, input.path, outcome.has_cppl ? outcome.runtime_path : preprocessed_path.string(),
+        detail::scan_unit(options, input, outcome.has_cppl ? outcome.runtime_path : preprocessed_path.string(),
                           result.counters.unsafe_boundaries, summary.memory_safety->domain);
     }
 
@@ -271,6 +271,18 @@ int run_driver(int argc, const char* const* argv) {
         return detail::print_version(options.clang, base_arguments(options), options.standard);
     }
 
+    // A memory safety profile decides a claim about what a command compiles,
+    // and is never silently ignored by one that hands its arguments to Clang
+    // unread or compiles nothing (RFC 0031 MSP-001).
+    if (options.profile != Policy::Ordinary && (options.passthrough || !options.emit_erased_header.empty())) {
+        std::cerr << "cppl: error: '--cppl-profile=" << describe(options.profile)
+                  << "' decides a memory-safety claim about what a command compiles, and this command "
+                  << (options.passthrough ? "hands its arguments to Clang without compiling a unit"
+                                          : "writes an erased header and compiles nothing")
+                  << "\n";
+        return 1;
+    }
+
     // A shared header's erased form is written by a command of its own, which
     // verifies and compiles nothing (SPEC.md TU-005).
     if (!options.emit_erased_header.empty()) {
@@ -306,8 +318,7 @@ int run_driver(int argc, const char* const* argv) {
     // A command under a memory safety profile that compiles no unit still
     // links or compiles what it is given, and the policy is never silently
     // ignored there (RFC 0031 MSP-043).
-    if (options.profile != Policy::Ordinary && !options.passthrough && options.inputs.empty() &&
-        !options.positional.empty()) {
+    if (options.profile != Policy::Ordinary && options.inputs.empty() && !options.positional.empty()) {
         diagnostics::Engine engine;
         Domain domain;
         domain.policy = options.profile;

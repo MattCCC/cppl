@@ -1911,6 +1911,67 @@ specified compiler/toolchain identities
 
 **[TCB-POLICY-003]** Policy configuration affecting acceptance MUST be included in audit/reproducibility metadata.
 
+## 37.1 The memory safety profile
+
+The memory safety profile (RFC 0031) is a policy mode of this kind with a claim
+of its own. `cppl --cppl-profile=memory-safe` and `--cppl-profile=memory-safe-strict`
+select it, and of several named the strongest governs (MSP-001, MSP-005). It
+changes no theorem and no status (TCB-POLICY-001, TCB-POLICY-002): it refuses
+a compile, or reports a claim about it, from what the compile already
+established and from the runtime domain it reads. The policy, each policy
+requested and the claim are recorded in the trust report, in the text section
+"Memory safety profile" and in the JSON member `memory_safety` of report
+version 2 (TCB-POLICY-003). Without a profile nothing is read or written for
+it, and the JSON report stays version 1 (MSP-004).
+
+The claim is one of Checked memory safety, Conditional, Unchecked and Rejected
+(MSP-038), and is the weakest of what each runtime-bearing definition, each
+dependency declared in the domain and each exclusion establishes: a part is
+never promoted by aggregation or linking (MSP-039). A function of external
+linkage in a modular claim or a shared library is an open entry point and keeps
+the claim at most Conditional (MSP-042); only an executable is closed.
+`memory-safe-strict` refuses every program-specific dependency: a function
+declared `unsafe`, an unsafe block a definition reaches, a trusted law, a
+manually asserted library model and a contract imported from another unit that
+no binding validates (MSP-027, MSP-044, MSP-053).
+
+What the claim rests on:
+
+- **The runtime-domain scan** (`clang/src/runtime_domain.cpp`) is part of the
+  source-to-core correspondence TCB (section 7). It reads, with libclang and
+  for the target, language mode and configuration files the driver compiles
+  with, the program Clang compiles for each unit, and lists every function
+  definition, every variable of static or thread storage duration whose
+  initialization or destruction may run code, every explicit instantiation
+  definition and every namespace-scope `asm`. It omits only what runs nothing:
+  templates no one instantiates, `consteval` functions, constant-initialized
+  variables of trivially destructible type, and inline functions of system
+  headers, which are emitted only where a listed definition refers to them. A
+  declaration it cannot classify is listed and refused. A definition it failed
+  to list would be outside the claim, so each omission rule is tested
+  (`e2e_memory_safety_profile`) and held by a mutation row.
+- **The closure** refuses what it cannot account for: a link input, an option
+  that changes what is linked or where the program starts, an option that has
+  the compiler emit instrumentation or load a plugin, a forced include, a
+  precompiled header or a module, a response file, a configuration file the
+  driver reads, the environment variable by which the driver edits its
+  arguments, a unit compiled as a language the profile does not read and a
+  header compiled on its own. A command that hands its arguments to Clang
+  unread or compiles nothing is refused under a profile rather than run
+  without it. Library evidence that binds a link input (RFC 0032 CLI-030) is
+  not yet consulted, so each is refused.
+- **The baseline** is versioned and enumerated in every claim (MSP-052),
+  version 1 naming nine assumptions: the logical kernel and formal core; the
+  resource certificate checker; the source-to-model correspondence, this scan
+  among it; erasure; the C++ runtime's startup and teardown; the native
+  toolchain; load-time binding; sequential execution; and the hardware. The
+  resource checker is the checker TCB-CAP-001 places in the end-to-end TCB for
+  memory claims, and the storage model it checks is held to TCB-MEM-001 to
+  TCB-MEM-005. This compiler has no resource checker, so no runtime-bearing
+  definition is covered: each is refused by name as not modeled, which is not
+  a finding that it is unsafe (MSP-003), and a claim is Checked only for a
+  domain with none.
+
 ---
 
 # 38. Security-sensitive trust failures

@@ -716,7 +716,13 @@ msp-open-entry-listed	compiler/driver/src/memory_safety.cpp	if (definition.exter
 msp-profile-option-strongest	compiler/driver/src/options.cpp	options.profile = strongest(options.profile, *policy);	options.profile = *policy;	^unit_driver_options_test$|^e2e_memory_safety_profile$
 msp-every-unit-scanned	compiler/driver/src/driver.cpp	if (summary.memory_safety.has_value() && !outcome.failed) {	if (false) {	^e2e_memory_safety_profile$
 msp-claim-decided	compiler/driver/src/driver.cpp	if (summary.memory_safety.has_value() && !failed) {	if (false) {	^e2e_memory_safety_profile$
-msp-link-only-command-refused	compiler/driver/src/driver.cpp	if (options.profile != Policy::Ordinary && !options.passthrough && options.inputs.empty() &&	if (false && options.profile != Policy::Ordinary && !options.passthrough && options.inputs.empty() &&	^e2e_memory_safety_profile$
+msp-link-only-command-refused	compiler/driver/src/driver.cpp	if (options.profile != Policy::Ordinary && options.inputs.empty() && !options.positional.empty()) {	if (false) {	^e2e_memory_safety_profile$
+msp-profile-never-dropped	compiler/driver/src/driver.cpp	if (options.profile != Policy::Ordinary && (options.passthrough || !options.emit_erased_header.empty())) {	if (false) {	^e2e_memory_safety_profile$
+msp-closure-unread-options	compiler/driver/src/profile_domain.cpp	if (matches(argument, kUnreadPrefixes, kUnreadWords)) {	if (false) {	^e2e_memory_safety_profile$
+msp-scan-unread-language	compiler/driver/src/profile_domain.cpp	if (input.language == Language::Unsupported) {	if (false) {	^e2e_memory_safety_profile$
+msp-scan-header-unit	compiler/driver/src/profile_domain.cpp	if (input.is_header) {	if (false) {	^e2e_memory_safety_profile$
+msp-scan-argument-environment	compiler/driver/src/profile_domain.cpp	if (const std::optional<std::string> variable = argument_editing_environment()) {	if (const std::optional<std::string> variable = std::optional<std::string>{}) {	^e2e_memory_safety_profile$
+msp-scan-configuration-files	compiler/driver/src/profile_domain.cpp	for (const std::string& file : target->configuration_files) {	for (const std::string& file : std::vector<std::string>{}) {	^e2e_memory_safety_profile$
 msp-rejected-claim-fails	compiler/driver/src/profile_domain.cpp	if (claim.outcome == Outcome::Rejected) {	if (false) {	^e2e_memory_safety_profile$
 msp-closure-link-inputs	compiler/driver/src/profile_domain.cpp	if (index >= compiled.size() || compiled[index]) {	if (true) {	^e2e_memory_safety_profile$
 msp-closure-response-file	compiler/driver/src/profile_domain.cpp	if (argument.starts_with('@')) {	if (false) {	^e2e_memory_safety_profile$

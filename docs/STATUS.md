@@ -2632,6 +2632,7 @@ never silently verified.
 | Bit-fields                     | `PARTIAL`     |
 | Resource calculus (RFC 0031)   | `SPECIFIED`   |
 | Resource intrinsics (RFC 0031) | `SPECIFIED`   |
+| Profile and claim (RFC 0031)   | `PARTIAL`     |
 
 The mutation model is the storage model of `SPEC.md` 12.10 (RFC 0014): places,
 versions and one write path that invalidates whatever may alias the storage
@@ -2722,6 +2723,43 @@ inferred and explicit contracts. Not yet met, and so not claimed: their
 recognition, their lowering into the resource state, call-site satisfaction,
 and every verdict resting on them, which waits on the profile's activation and
 on the certificate checker (MSP-055).
+
+The memory safety profile's policy, runtime domain, closure and claim (RFC 0031
+workstream A; MSP-001 to MSP-005, MSP-025 to MSP-027, MSP-038 to MSP-044,
+MSP-052 to MSP-054) are `PARTIAL`. In place and tested in C++17, C++20 and
+C++23 (`unit_memory_safety_test`, `unit_driver_options_test`,
+`e2e_memory_safety_profile`, with mutation rows `msp-*`):
+`--cppl-profile=memory-safe` and `--cppl-profile=memory-safe-strict`, the
+strongest of several governing; the runtime domain of every unit, read from the
+program Clang compiles (`clang/src/runtime_domain.cpp`); the four outcomes,
+aggregated so no part is promoted; open entry points; strict refusal of
+declared unsafe functions, unsafe blocks, trusted laws, manually asserted
+library models and imported contracts; refusal of link inputs, link options,
+instrumentation options, response files and link-only commands; the report
+section and JSON member with the versioned baseline; and an unchanged ordinary
+build. Not yet met, and so not claimed:
+
+- No runtime-bearing definition is covered. Every one is refused by name as not
+  modeled (MSP-002, MSP-003), so a claim is Checked only for a domain with none,
+  until the resource checker accepts certificates (MSP-048) and the producers of
+  modeled programs, library models and exceptional control flow switch on their
+  coverage.
+- Library model categories (MSP-053) are decided by the policy, but nothing yet
+  classifies a call as (a), (b) or (c).
+- Invalidation after unchecked execution (MSP-054) is recorded as a dependency
+  of each definition reaching an unsafe block; the checker that invalidates the
+  facts it could affect does not exist yet.
+- The verification interface records no policy, domain or claim (MSP-042,
+  MSP-043) until format 4: an imported interface is refused under
+  `memory-safe-strict`, and under `memory-safe` a claim resting on what it
+  records would be Conditional.
+- A configuration file the driver reads, a forced include, a precompiled
+  header or a module, a unit compiled as another language and a header
+  compiled on its own are refused, since the closure does not read what they
+  add.
+- Link closure over bound libraries (MSP-043, RFC 0032 CLI-030): every link
+  input and link option is refused until library evidence binds it.
+- No release claim rests on the profile (MSP-055).
 
 The exact formal memory calculus is not yet frozen.
 

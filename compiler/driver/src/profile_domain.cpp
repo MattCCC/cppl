@@ -117,6 +117,24 @@ constexpr auto kEmissionWords = std::to_array<std::string_view>({
     "-mllvm",
 });
 
+// Options that have the compile read declarations from a precompiled header
+// or a module, whose definitions the preprocessed text the runtime domain is
+// read from does not hold. A forced include among them, since Clang reads a
+// precompiled form of the header in its place where one is found.
+constexpr auto kUnreadPrefixes = std::to_array<std::string_view>({
+    "-include",
+    "-fmodule-file=",
+    "-fmodules",
+    "-fcxx-modules",
+    "-fmodule-map-file=",
+    "-fimplicit-module-maps",
+    "-fprebuilt-module-path=",
+    "-fprebuilt-implicit-modules",
+    "-fmodule-name=",
+    "--precompile",
+});
+constexpr auto kUnreadWords = std::to_array<std::string_view>({"-emit-module", "-emit-module-interface"});
+
 bool matches(std::string_view argument, const auto& prefixes, const auto& words) {
     return std::ranges::contains(words, argument) ||
            std::ranges::any_of(prefixes, [argument](std::string_view prefix) { return argument.starts_with(prefix); });
@@ -152,7 +170,7 @@ void exclude_once(Domain& domain, Exclusion exclusion) {
 
 } // namespace
 
-void scan_unit(const Options& options, const std::string& input, const std::string& analyzed,
+void scan_unit(const Options& options, const Input& input, const std::string& analyzed,
                const std::vector<UnsafeBoundary>& unsafe, Domain& domain) {
     // What the driver compiles with and libclang does not read is outside the
     // analysis, and an option it adds outside the closure: the environment
@@ -167,10 +185,28 @@ void scan_unit(const Options& options, const std::string& input, const std::stri
                                        false});
         return;
     }
-    const std::expected<CompileTarget, std::string> target = compile_target(options.clang, base_arguments(options));
+    // The profile reads C++ and Objective-C++ that compiles to code.
+    if (input.language == Language::Unsupported) {
+        domain.exclusions.push_back(Exclusion{"'" + input.path + "'",
+                                              "it is compiled as '" + input.type + "', selected by '" +
+                                                  input.selected_by + "', a language the profile does not read",
+                                              {},
+                                              false});
+        return;
+    }
+    if (input.is_header) {
+        domain.exclusions.push_back(Exclusion{
+            "'" + input.path + "'",
+            "a header compiled on its own is a precompiled header, whose declarations a unit reads without their text",
+            {},
+            false});
+        return;
+    }
+    const std::expected<CompileTarget, std::string> target =
+        compile_target(options.clang, base_arguments(options), input.language);
     if (!target) {
         domain.exclusions.push_back(Exclusion{
-            "'" + input + "'", "what the driver compiles it for could not be read: " + target.error(), {}, false});
+            "'" + input.path + "'", "what the driver compiles it for could not be read: " + target.error(), {}, false});
         return;
     }
     for (const std::string& file : target->configuration_files) {
@@ -183,19 +219,20 @@ void scan_unit(const Options& options, const std::string& input, const std::stri
     // the program is compiled with, as a unit holding C++L is analyzed.
     clangbridge::RuntimeDomainRequest request;
     request.path = analyzed;
+    request.language = preprocessed_type(input.language);
     request.arguments = analysis_arguments(base_arguments(options), *target);
     for (const UnsafeBoundary& boundary : unsafe) {
         (boundary.function.empty() ? request.unsafe_blocks : request.unsafe_functions).push_back(boundary.location);
     }
     const std::expected<clangbridge::RuntimeDomain, std::string> scanned = clangbridge::scan_runtime_domain(request);
     if (!scanned) {
-        domain.exclusions.push_back(
-            Exclusion{"'" + input + "'", "its runtime domain could not be analyzed: " + scanned.error(), {}, false});
+        domain.exclusions.push_back(Exclusion{
+            "'" + input.path + "'", "its runtime domain could not be analyzed: " + scanned.error(), {}, false});
         return;
     }
     if (!scanned->errors.empty()) {
         domain.exclusions.push_back(Exclusion{
-            "'" + input + "'",
+            "'" + input.path + "'",
             "Clang could not analyze the program compiled for it, so which of its definitions run is not known: " +
                 scanned->errors.front(),
             {},
@@ -282,7 +319,14 @@ void close_domain(const Options& options, const TrustSummary& summary, Domain& d
         if (!argument.starts_with('-') || argument == "-") {
             continue;
         }
-        if (matches(argument, kEmissionPrefixes, kEmissionWords)) {
+        if (matches(argument, kUnreadPrefixes, kUnreadWords)) {
+            domain.exclusions.push_back(
+                Exclusion{"'" + argument + "'",
+                          "it has the compile read declarations from a precompiled header or a module, whose "
+                          "definitions the runtime domain is not read from (RFC 0031 MSP-041)",
+                          {},
+                          false});
+        } else if (matches(argument, kEmissionPrefixes, kEmissionWords)) {
             domain.exclusions.push_back(Exclusion{
                 "'" + argument + "'",
                 "it has the compiler emit code into the program that C++ semantics does not describe and nothing "

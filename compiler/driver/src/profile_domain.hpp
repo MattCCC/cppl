@@ -21,7 +21,7 @@ namespace cppl::driver::detail {
 // preprocessed text, and `unsafe` the unsafe boundaries its C++L declares.
 // Nothing is covered yet, so each definition is refused by name unless it is
 // a declared unsafe boundary. A unit the scan cannot analyze is excluded.
-void scan_unit(const Options& options, const std::string& input, const std::string& analyzed,
+void scan_unit(const Options& options, const Input& input, const std::string& analyzed,
                const std::vector<UnsafeBoundary>& unsafe, Domain& domain);
 
 // Adds what the units declare or import that a claim may rest on (MSP-025,

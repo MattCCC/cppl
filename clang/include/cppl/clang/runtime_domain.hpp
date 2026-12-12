@@ -69,9 +69,11 @@ struct RuntimeDefinition {
 
 struct RuntimeDomainRequest {
     // A preprocessed unit: the runtime program of a unit with C++L in it, or
-    // the preprocessed text of one without. Read as `c++-cpp-output`, so
-    // locations are those its line markers name.
+    // the preprocessed text of one without. Read as `language`, preprocessed
+    // text, so locations are those its line markers name.
     std::string path;
+    // `c++-cpp-output` or `objective-c++-cpp-output`.
+    std::string language = "c++-cpp-output";
     // The build's options, as the analysis is given them.
     std::vector<std::string> arguments;
     // Where each `unsafe` function declaration of the unit names its function,

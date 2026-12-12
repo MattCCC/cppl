@@ -23,6 +23,41 @@ text and its status row in `docs/STATUS.md`.
 
 ### Language and proof system
 
+- Memory safety profile: activation, policy, runtime domain and claim (RFC
+  0031 workstream A; MSP-001 to MSP-005, MSP-025 to MSP-027, MSP-038 to
+  MSP-044, MSP-052 to MSP-054). `cppl --cppl-profile=memory-safe` and
+  `--cppl-profile=memory-safe-strict` put every unit a command compiles,
+  ordinary C++ as much as C++L, in a runtime domain, read from the program
+  Clang compiles for it: each function definition, each variable of static or
+  thread storage duration whose initialization or destruction runs code, each
+  explicit instantiation definition and each namespace-scope `asm`. Templates
+  no one instantiates, `consteval` functions, constants, variables the program
+  image initializes and a system header's inline functions run nothing and are
+  not listed. Of several profiles named, the strongest governs in either order.
+  The claim is Checked memory safety, Conditional, Unchecked or Rejected, and is
+  never stronger than any part of it; only an executable is closed, and an
+  external function of a modular claim or a shared library is an open entry
+  point that keeps it Conditional. No resource checker exists yet, so every
+  runtime-bearing definition is refused by name as not modeled, which is not a
+  finding that it is unsafe, and the compile fails with the claim Rejected; a
+  unit whose declarations run nothing is Checked. A function declared `unsafe`
+  is Unchecked under `memory-safe` and refused under `memory-safe-strict`,
+  which admits no unchecked execution, trusted law, manually asserted library
+  model or imported contract. What the closure cannot account for is refused:
+  a link input, a link option and a command that only links, until library
+  evidence binds them (RFC 0032 CLI-030); an instrumentation option, a forced
+  include, a precompiled header or module, a response file, a configuration
+  file, arguments the environment edits, a unit compiled as another language
+  and a header compiled on its own; and a command that hands its arguments to
+  Clang unread, rather than run without the profile. The text trust report adds a
+  "Memory safety profile" section naming the policy, scope, claim, each
+  definition, open entry points, declared dependencies and the versioned
+  baseline (version 1, nine assumptions); the JSON report is version 2 with a
+  `memory_safety` member. Without a profile nothing changes: the report stays
+  version 1, and Clang's own `--profile` is Clang's. `source::MemoryProfile`
+  carries the policy to the bridge and the projection. Not yet: checked
+  coverage of any definition, policy fields in the verification interface, and
+  link closure over bound libraries (`STATUS.md`, "Memory model status").
 - Resource evidence contract of the memory safety profile (RFC 0031 workstream
   B; `SPEC.md` 32.7, MEM-008 to MEM-023): the resource state the storage model
   of `SPEC.md` 12.10 tracks, written out so an independent checker can check

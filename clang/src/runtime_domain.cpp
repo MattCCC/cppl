@@ -627,7 +627,7 @@ std::expected<RuntimeDomain, std::string> scan_runtime_domain(const RuntimeDomai
     std::vector<std::string> arguments = request.arguments;
     arguments.emplace_back("-w");
     arguments.emplace_back("-x");
-    arguments.emplace_back("c++-cpp-output");
+    arguments.push_back(request.language);
     std::vector<const char*> argv;
     argv.reserve(arguments.size());
     for (const std::string& argument : arguments) {

@@ -1283,6 +1283,38 @@ certificate links `resource/` and the kernel and nothing else of the compiler,
 as `cppl-recheck` does (68.1). It is not yet implemented (`STATUS.md`, "Memory
 model status").
 
+## 25.2 Memory safety profile: policy, domain and claim (RFC 0031)
+
+`--cppl-profile=` selects the profile in the driver, which hands it on as
+`source::MemoryProfile` to every component that does something only under it;
+under `Ordinary`, every build that names none, none does (MSP-004):
+
+```text
+compiler/source/include/cppl/source/profile.hpp     MemoryProfile: ordinary,
+                                                    memory-safe, memory-safe-strict
+compiler/driver/include/cppl/driver/memory_safety.hpp
+                                                    policy, domain, outcome,
+                                                    verdicts, claim, baseline
+compiler/driver/src/profile_domain.cpp              each unit's scan, the
+                                                    closure, the diagnostics
+clang/src/runtime_domain.cpp                        the runtime-bearing
+                                                    definitions of a unit's
+                                                    compiled program
+compiler/driver/src/memory_safety_report.cpp        the report section
+```
+
+Every unit a profile command compiles is scanned after its pipeline has run,
+the runtime program of a unit holding C++L and the preprocessed text of one
+without: what is scanned is what Clang compiles. Once every unit is scanned, the
+closure adds what the domain declares (trusted laws, imported interfaces) and
+what it cannot account for (link inputs, link and instrumentation options,
+precompiled headers and modules, response files, configuration files), and `evaluate` decides the claim, all
+before the native compile, so a Rejected claim leaves no object, executable or
+report. A definition is covered only where a checker accepted its certificate
+(25.1): a producer that checks one sets its coverage to `Checked` with the
+dependencies its certificate names, keyed by the definition's USR, and nothing
+of the policy, the domain or the report changes for it.
+
 ---
 
 # 26. Trusted Laws and memory propositions

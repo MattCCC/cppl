@@ -251,6 +251,30 @@ for standard in c++17 c++20 c++23; do
         fail "a compile whose arguments the environment edits was admitted under the profile ($standard)"
     fi
     expect_line "$out/edited.err" "the environment variable CCC_OVERRIDE_OPTIONS is refused: the Clang driver edits the arguments"
+    # What a unit reads without its text: a forced include, for which Clang
+    # may read a precompiled header, and a header compiled on its own.
+    if "$CPPL" "-std=$standard" --cppl-profile=memory-safe -include "$FIXTURES/system/defines.hpp" -c \
+        "$FIXTURES/no_runtime.cpp" -o "$out/forced.o" 2> "$out/forced.err"; then
+        fail "a forced include was admitted under the profile ($standard)"
+    fi
+    expect_line "$out/forced.err" "'-include' is refused: it has the compile read declarations from a precompiled header or a module"
+    if "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/system/defines.hpp" -o "$out/defines.pch" \
+        2> "$out/header.err"; then
+        fail "a header compiled on its own was admitted under the profile ($standard)"
+    fi
+    expect_line "$out/header.err" "defines\\.hpp' is refused: a header compiled on its own is a precompiled header"
+    # A unit compiled in a language the profile does not read.
+    if "$CPPL" --cppl-profile=memory-safe -x c -c "$FIXTURES/plain_value.cpp" -o "$out/plain.o" 2> "$out/plain.err"; then
+        fail "a unit compiled as C was admitted under the profile ($standard)"
+    fi
+    expect_line "$out/plain.err" "plain_value\\.cpp' is refused: it is compiled as 'c', selected by '-x c', a language the profile does not read"
+    # A configuration file the driver reads may add any option.
+    printf '%s\n' -O1 > "$out/extra.cfg"
+    if "$CPPL" "-std=$standard" --cppl-profile=memory-safe "--config=$out/extra.cfg" -c "$FIXTURES/no_runtime.cpp" \
+        -o "$out/configured.o" 2> "$out/configured.err"; then
+        fail "a configuration file was admitted under the profile ($standard)"
+    fi
+    expect_line "$out/configured.err" "the configuration file '.*extra\\.cfg' is refused: the Clang driver reads options from it"
     if "$CPPL" --cppl-profile=memory-safe "$out/no_runtime.o" -o "$out/linked" 2> "$out/link-only.err"; then
         fail "a command that only links was admitted under the profile ($standard)"
     fi
@@ -275,6 +299,16 @@ for option in --cppl-profile=ordinary --cppl-profile= --cppl-profile=Memory-Safe
         fail "'$option' was accepted"
     fi
     expect_line "$run/unknown.err" '^cppl: error: '
+done
+
+# A command that hands its arguments to Clang unread, or compiles nothing,
+# never silently drops the profile.
+for passthrough in -v -E --version; do
+    if "$CPPL" --cppl-profile=memory-safe "$passthrough" -c "$FIXTURES/no_runtime.cpp" -o "$run/passthrough.o" \
+        > /dev/null 2> "$run/passthrough.err"; then
+        fail "'$passthrough' dropped the profile"
+    fi
+    expect_line "$run/passthrough.err" "^cppl: error: '--cppl-profile=memory-safe' decides a memory-safety claim about what a command compiles"
 done
 
 # Clang's own `--profile` is Clang's: it reaches the Clang driver, which
