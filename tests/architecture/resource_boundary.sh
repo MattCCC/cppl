@@ -11,9 +11,26 @@ set -euo pipefail
 ROOT="$1"
 shift
 
-# 1. Includes.
-foreign=$(grep -rhoE '#include[[:space:]]+"[^"]+"' "$ROOT/resource" |
-    grep -vE '"(cppl/kernel/[a-z_]+\.hpp|cppl/resource/[a-z_/]+\.hpp|check_support\.hpp)"' || true)
+# 1. Includes. A quoted include names a header of the kernel or of the resource
+#    checker, or a private header by its bare name that lives beside the file
+#    including it, in that file's own directory under resource/: check_support.hpp
+#    in src/, build.hpp in models/src/. A bare name found nowhere there, a path,
+#    and a link out of the tree are foreign, so no header of another C++L
+#    component is reached under a name of its own.
+foreign=""
+while IFS= read -r -d '' file; do
+    directory=$(dirname "$file")
+    while IFS= read -r included; do
+        [ -n "$included" ] || continue
+        if [[ "$included" =~ ^cppl/(kernel/[a-z_]+|resource/[a-z_/]+)\.hpp$ ]]; then
+            continue
+        fi
+        if [[ "$included" =~ ^[a-z_]+\.hpp$ ]] && [ -f "$directory/$included" ] && [ ! -L "$directory/$included" ]; then
+            continue
+        fi
+        foreign+="${file#"$ROOT"/}: #include \"$included\""$'\n'
+    done < <(grep -oE '#include[[:space:]]+"[^"]+"' "$file" | sed -E 's/^#include[[:space:]]+"([^"]+)"$/\1/' || true)
+done < <(find "$ROOT/resource" -type f -print0)
 if [ -n "$foreign" ]; then
     echo "the resource checker includes headers outside the kernel and itself:" >&2
     echo "$foreign" >&2

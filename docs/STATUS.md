@@ -2747,7 +2747,8 @@ is written as canonical text (`compiler/artifact/include/cppl/artifact/certifica
 and `cppl-recheck <evidence> --resource <certificate>` checks it against the
 evidence it binds, as the kernel rechecked it (`unit_certificate_text_test`,
 `e2e_resource_recheck`); `architecture_resource_boundary` holds the checker to
-the kernel alone. Not yet met, and so not claimed: the reviewed library catalog
+the kernel alone, and `architecture_resource_boundary_fixtures` shows it
+refusing a foreign include by path or by bare name. Not yet met, and so not claimed: the reviewed library catalog
 passed to the checker by `cppl-recheck`, which passes none, so a certificate
 resting on an asserted library model is refused there; the Coq soundness of
 the rules, of their composition over every finite prefix, of the guarded rule

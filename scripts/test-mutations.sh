@@ -1324,6 +1324,8 @@ certificate-evidence-refused-names-nothing	compiler/artifact/src/certificate_evi
 certificate-evidence-assumption-unproven	compiler/artifact/src/certificate_evidence.cpp	case RecheckStatus::Trusted:	case RecheckStatus::Trusted: entry.status = resource::EvidenceEntry::Status::Proven; break;	^unit_certificate_text_test$
 certificate-evidence-premises-named	compiler/artifact/src/certificate_evidence.cpp	entry.premises.push_back(premise.name);	(void)premise;	^unit_certificate_text_test$
 recheck-resource-verdict-exit	tools/cppl-recheck/main.cpp	return verdict.assurance != cppl::resource::Assurance::Rejected;	return true;	^e2e_resource_recheck$
+resource-boundary-include-own-directory	tests/architecture/resource_boundary.sh	[[ "$included" =~ ^[a-z_]+\.hpp$ ]] && [ -f "$directory/$included" ] && [ ! -L "$directory/$included" ]	[[ "$included" =~ ^[a-z_]+\.hpp$ ]]	^architecture_resource_boundary_fixtures$
+resource-boundary-include-no-link	tests/architecture/resource_boundary.sh	 && [ ! -L "$directory/$included" ]; then	; then	^architecture_resource_boundary_fixtures$
 bind-object-digest-compared	compiler/driver/src/link_binding.cpp	inputs[index].kind == NativeKind::Object && inputs[index].digest == recorded.objects.front().digest	inputs[index].kind == NativeKind::Object	^negative_link_binding$
 bind-relied-held	compiler/driver/src/link_binding.cpp	if (!holds.contains({record.symbol, record.entry.to_hex()})) {	if (false) {	^negative_link_binding$
 bind-relied-recorded	compiler/driver/src/link_binding.cpp	records.push_back(artifact::Dependency{imported.symbol, imported.entry});	(void)imported.symbol;	^(e2e|negative)_link_binding$

@@ -1138,6 +1138,18 @@ set_tests_properties(architecture_resource_boundary PROPERTIES
     LABELS "architecture;script"
     TIMEOUT ${CPPL_TEST_TIMEOUT})
 
+# Trees built for that check show what it refuses: another component's header,
+# by its path or by a bare name, and a private header from a directory other
+# than the including file's own.
+add_test(NAME architecture_resource_boundary_fixtures
+         COMMAND bash "${CPPL_BOUNDED}" bash "${CPPL_SCRATCH}" "${CPPL_TEST_WORK}/architecture_resource_boundary_fixtures"
+                 bash "${CMAKE_CURRENT_SOURCE_DIR}/architecture/resource_boundary_fixtures.sh"
+                 "${CMAKE_CURRENT_SOURCE_DIR}/architecture/resource_boundary.sh"
+                 "${CPPL_TEST_WORK}/architecture_resource_boundary_fixtures")
+set_tests_properties(architecture_resource_boundary_fixtures PROPERTIES
+    LABELS "architecture;script"
+    TIMEOUT ${CPPL_TEST_TIMEOUT})
+
 # The verifier semantics digest follows every semantic source and nothing else,
 # and every source is classified (cmake/VerifierSemanticsSources.cmake, TRUST.md
 # TCB-XTU-008).
