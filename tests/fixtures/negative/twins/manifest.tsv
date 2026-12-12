@@ -239,3 +239,9 @@ refused	memory_safety/system_header.cpp	memory_safety/no_runtime.cpp	e2e/memory_
 refused	memory_safety/unsafe_block.cpp	memory_safety/unsafe_boundary.cpp	e2e/memory_safety_profile.sh	-	-
 refused	memory_safety/plain_value.cpp	memory_safety/no_runtime.cpp	e2e/memory_safety_profile.sh	-	-
 twin	specification_chains.cpp	negative/twins/specification_chains.cpp	error \[proof-failure\]: verified function 'unreached_disjunct' does not satisfy its contract	-	-
+twin	objective_cpp/domain.cpp	negative/twins/objective_cpp_domain.cpp	error \[kernel-rejection\]: return path 'successor path [0-9]+' does not satisfy its contract	-	-
+twin	objective_cpp/interfaces/client.cpp	negative/twins/objective_cpp_interfaces_client.cpp	error \[kernel-rejection\]: return path 'quadruple path [0-9]+' does not satisfy its contract	objective_cpp/interfaces/twice.cpp	-
+twin	objective_cpp/interfaces/twice.cpp	negative/twins/objective_cpp_interfaces_twice.cpp	error \[kernel-rejection\]: return path 'twice path [0-9]+' does not satisfy its contract	-	-
+twin	objective_cpp/language_neutral.cpp	negative/twins/objective_cpp_language_neutral.cpp	error \[proof-failure\]: verified function 'one' does not satisfy its contract	-	-
+exempt	objective_cpp/mixed/main.cpp	-	ordinary C++ with no C++L in it: the entry point of the mixed build	-	-
+twin	objective_cpp/mixed/scale.cpp	negative/twins/objective_cpp_mixed_scale.cpp	error \[kernel-rejection\]: return path 'scale_twice path [0-9]+' does not satisfy its contract	-	-
