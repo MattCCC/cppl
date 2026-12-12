@@ -22,7 +22,7 @@ of every claim that uses it. No kernel rule, axiom or term former is added.
 
 ## Motivation
 
-The downstream parser-invariant migration (ScanPrice) needs, at minimum:
+Verified parsing code over spans and containers needs, at minimum:
 
 ```cpp
 verified std::size_t skip_digits(std::span<const char> in, std::size_t at)
