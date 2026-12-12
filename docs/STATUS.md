@@ -3694,6 +3694,18 @@ that only a solver would find, for example ones that must satisfy several
 premises at once away from the edges. For these the search reports nothing,
 which establishes nothing.
 
+Known cost: evidence reaches a side of a conjunction in scope by one
+conjunction elimination per level, each restating the conjunction it is taken
+from, so a premise of `n` clauses makes chains of `n²` restated clauses in all.
+The proof search builds a chain only for a fact a proof uses
+(`compiler/automation/src/scope.cpp`), but the obligation layer still builds
+every chain of every premise in scope wherever it shapes evidence
+(`in_scope`, `reachable` and `shaped_body` in
+`compiler/obligations/src/status.cpp`). A loop invariant carrying a table of
+nineteen cases peaks at about 650 MB in one compile for that reason
+(`tests/fixtures/exponent_tables.cpp`). No verdict depends on it: the kernel
+checks whatever evidence results.
+
 ---
 
 # AI integration status
