@@ -275,6 +275,27 @@ text and its status row in `docs/STATUS.md`.
   type's model, as before. No kernel change (`e2e_sum_type_operations`,
   `negative_sum_type_operations`; `docs/TRUST.md` TCB-LIB-012, TCB-LIB-014).
 
+### Fixes
+
+- Soundness: the unit's analysis of which functions may end by an exception
+  took every standard-library operation to be one that never throws, whatever
+  its declaration. A verified function running `push_back`, which may throw
+  `std::bad_alloc`, was then shown not to end by an exception. A caller could
+  call it while a local whose verified destructor demands `held == 0u` held
+  1, and the caller's contract was proven, although that destructor runs
+  with its precondition false if `push_back` throws. A constructor could call
+  such a function or run `push_back` itself, and an exception escaping a
+  constructor is not modeled. Each site of a body is now read as Clang
+  resolved and declared it: a standard-library operation that is not declared
+  not to throw is one that may, so each of these is refused by name. A
+  function whose library operations are all declared not to throw, such as
+  `size` and `clear`, or one declared `noexcept`, is still shown not to
+  throw. Released 1.1.0 accepts all three refused programs; 1.0.0 is not
+  affected, since it verified no constructor or destructor (`SPEC.md`
+  EXCEPT-001, EXCEPTCONCUR-002, CLASS-004, CLASS-005; `docs/TRUST.md`
+  TCB-EXCEPT-002, TCB-OBJ-012; `e2e_exceptional_flow`,
+  `negative_exceptional_flow`).
+
 ## 1.1.0
 
 Extends V1's verified subset and its proof system. The language specification,

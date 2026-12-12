@@ -743,6 +743,7 @@ struct BodyLowering {
                                    unsigned depth) const;
     [[nodiscard]] std::vector<Function::ExposedCall> unsafe_throwing(const std::vector<CXCursor>& blocks,
                                                                      bool leaving) const;
+    [[nodiscard]] std::vector<Function::ExposedCall> body_throwing_sites(CXCursor root) const;
     std::optional<Expr> leave_scopes(const Continuation* to, const Locals& locals, CXCursor at, const Branch& then);
     std::optional<Expr> destroy_each(const std::vector<const Destruction*>& leaving, std::size_t index,
                                      const Locals& locals, CXCursor at, const Branch& then);

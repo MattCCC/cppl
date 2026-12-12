@@ -34,6 +34,15 @@ const clangbridge::Function::ExposedCall* first_unshown_exposed(const clangbridg
                                                                 const std::vector<clangbridge::Function>& functions,
                                                                 const std::set<std::string>& throwing);
 
+// The first site of `function`'s body, outside its unsafe blocks, that may end
+// it by an exception and is not shown not to: a `throw`, a `new`, a call of a
+// standard-library operation not declared not to throw, or a call of a
+// function not shown not to end by one. Null when there is none (SPEC.md
+// EXCEPT-001, EXCEPTCONCUR-002, TRUST.md TCB-EXCEPT-002).
+const clangbridge::Function::ExposedCall* first_unshown_site(const clangbridge::Function& function,
+                                                             const std::vector<clangbridge::Function>& functions,
+                                                             const std::set<std::string>& throwing);
+
 // The first site in an unsafe block of `function` that may end it by an
 // exception: a `throw`, a `new`, or a call not shown not to end by one. Null
 // when there is none (SPEC.md EXCEPT-001, TRUST.md TCB-EXCEPT-003).

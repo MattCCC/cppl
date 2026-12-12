@@ -730,6 +730,10 @@ cppl_add_script_test(e2e_objective_cpp e2e/objective_cpp.sh)
 cppl_add_script_test(e2e_objective_cpp_programs e2e/objective_cpp_programs.sh)
 set_tests_properties(e2e_objective_cpp_programs PROPERTIES SKIP_RETURN_CODE 77)
 cppl_add_script_test(negative_objective_cpp negative/objective_cpp.sh)
+# Exceptional control flow: what may end a call by an exception, read from
+# what C++ declares (RFC 0031 MSP-019, MSP-020, MSP-022, MSP-055).
+cppl_add_script_test(e2e_exceptional_flow e2e/exceptional_flow.sh)
+cppl_add_script_test(negative_exceptional_flow negative/exceptional_flow.sh)
 cppl_add_script_test(e2e_concurrency e2e/concurrency.sh)
 cppl_add_script_test(negative_concurrency negative/concurrency.sh)
 cppl_add_script_test(negative_unmodeled_library negative/unmodeled_library.sh)

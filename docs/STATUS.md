@@ -1994,7 +1994,11 @@ member of another object, a temporary, a copy, a parameter taken by value or
 by reference, and an explicit destructor call; a `throw` while such a local is
 alive, and a call then to a function not shown not to end by an exception,
 since an exception leaving its scope would run its destructor unmodeled
-(EXCEPT-001, `TRUST.md` TCB-EXCEPT-003); and `verified` on a destructor defined
+(EXCEPT-001, `TRUST.md` TCB-EXCEPT-003). A function is shown not to end by an
+exception only where every site of its body is, as Clang declares it: a
+standard-library operation not declared not to throw, such as `push_back`, is
+one that may, whatever summary models its value (EXCEPTCONCUR-002;
+`e2e_exceptional_flow`, `negative_exceptional_flow`); and `verified` on a destructor defined
 outside its class (CONTRACT-005). A local of a class whose destructor is not
 verified stays refused (CLASS-015). `fixtures/destructors.cpp`
 (`e2e_destructors`, in every supported standard) and `negative_destructors` pin

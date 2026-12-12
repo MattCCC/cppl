@@ -54,6 +54,7 @@ using detail::collect_models;
 using detail::contains_unsafe_region;
 using detail::first_throwing_call;
 using detail::first_unshown_exposed;
+using detail::first_unshown_site;
 using detail::first_unshown_unsafe;
 using detail::may_throw;
 using detail::note_model;
@@ -396,6 +397,19 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
             rejection = "it calls '" + call->callee_name +
                         "', which may end by an exception that would escape the construction; an exception "
                         "escaping a constructor is not modeled (SPEC.md CLASS-004, EXCEPT-001)";
+        } else if (const clangbridge::Function::ExposedCall* unshown =
+                       function->constructed.has_value()
+                           ? first_unshown_site(*function, request.unit.functions, throwing)
+                           : nullptr;
+                   unshown != nullptr) {
+            // A standard-library operation, a `new` or any other site of the
+            // construction not shown not to throw: whatever its summary
+            // models, its declaration lets it throw (EXCEPTCONCUR-002).
+            rejection =
+                (unshown->construct.empty() ? "it calls '" + unshown->callee + "'" : "it runs " + unshown->construct) +
+                " at line " + std::to_string(unshown->location.line) +
+                ", which may end by an exception that would escape the construction; an exception "
+                "escaping a constructor is not modeled (SPEC.md CLASS-004, EXCEPT-001)";
         } else if (const clangbridge::Function::ExposedCall* site =
                        function->constructed.has_value()
                            ? first_unshown_unsafe(*function, request.unit.functions, throwing)

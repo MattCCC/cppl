@@ -47,7 +47,9 @@ bool any_node(const clangbridge::Expr& expr, const std::function<bool(const clan
 
 // Whether `call` may run a function of `throwing`: the one it names, or an
 // override its dispatch may run instead (SPEC.md CLASS-016). A library summary
-// and a validation's probe are no function of this unit.
+// and a validation's probe are no function of this unit: whether the library
+// operation a summary models may throw is read from its declaration, as a site
+// of the body (Function::throwing_sites), never from the summary.
 bool runs_throwing(const clangbridge::Call& call, const std::set<std::string>& throwing) {
     if (call.library.has_value() || call.validation.has_value()) {
         return false;
@@ -82,6 +84,7 @@ std::set<std::string> may_throw(const std::vector<clangbridge::Function>& functi
                 continue;
             }
             if (first_throwing_call(*function.returned_value, throwing) != nullptr ||
+                first_unshown_site(function, functions, throwing) != nullptr ||
                 first_unshown_unsafe(function, functions, throwing) != nullptr) {
                 throwing.insert(function.usr);
                 grew = true;
@@ -116,6 +119,14 @@ const clangbridge::Function::ExposedCall* first_unshown_exposed(const clangbridg
     const auto found = std::ranges::find_if(
         function.exposed_calls, [&](const auto& call) { return !shown(call.callee_usr, functions, throwing); });
     return found == function.exposed_calls.end() ? nullptr : &*found;
+}
+
+const clangbridge::Function::ExposedCall* first_unshown_site(const clangbridge::Function& function,
+                                                             const std::vector<clangbridge::Function>& functions,
+                                                             const std::set<std::string>& throwing) {
+    const auto found = std::ranges::find_if(
+        function.throwing_sites, [&](const auto& site) { return !shown(site.callee_usr, functions, throwing); });
+    return found == function.throwing_sites.end() ? nullptr : &*found;
 }
 
 const clangbridge::Function::ExposedCall* first_unshown_unsafe(const clangbridge::Function& function,

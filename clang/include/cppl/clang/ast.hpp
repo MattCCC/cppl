@@ -709,6 +709,16 @@ struct Function {
     // EXCEPT-001, TRUST.md TCB-EXCEPT-003). `local` is empty.
     std::vector<ExposedCall> unsafe_throwing;
 
+    // Every site of this body, outside its unsafe blocks, that may end it by
+    // an exception, as Clang resolved the program: a `throw`, a `new`, and a
+    // call of a function not declared not to throw, a standard-library
+    // operation's included, whatever summary models its value. For a
+    // constructor, its mem-initializers too. The unit's fixpoint over which
+    // functions may end by an exception reads them, so a function is shown
+    // not to throw only where each of these is (SPEC.md EXCEPT-001,
+    // EXCEPTCONCUR-002, TRUST.md TCB-EXCEPT-002). `local` is empty.
+    std::vector<ExposedCall> throwing_sites;
+
     // For a constructor whose body is lowered, one entry for each of those
     // leaves: whether its construction initializes it, from a mem-initializer,
     // a default member initializer or a write of its body. Its postcondition

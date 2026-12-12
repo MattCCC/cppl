@@ -683,6 +683,33 @@ std::vector<Function::ExposedCall> BodyLowering::unsafe_throwing(const std::vect
     return sites;
 }
 
+// Every site of the definition `root` that may end it by an exception
+// (Function::throwing_sites): each one `throwing_sites` finds, a `throw` and a
+// standard-library operation included, but none in an unsafe block, which
+// `unsafe_throwing` reads, in a declaration the projector made, which never
+// runs, in an operand C++ does not evaluate, or in a parameter's default
+// argument, which the caller evaluates (SPEC.md EXCEPT-001, EXCEPTCONCUR-002).
+std::vector<Function::ExposedCall> BodyLowering::body_throwing_sites(CXCursor root) const {
+    struct Scan {
+        const BodyLowering* lowering;
+        std::vector<Function::ExposedCall> sites;
+    };
+    Scan scan{this, {}};
+    const auto visit = [](CXCursor cursor, CXCursor, CXClientData data) {
+        auto& found = *static_cast<Scan*>(data);
+        const std::string& prefix = found.lowering->invariant_prefix;
+        const CXCursorKind kind = clang_getCursorKind(cursor);
+        if (unsafe_marker_of(cursor, prefix).has_value() || kind == CXCursor_UnaryExpr || kind == CXCursor_ParmDecl ||
+            (kind == CXCursor_VarDecl && !prefix.empty() &&
+             take(clang_getCursorSpelling(cursor)).starts_with(prefix))) {
+            return CXChildVisit_Continue;
+        }
+        return found.lowering->throwing_at(cursor, true, false, found.sites, 0);
+    };
+    clang_visitChildren(root, visit, &scan);
+    return std::move(scan.sites);
+}
+
 // What `then` lowers, after the destructor of every local alive here whose
 // scope `to` is outside has run, the latest declared first. `to` is null where
 // the function returns: every local is then out of scope.

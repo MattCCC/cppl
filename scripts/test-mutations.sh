@@ -478,6 +478,9 @@ unsafe-throwing-constructor	compiler/elaboration/src/elaborate.cpp	             
 unsafe-throwing-terminates	clang/src/destructions.cpp	    if (leaving && terminates) {	    if (leaving && terminates && false) {	^e2e_unsafe_exits_adversarial$
 exposed-new	clang/src/destructions.cpp	    if (kind == CXCursor_CXXNewExpr) {	    if (kind == CXCursor_CXXNewExpr && false) {	^negative_unsafe_exits_adversarial$
 throwing-dynamic-cast	clang/src/destructions.cpp	    if (kind == CXCursor_CXXDynamicCastExpr &&	    if (false && kind == CXCursor_CXXDynamicCastExpr &&	^negative_unsafe_exits_adversarial$
+library-throwing-recorded	clang/src/lowering.cpp	    function.throwing_sites = lowering.body_throwing_sites(scanned);	    function.throwing_sites = {};	^negative_exceptional_flow$
+library-throwing-fixpoint	compiler/elaboration/src/throwing.cpp	                first_unshown_site(function, functions, throwing) != nullptr ||	                false ||	^negative_exceptional_flow$
+library-throwing-constructor	compiler/elaboration/src/elaborate.cpp	                           ? first_unshown_site(*function, request.unit.functions, throwing)	                           ? nullptr	^negative_exceptional_flow$
 throwing-typeid	clang/src/destructions.cpp	    if (kind == CXCursor_CXXTypeidExpr) {	    if (false) {	^negative_unsafe_exits_adversarial$
 throwing-dispatch-overrides	clang/src/destructions.cpp	                sites.push_back(Function::ExposedCall{target, site->callee, std::string(), at});	                static_cast<void>(target);	^negative_unsafe_exits_adversarial$
 throwing-default-arguments	clang/src/destructions.cpp	                    throwing_sites(part, throws, closed, sites, depth + 1);	                    static_cast<void>(part);	^negative_unsafe_exits_adversarial$
