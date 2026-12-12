@@ -114,6 +114,26 @@ text and its status row in `docs/STATUS.md`.
   a literal is refused as before. `ERASE-019`'s statement of what this
   implementation refuses says so; the rule itself is unchanged. No kernel
   change (`negative_proof_instantiation`; `docs/TRUST.md` TCB-SOURCE-010).
+- Claims that need the integers (`SPEC.md` ARITH-002, ARITH-007, CASE-015;
+  `KERNEL.md` 13): the refutation search decided over the rationals, where a
+  quotient by a constant may be a fraction, so `n % 400 == 0` did not give
+  `n % 4 == 0`, a nonzero multiple of ten divided by ten was not shown nonzero,
+  and a switch over twelve labels exhausted its nodes. It now rounds a row whose
+  unknowns' coefficients share a factor `g >= 2` that its constant does not,
+  `g·f + c <= 0` giving `f <= floor(-c / g)`, after substituting each equality
+  for an unknown of coefficient 1, which is exact over the integers; each
+  rounding is an `IntegerSplit` whose other case contradicts the row, and the
+  search makes a bounded number of such passes. A loop invariant guarded by
+  where the loop stands, `(i == first -> v == 0) && (i > first -> 0 <= v <=
+  cap)`, was not used, because proving each guard alone spent the case
+  analyses the split on that guard needed, so `v * 10 + d` was not shown to fit
+  under a cap: automation now establishes an implication's premise without
+  case analyses and leaves them to the split on the guard around the goal. The
+  search and automation stay untrusted and the kernel checks every
+  certificate; no kernel change, and the verification semantics stays
+  `cppl-verification-13` (`e2e_integer_divisibility`,
+  `negative_integer_divisibility`, `unit_refutation_test`; `docs/TRUST.md`
+  TCB-PRODUCER-001).
 - Static and thread storage (`SPEC.md` E.19, E.20, CONCUR-002, CONSTRUCT-106,
   CONSTRUCT-107, CONSTRUCT-108): a local declared `static constexpr`, or
   `static const` with a literal, a negated literal or an enumerator for its

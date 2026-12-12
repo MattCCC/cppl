@@ -3333,6 +3333,23 @@ rows refute every other value, so a pin adds no case. A system refuted before
 is refuted exactly as before, and the kernel checks each certificate
 (`e2e_settled_refutation`; `compiler/refutation/src/refute.cpp`).
 
+The search also rounds over the integers
+(`compiler/refutation/src/integer_rounding.cpp`). A row whose unknowns'
+coefficients share a factor `g >= 2` that its constant does not, `g·f + c <=
+0`, bounds `f` by `floor(-c / g)` over the integers, which the rationals do not
+say; rows are first derived by substituting each equality for an unknown of
+coefficient 1, which is exact over the integers. Where such bounds refute the
+standing constraints, each is taken as an `IntegerSplit` whose other case
+contradicts the row it rounds, so a remainder by 4 of a multiple of 400 is 0
+and a nonzero multiple of ten divided by ten is not 0. A search makes a bounded
+number of these passes. Automation establishes the premise of an implication
+in scope without case analyses on comparisons, and leaves them to the case
+split on that premise's comparison around the goal: a loop invariant guarded
+by where the loop stands, `(i == first -> v == 0) && (i > first -> 0 <= v <=
+cap)`, is then used, where proving each guard alone had spent the analyses the
+split needed. No kernel change (`e2e_integer_divisibility`,
+`negative_integer_divisibility`, `unit_refutation_test`).
+
 Products of unknowns are `PROTOTYPE`, with no kernel change. The linear
 translation reads `x * y` as a value of its type unrelated to `x` and `y`
 (`KERNEL.md` 12), so automation proves lemmas relating them and the kernel

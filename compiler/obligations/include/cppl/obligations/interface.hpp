@@ -91,7 +91,12 @@ namespace cppl::obligations {
 // for a variable of it before combining every pair of rows, and combines every
 // pair only where that is abandoned, so a contract version 12 left unresolved
 // at the bound on rows may be proven; the kernel still checks each certificate
-// (TRUST.md TCB-PRODUCER-001). It also models `float` and `double` as binary32
+// (TRUST.md TCB-PRODUCER-001). The search also rounds a row whose unknowns'
+// coefficients share a factor its constant does not, as a split of the
+// integers the kernel checks, and automation establishes an implication's
+// premise without case analyses, leaving them to the case split on its guard
+// around the goal; both may prove what version 12 left unresolved and change
+// nothing the kernel accepts. It also models `float` and `double` as binary32
 // and binary64 where the options a unit is compiled with establish them, owing
 // each floating operation's definedness and recording the default
 // floating-point environment as a model of every contract that rests on it,

@@ -333,6 +333,12 @@ Where its search refutes nothing, it searches again pinning first each wrap of
 a comparison the rows leave a single integer, which changes the order of its
 cases and, likewise, never what the kernel accepts (`e2e_settled_refutation`).
 
+It also rounds a row whose unknowns' coefficients share a factor its constant
+does not (`integer_rounding.cpp`), and proposes each rounding as an
+`IntegerSplit`, a case split of the integers whose two cases the kernel checks:
+a wrong bound leaves a case the kernel does not see refuted, and the claim
+stays unproven (`unit_refutation_test`, `e2e_integer_divisibility`).
+
 The nonlinear automation (`compiler/automation/src/nonlinear.cpp`,
 `nonlinear_lemmas.cpp`) is another, and adds nothing to any TCB. It builds
 lemmas about products of bounded unknowns -- monotonicity of a product over a
