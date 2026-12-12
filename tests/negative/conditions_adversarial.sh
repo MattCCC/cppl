@@ -6,9 +6,10 @@
 # EXPR-022, CONSTRUCT-112; TRUST.md TCB-UNSAFE-004).
 # `fixtures/negative/conditions_adv_effects.cpp` puts a call that writes its
 # reference argument where C++ runs it only on some paths or before or after a
-# read, an increment in the right operand of `||`, a call to a function whose
-# unsafe block writes through its `const` reference in a condition, and a
-# `bool` call as an array index: each is refused by name.
+# read, a call to a function whose unsafe block writes through its `const`
+# reference in a condition, and a `bool` call as an array index: each is
+# refused by name. An increment in the right operand of `||` is lowered on the
+# route that runs it, and a contract counting it on the other is refused.
 # `fixtures/negative/conditions_adv_claims.cpp` claims one step past what a
 # `bool` call or parameter gives -- a selected arm, a stale result, a product,
 # a sum, a count, a comparison with 1 or with another call, a nested call, a
@@ -105,9 +106,15 @@ for standard in c++17 c++20; do
         "$(unmodeled 57:19 read_first "$mutating")" \
         "$(unmodeled 67:19 arms "$mutating")" \
         "$(unmodeled 76:19 looped "$mutating")" \
-        "$(unmodeled 88:19 short_increment "a side effect in an operand C++ evaluates only on some paths, the right operand of '&&' or '||' or an arm of '?:', is not modeled; write it as a statement of its own (SPEC.md EXPR-015)")" \
+        "$(path kernel-rejection 93:16 short_increment 1 conditions_adv_effects)" \
         "$(unmodeled 98:19 sneaked "'sneaky' has unsafe code that may write what it is handed, so a call to it requires a statement, initializer or assignment of its own (TRUST.md TCB-UNSAFE-004)")" \
         "$(unmodeled 108:19 indexed 'a symbolic array index must be an integer this implementation models')"
+    # The increment runs only where `x > 5u` is false, so the contract counting
+    # it is refused on the route where `x > 5u` holds alone.
+    if grep -qF "return path 'short_increment path 2'" "$run/conditions_adv_effects.log"; then
+        echo "short_increment was refused where its increment runs in $standard" >&2
+        exit 1
+    fi
 
     # SPEC: EXPR-007, EXPR-015
     # Each claim is false where the `bool` takes its other value.

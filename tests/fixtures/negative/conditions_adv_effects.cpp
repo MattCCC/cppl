@@ -4,12 +4,12 @@
 // right operand of `||`, so it runs only where the left is false; the left
 // operand of `&&`, so a read after it sees its write; the right operand of
 // `&&` after a read, so the read sees the value before it; an arm of `?:`; and
-// a loop's condition. An increment is the argument of a call in the right
-// operand of `||`; a call to a function whose unsafe block writes through its
-// `const` reference is a condition; a `bool` call indexes an array of one.
-// Each is refused by name, before any claim is weighed: none of these orders
-// is guessed. The calls the language does model are in
-// `conditions_adversarial.cpp`.
+// a loop's condition. A call to a function whose unsafe block writes through
+// its `const` reference is a condition; a `bool` call indexes an array of one.
+// Each is refused by name, before any claim is weighed. An increment in a call
+// in the right operand of `||` is lowered on the route that runs it, and the
+// contract counting it where it is skipped is refused there (EXPR-015). The
+// calls the language does model are in `conditions_adversarial.cpp`.
 
 verified bool positive(unsigned x)
     ensures (result == (x > 0u))
