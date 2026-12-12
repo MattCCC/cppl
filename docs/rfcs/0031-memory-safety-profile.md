@@ -1,11 +1,11 @@
 # RFC 0031: Memory Safety Profile and Verified Resource Capabilities
 
-- **Status:** Draft
+- **Status:** Accepted
 - **Author:** Matt Czapliński
-- **Target version:** Proposed for incremental delivery in a later 1.x minor release; no release is committed. C++L 1.2.0 implements none of it.
+- **Target version:** C++L 1.2.0, for the entire normative scope. What a release claims is set by the evidence and acceptance gates it has passed (MSP-055, section 12): every operation not yet supported is refused by name, and every requirement not yet met is tracked in `STATUS.md`.
 - **RFC number:** 0031
 - **Affected documents:** `SPEC.md`, `TRUST.md`, `FOUNDATIONS.md`, `GRAMMAR.md` (specification-intrinsic review only), `COMPATIBILITY.md`, `ARCHITECTURE.md`, `DESIGN.md`, `STATUS.md`
-- **Related work:** RFC 0014 (storage), RFC 0016 and RFC 0020 (related memory/bounds work), RFC 0022 (V1 verified subset)
+- **Related work:** RFC 0014 (storage), RFC 0016 and RFC 0020 (related memory/bounds work), RFC 0017 (cross-translation-unit verification), RFC 0022 (V1 verified subset), RFC 0032 (interoperability, CLI-030 and CLI-031), RFC 0035 (capabilities of a pointer that may be null)
 
 ## 1. Summary
 
@@ -50,7 +50,7 @@ The proposed profile makes memory safety an enforceable compilation policy, rath
 
 ## 4. Normative proposal
 
-The identifiers below are provisional RFC identifiers, to be reconciled with existing normative rule identifiers upon adoption. MUST, MUST NOT, SHOULD and MAY have their usual normative meanings in C++L.
+The identifiers below are RFC identifiers, reconciled with `SPEC.md` rule identifiers as each requirement is specified there. MUST, MUST NOT, SHOULD and MAY have their usual normative meanings in C++L.
 
 ### 4.1 Profile selection and compatibility
 
@@ -66,11 +66,11 @@ The identifiers below are provisional RFC identifiers, to be reconciled with exi
 
 #### Proposed activation design
 
-Profile activation is exclusively a compiler/build configuration concern. The proposed driver interface is:
+Profile activation is exclusively a compiler/build configuration concern. The driver interface is:
 
 ```sh
-cppl --profile=memory-safe main.cpp
-cppl --profile=memory-safe-strict main.cpp
+cppl --cppl-profile=memory-safe main.cpp
+cppl --cppl-profile=memory-safe-strict main.cpp
 ```
 
 | Profile              | Enforcement                                                                                                                                                 |
@@ -78,7 +78,7 @@ cppl --profile=memory-safe-strict main.cpp
 | `memory-safe`        | Checked memory semantics by default; existing explicit unsafe boundaries are permitted and reported with their transitive effects and residual assumptions. |
 | `memory-safe-strict` | Rejects any unresolved program-specific memory-safety dependency in the claimed checked domain, including unchecked reachable operations.                   |
 
-The exact driver argument integration must be reconciled with the existing driver. The two policy meanings are proposed by this RFC. No source-level activation attribute, namespace modifier, pragma, new ownership keyword, borrow type or explicit lifetime parameter is introduced. Build systems must propagate the selected policy through all relevant compilation and link steps; a native compiler silently ignoring the policy is not a valid checked build.
+The option lives in the driver's `--cppl-` namespace with its other options. Clang's own `--profile`, an alias of `-p` (mcount instrumentation), keeps its meaning and is passed through unchanged. The two policy meanings are defined by this RFC. No source-level activation attribute, namespace modifier, pragma, new ownership keyword, borrow type or explicit lifetime parameter is introduced. Build systems must propagate the selected policy through all relevant compilation and link steps; a native compiler silently ignoring the policy is not a valid checked build.
 
 Ordinary functions in the profile acquire memory-safety obligations without requiring `verified`. Explicit `verified` retains its existing semantics and additional obligations. Existing `unsafe` syntax is reused, subject to MSP-025 through MSP-027. Strict mode does not turn an unsafe annotation into evidence.
 
@@ -88,7 +88,7 @@ Ordinary functions in the profile acquire memory-safety obligations without requ
 
 **[MSP-042]** A linked-domain claim MUST identify its roots and close transitively over all possible execution from those roots, including startup, static and thread-local initialization and teardown where supported, exceptions, callbacks, virtual and indirect calls, runtime registration, and dynamically loaded code. An executable-wide claim MUST include every entry path, not merely `main`. An open library or exported entry point has a modular guarantee conditional on its entry contract and environment until all relevant callers and effects are validated. Unknown targets or external mutation MUST be rejected or declared as boundaries according to policy. No closed-world assumption may be inferred merely from a successful link.
 
-**[MSP-043]** Profile strength is ordered ordinary < memory-safe < memory-safe-strict. The strongest applicable enclosing build policy governs every unit in its requested compilation domain; imported code outside that domain is admitted only through validated compatible summaries or permitted explicit boundaries. Compilation and link artifacts MUST record policy, domain, semantic configuration and unresolved dependencies. Link validation MUST check actual symbol/implementation binding, including interposition, overrides and dynamic loading where supported. Missing, stale or incompatible evidence MUST fail strict closure. A checked unit does not confer checked status on its caller, its dependencies or its containing executable. A build claiming executable-wide assurance MUST perform closure validation; a compile-only build MUST report only modular assurance. Stronger policy cannot be weakened by an artifact or local option.
+**[MSP-043]** Profile strength is ordered ordinary < memory-safe < memory-safe-strict. The strongest applicable enclosing build policy governs every unit in its requested compilation domain; imported code outside that domain is admitted only through validated compatible summaries or permitted explicit boundaries. Compilation and link artifacts MUST record policy, domain, semantic configuration and unresolved dependencies. Link validation MUST check actual symbol/implementation binding, including interposition, overrides and dynamic loading where supported, through the library evidence binding of RFC 0032 CLI-030; no second binding mechanism is introduced. Missing, stale or incompatible evidence MUST fail strict closure. A checked unit does not confer checked status on its caller, its dependencies or its containing executable. A build claiming executable-wide assurance MUST perform closure validation; a compile-only build MUST report only modular assurance. Stronger policy cannot be weakened by an artifact or local option.
 
 **[MSP-044]** Strict mode MUST reject reachable unchecked execution and unproved program-specific safety assumptions, including manually supplied library behavioral models not independently established. It MAY rely only on the explicit, versioned baseline TCB and environmental assumptions described in section 9, and on checked modular entry contracts whose premises are discharged at every call within a closed claim. Open entry contracts MUST be reported as conditional interfaces, not unconditional executable guarantees. A strict compilation may produce such an interface certificate but MUST NOT report a closed claim until its premises are discharged. Permissive mode MUST also reject missing evidence unless a boundary is explicitly authorized by existing mechanisms; permissive mode is not silent fallback.
 
@@ -120,7 +120,9 @@ The following specification-domain intrinsic names and arities are proposed by t
 
 These intrinsics MUST NOT become globally reserved identifiers or runtime functions. Observational facts must remain tied to the relevant resource state. Contract satisfaction must be established at call sites; annotations cannot manufacture evidence. An incremental release MAY defer unsupported intrinsics, but MUST reject their use rather than accept unchecked evidence. Full RFC conformance requires all five intrinsics.
 
-**[MSP-045] Resource contract grammar.** In this profile, `owns`, resource-bearing `readable` and `writable`, and `borrows` are admitted as positive top-level conjunctive contract clauses in `expects` and `ensures` (subject to the narrower `borrows` restriction below), including a single clause and parenthesized conjunctions. The existing `&&` spelling is retained: the contract checker flattens these conjunctions and checks the combined resource requirements against one consistent resource state, with ordinary logical conjuncts checked in the corresponding state. This is not a new Boolean connective or a general separating conjunction. Repeated or overlapping requirements MUST NOT manufacture authority; compatible observations may share an existing witness, but independent transfers MUST satisfy the resource composition rules. Resource clauses MUST NOT occur under negation, disjunction, implication, quantification, arbitrary Boolean functions or unrestricted logical substitution/contraction. Unsupported forms MUST be diagnosed. `owns` MUST NOT be a runtime Boolean or ordinary law/proof proposition. Existing ordinary logical constructs and existing out-of-profile capability syntax retain their specified behavior; the new profile MUST NOT silently reinterpret previously accepted contracts. `alive`, `aliases` and `disjoint` are observational predicates, usable in supported specification expressions only with checked state/version dependencies; exporting or snapshotting an observation does not preserve current validity. `result` is permitted only where the existing result binding is valid. `borrows` is initially an `ensures` clause with the returned access path as its first operand; arbitrary borrow preconditions and nested return paths are deferred unless explicitly modeled by existing grammar and checked semantics.
+**[MSP-045] Resource contract grammar.** In this profile, `owns`, resource-bearing `readable` and `writable`, and `borrows` are admitted as positive top-level conjunctive contract clauses in `expects` and `ensures` (subject to the narrower `borrows` restriction below), including a single clause and parenthesized conjunctions. The existing `&&` spelling is retained: the contract checker flattens these conjunctions and checks the combined resource requirements against one consistent resource state, with ordinary logical conjuncts checked in the corresponding state. This is not a new Boolean connective or a general separating conjunction. Repeated or overlapping requirements MUST NOT manufacture authority; compatible observations may share an existing witness, but independent transfers MUST satisfy the resource composition rules. Resource clauses MUST NOT occur under negation, disjunction, implication, quantification, arbitrary Boolean functions or unrestricted logical substitution/contraction, with the one exception of the guarded nullable capability below. Unsupported forms MUST be diagnosed.
+
+**[MSP-056] Guarded nullable capability.** The precondition forms of RFC 0035 (`SPEC.md` VERIFIED-046), `p == nullptr || C(p)` and `p != nullptr -> C(p)`, where `p` is a pointer parameter and `C(p)` is `readable(p)` or `writable(p)`, are admitted in the profile. They are not a Boolean disjunction or implication over resources: each is one branch-specific resource rule. On entry, the callee's resource state holds `C(p)` only on the routes where a test of `p` against the null pointer selects `p` not null, and holds nothing from the clause on the routes where `p` is null or untested. The caller owes `C(p)` only for an argument it has not established to be null, and meets it only with a capability it holds on that same route; a capability held under a test meets only an obligation owed under a test. No authority is created on either branch, and the clause cannot be split, duplicated or moved to another pointer. Other guarded forms, including sized ranges, `owns` and `borrows`, are refused until a rule of their own is specified. The resource calculus states this rule as a judgment conditioned on the null test (section 5), and the certificate checker checks it as such (MSP-048). `owns` MUST NOT be a runtime Boolean or ordinary law/proof proposition. Existing ordinary logical constructs and existing out-of-profile capability syntax retain their specified behavior; the new profile MUST NOT silently reinterpret previously accepted contracts. `alive`, `aliases` and `disjoint` are observational predicates, usable in supported specification expressions only with checked state/version dependencies; exporting or snapshotting an observation does not preserve current validity. `result` is permitted only where the existing result binding is valid. `borrows` is initially an `ensures` clause with the returned access path as its first operand; arbitrary borrow preconditions and nested return paths are deferred unless explicitly modeled by existing grammar and checked semantics.
 
 **[MSP-046] Contract transfer.** Entry clauses require authority supplied by the caller; the callee receives only the authority justified by the checked call transition. Exit clauses describe guarantees for the corresponding outcome, not freshly minted resources. The checker MUST account for retained, transferred, consumed and invalidated resources on all exits, including those not explicitly mentioned in a postcondition, using checked effect summaries and frame rules. Unmentioned authority MUST NOT be implicitly duplicated or restored. Exceptional outcomes use checked summaries, not normal `ensures` clauses. A borrow dependency can be exported only with evidence of a valid source resource and its actual lifetime relation; it grants no access permission by itself.
 
@@ -218,6 +220,15 @@ For every supported operation, the intended local soundness result is:
 ```
 
 For every corresponding normal or exceptional transition to `S'`, the appropriate output resource state must satisfy `Valid(S',R')`. Exceptional outcomes may have distinct resource states; the notation above abbreviates this family of judgments.
+
+The guarded nullable capability (MSP-056) enters the resource state only through a null test. For an entry clause `p == nullptr || C(p)` and a test of `p` with branches `t` (not null) and `f` (null):
+
+```math
+\frac{\Gamma, p \neq \mathrm{null};\ R \uplus C(p) \vdash t : R_t \qquad \Gamma, p = \mathrm{null};\ R \vdash f : R_f}
+     {\Gamma;\ R \vdash \mathrm{if}\ (p \neq \mathrm{null})\ t\ \mathrm{else}\ f : R_t \sqcap R_f}
+```
+
+where `R ⊎ C(p)` is defined only if `C(p)` is compatible with `R`, and `R_t ⊓ R_f` keeps only the resources both branches hold at the join. Outside such a test, the clause contributes nothing to `R`.
 
 The global theorem should establish, by composition over execution, that every finite prefix of a checked execution is free from the modeled memory errors, conditional on the initial-state validity, selected semantics, correspondence and declared trusted assumptions. The theorem is sequential and requires absence of unmodeled interference. It MUST establish progress or a defined terminal outcome for each covered step; an invalid execution MUST NOT be made safe by omitting its transition from the model.
 
@@ -387,7 +398,7 @@ The allocation establishes the exact release authority and matching scalar form;
 | Standard library    | Through models bound to the selected C++ mode; a type name alone grants nothing (section 4.6, MSP-028).                                                                                                     |
 | `constexpr`         | The RFC states obligations for potentially evaluated runtime operations (MSP-002). Constant evaluation and runtime-relevant results are governed by MSP-051.                                                |
 | Exceptions          | Exceptional outcomes and cleanup are in scope (MSP-019, MSP-020, MSP-022). C++L's exceptions model is `PARTIAL` today: unwinding into a verified continuation (`SPEC.md` K.2) is not modeled (`STATUS.md`). |
-| FFI                 | Foreign callers of exported functions and native libraries are boundaries (MSP-027). C++L has no FFI contract checker yet (`STATUS.md`).                                                                    |
+| FFI                 | Foreign callers of exported functions and native libraries are boundaries (MSP-027). Library evidence is bound to the linked implementation by RFC 0032 CLI-030, and RFC 0032 CLI-031 makes this RFC the one trust policy for Objective-C++ units, C interfaces and native libraries. |
 
 ## 9. Trust impact
 
@@ -482,7 +493,7 @@ Compiler/build-level activation only (Option A) is selected, with `memory-safe` 
 
 The exact driver integration, permission representation, inference heuristics, certificate encoding, diagnostic identifiers and practical compilation-performance thresholds remain implementation choices subject to the normative requirements. Library model representation may vary but its trust classification may not. Existing contextual and contract grammar rules MUST be reconciled through the repository's RFC/versioning process before normative specification edits; unsupported conflicts MUST NOT be resolved by silently changing ordinary C++ meaning.
 
-Delivery is proposed incrementally in a later 1.x minor release; no release is committed, and C++L 1.2.0 implements none of this RFC. Existing specified semantics should be implemented rather than duplicated. This document remains Draft until accepted through the repository's governance process; acceptance of the design does not establish implementation conformance.
+This RFC is accepted, and implementation of its entire normative scope targets C++L 1.2.0. What a release claims is set by the evidence and acceptance gates it has passed, not by a version assigned in advance (MSP-055, section 12). Every operation not yet supported is refused by name, and every requirement not yet met is listed in `STATUS.md`. Existing specified semantics are implemented rather than duplicated. Acceptance of the design does not establish implementation conformance.
 
 ## 16. References
 
