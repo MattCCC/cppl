@@ -375,15 +375,31 @@ struct FloatFact {
     friend bool operator==(const FloatFact&, const FloatFact&) = default;
 };
 
+// Row `row` of the integer lemma table at `types` (RFC 0033, KERNEL.md 11).
+// Each row is a closed proposition about a signed machine type's truncated
+// quotient and the representability of a product, proven in
+// formal/coq/IntFacts.v (`int_row_sound`); the goal must be exactly it.
+struct IntFact {
+    std::uint32_t row = 0;
+    std::vector<Type> types;
+
+    friend bool operator==(const IntFact&, const IntFact&) = default;
+};
+
 struct ProofTerm {
     std::variant<Reflexivity, ForallIntroduction, ForallElimination, Hypothesis, ImplicationIntroduction,
                  ImplicationElimination, EqualityElimination, ConditionalElimination, LinearArithmetic,
                  ConjunctionIntroduction, ConjunctionElimination, DisjunctionIntroduction, DisjunctionElimination,
-                 FalsityElimination, UnsignedInduction, ExistentialIntroduction, ExistentialElimination, FloatFact>
+                 FalsityElimination, UnsignedInduction, ExistentialIntroduction, ExistentialElimination, FloatFact,
+                 IntFact>
         node;
 
     static ProofTerm float_fact(std::uint32_t row, std::vector<Type> types) {
         return ProofTerm{FloatFact{row, std::move(types)}};
+    }
+
+    static ProofTerm int_fact(std::uint32_t row, std::vector<Type> types) {
+        return ProofTerm{IntFact{row, std::move(types)}};
     }
 
     static ProofTerm reflexivity() {
@@ -482,7 +498,7 @@ struct ProofTerm {
 // (TRUST.md TCB-CORE-003). Adding one must fail here first; update the count
 // only together with check_under in check.cpp, describe in proof.cpp, the rule
 // lists in STATUS.md and TRUST.md, and tests/kernel/proof_fuzz_test.cpp.
-static_assert(std::variant_size_v<decltype(ProofTerm::node)> == 18,
+static_assert(std::variant_size_v<decltype(ProofTerm::node)> == 19,
               "a kernel proof constructor was added or removed: review check_under in check.cpp, describe in "
               "proof.cpp, the rule lists in STATUS.md and TRUST.md, and tests/kernel/proof_fuzz_test.cpp");
 

@@ -80,6 +80,13 @@ std::string describe(const ProofTerm& proof) {
         }
         return text + ")";
     }
+    if (const auto* fact = std::get_if<IntFact>(&proof.node)) {
+        std::string text = "int_fact(" + std::to_string(fact->row);
+        for (const Type& type : fact->types) {
+            text += ", " + describe(type);
+        }
+        return text + ")";
+    }
     return "refl";
 }
 

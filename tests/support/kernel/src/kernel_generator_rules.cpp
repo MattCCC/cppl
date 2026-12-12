@@ -4,6 +4,7 @@
 #include "cppl/automation/evidence.hpp"
 #include "cppl/kernel/box.hpp"
 #include "cppl/kernel/floating.hpp"
+#include "cppl/kernel/integer_facts.hpp"
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/substitution.hpp"
@@ -100,6 +101,8 @@ Derivation Generator::derive(Scope& scope, unsigned depth) {
             return existential_elimination(scope, depth);
         case Rule::FloatFact:
             return float_fact(scope);
+        case Rule::IntFact:
+            return int_fact(scope);
     }
     return reflexivity(scope, 0);
 }
@@ -132,6 +135,33 @@ Derivation Generator::float_fact(Scope& scope) {
         }
     }
     return Derivation{std::move(goal), k::ProofTerm::float_fact(claimed, std::move(named))};
+}
+
+// A row of the integer lemma table at a signed machine type; perturbed, a row
+// named at the unsigned type of that width, a row that does not exist, or a
+// goal the row does not state.
+Derivation Generator::int_fact(Scope& scope) {
+    // Widths the models enumerate as well as ones they sample.
+    const auto width = static_cast<std::uint16_t>(1 + below(8));
+    const std::uint32_t row = below(k::kIntRows);
+    std::vector<k::Type> types{as_type(k::IntType{width, k::Signedness::Signed})};
+    k::Proposition goal = k::int_row(row, types).value_or(k::Proposition::falsity());
+    std::vector<k::Type> named = types;
+    std::uint32_t claimed = row;
+    if (perturb()) {
+        switch (below(3)) {
+            case 0:
+                named[0] = as_type(k::IntType{width, k::Signedness::Unsigned});
+                break;
+            case 1:
+                claimed = below(k::kIntRows + 3);
+                break;
+            default:
+                goal = proposition(scope.locals, 2);
+                break;
+        }
+    }
+    return Derivation{std::move(goal), k::ProofTerm::int_fact(claimed, std::move(named))};
 }
 
 Derivation Generator::unsigned_induction(Scope& scope) {

@@ -9,6 +9,10 @@ From CppL Require Import Syntax Semantics Typing Checker Normalize Consistency C
    (eval, holds, valid) stay those of the kernel's model above. *)
 From CppL Require FloatRound FloatOps FloatEncode FloatCell FloatKernel FloatExamples FloatFacts FloatOrder.
 
+(* The integer lemma table (RFC 0033), required without import as the float
+   modules are. *)
+From CppL Require IntFacts.
+
 Print Assumptions check_sound.
 Print Assumptions check_consistent.
 Print Assumptions syntactic_consistency.
@@ -204,3 +208,16 @@ Print Assumptions FloatOrder.fdiv_monotone_r_neg.
 Print Assumptions FloatOrder.fsub_fadd.
 Print Assumptions FloatOrder.of_int_finite.
 Print Assumptions FloatFacts.float_row_beyond.
+
+(* The integer lemma table (RFC 0033): every row of the int_fact table holds
+   in every interpretation, and no row lies beyond int_rows, the count the
+   kernel's is compared with. The lemmas the rows transcribe: a truncated
+   quotient stays in range unless it is the least value over -1, its product
+   with the divisor lies between zero and the dividend, and it shrinks toward
+   zero as the divisor grows. *)
+Print Assumptions IntFacts.int_row_sound.
+Print Assumptions IntFacts.int_row_beyond.
+Print Assumptions IntFacts.quot_in_range.
+Print Assumptions IntFacts.mul_quot_in_range.
+Print Assumptions IntFacts.quot_antitone_nonneg.
+Print Assumptions IntFacts.quot_antitone_nonpos.

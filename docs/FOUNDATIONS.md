@@ -1386,6 +1386,14 @@ widening conversion took them from, give products that all lie in the type,
 not linear nothing else is stated, which loses completeness and never
 soundness.
 
+What relates a quotient by an unknown divisor to its operands is a set of
+closed theorems of the model, at each signed machine type (`KERNEL.md` 11,
+rule 19, RFC 0033): `quot_T(x, d) · d` is representable unless `x` is the
+least value or `d` is `-1`; a factor between zero and another keeps a
+representable product representable; and the quotient of a dividend by a
+positive divisor moves toward zero as the divisor grows. Each is proven of the
+truncating quotient in every interpretation, so using one adds no assumption.
+
 ---
 
 # 37. Arithmetic certificates

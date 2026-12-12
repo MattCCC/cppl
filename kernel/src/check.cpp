@@ -2,6 +2,7 @@
 
 #include "cppl/kernel/context.hpp"
 #include "cppl/kernel/floating.hpp"
+#include "cppl/kernel/integer_facts.hpp"
 #include "cppl/kernel/linear.hpp"
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
@@ -135,6 +136,19 @@ struct Assumption {
             return reject(RejectionKind::ProofShapeMismatch, "float_fact row " + std::to_string(fact->row) +
                                                                  " states " + describe(*row) + ", not " +
                                                                  describe(proposition));
+        }
+        return {};
+    }
+    // So is a row of the integer lemma table (RFC 0033).
+    if (const auto* fact = std::get_if<IntFact>(&proof.node)) {
+        const std::optional<Proposition> row = int_row(fact->row, fact->types);
+        if (!row) {
+            return reject(RejectionKind::MalformedProofTerm,
+                          "int_fact names no row of the integer lemma table at those types");
+        }
+        if (!(proposition == *row)) {
+            return reject(RejectionKind::ProofShapeMismatch, "int_fact row " + std::to_string(fact->row) + " states " +
+                                                                 describe(*row) + ", not " + describe(proposition));
         }
         return {};
     }

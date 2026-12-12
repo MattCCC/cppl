@@ -123,6 +123,10 @@ namespace cppl::obligations {
 // Where its refutation search refutes nothing, it searches again pinning first
 // each wrap of a comparison the rows leave a single integer, so a claim version
 // 12 left unresolved at the bound on nodes may be proven (SPEC.md EQ-010).
+// It bounds a product guarded through a quotient by one factor, and a quotient
+// by a divisor of at least 2, by the kernel's integer lemma table, and takes
+// cases on a value a table of implications is premised on, so a contract
+// version 12 left unresolved may be proven (KERNEL.md 11, rule 19; RFC 0033).
 inline constexpr std::string_view kVerificationSemanticsVersion = "cppl-verification-13";
 
 // A contract another translation unit proved, offered to this one by the

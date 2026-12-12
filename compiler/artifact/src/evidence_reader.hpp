@@ -133,6 +133,7 @@ class Reader {
     std::optional<kernel::ProofTerm> proof();
     [[gnu::noinline]] std::optional<kernel::ProofTerm> forall_introduction();
     [[gnu::noinline]] std::optional<kernel::ProofTerm> float_fact();
+    [[gnu::noinline]] std::optional<kernel::ProofTerm> int_fact();
     [[gnu::noinline]] std::optional<kernel::ProofTerm> forall_elimination();
     [[gnu::noinline]] std::optional<kernel::ProofTerm> hypothesis();
     [[gnu::noinline]] std::optional<kernel::ProofTerm> implication_introduction();

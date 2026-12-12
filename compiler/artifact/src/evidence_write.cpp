@@ -369,6 +369,14 @@ class Writer {
                            }
                            close();
                        },
+                       [&](const kernel::IntFact& fact) {
+                           open("int_fact");
+                           number(fact.row);
+                           for (const kernel::Type& type : fact.types) {
+                               this->type(type);
+                           }
+                           close();
+                       },
                    },
                    proof.node);
     }

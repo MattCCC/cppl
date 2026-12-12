@@ -6,6 +6,7 @@
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
 #include "cppl/obligations/obligation.hpp"
+#include "tables.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -35,24 +36,14 @@ constexpr std::size_t kMaxRestatedPremises = 16;
 
 using Available = std::vector<std::pair<k::Proposition, k::ProofTerm>>;
 
-// A premise and each side of a conjunction of it, with the evidence that
-// reaches it.
-void offer(const k::Proposition& proposition, k::ProofTerm evidence, Available& available) {
-    available.emplace_back(proposition, evidence);
-    if (const auto* conjunction = std::get_if<k::And>(&proposition.node)) {
-        offer(*conjunction->left, k::ProofTerm::conjunction_elimination(proposition, evidence, false), available);
-        offer(*conjunction->right, k::ProofTerm::conjunction_elimination(proposition, std::move(evidence), true),
-              available);
-    }
-}
-
 Available in_scope(const BooleanSearch& search) {
     const std::vector<k::Proposition> premises = search.premises();
     Available available;
     for (std::size_t index = 0; index < premises.size(); ++index) {
-        offer(premises[index],
-              k::ProofTerm::hypothesis(k::HypothesisIndex{static_cast<std::uint32_t>(premises.size() - 1 - index)}),
-              available);
+        offer_sides(
+            premises[index],
+            k::ProofTerm::hypothesis(k::HypothesisIndex{static_cast<std::uint32_t>(premises.size() - 1 - index)}),
+            available);
     }
     return available;
 }
@@ -292,7 +283,68 @@ std::optional<std::optional<k::ProofTerm>> by_restated_goal(const k::Proposition
     return std::nullopt;
 }
 
+// Cases on a comparison, as `boolean_case_split` describes.
+std::optional<k::ProofTerm> comparison_case_split(const k::Proposition& goal, const BooleanSearch& search,
+                                                  BooleanBudget& budget) {
+    const Available available = in_scope(search);
+    if (auto restated = by_restated_premise(goal, search, budget, available)) {
+        return std::move(*restated);
+    }
+    if (auto restated = by_restated_goal(goal, search, budget, available)) {
+        return std::move(*restated);
+    }
+    std::vector<k::Term> conditions = compared_values(goal);
+    if (std::holds_alternative<k::Or>(goal.node)) {
+        stated_in_sides(goal, conditions, 0);
+    }
+    for (const auto& entry : available) {
+        for (k::Term& condition : compared_values(entry.first)) {
+            conditions.push_back(std::move(condition));
+        }
+        if (std::optional<k::Term> premised = premised_comparison(entry.first)) {
+            conditions.push_back(std::move(*premised));
+        }
+    }
+    std::vector<k::Term> tried;
+    for (const k::Term& condition : conditions) {
+        if (budget.open >= kMaxOpenBooleanSplits || std::ranges::contains(tried, condition) ||
+            decided(condition, available).has_value()) {
+            continue;
+        }
+        if (++budget.splits > kMaxBooleanSplits) {
+            return std::nullopt;
+        }
+        tried.push_back(condition);
+        ++budget.open;
+        auto when_true = search.supposing(k::predicate(condition, true), [&] { return search.prove(goal); });
+        auto when_false = when_true
+                              ? search.supposing(k::predicate(condition, false), [&] { return search.prove(goal); })
+                              : std::nullopt;
+        --budget.open;
+        if (!when_true || !when_false) {
+            continue;
+        }
+        return k::ProofTerm::conditional_elimination(k::Type{k::kBoolean}, condition, k::Term::literal(k::kBoolean, 1),
+                                                     k::Term::literal(k::kBoolean, 0), k::shift(goal, 1),
+                                                     std::move(*when_true), std::move(*when_false));
+    }
+    return std::nullopt;
+}
+
 } // namespace
+
+void offer_sides(const k::Proposition& proposition, k::ProofTerm evidence, Available& available) {
+    const auto* conjunction = std::get_if<k::And>(&proposition.node);
+    const bool taken_apart = conjunction != nullptr && std::ranges::any_of(available, [&](const auto& entry) {
+                                 return entry.first == proposition;
+                             });
+    available.emplace_back(proposition, evidence);
+    if (conjunction != nullptr && !taken_apart) {
+        offer_sides(*conjunction->left, k::ProofTerm::conjunction_elimination(proposition, evidence, false), available);
+        offer_sides(*conjunction->right, k::ProofTerm::conjunction_elimination(proposition, std::move(evidence), true),
+                    available);
+    }
+}
 
 bool occurs(const k::Term& inside, const k::Term& target) {
     if (inside == target) {
@@ -337,49 +389,10 @@ std::optional<k::ProofTerm> without_cases(BooleanBudget& budget,
 
 std::optional<k::ProofTerm> boolean_case_split(const k::Proposition& goal, const BooleanSearch& search,
                                                BooleanBudget& budget) {
-    const Available available = in_scope(search);
-    if (auto restated = by_restated_premise(goal, search, budget, available)) {
-        return std::move(*restated);
+    if (auto split = comparison_case_split(goal, search, budget)) {
+        return split;
     }
-    if (auto restated = by_restated_goal(goal, search, budget, available)) {
-        return std::move(*restated);
-    }
-    std::vector<k::Term> conditions = compared_values(goal);
-    if (std::holds_alternative<k::Or>(goal.node)) {
-        stated_in_sides(goal, conditions, 0);
-    }
-    for (const auto& entry : available) {
-        for (k::Term& condition : compared_values(entry.first)) {
-            conditions.push_back(std::move(condition));
-        }
-        if (std::optional<k::Term> premised = premised_comparison(entry.first)) {
-            conditions.push_back(std::move(*premised));
-        }
-    }
-    std::vector<k::Term> tried;
-    for (const k::Term& condition : conditions) {
-        if (budget.open >= kMaxOpenBooleanSplits || std::ranges::contains(tried, condition) ||
-            decided(condition, available).has_value()) {
-            continue;
-        }
-        if (++budget.splits > kMaxBooleanSplits) {
-            return std::nullopt;
-        }
-        tried.push_back(condition);
-        ++budget.open;
-        auto when_true = search.supposing(k::predicate(condition, true), [&] { return search.prove(goal); });
-        auto when_false = when_true
-                              ? search.supposing(k::predicate(condition, false), [&] { return search.prove(goal); })
-                              : std::nullopt;
-        --budget.open;
-        if (!when_true || !when_false) {
-            continue;
-        }
-        return k::ProofTerm::conditional_elimination(k::Type{k::kBoolean}, condition, k::Term::literal(k::kBoolean, 1),
-                                                     k::Term::literal(k::kBoolean, 0), k::shift(goal, 1),
-                                                     std::move(*when_true), std::move(*when_false));
-    }
-    return std::nullopt;
+    return table_case_split(goal, search, budget);
 }
 
 } // namespace cppl::automation

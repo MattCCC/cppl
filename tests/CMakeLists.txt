@@ -184,6 +184,8 @@ cppl_add_unit_test(kernel_float_differential_test kernel/float_differential_test
 target_link_libraries(kernel_float_differential_test PRIVATE cppl_kernel cppl_kernel_testing)
 cppl_add_unit_test(kernel_float_test kernel/float_test.cpp)
 target_link_libraries(kernel_float_test PRIVATE cppl_kernel)
+cppl_add_unit_test(kernel_int_facts_test kernel/int_facts_test.cpp)
+target_link_libraries(kernel_int_facts_test PRIVATE cppl_kernel)
 
 cppl_add_unit_test(kernel_definedness_test kernel/definedness_test.cpp)
 target_link_libraries(kernel_definedness_test PRIVATE cppl_kernel)
@@ -318,6 +320,10 @@ cppl_add_unit_test(unit_nonlinear_arithmetic_test unit/nonlinear_arithmetic_test
 target_link_libraries(unit_nonlinear_arithmetic_test PRIVATE cppl_automation)
 target_include_directories(unit_nonlinear_arithmetic_test PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/../compiler/automation/src)
+
+cppl_add_unit_test(unit_table_cases_test unit/table_cases_test.cpp)
+target_link_libraries(unit_table_cases_test PRIVATE cppl_automation)
+target_include_directories(unit_table_cases_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../compiler/automation/src)
 
 cppl_add_unit_test(unit_definedness_arithmetic_test unit/definedness_arithmetic_test.cpp)
 target_link_libraries(unit_definedness_arithmetic_test PRIVATE cppl_automation)
@@ -756,6 +762,10 @@ cppl_add_script_test(negative_sum_type_operations negative/sum_type_operations.s
 # Products of unknowns bounded by lemmas the kernel checks (KERNEL.md 12).
 cppl_add_script_test(e2e_nonlinear_arithmetic e2e/nonlinear_arithmetic.sh)
 cppl_add_script_test(negative_nonlinear_arithmetic negative/nonlinear_arithmetic.sh)
+# Bounds through a quotient by an unknown divisor, by the kernel's integer
+# lemma table, and values a loop invariant states as a table (RFC 0033).
+cppl_add_script_test(e2e_quotient_bounds e2e/quotient_bounds.sh)
+cppl_add_script_test(negative_quotient_bounds negative/quotient_bounds.sh)
 # Folds and pack expansions, read as C++ expands them in each specialization
 # (SPEC.md G.9, G.10 TEMPLATE-004).
 cppl_add_script_test(e2e_fold_expressions e2e/fold_expressions.sh)

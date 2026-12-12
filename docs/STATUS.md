@@ -1117,7 +1117,7 @@ This table records the mathematical theory as written down in `FOUNDATIONS.md`,
 `Inductive reasoning` here are the formal accounts, and the implemented
 capabilities of the same names are under Refinement status and Case analysis
 and induction status. The four exact-calculus rows are `SPECIFIED` for the core
-the kernel implements, `cppl-core-0.13.0`: `KERNEL.md` states its types, terms,
+the kernel implements, `cppl-core-0.14.0`: `KERNEL.md` states its types, terms,
 typing, substitution and shifting, normalization, rules, arithmetic translation
 and certificate checking exactly, `@Z` among the types. The parts of
 `FOUNDATIONS.md` that core does not implement, such as the `@Seq`, `@Set` and
@@ -3367,10 +3367,39 @@ products of at most four factors, six products and four orderings per goal,
 factors bounded by constants, machine types only (a product of `@Z` values is
 not related), lemmas whose every product fits the type, and the range of a
 signed operand rounded out to a power of two, so two `int` factors within
-`[-46340, 46340]` are not shown to fit. A quotient by an unknown divisor stays
-unknown (`e2e_nonlinear_arithmetic`, `negative_nonlinear_arithmetic`,
+`[-46340, 46340]` are not shown to fit. A quotient by an unknown divisor is
+read as an unknown (`e2e_nonlinear_arithmetic`, `negative_nonlinear_arithmetic`,
 `unit_nonlinear_arithmetic_test`). This moved the verification semantics to
 `cppl-verification-12`.
+
+Bounds through a quotient by an unknown divisor are `PROTOTYPE`, on the
+kernel's rule 19 (RFC 0033, `KERNEL.md` 11). Its six rows, each proven by
+`formal/coq/IntFacts.v`, state at a signed machine type that a quotient times
+its divisor fits unless the dividend is the least value or the divisor -1, that
+a factor between zero and another keeps a product within the type, and that a
+quotient moves toward zero as a positive divisor grows.
+`compiler/automation/src/quotients.cpp` instantiates them at the quotients a
+goal and its facts mention, each premise a linear step: a product guarded by
+`a <= INT64_MAX / b`, `b < INT64_MIN / a` or their mirror images in each sign
+case is shown within `int64`, and `x / d + 1` and `x / d - 1` where `d >= 2`
+and the sign of `x` is known. `compiler/automation/src/tables.cpp` takes cases
+on `x <= c` for each value `c` a table of implications in scope, `(x == c) ->
+P`, is premised on, such as a loop invariant stating `power` for each step,
+using each implication where a linear step proves its premise; tables of 2 to
+32 values, 32 analyses a proof search, each begun only for a goal that
+mentions what the table's conclusions mention. Before its cases, an analysis
+supposes each side of every conjunction in scope on its own, and arithmetic
+cites a fact by such a hypothesis rather than through the conjunctions above
+it, which keeps the evidence of a 19-row table at about 6 MB rather than past
+what `cppl-recheck` reads. A use of an implication whose premise is not proven
+gives back the case and selection splits it spent. Bounded: signed machine
+types, at most six quotients a goal; the product of a quotient with anything
+but its divisor, a quotient by `d >= 2` moved by one where the dividend's sign
+is unknown, and a quotient compared with one by another unknown divisor, stay
+unrelated. A table premised on `x > c` as well as `x == c`, such as `(i ==
+offset -> v == 0) && (i > offset -> v >= 0)`, is not taken cases on
+(`e2e_quotient_bounds`, `negative_quotient_bounds`, `kernel_int_facts_test`).
+This leaves the verification semantics at `cppl-verification-13`.
 
 Bounds of `&`, `|` and `^` of two unknowns are `PROTOTYPE` too, with no kernel
 change. The core states `x & y` as the sum of `2^i` times the product of the
@@ -4309,8 +4338,8 @@ Evidence:
 ## V1 closure: Laws and kernel-checked proofs (G2)
 
 `IMPLEMENTED`. Every PROVEN claim comes from a kernel acceptance of exactly its
-goal (`TRUST.md` 36.3). The kernel checks 18 rules and adds no axiom
-(cppl-kernel-0.13.0, cppl-core-0.13.0, `KERNEL.md`; 15 rules and 0.9.0 at
+goal (`TRUST.md` 36.3). The kernel checks 19 rules and adds no axiom
+(cppl-kernel-0.14.0, cppl-core-0.14.0, `KERNEL.md`; 15 rules and 0.9.0 at
 1.0.0). 0.11.0 adds the integers `@Z` as a type and no rule (RFC 0026).
 0.12.0 adds the IEEE 754 formats binary32 and binary64 as types, their
 literals and sixteen primitives as terms, and the rule `float_fact` (RFC
@@ -4319,7 +4348,11 @@ transcription of the proven evaluation, and `float_fact` concludes one of 23
 proven rows exactly. 0.13.0 adds rows 23 to 50 (51 in all): classification,
 a value between finite bounds is finite, negation, order and inequality, the
 monotonicity of `fadd`, `fsub`, `fmul` and `fdiv` in each finite operand, and
-the finiteness of a converted machine integer. Verified code uses floats where
+the finiteness of a converted machine integer. 0.14.0 adds the rule
+`int_fact` (RFC 0033): six proven rows about a signed machine type's truncated
+quotient and the representability of a product, which bound a product guarded
+through a quotient by one factor and a quotient by a divisor of at least 2.
+Verified code uses floats where
 the target is established (Machine arithmetic status); a claim proven from them
 rests on the default floating-point environment, reported beside it.
 
@@ -4614,7 +4647,7 @@ point rests on (RFC 0030; `SPEC.md` 30, COVERAGE-012). It uses
   finite operand under the sign premises that make it so (`fadd_monotone_r`
   to `fdiv_monotone_r_neg`), and a converted integer below the overflow
   threshold is finite (`of_int_finite`).
-- The model's core, at `cppl-core-0.13.0`, has the float sort: the type
+- The model's core, at `cppl-core-0.14.0`, has the float sort: the type
   `float(F)`, the literal `flit`, sixteen float primitives and the rule
   `float_fact`. `Normalize.v` folds a float primitive on literals with
   `FloatKernel.v`'s evaluation and orders the operands of `fadd` and `fmul`
@@ -4624,11 +4657,18 @@ point rests on (RFC 0030; `SPEC.md` 30, COVERAGE-012). It uses
   are proven of the extended core.
 
 Its 88 audited theorems are among those `tools/formal/check.sh` requires to
-be closed. The C++ kernel implements `cppl-core-0.13.0`, float sort
-included, and `tests/architecture/formal_model.sh` checks that its formers,
-primitives, float primitives, float lemma rows and evidence formers are the
-model's. The bridge lowers `float` and `double` onto the float sort where the
+be closed. The C++ kernel implements `cppl-core-0.14.0`, float sort
+and integer lemma table included, and `tests/architecture/formal_model.sh`
+checks that its formers, primitives, float primitives, float and integer lemma
+rows and evidence formers are the model's. The bridge lowers `float` and `double` onto the float sort where the
 target is established, so claims of programs rest on it.
+
+The integer lemma table of rule 19 (RFC 0033) is `IntFacts.v`: its six rows,
+proven at every machine width from `Z.quot`'s properties in the standard
+library (`quot_in_range`, `mul_quot_in_range`, `quot_antitone_nonneg`,
+`quot_antitone_nonpos`), each true in every interpretation (`int_row_sound`),
+and no other row (`int_row_beyond`); `check_sound` covers rule 19 with them,
+and `Audit.v` requires each closed.
 
 Beyond the gate, and open: M5, a reference checker, and M6, re-checkable
 evidence, through which trust would move from the C++ kernel to the model.
@@ -4737,7 +4777,9 @@ existential quantification (RFC 0023) moves them to `cppl-kernel-0.10.0`
 and `cppl-core-0.10.0`, the mathematical integers `@Z` (RFC 0026) to
 `cppl-kernel-0.11.0` and `cppl-core-0.11.0`, floating point (RFC 0030) to
 `cppl-kernel-0.12.0` and `cppl-core-0.12.0`, and its float lemma rows 23 to 50
-to `cppl-kernel-0.13.0` and `cppl-core-0.13.0`, which 1.2.0 keeps.
+to `cppl-kernel-0.13.0` and `cppl-core-0.13.0`, which 1.1.0 froze, and the
+integer lemma table (RFC 0033) to `cppl-kernel-0.14.0` and `cppl-core-0.14.0`,
+which 1.2.0 freezes.
 `ci_frozendocuments`
 (`cmake/ci/CheckFrozenDocuments.cmake`) fails on any change to a frozen document that does not change its digest
 below, and a change to a digest needs an RFC and a new version.
@@ -4746,11 +4788,11 @@ below, and a change to a digest needs an RFC and a new version.
 | --- | --- |
 | `docs/SPEC.md` | `443739c55e69872c7514f153d9b532ad7144d679cdd385871aab1ab5c727f832` |
 | `docs/GRAMMAR.md` | `119daaa9efaeb9626177ff5fd12ffe6a3d56fb0fff990c76d68702507266e1a4` |
-| `docs/KERNEL.md` | `1d77a8ba5244e3059c17b16e93c0fc15189c679847b5fff9935cff005d3cfbeb` |
+| `docs/KERNEL.md` | `dfa028ba6996542c5d053cb3c3d0963e61d9d2160b1fc26cef79277bd39dd413` |
 
 1.1.0 amended the frozen documents by the RFCs and slices `CHANGELOG.md` lists
-under "1.1.0", and 1.2.0 amends `SPEC.md` by those it lists under "1.2.0",
-leaves `GRAMMAR.md` and `KERNEL.md` as 1.1.0 froze them, and moves the freeze
+under "1.1.0", and 1.2.0 amends `SPEC.md` and `KERNEL.md` by those it lists
+under "1.2.0", leaves `GRAMMAR.md` as 1.1.0 froze it, and moves the freeze
 statements of all three to 1.2.0, with the project version and the
 verification semantics; the digests above are of that text.
 

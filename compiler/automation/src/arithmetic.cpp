@@ -16,6 +16,7 @@
 #include "float_bounds.hpp"
 #include "float_rows.hpp"
 #include "nonlinear.hpp"
+#include "quotients.hpp"
 #include "selections.hpp"
 #include "witnesses.hpp"
 
@@ -161,22 +162,14 @@ class Prover {
         if (auto products = rewriting_ ? std::nullopt : nonlinear_evidence(context_, binders_, facts(), goal)) {
             return products;
         }
+        // Quotients by unknown divisors, by the integer lemma table (quotients.hpp).
+        if (auto quotients = rewriting_ ? std::nullopt : quotient_evidence(context_, binders_, facts(), goal)) {
+            return quotients;
+        }
         return by_implied_or_selection(goal);
     }
 
   private:
-    // A premise and, by conjunction elimination, each side of it, each with the
-    // evidence that reaches it.
-    static void offer(const k::Proposition& proposition, k::ProofTerm evidence,
-                      std::vector<std::pair<k::Proposition, k::ProofTerm>>& available) {
-        available.emplace_back(proposition, evidence);
-        if (const auto* conjunction = std::get_if<k::And>(&proposition.node)) {
-            offer(*conjunction->left, k::ProofTerm::conjunction_elimination(proposition, evidence, false), available);
-            offer(*conjunction->right, k::ProofTerm::conjunction_elimination(proposition, std::move(evidence), true),
-                  available);
-        }
-    }
-
     // The premises in scope, restated at the leaf, each with its hypothesis,
     // and the conclusion of every implication among them whose premise is
     // available exactly as stated, by implication elimination: a postcondition
@@ -187,7 +180,7 @@ class Prover {
         std::vector<std::pair<k::Proposition, k::ProofTerm>> available;
         for (std::size_t index = 0; index < premises_.size(); ++index) {
             const Premise& premise = premises_[index];
-            offer(
+            offer_sides(
                 k::shift(premise.proposition, static_cast<std::uint32_t>(binders_.size() - premise.binders)),
                 k::ProofTerm::hypothesis(k::HypothesisIndex{static_cast<std::uint32_t>(premises_.size() - 1 - index)}),
                 available);
@@ -210,21 +203,24 @@ class Prover {
                 k::Proposition conclusion = *implication->conclusion;
                 k::ProofTerm evidence = k::ProofTerm::implication_elimination(available[index].first,
                                                                               available[index].second, premise->second);
-                offer(conclusion, std::move(evidence), available);
+                offer_sides(conclusion, std::move(evidence), available);
                 progress = true;
             }
         }
         return available;
     }
 
-    // What `in_scope` makes available; only equality leaves enter arithmetic.
+    // What `in_scope` makes available; only equality leaves enter arithmetic,
+    // each cited by a hypothesis stating it alone where one does.
     std::vector<k::ArithmeticFact> facts() const {
         std::vector<k::ArithmeticFact> result;
         for (auto& [proposition, evidence] : in_scope()) {
-            if (std::holds_alternative<k::Eq>(proposition.node) &&
-                std::ranges::none_of(
-                    result, [&](const k::ArithmeticFact& known) { return known.proposition == proposition; })) {
+            auto known =
+                std::ranges::find_if(result, [&](const auto& fact) { return fact.proposition == proposition; });
+            if (known == result.end() && std::holds_alternative<k::Eq>(proposition.node)) {
                 result.push_back(k::ArithmeticFact{proposition, k::Box<k::ProofTerm>{std::move(evidence)}});
+            } else if (known != result.end() && std::holds_alternative<k::Hypothesis>(evidence.node)) {
+                known->evidence = k::Box<k::ProofTerm>{std::move(evidence)};
             }
         }
         return result;
@@ -326,7 +322,7 @@ class Prover {
     std::optional<k::ProofTerm> by_assumption(const k::Proposition& goal) const {
         std::vector<std::pair<k::Proposition, k::ProofTerm>> available;
         for (std::size_t index = 0; index < premises_.size(); ++index) {
-            offer(
+            offer_sides(
                 k::shift(premises_[index].proposition,
                          static_cast<std::uint32_t>(binders_.size() - premises_[index].binders)),
                 k::ProofTerm::hypothesis(k::HypothesisIndex{static_cast<std::uint32_t>(premises_.size() - 1 - index)}),
@@ -462,6 +458,8 @@ class Prover {
     // value held. Its conclusion is then supposed for the goal, and the kernel
     // checks both steps of that cut. An implication being used this way is not
     // used again inside the proof of its own premise or under its conclusion.
+    // A failed attempt gives back the case and selection splits it spent;
+    // `kMaxImpliedPremises` bounds it.
     std::optional<k::ProofTerm> by_implied_premise(const k::Proposition& goal) {
         const std::vector<std::pair<k::Proposition, k::ProofTerm>> available = in_scope();
         for (const auto& [proposition, evidence] : available) {
@@ -475,6 +473,7 @@ class Prover {
                 return std::nullopt;
             }
             const Splits spent = splits_;
+            const std::size_t selections = selection_splits_;
             implying_.push_back(proposition);
             auto premise = without_cases(boolean_budget_, [&] { return prove(*implication->premise); });
             std::optional<k::ProofTerm> body;
@@ -484,6 +483,7 @@ class Prover {
             implying_.pop_back();
             if (!premise || !body) {
                 splits_ = spent;
+                selection_splits_ = selections;
                 continue;
             }
             return k::ProofTerm::implication_elimination(

@@ -7,12 +7,12 @@ evidence in [`docs/STATUS.md`](docs/STATUS.md), "V1 closure".
 ## 1.2.0
 
 Extends 1.1.0's verified subset and its proof system. It amends the language
-specification by the RFCs and slices below, each naming the normative text it
-changes; the grammar and the kernel calculus are the text 1.1.0 froze, and
+specification and the kernel calculus by the RFCs and slices below, each
+naming the normative text it changes; the grammar is the text 1.1.0 froze, and
 the freeze statements of all three move to 1.2.0 (`docs/STATUS.md`, "V1
-closure: stability"). Kernel `cppl-kernel-0.13.0` and
-formal core `cppl-core-0.13.0`, as in 1.1.0, and verification semantics
-`cppl-verification-13`: an interface an earlier build wrote is refused, not
+closure: stability"). Kernel `cppl-kernel-0.14.0` and formal core
+`cppl-core-0.14.0`, which add rule 19, the integer lemma table (RFC 0033), and
+verification semantics `cppl-verification-13`: an interface an earlier build wrote is refused, not
 read, and a proof-cache entry it wrote is not reused. The concurrency model,
 a `dynamic_cast` that tests a dynamic type, `typeid`, `long double`,
 `<cmath>` and `<cfenv>` stay refused by name. It is ready for evaluation and
@@ -56,6 +56,30 @@ text and its status row in `docs/STATUS.md`.
   capability handed to a callee owing it whatever the pointer is are refused by
   name (`e2e_nullable_capabilities`, `negative_nullable_capabilities`;
   `docs/TRUST.md` TCB-EFFECT-009).
+- Bounds through a quotient by an unknown divisor (RFC 0033; `SPEC.md`
+  ARITH-006, ARITH-007, LOOP-001; `KERNEL.md` 11, rule 19): linear arithmetic
+  reads `x / d` for an unknown `d` as an unknown, so a product guarded by
+  `a <= INT64_MAX / b`, a quotient by at least 2 moved one further from zero,
+  and a value a loop invariant states as a table of the step were refused
+  though C++ defines each. The kernel gains rule 19, `int_fact`, which concludes one of
+  six rows at a signed machine type: a quotient times its divisor fits unless
+  the dividend is the least value or the divisor -1, a factor between zero and
+  another keeps a product within the type, and a quotient moves toward zero as
+  a positive divisor grows. `formal/coq/IntFacts.v` proves each row in every
+  interpretation (`int_row_sound`), with no axiom. Automation instantiates the
+  rows at the quotients a goal mentions, takes cases on a value a table of
+  implications is premised on, such as `(step == k -> power == 10^k)`, for a
+  goal that mentions what the table states, and gives back the splits a use of
+  an implication whose premise it could not prove spent, so a selection in a
+  premise is still taken apart for the goal. Before a table's cases each side
+  of a conjunction in scope is supposed on its own and cited by that
+  hypothesis, which keeps the evidence of the 19-row power-of-ten table at
+  6.4 MB rather than 41.7 MB, past what `cppl-recheck` reads. The kernel
+  checks every step. Kernel `cppl-kernel-0.14.0`, formal core
+  `cppl-core-0.14.0`; `docs/TRUST.md` TCB-META-001, TCB-META-002; STATUS
+  "Machine arithmetic status" (`e2e_quotient_bounds`,
+  `negative_quotient_bounds`, `kernel_int_facts_test`, `unit_table_cases_test`,
+  `e2e_proof_evidence`).
 - Claims that follow from several equalities (`SPEC.md` EQ-010, CASE-015;
   `KERNEL.md` 13): the refutation search eliminated each unknown by combining
   every row bounding it from above with every row bounding it from below, which

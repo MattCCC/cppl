@@ -154,8 +154,9 @@ std::string rule_name(std::size_t index) {
         "existential-introduction",
         "existential-elimination",
         "float-fact",
+        "int-fact",
     };
-    static_assert(kRuleCount == 18, "a proof former was added: name it here and give the oracle a case for it");
+    static_assert(kRuleCount == 19, "a proof former was added: name it here and give the oracle a case for it");
     return index < names.size() ? names[index] : "invalid";
 }
 

@@ -8,6 +8,7 @@ add_library(cppl_kernel STATIC
     src/check.cpp
     src/context.cpp
     src/float_facts.cpp
+    src/int_facts.cpp
     src/float_terms.cpp
     src/floating.cpp
     src/linear.cpp

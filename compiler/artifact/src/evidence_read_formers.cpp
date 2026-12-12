@@ -401,6 +401,9 @@ std::optional<ProofTerm> Reader::proof() {
     if (former == "float_fact") {
         return float_fact();
     }
+    if (former == "int_fact") {
+        return int_fact();
+    }
     fail("unknown proof former '" + std::string(former) + "'");
     return std::nullopt;
 }
@@ -412,6 +415,19 @@ std::optional<ProofTerm> Reader::float_fact() {
         return std::nullopt;
     }
     kernel::FloatFact fact{*row, {}};
+    if (!rest(fact.types, [this] { return type(); })) {
+        return std::nullopt;
+    }
+    return ProofTerm{std::move(fact)};
+}
+
+// `(int_fact ROW TYPE...)`: the row of the integer lemma table and its types.
+std::optional<ProofTerm> Reader::int_fact() {
+    const std::optional<std::uint32_t> row = bounded<std::uint32_t>();
+    if (!row) {
+        return std::nullopt;
+    }
+    kernel::IntFact fact{*row, {}};
     if (!rest(fact.types, [this] { return type(); })) {
         return std::nullopt;
     }

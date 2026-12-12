@@ -2,7 +2,7 @@
 
 **The core calculus the trusted proof kernel checks, as implemented**
 
-Formal core: `cppl-core-0.13.0` — Kernel: `cppl-kernel-0.13.0`
+Formal core: `cppl-core-0.14.0` — Kernel: `cppl-kernel-0.14.0`
 (`kernel/include/cppl/kernel/version.hpp`)
 
 **Frozen:** C++L 1.2.0. A change to this text needs an RFC and a new version
@@ -11,7 +11,7 @@ change only with the calculus (section 18).
 
 This document states exactly the calculus the kernel in `kernel/` decides: its
 types, terms, propositions and evidence, the typing and well-formedness
-judgments, substitution, normalization, the eighteen rules, the translation of
+judgments, substitution, normalization, the nineteen rules, the translation of
 arithmetic facts into integer constraints, certificate checking, and the limits
 under which all of it fails closed. It then describes how the kernel is tested
 and how the calculus is to be mechanized.
@@ -560,7 +560,7 @@ e ::= refl
     | false_elim(e)
     | unsigned_induction(T, e1, e2)
     | exists_intro(T, t, P, e)               | exists_elim(P, e1, e2)
-    | float_fact(k, ts)
+    | float_fact(k, ts)                      | int_fact(k, ts)
 ```
 
 An elimination restates the proposition it eliminates from (`P` in
@@ -675,6 +675,10 @@ other combination is rejected.
                  row(k, ts) = P
 (18) float_fact  ------------------------------
                  Γ; H ⊢ float_fact(k, ts) : P
+
+                 int_row(k, ts) = P
+(19) int_fact    ------------------------------
+                 Γ; H ⊢ int_fact(k, ts) : P
 ```
 
 Notes on the rules:
@@ -728,7 +732,12 @@ Notes on the rules:
   `formal/coq/FloatFacts.v` proves every row
   true in every interpretation (`float_row_sound`). A row is added only with
   its proof, never because it is true of the reals.
-- **Dispatch order.** Rules 2, 4, 6, 7, 8, 9, 11, 13, 14, 15, 16, 17 and 18 are
+- **Integer facts (19).** As rule 18, from the integer lemma table below
+  (RFC 0033): the row is stated by the kernel, never taken from the evidence,
+  a `k` and `ts` with no row are refused, and the goal must be the row
+  exactly. `formal/coq/IntFacts.v` proves every row true in every
+  interpretation (`int_row_sound`). A row is added only with its proof.
+- **Dispatch order.** Rules 2, 4, 6, 7, 8, 9, 11, 13, 14, 15, 16, 17, 18 and 19 are
   tried by the form of the evidence; rules 3, 5, 10, 12 and 1 by the form of the goal
   (`Forall`, `->`, `&&`, `||`, `Eq`). A goal of `False` or `Exists` reached with
   any other evidence is rejected.
@@ -806,6 +815,30 @@ to 48 has one strict sign, since `z / +0` and `z / -0` are infinities of
 opposite signs. Row 50 holds because the largest machine integer, below
 `2^64`, is far below the largest finite binary32 value; it is not stated at
 `@Z`, whose integers can be large enough to round to an infinity.
+
+**The integer lemma table** (`int_row` in `formal/coq/IntFacts.v`, RFC 0033).
+Every row is stated at `ts = [int(w, signed)]` for a machine width `w`, 1 to
+64, and at no other types; no `k` of 6 or more has a row (`int_rows` and
+`int_row_beyond` in `IntFacts.v`, `kIntRows` in
+`kernel/include/cppl/kernel/integer_facts.hpp`). With `T` that type, `T1` and
+`T0` as above, `op(a, b)` is `prim(op, T, [a, b])` and `lit(v)` is
+`lit(T, v)`; `∀2` binds `x` (#1) and `d` (#0), and `∀3` binds `#2`, `#1` and
+`#0`, named per row.
+
+| Row | Name | Statement |
+| --- | --- | --- |
+| 0 | `quot_mul_fits_dividend` | `∀2 T0(eq(x, lit(min(T)))) -> T1(mul_fits(quot(x, d), d))` |
+| 1 | `quot_mul_fits_divisor` | `∀2 T0(eq(d, lit(-1))) -> T1(mul_fits(quot(x, d), d))` |
+| 2 | `mul_fits_toward_zero_nonneg` | `∀3 (a, c, b) T1(le(lit(0), a)) -> T1(le(a, c)) -> T1(mul_fits(c, b)) -> T1(mul_fits(a, b))` |
+| 3 | `mul_fits_toward_zero_nonpos` | `∀3 (a, c, b) T1(le(a, lit(0))) -> T1(le(c, a)) -> T1(mul_fits(c, b)) -> T1(mul_fits(a, b))` |
+| 4 | `quot_antitone_divisor_nonneg` | `∀3 (x, d, e) T1(le(lit(0), x)) -> T1(lt(lit(0), d)) -> T1(le(d, e)) -> T1(le(quot(x, e), quot(x, d)))` |
+| 5 | `quot_antitone_divisor_nonpos` | `∀3 (x, d, e) T1(le(x, lit(0))) -> T1(lt(lit(0), d)) -> T1(le(d, e)) -> T1(le(quot(x, d), quot(x, e)))` |
+
+Rows 0 and 1 hold because the quotient by `d` other than zero stays in range
+unless it is `min(T) / -1`, and its product with `d` lies between zero and
+`x`; at `d = 0` the quotient is 0. Rows 4 and 5 compare floor quotients of
+`|x|`. Linear arithmetic reads a quotient by an unknown as an unknown
+(section 12), so these rows are what relates it to its operands.
 
 ---
 
@@ -990,6 +1023,7 @@ proves nothing about soundness (`TRUST.md` TCB-TEST-001).
 - **Rejection tests.** `tests/kernel/check_test.cpp`,
   `adversarial_kernel_test.cpp`, `malformed_test.cpp`, `induction_test.cpp`,
   `existential_test.cpp`, `integer_domain_test.cpp`, `arithmetic_test.cpp`,
+  `float_test.cpp`, `int_facts_test.cpp`,
   `definedness_test.cpp`, `paths_test.cpp`,
   `value_model_test.cpp` and `evidence_regression_test.cpp` state, rule by rule,
   valid evidence that must be accepted and the nearest invalid evidence that
@@ -1047,10 +1081,10 @@ generated derivations cover what the generator can build.
 
 The core is mechanized in part, in Coq 8.18.0, in `formal/coq`
 (`tools/formal/check.sh`, CTest `formal_kernel_model`, CI job *Formal model*).
-The model states `cppl-core-0.13.0` (`core_version` in `Syntax.v`), and
+The model states `cppl-core-0.14.0` (`core_version` in `Syntax.v`), and
 `tests/architecture/formal_model.sh` fails if the kernel's core version or its
-number of term formers, primitives, float primitives, float lemma rows or
-evidence formers differs from the model's,
+number of term formers, primitives, float primitives, float lemma rows,
+integer lemma rows or evidence formers differs from the model's,
 so a core change cannot leave the model describing another core
 (`TRUST.md` TCB-META-001). Every theorem below is audited by `Print Assumptions`
 to rest on nothing but Coq's kernel: no axiom and no admitted proof
@@ -1061,7 +1095,7 @@ to rest on nothing but Coq's kernel: no axiom and no admitted proof
 | M1 syntax and semantics | done | `Syntax.v`, `Semantics.v`: types, terms, propositions, evidence; machine integers and `@Z`, every primitive, `wrap` in range and exact on representable values, `rem` in range; `Typing.v` (`z_exact`, `z_typing`); `Domains.v` (`@N` and the conversions between the machine integers and `@Z`); floats on `FloatRound.v`, `FloatOps.v` and `FloatEncode.v` |
 | M2 term operations | done | `Semantics.v` (`eval_shift`, `eval_inst`, `holds_pshift`, `holds_pinst`), `Typing.v` (typing preserved by both), `Normalize.v` (`nf_sound`: normalization keeps the type and the meaning of every typed term; `nfprim_sound` for the float folds, which compute with `FloatKernel.v`) |
 | M3 arithmetic | done | `Linear.v` (`lin_sound_model`: the translation of section 12), `Certificate.v` (`check_certificate_sound`: certificate checking, section 13) |
-| M4 the rules | done, with no premise about normalization or arithmetic left | `Checker.v` (`check_sound`, `check_consistent`), `FloatFacts.v` (`float_row_sound`, rule 18, on `FloatOrder.v`), `Consistency.v`, `Normalize.v` (`check_sound_normalized`), `Linear.v` (`check_sound_closed`, `check_consistent_closed`, `kernel_sound`, `kernel_consistent`); `Derived.v` (the compositions proof statements and automation build, each accepted exactly when its parts are, and the well-founded order termination measures descend in) |
+| M4 the rules | done, with no premise about normalization or arithmetic left | `Checker.v` (`check_sound`, `check_consistent`), `FloatFacts.v` (`float_row_sound`, rule 18, on `FloatOrder.v`), `IntFacts.v` (`int_row_sound`, rule 19), `Consistency.v`, `Normalize.v` (`check_sound_normalized`), `Linear.v` (`check_sound_closed`, `check_consistent_closed`, `kernel_sound`, `kernel_consistent`); `Derived.v` (the compositions proof statements and automation build, each accepted exactly when its parts are, and the well-founded order termination measures descend in) |
 | M5 reference checker | not started | |
 | M6 re-checkable evidence | not started | |
 
@@ -1125,6 +1159,13 @@ so computed is proven equal to the model's (`kadd_correct`, `ksub_correct`,
 from the theorem of `FloatOps.v` or `FloatOrder.v` it transcribes, and
 `float_row_beyond` that no `k` of 51 or more has a row. Every theorem below covers
 floats with no new premise.
+
+The integer lemma table (RFC 0033) is `EInt` in `Checker.v`, rule 19's
+evidence. `IntFacts.v` proves each row from `Z.quot`'s properties in Coq's
+standard library: `quot_in_range` (the quotient stays in range unless it is
+the least value over -1), `mul_quot_in_range` (its product with the divisor
+does), `quot_antitone_nonneg` and `quot_antitone_nonpos`; `int_row_sound`
+proves every row and `int_row_beyond` that no `k` of 6 or more has one.
 
 `Domains.v` states `@N` and the conversions between the machine integers and
 `@Z` as the obligations generator lowers them, and proves what each statement

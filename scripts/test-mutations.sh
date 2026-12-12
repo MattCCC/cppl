@@ -917,6 +917,29 @@ float-row-fsub-fadd	kernel/src/float_facts.cpp	f2(FloatOp::FAdd, f, var(1), f1(F
 float-row-of-int-finite	kernel/src/float_facts.cpp	fin(f, f1(FloatOp::FOfInt, f, var(0)))	fin(f, var(0))	^kernel_float_test$
 float-row-of-int-finite-machine	kernel/src/float_facts.cpp	row == 50 && is_machine(n)	row == 50 && (true || is_machine(n))	^kernel_float_test$
 float-row-of-int-finite-integer	kernel/src/float_facts.cpp	row == 15 || row == 16 || row == 50	row == 15 || row == 16	^kernel_float_test$
+int-fact-goal	kernel/src/check.cpp	!(proposition == *row)	false && (!(proposition == *row))	^kernel_int_facts_test$
+int-fact-no-row	kernel/src/check.cpp	int_row(fact->row, fact->types);	int_row(fact->row, fact->types).value_or(proposition);	^kernel_int_facts_test$
+int-row-types	kernel/src/int_facts.cpp	if (types.size() != 1 || !types[0].is_integer()) {	if (types.empty() || !types[0].is_integer()) {	^kernel_int_facts_test$
+int-row-signed	kernel/src/int_facts.cpp	if (!is_machine(t) || t.signedness != Signedness::Signed) {	if (!is_machine(t)) {	^kernel_int_facts_test$
+int-row-machine	kernel/src/int_facts.cpp	if (!is_machine(t) || t.signedness != Signedness::Signed) {	if (t.signedness != Signedness::Signed) {	^kernel_int_facts_test$
+int-row-dividend-least	kernel/src/int_facts.cpp	Term::literal(t, minimum_value(t))	Term::literal(t, maximum_value(t))	^kernel_int_facts_test$
+int-row-divisor-minus-one	kernel/src/int_facts.cpp	var(0), Term::literal(t, -1)	var(0), Term::literal(t, 1)	^kernel_int_facts_test$
+int-row-toward-nonneg	kernel/src/int_facts.cpp	is1(p2(PrimOp::LessEqual, t, var(2), var(1))));	is1(p2(PrimOp::LessEqual, t, var(1), var(2))));	^kernel_int_facts_test$
+int-row-toward-nonpos	kernel/src/int_facts.cpp	is1(p2(PrimOp::LessEqual, t, var(1), var(2))));	is1(p2(PrimOp::LessEqual, t, var(2), var(1))));	^kernel_int_facts_test$
+int-row-toward-fits	kernel/src/int_facts.cpp	implies(std::move(toward), implies(is1(p2(PrimOp::MulFits, t, var(1), var(0))),	implies(std::move(toward), implies(is1(p2(PrimOp::MulFits, t, var(2), var(0))),	^kernel_int_facts_test$
+int-row-antitone-positive	kernel/src/int_facts.cpp	implies(is1(p2(PrimOp::Less, t, zero, var(1))),	implies(is1(p2(PrimOp::LessEqual, t, zero, var(1))),	^kernel_int_facts_test$
+int-row-antitone-sign	kernel/src/int_facts.cpp	return antitone(t, is1(p2(PrimOp::LessEqual, t, zero, var(2))),	return antitone(t, is1(p2(PrimOp::LessEqual, t, var(2), zero)),	^kernel_int_facts_test$
+int-row-antitone-order	kernel/src/int_facts.cpp	zero, var(2))), p2(PrimOp::Quotient, t, var(2), var(0)),	zero, var(2))), p2(PrimOp::Quotient, t, var(2), var(1)),	^kernel_int_facts_test$
+quotient-hook	compiler/automation/src/arithmetic.cpp	if (auto quotients = rewriting_ ? std::nullopt : quotient_evidence(context_, binders_, facts(), goal)) {	if (auto quotients = std::optional<k::ProofTerm>{}) {	^e2e_quotient_bounds$
+quotient-halved	compiler/automation/src/quotients.cpp	search.halved(quotient);	static_cast<void>(quotient);	^e2e_quotient_bounds$
+quotient-toward-zero-first	compiler/automation/src/quotients.cpp	search.toward_zero(quotient, operands.second);	static_cast<void>(operands);	^e2e_quotient_bounds$
+quotient-toward-zero-second	compiler/automation/src/quotients.cpp	search.toward_zero(quotient, operands.first);	static_cast<void>(operands);	^e2e_quotient_bounds$
+table-hook	compiler/automation/src/boolean_cases.cpp	return table_case_split(goal, search, budget);	return std::nullopt;	^e2e_quotient_bounds$
+table-relevant	compiler/automation/src/tables.cpp	if (std::ranges::none_of(mentioned, [&](std::uint32_t index) { return table->stated.contains(index); })) {	if (false && std::ranges::none_of(mentioned, [&](std::uint32_t index) { return table->stated.contains(index); })) {	^e2e_quotient_bounds$
+table-sides	compiler/automation/src/tables.cpp	under_sides(search, goal, std::move(conjunctions), [&] { return Chain(*table, goal, search).from(0); });	under_sides(search, goal, {}, [&] { return Chain(*table, goal, search).from(0); });	^e2e_proof_evidence$
+facts-cite-hypothesis	compiler/automation/src/arithmetic.cpp	} else if (known != result.end() && std::holds_alternative<k::Hypothesis>(evidence.node)) {	} else if (false && known != result.end() && std::holds_alternative<k::Hypothesis>(evidence.node)) {	^e2e_proof_evidence$
+offer-sides-taken-apart	compiler/automation/src/boolean_cases.cpp	if (conjunction != nullptr && !taken_apart) {	if (conjunction != nullptr && (true || !taken_apart)) {	^unit_table_cases_test$
+implied-selection-splits-given-back	compiler/automation/src/arithmetic.cpp	selection_splits_ = selections;	static_cast<void>(selections);	^e2e_quotient_bounds$
 float-literal-canonical	kernel/src/float_terms.cpp	if (!floating::canonicalb(literal.format, literal.bits)) {	if (false && !floating::canonicalb(literal.format, literal.bits)) {	^kernel_float
 float-operand-canonical	kernel/src/float_terms.cpp	if (literal->format != format || !floating::canonicalb(format, literal->bits)) {	if (false && (literal->format != format || !floating::canonicalb(format, literal->bits))) {	^kernel_float
 float-canonical-nan	kernel/src/floating.cpp	|| b == top(f) * hp(f) + hp(f) / 2U)	|| true || b == top(f) * hp(f) + hp(f) / 2U)	^kernel_float

@@ -22,7 +22,7 @@ static_assert(std::variant_size_v<decltype(kernel::Type::node)> == 4, "serialize
 static_assert(std::variant_size_v<decltype(kernel::Term::node)> == 8, "serialize the new term former as evidence");
 static_assert(std::variant_size_v<decltype(kernel::Proposition::node)> == 7,
               "serialize the new proposition former as evidence");
-static_assert(std::variant_size_v<decltype(kernel::ProofTerm::node)> == 18,
+static_assert(std::variant_size_v<decltype(kernel::ProofTerm::node)> == 19,
               "serialize the new proof former as evidence");
 static_assert(std::variant_size_v<decltype(kernel::ArithmeticCertificate::node)> == 3,
               "serialize the new certificate former as evidence");

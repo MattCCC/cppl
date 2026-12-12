@@ -1,4 +1,4 @@
-(* The syntax of the C++L formal core, cppl-core-0.13.0 (docs/KERNEL.md 2, 4, 7, 8).
+(* The syntax of the C++L formal core, cppl-core-0.14.0 (docs/KERNEL.md 2, 4, 7, 8).
 
    Each definition here restates one in kernel/src; the comment on it names
    which. De Bruijn indices are as in the kernel: #0 is the innermost binder.
@@ -12,7 +12,7 @@ Import ListNotations.
    to be kFormalCoreVersion in kernel/include/cppl/kernel/version.hpp, and the
    term, primitive, float primitive and evidence formers below to be as many as
    the kernel's. *)
-Definition core_version : string := "cppl-core-0.13.0".
+Definition core_version : string := "cppl-core-0.14.0".
 
 (* ------------------------------------------------------------------------ *)
 (* Types (KERNEL.md 2, kernel/include/cppl/kernel/types.hpp).               *)

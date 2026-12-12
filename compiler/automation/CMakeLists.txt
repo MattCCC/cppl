@@ -15,6 +15,8 @@ add_library(cppl_automation STATIC
     src/float_bounds.cpp
     src/nonlinear.cpp
     src/nonlinear_lemmas.cpp
+    src/quotients.cpp
+    src/tables.cpp
     src/composition.cpp
     src/witnesses.cpp
     src/counterexample.cpp)

@@ -42,7 +42,7 @@ for standard in c++17 c++20 c++23; do
     expect '^Trust-dependent claims: +0$' "$base.report"
     expect '^Trusted external axioms: +0$' "$base.report"
     expect '^Trusted solvers: +0$' "$base.report"
-    expect '^Formal core version: +cppl-core-0\.13\.0$' "$base.report"
+    expect '^Formal core version: +cppl-core-0\.14\.0$' "$base.report"
 
     output=$("$base")
     if [ "$output" != "6 41" ]; then

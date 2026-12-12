@@ -71,8 +71,9 @@ enum class Rule : std::uint8_t {
     ExistentialIntroduction,
     ExistentialElimination,
     FloatFact,
+    IntFact,
 };
-inline constexpr std::uint32_t kRuleCount = 20;
+inline constexpr std::uint32_t kRuleCount = 21;
 
 class Generator {
   public:
@@ -196,6 +197,7 @@ class Generator {
     // the goal quantifies over a signed type, or the premises trade places.
     Derivation unsigned_induction(Scope& scope);
     Derivation float_fact(Scope& scope);
+    Derivation int_fact(Scope& scope);
 
     // A claimed conclusion replaced by another, the evidence kept.
     Derivation misclaim(Scope& scope, Derivation derived);
