@@ -58,6 +58,7 @@ using detail::first_unshown_site;
 using detail::first_unshown_unsafe;
 using detail::may_throw;
 using detail::note_model;
+using detail::shown;
 using detail::unchanged_object_value;
 
 } // namespace
@@ -468,6 +469,8 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
             ExpressionElaborator elaborator(
                 next_expression_id, request.cplusplus, candidate.contract != nullptr ? &claims : nullptr,
                 candidate.contract != nullptr ? &splits : nullptr, &engine, &result.subject_states);
+            elaborator.prune_exceptional(
+                [&](const std::string& usr) { return shown(usr, request.unit.functions, throwing); });
             std::optional<vir::Expr> body = elaborator.convert(*function->returned_value);
             if (!body.has_value()) {
                 const auto& failure = elaborator.failure();
@@ -545,6 +548,7 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
                                !std::holds_alternative<vir::ReturnState>(value.node) &&
                                !std::holds_alternative<vir::PathContradiction>(value.node) &&
                                !std::holds_alternative<vir::ExceptionalExit>(value.node) &&
+                               !std::holds_alternative<vir::ExceptionalEdge>(value.node) &&
                                !std::holds_alternative<vir::CaseSplit>(value.node) &&
                                !std::holds_alternative<vir::UnsafeRegion>(value.node);
                     };

@@ -124,6 +124,10 @@ std::optional<Expr> BodyLowering::lower_statements(const Continuation& from, con
         return reject("more than " + std::to_string(kMaxExpressionDepth) +
                       " nested or consecutive statements on one path are not modeled");
     }
+    // A statement being lowered with an exceptional continuation is told what
+    // it has written on its way here (unwinding.cpp).
+    Paused paused;
+    observe(&from, locals, paused);
     // An object whose type refines the whole, which the statement before left
     // at a version its refinement was not owed of -- through a call, an
     // assignment of the whole or an unsafe block -- owes it here, before
@@ -217,7 +221,18 @@ std::optional<Expr> BodyLowering::lower_statement(CXCursor statement, const Cont
     enclosing.swap(formed_derefs);
     const CXCursor outer = current_statement;
     current_statement = statement;
-    std::optional<Expr> lowered = lower_statement_form(statement, next, locals, depth);
+    // A statement that may end by an exception while a local whose
+    // destructor this body runs is alive has a continuation for that
+    // exception (unwinding.cpp). Lowered again after its nested effects, it
+    // is still inside the one it already has.
+    std::vector<Function::ExposedCall> sites;
+    if (!destructions.empty() && clang_equalCursors(outer, statement) == 0 && alive_destroyed(locals).has_value()) {
+        sites = statement_throwing_sites(statement);
+    }
+    std::optional<Expr> lowered = sites.empty() ? lower_statement_form(statement, next, locals, depth)
+                                                : lower_excepting(statement, next, locals, sites, [&] {
+                                                      return lower_statement_form(statement, next, locals, depth);
+                                                  });
     current_statement = outer;
     if (lowered) {
         lowered = bind_formed_derefs(std::move(*lowered), statement);
@@ -261,15 +276,11 @@ std::optional<Expr> BodyLowering::lower_statement_form(CXCursor statement, const
             });
         }
     }
-    // `throw e;` ends the path (SPEC.md 33). An exception leaving the scope
-    // of a local whose destructor this body runs would run it as it leaves,
-    // which is not modeled (SPEC.md CLASS-005, EXCEPT-001).
+    // `throw e;` ends the path (SPEC.md 33), running the destructor of each
+    // local alive as the exception leaves its scope (Annex K.2).
     if (clang_getCursorKind(strip_parens(statement)) == CXCursor_CXXThrowExpr) {
-        if (const std::optional<std::string> alive = alive_destroyed(locals)) {
-            return reject("a throw while local '" + *alive +
-                          "' is alive would run its destructor as the exception leaves its scope, which is not "
-                          "modeled (SPEC.md CLASS-005, EXCEPT-001)");
-        }
+        Paused paused;
+        observe(nullptr, locals, paused);
         return lower_throw(strip_parens(statement), locals);
     }
     // A checked arithmetic builtin whose result is discarded is the write it

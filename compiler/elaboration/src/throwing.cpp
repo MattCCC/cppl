@@ -58,16 +58,14 @@ bool runs_throwing(const clangbridge::Call& call, const std::set<std::string>& t
            std::ranges::any_of(call.dispatch, [&](const std::string& target) { return throwing.contains(target); });
 }
 
-// Whether a call of `usr` is shown not to end by an exception: it names a
-// function of this unit whose body is lowered and not in `throwing`.
+} // namespace
+
 bool shown(const std::string& usr, const std::vector<clangbridge::Function>& functions,
            const std::set<std::string>& throwing) {
     return !usr.empty() && !throwing.contains(usr) && std::ranges::any_of(functions, [&](const auto& candidate) {
         return candidate.usr == usr && candidate.returned_value.has_value();
     });
 }
-
-} // namespace
 
 std::set<std::string> may_throw(const std::vector<clangbridge::Function>& functions) {
     std::set<std::string> throwing;
@@ -108,9 +106,38 @@ const clangbridge::Call* first_throwing_call(const clangbridge::Expr& expr, cons
 }
 
 bool exits_by_exception(const clangbridge::Expr& expr) {
-    return any_node(expr, [](const clangbridge::Expr& node) {
-        return std::holds_alternative<clangbridge::ExceptionalExit>(node.node);
-    });
+    if (std::holds_alternative<clangbridge::ExceptionalExit>(expr.node)) {
+        return true;
+    }
+    // The exceptional continuation of a statement is reached only where one
+    // of its sites throws, and each site is one of the body's own, which the
+    // fixpoint reads (Function::throwing_sites).
+    if (const auto* edge = std::get_if<clangbridge::ExceptionalEdge>(&expr.node)) {
+        return !edge->operands.empty() && exits_by_exception(edge->operands.front());
+    }
+    bool found = false;
+    std::visit(
+        [&](const auto& node) {
+            const auto search = [&](const std::vector<clangbridge::Expr>& children) {
+                found = found || std::ranges::any_of(children, [](const clangbridge::Expr& child) {
+                            return exits_by_exception(child);
+                        });
+            };
+            if constexpr (requires { node.operands; }) {
+                search(node.operands);
+            }
+            if constexpr (requires { node.arguments; }) {
+                search(node.arguments);
+            }
+            if constexpr (requires { node.extent; }) {
+                search(node.extent);
+            }
+            if constexpr (requires { node.body; }) {
+                search(node.body);
+            }
+        },
+        expr.node);
+    return found;
 }
 
 const clangbridge::Function::ExposedCall* first_unshown_exposed(const clangbridge::Function& function,

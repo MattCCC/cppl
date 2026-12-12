@@ -3,9 +3,9 @@
 // code is not lowered, so what may end it by an exception is read from it: a
 // `throw` there while a local whose destructor runs is alive would run that
 // destructor as the exception leaves, handed a member nothing establishes;
-// a call to a function whose own block throws is not shown not to end by an
-// exception, nor is a `new`; and a constructor whose call or block may throw
-// is not one an exception may escape. The accepted counterparts are in
+// a call to a function whose own block throws may end by an exception, as may
+// a `new`, which would run the lock's destructor while it holds 1 (Annex K.2);
+// and a constructor whose call or block may throw is not one it may escape. The accepted counterparts are in
 // `unsafe_exits_adversarial.cpp`.
 struct Lock {
     unsigned held;

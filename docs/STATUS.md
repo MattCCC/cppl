@@ -1191,9 +1191,10 @@ It lists only a body that has no returning path at all. A body with a
 returning path that cannot be reached is not listed, because nothing proves
 that the path cannot be reached; a `contradiction` written on that path
 proves it, and the body is then listed. Annex X CONSTRUCT-103 is verified in the subset matrix. Driven by
-`e2e_exceptions`, `negative_exceptions` and `e2e_safety_subset`. `PARTIAL` because handlers, stack
-unwinding into a verified continuation (K.2) and exception-freedom claims
-(EXCEPTCONCUR-002) are not modeled.
+`e2e_exceptions`, `negative_exceptions` and `e2e_safety_subset`. Unwinding out of a verified body
+through the destructors of its locals is modeled (K.2, `e2e_exceptional_flow`). `PARTIAL` because
+handlers, unwinding into a verified continuation, and exception-freedom claims (EXCEPTCONCUR-002)
+are not modeled.
 
 ---
 
@@ -2007,10 +2008,16 @@ or calls a function not declared not to throw, since it is declared not to
 throw (DEFINEDBEHAVIOR-026); a local of such a class declared by an
 init-statement or a condition, of static storage, an element of an array or a
 member of another object, a temporary, a copy, a parameter taken by value or
-by reference, and an explicit destructor call; a `throw` while such a local is
-alive, and a call then to a function not shown not to end by an exception,
-since an exception leaving its scope would run its destructor unmodeled
-(EXCEPT-001, `TRUST.md` TCB-EXCEPT-003). A function is shown not to end by an
+by reference, and an explicit destructor call; and a site that may end a
+statement's condition by an exception while such a local is alive, or a
+`throw` or such a site in an unsafe block then (EXCEPT-001, `TRUST.md`
+TCB-EXCEPT-003). An exception leaving such a local's scope, by a `throw` or by
+a call or other site of an expression statement, a declaration or a `return`
+not shown not to end by one, runs its destructor as Annex K.2 states: each
+place the statement may have written before the exception holds a value no
+fact describes, and each destructor then runs, the latest declared first,
+owing its precondition there (`e2e_exceptional_flow`,
+`negative_exceptional_flow`, in every supported standard). A function is shown not to end by an
 exception only where every site of its body is, as Clang declares it: a
 standard-library operation not declared not to throw, such as `push_back`, is
 one that may, whatever summary models its value (EXCEPTCONCUR-002;

@@ -1825,6 +1825,26 @@ VIR/obligation generation must model, where a verified claim depends on it:
 **[ARCH-EXCEPT-001]** An exception edge MUST NOT inherit normal-return
 postconditions.
 
+What this implementation builds (`SPEC.md` Annex K.2): the Clang bridge lowers
+a statement that may end by an exception while a local whose destructor the
+body runs is alive as an `ExceptionalEdge` with two continuations
+(`clang/src/unwinding.cpp`). The normal one is the statement as it completes;
+the exceptional one gives every entry the statement writes on its way to what
+follows it a version no fact describes, runs the destructor of each local
+alive there, the latest declared first, and ends at an `ExceptionalExit`. A
+declarator after the first of one declaration has an edge of its own, since
+the locals before it are alive. Elaboration drops the exceptional continuation
+only where every site is a call of a unit function the may-throw fixpoint
+shows not to end by an exception; a callee declared not to throw is no site,
+since an exception reaching its end calls `std::terminate`. Otherwise it
+becomes `vir::ExceptionalEdge`, which the conditions walk walks as two paths
+from one state, and which has no term, so a body holding one is never unfolded.
+The edge maps onto the resource program's node with one `Normal` and one
+`Exceptional` edge (`resource/include/cppl/resource/program.hpp`). A site the
+statement edge does not cover, such as one in a condition, stays refused by
+name. Handlers, `noexcept` bodies that throw, and constructors and
+function-try-blocks an exception may leave are not yet modeled (`STATUS.md`).
+
 ---
 
 # 42. Constructors, destructors and object validity

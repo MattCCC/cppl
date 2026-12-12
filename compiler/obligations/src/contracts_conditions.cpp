@@ -306,6 +306,19 @@ std::expected<void, Failure> Conditions::walk(const vir::Expr& expression, Scope
         return split_path(*split, expression, std::move(scope), loops);
     }
 
+    // A statement that may end by an exception (SPEC.md Annex K.2): its
+    // normal continuation and its exceptional one are each a path of their
+    // own from the same state, and neither assumes anything of the other.
+    if (const auto* edge = std::get_if<vir::ExceptionalEdge>(&expression.node)) {
+        if (edge->operands.size() != 2) {
+            return fail("malformed exceptional edge", location);
+        }
+        if (auto walked = walk(edge->operands[0], scope, loops); !walked) {
+            return walked;
+        }
+        return walk(edge->operands[1], std::move(scope), loops);
+    }
+
     // A path that ends by throwing (SPEC.md 33, EXCEPT-001). `ensures`
     // describes normal return only, so no postcondition is owed here; the
     // thrown value is evaluated before the exception exists, so what that

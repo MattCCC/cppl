@@ -348,6 +348,10 @@ std::string describe(const Expr& expr) {
                     text += " " + node.arms[index].label + " => " + describe(node.operands[first_arm + index]) + ";";
                 }
                 return text + " }";
+            } else if constexpr (std::is_same_v<Node, ExceptionalEdge>) {
+                return node.operands.size() == 2
+                           ? "either " + describe(node.operands[0]) + " or unwind " + describe(node.operands[1])
+                           : "<malformed-exceptional-edge>";
             } else if constexpr (std::is_same_v<Node, UnsafeRegion>) {
                 return node.operands.size() == 1 ? "unsafe; " + describe(node.operands.front()) : "<malformed-unsafe>";
             } else if constexpr (std::is_same_v<Node, EntryValue>) {

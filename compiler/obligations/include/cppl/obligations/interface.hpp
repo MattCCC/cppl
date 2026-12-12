@@ -147,6 +147,13 @@ namespace cppl::obligations {
 // past the bound on what a connective states is refused by name; the identity
 // of a contract whose compound clause owes definedness differs from version
 // 12's (SPEC.md SPECEXPR-002, TUBOUND-004).
+// It reads a standard-library operation not declared not to throw as one that
+// may, so a function running one is not shown not to end by an exception, and
+// it runs the destructor of every local alive where a statement may end by an
+// exception, owing each precondition there (SPEC.md Annex K.2; TRUST.md
+// TCB-OBJ-012, TCB-EXCEPT-003): a contract version 12 proved may be refused,
+// and one it refused for a `throw` or a call made while such a local was alive
+// may be proven.
 inline constexpr std::string_view kVerificationSemanticsVersion = "cppl-verification-13";
 
 // A contract another translation unit proved, offered to this one by the

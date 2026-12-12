@@ -7,8 +7,8 @@
 // run, one whose callee another unit defines included: each may end the block
 // by an exception while the lock is alive, which would run its destructor
 // handed a member nothing establishes, and so may a default argument of a call
-// outside any block, whatever its callee declares. The accepted counterparts
-// are in `unsafe_exits_adversarial.cpp`.
+// outside any block, whatever its callee declares (Annex K.2). The accepted
+// counterparts are in `unsafe_exits_adversarial.cpp`.
 #include <typeinfo>
 
 struct Lock {

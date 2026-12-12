@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <clang-c/Index.h>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -87,7 +88,10 @@ bool standard_exception_from_literal(CXCursor operand) {
 // `throw e;`: this path ends by an exception. Nothing after it is lowered,
 // because nothing after it runs. The contract's postcondition describes normal
 // return only, so it is not owed here (SPEC.md 33); evaluating the thrown
-// value is, which is why a modeled value is kept as the operand.
+// value is, which is why a modeled value is kept as the operand. The value is
+// evaluated before the exception leaves the scope of any local, so where a
+// local whose destructor this body runs is alive it is bound first, and each
+// such destructor then runs as the exception leaves (Annex K.1, K.2).
 std::optional<Expr> BodyLowering::lower_throw(CXCursor thrown, const Locals& locals) {
     const std::vector<CXCursor> operand = expressions_of(thrown);
     if (operand.empty()) {
@@ -104,6 +108,22 @@ std::optional<Expr> BodyLowering::lower_throw(CXCursor thrown, const Locals& loc
             return reject("the value this 'throw' throws is not modeled: " + unsupported->reason);
         }
         exit.operands.push_back(std::move(value));
+    }
+    if (alive_destroyed(locals).has_value()) {
+        if (exit.operands.empty()) {
+            return unwind(locals, thrown, {});
+        }
+        const std::uint32_t version = next_version++;
+        Expr read;
+        read.type = exit.operands.front().type;
+        read.location = exit.operands.front().location;
+        read.node = PlaceRef{version, anonymous_place("the thrown value")};
+        std::optional<Expr> unwound = unwind(locals, thrown, {std::move(read)});
+        if (!unwound) {
+            return std::nullopt;
+        }
+        return bind(version, anonymous_place("the thrown value"), std::move(exit.operands.front()), std::move(*unwound),
+                    thrown);
     }
     Expr ended;
     ended.type = result_type;

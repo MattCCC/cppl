@@ -57,10 +57,32 @@ body() {
 
 # SPEC: EXCEPT-001, EXCEPTCONCUR-002, CLASS-004, CLASS-005
 # `push_back` may throw, so neither `grow`, which runs it, nor `filled` is
-# shown not to end by an exception: calling `grow` while a local whose
-# destructor would then run is alive, calling `filled` from a constructor, and
-# running `push_back` in one, are each refused.
+# shown not to end by an exception: calling `grow` while a lock holding 1 is
+# alive runs the lock's destructor where its precondition fails (Annex K.2),
+# and calling `filled` from a constructor, and running `push_back` in one, are
+# each refused.
 refuse throwing_library_callee \
-    "throwing_library_callee.cpp:29:19: $(body guarded "it calls 'grow' at line 33 while local 'lock' is alive, and that call is not shown not to end by an exception, which would run the destructor of 'lock' where nothing shows what it is handed (SPEC.md CLASS-005, TRUST.md TCB-EXCEPT-003)")" \
+    "throwing_library_callee.cpp:33:5: error [kernel-rejection]: call-site precondition for 'guarded -> Lock::~Lock' is not proven" \
     "throwing_library_callee.cpp:49:23: $(body Counter::Counter "it calls 'filled', which may end by an exception that would escape the construction; an exception escaping a constructor is not modeled (SPEC.md CLASS-004, EXCEPT-001)")" \
     "throwing_library_callee.cpp:59:23: $(body Direct::Direct "it calls 'std::vector::push_back' at line 64, which may end by an exception that would escape the construction; an exception escaping a constructor is not modeled (SPEC.md CLASS-004, EXCEPT-001)")"
+
+# SPEC: CLASS-005, EXCEPT-001
+# Each destructor an exception runs owes its precondition at what its object
+# holds where the exception is thrown (Annex K.2): a lock held across a call
+# that may throw or at a `throw`, written by a callee that may throw before it
+# writes it back, held by an earlier declarator of the same declaration, or
+# held in a loop; and a postcondition of the callee, which holds only where it
+# returns, is no fact there. A call in a condition stays refused by name.
+unwound() {
+    echo "exceptional_unwinding.cpp:$1: error [kernel-rejection]: call-site precondition for '$2 -> $3' is not proven"
+}
+refuse exceptional_unwinding \
+    "$(unwound 66:5 held_across Lock::~Lock)" \
+    "$(unwound 76:9 thrown_while_held Lock::~Lock)" \
+    "$(unwound 86:5 released_by_callee Lock::~Lock)" \
+    "$(unwound 94:5 spoiled Lock::~Lock)" \
+    "$(unwound 104:9 inner_held Count::~Count)" \
+    "$(unwound 113:21 paired_held Lock::~Lock)" \
+    "$(unwound 122:5 returned_held Lock::~Lock)" \
+    "$(unwound 133:9 looped_held Lock::~Lock)" \
+    "exceptional_unwinding.cpp:138:19: $(body conditioned "it calls 'throwing' at line 142 while local 'lock' is alive, and that call is not shown not to end by an exception, which would run the destructor of 'lock' where nothing shows what it is handed (SPEC.md CLASS-005, TRUST.md TCB-EXCEPT-003)")"

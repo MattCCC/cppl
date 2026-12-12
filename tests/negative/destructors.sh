@@ -7,9 +7,10 @@
 # each destruction owes the destructor's precondition and hands it each member.
 # Each program here breaks that: an exit leaving the precondition unmet, a
 # member left indeterminate until the object's end, and every destruction whose
-# meaning the model does not follow: dispatched and member destructors, one an
-# exception runs, a lifetime that does not end with a block, a destructor that
-# may throw, and one that is not verified. Each must fail for its own reason,
+# meaning the model does not follow: dispatched and member destructors, a
+# lifetime that does not end with a block, a destructor that may throw, one
+# that is not verified, and a destruction an exception runs where its
+# precondition fails. Each must fail for its own reason,
 # stated where it was written, and none may be described as proven. The accepted
 # half is `fixtures/destructors.cpp`, driven by `e2e/destructors.sh`.
 set -euo pipefail
@@ -89,12 +90,14 @@ refuse destructor_dispatched \
     "destructor_dispatched.cpp:30:19: error [unsupported-semantics]: verified function 'outer_local' $body: local 'outer.inner' has type 'Inner', which is not modeled: it has a user-provided destructor, which runs where an object's lifetime ends and whose effects are not modeled (SPEC.md CLASS-015)"
 
 # SPEC: CLASS-005, EXCEPT-001
-# An exception leaving a local's scope runs its destructor, which is not
-# modeled: neither a throw while it is alive nor a call that may end by one.
+# An exception leaving a local's scope runs its destructor at the values its
+# object holds there (Annex K.2): one thrown, or one a call may end by, while
+# the lock is held owes its destructor what it cannot have. A call of a
+# function that is not verified is refused whatever it throws.
 refuse destructor_exceptions \
-    "destructor_exceptions.cpp:14:19: error [unsupported-semantics]: verified function 'thrown' $body: a throw while local 'lock' is alive would run its destructor as the exception leaves its scope, which is not modeled (SPEC.md CLASS-005, EXCEPT-001)" \
-    "destructor_exceptions.cpp:37:19: error [unsupported-semantics]: verified function 'unverified_call' $body: it calls 'plain' at line 41 while local 'lock' is alive, and that call is not shown not to end by an exception, which would run the destructor of 'lock' where nothing shows what it is handed (SPEC.md CLASS-005, TRUST.md TCB-EXCEPT-003)" \
-    "destructor_exceptions.cpp:44:19: error [unsupported-semantics]: verified function 'throwing_call' $body: it calls 'throwing' at line 48 while local 'lock' is alive, and that call is not shown not to end by an exception, which would run the destructor of 'lock' where nothing shows what it is handed (SPEC.md CLASS-005, TRUST.md TCB-EXCEPT-003)"
+    "destructor_exceptions.cpp:21:9: error [kernel-rejection]: call-site precondition for 'thrown -> Lock::~Lock' is not proven" \
+    "destructor_exceptions.cpp:40:19: error [unsupported-semantics]: verified function 'unverified_call' $body: it calls a function that is not declared pure, so its value is not a mathematical function of its arguments: 'plain'" \
+    "destructor_exceptions.cpp:51:5: error [kernel-rejection]: call-site precondition for 'throwing_call -> Lock::~Lock' is not proven"
 
 # SPEC: CLASS-005, STMT-008
 # A lifetime that does not end with a block, that an explicit destructor call

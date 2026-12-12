@@ -12,7 +12,8 @@
 # `fixtures/negative/unsafe_routes_adv_throwing.cpp` calls, while a lock whose
 # destructor requires `held == 0` holds 1, callees whose blocks raise through
 # a function pointer, a lambda, a rethrow, a conversion and a copy: each call
-# is refused as not shown not to end by an exception.
+# may end by an exception, which would run the lock's destructor while it holds
+# 1, so each is refused by its destructor's precondition (Annex K.2).
 # `fixtures/negative/unsafe_routes_adv_try.cpp` declares a function-try-block,
 # refused by name. None writes a program or is described as proven. The
 # counterparts are proven and run by `e2e/unsafe_routes_adversarial.sh`.
@@ -65,10 +66,10 @@ kept() {
     echo "unsafe_routes_adv_bindings.cpp:$1: error [kernel-rejection]: return path '$2 path 1' does not satisfy its contract"
 }
 
-# unwinding <line:column> <function> <callee> <line>: the call is not shown not
-# to end by an exception while the lock is alive.
+# unwinding <line:column> <function>: the call at line:column may end by an
+# exception while the lock holds 1, and the lock's destructor then runs.
 unwinding() {
-    echo "unsafe_routes_adv_throwing.cpp:$1: error [unsupported-semantics]: verified function '$2' has a body this implementation cannot state as a value: it calls '$3' at line $4 while local 'lock' is alive, and that call is not shown not to end by an exception, which would run the destructor of 'lock' where nothing shows what it is handed (SPEC.md CLASS-005, TRUST.md TCB-EXCEPT-003)"
+    echo "unsafe_routes_adv_throwing.cpp:$1: error [kernel-rejection]: call-site precondition for '$2 -> Lock::~Lock' is not proven"
 }
 
 unmodeled='error [unsupported-semantics]: verified function'
@@ -89,11 +90,11 @@ for standard in c++17 c++20; do
     # SPEC: EXCEPT-001, CLASS-005
     # Each route that may raise an exception is seen while a lock is alive.
     refuse unsafe_routes_adv_throwing "$standard" \
-        "$(unwinding 113:19 pointer_caller pointer_risky 117)" \
-        "$(unwinding 122:19 lambda_caller lambda_risky 126)" \
-        "$(unwinding 131:19 rethrow_caller rethrow_risky 135)" \
-        "$(unwinding 140:19 convert_caller convert_risky 144)" \
-        "$(unwinding 149:19 copy_caller copy_risky 153)"
+        "$(unwinding 117:5 pointer_caller)" \
+        "$(unwinding 126:5 lambda_caller)" \
+        "$(unwinding 135:5 rethrow_caller)" \
+        "$(unwinding 144:5 convert_caller)" \
+        "$(unwinding 153:5 copy_caller)"
 
     # SPEC: EXCEPT-001
     refuse unsafe_routes_adv_try "$standard" \

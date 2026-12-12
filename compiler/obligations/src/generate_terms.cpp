@@ -682,6 +682,12 @@ std::expected<kernel::Term, Failure> TermLowering::lower(const vir::Expr& expr) 
                     location);
     }
 
+    if (std::holds_alternative<vir::ExceptionalEdge>(expr.node)) {
+        return fail("a statement that may end by an exception has two continuations and no value, so a body holding "
+                    "one is verified path by path and never unfolded as a definition",
+                    location);
+    }
+
     if (std::holds_alternative<vir::UnsafeRegion>(expr.node)) {
         return fail("an unsafe block has no core term: what it does is not modeled, so a body crossing one is "
                     "verified path by path and never unfolded",

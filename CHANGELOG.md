@@ -58,6 +58,23 @@ text and its status row in `docs/STATUS.md`.
   carries the policy to the bridge and the projection. Not yet: checked
   coverage of any definition, policy fields in the verification interface, and
   link closure over bound libraries (`STATUS.md`, "Memory model status").
+- Stack unwinding through verified destructors (RFC 0031 workstream C1,
+  MSP-020, MSP-022; `SPEC.md` Annex K.2): a `throw`, and a call not shown not
+  to end by an exception, while a local whose destructor is verified was alive
+  were refused by name, since unwinding would run that destructor unmodeled.
+  Such a statement now has an exceptional continuation beside its normal one:
+  each place it may have written before the exception holds a value no fact
+  describes, then the destructor of every local alive there runs, the latest
+  declared first, owing its precondition at what its object holds, and the
+  exception leaves the function. A callee's postcondition, which holds only
+  where it returns, is no fact there. The continuation is dropped only where
+  every site is a call of a unit function shown not to end by an exception, or
+  of one declared not to throw, which ends in `std::terminate` rather than
+  leave by one. A site in a condition, a `throw` or a site in an unsafe block,
+  handlers, and constructors an exception may leave stay refused by name. No
+  kernel change; the verification semantics stays `cppl-verification-13`
+  (`e2e_exceptional_flow`, `negative_exceptional_flow`; `docs/TRUST.md`
+  TCB-OBJ-012, TCB-EXCEPT-003).
 - Resource evidence contract of the memory safety profile (RFC 0031 workstream
   B; `SPEC.md` 32.7, MEM-008 to MEM-023): the resource state the storage model
   of `SPEC.md` 12.10 tracks, written out so an independent checker can check
@@ -392,6 +409,17 @@ text and its status row in `docs/STATUS.md`.
 
 ### Fixes
 
+- Soundness: a local whose destructor is verified, declared by a declaration
+  of several locals before one whose initializer may end by an exception, was
+  not seen as alive there, since only the locals alive where the declaration
+  began were. A contract was then proven although that destructor runs, if the
+  initializer throws, at values its precondition refuses, as in
+  `Lock first{1u}, second{throwing(v)};` before `first.held = 0u;`. Each later
+  declarator now has the exceptional continuation of its own, through the
+  destructors of the locals declared before it, and such a contract is refused
+  by its destructor's precondition. Released 1.1.0 accepts the program; 1.0.0
+  is not affected, since it verified no destructor (`SPEC.md` Annex K.2,
+  CLASS-005; `docs/TRUST.md` TCB-OBJ-012; `negative_exceptional_flow`).
 - Soundness: the unit's analysis of which functions may end by an exception
   took every standard-library operation to be one that never throws, whatever
   its declaration. A verified function running `push_back`, which may throw

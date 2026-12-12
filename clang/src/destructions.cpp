@@ -791,6 +791,8 @@ std::optional<Expr> BodyLowering::destroy_each(const std::vector<const Destructi
 // still alive is destroyed, then the function returns (C++ [stmt.return],
 // SPEC.md STMT-008).
 std::optional<Expr> BodyLowering::returning(Expr value, const Locals& locals, CXCursor at) {
+    Paused paused;
+    observe(nullptr, locals, paused);
     if (!alive_destroyed(locals).has_value()) {
         return completed(std::move(value), locals, at);
     }

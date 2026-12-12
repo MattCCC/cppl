@@ -491,6 +491,31 @@ struct ExceptionalExit {
     std::vector<Expr> operands;
 };
 
+// A site of a statement that may end it by an exception, as Clang resolved
+// and declared it (Function::ExposedCall): `callee_usr` names the function a
+// call there runs, and is empty where none is named, which no fixpoint shows
+// not to throw; `construct` names what runs there where it is no call.
+struct ThrowingSite {
+    std::string callee_usr;
+    std::string callee;
+    std::string construct;
+    source::SourceLocation location;
+};
+
+// A statement of a verified body that may end by an exception while a local
+// whose destructor the body runs is alive (SPEC.md K.2, CLASS-005, EXCEPT-001;
+// RFC 0031 MSP-020, MSP-022): two continuations. `operands` are the normal
+// one, the statement as it completes and what follows it, and the exceptional
+// one: each place the statement may have written before the exception, under a
+// version that inherits no fact, then the destructor of each local alive
+// there, the latest declared first, then the exception leaving the function.
+// Elaboration keeps only the normal continuation where every site is a call
+// of a function shown not to end by an exception.
+struct ExceptionalEdge {
+    std::vector<ThrowingSite> sites;
+    std::vector<Expr> operands; // normal continuation, exceptional continuation
+};
+
 struct Unsupported {
     std::string reason;
 };
@@ -556,7 +581,7 @@ struct Expr {
     std::variant<ParameterRef, IntLiteral, Call, Binary, Negation, Conditional, PlaceVersion, PlaceRef, Loop, Iterate,
                  Projection, Element, FormalEquality, Universal, Implication, Connective, ReturnState, UnknownVersion,
                  ElementBound, PathContradiction, CaseSplit, CaseBinder, UnsafeRegion, Minus, Conversion, Aggregate,
-                 ExceptionalExit, Unsupported, Existential, InitializedRead, EntryValue, Floating>
+                 ExceptionalExit, ExceptionalEdge, Unsupported, Existential, InitializedRead, EntryValue, Floating>
         node;
 };
 

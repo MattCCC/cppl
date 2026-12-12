@@ -4,8 +4,8 @@
 // calls through a function pointer, calls a lambda that throws, rethrows from
 // a handler, converts through an operator that throws and copies a member
 // whose copy constructor throws; each caller calls it while a lock whose
-// destructor requires `held == 0` holds 1, and is refused: the call is not
-// shown not to end by an exception. A function-try-block on a verified
+// destructor requires `held == 0` holds 1, and is refused: the call may end
+// by an exception, which runs that destructor while the lock holds 1. A function-try-block on a verified
 // function is refused by name (`unsafe_routes_adv_try.cpp`). The accepted
 // counterparts, each callee called with no such lock alive, are in
 // `unsafe_routes_adversarial.cpp`.

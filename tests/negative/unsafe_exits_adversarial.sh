@@ -153,18 +153,21 @@ for standard in c++17 c++20; do
 
     # SPEC: CLASS-004, CLASS-005, EXCEPT-001
     # The block throws, or calls what may, or allocates, while the lock is
-    # alive or in a constructor.
+    # alive or in a constructor. A call outside a block that may end by an
+    # exception runs the lock's destructor while it holds 1 (Annex K.2).
     refuse unsafe_exits_adv_unwinding "$standard" \
         "$(unwound 31:19 direct "the unsafe block at $FIXTURES/unsafe_exits_adv_unwinding.cpp:35 throws at line 37 while local 'lock' is alive, which would run its destructor as the exception leaves its scope, which is not modeled (SPEC.md CLASS-005, EXCEPT-001)")" \
         "$(exposed 44:19 nested risky 49)" \
-        "$(exposed 55:19 called risky 59)" \
+        "unsafe_exits_adv_unwinding.cpp:59:5: error [kernel-rejection]: call-site precondition for 'called -> Lock::~Lock' is not proven" \
         "$(exposed 64:19 allocated 'operator new' 69)" \
         "$(unwound 78:14 Made::Made "it calls 'risky', which may end by an exception that would escape the construction; an exception escaping a constructor is not modeled (SPEC.md CLASS-004, EXCEPT-001)")" \
         "$(unwound 88:14 Blocked::Blocked "an unsafe block of it calls 'risky', which may end by an exception, at line 92, and an exception escaping a constructor is not modeled (SPEC.md CLASS-004, EXCEPT-001)")"
 
     # SPEC: CLASS-005, EXCEPT-001
     # What Clang runs that no call spells may throw: a cast, a typeid, a
-    # default argument or member initializer, a destruction, an override.
+    # default argument or member initializer, a destruction, an override. A
+    # default argument outside a block that may throw runs the lock's
+    # destructor while it holds 1 (Annex K.2).
     refuse unsafe_exits_adv_hidden "$standard" \
         "$(hidden 78:19 cast_held dynamic_cast 83)" \
         "$(hidden 89:19 typeid_held typeid 95)" \
@@ -173,7 +176,7 @@ for standard in c++17 c++20; do
         "$(hidden 124:19 temporary_held Raising::~Raising 129)" \
         "unsafe_exits_adv_hidden.cpp:135:19: error [unsupported-semantics]: verified function 'local_held' has a body this implementation cannot state as a value: it runs the initialization of an object of class 'Raising' at line 140 while local 'lock' is alive, and that is not shown not to end by an exception" \
         "$(hidden 147:19 dispatched_held Shape::sides 152)" \
-        "$(hidden 175:19 argued_held may_throw_value 169)"
+        "unsafe_exits_adv_hidden.cpp:179:5: error [kernel-rejection]: call-site precondition for 'argued_held -> Lock::~Lock' is not proven"
 
     # SPEC: CLASS-005, EXCEPT-001
     # What the block runs that no construct this implementation reads shows
@@ -205,7 +208,7 @@ for standard in c++17 c++20; do
         "$(unread 483:19 explicit_tl_held "the initialization of the 'thread_local' 'chosen_tl' on its first use" 488)" \
         "$(unread 375:19 morphed_held "a conversion a braced list may apply to a value of class 'Morph'" 380)" \
         "$(unread 389:19 inherited_held "a conversion a braced list may apply to a value of class 'Inheriting'" 394)" \
-        "unsafe_exits_adv_unread.cpp:217:19: error [unsupported-semantics]: verified function 'ranged_through' has a body this implementation cannot state as a value: it calls 'ranged' at line 221 while local 'lock' is alive, and that call is not shown not to end by an exception" \
+        "unsafe_exits_adv_unread.cpp:221:5: error [kernel-rejection]: call-site precondition for 'ranged_through -> Lock::~Lock' is not proven" \
         "unsafe_exits_adv_unread.cpp:229:14: error [unsupported-semantics]: verified function 'Counted::Counted' has a body this implementation cannot state as a value: an unsafe block of it runs a range-based 'for', which may end by an exception, at line 233, and an exception escaping a constructor is not modeled (SPEC.md CLASS-004, EXCEPT-001)"
 
     # SPEC: UNSAFE-003, CONTRACT-011, REFINEOBL-002

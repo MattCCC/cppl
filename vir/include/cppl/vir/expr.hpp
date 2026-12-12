@@ -429,6 +429,19 @@ struct ExceptionalExit {
     friend bool operator==(const ExceptionalExit&, const ExceptionalExit&) = default;
 };
 
+// A statement that may end by an exception (SPEC.md Annex K.2, CLASS-005;
+// RFC 0031 MSP-020, MSP-022): two paths from one state. `operands` are the
+// normal continuation and the exceptional one, which gives each place the
+// statement may have written a fresh version, runs the destructor of every
+// local alive there, the latest declared first, and ends at an
+// `ExceptionalExit`. Each is walked as a path of its own, and neither has a
+// value, so no definition unfolds through it.
+struct ExceptionalEdge {
+    std::vector<Expr> operands; // normal continuation, exceptional continuation
+
+    friend bool operator==(const ExceptionalEdge&, const ExceptionalEdge&) = default;
+};
+
 // `old(e)` in a function postcondition: the value `e` has in the function's
 // entry state, never in its post-state (SPEC.md 11.4, CONTRACT-009,
 // VERIFIED-031, JUDGMENT-006). Its one operand is stated as any other
@@ -483,7 +496,7 @@ struct Expr {
     std::variant<ParameterRef, IntLiteral, Call, Binary, Negation, Conditional, PlaceVersion, PlaceRef, Loop, Iterate,
                  Projection, Element, FormalEquality, Universal, Implication, Connective, ReturnState, UnknownVersion,
                  ElementBound, PathContradiction, CaseSplit, UnsafeRegion, Minus, Conversion, Aggregate,
-                 ExceptionalExit, Existential, InitializedRead, EntryValue, Floating>
+                 ExceptionalExit, ExceptionalEdge, Existential, InitializedRead, EntryValue, Floating>
         node;
 
     friend bool operator==(const Expr&, const Expr&) = default;
@@ -499,7 +512,7 @@ struct Expr {
 // alternative fail here first, so the author has to visit every dispatch site
 // and decide what the new node means to each (AGENTS.md 7 "exhaustive
 // handling"). Update the count only together with those sites.
-static_assert(std::variant_size_v<decltype(Expr::node)> == 30,
+static_assert(std::variant_size_v<decltype(Expr::node)> == 31,
               "a VIR expression alternative was added or removed: review every dispatch over Expr::node, "
               "including describe() in vir.cpp, lowering in obligations/generate.cpp, the walk in "
               "obligations/contracts.cpp, and conversion in elaboration/elaborate.cpp");

@@ -128,6 +128,13 @@ class ExpressionElaborator {
         return failure_;
     }
 
+    // Whether a call of the function a USR names is shown not to end by an
+    // exception, which lets an exceptional continuation all of whose sites
+    // are such calls be dropped (SPEC.md Annex K.2, K.4). Unset, none is.
+    void prune_exceptional(std::function<bool(const std::string&)> shown) {
+        shown_ = std::move(shown);
+    }
+
   private:
     // A case split on a runtime path (SPEC.md CASE-017). The partition is asked
     // of the provider for the subject as elaborated, and the written arms are
@@ -148,6 +155,7 @@ class ExpressionElaborator {
     diagnostics::Engine* engine_;
     std::vector<SubjectStates>* states_;
     bool refused_ = false;
+    std::function<bool(const std::string&)> shown_;
     // The value each binder of the arms being elaborated stands for, by the
     // split's marker, the arm's position and the binder's position.
     std::map<std::tuple<std::string, std::uint32_t, std::uint32_t>, vir::Expr> binders_;

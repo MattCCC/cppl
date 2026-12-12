@@ -64,6 +64,8 @@ std::size_t return_paths(const Expr& expression) {
         return return_paths(unknown->operands.front());
     if (const auto* region = std::get_if<UnsafeRegion>(&expression.node); region && region->operands.size() == 1)
         return return_paths(region->operands.front());
+    if (const auto* edge = std::get_if<ExceptionalEdge>(&expression.node); edge && edge->operands.size() == 2)
+        return return_paths(edge->operands[0]) + return_paths(edge->operands[1]);
     return 1;
 }
 
@@ -883,7 +885,7 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
     function.path_contradictions = std::move(lowering.consumed_contradictions);
     function.path_splits = std::move(lowering.consumed_splits);
     function.unsafe_regions = std::move(lowering.consumed_unsafe);
-    function.exposed_calls = std::move(lowering.exposed_calls);
+    function.exposed_calls = lowering.uncovered(std::move(lowering.exposed_calls));
     if (function.returned_value) {
         note_sum_models(*function.returned_value, lowering.library_models);
     }

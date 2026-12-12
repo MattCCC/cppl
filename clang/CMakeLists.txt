@@ -79,6 +79,7 @@ add_library(cppl_clang STATIC
     src/types.cpp
     src/unmodeled_library.cpp
     src/unsafe.cpp
+    src/unwinding.cpp
     src/value_initialization.cpp
     src/write_scan.cpp
     src/writes.cpp)

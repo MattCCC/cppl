@@ -9,6 +9,7 @@
 #include "cppl/vir/types.hpp"
 #include "elaborate_detail.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <map>
@@ -655,6 +656,31 @@ std::optional<vir::Expr> ExpressionElaborator::convert(const clangbridge::Expr& 
             converted.operands.push_back(std::move(*value));
         }
         result.node = std::move(converted);
+        return result;
+    }
+    // A statement that may end by an exception (SPEC.md Annex K.2). Where
+    // every site is a call of a function shown not to end by one, only the
+    // normal continuation is kept; otherwise both, each a path of its own.
+    // Nothing is pruned where no such showing was asked for.
+    if (const auto* edge = std::get_if<clangbridge::ExceptionalEdge>(&expr.node)) {
+        if (edge->operands.size() != 2 || edge->sites.empty()) {
+            failure_ = Failure{"malformed exceptional edge", expr.location};
+            return std::nullopt;
+        }
+        if (shown_ && std::ranges::all_of(edge->sites, [&](const clangbridge::ThrowingSite& site) {
+                return shown_(site.callee_usr);
+            })) {
+            return convert(edge->operands[0]);
+        }
+        auto normal = convert(edge->operands[0]);
+        if (!normal) {
+            return std::nullopt;
+        }
+        auto exceptional = convert(edge->operands[1]);
+        if (!exceptional) {
+            return std::nullopt;
+        }
+        result.node = vir::ExceptionalEdge{{std::move(*normal), std::move(*exceptional)}};
         return result;
     }
     // An unsafe block on this path (SPEC.md 26): no value and no fact, only

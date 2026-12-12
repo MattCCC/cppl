@@ -394,6 +394,21 @@ std::optional<Expr> BodyLowering::lower_declaration(const std::vector<CXCursor>&
     }
     const CXCursor declaration = declared[index];
     const std::string name = take(clang_getCursorSpelling(declaration));
+    // A declarator after the first is initialized while the locals those
+    // before it declared are alive, so one that may end by an exception then
+    // runs their destructors as it leaves (unwinding.cpp).
+    if (index > 0 && !destructions.empty() && clang_equalCursors(excepting_declarator, declaration) == 0 &&
+        alive_destroyed(locals).has_value()) {
+        if (const std::vector<Function::ExposedCall> sites = declarator_throwing_sites(declaration); !sites.empty()) {
+            return lower_excepting(declaration, next, locals, sites, [&] {
+                const CXCursor enclosing = excepting_declarator;
+                excepting_declarator = declaration;
+                std::optional<Expr> lowered = lower_declaration(declared, index, next, locals, depth);
+                excepting_declarator = enclosing;
+                return lowered;
+            });
+        }
+    }
     // A static assertion is decided by Clang where it is compiled, and one
     // that fails is a compile error: there is nothing left to model.
     if (clang_getCursorKind(declaration) == CXCursor_StaticAssert) {

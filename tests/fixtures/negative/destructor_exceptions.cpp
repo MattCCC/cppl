@@ -1,7 +1,9 @@
 // SPEC: CLASS-005, EXCEPT-001
-// An exception that leaves a local's scope runs its destructor as it goes,
-// which is not modeled: a throw while the local is alive is refused, and so is
-// a call then to a function not shown not to end by an exception.
+// An exception that leaves a local's scope runs its destructor as it goes, at
+// the values its object holds there (Annex K.2): a throw while the local holds
+// what its destructor refuses is refused, and so is a call then to a function
+// not shown not to end by an exception. A call of a function that is not
+// verified is refused whatever it throws.
 struct Lock {
     unsigned held;
 
@@ -14,10 +16,11 @@ struct Lock {
 verified unsigned thrown(unsigned value)
     ensures (result == 0u)
 {
-    Lock lock{0u};
+    Lock lock{1u};
     if (value != 0u) {
         throw 1;
     }
+    lock.held = 0u;
     return 0u;
 }
 
@@ -44,8 +47,9 @@ verified unsigned unverified_call(unsigned value)
 verified unsigned throwing_call(unsigned value)
     ensures (result == value)
 {
-    Lock lock{0u};
+    Lock lock{1u};
     const unsigned copied = throwing(value);
+    lock.held = 0u;
     return copied;
 }
 

@@ -749,6 +749,38 @@ struct BodyLowering {
                                      const Locals& locals, CXCursor at, const Branch& then);
     std::optional<Expr> returning(Expr value, const Locals& locals, CXCursor at);
 
+    // Unwinding (unwinding.cpp): a statement that may end by an exception
+    // while a local whose destructor this body runs is alive has a second
+    // continuation, the exception leaving it (SPEC.md Annex K.2). A watch
+    // records which entries the statement writes on its way to `next`; it is
+    // paused while what follows the statement is lowered.
+    struct Watch {
+        const Continuation* next = nullptr;
+        std::vector<std::uint32_t> before; // each entry's version where the statement begins
+        std::vector<bool> written;
+        bool active = true;
+        bool observed = false;
+        bool lost = false; // a state with fewer entries was seen
+    };
+    struct Paused {
+        std::vector<Watch*> held;
+        Paused() = default;
+        Paused(const Paused&) = delete;
+        Paused& operator=(const Paused&) = delete;
+        ~Paused();
+    };
+    std::vector<Watch*> watches;
+    std::vector<ThrowingSite> covered_sites;
+    CXCursor excepting_declarator = clang_getNullCursor(); // whose normal continuation is being lowered
+    void observe(const Continuation* reached, const Locals& state, Paused& paused);
+    [[nodiscard]] std::vector<Function::ExposedCall> statement_throwing_sites(CXCursor statement) const;
+    [[nodiscard]] std::vector<Function::ExposedCall> declarator_throwing_sites(CXCursor declaration) const;
+    std::optional<Expr> lower_excepting(CXCursor at, const Continuation& next, const Locals& locals,
+                                        const std::vector<Function::ExposedCall>& sites,
+                                        const std::function<std::optional<Expr>()>& normal);
+    std::optional<Expr> unwind(const Locals& locals, CXCursor at, const std::vector<Expr>& thrown);
+    [[nodiscard]] std::vector<Function::ExposedCall> uncovered(std::vector<Function::ExposedCall> exposed) const;
+
     // Lambdas (closure_lowering.cpp): a closure local and its copies, a call
     // whose lambda's body is lowered where it stands, and a return, which
     // leaves that body for its caller or returns from the function.

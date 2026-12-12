@@ -22,8 +22,14 @@ std::set<std::string> may_throw(const std::vector<clangbridge::Function>& functi
 // diagnostic to name; null when it makes none.
 const clangbridge::Call* first_throwing_call(const clangbridge::Expr& expr, const std::set<std::string>& throwing);
 
-// Whether `expr` ends a path by an exception, a `throw` on it.
+// Whether `expr` ends a path by an exception, a `throw` on it. The
+// exceptional continuation of a statement is not read: its sites are.
 bool exits_by_exception(const clangbridge::Expr& expr);
+
+// Whether a call of `usr` is shown not to end by an exception: it names a
+// function of this unit whose body is lowered and not in `throwing`.
+bool shown(const std::string& usr, const std::vector<clangbridge::Function>& functions,
+           const std::set<std::string>& throwing);
 
 // The first call `function` makes while a local whose destructor it runs is
 // alive that is not shown not to end by an exception: one whose callee is not

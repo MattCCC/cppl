@@ -142,6 +142,8 @@ bool requires_conditions(const vir::Expr& expression) {
         std::holds_alternative<vir::InitializedRead>(expression.node) ||
         // A path that throws ends without a value, and only the walk knows it.
         std::holds_alternative<vir::ExceptionalExit>(expression.node) ||
+        // So does a statement that may throw: its two continuations are paths.
+        std::holds_alternative<vir::ExceptionalEdge>(expression.node) ||
         // A case split is paths, one per state, and no value.
         std::holds_alternative<vir::CaseSplit>(expression.node) ||
         // An unsafe block is not modeled, so no term states what it does.
@@ -172,6 +174,10 @@ void collect_callees(const vir::Expr& expr, std::set<std::string>& callees) {
     }
     if (const auto* branch = std::get_if<vir::Conditional>(&expr.node)) {
         for (const auto& operand : branch->operands)
+            collect_callees(operand, callees);
+    }
+    if (const auto* edge = std::get_if<vir::ExceptionalEdge>(&expr.node)) {
+        for (const auto& operand : edge->operands)
             collect_callees(operand, callees);
     }
     if (const auto* bound = std::get_if<vir::PlaceVersion>(&expr.node)) {
