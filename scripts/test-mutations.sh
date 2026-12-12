@@ -1046,6 +1046,8 @@ rounding-normalised-rows	compiler/refutation/src/integer_rounding.cpp	          
 rounding-unit-substitution	compiler/refutation/src/integer_rounding.cpp	if (row.coefficients[variable] == 1) {	if (false) {	^unit_refutation_test$
 rounding-at-each-node	compiler/refutation/src/refute.cpp	if (auto cuts = refuting_cuts()) {	if (auto cuts = false ? refuting_cuts() : std::nullopt) {	^unit_refutation_test$
 rounding-used-cuts	compiler/refutation/src/refute.cpp	if ((*multipliers)[standing + index] != 0) {	if (false) {	^unit_refutation_test$
+rounding-substituted-rows-offered	compiler/refutation/src/integer_rounding.cpp	changed.push_back(next.size());	static_cast<void>(next.size());	^unit_refutation_test$
+refutation-strongest-row-kept	compiler/refutation/src/refute.cpp	} else if (rows[index].constant > rows[kept[first[index]]].constant) {	} else if (false) {	^unit_refutation_test$
 implied-premise-without-cases	compiler/automation/src/arithmetic.cpp	auto premise = without_cases(boolean_budget_, [&] { return prove(*implication->premise); });	auto premise = prove(*implication->premise);	^e2e_integer_divisibility$
 static-local-constant-admitted	clang/src/declarations.cpp	if (const std::optional<std::string> refused = static_local_refusal(declaration, name)) {	if (const std::optional<std::string> refused = std::optional<std::string>{"refused"}) {	^e2e_static_storage$
 static-local-mutable-refused	clang/src/static_storage.cpp	if (clang_isConstQualifiedType(declared) == 0 || clang_isVolatileQualifiedType(declared) != 0) {	if (false) {	^negative_static_storage$
