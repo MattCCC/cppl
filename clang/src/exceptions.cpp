@@ -2,6 +2,7 @@
 #include "cppl/source/location.hpp"
 #include "expressions.hpp"
 #include "lowering.hpp"
+#include "places.hpp"
 
 #include <algorithm>
 #include <array>

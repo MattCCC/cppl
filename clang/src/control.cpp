@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <clang-c/Index.h>
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <utility>
