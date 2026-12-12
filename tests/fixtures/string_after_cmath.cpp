@@ -1,8 +1,8 @@
 // A standard type is modeled by which declaration it is, whatever header
 // declared it first (RFC 0020 §1, SPEC.md STDMODEL-010). With libstdc++,
 // <cmath> declares std::char_traits first, inside an `extern "C++"` block,
-// which declares into namespace std all the same (C++ [dcl.link]); ScanPrice's
-// amalgamated parser includes <cmath> before <string>. Driven by
+// which declares into namespace std all the same (C++ [dcl.link]). This file
+// includes <cmath> before <string>, as any translation unit may. Driven by
 // e2e/include_orders.sh.
 #include <cmath>
 #include <cstddef>

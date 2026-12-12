@@ -25,8 +25,8 @@ struct Range {
     int high;
 };
 
-// Writes `a` and `b` to `range` when they are in order, as ScanPrice's
-// alignScales writes the values it aligns.
+// Writes `a` and `b` to `range` when they are in order, a call that both
+// answers a question and writes its out-parameter.
 verified bool align(int a, int b, Range& range)
     ensures (result == (a <= b) && (result -> range.low == a && range.high == b))
 {
@@ -50,7 +50,7 @@ struct Counter {
     }
 };
 
-// Under `!`, the form `if (!alignScales(a, b, outA, outB)) return ...;` takes.
+// Under `!`, the form `if (!align(a, b, range)) return ...;` takes.
 // SPEC: EXPR-002, VERIFIED-019
 verified int span_of(int a, int b)
     expects (a >= 0 && b >= 0)

@@ -4,11 +4,11 @@
 # <cmath> declares std::char_traits first, inside an `extern "C++"` block,
 # which declares into namespace std all the same (C++ [dcl.link]).
 #
-# fixtures/string_after_cmath.cpp includes <cmath> before <string>, as
-# ScanPrice's amalgamated parser does, and verifies against the std::string
-# model and runs. Then the sequence and sum-type fixtures verify with the same
-# trust report, byte for byte, with <cmath>, <cstdlib> or <algorithm>
-# included before their first line.
+# fixtures/string_after_cmath.cpp includes <cmath> before <string>, as any
+# translation unit may, and verifies against the std::string model and runs.
+# Then the sequence and sum-type fixtures verify with the same trust report,
+# byte for byte, with <cmath>, <cstdlib> or <algorithm> included before their
+# first line.
 set -euo pipefail
 CPPL="$1"
 FIXTURES="$2"

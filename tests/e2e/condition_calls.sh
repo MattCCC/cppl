@@ -3,7 +3,7 @@
 # `if`, verified and run (SPEC.md EXPR-002, VERIFIED-019).
 #
 # Every caller in fixtures/condition_calls.cpp branches on such a call: the
-# whole condition, under `!` as ScanPrice's `if (!alignScales(...))` does, or
+# whole condition, under `!` as in `if (!align(...)) return ...;`, or
 # a member call writing its object. Each is evaluated once, as a step of its
 # own, and both branches continue from what it wrote; its twin in
 # fixtures/negative/condition_calls_false_claims.cpp claims what one of them
