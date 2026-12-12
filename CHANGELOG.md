@@ -21,6 +21,28 @@ text and its status row in `docs/STATUS.md`.
 
 ### Language and proof system
 
+- Checked arithmetic builtins (RFC 0034; `SPEC.md` 29.8, ARITH-015 to
+  ARITH-017): `__builtin_add_overflow(a, b, &x)`, `__builtin_sub_overflow` and
+  `__builtin_mul_overflow` were refused, since `&` is not modeled, so a
+  program checking its sums and products for overflow with them could not be
+  verified. A call is now admitted where its third argument is `&x` of a local
+  or a parameter of a standard integer type its operands' types fit in, and
+  where C++ evaluates it with the full-expression or as an operand of an `if`
+  condition's `&&` or `||`, which is lowered on its own route. It stores the
+  core's wrapping operation at that type and returns the negation of its
+  representability test, so a contract reading the stored value where the flag
+  is false is proven and one reading it where the flag may be true is refused
+  with its counterexample. Proof search splits cases on a representability test
+  as on a comparison; every proof is the kernel's, and no kernel rule or
+  primitive is added. Any other address-of stays refused (CONSTRUCT-022), as do
+  the builtin in an arm of `?:`, on some paths of `&&` or `||` outside an `if`
+  condition, into a global, a member, a pointer, a `volatile`, `static` or
+  `bool` object, with a wider operand, and the typed variants
+  (`e2e_overflow_builtins`, `negative_overflow_builtins`; `docs/TRUST.md`
+  TCB-EFFECT-008). A disjunctive goal is also split on the comparisons its
+  sides state to hold, so `result == true -> ((r > 0 && a > M - r) ||
+  (r < 0 && a < m - r))` is proven by taking `r > 0` as cases; a comparison a
+  side states to fail is not split on, so `x == 0 || x != 0` stays refused.
 - Claims that follow from several equalities (`SPEC.md` EQ-010, CASE-015;
   `KERNEL.md` 13): the refutation search eliminated each unknown by combining
   every row bounding it from above with every row bounding it from below, which

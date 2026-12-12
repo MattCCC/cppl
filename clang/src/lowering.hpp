@@ -544,8 +544,11 @@ struct BodyLowering {
     std::optional<Expr> lower_for(CXCursor statement, const Continuation& next, const Locals& locals, unsigned depth);
     // `if_condition`: the condition is an `if` statement's, which may be,
     // whole or under `!`, a call that writes, evaluated as a step of its own.
+    // `route_effects`: each leaf's side effects are lowered on its own route,
+    // not before the whole condition (an `if` whose condition `splits_routes`).
     std::optional<Expr> lower_condition(CXCursor condition, const Branch& when_true, const Branch& when_false,
-                                        const Locals& locals, unsigned depth, bool if_condition = false);
+                                        const Locals& locals, unsigned depth, bool if_condition = false,
+                                        bool route_effects = false);
     std::optional<Expr> lower_writing_leaf(CXCursor leaf, const Branch& when_true, const Branch& when_false,
                                            const Locals& locals);
     std::optional<Expr> lower_if(CXCursor statement, const Continuation& next, const Locals& locals, unsigned depth);
@@ -766,6 +769,11 @@ struct BodyLowering {
     // What follows a write an assignment or an update makes: the state it
     // leaves, the entry it wrote and the value that entry held before it.
     using AfterWrite = std::function<std::optional<Expr>(const Locals&, std::size_t, const Expr&)>;
+    // What follows a step that yields a value, read where the step stood.
+    using Yield = std::function<std::optional<Expr>(const Locals&, Expr)>;
+    // `__builtin_add_overflow(a, b, &r)` and its kin: `r` written, then `rest`
+    // with whether the result overflowed (overflow_builtins.cpp).
+    std::optional<Expr> overflow_then(CXCursor call, const Locals& locals, const Yield& rest);
     std::optional<Expr> assign_then(CXCursor statement, const Locals& locals, const AfterWrite& rest);
     std::optional<Expr> update_then(CXCursor statement, const Locals& locals, const AfterWrite& rest);
 
@@ -775,7 +783,7 @@ struct BodyLowering {
     // a later effect, a braced list a call is passed, a call computing a
     // subscript's index, and a lambda's call.
     struct EffectEvent {
-        enum class Kind : std::uint8_t { Write, Discard, Value, Element, Assigned, Braced, Index, Closure };
+        enum class Kind : std::uint8_t { Write, Discard, Value, Element, Assigned, Braced, Index, Closure, Overflow };
         Kind kind;
         CXCursor cursor;
     };

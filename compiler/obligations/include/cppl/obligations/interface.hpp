@@ -103,7 +103,12 @@ namespace cppl::obligations {
 // blocks a header first declares them in (STDMODEL-010). It states a struct
 // payload of a case-analysis value member by member, and a payload a contract
 // clause reads as its projection, owing its state there (TRUST.md TCB-LIB-012,
-// TCB-LIB-014), where version 12 refused both.
+// TCB-LIB-014), where version 12 refused both. And it verifies
+// `__builtin_add_overflow`, `__builtin_sub_overflow` and
+// `__builtin_mul_overflow` writing a local or a parameter as the core's
+// wrapping operation and the negation of its representability test, and splits
+// cases on such a test, so a contract version 12 refused may be proven (SPEC.md
+// ARITH-015 to ARITH-017).
 inline constexpr std::string_view kVerificationSemanticsVersion = "cppl-verification-13";
 
 // A contract another translation unit proved, offered to this one by the

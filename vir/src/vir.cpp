@@ -128,6 +128,15 @@ std::string describe(BinaryOp op) {
             return "|";
         case BinaryOp::BitXor:
             return "^";
+        case BinaryOp::AddWrapping:
+        case BinaryOp::AddOverflows:
+            return "+";
+        case BinaryOp::SubWrapping:
+        case BinaryOp::SubOverflows:
+            return "-";
+        case BinaryOp::MulWrapping:
+        case BinaryOp::MulOverflows:
+            return "*";
     }
     return "<unknown-operator>";
 }
@@ -363,8 +372,17 @@ std::string describe(const Expr& expr) {
                 if (node.operands.size() != 2) {
                     return "<malformed-binary>";
                 }
-                return "(" + describe(node.operands[0]) + " " + describe(node.op) + " " + describe(node.operands[1]) +
-                       ")";
+                const std::string exact =
+                    describe(node.operands[0]) + " " + describe(node.op) + " " + describe(node.operands[1]);
+                if (node.op == BinaryOp::AddWrapping || node.op == BinaryOp::SubWrapping ||
+                    node.op == BinaryOp::MulWrapping) {
+                    return "wrapped(" + exact + ")";
+                }
+                if (node.op == BinaryOp::AddOverflows || node.op == BinaryOp::SubOverflows ||
+                    node.op == BinaryOp::MulOverflows) {
+                    return "overflows(" + exact + ")";
+                }
+                return "(" + exact + ")";
             }
         },
         expr.node);

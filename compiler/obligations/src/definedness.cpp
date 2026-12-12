@@ -142,6 +142,15 @@ void own_sites(const vir::Expr& expression, const Guards& guards, std::vector<De
             case vir::BinaryOp::BitAnd:
             case vir::BinaryOp::BitOr:
             case vir::BinaryOp::BitXor:
+            // `__builtin_*_overflow` is defined for every operand value: it
+            // stores the wrapped result and returns whether it wrapped
+            // (SPEC.md ARITH-015).
+            case vir::BinaryOp::AddWrapping:
+            case vir::BinaryOp::SubWrapping:
+            case vir::BinaryOp::MulWrapping:
+            case vir::BinaryOp::AddOverflows:
+            case vir::BinaryOp::SubOverflows:
+            case vir::BinaryOp::MulOverflows:
                 return;
         }
         return;

@@ -727,6 +727,10 @@ cppl_add_script_test(negative_bit_term_bound negative/bit_term_bound.sh)
 # from lemmas the kernel checks (KERNEL.md 12).
 cppl_add_script_test(e2e_bit_bounds e2e/bit_bounds.sh)
 cppl_add_script_test(negative_bit_bounds negative/bit_bounds.sh)
+# `__builtin_add_overflow`, `__builtin_sub_overflow` and `__builtin_mul_overflow`
+# storing the wrapped result and returning whether it wrapped (SPEC.md 29.8).
+cppl_add_script_test(e2e_overflow_builtins e2e/overflow_builtins.sh)
+cppl_add_script_test(negative_overflow_builtins negative/overflow_builtins.sh)
 # Claims that follow from several equalities, refuted by substituting each
 # equality before combining every pair of rows (KERNEL.md 13).
 cppl_add_script_test(e2e_linear_equalities e2e/linear_equalities.sh)

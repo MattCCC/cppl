@@ -68,6 +68,10 @@ std::optional<Expr> BodyLowering::lower_effects(const std::vector<EffectEvent>& 
             return reject("the value a call computing a subscript's index returns is not read where the subscript "
                           "selects its element, which is not modeled; write the call as a statement of its own");
         }
+        if (rest && event.kind == EffectEvent::Kind::Overflow && !read) {
+            return reject("the value a checked arithmetic builtin returns is not read where the builtin stands, which "
+                          "is not modeled");
+        }
         if (rest && event.kind == EffectEvent::Kind::Assigned && !read) {
             return reject("the value assigned, read before a side effect in the object it is assigned to, is not read "
                           "where the assignment is made, which is not modeled; write the effect as a statement of its "
@@ -75,6 +79,15 @@ std::optional<Expr> BodyLowering::lower_effects(const std::vector<EffectEvent>& 
         }
         return rest;
     };
+    // A checked arithmetic builtin writes the object it is handed the address
+    // of and yields whether its result overflowed (overflow_builtins.cpp).
+    if (event.kind == EffectEvent::Kind::Overflow) {
+        return forming(event.cursor, [&] {
+            return overflow_then(event.cursor, locals, [&](const Locals& after, Expr overflowed) {
+                return yielding(after, std::move(overflowed));
+            });
+        });
+    }
     // A lambda's call yields what its body returns (closure_lowering.cpp).
     if (event.kind == EffectEvent::Kind::Closure) {
         const Resume resume = [&](const Locals& after, Expr value) {

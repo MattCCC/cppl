@@ -100,4 +100,22 @@ bool plain_storage(CXType type, unsigned depth) {
     return fields.plain;
 }
 
+bool splits_routes(CXCursor condition) {
+    for (unsigned depth = 0; depth < kMaxExpressionDepth; ++depth) {
+        const std::vector<CXCursor> operands = children_of(condition);
+        const CXCursorKind kind = clang_getCursorKind(condition);
+        if (kind == CXCursor_BinaryOperator && operands.size() == 2) {
+            const CXBinaryOperatorKind op = clang_getCursorBinaryOperatorKind(condition);
+            return op == CXBinaryOperator_LAnd || op == CXBinaryOperator_LOr;
+        }
+        const bool negated =
+            kind == CXCursor_UnaryOperator && clang_getCursorUnaryOperatorKind(condition) == CXUnaryOperator_LNot;
+        if ((kind != CXCursor_ParenExpr && !negated) || operands.size() != 1) {
+            return false;
+        }
+        condition = operands.front();
+    }
+    return false;
+}
+
 } // namespace cppl::clangbridge::detail

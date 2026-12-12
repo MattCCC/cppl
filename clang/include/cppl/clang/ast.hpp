@@ -120,6 +120,16 @@ enum class BinaryOp : std::uint8_t {
     BitAnd,     // C++ `&` on integers of one common type
     BitOr,      // C++ `|`
     BitXor,     // C++ `^`; `~x` is `x ^ ~0` at the promoted type
+    // What `__builtin_add_overflow`, `__builtin_sub_overflow` and
+    // `__builtin_mul_overflow` store, the exact result reduced modulo 2^width
+    // into the operands' type, and what they return, whether the exact result
+    // is not a value of that type (SPEC.md ARITH-015).
+    AddWrapping,
+    SubWrapping,
+    MulWrapping,
+    AddOverflows,
+    SubOverflows,
+    MulOverflows,
     Unsupported,
 };
 

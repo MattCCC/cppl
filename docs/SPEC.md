@@ -4028,6 +4028,47 @@ semantics the proof was made under cannot be established to be that target's,
 verification MUST fail closed. A claim proven for one target is not a claim
 about the program compiled for another.
 
+## 29.8 Checked arithmetic builtins
+
+GCC and Clang provide `__builtin_add_overflow(a, b, r)`,
+`__builtin_sub_overflow` and `__builtin_mul_overflow`, which the "checked
+arithmetic" of ARITH-002 is most often written with.
+
+[ARITH-015] A call of one of these builtins computes the exact mathematical sum,
+difference or product of its operands' values, stores in `*r` that result
+reduced modulo `2^w` into the type of `*r`, of width `w`, and returns whether
+the exact result is not a value of that type. Every evaluation is defined. Where
+every value of each operand's type is a value of the type `T` of `*r`, what it
+stores is the core's wrapping operation at `T` of the operands converted to `T`,
+and what it returns is the negation of the core's representability test at `T`
+of them (section 7.1.1, ARITH-006). A verifier MUST NOT give the stored value
+any other meaning, or assume the returned one either way.
+
+```cpp
+verified bool checked_sum(long a, long b, long& sum)
+    ensures (result == false -> sum == a + b)
+{
+    return __builtin_add_overflow(a, b, &sum);
+}
+```
+
+[ARITH-016] Such a call is admitted in a verified body only where its third
+argument is `&x` for the name `x` of a local of automatic storage duration or of
+a parameter of the function, the referent of a reference parameter being what
+is written; where `x` is of a signed or unsigned standard integer type or plain
+`char`, and is not `volatile` or a bit-field; and where each operand is of such
+a type, holding only values of the type of `x`. Any other use, and any other
+address-of, MUST be rejected until it is modeled. The address the call takes
+outlives it in no pointer, so it lets nothing else reach `x`.
+
+[ARITH-017] Such a call is a write of `x`, sequenced after its operands are
+evaluated, in the full-expression it stands in (EXPR-002): the operands are read
+at the values they hold before the write, and the expression reads the value the
+call returns where the call stands. It is admitted where C++ evaluates it
+wherever the full-expression is evaluated, and as an operand of an `if`
+condition's `&&` or `||`, on exactly the route on which C++ evaluates that
+operand (EXPR-015). In an arm of `?:` it MUST be rejected until that is modeled.
+
 ---
 
 # 30. Floating-point semantics

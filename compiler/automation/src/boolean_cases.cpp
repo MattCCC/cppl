@@ -56,9 +56,12 @@ Available in_scope(const BooleanSearch& search) {
     return available;
 }
 
+// A comparison, or a representability test, which is a boolean the same way
+// (`__builtin_add_overflow` returns one, SPEC.md ARITH-015).
 bool is_compared(const k::Term& term) {
     const auto* primitive = std::get_if<k::Prim>(&term.node);
-    return primitive != nullptr && k::is_comparison(primitive->op) && primitive->arguments.size() == 2;
+    return primitive != nullptr && (k::is_comparison(primitive->op) || k::is_representability(primitive->op)) &&
+           primitive->arguments.size() == 2;
 }
 
 // The comparisons `term` computes as values, leftmost first. The condition of
@@ -102,6 +105,41 @@ const k::Prim* stated_truth(const k::Eq& equality) {
         side = &primitive->arguments[0];
     }
     return is_compared(*side) ? &std::get<k::Prim>(side->node) : nullptr;
+}
+
+// The comparison an equality states to hold, as `a < b == true`.
+const k::Term* stated_holding(const k::Eq& equality) {
+    const auto* literal = std::get_if<k::Literal>(&equality.rhs.node);
+    const auto* primitive = std::get_if<k::Prim>(&equality.lhs.node);
+    if (!(equality.type == k::Type{k::kBoolean}) || literal == nullptr || literal->value != 1 || primitive == nullptr ||
+        primitive->arguments.size() != 2 || !k::is_comparison(primitive->op)) {
+        return nullptr;
+    }
+    return &equality.lhs;
+}
+
+// The comparisons the sides of a disjunction state to hold, under its
+// conjunctions: which side holds may turn on one, as `(r > 0 && a > M - r) ||
+// (r < 0 && a < m - r)` turns on `r > 0`. One a side states to fail, as
+// `x != 0` states `x == 0` false, is not split on, as arithmetic's own case
+// analysis does not split on one, so `x == 0 || x != 0` is not built from a
+// split the goal itself spells (`tests/e2e/disjunction.sh`).
+void stated_in_sides(const k::Proposition& proposition, std::vector<k::Term>& found, unsigned depth) {
+    if (depth > kMaxOpenBooleanSplits * 4) {
+        return;
+    }
+    if (const auto* either = std::get_if<k::Or>(&proposition.node)) {
+        stated_in_sides(*either->left, found, depth + 1);
+        stated_in_sides(*either->right, found, depth + 1);
+    } else if (const auto* both = std::get_if<k::And>(&proposition.node)) {
+        stated_in_sides(*both->left, found, depth + 1);
+        stated_in_sides(*both->right, found, depth + 1);
+    } else if (const auto* equality = std::get_if<k::Eq>(&proposition.node)) {
+        const k::Term* side = stated_holding(*equality);
+        if (side != nullptr && std::ranges::find(found, *side) == found.end()) {
+            found.push_back(*side);
+        }
+    }
 }
 
 // The comparisons an equality states something about as values: in its sides,
@@ -298,6 +336,9 @@ std::optional<k::ProofTerm> boolean_case_split(const k::Proposition& goal, const
         return std::move(*restated);
     }
     std::vector<k::Term> conditions = compared_values(goal);
+    if (std::holds_alternative<k::Or>(goal.node)) {
+        stated_in_sides(goal, conditions, 0);
+    }
     for (const auto& entry : available) {
         for (k::Term& condition : compared_values(entry.first)) {
             conditions.push_back(std::move(condition));

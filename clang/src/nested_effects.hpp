@@ -32,6 +32,10 @@ enum class Effect : std::uint8_t { None, Assignment, Update, Postfix };
 [[nodiscard]] CXCursor element_value(CXCursor element);
 [[nodiscard]] bool plain_storage(CXType type, unsigned depth = 0);
 
+// A condition `&&` or `||` splits into the routes C++ evaluates its operands
+// on, inside parentheses or a `!` (BodyLowering::lower_condition).
+[[nodiscard]] bool splits_routes(CXCursor condition);
+
 // What a call of a function of the program writes of the storage it is
 // handed: the argument of each parameter that binds it by mutable reference,
 // and its object when it is a member function that may write it. `opaque`

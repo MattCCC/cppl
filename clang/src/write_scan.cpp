@@ -7,6 +7,7 @@
 #include "cppl/source/representation.hpp"
 #include "cppl/source/storage.hpp"
 #include "decompositions.hpp"
+#include "overflow_builtins.hpp"
 #include "places.hpp"
 #include "sequences.hpp"
 #include "signature.hpp"
@@ -104,6 +105,14 @@ void mark_write(CXCursor cursor, const WriteScan& scan, unsigned nesting) {
         }
         if (const auto access = resolve_access(object); access && !access->dereferenced) {
             mark_access(*access, scan);
+        }
+    }
+    // A checked arithmetic builtin writes the object it takes the address of
+    // (SPEC.md ARITH-017).
+    if (const std::optional<OverflowBuiltin> builtin = overflow_builtin(cursor);
+        builtin && clang_Cursor_isNull(builtin->object) == 0) {
+        if (const auto local = written_storage(clang_getCursorReferenced(builtin->object), *scan.locals)) {
+            (*scan.written)[*local] = true;
         }
     }
     if (kind == CXCursor_CallExpr) {
@@ -205,11 +214,20 @@ void mark_write(CXCursor cursor, const WriteScan& scan, unsigned nesting) {
 // because a pointer formed on one path may be written through on another
 // (RFC 0014 §4, §6).
 std::unordered_set<unsigned> escaped_locals(CXCursor body) {
-    std::unordered_set<unsigned> escaped;
+    struct Scan {
+        std::unordered_set<unsigned> escaped;
+        // The `&x` a checked arithmetic builtin writes `x` through: no pointer
+        // outlives the call (SPEC.md ARITH-016).
+        std::vector<CXCursor> written;
+    } scan;
     clang_visitChildren(
         body,
         [](CXCursor cursor, CXCursor, CXClientData data) {
-            auto& found = *static_cast<std::unordered_set<unsigned>*>(data);
+            auto& state = *static_cast<Scan*>(data);
+            auto& found = state.escaped;
+            if (const std::optional<OverflowBuiltin> builtin = overflow_builtin(cursor)) {
+                state.written.push_back(strip_parens(builtin->address));
+            }
             const auto record = [&](CXCursor operand) {
                 operand = strip_parens(operand);
                 // A member or element of an object puts the whole object at
@@ -223,7 +241,9 @@ std::unordered_set<unsigned> escaped_locals(CXCursor body) {
                 }
             };
             if (clang_getCursorKind(cursor) == CXCursor_UnaryOperator &&
-                clang_getCursorUnaryOperatorKind(cursor) == CXUnaryOperator_AddrOf) {
+                clang_getCursorUnaryOperatorKind(cursor) == CXUnaryOperator_AddrOf &&
+                std::ranges::none_of(state.written,
+                                     [&](CXCursor written) { return clang_equalCursors(written, cursor) != 0; })) {
                 const auto children = children_of(cursor);
                 if (children.size() == 1) {
                     record(children[0]);
@@ -237,8 +257,8 @@ std::unordered_set<unsigned> escaped_locals(CXCursor body) {
             }
             return CXChildVisit_Recurse;
         },
-        &escaped);
-    return escaped;
+        &scan);
+    return scan.escaped;
 }
 
 // The locals some write outside this body's model could reach.
@@ -273,6 +293,17 @@ std::unordered_set<unsigned> unconfined_locals(CXCursor body) {
     // depends on what consumes it, and only the parent knows that.
     const auto walk = [&record](auto&& self, CXCursor cursor) -> void {
         const auto kind = clang_getCursorKind(cursor);
+        // A checked arithmetic builtin's `&x` writes `x` and outlives the call
+        // in no pointer: only its operands are walked (SPEC.md ARITH-016).
+        if (const std::optional<OverflowBuiltin> builtin = overflow_builtin(cursor)) {
+            self(self, builtin->left);
+            self(self, builtin->right);
+            const CXCursor address = strip_parens(builtin->address);
+            if (clang_getCursorKind(address) != CXCursor_UnaryOperator) {
+                self(self, builtin->address);
+            }
+            return;
+        }
         if (kind == CXCursor_ArraySubscriptExpr) {
             const auto children = children_of(cursor);
             if (children.size() == 2) {

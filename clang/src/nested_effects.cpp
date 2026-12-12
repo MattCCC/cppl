@@ -3,6 +3,7 @@
 #include "aggregate_values.hpp"
 #include "closures.hpp"
 #include "lowering.hpp"
+#include "overflow_builtins.hpp"
 #include "places.hpp"
 #include "sequences.hpp"
 #include "statements.hpp"
@@ -369,6 +370,24 @@ void Walk::visit(CXCursor cursor, Use use, Evaluation evaluation, bool early, un
     }
     if (const std::optional<ClosureCall> call = closure_call(cursor)) {
         lambda_call(*call, evaluation, early, depth);
+        return;
+    }
+    // A checked arithmetic builtin writes `x` of `&x` after its operands (SPEC.md ARITH-017).
+    if (const std::optional<OverflowBuiltin> builtin = overflow_builtin(cursor)) {
+        const Target target = clang_Cursor_isNull(builtin->object) == 0 ? target_of(builtin->object, 0) : Target{};
+        if (std::optional<std::string> why = overflow_refusal(*builtin, evaluation == Evaluation::Always,
+                                                              use != Use::Other || clang_equalCursors(cursor, whole))) {
+            return refuse(std::move(*why));
+        }
+        if (!target.key) {
+            return refuse("the storage '" + builtin->name + "' writes could not be resolved");
+        }
+        touches_.push_back(Touch{*target.key, here_, cursor, target.declaration, effects_, false, false});
+        here_.effects.push_back(effects_++);
+        visit(builtin->left, Use::Value, Evaluation::Always, early, depth + 1);
+        visit(builtin->right, Use::Value, Evaluation::Always, early, depth + 1);
+        here_.effects.pop_back();
+        events.push_back(EffectEvent{EffectEvent::Kind::Overflow, cursor});
         return;
     }
 
@@ -939,7 +958,8 @@ std::optional<std::vector<BodyLowering::EffectEvent>> BodyLowering::nested_effec
         // Only a condition standing alone in the parentheses: an
         // init-statement is a statement of its own, lowered as one.
         const std::optional<SelectionHead> head = selection_head(statement);
-        if (!head || head->constant || head->immediate || parts.empty() ||
+        // A condition `&&` or `||` splits lowers each operand's effects on its route.
+        if (!head || head->constant || head->immediate || parts.empty() || splits_routes(parts.front()) ||
             !stands_at(start_of(parts.front()), head->file, head->first) ||
             (parts.size() > 1 && before(start_of(parts[1]), head->file, head->close)) ||
             clang_isExpression(clang_getCursorKind(parts.front())) == 0) {

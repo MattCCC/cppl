@@ -139,6 +139,12 @@ std::optional<kernel::PrimOp> comparison(vir::BinaryOp op) {
         case vir::BinaryOp::BitAnd:
         case vir::BinaryOp::BitOr:
         case vir::BinaryOp::BitXor:
+        case vir::BinaryOp::AddWrapping:
+        case vir::BinaryOp::SubWrapping:
+        case vir::BinaryOp::MulWrapping:
+        case vir::BinaryOp::AddOverflows:
+        case vir::BinaryOp::SubOverflows:
+        case vir::BinaryOp::MulOverflows:
             return std::nullopt;
     }
     return std::nullopt;
@@ -169,18 +175,40 @@ std::optional<detail::BitOperation> bit_operation(vir::BinaryOp op) {
 // obligation of its own (definedness.cpp, SPEC.md ARITH-006, ARITH-007); once
 // it is discharged, the linear rule proves the primitive's value is the exact
 // C++ result. Stating a term never proves or assumes one.
+//
+// What `__builtin_*_overflow` stores is that primitive at every operand value,
+// owing nothing (SPEC.md ARITH-015).
 std::optional<kernel::PrimOp> arithmetic(vir::BinaryOp op) {
     switch (op) {
         case vir::BinaryOp::Add:
+        case vir::BinaryOp::AddWrapping:
             return kernel::PrimOp::AddWrap;
         case vir::BinaryOp::Sub:
+        case vir::BinaryOp::SubWrapping:
             return kernel::PrimOp::SubWrap;
         case vir::BinaryOp::Mul:
+        case vir::BinaryOp::MulWrapping:
             return kernel::PrimOp::MulWrap;
         case vir::BinaryOp::Div:
             return kernel::PrimOp::Quotient;
         case vir::BinaryOp::Rem:
             return kernel::PrimOp::Remainder;
+        default:
+            return std::nullopt;
+    }
+}
+
+// The representability primitive whose negation `__builtin_*_overflow`
+// returns: whether the exact result of its operands is not a value of their
+// type (SPEC.md ARITH-015).
+std::optional<kernel::PrimOp> representability(vir::BinaryOp op) {
+    switch (op) {
+        case vir::BinaryOp::AddOverflows:
+            return kernel::PrimOp::AddFits;
+        case vir::BinaryOp::SubOverflows:
+            return kernel::PrimOp::SubFits;
+        case vir::BinaryOp::MulOverflows:
+            return kernel::PrimOp::MulFits;
         default:
             return std::nullopt;
     }
@@ -499,6 +527,26 @@ std::expected<kernel::Term, Failure> TermLowering::lower(const vir::Expr& expr) 
                 return fail("'" + vir::describe(expr) + "' is not stated: " + *oversized, location);
             }
             return detail::bitwise(*bits, type->integer_type(), operands[0], operands[1]);
+        }
+        if (const std::optional<kernel::PrimOp> fits = representability(binary->op)) {
+            const std::optional<kernel::Type> operand =
+                binary->operands.size() == 2 ? lower_type(binary->operands[0].type) : std::nullopt;
+            if (!expr.type.is_boolean() || !operand || !operand->is_integer() ||
+                !kernel::is_machine(operand->integer_type()) || binary->operands[0].type.is_boolean() ||
+                binary->operands[1].type.is_boolean() || lower_type(binary->operands[1].type) != operand) {
+                return fail("an overflow test requires two operands of one modeled machine integer type", location);
+            }
+            auto lhs = lower(binary->operands[0]);
+            if (!lhs) {
+                return lhs;
+            }
+            auto rhs = lower(binary->operands[1]);
+            if (!rhs) {
+                return rhs;
+            }
+            return kernel::Term::primitive(
+                kernel::PrimOp::Not, kernel::kBoolean,
+                {kernel::Term::primitive(*fits, operand->integer_type(), {std::move(*lhs), std::move(*rhs)})});
         }
         const std::optional<kernel::PrimOp> primitive = arithmetic(binary->op);
         if (!primitive.has_value() || binary->operands.size() != 2) {

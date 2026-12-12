@@ -50,6 +50,11 @@ CPP
 reject excluded_middle <<'CPP'
 law wrong(unsigned x) proves (x == 0u || x != 0u);
 CPP
+# Nor as a function's postcondition, whose sides state each comparison's truth:
+# a split on the equality the goal spells does not close it.
+reject excluded_middle_contract <<'CPP'
+verified void wrong(unsigned x) ensures (x == 0u || x != 0u) {}
+CPP
 
 # Supposing a disjunction does not establish either of its sides.
 reject side_from_a_premise <<'CPP'
@@ -128,6 +133,7 @@ law wrong(unsigned x) proves (g(Eq<unsigned>(x, x) || Eq<unsigned>(x, 1u)) == x)
 CPP
 
 grep -q 'kernel-rejection' "$run/excluded_middle.log"
+grep -q 'kernel-rejection' "$run/excluded_middle_contract.log"
 grep -q 'kernel-rejection' "$run/side_from_a_premise.log"
 grep -q 'kernel-rejection' "$run/one_case_fails.log"
 grep -q 'does not satisfy its contract' "$run/as_a_value.log"

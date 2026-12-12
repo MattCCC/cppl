@@ -46,6 +46,17 @@ enum class BinaryOp : std::uint8_t {
     BitAnd,
     BitOr,
     BitXor,
+    // `__builtin_add_overflow`, `__builtin_sub_overflow` and
+    // `__builtin_mul_overflow` (SPEC.md ARITH-015): the exact result reduced
+    // modulo 2^width into the operands' type, which the builtin stores and
+    // which is defined for every operand value, and whether the exact result
+    // is not a value of that type, which it returns.
+    AddWrapping,
+    SubWrapping,
+    MulWrapping,
+    AddOverflows,
+    SubOverflows,
+    MulOverflows,
 };
 
 std::string describe(BinaryOp op);

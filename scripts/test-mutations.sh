@@ -1098,6 +1098,21 @@ sum-clause-payload-projection	compiler/obligations/src/generate_terms.cpp	return
 sum-payload-copy	clang/src/sum_types.cpp	for (const aggregates::Copying copying : {aggregates::Copying::Construction, aggregates::Copying::Assignment}) {	for (const aggregates::Copying copying : std::initializer_list<aggregates::Copying>{}) {	^negative_sum_type_operations$
 sum-payload-members	clang/src/sum_types.cpp	[depth](const Type& member) { return modeled_payload(member, depth + 1); });	[depth](const Type& member) { return true || modeled_payload(member, depth + 1); });	^negative_sum_type_operations$
 sum-payload-conversion	clang/src/sum_types.cpp	value = integral_conversion(std::move(value), std::move(converted), cursor, false);	value.type = std::move(converted);	^negative_sum_type_operations$
+overflow-builtin-stored-op	clang/src/overflow_builtins.cpp	{"__builtin_mul_overflow", BinaryOp::MulWrapping, BinaryOp::MulOverflows},	{"__builtin_mul_overflow", BinaryOp::AddWrapping, BinaryOp::MulOverflows},	^(e2e|negative)_overflow_builtins$
+overflow-builtin-tested-op	clang/src/overflow_builtins.cpp	{"__builtin_sub_overflow", BinaryOp::SubWrapping, BinaryOp::SubOverflows},	{"__builtin_sub_overflow", BinaryOp::SubWrapping, BinaryOp::AddOverflows},	^(e2e|negative)_overflow_builtins$
+overflow-builtin-flag-negated	compiler/obligations/src/generate_terms.cpp	{kernel::Term::primitive(*fits, operand->integer_type(), {std::move(*lhs), std::move(*rhs)})});	{kernel::Term::primitive(kernel::PrimOp::Not, kernel::kBoolean, {kernel::Term::primitive(*fits, operand->integer_type(), {std::move(*lhs), std::move(*rhs)})})});	^(e2e|negative)_overflow_builtins$
+overflow-builtin-operand-converted	clang/src/overflow_builtins.cpp	: integral_conversion(std::move(*value), type, operand, false));	: std::move(*value));	^(e2e|negative)_overflow_builtins$
+overflow-builtin-some-paths	clang/src/overflow_builtins.cpp	    if (!always_evaluated) {	    if (false && !always_evaluated) {	^negative_overflow_builtins$
+overflow-builtin-automatic-object	clang/src/overflow_builtins.cpp	    if (!automatic(declaration)) {	    if (false && !automatic(declaration)) {	^negative_overflow_builtins$
+overflow-builtin-operand-within	clang/src/overflow_builtins.cpp	        if (!within(*range, *target)) {	        if (false && !within(*range, *target)) {	^negative_overflow_builtins$
+overflow-builtin-loop-write	clang/src/write_scan.cpp	builtin && clang_Cursor_isNull(builtin->object) == 0) {	builtin && false) {	^(e2e|negative)_overflow_builtins$
+overflow-builtin-escape	clang/src/write_scan.cpp	state.written.push_back(strip_parens(builtin->address));	(void)builtin;	^(e2e|negative)_overflow_builtins$
+overflow-builtin-route-split	clang/src/nested_effects.cpp	splits_routes(parts.front()) ||	false ||	^(e2e|negative)_overflow_builtins$
+overflow-builtin-route-leaf	clang/src/control.cpp	if (route_effects) {	if (false) {	^(e2e|negative)_overflow_builtins$
+overflow-builtin-statement-read	clang/src/nested_effects.cpp	use != Use::Other || clang_equalCursors(cursor, whole)	use != Use::Other	^(e2e|negative)_overflow_builtins$
+overflow-builtin-representability-split	compiler/automation/src/boolean_cases.cpp	(k::is_comparison(primitive->op) || k::is_representability(primitive->op))	k::is_comparison(primitive->op)	^(e2e|negative)_overflow_builtins$
+overflow-builtin-disjunction-split	compiler/automation/src/boolean_cases.cpp	if (std::holds_alternative<k::Or>(goal.node)) {	if (false && std::holds_alternative<k::Or>(goal.node)) {	^(e2e|negative)_overflow_builtins$
+disjunction-split-stated-holding	compiler/automation/src/boolean_cases.cpp	literal == nullptr || literal->value != 1 || primitive == nullptr ||	literal == nullptr || primitive == nullptr ||	^e2e_disjunction$
 MUTATIONS
 )
 

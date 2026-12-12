@@ -49,6 +49,7 @@ add_library(cppl_clang STATIC
     src/lowering.cpp
     src/nested_effects.cpp
     src/out_parameters.cpp
+    src/overflow_builtins.cpp
     src/effect_calls.cpp
     src/effect_nodes.cpp
     src/static_storage.cpp

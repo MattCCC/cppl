@@ -4,6 +4,7 @@
 #include "ghost.hpp"
 #include "lowering.hpp"
 #include "nested_effects.hpp"
+#include "overflow_builtins.hpp"
 #include "places.hpp"
 #include "sequences.hpp"
 #include "signature.hpp"
@@ -271,6 +272,12 @@ std::optional<Expr> BodyLowering::lower_statement_form(CXCursor statement, const
         }
         return lower_throw(strip_parens(statement), locals);
     }
+    // A checked arithmetic builtin whose result is discarded is the write it
+    // makes, lowered above as the statement's side effect.
+    if (const ChosenArm* written = overflow_builtin(statement) ? chosen_for(chosen_arms, statement) : nullptr) {
+        written->read = true;
+        return lower_statements(next, locals, depth + 1);
+    }
     if (kind == CXCursor_CallExpr)
         return lower_call(statement, next, locals, depth);
     // A container mutator whose argument is a temporary stands inside the
@@ -452,7 +459,8 @@ std::optional<Expr> BodyLowering::lower_for(CXCursor statement, const Continuati
 // those two routes, never as a single route supposing both operands false.
 // Nesting recurses, so each operand is itself elaborated the same way.
 std::optional<Expr> BodyLowering::lower_condition(CXCursor condition, const Branch& when_true, const Branch& when_false,
-                                                  const Locals& locals, unsigned depth, bool if_condition) {
+                                                  const Locals& locals, unsigned depth, bool if_condition,
+                                                  bool route_effects) {
     if (depth > kMaxConditionDepth) {
         return reject("this condition nests more deeply than " + std::to_string(kMaxConditionDepth) + " operators");
     }
@@ -460,12 +468,12 @@ std::optional<Expr> BodyLowering::lower_condition(CXCursor condition, const Bran
     if (kind == CXCursor_ParenExpr) {
         const auto inner = children_of(condition);
         if (inner.size() == 1)
-            return lower_condition(inner[0], when_true, when_false, locals, depth + 1, if_condition);
+            return lower_condition(inner[0], when_true, when_false, locals, depth + 1, if_condition, route_effects);
     }
     if (kind == CXCursor_UnaryOperator && clang_getCursorUnaryOperatorKind(condition) == CXUnaryOperator_LNot) {
         const auto operands = children_of(condition);
         if (operands.size() == 1)
-            return lower_condition(operands[0], when_false, when_true, locals, depth + 1, if_condition);
+            return lower_condition(operands[0], when_false, when_true, locals, depth + 1, if_condition, route_effects);
     }
     if (kind == CXCursor_BinaryOperator) {
         const enum CXBinaryOperatorKind op = clang_getCursorBinaryOperatorKind(condition);
@@ -478,10 +486,24 @@ std::optional<Expr> BodyLowering::lower_condition(CXCursor condition, const Bran
             // condition: as an operand here, what the other operand reads
             // would depend on which runs first, and it stays refused.
             const Branch rest = [&](const Locals& state) -> std::optional<Expr> {
-                return lower_condition(operands[1], when_true, when_false, state, depth + 1);
+                return lower_condition(operands[1], when_true, when_false, state, depth + 1, false, route_effects);
             };
             return lower_condition(operands[0], conjunction ? rest : when_true, conjunction ? when_false : rest, locals,
-                                   depth + 1);
+                                   depth + 1, false, route_effects);
+        }
+    }
+    // A leaf's own side effects, where the condition is split into routes,
+    // are lowered on the route that evaluates it, in the order C++ evaluates
+    // them, before it (SPEC.md EXPR-015, ARITH-017).
+    if (route_effects) {
+        const std::optional<std::vector<EffectEvent>> events = condition_effects(condition, locals);
+        if (!events) {
+            return std::nullopt;
+        }
+        if (!events->empty()) {
+            return lower_effects(*events, 0, locals, depth, [&](const Locals& state) {
+                return lower_condition(condition, when_true, when_false, state, depth + 1);
+            });
         }
     }
     if (if_condition && !signature.clause && writing_call(condition, unsafe_effects)) {
@@ -639,7 +661,8 @@ std::optional<Expr> BodyLowering::lower_branch(CXCursor statement, const std::ve
         return parts.size() == 3 ? lower_statement(parts[2], next, state, depth + 1)
                                  : lower_statements(next, state, depth + 1);
     };
-    std::optional<Expr> result = lower_condition(parts[0], when_true, when_false, locals, depth, true);
+    std::optional<Expr> result =
+        lower_condition(parts[0], when_true, when_false, locals, depth, true, splits_routes(parts[0]));
     if (!result)
         return std::nullopt;
     result->location = presumed_location(clang_getCursorLocation(statement));

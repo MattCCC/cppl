@@ -2672,6 +2672,7 @@ The exact formal memory calculus is not yet frozen.
 | Integral conversions             | `PARTIAL`     |
 | Shifts, bitwise operators        | `PROTOTYPE`   |
 | Checked arithmetic               | `SPECIFIED`   |
+| Checked arithmetic builtins      | `PROTOTYPE`   |
 | Wrapping arithmetic              | `SPECIFIED`   |
 | Saturating arithmetic            | `SPECIFIED`   |
 | Big integer proof domain         | `SPECIFIED`   |
@@ -2793,6 +2794,27 @@ behavior, and any other, one whose initializer overflows or Clang cannot
 compute included, is refused by name (`negative_global_constants`). `Wrapping arithmetic`
 above means the explicit `Wrapping<T>` facility of the roadmap, which is not the
 same as C++ unsigned arithmetic.
+
+Checked arithmetic builtins are `PROTOTYPE` (RFC 0034; `SPEC.md` 29.8,
+ARITH-015 to ARITH-017; `TRUST.md` TCB-EFFECT-008; implemented, awaiting
+exhaustive validation; no kernel change). `__builtin_add_overflow(a, b, &x)`,
+`__builtin_sub_overflow` and `__builtin_mul_overflow` store the core's wrapping
+operation at the type of `x` and return the negation of its representability
+test, where `x` is a local or a parameter of a standard integer type, a
+reference parameter's referent included, whose type holds every value of each
+operand's type. The call is a write of `x` after its operands, admitted where
+C++ evaluates it with the full-expression -- returned, negated, in an
+initializer, as a statement -- and as an operand of an `if` condition's `&&` or
+`||`, which is lowered on the route that evaluates it; a loop carries the write
+as it carries an assignment. Proof search splits cases on a representability
+test as on a comparison. A contract reading the stored value where the flag is
+false is proven, and one reading it where the flag may be true is refused with
+its counterexample (`e2e_overflow_builtins`, `negative_overflow_builtins`).
+Refused by name: the builtin in an arm of `?:` or on some paths of `&&` or `||`
+outside an `if` condition, writing a global, a member, through a pointer, a
+`volatile`, `static` or `bool` object, an operand wider than the object, a read
+C++ does not order against the write, the typed variants such as
+`__builtin_saddl_overflow`, and any other address-of (CONSTRUCT-022).
 
 A three-way comparison (CONSTRUCT-044, `TRUST.md` TCB-ARITH-006) of integers,
 `bool` values or enumerations, whose result is tested against literal 0 where it

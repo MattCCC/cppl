@@ -175,6 +175,18 @@ vir::BinaryOp convert_operator(clangbridge::BinaryOp op) {
             return vir::BinaryOp::BitOr;
         case clangbridge::BinaryOp::BitXor:
             return vir::BinaryOp::BitXor;
+        case clangbridge::BinaryOp::AddWrapping:
+            return vir::BinaryOp::AddWrapping;
+        case clangbridge::BinaryOp::SubWrapping:
+            return vir::BinaryOp::SubWrapping;
+        case clangbridge::BinaryOp::MulWrapping:
+            return vir::BinaryOp::MulWrapping;
+        case clangbridge::BinaryOp::AddOverflows:
+            return vir::BinaryOp::AddOverflows;
+        case clangbridge::BinaryOp::SubOverflows:
+            return vir::BinaryOp::SubOverflows;
+        case clangbridge::BinaryOp::MulOverflows:
+            return vir::BinaryOp::MulOverflows;
         case clangbridge::BinaryOp::Unsupported:
             break;
     }
