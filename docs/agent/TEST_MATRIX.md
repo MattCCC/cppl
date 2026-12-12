@@ -92,6 +92,21 @@ Manifest: `features/memory-safety-profile.yaml`
 | Outside the profile unchanged; contextual identifiers | regression | covered (`e2e/memory_safety_profile.sh` citing `MEM-035`) |
 | Checked coverage of a definition; interface policy fields; link closure over bound libraries | positive, negative | not yet (`STATUS.md` "Memory model status") |
 
+### resource-intrinsics
+
+Manifest: `features/resource-intrinsics.yaml`
+
+| Required case | Category | Status |
+| --- | --- | --- |
+| Lowering: shares and wholes, provenance and ghosts, release authority consumed or retained, live places, one region for `aliases`, `disjoint` and `borrows`, fresh regions, results after ghosts | positive | covered (`unit/resource_lowering_test.cpp` citing `MEM-019`, `MEM-030`, `MEM-032`) |
+| No manufactured authority: duplicate wholes or authority, aliased wholes, authority minted by a postcondition | negative | covered (`unit/resource_lowering_test.cpp` citing `MEM-029`, `MEM-030`) |
+| Clauses the calculus has no form for, and misplaced operands, refused by name | negative | covered (`unit/resource_lowering_test.cpp` citing `MEM-027`, `MEM-030`, `MEM-031`) |
+| Guarded capability: one guarded resource, met by a null argument or a capability, not by a capability held only under a test for an outright requirement | positive, negative | covered (`unit/resource_lowering_test.cpp` citing `MEM-031`) |
+| Call satisfaction: bound from what the caller holds; refused without it, for a share against a whole, for reused storage, for two allocations where one is stated | positive, negative, adversarial | covered (`unit/resource_lowering_test.cpp` citing `MEM-030`, `MEM-032`) |
+| Inferred and explicit contracts alike, atom by atom | positive | covered for clause order (`unit/resource_lowering_test.cpp` citing `MEM-033`); against an inferred summary, not yet |
+| Mutation checks | mutation | covered (`resource-contract-*`, `resource-call-*` in `scripts/test-mutations.sh`) |
+| Recognition after ordinary lookup, grammar placement, erasure, every verdict refused until the checker checks it, in C++17, C++20 and C++23 | positive, negative, erasure | not yet (`STATUS.md` "Memory model status") |
+
 ### refinement-types
 
 Manifest: `features/refinement-types.yaml`

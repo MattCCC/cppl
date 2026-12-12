@@ -1278,7 +1278,12 @@ formal/coq/Resource.v                           the same shapes in Coq
 Producers -- the Clang bridge and obligations for sequential memory and
 exceptional flow, the library models -- build a modeled program and its
 certificate; the logical facts a certificate owes are obligations of the same
-compilation's proof evidence, which the kernel checks. The checker that decides a
+compilation's proof evidence, which the kernel checks. A function's resource
+contract (`SPEC.md` 32.8) is lowered to its summary, and a call to its
+instantiation from what the caller holds, in
+`compiler/obligations/include/cppl/obligations/resource_contract.hpp`: a
+producer, so `cppl_obligations` links `resource/` and never the reverse. The
+checker that decides a
 certificate links `resource/` and the kernel and nothing else of the compiler,
 as `cppl-recheck` does (68.1). It is not yet implemented (`STATUS.md`, "Memory
 model status").

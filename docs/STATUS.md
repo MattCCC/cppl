@@ -2727,10 +2727,28 @@ The resource specification intrinsics and resource contracts of the profile
 MEM-033) are `SPECIFIED`: `owns`, `alive`, `aliases`, `disjoint` and `borrows`,
 their recognition after ordinary lookup, the contract grammar, the guarded
 nullable capability in the profile, contract transfer and the equivalence of
-inferred and explicit contracts. Not yet met, and so not claimed: their
-recognition, their lowering into the resource state, call-site satisfaction,
-and every verdict resting on them, which waits on the profile's activation and
-on the certificate checker (MSP-055).
+inferred and explicit contracts. The lowering of a resource contract into the
+summary the calculus checks calls against, and of a call into its
+instantiation from what the caller holds, is implemented in the obligations
+layer (`compiler/obligations/include/cppl/obligations/resource_contract.hpp`;
+`unit_resource_lowering_test`). It is a producer only: nothing calls it yet,
+and a summary is what a contract states, never evidence that a body or a call
+meets it. Refused by name there until the calculus has a form for them:
+`owns(result)` of storage the precondition does not own; `alive` and
+`aliases` in a postcondition; `disjoint` in a postcondition of the returned
+pointer, or of two pointers the precondition does not put in one allocation;
+and `disjoint` of two pointers each owned, which the calculus states only
+within one region. Not yet complete: `writable` in a postcondition hands back
+live objects of indeterminate value, and no clause hands back the whole of
+initialized ones, `readable` being a share; a `borrows` source of reference
+type; a call is instantiated only where the caller holds a chunk of exactly
+each footprint required, an array's bounds spelled alike wherever the contract
+names them twice, and an empty range only by an empty chunk; and a guarded
+requirement met by a null argument is instantiated as the lowering proposes,
+which the calculus's call rule does not yet state. Not yet met, and so not
+claimed: their recognition, call-site satisfaction, and every verdict resting
+on them, which waits on the profile's activation and on the certificate
+checker (MSP-055).
 
 The memory safety profile's policy, runtime domain, closure and claim (RFC 0031
 workstream A; `SPEC.md` 32.9, MEM-034 to MEM-046; MSP-001 to MSP-005, MSP-025

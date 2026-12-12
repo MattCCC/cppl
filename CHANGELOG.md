@@ -101,7 +101,13 @@ text and its status row in `docs/STATUS.md`.
   top-level conjuncts, except the guarded nullable capability; each intrinsic's
   meaning is stated in the resource state of 32.7; a contract transfers,
   retains or consumes exactly what its clauses state, and no clause
-  manufactures authority. Specified only (`STATUS.md`, "Memory model status").
+  manufactures authority. A contract's resource clauses lower, in the
+  obligations layer, to the summary the resource calculus checks calls
+  against, and a call to the instantiation of that summary by what the caller
+  holds, refusing by name a clause the calculus has no form for and a call
+  whose caller does not hold what the callee requires. Nothing calls the
+  lowering yet, and no verdict rests on it (`STATUS.md`, "Memory model
+  status").
 - Library models of the memory safety profile (RFC 0031 workstream D;
   `SPEC.md` Y.44, STDOBL-044 to STDOBL-055; `TRUST.md` TCB-LIB-016 to 018):
   one reviewed table, in `resource/models`, of what `std::unique_ptr` with

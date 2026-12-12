@@ -28,6 +28,8 @@ add_library(cppl_obligations STATIC
     src/definedness.cpp
     src/specification_connectives.cpp
     src/library.cpp
+    src/resource_call.cpp
+    src/resource_contract.cpp
     src/status.cpp
     src/trust.cpp
     src/walks.cpp)
@@ -36,7 +38,8 @@ target_include_directories(cppl_obligations PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
 
 target_link_libraries(cppl_obligations
-    PUBLIC cppl_kernel cppl_vir cppl_decomposition cppl_elaboration cppl_source cppl_diagnostics cppl_artifact
+    PUBLIC cppl_kernel cppl_resource cppl_vir cppl_decomposition cppl_elaboration cppl_source cppl_diagnostics
+           cppl_artifact
     PRIVATE cppl_refutation cppl_project_options)
 
 add_library(cppl::obligations ALIAS cppl_obligations)

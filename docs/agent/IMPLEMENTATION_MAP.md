@@ -1446,6 +1446,39 @@ unresolved                    unbound imports are refused
 fail closed                   what the closure cannot account for: Rejected
 ```
 
+## resource-intrinsics
+
+Manifest: `features/resource-intrinsics.yaml`
+
+Normative sources: `MEM-024`–`MEM-033`, `MEM-019` (SPEC §32.7, §32.8); GRAMMAR
+§1, §32; RFC 0031 §§4.2, 5, MSP-009, MSP-045–MSP-047, MSP-055, MSP-056.
+
+### Components
+
+| Component | Responsibility | Paths |
+| --- | --- | --- |
+| contract lowering | A contract's resource clauses and observations to the summary the calculus checks calls against: provenance of each pointer named, ghost offsets and bounds, shares and wholes, release authority, live places, the regions `aliases`, `disjoint` and `borrows` share, fresh regions, versions numbered in one canonical order; refusal by name of duplicate authority and of every clause the calculus has no form for. | `compiler/obligations/include/cppl/obligations/resource_contract.hpp`, `compiler/obligations/src/resource_contract.cpp` |
+| call instantiation | A call's instantiation of its callee's summary from what the caller holds: regions, generations and ghosts from the caller's provenance, versions from chunks of exactly the footprint required, a guarded requirement met by a null argument or by a capability; refusal by name where the caller does not hold what is required. | `compiler/obligations/src/resource_call.cpp` |
+
+### Required behavior
+
+```text
+no authority by annotation    a clause states a requirement or a guarantee;
+                              lowering adds no resource no clause states, and a
+                              call is met only by what the caller holds
+transfer is exact             stated before and not after: consumed; stated in
+                              both: retained; unmentioned: the caller's frame
+no minted authority           a postcondition's owns only hands back authority
+                              the precondition took
+one object, one whole         two clauses over one object never state more
+                              than the whole of it, or authority twice
+observations grant nothing    alive, aliases and disjoint transfer nothing
+order is not meaning          the same clauses in another order lower to the
+                              same summary
+fail closed                   whatever the calculus has no form for is refused
+                              by name, never approximated
+```
+
 ## Adding a feature to this map
 
 1. Add the feature to `FEATURE_INDEX.md`.

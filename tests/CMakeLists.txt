@@ -235,6 +235,11 @@ target_link_libraries(unit_resource_terms_test PRIVATE cppl_resource)
 cppl_add_unit_test(unit_resource_models_test unit/resource_models_test.cpp)
 target_link_libraries(unit_resource_models_test PRIVATE cppl_resource_models)
 
+# A resource contract's summary and a call's instantiation of it, as the
+# obligations layer produces them (SPEC.md MEM-019, MEM-027 to MEM-033).
+cppl_add_unit_test(unit_resource_lowering_test unit/resource_lowering_test.cpp)
+target_link_libraries(unit_resource_lowering_test PRIVATE cppl_obligations cppl_resource)
+
 # The proof-search cache: keys, entries, invalidation, and that whatever a cache
 # recalls is put to the kernel for the goal asked (TRUST.md 32.4).
 cppl_add_unit_test(unit_proof_cache_test unit/proof_cache_test.cpp unit/proof_cache_invalidation_test.cpp)

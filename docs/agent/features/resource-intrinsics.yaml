@@ -1,0 +1,69 @@
+# Machine-readable manifest for the resource-intrinsics feature.
+#
+# Rule IDs are anchors in docs/SPEC.md, the canonical specification. Extract the
+# normative text with:
+#
+#     cppl-spec-rules extract --feature resource-intrinsics
+
+feature: resource-intrinsics
+
+summary: >
+  The specification vocabulary of the memory safety profile (RFC 0031 4.2,
+  workstream B): the intrinsics owns, alive, aliases, disjoint and borrows,
+  the contract clauses that carry resources beside readable and writable, the
+  guarded nullable capability, contract transfer at calls, and the lowering of
+  a contract into the summary the resource calculus checks calls against.
+  Nothing here is evidence: a summary is what a contract states, and only the
+  resource certificate checker decides whether a body or a call meets it.
+  Until that checker checks them, every contract stating an intrinsic is
+  refused by name (MSP-055; STATUS.md "Memory safety profile").
+
+normative_sources:
+  spec:
+    - "§32.7 Resource state, judgments and certificates"
+    - "§32.8 Resource specification intrinsics and resource contracts"
+  grammar:
+    - "§1 Lexical rule"
+    - "§32 Specification expressions"
+  rfc:
+    - "docs/rfcs/0031-memory-safety-profile.md"
+
+rule_families:
+  - MEM
+
+rules:
+  - MEM-019
+  - MEM-024
+  - MEM-025
+  - MEM-026
+  - MEM-027
+  - MEM-028
+  - MEM-029
+  - MEM-030
+  - MEM-031
+  - MEM-032
+  - MEM-033
+  - VERIFIED-036
+  - VERIFIED-046
+
+depends_on:
+  - resource-calculus
+  - memory-capabilities
+
+implementation:
+  obligations:
+    - compiler/obligations/include/cppl/obligations/resource_contract.hpp
+    - compiler/obligations/src/resource_contract.cpp
+    - compiler/obligations/src/resource_call.cpp
+
+interactions:
+  - readable and writable keep their meanings outside the profile (VERIFIED-036)
+  - nullable capabilities (VERIFIED-046) as guarded resources
+  - library models' summaries, imported and asserted
+  - exceptional exits, never checked against ensures
+
+tests:
+  positive:
+    - tests/unit/resource_lowering_test.cpp
+  negative:
+    - tests/unit/resource_lowering_test.cpp
