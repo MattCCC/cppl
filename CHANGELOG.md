@@ -579,6 +579,16 @@ text and its status row in `docs/STATUS.md`.
   declarations at column 0. A linkage specification's block now takes the
   layout of namespace scope, so the README's C-linkage example is canonical
   (`formatter_test`).
+- A contract whose claims each needed cases on comparisons was proven claim
+  by claim but not whole: the cases one claim of a conjunction took were
+  charged to the claims after it, so a verdict stated beside other facts of a
+  result, `(r.state == Verdict::Within) == (|s - w| <= a)` next to
+  `r.gap == s - w`, ran out of the search's bound before its own analysis
+  began. Each claim of a conjunction now takes its case analyses on
+  comparisons, and the premises they restate, within the bound it has on its
+  own; that is given back to at most 16 claims in one search, so the search
+  stays bounded. No kernel change (`e2e_allowance_verdicts`,
+  `negative_allowance_verdicts`).
 - Long chains of guarded connectives (`SPEC.md` SPECEXPR-002, ARITH-010,
   EXPR-016, BOUNDARYEX-001): a specification's `||` or `->` restated its
   first operand whole, the definedness it owes included, both in what it
