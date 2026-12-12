@@ -3352,7 +3352,14 @@ cut, and a goal supposes the lemma and the path's facts once each, so that no
 evidence is copied into every step that uses it. A
 claim about a shift by an unknown count takes cases on the count from the root
 of its selection, under `kMaxCountSplits`, apart from `kMaxCaseSplits`
-(`compiler/automation/src/selections.cpp`).
+(`compiler/automation/src/selections.cpp`). A goal that concludes with a
+selection and that this search leaves unproven is searched again taking first,
+outermost first, each selection whose condition holds none and one of whose
+cases linear arithmetic over the premises refutes, keeping the other, so that a
+premise deciding an outer bound is not reached only after every choice nested
+inside it has been split; a selection none decides is split as before. Its
+refutations are bounded by `kMaxDecisions`, and a goal proven before is proven
+exactly as before (`compiler/automation/src/decided_cases.cpp`).
 
 Counterexample extraction (`SPEC.md` CEX-001, CEX-002) is a bounded search, not
 a model from a solver, and it is `PARTIAL`. For an obligation that is not

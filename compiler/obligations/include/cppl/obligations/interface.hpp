@@ -111,6 +111,10 @@ namespace cppl::obligations {
 // ARITH-015 to ARITH-017). It also reads a capability a precondition states
 // under a null test, held where the pointer is tested not null and owed only
 // to a callee stating the same (SPEC.md VERIFIED-046).
+// And where splitting a goal on its innermost selection first leaves it
+// unproven, it takes first each outermost selection the premises decide, so a
+// contract version 12 left unresolved past the bound on case splits may be
+// proven (SPEC.md PROOF-002).
 inline constexpr std::string_view kVerificationSemanticsVersion = "cppl-verification-13";
 
 // A contract another translation unit proved, offered to this one by the

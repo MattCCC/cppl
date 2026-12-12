@@ -7,6 +7,8 @@ add_library(cppl_automation STATIC
     src/arithmetic.cpp
     src/boolean_cases.cpp
     src/selections.cpp
+    src/decided_cases.cpp
+    src/decidable_sides.cpp
     src/evidence.cpp
     src/bit_bounds.cpp
     src/float_rows.cpp

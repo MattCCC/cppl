@@ -69,6 +69,18 @@ text and its status row in `docs/STATUS.md`.
   The verification semantics moves to `cppl-verification-13`
   (`e2e_linear_equalities`, `negative_linear_equalities`,
   `unit_refutation_test`; `docs/TRUST.md` TCB-PRODUCER-001).
+- Contracts decided by early returns (`SPEC.md` PROOF-002, CONTRACT-002): the
+  automatic search splits a goal on its innermost selection first, so a
+  contract stated as one `&&` chain of bounds over nested `?:` choices, at a
+  return whose path already refutes an outer bound, split every choice nested
+  under that bound first and passed `kMaxCaseSplits` before reaching the one
+  that decides it, and the contract stayed unresolved. Where that search
+  leaves a goal concluding with a selection unproven, it now runs again taking
+  first, outermost first, each selection whose condition holds none and one of
+  whose cases linear arithmetic over the premises refutes, keeping the other.
+  A goal proven before is proven exactly as before. The search stays untrusted and the
+  kernel checks every proof; no kernel change (`e2e_decided_selections`;
+  `docs/TRUST.md` TCB-PRODUCER-001).
 - Static and thread storage (`SPEC.md` E.19, E.20, CONCUR-002, CONSTRUCT-106,
   CONSTRUCT-107, CONSTRUCT-108): a local declared `static constexpr`, or
   `static const` with a literal, a negated literal or an enumerator for its

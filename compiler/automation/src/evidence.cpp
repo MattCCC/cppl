@@ -11,6 +11,7 @@
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/obligations/status.hpp"
+#include "selections.hpp"
 
 #include <cstddef>
 #include <optional>
@@ -49,10 +50,18 @@ std::optional<Evidence> search(const kernel::Context& context, const kernel::Pro
             return Evidence{proposed, std::string(kRewriting)};
         }
     }
-    for (const bool rewriting : {false, true}) {
-        if (auto arithmetic = arithmetic_evidence(context, goal, rewriting);
-            arithmetic.has_value() && kernel_accepts(context, goal, *arithmetic)) {
-            return Evidence{std::move(*arithmetic), std::string(rewriting ? kRewritingArithmetic : kArithmetic)};
+    // Then, where neither closed the goal, again with the selections the
+    // premises decide taken cases on first, so that a proof found as before
+    // is found exactly as before.
+    for (const bool decided_first : {false, true}) {
+        if (decided_first && !concludes_with_selection(goal)) {
+            break;
+        }
+        for (const bool rewriting : {false, true}) {
+            if (auto arithmetic = arithmetic_evidence(context, goal, rewriting, decided_first);
+                arithmetic.has_value() && kernel_accepts(context, goal, *arithmetic)) {
+                return Evidence{std::move(*arithmetic), std::string(rewriting ? kRewritingArithmetic : kArithmetic)};
+            }
         }
     }
     return std::nullopt;

@@ -8,6 +8,7 @@
 #include <span>
 #include <utility>
 #include <variant>
+#include <vector>
 
 namespace cppl::automation {
 
@@ -89,6 +90,46 @@ void visit(const k::Term& term, std::optional<std::span<const k::Term>> counting
     }
 }
 
+bool holds_selection(const k::Term& term) {
+    if (selection_of(term) != nullptr) {
+        return true;
+    }
+    if (const auto* primitive = std::get_if<k::Prim>(&term.node)) {
+        return std::ranges::any_of(primitive->arguments, holds_selection);
+    }
+    if (const auto* call = std::get_if<k::Call>(&term.node)) {
+        return std::ranges::any_of(call->arguments, holds_selection);
+    }
+    return false;
+}
+
+// The selections of `term` whose condition holds none, before those inside them.
+void decidable(const k::Term& term, std::vector<k::Term>& found) {
+    const k::Prim* selection = selection_of(term);
+    if (selection != nullptr && !holds_selection(selection->arguments[0]) && !std::ranges::contains(found, term)) {
+        found.push_back(term);
+    }
+    if (const auto* primitive = std::get_if<k::Prim>(&term.node)) {
+        for (const auto& argument : primitive->arguments) {
+            decidable(argument, found);
+        }
+    } else if (const auto* call = std::get_if<k::Call>(&term.node)) {
+        for (const auto& argument : call->arguments) {
+            decidable(argument, found);
+        }
+    }
+}
+
+void decidable_in(const k::Proposition& goal, std::vector<k::Term>& found) {
+    if (const auto* equality = std::get_if<k::Eq>(&goal.node)) {
+        decidable(equality->lhs, found);
+        decidable(equality->rhs, found);
+    } else if (const auto* disjunction = std::get_if<k::Or>(&goal.node)) {
+        decidable_in(*disjunction->left, found);
+        decidable_in(*disjunction->right, found);
+    }
+}
+
 std::optional<Selection> selection_of_equality(const k::Eq& equality, std::span<const k::Term> counting) {
     std::optional<k::Term> found;
     std::optional<k::Term> counts;
@@ -123,6 +164,31 @@ std::optional<Selection> selection_in(const k::Proposition& goal, std::span<cons
         return found ? found : selection_in(*disjunction->right, counting);
     }
     return std::nullopt;
+}
+
+bool concludes_with_selection(const k::Proposition& goal) {
+    if (const auto* equality = std::get_if<k::Eq>(&goal.node)) {
+        return holds_selection(equality->lhs) || holds_selection(equality->rhs);
+    }
+    if (const auto* quantified = std::get_if<k::Forall>(&goal.node)) {
+        return concludes_with_selection(*quantified->body);
+    }
+    if (const auto* implication = std::get_if<k::Implies>(&goal.node)) {
+        return concludes_with_selection(*implication->conclusion);
+    }
+    if (const auto* conjunction = std::get_if<k::And>(&goal.node)) {
+        return concludes_with_selection(*conjunction->left) || concludes_with_selection(*conjunction->right);
+    }
+    if (const auto* disjunction = std::get_if<k::Or>(&goal.node)) {
+        return concludes_with_selection(*disjunction->left) || concludes_with_selection(*disjunction->right);
+    }
+    return false;
+}
+
+std::vector<k::Term> decidable_selections(const k::Proposition& goal) {
+    std::vector<k::Term> found;
+    decidable_in(goal, found);
+    return found;
 }
 
 } // namespace cppl::automation

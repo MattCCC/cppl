@@ -5,6 +5,7 @@
 
 #include <optional>
 #include <span>
+#include <vector>
 
 namespace cppl::automation {
 
@@ -33,5 +34,15 @@ struct Selection {
 // taken cases on, whose last splits select between two literals.
 [[nodiscard]] std::optional<Selection> selection_in(const kernel::Proposition& goal,
                                                     std::span<const kernel::Term> counting);
+
+// The distinct selections in `goal`, an equality or a disjunction of them,
+// whose condition holds no selection, the outermost first: those whose
+// condition the premises may decide on its own.
+[[nodiscard]] std::vector<kernel::Term> decidable_selections(const kernel::Proposition& goal);
+
+// Whether a selection occurs in what `goal` concludes, under its quantifiers
+// and premises and on either side of its conjunctions and disjunctions: a goal
+// with none is never taken cases on by its selections.
+[[nodiscard]] bool concludes_with_selection(const kernel::Proposition& goal);
 
 } // namespace cppl::automation

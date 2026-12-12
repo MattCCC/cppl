@@ -11,6 +11,8 @@
 #include "cppl/kernel/types.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/refutation/refute.hpp"
+#include "decidable_sides.hpp"
+#include "decided_cases.hpp"
 #include "float_bounds.hpp"
 #include "float_rows.hpp"
 #include "nonlinear.hpp"
@@ -54,14 +56,6 @@ constexpr std::size_t kMaxImpliedPremises = 16;
 // Witnesses one proof search may try for existential goals, each by proving
 // the goal's instance at it, so a search for one that does not exist ends.
 constexpr std::size_t kMaxWitnessAttempts = 48;
-// The widest machine type whose values this search will enumerate side by side.
-//
-// A resource threshold, not a semantic boundary. Every machine type is finite
-// and its equality is decidable, so a wider type is no less decidable; covering
-// one by enumeration just costs a case per value, which stops being worth
-// constructing well before 2^32 of them. Raising this changes what the search
-// spends, never what is true.
-constexpr std::uint16_t kMaxEnumeratedWidth = 4;
 
 struct Premise {
     k::Proposition proposition;
@@ -94,7 +88,10 @@ struct Rewrite {
 
 class Prover {
   public:
-    Prover(const k::Context& context, bool rewriting) : context_(context), rewriting_(rewriting) {}
+    Prover(const k::Context& context, bool rewriting, bool decided_first)
+        : context_(context),
+          rewriting_(rewriting),
+          decided_first_(decided_first) {}
 
     std::optional<k::ProofTerm> prove(const k::Proposition& goal) {
         if (const auto* quantified = std::get_if<k::Forall>(&goal.node)) {
@@ -386,6 +383,9 @@ class Prover {
     // alone is about the selection in its sides: `r == 0 || x > 0`, where `r`
     // is `x > 0 ? 1 : 0`, holds by one side in each case.
     std::optional<k::ProofTerm> by_conditional(const k::Proposition& goal) {
+        if (auto decided = decided_first_ ? decided_case_split(goal, boolean_search(), decided_) : std::nullopt) {
+            return decided;
+        }
         const auto selection = selection_in(goal, counting_);
         if (!selection || (selection->count ? ++splits_.counts > kMaxCountSplits : ++splits_.cases > kMaxCaseSplits)) {
             return std::nullopt;
@@ -433,11 +433,7 @@ class Prover {
             return selected;
         }
         // Then cases on a comparison a premise states as a value.
-        const BooleanSearch search{
-            [this] { return premises_in_scope(); },
-            [this](k::Proposition premise, const auto& body) { return under_premise(std::move(premise), body); },
-            [this](const k::Proposition& next) { return prove(next); },
-            [this](const k::Proposition& next) { return by_arithmetic(next); }};
+        const BooleanSearch search = boolean_search();
         // A failed attempt gives back what its cases spent of the budgets
         // above; its own are bounded apart (`BooleanBudget`).
         const auto spent = std::tuple{splits_, selection_splits_, implied_premises_, witness_attempts_};
@@ -446,6 +442,15 @@ class Prover {
             std::tie(splits_, selection_splits_, implied_premises_, witness_attempts_) = spent;
         }
         return split;
+    }
+
+    // The search as a case analysis on a comparison or a selection uses it.
+    BooleanSearch boolean_search() {
+        return BooleanSearch{
+            [this] { return premises_in_scope(); },
+            [this](k::Proposition premise, const auto& body) { return under_premise(std::move(premise), body); },
+            [this](const k::Proposition& next) { return prove(next); },
+            [this](const k::Proposition& next) { return by_arithmetic(next); }};
     }
 
     // Evidence for `goal` from an implication in scope, a premise, a side of
@@ -586,144 +591,6 @@ class Prover {
         return derive_decidable_cases(goal);
     }
 
-    // The sides of a disjunction, flattened. Nesting associates to the right,
-    // so an enumeration of several values is a chain of them.
-    static void sides_of(const k::Proposition& proposition, std::vector<const k::Proposition*>& found) {
-        if (const auto* disjunction = std::get_if<k::Or>(&proposition.node)) {
-            sides_of(*disjunction->left, found);
-            sides_of(*disjunction->right, found);
-            return;
-        }
-        found.push_back(&proposition);
-    }
-
-    // Whether the sides of `goal` are covered by the order of one pair of
-    // terms. Machine order is total and decided at every width, so no size
-    // threshold applies to this principle.
-    static bool decided_by_order(const std::vector<const k::Proposition*>& sides) {
-        std::optional<std::pair<k::Term, k::Term>> pair;
-        for (const k::Proposition* side : sides) {
-            const auto compared = compared_terms(*side);
-            if (!compared || (pair && !(*compared == *pair))) {
-                return false;
-            }
-            pair = compared;
-        }
-        return true;
-    }
-
-    // Whether the sides of `goal` name every value of one machine type: one
-    // term equated to a literal by each side, with a side per value.
-    //
-    // Capped at `kMaxEnumeratedWidth`, which is a cost threshold of this search
-    // and not a claim about decidability. A wider type is equally finite and
-    // its equality equally decidable; enumerating it is merely expensive.
-    static bool decided_by_enumeration(const std::vector<const k::Proposition*>& sides) {
-        std::optional<k::Term> subject;
-        std::optional<k::IntType> type;
-        for (const k::Proposition* side : sides) {
-            const auto* equality = std::get_if<k::Eq>(&side->node);
-            if (equality == nullptr || !equality->type.is_integer()) {
-                return false;
-            }
-            const k::IntType& integer = equality->type.integer_type();
-            if (!k::is_machine(integer) || integer.width > kMaxEnumeratedWidth || (type && !(integer == *type))) {
-                return false;
-            }
-            type = integer;
-            const bool literal_right = std::holds_alternative<k::Literal>(equality->rhs.node);
-            const bool literal_left = std::holds_alternative<k::Literal>(equality->lhs.node);
-            if (literal_right == literal_left) {
-                return false;
-            }
-            const k::Term& value = literal_right ? equality->lhs : equality->rhs;
-            if (subject && !(value == *subject)) {
-                return false;
-            }
-            subject = value;
-        }
-        // The values must be distinct, so a side for each one covers the type.
-        return type && sides.size() >= (std::size_t{1} << type->width);
-    }
-
-    // Whether this search will construct a case analysis for `goal`, by some
-    // decidability principle it knows (`SPEC.md` 7.8).
-    //
-    // Every principle recognized here is one about machine integers, and each
-    // is checked against the goal's sides. New decidable relations should be
-    // added as further principles feeding this one decision, so that what the
-    // search will derive stays stated in a single place.
-    //
-    // This answers what the search *builds*, not what is decidable. A goal it
-    // declines is not thereby false or undecidable: a proof of the same goal
-    // arrived at another way is checked by the kernel on its own merits.
-    static bool can_decide(const k::Proposition& goal) {
-        std::vector<const k::Proposition*> sides;
-        sides_of(goal, sides);
-        if (sides.size() < 2) {
-            return false;
-        }
-        return decided_by_order(sides) || decided_by_enumeration(sides) || decided_by_first_order(sides);
-    }
-
-    // Whether the first side orders two machine terms. Machine order is total,
-    // so where that order fails its converse holds, and the rest of the goal
-    // has to follow from the converse: `b0 > 0 || (a == a0 && b == 0)` is
-    // proven where `b0 <= 0` gives the second side. Its sides need compare
-    // nothing in common.
-    //
-    // Only an order stated to hold is split on this way. An equality, and a
-    // side stating that a comparison fails, are cases only where the
-    // principles above cover every side, so `x == 0 || x != 0` is still not
-    // built from a split the goal itself spells (`tests/e2e/disjunction.sh`).
-    static bool decided_by_first_order(const std::vector<const k::Proposition*>& sides) {
-        const auto* equality = std::get_if<k::Eq>(&sides.front()->node);
-        if (equality == nullptr || !(equality->type == k::Type{k::kBoolean})) {
-            return false;
-        }
-        const auto* literal = std::get_if<k::Literal>(&equality->rhs.node);
-        const auto* primitive = std::get_if<k::Prim>(&equality->lhs.node);
-        if (literal == nullptr || literal->value != 1 || primitive == nullptr || primitive->arguments.size() != 2) {
-            return false;
-        }
-        switch (primitive->op) {
-            case k::PrimOp::Less:
-            case k::PrimOp::LessEqual:
-            case k::PrimOp::Greater:
-            case k::PrimOp::GreaterEqual:
-                return true;
-            default:
-                return false;
-        }
-    }
-
-    // The two terms a proposition compares, when it is an order or equality
-    // between the same pair at the same type.
-    static std::optional<std::pair<k::Term, k::Term>> compared_terms(const k::Proposition& proposition) {
-        const auto* equality = std::get_if<k::Eq>(&proposition.node);
-        if (equality == nullptr) {
-            return std::nullopt;
-        }
-        if (equality->type == k::Type{k::kBoolean}) {
-            for (const auto* side : {&equality->lhs, &equality->rhs}) {
-                const auto* other = side == &equality->lhs ? &equality->rhs : &equality->lhs;
-                const auto* literal = std::get_if<k::Literal>(&other->node);
-                if (literal == nullptr || literal->value != 1) {
-                    continue;
-                }
-                if (const auto* primitive = std::get_if<k::Prim>(&side->node);
-                    primitive != nullptr && is_comparison(primitive->op) && primitive->arguments.size() == 2) {
-                    return std::pair{primitive->arguments[0], primitive->arguments[1]};
-                }
-            }
-            return std::nullopt;
-        }
-        if (!equality->type.is_integer()) {
-            return std::nullopt;
-        }
-        return std::pair{equality->lhs, equality->rhs};
-    }
-
     // The case analysis `can_decide` promised. No side holds alone, so the goal
     // is proven by splitting on the first side's decision: where it holds the
     // goal is that side, and where it fails that failure is a premise for the
@@ -787,31 +654,6 @@ class Prover {
             }
         }
         return derive_decidable_cases(goal);
-    }
-
-    // The boolean term whose truth is exactly `proposition`, when the machine
-    // decides it: a comparison stated as `comparison == true`, or an equality
-    // of integers, which `Equal` decides. Anything else has no decision
-    // procedure here and no case analysis is offered for it.
-    static std::optional<k::Term> decide(const k::Proposition& proposition) {
-        const auto* equality = std::get_if<k::Eq>(&proposition.node);
-        if (equality == nullptr || !equality->type.is_integer()) {
-            return std::nullopt;
-        }
-        if (equality->type == k::Type{k::kBoolean}) {
-            for (const auto* side : {&equality->lhs, &equality->rhs}) {
-                const auto* other = side == &equality->lhs ? &equality->rhs : &equality->lhs;
-                const auto* literal = std::get_if<k::Literal>(&other->node);
-                if (literal == nullptr || literal->value != 1) {
-                    continue;
-                }
-                if (const auto* primitive = std::get_if<k::Prim>(&side->node);
-                    primitive != nullptr && is_comparison(primitive->op)) {
-                    return *side;
-                }
-            }
-        }
-        return k::Term::primitive(k::PrimOp::Equal, equality->type.integer_type(), {equality->lhs, equality->rhs});
     }
 
     // A goal arithmetic cannot state, such as an equality of structured values,
@@ -967,6 +809,10 @@ class Prover {
 
     const k::Context& context_;
     bool rewriting_;
+    // Whether a selection the premises decide is taken cases on before any
+    // other (decided_cases.hpp).
+    bool decided_first_;
+    DecidedBudget decided_;
     std::vector<k::Type> binders_;
     std::vector<Premise> premises_;
     // Case analyses opened, and those on a selection among counts apart.
@@ -987,8 +833,8 @@ class Prover {
 } // namespace
 
 std::optional<kernel::ProofTerm> arithmetic_evidence(const kernel::Context& context, const kernel::Proposition& goal,
-                                                     bool rewriting) {
-    Prover prover(context, rewriting);
+                                                     bool rewriting, bool decided_first) {
+    Prover prover(context, rewriting, decided_first);
     return prover.prove(goal);
 }
 
