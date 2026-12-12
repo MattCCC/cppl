@@ -122,12 +122,12 @@ CPPL_TEST(CertificateStatesEachNodesInputAndEachEdge) {
     released.extents = constructed.extents;
 
     certificate.nodes = {
-        resource::NodeProof{resource::NodeState{{}, {}}, {}, {}},
-        resource::NodeProof{resource::NodeState{{}, allocated}, {}, {}},
-        resource::NodeProof{resource::NodeState{{}, constructed}, {}, {}},
-        resource::NodeProof{resource::NodeState{{}, ended}, {}, {}},
-        resource::NodeProof{resource::NodeState{{}, released}, {}, {}},
-        resource::NodeProof{resource::NodeState{{}, {}}, {}, {}},
+        resource::NodeProof{resource::NodeState{{}, {}}, {}, {}, {}},
+        resource::NodeProof{resource::NodeState{{}, allocated}, {}, {}, {}},
+        resource::NodeProof{resource::NodeState{{}, constructed}, {}, {}, {}},
+        resource::NodeProof{resource::NodeState{{}, ended}, {}, {}, {}},
+        resource::NodeProof{resource::NodeState{{}, released}, {}, {}, {}},
+        resource::NodeProof{resource::NodeState{{}, {}}, {}, {}, {}},
     };
     // One proof per edge, in program order.
     for (std::uint32_t node = 0; node < certificate.program.nodes.size(); ++node) {

@@ -89,26 +89,42 @@ struct Summary {
     std::string symbol;         // the callee's semantic identity (Clang USR)
     std::string implementation; // its implementation identity: the digest its interface binds
     SummaryOrigin origin = SummaryOrigin::Checked;
+    // The logical parameters a call's `logical` arguments bind, in order:
+    // variables 0 to n-1.
     std::vector<kernel::Type> logical_parameters;
+    // Logical parameters no C++ argument carries, which the summary's states
+    // need: a pointer parameter's offset and array bounds, a count. They are
+    // variables n and up, and a call's instantiation binds them to terms of
+    // the caller's (certificate.hpp, `Instantiation::logical`).
+    std::vector<kernel::Type> ghost_parameters;
     std::uint32_t pointer_parameters = 0;
     std::uint32_t regions = 0;
-    // The type of the logical result, where the function returns one; it is
-    // logical variable `logical_parameters.size()` of `normal.facts`.
-    std::optional<kernel::Type> logical_result;
-    // Whether the function returns a pointer; it is pointer variable
-    // `pointer_parameters` of `normal.state`.
-    bool pointer_result = false;
+    // The types of the logical results of a normal return, in order: result
+    // i is logical variable `p + i` of `normal`, where p counts both kinds of
+    // logical parameter. The return value is one; a ghost result the model
+    // needs is another.
+    std::vector<kernel::Type> logical_results;
+    // The pointer results of a normal return: result i is pointer variable
+    // `pointer_parameters + i` of `normal`, such as a returned iterator and a
+    // container's new element pointer.
+    std::uint32_t pointer_results = 0;
     // Regions variables `regions` and up in `normal` or `exceptional` that
     // the call creates: a callee's allocation handed back.
     std::uint32_t fresh_regions = 0;
 
     ResourceState pre;
     std::vector<kernel::Proposition> preconditions; // over the parameters
+    // Places whose objects must be alive at the call, without being handed
+    // over: `alive(p)` (RFC 0031 MSP-045). Each must be exactly the footprint
+    // of a chunk the caller holds whose objects are not absent. Nothing is
+    // consumed, and the callee is granted nothing by it.
+    std::vector<Footprint> live;
     Outcome normal;
     // Absent where the callee cannot exit by an exception, which its own
     // certificate must establish: `noexcept` alone is not evidence of it
     // (MSP-055). Present where it can, and then a call to it must have an
-    // `Exceptional` edge.
+    // `Exceptional` edge. A call's `Exceptional` edge to a callee without one
+    // carries the fact `false`, and must be shown infeasible.
     std::optional<Outcome> exceptional;
 
     friend bool operator==(const Summary&, const Summary&) = default;
@@ -265,17 +281,19 @@ struct Null {
 };
 
 // A call of `callee`, an index into `Function::callees`. `logical` and
-// `pointers` are the actual arguments, in parameter order; the results, if
-// the summary has them, are `logical_result` and `pointer_result`. Its
-// instantiation, and what it leaves for the caller's frame, are the
-// certificate's to state and the checker's to check (MEM-019).
+// `pointers` are the actual arguments, in parameter order; the results are
+// `logical_results` and `pointer_results`, one for each of the summary's.
+// Each logical result renames its earlier mentions to its `saved` variable as
+// `Assign` does, on every edge. Its instantiation, and what it leaves for the
+// caller's frame, are the certificate's to state and the checker's to check
+// (MEM-019).
 struct Call {
     std::uint32_t callee = 0;
     std::vector<kernel::Term> logical;
     std::vector<PointerVar> pointers;
-    std::optional<LogicalVar> logical_result;
-    std::optional<LogicalVar> saved; // renames earlier mentions of logical_result
-    std::optional<PointerVar> pointer_result;
+    std::vector<LogicalVar> logical_results;
+    std::vector<LogicalVar> saved; // one for each logical result
+    std::vector<PointerVar> pointer_results;
 };
 
 // Resources admitted by an explicit trusted boundary: a `trusted law` that
@@ -290,14 +308,17 @@ struct Assume {
 };
 
 // The function returns normally; what it holds must be its summary's normal
-// outcome, with `logical_result` or `pointer_result` as the result.
+// outcome, with `logical_results` and `pointer_results` as the results. No
+// chunk, authority or guarded resource of storage this function acquired as
+// `Automatic` or `Temporary` may remain: the abstract machine releases it.
 struct Return {
-    std::optional<kernel::Term> logical_result;
-    std::optional<PointerVar> pointer_result;
+    std::vector<kernel::Term> logical_results;
+    std::vector<PointerVar> pointer_results;
 };
 
 // The function exits by an exception; what it holds must be its summary's
-// exceptional outcome, and the summary must have one.
+// exceptional outcome. Where the summary has none, the node owes `false`: it
+// must be unreachable.
 struct Unwind {};
 
 // Execution ends without leaving the function: `std::terminate`, `abort`, an

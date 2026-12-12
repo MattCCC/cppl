@@ -119,12 +119,23 @@ struct DropGuarded {
     std::uint32_t guarded = 0;
 };
 
-using GhostStep =
-    std::variant<SplitRange, JoinRange, SplitPermission, JoinPermission, Forget, DropChunk, DropRelease, DropGuarded>;
+// A chunk's contents get another version name: where paths that wrote
+// different versions meet, each renames its version to one join version, as
+// a phi does. Nothing else of the chunk changes. `version` must be below
+// `Function::versions` and the version of no `Write`, `Begin` or `End` of the
+// function, so a read never picks up as its own a version a write made
+// elsewhere. Facts tied to the old version are the context's to drop.
+struct Revise {
+    std::uint32_t chunk = 0;
+    Version version;
+};
+
+using GhostStep = std::variant<SplitRange, JoinRange, SplitPermission, JoinPermission, Forget, DropChunk, DropRelease,
+                               DropGuarded, Revise>;
 
 // formal/coq/Resource.v states one constructor of `ghost` per alternative, and
 // tests/architecture/formal_model.sh holds the two counts equal.
-static_assert(std::variant_size_v<GhostStep> == 8);
+static_assert(std::variant_size_v<GhostStep> == 9);
 
 // ---------------------------------------------------------------------------
 // Proofs of nodes and edges.
@@ -132,11 +143,20 @@ static_assert(std::variant_size_v<GhostStep> == 8);
 // A call's instantiation of its callee's summary (MEM-019): summary region i
 // is the caller's `regions[i]`, its generation 0 the caller's
 // `generations[i]`, and its fresh region j the caller's `fresh[j]`, which
-// must be mentioned nowhere in the caller's state.
+// must be mentioned nowhere in the caller's state. Summary version v is the
+// caller's `versions[v]`; one that only an outcome holds must be held by no
+// chunk of the caller's state. The summary's ghost parameter i is the
+// caller's term `logical[i]`, of its type.
+//
+// A `Return` or `Unwind` instantiates its own function's contract: its
+// regions, generations, versions and ghost parameters are the function's own,
+// so those four are empty, and `fresh` names the regions it hands back.
 struct Instantiation {
     std::vector<RegionVar> regions;
     std::vector<Generation> generations;
     std::vector<RegionVar> fresh;
+    std::vector<Version> versions;
+    std::vector<kernel::Term> logical;
 
     friend bool operator==(const Instantiation&, const Instantiation&) = default;
 };
@@ -146,7 +166,11 @@ struct NodeProof {
     // The propositions the node's rule owes, in the order the rule owes them
     // (MEM-017), each met once.
     std::vector<Discharge> discharges;
-    // For a `Call`, and only for one.
+    // The chunk the rule takes, by its position in `input.resources.chunks`:
+    // present for `Begin`, `Read`, `ReadPointer`, `Write`, `End`, `Release`,
+    // `Launder`, `Offset` and `Member`, and for no other operation.
+    std::optional<std::uint32_t> chunk;
+    // For a `Call`, a `Return` and an `Unwind`, and for no other operation.
     std::optional<Instantiation> instantiation;
 };
 

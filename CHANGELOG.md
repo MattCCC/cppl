@@ -35,7 +35,8 @@ text and its status row in `docs/STATUS.md`.
   certificate binding operations, edges, states, rule applications, logical
   evidence, summaries, identities and configuration, and the verdicts are in
   `resource/include/cppl/resource`, and the same shapes in
-  `formal/coq/Resource.v`. Specified only: no checker accepts a certificate yet,
+  `formal/coq/Resource.v` (calculus `cppl-resource-0.2.0`), with the checker's
+  interface in `check.hpp`. Specified only: no checker accepts a certificate yet,
   and nothing the compiler accepts rests on it (`STATUS.md`, "Memory model
   status").
 - Resource specification intrinsics and resource contracts of the memory

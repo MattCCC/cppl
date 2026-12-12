@@ -227,6 +227,9 @@ target_link_libraries(unit_resource_state_test PRIVATE cppl_resource)
 cppl_add_unit_test(unit_resource_contract_test unit/resource_contract_test.cpp)
 target_link_libraries(unit_resource_contract_test PRIVATE cppl_resource)
 
+cppl_add_unit_test(unit_resource_terms_test unit/resource_terms_test.cpp)
+target_link_libraries(unit_resource_terms_test PRIVATE cppl_resource)
+
 # The proof-search cache: keys, entries, invalidation, and that whatever a cache
 # recalls is put to the kernel for the goal asked (TRUST.md 32.4).
 cppl_add_unit_test(unit_proof_cache_test unit/proof_cache_test.cpp unit/proof_cache_invalidation_test.cpp)

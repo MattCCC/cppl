@@ -176,6 +176,13 @@ enum class ReleaseForm : std::uint8_t {
     OperatorDelete, // `::operator delete(p)` of `::operator new(n)`
     Free,           // `std::free(p)` of `std::malloc` or `std::calloc`
     Custom,         // a named deallocation function, such as a deleter's
+    // The authority to release by whichever form the storage was obtained
+    // with, not known here: `owns(p)` in a summary, which does not fix the
+    // form (RFC 0031 6.8). No release matches it, so whoever holds it can
+    // only pass it on or drop it. A call matches a summary's token of this
+    // form against the caller's token for the region, whatever its form, and
+    // an outcome's token of this form gives the caller's form back (MEM-019).
+    Unspecified,
 };
 
 // ---------------------------------------------------------------------------

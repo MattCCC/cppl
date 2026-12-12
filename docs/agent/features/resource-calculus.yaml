@@ -67,7 +67,11 @@ implementation:
     - resource/include/cppl/resource/state.hpp
     - resource/include/cppl/resource/program.hpp
     - resource/include/cppl/resource/certificate.hpp
+    - resource/include/cppl/resource/terms.hpp
+    - resource/include/cppl/resource/check.hpp
     - resource/src/state.cpp
+    - resource/src/terms.cpp
+    - resource/src/check.cpp
   formal:
     - formal/coq/Resource.v
 
@@ -82,5 +86,6 @@ tests:
   positive:
     - tests/unit/resource_state_test.cpp
     - tests/unit/resource_contract_test.cpp
+    - tests/unit/resource_terms_test.cpp
   regression:
     - tests/architecture/formal_model.sh

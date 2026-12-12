@@ -8,7 +8,9 @@
 # be separate from every producer of certificates (front end, Clang bridge,
 # elaboration, obligations, automation). tests/architecture enforces this.
 add_library(cppl_resource STATIC
-    src/state.cpp)
+    src/check.cpp
+    src/state.cpp
+    src/terms.cpp)
 
 target_include_directories(cppl_resource PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)

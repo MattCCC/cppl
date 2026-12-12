@@ -2684,8 +2684,11 @@ object states, lifetime generations and content versions, release authority,
 provenance, extents, guarded resources), the modeled program a certificate is
 checked against, the judgment's shapes, the certificate and the verdicts, in
 `resource/include/cppl/resource`, with the same shapes stated in plain Coq in
-`formal/coq/Resource.v` and held to them by `architecture_formal_model`. Not yet
-met, and so not claimed: the Coq soundness of the rules, of their composition
+`formal/coq/Resource.v` and held to them by `architecture_formal_model`
+(calculus `cppl-resource-0.2.0`). The checker's interface is declared in
+`resource/include/cppl/resource/check.hpp`, and its implementation refuses every
+certificate by name until the rules are implemented. Not yet met, and so not
+claimed: the Coq soundness of the rules, of their composition
 over every finite prefix, of the guarded rule (MSP-056) and of the checking
 procedure (MSP-035, MSP-036, MEM-023); the independent certificate checker and
 its integration with `cppl-recheck` (MSP-048); its correspondence with the Coq
@@ -4839,7 +4842,7 @@ below, and a change to a digest needs an RFC and a new version.
 
 | Frozen document | SHA-256 of its text, line endings as LF |
 | --- | --- |
-| `docs/SPEC.md` | `e381791c79967fe20b0e799c4a624ba9b82e3c4c5d8f41d73c40312a2d8a5d4c` |
+| `docs/SPEC.md` | `93b822023c1a3f6de3519e5352484c1deca6dbcbbb2bdb404c0ea919ce3259fc` |
 | `docs/GRAMMAR.md` | `27047d878965ca18db03d340bf97ab6360d8af0257a0d7ddfc4ac1a41af9622c` |
 | `docs/KERNEL.md` | `dfa028ba6996542c5d053cb3c3d0963e61d9d2160b1fc26cef79277bd39dd413` |
 

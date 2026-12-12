@@ -4276,7 +4276,9 @@ are separate operations, and holding storage implies none of the others (RFC 003
 [MEM-012] **Release authority** is the right to give a region's storage back by one form:
 the end of an automatic object's or a temporary's scope, `delete`, `delete[]`,
 `::operator delete`, `std::free`, or a named deallocation function. It is linear and held at
-most once per region. A release requires the authority by the form it uses, a pointer at the
+most once per region. A summary may hold it with its form unspecified, as `owns` states it
+(RFC 0031): no release matches that form, and a call gives the caller's form back with it.
+A release requires the authority by the form it uses, a pointer at the
 region's first leaf, and one chunk of all the region's leaves at permission `1` with every
 object absent; it consumes all three, and no rule can produce any of them for that region
 again. The authority confers no access, and no access confers it.
@@ -4334,14 +4336,15 @@ member
 test null the not-null edge adds the pointer's guarded resources (MEM-014)
 call      MEM-019
 assume    a trusted boundary's resources, which make the verdict conditional
-return,   the state is the contract's normal, or exceptional, outcome
-unwind
+return,   the state is the contract's normal, or exceptional, outcome, holding nothing of
+unwind    automatic storage acquired here; an unwind with no exceptional outcome owes false
 ```
 
 [MEM-018] **Ghost steps** rearrange resources and have no runtime effect: a chunk split at a
 leaf `m` with `lo <= m <= hi`, two adjacent chunks of one generation, permission and state
 joined, a permission halved, two shares of one chunk joined to at most `1`, initialized
-objects forgotten to indeterminate, and any chunk, authority or guarded resource dropped.
+objects forgotten to indeterminate, a chunk's contents given a join version where paths
+that wrote different versions meet, and any chunk, authority or guarded resource dropped.
 None creates authority; dropping is a leak, never recovered. The state an edge leads to holds
 exactly the linear resources its steps leave, compared as multisets, and only persistent
 facts the edge's origin holds.
@@ -4349,7 +4352,8 @@ facts the edge's origin holds.
 [MEM-019] A call is checked against the callee's **summary**, found by its semantic
 identity and implementation identity: what it requires, what it leaves on normal return, and
 what it leaves on an exceptional exit, if it can exit by one. The certificate instantiates the
-summary's regions, generations and parameters; the checker applies the instantiation,
+summary's regions, generations, versions and parameters; the checker applies the instantiation,
+requires the places the summary names as alive to be held alive without consuming them,
 consumes what the summary requires from the caller's state, keeps the rest as the frame, and
 adds what the outcome leaves, its fresh regions fresh in the caller. A callee that can exit
 by an exception requires the call to have an exceptional edge. That it cannot exit by one is

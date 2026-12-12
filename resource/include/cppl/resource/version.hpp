@@ -15,7 +15,7 @@ namespace cppl::resource {
 //
 // `formal/coq/Resource.v` states the calculus this version names, and
 // tests/architecture/formal_model.sh requires the two to agree.
-inline constexpr std::string_view kResourceCalculusVersion = "cppl-resource-0.1.0";
+inline constexpr std::string_view kResourceCalculusVersion = "cppl-resource-0.2.0";
 
 inline constexpr std::string_view kCertificateMagic = "cppl-resource-certificate";
 inline constexpr std::uint32_t kCertificateVersion = 1;

@@ -19,7 +19,7 @@ Open Scope Z_scope.
 
 (* The calculus this model states. tests/architecture/formal_model.sh requires
    it to be kResourceCalculusVersion in resource/include/cppl/resource/version.hpp. *)
-Definition calculus_version : string := "cppl-resource-0.1.0".
+Definition calculus_version : string := "cppl-resource-0.2.0".
 
 (* ------------------------------------------------------------------------ *)
 (* Identities (state.hpp: RegionVar, PointerVar, LogicalVar, Generation,    *)
@@ -81,12 +81,12 @@ Definition ostate_eqb (a b : ostate) : bool :=
 
 Inductive storage : Type := Automatic | Temporary | Static | ThreadLocal | Dynamic | Caller.
 
-Inductive rform : Type := ScopeEnd | DeleteScalar | DeleteArray | OperatorDelete | Free | Custom.
+Inductive rform : Type := ScopeEnd | DeleteScalar | DeleteArray | OperatorDelete | Free | Custom | Unspecified.
 
 Definition rform_eqb (a b : rform) : bool :=
   match a, b with
   | ScopeEnd, ScopeEnd | DeleteScalar, DeleteScalar | DeleteArray, DeleteArray
-  | OperatorDelete, OperatorDelete | Free, Free | Custom, Custom => true
+  | OperatorDelete, OperatorDelete | Free, Free | Custom, Custom | Unspecified, Unspecified => true
   | _, _ => false
   end.
 
@@ -171,13 +171,15 @@ Record summary : Type := {
   sm_implementation : string;
   sm_origin : sorigin;
   sm_logical : list ty;
+  sm_ghosts : list ty;
   sm_pointers : nat;
   sm_regions : nat;
-  sm_logical_result : option ty;
-  sm_pointer_result : bool;
+  sm_logical_results : list ty;
+  sm_pointer_results : nat;
   sm_fresh : nat;
   sm_pre : rstate;
   sm_preconditions : list prop;
+  sm_live : list footprint;
   sm_normal : outcome;
   sm_exceptional : option outcome
 }.
@@ -201,10 +203,10 @@ Inductive operation : Type :=
 | OMember : pvar -> pvar -> nat -> nat -> nat -> operation       (* result, pointer, leaf offset, leaves, stride *)
 | OCopy : pvar -> pvar -> operation
 | ONull : pvar -> operation
-| OCall : nat -> list term -> list pvar -> option lvar -> option lvar -> option pvar -> operation
-    (* callee, logical arguments, pointer arguments, logical result, saved, pointer result *)
+| OCall : nat -> list term -> list pvar -> list lvar -> list lvar -> list pvar -> operation
+    (* callee, logical arguments, pointer arguments, logical results, saved, pointer results *)
 | OAssume : rstate -> string -> operation
-| OReturn : option term -> option pvar -> operation
+| OReturn : list term -> list pvar -> operation
 | OUnwind : operation
 | OTerminate : operation.
 
@@ -241,17 +243,21 @@ Inductive ghost : Type :=
 | GForget : nat -> ghost
 | GDropChunk : nat -> ghost
 | GDropRelease : nat -> ghost
-| GDropGuarded : nat -> ghost.
+| GDropGuarded : nat -> ghost
+| GRevise : nat -> version -> ghost.
 
 Record instantiation : Type := {
   in_regions : list region;
   in_generations : list generation;
-  in_fresh : list region
+  in_fresh : list region;
+  in_versions : list version;
+  in_logical : list term
 }.
 
 Record node_proof : Type := {
   np_input : node_state;
   np_discharges : list discharge;
+  np_chunk : option nat;
   np_instantiation : option instantiation
 }.
 

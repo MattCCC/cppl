@@ -128,6 +128,8 @@ std::string describe(ReleaseForm form) {
             return "free";
         case ReleaseForm::Custom:
             return "custom deallocation";
+        case ReleaseForm::Unspecified:
+            return "unspecified release form";
     }
     return "unknown release form";
 }
