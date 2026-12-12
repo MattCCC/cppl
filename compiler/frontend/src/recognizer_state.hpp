@@ -29,7 +29,7 @@ std::size_t specifiers_start(const std::vector<Token>& tokens, std::size_t index
 
 std::optional<std::size_t> template_header_start(const std::vector<Token>& tokens, std::size_t index);
 
-bool at_declaration_start(const std::vector<Token>& tokens, std::size_t index);
+bool at_declaration_start(const std::vector<Token>& tokens, std::size_t index, Dialect dialect = Dialect::Cpp);
 
 std::size_t matching_parenthesis(const std::vector<Token>& tokens, std::size_t open);
 

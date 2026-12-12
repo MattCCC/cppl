@@ -178,7 +178,8 @@ std::optional<clangbridge::WideCharacter> wide_character_of(std::string_view dum
 }
 
 std::expected<std::string, std::string> predefined_macros(const std::string& clang,
-                                                          const std::vector<std::string>& arguments) {
+                                                          const std::vector<std::string>& arguments,
+                                                          Language language) {
     const ScratchDirectory scratch;
     const std::filesystem::path probe = scratch.path() / "mode.cpp";
     if (scratch.path().empty() || !write_scratch_file(probe, "")) {
@@ -196,8 +197,8 @@ std::expected<std::string, std::string> predefined_macros(const std::string& cla
     // No warning the arguments enable fails the question, except one: a
     // `__cplusplus` the arguments or a configuration file define anew would
     // name a mode Clang does not compile in.
-    asked.insert(asked.end(),
-                 {"-Wno-everything", "-Werror=builtin-macro-redefined", "-x", "c++", "-E", "-dM", probe.string()});
+    asked.insert(asked.end(), {"-Wno-everything", "-Werror=builtin-macro-redefined", "-x", source_type(language), "-E",
+                               "-dM", probe.string()});
     std::optional<std::string> dump = ask_driver(clang, asked, scratch.path() / "mode.macros");
     if (!dump.has_value()) {
         return std::unexpected("the Clang driver '" + clang +
@@ -207,8 +208,8 @@ std::expected<std::string, std::string> predefined_macros(const std::string& cla
 }
 
 std::expected<LanguageMode, std::string> language_mode(const std::string& clang,
-                                                       const std::vector<std::string>& arguments) {
-    const std::expected<std::string, std::string> dump = predefined_macros(clang, arguments);
+                                                       const std::vector<std::string>& arguments, Language language) {
+    const std::expected<std::string, std::string> dump = predefined_macros(clang, arguments, language);
     if (!dump.has_value()) {
         return std::unexpected(dump.error());
     }
@@ -233,7 +234,7 @@ std::optional<std::string> ask_driver(const std::string& clang, const std::vecto
 }
 
 std::expected<CompileTarget, std::string> compile_target(const std::string& clang,
-                                                         const std::vector<std::string>& arguments) {
+                                                         const std::vector<std::string>& arguments, Language language) {
     const ScratchDirectory scratch;
     if (scratch.path().empty()) {
         return std::unexpected("could not create a directory to ask the Clang driver for its target");
@@ -252,12 +253,12 @@ std::expected<CompileTarget, std::string> compile_target(const std::string& clan
         return std::unexpected("the Clang driver '" + clang +
                                "' could not be asked which target it compiles the program for");
     }
-    const std::expected<std::string, std::string> macros = predefined_macros(clang, arguments);
+    const std::expected<std::string, std::string> macros = predefined_macros(clang, arguments, language);
     if (!macros.has_value()) {
         return std::unexpected(macros.error());
     }
-    const std::optional<LanguageMode> language = language_of(*macros);
-    if (!language.has_value()) {
+    const std::optional<LanguageMode> mode = language_of(*macros);
+    if (!mode.has_value()) {
         const std::optional<std::string> value = defined_value(*macros, "__cplusplus");
         return std::unexpected("the Clang driver '" + clang +
                                "' compiles in a language mode this compiler does not know the meaning of "
@@ -267,9 +268,9 @@ std::expected<CompileTarget, std::string> compile_target(const std::string& clan
     target.triple = *triple;
     target.effective = *effective;
     target.configuration_files = configuration_files(*version);
-    target.language = *language;
+    target.language = *mode;
     target.wide_character = wide_character_of(*macros);
-    target.floating = floating_target(clang, arguments, *macros, target.configuration_files);
+    target.floating = floating_target(clang, arguments, *macros, target.configuration_files, language);
     return target;
 }
 

@@ -82,8 +82,8 @@ void Recognizer::read_declarations() {
             }
             return declarator;
         };
-        if (tokens[index].is_identifier("verified") && at_member_scope() && at_declaration_start(tokens, index) &&
-            !scope_names.back().empty()) {
+        if (tokens[index].is_identifier("verified") && at_member_scope() &&
+            at_declaration_start(tokens, index, stream.dialect()) && !scope_names.back().empty()) {
             const std::string_view class_name = scope_names.back();
             const std::size_t declarator = past_specifiers(index + 1);
             constructor_declaration = declarator + 1 < tokens.size() && tokens[declarator].is_identifier(class_name) &&
@@ -92,7 +92,8 @@ void Recognizer::read_declarations() {
                                     tokens[declarator + 1].is_identifier(class_name) &&
                                     tokens[declarator + 2].is_punctuator("(");
             constructor_declaration = constructor_declaration || destructor;
-        } else if (!tolerant && tokens[index].is_identifier("verified") && at_declaration_start(tokens, index)) {
+        } else if (!tolerant && tokens[index].is_identifier("verified") &&
+                   at_declaration_start(tokens, index, stream.dialect())) {
             // Outside its class a constructor or a destructor is named by a
             // qualified declarator, `C::C(` or `C::~C(`, which has no return
             // type either. Each is read as a declaration, so its qualified
@@ -198,7 +199,7 @@ void Recognizer::read_declarations() {
         if (tokens[index].is_identifier("ghost")) {
             const bool in_block =
                 !scopes.empty() && scopes.back() == ScopeKind::Block && at_statement_start(tokens, index);
-            if (in_block || at_declaration_start(tokens, index)) {
+            if (in_block || at_declaration_start(tokens, index, stream.dialect())) {
                 if (const std::optional<std::size_t> end = ghost_declaration_end(tokens, index)) {
                     written_ghosts.push_back(WrittenGhost{index, *end, in_block});
                     index = *end + 1;
@@ -207,7 +208,7 @@ void Recognizer::read_declarations() {
             }
         }
 
-        if (!at_declaration_start(tokens, index)) {
+        if (!at_declaration_start(tokens, index, stream.dialect())) {
             ++index;
             continue;
         }
@@ -331,7 +332,8 @@ void Recognizer::read_declarations() {
             }
         }
 
-        if (tokens[index].is_identifier("template") && at_namespace_scope() && at_declaration_start(tokens, index)) {
+        if (tokens[index].is_identifier("template") && at_namespace_scope() &&
+            at_declaration_start(tokens, index, stream.dialect())) {
             ExplicitInstantiation instantiation;
             std::size_t next = index + 1;
             if (try_explicit_instantiation(stream, tokens, index, instantiation, next)) {

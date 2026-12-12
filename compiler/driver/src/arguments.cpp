@@ -10,6 +10,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -51,8 +52,11 @@ std::size_t option_span(const Options& options, std::size_t index) {
 // so the same configuration can drive preprocessing and semantic analysis.
 // Every input goes, whatever it is: another source, an object or a library is
 // no part of how one unit reads, and preprocessing it beside the unit would ask
-// for an output each. Everything that affects C++ meaning is kept
-// (ARCHITECTURE.md 80).
+// for an output each. So does every option that selects the language of an
+// input (`-x` in each spelling, `-ObjC`, `-ObjC++`): each command that reads a
+// unit names the unit's own language before it, which an option left here
+// could override for one unit and not another (RFC 0032 CLI-001, CLI-002).
+// Everything that affects C++ meaning is kept (ARCHITECTURE.md 80).
 //
 // An option goes with every value it has and none it does not, and a value is
 // never taken for an option or an input: `-Xclang -c` keeps its `-c`, and
@@ -71,7 +75,10 @@ std::vector<std::string> base_arguments(const Options& options) {
     for (std::size_t index = 0; index < options.arguments.size();) {
         const std::string& argument = options.arguments[index];
         const std::size_t span = option_span(options, index);
-        const bool removed = argument == "-o" || argument == "-c" || argument == "-S" || is_input[index];
+        const bool removed =
+            argument == "-o" || argument == "-c" || argument == "-S" || is_input[index] ||
+            (!option_value(options, index) && (argument == "-x" || argument == "--language" || argument == "-ObjC" ||
+                                               argument == "-ObjC++" || joined_language(argument).has_value()));
         if (!removed) {
             for (std::size_t kept = index; kept < index + span; ++kept) {
                 arguments.push_back(options.arguments[kept]);
@@ -135,6 +142,16 @@ bool unpreprocessed_input(std::string_view path) {
            });
 }
 
+// Whether Clang reads an input `-x` names this language for as text already
+// preprocessed, or as no source at all. Any language not known to be either
+// counts as preprocessed, so an option it may read is never left out.
+bool unpreprocessed_type(std::string_view type) {
+    constexpr auto kTypes =
+        std::to_array<std::string_view>({"cpp-output", "c-cpp-output", "c++-cpp-output", "objective-c-cpp-output",
+                                         "objective-c++-cpp-output", "assembler", "ir", "lto-ir", "ast"});
+    return std::ranges::find(kTypes, type) != kTypes.end();
+}
+
 // How many arguments, from `index`, an option spans that only preprocessing
 // reads, and that a compile of preprocessed text alone reports unused; 0 for
 // any other. The search paths and the standard library a link also reads are
@@ -188,20 +205,46 @@ std::size_t preprocessing_only(const std::vector<std::string>& arguments, std::s
 } // namespace
 
 // The command the C++ compiler runs: the build's own, with each verified unit
-// replaced by its runtime program. The program is preprocessed text, so the
-// language is selected for it and reset for whatever input follows, an object
-// or a library as much as a source. When no input is left that is
-// preprocessed, the options only preprocessing reads were read when each unit
-// was, and are left out rather than reported unused.
+// replaced by its runtime program. The program is preprocessed text, so its
+// unit's language is selected for it, whatever its scratch file is named (RFC
+// 0032 CLI-008), and the selection in effect before it is restored for
+// whatever input follows, an object or a library as much as a source. When no
+// input is left that is preprocessed, the options only preprocessing reads
+// were read when each unit was, and are left out rather than reported unused;
+// so are `-ObjC` and `-ObjC++` when no input is left whose language they
+// select, each having had its own selected already.
 std::vector<std::string> compile_arguments(const Options& options,
-                                           const std::map<std::size_t, std::string>& replacements) {
-    const bool preprocessing =
-        options.explicit_language || std::ranges::any_of(options.positional, [&](std::size_t index) {
-            return !replacements.contains(index) && !unpreprocessed_input(options.arguments[index]);
-        });
+                                           const std::map<std::size_t, std::string>& replacements,
+                                           const std::string& overlay) {
+    // What Clang still reads as a source by its name, and what it still reads
+    // as a source in the language `-x` selects for it.
+    bool named_sources = false;
+    bool preprocessing = false;
+    for (std::size_t slot = 0; slot < options.positional.size(); ++slot) {
+        const std::size_t index = options.positional[slot];
+        if (replacements.contains(index)) {
+            continue;
+        }
+        const std::string_view type =
+            slot < options.positional_type.size() ? std::string_view(options.positional_type[slot]) : "";
+        if (type.empty()) {
+            named_sources = named_sources || !unpreprocessed_input(options.arguments[index]);
+            preprocessing = preprocessing || !unpreprocessed_input(options.arguments[index]);
+        } else {
+            preprocessing = preprocessing || !unpreprocessed_type(type);
+        }
+    }
     std::vector<std::string> arguments;
-    arguments.reserve(options.arguments.size());
+    arguments.reserve(options.arguments.size() + 2);
+    if (!overlay.empty()) {
+        arguments.emplace_back("-vfsoverlay");
+        arguments.push_back(overlay);
+    }
     for (std::size_t index = 0; index < options.arguments.size(); ++index) {
+        if (!replacements.empty() && !named_sources && !option_value(options, index) &&
+            (options.arguments[index] == "-ObjC" || options.arguments[index] == "-ObjC++")) {
+            continue;
+        }
         if (!replacements.empty() && !preprocessing) {
             // An option's value stays with its option, whatever it says, and an
             // option left out takes its values with it (SPEC.md ARITH-014).
@@ -218,15 +261,74 @@ std::vector<std::string> compile_arguments(const Options& options,
         }
         const bool more_inputs_follow =
             std::ranges::any_of(options.positional, [index](std::size_t later) { return later > index; });
+        const auto input = std::ranges::find(options.inputs, index, &Input::argument_index);
+        const Language language = input != options.inputs.end() ? input->language : Language::Cpp;
         arguments.emplace_back("-x");
-        arguments.emplace_back("c++-cpp-output");
-        arguments.push_back(replacement->second);
+        arguments.emplace_back(preprocessed_type(language));
+        // An Objective-C++ unit is named as it was given, and the overlay
+        // reads its runtime program in its place (`runtime_overlay`).
+        arguments.push_back(language == Language::ObjectiveCpp && !overlay.empty() ? options.arguments[index]
+                                                                                   : replacement->second);
         if (more_inputs_follow) {
             arguments.emplace_back("-x");
-            arguments.emplace_back("none");
+            arguments.push_back(input != options.inputs.end() && !input->explicit_type.empty() ? input->explicit_type
+                                                                                               : "none");
         }
     }
     return arguments;
+}
+
+namespace {
+
+// `text` as a JSON string, quoted.
+std::string json_string(std::string_view text) {
+    std::string quoted = "\"";
+    for (const char character : text) {
+        const auto byte = static_cast<unsigned char>(character);
+        if (character == '"' || character == '\\') {
+            quoted.push_back('\\');
+            quoted.push_back(character);
+        } else if (byte < 0x20U) {
+            constexpr std::string_view kHex = "0123456789abcdef";
+            quoted += "\\u00";
+            quoted.push_back(kHex[byte >> 4U]);
+            quoted.push_back(kHex[byte & 0xfU]);
+        } else {
+            quoted.push_back(character);
+        }
+    }
+    quoted.push_back('"');
+    return quoted;
+}
+
+} // namespace
+
+std::optional<std::string> runtime_overlay(const Options& options,
+                                           const std::map<std::size_t, std::string>& replacements) {
+    std::string roots;
+    for (const auto& [index, runtime] : replacements) {
+        const auto input = std::ranges::find(options.inputs, index, &Input::argument_index);
+        if (input == options.inputs.end() || input->language != Language::ObjectiveCpp) {
+            continue;
+        }
+        std::error_code error;
+        const std::filesystem::path original = std::filesystem::absolute(input->path, error).lexically_normal();
+        if (error) {
+            return std::nullopt;
+        }
+        roots += std::string(roots.empty() ? "" : ", ") +
+                 "{\"type\": \"file\", \"name\": " + json_string(original.string()) +
+                 ", \"external-contents\": " + json_string(std::filesystem::absolute(runtime, error).string()) + "}";
+        if (error) {
+            return std::nullopt;
+        }
+    }
+    if (roots.empty()) {
+        return std::string{};
+    }
+    // The name a file is opened by, not the runtime program's, is what Clang
+    // reports of it, so what it records of the unit's source is the source's.
+    return "{\"version\": 0, \"use-external-names\": false, \"roots\": [" + roots + "]}\n";
 }
 
 namespace {

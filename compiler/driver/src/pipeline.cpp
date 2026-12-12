@@ -8,6 +8,7 @@
 #include "cppl/clang/bridge.hpp"
 #include "cppl/diagnostics/diagnostic.hpp"
 #include "cppl/driver/buffer_compile.hpp"
+#include "cppl/driver/options.hpp"
 #include "cppl/driver/scratch.hpp"
 #include "cppl/elaboration/elaborate.hpp"
 #include "cppl/erasure/erase.hpp"
@@ -213,7 +214,9 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
                            std::optional<std::string>& evidence) {
     PipelineOutcome outcome;
 
-    frontend::TokenStream stream = frontend::lex(request.preprocessed_text, request.original_path);
+    frontend::TokenStream stream = frontend::lex(
+        request.preprocessed_text, request.original_path,
+        request.language == Language::ObjectiveCpp ? frontend::Dialect::ObjectiveCpp : frontend::Dialect::Cpp);
     stream.use_written_columns([&request](const std::string& file) -> std::optional<std::string> {
         if (request.original_text.has_value() && file == request.original_path) {
             return std::string(*request.original_text);
@@ -258,7 +261,7 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
             }
             parse_request.path = scratch_source.string();
             parse_request.arguments.emplace_back("-x");
-            parse_request.arguments.emplace_back("c++-cpp-output");
+            parse_request.arguments.emplace_back(preprocessed_type(request.language));
 
             const std::expected<clangbridge::TranslationUnit, std::string> unit = clangbridge::parse(parse_request);
             if (!unit.has_value()) {
@@ -368,7 +371,8 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
     // prefix of its own name or a configuration file. Every width, layout and
     // conversion a proof rests on is that target's (TRUST.md TCB-CLANG-006,
     // SPEC.md ARITH-014).
-    const std::expected<CompileTarget, std::string> target = compile_target(request.clang, request.clang_arguments);
+    const std::expected<CompileTarget, std::string> target =
+        compile_target(request.clang, request.clang_arguments, request.language);
     if (!target.has_value()) {
         report(engine, diagnostics::Category::UnsupportedSemantics,
                "'" + request.original_path + "' is not verified: " + target.error(), {},
@@ -403,8 +407,11 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
                            "', which bears on how floating-point code is evaluated (SPEC.md FLOAT-004)"};
         }
     }
+    // The unit's own language, whatever the scratch file is named, so the
+    // analysis is made in the mode the program is compiled in (RFC 0032
+    // CLI-002, CLI-008).
     parse_request.arguments.emplace_back("-x");
-    parse_request.arguments.emplace_back("c++-cpp-output");
+    parse_request.arguments.emplace_back(preprocessed_type(request.language));
     parse_request.arguments.emplace_back("-w");
     if (request.imports != nullptr) {
         for (const obligations::ImportedEntry& imported : request.imports->entries) {

@@ -10,6 +10,7 @@ add_library(cppl_frontend STATIC
     src/entry_values.cpp
     src/formal_projection.cpp
     src/lexer.cpp
+    src/objective_c.cpp
     src/projection.cpp
     src/projection_declarations.cpp
     src/projection_paths.cpp

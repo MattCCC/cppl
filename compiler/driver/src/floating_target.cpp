@@ -238,7 +238,8 @@ std::optional<std::string> floating_pragma(std::string_view preprocessed) {
     return std::nullopt;
 }
 
-std::optional<std::string> evaluation_method(const std::string& clang, const std::vector<std::string>& arguments) {
+std::optional<std::string> evaluation_method(const std::string& clang, const std::vector<std::string>& arguments,
+                                             Language language) {
     const ScratchDirectory scratch;
     const std::filesystem::path probe = scratch.path() / "evaluation.cpp";
     if (scratch.path().empty() || !write_scratch_file(probe, "__FLT_EVAL_METHOD__\n")) {
@@ -253,7 +254,7 @@ std::optional<std::string> evaluation_method(const std::string& clang, const std
         }
         index = end;
     }
-    asked.insert(asked.end(), {"-Wno-everything", "-x", "c++", "-E", "-P", probe.string()});
+    asked.insert(asked.end(), {"-Wno-everything", "-x", source_type(language), "-E", "-P", probe.string()});
     const std::optional<std::string> answer = ask_driver(clang, asked, scratch.path() / "evaluation.out");
     if (!answer.has_value()) {
         return std::nullopt;
@@ -270,7 +271,7 @@ std::optional<std::string> evaluation_method(const std::string& clang, const std
 
 clangbridge::FloatingTarget floating_target(const std::string& clang, const std::vector<std::string>& arguments,
                                             std::string_view macros,
-                                            const std::vector<std::string>& configuration_files) {
+                                            const std::vector<std::string>& configuration_files, Language language) {
     const auto refused = [](std::string reason) {
         return clangbridge::FloatingTarget{false, std::move(reason)};
     };
@@ -284,7 +285,7 @@ clangbridge::FloatingTarget floating_target(const std::string& clang, const std:
     if (std::optional<std::string> reason = floating_options_refusal(arguments)) {
         return refused(std::move(*reason));
     }
-    const std::optional<std::string> method = evaluation_method(clang, arguments);
+    const std::optional<std::string> method = evaluation_method(clang, arguments, language);
     if (!method.has_value() || *method != "0") {
         return refused("the program is compiled with __FLT_EVAL_METHOD__ " + method.value_or("unknown") +
                        ", not 0, so 'float' and 'double' may be evaluated with excess precision" + std::string(kRule));

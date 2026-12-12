@@ -2,6 +2,7 @@
 #include "cppl/frontend/syntax.hpp"
 #include "cppl/frontend/token.hpp"
 #include "cppl/source/location.hpp"
+#include "objective_c.hpp"
 #include "recognition.hpp"
 #include "recognizer_state.hpp"
 
@@ -137,8 +138,10 @@ std::optional<std::size_t> template_header_start(const std::vector<Token>& token
 }
 
 // A declaration can begin here: at the start of the unit, or after a token that
-// can only end a previous declaration, statement or label.
-bool at_declaration_start(const std::vector<Token>& tokens, std::size_t index) {
+// can only end a previous declaration, statement or label. In an Objective-C++
+// unit, also after `@end` or the head of an Objective-C container, which C++
+// has no syntax for (RFC 0032 CLI-007).
+bool at_declaration_start(const std::vector<Token>& tokens, std::size_t index, Dialect dialect) {
     index = specifiers_start(tokens, index);
     // Skip back over a template header before applying the usual "previous
     // token ends a declaration/statement/label" rule.
@@ -150,7 +153,7 @@ bool at_declaration_start(const std::vector<Token>& tokens, std::size_t index) {
     }
     const Token& previous = tokens[index - 1];
     return previous.is_punctuator(";") || previous.is_punctuator("{") || previous.is_punctuator("}") ||
-           previous.is_punctuator(":");
+           previous.is_punctuator(":") || after_objective_c_container(dialect, tokens, index);
 }
 
 std::size_t matching_parenthesis(const std::vector<Token>& tokens, std::size_t open) {

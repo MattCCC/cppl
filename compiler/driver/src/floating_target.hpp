@@ -9,6 +9,7 @@
 // This header is a private implementation detail of cppl_driver.
 
 #include "cppl/clang/bridge.hpp"
+#include "cppl/driver/options.hpp"
 
 #include <optional>
 #include <string>
@@ -32,16 +33,19 @@ namespace cppl::driver::detail {
 // evaluated or lets it read the floating-point environment, as written.
 [[nodiscard]] std::optional<std::string> floating_pragma(std::string_view preprocessed);
 
-// `__FLT_EVAL_METHOD__` as the driver expands it for `arguments`, or nothing
-// when it could not be asked.
+// `__FLT_EVAL_METHOD__` as the driver expands it for a unit of `language`
+// under `arguments`, or nothing when it could not be asked.
 [[nodiscard]] std::optional<std::string> evaluation_method(const std::string& clang,
-                                                           const std::vector<std::string>& arguments);
+                                                           const std::vector<std::string>& arguments,
+                                                           Language language);
 
-// Everything above, for one unit compiled by `clang` with `arguments`, whose
-// `-dM` dump is `macros` and which reads `configuration_files`.
+// Everything above, for one unit of `language` compiled by `clang` with
+// `arguments`, whose `-dM` dump is `macros` and which reads
+// `configuration_files`.
 [[nodiscard]] clangbridge::FloatingTarget floating_target(const std::string& clang,
                                                           const std::vector<std::string>& arguments,
                                                           std::string_view macros,
-                                                          const std::vector<std::string>& configuration_files);
+                                                          const std::vector<std::string>& configuration_files,
+                                                          Language language);
 
 } // namespace cppl::driver::detail

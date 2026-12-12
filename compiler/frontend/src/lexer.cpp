@@ -461,8 +461,10 @@ source::SourceLocation TokenStream::location_of(const Token& token) const {
     return location;
 }
 
-TokenStream lex(std::string_view text, std::string_view initial_file) {
-    return Lexer(text, initial_file).run();
+TokenStream lex(std::string_view text, std::string_view initial_file, Dialect dialect) {
+    TokenStream stream = Lexer(text, initial_file).run();
+    stream.dialect_ = dialect;
+    return stream;
 }
 
 void TokenStream::use_written_columns(const WrittenText& written) {

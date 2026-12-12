@@ -31,8 +31,22 @@ namespace cppl::driver::detail {
 [[nodiscard]] std::vector<std::string> dependency_output(const Options& options, const Input& input);
 
 // The command the C++ compiler runs, each verified unit replaced by its
-// runtime program.
+// runtime program. With `overlay` (`runtime_overlay`) an Objective-C++ unit
+// keeps the name it was given, and the overlay reads its runtime program in
+// its place.
 [[nodiscard]] std::vector<std::string> compile_arguments(const Options& options,
+                                                         const std::map<std::size_t, std::string>& replacements,
+                                                         const std::string& overlay = {});
+
+// A virtual file system overlay, in the JSON Clang's `-vfsoverlay` reads,
+// under which each Objective-C++ unit's path as it was given reads its runtime
+// program, `replacements` naming each. Compiled so, the unit's object records
+// its source's own path wherever Clang records one, as an Objective-C module
+// of the GNU runtimes does, and not a scratch file's: the object is the one
+// Clang compiles of the source, and the same on every run (RFC 0032 CLI-010,
+// CLI-025). Empty when no Objective-C++ unit is replaced, and nothing when a
+// path cannot be made absolute.
+[[nodiscard]] std::optional<std::string> runtime_overlay(const Options& options,
                                                          const std::map<std::size_t, std::string>& replacements);
 
 // Makes a command that verifies and writes nothing of the command `cppl check`,

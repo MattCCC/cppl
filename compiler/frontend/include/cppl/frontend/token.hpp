@@ -60,6 +60,15 @@ struct IncludeSite {
     std::uint32_t line = 0;
 };
 
+// The language a buffer is written in, as the unit it belongs to is compiled
+// (RFC 0032 CLI-001). In Objective-C++, `@` before an Objective-C keyword is
+// Objective-C's own syntax and never a C++L token (CLI-007); everything else
+// is read exactly as in C++.
+enum class Dialect : std::uint8_t {
+    Cpp,
+    ObjectiveCpp,
+};
+
 // A lexed buffer together with the file names its line markers referred to.
 class TokenStream {
   public:
@@ -86,6 +95,9 @@ class TokenStream {
 
     [[nodiscard]] const std::vector<Token>& tokens() const noexcept {
         return tokens_;
+    }
+    [[nodiscard]] Dialect dialect() const noexcept {
+        return dialect_;
     }
     [[nodiscard]] const std::vector<std::string>& files() const noexcept {
         return files_;
@@ -126,6 +138,8 @@ class TokenStream {
     void use_written_columns(const WrittenText& written);
 
   private:
+    friend TokenStream lex(std::string_view text, std::string_view initial_file, Dialect dialect);
+
     std::string_view text_;
     std::vector<Token> tokens_;
     std::vector<std::string> files_;
@@ -133,13 +147,15 @@ class TokenStream {
     std::vector<std::optional<IncludeSite>> include_sites_;
     std::vector<source::ByteSpan> comments_;
     std::vector<Directive> directives_;
+    Dialect dialect_ = Dialect::Cpp;
 };
 
 // Lexes preprocessed C++ text.
 //
 // The frontend runs after preprocessing (SPEC.md 3.2), so macros are already
 // expanded and C++L constructs contributed by headers are visible. Line markers
-// are consumed to recover user-visible positions.
-[[nodiscard]] TokenStream lex(std::string_view text, std::string_view initial_file);
+// are consumed to recover user-visible positions. `dialect` is the language
+// the unit is compiled in.
+[[nodiscard]] TokenStream lex(std::string_view text, std::string_view initial_file, Dialect dialect = Dialect::Cpp);
 
 } // namespace cppl::frontend

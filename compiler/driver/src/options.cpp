@@ -252,6 +252,68 @@ std::optional<Command> command_named(std::string_view word) {
     return std::nullopt;
 }
 
+// What Clang's driver compiles an input of this name in, as C++L sees it,
+// given the `-x` value in effect where it stands (empty when none is) and
+// whether `-ObjC` or `-ObjC++` was given anywhere, which select a language
+// for every input no `-x` selects one for. Nothing for an input C++L leaves to
+// Clang alone: an object, a library, C or Objective-C source by its name, or
+// a file of another name compiled in a language C++L does not verify.
+std::optional<Input> classify(std::string_view path, std::size_t index, const std::string& type, bool objective_c,
+                              bool objective_cpp) {
+    const bool named_header = is_header_path(path);
+    const bool named_source = is_source_path(path) || is_objective_cpp_path(path);
+    Input input;
+    input.path = std::string(path);
+    input.argument_index = index;
+    input.explicit_type = type;
+    if (!type.empty()) {
+        input.selected_by = "-x " + type;
+        input.type = type;
+        if (type == "c++" || type == "c++-header") {
+            input.language = Language::Cpp;
+            input.is_header = type == "c++-header";
+            return input;
+        }
+        if (type == "objective-c++" || type == "objective-c++-header") {
+            input.language = Language::ObjectiveCpp;
+            input.is_header = type == "objective-c++-header";
+            return input;
+        }
+        // Another language, for a file whose name says C++: read only to
+        // refuse what C++L it holds (RFC 0032 CLI-001).
+        if (named_source || named_header) {
+            input.language = Language::Unsupported;
+            input.is_header = named_header;
+            return input;
+        }
+        return std::nullopt;
+    }
+    if (!named_source && !named_header) {
+        return std::nullopt;
+    }
+    input.is_header = named_header;
+    if (objective_c) {
+        input.language = Language::Unsupported;
+        input.type = "objective-c";
+        input.selected_by = "-ObjC";
+        return input;
+    }
+    if (objective_cpp) {
+        input.language = Language::ObjectiveCpp;
+        input.type = named_header ? "objective-c++-header" : "objective-c++";
+        input.selected_by = "-ObjC++";
+        return input;
+    }
+    if (is_objective_cpp_path(path)) {
+        input.language = Language::ObjectiveCpp;
+        input.type = "objective-c++";
+        return input;
+    }
+    input.language = Language::Cpp;
+    input.type = named_header ? "c++-header" : "c++";
+    return input;
+}
+
 // An obligation's identity as a diagnostic names it: sixteen lowercase
 // hexadecimal digits (obligations::ObligationId::text).
 bool is_obligation_identity(std::string_view text) {
@@ -288,6 +350,38 @@ bool is_source_path(std::string_view path) {
 bool is_header_path(std::string_view path) {
     return has_extension(path, ".h") || has_extension(path, ".hpp") || has_extension(path, ".hh") ||
            has_extension(path, ".hxx");
+}
+
+bool is_objective_cpp_path(std::string_view path) {
+    return has_extension(path, ".mm") || has_extension(path, ".M");
+}
+
+const char* preprocessed_type(Language language) {
+    switch (language) {
+        case Language::Cpp:
+            return "c++-cpp-output";
+        case Language::ObjectiveCpp:
+            return "objective-c++-cpp-output";
+        case Language::Unsupported:
+            break;
+    }
+    // An unsupported input is never projected, so it never has a runtime
+    // program to name a language for.
+    return "c++-cpp-output";
+}
+
+const char* source_type(Language language) {
+    return language == Language::ObjectiveCpp ? "objective-c++" : "c++";
+}
+
+std::optional<std::string> joined_language(std::string_view argument) {
+    if (argument.starts_with("--language=")) {
+        return std::string(argument.substr(std::string_view("--language=").size()));
+    }
+    if (argument.size() > 2 && argument.starts_with("-x")) {
+        return std::string(argument.substr(2));
+    }
+    return std::nullopt;
 }
 
 std::size_t separate_values(std::string_view argument) {
@@ -342,6 +436,13 @@ Options parse(int argc, const char* const* argv) {
 
     // How many of the arguments still to come are values of the last option.
     std::size_t values_left = 0;
+    // The `-x` value in effect, empty when none is, and each input with the
+    // one in effect where it stands. `-ObjC` and `-ObjC++` apply wherever
+    // they stand, so inputs are classified once every argument is read.
+    std::string type;
+    std::vector<std::pair<std::size_t, std::string>> typed;
+    bool objective_c = false;
+    bool objective_cpp = false;
     for (int index = first; index < argc; ++index) {
         const std::string argument = argv[index];
 
@@ -431,6 +532,10 @@ Options parse(int argc, const char* const* argv) {
             if (options.arguments[before] == "-o" && !options.option_value[before]) {
                 options.output = argument;
             }
+            if ((options.arguments[before] == "-x" || options.arguments[before] == "--language") &&
+                !options.option_value[before]) {
+                type = argument == "none" ? std::string{} : argument;
+            }
             continue;
         }
 
@@ -439,9 +544,15 @@ Options parse(int argc, const char* const* argv) {
             if (std::ranges::find(kPassthroughOptions, argument) != kPassthroughOptions.end()) {
                 options.passthrough = true;
             }
-            if (argument == "-x") {
+            if (argument == "-x" || argument == "--language") {
                 options.explicit_language = true;
             }
+            if (const std::optional<std::string> joined = joined_language(argument)) {
+                options.explicit_language = true;
+                type = *joined == "none" ? std::string{} : *joined;
+            }
+            objective_c = objective_c || argument == "-ObjC";
+            objective_cpp = objective_cpp || argument == "-ObjC++";
             if (argument == "-c" || argument == "-S" || argument == "-fsyntax-only") {
                 options.compile_only = true;
             }
@@ -450,8 +561,13 @@ Options parse(int argc, const char* const* argv) {
 
         // Every input, whatever it is: a source, an object, a library.
         options.positional.push_back(options.arguments.size() - 1);
-        if (is_source_path(argument) || is_header_path(argument)) {
-            options.inputs.push_back(Input{argument, options.arguments.size() - 1, is_header_path(argument)});
+        typed.emplace_back(options.arguments.size() - 1, type);
+    }
+    for (const auto& [index, selected] : typed) {
+        options.positional_type.push_back(selected);
+        if (std::optional<Input> input =
+                classify(options.arguments[index], index, selected, objective_c, objective_cpp)) {
+            options.inputs.push_back(std::move(*input));
         }
     }
 

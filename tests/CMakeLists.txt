@@ -246,6 +246,11 @@ cppl_add_unit_test(unit_recognizer_test unit/recognizer_test.cpp unit/recognizer
                    unit/recognizer_test_contracts.cpp unit/recognizer_test_claims.cpp unit/recognizer_test_unsafe.cpp)
 target_link_libraries(unit_recognizer_test PRIVATE cppl_frontend cppl_diagnostics)
 
+# Objective-C's own `@` and containers in an Objective-C++ unit, and C++
+# units read as before (RFC 0032 CLI-004, CLI-007).
+cppl_add_unit_test(unit_objective_cpp_recognition_test unit/objective_cpp_recognition_test.cpp)
+target_link_libraries(unit_objective_cpp_recognition_test PRIVATE cppl_frontend cppl_diagnostics)
+
 cppl_add_unit_test(unit_draft_recognition_test unit/draft_recognition_test.cpp)
 target_link_libraries(unit_draft_recognition_test PRIVATE cppl_frontend cppl_diagnostics)
 
@@ -286,6 +291,11 @@ target_link_libraries(unit_dependencies_test PRIVATE cppl_driver)
 # reads it.
 cppl_add_unit_test(unit_driver_options_test unit/driver_options_test.cpp)
 target_link_libraries(unit_driver_options_test PRIVATE cppl_driver)
+
+# The language each input is read in, as Clang's driver selects it (RFC 0032
+# CLI-001).
+cppl_add_unit_test(unit_driver_languages_test unit/driver_languages_test.cpp)
+target_link_libraries(unit_driver_languages_test PRIVATE cppl_driver)
 
 cppl_add_unit_test(unit_contracts_test unit/contracts_test.cpp)
 target_link_libraries(unit_contracts_test PRIVATE cppl_automation)
@@ -713,6 +723,13 @@ cppl_add_script_test(e2e_proof_let e2e/proof_let.sh)
 cppl_add_script_test(negative_proof_let negative/proof_let.sh)
 cppl_add_script_test(e2e_exceptions e2e/exceptions.sh)
 cppl_add_script_test(negative_exceptions negative/exceptions.sh)
+# Objective-C++ units (RFC 0032). The programs need an Objective-C runtime;
+# where none links one that runs, that test exits 77 and is reported skipped,
+# never passed.
+cppl_add_script_test(e2e_objective_cpp e2e/objective_cpp.sh)
+cppl_add_script_test(e2e_objective_cpp_programs e2e/objective_cpp_programs.sh)
+set_tests_properties(e2e_objective_cpp_programs PROPERTIES SKIP_RETURN_CODE 77)
+cppl_add_script_test(negative_objective_cpp negative/objective_cpp.sh)
 cppl_add_script_test(e2e_concurrency e2e/concurrency.sh)
 cppl_add_script_test(negative_concurrency negative/concurrency.sh)
 cppl_add_script_test(negative_unmodeled_library negative/unmodeled_library.sh)

@@ -105,13 +105,12 @@ UnitOutcome compile_unit(const Options& options, const Input& input, const std::
 
     // C++L reads the translation unit after preprocessing, so macros are
     // already expanded and constructs written in headers are visible
-    // (SPEC.md 3.2).
+    // (SPEC.md 3.2). It is preprocessed in the language Clang compiles it in,
+    // named for it alone (RFC 0032 CLI-001).
     std::vector<std::string> preprocess = base_arguments(options);
     preprocess.emplace_back("-E");
-    if (input.is_header) {
-        preprocess.emplace_back("-x");
-        preprocess.emplace_back("c++-header");
-    }
+    preprocess.emplace_back("-x");
+    preprocess.push_back(input.type);
     const std::vector<std::string> dependencies = dependency_output(options, input);
     preprocess.insert(preprocess.end(), dependencies.begin(), dependencies.end());
     preprocess.push_back(input.path);
@@ -151,34 +150,35 @@ UnitOutcome compile_unit(const Options& options, const Input& input, const std::
     request.stem = stem;
     request.clang = options.clang;
     request.clang_arguments = base_arguments(options);
+    request.language = input.language;
     request.emit = {options.emit_projection, options.emit_evidence};
     request.imports = &imports;
     request.search_cache = cache.search();
-    // A header or an explicit -x cannot be told apart from ordinary C++
-    // containing no C++L until recognition has run, which the shared
-    // pipeline already does; this hook rejects those two cases from its
-    // result instead of recognizing the text a second time.
-    const bool is_header = input.is_header;
-    const bool explicit_language = options.explicit_language;
-    const std::string& input_path = input.path;
+    // A header, or a unit compiled in a language C++L does not verify, cannot
+    // be told apart from one containing no C++L until recognition has run,
+    // which the shared pipeline already does; this hook rejects those cases
+    // from its result instead of recognizing the text a second time.
     const std::optional<std::string> response = response_file(options);
-    request.reject_if_cppl = [is_header, explicit_language, &input_path,
+    request.reject_if_cppl = [&input,
                               &response](const frontend::Syntax&) -> std::optional<detail::PipelineRequest::Rejection> {
-        if (is_header) {
+        // Clang compiles it as C, Objective-C or another language, so none of
+        // its C++L is read as C++ (RFC 0032 CLI-001).
+        if (input.language == Language::Unsupported) {
             return detail::PipelineRequest::Rejection{
-                "'" + input_path + "' contains C++L constructs and is being compiled directly",
-                "include the header from a source file so its constructs are verified there"};
+                "'" + input.path + "' contains C++L constructs and is compiled as '" + input.type + "', selected by '" +
+                    input.selected_by + "', a language C++L does not verify",
+                "C++L verifies C++ and Objective-C++ units; select one of them for it, or remove its C++L constructs"};
         }
-        if (explicit_language) {
+        if (input.is_header) {
             return detail::PipelineRequest::Rejection{
-                "'-x' is not supported together with C++L constructs",
-                "this implementation selects the input language itself when it projects a unit"};
+                "'" + input.path + "' contains C++L constructs and is being compiled directly",
+                "include the header from a source file so its constructs are verified there"};
         }
         // Whatever the file holds, the program is compiled with it and the
         // analysis would be made without it (SPEC.md ARITH-014).
         if (response.has_value()) {
             return detail::PipelineRequest::Rejection{
-                "'" + input_path + "' is not verified: its command line reads arguments from the response file '" +
+                "'" + input.path + "' is not verified: its command line reads arguments from the response file '" +
                     *response + "'",
                 "the Clang driver compiles the program with the arguments the file holds, and libclang, which makes "
                 "the analysis a proof is about, does not read it; write them on the command line"};
@@ -804,8 +804,16 @@ int run_driver(int argc, const char* const* argv) {
     }
 
     // The verified program is the program compiled: the runtime projection is
-    // handed to Clang, already preprocessed.
-    const std::vector<std::string> arguments = compile_arguments(options, replacements);
+    // handed to Clang, already preprocessed, an Objective-C++ unit's through an
+    // overlay under its own name (RFC 0032 CLI-010).
+    const std::optional<std::string> overlay = detail::runtime_overlay(options, replacements);
+    const std::filesystem::path overlay_path = scratch.path() / "runtime.vfs.json";
+    if (!overlay.has_value() || (!overlay->empty() && !write_scratch_file(overlay_path, *overlay))) {
+        std::cerr << "cppl: error: could not write the overlay naming each Objective-C++ unit's runtime program\n";
+        return fail_with(1);
+    }
+    const std::vector<std::string> arguments =
+        compile_arguments(options, replacements, overlay->empty() ? std::string{} : overlay_path.string());
 
     const Stage compiling{"running the C++ compiler"};
     const ProcessResult result = run(options.clang, arguments);
@@ -832,10 +840,12 @@ int run_driver(int argc, const char* const* argv) {
         // Line markers name every file text was read from but not a resource
         // `#embed` reads, so the interface is bound to the files Clang lists as
         // read as well: an edit to any of them makes it stale (TRUST.md
-        // TCB-XTU-008).
+        // TCB-XTU-008). The unit is read in its own language, as it was
+        // preprocessed (RFC 0032 CLI-001).
+        std::vector<std::string> reading = base_arguments(options);
+        reading.insert(reading.end(), {"-x", options.inputs.front().type});
         const std::expected<std::vector<std::string>, std::string> read =
-            detail::files_read(options.clang, base_arguments(options), options.inputs.front().path,
-                               options.inputs.front().is_header, scratch.path());
+            detail::files_read(options.clang, reading, options.inputs.front().path, false, scratch.path());
         if (!read) {
             std::cerr << "cppl: error: cannot record what '" << options.inputs.front().path
                       << "' was verified from: " << read.error() << "\n";

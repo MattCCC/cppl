@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -28,11 +29,45 @@ enum class Command : std::uint8_t {
 // The word that selects `command`.
 [[nodiscard]] const char* describe(Command command);
 
+// The language Clang's driver compiles an input in, as it selects it: an
+// explicit `-x` before the input, else the input's name, which `-ObjC` and
+// `-ObjC++` override (RFC 0032 CLI-001).
+enum class Language : std::uint8_t {
+    Cpp,
+    // Objective-C++: `.mm`, `.M`, `-x objective-c++` or `-ObjC++`. Verified
+    // C++ regions in it obey the rules of C++ ones (RFC 0032 CLI-011).
+    ObjectiveCpp,
+    // A language C++L does not verify, selected for an input whose name says
+    // C++ or Objective-C++: `-x c`, `-ObjC`, `-x cuda`. Such an input is
+    // compiled as Clang selects and refused if it holds C++L constructs, never
+    // read as C++ (RFC 0032 CLI-001).
+    Unsupported,
+};
+
 struct Input {
     std::string path;
     std::size_t argument_index = 0; // position in Options::arguments
     bool is_header = false;
+    Language language = Language::Cpp;
+    // The `-x` value Clang reads the input as: `c++`, `objective-c++-header`,
+    // or for an unsupported language the one selected for it, such as `c`.
+    std::string type = "c++";
+    // What selected the language other than the input's name: `-x c`,
+    // `-ObjC++`. Empty when the name did.
+    std::string selected_by;
+    // The `-x` value in effect where the input stands, or empty when none is
+    // (`-x none`, or no `-x` before it).
+    std::string explicit_type;
 };
+
+// The `-x` value naming `language` for text already preprocessed, which is how
+// a unit's analysis and runtime program are handed to Clang (RFC 0032
+// CLI-008): `c++-cpp-output` or `objective-c++-cpp-output`.
+[[nodiscard]] const char* preprocessed_type(Language language);
+
+// The `-x` value naming `language` for source text: `c++` or `objective-c++`.
+// What a question about the mode a unit is compiled in is asked in.
+[[nodiscard]] const char* source_type(Language language);
 
 // The command line, split into what C++L consumes and what Clang receives.
 //
@@ -50,6 +85,9 @@ struct Options {
     // C++L reads, another source, an object, a library -- in order: each
     // argument that is neither an option nor an option's value.
     std::vector<std::size_t> positional;
+    // The `-x` value in force at each of them, in the same order: empty where
+    // none is, and Clang goes by the input's name.
+    std::vector<std::string> positional_type;
     std::string clang;
     bool trust_report = false;
     // Where to write the trust report as a JSON document, for tools rather
@@ -80,7 +118,7 @@ struct Options {
     std::string proof_cache_stats;
     bool version = false;           // print what verification results are bound to, and stop
     bool passthrough = false;       // the command does not compile anything
-    bool explicit_language = false; // -x was given
+    bool explicit_language = false; // -x was given, in any spelling
     bool compile_only = false;      // -c, -S or -fsyntax-only: nothing is linked
     std::string output;             // the last -o's value, or empty
     std::string standard;           // the selected standard (`selected_standard`)
@@ -91,6 +129,17 @@ struct Options {
 
 [[nodiscard]] bool is_source_path(std::string_view path);
 [[nodiscard]] bool is_header_path(std::string_view path);
+
+// Whether Clang reads a file of this name as Objective-C++ source: `.mm` or
+// `.M` (RFC 0032 CLI-001).
+[[nodiscard]] bool is_objective_cpp_path(std::string_view path);
+
+// The language `argument` selects for the inputs after it when it is a `-x`
+// with its value joined (`-xc++`, `--language=c++`): the value, `none`
+// included, which ends the selection before it. Nothing for any other
+// argument; `-x` and `--language` written apart from their value read it
+// from the argument after them (`separate_values`).
+[[nodiscard]] std::optional<std::string> joined_language(std::string_view argument);
 
 // How many of the arguments after `argument` Clang's driver reads as its
 // values when `argument` stands where an option may: 1 for `-o` or

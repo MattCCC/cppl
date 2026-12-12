@@ -16,6 +16,7 @@
 #include "cppl/frontend/projection.hpp"
 #include "cppl/frontend/token.hpp"
 #include "cppl/source/location.hpp"
+#include "objective_c.hpp"
 #include "projector.hpp"
 
 #include <algorithm>
@@ -83,7 +84,8 @@ bool written_domains(const TokenStream& stream, std::vector<diagnostics::Diagnos
                    "rename it");
             continue;
         }
-        if (!first.is_punctuator("@")) {
+        // Objective-C's own `@` in an Objective-C++ unit (RFC 0032 CLI-007).
+        if (!first.is_punctuator("@") || detail::objective_c_word(stream.dialect(), first, name)) {
             continue;
         }
         if (is_domain(first, name)) {
@@ -112,9 +114,9 @@ std::string domain_prelude() {
         const std::string type(domain);
         const auto declare = [&](std::string_view result, std::string_view op) {
             const std::string head = std::string(result) + " operator" + std::string(op) + "(";
-            prelude += " " + head + type + ", " + type + ");";
-            prelude += " " + head + type + ", long long);";
-            prelude += " " + head + "long long, " + type + ");";
+            prelude.append(" ").append(head).append(type).append(", ").append(type).append(");");
+            prelude.append(" ").append(head).append(type).append(", long long);");
+            prelude.append(" ").append(head).append("long long, ").append(type).append(");");
         };
         for (const std::string_view op : {"+", "-", "*", "/", "%"}) {
             declare(type, op);
@@ -168,7 +170,8 @@ bool writes_domain_tokens(const TokenStream& stream) {
     const std::vector<Token>& tokens = stream.tokens();
     for (std::size_t index = 0; index + 1 < tokens.size(); ++index) {
         if (tokens[index].is_punctuator("@") && tokens[index + 1].is(TokenKind::Identifier) &&
-            detail::projector::adjacent(tokens[index], tokens[index + 1])) {
+            detail::projector::adjacent(tokens[index], tokens[index + 1]) &&
+            !detail::objective_c_word(stream.dialect(), tokens[index], tokens[index + 1])) {
             return true;
         }
     }

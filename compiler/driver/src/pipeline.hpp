@@ -18,6 +18,7 @@
 #include "cppl/automation/search_cache.hpp"
 #include "cppl/diagnostics/diagnostic.hpp"
 #include "cppl/driver/buffer_compile.hpp"
+#include "cppl/driver/options.hpp"
 #include "cppl/driver/trust_report.hpp"
 #include "cppl/elaboration/elaborate.hpp"
 #include "cppl/frontend/syntax.hpp"
@@ -55,6 +56,12 @@ struct PipelineRequest {
     // input/output selection already stripped (driver::base_arguments).
     std::string clang;
     std::vector<std::string> clang_arguments;
+    // The language the unit is compiled in. Recognition, the questions put to
+    // the driver, the analysis and the runtime program all use it, so none of
+    // them reads the unit in another mode than the one it is compiled in (RFC
+    // 0032 CLI-002, CLI-008). Never `Language::Unsupported`, which is refused
+    // before a unit is projected.
+    Language language = Language::Cpp;
 
     // What the caller wants written of the unit, each to the path given and
     // only once the unit is verified and erased. Empty means none.
@@ -67,7 +74,7 @@ struct PipelineRequest {
     // A diagnostic a caller wants reported, with an explanatory note, when
     // recognition produces non-empty C++L syntax before projection proceeds.
     // Lets the CLI reject a case recognition alone cannot rule out (a header,
-    // or -x, containing C++L constructs) without recognizing the text a
+    // or one compiled in a language C++L does not verify, containing C++L constructs) without recognizing the text a
     // second time.
     struct Rejection {
         std::string message;

@@ -14,6 +14,7 @@
 // This header is a private implementation detail of cppl_driver.
 
 #include "cppl/clang/bridge.hpp"
+#include "cppl/driver/options.hpp"
 
 #include <cstdint>
 #include <expected>
@@ -56,19 +57,22 @@ struct LanguageMode {
 // missing or no integer width.
 [[nodiscard]] std::optional<clangbridge::WideCharacter> wide_character_of(std::string_view dump);
 
-// What `clang` predefines for a C++ unit under `arguments` (`-E -dM`), asked
+// What `clang` predefines for a unit of `language` under `arguments` (`-E -dM`), asked
 // without writing the dependency file or database entry they may ask for.
 // Fails, saying why, when it cannot be asked, or when anything the arguments
 // give redefines `__cplusplus`.
 [[nodiscard]] std::expected<std::string, std::string> predefined_macros(const std::string& clang,
-                                                                        const std::vector<std::string>& arguments);
+                                                                        const std::vector<std::string>& arguments,
+                                                                        Language language);
 
-// Asks `clang` which language mode it compiles C++ in under `arguments`.
+// Asks `clang` which language mode it compiles a unit of `language` in under
+// `arguments`.
 // Fails, saying why, when it cannot be asked or the answer names no standard,
 // or when anything the arguments give redefines `__cplusplus`, which would
 // hide the mode Clang compiles in behind another's name.
 [[nodiscard]] std::expected<LanguageMode, std::string> language_mode(const std::string& clang,
-                                                                     const std::vector<std::string>& arguments);
+                                                                     const std::vector<std::string>& arguments,
+                                                                     Language language = Language::Cpp);
 
 struct CompileTarget {
     // The target triple the driver selects for the arguments
@@ -91,14 +95,15 @@ struct CompileTarget {
     clangbridge::FloatingTarget floating;
 };
 
-// Asks `clang` what it compiles for, and in which language mode, under
-// `arguments`. Fails, saying why, when it cannot be asked or an answer is
+// Asks `clang` what it compiles for, and in which language mode, a unit of
+// `language` under `arguments`. Fails, saying why, when it cannot be asked or an answer is
 // missing or malformed. Arguments that
 // compile for several targets at once (more than one `-arch`) never reach it:
 // the driver refuses to preprocess under them, and a unit is read only after it
 // is preprocessed.
 [[nodiscard]] std::expected<CompileTarget, std::string> compile_target(const std::string& clang,
-                                                                       const std::vector<std::string>& arguments);
+                                                                       const std::vector<std::string>& arguments,
+                                                                       Language language);
 
 // The environment variable, when it is set, by which the Clang driver's own
 // program edits the arguments it compiles with before it reads them, and which
