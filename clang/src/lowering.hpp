@@ -216,6 +216,11 @@ struct StatedCapability {
     // owes `index < n`, and `n` is a value no literal is available for
     // (SPEC.md 12.10, VERIFIED-038).
     std::vector<Expr> extent;
+
+    // Held only on a route where the pointer was tested not null (SPEC.md
+    // VERIFIED-046).
+    bool nullable = false;
+    std::string spelling;
 };
 
 // Whether an initializer element names what it initializes, `.m = v` or `[i] =
@@ -284,6 +289,9 @@ struct BodyLowering {
     // ARCHITECTURE.md ARCH-UNSAFE-002). A loop that holds an unsafe block is
     // such a point for its every iteration and for what follows it.
     std::optional<source::SourceLocation> revoked_by;
+    // The pointer parameters, by callable position, that the route being
+    // lowered tested not null. None can be reassigned in a verified body.
+    std::vector<std::uint32_t> tested_not_null;
     std::string rejection;
     bool executable_state = true;
     source::SourceLocation completion_location = {};
@@ -455,6 +463,9 @@ struct BodyLowering {
     Expr bind_formed_derefs(Expr body, CXCursor at);
     [[nodiscard]] const StatedCapability* granted_capability(std::uint32_t parameter, Capability::Kind kind) const;
     [[nodiscard]] bool granted(std::uint32_t parameter, Capability::Kind kind) const;
+    // The callable position of the pointer parameter `condition` compares with
+    // `nullptr`, and whether its being true means the pointer is not null.
+    [[nodiscard]] std::optional<std::pair<std::uint32_t, bool>> null_test(CXCursor condition) const;
     [[nodiscard]] std::string capability_refusal(const std::string& spelling, Capability::Kind required) const;
     bool has_post_state() const;
     Expr completed(Expr value, const Locals& locals, CXCursor at);

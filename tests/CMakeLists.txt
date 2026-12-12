@@ -731,6 +731,10 @@ cppl_add_script_test(negative_bit_bounds negative/bit_bounds.sh)
 # storing the wrapped result and returning whether it wrapped (SPEC.md 29.8).
 cppl_add_script_test(e2e_overflow_builtins e2e/overflow_builtins.sh)
 cppl_add_script_test(negative_overflow_builtins negative/overflow_builtins.sh)
+# A capability a precondition states only where its pointer is not null,
+# held on the routes a null test selects (SPEC.md VERIFIED-046).
+cppl_add_script_test(e2e_nullable_capabilities e2e/nullable_capabilities.sh)
+cppl_add_script_test(negative_nullable_capabilities negative/nullable_capabilities.sh)
 # Claims that follow from several equalities, refuted by substituting each
 # equality before combining every pair of rows (KERNEL.md 13).
 cppl_add_script_test(e2e_linear_equalities e2e/linear_equalities.sh)

@@ -216,6 +216,36 @@ void strip_parentheses(const std::vector<Token>& tokens, std::size_t& begin, std
     }
 }
 
+// The pointer `p` of a null test written `p == nullptr` (`equal`) or
+// `p != nullptr`, with `nullptr` on either side.
+std::optional<std::string_view> null_tested(const std::vector<Token>& tokens, std::size_t begin, std::size_t end,
+                                            bool equal) {
+    strip_parentheses(tokens, begin, end);
+    if (end - begin != 3 || tokens[begin + 1].text != (equal ? "==" : "!=")) {
+        return std::nullopt;
+    }
+    const Token& first = tokens[begin];
+    const Token& last = tokens[begin + 2];
+    if (first.is(TokenKind::Identifier) && first.text != "nullptr" && last.text == "nullptr") {
+        return first.text;
+    }
+    if (last.is(TokenKind::Identifier) && last.text != "nullptr" && first.text == "nullptr") {
+        return last.text;
+    }
+    return std::nullopt;
+}
+
+// The pointer a one-object capability names, `writable(p)`.
+std::optional<std::string_view> capability_pointer(const std::vector<Token>& tokens, std::size_t begin,
+                                                   std::size_t end) {
+    strip_parentheses(tokens, begin, end);
+    if (end - begin != 4 || capability_form(tokens, begin, end) != end ||
+        !tokens[begin + 2].is(TokenKind::Identifier)) {
+        return std::nullopt;
+    }
+    return tokens[begin + 2].text;
+}
+
 // Whether the tokens are one C++ pointer member access and nothing else: an
 // operand, its postfix operators, at least one of them `->` naming a member,
 // and only prefix operators before it (`p->m`, `!p->ready`, `p->f(x)[i]`). A
@@ -343,7 +373,8 @@ FormulaProjection formula(const TokenStream& stream, source::ByteSpan expression
     expression = span_of(tokens, begin, end);
 
     const auto is_capability = [](Kind kind) {
-        return kind == Kind::Readable || kind == Kind::Writable || kind == Kind::Capabilities;
+        return kind == Kind::Readable || kind == Kind::Writable || kind == Kind::Capabilities ||
+               kind == Kind::NullableCapability;
     };
     const auto paired = [&](Kind kind, std::size_t before, std::size_t after) {
         auto left = formula(stream, span_of(tokens, begin, before), depth + 1);
@@ -352,6 +383,18 @@ FormulaProjection formula(const TokenStream& stream, source::ByteSpan expression
             return left;
         if (right.failure)
             return right;
+        // `p == nullptr || writable(p)` and `p != nullptr -> writable(p)`
+        // state one object's capability of `p` wherever `p` is not null,
+        // the same name on both sides (SPEC.md VERIFIED-046). Only the
+        // capability is projected: the null test is read here.
+        if ((kind == Kind::Disjunction || kind == Kind::Implication) && left.shape.kind == Kind::Expression &&
+            (right.shape.kind == Kind::Readable || right.shape.kind == Kind::Writable)) {
+            const auto tested = null_tested(tokens, begin, before, kind == Kind::Disjunction);
+            const auto named = capability_pointer(tokens, after, end);
+            if (tested && named && *tested == *named) {
+                return FormulaProjection{{Kind::NullableCapability, {right.shape}}, right.expression, {}};
+            }
+        }
         // A conjunction of capabilities is itself a capability statement, not a
         // proposition: a contract states one `expects` clause, so several
         // capabilities necessarily arrive joined by `&&`. Mixing a capability

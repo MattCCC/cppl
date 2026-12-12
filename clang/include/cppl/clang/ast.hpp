@@ -355,6 +355,10 @@ struct Capability {
     // The element count of the sized form. Empty abbreviates one object.
     std::vector<Expr> extent;
 
+    // Stated as `p == nullptr || writable(p)`: held only where `p` is not null
+    // (SPEC.md VERIFIED-046).
+    bool nullable = false;
+
     source::SourceLocation location;
 };
 

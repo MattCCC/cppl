@@ -44,6 +44,18 @@ text and its status row in `docs/STATUS.md`.
   sides state to hold, so `result == true -> ((r > 0 && a > M - r) ||
   (r < 0 && a < m - r))` is proven by taking `r > 0` as cases; a comparison a
   side states to fail is not split on, so `x == 0 || x != 0` stays refused.
+- Capabilities of a pointer that may be null (RFC 0035; `SPEC.md`
+  VERIFIED-046): an out-parameter written only where the caller passed storage,
+  as `if (out != nullptr) *out = r;`, could not be verified, since
+  `writable(p)` owes storage at every call. A precondition may now state
+  `p == nullptr || writable(p)`, or `p != nullptr -> writable(p)`, and the body
+  holds the capability only on the routes a test of `p` against `nullptr`
+  selects where it is not null. A caller holding it may hand the pointer to a
+  callee stating the same; a write with no test,
+  on the null route or after a test of another pointer, and a nullable
+  capability handed to a callee owing it whatever the pointer is are refused by
+  name (`e2e_nullable_capabilities`, `negative_nullable_capabilities`;
+  `docs/TRUST.md` TCB-EFFECT-009).
 - Claims that follow from several equalities (`SPEC.md` EQ-010, CASE-015;
   `KERNEL.md` 13): the refutation search eliminated each unknown by combining
   every row bounding it from above with every row bounding it from below, which

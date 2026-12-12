@@ -379,6 +379,17 @@ Rules: `ARITH-015`–`ARITH-017` (`SPEC.md` 29.8; RFC 0034; `TRUST.md` TCB-EFFEC
 | Forms not modeled | negative | covered — a global, a member, a pointer parameter, a local whose address is also taken, an arm of `?:`, the right operand of `&&` outside an `if` condition, a wider operand, a `volatile`, `static` and `bool` object, a read unsequenced with the write and `__builtin_saddl_overflow`, each refused by name; an enumeration object and a `double` operand refused by Clang (`fixtures/negative/overflow_builtins_refusals.cpp`, `fixtures/negative/overflow_builtins_ill_formed.cpp`, `negative/overflow_builtins.sh` citing `ARITH-016`, `ARITH-017`, `CONSTRUCT-022`, `EXPR-002`, `EXPR-015`) |
 | Mutation checks | mutation | covered — the stored and the tested operation, the negation, the operand conversion, the refusals of a call on some paths, of an object that is not automatic and of a wider operand, the loop's write, the escape exclusion, the condition's routes and their leaf, the discarded flag, the case split on a representability test and on a comparison a disjunction's side states to hold (`overflow-builtin-*` in `scripts/test-mutations.sh`); a comparison a side states to fail not split on, so `x == 0 || x != 0` stays refused as a law and as a postcondition (`e2e/disjunction.sh`; `disjunction-split-stated-holding`) |
 
+### capabilities under a null test
+
+Rules: `VERIFIED-046` (`SPEC.md`; RFC 0035; `TRUST.md` TCB-EFFECT-009).
+
+| Required case | Category | Status |
+| --- | --- | --- |
+| Writes on a tested route | positive, erasure | covered — `p == nullptr || writable(p)` written under `p != nullptr`, `p != nullptr -> writable(p)` under `nullptr == p` returning early, the capability in a conjunction with bounds and written under `product != 0 && p != nullptr`, under `!(p == nullptr)`, handed on to a callee stating the same, and handed from a caller holding `writable(p)`, each proven and run with storage and with `nullptr` in C++17, C++20 and C++23 and after erasure by Clang alone (`fixtures/nullable_capabilities.cpp`, `e2e/nullable_capabilities.sh` citing `VERIFIED-046`, `ERASE-003`) |
+| Writes no test leads to | negative | covered — a write with no test, on the route that found the pointer null, after a test of another pointer, through a nullable `readable`, and a nullable pointer handed to a callee owing `writable` whatever it is, each refused by name at its position (`fixtures/negative/nullable_capabilities_refused.cpp`, `negative/nullable_capabilities.sh` citing `VERIFIED-046`, `VERIFIED-037`, `VERIFIED-038`) |
+| Forms not read | negative | covered — the sized form under a null test and a test of another pointer than the capability's, refused as a capability combined with a proposition; a trusted law admitting a capability under a null test, refused by name (`fixtures/negative/nullable_capabilities_forms.cpp`, `fixtures/negative/nullable_capabilities_law.cpp`, `negative/nullable_capabilities.sh`) |
+| Mutation checks | mutation | covered — the route test, its direction, a nullable capability meeting a strict one, the frontend's check that the test names the capability's pointer and the trusted-law refusal (`nullable-capability-*` in `scripts/test-mutations.sh`) |
+
 ### floating point
 
 Rules: `FLOAT-001`–`FLOAT-004`, `COVERAGE-012`, `CONSTRUCT-002`, `EDGECASE-025`–`EDGECASE-027` (`SPEC.md` 30; RFC 0030; `TRUST.md` TCB-ARITH-007–TCB-ARITH-010).

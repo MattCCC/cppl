@@ -27,6 +27,10 @@ enum class ProjectionKind : std::uint8_t {
     // `&&`; the clause is still entirely a capability statement and still never
     // reaches the kernel.
     Capabilities,
+    // `p == nullptr || writable(p)`, or `p != nullptr -> writable(p)`: the one
+    // child's capability, held only where `p` is not null (SPEC.md
+    // VERIFIED-046). Code that does not know this kind refuses it.
+    NullableCapability,
     // `exists (parameters) { proposition }` (SPEC.md 9). Projected exactly as
     // a universal is, and never confused with one.
     Existential

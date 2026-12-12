@@ -64,6 +64,11 @@ struct Capability {
     // the bridge. Absent for the one-object abbreviation.
     std::vector<Expr> extent;
 
+    // Stated as `p == nullptr || writable(p)`: held only where the pointer is
+    // not null, and owed by a caller only of a pointer that may not be null
+    // (SPEC.md VERIFIED-046).
+    bool nullable = false;
+
     // Where the capability was stated or derived, for the diagnostic that must
     // say which boundary introduced it (RFC 0014 §15).
     source::SourceLocation location;

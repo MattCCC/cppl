@@ -533,7 +533,8 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
     for (const auto& probe : request.selection.proposition_probes) {
         if (probe.shape.kind != source::ProjectionKind::Readable &&
             probe.shape.kind != source::ProjectionKind::Writable &&
-            probe.shape.kind != source::ProjectionKind::Capabilities && !mixes_capabilities(probe.shape)) {
+            probe.shape.kind != source::ProjectionKind::Capabilities &&
+            probe.shape.kind != source::ProjectionKind::NullableCapability && !mixes_capabilities(probe.shape)) {
             continue;
         }
         const auto at = std::ranges::find_if(collector.functions, [&](CXCursor candidate) {
@@ -564,6 +565,8 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
             stated.parameter = capability.pointer.root.id;
             stated.kind = capability.kind;
             stated.extent = capability.extent;
+            stated.nullable = capability.nullable;
+            stated.spelling = capability.pointer.spelling;
             stated_capabilities[owner->function_offset].push_back(stated);
         }
     }

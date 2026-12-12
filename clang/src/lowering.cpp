@@ -123,8 +123,11 @@ const StatedCapability* BodyLowering::granted_capability(std::uint32_t parameter
     if (capabilities == nullptr || revoked_by.has_value()) {
         return nullptr;
     }
+    // A capability stated under `p == nullptr ||` is held only on a route that
+    // tested `p` not null (SPEC.md VERIFIED-046).
     const auto at = std::ranges::find_if(*capabilities, [&](const StatedCapability& stated) {
-        return stated.parameter == parameter && stated.kind == kind;
+        return stated.parameter == parameter && stated.kind == kind &&
+               (!stated.nullable || std::ranges::contains(tested_not_null, parameter));
     });
     return at == capabilities->end() ? nullptr : &*at;
 }
@@ -137,12 +140,17 @@ bool BodyLowering::granted(std::uint32_t parameter, Capability::Kind kind) const
 // capability `required`.
 std::string BodyLowering::capability_refusal(const std::string& spelling, Capability::Kind required) const {
     const bool writing = required == Capability::Kind::Writable;
+    const bool nullable = capabilities != nullptr && std::ranges::any_of(*capabilities, [&](const auto& stated) {
+                              return stated.nullable && stated.kind == required && stated.spelling == spelling;
+                          });
     return std::string(writing ? "writing through '" : "reading '") + spelling + "' requires '" +
            (writing ? "writable(" : "readable(") + spelling + ")', " +
            (revoked_by.has_value()
                 ? "which no longer holds after the unsafe block at " + revoked_by->file + ":" +
                       std::to_string(revoked_by->line) + ": what that block did to the storage was not checked"
-                : "which was not established; 'p != nullptr' does not imply it");
+            : nullable ? "which the contract states only where '" + spelling + "' is not null, and no test of '" +
+                             spelling + " != nullptr' leads here"
+                       : "which was not established; 'p != nullptr' does not imply it");
 }
 
 // Whether a normal return states the storage the caller can see afterwards:

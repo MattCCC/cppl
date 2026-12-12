@@ -390,7 +390,8 @@ Generated Projector::emit(std::string_view name, const Generated& parameters, co
         // operands are present only so Clang resolves them (SPEC.md 12.10).
         const bool capability = formula.shape.kind == source::ProjectionKind::Readable ||
                                 formula.shape.kind == source::ProjectionKind::Writable ||
-                                formula.shape.kind == source::ProjectionKind::Capabilities;
+                                formula.shape.kind == source::ProjectionKind::Capabilities ||
+                                formula.shape.kind == source::ProjectionKind::NullableCapability;
         replacement += capability ? ")" + qualifier + " { " + formula.expression + "; }\n"
                                   : ")" + qualifier + " { return (" + formula.expression + "); }\n";
         replacement += line_directive(end_line, begin.file);

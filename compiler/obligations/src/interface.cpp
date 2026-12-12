@@ -299,7 +299,10 @@ std::expected<Statement, Failure> state_statement(const vir::Function& function,
     const vir::Contract& contract = *function.contract;
     hasher.update_u64(contract.capabilities.size());
     for (const vir::Capability& capability : contract.capabilities) {
-        hasher.update_u8(static_cast<std::uint8_t>(capability.kind));
+        // A capability conditioned on a null test is told apart in the top
+        // bit, so every other contract keeps its identity.
+        hasher.update_u8(
+            static_cast<std::uint8_t>(static_cast<unsigned>(capability.kind) | (capability.nullable ? 0x80U : 0U)));
         place(hasher, capability.place);
         hasher.update_u64(capability.extent.size());
         for (const vir::Expr& count : capability.extent) {

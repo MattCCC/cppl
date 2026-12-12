@@ -250,6 +250,17 @@ std::expected<std::vector<Capability>, std::string> build_capabilities(CXCursor 
                                                                        const Signature& signature, unsigned depth) {
     if (depth > kMaxExpressionDepth)
         return std::unexpected("memory capabilities nest too deeply");
+    if (shape.kind == source::ProjectionKind::NullableCapability) {
+        if (shape.children.size() != 1) {
+            return std::unexpected("malformed memory capability conditioned on a null test");
+        }
+        auto one = build_capability(cursor, shape.children.front().kind, signature);
+        if (!one) {
+            return std::unexpected(one.error());
+        }
+        one->nullable = true;
+        return std::vector<Capability>{std::move(*one)};
+    }
     if (shape.kind != source::ProjectionKind::Capabilities) {
         auto one = build_capability(cursor, shape.kind, signature);
         if (!one)
@@ -287,7 +298,8 @@ std::expected<std::vector<Capability>, std::string> build_capabilities(CXCursor 
 
 bool is_capability_shape(const source::ProjectionShape& shape) {
     return shape.kind == source::ProjectionKind::Readable || shape.kind == source::ProjectionKind::Writable ||
-           shape.kind == source::ProjectionKind::Capabilities;
+           shape.kind == source::ProjectionKind::Capabilities ||
+           shape.kind == source::ProjectionKind::NullableCapability;
 }
 
 // A conjunction of memory capabilities and ordinary predicates, read apart
@@ -360,9 +372,9 @@ void extract_formal(Function& function, CXCursor cursor, const Signature& signat
                     const source::ProjectionShape& shape) {
     function.has_body = true;
     function.body_rejection = "malformed formal proposition probe";
-    const bool is_capability = shape.kind == source::ProjectionKind::Readable ||
-                               shape.kind == source::ProjectionKind::Writable ||
-                               shape.kind == source::ProjectionKind::Capabilities;
+    const bool is_capability =
+        shape.kind == source::ProjectionKind::Readable || shape.kind == source::ProjectionKind::Writable ||
+        shape.kind == source::ProjectionKind::Capabilities || shape.kind == source::ProjectionKind::NullableCapability;
     const bool mixed = mixes_capabilities(shape);
     for (const auto child : children_of(cursor)) {
         if (clang_getCursorKind(child) != CXCursor_CompoundStmt)

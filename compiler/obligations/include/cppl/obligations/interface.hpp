@@ -108,7 +108,9 @@ namespace cppl::obligations {
 // `__builtin_mul_overflow` writing a local or a parameter as the core's
 // wrapping operation and the negation of its representability test, and splits
 // cases on such a test, so a contract version 12 refused may be proven (SPEC.md
-// ARITH-015 to ARITH-017).
+// ARITH-015 to ARITH-017). It also reads a capability a precondition states
+// under a null test, held where the pointer is tested not null and owed only
+// to a callee stating the same (SPEC.md VERIFIED-046).
 inline constexpr std::string_view kVerificationSemanticsVersion = "cppl-verification-13";
 
 // A contract another translation unit proved, offered to this one by the

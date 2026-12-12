@@ -157,6 +157,13 @@ std::optional<std::vector<vir::Capability>> convert_stated_capabilities(
         // resolved which declaration that is, so the place is carried across
         // directly and the obligation layer can match a dereference against it.
         capability.place = convert_place(stated.pointer);
+        capability.nullable = stated.nullable;
+        if (stated.nullable && origin == vir::CapabilityOrigin::TrustedLaw) {
+            report(engine, diagnostics::Category::UnsupportedSemantics, written,
+                   subject + " admits a capability under a null test, which only a contract's precondition states "
+                             "(SPEC.md VERIFIED-046)");
+            return std::nullopt;
+        }
 
         for (const clangbridge::Expr& extent : stated.extent) {
             std::optional<vir::Expr> converted = elaborator.convert(extent);

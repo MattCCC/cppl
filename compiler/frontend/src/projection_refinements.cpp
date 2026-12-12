@@ -118,7 +118,8 @@ void Projector::project_refinements() {
         // resolves its operands and elaboration finds it and refuses it by name.
         const bool capability = formula.shape.kind == source::ProjectionKind::Readable ||
                                 formula.shape.kind == source::ProjectionKind::Writable ||
-                                formula.shape.kind == source::ProjectionKind::Capabilities;
+                                formula.shape.kind == source::ProjectionKind::Capabilities ||
+                                formula.shape.kind == source::ProjectionKind::NullableCapability;
         if (formula.shape.kind == source::ProjectionKind::Expression) {
             replacement += " { return (";
             replacement += at_written_position(stream, refinement.predicate);

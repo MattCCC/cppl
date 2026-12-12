@@ -115,15 +115,26 @@ std::expected<void, Failure> Conditions::owe_capabilities(const vir::Call& call,
         }
         const vir::Capability* holding = nullptr;
         if (!certified) {
+            // A capability the caller holds only where its pointer is not null
+            // meets only one the callee owes under the same condition: this
+            // walk does not know which route tested the pointer (SPEC.md
+            // VERIFIED-046).
             const auto found = std::ranges::find_if(held, [&](const vir::Capability& candidate) {
                 return candidate.kind == required.kind &&
                        candidate.place.root.kind == vir::PlaceRoot::Kind::Parameter &&
-                       candidate.place.root.id == passed->parameter;
+                       candidate.place.root.id == passed->parameter && (!candidate.nullable || required.nullable);
             });
             if (found == held.end()) {
+                const bool nullable = std::ranges::any_of(held, [&](const vir::Capability& candidate) {
+                    return candidate.nullable && candidate.kind == required.kind &&
+                           candidate.place.root.kind == vir::PlaceRoot::Kind::Parameter &&
+                           candidate.place.root.id == passed->parameter;
+                });
                 return fail("calling '" + call.callee_name + "' requires '" + owed +
                                 "', which is not established: the contract of '" + function_.qualified_name +
-                                "' states no such capability, and 'p != nullptr' does not imply it",
+                                (nullable ? "' states it only where '" + passed->name +
+                                                "' is not null, and this call owes it whatever the pointer is"
+                                          : "' states no such capability, and 'p != nullptr' does not imply it"),
                             location);
             }
             holding = &*found;

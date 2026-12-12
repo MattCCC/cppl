@@ -83,7 +83,8 @@ std::string describe(CapabilityKind kind) {
 }
 
 std::string describe(const Capability& capability) {
-    std::string text = describe(capability.kind) + "(" + describe(capability.place);
+    std::string text = (capability.nullable ? describe(capability.place) + " == nullptr || " : std::string()) +
+                       describe(capability.kind) + "(" + describe(capability.place);
     if (!capability.extent.empty()) {
         text += ", " + describe(capability.extent.front());
     }

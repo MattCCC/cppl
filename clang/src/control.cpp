@@ -458,6 +458,45 @@ std::optional<Expr> BodyLowering::lower_for(CXCursor statement, const Continuati
 // route of `A && B` is the union of `!A` and `A && !B`; it is represented as
 // those two routes, never as a single route supposing both operands false.
 // Nesting recurses, so each operand is itself elaborated the same way.
+std::optional<std::pair<std::uint32_t, bool>> BodyLowering::null_test(CXCursor condition) const {
+    condition = strip_parens(condition);
+    const std::vector<CXCursor> operands = children_of(condition);
+    if (clang_getCursorKind(condition) != CXCursor_BinaryOperator || operands.size() != 2) {
+        return std::nullopt;
+    }
+    const enum CXBinaryOperatorKind op = clang_getCursorBinaryOperatorKind(condition);
+    if (op != CXBinaryOperator_EQ && op != CXBinaryOperator_NE) {
+        return std::nullopt;
+    }
+    const auto bare = [](CXCursor cursor) {
+        for (unsigned depth = 0; depth < kMaxExpressionDepth; ++depth) {
+            const std::vector<CXCursor> inner = children_of(cursor);
+            const enum CXCursorKind kind = clang_getCursorKind(cursor);
+            if ((kind != CXCursor_UnexposedExpr && kind != CXCursor_ParenExpr) || inner.size() != 1) {
+                break;
+            }
+            cursor = inner.front();
+        }
+        return cursor;
+    };
+    for (std::size_t side = 0; side < 2; ++side) {
+        const CXCursor pointer = bare(operands[side]);
+        if (clang_getCursorKind(bare(operands[1 - side])) != CXCursor_CXXNullPtrLiteralExpr ||
+            clang_getCursorKind(pointer) != CXCursor_DeclRefExpr) {
+            continue;
+        }
+        const CXCursor declaration = clang_getCursorReferenced(pointer);
+        const auto at = std::ranges::find_if(
+            parameters, [&](CXCursor candidate) { return clang_equalCursors(candidate, declaration) != 0; });
+        if (at == parameters.end() || clang_getCanonicalType(clang_getCursorType(declaration)).kind != CXType_Pointer) {
+            return std::nullopt;
+        }
+        return std::pair{signature.position(static_cast<std::size_t>(at - parameters.begin())),
+                         op == CXBinaryOperator_NE};
+    }
+    return std::nullopt;
+}
+
 std::optional<Expr> BodyLowering::lower_condition(CXCursor condition, const Branch& when_true, const Branch& when_false,
                                                   const Locals& locals, unsigned depth, bool if_condition,
                                                   bool route_effects) {
@@ -517,8 +556,21 @@ std::optional<Expr> BodyLowering::lower_condition(CXCursor condition, const Bran
         if (!signature.clause && !form_places(condition, state))
             return std::nullopt;
         Expr value = runtime_value(build_expression(condition, signature, state, 0), signature.clause);
-        std::optional<Expr> taken = when_true(state);
-        std::optional<Expr> untaken = taken ? when_false(state) : std::nullopt;
+        // The route a test of a pointer parameter against `nullptr` leads to
+        // where it is not null holds what the contract states of it there
+        // (SPEC.md VERIFIED-046).
+        const std::optional<std::pair<std::uint32_t, bool>> tested = null_test(condition);
+        const auto route = [&](const Branch& branch, bool holds) -> std::optional<Expr> {
+            if (!tested || tested->second != holds) {
+                return branch(state);
+            }
+            tested_not_null.push_back(tested->first);
+            std::optional<Expr> lowered = branch(state);
+            tested_not_null.pop_back();
+            return lowered;
+        };
+        std::optional<Expr> taken = route(when_true, true);
+        std::optional<Expr> untaken = taken ? route(when_false, false) : std::nullopt;
         if (!taken || !untaken)
             return std::nullopt;
         if (return_paths(*taken) + return_paths(*untaken) > kMaxReturnPaths)

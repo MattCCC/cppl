@@ -1659,6 +1659,22 @@ a successful write, facts about the new stored value are established from the
 write itself. Array subscripting and pointer arithmetic additionally require the
 bounds/provenance obligations imposed by C++ including one-past rules.
 
+[VERIFIED-046] A precondition MAY state the one-object capability of a pointer parameter `p`
+where `p` is not null, written `p == nullptr || writable(p)` or
+`p != nullptr -> writable(p)`, and likewise with `readable`, with `nullptr` on
+either side of the test and the same name in the test and the capability. The
+body holds that capability on exactly the routes a condition `p != nullptr` or
+`nullptr != p` selects when true, or `p == nullptr` or `nullptr == p` when
+false, and on no other path; elsewhere an access through `p` is rejected as
+VERIFIED-038 requires. `p` is a parameter the body cannot reassign, so the test
+stays true on its route. A call owes such a capability only of a pointer that
+may not be null: a caller holding the capability, unconditionally or under the
+same test of the pointer it passes, meets it, and a null pointer constant
+passed for `p` owes nothing. A capability held only under a null test MUST NOT
+meet one a callee owes unconditionally, and a `trusted law` MUST NOT admit one.
+A null pointer constant an implementation does not model as an argument is
+rejected where it is passed.
+
 [VERIFIED-039] Two places MAY alias unless C++ semantics and checked evidence establish
 otherwise. Distinct complete local objects are disjoint while their lifetimes do
 not overlap. Distinct non-overlapping subobjects are disjoint only when the C++
