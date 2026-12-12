@@ -1177,6 +1177,10 @@ nullable-capability-route-direction	clang/src/control.cpp	if (!tested || tested-
 nullable-capability-strict-callee	compiler/obligations/src/contracts_evaluation.cpp	candidate.place.root.id == passed->parameter && (!candidate.nullable || required.nullable);	candidate.place.root.id == passed->parameter;	^(e2e|negative)_nullable_capabilities$
 nullable-capability-same-pointer	compiler/frontend/src/formal_projection.cpp	if (tested && named && *tested == *named) {	if (tested && named) {	^(e2e|negative)_nullable_capabilities$
 nullable-capability-trusted-law	compiler/elaboration/src/elaborate_contracts.cpp	if (stated.nullable && origin == vir::CapabilityOrigin::TrustedLaw) {	if (false && stated.nullable && origin == vir::CapabilityOrigin::TrustedLaw) {	^(e2e|negative)_nullable_capabilities$
+objc-interface-identity	compiler/driver/src/interface_io.cpp	configuration.language = mode->identity();	configuration.language = mode->name();	^negative_objective_cpp_interfaces$
+objc-runtime-any	compiler/driver/src/target.cpp	if (std::ranges::find(kRuntimes, runtime_kind(*runtime)) == kRuntimes.end()) {	if (false) {	^negative_objective_cpp_interfaces$
+objc-semantics-runtime-only	compiler/driver/src/target.cpp	return option.starts_with("-fobjc-") || option.starts_with("-fno-objc-") || option.starts_with("-fblocks") ||	return option.starts_with("-fobjc-runtime=") || option.starts_with("-fblocks") ||	^negative_objective_cpp_interfaces$
+objc-mixed-languages	compiler/driver/src/driver.cpp	if (languages.size() > 1) {	if (false) {	^negative_objective_cpp_interfaces$
 MUTATIONS
 )
 

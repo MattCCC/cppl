@@ -115,10 +115,127 @@ bool writes_beside(std::string_view argument) {
     return argument.starts_with("-M");
 }
 
+// The arguments of the compile job a `clang -###` listing shows, each as the
+// listing quotes it: in double quotes, a quote or backslash inside escaped by
+// a backslash. Nothing when no job compiles (`"-cc1"`).
+std::optional<std::vector<std::string>> compile_job(std::string_view listing) {
+    std::size_t start = 0;
+    while (start < listing.size()) {
+        std::size_t end = listing.find('\n', start);
+        if (end == std::string_view::npos) {
+            end = listing.size();
+        }
+        const std::string_view line = listing.substr(start, end - start);
+        start = end + 1;
+        if (line.find("\"-cc1\"") == std::string_view::npos) {
+            continue;
+        }
+        std::vector<std::string> job;
+        for (std::size_t index = 0; index < line.size(); ++index) {
+            if (line[index] != '"') {
+                continue;
+            }
+            std::string argument;
+            for (++index; index < line.size() && line[index] != '"'; ++index) {
+                if (line[index] == '\\' && index + 1 < line.size()) {
+                    ++index;
+                }
+                argument.push_back(line[index]);
+            }
+            job.push_back(std::move(argument));
+        }
+        return job;
+    }
+    return std::nullopt;
+}
+
+// Whether a compile-job option sets Objective-C, block or exception semantics:
+// the runtime, ARC and its exceptions, weak references, dispatch, literals and
+// every other Objective-C option, blocks, and C++ exceptions.
+bool objective_c_option(std::string_view option) {
+    return option.starts_with("-fobjc-") || option.starts_with("-fno-objc-") || option.starts_with("-fblocks") ||
+           option == "-fno-blocks" || option == "-fexceptions" || option == "-fcxx-exceptions" ||
+           option.starts_with("-fconstant-string-class") || option.starts_with("-fconstant-cfstrings") ||
+           option.starts_with("-fconstant-nsnumber-literals") || option.starts_with("-fconstant-nsarray-literals") ||
+           option.starts_with("-fconstant-nsdictionary-literals");
+}
+
+// The runtimes this compiler identifies, by the kind `-fobjc-runtime=` names
+// before its version: Apple's, on each of its platforms, and the GNU runtimes,
+// GCC's and GNUstep's.
+constexpr auto kRuntimes = std::to_array<std::string_view>({"macosx", "ios", "watchos", "gcc", "gnustep"});
+
+// The kind of runtime a `-fobjc-runtime=` value names: what precedes the
+// first `-` a digit follows, or the whole value.
+std::string_view runtime_kind(std::string_view runtime) {
+    for (std::size_t index = 0; index + 1 < runtime.size(); ++index) {
+        if (runtime[index] == '-' && runtime[index + 1] >= '0' && runtime[index + 1] <= '9') {
+            return runtime.substr(0, index);
+        }
+    }
+    return runtime;
+}
+
 } // namespace
 
 std::string LanguageMode::name() const {
     return (gnu ? "gnu++" : "c++") + std::string(standard_name(standard));
+}
+
+std::string LanguageMode::identity() const {
+    return objective_c.empty() ? name() : "objective-c++ " + name() + " " + objective_c;
+}
+
+std::expected<std::string, std::string> objective_c_semantics(const std::string& clang,
+                                                              const std::vector<std::string>& arguments) {
+    const ScratchDirectory scratch;
+    const std::filesystem::path probe = scratch.path() / "mode.mm";
+    if (scratch.path().empty() || !write_scratch_file(probe, "")) {
+        return std::unexpected("could not create a file to ask the Clang driver for its Objective-C semantics");
+    }
+    std::vector<std::string> asked;
+    for (std::size_t index = 0; index < arguments.size();) {
+        const std::size_t end = std::min(arguments.size(), index + 1 + separate_values(arguments[index]));
+        if (!writes_beside(arguments[index])) {
+            asked.insert(asked.end(), arguments.begin() + static_cast<std::ptrdiff_t>(index),
+                         arguments.begin() + static_cast<std::ptrdiff_t>(end));
+        }
+        index = end;
+    }
+    asked.insert(asked.end(), {"-x", "objective-c++", "-fsyntax-only", "-###", probe.string()});
+    const std::filesystem::path listed = scratch.path() / "mode.jobs";
+    const ProcessResult result = run_capturing_stderr(clang, asked, listed);
+    const std::optional<std::string> listing =
+        result.started && !result.signaled && result.exit_code == 0 ? read_bounded(listed) : std::nullopt;
+    const std::optional<std::vector<std::string>> job =
+        listing.has_value() ? compile_job(*listing) : std::optional<std::vector<std::string>>{};
+    if (!job.has_value()) {
+        return std::unexpected("the Clang driver '" + clang +
+                               "' could not be asked which Objective-C semantics it compiles the program with");
+    }
+    std::string semantics;
+    std::optional<std::string_view> runtime;
+    for (const std::string& option : *job) {
+        if (!objective_c_option(option)) {
+            continue;
+        }
+        if (option.starts_with("-fobjc-runtime=")) {
+            runtime = std::string_view(option).substr(std::string_view("-fobjc-runtime=").size());
+        }
+        semantics += semantics.empty() ? option : " " + option;
+    }
+    if (!runtime.has_value()) {
+        return std::unexpected("the Clang driver '" + clang +
+                               "' names no Objective-C runtime for the program, so what is established for it could "
+                               "not be told from what is established for another (RFC 0032 CLI-020)");
+    }
+    if (std::ranges::find(kRuntimes, runtime_kind(*runtime)) == kRuntimes.end()) {
+        return std::unexpected("the Objective-C runtime '" + std::string(*runtime) +
+                               "' the program is compiled for is not one this compiler identifies (Apple's, GCC's or "
+                               "GNUstep's), so what is established for it could not be told from what is "
+                               "established for another (RFC 0032 CLI-020)");
+    }
+    return semantics;
 }
 
 std::optional<std::string> defined_value(std::string_view dump, std::string_view name) {
@@ -213,13 +330,20 @@ std::expected<LanguageMode, std::string> language_mode(const std::string& clang,
     if (!dump.has_value()) {
         return std::unexpected(dump.error());
     }
-    const std::optional<LanguageMode> mode = language_of(*dump);
+    std::optional<LanguageMode> mode = language_of(*dump);
     if (!mode.has_value()) {
         const std::optional<std::string> value = defined_value(*dump, "__cplusplus");
         return std::unexpected("the Clang driver '" + clang +
                                "' compiles in a language mode this compiler does not "
                                "know the meaning of (__cplusplus " +
                                (value.has_value() ? *value : std::string("undefined")) + ")");
+    }
+    if (language == Language::ObjectiveCpp) {
+        std::expected<std::string, std::string> semantics = objective_c_semantics(clang, arguments);
+        if (!semantics.has_value()) {
+            return std::unexpected(semantics.error());
+        }
+        mode->objective_c = std::move(*semantics);
     }
     return *mode;
 }

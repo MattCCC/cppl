@@ -713,8 +713,26 @@ int run_driver(int argc, const char* const* argv) {
     // the build its claims were established by (TRUST.md Annex C.1).
     std::optional<artifact::Configuration> configuration;
     if (!options.emit_interface.empty() || !options.import_interfaces.empty() || !options.emit_trust_report.empty()) {
-        std::expected<artifact::Configuration, std::string> current =
-            detail::current_configuration(options.clang, base_arguments(options));
+        // One configuration names one language mode, so the units it binds
+        // are all compiled in it: C++ or Objective-C++, never both (RFC 0032
+        // CLI-020).
+        std::set<Language> languages;
+        for (const Input& input : options.inputs) {
+            if (input.language != Language::Unsupported) {
+                languages.insert(input.language);
+            }
+        }
+        if (languages.size() > 1) {
+            std::cerr << "cppl: error: "
+                      << (!options.import_interfaces.empty() ? "'--cppl-import-interface'"
+                          : !options.emit_interface.empty()  ? "'--cppl-emit-interface'"
+                                                             : "'--cppl-emit-trust-report'")
+                      << " binds what is proven to one language mode, and this command compiles units both as C++ "
+                         "and as Objective-C++; compile each language's units in a command of its own\n";
+            return fail_with(1);
+        }
+        std::expected<artifact::Configuration, std::string> current = detail::current_configuration(
+            options.clang, base_arguments(options), languages.empty() ? Language::Cpp : *languages.begin());
         if (!current) {
             std::cerr << "cppl: error: " << current.error() << "\n";
             return fail_with(1);

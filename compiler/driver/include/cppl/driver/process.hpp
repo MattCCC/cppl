@@ -31,4 +31,12 @@ struct ProcessResult {
                                                  const std::vector<std::string>& arguments,
                                                  const std::filesystem::path& output_path);
 
+// Runs a program with the given arguments, redirecting its standard error to
+// `output_path` (truncated first) instead of inheriting the caller's, and
+// leaving its standard output the caller's. Used for a driver whose answer is
+// what it writes there, as Clang's `-###` does.
+[[nodiscard]] ProcessResult run_capturing_stderr(const std::string& executable,
+                                                 const std::vector<std::string>& arguments,
+                                                 const std::filesystem::path& output_path);
+
 } // namespace cppl::driver

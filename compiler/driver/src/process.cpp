@@ -118,7 +118,7 @@ bool usable(HANDLE handle) {
 namespace {
 
 ProcessResult spawn_and_wait(const std::string& executable, const std::vector<std::string>& arguments,
-                             HANDLE stdout_handle) {
+                             HANDLE stdout_handle, HANDLE stderr_handle = nullptr) {
     flush_streams();
     std::string command;
     append(command, executable);
@@ -130,7 +130,7 @@ ProcessResult spawn_and_wait(const std::string& executable, const std::vector<st
     startup.cb = sizeof(startup);
     const HANDLE input = GetStdHandle(STD_INPUT_HANDLE);
     const HANDLE output = usable(stdout_handle) ? stdout_handle : GetStdHandle(STD_OUTPUT_HANDLE);
-    const HANDLE error = GetStdHandle(STD_ERROR_HANDLE);
+    const HANDLE error = usable(stderr_handle) ? stderr_handle : GetStdHandle(STD_ERROR_HANDLE);
     if (usable(input) && usable(output) && usable(error)) {
         startup.dwFlags = STARTF_USESTDHANDLES;
         startup.hStdInput = input;
@@ -174,8 +174,12 @@ ProcessResult run(const std::string& executable, const std::vector<std::string>&
     return spawn_and_wait(executable, arguments, nullptr);
 }
 
-ProcessResult run_capturing_stdout(const std::string& executable, const std::vector<std::string>& arguments,
-                                   const std::filesystem::path& output_path) {
+namespace {
+
+// Runs a program with one of its output streams written to `output_path`:
+// its standard error when `errors`, else its standard output.
+ProcessResult run_capturing(const std::string& executable, const std::vector<std::string>& arguments,
+                            const std::filesystem::path& output_path, bool errors) {
     SECURITY_ATTRIBUTES inheritable{};
     inheritable.nLength = sizeof(inheritable);
     inheritable.bInheritHandle = TRUE;
@@ -185,9 +189,22 @@ ProcessResult run_capturing_stdout(const std::string& executable, const std::vec
     if (!usable(file)) {
         return ProcessResult{false, -1, "could not create '" + output_path.string() + "': " + describe(GetLastError())};
     }
-    const ProcessResult result = spawn_and_wait(executable, arguments, file);
+    const ProcessResult result =
+        errors ? spawn_and_wait(executable, arguments, nullptr, file) : spawn_and_wait(executable, arguments, file);
     CloseHandle(file);
     return result;
+}
+
+} // namespace
+
+ProcessResult run_capturing_stdout(const std::string& executable, const std::vector<std::string>& arguments,
+                                   const std::filesystem::path& output_path) {
+    return run_capturing(executable, arguments, output_path, false);
+}
+
+ProcessResult run_capturing_stderr(const std::string& executable, const std::vector<std::string>& arguments,
+                                   const std::filesystem::path& output_path) {
+    return run_capturing(executable, arguments, output_path, true);
 }
 
 #else
@@ -243,8 +260,11 @@ ProcessResult run(const std::string& executable, const std::vector<std::string>&
     return wait_for(child, executable);
 }
 
-ProcessResult run_capturing_stdout(const std::string& executable, const std::vector<std::string>& arguments,
-                                   const std::filesystem::path& output_path) {
+namespace {
+
+// Runs a program with the output stream `stream` written to `output_path`.
+ProcessResult run_capturing(const std::string& executable, const std::vector<std::string>& arguments,
+                            const std::filesystem::path& output_path, int stream) {
     flush_streams();
     std::vector<std::string> words;
     const std::vector<char*> argv = build_argv(executable, arguments, words);
@@ -255,8 +275,8 @@ ProcessResult run_capturing_stdout(const std::string& executable, const std::vec
     }
     // O_TRUNC|O_CREAT, 0600: only this process reads it back, from a private
     // scratch directory (ScratchDirectory), so it is created owner-only.
-    const int opened = posix_spawn_file_actions_addopen(&actions, STDOUT_FILENO, output_path.c_str(),
-                                                        O_WRONLY | O_CREAT | O_TRUNC, 0600);
+    const int opened =
+        posix_spawn_file_actions_addopen(&actions, stream, output_path.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0600);
     if (opened != 0) {
         posix_spawn_file_actions_destroy(&actions);
         return ProcessResult{false, -1, "could not redirect output for '" + executable + "'"};
@@ -270,6 +290,18 @@ ProcessResult run_capturing_stdout(const std::string& executable, const std::vec
                              "could not run '" + executable + "': " + std::generic_category().message(spawned)};
     }
     return wait_for(child, executable);
+}
+
+} // namespace
+
+ProcessResult run_capturing_stdout(const std::string& executable, const std::vector<std::string>& arguments,
+                                   const std::filesystem::path& output_path) {
+    return run_capturing(executable, arguments, output_path, STDOUT_FILENO);
+}
+
+ProcessResult run_capturing_stderr(const std::string& executable, const std::vector<std::string>& arguments,
+                                   const std::filesystem::path& output_path) {
+    return run_capturing(executable, arguments, output_path, STDERR_FILENO);
 }
 
 #endif

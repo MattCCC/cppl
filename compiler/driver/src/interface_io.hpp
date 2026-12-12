@@ -9,6 +9,7 @@
 
 #include "cppl/artifact/interface.hpp"
 #include "cppl/diagnostics/diagnostic.hpp"
+#include "cppl/driver/options.hpp"
 #include "cppl/obligations/interface.hpp"
 
 #include <expected>
@@ -22,16 +23,18 @@ namespace cppl::driver::detail {
 // TUBOUND-005): this compiler's version and verification semantics, the kernel
 // and formal-core versions, the Clang that resolves C++ semantics, and the
 // language mode and target triple the given Clang selects for `arguments`. A
-// mode that cannot be established fails, as the compile under it does.
+// mode that cannot be established fails, as the compile under it does. The
+// mode is that of a unit of `language`, an Objective-C++ unit's Objective-C
+// semantics included (RFC 0032 CLI-020).
 // The digest of this compiler's own build is left unset: an interface records
 // it, and no reader compares it.
 [[nodiscard]] std::expected<artifact::Configuration, std::string> compared_configuration(
-    const std::string& clang, const std::vector<std::string>& arguments);
+    const std::string& clang, const std::vector<std::string>& arguments, Language language = Language::Cpp);
 
 // What this compile would record as its configuration: the compared
 // configuration and the digest of this compiler's own executable.
 [[nodiscard]] std::expected<artifact::Configuration, std::string> current_configuration(
-    const std::string& clang, const std::vector<std::string>& arguments);
+    const std::string& clang, const std::vector<std::string>& arguments, Language language = Language::Cpp);
 
 // Reads each interface, refusing any that is malformed, of another format
 // version, produced under another configuration, or stale because a file it

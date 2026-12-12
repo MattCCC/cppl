@@ -40,10 +40,29 @@ struct LanguageMode {
     std::uint32_t standard = 0;
     // Whether GNU extensions are on: `gnu++20` rather than `c++20`.
     bool gnu = false;
+    // For an Objective-C++ unit, the Objective-C semantics it is compiled with
+    // (`objective_c_semantics`); empty for a C++ unit.
+    std::string objective_c;
 
     // The `-std=` value naming the mode: `gnu++20`, `c++17`.
     [[nodiscard]] std::string name() const;
+
+    // What evidence established in this mode is bound to, and compared on
+    // before any of it is used again (RFC 0032 CLI-020): `name()` for a C++
+    // unit, and for an Objective-C++ unit `objective-c++`, `name()` and its
+    // Objective-C semantics, so nothing established in one is taken for the
+    // other or across runtimes, ARC, blocks, exceptions or weak references.
+    [[nodiscard]] std::string identity() const;
 };
+
+// The Objective-C semantics Clang compiles an Objective-C++ unit with under
+// `arguments`: every option of its compile job that sets Objective-C, block or
+// exception semantics, in order, the runtime and its version among them
+// (`-fobjc-runtime=gnustep-2.0`), as `clang -###` shows the job. Fails, naming
+// it, when the runtime is not one this compiler identifies, and when the job
+// cannot be asked for or names no runtime, rather than giving a default.
+[[nodiscard]] std::expected<std::string, std::string> objective_c_semantics(const std::string& clang,
+                                                                            const std::vector<std::string>& arguments);
 
 // The value a `-dM` dump defines `name` as, or nothing when it defines none.
 [[nodiscard]] std::optional<std::string> defined_value(std::string_view dump, std::string_view name);
@@ -66,7 +85,7 @@ struct LanguageMode {
                                                                         Language language);
 
 // Asks `clang` which language mode it compiles a unit of `language` in under
-// `arguments`.
+// `arguments`, an Objective-C++ unit's Objective-C semantics included.
 // Fails, saying why, when it cannot be asked or the answer names no standard,
 // or when anything the arguments give redefines `__cplusplus`, which would
 // hide the mode Clang compiles in behind another's name.
