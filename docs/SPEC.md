@@ -21504,7 +21504,8 @@ its headers resolve to, libstdc++ or libc++, with that library's major release. 
 configuration MUST be read from the compile Clang performs (its `__cplusplus` and the macros
 the unit's standard-library headers define), never assumed. A unit whose standard is another,
 whose headers identify no standard library, another library, two libraries, a release outside
-the releases the models are bound to, libstdc++'s debug mode or a libc++ ABI other than its
+the releases the models are bound to, libstdc++'s debug mode, libstdc++ without its C++11 string
+ABI (whose strings share their characters between copies) or a libc++ ABI other than its
 stable one, is refused by name wherever a model would be used. A model is not established
 against the library's implementation: a summary built from it is an asserted summary
 (MEM-019; RFC 0031 MSP-053 b), a trusted assumption that a verdict resting on it names, and
