@@ -50,6 +50,19 @@ by requiring that no `PROVEN` status is reported and that an error is emitted.
 
 ## Per-feature matrices
 
+### resource-calculus
+
+Manifest: `features/resource-calculus.yaml`
+
+| Required case | Category | Status |
+| --- | --- | --- |
+| Permission arithmetic: halves recombine, sums over the whole and non-canonical spellings refused, splitting past the bound refused | positive, negative | covered (`unit/resource_state_test.cpp` citing `MEM-010`, `MEM-021`) |
+| States compare as multisets; multiplicity counts | positive, negative | covered (`unit/resource_state_test.cpp` citing `MEM-018`) |
+| Contract shapes: one node per operation, both continuations of a throwing allocation, one proof per edge, guarded capability | positive | covered (`unit/resource_contract_test.cpp` citing `MEM-014`, `MEM-016`, `MEM-017`) |
+| Model and checker agree on versions and formers | regression | covered (`architecture/formal_model.sh`) |
+| Rule soundness, composition, finite prefix, guarded rule, checker soundness | formal | not yet (`STATUS.md` "Memory safety profile") |
+| Independent checker: acceptance, and refusal of omitted operations and edges, forged feasibility, invalid transfer, missing exceptional edges, wrong premises, stale identities, malformed encodings, exhaustion | positive, negative, adversarial | not yet (`STATUS.md` "Memory safety profile") |
+
 ### refinement-types
 
 Manifest: `features/refinement-types.yaml`

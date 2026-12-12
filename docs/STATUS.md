@@ -2614,6 +2614,7 @@ never silently verified.
 | Memory verifier                | `PARTIAL`     |
 | Capabilities under a null test | `PROTOTYPE`   |
 | Bit-fields                     | `PARTIAL`     |
+| Resource calculus (RFC 0031)   | `SPECIFIED`   |
 
 The mutation model is the storage model of `SPEC.md` 12.10 (RFC 0014): places,
 versions and one write path that invalidates whatever may alias the storage
@@ -2674,6 +2675,23 @@ a narrow bit-field, whose promoted computation type libclang does not expose
 address and binding a non-const reference to one are ill-formed C++ that Clang
 refuses first (`TRUST.md` TCB-AGGREGATE-005, `e2e_bit_fields`,
 `negative_bit_fields`, a refused twin, `negative_signed_arithmetic`).
+
+The resource calculus of the memory safety profile (RFC 0031 workstream B;
+`SPEC.md` 32.7, MEM-008 to MEM-023) is `SPECIFIED`. Its evidence contract is in
+place: the resource state (regions of leaves, chunks with dyadic permissions,
+object states, lifetime generations and content versions, release authority,
+provenance, extents, guarded resources), the modeled program a certificate is
+checked against, the judgment's shapes, the certificate and the verdicts, in
+`resource/include/cppl/resource`, with the same shapes stated in plain Coq in
+`formal/coq/Resource.v` and held to them by `architecture_formal_model`. Not yet
+met, and so not claimed: the Coq soundness of the rules, of their composition
+over every finite prefix, of the guarded rule (MSP-056) and of the checking
+procedure (MSP-035, MSP-036, MEM-023); the independent certificate checker and
+its integration with `cppl-recheck` (MSP-048); its correspondence with the Coq
+checker (MSP-049); the certificate mutation tests (RFC 0031 section 12); the
+certificate's text encoding; and every producer of certificates, which other
+workstreams build on this contract. Nothing the compiler accepts today rests on
+the resource calculus.
 
 The exact formal memory calculus is not yet frozen.
 
@@ -4798,7 +4816,7 @@ below, and a change to a digest needs an RFC and a new version.
 
 | Frozen document | SHA-256 of its text, line endings as LF |
 | --- | --- |
-| `docs/SPEC.md` | `443739c55e69872c7514f153d9b532ad7144d679cdd385871aab1ab5c727f832` |
+| `docs/SPEC.md` | `eb21c6d9f3b163a841b2b7775ec4737177c132e4a03a185338724cc7b221cc9d` |
 | `docs/GRAMMAR.md` | `119daaa9efaeb9626177ff5fd12ffe6a3d56fb0fff990c76d68702507266e1a4` |
 | `docs/KERNEL.md` | `dfa028ba6996542c5d053cb3c3d0963e61d9d2160b1fc26cef79277bd39dd413` |
 

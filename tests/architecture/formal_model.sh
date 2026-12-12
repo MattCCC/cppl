@@ -82,4 +82,29 @@ model_int_rows=$(sed -n 's/^Definition int_rows : nat := \([0-9]*\)\.$/\1/p' "$M
 [[ "$kernel_int_rows" == "$model_int_rows" ]] ||
     fail "the kernel has $kernel_int_rows integer lemma rows and the model $model_int_rows"
 
-echo "formal model states $model_core: $model_terms term formers, $model_ops primitives, $model_fops float primitives, $model_rows float lemma rows, $model_int_rows integer lemma rows, $model_proofs evidence formers"
+# The resource calculus (RFC 0031, SPEC.md 32.7): its version, and one
+# constructor of the model per operation, ghost step, edge kind, object state
+# and release form of resource/include/cppl/resource.
+RESOURCE="$ROOT/resource/include/cppl/resource"
+resource_calculus=$(sed -n 's/.*kResourceCalculusVersion = "\([^"]*\)".*/\1/p' "$RESOURCE/version.hpp")
+model_calculus=$(sed -n 's/^Definition calculus_version : string := "\([^"]*\)"\.$/\1/p' "$MODEL/Resource.v")
+[[ -n "$resource_calculus" ]] || fail "no kResourceCalculusVersion in resource/version.hpp"
+[[ "$resource_calculus" == "$model_calculus" ]] ||
+    fail "the model states resource calculus '$model_calculus' and the checker implements '$resource_calculus'"
+resource_operations=$(sed -n 's/.*variant_size_v<Operation> == \([0-9]*\).*/\1/p' "$RESOURCE/program.hpp")
+resource_ghosts=$(sed -n 's/.*variant_size_v<GhostStep> == \([0-9]*\).*/\1/p' "$RESOURCE/certificate.hpp")
+model_operations=$(constructors "$MODEL/Resource.v" "Inductive operation : Type :=")
+model_ghosts=$(constructors "$MODEL/Resource.v" "Inductive ghost : Type :=")
+[[ -n "$resource_operations" && "$resource_operations" == "$model_operations" ]] ||
+    fail "the checker has $resource_operations resource operations and the model $model_operations"
+[[ -n "$resource_ghosts" && "$resource_ghosts" == "$model_ghosts" ]] ||
+    fail "the checker has $resource_ghosts ghost steps and the model $model_ghosts"
+for pair in "EdgeKind:edge_kind" "ObjectState:ostate" "ReleaseForm:rform" "StorageKind:storage"; do
+    cxx=$(members "$RESOURCE/state.hpp" "${pair%%:*}")
+    [[ "$cxx" != 0 ]] || cxx=$(members "$RESOURCE/program.hpp" "${pair%%:*}")
+    coq=$(awk -v header="Inductive ${pair#*:} : Type :=" 'index($0, header) == 1 { sub(/.*:=/, ""); print; exit }' "$MODEL/Resource.v" |
+        tr '|' '\n' | { grep -cE '^[[:space:]]*[A-Z][A-Za-z]*[[:space:]]*\.?[[:space:]]*$' || true; })
+    [[ "$cxx" != 0 && "$cxx" == "$coq" ]] || fail "the checker's ${pair%%:*} has $cxx members and the model's ${pair#*:} $coq"
+done
+
+echo "formal model states $model_core: $model_terms term formers, $model_ops primitives, $model_fops float primitives, $model_rows float lemma rows, $model_int_rows integer lemma rows, $model_proofs evidence formers; resource calculus $model_calculus: $model_operations operations, $model_ghosts ghost steps"

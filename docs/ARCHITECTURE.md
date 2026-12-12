@@ -1234,6 +1234,33 @@ lifetime changes and exceptional flow.
 kernel MUST NOT cause `readable(...)` or `writable(...)` to lose their
 source-level proposition meaning.
 
+## 25.1 Resource calculus (RFC 0031)
+
+The memory safety profile writes the capability channel's state out as a
+resource state (`SPEC.md` 32.7) so that a checker other than its producer can
+check it. `resource/` holds the representation, a leaf above the kernel's terms
+and propositions:
+
+```text
+resource/include/cppl/resource/state.hpp        regions, leaf-interval places,
+                                                chunks, permissions, release
+                                                authority, provenance
+resource/include/cppl/resource/program.hpp      the modeled program: one
+                                                operation per node, every edge
+resource/include/cppl/resource/certificate.hpp  node and edge proofs, ghost
+                                                steps, discharges, binding,
+                                                verdicts
+formal/coq/Resource.v                           the same shapes in Coq
+```
+
+Producers -- the Clang bridge and obligations for sequential memory and
+exceptional flow, the library models -- build a modeled program and its
+certificate; the logical facts a certificate owes are obligations of the same
+compilation's proof evidence, which the kernel checks. The checker that decides a
+certificate links `resource/` and the kernel and nothing else of the compiler,
+as `cppl-recheck` does (68.1). It is not yet implemented (`STATUS.md`, "Memory
+model status").
+
 ---
 
 # 26. Trusted Laws and memory propositions
@@ -3711,6 +3738,7 @@ flowchart TD
     REFUTE["Refutation search"]
     CORE["Formal core"]
     KERNEL["Kernel/checkers"]
+    RESOURCE["Resource calculus/checker"]
     ARTIFACT["Verification-interface format"]
 
     EDIT --> LSP
@@ -3732,6 +3760,8 @@ flowchart TD
     AUTO --> REFUTE
     REFUTE --> CORE
     KERNEL --> CORE
+    OBL --> RESOURCE
+    RESOURCE --> CORE
     CLI --> ARTIFACT
     OBL --> ARTIFACT
     ARTIFACT --> SOURCE

@@ -1348,6 +1348,38 @@ evaluates an operation C++ defines only under a condition; each is refused.
 
 ---
 
+## resource-calculus
+
+Manifest: `features/resource-calculus.yaml`
+
+Normative sources: `MEM-008`–`MEM-023` (SPEC §32.7); RFC 0031 §§4.2–4.5, 5,
+MSP-035, MSP-036, MSP-048, MSP-049, MSP-056; `TRUST.md` §15.
+
+### Components
+
+| Component | Responsibility | Paths |
+| --- | --- | --- |
+| resource state | Regions, generations, leaf-interval places, chunks with dyadic permissions, object states and versions, release authority, provenance, extents, guarded resources; permission arithmetic that refuses what it cannot represent. | `resource/include/cppl/resource/state.hpp`, `resource/src/state.cpp` |
+| modeled program | The canonical control-flow graph a certificate is checked against: one operation per node, every way control leaves a node an edge, exceptional exits included; summaries with their origin. | `resource/include/cppl/resource/program.hpp` |
+| certificate | Node and edge proofs, ghost steps, discharges by context or by evidence obligation, call instantiations, the binding to versions, configuration and evidence, verdicts. | `resource/include/cppl/resource/certificate.hpp`, `resource/include/cppl/resource/version.hpp` |
+| formal model | The plain Coq statement of the same shapes. | `formal/coq/Resource.v` |
+
+### Required behavior
+
+```text
+no second storage model       regions and places are those of SPEC.md 12.10;
+                              a reused address is another region
+no authority by need          a rule consumes what it requires; nothing
+                              requires a capability into existence
+rule by operation             the checker picks each node's rule from its
+                              operation, never from the certificate
+whole coverage                every node and edge, exceptional ones included
+kernel decides logic          a side condition is in the context or proven by
+                              the kernel from evidence of the same compile
+fail closed                   missing, malformed, stale, contradictory,
+                              unsupported or exhausting: rejected
+```
+
 ## Adding a feature to this map
 
 1. Add the feature to `FEATURE_INDEX.md`.

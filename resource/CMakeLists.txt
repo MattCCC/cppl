@@ -1,0 +1,23 @@
+# The resource calculus of the memory safety profile (SPEC.md 32.7, RFC 0031):
+# the resource state, the modeled program, the certificate and, with the
+# checker, the small trusted component that decides whether a certificate is
+# accepted (RFC 0031 MSP-048; TRUST.md 15).
+#
+# It depends on the kernel's terms and propositions, in which its logical side
+# conditions are stated, and on nothing else of the compiler: the checker must
+# be separate from every producer of certificates (front end, Clang bridge,
+# elaboration, obligations, automation). tests/architecture enforces this.
+add_library(cppl_resource STATIC
+    src/state.cpp)
+
+target_include_directories(cppl_resource PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
+
+target_link_libraries(cppl_resource
+    PUBLIC cppl_kernel
+    PRIVATE cppl_project_options)
+
+add_library(cppl::resource ALIAS cppl_resource)
+
+# Each header is analyzed on its own (cmake/HeaderChecks.cmake).
+cppl_check_headers(cppl_resource)

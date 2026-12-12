@@ -466,6 +466,9 @@ cppl_ci_report_environment()
 
 add_subdirectory(compiler/source)
 add_subdirectory(kernel)
+# The resource calculus and its checker: above the kernel, below every
+# producer of resource certificates (resource/CMakeLists.txt).
+add_subdirectory(resource)
 add_subdirectory(vir)
 add_subdirectory(clang)
 add_subdirectory(compiler)
@@ -491,9 +494,9 @@ endif()
 
 # Every header belongs to exactly one component and is analyzed on its own.
 if(CPPL_BUILD_TESTS)
-    cppl_add_header_checks(compiler kernel vir clang src tools tests/support)
+    cppl_add_header_checks(compiler kernel resource vir clang src tools tests/support)
 else()
-    cppl_add_header_checks(compiler kernel vir clang src tools)
+    cppl_add_header_checks(compiler kernel resource vir clang src tools)
 endif()
 
 # -----------------------------------------------------------------------------

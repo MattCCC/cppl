@@ -4232,6 +4232,162 @@ makes them observable; proof erasure MUST NOT change them.
 source-level member distinction does not imply non-overlapping storage. Disjoint
 places may be assumed only from C++ semantics or checked evidence.
 
+## 32.7 Resource state, judgments and certificates
+
+Here the resource calculus of the memory safety profile (RFC 0031) is stated: the
+state the storage model of §12.10 and Annex E tracks, the judgment by which each modeled
+operation is checked, and the certificate an independent checker decides. It adds no source
+syntax and changes nothing outside the profile. The identifiers of the implementation's
+representation are in `resource/include/cppl/resource`, and the plain Coq statement of the
+calculus is `formal/coq/Resource.v`.
+
+[MEM-008] The resource state extends the storage model of §12.10 and Annex E; it is not a
+second model. A region of VERIFIED-035 is one allocation: the storage of one complete object
+or array, of any storage duration. Its identity is never an address. Storage at an address
+reused after a release is another region, and no capability, fact or evidence about the
+earlier region applies to it.
+
+[MEM-009] A region's storage is a sequence of **leaves**: its scalar subobjects in the layout
+order of the selected implementation, one complete element after another. A union, a run of
+adjacent bit-fields that form one memory location, and a potentially-overlapping subobject
+are each one leaf. A place of a region is an interval `[lo, hi)` of its leaf indices, whose
+bounds are terms of the mathematical integers over the function's logical variables, so no
+bound computation wraps. Two places are disjoint exactly where their intervals are. The
+leaves of a type follow the C++ object model, never member names (VERIFIED-039, MEM-007).
+
+[MEM-010] A **chunk** is a place at one lifetime generation, held with a permission, an
+object state and the logical version of its contents. A permission is a fraction in `(0, 1]`:
+`1` is exclusive access and anything less is shared read. Across every frame of an execution,
+the permissions of the chunks that cover one leaf sum to at most `1`. A chunk is linear: no
+rule copies it, and splitting one divides it. Under this state, `readable(p, n)` of §12.10
+is held where chunks of the region and generation `p` designates cover the `n` elements at
+`p` with a positive permission and initialized objects, and `writable(p, n)` where they cover
+them with permission `1` and live objects.
+
+[MEM-011] The objects of a chunk are **absent** (storage with no live object),
+**indeterminate** (live, with no value that may be read) or **initialized**. A read requires
+initialized objects. A write requires permission `1` and live objects, and leaves the written
+leaves initialized. Beginning a lifetime requires absent leaves held at permission `1`, and
+ending one requires live objects held at permission `1`; ending a lifetime leaves the leaves
+absent at the next generation, so no pointer formed before designates what is later built
+there. Storage acquisition, lifetime start, initialization, lifetime end and storage release
+are separate operations, and holding storage implies none of the others (RFC 0031 MSP-008).
+
+[MEM-012] **Release authority** is the right to give a region's storage back by one form:
+the end of an automatic object's or a temporary's scope, `delete`, `delete[]`,
+`::operator delete`, `std::free`, or a named deallocation function. It is linear and held at
+most once per region. A release requires the authority by the form it uses, a pointer at the
+region's first leaf, and one chunk of all the region's leaves at permission `1` with every
+object absent; it consumes all three, and no rule can produce any of them for that region
+again. The authority confers no access, and no access confers it.
+
+[MEM-013] A pointer value's **provenance** is the region, generation and leaf offset it
+designates, and the array object it points into with its element stride, a single object
+being an array of one. A provenance fact is persistent and grants nothing: a pointer reads or
+writes a leaf only through a chunk of the same region and generation that covers it. Pointer
+arithmetic stays within the array object, one past its end included, moves by whole elements,
+and requires a chunk of the same region and generation to be held. Two pointers alias where
+their provenances name one region, generation and offset; a value borrows from a source where
+its provenance names the region and generation of the storage the source designates. Neither
+relation grants a permission.
+
+[MEM-014] Resources may be **guarded** by a pointer: the capability VERIFIED-046 states under
+a null test, and what a non-throwing allocation returns. Only the edge on which a test of that
+pointer finds it not null adds them to the state; on every other route they grant nothing.
+They cannot be split, copied or moved to another pointer. A callee's guarded requirement of a
+parameter is met by the caller's guarded resources of the argument, by resources the caller
+holds unguarded, or by the argument being null; an unguarded requirement is never met by
+guarded resources.
+
+[MEM-015] **Validity** `Valid(S, R)` relates a runtime state `S` to a resource state `R`:
+every chunk's region is allocated, its bounds lie within the region's leaves, and each leaf it
+covers is of the chunk's generation and in at least the chunk's object state (initialized
+counting as live); the permissions covering each leaf sum to at most `1`; each release
+authority's region is allocated by its form; each provenance and null fact is true of the
+pointer's value; and guarded resources are valid wherever their pointer is not null.
+
+[MEM-016] Each node `n` of a function's modeled program is checked by one judgment
+`Γ; R ⊢ op : {e ↦ (Γ_e; R_e)}`, with one outcome per edge `e` by which control may leave it,
+an exceptional exit being an edge like any other. It is sound when, for every runtime state
+`S` and every frame `F` of resources held elsewhere, `Valid(S, R ⊎ F)` and `S ⊨ Γ` imply that
+the operation is memory-defined in `S` and that every runtime transition of it along `e` to a
+state `S'` satisfies `Valid(S', R_e ⊎ F)` and `S' ⊨ Γ_e`.
+
+[MEM-017] Each operation is checked by the rule its kind selects, never one a certificate
+names. Each rule derives the propositions it owes, over logical variables, from the operation
+and the state, and an operation the calculus does not model is refused by name:
+
+```text
+acquire   a fresh region, all leaves absent at permission 1, its release authority,
+          its extent, and a pointer to it; nothing on the exceptional edge of a
+          throwing allocation; guarded by the pointer for a non-throwing one
+begin     absent leaves at permission 1 become indeterminate or initialized
+read      a covering chunk, any permission, initialized, at the version read
+write     a covering chunk at permission 1, objects live; the written leaves
+          become initialized at a fresh version
+end       a chunk of exactly the leaves, permission 1, objects live; absent at the
+          next generation
+release   MEM-012
+launder   a live covering chunk; the result designates it at its generation
+offset,   MEM-013; the result designates leaves of the same object
+member
+test null the not-null edge adds the pointer's guarded resources (MEM-014)
+call      MEM-019
+assume    a trusted boundary's resources, which make the verdict conditional
+return,   the state is the contract's normal, or exceptional, outcome
+unwind
+```
+
+[MEM-018] **Ghost steps** rearrange resources and have no runtime effect: a chunk split at a
+leaf `m` with `lo <= m <= hi`, two adjacent chunks of one generation, permission and state
+joined, a permission halved, two shares of one chunk joined to at most `1`, initialized
+objects forgotten to indeterminate, and any chunk, authority or guarded resource dropped.
+None creates authority; dropping is a leak, never recovered. The state an edge leads to holds
+exactly the linear resources its steps leave, compared as multisets, and only persistent
+facts the edge's origin holds.
+
+[MEM-019] A call is checked against the callee's **summary**, found by its semantic
+identity and implementation identity: what it requires, what it leaves on normal return, and
+what it leaves on an exceptional exit, if it can exit by one. The certificate instantiates the
+summary's regions, generations and parameters; the checker applies the instantiation,
+consumes what the summary requires from the caller's state, keeps the rest as the frame, and
+adds what the outcome leaves, its fresh regions fresh in the caller. A callee that can exit
+by an exception requires the call to have an exceptional edge. That it cannot exit by one is
+established by its own certificate, never by `noexcept` alone. A summary is checked when the
+callee's certificate is checked in the same run, imported when another unit's checked
+certificate binds it to the implementation, and asserted otherwise, which is a trusted
+assumption.
+
+[MEM-020] Each node's **context** `Γ` is a list of propositions over the function's logical
+variables. The entry's is the contract's preconditions; every other's is justified on every
+edge that reaches it, each member being in the context the edge leads with or proven there.
+An assignment renames every earlier mention of its target to a variable mentioned nowhere
+else. A proposition a rule owes is met by a member of the context, or by an obligation of the
+proof evidence of the same compilation whose proposition is the owed one universally
+quantified over every logical variable and conditioned on every member of the context, which
+the kernel checks under its own rules. An edge is infeasible only where its context, with its
+own condition, is proven to imply `false`.
+
+[MEM-021] A **certificate** binds the calculus, kernel and core versions it was made for,
+the semantic configuration, the proof evidence document it draws on, and each function's
+semantic and implementation identity. It covers every node and every edge of every function's
+modeled program exactly once. It is refused when anything is missing, malformed, of another
+version or binding, contradictory or unsupported, and when checking it exceeds a bound:
+exhaustion is never acceptance.
+
+[MEM-022] A checked certificate's verdict is **checked** when every proposition it owes is
+proven assuming nothing and no node rests on an asserted or imported summary or a trusted
+boundary; **conditional** when it rests on any, each named; and **rejected** otherwise, naming
+the rule, the node or edge and what was not established. A conditional verdict is never
+promoted by aggregation, linking or reuse, and no resource verdict changes the meaning of
+`PROVEN` (§38).
+
+[MEM-023] The resource calculus has a semantics stated in the repository's plain Coq
+development. The soundness of every rule (MEM-016), of their composition over every finite
+prefix of an execution, and of the checking procedure is proven there, with no axiom and no
+unfinished proof. A proof about the calculus is not a proof about the checker that
+implements it: their correspondence is established and classified separately (`TRUST.md`).
+
 ---
 
 # 33. Exceptions

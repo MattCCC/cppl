@@ -1,0 +1,86 @@
+# Machine-readable manifest for the resource-calculus feature.
+#
+# Rule IDs are anchors in docs/SPEC.md, the canonical specification. Extract the
+# normative text with:
+#
+#     cppl-spec-rules extract --feature resource-calculus
+
+feature: resource-calculus
+
+summary: >
+  The resource calculus of the memory safety profile (RFC 0031, workstream B):
+  the resource state the storage model of SPEC.md 12.10 tracks -- regions of
+  leaves, chunks held with a dyadic permission, an object state, a lifetime
+  generation and a content version, release authority, provenance, extents and
+  resources guarded by a pointer's null test -- the judgment that checks each
+  operation of a modeled program on every edge, normal and exceptional, and the
+  certificate an independent checker decides. Logical side conditions are
+  proven by the kernel from the evidence of the same compilation. This is the
+  contract the profile's producers (sequential memory, library models,
+  exceptional control flow) and its policy build on; the checker, its formal
+  soundness and its correspondence follow it (STATUS.md "Memory safety
+  profile").
+
+normative_sources:
+  spec:
+    - "§12.10 Storage, memory capabilities and effects"
+    - "§32.7 Resource state, judgments and certificates"
+    - "Annex E Storage, lifetime, aliasing and effects"
+  trust:
+    - "§14 Storage, places, regions and logical versions"
+    - "§15 Memory capabilities"
+  rfc:
+    - "docs/rfcs/0031-memory-safety-profile.md"
+
+rule_families:
+  - MEM
+
+rules:
+  - MEM-008
+  - MEM-009
+  - MEM-010
+  - MEM-011
+  - MEM-012
+  - MEM-013
+  - MEM-014
+  - MEM-015
+  - MEM-016
+  - MEM-017
+  - MEM-018
+  - MEM-019
+  - MEM-020
+  - MEM-021
+  - MEM-022
+  - MEM-023
+  - VERIFIED-035
+  - VERIFIED-036
+  - VERIFIED-037
+  - VERIFIED-046
+
+depends_on:
+  - memory-capabilities
+  - trust-propagation
+
+implementation:
+  resource:
+    - resource/include/cppl/resource/version.hpp
+    - resource/include/cppl/resource/state.hpp
+    - resource/include/cppl/resource/program.hpp
+    - resource/include/cppl/resource/certificate.hpp
+    - resource/src/state.cpp
+  formal:
+    - formal/coq/Resource.v
+
+interactions:
+  - nullable capabilities (VERIFIED-046) as guarded resources
+  - exceptional control flow: both continuations of a node that may throw
+  - proof evidence and its recheck
+  - trusted laws admitting capabilities
+  - unsafe blocks and the resources they invalidate
+
+tests:
+  positive:
+    - tests/unit/resource_state_test.cpp
+    - tests/unit/resource_contract_test.cpp
+  regression:
+    - tests/architecture/formal_model.sh

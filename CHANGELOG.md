@@ -22,6 +22,21 @@ text and its status row in `docs/STATUS.md`.
 
 ### Language and proof system
 
+- Resource evidence contract of the memory safety profile (RFC 0031 workstream
+  B; `SPEC.md` 32.7, MEM-008 to MEM-023): the resource state the storage model
+  of `SPEC.md` 12.10 tracks, written out so an independent checker can check
+  it. A region is one allocation, never an address; its places are intervals of
+  its leaves, so subobjects and ranges split and recombine by one rule; a chunk
+  holds a place at a lifetime generation with a dyadic permission (1 exclusive,
+  less shared read), an object state and a content version; release authority
+  names its one form; provenance and resources guarded by a null test
+  (VERIFIED-046) complete it. The modeled program, the judgment's shapes, the
+  certificate binding operations, edges, states, rule applications, logical
+  evidence, summaries, identities and configuration, and the verdicts are in
+  `resource/include/cppl/resource`, and the same shapes in
+  `formal/coq/Resource.v`. Specified only: no checker accepts a certificate yet,
+  and nothing the compiler accepts rests on it (`STATUS.md`, "Memory model
+  status").
 - Checked arithmetic builtins (RFC 0034; `SPEC.md` 29.8, ARITH-015 to
   ARITH-017): `__builtin_add_overflow(a, b, &x)`, `__builtin_sub_overflow` and
   `__builtin_mul_overflow` were refused, since `&` is not modeled, so a
