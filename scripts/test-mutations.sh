@@ -130,6 +130,13 @@ if-condition-variable-declared	clang/src/control.cpp	prefix.push_back(parts[cond
 if-constexpr-selects	clang/src/control.cpp	if (holds) {	if (!holds) {	^(e2e_if_statements|negative_if_statements)$
 if-constexpr-only-selected	clang/src/control.cpp	if (!header.constant) {	if (true) {	^e2e_if_statements$
 if-consteval-refused	clang/src/control.cpp	if (head->immediate) {	if (false) {	^negative_if_statements$
+if-condition-call-second-operand	clang/src/control.cpp	return lower_condition(operands[1], when_true, when_false, state, depth + 1);	return lower_condition(operands[1], when_true, when_false, state, depth + 1, true);	^(negative_condition_calls|negative_conditions_adversarial)$
+if-condition-call-first-operand	clang/src/control.cpp	return lower_condition(operands[0], conjunction ? rest : when_true, conjunction ? when_false : rest, locals,	return lower_condition(operands[0], conjunction ? rest : when_true, conjunction ? when_false : rest, locals, depth + 1, true); (void)(	^negative_conditions_adversarial$
+if-condition-call-named-writes	clang/src/control.cpp	return writes.has_value() && !writes->opaque;	return writes.has_value();	^negative_conditions_adversarial$
+if-condition-call-if-only	clang/src/lowering.hpp	const Locals& locals, unsigned depth, bool if_condition = false);	const Locals& locals, unsigned depth, bool if_condition = true);	^(negative_condition_calls|negative_conditions_adversarial)$
+if-condition-call-writes-bound	clang/src/control.cpp	body = unknown(state, changed, std::move(body), leaf);	(void)changed;	^e2e_condition_calls$
+std-identity-through-linkage	clang/src/cursors.cpp	while (clang_getCursorKind(parent) == CXCursor_LinkageSpec)	while (false && clang_getCursorKind(parent) == CXCursor_LinkageSpec)	^e2e_include_orders$
+std-identity-global-namespace	clang/src/types.cpp	clang_getCursorKind(bridge::enclosing_scope(parent)) != CXCursor_TranslationUnit)	false)	^negative_include_orders$
 switch-init-statement-refused	clang/src/switches.cpp	return reject("a 'switch' statement with an init-statement is not modeled");	(void)0;	^negative_switch_statements$
 switch-nested-label-refused	clang/src/switches.cpp	if (holds_switch_label(statement)) {	if (false && holds_switch_label(statement)) {	^negative_switch_statements$
 switch-unreachable-prefix-refused	clang/src/switches.cpp	if (entries.empty() && !is_switch_label(statement)) {	if (false && entries.empty() && !is_switch_label(statement)) {	^negative_switch_statements$
