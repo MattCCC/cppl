@@ -4626,6 +4626,90 @@ claim, each runtime-bearing definition with its outcome, reason and
 dependencies, each open entry point, each dependency the domain declares, and
 the baseline.
 
+## 32.10 The modeled program of a body
+
+Here is stated how the memory safety profile describes what a function's body does: the
+modeled program of §32.7 (MEM-016, MEM-017) that the body is lowered to, operation by
+operation, before any certificate is made or checked. That the program is the body's is
+source-to-model correspondence, trusted and classified (`TRUST.md` 15); these rules state what
+that correspondence is. None of it applies outside the profile.
+
+[MEM-047] Inside the memory safety profile, the body of each function the profile checks is
+lowered to its modeled program from the program Clang resolved, and from nothing else. Every
+potentially evaluated operation of the body is a node of the program or part of one, including
+the reads that lvalue-to-rvalue conversions make, the conversions Clang inserts and the ends of
+the objects whose scope a path leaves, and every way control can leave a node is an edge. The
+lowering admits only the forms this section states. Any other construct, statement, expression
+or implicit operation is refused where it stands, naming it and the rule it falls under; it is
+never stepped over, approximated or assumed to do nothing. A refusal says that a form is not
+modeled, never that it is unsafe (MEM-037). A lowered program is not evidence: whether it is
+memory-safe is decided only by a checked certificate (MEM-021, MEM-022). Outside the profile no
+body is lowered and nothing the compiler reports changes.
+
+[MEM-048] **Automatic objects.** A parameter passed by value, and a local of automatic storage
+duration, is one region of the function, of one leaf when it is a scalar. A parameter's storage
+is acquired and its object begun, initialized, before the body runs. A local's storage is
+acquired where it is declared; its initializer is then evaluated, and its object begins,
+initialized, or indeterminate where it has no initializer (C++ [dcl.init]). Because a name is
+in scope in its own initializer, a read of a local there reads storage whose object has not
+begun. Wherever a path leaves a scope, by flowing off its end, `break`, `continue` or `return`,
+the objects declared in it end and their storage is released by the end of their scope, the
+last declared first, and a function's parameters after every local of its body; a `return`
+does so after its value is computed. A statement no path reaches is not lowered, since no label
+a jump could reach it by is admitted.
+
+[MEM-049] **Reads, writes and values.** Where C++ reads a scalar object's value, as the operand
+of an operator, a conversion, a condition, an initializer or `return`, the program reads its
+leaf at the version its contents hold, which gives a fresh value. An assignment evaluates its
+right operand, then writes its left; a compound assignment, an increment and a decrement read
+their object, then write it. A write gives the object's contents a fresh version. A
+discarded-value expression makes the reads of its operands. A value is a term over the values
+reads gave, literals and enumerators: `+`, `-` and `*` are the wrapping primitives of their
+operands' type, `/` and `%` the total quotient and remainder, the comparisons and `!` their
+boolean primitives, an integral conversion `convert`, and a conversion to `bool` a comparison
+with zero (§29). Whether the operation is defined -- no overflow, no division by zero -- is
+owed by the function's ordinary verification in the same compilation (RFC 0031 MSP-050); on
+every defined execution the term is the operation's value.
+
+[MEM-050] **Control.** An `if` statement, and the head of a `while`, `do` or `for` loop, is a
+branch on its condition's value as `bool`; a `for` loop without a condition branches on `true`
+(C++ [stmt.for]). `a && b` evaluates `b` only on the route where `a` holds and `a || b` only
+where it does not, and `!` exchanges the routes, so no operand is evaluated, and no read made,
+on a route where C++ does not evaluate it (C++ [expr.log.and], [expr.log.or]). A `for` loop's
+init-statement declares its objects in a scope that ends after the loop; `continue` goes to a
+`while` or `do` loop's condition and to a `for` loop's step. Where routes meet, an object's
+contents keep their version where every route gives them the same one, and are otherwise given
+a join version (MEM-018); at a loop's head every live object's contents are given one, which
+the loop's entry and the end of every iteration reach. An object initialized on only some of
+the routes that meet is indeterminate where they meet. A path that may flow off the end of a
+function returning a value is refused; one that flows off the end of a function returning
+`void` returns.
+
+[MEM-051] **Sequencing.** A full-expression modifies at most one object, and only at its top:
+an expression statement, or a `for` loop's step, that is an assignment, a compound assignment,
+an increment or a decrement of an object the lowering names. Any other modification -- one
+inside another expression, or the value of an assignment used -- is refused, so no program the
+lowering admits depends on the order of unsequenced side effects (RFC 0031 MSP-050).
+
+[MEM-052] **What is admitted.** This revision of the lowering admits a function that is not a
+member, not variadic and not a template specialization, with no function-try-block, whose
+parameters are scalars -- integers, enumerations and `bool`, none of them volatile -- and whose
+result is a scalar or `void`. In its body it admits compound statements; declarations of
+automatic scalar locals with no initializer, one expression, or a braced list of at most one;
+declarations that run nothing (`static_assert`, `typedef` and alias declarations); expression
+statements; `if` with no init-statement or condition variable that is not `if consteval`;
+`while`, `do` and `for` with no condition variable; `break`, `continue`, `return` and the null
+statement. As values it admits literals, enumerators, named locals and parameters, parentheses,
+implicit conversions and `static_cast`, functional and C-style casts between those scalars,
+`+`, `-`, `*`, `/`, `%`, the comparisons, unary `+`, `-` and `!`, and, as conditions only, `&&`,
+`||` and `!`. Everything else is refused by name, among it references and pointers, arrays,
+objects of class type, calls of every kind (implicit constructor and destructor calls
+included), `new` and `delete`, lambdas, `switch`, `goto` and labels, `try` and `throw`,
+range-based `for`, objects of static or thread storage duration, a proof-only declaration in a
+body, `?:`, the comma operator, bitwise and shift operators, `sizeof`, and `&&` or `||` used as
+a value. A later revision of this section widens the list rule by rule; until it admits a form,
+the form's refusal stands.
+
 ---
 
 # 33. Exceptions
