@@ -7,7 +7,8 @@
 // own; `&&` and `||` as values in a definition and a contract's term; a ghost
 // snapshot related to the loop case by case; callers taking apart the
 // disjunction inside a callee's postcondition, and proving the premise of a
-// callee's implication; and a flag that decides a branch. e2e/conditions.sh
+// callee's implication, by arithmetic or, where arithmetic does not settle it,
+// by the search; and a flag that decides a branch. e2e/conditions.sh
 // verifies and runs this; negative/conditions.sh refuses its false twins.
 #include <cstddef>
 #include <cstdio>
@@ -334,6 +335,36 @@ verified unsigned idle(unsigned s)
     return next_state(s, Event::timeout);
 }
 
+// Premises arithmetic does not settle from the path's facts: one that is an
+// implication of its own, and one that is a product of unknowns, each proven
+// by the search before the callee's conclusion is used.
+verified int agreed(int x, int y)
+    ensures ((x > 0 -> y > 0) -> result == 1)
+{
+    return x <= 0 || y > 0 ? 1 : 0;
+}
+
+verified int agrees_when_positive(int y)
+    expects (y > 0)
+    ensures (result == 1)
+{
+    return agreed(5, y);
+}
+
+verified int product_sign(int x, int y)
+    expects (x >= 0 && x <= 1000 && y >= 0 && y <= 1000)
+    ensures (x * y > 0 -> result == 1)
+{
+    return x > 0 && y > 0 ? 1 : 0;
+}
+
+verified int positive_product(int x, int y)
+    expects (x >= 1 && x <= 1000 && y >= 1 && y <= 1000)
+    ensures (result == 1)
+{
+    return product_sign(x, y);
+}
+
 // What a flag computed with `||` says is known case by case where it decides
 // a branch, and a disjunction no side of which holds alone holds by one in
 // each case.
@@ -376,5 +407,6 @@ int main() {
     std::printf("%u %u %u %u %d\n", gcd(12u, 18u), gcd(5u, 0u), clamp(9u, 2u, 4u), clamp(3u, 2u, 4u), median(3, 1, 2));
     std::printf("%u %u %u %u\n", either(0u, 4u), either(0u, 0u), bump(7u, 2u), bump(7u, 0u));
     std::printf("%u %u\n", idle(0u), next_state(0u, Event::button));
+    std::printf("%d %d %d\n", agrees_when_positive(3), positive_product(2, 3), agreed(4, -1));
     return 0;
 }
