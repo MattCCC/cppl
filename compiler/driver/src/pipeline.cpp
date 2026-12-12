@@ -415,6 +415,7 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
     // CLI-002, CLI-008).
     parse_request.arguments.emplace_back("-x");
     parse_request.arguments.emplace_back(preprocessed_type(request.language));
+    parse_request.objective_c = request.language == Language::ObjectiveCpp;
     parse_request.arguments.emplace_back("-w");
     if (request.imports != nullptr) {
         for (const obligations::ImportedEntry& imported : request.imports->entries) {

@@ -119,6 +119,11 @@ struct ParseRequest {
     // The memory safety profile the unit is compiled under (RFC 0031). Under
     // `Ordinary`, every build that names none, nothing is computed for it.
     source::MemoryProfile profile = source::MemoryProfile::Ordinary;
+    // The unit is Objective-C++: every Objective-C construct, and every value
+    // and type that is or holds an Objective-C object, block or selector, in a
+    // selected declaration is refused by name (RFC 0032 CLI-012, CLI-016,
+    // CLI-017). A C++ unit has none of either to look for.
+    bool objective_c = false;
 };
 
 // Parses with Clang and returns the resolved semantic facts.

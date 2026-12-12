@@ -11,6 +11,7 @@
 #include "dispatch.hpp"
 #include "formal.hpp"
 #include "lowering.hpp"
+#include "objective_c.hpp"
 #include "places.hpp"
 #include "proof_instantiation.hpp"
 #include "refinements.hpp"
@@ -401,6 +402,16 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
                 return CXChildVisit_Recurse;
             },
             &collector);
+    }
+    // Objective-C in a verified declaration, its generated clauses and every
+    // specialization of it, refused by name (RFC 0032 CLI-012).
+    if (request.objective_c) {
+        std::vector<CXCursor> checked = collector.selected;
+        checked.insert(checked.end(), collector.specializations.begin(), collector.specializations.end());
+        for (Diagnostic& refusal : detail::objective_c_refusals(checked, request.selection.defined_clause_probes)) {
+            result.has_errors = true;
+            result.diagnostics.push_back(std::move(refusal));
+        }
     }
     std::vector<std::pair<std::string, source::SourceLocation>> reported;
     for (const auto& [message, at] : collector.refused_arguments) {

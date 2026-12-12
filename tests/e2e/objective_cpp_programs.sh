@@ -4,7 +4,8 @@
 # Objective-C++ programs compiled by `cppl` run as the programs Clang makes of
 # the same sources. Ordinary Objective-C++, a verified C++ function called from
 # Objective-C methods, Objective-C names that are C++L words, and Objective-C
-# and C++ exceptions each behave as natively compiled, and a build of C++,
+# and C++ exceptions each behave as natively compiled; an Objective-C caller
+# is owed no checked guarantee it did not establish; and a build of C++,
 # Objective-C++ and Objective-C units, one of them named in no language of its
 # own, links and runs with its dependencies recorded.
 #
@@ -58,6 +59,22 @@ for standard in c++17 c++20 c++23; do
     grep -Eq '^Function contracts proven: +1$' "$out/verified.report"
     "$CLANG" "-std=$standard" "$FIXTURES/verified.reference.mm" -o "$out/verified-native" "${OBJC_LIBRARIES[@]}"
     behaves verified.mm '0 50 100' "$out/verified" "$out/verified-native"
+
+    # RFC 0032: CLI-013
+    # An Objective-C method calling a verified function with an argument its
+    # precondition rules out is not checked code: no call precondition is
+    # claimed for it, no runtime check is added, and the guarantee, conditional
+    # on the precondition, is not owed there. The program prints what the body
+    # computes, a result the postcondition rules out.
+    "$CPPL" "-std=$standard" "$FIXTURES/unchecked_caller.mm" -o "$out/unchecked" "${OBJC_LIBRARIES[@]}" \
+        --cppl-trust-report > "$out/unchecked.report"
+    grep -Eq '^Function contracts proven: +1$' "$out/unchecked.report"
+    grep -Eq '^Call preconditions proven: +0$' "$out/unchecked.report"
+    output=$("$out/unchecked")
+    if [ "$output" != '5 -1' ]; then
+        echo "unchecked_caller.mm: expected '5 -1', got '$output'" >&2
+        exit 1
+    fi
 
     # RFC 0032: CLI-007
     "$CPPL" "-std=$standard" "$FIXTURES/vocabulary.mm" -o "$out/vocabulary" "${OBJC_LIBRARIES[@]}"
