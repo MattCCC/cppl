@@ -789,6 +789,14 @@ cppl_add_script_test(negative_objective_c_in_checked_code negative/objective_c_i
 # 0032 CLI-029).
 cppl_add_script_test(e2e_objective_cpp_c_linkage e2e/objective_cpp_c_linkage.sh)
 cppl_add_script_test(negative_linkage_specification negative/linkage_specification.sh)
+# A Swift program calling verified C++L through an Objective-C++ bridge, on
+# macOS and on the iOS simulator. Where it cannot run - anywhere but macOS with
+# the SDK, Swift and a simulator device - it exits 77 and is reported skipped,
+# never passed (RFC 0032 CLI-033).
+cppl_add_script_test(e2e_objective_cpp_swift_macos e2e/objective_cpp_swift_macos.sh)
+cppl_add_script_test(e2e_objective_cpp_swift_ios_simulator e2e/objective_cpp_swift_ios_simulator.sh)
+set_tests_properties(e2e_objective_cpp_swift_macos e2e_objective_cpp_swift_ios_simulator PROPERTIES
+    SKIP_RETURN_CODE 77)
 cppl_add_script_test(e2e_concurrency e2e/concurrency.sh)
 cppl_add_script_test(negative_concurrency negative/concurrency.sh)
 cppl_add_script_test(negative_unmodeled_library negative/unmodeled_library.sh)
