@@ -57,8 +57,8 @@ std::string intrinsic_name(source::ProjectionKind kind) {
 std::string intrinsic_refusal(source::ProjectionKind kind) {
     return "'" + intrinsic_name(kind) +
            "' is a resource specification intrinsic of the memory safety profile (SPEC.md MEM-024); no contract "
-           "stating one is checked yet, since the resource certificate checker that must check it is not "
-           "implemented (RFC 0031 MSP-055)";
+           "stating one is checked yet, since no resource certificate is produced for the resource checker to "
+           "check it by (RFC 0031 MSP-055)";
 }
 
 // The schema describes only syntax emitted by the projector. Every C++ leaf,

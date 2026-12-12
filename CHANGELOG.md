@@ -124,7 +124,7 @@ text and its status row in `docs/STATUS.md`.
   whose caller does not hold what the callee requires. Under
   `--cppl-profile=` each intrinsic is read where it may stand and refused by
   the rule it breaks elsewhere, and every contract stating one is refused by
-  name, so no verdict rests on one until the certificate checker checks it;
+  name, so no verdict rests on one until a certificate for it is checked;
   outside the profile the five names are ordinary C++. Nothing calls the
   lowering yet (`STATUS.md`, "Memory model status").
 - Library models of the memory safety profile (RFC 0031 workstream D;

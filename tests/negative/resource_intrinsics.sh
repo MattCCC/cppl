@@ -6,9 +6,9 @@
 # `resource_intrinsics` states `owns`, `alive`, `aliases`, `disjoint` and
 # `borrows` where a rule admits them, one beside a member function of the same
 # name. Under `--cppl-profile=memory-safe` each clause is read as the intrinsic
-# and refused by name, since no checker checks one yet. Outside the profile none
-# of the names is an intrinsic: each is ordinary C++, here a name nothing
-# declares. `resource_intrinsics_forms` states one under `||`, under a null
+# and refused by name, since no certificate is checked for one yet. Outside
+# the profile none of the names is an intrinsic: each is ordinary C++, here a
+# name nothing declares. `resource_intrinsics_forms` states one under `||`, under a null
 # test and inside an expression, each refused by the rule it breaks. Every error
 # is pinned, in C++17, C++20 and C++23.
 set -euo pipefail
@@ -55,7 +55,7 @@ refuse() {
 
 stated=resource_intrinsics.cpp
 forms=resource_intrinsics_forms.cpp
-unchecked='is a resource specification intrinsic of the memory safety profile (SPEC.md MEM-024); no contract stating one is checked yet, since the resource certificate checker that must check it is not implemented (RFC 0031 MSP-055)'
+unchecked='is a resource specification intrinsic of the memory safety profile (SPEC.md MEM-024); no contract stating one is checked yet, since no resource certificate is produced for the resource checker to check it by (RFC 0031 MSP-055)'
 unmodeled='is not modeled by this implementation'
 
 for standard in c++17 c++20 c++23; do

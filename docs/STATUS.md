@@ -2787,16 +2787,16 @@ MEM-025 places one, an unqualified call of its arity in an `expects` or
 but a top-level `&&`, under a quantifier, `old` or a C++ operator, and every
 guarded form but `readable(p)` or `writable(p)` of the tested pointer
 (`unit_resource_intrinsics_projection_test`). The bridge then refuses every
-contract stating one by name, so no verdict rests on an intrinsic until the
-certificate checker checks it (MSP-055; `negative_resource_intrinsics`, in
-C++17, C++20 and C++23). Outside the profile the five names are ordinary C++
+contract stating one by name, so no verdict rests on an intrinsic until a
+certificate for it is produced and checked (MSP-055;
+`negative_resource_intrinsics`, in C++17, C++20 and C++23). Outside the profile the five names are ordinary C++
 and nothing changes. Not yet complete: ordinary lookup is not yet consulted
 (MEM-026), so under the profile a call of a function named like an intrinsic,
 in a contract clause, is read as the intrinsic and refused rather than kept as
 the ordinary call or refused as ambiguous; its operands are not yet resolved
 (MEM-027). Not yet met, and so not claimed: call-site satisfaction and every
-verdict resting on an intrinsic, which wait on the certificate checker
-(MSP-055).
+verdict resting on an intrinsic, which wait on the compile producing a
+certificate for it and running the resource checker on it (MSP-055).
 
 The memory safety profile's policy, runtime domain, closure and claim (RFC 0031
 workstream A; `SPEC.md` 32.9, MEM-034 to MEM-046; MSP-001 to MSP-005, MSP-025
