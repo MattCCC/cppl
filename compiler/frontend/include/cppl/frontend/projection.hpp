@@ -4,6 +4,7 @@
 #include "cppl/frontend/syntax.hpp"
 #include "cppl/frontend/token.hpp"
 #include "cppl/source/location.hpp"
+#include "cppl/source/profile.hpp"
 #include "cppl/source/projection.hpp"
 
 #include <cstddef>
@@ -260,6 +261,9 @@ struct ProjectionOptions {
     std::string unit_key; // distinguishes generated names between units
     std::map<std::string, std::string> binding_types;
     std::set<std::size_t> void_functions = {}; // Clang-resolved return types
+    // The memory safety profile the unit is compiled under (RFC 0031); under
+    // `Ordinary` the projection is what it has always been (MSP-004).
+    source::MemoryProfile profile = source::MemoryProfile::Ordinary;
 };
 
 [[nodiscard]] Projection project(const TokenStream& stream, const Syntax& syntax, const ProjectionOptions& options);

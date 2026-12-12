@@ -8,6 +8,7 @@
 // and a claim is classified by the predicates below in both, so the two
 // cannot disagree about what a claim rests on (TRUST.md TCB-REPORT-006).
 
+#include "cppl/driver/memory_safety.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/obligations/trust.hpp"
 #include "cppl/source/location.hpp"
@@ -15,6 +16,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -72,6 +74,10 @@ struct TrustSummary {
     // Every runtime validation site of a proven contract (SPEC.md
     // RUNTIMECHECK-013).
     std::vector<obligations::RuntimeCheck> runtime_sites;
+    // Under a memory safety profile, its domain and claim (RFC 0031 MSP-038,
+    // MSP-039). Absent outside one, and then nothing is reported of it
+    // (MSP-004).
+    std::optional<MemorySafety> memory_safety;
 };
 
 // Whether a proven claim rests on nothing at all: on no trusted law, no unsafe
@@ -112,6 +118,11 @@ inline constexpr std::string_view kTrustReportPrefix = "{\n  \"format\": \"cppl-
 // The version of the document's structure. A consumer refuses one it does not
 // know rather than guess what a field means.
 inline constexpr std::uint32_t kTrustReportVersion = 1;
+
+// Version 2 is version 1 with a `memory_safety` member: the claim of a build
+// under a memory safety profile (RFC 0031 MSP-038). Only such a build writes
+// it; every other build writes version 1, byte for byte as before (MSP-004).
+inline constexpr std::uint32_t kProfileTrustReportVersion = 2;
 
 // The report as a JSON document (RFC 8259), deterministic byte for byte for a
 // given summary and build. Every string is shown as a report shows text read

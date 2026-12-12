@@ -14,13 +14,17 @@ add_library(cppl_driver STATIC
     src/floating_target.cpp
     src/header_erasure.cpp
     src/interface_io.cpp
+    src/memory_safety.cpp
+    src/memory_safety_report.cpp
     src/options.cpp
     src/pipeline.cpp
     src/process.cpp
+    src/profile_domain.cpp
     src/proof_cache_io.cpp
     src/scratch.cpp
     src/target.cpp
     src/trust_report.cpp
+    src/trust_report_text.cpp
     src/version.cpp
     src/withdrawal.cpp)
 

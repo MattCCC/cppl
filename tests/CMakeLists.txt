@@ -305,6 +305,9 @@ target_link_libraries(unit_dependencies_test PRIVATE cppl_driver)
 # reads it.
 cppl_add_unit_test(unit_driver_options_test unit/driver_options_test.cpp)
 target_link_libraries(unit_driver_options_test PRIVATE cppl_driver)
+# RFC 0031 workstream A: the memory safety profile's policy, domain and claim.
+cppl_add_unit_test(unit_memory_safety_test unit/memory_safety_test.cpp)
+target_link_libraries(unit_memory_safety_test PRIVATE cppl_driver)
 
 # The language each input is read in, as Clang's driver selects it (RFC 0032
 # CLI-001).
@@ -674,6 +677,8 @@ cppl_add_script_test(e2e_contradiction e2e/contradiction.sh)
 cppl_add_script_test(e2e_omitted_case e2e/omitted_case.sh)
 cppl_add_script_test(e2e_trust_closure e2e/trust_closure.sh)
 cppl_add_script_test(e2e_trust_report_json e2e/trust_report_json.sh)
+# RFC 0031: the memory safety profile, its policies, domain, closure and claim.
+cppl_add_script_test(e2e_memory_safety_profile e2e/memory_safety_profile.sh)
 cppl_add_script_test(e2e_provenance_matrix e2e/provenance_matrix.sh)
 # RFC 0022: the V1 verified C++ subset, one fixture for each construct of SPEC.md Annex X.
 cppl_add_script_test(e2e_safety_subset e2e/safety_subset.sh)

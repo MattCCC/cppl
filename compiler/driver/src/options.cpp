@@ -1,5 +1,7 @@
 #include "cppl/driver/options.hpp"
 
+#include "cppl/driver/memory_safety.hpp"
+
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -516,6 +518,19 @@ Options parse(int argc, const char* const* argv) {
                     options.errors.emplace_back("'--cppl-proof-cache' is given more than once");
                 } else {
                     options.proof_cache = path;
+                }
+            } else if (argument.starts_with("--cppl-profile=")) {
+                // Only the `--cppl-` spelling is C++L's. Clang's own
+                // `--profile` is an ordinary argument and reaches Clang
+                // unchanged.
+                const std::string name = argument.substr(std::string_view("--cppl-profile=").size());
+                if (const std::optional<Policy> policy = policy_named(name)) {
+                    options.profile = strongest(options.profile, *policy);
+                    options.profile_requests.push_back(*policy);
+                } else {
+                    options.errors.push_back("'--cppl-profile=" + name +
+                                             "' names no memory safety profile: the profiles are 'memory-safe' and "
+                                             "'memory-safe-strict'");
                 }
             } else if (argument.starts_with("--cppl-proof-cache-stats=")) {
                 const std::string path = argument.substr(std::string_view("--cppl-proof-cache-stats=").size());

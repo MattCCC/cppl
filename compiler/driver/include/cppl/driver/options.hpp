@@ -1,5 +1,7 @@
 #pragma once
 
+#include "cppl/driver/memory_safety.hpp"
+
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -121,6 +123,13 @@ struct Options {
     std::string proof_cache;
     // Where to write how the proof cache was used. Empty means nowhere.
     std::string proof_cache_stats;
+    // The memory safety policy `--cppl-profile=` selects (RFC 0031 MSP-001):
+    // the strongest one given, which no weaker one given before or after it
+    // weakens (MSP-043). Each one given is kept, in order, for the report.
+    // `Ordinary` when none is given, and then nothing about the compile
+    // changes (MSP-004).
+    Policy profile = Policy::Ordinary;
+    std::vector<Policy> profile_requests;
     bool version = false;           // print what verification results are bound to, and stop
     bool passthrough = false;       // the command does not compile anything
     bool explicit_language = false; // -x was given, in any spelling

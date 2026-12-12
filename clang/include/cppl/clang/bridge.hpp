@@ -2,6 +2,7 @@
 
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/location.hpp"
+#include "cppl/source/profile.hpp"
 #include "cppl/source/projection.hpp"
 
 #include <cstddef>
@@ -115,6 +116,9 @@ struct ParseRequest {
     // arguments; a floating value is modeled only where it says they are
     // modeled exactly.
     FloatingTarget floating;
+    // The memory safety profile the unit is compiled under (RFC 0031). Under
+    // `Ordinary`, every build that names none, nothing is computed for it.
+    source::MemoryProfile profile = source::MemoryProfile::Ordinary;
 };
 
 // Parses with Clang and returns the resolved semantic facts.

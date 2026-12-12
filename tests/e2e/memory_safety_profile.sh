@@ -1,0 +1,293 @@
+#!/usr/bin/env bash
+# RFC 0031 workstream A: MSP-001 to MSP-005, MSP-025 to MSP-027, MSP-038 to
+# MSP-044, MSP-052 to MSP-054; TRUST.md 37, TCB-POLICY-001 to TCB-POLICY-003.
+#
+# `--cppl-profile=memory-safe` and `--cppl-profile=memory-safe-strict` put every
+# unit a command compiles in a runtime domain and decide a claim of it. This
+# compiler has no resource checker yet, so the claim can be Checked only where
+# the domain holds no runtime-bearing definition:
+#
+#   - a unit whose declarations run nothing is Checked, modular and open, and
+#     the JSON report is version 2 with a `memory_safety` member;
+#   - each runtime-bearing definition is refused by name, the compile fails and
+#     the claim is Rejected, under either policy;
+#   - a declared unsafe boundary is Unchecked under memory-safe, reported with
+#     its open entry point, and refused under memory-safe-strict; `main`
+#     linked into an executable makes a closed claim;
+#   - a link input, a link option, an instrumentation option, a response file
+#     and arguments the environment edits are refused, and so is a command
+#     that only links;
+#   - a system header's out-of-line definition is refused and its inline one
+#     is not, and a variable template's instantiation is read like a variable;
+#   - an unsafe block is named with the function reaching it under the strict
+#     policy, and a shared library is open over what it exports;
+#   - the stronger policy governs in either order, an unknown one is refused;
+#   - outside the profile nothing changes: the same units compile, the report
+#     is version 1 with no `memory_safety` member, and Clang's own `--profile`
+#     reaches Clang;
+#   - the profile's words stay ordinary names.
+# Each in C++17, C++20 and C++23.
+set -euo pipefail
+
+CPPL="$1"
+FIXTURES="$2/memory_safety"
+WORK="$3"
+mkdir -p "$WORK"
+run=$(mktemp -d "$WORK/memory-safety.XXXXXX")
+
+fail() {
+    echo "$1" >&2
+    exit 1
+}
+
+# Whether a file holds a line matching an extended regular expression.
+expect_line() {
+    if ! grep -Eq -- "$2" "$1"; then
+        echo "expected a line matching '$2' in $1:" >&2
+        cat "$1" >&2
+        exit 1
+    fi
+}
+
+refuse_line() {
+    if grep -Eq -- "$2" "$1"; then
+        echo "expected no line matching '$2' in $1:" >&2
+        cat "$1" >&2
+        exit 1
+    fi
+}
+
+# A string as an extended regular expression matching only itself.
+literal() {
+    printf '%s' "$1" | sed 's/[].*^$+?(){}|\\[]/\\&/g'
+}
+
+# A JSON member of a report, read with the interpreter the suite already has.
+json_member() {
+    python3 -c 'import json, sys
+document = json.load(open(sys.argv[1]))
+value = eval(sys.argv[2], {"d": document})
+print(json.dumps(value))' "$1" "$2"
+}
+
+for standard in c++17 c++20 c++23; do
+    out="$run/$standard"
+    mkdir -p "$out"
+
+    # A domain with no runtime-bearing definition, under either policy.
+    for profile in memory-safe memory-safe-strict; do
+        "$CPPL" "-std=$standard" "--cppl-profile=$profile" -c "$FIXTURES/no_runtime.cpp" -o "$out/no_runtime.o" \
+            --cppl-trust-report --cppl-emit-trust-report="$out/no_runtime.$profile.json" \
+            > "$out/no_runtime.$profile.report" 2> "$out/no_runtime.$profile.err" ||
+            fail "a unit whose declarations run nothing was refused under $profile ($standard)"
+        [ -s "$out/no_runtime.$profile.err" ] && fail "a unit whose declarations run nothing drew a diagnostic ($standard)"
+        [ -f "$out/no_runtime.o" ] || fail "no object was written ($standard)"
+        report="$out/no_runtime.$profile.report"
+        expect_line "$report" "^Memory safety profile: +$profile \\(requested: $profile\\)\$"
+        expect_line "$report" '^  claim: +Checked memory safety$'
+        expect_line "$report" '^  scope: +modular: '
+        expect_line "$report" '^  closed: +no$'
+        expect_line "$report" '^  runtime-bearing definitions: 0 \(0 checked, 0 conditional, 0 unchecked, 0 rejected\)$'
+        expect_line "$report" '^  baseline: +version 1$'
+        expect_line "$report" '^    resource-checker: '
+        json="$out/no_runtime.$profile.json"
+        [ "$(json_member "$json" 'd["version"]')" = 2 ] || fail "a profile report is not version 2 ($standard)"
+        [ "$(json_member "$json" 'd["memory_safety"]["policy"]')" = "\"$profile\"" ] || fail "the policy is not recorded"
+        [ "$(json_member "$json" 'd["memory_safety"]["claim"]')" = '"checked"' ] || fail "the claim is not recorded"
+        [ "$(json_member "$json" 'd["memory_safety"]["scope"]')" = '"modular"' ] || fail "the scope is not recorded"
+        [ "$(json_member "$json" 'd["memory_safety"]["closed"]')" = false ] || fail "a modular claim was closed"
+        [ "$(json_member "$json" 'len(d["memory_safety"]["baseline"]["assumptions"])')" = 9 ] ||
+            fail "the baseline is not enumerated"
+    done
+
+    # Outside the profile the report is what it has always been.
+    "$CPPL" "-std=$standard" -c "$FIXTURES/no_runtime.cpp" -o "$out/no_runtime.o" --cppl-trust-report \
+        --cppl-emit-trust-report="$out/ordinary.json" > "$out/ordinary.report"
+    [ "$(json_member "$out/ordinary.json" 'd["version"]')" = 1 ] || fail "an ordinary report is not version 1"
+    [ "$(json_member "$out/ordinary.json" '"memory_safety" in d')" = false ] ||
+        fail "an ordinary report has a memory_safety member"
+    refuse_line "$out/ordinary.report" 'Memory safety'
+
+    # Each runtime-bearing definition is refused by name, under either policy;
+    # outside the profile the unit is ordinary C++.
+    for profile in memory-safe memory-safe-strict; do
+        err="$out/runtime.$profile.err"
+        if "$CPPL" "-std=$standard" "--cppl-profile=$profile" -c "$FIXTURES/runtime_definitions.cpp" \
+            -o "$out/runtime.o" --cppl-emit-trust-report="$out/runtime.json" 2> "$err"; then
+            fail "runtime-bearing definitions were admitted under $profile ($standard)"
+        fi
+        [ -f "$out/runtime.o" ] && fail "a rejected compile wrote its object ($standard)"
+        [ -f "$out/runtime.json" ] && fail "a rejected compile wrote a trust report ($standard)"
+        prefix="error \\[unsupported-semantics\\]: $profile profile:"
+        expect_line "$err" "runtime_definitions.cpp:6:5: $prefix function 'scale' is not covered: its runtime operations are not modeled"
+        expect_line "$err" "runtime_definitions.cpp:10:12: $prefix function 'unused_helper' is not covered"
+        expect_line "$err" "runtime_definitions.cpp:14:5: $prefix variable of static storage duration 'started' is not covered: its initializer calls 'scale'"
+        expect_line "$err" "runtime_definitions.cpp:15:7: $prefix variable of static storage duration 'chosen' is not covered: its initializer refers to the function 'scale'"
+        expect_line "$err" "runtime_definitions.cpp:16:6: $prefix variable of static storage duration 'doubler' is not covered: its initializer holds a lambda"
+        expect_line "$err" "runtime_definitions.cpp:19:13: $prefix variable of static storage duration 'label' is not covered: its type has a destructor that is not trivial"
+        expect_line "$err" "runtime_definitions.cpp:22:5: $prefix function 'Closer::~Closer' is not covered"
+        expect_line "$err" "runtime_definitions.cpp:24:8: $prefix variable of static storage duration 'closer' is not covered"
+        expect_line "$err" "runtime_definitions.cpp:29:1: $prefix explicit instantiation 'int twice<int>\\(int\\)' is not covered"
+        expect_line "$err" "runtime_definitions.cpp:31:1: $prefix namespace-scope assembly 'asm' is not covered"
+        # A trivial class's default construction runs nothing; another's runs
+        # its constructor.
+        expect_line "$err" "runtime_definitions.cpp:37:9: $prefix variable of static storage duration 'counter' is not covered: its initializer calls 'Counter'"
+        # A variable template's instantiation and explicit specialization are
+        # variables; its partial specialization is a pattern.
+        expect_line "$err" "runtime_definitions.cpp:39:22: $prefix variable of static storage duration 'made' is not covered: its initializer calls 'scale'"
+        expect_line "$err" "runtime_definitions.cpp:41:19: $prefix variable of static storage duration 'made' is not covered: its initializer calls 'scale'"
+        expect_line "$err" "runtime_definitions.cpp:45:5: $prefix variable of static storage duration 'made_int' is not covered: its initializer refers to 'made'"
+        refuse_line "$err" 'runtime_definitions.cpp:(40|42|43|44):'
+        expect_line "$err" '^  .*note: not modeled: the profile does not check this yet, which is not a finding that it is unsafe$'
+        expect_line "$err" "^error \\[policy\\]: $profile profile: the memory-safety claim of this compile is Rejected \\(RFC 0031 MSP-038\\): 15 of 15 runtime-bearing definitions refused, 0 inputs or options refused\$"
+        [ "$(grep -c 'is not covered' "$err")" = 15 ] || fail "a definition was refused twice, or one more was ($standard)"
+    done
+    "$CPPL" "-std=$standard" -c "$FIXTURES/runtime_definitions.cpp" -o "$out/runtime.o" 2> "$out/runtime.err" ||
+        fail "the runtime definitions do not compile outside the profile ($standard)"
+    [ -s "$out/runtime.err" ] && fail "the runtime definitions drew a diagnostic outside the profile ($standard)"
+
+    # A system header's inline function is emitted only where emitted code
+    # refers to it; one it defines out of line is emitted by every unit.
+    if "$CPPL" "-std=$standard" --cppl-profile=memory-safe -isystem "$FIXTURES/system" -c "$FIXTURES/system_header.cpp" \
+        -o "$out/system.o" 2> "$out/system.err"; then
+        fail "a system header's out-of-line definition was admitted ($standard)"
+    fi
+    expect_line "$out/system.err" "defines.hpp:12:5: error \\[unsupported-semantics\\]: memory-safe profile: function 'system_defined' is not covered: a system header defines it out of line"
+    refuse_line "$out/system.err" 'system_inline'
+    expect_line "$out/system.err" '1 of 1 runtime-bearing definitions refused'
+
+    # An unsafe block an ordinary function reaches: the function is not
+    # modeled under either policy, and the strict one refuses the block too.
+    for profile in memory-safe memory-safe-strict; do
+        if "$CPPL" "-std=$standard" "--cppl-profile=$profile" -c "$FIXTURES/unsafe_block.cpp" -o "$out/block.o" \
+            2> "$out/block.$profile.err"; then
+            fail "a function with an unsafe block was admitted under $profile ($standard)"
+        fi
+        expect_line "$out/block.$profile.err" "unsafe_block.cpp:4:5: error \\[unsupported-semantics\\]: $profile profile: function 'first_cell' is not covered"
+    done
+    expect_line "$out/block.memory-safe-strict.err" "unsafe_block.cpp:5:5: error \\[policy\\]: memory-safe-strict profile: the unsafe block \\(.*unsafe_block.cpp:5\\), which function 'first_cell' reaches, is refused"
+    expect_line "$out/block.memory-safe-strict.err" "note: reached through function 'first_cell'"
+    refuse_line "$out/block.memory-safe.err" 'the unsafe block'
+
+    # A declared unsafe boundary: Unchecked and open under memory-safe,
+    # refused under memory-safe-strict.
+    "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/unsafe_boundary.cpp" -o "$out/boundary.o" \
+        --cppl-trust-report --cppl-emit-trust-report="$out/boundary.json" > "$out/boundary.report" \
+        2> "$out/boundary.err" || fail "a declared boundary was refused under memory-safe ($standard)"
+    expect_line "$out/boundary.err" '^warning \[policy\]: memory-safe profile: the memory-safety claim of this compile is Unchecked \(RFC 0031 MSP-038\): 1 of 1 runtime-bearing definitions run unchecked'
+    expect_line "$out/boundary.report" '^  claim: +Unchecked$'
+    expect_line "$out/boundary.report" '^    unchecked: function read_cell \(.*unsafe_boundary\.cpp:4:12\), it is declared unsafe'
+    expect_line "$out/boundary.report" '^  open entry points: +1$'
+    expect_line "$out/boundary.report" '^    read_cell, whose memory safety holds only for callers that meet its entry contract$'
+    [ "$(json_member "$out/boundary.json" 'd["memory_safety"]["claim"]')" = '"unchecked"' ] ||
+        fail "the Unchecked claim is not recorded ($standard)"
+    [ "$(json_member "$out/boundary.json" 'd["memory_safety"]["definitions"][0]["coverage"]')" = '"declared_unsafe"' ] ||
+        fail "the boundary's coverage is not recorded ($standard)"
+    [ "$(json_member "$out/boundary.json" 'd["memory_safety"]["open_entries"]')" = '["read_cell"]' ] ||
+        fail "the open entry point is not recorded ($standard)"
+    # -w silences the warning, never the claim.
+    "$CPPL" "-std=$standard" --cppl-profile=memory-safe -w -c "$FIXTURES/unsafe_boundary.cpp" -o "$out/boundary.o" \
+        2> "$out/boundary.silenced.err"
+    [ -s "$out/boundary.silenced.err" ] && fail "-w did not silence the Unchecked warning ($standard)"
+    if "$CPPL" "-std=$standard" --cppl-profile=memory-safe-strict -c "$FIXTURES/unsafe_boundary.cpp" \
+        -o "$out/boundary-strict.o" 2> "$out/boundary.strict.err"; then
+        fail "the strict policy admitted a declared boundary ($standard)"
+    fi
+    expect_line "$out/boundary.strict.err" "unsafe_boundary.cpp:4:12: error \\[policy\\]: memory-safe-strict profile: function 'read_cell' is refused: it is declared unsafe"
+    expect_line "$out/boundary.strict.err" "note: '--cppl-profile=memory-safe' admits a declared boundary"
+    # The stronger policy governs in either order, and is the one reported.
+    for order in "--cppl-profile=memory-safe --cppl-profile=memory-safe-strict" \
+        "--cppl-profile=memory-safe-strict --cppl-profile=memory-safe"; do
+        # shellcheck disable=SC2086
+        if "$CPPL" "-std=$standard" $order -c "$FIXTURES/unsafe_boundary.cpp" -o "$out/boundary-both.o" \
+            2> "$out/boundary.both.err"; then
+            fail "a weaker policy named with the strict one weakened it ($order, $standard)"
+        fi
+        expect_line "$out/boundary.both.err" 'memory-safe-strict profile: the memory-safety claim of this compile is Rejected'
+    done
+
+    # An executable whose `main` is a declared boundary: closed and Unchecked.
+    "$CPPL" "-std=$standard" --cppl-profile=memory-safe "$FIXTURES/unsafe_main.cpp" -o "$out/program" \
+        --cppl-trust-report > "$out/program.report" 2> "$out/program.err" ||
+        fail "an executable with an unsafe main was refused under memory-safe ($standard)"
+    expect_line "$out/program.report" '^  claim: +Unchecked$'
+    expect_line "$out/program.report" '^  scope: +executable: '
+    expect_line "$out/program.report" '^  closed: +yes$'
+    expect_line "$out/program.report" '^  open entry points: +0$'
+    "$out/program"
+
+    # A shared library is closed over what it defines, and every function it
+    # exports is an open entry point.
+    "$CPPL" "-std=$standard" --cppl-profile=memory-safe -shared -fPIC "$FIXTURES/unsafe_boundary.cpp" \
+        -o "$out/library.so" --cppl-trust-report > "$out/library.report" 2> "$out/library.err" ||
+        fail "a shared library with a declared boundary was refused under memory-safe ($standard)"
+    expect_line "$out/library.report" '^  scope: +shared library: '
+    expect_line "$out/library.report" '^  closed: +no$'
+    expect_line "$out/library.report" '^    read_cell, whose memory safety holds only for callers that meet its entry contract$'
+
+    # What the link closure cannot account for is refused: a link input, a
+    # link option, an instrumentation option, a response file, and a command
+    # that only links.
+    : > "$out/arguments.rsp"
+    for extra in "$out/runtime.o" -lm -Wl,-z,now -pg -fsanitize=address; do
+        if "$CPPL" "-std=$standard" --cppl-profile=memory-safe "$FIXTURES/no_runtime.cpp" "$FIXTURES/unsafe_main.cpp" \
+            "$extra" -o "$out/linked" 2> "$out/linked.err"; then
+            fail "'$extra' was admitted under the profile ($standard)"
+        fi
+        expect_line "$out/linked.err" "error \\[unsupported-semantics\\]: memory-safe profile: '$(literal "$extra")' is refused: "
+        expect_line "$out/linked.err" 'inputs or options refused$'
+    done
+    # A unit with no C++L in it is refused under the profile for a response
+    # file, as one with C++L in it already is outside it.
+    if "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/no_runtime.cpp" "@$out/arguments.rsp" \
+        -o "$out/response.o" 2> "$out/response.err"; then
+        fail "a response file was admitted under the profile ($standard)"
+    fi
+    expect_line "$out/response.err" "'$(literal "@$out/arguments.rsp")' is refused: the arguments a response file holds are not the ones the runtime domain was analyzed with"
+    # What the driver compiles with and the analysis does not read: the
+    # environment variable by which the driver edits its arguments.
+    if CCC_OVERRIDE_OPTIONS='+-fsanitize=address' "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c \
+        "$FIXTURES/no_runtime.cpp" -o "$out/edited.o" 2> "$out/edited.err"; then
+        fail "a compile whose arguments the environment edits was admitted under the profile ($standard)"
+    fi
+    expect_line "$out/edited.err" "the environment variable CCC_OVERRIDE_OPTIONS is refused: the Clang driver edits the arguments"
+    if "$CPPL" --cppl-profile=memory-safe "$out/no_runtime.o" -o "$out/linked" 2> "$out/link-only.err"; then
+        fail "a command that only links was admitted under the profile ($standard)"
+    fi
+    expect_line "$out/link-only.err" "'$(literal "$out/no_runtime.o")' is refused: it is linked into the program"
+
+    # The profile's words are ordinary names, and a definition is refused by
+    # the name it has.
+    "$CPPL" "-std=$standard" -c "$FIXTURES/contextual_names.cpp" -o "$out/names.o" 2> "$out/names.err" ||
+        fail "the profile's words as names do not compile outside the profile ($standard)"
+    [ -s "$out/names.err" ] && fail "the profile's words as names drew a diagnostic ($standard)"
+    if "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/contextual_names.cpp" -o "$out/names.o" \
+        2> "$out/names.err"; then
+        fail "a function definition was admitted under the profile ($standard)"
+    fi
+    expect_line "$out/names.err" "contextual_names.cpp:13:5: error \\[unsupported-semantics\\]: memory-safe profile: function 'memory' is not covered"
+    expect_line "$out/names.err" '1 of 1 runtime-bearing definitions refused'
+done
+
+# Only the two profiles are named, and only with the `--cppl-` spelling.
+for option in --cppl-profile=ordinary --cppl-profile= --cppl-profile=Memory-Safe --cppl-profile; do
+    if "$CPPL" "$option" -c "$FIXTURES/no_runtime.cpp" -o "$run/unknown.o" 2> "$run/unknown.err"; then
+        fail "'$option' was accepted"
+    fi
+    expect_line "$run/unknown.err" '^cppl: error: '
+done
+
+# Clang's own `--profile` is Clang's: it reaches the Clang driver, which
+# reports on it, under the profile and outside it alike.
+for profile in "" --cppl-profile=memory-safe; do
+    # shellcheck disable=SC2086
+    if "$CPPL" $profile --profile -c "$FIXTURES/no_runtime.cpp" -o "$run/clang-profile.o" 2> "$run/clang-profile.err"; then
+        refuse_line "$run/clang-profile.err" '^cppl: error: '
+    else
+        expect_line "$run/clang-profile.err" "^clang.*'--profile'"
+    fi
+done
+
+# `cppl prove` states the claim.
+"$CPPL" prove -std=c++20 --cppl-profile=memory-safe "$FIXTURES/unsafe_boundary.cpp" > "$run/prove.out" 2> /dev/null
+expect_line "$run/prove.out" '^memory safety \(memory-safe\): Unchecked$'

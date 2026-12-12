@@ -1,6 +1,7 @@
 #include "cppl/driver/trust_report.hpp"
 
 #include "cppl/artifact/interface.hpp"
+#include "cppl/driver/memory_safety.hpp"
 #include "cppl/driver/scratch.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/obligations/obligation.hpp"
@@ -571,6 +572,112 @@ void runtime_sites(Writer& json, const TrustSummary& summary) {
     json.end_array();
 }
 
+// What a profile build claims of memory safety (RFC 0031 MSP-038, MSP-039,
+// MSP-052): the policy each part was judged under, the claim, its scope, each
+// runtime-bearing definition with its outcome and what it rests on, the open
+// entry points, what the units declare, and the versioned baseline. Each
+// outcome is the one `judge` gives, as the text report's is.
+void memory_safety(Writer& json, const MemorySafety& safety) {
+    const Domain& domain = safety.domain;
+    json.begin_object();
+    json.key("policy");
+    json.string(describe(domain.policy));
+    json.key("requested");
+    json.begin_array();
+    for (const Policy policy : domain.requested) {
+        json.string(describe(policy));
+    }
+    json.end_array();
+    json.key("claim");
+    json.string(key_of(safety.claim.outcome));
+    json.key("scope");
+    json.string(domain.scope == Scope::Modular      ? "modular"
+                : domain.scope == Scope::Executable ? "executable"
+                                                    : "shared_library");
+    json.key("closed");
+    json.boolean(safety.claim.closed);
+    json.key("definitions");
+    json.begin_array();
+    for (const Definition& definition : domain.definitions) {
+        const Verdict verdict = judge(domain.policy, definition);
+        json.begin_object();
+        json.key("kind");
+        json.string(describe(definition.kind));
+        json.key("name");
+        json.string(definition.name);
+        json.key("symbol");
+        optional_string(json, definition.symbol);
+        json.key("location");
+        location(json, definition.location);
+        json.key("coverage");
+        json.string(definition.coverage == Coverage::Checked      ? "checked"
+                    : definition.coverage == Coverage::NotModeled ? "not_modeled"
+                                                                  : "declared_unsafe");
+        json.key("outcome");
+        json.string(key_of(verdict.outcome));
+        json.key("reason");
+        json.string(verdict.reason);
+        json.key("external");
+        json.boolean(definition.external);
+        json.key("main");
+        json.boolean(definition.main);
+        json.key("dependencies");
+        json.begin_array();
+        for (const Dependency& dependency : definition.dependencies) {
+            const Verdict rests = judge(domain.policy, dependency);
+            json.begin_object();
+            json.key("kind");
+            json.string(describe(dependency.kind));
+            json.key("subject");
+            json.string(subject_of(dependency));
+            json.key("location");
+            location(json, dependency.location);
+            json.key("outcome");
+            json.string(key_of(rests.outcome));
+            json.end_object();
+        }
+        json.end_array();
+        json.end_object();
+    }
+    json.end_array();
+    json.key("open_entries");
+    json.begin_array();
+    for (const std::string& entry : safety.claim.open_entries) {
+        json.string(entry);
+    }
+    json.end_array();
+    json.key("declared");
+    json.begin_array();
+    for (const Dependency& dependency : domain.declared) {
+        json.begin_object();
+        json.key("kind");
+        json.string(describe(dependency.kind));
+        json.key("subject");
+        json.string(subject_of(dependency));
+        json.key("outcome");
+        json.string(key_of(judge_declared(domain.policy, dependency).outcome));
+        json.end_object();
+    }
+    json.end_array();
+    json.key("baseline");
+    json.begin_object();
+    json.key("version");
+    json.number(kBaselineVersion);
+    json.key("assumptions");
+    json.begin_array();
+    for (const BaselineAssumption& assumption : baseline()) {
+        json.begin_object();
+        json.key("identity");
+        json.string(assumption.identity);
+        json.key("statement");
+        json.string(assumption.statement);
+        json.end_object();
+    }
+    json.end_array();
+    json.end_object();
+    json.end_object();
+}
+
 } // namespace
 
 bool assumption_free(const obligations::ClaimClosure& claim) {
@@ -585,7 +692,7 @@ std::string render_trust_report(const TrustSummary& summary, const BuildRecord& 
     json.key("format");
     json.string("cppl-trust-report");
     json.key("version");
-    json.number(kTrustReportVersion);
+    json.number(summary.memory_safety.has_value() ? kProfileTrustReportVersion : kTrustReportVersion);
     json.key("string_encoding");
     json.string("percent");
     json.key("build");
@@ -641,6 +748,12 @@ std::string render_trust_report(const TrustSummary& summary, const BuildRecord& 
     // claim rests on a contract it records; `imported_contracts` says which do.
     json.key("interface_provenance");
     json.string(summary.imports.empty() && summary.interfaces_imported == 0 ? "none_imported" : "unauthenticated");
+    // Only a build under a memory safety profile reports one, and only one
+    // whose claim was decided and not Rejected writes a report at all.
+    if (summary.memory_safety.has_value() && summary.memory_safety->decided) {
+        json.key("memory_safety");
+        memory_safety(json, *summary.memory_safety);
+    }
     json.end_object();
     return std::move(json).take();
 }

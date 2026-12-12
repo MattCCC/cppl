@@ -273,9 +273,9 @@ unsafe-operator-object-rebinds	clang/src/unsafe.cpp	if (as_operator && rooted_in
 unsafe-operator-arguments-follow-object	clang/src/unsafe.cpp	const int skipped = as_operator || static_operator_form(root, callee) ? 1 : 0;	const int skipped = static_operator_form(root, callee) ? 1 : 0;	^negative_unsafe_boundary$
 unsafe-library-const-subscript-kept	clang/src/unsafe.cpp	!library_const_subscript(callee)) {	(true || !library_const_subscript(callee))) {	^negative_unsafe_callees$
 library-model-not-assumption-free	compiler/driver/src/trust_report.cpp	!obligations::rests_on_library_models(claim) &&	true &&	^e2e_containers$
-xtu-external-dependency-listed	compiler/driver/src/driver.cpp	std::cout << "    rests on the " << imported_from(imported) << ", "	std::cout << ""	^e2e_cross_tu$|^negative_cross_tu$
+xtu-external-dependency-listed	compiler/driver/src/trust_report_text.cpp	std::cout << "    rests on the " << imported_from(imported) << ", "	std::cout << ""	^e2e_cross_tu$|^negative_cross_tu$
 xtu-import-not-assumption-free	compiler/driver/src/trust_report.cpp	return claim.imported.empty() && !obligations::rests_on_trusted_laws(claim) &&	return !obligations::rests_on_trusted_laws(claim) &&	^e2e_cross_tu$|^negative_cross_tu$|^e2e_cross_feature$|^e2e_integration_ledger$|^e2e_containers$
-xtu-provenance-stated	compiler/driver/src/driver.cpp	if (summary.imports.empty() && summary.interfaces_imported == 0) {	if (true) {	^e2e_cross_tu$|^negative_cross_tu$|^e2e_containers$|^e2e_trust_report_json$
+xtu-provenance-stated	compiler/driver/src/trust_report_text.cpp	if (summary.imports.empty() && summary.interfaces_imported == 0) {	if (true) {	^e2e_cross_tu$|^negative_cross_tu$|^e2e_containers$|^e2e_trust_report_json$
 xtu-provenance-unused-interfaces	compiler/driver/src/trust_report.cpp	summary.imports.empty() && summary.interfaces_imported == 0 ? "none_imported"	summary.imports.empty() ? "none_imported"	^unit_trust_report_test$|^e2e_trust_report_json$
 xtu-provenance-interfaces-counted	compiler/driver/src/driver.cpp	summary.interfaces_imported = imported_interfaces.size();	(void)imported_interfaces;	^e2e_trust_report_json$
 trust-json-closure-flag	compiler/driver/src/trust_report.cpp	json.boolean(!obligations::rests_on_trusted_laws(claim));	json.boolean(true);	^unit_trust_report_test$|^e2e_trust_report_json$
@@ -284,7 +284,7 @@ trust-json-escaped	compiler/driver/src/trust_report.cpp	if (character == '"' || 
 trust-json-displayed	compiler/driver/src/trust_report.cpp	for (const char character : artifact::displayed(value)) {	for (const char character : std::string(value)) {	^unit_trust_report_test$
 trust-json-withdrawn-on-failure	compiler/driver/src/withdrawal.cpp	        withdraw_trust_report(options.emit_trust_report);	        (void)options.emit_trust_report;	^e2e_trust_report_json$
 trust-json-withdraws-only-reports	compiler/driver/src/trust_report.cpp	if (first != kTrustReportPrefix) {	if (false) {	^unit_trust_report_test$|^e2e_trust_report_json$
-trust-translation-stated-text	compiler/driver/src/driver.cpp	std::cout << "Trusted translation:         not verified: C++ semantics as Clang resolves them, the bridge, "	std::cout << ""	^e2e_trust_report_json$
+trust-translation-stated-text	compiler/driver/src/trust_report_text.cpp	std::cout << "Trusted translation:         not verified: C++ semantics as Clang resolves them, the bridge, "	std::cout << ""	^e2e_trust_report_json$
 trust-translation-stated-json	compiler/driver/src/trust_report.cpp	json.key("verified");	json.key("verified"); json.boolean(true); json.key("stated");	^unit_trust_report_test$|^e2e_trust_report_json$
 trust-json-needs-a-compile	compiler/driver/src/driver.cpp	if (!options.emit_trust_report.empty() && (options.passthrough || options.inputs.empty())) {	if (false) {	^e2e_trust_report_json$
 xtu-unsafe-imported	compiler/obligations/src/contracts.cpp	recorded->entry.unsafe, recorded->entry.depends,	std::vector<artifact::UnsafeBlock>{}, recorded->entry.depends,	^e2e_cross_tu$|^unit_cross_unit_contracts_test$
@@ -702,6 +702,41 @@ driver-preprocessing-options-kept-for-sources	compiler/driver/src/arguments.cpp	
 driver-unpreprocessed-inputs	compiler/driver/src/arguments.cpp	return path.find(".so.") != std::string_view::npos ||	return false && path.find(".so.") != std::string_view::npos &&	^integration_driver_inputs$
 driver-search-options-unread-without-link	compiler/driver/src/arguments.cpp	if (separate(kSeparate) || (compile_only && separate(kSearchSeparate))) {	if (separate(kSeparate) || (false && compile_only && separate(kSearchSeparate))) {	^integration_driver_inputs$
 driver-dependency-file-named	compiler/driver/src/arguments.cpp	if (!named_file) {	if (false) {	^integration_driver_inputs$
+msp-strongest-policy-governs	compiler/driver/src/memory_safety.cpp	return left < right ? right : left;	return left == right ? left : right;	^unit_memory_safety_test$|^unit_driver_options_test$|^e2e_memory_safety_profile$
+msp-claim-never-promoted	compiler/driver/src/memory_safety.cpp	claim.outcome = weaker(claim.outcome, outcome);	claim.outcome = outcome;	^unit_memory_safety_test$
+msp-not-modeled-rejected	compiler/driver/src/memory_safety.cpp	return {Outcome::Rejected, definition.reason, false};	return {Outcome::Checked, definition.reason, false};	^unit_memory_safety_test$|^e2e_memory_safety_profile$
+msp-strict-refuses-declared-unsafe	compiler/driver/src/memory_safety.cpp	if (policy == Policy::MemorySafeStrict) {	if (false) {	^unit_memory_safety_test$|^e2e_memory_safety_profile$
+msp-strict-refuses-dependencies	compiler/driver/src/memory_safety.cpp	const bool strict = policy == Policy::MemorySafeStrict;	const bool strict = policy == Policy::Ordinary;	^unit_memory_safety_test$|^e2e_memory_safety_profile$
+msp-strict-refuses-declared-assumption	compiler/driver/src/memory_safety.cpp	if (policy != Policy::MemorySafeStrict) {	if (policy != Policy::Ordinary) {	^unit_memory_safety_test$
+msp-dependency-weakens-definition	compiler/driver/src/memory_safety.cpp	if (rests.outcome > verdict.outcome) {	if (false) {	^unit_memory_safety_test$
+msp-exclusion-rejects	compiler/driver/src/memory_safety.cpp	if (!domain.exclusions.empty()) {	if (false) {	^unit_memory_safety_test$
+msp-open-entry-conditional	compiler/driver/src/memory_safety.cpp	if (!claim.open_entries.empty()) {	if (false) {	^unit_memory_safety_test$
+msp-only-executable-closed	compiler/driver/src/memory_safety.cpp	claim.closed = domain.scope == Scope::Executable;	claim.closed = true;	^unit_memory_safety_test$|^e2e_memory_safety_profile$
+msp-open-entry-listed	compiler/driver/src/memory_safety.cpp	if (definition.external && domain.scope != Scope::Executable) {	if (false) {	^unit_memory_safety_test$|^e2e_memory_safety_profile$
+msp-profile-option-strongest	compiler/driver/src/options.cpp	options.profile = strongest(options.profile, *policy);	options.profile = *policy;	^unit_driver_options_test$|^e2e_memory_safety_profile$
+msp-every-unit-scanned	compiler/driver/src/driver.cpp	if (summary.memory_safety.has_value() && !outcome.failed) {	if (false) {	^e2e_memory_safety_profile$
+msp-claim-decided	compiler/driver/src/driver.cpp	if (summary.memory_safety.has_value() && !failed) {	if (false) {	^e2e_memory_safety_profile$
+msp-link-only-command-refused	compiler/driver/src/driver.cpp	if (options.profile != Policy::Ordinary && !options.passthrough && options.inputs.empty() &&	if (false && options.profile != Policy::Ordinary && !options.passthrough && options.inputs.empty() &&	^e2e_memory_safety_profile$
+msp-rejected-claim-fails	compiler/driver/src/profile_domain.cpp	if (claim.outcome == Outcome::Rejected) {	if (false) {	^e2e_memory_safety_profile$
+msp-closure-link-inputs	compiler/driver/src/profile_domain.cpp	if (index >= compiled.size() || compiled[index]) {	if (true) {	^e2e_memory_safety_profile$
+msp-closure-response-file	compiler/driver/src/profile_domain.cpp	if (argument.starts_with('@')) {	if (false) {	^e2e_memory_safety_profile$
+msp-closure-emission-options	compiler/driver/src/profile_domain.cpp	if (matches(argument, kEmissionPrefixes, kEmissionWords)) {	if (false) {	^e2e_memory_safety_profile$
+msp-closure-link-options	compiler/driver/src/profile_domain.cpp	} else if (links && matches(argument, kLinkPrefixes, kLinkWords)) {	} else if (false) {	^e2e_memory_safety_profile$
+msp-shared-library-open	compiler/driver/src/profile_domain.cpp	domain.scope = shared ? Scope::SharedLibrary : Scope::Executable;	domain.scope = shared ? Scope::Executable : Scope::Executable;	^e2e_memory_safety_profile$
+msp-unsafe-block-dependency	compiler/driver/src/profile_domain.cpp	definition.dependencies.push_back(Dependency{DependencyKind::UnsafeCode, {}, block});	(void)block;	^e2e_memory_safety_profile$
+msp-declared-unsafe-coverage	compiler/driver/src/profile_domain.cpp	definition.coverage = found.unsafe ? Coverage::DeclaredUnsafe : Coverage::NotModeled;	definition.coverage = Coverage::NotModeled;	^e2e_memory_safety_profile$
+msp-profile-report-version	compiler/driver/src/trust_report.cpp	json.number(summary.memory_safety.has_value() ? kProfileTrustReportVersion : kTrustReportVersion);	json.number(kTrustReportVersion);	^e2e_memory_safety_profile$
+msp-scan-destructor	clang/src/runtime_domain.cpp	if (!destroyed_trivially(type, 0)) {	if (false) {	^e2e_memory_safety_profile$
+msp-scan-provided-destructor	clang/src/runtime_domain.cpp	(clang_CXXMethod_isDefaulted(method) == 0 || clang_CXXMethod_isVirtual(method) != 0)) {	(false)) {	^e2e_memory_safety_profile$
+msp-scan-trivial-construction-pod	clang/src/runtime_domain.cpp	clang_CXXConstructor_isDefaultConstructor(constructor) != 0 && clang_isPODType(type) != 0) {	clang_CXXConstructor_isDefaultConstructor(constructor) != 0) {	^e2e_memory_safety_profile$
+msp-scan-function-reference	clang/src/runtime_domain.cpp	if (!callee) {	if (!callee && false) {	^e2e_memory_safety_profile$
+msp-scan-lambda	clang/src/runtime_domain.cpp	return "its initializer holds a lambda, whose body is code";	break;	^e2e_memory_safety_profile$
+msp-scan-explicit-instantiation	clang/src/runtime_domain.cpp	if (next == "<" || std::ranges::contains(kNotInstantiating, before)) {	if (next == "<" || std::ranges::contains(kNotInstantiating, before) || true) {	^e2e_memory_safety_profile$
+msp-scan-assembly	clang/src/runtime_domain.cpp	if (words.front() == "asm" || words.front() == "__asm" || words.front() == "__asm__") {	if (false) {	^e2e_memory_safety_profile$
+msp-scan-system-out-of-line	clang/src/runtime_domain.cpp	if (clang_Cursor_isFunctionInlined(cursor) != 0 && !kept) {	if (true) {	^e2e_memory_safety_profile$
+msp-scan-consteval-only	clang/src/runtime_domain.cpp	if (has_word(words, "consteval")) {	if (true) {	^e2e_memory_safety_profile$
+msp-scan-partial-specialization-only	clang/src/runtime_domain.cpp	if (take(clang_getCursorUSR(cursor)).find("@VP>") != std::string::npos) {	if (true) {	^e2e_memory_safety_profile$
+msp-scan-variable-chain	clang/src/runtime_domain.cpp	if (std::optional<std::string> found = runtime_initialization(definition, chain + 1, seen)) {	if (std::optional<std::string> found = std::optional<std::string>{}) {	^e2e_memory_safety_profile$
 driver-dependency-target-named	compiler/driver/src/arguments.cpp	if (!named_target) {	if (false) {	^integration_driver_inputs$
 driver-runtime-named-after-source	compiler/driver/src/pipeline.cpp	request.scratch / (std::filesystem::path(request.stem).stem().string() + ".ii");	request.scratch / (request.stem + ".runtime.ii");	^integration_driver_inputs$
 driver-separate-value-options	compiler/driver/src/options.cpp	if (std::ranges::find(kValueOptions, argument) != kValueOptions.end()) {	if (false && std::ranges::find(kValueOptions, argument) != kValueOptions.end()) {	^negative_analysis_options$|^unit_driver_options_test$

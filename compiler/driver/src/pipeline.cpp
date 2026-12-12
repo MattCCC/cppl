@@ -246,6 +246,7 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
             clangbridge::ParseRequest parse_request;
             parse_request.path = request.original_path;
             parse_request.arguments = request.clang_arguments;
+            parse_request.profile = request.profile;
             parse_request.arguments.emplace_back("-w");
             // The original path may not exist on disk as this exact text
             // (a live editor buffer): parse the preprocessed text from a
@@ -310,6 +311,7 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
     }
 
     frontend::ProjectionOptions projection_options;
+    projection_options.profile = request.profile;
     projection_options.unit_key =
         source::hash_bytes(std::filesystem::absolute(request.original_path).string()).to_short_hex(12);
 
@@ -398,6 +400,7 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
     parse_request.arguments = analysis_arguments(request.clang_arguments, *target);
     parse_request.wide_character = target->wide_character;
     parse_request.floating = target->floating;
+    parse_request.profile = request.profile;
     // A pragma changes how floating-point code after it is evaluated, or lets
     // it read the environment, whatever the options say (SPEC.md FLOAT-004).
     if (parse_request.floating.modeled) {

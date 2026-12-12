@@ -9,6 +9,7 @@
 // in another, and the analysis would read other options than the program is
 // compiled with (SPEC.md ARITH-014).
 
+#include "cppl/driver/memory_safety.hpp"
 #include "cppl/driver/options.hpp"
 #include "cppl/testing/test.hpp"
 
@@ -157,4 +158,46 @@ CPPL_TEST(an_obligation_is_named_only_to_explain_it_and_only_by_its_identity) {
                   std::size_t{1});
     CPPL_CHECK_EQ(read({"prove", "--cppl-obligation=0123456789abcdef", "x.cpp"}).errors.size(), std::size_t{1});
     CPPL_CHECK_EQ(read({"--cppl-obligation=0123456789abcdef", "x.cpp"}).errors.size(), std::size_t{1});
+}
+
+// RFC 0031: the memory safety profile is chosen with `--cppl-profile=`, and of
+// several the strongest governs whatever their order (MSP-001, MSP-005). Only
+// the `--cppl-` spelling is C++L's: Clang's own `--profile` is Clang's.
+CPPL_TEST(the_strongest_profile_named_governs_and_clangs_profile_is_clangs) {
+    using cppl::driver::Policy;
+    const Options none = read({"-c", "x.cpp"});
+    CPPL_CHECK(none.profile == Policy::Ordinary);
+    CPPL_CHECK(none.profile_requests.empty());
+
+    const Options safe = read({"-c", "x.cpp", "--cppl-profile=memory-safe"});
+    CPPL_CHECK(safe.errors.empty());
+    CPPL_CHECK(safe.profile == Policy::MemorySafe);
+    CPPL_CHECK(safe.arguments == (std::vector<std::string>{"-c", "x.cpp"}));
+
+    for (const std::vector<std::string>& order :
+         {std::vector<std::string>{"--cppl-profile=memory-safe-strict", "--cppl-profile=memory-safe"},
+          std::vector<std::string>{"--cppl-profile=memory-safe", "--cppl-profile=memory-safe-strict"}}) {
+        std::vector<std::string> arguments{"-c", "x.cpp"};
+        arguments.insert(arguments.end(), order.begin(), order.end());
+        const Options both = read(arguments);
+        CPPL_CHECK(both.errors.empty());
+        CPPL_CHECK(both.profile == Policy::MemorySafeStrict);
+        CPPL_CHECK_EQ(both.profile_requests.size(), std::size_t{2});
+    }
+
+    // No other name, no other spelling, and no way to name the ordinary rules.
+    for (const std::string& unknown :
+         {std::string("--cppl-profile="), std::string("--cppl-profile=ordinary"),
+          std::string("--cppl-profile=Memory-Safe"), std::string("--cppl-profile=memory_safe"),
+          std::string("--cppl-profile=memory-safe "), std::string("--cppl-profile"),
+          std::string("--cppl-profile-memory-safe")}) {
+        const Options refused = read({"-c", "x.cpp", "--cppl-profile=memory-safe-strict", unknown});
+        CPPL_CHECK_EQ(refused.errors.size(), std::size_t{1});
+        CPPL_CHECK(refused.profile == Policy::MemorySafeStrict);
+    }
+
+    const Options clang = read({"--profile", "-c", "x.cpp"});
+    CPPL_CHECK(clang.errors.empty());
+    CPPL_CHECK(clang.profile == Policy::Ordinary);
+    CPPL_CHECK(clang.arguments == (std::vector<std::string>{"--profile", "-c", "x.cpp"}));
 }

@@ -1,0 +1,95 @@
+#pragma once
+
+// The runtime-bearing definitions of one translation unit, as the memory safety
+// profile's compilation domain counts them (RFC 0031 MSP-041).
+//
+// A compilation-domain claim covers every definition a unit emits or analyzes
+// as a definition, whether or not anything reaches it, together with the
+// initialization and teardown of its variables of static and thread storage
+// duration. Clang decides what each declaration is; this scan decides only
+// which of them can make code run, and it decides that conservatively: a
+// declaration it cannot classify is listed, never passed over.
+//
+// What it does not list are the definitions only a listed one can bring into
+// the program: an inline function or an implicit instantiation is emitted only
+// where emitted code refers to it, and an implicit special member only where
+// one is used. Every function definition the unit's own files write is listed,
+// and so is every initializer that refers to a function, so nothing unlisted
+// is emitted unless a listed definition brings it in. A checker that accepts a
+// listed definition takes on the definitions it brings in (MSP-002).
+
+#include "cppl/source/location.hpp"
+
+#include <cstdint>
+#include <expected>
+#include <string>
+#include <vector>
+
+namespace cppl::clangbridge {
+
+// Why a declaration is in the runtime domain.
+enum class RuntimeDefinitionKind : std::uint8_t {
+    // A function, member function, constructor, destructor or conversion
+    // function with a body.
+    Function,
+    // A variable of static or thread storage duration whose initialization or
+    // destruction may run code, or that holds a way to reach code.
+    StaticStorage,
+    // `template ...;`, which emits the definitions it instantiates.
+    ExplicitInstantiation,
+    // A namespace-scope `asm` declaration.
+    FileScopeAssembly,
+    // A declaration whose kind the scan does not know.
+    Unclassified,
+};
+
+struct RuntimeDefinition {
+    RuntimeDefinitionKind kind = RuntimeDefinitionKind::Function;
+    std::string name;   // qualified, as Clang names it
+    std::string symbol; // Clang's USR, empty for an unnamed declaration
+    source::SourceLocation location;
+    // Why the declaration can make code run, said of it: "its initializer calls
+    // 'make'".
+    std::string reason;
+    // Declared in a system header (included with `-isystem` or from the
+    // toolchain), as opposed to a file of the program.
+    bool system_header = false;
+    // A function of external linkage: an entry point another unit or a
+    // foreign caller may call (MSP-042).
+    bool external = false;
+    // The function `main` of the global namespace, where an executable starts.
+    bool main = false;
+    // Declared `unsafe` (SPEC.md UNSAFE-001), on this or another of its
+    // declarations: its body is a declared boundary (MSP-025).
+    bool unsafe = false;
+    // The unsafe blocks written within the definition, where each begins
+    // (SPEC.md 26).
+    std::vector<source::SourceLocation> unsafe_blocks;
+};
+
+struct RuntimeDomainRequest {
+    // A preprocessed unit: the runtime program of a unit with C++L in it, or
+    // the preprocessed text of one without. Read as `c++-cpp-output`, so
+    // locations are those its line markers name.
+    std::string path;
+    // The build's options, as the analysis is given them.
+    std::vector<std::string> arguments;
+    // Where each `unsafe` function declaration of the unit names its function,
+    // and where each outermost unsafe block begins, as recognition found them.
+    std::vector<source::SourceLocation> unsafe_functions;
+    std::vector<source::SourceLocation> unsafe_blocks;
+};
+
+struct RuntimeDomain {
+    // In the order the unit declares them.
+    std::vector<RuntimeDefinition> definitions;
+    // Clang's errors. Where there is one, the unit was not analyzed in full and
+    // the list above is not complete.
+    std::vector<std::string> errors;
+};
+
+// Lists the runtime-bearing definitions of a unit. An error result means the
+// scan itself could not run.
+[[nodiscard]] std::expected<RuntimeDomain, std::string> scan_runtime_domain(const RuntimeDomainRequest& request);
+
+} // namespace cppl::clangbridge

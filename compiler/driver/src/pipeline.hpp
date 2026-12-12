@@ -25,6 +25,7 @@
 #include "cppl/frontend/token.hpp"
 #include "cppl/obligations/interface.hpp"
 #include "cppl/obligations/trust.hpp"
+#include "cppl/source/profile.hpp"
 
 #include <cstddef>
 #include <filesystem>
@@ -62,6 +63,10 @@ struct PipelineRequest {
     // 0032 CLI-002, CLI-008). Never `Language::Unsupported`, which is refused
     // before a unit is projected.
     Language language = Language::Cpp;
+
+    // The memory safety profile the unit is compiled under (RFC 0031), handed
+    // to the bridge and the projection. `Ordinary` changes nothing (MSP-004).
+    source::MemoryProfile profile = source::MemoryProfile::Ordinary;
 
     // What the caller wants written of the unit, each to the path given and
     // only once the unit is verified and erased. Empty means none.

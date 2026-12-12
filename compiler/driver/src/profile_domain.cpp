@@ -1,0 +1,373 @@
+#include "profile_domain.hpp"
+
+#include "arguments.hpp"
+#include "cppl/clang/runtime_domain.hpp"
+#include "cppl/diagnostics/diagnostic.hpp"
+#include "cppl/driver/memory_safety.hpp"
+#include "cppl/driver/options.hpp"
+#include "cppl/driver/trust_report.hpp"
+#include "cppl/obligations/obligation.hpp"
+#include "cppl/source/location.hpp"
+#include "target.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <expected>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace cppl::driver::detail {
+
+namespace {
+
+DefinitionKind convert(clangbridge::RuntimeDefinitionKind kind) {
+    switch (kind) {
+        case clangbridge::RuntimeDefinitionKind::Function:
+            return DefinitionKind::Function;
+        case clangbridge::RuntimeDefinitionKind::StaticStorage:
+            return DefinitionKind::StaticStorage;
+        case clangbridge::RuntimeDefinitionKind::ExplicitInstantiation:
+            return DefinitionKind::ExplicitInstantiation;
+        case clangbridge::RuntimeDefinitionKind::FileScopeAssembly:
+            return DefinitionKind::FileScopeAssembly;
+        case clangbridge::RuntimeDefinitionKind::Unclassified:
+            return DefinitionKind::Unclassified;
+    }
+    return DefinitionKind::Unclassified;
+}
+
+// Options that change what is linked, where a library is looked for, or where
+// and how the program starts. Each would put code in the linked domain that no
+// evidence binds, or change its roots, so the closure cannot account for it
+// until library evidence is bound (RFC 0032 CLI-030). Matched as written:
+// the option alone, or with its value joined.
+constexpr auto kLinkPrefixes = std::to_array<std::string_view>({
+    "-l",
+    "-L",
+    "-Wl,",
+    "-B",
+    "-fuse-ld=",
+    "--ld-path=",
+    "-T",
+    "-Xlinker",
+    "--for-linker",
+    "--force-link",
+    "-force_load",
+    "-framework",
+    "-weak_framework",
+    "-weak_library",
+    "-weak-l",
+    "-reexport",
+    "-lazy_",
+    "-filelist",
+    "-bundle_loader",
+    "-dylib_file",
+    "-exported_symbols_list",
+    "-unexported_symbols_list",
+    "-Xoffload-linker",
+    "--library-directory",
+    "-rpath",
+});
+constexpr auto kLinkWords = std::to_array<std::string_view>({
+    "-e",
+    "-u",
+    "-z",
+    "-r",
+    "-nostartfiles",
+    "-nostdlib",
+    "-nostdlib++",
+    "-nodefaultlibs",
+    "-rdynamic",
+    "-init",
+    "-undefined",
+    "--entry",
+});
+
+// Options that have the compiler put code into every definition, or change
+// what it emits in a way no C++ semantics describes: instrumentation, whose
+// calls run code nothing checks, and plugins and raw frontend options (MSP-002,
+// MSP-050). Clang's own `--profile` among them keeps its meaning: it reaches
+// Clang unchanged, and the profile refuses the mcount calls it inserts.
+constexpr auto kEmissionPrefixes = std::to_array<std::string_view>({
+    "-fsanitize=",
+    "-fprofile-generate",
+    "-fprofile-instr-generate",
+    "-fcs-profile-generate",
+    "-finstrument-function",
+    "-fxray-instrument",
+    "-fpatchable-function-entry",
+    "-fplugin=",
+    "-fpass-plugin=",
+});
+constexpr auto kEmissionWords = std::to_array<std::string_view>({
+    "-p",
+    "-pg",
+    "--profile",
+    "-fprofile-arcs",
+    "-ftest-coverage",
+    "--coverage",
+    "-mfentry",
+    "-mrecord-mcount",
+    "-mnop-mcount",
+    "-Xclang",
+    "-mllvm",
+});
+
+bool matches(std::string_view argument, const auto& prefixes, const auto& words) {
+    return std::ranges::contains(words, argument) ||
+           std::ranges::any_of(prefixes, [argument](std::string_view prefix) { return argument.starts_with(prefix); });
+}
+
+std::string profile_of(const Domain& domain) {
+    return std::string(describe(domain.policy)) + " profile: ";
+}
+
+std::string written(const source::SourceLocation& location) {
+    return location.file + ":" + std::to_string(location.line) + ":" + std::to_string(location.column);
+}
+
+void report(diagnostics::Engine& engine, diagnostics::Severity severity, diagnostics::Category category,
+            std::string message, source::SourceLocation location, std::vector<diagnostics::Note> notes = {}) {
+    diagnostics::Diagnostic diagnostic;
+    diagnostic.severity = severity;
+    diagnostic.category = category;
+    diagnostic.message = std::move(message);
+    diagnostic.location = std::move(location);
+    diagnostic.notes = std::move(notes);
+    engine.report(std::move(diagnostic));
+}
+
+void exclude_once(Domain& domain, Exclusion exclusion) {
+    const bool known = std::ranges::any_of(domain.exclusions, [&exclusion](const Exclusion& existing) {
+        return existing.subject == exclusion.subject && existing.reason == exclusion.reason;
+    });
+    if (!known) {
+        domain.exclusions.push_back(std::move(exclusion));
+    }
+}
+
+} // namespace
+
+void scan_unit(const Options& options, const std::string& input, const std::string& analyzed,
+               const std::vector<UnsafeBoundary>& unsafe, Domain& domain) {
+    // What the driver compiles with and libclang does not read is outside the
+    // analysis, and an option it adds outside the closure: the environment
+    // variable by which the driver edits its arguments, and its configuration
+    // files, which the closure does not read for the options they add
+    // (TRUST.md TCB-CLANG-006).
+    if (const std::optional<std::string> variable = argument_editing_environment()) {
+        exclude_once(domain, Exclusion{"the environment variable " + *variable,
+                                       "the Clang driver edits the arguments it compiles the program with by it, and "
+                                       "neither the runtime domain's analysis nor its closure reads it",
+                                       {},
+                                       false});
+        return;
+    }
+    const std::expected<CompileTarget, std::string> target = compile_target(options.clang, base_arguments(options));
+    if (!target) {
+        domain.exclusions.push_back(Exclusion{
+            "'" + input + "'", "what the driver compiles it for could not be read: " + target.error(), {}, false});
+        return;
+    }
+    for (const std::string& file : target->configuration_files) {
+        exclude_once(domain, Exclusion{"the configuration file '" + file + "'",
+                                       "the Clang driver reads options from it, which the closure does not account for",
+                                       {},
+                                       false});
+    }
+    // The analysis is made for the target, language mode and configuration
+    // the program is compiled with, as a unit holding C++L is analyzed.
+    clangbridge::RuntimeDomainRequest request;
+    request.path = analyzed;
+    request.arguments = analysis_arguments(base_arguments(options), *target);
+    for (const UnsafeBoundary& boundary : unsafe) {
+        (boundary.function.empty() ? request.unsafe_blocks : request.unsafe_functions).push_back(boundary.location);
+    }
+    const std::expected<clangbridge::RuntimeDomain, std::string> scanned = clangbridge::scan_runtime_domain(request);
+    if (!scanned) {
+        domain.exclusions.push_back(
+            Exclusion{"'" + input + "'", "its runtime domain could not be analyzed: " + scanned.error(), {}, false});
+        return;
+    }
+    if (!scanned->errors.empty()) {
+        domain.exclusions.push_back(Exclusion{
+            "'" + input + "'",
+            "Clang could not analyze the program compiled for it, so which of its definitions run is not known: " +
+                scanned->errors.front(),
+            {},
+            false});
+        return;
+    }
+    for (const clangbridge::RuntimeDefinition& found : scanned->definitions) {
+        Definition definition;
+        definition.kind = convert(found.kind);
+        definition.name = found.name;
+        definition.symbol = found.symbol;
+        definition.location = found.location;
+        definition.coverage = found.unsafe ? Coverage::DeclaredUnsafe : Coverage::NotModeled;
+        definition.reason = found.reason;
+        definition.external = found.external;
+        definition.main = found.main;
+        // An unsafe block within a function declared unsafe is part of its
+        // region, not a boundary of its own.
+        if (!found.unsafe) {
+            for (const source::SourceLocation& block : found.unsafe_blocks) {
+                definition.dependencies.push_back(Dependency{DependencyKind::UnsafeCode, {}, block});
+            }
+        }
+        domain.definitions.push_back(std::move(definition));
+    }
+}
+
+void close_domain(const Options& options, const TrustSummary& summary, Domain& domain) {
+    for (const ReportedAssumption& law : summary.trusted) {
+        domain.declared.push_back(Dependency{DependencyKind::TrustedLaw, law.premise.name, law.premise.location});
+    }
+    for (const obligations::TrustedMemoryAssumption& law : summary.memory_trusted) {
+        domain.declared.push_back(Dependency{DependencyKind::TrustedMemoryLaw, law.name, law.location});
+    }
+    for (const std::string& path : options.import_interfaces) {
+        const bool named = std::ranges::any_of(domain.declared, [&path](const Dependency& dependency) {
+            return dependency.kind == DependencyKind::ImportedContract && dependency.name == path;
+        });
+        if (!named) {
+            domain.declared.push_back(Dependency{DependencyKind::ImportedContract, path, {}});
+        }
+    }
+
+    // A command that links makes a claim about what it links; one that only
+    // compiles makes a modular claim (MSP-043).
+    const bool links = options.command == Command::Build && !options.compile_only;
+    if (links) {
+        const bool shared = std::ranges::any_of(options.arguments, [](const std::string& argument) {
+            return argument == "-shared" || argument == "-dynamiclib";
+        });
+        domain.scope = shared ? Scope::SharedLibrary : Scope::Executable;
+    }
+
+    std::vector<bool> compiled(options.arguments.size(), false);
+    for (const Input& input : options.inputs) {
+        if (input.argument_index < compiled.size()) {
+            compiled[input.argument_index] = true;
+        }
+    }
+    for (const std::size_t index : options.positional) {
+        if (index >= compiled.size() || compiled[index]) {
+            continue;
+        }
+        domain.exclusions.push_back(Exclusion{
+            "'" + options.arguments[index] + "'",
+            links ? "it is linked into the program, and no evidence binds what it implements to the checked domain "
+                    "(RFC 0031 MSP-043, RFC 0032 CLI-030)"
+                  : "it is handed to the compile without C++L, so nothing of it is in the checked domain (RFC 0031 "
+                    "MSP-041, RFC 0032 CLI-022)",
+            {},
+            false});
+    }
+
+    for (std::size_t index = 0; index < options.arguments.size(); index += option_span(options, index)) {
+        const std::string& argument = options.arguments[index];
+        if (argument.starts_with('@')) {
+            domain.exclusions.push_back(
+                Exclusion{"'" + argument + "'",
+                          "the arguments a response file holds are not the ones the runtime domain was analyzed with",
+                          {},
+                          false});
+            continue;
+        }
+        if (!argument.starts_with('-') || argument == "-") {
+            continue;
+        }
+        if (matches(argument, kEmissionPrefixes, kEmissionWords)) {
+            domain.exclusions.push_back(Exclusion{
+                "'" + argument + "'",
+                "it has the compiler emit code into the program that C++ semantics does not describe and nothing "
+                "checks (RFC 0031 MSP-002, MSP-050)",
+                {},
+                false});
+        } else if (links && matches(argument, kLinkPrefixes, kLinkWords)) {
+            domain.exclusions.push_back(Exclusion{
+                "'" + argument + "'",
+                "it changes what the program links or where it starts, which the link closure cannot account for until "
+                "library evidence is bound (RFC 0031 MSP-042, MSP-043, RFC 0032 CLI-030)",
+                {},
+                false});
+        }
+    }
+}
+
+Claim decide(const Domain& domain, diagnostics::Engine& engine) {
+    using diagnostics::Category;
+    using diagnostics::Severity;
+    const std::string profile = profile_of(domain);
+    for (const Definition& definition : domain.definitions) {
+        const std::string named = std::string(describe(definition.kind)) + " '" + definition.name + "'";
+        const Verdict verdict = judge(domain.policy, definition);
+        if (verdict.outcome == Outcome::Rejected) {
+            if (verdict.policy) {
+                report(engine, Severity::Error, Category::Policy, profile + named + " is refused: " + verdict.reason,
+                       definition.location,
+                       {diagnostics::Note{"'--cppl-profile=memory-safe' admits a declared boundary and reports what "
+                                          "rests on it as Unchecked",
+                                          definition.location}});
+            } else {
+                report(engine, Severity::Error, Category::UnsupportedSemantics,
+                       profile + named + " is not covered: " + verdict.reason +
+                           ", so its memory safety cannot be established (RFC 0031 MSP-002, MSP-003)",
+                       definition.location,
+                       {diagnostics::Note{"not modeled: the profile does not check this yet, which is not a "
+                                          "finding that it is unsafe",
+                                          definition.location}});
+            }
+        }
+        // Each boundary a definition reaches is named with the definition
+        // that reaches it, whatever the definition's own coverage (MSP-027).
+        for (const Dependency& dependency : definition.dependencies) {
+            const Verdict rests = judge(domain.policy, dependency);
+            if (rests.outcome == Outcome::Rejected) {
+                std::string message = profile;
+                message += subject_of(dependency);
+                message += ", which " + named + " reaches, is refused: ";
+                message += rests.reason;
+                report(engine, Severity::Error, rests.policy ? Category::Policy : Category::UnsupportedSemantics,
+                       std::move(message), dependency.location,
+                       {diagnostics::Note{"reached through " + named + " (" + written(definition.location) + ")",
+                                          definition.location}});
+            }
+        }
+    }
+    for (const Dependency& dependency : domain.declared) {
+        const Verdict verdict = judge_declared(domain.policy, dependency);
+        if (verdict.outcome == Outcome::Rejected) {
+            report(engine, Severity::Error, Category::Policy, profile + verdict.reason, dependency.location);
+        }
+    }
+    for (const Exclusion& exclusion : domain.exclusions) {
+        report(engine, Severity::Error, exclusion.policy ? Category::Policy : Category::UnsupportedSemantics,
+               profile + exclusion.subject + " is refused: " + exclusion.reason, exclusion.location);
+    }
+
+    const Claim claim = evaluate(domain);
+    const std::size_t total = domain.definitions.size();
+    const std::string counted = std::to_string(claim.definitions.at(static_cast<std::size_t>(Outcome::Rejected))) +
+                                " of " + std::to_string(total) + " runtime-bearing definitions refused, " +
+                                std::to_string(domain.exclusions.size()) + " inputs or options refused";
+    if (claim.outcome == Outcome::Rejected) {
+        report(engine, Severity::Error, Category::Policy,
+               profile + "the memory-safety claim of this compile is Rejected (RFC 0031 MSP-038): " + counted, {});
+    } else if (claim.outcome == Outcome::Unchecked) {
+        report(engine, Severity::Warning, Category::Policy,
+               profile + "the memory-safety claim of this compile is Unchecked (RFC 0031 MSP-038): " +
+                   std::to_string(claim.definitions.at(static_cast<std::size_t>(Outcome::Unchecked))) + " of " +
+                   std::to_string(total) +
+                   " runtime-bearing definitions run unchecked; '--cppl-trust-report' names them",
+               {});
+    }
+    return claim;
+}
+
+} // namespace cppl::driver::detail
