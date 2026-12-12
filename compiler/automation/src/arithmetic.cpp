@@ -65,6 +65,12 @@ constexpr std::size_t kRestatedEliminations = 4;
 // Witnesses one proof search may try for existential goals, each by proving
 // the goal's instance at it, so a search for one that does not exist ends.
 constexpr std::size_t kMaxWitnessAttempts = 48;
+// Sides of conjunctions one proof search gives back what their case analyses
+// on comparisons spent, those opened and the premises restated
+// (`Prover::prove`), so each such claim is searched within the bounds it has
+// on its own, and those analyses spend at most this many times their bounds
+// in all.
+constexpr std::size_t kMaxCasesGivenBack = 16;
 
 struct Premise {
     k::Proposition proposition;
@@ -148,10 +154,16 @@ class Prover {
             // conjunction is searched within the same bounds as on its own,
             // and a failing one still ends the search at its first side.
             const auto budget = std::tuple{splits_, selection_splits_, implied_premises_, witness_attempts_};
+            const auto cases = std::tuple{boolean_budget_.splits, boolean_budget_.restated};
             auto left = prove(*conjunction->left);
             if (!left)
                 return std::nullopt;
             std::tie(splits_, selection_splits_, implied_premises_, witness_attempts_) = budget;
+            if (cases != std::tuple{boolean_budget_.splits, boolean_budget_.restated} &&
+                cases_given_back_ < kMaxCasesGivenBack) {
+                ++cases_given_back_;
+                std::tie(boolean_budget_.splits, boolean_budget_.restated) = cases;
+            }
             auto right = prove(*conjunction->right);
             if (!right)
                 return std::nullopt;
@@ -909,6 +921,7 @@ class Prover {
     std::size_t selection_splits_ = 0;
     std::size_t implied_premises_ = 0;
     std::size_t witness_attempts_ = 0;
+    std::size_t cases_given_back_ = 0;
     // How many searches the current goal is inside (`prove`).
     std::size_t searching_ = 0;
     std::vector<k::Proposition> implying_;
