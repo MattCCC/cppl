@@ -31,7 +31,8 @@ A C++L program can say not only **what to execute**, but also **what must be tru
 
 ## Status
 
-**🔴 Despite being 1.2.0 C++L is not yet production-ready and is potentially unsafe to use in production applications. I will remove this message once I finish reviewing kernel and do more tests of proofs. More calculations are necessary before I become confident that it can be used in production. 🔴**
+> [!NOTE]
+> C++L 1.2.0 is ready for evaluation, and for adding proofs to code that your existing tests and reviews also cover. Don't rely on it yet as the only assurance for production or safety-critical code: the review of the proof kernel and wider testing of proofs are still in progress, and the C++-to-proof translation is trusted, not itself verified ([TRUST.md](docs/TRUST.md)). This note will be updated as that work completes.
 
 **C++L 1.2.0 — V1.** The language specification, the grammar and the kernel calculus are frozen at 1.2.0.
 

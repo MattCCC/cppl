@@ -14,8 +14,9 @@ formal core `cppl-core-0.13.0`, as in 1.1.0, and verification semantics
 `cppl-verification-13`: an interface an earlier build wrote is refused, not
 read, and a proof-cache entry it wrote is not reused. The concurrency model,
 a `dynamic_cast` that tests a dynamic type, `typeid`, `long double`,
-`<cmath>` and `<cfenv>` stay refused by name. Like 1.0.0 it is not
-production-ready (`README.md`, "Status"). Each entry names its normative
+`<cmath>` and `<cfenv>` stay refused by name. It is ready for evaluation and
+for proofs alongside existing tests, not yet as the only assurance for
+production code (`README.md`, "Status"). Each entry names its normative
 text and its status row in `docs/STATUS.md`.
 
 ### Language and proof system
