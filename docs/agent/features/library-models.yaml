@@ -43,6 +43,14 @@ rules:
   - STDOBL-053
   - STDOBL-054
   - STDOBL-055
+  - STDOBL-056
+  - STDOBL-057
+  - STDOBL-058
+  - STDOBL-059
+  - STDOBL-060
+  - STDOBL-061
+  - STDOBL-062
+  - MEM-014
   - MEM-019
 
 depends_on:
@@ -54,6 +62,13 @@ implementation:
     - resource/models/include/cppl/resource/models/catalog.hpp
     - resource/models/src/configuration.cpp
     - resource/models/src/catalog.cpp
+    - resource/models/include/cppl/resource/models/summaries.hpp
+    - resource/models/src/build.hpp
+    - resource/models/src/build.cpp
+    - resource/models/src/owning.cpp
+    - resource/models/src/container.cpp
+    - resource/models/src/view.cpp
+    - resource/models/src/summaries.cpp
 
 interactions:
   - asserted summaries in a certificate's imports, compared with the table
@@ -63,5 +78,7 @@ interactions:
 tests:
   positive:
     - tests/unit/resource_models_test.cpp
+    - tests/unit/resource_summaries_test.cpp
   negative:
     - tests/unit/resource_models_test.cpp
+    - tests/unit/resource_summaries_test.cpp

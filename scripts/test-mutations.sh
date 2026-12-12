@@ -1345,6 +1345,25 @@ resource-increment-inside-refused	clang/src/resource_values.cpp	        return s
 resource-fall-off-refused	clang/src/resource_lowering.cpp	    if (reachable() && returns_value_) {	    if (false && reachable() && returns_value_) {	^unit_resource_program_test$
 resource-not-automatic-refused	clang/src/resource_lowering.cpp	    if ((storage != CX_SC_None && storage != CX_SC_Auto) || clang_getCursorTLSKind(variable) != CXTLS_None) {	    if (false && ((storage != CX_SC_None && storage != CX_SC_Auto) || clang_getCursorTLSKind(variable) != CXTLS_None)) {	^unit_resource_program_test$
 resource-proof-only-declaration-refused	clang/src/resource_lowering.cpp	    if (!prefix_.empty() && name.starts_with(prefix_)) {	    if (false && !prefix_.empty() && name.starts_with(prefix_)) {	^unit_resource_program_test$
+library-summary-pin-taken	resource/models/src/container.cpp	made.pre.guarded.push_back(pin_of(parts.elements));	static_cast<void>(pin_of(parts.elements));	^unit_resource_summaries_test$
+library-summary-fresh-region	resource/models/src/container.cpp	made.region = layout.fresh();	made.region = RegionVar{1};	^unit_resource_summaries_test$
+library-summary-read-half	resource/models/src/container.cpp	const Fraction permission = reads_only ? kHalf : Fraction::whole();	const Fraction permission = Fraction::whole();	^unit_resource_summaries_test$
+library-summary-begin-nonempty	resource/models/src/container.cpp	made.preconditions.push_back(below(integer(0), n)); // an empty vector may hold no storage	static_cast<void>(n);	^unit_resource_summaries_test$
+library-summary-string-characters	resource/models/src/container.cpp	if (string && addresses_characters(key.operation)) {	if (false) {	^unit_resource_summaries_test$
+library-summary-pop-back-keeps	resource/models/src/container.cpp	hold(made.normal.state, rest, Fraction::whole());	replace(rest.size);	^unit_resource_summaries_test$
+library-summary-unique-engaged	resource/models/src/owning.cpp	if ((key.operation == O::Dereference || key.operation == O::Arrow) && key.object != Holding::Engaged) {	if (false) {	^unit_resource_summaries_test$
+library-summary-unique-destroys	resource/models/src/owning.cpp	made.pre.guarded.push_back(owning(owned, region, layout.version()));	static_cast<void>(owning(owned, region, layout.version()));	^unit_resource_summaries_test$
+library-summary-unique-throwing	resource/models/src/owning.cpp	if (exit == Exit::Replaced) {	if (false) {	^unit_resource_summaries_test$
+library-summary-iterator-live	resource/models/src/view.cpp	made.live.push_back(span_of(region, lo, hi));	static_cast<void>(span_of(region, lo, hi));	^unit_resource_summaries_test$
+library-summary-span-live	resource/models/src/view.cpp	made.live.push_back(range_of(view)); // the element is reached only while the view is alive	static_cast<void>(range_of(view));	^unit_resource_summaries_test$
+library-summary-array-leaves	resource/models/src/view.cpp	if (key.extent == 0 || key.object_leaves != key.extent) {	if (key.extent == 0) {	^unit_resource_summaries_test$
+library-summary-exit-unchanged	resource/models/src/build.cpp	return statement.on_exception == OnException::Unchanged ? Exit::Unchanged : Exit::Replaced;	return Exit::Replaced;	^unit_resource_summaries_test$
+library-summary-namespace	resource/models/src/summaries.cpp	if (key.symbol.starts_with("c:@N@std@")) {	if (true) {	^unit_resource_summaries_test$
+library-summary-zero-leaves	resource/models/src/summaries.cpp	if (key.object_leaves == 0) {	if (false) {	^unit_resource_summaries_test$
+library-summary-exact-identity	resource/models/src/summaries.cpp	if (!written.has_value() || *written != implementation) {	if (!written.has_value()) {	^unit_resource_summaries_test$
+library-summary-catalog-configuration	resource/models/src/summaries.cpp	if (key.configuration != *configuration) {	if (false) {	^unit_resource_summaries_test$
+library-summary-catalog-component-once	resource/models/src/summaries.cpp	return count == 1 ? found : std::nullopt;	return found;	^unit_resource_summaries_test$
+library-summary-guard-pointer	resource/models/src/summaries.cpp	return guard.provenance.pointer == guard.pointer && within(guard.provenance, scope) &&	return within(guard.provenance, scope) &&	^unit_resource_summaries_test$
 MUTATIONS
 )
 

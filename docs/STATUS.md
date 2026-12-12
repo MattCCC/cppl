@@ -2825,12 +2825,17 @@ owns or views and on its operand's, its precondition and its exceptional
 outcome, bound to the standard and the library release read from the compile's
 macros (libstdc++ 11 to 16, libc++ 16 to 22 on its stable ABI), with every other
 configuration, specialization and operation, `std::span` in C++17 included,
-refused by name. Not yet met, and so not claimed: the resource summaries built
-from the table, with the leaf counts of sequential memory lowering; their use
-by a producer and by the checker's comparison of asserted summaries with the
-table (MSP-048); reading the configuration in the driver and reporting it; the
-refusal of RFC 0031 6.2 and 6.5 and of each invalidating operation through a
-checked certificate; shared ownership (`shared_ptr`, `weak_ptr`), views,
+refused by name. Each row is made an asserted resource summary for one call
+(`unit_resource_summaries_test`): containers' elements under a pin, storage
+replaced into a fresh region, iterators valid only while their range is held
+alive, a unique_ptr's object with its `delete` authority, with the identity a
+producer asserts parsed back exactly and the checker's catalog
+(`library_summaries`) holding only the binding's configuration. Not yet met,
+and so not claimed: a producer that reads the key from Clang, with the leaf
+counts of sequential memory lowering, and emits the summaries; `cppl-recheck`
+handing the catalog to the checker (MSP-048); reading the configuration in the
+driver and reporting it; the refusal of RFC 0031 6.2 and 6.5 and of each
+invalidating operation through a checked certificate; shared ownership (`shared_ptr`, `weak_ptr`), views,
 associative containers, and custom allocators and deleters (MSP-028). No
 verdict rests on a library model yet.
 

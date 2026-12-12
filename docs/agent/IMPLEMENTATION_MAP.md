@@ -1442,7 +1442,7 @@ fail closed                   missing, malformed, stale, contradictory,
 
 Manifest: `features/library-models.yaml`
 
-Normative sources: `STDOBL-044`–`STDOBL-055` (SPEC Annex Y.44), `MEM-019`;
+Normative sources: `STDOBL-044`–`STDOBL-062` (SPEC Annex Y.44), `MEM-014`, `MEM-019`;
 RFC 0031 §4.6, MSP-028, MSP-053; `TRUST.md` §28.4.
 
 ### Components
@@ -1451,6 +1451,8 @@ RFC 0031 §4.6, MSP-028, MSP-053; `TRUST.md` §28.4.
 | --- | --- | --- |
 | configuration | The standard and the standard-library release a model is bound to, read from the compile's macros; every other standard, library, release, debug mode or ABI refused by name. | `resource/models/include/cppl/resource/models/configuration.hpp`, `resource/models/src/configuration.cpp` |
 | statement table | One row per modeled operation: the standards it holds in, its effect on the storage its object owns or views and on its operand's, its precondition, its exceptional outcome, the standard's wording it restates; lookup refusing every specialization outside the domain and every operation without a row. | `resource/models/include/cppl/resource/models/catalog.hpp`, `resource/models/src/catalog.cpp` |
+| summaries | Each row made an asserted resource summary for one call from the producer's key: object storage, a container's elements under a pin, a unique_ptr's owned object, a span's view, an iterator's live range; exceptional exits by the declaration. | `resource/models/include/cppl/resource/models/summaries.hpp`, `resource/models/src/build.hpp`, `resource/models/src/build.cpp`, `resource/models/src/owning.cpp`, `resource/models/src/container.cpp`, `resource/models/src/view.cpp` |
+| identity and catalog | The implementation identity of a summary (statement, configuration, every key field, the symbol last), its exact parse, the binding's `library-models` component, and the catalog `cppl-recheck` gives the checker, failing closed. | `resource/models/src/summaries.cpp` |
 
 ### Required behavior
 
@@ -1465,6 +1467,12 @@ conservative, never laxer     a row may invalidate more than the standard
                               does, never less
 exceptions by declaration     whether an operation may throw is its
                               declaration's to say; the row says what holds
+replaced means unreachable    storage an operation may replace is taken whole,
+                              pin included, and given back in a fresh region
+iterators need a live range   every iterator operation requires its range held
+                              alive as one chunk
+fail closed                   an identity not exactly the catalog's, or of
+                              another configuration, has no catalog entry
 ```
 
 ## memory-safety-profile

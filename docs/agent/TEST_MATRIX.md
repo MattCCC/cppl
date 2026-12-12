@@ -76,7 +76,9 @@ Manifest: `features/library-models.yaml`
 | `std::span` refused by name in C++17 and stated in C++20 and C++23; operations without a row refused by name | positive, negative | covered (`unit/resource_models_test.cpp` citing `STDOBL-045`) |
 | Specializations outside the domain refused by name: `vector<bool>`, custom allocator, class-type elements, `unique_ptr<T[]>`, custom deleter, other strings, static-extent spans | negative | covered (`unit/resource_models_test.cpp` citing `STDOBL-046`) |
 | Each invalidating operation of a vector, a string's wider invalidation, unique_ptr ownership transitions, iterator preconditions, exceptional outcomes of allocating operations, one row per operation and standard | positive | covered (`unit/resource_models_test.cpp` citing `STDOBL-047`, `STDOBL-049`, `STDOBL-050`, `STDOBL-052`, `STDOBL-055`) |
-| Asserted summaries built from each row, compared by the checker with the table | positive, negative | not yet (`STATUS.md` "Memory model status") |
+| Asserted summaries built from each row in each standard, their identity parsed back exactly; storage replacement into a fresh region, vector `pop_back`, reads, string character addressing refused, exceptional exits, unique_ptr ownership, span and iterator live ranges, arrays, symbols outside `std` refused | positive, negative | covered (`unit/resource_summaries_test.cpp` citing `STDOBL-056` to `STDOBL-062`) |
+| The catalog holds only the binding's configuration; a missing, repeated or out-of-bounds component, another configuration's key and a key without a summary yield no entry | negative | covered (`unit/resource_summaries_test.cpp` citing `STDOBL-056`) |
+| The checker's comparison of asserted imports with the catalog, through `cppl-recheck` | positive, negative | not yet (`STATUS.md` "Memory model status") |
 | RFC 0031 6.2 and 6.5 and each invalidating operation refused through a checked certificate, in C++17, C++20 and C++23 | negative | not yet (`STATUS.md` "Memory model status") |
 
 ### memory-safety-profile

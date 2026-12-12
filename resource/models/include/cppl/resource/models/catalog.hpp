@@ -54,6 +54,8 @@ struct Specialization {
     bool array_object = false;    // `unique_ptr<T[]>`
     bool dynamic_extent = true;   // a span's extent is `dynamic_extent`
     bool character_string = true; // a string's character type is `char`
+
+    friend bool operator==(const Specialization&, const Specialization&) = default;
 };
 
 enum class Operation : std::uint8_t {

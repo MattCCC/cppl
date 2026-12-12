@@ -248,6 +248,11 @@ target_link_libraries(unit_resource_models_test PRIVATE cppl_resource_models)
 cppl_add_unit_test(unit_resource_lowering_test unit/resource_lowering_test.cpp)
 target_link_libraries(unit_resource_lowering_test PRIVATE cppl_obligations cppl_resource)
 
+# The asserted resource summaries built from the table, the identity that binds
+# each, and the catalog the checker is given (SPEC.md STDOBL-056 to 062).
+cppl_add_unit_test(unit_resource_summaries_test unit/resource_summaries_test.cpp)
+target_link_libraries(unit_resource_summaries_test PRIVATE cppl_resource_models)
+
 # The proof-search cache: keys, entries, invalidation, and that whatever a cache
 # recalls is put to the kernel for the goal asked (TRUST.md 32.4).
 cppl_add_unit_test(unit_proof_cache_test unit/proof_cache_test.cpp unit/proof_cache_invalidation_test.cpp)
