@@ -80,6 +80,31 @@ text and its status row in `docs/STATUS.md`.
   read, and a proof-cache entry it wrote is not reused; `TRUST.md` TCB-ARITH-007 to TCB-ARITH-010;
   STATUS "Machine arithmetic status" (`e2e_floating_values`,
   `negative_floating_values`).
+- A call that writes as an `if` condition (`SPEC.md` EXPR-002, VERIFIED-019):
+  an `if` whose whole condition, or the operand of its `!`, is a call of the
+  program's own functions that writes what it is handed by mutable reference
+  or its object, as in `if (!align(a, b, range)) return -1;`, was refused as a
+  mutating call outside a statement, initializer or assignment of its own. C++
+  sequences the call, its arguments and its writes before either branch, so it
+  is now evaluated as a call statement is: once, as a step of its own, with
+  both branches continuing from what it wrote. It stays refused by name as an
+  operand of `&&` or `||`, beside another call in one comparison, inside an
+  arithmetic expression, under a conversion that changes its value, as the
+  condition of a loop or of `?:`, and where it may write through a pointer or
+  through unsafe code (`TRUST.md` TCB-UNSAFE-004). No kernel change
+  (`e2e_condition_calls`, `negative_condition_calls`,
+  `negative_conditions_adversarial`).
+- The standard library's templates after `<cmath>` (`SPEC.md` STDMODEL-010;
+  `TRUST.md` TCB-LIB-001): libstdc++'s `<cmath>` first declares
+  `std::char_traits` inside an `extern "C++"` block, and a declaration's
+  canonical declaration is its first, so a unit that included `<cmath>` before
+  `<string>` saw `std::string` as a type of a namespace that was not the
+  translation unit's `std` and refused it as unmodeled. A linkage
+  specification declares what it holds into the scope enclosing it (C++
+  [dcl.link]), and every check of a declaration's being in `std` now looks
+  through one. A namespace named `std` that is not the translation unit's,
+  inside a linkage specification or not, is still not the library. No kernel
+  change (`e2e_include_orders`, `negative_include_orders`).
 
 ## 1.1.0
 

@@ -1238,6 +1238,8 @@ A formal model of a library abstraction is a correspondence claim between public
 
 **[TCB-LIB-001]** A library model MUST identify the semantic entity it models by resolved identity, not merely by textual type or function name.
 
+**Resolved identity, as implemented.** The Clang bridge takes a declaration to be the standard library's when its canonical declaration's enclosing scopes, read through inline namespaces and through linkage specifications, end in a namespace `std` whose own enclosing scope is the translation unit. A linkage specification is read through because it declares what it holds into the scope enclosing it (C++ [dcl.link]): libstdc++'s `<cmath>` first declares `std::char_traits` inside an `extern "C++"` block, and that first declaration is the canonical one wherever `<string>` is included after it. A namespace named `std` that any other namespace encloses, inside a linkage specification or not, is a namespace of the program and its templates are not modeled (`clang/src/cursors.cpp` `enclosing_scope`; `e2e_include_orders`, `negative_include_orders`).
+
 **[TCB-LIB-002]** A model MUST NOT depend on private object layout or implementation details unless those details are explicitly part of the selected compatibility contract.
 
 **[TCB-LIB-003]** If correctness of the model-to-runtime correspondence is assumed rather than verified, that dependency is part of the runtime/correspondence trust chain and MUST be reportable at the appropriate granularity.

@@ -96,7 +96,11 @@ namespace cppl::obligations {
 // each floating operation's definedness and recording the default
 // floating-point environment as a model of every contract that rests on it,
 // where version 12 refused every floating value (SPEC.md FLOAT-001 to
-// FLOAT-004; TRUST.md TCB-ARITH-007 to TCB-ARITH-010).
+// FLOAT-004; TRUST.md TCB-ARITH-007 to TCB-ARITH-010). It evaluates an `if`
+// condition that is, whole or under `!`, a call writing what it is handed as a
+// step of its own, which version 12 refused (SPEC.md EXPR-002, VERIFIED-019),
+// and finds the standard library's templates through the `extern "C++"`
+// blocks a header first declares them in (STDMODEL-010).
 inline constexpr std::string_view kVerificationSemanticsVersion = "cppl-verification-13";
 
 // A contract another translation unit proved, offered to this one by the

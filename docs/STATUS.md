@@ -2188,6 +2188,17 @@ carried back by equality elimination; where none does, cases are taken on it
 first. A claim giving the `bool` another value is refused
 (`e2e_bool_integers`, `negative_bool_integers`, `unit_arithmetic_test`).
 
+An `if` whose whole condition, or the operand of its `!`, is a call of the
+program's own functions that writes what it is handed by mutable reference or
+its object, `if (!align(a, b, range))`, evaluates the call as a call statement
+is: once, before either branch, which both continue from what it wrote (`SPEC.md`
+EXPR-002, VERIFIED-019). Such a call is still refused by name as an operand of
+`&&` or `||`, beside another call in one comparison, inside an arithmetic
+expression, under a conversion that changes its value, as the condition of a
+loop or of `?:`, and where it may write through a pointer or through unsafe
+code (`e2e_condition_calls`, `negative_condition_calls`,
+`negative_conditions_adversarial`).
+
 Nested effectful expressions without represented C++ sequencing are rejected.
 Route splitting and proof composition derive branch structure separately and
 must agree, so a body whose splits cannot be kept in step with the `select`
@@ -3648,10 +3659,15 @@ not checked; the compile reports them.
 
 `std::array`, `std::vector`, `std::string` and dynamic-extent `std::span` are
 `PARTIAL`: verified code uses them through the subset `SPEC.md` J.17 states
-(RFC 0020). A `vector`, `string` or `span` is an abstract value whose one
-observation is its length; `size()`, `length()` and `empty()` read it in a body
-and in a contract alike. Its elements are places of the storage it owns or
-views, and every subscript owes `i < size()`, proved by the kernel, where the
+(RFC 0020). Each is recognized by its resolved identity, a template of the
+translation unit's `std` seen through inline namespaces and through the `extern
+"C++"` blocks a header such as libstdc++'s `<cmath>` first declares it in,
+whatever order the headers are included in; a namespace named `std` nested in
+another is not the library (`e2e_include_orders`, `negative_include_orders`). A
+`vector`, `string` or `span` is an abstract value whose one observation is its
+length; `size()`, `length()` and `empty()` read it in a body and in a contract
+alike. Its elements are places of the storage it owns or views, and every
+subscript owes `i < size()`, proved by the kernel, where the
 element place is formed. `std::array` is its `N` element places, as `T[N]` is.
 Construction (default, a list, a count, a fill, a string literal, a copy, a
 move), `push_back`, `pop_back`, `clear`, `reserve`, `append`, `+=` and
