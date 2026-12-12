@@ -29,6 +29,7 @@ add_library(cppl_obligations STATIC
     src/specification_connectives.cpp
     src/library.cpp
     src/resource_call.cpp
+    src/resource_certificate.cpp
     src/resource_contract.cpp
     src/status.cpp
     src/trust.cpp

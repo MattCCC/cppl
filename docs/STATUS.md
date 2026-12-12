@@ -2861,12 +2861,20 @@ loop head; and values as terms of the core's primitives
 (`unit_resource_program_test`, in C++17, C++20 and C++23). Every other form
 is refused by name, among them references, pointers, arrays, classes, calls,
 `new` and `delete`, `switch`, `goto`, `try` and `throw`, a modification inside
-an expression and flowing off the end of a function returning a value. The
-program is a description, not evidence: no definition is covered by it (MEM-037
-still refuses every one). Not yet met, and so not claimed: references
-and pointers, dynamic storage, calls, classes, construction, destruction, RAII
-and moves, exceptional edges, the certificate producer, and every verdict,
-which waits on the certificate checker (MSP-055).
+an expression and flowing off the end of a function returning a value. Each
+program is given a certificate by the producer in
+`compiler/obligations/src/resource_certificate.cpp`, built through the
+checker's own rules with the versions the lowering planned where routes meet,
+and the resource checker accepts every memory-defined body of that subset as
+`Checked` with no evidence obligation; it refuses a read of an object with no
+value, a local released as if deleted, released twice, read after its end or
+left unreleased (`unit_resource_certificate_test`, in C++17, C++20 and C++23).
+Nothing in the compile produces or checks a certificate yet, so no definition
+is covered by one (MEM-037 still refuses every one). Not yet met, and so not
+claimed: references and pointers, dynamic storage, calls, classes,
+construction, destruction, RAII and moves, exceptional edges, the producer's
+place in the compile with its evidence obligations proven by the kernel, and
+every verdict (MSP-055).
 
 The exact formal memory calculus is not yet frozen.
 

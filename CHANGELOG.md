@@ -157,8 +157,13 @@ text and its status row in `docs/STATUS.md`.
   their storage acquired, their objects begun, ended at every exit of their
   scope and released; reads and writes at their contents' versions; `if`,
   loops, `break`, `continue` and `return`, `&&`, `||` and `!` as routes, and
-  join versions where routes meet. It runs only under a profile, and no
-  verdict rests on it (`STATUS.md`, "Memory model status").
+  join versions where routes meet. A producer builds each program's
+  certificate through the resource checker's own rules, and the checker
+  accepts every memory-defined one and refuses a read of an object with no
+  value, a local released as if deleted, released twice, read after its end
+  or left unreleased. It runs only under a profile, nothing in the compile
+  produces a certificate yet, and no verdict rests on it (`STATUS.md`, "Memory
+  model status").
 - Checked arithmetic builtins (RFC 0034; `SPEC.md` 29.8, ARITH-015 to
   ARITH-017): `__builtin_add_overflow(a, b, &x)`, `__builtin_sub_overflow` and
   `__builtin_mul_overflow` were refused, since `&` is not modeled, so a

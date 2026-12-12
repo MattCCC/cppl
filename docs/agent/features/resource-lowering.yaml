@@ -31,9 +31,15 @@ rule_families:
   - MEM
 
 rules:
+  - MEM-011
+  - MEM-012
+  - MEM-013
   - MEM-016
   - MEM-017
   - MEM-018
+  - MEM-019
+  - MEM-020
+  - MEM-021
   - MEM-047
   - MEM-048
   - MEM-049
@@ -51,6 +57,9 @@ implementation:
     - clang/src/resource_lowering.cpp
     - clang/src/resource_values.cpp
     - clang/src/bridge.cpp
+  obligations:
+    - compiler/obligations/include/cppl/obligations/resource_certificate.hpp
+    - compiler/obligations/src/resource_certificate.cpp
 
 interactions:
   - the memory safety profile's activation, which asks for the lowering
@@ -61,6 +70,7 @@ interactions:
 tests:
   positive:
     - tests/unit/resource_program_test.cpp
+    - tests/unit/resource_certificate_test.cpp
   negative:
     - tests/unit/resource_program_test_refusals.cpp
   mutation:

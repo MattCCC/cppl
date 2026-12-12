@@ -1563,6 +1563,7 @@ Normative sources: `MEM-047`–`MEM-052` (SPEC §32.10), `MEM-016`–`MEM-018`
 | statements | Parameters and automatic locals acquired and begun; scopes ended and released on every exit, the last declared first; `if`, `while`, `do`, `for`, `break`, `continue`, `return`; join versions where routes meet and at loop heads; every other statement refused by kind. | `clang/src/resource_lowering.hpp`, `clang/src/resource_lowering.cpp` |
 | expressions | Reads at their contents' version, one write at the top of a full-expression, values as core terms, `&&`, `||` and `!` as routes; every other expression refused by kind. | `clang/src/resource_values.cpp` |
 | request | Lowered only for a definition the bridge verifies, under a memory safety profile; a member function the bridge does not verify carries a refusal. | `clang/src/bridge.cpp` |
+| certificate producer | Each node's input, the chunk its rule takes, its discharges and each edge's ghost steps, through the checker's own rules; where routes meet, chunks revised to the planned join versions and an initialization made on some routes only forgotten; what it cannot follow refused. Untrusted: the checker decides. | `compiler/obligations/include/cppl/obligations/resource_certificate.hpp`, `compiler/obligations/src/resource_certificate.cpp` |
 
 ### Required behavior
 

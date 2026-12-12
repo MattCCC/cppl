@@ -127,7 +127,8 @@ Manifest: `features/resource-lowering.yaml`
 | Every form not admitted refused by name and rule, at its location | negative | covered (`unit/resource_program_test_refusals.cpp` citing `MEM-047`, `MEM-050`, `MEM-051`, `MEM-052`) |
 | Each refusal turned into a skip, each scope end, join version and route omitted | mutation | covered (`resource-unmodeled-statement-refused` to `resource-proof-only-declaration-refused` in `scripts/test-mutations.sh`) |
 | References, pointers, dynamic storage, calls, classes, RAII, moves, exceptional edges | positive, negative | not yet (`STATUS.md` "Memory model status") |
-| A certificate for each lowered program checked, and the bad programs of a mismatched delete, a double free and a use after free refused by the checker | positive, negative, adversarial | not yet: waits on the checker (MSP-055) |
+| A certificate for each lowered program checked; for automatic storage, a read with no value, a release as if deleted, a double release, a use after end and a leak refused by the checker | positive, negative, adversarial | covered (`unit/resource_certificate_test.cpp` citing `MEM-011`, `MEM-012`, `MEM-013`, `MEM-018`, `MEM-019`; `resource-certificate-plan-per-node` to `resource-certificate-revise`) |
+| The same for dynamic storage: a mismatched delete, a double free and a use after free | negative, adversarial | not yet: dynamic storage is not lowered |
 
 ### refinement-types
 

@@ -1383,6 +1383,13 @@ linkage-before-erased-unseen	compiler/frontend/src/recognizer.cpp	if ((tokens[at
 linkage-before-erased-accepted	compiler/frontend/src/recognizer_scan.cpp	if (!linkage_or_attribute_before(tokens, keyword)) {	if (true || !linkage_or_attribute_before(tokens, keyword)) {	^negative_linkage_specification$
 linkage-attribute-as-declarator	compiler/frontend/src/recognizer_declarators.cpp	"__attribute__", "__declspec"});	"__declspec"});	^e2e_objective_cpp_c_linkage$
 objc-report-scope-unstated	compiler/driver/src/trust_report_text.cpp	if (input.language == Language::ObjectiveCpp) {	if (false && input.language == Language::ObjectiveCpp) {	^e2e_objective_cpp$
+resource-certificate-plan-per-node	compiler/obligations/src/resource_certificate.cpp	        if (plan_.size() != count) {	        if (false) {	^unit_resource_certificate_test$
+resource-certificate-meetings	compiler/obligations/src/resource_certificate.cpp	            meets_[node] = node == 0 || arrivals[node] > 1;	            meets_[node] = node == 0;	^unit_resource_certificate_test$
+resource-certificate-every-node	compiler/obligations/src/resource_certificate.cpp	        if (!std::ranges::all_of(done, [](bool value) { return value; })) {	        if (false) {	^unit_resource_certificate_test$
+resource-certificate-meeting-objects	compiler/obligations/src/resource_certificate.cpp	        if (planned.size() != arrived.resources.chunks.size()) {	        if (false) {	^unit_resource_certificate_test$
+resource-certificate-meeting-facts	compiler/obligations/src/resource_certificate.cpp	            if (live(fact.region)) {	            if (true) {	^unit_resource_certificate_test$
+resource-certificate-forget	compiler/obligations/src/resource_certificate.cpp	                    wanted->state == resource::ObjectState::Indeterminate) {	                    wanted->state == resource::ObjectState::Absent) {	^unit_resource_certificate_test$
+resource-certificate-revise	compiler/obligations/src/resource_certificate.cpp	                } else if (chunks[index].version != wanted->version) {	                } else if (false) {	^unit_resource_certificate_test$
 MUTATIONS
 )
 

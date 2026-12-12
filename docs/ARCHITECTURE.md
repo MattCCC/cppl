@@ -1315,9 +1315,11 @@ clang/src/resource_values.cpp                   expressions: reads, writes and
 The walk is an allow-list: a form it does not admit is refused by name
 (`TRUST.md` TCB-MEM-006). It runs only under a memory safety profile
 (`ParseRequest::profile`); under `Ordinary` no body is lowered. The
-certificate producer that derives a certificate from the program by the
-checker's rules belongs to the compiler, outside `resource/`, so the checker
-stays free of its producers.
+certificate producer, `compiler/obligations/src/resource_certificate.cpp`,
+derives a certificate from the program and the lowering's plan of each node's
+live objects through the checker's own rules (`derive_node`, `derive_edge`,
+`arrive`); it belongs to the compiler, outside `resource/`, so the checker
+stays free of its producers, and nothing it builds is trusted.
 
 ## 25.2 Memory safety profile: policy, domain and claim (RFC 0031)
 
