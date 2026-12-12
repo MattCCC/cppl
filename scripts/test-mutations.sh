@@ -396,7 +396,7 @@ xtu-withdrawn-on-failure	compiler/driver/src/interface_io.cpp	    std::filesyste
 xtu-withdraw-only-interfaces	compiler/driver/src/interface_io.cpp	if (first != std::string(artifact::kMagic) + " ") {	if (false && first != std::string(artifact::kMagic) + " ") {	^negative_cross_tu$
 xtu-status-proven-only	compiler/artifact/src/interface.cpp	if (status->fields[1] != "proven") {	if (false) {	^unit_interface_test$|^negative_cross_tu$
 xtu-checksum-verified	compiler/artifact/src/interface.cpp	if (!(source::hash_bytes(text.substr(0, last_start)) == *recorded_checksum)) {	if (false) {	^unit_interface_test$|^negative_cross_tu$|^fuzz_interface_replay$
-xtu-canonical-order	compiler/artifact/src/interface.cpp	if (!previous.empty() && !(previous < line.text)) {	if (false && !previous.empty() && !(previous < line.text)) {	^unit_interface_test$
+xtu-canonical-order	compiler/artifact/src/interface_text.cpp	if (!previous.empty() && !(previous < line.text)) {	if (false && !previous.empty() && !(previous < line.text)) {	^unit_interface_test$
 xtu-pure-identity-transitive	compiler/obligations/src/interface.cpp	for (std::size_t position = 0; position < order_.size(); ++position) {	for (std::size_t position = 0, reached = order_.size(); position < reached; ++position) {	^negative_cross_tu$
 xtu-measure-as-request	compiler/obligations/src/interface.cpp	if (measures == Measures::Requested) {	if (false) {	^negative_cross_tu$|^unit_cross_unit_contracts_test$
 xtu-termination-request-identified	compiler/obligations/src/interface.cpp	hasher.update_u8(contract.measures.empty() ? 0 : 1);	hasher.update_u8(0);	^negative_cross_tu$|^unit_cross_unit_contracts_test$
@@ -666,7 +666,7 @@ driver-language-reset-for-any-input	compiler/driver/src/arguments.cpp	std::range
 driver-every-input-out-of-preprocessing	compiler/driver/src/arguments.cpp	if (index < is_input.size()) {	if (index < is_input.size() && std::ranges::any_of(options.inputs, [index](const Input& input) { return input.argument_index == index; })) {	^integration_driver_inputs$
 driver-every-cpp-extension	compiler/driver/src/options.cpp	{".cpp", ".CPP", ".cc", ".CC", ".cp", ".cxx", ".CXX", ".c++", ".C++", ".C", ".cppl"}	{".cpp", ".cc", ".cxx", ".c++", ".C", ".cppl"}	^integration_driver_inputs$
 driver-preprocessing-options-unread	compiler/driver/src/arguments.cpp	if (!replacements.empty() && !preprocessing) {	if (false && !replacements.empty() && !preprocessing) {	^integration_driver_inputs$
-driver-preprocessing-options-kept-for-sources	compiler/driver/src/arguments.cpp	return !replacements.contains(index) && !unpreprocessed_input(options.arguments[index]);	return false && !replacements.contains(index) && !unpreprocessed_input(options.arguments[index]);	^integration_driver_inputs$
+driver-preprocessing-options-kept-for-sources	compiler/driver/src/arguments.cpp	preprocessing = preprocessing || !unpreprocessed_input(options.arguments[index]);	preprocessing = preprocessing || false;	^integration_driver_inputs$
 driver-unpreprocessed-inputs	compiler/driver/src/arguments.cpp	return path.find(".so.") != std::string_view::npos ||	return false && path.find(".so.") != std::string_view::npos &&	^integration_driver_inputs$
 driver-search-options-unread-without-link	compiler/driver/src/arguments.cpp	if (separate(kSeparate) || (compile_only && separate(kSearchSeparate))) {	if (separate(kSeparate) || (false && compile_only && separate(kSearchSeparate))) {	^integration_driver_inputs$
 driver-dependency-file-named	compiler/driver/src/arguments.cpp	if (!named_file) {	if (false) {	^integration_driver_inputs$
