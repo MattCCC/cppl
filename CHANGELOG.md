@@ -85,6 +85,20 @@ text and its status row in `docs/STATUS.md`.
   meaning is stated in the resource state of 32.7; a contract transfers,
   retains or consumes exactly what its clauses state, and no clause
   manufactures authority. Specified only (`STATUS.md`, "Memory model status").
+- Library models of the memory safety profile (RFC 0031 workstream D;
+  `SPEC.md` Y.44, STDOBL-044 to STDOBL-055; `TRUST.md` TCB-LIB-016 to 018):
+  one reviewed table, in `resource/models`, of what `std::unique_ptr` with
+  `std::make_unique`, `std::vector`, `std::string`, `std::span`, `std::array`
+  and their iterators do to memory: each operation's effect on the storage it
+  owns or views (keeps, replaces, ends the last element, ends from a position,
+  transfers, destroys, relinquishes, acquires, views), its precondition and
+  what holds where it exits by an exception, whose possibility is read from its
+  declaration. Each model is bound to the C++ standard and the standard library
+  release the compile's own macros name: libstdc++ 11 to 16 and libc++ 16 to 22
+  on its stable ABI, anything else refused by name, `std::span` in C++17
+  included. Every model is an asserted summary, never a checked one. Specified
+  and tabled only: no summary is built from the table yet, and nothing the
+  compiler accepts rests on it (`STATUS.md`, "Memory model status").
 - Checked arithmetic builtins (RFC 0034; `SPEC.md` 29.8, ARITH-015 to
   ARITH-017): `__builtin_add_overflow(a, b, &x)`, `__builtin_sub_overflow` and
   `__builtin_mul_overflow` were refused, since `&` is not modeled, so a

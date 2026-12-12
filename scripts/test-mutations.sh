@@ -1273,6 +1273,16 @@ objc-interface-identity	compiler/driver/src/interface_io.cpp	configuration.langu
 objc-runtime-any	compiler/driver/src/target.cpp	if (std::ranges::find(kRuntimes, runtime_kind(*runtime)) == kRuntimes.end()) {	if (false && std::ranges::find(kRuntimes, runtime_kind(*runtime)) == kRuntimes.end()) {	^negative_objective_cpp_interfaces$
 objc-semantics-runtime-only	compiler/driver/src/target.cpp	return option.starts_with("-fobjc-") || option.starts_with("-fno-objc-") || option.starts_with("-fblocks") ||	return option.starts_with("-fobjc-runtime=") || option.starts_with("-fblocks") ||	^negative_objective_cpp_interfaces$
 objc-mixed-languages	compiler/driver/src/driver.cpp	if (languages.size() > 1) {	if (false) {	^negative_objective_cpp_interfaces$
+library-model-standard	resource/models/src/configuration.cpp	const std::optional<std::uint32_t> value = cplusplus.has_value() ? decimal(*cplusplus) : std::nullopt;	const std::optional<std::uint32_t> value = std::optional<std::uint32_t>(201703U);	^unit_resource_models_test$
+library-model-release-bounds	resource/models/src/configuration.cpp	!release.has_value() || *release < oldest || *release > newest	!release.has_value() || oldest > newest	^unit_resource_models_test$
+library-model-two-libraries	resource/models/src/configuration.cpp	if (gnu && llvm) {	if (false) {	^unit_resource_models_test$
+library-model-debug-mode	resource/models/src/configuration.cpp	if (macros.glibcxx_debug.has_value()) {	if (false) {	^unit_resource_models_test$
+library-model-stable-abi	resource/models/src/configuration.cpp	if (macros.libcpp_abi_version != std::optional<std::string>("1")) {	if (false) {	^unit_resource_models_test$
+library-model-span-standard	resource/models/src/catalog.cpp	if (rank(configuration.standard) < rank(Standard::Cxx20)) {	if (false) {	^unit_resource_models_test$
+library-model-boolean-vector	resource/models/src/catalog.cpp	if (specialization.boolean_vector) {	if (false) {	^unit_resource_models_test$
+library-model-scalar-element	resource/models/src/catalog.cpp	if (!specialization.scalar_element) {	if (false) {	^unit_resource_models_test$
+library-model-unique-array	resource/models/src/catalog.cpp	if (specialization.array_object) {	if (false) {	^unit_resource_models_test$
+library-model-identity-release	resource/models/src/catalog.cpp	std::to_string(configuration.release);	std::string();	^unit_resource_models_test$
 MUTATIONS
 )
 

@@ -230,6 +230,11 @@ target_link_libraries(unit_resource_contract_test PRIVATE cppl_resource)
 cppl_add_unit_test(unit_resource_terms_test unit/resource_terms_test.cpp)
 target_link_libraries(unit_resource_terms_test PRIVATE cppl_resource)
 
+# The standard-library models: the configuration each is bound to, and the
+# table of what each operation does to memory (SPEC.md STDOBL-044 to 055).
+cppl_add_unit_test(unit_resource_models_test unit/resource_models_test.cpp)
+target_link_libraries(unit_resource_models_test PRIVATE cppl_resource_models)
+
 # The proof-search cache: keys, entries, invalidation, and that whatever a cache
 # recalls is put to the kernel for the goal asked (TRUST.md 32.4).
 cppl_add_unit_test(unit_proof_cache_test unit/proof_cache_test.cpp unit/proof_cache_invalidation_test.cpp)

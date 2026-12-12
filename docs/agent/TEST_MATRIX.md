@@ -63,6 +63,20 @@ Manifest: `features/resource-calculus.yaml`
 | Rule soundness, composition, finite prefix, guarded rule, checker soundness | formal | not yet (`STATUS.md` "Memory safety profile") |
 | Independent checker: acceptance, and refusal of omitted operations and edges, forged feasibility, invalid transfer, missing exceptional edges, wrong premises, stale identities, malformed encodings, exhaustion | positive, negative, adversarial | not yet (`STATUS.md` "Memory safety profile") |
 
+### library-models
+
+Manifest: `features/library-models.yaml`
+
+| Required case | Category | Status |
+| --- | --- | --- |
+| Configuration read from the compile's macros: libstdc++ and libc++ releases in bounds accepted in C++17, C++20 and C++23; another standard, no library, two libraries, the Microsoft STL, a release out of bounds or malformed, libstdc++'s debug mode and an unstable libc++ ABI each refused by name | positive, negative | covered (`unit/resource_models_test.cpp` citing `STDOBL-044`) |
+| Implementation identity differs by row, standard, library and release | negative | covered (`unit/resource_models_test.cpp` citing `STDOBL-044`) |
+| `std::span` refused by name in C++17 and stated in C++20 and C++23; operations without a row refused by name | positive, negative | covered (`unit/resource_models_test.cpp` citing `STDOBL-045`) |
+| Specializations outside the domain refused by name: `vector<bool>`, custom allocator, class-type elements, `unique_ptr<T[]>`, custom deleter, other strings, static-extent spans | negative | covered (`unit/resource_models_test.cpp` citing `STDOBL-046`) |
+| Each invalidating operation of a vector, a string's wider invalidation, unique_ptr ownership transitions, iterator preconditions, exceptional outcomes of allocating operations, one row per operation and standard | positive | covered (`unit/resource_models_test.cpp` citing `STDOBL-047`, `STDOBL-049`, `STDOBL-050`, `STDOBL-052`, `STDOBL-055`) |
+| Asserted summaries built from each row, compared by the checker with the table | positive, negative | not yet (`STATUS.md` "Memory model status") |
+| RFC 0031 6.2 and 6.5 and each invalidating operation refused through a checked certificate, in C++17, C++20 and C++23 | negative | not yet (`STATUS.md` "Memory model status") |
+
 ### refinement-types
 
 Manifest: `features/refinement-types.yaml`

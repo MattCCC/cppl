@@ -22,4 +22,11 @@ target_link_libraries(cppl_resource
 add_library(cppl::resource ALIAS cppl_resource)
 
 # Each header is analyzed on its own (cmake/HeaderChecks.cmake).
-cppl_check_headers(cppl_resource)
+cppl_check_headers(cppl_resource include)
+
+# The standard-library models of the memory safety profile (SPEC.md STDOBL-044
+# to STDOBL-055): asserted summaries a certificate's imports may carry, built
+# from one reviewed table over the resource state and nothing else, so the
+# checker can link it to compare what a certificate asserts with what the
+# table states.
+add_subdirectory(models)

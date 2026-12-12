@@ -2633,6 +2633,7 @@ never silently verified.
 | Resource calculus (RFC 0031)   | `SPECIFIED`   |
 | Resource intrinsics (RFC 0031) | `SPECIFIED`   |
 | Profile and claim (RFC 0031)   | `PARTIAL`     |
+| Library models (RFC 0031)      | `SPECIFIED`   |
 
 The mutation model is the storage model of `SPEC.md` 12.10 (RFC 0014): places,
 versions and one write path that invalidates whatever may alias the storage
@@ -2760,6 +2761,24 @@ build. Not yet met, and so not claimed:
 - Link closure over bound libraries (MSP-043, RFC 0032 CLI-030): every link
   input and link option is refused until library evidence binds it.
 - No release claim rests on the profile (MSP-055).
+The library models of the memory safety profile (RFC 0031 workstream D;
+`SPEC.md` Y.44, STDOBL-044 to STDOBL-055; `TRUST.md` 28.4) are `SPECIFIED`.
+Their table is in place (`resource/models`, `unit_resource_models_test`): for
+`std::unique_ptr` with `std::make_unique`, `std::vector`, `std::string`,
+`std::span` and `std::array` with scalar elements and default policies, and
+their contiguous iterators, each operation's effect on the storage its object
+owns or views and on its operand's, its precondition and its exceptional
+outcome, bound to the standard and the library release read from the compile's
+macros (libstdc++ 11 to 16, libc++ 16 to 22 on its stable ABI), with every other
+configuration, specialization and operation, `std::span` in C++17 included,
+refused by name. Not yet met, and so not claimed: the resource summaries built
+from the table, with the leaf counts of sequential memory lowering; their use
+by a producer and by the checker's comparison of asserted summaries with the
+table (MSP-048); reading the configuration in the driver and reporting it; the
+refusal of RFC 0031 6.2 and 6.5 and of each invalidating operation through a
+checked certificate; shared ownership (`shared_ptr`, `weak_ptr`), views,
+associative containers, and custom allocators and deleters (MSP-028). No
+verdict rests on a library model yet.
 
 The exact formal memory calculus is not yet frozen.
 

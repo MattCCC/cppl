@@ -1,0 +1,67 @@
+# Machine-readable manifest for the library-models feature.
+#
+# Rule IDs are anchors in docs/SPEC.md, the canonical specification. Extract the
+# normative text with:
+#
+#     cppl-spec-rules extract --feature library-models
+
+feature: library-models
+
+summary: >
+  The standard-library models of the memory safety profile (RFC 0031,
+  workstream D): one reviewed table of what std::unique_ptr with
+  std::make_unique, std::vector, std::string, std::span, std::array and their
+  contiguous iterators do to memory -- each operation's effect on the storage
+  its object owns or views, its precondition and its exceptional outcome --
+  bound to the C++ standard and the standard-library release read from the
+  compile. Every summary built from it is an asserted one, a trusted
+  assumption a verdict names (MSP-053 b); every configuration, specialization
+  and operation without a row is refused by name.
+
+normative_sources:
+  spec:
+    - "Annex Y.44 Library models of the memory safety profile"
+    - "§32.7 Resource state, judgments and certificates"
+  trust:
+    - "§28.4 The library models of the memory safety profile"
+  rfc:
+    - "docs/rfcs/0031-memory-safety-profile.md"
+
+rule_families:
+  - STDOBL
+
+rules:
+  - STDOBL-044
+  - STDOBL-045
+  - STDOBL-046
+  - STDOBL-047
+  - STDOBL-048
+  - STDOBL-049
+  - STDOBL-050
+  - STDOBL-051
+  - STDOBL-052
+  - STDOBL-053
+  - STDOBL-054
+  - STDOBL-055
+  - MEM-019
+
+depends_on:
+  - resource-calculus
+
+implementation:
+  resource:
+    - resource/models/include/cppl/resource/models/configuration.hpp
+    - resource/models/include/cppl/resource/models/catalog.hpp
+    - resource/models/src/configuration.cpp
+    - resource/models/src/catalog.cpp
+
+interactions:
+  - asserted summaries in a certificate's imports, compared with the table
+  - exceptional control flow: the exceptional outcome of a declaration that may throw
+  - the configuration in implementation identities and the trust report
+
+tests:
+  positive:
+    - tests/unit/resource_models_test.cpp
+  negative:
+    - tests/unit/resource_models_test.cpp

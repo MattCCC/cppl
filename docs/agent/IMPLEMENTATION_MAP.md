@@ -1384,6 +1384,35 @@ fail closed                   missing, malformed, stale, contradictory,
                               unsupported or exhausting: rejected
 ```
 
+## library-models
+
+Manifest: `features/library-models.yaml`
+
+Normative sources: `STDOBL-044`–`STDOBL-055` (SPEC Annex Y.44), `MEM-019`;
+RFC 0031 §4.6, MSP-028, MSP-053; `TRUST.md` §28.4.
+
+### Components
+
+| Component | Responsibility | Paths |
+| --- | --- | --- |
+| configuration | The standard and the standard-library release a model is bound to, read from the compile's macros; every other standard, library, release, debug mode or ABI refused by name. | `resource/models/include/cppl/resource/models/configuration.hpp`, `resource/models/src/configuration.cpp` |
+| statement table | One row per modeled operation: the standards it holds in, its effect on the storage its object owns or views and on its operand's, its precondition, its exceptional outcome, the standard's wording it restates; lookup refusing every specialization outside the domain and every operation without a row. | `resource/models/include/cppl/resource/models/catalog.hpp`, `resource/models/src/catalog.cpp` |
+
+### Required behavior
+
+```text
+read, not assumed             the configuration comes from the compile's own
+                              macros; nothing is defaulted
+asserted, never checked       every summary built from a row is an asserted
+                              one, named by the verdict that rests on it
+no nearest model              an operation, specialization, standard or
+                              release without a row is refused by name
+conservative, never laxer     a row may invalidate more than the standard
+                              does, never less
+exceptions by declaration     whether an operation may throw is its
+                              declaration's to say; the row says what holds
+```
+
 ## Adding a feature to this map
 
 1. Add the feature to `FEATURE_INDEX.md`.

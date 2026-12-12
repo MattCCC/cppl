@@ -1366,6 +1366,18 @@ Every claim whose body calls it is reported under `Library-model-dependent claim
 
 TCB delta: kernel rules 0, axioms 0, term formers 0; trusted assumptions: one summary form, stated at each integer type a call is resolved at; correspondence: the recognition of the function and of the type it is resolved at, and the reading of the reference it returns as its value. The erasure TCB is unchanged: every call reaches the runtime program exactly as written, and nothing is checked at run time.
 
+## 28.4 The library models of the memory safety profile
+
+The memory safety profile (RFC 0031 4.6) states `std::unique_ptr` with `std::make_unique`, `std::vector`, `std::string`, `std::span`, `std::array` and their contiguous iterators as library models (`SPEC.md` STDOBL-044 to STDOBL-055). None of them is established against libstdc++ or libc++: each is a trusted assumption, which a resource certificate imports as an asserted summary (`SPEC.md` MEM-019; RFC 0031 MSP-053 b) and a verdict resting on it names as conditional. The strict profile refuses them as unproved program-specific premises (MSP-044).
+
+**[TCB-LIB-016]** The **statement table** is a trusted assumption, stated once in `resource/models/src/catalog.cpp` (`statements()`): for each operation, the standard it is declared from, the effect on the storage its object owns or views and on its operand's, from `keeps`, `replaces`, `ends last`, `ends from`, `transfers`, `destroys`, `relinquishes`, `acquires` and `views` (STDOBL-047), its precondition (STDOBL-048), and what holds where its declaration lets an exception out (STDOBL-049). Each row names the standard's wording it restates. That a row restates the standard, and that the library the unit resolves to conforms to it, is assumed; two rows are deliberately more conservative than the standard (no capacity is modeled, so whatever may reallocate is taken to; a vector moved from is taken to have its storage replaced) and so refuse defined programs without admitting any undefined one.
+
+**[TCB-LIB-017]** The **configuration** a model is bound to is read, not assumed (STDOBL-044): the C++ standard from `__cplusplus` and the library from the macros the unit's own standard-library headers define (`resource/models/src/configuration.cpp`). The models are bound to libstdc++ releases 11 to 16 and libc++ releases 16 to 22 on its stable ABI; any other library, release, libstdc++'s debug mode or another libc++ ABI is refused by name. Which release the macros name is a correspondence assumption: a unit that defines them itself misleads it, as it would mislead the library. A model's implementation identity names its row, the table's version (`kCatalogVersion`) and the configuration, so a summary asserted under one configuration is never taken for another's, and a change to any row changes every identity.
+
+**[TCB-LIB-018]** The **domain** is scalar elements and the standard's default policies (STDOBL-046). An element of class type would run its own constructor, destructor and assignment from inside the library, which no row states; such a specialization is refused, as are `vector<bool>`, `unique_ptr<T[]>`, custom allocators and deleters, `basic_string` other than `std::string` and a span of a static extent. Recognition of a specialization and of the operation a call makes, by resolved identity, is correspondence TCB of the producer that uses the table (TCB-LIB-001).
+
+TCB delta so far: kernel rules 0, axioms 0, term formers 0; trusted assumptions: the statement table, bound to the configurations above. No summary is built from it yet and no verdict rests on it (`STATUS.md`, "Memory model status").
+
 ---
 
 # 29. Erasure and lowering trust
