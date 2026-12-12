@@ -2032,8 +2032,8 @@ What the claim rests on:
   toolchain; load-time binding; sequential execution; and the hardware. The
   resource checker is the checker TCB-CAP-001 places in the end-to-end TCB for
   memory claims, and the storage model it checks is held to TCB-MEM-001 to
-  TCB-MEM-005. This compiler has no resource checker, so no runtime-bearing
-  definition is covered: each is refused by name as not modeled, which is not
+  TCB-MEM-005. The compile neither produces certificates nor runs the resource
+  checker (15.1) yet, so no runtime-bearing definition is covered: each is refused by name as not modeled, which is not
   a finding that it is unsafe (MSP-003), and a claim is Checked only for a
   domain with none.
 

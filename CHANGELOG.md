@@ -37,10 +37,10 @@ text and its status row in `docs/STATUS.md`.
   The claim is Checked memory safety, Conditional, Unchecked or Rejected, and is
   never stronger than any part of it; only an executable is closed, and an
   external function of a modular claim or a shared library is an open entry
-  point that keeps it Conditional. No resource checker exists yet, so every
-  runtime-bearing definition is refused by name as not modeled, which is not a
-  finding that it is unsafe, and the compile fails with the claim Rejected; a
-  unit whose declarations run nothing is Checked. A function declared `unsafe`
+  point that keeps it Conditional. The compile does not run the resource checker
+  yet, so every runtime-bearing definition is refused by name as not modeled,
+  which is not a finding that it is unsafe, and the compile fails with the
+  claim Rejected; a unit whose declarations run nothing is Checked. A function declared `unsafe`
   is Unchecked under `memory-safe` and refused under `memory-safe-strict`,
   which admits no unchecked execution, trusted law, manually asserted library
   model or imported contract. What the closure cannot account for is refused:
@@ -99,7 +99,9 @@ text and its status row in `docs/STATUS.md`.
   the kernel and nothing of the compiler, and producers build certificates
   against its own rules (`derive_node`, `derive_edge`). Not yet run by
   `cppl-recheck`, not yet proven sound in Coq, and nothing the compiler accepts
-  rests on it (`STATUS.md`, "Memory model status").
+  rests on it (`STATUS.md`, "Memory model status"). `SPEC.md` MEM-009 now
+  counts a base or `[[no_unique_address]]` member by its own leaves, none for
+  an empty one, and refuses a class with a virtual base by name.
 - Resource specification intrinsics and resource contracts of the memory
   safety profile (RFC 0031 MSP-045, MSP-046, MSP-047, MSP-056; `SPEC.md` 32.8,
   MEM-024 to MEM-033; `GRAMMAR.md` 1 and 32): `owns(p)`, `alive(p)`,

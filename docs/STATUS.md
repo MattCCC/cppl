@@ -2788,8 +2788,8 @@ build. Not yet met, and so not claimed:
 
 - No runtime-bearing definition is covered. Every one is refused by name as not
   modeled (MSP-002, MSP-003), so a claim is Checked only for a domain with none,
-  until the resource checker accepts certificates (MSP-048) and the producers of
-  modeled programs, library models and exceptional control flow switch on their
+  until the compile runs the resource checker (MSP-048) on certificates and the
+  producers of modeled programs, library models and exceptional control flow switch on their
   coverage.
 - Library model categories (MSP-053) are decided by the policy, but nothing yet
   classifies a call as (a), (b) or (c).
@@ -5012,7 +5012,7 @@ below, and a change to a digest needs an RFC and a new version.
 
 | Frozen document | SHA-256 of its text, line endings as LF |
 | --- | --- |
-| `docs/SPEC.md` | `4c55e824043faadc88fb619d7f9ede444af8b46d26eb3b6f341373cedddbd695` |
+| `docs/SPEC.md` | `cca2176188b320442a2500f2b4c1e9fd102be24dc50f5a459928a518f05605d1` |
 | `docs/GRAMMAR.md` | `1ee8cc7f6842e37f371e519e4bcaa05c0e088db7a10ce56bbdd1a09659945f3e` |
 | `docs/KERNEL.md` | `dfa028ba6996542c5d053cb3c3d0963e61d9d2160b1fc26cef79277bd39dd413` |
 

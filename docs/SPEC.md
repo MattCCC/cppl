@@ -4248,12 +4248,19 @@ reused after a release is another region, and no capability, fact or evidence ab
 earlier region applies to it.
 
 [MEM-009] A region's storage is a sequence of **leaves**: its scalar subobjects in the layout
-order of the selected implementation, one complete element after another. A union, a run of
-adjacent bit-fields that form one memory location, and a potentially-overlapping subobject
-are each one leaf. A place of a region is an interval `[lo, hi)` of its leaf indices, whose
-bounds are terms of the mathematical integers over the function's logical variables, so no
-bound computation wraps. Two places are disjoint exactly where their intervals are. The
-leaves of a type follow the C++ object model, never member names (VERIFIED-039, MEM-007).
+order of the selected implementation, one complete element after another. A union and a run
+of adjacent bit-fields that form one memory location are each one leaf. A base class
+subobject and a member declared `[[no_unique_address]]` contribute their own leaves as any
+other subobject does, so a subobject with no scalar subobject, such as an empty base,
+contributes none: two objects of nonzero size of which neither is nested in the other occupy
+disjoint bytes (C++ [intro.object]), and a scalar is never of size zero. A place of a region is
+an interval `[lo, hi)` of its leaf indices, whose bounds are terms of the mathematical integers
+over the function's logical variables, so no bound computation wraps. Two places are disjoint
+exactly where their intervals are. The leaves of a type follow the C++ object model, never
+member names (VERIFIED-039, MEM-007). The place of a potentially-overlapping subobject is its
+leaves, not the bytes of its size, which may hold other subobjects, so no operation over its
+object representation is an operation on that place. A class with a virtual base, whose place
+in an object depends on the most derived class, is given no leaves and is refused by name.
 
 [MEM-010] A **chunk** is a place at one lifetime generation, held with a permission, an
 object state and the logical version of its contents. A permission is a fraction in `(0, 1]`:

@@ -30,9 +30,9 @@ namespace cppl::resource {
 //     elements are each a leaf interval, so the splitting and recombination of
 //     subobjects and of ranges are one rule (MSP-015). Two places are disjoint
 //     exactly where their intervals are, which the C++ object model, not their
-//     names, decides: a union, a run of adjacent bit-fields and a
-//     potentially-overlapping subobject are each one leaf (VERIFIED-039,
-//     MEM-007).
+//     names, decides: a union and a run of adjacent bit-fields are each one
+//     leaf, and a base or `[[no_unique_address]]` member contributes its own
+//     leaves, none if it has no scalar subobject (VERIFIED-039, MEM-007).
 //   - a *capability* (VERIFIED-036) is a chunk: a leaf interval held with a
 //     permission and an object state. `readable` is a chunk of any permission
 //     whose objects are initialized; `writable` is one of full permission whose
