@@ -169,8 +169,8 @@ int main() {
     if (!overflow_of(4294967295u, 1u) || overflow_of(1u, 2u)) {
         return 7;
     }
-    if (promoted_sum(32767, 32767) != 65534 || accumulated(40, 2) != 42 || accumulated(9223372036854775807L, 1) !=
-                                                                               9223372036854775807L) {
+    if (promoted_sum(32767, 32767) != 65534 || accumulated(40, 2) != 42 ||
+        accumulated(9223372036854775807L, 1) != 9223372036854775807L) {
         return 8;
     }
     if (checked_total(5, 4) != 20 || checked_total(4611686018427387904L, 2) != -1) {

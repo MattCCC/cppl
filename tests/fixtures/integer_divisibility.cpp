@@ -59,23 +59,23 @@ verified int label_size(int n, int k)
              (k == 2 && !((n % 4 == 0 && n % 100 != 0) || n % 400 == 0) -> result == 28))
 {
     switch (k) {
-    case 1:
-    case 3:
-    case 5:
-    case 7:
-    case 8:
-    case 10:
-    case 12:
-        return 31;
-    case 4:
-    case 6:
-    case 9:
-    case 11:
-        return 30;
-    case 2:
-        return by_4_not_100_or_by_400(n) ? 29 : 28;
-    default:
-        return 0;
+        case 1:
+        case 3:
+        case 5:
+        case 7:
+        case 8:
+        case 10:
+        case 12:
+            return 31;
+        case 4:
+        case 6:
+        case 9:
+        case 11:
+            return 30;
+        case 2:
+            return by_4_not_100_or_by_400(n) ? 29 : 28;
+        default:
+            return 0;
     }
 }
 

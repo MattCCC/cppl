@@ -18,39 +18,27 @@ constexpr std::int64_t INT64_MIN_VALUE = std::numeric_limits<std::int64_t>::min(
 // only where none fired: `x <= INT64_MAX / y` keeps the product within int64
 // because `INT64_MAX / y * y` does and `x` lies between zero and that quotient
 // (rows 0 to 3). A zero factor is settled first.
-verified bool product_fits(std::int64_t x, std::int64_t y, std::int64_t &product)
-    ensures((result == true -> product == x * y) && (x == 0 || y == 0 -> result == true))
+verified bool product_fits(std::int64_t x, std::int64_t y, std::int64_t& product)
+    ensures ((result == true -> product == x * y) && (x == 0 || y == 0 -> result == true))
 {
-    if (x == 0 || y == 0)
-    {
+    if (x == 0 || y == 0) {
         product = 0;
         return true;
     }
-    if (y > 0)
-    {
-        if (x > 0)
-        {
-            if (x > INT64_MAX_VALUE / y)
-            {
+    if (y > 0) {
+        if (x > 0) {
+            if (x > INT64_MAX_VALUE / y) {
                 return false;
             }
-        }
-        else if (x < INT64_MIN_VALUE / y)
-        {
+        } else if (x < INT64_MIN_VALUE / y) {
             return false;
         }
-    }
-    else
-    {
-        if (x > 0)
-        {
-            if (y < INT64_MIN_VALUE / x)
-            {
+    } else {
+        if (x > 0) {
+            if (y < INT64_MIN_VALUE / x) {
                 return false;
             }
-        }
-        else if (x < INT64_MAX_VALUE / y)
-        {
+        } else if (x < INT64_MAX_VALUE / y) {
             return false;
         }
     }
@@ -63,15 +51,14 @@ verified bool product_fits(std::int64_t x, std::int64_t y, std::int64_t &product
 // halved, so one step further from zero stays within int64 (rows 4 and 5); the
 // bound on the divisor keeps the doubled remainder within it.
 verified pure std::int64_t round_half_away(std::int64_t value, std::int64_t divisor)
-    expects(divisor >= 2 && divisor <= INT64_MAX_VALUE / 2)
-    ensures((value >= 0 && 2 * (value % divisor) >= divisor -> result == value / divisor + 1) &&
+    expects (divisor >= 2 && divisor <= INT64_MAX_VALUE / 2)
+    ensures ((value >= 0 && 2 * (value % divisor) >= divisor -> result == value / divisor + 1) &&
             (value < 0 && 2 * (value % divisor) <= -divisor -> result == value / divisor - 1) &&
             (2 * (value % divisor) < divisor && 2 * (value % divisor) > -divisor -> result == value / divisor))
 {
     const std::int64_t truncated = value / divisor;
     const std::int64_t doubled = 2 * (value % divisor);
-    if (value >= 0)
-    {
+    if (value >= 0) {
         return doubled >= divisor ? truncated + 1 : truncated;
     }
     return doubled <= -divisor ? truncated - 1 : truncated;
@@ -84,16 +71,15 @@ verified pure std::int64_t round_half_away(std::int64_t value, std::int64_t divi
 // selection is taken apart for the step from zero, after the contract's
 // implications have been tried and given back what they spent.
 verified pure std::int64_t round_half_away_by_magnitude(std::int64_t value, std::int64_t divisor)
-    expects(divisor > 0 && divisor <= INT64_MAX_VALUE / 2)
-    ensures((2 * (value % divisor) < divisor && 2 * (value % divisor) > -divisor -> result == value / divisor) &&
+    expects (divisor > 0 && divisor <= INT64_MAX_VALUE / 2)
+    ensures ((2 * (value % divisor) < divisor && 2 * (value % divisor) > -divisor -> result == value / divisor) &&
             (value >= 0 && 2 * (value % divisor) >= divisor -> result == value / divisor + 1) &&
             (value < 0 && 2 * (value % divisor) <= -divisor -> result == value / divisor - 1))
 {
     const std::int64_t truncated = value / divisor;
     const std::int64_t left_over = value % divisor;
     const std::int64_t magnitude = left_over < 0 ? -(2 * left_over) : 2 * left_over;
-    if (magnitude < divisor)
-    {
+    if (magnitude < divisor) {
         return truncated;
     }
     return value < 0 ? truncated - 1 : truncated + 1;
@@ -103,8 +89,8 @@ verified pure std::int64_t round_half_away_by_magnitude(std::int64_t value, std:
 // The invariant states `power` as a table of `done`; `power * 10` fits case by
 // case, and each case of the next step's table follows from its own.
 verified pure std::int64_t power_of_ten(int exponent)
-    expects(exponent >= 0 && exponent <= 18)
-    ensures((exponent == 0 -> result == 1) &&
+    expects (exponent >= 0 && exponent <= 18)
+    ensures ((exponent == 0 -> result == 1) &&
             (exponent == 1 -> result == 10) &&
             (exponent == 2 -> result == 100) &&
             (exponent == 3 -> result == 1000) &&
@@ -127,7 +113,7 @@ verified pure std::int64_t power_of_ten(int exponent)
     std::int64_t power = 1;
     int done = 0;
     while (done < exponent)
-        invariant(0 <= done && done <= exponent && exponent <= 18 &&
+        invariant (0 <= done && done <= exponent && exponent <= 18 &&
                   (done == 0 -> power == 1) &&
                   (done == 1 -> power == 10) &&
                   (done == 2 -> power == 100) &&
@@ -147,7 +133,7 @@ verified pure std::int64_t power_of_ten(int exponent)
                   (done == 16 -> power == 10000000000000000) &&
                   (done == 17 -> power == 100000000000000000) &&
                   (done == 18 -> power == 1000000000000000000))
-        decreases(static_cast<unsigned>(exponent - done))
+        decreases (static_cast<unsigned>(exponent - done))
     {
         power = power * 10;
         done = done + 1;
@@ -159,15 +145,15 @@ verified pure std::int64_t power_of_ten(int exponent)
 // The quotient times its divisor fits unless the dividend is the least value
 // (row 0) or the divisor is -1 (row 1).
 verified pure std::int64_t truncated_multiple(std::int64_t value, std::int64_t divisor)
-    expects(divisor != 0 && value != INT64_MIN_VALUE)
-    ensures(true)
+    expects (divisor != 0 && value != INT64_MIN_VALUE)
+    ensures (true)
 {
     return value / divisor * divisor;
 }
 
 verified pure std::int64_t truncated_multiple_of_positive(std::int64_t value, std::int64_t divisor)
-    expects(divisor > 0)
-    ensures(true)
+    expects (divisor > 0)
+    ensures (true)
 {
     return value / divisor * divisor;
 }
@@ -177,15 +163,15 @@ verified pure std::int64_t truncated_multiple_of_positive(std::int64_t value, st
 // and the dividend halved, on the side the dividend's sign gives (rows 4 and 5,
 // which need that sign).
 verified pure std::int64_t quotient_minus_one(std::int64_t value, std::int64_t divisor)
-    expects(divisor >= 2 && value <= 0)
-    ensures(result == value / divisor - 1)
+    expects (divisor >= 2 && value <= 0)
+    ensures (result == value / divisor - 1)
 {
     return value / divisor - 1;
 }
 
 verified pure std::int64_t quotient_plus_one(std::int64_t value, std::int64_t divisor)
-    expects(divisor >= 2 && value >= 0)
-    ensures(result == value / divisor + 1)
+    expects (divisor >= 2 && value >= 0)
+    ensures (result == value / divisor + 1)
 {
     return value / divisor + 1;
 }
@@ -194,18 +180,16 @@ verified pure std::int64_t quotient_plus_one(std::int64_t value, std::int64_t di
 // A count scaled by a factor, or zero where the product would leave int64: the
 // guard through a quotient by the factor.
 verified std::int64_t scaled_or_zero(std::int64_t count, std::int64_t factor)
-    expects(count >= 0 && factor > 0)
-    ensures(count == 0 -> result == 0)
+    expects (count >= 0 && factor > 0)
+    ensures (count == 0 -> result == 0)
 {
-    if (count > INT64_MAX_VALUE / factor)
-    {
+    if (count > INT64_MAX_VALUE / factor) {
         return 0;
     }
     return count * factor;
 }
 
-int main()
-{
+int main() {
     std::int64_t product = 0;
     if (!product_fits(3037000499, 3037000499, product) || product != 9223372030926249001)
         return 1;
