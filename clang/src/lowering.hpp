@@ -542,8 +542,12 @@ struct BodyLowering {
     std::optional<Expr> lower_selected_statement(CXCursor statement, const SelectedValue& selected,
                                                  const Continuation& next, const Locals& locals, unsigned depth);
     std::optional<Expr> lower_for(CXCursor statement, const Continuation& next, const Locals& locals, unsigned depth);
+    // `if_condition`: the condition is an `if` statement's, which may be,
+    // whole or under `!`, a call that writes, evaluated as a step of its own.
     std::optional<Expr> lower_condition(CXCursor condition, const Branch& when_true, const Branch& when_false,
-                                        const Locals& locals, unsigned depth);
+                                        const Locals& locals, unsigned depth, bool if_condition = false);
+    std::optional<Expr> lower_writing_leaf(CXCursor leaf, const Branch& when_true, const Branch& when_false,
+                                           const Locals& locals);
     std::optional<Expr> lower_if(CXCursor statement, const Continuation& next, const Locals& locals, unsigned depth);
     std::optional<Expr> lower_branch(const IfHeader& header, const Locals& locals, unsigned depth);
     std::optional<Expr> lower_branch(CXCursor statement, const std::vector<CXCursor>& parts, const Continuation& next,

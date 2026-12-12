@@ -38,6 +38,29 @@ namespace {
 // a further route, so elaboration is bounded as expression depth is.
 constexpr unsigned kMaxConditionDepth = 64;
 
+// Whether `leaf`, through parentheses and nodes that keep its value, is a
+// call of the program's own functions that writes what it is handed through
+// its reference parameters or its object. A call whose value a conversion
+// changes is not one: the conversion is built apart from its operand, which
+// is refused there if it writes. Nor is a call that may write through a
+// pointer it is handed or through unsafe code: what it writes is not named.
+bool writing_call(CXCursor leaf, UnsafeEffects* unsafe) {
+    CXCursor cursor = leaf;
+    while (clang_getCursorKind(cursor) == CXCursor_UnexposedExpr || clang_getCursorKind(cursor) == CXCursor_ParenExpr) {
+        const std::vector<CXCursor> inner = children_of(cursor);
+        if (inner.size() != 1 || !bridge::same_modeled_value(convert_type(clang_getCursorType(cursor)),
+                                                             convert_type(clang_getCursorType(inner.front())))) {
+            return false;
+        }
+        cursor = inner.front();
+    }
+    if (clang_getCursorKind(cursor) != CXCursor_CallExpr) {
+        return false;
+    }
+    const std::optional<CallWrites> writes = writes_of(cursor, unsafe);
+    return writes.has_value() && !writes->opaque;
+}
+
 std::string statement_name(CXCursorKind kind) {
     switch (kind) {
         case CXCursor_SwitchStmt:
@@ -428,7 +451,7 @@ std::optional<Expr> BodyLowering::lower_for(CXCursor statement, const Continuati
 // those two routes, never as a single route supposing both operands false.
 // Nesting recurses, so each operand is itself elaborated the same way.
 std::optional<Expr> BodyLowering::lower_condition(CXCursor condition, const Branch& when_true, const Branch& when_false,
-                                                  const Locals& locals, unsigned depth) {
+                                                  const Locals& locals, unsigned depth, bool if_condition) {
     if (depth > kMaxConditionDepth) {
         return reject("this condition nests more deeply than " + std::to_string(kMaxConditionDepth) + " operators");
     }
@@ -436,12 +459,12 @@ std::optional<Expr> BodyLowering::lower_condition(CXCursor condition, const Bran
     if (kind == CXCursor_ParenExpr) {
         const auto inner = children_of(condition);
         if (inner.size() == 1)
-            return lower_condition(inner[0], when_true, when_false, locals, depth + 1);
+            return lower_condition(inner[0], when_true, when_false, locals, depth + 1, if_condition);
     }
     if (kind == CXCursor_UnaryOperator && clang_getCursorUnaryOperatorKind(condition) == CXUnaryOperator_LNot) {
         const auto operands = children_of(condition);
         if (operands.size() == 1)
-            return lower_condition(operands[0], when_false, when_true, locals, depth + 1);
+            return lower_condition(operands[0], when_false, when_true, locals, depth + 1, if_condition);
     }
     if (kind == CXCursor_BinaryOperator) {
         const enum CXBinaryOperatorKind op = clang_getCursorBinaryOperatorKind(condition);
@@ -449,13 +472,19 @@ std::optional<Expr> BodyLowering::lower_condition(CXCursor condition, const Bran
         if ((op == CXBinaryOperator_LAnd || op == CXBinaryOperator_LOr) && operands.size() == 2) {
             const bool conjunction = op == CXBinaryOperator_LAnd;
             // The second operand is evaluated only on the route the first
-            // operand's outcome leads to, which is where it is placed.
+            // operand's outcome leads to, which is where it is placed. A
+            // call that writes is a step of its own only as the whole
+            // condition: as an operand here, what the other operand reads
+            // would depend on which runs first, and it stays refused.
             const Branch rest = [&](const Locals& state) -> std::optional<Expr> {
                 return lower_condition(operands[1], when_true, when_false, state, depth + 1);
             };
             return lower_condition(operands[0], conjunction ? rest : when_true, conjunction ? when_false : rest, locals,
                                    depth + 1);
         }
+    }
+    if (if_condition && !signature.clause && writing_call(condition, unsafe_effects)) {
+        return lower_writing_leaf(condition, when_true, when_false, locals);
     }
     // What the leaf reads through a subscript or a pointer is formed where the
     // leaf is evaluated, and owes its bound or capability on the routes that
@@ -476,6 +505,44 @@ std::optional<Expr> BodyLowering::lower_condition(CXCursor condition, const Bran
         result.location = value.location;
         result.node = Conditional{{std::move(value), std::move(*taken), std::move(*untaken)}};
         return result;
+    });
+}
+
+// An `if` condition that is, whole, a call of the program's own functions
+// writing what it is handed, such as `if (!fill(out))`. C++ sequences the
+// call, its arguments and its writes before either branch (C++ [stmt.if],
+// [intro.execution]), so it is evaluated as a call statement is: once, as a
+// step of its own, and both branches continue from the versions it leaves
+// (SPEC.md EXPR-002, VERIFIED-019). A call that writes inside a larger
+// condition, `fill(a) == fill(b)`, `fill(out) + 1 > 0` or an operand of `&&`
+// or `||`, is still refused where the condition is built.
+std::optional<Expr> BodyLowering::lower_writing_leaf(CXCursor leaf, const Branch& when_true, const Branch& when_false,
+                                                     const Locals& locals) {
+    return forming(leaf, [&]() -> std::optional<Expr> {
+        Locals state = locals;
+        std::vector<std::size_t> invalidated;
+        std::optional<Expr> value = evaluate(leaf, state, invalidated);
+        if (!value)
+            return std::nullopt;
+        std::optional<Expr> taken = when_true(state);
+        std::optional<Expr> untaken = taken ? when_false(state) : std::nullopt;
+        if (!taken || !untaken)
+            return std::nullopt;
+        if (return_paths(*taken) + return_paths(*untaken) > kMaxReturnPaths)
+            return reject("more than " + std::to_string(kMaxReturnPaths) + " return paths are not modeled");
+        const std::uint32_t version = next_version++;
+        Expr read;
+        read.type = value->type;
+        read.location = value->location;
+        read.node = PlaceRef{version, anonymous_place("if condition")};
+        Expr body;
+        body.type = taken->type;
+        body.location = value->location;
+        body.node = Conditional{{std::move(read), std::move(*taken), std::move(*untaken)}};
+        for (const std::size_t changed : invalidated) {
+            body = unknown(state, changed, std::move(body), leaf);
+        }
+        return bind(version, anonymous_place("if condition"), std::move(*value), std::move(body), leaf);
     });
 }
 
@@ -571,7 +638,7 @@ std::optional<Expr> BodyLowering::lower_branch(CXCursor statement, const std::ve
         return parts.size() == 3 ? lower_statement(parts[2], next, state, depth + 1)
                                  : lower_statements(next, state, depth + 1);
     };
-    std::optional<Expr> result = lower_condition(parts[0], when_true, when_false, locals, depth);
+    std::optional<Expr> result = lower_condition(parts[0], when_true, when_false, locals, depth, true);
     if (!result)
         return std::nullopt;
     result->location = presumed_location(clang_getCursorLocation(statement));

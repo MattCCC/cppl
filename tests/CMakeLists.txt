@@ -709,6 +709,8 @@ cppl_add_script_test(e2e_optional_annotations e2e/optional_annotations.sh)
 cppl_add_script_test(negative_lambdas negative/lambdas.sh)
 cppl_add_script_test(e2e_static_storage e2e/static_storage.sh)
 cppl_add_script_test(negative_static_storage negative/static_storage.sh)
+cppl_add_script_test(e2e_condition_calls e2e/condition_calls.sh)
+cppl_add_script_test(negative_condition_calls negative/condition_calls.sh)
 cppl_add_script_test(e2e_include_orders e2e/include_orders.sh)
 cppl_add_script_test(negative_include_orders negative/include_orders.sh)
 # A unit is verified for the target its program is compiled for, whatever
