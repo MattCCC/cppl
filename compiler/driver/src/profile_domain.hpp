@@ -20,7 +20,9 @@ namespace cppl::driver::detail {
 // `analyzed` is the program Clang compiles for it, its runtime program or its
 // preprocessed text, and `unsafe` the unsafe boundaries its C++L declares.
 // Nothing is covered yet, so each definition is refused by name unless it is
-// a declared unsafe boundary. A unit the scan cannot analyze is excluded.
+// a declared unsafe boundary. A unit the scan cannot analyze is excluded. The
+// configuration the library models are bound to in the unit is read and
+// recorded, or why none is (SPEC.md STDOBL-063).
 void scan_unit(const Options& options, const Input& input, const std::string& analyzed,
                const std::vector<UnsafeBoundary>& unsafe, Domain& domain);
 

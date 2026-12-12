@@ -2836,14 +2836,17 @@ refused by name. Each row is made an asserted resource summary for one call
 replaced into a fresh region, iterators valid only while their range is held
 alive, a unique_ptr's object with its `delete` authority, with the identity a
 producer asserts parsed back exactly and the checker's catalog
-(`library_summaries`) holding only the binding's configuration. Not yet met,
-and so not claimed: a producer that reads the key from Clang, with the leaf
-counts of sequential memory lowering, and emits the summaries; `cppl-recheck`
-handing the catalog to the checker (MSP-048); reading the configuration in the
-driver and reporting it; the refusal of RFC 0031 6.2 and 6.5 and of each
-invalidating operation through a checked certificate; shared ownership (`shared_ptr`, `weak_ptr`), views,
-associative containers, and custom allocators and deleters (MSP-028). No
-verdict rests on a library model yet.
+(`library_summaries`) holding only the binding's configuration. Under a
+profile the driver reads each unit's configuration from the unit's own
+preprocessed macros and the trust report states it, with its binding
+component, or why no model applies there, by name
+(`e2e_library_model_configuration`). Not yet met, and so not claimed: a
+producer that reads the key from Clang, with the leaf counts of sequential
+memory lowering, and emits the summaries; `cppl-recheck` handing the catalog to
+the checker (MSP-048); the refusal of RFC 0031 6.2 and 6.5 and of each
+invalidating operation through a checked certificate; shared ownership
+(`shared_ptr`, `weak_ptr`), views, associative containers, and custom
+allocators and deleters (MSP-028). No verdict rests on a library model yet.
 
 The modeled program of a body (RFC 0031 workstream C2; `SPEC.md` 32.10, MEM-047
 to MEM-052; `TRUST.md` TCB-MEM-006) is `PARTIAL`. Under a memory safety

@@ -67,7 +67,7 @@ section numbers move and rule IDs do not.
 | Memory and lifetime | `MEM-*`, `STORAGE-*` | §32, Annex E | — | Storage, capabilities and framing | §10 |
 | Resource calculus of the memory safety profile (RFC 0031): resource state, judgments, certificates | `MEM-008`–`MEM-023` | §32.7 | — | Storage, capabilities and framing | §15 |
 | Resource intrinsics and resource contracts of the memory safety profile (RFC 0031): `owns`, `alive`, `aliases`, `disjoint`, `borrows`, the guarded capability, contract transfer | `MEM-024`–`MEM-033`, `MEM-019` | §32.8 | §1, §32 | Storage, capabilities and framing | §15 |
-| Library models of the memory safety profile (RFC 0031 workstream D): configuration, statements, asserted summaries | `STDOBL-044`–`STDOBL-062` | Annex Y.44 | — | Storage, capabilities and framing | §28.4 |
+| Library models of the memory safety profile (RFC 0031 workstream D): configuration, statements, asserted summaries | `STDOBL-044`–`STDOBL-063` | Annex Y.44 | — | Storage, capabilities and framing | §28.4 |
 | Memory safety profile (RFC 0031): policies, runtime domain, closure and claim | `MEM-034`–`MEM-046` | §32.9 | — | Storage, capabilities and framing | §37 |
 | Modeled program of a body under the memory safety profile (RFC 0031 C2): the lowering's allow-list | `MEM-047`–`MEM-052` | §32.10 | — | Storage, capabilities and framing | §14 (`TCB-MEM-006`) |
 | Bit-fields | `DECLCOVER-011`, `CONSTRUCT-122`, `MEM-007`, `ARITH-008`, `ARITH-013` | §29, §32, Annex S.10, Annex X | — | Machine integer domains, arithmetic normalization and certificates | §17, §21 |

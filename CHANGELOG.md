@@ -125,7 +125,7 @@ text and its status row in `docs/STATUS.md`.
   lowering yet, and no verdict rests on it (`STATUS.md`, "Memory model
   status").
 - Library models of the memory safety profile (RFC 0031 workstream D;
-  `SPEC.md` Y.44, STDOBL-044 to STDOBL-062; `TRUST.md` TCB-LIB-016 to 019):
+  `SPEC.md` Y.44, STDOBL-044 to STDOBL-063; `TRUST.md` TCB-LIB-016 to 019):
   one reviewed table, in `resource/models`, of what `std::unique_ptr` with
   `std::make_unique`, `std::vector`, `std::string`, `std::span`, `std::array`
   and their iterators do to memory: each operation's effect on the storage it
@@ -143,8 +143,12 @@ text and its status row in `docs/STATUS.md`.
   range held alive wherever it is used; a string's characters are never
   addressed. The identity a producer asserts is exactly what the catalog
   writes, and the catalog the checker is given holds only the binding's
-  configuration, failing closed. Nothing the compiler accepts rests on a
-  summary yet: no producer emits one (`STATUS.md`, "Memory model status").
+  configuration, failing closed. Under `--cppl-profile=` each unit's
+  configuration is read from the unit's own preprocessed macros and stated in
+  the trust report (text, and `library_models` in the JSON member
+  `memory_safety`), with the binding component its certificates are checked
+  under or the refusal by name. Nothing the compiler accepts rests on a summary
+  yet: no producer emits one (`STATUS.md`, "Memory model status").
 - Modeled program of a body under the memory safety profile (RFC 0031
   workstream C2; `SPEC.md` 32.10, MEM-047 to MEM-052; `TRUST.md` TCB-MEM-006):
   the Clang bridge lowers a body to the resource program's operations, an

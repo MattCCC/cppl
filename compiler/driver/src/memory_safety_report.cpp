@@ -79,6 +79,18 @@ void print_memory_safety(const MemorySafety& safety, std::ostream& out) {
         const Verdict verdict = judge_declared(domain.policy, dependency);
         out << "    " << subject_of(dependency) << ", " << key_of(verdict.outcome) << ": " << verdict.reason << "\n";
     }
+    // What the library models are bound to in each unit (SPEC.md STDOBL-063).
+    // Nothing rests on a model yet, so this changes no claim.
+    out << "  library models:            " << domain.libraries.size()
+        << (domain.libraries.size() == 1 ? " unit" : " units") << "\n";
+    for (const LibraryModels& library : domain.libraries) {
+        if (library.refusal.empty()) {
+            out << "    '" << library.unit << "': bound to " << library.configuration << " (" << library.binding
+                << ")\n";
+        } else {
+            out << "    '" << library.unit << "': no model applies: " << library.refusal << "\n";
+        }
+    }
     // Every claim rests on these, checked or not, and nothing in them is
     // particular to the program (MSP-052).
     out << "  baseline:                  version " << kBaselineVersion << "\n";

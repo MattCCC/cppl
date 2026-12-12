@@ -84,6 +84,16 @@ struct LanguageMode {
                                                                         const std::vector<std::string>& arguments,
                                                                         Language language);
 
+// What the unit at `path`, read as `type` (`-x`), defines once preprocessed
+// under `arguments` (`-E -dM`): the macros its own headers leave defined, which
+// a dump of an empty unit does not show. Asked without writing the dependency
+// file or database entry the arguments may ask for. Fails, saying why, when it
+// cannot be asked, when the unit does not preprocess, and when the unit or its
+// arguments define `__cplusplus` anew.
+[[nodiscard]] std::expected<std::string, std::string> unit_macros(const std::string& clang,
+                                                                  const std::vector<std::string>& arguments,
+                                                                  const std::string& type, const std::string& path);
+
 // Asks `clang` which language mode it compiles a unit of `language` in under
 // `arguments`, an Objective-C++ unit's Objective-C semantics included.
 // Fails, saying why, when it cannot be asked or the answer names no standard,

@@ -719,6 +719,8 @@ cppl_add_script_test(e2e_trust_closure e2e/trust_closure.sh)
 cppl_add_script_test(e2e_trust_report_json e2e/trust_report_json.sh)
 # RFC 0031: the memory safety profile, its policies, domain, closure and claim.
 cppl_add_script_test(e2e_memory_safety_profile e2e/memory_safety_profile.sh)
+# RFC 0031 workstream D: the configuration each unit's library models are bound to.
+cppl_add_script_test(e2e_library_model_configuration e2e/library_model_configuration.sh)
 cppl_add_script_test(e2e_provenance_matrix e2e/provenance_matrix.sh)
 # RFC 0022: the V1 verified C++ subset, one fixture for each construct of SPEC.md Annex X.
 cppl_add_script_test(e2e_safety_subset e2e/safety_subset.sh)

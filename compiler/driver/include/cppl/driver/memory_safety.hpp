@@ -179,6 +179,23 @@ struct Exclusion {
     bool policy = false;
 };
 
+// The configuration the standard-library models are bound to in one unit
+// (SPEC.md STDOBL-044, STDOBL-063), read from what the unit defines once
+// preprocessed as it is compiled, after its own headers. Nothing rests on it
+// yet, since no summary of a model is produced: it changes no claim, and a
+// configuration no model is bound to is refused only where a model is used.
+struct LibraryModels {
+    std::string unit;
+    // Where the unit shows a configuration the models are bound to: it in a
+    // report's words ("c++20, libstdc++ 16"), and the component of a
+    // certificate's binding the checker's catalog is selected by
+    // ("library-models=c++20/libstdc++-16").
+    std::string configuration;
+    std::string binding;
+    // Where it shows none: why no model applies in the unit, by name.
+    std::string refusal;
+};
+
 struct Domain {
     Policy policy = Policy::Ordinary;
     // Each policy the build was given, in order; `policy` is the strongest.
@@ -191,6 +208,9 @@ struct Domain {
     // refuses a program-specific memory assumption wherever it is declared.
     std::vector<Dependency> declared;
     std::vector<Exclusion> exclusions;
+    // The library-model configuration of each unit whose domain was read, in
+    // the order the units are compiled.
+    std::vector<LibraryModels> libraries;
 };
 
 // What one item establishes under a policy, and why.

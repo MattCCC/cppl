@@ -573,9 +573,10 @@ void runtime_sites(Writer& json, const TrustSummary& summary) {
 }
 
 // What a profile build claims of memory safety (RFC 0031 MSP-038, MSP-039,
-// MSP-052; SPEC.md MEM-046): the policy each part was judged under, the claim, its scope, each
+// MSP-052; SPEC.md MEM-046, STDOBL-063): the policy each part was judged under, the claim, its scope, each
 // runtime-bearing definition with its outcome and what it rests on, the open
-// entry points, what the units declare, and the versioned baseline. Each
+// entry points, what the units declare, the configuration each unit's library
+// models are bound to, and the versioned baseline. Each
 // outcome is the one `judge` gives, as the text report's is.
 void memory_safety(Writer& json, const MemorySafety& safety) {
     const Domain& domain = safety.domain;
@@ -656,6 +657,23 @@ void memory_safety(Writer& json, const MemorySafety& safety) {
         json.string(subject_of(dependency));
         json.key("outcome");
         json.string(key_of(judge_declared(domain.policy, dependency).outcome));
+        json.end_object();
+    }
+    json.end_array();
+    // The configuration the library models are bound to in each unit, or why
+    // none is (SPEC.md STDOBL-063).
+    json.key("library_models");
+    json.begin_array();
+    for (const LibraryModels& library : domain.libraries) {
+        json.begin_object();
+        json.key("unit");
+        json.string(library.unit);
+        json.key("configuration");
+        optional_string(json, library.configuration);
+        json.key("binding");
+        optional_string(json, library.binding);
+        json.key("refusal");
+        optional_string(json, library.refusal);
         json.end_object();
     }
     json.end_array();

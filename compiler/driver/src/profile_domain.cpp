@@ -7,6 +7,8 @@
 #include "cppl/driver/options.hpp"
 #include "cppl/driver/trust_report.hpp"
 #include "cppl/obligations/obligation.hpp"
+#include "cppl/resource/models/configuration.hpp"
+#include "cppl/resource/models/summaries.hpp"
 #include "cppl/source/location.hpp"
 #include "target.hpp"
 
@@ -168,6 +170,38 @@ void exclude_once(Domain& domain, Exclusion exclusion) {
     }
 }
 
+// The configuration the library models are bound to in `input`, read from
+// what the unit defines once preprocessed as it is compiled, after its own
+// standard-library headers, which alone define the library's macros (SPEC.md
+// STDOBL-044, STDOBL-063). Where the unit shows none, why not, by name.
+LibraryModels library_models(const Options& options, const Input& input) {
+    LibraryModels bound;
+    bound.unit = input.path;
+    const std::expected<std::string, std::string> dump =
+        unit_macros(options.clang, base_arguments(options), input.type, input.path);
+    if (!dump) {
+        bound.refusal = "what the unit defines could not be read: " + dump.error();
+        return bound;
+    }
+    resource::models::LibraryMacros macros;
+    macros.cplusplus = defined_value(*dump, "__cplusplus");
+    macros.glibcxx_release = defined_value(*dump, "_GLIBCXX_RELEASE");
+    macros.glibcxx_debug = defined_value(*dump, "_GLIBCXX_DEBUG");
+    macros.glibcxx_cxx11_abi = defined_value(*dump, "_GLIBCXX_USE_CXX11_ABI");
+    macros.libcpp_version = defined_value(*dump, "_LIBCPP_VERSION");
+    macros.libcpp_abi_version = defined_value(*dump, "_LIBCPP_ABI_VERSION");
+    macros.msvc_stl_version = defined_value(*dump, "_MSVC_STL_VERSION");
+    const std::expected<resource::models::Configuration, std::string> configuration =
+        resource::models::read_configuration(macros);
+    if (!configuration) {
+        bound.refusal = configuration.error();
+        return bound;
+    }
+    bound.configuration = resource::models::describe(*configuration);
+    bound.binding = resource::models::configuration_component(*configuration);
+    return bound;
+}
+
 } // namespace
 
 void scan_unit(const Options& options, const Input& input, const std::string& analyzed,
@@ -258,6 +292,7 @@ void scan_unit(const Options& options, const Input& input, const std::string& an
         }
         domain.definitions.push_back(std::move(definition));
     }
+    domain.libraries.push_back(library_models(options, input));
 }
 
 // What the domain declares, its scope, and what its closure cannot account for

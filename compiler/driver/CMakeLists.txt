@@ -36,7 +36,7 @@ target_include_directories(cppl_driver PUBLIC
 target_link_libraries(cppl_driver
     PUBLIC cppl_analysis cppl_frontend cppl_clang cppl_elaboration cppl_obligations cppl_automation
            cppl_erasure cppl_diagnostics cppl_kernel cppl_artifact
-    PRIVATE cppl_project_options)
+    PRIVATE cppl_resource_models cppl_project_options)
 
 # The symbol tables evidence is bound through are read by the llvm-nm of the
 # same LLVM installation as the Clang driver (cmake/LLVMToolchain.cmake,

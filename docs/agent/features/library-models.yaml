@@ -50,6 +50,7 @@ rules:
   - STDOBL-060
   - STDOBL-061
   - STDOBL-062
+  - STDOBL-063
   - MEM-014
   - MEM-019
 
@@ -69,6 +70,11 @@ implementation:
     - resource/models/src/container.cpp
     - resource/models/src/view.cpp
     - resource/models/src/summaries.cpp
+  driver:
+    - compiler/driver/src/profile_domain.cpp
+    - compiler/driver/src/target.cpp
+    - compiler/driver/src/trust_report.cpp
+    - compiler/driver/src/memory_safety_report.cpp
 
 interactions:
   - asserted summaries in a certificate's imports, compared with the table
@@ -79,6 +85,8 @@ tests:
   positive:
     - tests/unit/resource_models_test.cpp
     - tests/unit/resource_summaries_test.cpp
+    - tests/e2e/library_model_configuration.sh
   negative:
     - tests/unit/resource_models_test.cpp
     - tests/unit/resource_summaries_test.cpp
+    - tests/e2e/library_model_configuration.sh

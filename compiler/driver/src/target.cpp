@@ -115,6 +115,21 @@ bool writes_beside(std::string_view argument) {
     return argument.starts_with("-M");
 }
 
+// `arguments` without any that writes beside the answer, each left out with
+// its values, so no other option takes one.
+std::vector<std::string> asking_only(const std::vector<std::string>& arguments) {
+    std::vector<std::string> asked;
+    for (std::size_t index = 0; index < arguments.size();) {
+        const std::size_t end = std::min(arguments.size(), index + 1 + separate_values(arguments[index]));
+        if (!writes_beside(arguments[index])) {
+            asked.insert(asked.end(), arguments.begin() + static_cast<std::ptrdiff_t>(index),
+                         arguments.begin() + static_cast<std::ptrdiff_t>(end));
+        }
+        index = end;
+    }
+    return asked;
+}
+
 // The arguments of the compile job a `clang -###` listing shows, each as the
 // listing quotes it: in double quotes, a quote or backslash inside escaped by
 // a backslash. Nothing when no job compiles (`"-cc1"`).
@@ -193,15 +208,7 @@ std::expected<std::string, std::string> objective_c_semantics(const std::string&
     if (scratch.path().empty() || !write_scratch_file(probe, "")) {
         return std::unexpected("could not create a file to ask the Clang driver for its Objective-C semantics");
     }
-    std::vector<std::string> asked;
-    for (std::size_t index = 0; index < arguments.size();) {
-        const std::size_t end = std::min(arguments.size(), index + 1 + separate_values(arguments[index]));
-        if (!writes_beside(arguments[index])) {
-            asked.insert(asked.end(), arguments.begin() + static_cast<std::ptrdiff_t>(index),
-                         arguments.begin() + static_cast<std::ptrdiff_t>(end));
-        }
-        index = end;
-    }
+    std::vector<std::string> asked = asking_only(arguments);
     asked.insert(asked.end(), {"-x", "objective-c++", "-fsyntax-only", "-###", probe.string()});
     const std::filesystem::path listed = scratch.path() / "mode.jobs";
     const ProcessResult result = run_capturing_stderr(clang, asked, listed);
@@ -302,15 +309,7 @@ std::expected<std::string, std::string> predefined_macros(const std::string& cla
     if (scratch.path().empty() || !write_scratch_file(probe, "")) {
         return std::unexpected("could not create a file to ask the Clang driver for its language mode");
     }
-    std::vector<std::string> asked;
-    for (std::size_t index = 0; index < arguments.size();) {
-        const std::size_t end = std::min(arguments.size(), index + 1 + separate_values(arguments[index]));
-        if (!writes_beside(arguments[index])) {
-            asked.insert(asked.end(), arguments.begin() + static_cast<std::ptrdiff_t>(index),
-                         arguments.begin() + static_cast<std::ptrdiff_t>(end));
-        }
-        index = end;
-    }
+    std::vector<std::string> asked = asking_only(arguments);
     // No warning the arguments enable fails the question, except one: a
     // `__cplusplus` the arguments or a configuration file define anew would
     // name a mode Clang does not compile in.
@@ -320,6 +319,22 @@ std::expected<std::string, std::string> predefined_macros(const std::string& cla
     if (!dump.has_value()) {
         return std::unexpected("the Clang driver '" + clang +
                                "' could not be asked which C++ language mode it compiles the program in");
+    }
+    return std::move(*dump);
+}
+
+std::expected<std::string, std::string> unit_macros(const std::string& clang, const std::vector<std::string>& arguments,
+                                                    const std::string& type, const std::string& path) {
+    const ScratchDirectory scratch;
+    if (scratch.path().empty()) {
+        return std::unexpected("could not create a directory to ask the Clang driver what '" + path + "' defines");
+    }
+    std::vector<std::string> asked = asking_only(arguments);
+    asked.insert(asked.end(), {"-Wno-everything", "-Werror=builtin-macro-redefined", "-x", type, "-E", "-dM", path});
+    std::optional<std::string> dump = ask_driver(clang, asked, scratch.path() / "unit.macros");
+    if (!dump.has_value()) {
+        return std::unexpected("the Clang driver '" + clang + "' could not be asked what '" + path +
+                               "' defines once preprocessed");
     }
     return std::move(*dump);
 }

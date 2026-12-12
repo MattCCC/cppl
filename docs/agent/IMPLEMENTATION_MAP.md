@@ -1443,7 +1443,7 @@ fail closed                   missing, malformed, stale, contradictory,
 
 Manifest: `features/library-models.yaml`
 
-Normative sources: `STDOBL-044`–`STDOBL-062` (SPEC Annex Y.44), `MEM-014`, `MEM-019`;
+Normative sources: `STDOBL-044`–`STDOBL-063` (SPEC Annex Y.44), `MEM-014`, `MEM-019`;
 RFC 0031 §4.6, MSP-028, MSP-053; `TRUST.md` §28.4.
 
 ### Components
@@ -1454,12 +1454,15 @@ RFC 0031 §4.6, MSP-028, MSP-053; `TRUST.md` §28.4.
 | statement table | One row per modeled operation: the standards it holds in, its effect on the storage its object owns or views and on its operand's, its precondition, its exceptional outcome, the standard's wording it restates; lookup refusing every specialization outside the domain and every operation without a row. | `resource/models/include/cppl/resource/models/catalog.hpp`, `resource/models/src/catalog.cpp` |
 | summaries | Each row made an asserted resource summary for one call from the producer's key: object storage, a container's elements under a pin, a unique_ptr's owned object, a span's view, an iterator's live range; exceptional exits by the declaration. | `resource/models/include/cppl/resource/models/summaries.hpp`, `resource/models/src/build.hpp`, `resource/models/src/build.cpp`, `resource/models/src/owning.cpp`, `resource/models/src/container.cpp`, `resource/models/src/view.cpp` |
 | identity and catalog | The implementation identity of a summary (statement, configuration, every key field, the symbol last), its exact parse, the binding's `library-models` component, and the catalog `cppl-recheck` gives the checker, failing closed. | `resource/models/src/summaries.cpp` |
+| unit configuration | Under a profile, each unit's configuration read from the unit's own `-E -dM` dump with its compile arguments, recorded in the domain and stated in the trust report with its binding component or the refusal. | `compiler/driver/src/profile_domain.cpp`, `compiler/driver/src/target.cpp`, `compiler/driver/src/trust_report.cpp`, `compiler/driver/src/memory_safety_report.cpp` |
 
 ### Required behavior
 
 ```text
 read, not assumed             the configuration comes from the compile's own
                               macros; nothing is defaulted
+per unit, reported            each unit's configuration is read from that unit
+                              and stated in the trust report, or refused by name
 asserted, never checked       every summary built from a row is an asserted
                               one, named by the verdict that rests on it
 no nearest model              an operation, specialization, standard or
