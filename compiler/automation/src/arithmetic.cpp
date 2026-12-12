@@ -18,12 +18,14 @@
 #include "nonlinear.hpp"
 #include "quotients.hpp"
 #include "relevance.hpp"
+#include "scope.hpp"
 #include "selections.hpp"
 #include "witnesses.hpp"
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <ranges>
 #include <set>
@@ -81,6 +83,17 @@ struct Premise {
     // Whether this premise restates a fact already in scope (`restating`),
     // which offers it to arithmetic as a hypothesis and to nothing else.
     bool restated = false;
+    // Which push put this premise in scope (`Prover::scope`).
+    std::uint64_t stamp = 0;
+};
+
+// What `Prover::scope` found under the premises up to the one `stamp` names. A
+// copy held keeps it past a search below that finds the scope anew.
+struct ScopeFound {
+    std::uint64_t stamp = 0;
+    std::size_t binders = 0;
+    std::shared_ptr<const Scope> available;
+    std::shared_ptr<const std::vector<k::ArithmeticFact>> facts;
 };
 
 // An equality usable for rewriting, with its evidence at the leaf.
@@ -114,6 +127,7 @@ class Prover {
         }
         if (const auto* implication = std::get_if<k::Implies>(&goal.node)) {
             premises_.push_back(Premise{*implication->premise, binders_.size()});
+            premises_.back().stamp = ++stamps_;
             auto body = prove(*implication->conclusion);
             premises_.pop_back();
             if (!body)
@@ -199,88 +213,41 @@ class Prover {
         }
         // Products of unknowns, related to their factors by lemmas the kernel
         // proves (nonlinear.hpp). Tried once, on the goal as it is stated.
-        if (auto products = rewriting_ ? std::nullopt : nonlinear_evidence(context_, binders_, facts(), goal)) {
+        if (auto products = rewriting_ ? std::nullopt : nonlinear_evidence(context_, binders_, *facts(), goal)) {
             return products;
         }
         // Quotients by unknown divisors, by the integer lemma table (quotients.hpp).
-        if (auto quotients = rewriting_ ? std::nullopt : quotient_evidence(context_, binders_, facts(), goal)) {
+        if (auto quotients = rewriting_ ? std::nullopt : quotient_evidence(context_, binders_, *facts(), goal)) {
             return quotients;
         }
         return by_implied_or_selection(goal);
     }
 
+    // What is in scope that arithmetic reads: its equality leaves.
+    std::shared_ptr<const std::vector<k::ArithmeticFact>> facts() const {
+        return scope().facts;
+    }
+
+    // `in_scope` and its equality leaves for the premises now in scope, found
+    // once while they and the binders stay as they are. Premises are pushed
+    // and popped as a stack, so the stamp of the last one names all of them.
+    const ScopeFound& scope() const {
+        const std::uint64_t stamp = premises_.empty() ? 0 : premises_.back().stamp;
+        if (scope_.available == nullptr || scope_.stamp != stamp || scope_.binders != binders_.size()) {
+            auto available = std::make_shared<const Scope>(in_scope());
+            scope_ = ScopeFound{stamp, binders_.size(), available,
+                                std::make_shared<const std::vector<k::ArithmeticFact>>(facts_of(*available))};
+        }
+        return scope_;
+    }
+
     // The premises in scope, restated at the leaf, each with its hypothesis,
     // and the conclusion of every implication among them whose premise is
-    // available exactly as stated, by implication elimination: a postcondition
-    // relating a Boolean result to a proposition, with the path's fact about
-    // that result (SPEC.md RUNTIMECHECK-006, RUNTIMECHECK-011). Each
-    // implication is used at most once.
-    std::vector<std::pair<k::Proposition, k::ProofTerm>> in_scope() const {
-        std::vector<std::pair<k::Proposition, k::ProofTerm>> available;
-        for (std::size_t index = 0; index < premises_.size(); ++index) {
-            const Premise& premise = premises_[index];
-            offer_sides(
-                k::shift(premise.proposition, static_cast<std::uint32_t>(binders_.size() - premise.binders)),
-                k::ProofTerm::hypothesis(k::HypothesisIndex{static_cast<std::uint32_t>(premises_.size() - 1 - index)}),
-                available);
-        }
-        std::vector<bool> used(available.size(), false);
-        for (bool progress = true; progress;) {
-            progress = false;
-            for (std::size_t index = 0; index < available.size(); ++index) {
-                used.resize(available.size(), false);
-                const auto* implication = std::get_if<k::Implies>(&available[index].first.node);
-                if (used[index] || implication == nullptr) {
-                    continue;
-                }
-                const auto premise = std::ranges::find_if(
-                    available, [&](const auto& entry) { return entry.first == *implication->premise; });
-                if (premise == available.end()) {
-                    continue;
-                }
-                used[index] = true;
-                k::Proposition conclusion = *implication->conclusion;
-                k::ProofTerm evidence = k::ProofTerm::implication_elimination(available[index].first,
-                                                                              available[index].second, premise->second);
-                offer_sides(conclusion, std::move(evidence), available);
-                progress = true;
-            }
-        }
-        return available;
-    }
-
-    // What is in scope that arithmetic reads: its equality leaves.
-    std::vector<k::ArithmeticFact> facts() const {
-        return facts_of(in_scope());
-    }
-
-    // The equality leaves of `scope`, each once.
-    static std::vector<k::ArithmeticFact> facts_of(std::vector<std::pair<k::Proposition, k::ProofTerm>> scope) {
-        std::vector<k::ArithmeticFact> result;
-        for (auto& [proposition, evidence] : scope) {
-            if (!std::holds_alternative<k::Eq>(proposition.node)) {
-                continue;
-            }
-            const auto known = std::ranges::find_if(
-                result, [&](const k::ArithmeticFact& fact) { return fact.proposition == proposition; });
-            if (known == result.end()) {
-                result.push_back(k::ArithmeticFact{std::move(proposition), k::Box<k::ProofTerm>{std::move(evidence)}});
-            } else if (eliminations(evidence) < eliminations(*known->evidence)) {
-                known->evidence = k::Box<k::ProofTerm>{std::move(evidence)};
-            }
-        }
-        return result;
-    }
-
-    // How many eliminations `evidence` reaches its fact through.
-    static std::size_t eliminations(const k::ProofTerm& evidence) {
-        if (const auto* conjunction = std::get_if<k::ConjunctionElimination>(&evidence.node)) {
-            return 1 + eliminations(*conjunction->evidence);
-        }
-        if (const auto* implication = std::get_if<k::ImplicationElimination>(&evidence.node)) {
-            return 1 + eliminations(*implication->evidence) + eliminations(*implication->premise);
-        }
-        return 0;
+    // available exactly as stated (scope.hpp): a postcondition relating a
+    // Boolean result to a proposition, with the path's fact about that result
+    // (SPEC.md RUNTIMECHECK-006, RUNTIMECHECK-011).
+    Scope in_scope() const {
+        return scope_of(premises_in_scope());
     }
 
     // A fact in scope that a goal about to be split into its conjuncts would
@@ -289,9 +256,10 @@ class Prover {
     // by a cut, it is reached by its hypothesis instead, and the chain is in the
     // proof once. The kernel checks the cut like any other step.
     std::optional<k::ArithmeticFact> restating() const {
-        for (auto& fact : facts()) {
+        const auto known = facts();
+        for (const auto& fact : *known) {
             if (eliminations(*fact.evidence) >= kRestatedEliminations) {
-                return std::move(fact);
+                return fact;
             }
         }
         return std::nullopt;
@@ -548,20 +516,21 @@ class Prover {
         if (decided_first_ && proving_premise_ > 0) {
             return std::nullopt;
         }
-        const auto available = in_scope();
-        const std::vector<k::ArithmeticFact> known = facts();
+        const ScopeFound found = scope();
+        const Scope& available = *found.available;
+        const std::vector<k::ArithmeticFact>& known = *found.facts;
         std::vector<bool> decided(available.size(), false);
         for (const bool searched : {false, true}) {
             for (std::size_t index = 0; index < available.size(); ++index) {
-                const auto& [proposition, evidence] = available[index];
+                const k::Proposition& proposition = available[index].proposition;
                 const auto* implication = std::get_if<k::Implies>(&proposition.node);
                 // In the decided-first pass, only an implication concluding that
                 // two terms the goal names are equal is tried; the passes before
                 // tried every one.
                 if (implication == nullptr || (decided_first_ && !bridges(proposition, goal)) || decided[index] ||
                     std::ranges::contains(implying_, proposition) ||
-                    std::ranges::any_of(available,
-                                        [&](const auto& entry) { return entry.first == *implication->premise; })) {
+                    std::ranges::any_of(
+                        available, [&](const auto& entry) { return entry.proposition == *implication->premise; })) {
                     continue;
                 }
                 std::optional<k::ProofTerm> premise;
@@ -599,7 +568,8 @@ class Prover {
                 }
                 return k::ProofTerm::implication_elimination(
                     k::Proposition::implication(*implication->conclusion, goal), std::move(*body),
-                    k::ProofTerm::implication_elimination(proposition, evidence, std::move(*premise)));
+                    k::ProofTerm::implication_elimination(proposition, evidence_of(available, index),
+                                                          std::move(*premise)));
             }
         }
         return std::nullopt;
@@ -720,6 +690,7 @@ class Prover {
     std::optional<k::ProofTerm> under_premise(k::Proposition premise, Body&& body, bool restated = false) {
         premises_.push_back(Premise{premise, binders_.size()});
         premises_.back().restated = restated;
+        premises_.back().stamp = ++stamps_;
         auto proof = std::forward<Body>(body)();
         premises_.pop_back();
         if (!proof) {
@@ -740,7 +711,7 @@ class Prover {
     // refuted into `False` with no goal taking part, and the goal is closed from
     // that by falsity elimination.
     std::optional<k::ProofTerm> by_arithmetic(const k::Proposition& goal) const {
-        return by_arithmetic(goal, facts());
+        return by_arithmetic(goal, *facts());
     }
 
     // The same from `known`, attempting first the facts connected to the goal
@@ -812,7 +783,8 @@ class Prover {
     // what is left definitionally or by arithmetic.
     std::optional<k::ProofTerm> rewrite_then_close(const k::Proposition& goal) {
         std::vector<Equality> known;
-        for (const auto& fact : facts()) {
+        const auto facts_in_scope = facts();
+        for (const auto& fact : *facts_in_scope) {
             const auto& equality = std::get<k::Eq>(fact.proposition.node);
             if (equality.type == k::Type{k::kBoolean})
                 continue;
@@ -925,6 +897,8 @@ class Prover {
     DecidedBudget decided_;
     std::vector<k::Type> binders_;
     std::vector<Premise> premises_;
+    std::uint64_t stamps_ = 0;
+    mutable ScopeFound scope_;
     // Case analyses opened, and those on a selection among counts apart.
     struct Splits {
         std::size_t cases = 0;
