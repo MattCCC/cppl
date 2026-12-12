@@ -21487,6 +21487,131 @@ preconditions and effects.
 - Erasure of proof information MUST NOT change the standard-library object
   representation, allocator behavior, runtime calls or ABI.
 
+## Y.44 Library models of the memory safety profile
+
+This section states the standard-library models of the memory safety profile (RFC 0031
+section 4.6, MSP-028, MSP-053): what each modeled operation does to memory, the
+configuration a model is bound to, and how a model enters a resource certificate (§32.7).
+It changes nothing outside the profile, and nothing about the verified sequence subset of
+J.17. The table the rules below refer to is `resource/models` (`TRUST.md` lists it).
+
+[STDOBL-044] A library model is a statement of what the C++ standard specifies an operation
+does to memory: what it requires, which lifetimes it begins or ends, what storage it acquires,
+keeps, replaces or passes on, which iterators, pointers and references into that storage stay
+valid, and what holds where it exits by an exception. It is bound to a **configuration**: the
+C++ standard the unit is compiled in, one of C++17, C++20 and C++23, and the standard library
+its headers resolve to, libstdc++ or libc++, with that library's major release. The
+configuration MUST be read from the compile Clang performs (its `__cplusplus` and the macros
+the unit's standard-library headers define), never assumed. A unit whose standard is another,
+whose headers identify no standard library, another library, two libraries, a release outside
+the releases the models are bound to, libstdc++'s debug mode or a libc++ ABI other than its
+stable one, is refused by name wherever a model would be used. A model is not established
+against the library's implementation: a summary built from it is an asserted summary
+(MEM-019; RFC 0031 MSP-053 b), a trusted assumption that a verdict resting on it names, and
+it MUST NOT be reported as checked. Its implementation identity names the statement, the
+version of the table and the configuration, so a summary asserted under one configuration is
+never taken for another's.
+
+[STDOBL-045] A model applies to an operation only by the operation's resolved identity: a
+specialization of `unique_ptr`, `vector`, `basic_string`, `span` or `array` declared in
+namespace `std`, inline namespaces transparent, after alias expansion and substitution, the
+free function template `make_unique`, or an iterator type of one of those containers; a user
+type spelled like a standard one is not one. Each statement holds in the standards it names
+and in no other. An operation the table states nothing for, and an operation the selected
+standard does not declare, is refused by name: in particular every use of `std::span` in a
+unit compiled as C++17. A refused operation is never given the statement of a similar one.
+
+[STDOBL-046] The models are stated for elements (for `unique_ptr`, the owned object) of scalar
+type, one leaf each (MEM-009), with no constructor, destructor or assignment of their own to
+call back, and for the standard's default policies only: `std::allocator<T>`,
+`std::default_delete<T>`, `std::char_traits<char>`. `vector<bool>`, `unique_ptr<T[]>`, a
+custom allocator or deleter, a `basic_string` other than `std::string`, a `span` of a static
+extent and every element type of class type are refused by name until a model of their own
+states them.
+
+[STDOBL-047] Each statement states what the operation does to the storage its object owns or
+views, and to that of the other object it is given (copied from, moved from, swapped with,
+appended), as one of:
+
+```text
+keeps         no lifetime ends and the storage is kept: every iterator,
+              pointer and reference into it stays valid
+replaces      the storage may be reallocated or replaced, or every element's
+              lifetime ends: every iterator, pointer and reference into it is
+              invalid, past-the-end included
+ends last     the last element's lifetime ends: iterators, pointers and
+              references to it and past-the-end are invalid, every other valid
+ends from     the elements from the position on end: iterators, pointers and
+              references to them and past-the-end are invalid, those before valid
+transfers     the storage passes, unchanged, to the other object: iterators,
+              pointers and references into it stay valid and designate its
+              elements, or its owned object, in that object; past-the-end is invalid
+destroys      every element's, or the owned object's, lifetime ends and its
+              storage is released
+relinquishes  ownership of the owned object passes to the caller, by the pointer
+              the operation returns
+acquires      new storage, with new objects in it, owned by the object
+views         the object views storage another object owns, and owns nothing
+```
+
+A statement MAY be more conservative than the standard, refusing programs the standard
+defines, and MUST NOT be less. Capacity is not modeled: every operation that reallocates when
+the size would pass the capacity replaces the storage, whatever the capacity. A vector moved
+from has its storage replaced, which C++17 and C++20 do not specify otherwise.
+
+[STDOBL-048] A statement's precondition is the standard's precondition of the operation, or a
+stronger one: an index below the size, a nonempty range, a unique_ptr that is not null, a
+dereferenceable iterator, an iterator result within the range, two iterators of one range, a
+valid position of the container, a count or subrange within a span, a valid range of live
+objects, or a pointer that is null or owns one object `new T` created and nothing else owns.
+It is owed where the operation is made, before it, exactly as a checked callee's
+precondition (MEM-019), and violating it is undefined behavior the profile never admits.
+
+[STDOBL-049] Whether a modeled operation may exit by an exception MUST be read from its
+declaration, as Clang resolves it (33, EXCEPT-001), never from the table. Where it may, the
+statement says what holds on that exit: the state before the operation, unchanged, where the
+standard specifies that the operation then has no effect; otherwise the storage replaced, as
+**replaces** takes it. An operation the standard specifies throws nothing whose declaration
+still lets an exception out is taken as replacing its storage on that exit.
+
+[STDOBL-050] `std::unique_ptr<T>` and `std::make_unique<T>`: a default-constructed one owns
+nothing; `get`, `operator bool`, `operator*` and `operator->` keep what is owned; `make_unique` acquires one object of `T` by
+`new`, and acquires nothing where it exits by an exception; a move construction transfers the
+owned object from its operand; `reset()`, assignment of `nullptr`, destruction, a move
+assignment (for the object assigned) and `reset(p)` (for the object previously owned) destroy
+it; `reset(p)` takes ownership of what `p` owns; `release` relinquishes it; `swap` transfers
+each object's to the other. `operator*` and `operator->` require a pointer that is not null.
+Copying is not declared and is refused.
+
+[STDOBL-051] `std::vector<T>`: construction of a count of elements, from a list and by copy
+acquire storage; `push_back`, `clear`, `reserve`, `resize`, `insert`, copy and move
+assignment replace the storage assigned to; a move construction or assignment replaces its
+operand's; `pop_back` ends the last element; `erase` ends the elements from its position;
+`swap` transfers each storage to the other vector; destruction destroys the elements;
+`size`, `empty`, `data`, `begin`, `end`, `operator[]`, `at`, `front` and `back` keep it.
+
+[STDOBL-052] `std::string` is stated as `std::vector<char>` is, except where the standard
+lets more invalidate ([string.require]): every member other than `operator[]`, `at`, `data`,
+`front`, `back`, `begin` and `end` that may change it replaces its storage, so `pop_back`,
+`erase`, `swap` and `append` replace it, and a move or a swap replaces its operand's: a string
+may hold its characters within itself. `s[i]` is owed `i < s.size()`.
+
+[STDOBL-053] `std::span<T>`, from C++20: constructed from a vector, string, array or another
+span, or from a pointer and a count, it views storage its source owns and owns nothing; `first`,
+`last` and `subspan` view a part of it; `size`, `empty`, `data`, `begin`, `end`, `operator[]`,
+`front` and `back` keep it. A span's validity is that of the storage it views: an event that
+ends or replaces that storage invalidates the span and everything formed from it.
+
+[STDOBL-054] `std::array<T, N>` keeps its elements' storage under every modeled member;
+`fill` writes every element; `swap` exchanges elements and keeps every iterator with its own
+array ([array.overview]).
+
+[STDOBL-055] The iterators of a vector, string, span or array are contiguous iterators into
+the elements of their range, valid exactly while no event of STDOBL-047 invalidates the
+element or position they designate. Dereference, `->`, subscript and increment require a
+dereferenceable iterator; decrement and advance require a result within the range; difference
+and comparison require two iterators of one range.
+
 # Normative Annex Z — Semantic edge-case catalogue
 
 ## Z.1 self-aliasing assignment

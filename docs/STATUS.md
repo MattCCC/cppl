@@ -4947,7 +4947,7 @@ below, and a change to a digest needs an RFC and a new version.
 
 | Frozen document | SHA-256 of its text, line endings as LF |
 | --- | --- |
-| `docs/SPEC.md` | `d7343cf220dd40f210d08fddf5d82aa48698565544be14736de8a2813eefcdc8` |
+| `docs/SPEC.md` | `45dc01f2bfc3a65e06fe279f6893ed6bc148866b214be5c0e38a6f3bc779b85b` |
 | `docs/GRAMMAR.md` | `1ee8cc7f6842e37f371e519e4bcaa05c0e088db7a10ce56bbdd1a09659945f3e` |
 | `docs/KERNEL.md` | `dfa028ba6996542c5d053cb3c3d0963e61d9d2160b1fc26cef79277bd39dd413` |
 
