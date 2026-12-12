@@ -3,14 +3,17 @@
  * an Objective-C section, with C++L constructs among them. half.cpp proves its
  * contracts. half.erased.h is what `--cppl-emit-erased-header` writes for it,
  * byte for byte, with HALF_EXTRAS=2 defined so that every line holding C++L
- * is read. */
+ * is read. HALF_LIMIT is the configuration's: a contract checked under one
+ * limit is not used under another. */
 #ifndef CPPL_FIXTURE_HALF_H
 #define CPPL_FIXTURE_HALF_H
 
 #include <stddef.h>
 #include "half_types.h"
 
+#ifndef HALF_LIMIT
 #define HALF_LIMIT 1000000
+#endif
 #define HALF_TWICE(value) ((value) * 2)
 #define HALF_SUM(first, second) \
     ((first) + (second))
@@ -60,6 +63,7 @@ __attribute__((objc_root_class))
 - (int)half:(int)value;
 @property int proof;
 @end
+verified int half_after_end(int value) expects (value >= 0) ensures (result <= value);
 #endif
 
 #endif

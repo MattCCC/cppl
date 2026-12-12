@@ -160,6 +160,24 @@ CPPL_TEST(a_macro_that_expands_to_cpp_l_is_refused) {
     refused(written, {HeaderReading{"C++", read}}, "the macro 'CONTRACT' expands to 'ensures'");
 }
 
+// In Objective-C++, `@end` ends the container before it, so a contract right
+// after it is recognized and erased as in C++ (RFC 0032 CLI-007).
+// SPEC: TU-006
+CPPL_TEST(a_construct_after_an_objective_c_container_is_erased) {
+    const std::string written = "@interface HLFHalver\n"
+                                "@end\n"
+                                "verified int twice(int value) expects (value < 1000);\n";
+    const std::string read = "# 1 \"half.h\"\n" + written;
+    cppl::diagnostics::Engine engine;
+    const std::optional<std::string> result =
+        erased(written, {HeaderReading{"Objective-C++", read, cppl::frontend::Dialect::ObjectiveCpp}}, engine);
+    CPPL_CHECK(result.has_value());
+    CPPL_CHECK(!engine.has_errors());
+    if (result.has_value()) {
+        CPPL_CHECK_EQ(*result, blanked(written, {"verified", "expects (value < 1000)"}));
+    }
+}
+
 // SPEC: TU-009
 CPPL_TEST(a_refinement_type_is_refused) {
     const std::string written = "type Small = unsigned where (self < 10u);\n";

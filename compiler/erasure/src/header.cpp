@@ -197,7 +197,7 @@ struct Reading {
 };
 
 Reading read(const HeaderReading& given, std::string_view path, diagnostics::Engine& engine) {
-    Reading reading{given.mode, frontend::lex(given.preprocessed, path), {}, std::nullopt, {}, {}};
+    Reading reading{given.mode, frontend::lex(given.preprocessed, path, given.dialect), {}, std::nullopt, {}, {}};
     reading.syntax = frontend::recognize(reading.stream, engine);
     const std::vector<std::string>& files = reading.stream.files();
     for (std::size_t index = 0; index < files.size(); ++index) {
@@ -609,7 +609,7 @@ bool check_erased_reading(std::string_view path, const HeaderReading& original, 
     diagnostics::Engine before_engine;
     const Reading before = read(original, path, before_engine);
     diagnostics::Engine after_engine;
-    const Reading after = read(HeaderReading{original.mode, erased}, path, after_engine);
+    const Reading after = read(HeaderReading{original.mode, erased, original.dialect}, path, after_engine);
     const std::string mode(original.mode);
     if (before_engine.has_errors() || after_engine.has_errors()) {
         std::set<std::string> reported;

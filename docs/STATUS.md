@@ -3360,7 +3360,9 @@ and C++ callers with the object C++L wrote for its definitions and runs them,
 and shows a C++L caller relying on the contracts only through the header with
 C++L and the defining unit's verification interface: refused without the
 interface, through the erased header, and with an interface of another
-standard. `tests/negative/erased_headers.sh` runs each refusal and each refused
+standard or of another configuration of the header's macros. Objective-C and
+Objective-C++ readings are recognized in the Objective-C++ dialect, so a
+contract right after an `@end` is erased. `tests/negative/erased_headers.sh` runs each refusal and each refused
 command; `unit_header_erasure_test` holds the checks to hand-written readings.
 `PROTOTYPE` because erasure takes one configuration: C++L in a branch no mode
 reads under it is refused rather than erased, so a header writing C++L in both

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "cppl/diagnostics/diagnostic.hpp"
+#include "cppl/frontend/token.hpp"
 
 #include <optional>
 #include <span>
@@ -10,11 +11,14 @@
 namespace cppl::erasure {
 
 // A shared header as Clang reads it in one language mode: the mode, as a
-// diagnostic names it ("C", "Objective-C", "C++", "Objective-C++"), and the
-// header preprocessed in it.
+// diagnostic names it ("C", "Objective-C", "C++", "Objective-C++"), the
+// header preprocessed in it, and the dialect C++L reads it in: Objective-C++
+// for Objective-C and Objective-C++, where `@` before an Objective-C keyword
+// is Objective-C's own and `@end` ends a container (RFC 0032 CLI-007).
 struct HeaderReading {
     std::string_view mode;
     std::string_view preprocessed;
+    frontend::Dialect dialect = frontend::Dialect::Cpp;
 };
 
 // The erased form of a shared header (SPEC.md TU-005 to TU-010).

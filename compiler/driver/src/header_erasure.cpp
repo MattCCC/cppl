@@ -6,6 +6,7 @@
 #include "cppl/driver/process.hpp"
 #include "cppl/driver/scratch.hpp"
 #include "cppl/erasure/header.hpp"
+#include "cppl/frontend/token.hpp"
 #include "cppl/source/digest.hpp"
 #include "cppl/source/location.hpp"
 
@@ -29,18 +30,19 @@ namespace {
 
 // A language mode the header is read in.
 struct Mode {
-    std::string_view name;     // as a diagnostic names it
-    std::string_view language; // as `-x` selects it for a header
-    bool cxx = false;          // whether the command's C++ standard applies to it
+    std::string_view name;                              // as a diagnostic names it
+    std::string_view language;                          // as `-x` selects it for a header
+    bool cxx = false;                                   // whether the command's C++ standard applies to it
+    frontend::Dialect dialect = frontend::Dialect::Cpp; // as C++L reads it (RFC 0032 CLI-007)
 };
 
 // C++ first: it is C++L's own language, and the one mode a header must be read
 // in (SPEC.md TU-008).
 constexpr std::array<Mode, 4> kModes = {{
-    {"C++", "c++-header", true},
-    {"Objective-C++", "objective-c++-header", true},
-    {"C", "c-header", false},
-    {"Objective-C", "objective-c-header", false},
+    {"C++", "c++-header", true, frontend::Dialect::Cpp},
+    {"Objective-C++", "objective-c++-header", true, frontend::Dialect::ObjectiveCpp},
+    {"C", "c-header", false, frontend::Dialect::Cpp},
+    {"Objective-C", "objective-c-header", false, frontend::Dialect::ObjectiveCpp},
 }};
 
 void report(diagnostics::Engine& engine, diagnostics::Severity severity, diagnostics::Category category,
@@ -250,7 +252,7 @@ int emit_erased_header(const Options& options, diagnostics::Engine& engine) {
     std::vector<erasure::HeaderReading> readings;
     readings.reserve(texts.size());
     for (std::size_t index = 0; index < texts.size(); ++index) {
-        readings.push_back(erasure::HeaderReading{modes[index]->name, texts[index]});
+        readings.push_back(erasure::HeaderReading{modes[index]->name, texts[index], modes[index]->dialect});
     }
 
     const std::optional<std::string> erased = erasure::erase_header(*written, header, readings, engine);

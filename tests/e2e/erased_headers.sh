@@ -9,7 +9,8 @@
 # standard:
 #
 #   - `--cppl-emit-erased-header` writes exactly `half.erased.h`, twice the
-#     same, and a header with no C++L (`ordinary.h`, `half_types.h`) unchanged;
+#     same and the same under another HALF_LIMIT, and a header with no C++L
+#     (`ordinary.h`, `half_types.h`) unchanged;
 #   - the erased header only deletes: it has the original's lines, each the
 #     same or with characters replaced by spaces, and every directive line as
 #     written; and no C++L word is left in it;
@@ -26,7 +27,9 @@
 #   - a C++L caller relies on half's contract through half.h and half.cpp's
 #     verification interface, and through nothing else: without the interface,
 #     through the erased header, through the erased header and the interface,
-#     and with an interface produced in another standard, it is refused.
+#     and with an interface produced in another standard or under another
+#     HALF_LIMIT, it is refused; under the HALF_LIMIT both were built with, it
+#     is accepted.
 set -euo pipefail
 
 CPPL="$1"
@@ -109,6 +112,10 @@ emitted() {
         fail "the erased form of half.h ($standard) is not half.erased.h"
     emit "$base/again.h" "$FIXTURES/half.h" "-std=$standard" -DHALF_EXTRAS=2
     cmp "$base/half.h" "$base/again.h" || fail "two erasures of half.h ($standard) differ"
+    # Erasure only deletes, so a configuration that reads the same lines
+    # writes the same bytes.
+    emit "$base/limited.h" "$FIXTURES/half.h" "-std=$standard" -DHALF_EXTRAS=2 -DHALF_LIMIT=2000
+    cmp "$base/half.h" "$base/limited.h" || fail "erasing half.h with HALF_LIMIT=2000 ($standard) writes other bytes"
     for header in ordinary.h half_types.h; do
         emit "$base/$header" "$FIXTURES/$header" "-std=$standard"
         cmp "$FIXTURES/$header" "$base/$header" ||
@@ -301,8 +308,27 @@ callers() {
         "it was produced in another C++ language mode" \
         "$CPPL" "-std=$standard" "$FIXTURES/consumer.cpp" -o "$base/other_mode" \
         "--cppl-import-interface=$base/half.other.cppli"
+    # A contract checked under one configuration is not used under another:
+    # with HALF_LIMIT=2000, half's precondition is not the one half.cpp proved
+    # its contract under, though halved would verify against either.
+    expect_refused "consumer.cpp ($standard) with HALF_LIMIT=2000 and an interface written without it" \
+        "$base/other_limit" "the contract this translation unit declares for 'half' is not the one" \
+        "$CPPL" "-std=$standard" -DHALF_LIMIT=2000 "$FIXTURES/consumer.cpp" -o "$base/other_limit" \
+        "--cppl-import-interface=$base/half.cppli"
+    "$CPPL" "-std=$standard" -DHALF_LIMIT=2000 -c "$FIXTURES/half.cpp" -o "$base/half.limited.o" \
+        "--cppl-emit-interface=$base/half.limited.cppli" > "$base/half.limited.report" 2> "$base/half.limited.err" || {
+        cat "$base/half.limited.err" >&2
+        fail "half.cpp ($standard, HALF_LIMIT=2000) is refused"
+    }
+    "$CPPL" "-std=$standard" -DHALF_LIMIT=2000 "$FIXTURES/consumer.cpp" -o "$base/limited" \
+        "--cppl-import-interface=$base/half.limited.cppli" "$base/half.limited.o" > "$base/limited.report" \
+        2> "$base/limited.err" || {
+        cat "$base/limited.err" >&2
+        fail "consumer.cpp ($standard) with HALF_LIMIT=2000 and an interface written with it is refused"
+    }
+    "$base/limited" || fail "consumer.cpp ($standard, HALF_LIMIT=2000) does not halve 8 to 4"
     local refused
-    for refused in no_interface erased_only erased_interface other_mode; do
+    for refused in no_interface erased_only erased_interface other_mode other_limit; do
         [ ! -e "$base/$refused" ] || fail "the refused compile $refused ($standard) wrote a program"
     done
 }

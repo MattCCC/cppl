@@ -112,9 +112,12 @@ headers() {
         fail "mode_dependent.h ($s) is refused, but not for what C reads on its last line"
     }
     refused_header half_unselected "$FIXTURES/shared_headers/half.h" \
-        "line 30 writes 'verified', and no language mode reads it in this configuration"
+        "line 33 writes 'verified', and no language mode reads it in this configuration"
     refused_header half_selected_once "$FIXTURES/shared_headers/half.h" \
-        "line 30 writes 'verified', and no language mode reads it in this configuration" -DHALF_EXTRAS=1
+        "line 33 writes 'verified', and no language mode reads it in this configuration" -DHALF_EXTRAS=1
+    refused_header half_unlimited "$FIXTURES/shared_headers/half.h" \
+        "line 42 writes 'ensures', and no language mode reads it in this configuration" -DHALF_EXTRAS=2 \
+        -DHALF_LIMIT=0
 }
 
 # commands <standard>: the commands that erase nothing.
