@@ -2105,8 +2105,12 @@ specification states them as connectives of specified operands
 (`compiler/obligations/src/specification_connectives.cpp`). The path walk owes
 each where the path evaluates it, under the postconditions of only the calls
 sequenced before it, and the specification lowering conjoins the same conditions
-into what a condition states. No other component decides which C++ operation
-owes what.
+into what a condition states. A specified operand carries what it states, what
+it requires and its truth where it is defined; a connective restates its first
+operand's truth, never that operand's requirement, so a chain of connectives
+states each operand's requirement once, and one that would state more than
+`kMaxSpecificationNodes` nodes is refused before it is built. No other
+component decides which C++ operation owes what.
 
 ---
 

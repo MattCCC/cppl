@@ -798,6 +798,11 @@ cppl_add_script_test(negative_feature_interactions negative/feature_interactions
 # Pins a known defect and fails until it is fixed: an undefined operand of a
 # specification's `||` is hidden by the other disjunct (SPEC.md EXPR-016).
 cppl_add_script_test(negative_specification_disjunct_definedness negative/specification_disjunct_definedness.sh)
+# Long chains of a specification's connectives whose operands owe definedness,
+# each operand's requirement stated once, and the bound on what a connective
+# states (SPEC.md SPECEXPR-002, ARITH-010).
+cppl_add_script_test(e2e_specification_chains e2e/specification_chains.sh)
+cppl_add_script_test(negative_specification_chains negative/specification_chains.sh)
 cppl_add_script_test(e2e_sum_type_operations e2e/sum_type_operations.sh)
 cppl_add_script_test(negative_sum_type_operations negative/sum_type_operations.sh)
 # Products of unknowns bounded by lemmas the kernel checks (KERNEL.md 12).

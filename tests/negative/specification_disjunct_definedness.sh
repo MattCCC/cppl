@@ -54,6 +54,16 @@ printf '%s\n' \
     '    return 1u;' \
     '}' > "$run/premise_contradicted.cpp"
 
+# The premise divides by a value that may be zero, and the conclusion holds
+# whatever the premise states: only the premise's own definedness, owed
+# whatever it concludes, refuses it.
+printf '%s\n' \
+    'verified unsigned in_clause(unsigned x, unsigned y)' \
+    '    ensures (x / y > x -> result == 1u)' \
+    '{' \
+    '    return 1u;' \
+    '}' > "$run/premise_concluded.cpp"
+
 refuse() {
     local name="$1"
     local status=0
@@ -79,5 +89,6 @@ refuse disjunct_shift
 refuse disjunct_division
 refuse premise_division
 refuse premise_contradicted
+refuse premise_concluded
 
 echo 'an undefined first operand of a specification disjunction or implication is refused'

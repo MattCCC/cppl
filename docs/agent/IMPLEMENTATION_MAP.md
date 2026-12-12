@@ -996,6 +996,9 @@ tests/fixtures/bit_operations_adversarial.cpp  64-bit, narrow-count, guarded, cl
 tests/e2e/bit_operations*.sh               counts, runtime values, erasure in three standards
 tests/negative/bit_operations*.sh          every rejection, in tests/fixtures/negative/bits_*.cpp, by language mode
 tests/negative/bit_term_bound.sh           terms past kMaxBitTermNodes refused under a memory and CPU cap, never a crash
+tests/fixtures/specification_chains.cpp    chains of `||`, `&&`, the two alternating and `?:` owing definedness, run and checked
+tests/e2e/specification_chains.sh          proven under a memory and CPU cap, run and erased, in three standards
+tests/negative/specification_chains.sh     late operands undefined where reached refused; past kMaxSpecificationNodes refused by name
 tests/fixtures/nonlinear_arithmetic.cpp    products, squares, orderings and divisions bounded by constants, run and checked
 tests/e2e/nonlinear_arithmetic.sh          counts, runtime values, erasure in three standards
 tests/negative/nonlinear_arithmetic.sh     a bound one past, an overflowing product, false claims of each shape

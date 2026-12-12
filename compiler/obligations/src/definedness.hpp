@@ -3,6 +3,7 @@
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/obligations/obligation.hpp"
+#include "cppl/source/location.hpp"
 #include "cppl/vir/expr.hpp"
 #include "lowering.hpp"
 
@@ -154,21 +155,37 @@ using TermLowerer = std::function<std::expected<kernel::Term, Failure>(const vir
 // What a specification states, and what it requires to be defined: that every
 // operation C++ would evaluate of it is, under the outcomes that select it
 // (SPEC.md ARITH-010, SPECEXPR-002). What it states always implies what it
-// requires.
+// requires. `truth` is what it states where its requirement holds, and states
+// nothing of definedness: `stated` holds exactly where `required` and `truth`
+// both do, and with nothing required `truth` is `stated` itself. A connective
+// reads an operand's truth wherever it restates the operand, so no operand's
+// requirement is restated once for every connective above it.
 struct Specification {
     kernel::Proposition stated;
     std::optional<kernel::Proposition> required;
+    kernel::Proposition truth;
 };
 
 enum class Combination : std::uint8_t { Conjunction, Disjunction, Implication, Equivalence };
+
+// The most nodes, of its propositions and of the terms in them, a
+// specification's connective may state: past it, the specification is refused
+// before it is built, and nothing is assumed in its place. Each connective
+// restates its first operand's truth in what it requires, so an operand nested
+// under `n` connectives may be restated up to `n` times, and an equivalence
+// restates both operands twice; this bounds what such a chain allocates.
+inline constexpr std::uint64_t kMaxSpecificationNodes = std::uint64_t{1} << 20U;
 
 // Two specifications joined by a connective. Its first operand's requirement
 // is owed whatever the outcome: a disjunction or implication owes it beside
 // what it states, so that a true second disjunct or a false premise never
 // hides an undefined first operand (EXPR-016). The second's is owed where the
 // first selects it: where a conjunct or premise holds, where a disjunct fails
-// (BOUNDARYEX-001); an equivalence owes both.
-[[nodiscard]] Specification combine(Combination combination, Specification left, Specification right);
+// (BOUNDARYEX-001); an equivalence owes both. Refused, at `location`, where
+// the joined specification would state more than kMaxSpecificationNodes.
+[[nodiscard]] std::expected<Specification, Failure> combine(Combination combination, Specification left,
+                                                            Specification right,
+                                                            const source::SourceLocation& location);
 
 // `specified`, with its requirement beside it.
 [[nodiscard]] std::expected<Specification, Failure> specification(const vir::Expr& condition, const TermLowerer& lower,

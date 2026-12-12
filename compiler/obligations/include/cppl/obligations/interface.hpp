@@ -140,6 +140,13 @@ namespace cppl::obligations {
 // value the standard states, owing `!(hi < lo)` where each call is evaluated
 // and recording the std::clamp model of every contract that rests on it, where
 // version 12 refused the call (SPEC.md STDOBL-043; TRUST.md TCB-LIB-015).
+// A specification's connective restates its first operand's truth, owing the
+// operand's definedness once beside it, where version 12 restated the whole
+// operand, so a chain of connectives whose operands owe definedness, which
+// version 12 doubled at every level until it aborted, may be proven, and one
+// past the bound on what a connective states is refused by name; the identity
+// of a contract whose compound clause owes definedness differs from version
+// 12's (SPEC.md SPECEXPR-002, TUBOUND-004).
 inline constexpr std::string_view kVerificationSemanticsVersion = "cppl-verification-13";
 
 // A contract another translation unit proved, offered to this one by the

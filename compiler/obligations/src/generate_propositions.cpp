@@ -180,7 +180,7 @@ std::expected<Specification, Failure> lowered(const vir::Expr& expression, const
         auto second = lowered(right, program, definitions, parameter_count);
         if (!second)
             return second;
-        return detail::combine(combination, std::move(*first), std::move(*second));
+        return detail::combine(combination, std::move(*first), std::move(*second), location);
     };
 
     // A quantified proposition states its body of every value, and requires
@@ -213,7 +213,12 @@ std::expected<Specification, Failure> lowered(const vir::Expr& expression, const
                 return std::unexpected(every.error());
             required = std::move(*every);
         }
-        return Specification{std::move(*stated), std::move(required)};
+        // Where the body is defined at every value, it holds at every value
+        // exactly where its truth does.
+        auto truth = quantify(std::move(body->truth));
+        if (!truth)
+            return std::unexpected(truth.error());
+        return Specification{std::move(*stated), std::move(required), std::move(*truth)};
     }
     // An existential states its body of some value of each binder's type, and
     // nothing about which (SPEC.md 9). Its binders are lowered exactly as a
@@ -252,7 +257,10 @@ std::expected<Specification, Failure> lowered(const vir::Expr& expression, const
                 return std::unexpected(some.error());
             required = std::move(*some);
         }
-        return Specification{std::move(*stated), std::move(required)};
+        // Some value making the body defined need not be one making it true,
+        // so its truth is what it states, witness and definedness together.
+        kernel::Proposition truth = *stated;
+        return Specification{std::move(*stated), std::move(required), std::move(truth)};
     }
     // C++ `&&` between Boolean operands states the conjunction of what those
     // operands state (SPEC.md 7.6), and `||` their disjunction (7.8). Each
@@ -327,9 +335,8 @@ std::expected<Specification, Failure> lowered(const vir::Expr& expression, const
                                                &program.guarded);
         if (!required)
             return std::unexpected(required.error());
-        return Specification{
-            detail::requiring(*required, kernel::Proposition::equality(*type, std::move(*lhs), std::move(*rhs))),
-            std::move(*required)};
+        kernel::Proposition truth = kernel::Proposition::equality(*type, std::move(*lhs), std::move(*rhs));
+        return Specification{detail::requiring(*required, truth), std::move(*required), std::move(truth)};
     }
 
     // A C++ condition states that it evaluates to true, and that every

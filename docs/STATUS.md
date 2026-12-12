@@ -163,6 +163,22 @@ and `!` are elaborated into the routes they select between (SPEC.md 12.7). A loo
 invariant states `&&` and `||` as a contract does, the conjunction and the
 disjunction of its operands, each specified on its own and nested to any depth
 (EXPR-016, SPECEXPR-002; `e2e/conditions.sh`, `negative/conditions.sh`).
+A connective restates its first operand's truth where it restates that
+operand, and owes the operand's definedness once beside it, so a chain of
+`&&`, `||`, `->` or `?:` whose operands owe definedness states each operand's
+requirement once. Each once restated its first operand whole, requirement and
+all, in both what it states and what it requires, so a postcondition of
+eighteen guarded disjuncts doubled at every level and aborted the compiler
+with `std::bad_alloc`; those chains, `&&` and `||` alternating, and `?:` arms
+now verify in moments in every standard, and a late operand undefined where
+it is reached is still refused (`e2e_specification_chains`,
+`negative_specification_chains`). A connective that would state more than
+`kMaxSpecificationNodes` (2^20) nodes is refused by name before it is built;
+nested equivalences, which restate both operands, still double, and a loop
+invariant of twenty-three is refused there. Outstanding: a loop invariant of
+about a dozen nested equivalences of definedness-owing comparisons stays
+within that bound and exhausts memory in the proof search
+(`compiler/automation/src/arithmetic.cpp`) instead of being refused.
 Automation takes cases on a disjunction inside a conjunctive premise, such as
 a callee's `r <= a && r <= b && (r == a || r == b)`; on the order a disjunctive
 goal's first side states, machine order being total, so `b0 > 0 || (a == a0 &&

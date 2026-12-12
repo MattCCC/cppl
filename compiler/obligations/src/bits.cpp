@@ -304,6 +304,10 @@ std::uint64_t shift_nodes(bool left, bool every_operand, const kernel::IntType& 
            (selections * (std::uint64_t{type.width} + 1) * (nodes(count, cap) + 4)) + 32;
 }
 
+std::uint64_t term_nodes(const Term& term, std::uint64_t cap) {
+    return nodes(term, cap);
+}
+
 std::optional<std::string> oversized_bit_term(std::uint64_t stated, bool shift) {
     if (stated <= kMaxBitTermNodes) {
         return std::nullopt;

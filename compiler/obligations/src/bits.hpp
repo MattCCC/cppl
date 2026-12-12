@@ -46,6 +46,9 @@ inline constexpr std::uint64_t kMaxBitTermNodes = std::uint64_t{1} << 16U;
 // kMaxBitTermNodes.
 [[nodiscard]] std::optional<std::string> oversized_bit_term(std::uint64_t nodes, bool shift);
 
+// The nodes of `term`, counted no further than `cap`.
+[[nodiscard]] std::uint64_t term_nodes(const kernel::Term& term, std::uint64_t cap);
+
 // The value of `term` where the core's normalization alone decides it to be a
 // literal, and nothing otherwise.
 [[nodiscard]] std::optional<kernel::Wide> constant_value(const kernel::Term& term);
