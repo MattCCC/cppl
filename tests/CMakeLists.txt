@@ -779,6 +779,8 @@ cppl_add_script_test(negative_linear_equalities negative/linear_equalities.sh)
 # checks (KERNEL.md 13); and loop invariants guarded by where the loop stands.
 cppl_add_script_test(e2e_integer_divisibility e2e/integer_divisibility.sh)
 cppl_add_script_test(negative_integer_divisibility negative/integer_divisibility.sh)
+cppl_add_script_test(e2e_exponent_tables e2e/exponent_tables.sh)
+cppl_add_script_test(negative_exponent_tables negative/exponent_tables.sh)
 cppl_add_script_test(e2e_feature_interactions e2e/feature_interactions.sh)
 cppl_add_script_test(negative_feature_interactions negative/feature_interactions.sh)
 # Pins a known defect and fails until it is fixed: an undefined operand of a
