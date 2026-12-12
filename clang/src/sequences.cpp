@@ -368,12 +368,12 @@ std::optional<CXCursor> moved_operand_of(CXCursor cursor) {
     if (clang_getCursorKind(callee) != CXCursor_FunctionDecl || take(clang_getCursorSpelling(callee)) != "move") {
         return std::nullopt;
     }
-    CXCursor parent = clang_getCursorSemanticParent(callee);
+    CXCursor parent = bridge::enclosing_scope(callee);
     while (clang_getCursorKind(parent) == CXCursor_Namespace && clang_Cursor_isInlineNamespace(parent) != 0) {
-        parent = clang_getCursorSemanticParent(parent);
+        parent = bridge::enclosing_scope(parent);
     }
     if (clang_getCursorKind(parent) != CXCursor_Namespace || take(clang_getCursorSpelling(parent)) != "std" ||
-        clang_getCursorKind(clang_getCursorSemanticParent(parent)) != CXCursor_TranslationUnit) {
+        clang_getCursorKind(bridge::enclosing_scope(parent)) != CXCursor_TranslationUnit) {
         return std::nullopt;
     }
     return clang_Cursor_getArgument(cursor, 0);

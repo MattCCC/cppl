@@ -34,12 +34,12 @@ constexpr std::array<std::string_view, 9> kStandardExceptions{"logic_error",  "i
 // Whether `declaration` is declared in namespace `std`, directly or through
 // the inline namespaces a library puts its declarations in.
 bool in_std(CXCursor declaration) {
-    CXCursor parent = clang_getCursorSemanticParent(declaration);
+    CXCursor parent = bridge::enclosing_scope(declaration);
     while (clang_getCursorKind(parent) == CXCursor_Namespace && clang_Cursor_isInlineNamespace(parent) != 0) {
-        parent = clang_getCursorSemanticParent(parent);
+        parent = bridge::enclosing_scope(parent);
     }
     return clang_getCursorKind(parent) == CXCursor_Namespace && take(clang_getCursorSpelling(parent)) == "std" &&
-           clang_getCursorKind(clang_getCursorSemanticParent(parent)) == CXCursor_TranslationUnit;
+           clang_getCursorKind(bridge::enclosing_scope(parent)) == CXCursor_TranslationUnit;
 }
 
 // The expressions among `cursor`'s children: a functional cast also holds the

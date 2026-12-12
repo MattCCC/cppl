@@ -327,7 +327,9 @@ namespace bridge {
 // (base_subobjects.cpp), an expression without the parentheses and
 // implicit nodes around it, and the name a parameter is shown by: an element
 // of an expanded function parameter pack, one of the parameters sharing the
-// pack's name, is shown as C++26 indexes a pack, `values...[1]` (SPEC.md G.9).
+// pack's name, is shown as C++26 indexes a pack, `values...[1]` (SPEC.md G.9),
+// and the scope a declaration is declared in, seen through the `extern "C"`
+// and `extern "C++"` blocks that declare into the scope enclosing them.
 std::string take(CXString value);
 source::SourceLocation presumed_location(CXSourceLocation location);
 std::vector<CXCursor> children_of(CXCursor cursor);
@@ -346,6 +348,7 @@ bool most_derived_object(CXCursor origin);
 std::optional<CXCursor> downcast_origin(CXCursor cast);
 CXCursor strip_parens(CXCursor cursor);
 std::string parameter_spelling(CXCursor parameter);
+CXCursor enclosing_scope(CXCursor cursor);
 
 // The body lowering's own, to which bridge.cpp forwards; each is documented
 // where it is defined.

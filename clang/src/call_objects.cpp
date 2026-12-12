@@ -38,11 +38,11 @@ using bridge::take;
 // inline namespaces a library puts its declarations in.
 bool declared_in_std(CXCursor function) {
     std::string outermost;
-    CXCursor parent = clang_getCursorSemanticParent(function);
+    CXCursor parent = bridge::enclosing_scope(function);
     for (unsigned depth = 0; depth < kMaxExpressionDepth && clang_getCursorKind(parent) == CXCursor_Namespace;
          ++depth) {
         outermost = take(clang_getCursorSpelling(parent));
-        parent = clang_getCursorSemanticParent(parent);
+        parent = bridge::enclosing_scope(parent);
     }
     return outermost == "std" && clang_getCursorKind(parent) == CXCursor_TranslationUnit;
 }

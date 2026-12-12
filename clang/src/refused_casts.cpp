@@ -70,7 +70,7 @@ bool global_or_std(CXCursor declaration) {
         return true;
     }
     return clang_getCursorKind(parent) == CXCursor_Namespace && take(clang_getCursorSpelling(parent)) == "std" &&
-           clang_getCursorKind(clang_getCursorSemanticParent(parent)) == CXCursor_TranslationUnit;
+           clang_getCursorKind(bridge::enclosing_scope(parent)) == CXCursor_TranslationUnit;
 }
 
 // Whether the class `derived` has `base` among its bases, at any depth.

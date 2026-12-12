@@ -317,11 +317,11 @@ source::RepresentationKind library_kind(CXCursor declaration) {
     if (clang_Cursor_isNull(primary))
         return K::Record;
     primary = clang_getCanonicalCursor(primary);
-    CXCursor parent = clang_getCursorSemanticParent(primary);
+    CXCursor parent = bridge::enclosing_scope(primary);
     while (clang_getCursorKind(parent) == CXCursor_Namespace && clang_Cursor_isInlineNamespace(parent))
-        parent = clang_getCursorSemanticParent(parent);
+        parent = bridge::enclosing_scope(parent);
     if (clang_getCursorKind(parent) != CXCursor_Namespace || take(clang_getCursorSpelling(parent)) != "std" ||
-        clang_getCursorKind(clang_getCursorSemanticParent(parent)) != CXCursor_TranslationUnit)
+        clang_getCursorKind(bridge::enclosing_scope(parent)) != CXCursor_TranslationUnit)
         return K::Record;
     // This is declaration identity in the canonical standard namespace, not a
     // spelling of a source type. Alias expansion and substitution precede it.
@@ -359,12 +359,12 @@ bool is_standard_template(CXType type, std::string_view name) {
         return false;
     }
     primary = clang_getCanonicalCursor(primary);
-    CXCursor parent = clang_getCursorSemanticParent(primary);
+    CXCursor parent = bridge::enclosing_scope(primary);
     while (clang_getCursorKind(parent) == CXCursor_Namespace && clang_Cursor_isInlineNamespace(parent) != 0) {
-        parent = clang_getCursorSemanticParent(parent);
+        parent = bridge::enclosing_scope(parent);
     }
     return clang_getCursorKind(parent) == CXCursor_Namespace && take(clang_getCursorSpelling(parent)) == "std" &&
-           clang_getCursorKind(clang_getCursorSemanticParent(parent)) == CXCursor_TranslationUnit &&
+           clang_getCursorKind(bridge::enclosing_scope(parent)) == CXCursor_TranslationUnit &&
            take(clang_getCursorSpelling(primary)) == name;
 }
 

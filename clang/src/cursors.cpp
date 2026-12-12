@@ -77,6 +77,18 @@ CXCursor strip_parens(CXCursor cursor) {
     return cursor;
 }
 
+// A linkage specification declares what it holds into the scope that
+// encloses it (C++ [dcl.link]): `namespace std` written inside an
+// `extern "C++"` block, as a library header may first declare a class
+// template, is the one namespace `std` of the translation unit.
+CXCursor enclosing_scope(CXCursor cursor) {
+    CXCursor parent = clang_getCursorSemanticParent(cursor);
+    while (clang_getCursorKind(parent) == CXCursor_LinkageSpec) {
+        parent = clang_getCursorSemanticParent(parent);
+    }
+    return parent;
+}
+
 std::string parameter_spelling(CXCursor parameter) {
     std::string spelling = take(clang_getCursorSpelling(parameter));
     const CXCursor function = clang_getCursorSemanticParent(parameter);

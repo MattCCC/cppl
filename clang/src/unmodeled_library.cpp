@@ -247,7 +247,7 @@ std::optional<Use> family_of(CXCursor declaration) {
         return std::nullopt;
     }
     std::vector<CXCursor> scopes;
-    for (CXCursor scope = declaration; scopes.size() < kMaxScopes; scope = clang_getCursorSemanticParent(scope)) {
+    for (CXCursor scope = declaration; scopes.size() < kMaxScopes; scope = bridge::enclosing_scope(scope)) {
         const CXCursorKind kind = clang_getCursorKind(scope);
         if (kind == CXCursor_TranslationUnit || clang_isInvalid(kind) != 0) {
             break;
