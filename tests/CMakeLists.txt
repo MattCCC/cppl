@@ -68,6 +68,10 @@ endfunction()
 # goes wrong fails instead of filling the disk or outliving an interrupted run.
 # The wall-clock bound is CTest's own timeout, set on every test.
 set(CPPL_BOUNDED "${CMAKE_CURRENT_SOURCE_DIR}/support/bounded.sh")
+# A script test works in a directory of its own under the build's work
+# directory, emptied before it runs and removed once it passes
+# (support/scratch.sh), so no run's files accumulate.
+set(CPPL_SCRATCH "${CMAKE_CURRENT_SOURCE_DIR}/support/scratch.sh")
 set(CPPL_TEST_TIMEOUT 600)
 
 # The prefix a test command that is not itself a bash script runs under. Windows
@@ -465,8 +469,9 @@ target_compile_definitions(lsp_rename_test PRIVATE
 # it produces into the work tree, so each one runs under the same limits.
 function(cppl_add_script_test name script)
     add_test(NAME ${name}
-             COMMAND bash "${CPPL_BOUNDED}" bash "${CMAKE_CURRENT_SOURCE_DIR}/${script}"
-                     $<TARGET_FILE:cppl> "${CPPL_TEST_FIXTURES}" "${CPPL_TEST_WORK}"
+             COMMAND bash "${CPPL_BOUNDED}" bash "${CPPL_SCRATCH}" "${CPPL_TEST_WORK}/${name}"
+                     bash "${CMAKE_CURRENT_SOURCE_DIR}/${script}"
+                     $<TARGET_FILE:cppl> "${CPPL_TEST_FIXTURES}" "${CPPL_TEST_WORK}/${name}"
                      "${CPPL_DEFAULT_CLANG}")
 
     cppl_test_tier(${name} tier)
@@ -478,8 +483,9 @@ endfunction()
 # cppl-format: the CLI surface of compiler/formatter (--check/-i), exercised
 # as an installed command exactly as a developer or CI would invoke it.
 add_test(NAME format_check
-         COMMAND bash "${CPPL_BOUNDED}" bash "${CMAKE_CURRENT_SOURCE_DIR}/format/format_check.sh"
-                 $<TARGET_FILE:cppl-format> "${CPPL_TEST_FIXTURES}" "${CPPL_TEST_WORK}")
+         COMMAND bash "${CPPL_BOUNDED}" bash "${CPPL_SCRATCH}" "${CPPL_TEST_WORK}/format_check"
+                 bash "${CMAKE_CURRENT_SOURCE_DIR}/format/format_check.sh"
+                 $<TARGET_FILE:cppl-format> "${CPPL_TEST_FIXTURES}" "${CPPL_TEST_WORK}/format_check")
 set_tests_properties(format_check PROPERTIES
     LABELS "format;script"
     TIMEOUT ${CPPL_TEST_TIMEOUT})
@@ -491,14 +497,16 @@ cppl_add_script_test(conformance_target_standard_isolation conformance/target_st
 
 # The documented examples are compiled by the compiler they document.
 add_test(NAME conformance_readme_examples
-         COMMAND bash "${CPPL_BOUNDED}" bash "${CMAKE_CURRENT_SOURCE_DIR}/conformance/readme_examples.sh"
-                 $<TARGET_FILE:cppl> "${CMAKE_SOURCE_DIR}/README.md" "${CPPL_TEST_WORK}")
+         COMMAND bash "${CPPL_BOUNDED}" bash "${CPPL_SCRATCH}" "${CPPL_TEST_WORK}/conformance_readme_examples"
+                 bash "${CMAKE_CURRENT_SOURCE_DIR}/conformance/readme_examples.sh"
+                 $<TARGET_FILE:cppl> "${CMAKE_SOURCE_DIR}/README.md" "${CPPL_TEST_WORK}/conformance_readme_examples")
 set_tests_properties(conformance_readme_examples PROPERTIES
     LABELS "conformance;script"
     TIMEOUT ${CPPL_TEST_TIMEOUT})
 add_test(NAME conformance_guide_examples
-         COMMAND bash "${CPPL_BOUNDED}" bash "${CMAKE_CURRENT_SOURCE_DIR}/conformance/guide_examples.sh"
-                 $<TARGET_FILE:cppl> "${CMAKE_SOURCE_DIR}/docs/DEVELOPER_GUIDE.md" "${CPPL_TEST_WORK}")
+         COMMAND bash "${CPPL_BOUNDED}" bash "${CPPL_SCRATCH}" "${CPPL_TEST_WORK}/conformance_guide_examples"
+                 bash "${CMAKE_CURRENT_SOURCE_DIR}/conformance/guide_examples.sh"
+                 $<TARGET_FILE:cppl> "${CMAKE_SOURCE_DIR}/docs/DEVELOPER_GUIDE.md" "${CPPL_TEST_WORK}/conformance_guide_examples")
 set_tests_properties(conformance_guide_examples PROPERTIES
     LABELS "conformance;script"
     TIMEOUT ${CPPL_TEST_TIMEOUT})
@@ -509,8 +517,9 @@ cppl_add_script_test(e2e_valid_law e2e/valid_law.sh)
 # to the kernel again, and tampered evidence is rejected (TRUST.md "Independent
 # rechecking").
 add_test(NAME e2e_proof_evidence
-         COMMAND bash "${CPPL_BOUNDED}" bash "${CMAKE_CURRENT_SOURCE_DIR}/e2e/proof_evidence.sh"
-                 $<TARGET_FILE:cppl> "${CPPL_TEST_FIXTURES}" "${CPPL_TEST_WORK}" $<TARGET_FILE:cppl-recheck>)
+         COMMAND bash "${CPPL_BOUNDED}" bash "${CPPL_SCRATCH}" "${CPPL_TEST_WORK}/e2e_proof_evidence"
+                 bash "${CMAKE_CURRENT_SOURCE_DIR}/e2e/proof_evidence.sh"
+                 $<TARGET_FILE:cppl> "${CPPL_TEST_FIXTURES}" "${CPPL_TEST_WORK}/e2e_proof_evidence" $<TARGET_FILE:cppl-recheck>)
 cppl_test_tier(e2e_proof_evidence proof_evidence_tier)
 set_tests_properties(e2e_proof_evidence PROPERTIES
     LABELS "${proof_evidence_tier};script"
@@ -518,8 +527,9 @@ set_tests_properties(e2e_proof_evidence PROPERTIES
 # The proof-search cache: hits, misses, invalidation, corrupt, rejected and
 # concurrently written entries (TRUST.md 32.4).
 add_test(NAME e2e_proof_cache
-         COMMAND bash "${CPPL_BOUNDED}" bash "${CMAKE_CURRENT_SOURCE_DIR}/e2e/proof_cache.sh"
-                 $<TARGET_FILE:cppl> "${CPPL_TEST_FIXTURES}" "${CPPL_TEST_WORK}" $<TARGET_FILE:cppl-recheck>)
+         COMMAND bash "${CPPL_BOUNDED}" bash "${CPPL_SCRATCH}" "${CPPL_TEST_WORK}/e2e_proof_cache"
+                 bash "${CMAKE_CURRENT_SOURCE_DIR}/e2e/proof_cache.sh"
+                 $<TARGET_FILE:cppl> "${CPPL_TEST_FIXTURES}" "${CPPL_TEST_WORK}/e2e_proof_cache" $<TARGET_FILE:cppl-recheck>)
 cppl_test_tier(e2e_proof_cache proof_cache_tier)
 set_tests_properties(e2e_proof_cache PROPERTIES
     LABELS "${proof_cache_tier};script"
@@ -528,8 +538,9 @@ set_tests_properties(e2e_proof_cache PROPERTIES
 # from it, in three groups so each fits a test's time.
 foreach(group IN ITEMS root subset negative)
     add_test(NAME e2e_proof_cache_corpus_${group}
-             COMMAND bash "${CPPL_BOUNDED}" bash "${CMAKE_CURRENT_SOURCE_DIR}/e2e/proof_cache_corpus.sh"
-                     $<TARGET_FILE:cppl> "${CPPL_TEST_FIXTURES}" "${CPPL_TEST_WORK}" ${group})
+             COMMAND bash "${CPPL_BOUNDED}" bash "${CPPL_SCRATCH}" "${CPPL_TEST_WORK}/e2e_proof_cache_corpus_${group}"
+                     bash "${CMAKE_CURRENT_SOURCE_DIR}/e2e/proof_cache_corpus.sh"
+                     $<TARGET_FILE:cppl> "${CPPL_TEST_FIXTURES}" "${CPPL_TEST_WORK}/e2e_proof_cache_corpus_${group}" ${group})
     set_tests_properties(e2e_proof_cache_corpus_${group} PROPERTIES
         LABELS "${proof_cache_tier};script"
         TIMEOUT ${CPPL_TEST_TIMEOUT})
@@ -711,8 +722,9 @@ cppl_add_script_test(negative_analysis_options negative/analysis_options.sh)
 add_executable(arithmetic_oracle property/arithmetic_oracle.cpp)
 target_link_libraries(arithmetic_oracle PRIVATE cppl_project_options)
 add_test(NAME e2e_arithmetic_properties
-         COMMAND bash "${CPPL_BOUNDED}" bash "${CMAKE_CURRENT_SOURCE_DIR}/e2e/arithmetic_properties.sh"
-                 $<TARGET_FILE:cppl> "${CPPL_TEST_FIXTURES}" "${CPPL_TEST_WORK}" "${CPPL_DEFAULT_CLANG}"
+         COMMAND bash "${CPPL_BOUNDED}" bash "${CPPL_SCRATCH}" "${CPPL_TEST_WORK}/e2e_arithmetic_properties"
+                 bash "${CMAKE_CURRENT_SOURCE_DIR}/e2e/arithmetic_properties.sh"
+                 $<TARGET_FILE:cppl> "${CPPL_TEST_FIXTURES}" "${CPPL_TEST_WORK}/e2e_arithmetic_properties" "${CPPL_DEFAULT_CLANG}"
                  $<TARGET_FILE:arithmetic_oracle>)
 set_tests_properties(e2e_arithmetic_properties PROPERTIES
     LABELS "e2e;script"
@@ -774,8 +786,9 @@ cppl_add_script_test(negative_v1_sweep negative/v1_sweep.sh)
 cppl_add_script_test(e2e_erasure_equivalence e2e/erasure_equivalence.sh)
 foreach(group IN ITEMS providers programs)
     add_test(NAME e2e_erasure_equivalence_${group}
-             COMMAND bash "${CPPL_BOUNDED}" bash "${CMAKE_CURRENT_SOURCE_DIR}/e2e/erasure_equivalence.sh"
-                     $<TARGET_FILE:cppl> "${CPPL_TEST_FIXTURES}" "${CPPL_TEST_WORK}" "${CPPL_DEFAULT_CLANG}"
+             COMMAND bash "${CPPL_BOUNDED}" bash "${CPPL_SCRATCH}" "${CPPL_TEST_WORK}/e2e_erasure_equivalence_${group}"
+                     bash "${CMAKE_CURRENT_SOURCE_DIR}/e2e/erasure_equivalence.sh"
+                     $<TARGET_FILE:cppl> "${CPPL_TEST_FIXTURES}" "${CPPL_TEST_WORK}/e2e_erasure_equivalence_${group}" "${CPPL_DEFAULT_CLANG}"
                      ${group})
     set_tests_properties(e2e_erasure_equivalence_${group} PROPERTIES
         LABELS "e2e;script"
@@ -903,8 +916,9 @@ set_tests_properties(architecture_recheck_boundary PROPERTIES
 # and every source is classified (cmake/VerifierSemanticsSources.cmake, TRUST.md
 # TCB-XTU-008).
 add_test(NAME architecture_verifier_semantics
-         COMMAND bash "${CPPL_BOUNDED}" bash "${CMAKE_CURRENT_SOURCE_DIR}/architecture/verifier_semantics.sh"
-                 "${CMAKE_SOURCE_DIR}" "${CPPL_TEST_WORK}" "${CMAKE_COMMAND}")
+         COMMAND bash "${CPPL_BOUNDED}" bash "${CPPL_SCRATCH}" "${CPPL_TEST_WORK}/architecture_verifier_semantics"
+                 bash "${CMAKE_CURRENT_SOURCE_DIR}/architecture/verifier_semantics.sh"
+                 "${CMAKE_SOURCE_DIR}" "${CPPL_TEST_WORK}/architecture_verifier_semantics" "${CMAKE_COMMAND}")
 set_tests_properties(architecture_verifier_semantics PROPERTIES
     LABELS "architecture;script"
     TIMEOUT ${CPPL_TEST_TIMEOUT})
@@ -945,9 +959,10 @@ else()
     set(CPPL_INSTALLED_BUILD_KIND plain)
 endif()
 add_test(NAME integration_installed_package
-         COMMAND bash "${CPPL_BOUNDED}" bash "${CMAKE_CURRENT_SOURCE_DIR}/integration/installed_package.sh"
+         COMMAND bash "${CPPL_BOUNDED}" bash "${CPPL_SCRATCH}" "${CPPL_TEST_WORK}/integration_installed_package"
+                 bash "${CMAKE_CURRENT_SOURCE_DIR}/integration/installed_package.sh"
                  "${CMAKE_COMMAND}" "${CMAKE_CPACK_COMMAND}" "${CMAKE_BINARY_DIR}" "${CMAKE_SOURCE_DIR}"
-                 "${CPPL_TEST_WORK}" "${CPPL_INSTALLED_BUILD_KIND}")
+                 "${CPPL_TEST_WORK}/integration_installed_package" "${CPPL_INSTALLED_BUILD_KIND}")
 set_tests_properties(integration_installed_package PROPERTIES
     LABELS "integration;package;script"
     TIMEOUT ${CPPL_TEST_TIMEOUT})
@@ -955,8 +970,9 @@ set_tests_properties(integration_installed_package PROPERTIES
 # `cppl --cppl-version` is the record a release is traced by: complete,
 # reproducible, and refused rather than guessed when the driver cannot answer.
 add_test(NAME integration_release_metadata
-         COMMAND bash "${CPPL_BOUNDED}" bash "${CMAKE_CURRENT_SOURCE_DIR}/integration/release_metadata.sh"
-                 $<TARGET_FILE:cppl> "${CMAKE_SOURCE_DIR}" "${CPPL_TEST_WORK}" "${CPPL_DEFAULT_CLANG}"
+         COMMAND bash "${CPPL_BOUNDED}" bash "${CPPL_SCRATCH}" "${CPPL_TEST_WORK}/integration_release_metadata"
+                 bash "${CMAKE_CURRENT_SOURCE_DIR}/integration/release_metadata.sh"
+                 $<TARGET_FILE:cppl> "${CMAKE_SOURCE_DIR}" "${CPPL_TEST_WORK}/integration_release_metadata" "${CPPL_DEFAULT_CLANG}"
                  "${CMAKE_COMMAND}")
 set_tests_properties(integration_release_metadata PROPERTIES
     LABELS "integration;script"
