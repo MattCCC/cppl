@@ -944,6 +944,74 @@ Success by an untrusted search procedure is useful only when it produces evidenc
 
 ---
 
+## 21. Verified code is callable from any native language
+
+> **Write verified code in C++L. Consume it from any language that supports a compatible native interface. No C++L runtime required.**
+
+The proofs are checked at compile time and then erased. What remains is an ordinary native object file, with the symbols, calling convention and data layout the native compiler gives it. A function with C linkage can therefore be called from C, Objective-C, Swift, Rust, or anything else with a C foreign-function interface. The caller does not need C++L installed.
+
+```mermaid
+flowchart LR
+    SRC["verified C++L function<br/>with C linkage"] --> CHECK["proof checked<br/>by the kernel"]
+    CHECK --> ERASE["proofs erased"]
+    ERASE --> OBJ["ordinary native object<br/>no C++L runtime"]
+    OBJ --> C["C"]
+    OBJ --> OBJC["Objective-C"]
+    OBJ --> SWIFT["Swift"]
+    OBJ --> RUST["Rust"]
+    OBJ --> MORE["other languages<br/>through native bindings"]
+```
+
+```cpp
+// half.cpp, compiled with cppl
+extern "C" {
+
+verified int half(int value)
+    expects (value >= 0)
+    ensures (result >= 0 && result <= value)
+{
+    return value / 2;
+}
+
+}
+```
+
+```c
+/* half.h, a plain header any C compiler reads */
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+int half(int value);
+
+#ifdef __cplusplus
+}
+#endif
+```
+
+```c
+/* main.c, compiled by an ordinary C compiler */
+#include <stdio.h>
+#include "half.h"
+
+int main(void) {
+    printf("%d\n", half(10));
+    return 0;
+}
+```
+
+`cppl -c half.cpp` proves the contract and emits an object that exports the unmangled symbol `half`. `clang main.c half.o` links it like any other C object.
+
+The guarantee is precise about who is checked:
+
+- The proof covers the function's body: for every argument that meets `expects`, the result meets `ensures`.
+- A C++L caller has its arguments checked against `expects` at compile time.
+- A foreign caller is not checked. The guarantee holds for its calls that meet the precondition. Values from outside can be checked at runtime before they enter verified code (section 12).
+
+Accepted RFC 0032 extends this. It adds Objective-C++ translation units, contract evidence bound to the exact library it describes, plain headers generated from headers that carry C++L contracts, and a Swift program tested through an Objective-C++ bridge on macOS and the iOS simulator. `STATUS.md` records each part as it ships.
+
+---
+
 # C++L in one table
 
 | Ordinary C++                      | C++L adds                                 |
