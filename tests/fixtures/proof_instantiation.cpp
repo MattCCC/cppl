@@ -2,10 +2,11 @@
 // The accepted half of the matched pairs `negative/proof_instantiation.sh`
 // refuses. Proof-only text of every kind here -- a Law, a proof, a contract, a
 // case split, a refinement predicate, a ghost declaration, a loop invariant --
-// uses standard templates, templates of data alone and the program's own
-// classes, none of which can change what ordinary C++ means where it is
-// instantiated. E::A is therefore 0 in the program verified as in the program
-// run, which instantiates Set<0> only after it.
+// uses standard templates, templates of data alone, the program's own classes
+// and the specializations their definitions complete, none of which can change
+// what ordinary C++ means where it is instantiated. E::A is therefore 0 in the
+// program verified as in the program run, which instantiates Set<0> only after
+// it.
 #include "include/stateful_friend.hpp"
 
 #include <cstdio>
@@ -73,6 +74,38 @@ verified unsigned count(unsigned n)
     return i;
 }
 
+// A class of the program's own holding specializations its definition
+// completes in the program run as well: Set<1>, and one of a template with a
+// literal initializer, a member function and a friend function, none of which
+// a use that does not name them instantiates. Overload resolution for the
+// contract's `==` considers the operator taking the class.
+template <int N> struct Tally {
+    unsigned value = 0u;
+    constexpr bool positive() const {
+        return value != 0u;
+    }
+    friend constexpr bool operator==(Tally left, Tally right) {
+        return left.value == right.value;
+    }
+};
+
+struct Holder {
+    Tally<1> tally;
+    Set<1> set;
+};
+
+inline bool operator==(const Holder& left, const Holder& right) {
+    return left.tally == right.tally;
+}
+
+enum class Switch : unsigned { off = 0u, on = 1u };
+
+verified unsigned keep(unsigned value, Switch s)
+    ensures (s == Switch::off -> result == value)
+{
+    return value;
+}
+
 enum class E : unsigned { A = defined<0>() ? 1u : 0u };
 
 verified unsigned which()
@@ -83,6 +116,7 @@ verified unsigned which()
 
 int main() {
     const Set<0> set{0};
-    std::printf("%u %u %u %u\n", which(), count(3u), first(std::nullopt), static_cast<unsigned>(set.unused));
+    std::printf("%u %u %u %u %u\n", which(), count(3u), first(std::nullopt), static_cast<unsigned>(set.unused),
+                keep(5u, Switch::off));
     return 0;
 }

@@ -4417,7 +4417,17 @@ has a value of, or may consider in overload resolution:
   type, whose meaning is fixed by their arguments;
 - a class of the program's own that declares a member template or befriends a
   template, or whose bases, data members, constructors, conversions, destructor
-  or assignment involve what this rule refuses;
+  or assignment involve what this rule refuses -- except a base or data member,
+  declared outside proof-only text in a class nested in no function, whose type
+  is an implicit specialization of a class template: the class's definition
+  completes that specialization in the program run as well, before any use of
+  the class, so the base or member is refused only if the specialization's
+  arguments or the types of its data members involve what this rule refuses,
+  or its template declares, besides what the first item admits, anything but
+  data members initialized by literals, member functions that are neither
+  virtual nor an assignment, and friends that are functions and no templates,
+  whose definitions only a use that names them instantiates. A use that names
+  such a specialization, or a member of it, is held to the first item;
 - a specialization of the standard library at an argument that involves what
   this rule refuses.
 

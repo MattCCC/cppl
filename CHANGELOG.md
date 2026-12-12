@@ -81,6 +81,26 @@ text and its status row in `docs/STATUS.md`.
   A goal proven before is proven exactly as before. The search stays untrusted and the
   kernel checks every proof; no kernel change (`e2e_decided_selections`;
   `docs/TRUST.md` TCB-PRODUCER-001).
+- Specializations a class completes, in proof-only text (`SPEC.md` ERASE-019):
+  a contract comparing an enumeration was refused wherever the unit declared an
+  operator taking a class that holds a specialization of a template of the
+  program's with a member function, a friend function or a data member
+  initialized by a literal, since overload resolution considers that operator
+  and the specialization's template is not of data alone. A base or data member
+  declared outside proof-only text, in a class nested in no function, of an
+  implicit specialization of a class template, is now judged by what its
+  template defines on demand: the class's definition completes the
+  specialization in the program run as well, before any use of the class, and
+  a template declaring besides what one of data alone may only data members
+  initialized by literals, member functions neither virtual nor assignments,
+  and friends that are functions and no templates completes nothing more where
+  the class is used. Its arguments and the types it holds its data members at
+  are checked as any other use's; a use naming the specialization or a member
+  of it is held to the rule as before, and a template with a constructor, a
+  virtual function, an assignment, a friend template or an initializer beyond
+  a literal is refused as before. `ERASE-019`'s statement of what this
+  implementation refuses says so; the rule itself is unchanged. No kernel
+  change (`negative_proof_instantiation`; `docs/TRUST.md` TCB-SOURCE-010).
 - Static and thread storage (`SPEC.md` E.19, E.20, CONCUR-002, CONSTRUCT-106,
   CONSTRUCT-107, CONSTRUCT-108): a local declared `static constexpr`, or
   `static const` with a literal, a negated literal or an enumerator for its

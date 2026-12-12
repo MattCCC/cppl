@@ -14,8 +14,9 @@
 # `which()` returning 1 while the program prints 0, from proof-only text of a
 # different kind; each is refused where that text uses the template, with that
 # diagnostic alone, and leaves nothing behind. The accepted half uses standard
-# templates, templates of data alone and the program's own classes in every
-# proof-only position, and is verified and run with `E::A` 0.
+# templates, templates of data alone, the program's own classes and the
+# specializations their definitions complete in every proof-only position, and
+# is verified and run with `E::A` 0.
 set -euo pipefail
 
 CPPL="$1"
@@ -117,6 +118,47 @@ case_run refuse proof_instantiation_alias_template \
     "proof_instantiation_alias_template.cpp:14:40: error [unsupported-semantics]: proof-only text may instantiate 'Word', \
 a template declared outside the standard library, $because"
 
+# A class of the program's own completes the specialization it holds in the
+# program run too, but what its template defines only on demand, which a use
+# need not name, is still followed: a data member's initializer beyond a
+# literal, a virtual function, an assignment, a constructor and a friend
+# template.
+through_holder="through 'Holder', through 'operator==', which overload resolution for 'operator==' considers"
+case_run refuse proof_instantiation_completed_initializer \
+    "proof_instantiation_completed_initializer.cpp:28:14: error [unsupported-semantics]: proof-only text may instantiate \
+'Loader<0>', a specialization of 'Loader', a template declared outside the standard library, $through_holder, $because"
+case_run refuse proof_instantiation_completed_virtual \
+    "proof_instantiation_completed_virtual.cpp:32:14: error [unsupported-semantics]: proof-only text may instantiate \
+'Viewer<0>', a specialization of 'Viewer', a template declared outside the standard library, $through_holder, $because"
+case_run refuse proof_instantiation_completed_assignment \
+    "proof_instantiation_completed_assignment.cpp:33:14: error [unsupported-semantics]: proof-only text may instantiate \
+'Assigned<0>', a specialization of 'Assigned', a template declared outside the standard library, $through_holder, $because"
+case_run refuse proof_instantiation_completed_constructor \
+    "proof_instantiation_completed_constructor.cpp:29:14: error [unsupported-semantics]: proof-only text may instantiate \
+'Built<0>', a specialization of 'Built', a template declared outside the standard library, $through_holder, $because"
+case_run refuse proof_instantiation_completed_friend_template \
+    "proof_instantiation_completed_friend_template.cpp:32:14: error [unsupported-semantics]: proof-only text may instantiate \
+'Paired<0>', a specialization of 'Paired', a template declared outside the standard library, $through_holder, $because"
+# What a completed specialization is instantiated at, and the types it holds
+# its data members at, are checked as any other use's.
+case_run refuse proof_instantiation_completed_argument \
+    "proof_instantiation_completed_argument.cpp:27:14: $set_zero, through 'Boxed<Set<0>>', $through_holder, $because"
+case_run refuse proof_instantiation_completed_field \
+    "proof_instantiation_completed_field.cpp:32:14: $set_zero, through 'Carrier<Wrapper>', $through_holder, $because"
+# A pointer member completes nothing, and is judged by what it points to.
+case_run refuse proof_instantiation_completed_pointer \
+    "proof_instantiation_completed_pointer.cpp:23:14: $set_zero, $through_holder, $because"
+# A held class that is no specialization is judged as any class of the
+# program's own.
+case_run refuse proof_instantiation_completed_ordinary \
+    "proof_instantiation_completed_ordinary.cpp:32:14: error [unsupported-semantics]: proof-only text may instantiate \
+'Inner::plus', a member template of 'Inner', $through_holder, $because"
+# A specialization the author wrote out is judged by what it declares, not by
+# its template.
+case_run refuse proof_instantiation_completed_written \
+    "proof_instantiation_completed_written.cpp:36:14: error [unsupported-semantics]: proof-only text may instantiate \
+'Plain::measure', a member template of 'Plain<0>', $through_holder, $because"
+
 # The accepted half: the same stateful templates, and proof-only text of every
 # kind using only what cannot change them. Verified as run: E::A is 0.
 accept() {
@@ -128,13 +170,13 @@ accept() {
     fi
     local printed
     printed=$("$run/accepted")
-    if [ "$printed" != "0 3 0 0" ]; then
-        echo "the accepted half printed '$printed', not '0 3 0 0'" >&2
+    if [ "$printed" != "0 3 0 0 5" ]; then
+        echo "the accepted half printed '$printed', not '0 3 0 0 5'" >&2
         exit 1
     fi
     grep -Eq '^Laws proven: +1$' "$run/accepted.log"
     grep -Eq '^Proof declarations proven: +1$' "$run/accepted.log"
-    grep -Eq '^Function contracts proven: +3$' "$run/accepted.log"
+    grep -Eq '^Function contracts proven: +4$' "$run/accepted.log"
     grep -Eq '^Unresolved obligations: +0$' "$run/accepted.log"
 }
 case_run accept

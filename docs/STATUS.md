@@ -3215,8 +3215,19 @@ instantiation is kept for the rest of the unit, and a friend it defines changed
 a detection idiom in the program verified alone. Standard templates, templates
 of data alone and the program's own classes stay usable in all of them, and a
 clause restates the parameters of a function it is defined with
-(`tests/negative/proof_instantiation.sh`). The rule is conservative: a use of a
-specialization the program has already instantiated before it is refused too.
+(`tests/negative/proof_instantiation.sh`). A class of the program's own may
+hold, as a base or a data member declared outside proof-only text, an implicit
+specialization of a template of the program's: its definition completes that
+specialization in the program run too, so only what the template defines on
+demand is followed, and a template declaring besides data members initialized
+by literals, member types and enumerations only member functions neither
+virtual nor assignments and friends that are functions and no templates
+completes nothing more where the class is used. Its arguments and the types it
+holds its data members at are checked as any other use's, and a use naming the
+specialization or a member of it is held to the rule as before
+(`Checker::completed_specialization`). The rule is otherwise conservative: a
+use of a specialization the program has already instantiated before it is
+refused too.
 The standard library is trusted not to change with where it is instantiated at
 the program's types (`TRUST.md` `TCB-SOURCE-010`).
 
@@ -4706,7 +4717,7 @@ below, and a change to a digest needs an RFC and a new version.
 
 | Frozen document | SHA-256 of its text, line endings as LF |
 | --- | --- |
-| `docs/SPEC.md` | `2508ff9938d35513f72ac36236f846cc91c4364dc09b1c3dc64ad18211f95bbf` |
+| `docs/SPEC.md` | `443739c55e69872c7514f153d9b532ad7144d679cdd385871aab1ab5c727f832` |
 | `docs/GRAMMAR.md` | `119daaa9efaeb9626177ff5fd12ffe6a3d56fb0fff990c76d68702507266e1a4` |
 | `docs/KERNEL.md` | `1d77a8ba5244e3059c17b16e93c0fc15189c679847b5fff9935cff005d3cfbeb` |
 

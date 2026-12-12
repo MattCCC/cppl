@@ -328,6 +328,64 @@ bool inert_member(CXCursor member) {
     }
 }
 
+namespace {
+
+// A literal, or a braced list of them: nothing in it is looked up or
+// instantiated where it is.
+bool literal(CXCursor expression, unsigned depth) {
+    if (depth > kMaxDepth) {
+        return false;
+    }
+    const std::vector<CXCursor> operands = children_of(expression);
+    switch (kind_of(expression)) {
+        case CXCursor_IntegerLiteral:
+        case CXCursor_FloatingLiteral:
+        case CXCursor_CharacterLiteral:
+        case CXCursor_CXXBoolLiteralExpr:
+        case CXCursor_CXXNullPtrLiteralExpr:
+            return operands.empty();
+        case CXCursor_InitListExpr:
+            break;
+        case CXCursor_ParenExpr:
+        case CXCursor_UnaryOperator:
+        case CXCursor_UnexposedExpr:
+            if (operands.size() != 1) {
+                return false;
+            }
+            break;
+        default:
+            return false;
+    }
+    return std::ranges::all_of(operands, [&](CXCursor operand) { return literal(operand, depth + 1); });
+}
+
+} // namespace
+
+// A member a completed specialization's template may declare
+// (`Checker::completed_specialization`): what an inert one may, a data member
+// initialized by a literal, a member function that is neither virtual nor an
+// assignment, and a friend that is a function and no template.
+bool completed_member(CXCursor member) {
+    switch (kind_of(member)) {
+        case CXCursor_FieldDecl:
+            return std::ranges::all_of(children_of(member), [](CXCursor child) {
+                const CXCursorKind kind = kind_of(child);
+                return kind == CXCursor_TypeRef || kind == CXCursor_TemplateRef || kind == CXCursor_NamespaceRef ||
+                       literal(child, 0);
+            });
+        case CXCursor_CXXMethod:
+            return clang_CXXMethod_isVirtual(member) == 0 && spelling(member) != "operator=";
+        case CXCursor_FriendDecl: {
+            const std::vector<CXCursor> befriended = children_of(member);
+            return !befriended.empty() && std::ranges::all_of(befriended, [](CXCursor declaration) {
+                return kind_of(declaration) == CXCursor_FunctionDecl;
+            });
+        }
+        default:
+            return inert_member(member);
+    }
+}
+
 } // namespace instantiation
 
 namespace {

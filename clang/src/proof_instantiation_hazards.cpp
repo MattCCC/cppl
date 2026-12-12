@@ -19,6 +19,7 @@ namespace cppl::clangbridge::detail {
 
 using instantiation::Checker;
 using instantiation::children_of;
+using instantiation::completed_member;
 using instantiation::Hazard;
 using instantiation::inert_alias;
 using instantiation::inert_member;
@@ -28,6 +29,7 @@ using instantiation::is_template;
 using instantiation::is_template_parameter;
 using instantiation::kind_of;
 using instantiation::kMaxDepth;
+using instantiation::main_file_offset;
 using instantiation::named;
 using instantiation::outside_template;
 using instantiation::presumed_location;
@@ -39,6 +41,14 @@ using instantiation::template_of;
 using instantiation::through;
 using instantiation::type_spelling;
 using instantiation::usr;
+
+namespace {
+
+bool enclosing_namespace(CXCursorKind kind) {
+    return kind == CXCursor_Namespace || kind == CXCursor_TranslationUnit || kind == CXCursor_LinkageSpec;
+}
+
+} // namespace
 
 std::optional<Hazard> Checker::reference_hazard(CXCursor referenced, unsigned depth) {
     if (depth > kMaxDepth) {
@@ -387,11 +397,23 @@ std::optional<Hazard> Checker::class_hazard(CXCursor declaration, const std::str
                     }
                 }
                 break;
+            case CXCursor_CXXBaseSpecifier:
+            case CXCursor_FieldDecl:
+                if (const std::optional<CXType> completed = completed_specialization(member)) {
+                    const std::string held = named(*completed);
+                    std::optional<Hazard> hazard = through(arguments_hazard(*completed, depth + 1), held);
+                    if (!hazard.has_value()) {
+                        hazard = fields_hazard(*completed, held, depth + 1);
+                    }
+                    if (hazard.has_value()) {
+                        return through(std::move(hazard), name);
+                    }
+                    break;
+                }
+                [[fallthrough]];
             case CXCursor_Constructor:
             case CXCursor_ConversionFunction:
             case CXCursor_Destructor:
-            case CXCursor_CXXBaseSpecifier:
-            case CXCursor_FieldDecl:
                 if (auto hazard = type_hazard(clang_getCursorType(member), depth + 1)) {
                     return through(std::move(hazard), name);
                 }
@@ -408,6 +430,34 @@ std::optional<Hazard> Checker::class_hazard(CXCursor declaration, const std::str
         }
     }
     return std::nullopt;
+}
+
+std::optional<CXType> Checker::completed_specialization(CXCursor member) {
+    if (const auto at = main_file_offset(clang_getCursorLocation(member)); at.has_value() && proof_only(*at)) {
+        return std::nullopt;
+    }
+    CXCursor scope = clang_getCursorSemanticParent(member);
+    for (unsigned level = 0; level < kMaxDepth && is_record(kind_of(scope)); ++level) {
+        scope = clang_getCursorSemanticParent(scope);
+    }
+    if (!enclosing_namespace(kind_of(scope))) {
+        return std::nullopt;
+    }
+    const CXType type = clang_getCanonicalType(clang_getCursorType(member));
+    const CXCursor declaration = clang_getTypeDeclaration(type);
+    const CXCursor pattern = clang_getSpecializedCursorTemplate(declaration);
+    if (is_null(pattern)) {
+        return std::nullopt;
+    }
+    // An implicit instantiation reports the pattern's location; a
+    // specialization the author wrote out is a class like any other.
+    if (clang_equalLocations(clang_getCursorLocation(declaration), clang_getCursorLocation(pattern)) == 0) {
+        return std::nullopt;
+    }
+    if (!std::ranges::all_of(children_of(clang_getCursorDefinition(pattern)), completed_member)) {
+        return std::nullopt;
+    }
+    return type;
 }
 
 void Checker::report(CXCursor at, std::optional<Hazard> hazard) {

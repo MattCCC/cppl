@@ -65,6 +65,8 @@ bool states_constraint(CXCursor cursor);
 
 bool inert_member(CXCursor member);
 
+bool completed_member(CXCursor member);
+
 bool inert_alias(CXCursor declaration);
 
 // What proof-only text may instantiate: `key` names the template it comes
@@ -228,6 +230,19 @@ class Checker {
     // declares, a member's or a friend's, which overload resolution may
     // deduce. A class not defined in this unit has nothing to instantiate.
     std::optional<Hazard> class_hazard(CXCursor declaration, const std::string& name, unsigned depth);
+
+    // A base or data member declared outside proof-only text, in a class
+    // nested in no function, whose type is an implicit specialization of a
+    // class template: the class's definition completes it in the program run
+    // too, before any use of the class (C++ [class.mem], [temp.inst]). What a
+    // later use may still instantiate is only what the template defines on
+    // demand: nothing, where it declares besides what an inert one may only
+    // data members initialized by literals, member functions neither virtual
+    // nor assignments, and friends that are functions and no templates, each
+    // instantiated only where a use names it, which is checked there. Its type
+    // when so; otherwise the member is judged as any other, and a use naming
+    // the specialization itself always is.
+    std::optional<CXType> completed_specialization(CXCursor member);
 
     void report(CXCursor at, std::optional<Hazard> hazard);
 
