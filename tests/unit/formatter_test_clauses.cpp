@@ -189,6 +189,48 @@ CPPL_TEST(macro_spelled_specifier_still_formats_the_contract) {
     CPPL_CHECK(formatted.find("V int f(int x)\n    ensures (result == x)\n") != std::string::npos);
 }
 
+// A macro a clause invokes may state C++L's implication in its body, which
+// clang-format would glue to its operands as member access; the directive is
+// left as written, every line a backslash continues it over included.
+CPPL_TEST(macro_stating_an_implication_is_left_as_written) {
+    const std::string input = "#define CASES(whole, count) \\\n"
+                              "    ((count) == 0 -> (whole) == 1) && \\\n"
+                              "    ((count) == 1 -> (whole) == 10)\n"
+                              "int f();\n";
+    CPPL_CHECK_EQ(format_text(input), input);
+}
+
+// Every byte of a directive spelling C++L is kept, the spacing inside it that
+// clang-format would change included, while the code after it is still laid
+// out.
+CPPL_TEST(directive_spelling_cppl_keeps_every_byte) {
+    const std::string implication = "#define  CASES( whole ,count )\t\\\n"
+                                    "   ((count)==0->  (whole)==1)   \\\n"
+                                    "  &&((count)==1  ->(whole)==10)\n";
+    const std::string clause = "#define CLAIM( e )   ensures (result==\\\n"
+                               "      (e))\n";
+    CPPL_CHECK_EQ(format_text(implication + clause + "int  f( );\n"), implication + clause + "int f();\n");
+}
+
+// The lines a macro is continued over are part of its directive, not
+// declarations, so a verified function after it, whose clause invokes it, is
+// still laid out as C++L: each clause on its own line, `expects (` spaced, the
+// implication kept, and the brace on a line of its own.
+CPPL_TEST(contract_invoking_a_continued_macro_is_laid_out_as_cppl) {
+    const std::string macro = "#define CASES(whole, count) \\\n"
+                              "    ((count) == 0 -> (whole) == 1) && \\\n"
+                              "    ((count) == 1 -> (whole) == 10)\n";
+    const std::string input =
+        macro + "verified int one(int value, int count) expects(count==0) ensures (value != 0 -> CASES(result, count)) "
+                "{return 1;}\n";
+    CPPL_CHECK_EQ(format_text(input), macro + "verified int one(int value, int count)\n"
+                                              "    expects (count == 0)\n"
+                                              "    ensures (value != 0 -> CASES(result, count))\n"
+                                              "{\n"
+                                              "    return 1;\n"
+                                              "}\n");
+}
+
 CPPL_TEST(unrecognized_leading_specifier_still_formats_the_contract) {
     const std::string input = "inline int f(int x) ensures(result==x){return x;}\n";
     const std::string formatted = format_text(input);

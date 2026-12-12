@@ -26,6 +26,7 @@ using detail::ClauseRegion;
 using detail::collect_arm_regions;
 using detail::collect_proof_regions;
 using detail::collect_regions;
+using detail::directive_spells_cppl;
 using detail::format_expression_spans;
 using detail::format_ordinary_cpp_lines;
 using detail::has_cppl_only_syntax;
@@ -265,6 +266,17 @@ FormatResult format_ranges_once(const FormatRequest& request, const std::vector<
         const std::string indentation(split_column(stream, split.statement), ' ');
         if (leading != indentation) {
             edits.push_back({source::ByteSpan{start, leading.size()}, indentation});
+        }
+    }
+
+    // clang-format lays a macro's body out as C++, gluing C++L's implication
+    // `->` to its operands as member access and respacing a quantifier or a
+    // clause as a call, which changes what a clause invoking the macro states
+    // or how a clause it holds is written. A directive spelling C++L is left
+    // exactly as written, every byte of it.
+    for (const frontend::Directive& directive : stream.directives()) {
+        if (directive_spells_cppl(request.text.substr(directive.span.offset, directive.span.length))) {
+            cppl_spans.push_back(directive.span);
         }
     }
 

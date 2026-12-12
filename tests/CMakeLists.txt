@@ -793,6 +793,7 @@ cppl_add_script_test(e2e_integer_divisibility e2e/integer_divisibility.sh)
 cppl_add_script_test(negative_integer_divisibility negative/integer_divisibility.sh)
 cppl_add_script_test(e2e_exponent_tables e2e/exponent_tables.sh)
 cppl_add_script_test(negative_exponent_tables negative/exponent_tables.sh)
+cppl_add_script_test(negative_continued_macro_claims negative/continued_macro_claims.sh)
 cppl_add_script_test(e2e_feature_interactions e2e/feature_interactions.sh)
 cppl_add_script_test(negative_feature_interactions negative/feature_interactions.sh)
 # Pins a known defect and fails until it is fixed: an undefined operand of a

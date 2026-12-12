@@ -50,6 +50,7 @@ using PredicateText = std::unordered_map<std::size_t, std::string>;
 
 // Defined in format_clauses.cpp.
 bool has_cppl_only_syntax(std::string_view predicate);
+bool directive_spells_cppl(std::string_view directive);
 
 std::string_view predicate_text(std::string_view text, source::ByteSpan span, const PredicateText& reformatted);
 

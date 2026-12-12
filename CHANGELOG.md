@@ -361,6 +361,35 @@ text and its status row in `docs/STATUS.md`.
   EXCEPT-001, EXCEPTCONCUR-002, CLASS-004, CLASS-005; `docs/TRUST.md`
   TCB-EXCEPT-002, TCB-OBJ-012; `e2e_exceptional_flow`,
   `negative_exceptional_flow`).
+- `cppl-format` read a `#define` continued by backslashes as its first line
+  followed by code, so a verified declaration after a macro written over
+  several lines was formatted as plain C++: its clauses were pulled onto the
+  signature, `expects (` became `expects(`, and an implication `a -> b` was
+  glued to `a->b` as member access; a macro's own body stating `->` was
+  respaced the same way. The editor's reading of source now runs a directive
+  on over each line a backslash splices to the next, as C++ does, and a
+  directive spelling `->`, a quantifier or a word opening a C++L declaration
+  or clause is left exactly as written, every byte of it. Verification is
+  unchanged: it reads the program as preprocessed, where a macro stands
+  expanded where it is used, so a clause or a verified function written in a
+  continued macro is still checked there (`formatter_test`, `unit_lexer_test`,
+  `negative_continued_macro_claims`).
+- Long chains of guarded connectives (`SPEC.md` SPECEXPR-002, ARITH-010,
+  EXPR-016, BOUNDARYEX-001): a specification's `||` or `->` restated its
+  first operand whole, the definedness it owes included, both in what it
+  states and in what it requires, so each level of a chain doubled it, and
+  `&&` and `||` alternating grew alike. A postcondition of eighteen disjuncts
+  each owing a subtraction's definedness made the compiler allocate until it
+  aborted with `std::bad_alloc`. A connective now restates its first operand's
+  truth and owes the operand's definedness once beside it, which states the
+  same proposition, so every operand still owes its definedness exactly where
+  C++ evaluates it, and such chains verify in moments. A connective that would
+  state more than 2^20 nodes (`kMaxSpecificationNodes`) is refused by name
+  before it is built, never by a crash; nested equivalences, which restate
+  both operands, still double and meet that bound. A contract whose compound
+  clause owes definedness is identified differently from before. No kernel
+  change (`e2e_specification_chains`, `negative_specification_chains`;
+  `docs/TRUST.md` section 18).
 
 ### Tools
 
@@ -385,22 +414,6 @@ text and its status row in `docs/STATUS.md`.
   function that is not `verified`. No kernel change (`e2e_erased_headers`,
   `negative_erased_headers`, `unit_header_erasure_test`; `docs/STATUS.md`
   "Erased shared headers"; `docs/TRUST.md` TCB-ERASE-013).
-- Long chains of guarded connectives (`SPEC.md` SPECEXPR-002, ARITH-010,
-  EXPR-016, BOUNDARYEX-001): a specification's `||` or `->` restated its
-  first operand whole, the definedness it owes included, both in what it
-  states and in what it requires, so each level of a chain doubled it, and
-  `&&` and `||` alternating grew alike. A postcondition of eighteen disjuncts
-  each owing a subtraction's definedness made the compiler allocate until it
-  aborted with `std::bad_alloc`. A connective now restates its first operand's
-  truth and owes the operand's definedness once beside it, which states the
-  same proposition, so every operand still owes its definedness exactly where
-  C++ evaluates it, and such chains verify in moments. A connective that would
-  state more than 2^20 nodes (`kMaxSpecificationNodes`) is refused by name
-  before it is built, never by a crash; nested equivalences, which restate
-  both operands, still double and meet that bound. A contract whose compound
-  clause owes definedness is identified differently from before. No kernel
-  change (`e2e_specification_chains`, `negative_specification_chains`;
-  `docs/TRUST.md` section 18).
 
 ## 1.1.0
 

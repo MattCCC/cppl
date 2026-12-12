@@ -229,8 +229,22 @@ class Lexer {
         }
 
         // A directive carrying a line number is a position marker; anything
-        // else that survived preprocessing (a #pragma) only costs a line.
+        // else that survived preprocessing (a #pragma) only costs a line. In
+        // source not yet preprocessed, as an editor holds it, a directive runs
+        // on over each line a backslash splices to the next, as translation
+        // phase 2 joins them before any directive is read (a `#define` written
+        // over several lines).
         const bool is_marker = has_line;
+        std::uint32_t spliced = 0;
+        while (!is_marker && cursor < text_.size() && cursor > offset_ &&
+               (text_[cursor - 1] == '\\' ||
+                (text_[cursor - 1] == '\r' && cursor >= offset_ + 2 && text_[cursor - 2] == '\\'))) {
+            ++cursor;
+            ++spliced;
+            while (cursor < text_.size() && text_[cursor] != '\n') {
+                ++cursor;
+            }
+        }
         directives_.push_back(Directive{source::ByteSpan{offset_, cursor - offset_}, is_marker});
         offset_ = cursor;
         if (offset_ < text_.size()) {
@@ -254,7 +268,7 @@ class Lexer {
             }
             presumed_line_ = stated_line;
         } else {
-            ++presumed_line_;
+            presumed_line_ += 1 + spliced;
         }
         return true;
     }

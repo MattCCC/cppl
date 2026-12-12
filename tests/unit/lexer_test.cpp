@@ -5,6 +5,7 @@
 #include "cppl/source/location.hpp"
 #include "cppl/testing/test.hpp"
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -45,6 +46,26 @@ CPPL_TEST(line_markers_give_tokens_their_user_visible_position) {
     CPPL_CHECK_EQ(stream.location_of(*first).line, 1u);
     CPPL_CHECK_EQ(stream.location_of(*second).file, std::string("payment.hpp"));
     CPPL_CHECK_EQ(stream.location_of(*second).line, 10u);
+}
+
+// Source an editor holds is not yet preprocessed: a `#define` continued by a
+// backslash is one directive over all its lines, as translation phase 2 splices
+// them, and what follows it is code on the line it is written at.
+CPPL_TEST(a_directive_runs_on_over_the_lines_a_backslash_continues_it_to) {
+    const std::string text = "#define CASES(count) \\\n"
+                             "    ((count) == 0 -> spliced) && \\\r\n"
+                             "    ((count) == 1 -> spliced)\n"
+                             "int after;\n";
+
+    const TokenStream stream = cppl::frontend::lex(text, "main.cpp");
+
+    CPPL_CHECK_EQ(stream.directives().size(), std::size_t{1});
+    CPPL_CHECK_EQ(stream.directives().front().span.offset, std::size_t{0});
+    CPPL_CHECK_EQ(stream.directives().front().span.length, text.find("\nint after"));
+    CPPL_CHECK(find(stream, "spliced") == nullptr);
+    const Token* after = find(stream, "after");
+    CPPL_CHECK(after != nullptr);
+    CPPL_CHECK_EQ(stream.location_of(*after).line, 4u);
 }
 
 CPPL_TEST(text_inside_literals_is_not_code) {

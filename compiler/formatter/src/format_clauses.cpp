@@ -109,6 +109,31 @@ bool has_cppl_only_syntax(std::string_view predicate) {
     return false;
 }
 
+// Whether a directive's text spells C++L: syntax only C++L has, or a word
+// that opens a C++L declaration or clause. clang-format lays a macro's body
+// out as C++, and would respace `ensures (` as a call or glue `->` as member
+// access, so such a directive is left exactly as written.
+bool directive_spells_cppl(std::string_view directive) {
+    if (has_cppl_only_syntax(directive)) {
+        return true;
+    }
+    for (const std::string_view word :
+         {"verified", "law", "proof", "proves", "expects", "ensures", "decreases", "invariant"}) {
+        for (std::size_t at = directive.find(word); at != std::string_view::npos; at = directive.find(word, at + 1)) {
+            const std::size_t after = at + word.size();
+            const bool starts_word =
+                at == 0 || (!std::isalnum(static_cast<unsigned char>(directive[at - 1])) && directive[at - 1] != '_');
+            const bool ends_word =
+                after >= directive.size() ||
+                (!std::isalnum(static_cast<unsigned char>(directive[after])) && directive[after] != '_');
+            if (starts_word && ends_word) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 std::string_view predicate_text(std::string_view text, source::ByteSpan span, const PredicateText& reformatted) {
     const auto found = reformatted.find(span.offset);
     if (found != reformatted.end()) {
