@@ -238,3 +238,4 @@ refused	memory_safety/contextual_names.cpp	memory_safety/no_runtime.cpp	e2e/memo
 refused	memory_safety/system_header.cpp	memory_safety/no_runtime.cpp	e2e/memory_safety_profile.sh	-	-
 refused	memory_safety/unsafe_block.cpp	memory_safety/unsafe_boundary.cpp	e2e/memory_safety_profile.sh	-	-
 refused	memory_safety/plain_value.cpp	memory_safety/no_runtime.cpp	e2e/memory_safety_profile.sh	-	-
+twin	specification_chains.cpp	negative/twins/specification_chains.cpp	error \[proof-failure\]: verified function 'unreached_disjunct' does not satisfy its contract	-	-
