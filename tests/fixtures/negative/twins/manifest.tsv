@@ -250,3 +250,4 @@ twin	objective_cpp/interfaces/twice.cpp	negative/twins/objective_cpp_interfaces_
 twin	objective_cpp/language_neutral.cpp	negative/twins/objective_cpp_language_neutral.cpp	error \[proof-failure\]: verified function 'one' does not satisfy its contract	-	-
 exempt	objective_cpp/mixed/main.cpp	-	ordinary C++ with no C++L in it: the entry point of the mixed build	-	-
 twin	objective_cpp/mixed/scale.cpp	negative/twins/objective_cpp_mixed_scale.cpp	error \[kernel-rejection\]: return path 'scale_twice path [0-9]+' does not satisfy its contract	-	-
+twin	term_short_circuits.cpp	negative/twins/term_short_circuits.cpp	error \[proof-failure\]: verified function 'never_below' does not satisfy its contract	-	-

@@ -826,6 +826,10 @@ cppl_add_script_test(negative_specification_disjunct_definedness negative/specif
 # states (SPEC.md SPECEXPR-002, ARITH-010).
 cppl_add_script_test(e2e_specification_chains e2e/specification_chains.sh)
 cppl_add_script_test(negative_specification_chains negative/specification_chains.sh)
+# `&&` and `||` as values in a specification's term, their second operand owing
+# its definedness where the first selects it (SPEC.md SPECEXPR-002, ARITH-010).
+cppl_add_script_test(e2e_term_short_circuits e2e/term_short_circuits.sh)
+cppl_add_script_test(negative_term_short_circuits negative/term_short_circuits.sh)
 cppl_add_script_test(e2e_sum_type_operations e2e/sum_type_operations.sh)
 cppl_add_script_test(negative_sum_type_operations negative/sum_type_operations.sh)
 # Products of unknowns bounded by lemmas the kernel checks (KERNEL.md 12).

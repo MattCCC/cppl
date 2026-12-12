@@ -1049,6 +1049,9 @@ tests/negative/bit_term_bound.sh           terms past kMaxBitTermNodes refused u
 tests/fixtures/specification_chains.cpp    chains of `||`, `&&`, the two alternating and `?:` owing definedness, run and checked
 tests/e2e/specification_chains.sh          proven under a memory and CPU cap, run and erased, in three standards
 tests/negative/specification_chains.sh     late operands undefined where reached refused; past kMaxSpecificationNodes refused by name
+tests/fixtures/term_short_circuits.cpp     a term's `&&` and `||` beneath `!` and compared with results, their second operand guarded; checked subtraction
+tests/e2e/term_short_circuits.sh           proven, run and erased in three standards
+tests/negative/term_short_circuits.sh      second operands undefined where the first selects them refused in three standards
 tests/fixtures/nonlinear_arithmetic.cpp    products, squares, orderings and divisions bounded by constants, run and checked
 tests/e2e/nonlinear_arithmetic.sh          counts, runtime values, erasure in three standards
 tests/negative/nonlinear_arithmetic.sh     a bound one past, an overflowing product, false claims of each shape

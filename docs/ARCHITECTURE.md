@@ -2163,8 +2163,10 @@ Not every obligation is necessarily represented by the same checker language.
 Arithmetic definedness (RFC 0019) is a logical obligation with one owner,
 `compiler/obligations/src/definedness.cpp`: it finds the operations an
 expression evaluates, with the `?:` outcomes guarding each, and states each
-one's condition over the total kernel primitives. `&&` and `||` are never values
-there: the bridge splits a condition into the routes they select, and a
+one's condition over the total kernel primitives. `&&` and `||` are values there
+only in a specification's term, beneath `!` or compared as a value, where the
+first operand's outcome guards the second as a `?:` condition guards its arm;
+elsewhere the bridge splits a condition into the routes they select, and a
 specification states them as connectives of specified operands
 (`compiler/obligations/src/specification_connectives.cpp`). The path walk owes
 each where the path evaluates it, under the postconditions of only the calls

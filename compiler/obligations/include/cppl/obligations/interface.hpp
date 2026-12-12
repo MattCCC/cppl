@@ -154,6 +154,11 @@ namespace cppl::obligations {
 // TCB-OBJ-012, TCB-EXCEPT-003): a contract version 12 proved may be refused,
 // and one it refused for a `throw` or a call made while such a local was alive
 // may be proven.
+// In a specification's term, beneath `!` or compared as a value, `&&` and `||`
+// owe their second operand's definedness where the first selects it, where
+// version 12 owed it wherever the clause was stated, so a contract version 12
+// refused may be proven, and the identity of one whose term holds such an
+// operation differs from version 12's (SPEC.md ARITH-010, TUBOUND-004).
 inline constexpr std::string_view kVerificationSemanticsVersion = "cppl-verification-13";
 
 // A contract another translation unit proved, offered to this one by the

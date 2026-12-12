@@ -185,9 +185,7 @@ void collect(const vir::Expr& expression, Guards& guards, std::vector<Definednes
     // here: a condition a path is taken on is already split into the routes
     // they select (BOUNDARYEX-001), a value a body computes with them is the
     // `?:` C++ evaluates, and a specification states them as connectives
-    // whose operands are each specified. Where one is a value of a pure
-    // function's definition or of a specification's term, its operands owe
-    // their conditions unguarded, which asks more, never less.
+    // whose operands are each specified.
     if (const auto* choice = std::get_if<vir::Conditional>(&expression.node)) {
         if (choice->operands.size() == 3) {
             collect(choice->operands[0], guards, sites, guarded);
@@ -197,6 +195,21 @@ void collect(const vir::Expr& expression, Guards& guards, std::vector<Definednes
             collect(choice->operands[2], guards, sites, guarded);
             guards.pop_back();
         }
+        return;
+    }
+    // Where one stands in a specification's term, beneath `!` or compared as
+    // a value, C++ evaluates its second operand only where the first selects
+    // it, as the arm of `a ? b : false` or `a ? true : b`: where the first
+    // holds for `&&`, where it fails for `||` (SPECEXPR-002, ARITH-010). A
+    // pure function's definition owes nothing, so one evaluating such an
+    // operation anywhere is refused (`first_definedness_site`, ARITH-011).
+    if (const auto* binary = std::get_if<vir::Binary>(&expression.node);
+        binary != nullptr && (binary->op == vir::BinaryOp::And || binary->op == vir::BinaryOp::Or) &&
+        binary->operands.size() == 2 && binary->operands[0].type.is_boolean()) {
+        collect(binary->operands[0], guards, sites, guarded);
+        guards.emplace_back(&binary->operands[0], binary->op == vir::BinaryOp::And);
+        collect(binary->operands[1], guards, sites, guarded);
+        guards.pop_back();
         return;
     }
     // A subscript's bound wraps the observation it bounds, which already

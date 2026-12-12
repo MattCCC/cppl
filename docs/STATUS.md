@@ -179,6 +179,13 @@ invariant of twenty-three is refused there. Outstanding: a loop invariant of
 about a dozen nested equivalences of definedness-owing comparisons stays
 within that bound and exhausts memory in the proof search
 (`compiler/automation/src/arithmetic.cpp`) instead of being refused.
+As a value in a specification's term, beneath `!` or compared with a result,
+`&&` and `||` owe their second operand's definedness where the first selects
+it, as the `?:` C++ evaluates; they once owed it unguarded, so a postcondition
+naming a subtraction's overflow by sums it forms only where they fit, beside
+`__builtin_sub_overflow` and a struct's default member values, was refused
+(`e2e_term_short_circuits`). One whose second operand is reached where it is
+undefined is refused in every standard (`negative_term_short_circuits`).
 Automation takes cases on a disjunction inside a conjunctive premise, such as
 a callee's `r <= a && r <= b && (r == a || r == b)`; on the order a disjunctive
 goal's first side states, machine order being total, so `b0 > 0 || (a == a0 &&

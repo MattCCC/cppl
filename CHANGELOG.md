@@ -484,6 +484,20 @@ text and its status row in `docs/STATUS.md`.
   clause owes definedness is identified differently from before. No kernel
   change (`e2e_specification_chains`, `negative_specification_chains`;
   `docs/TRUST.md` section 18).
+- `&&` and `||` as values in a specification's term (`SPEC.md` SPECEXPR-002,
+  ARITH-010, EXPR-015): beneath `!`, or compared with a result, each owed its
+  second operand's definedness wherever the clause was stated, so a
+  postcondition such as `!(w < 0 && INT64_MAX + w < -1)`, which forms the sum
+  only where it fits, was refused with a value that never reaches the sum as
+  its counterexample, and a contract naming a subtraction's overflow by such
+  sums could not be proven. The second operand now owes its definedness where
+  the first selects it, as the arm of the `a ? b : false` or `a ? true : b` C++
+  evaluates, exactly as a connective's operand does; one undefined where it is
+  reached is still refused, and a pure function's definition evaluating such
+  an operation anywhere still is (ARITH-011). A contract whose term holds such
+  an operation is identified differently from before. No kernel change
+  (`e2e_term_short_circuits`, `negative_term_short_circuits`; `docs/TRUST.md`
+  section 18).
 
 ### Tools
 
