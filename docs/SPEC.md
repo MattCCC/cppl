@@ -21963,6 +21963,15 @@ used. Dereference, `->` and increment owe i < hi; decrement owes lo < i; advance
 owe their result within the range; difference and comparison take two iterators of the same
 region, generation and range, and state their result over the two positions.
 
+[STDOBL-063] Under a memory safety profile the configuration of STDOBL-044 is read for each
+unit the command compiles from what that unit defines once preprocessed with the arguments it
+is compiled with, after its own headers, and from no other unit and no default. The trust
+report states it for each unit: the standard and the library release the models are bound to
+there, with the component of a certificate's binding that the summaries of those models are
+checked under, or why, by name, no model applies in the unit. Reading it changes no claim: a
+unit whose configuration no model is bound to is refused only where a model would be used.
+Outside a profile nothing is read for it.
+
 # Normative Annex Z — Semantic edge-case catalogue
 
 ## Z.1 self-aliasing assignment
