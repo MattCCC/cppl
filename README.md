@@ -2,7 +2,7 @@
   <img src="docs/cppl.png" alt="C++L" width="800">
 </p>
 
-# C++L — C++ with Laws
+# C++L - Provable C++ for the AI Era
 
 <p align="center">
   <strong>Provable C++, without replacing C++.</strong><br>
