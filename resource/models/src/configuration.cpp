@@ -102,6 +102,14 @@ std::expected<Configuration, std::string> read_configuration(const LibraryMacros
             return std::unexpected("libstdc++'s debug mode (_GLIBCXX_DEBUG) has containers and iterators of its own, "
                                    "which no library model is bound to (SPEC.md STDOBL-044)");
         }
+        // The old string ABI's strings are copy-on-write: a copy shares the
+        // characters, and a non-const access of one copy reallocates them,
+        // which STDOBL-052 does not state. Only the C++11 ABI says otherwise.
+        if (macros.glibcxx_cxx11_abi != std::optional<std::string>("1")) {
+            return std::unexpected("the library models are bound to libstdc++'s C++11 string ABI, and the unit's "
+                                   "headers define _GLIBCXX_USE_CXX11_ABI " +
+                                   shown(macros.glibcxx_cxx11_abi) + " (SPEC.md STDOBL-044)");
+        }
         configuration.family = LibraryFamily::Libstdcxx;
         const std::expected<std::uint32_t, std::string> release = bounded_release(
             configuration.family, decimal(*macros.glibcxx_release), "_GLIBCXX_RELEASE", *macros.glibcxx_release);

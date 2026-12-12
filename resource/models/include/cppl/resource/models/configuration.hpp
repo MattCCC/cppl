@@ -56,6 +56,7 @@ struct LibraryMacros {
     std::optional<std::string> cplusplus;          // `__cplusplus`
     std::optional<std::string> glibcxx_release;    // `_GLIBCXX_RELEASE`
     std::optional<std::string> glibcxx_debug;      // `_GLIBCXX_DEBUG`
+    std::optional<std::string> glibcxx_cxx11_abi;  // `_GLIBCXX_USE_CXX11_ABI`
     std::optional<std::string> libcpp_version;     // `_LIBCPP_VERSION`
     std::optional<std::string> libcpp_abi_version; // `_LIBCPP_ABI_VERSION`
     std::optional<std::string> msvc_stl_version;   // `_MSVC_STL_VERSION`
@@ -65,8 +66,10 @@ struct LibraryMacros {
 // a standard other than C++17, C++20 or C++23; no standard library, or one
 // other than libstdc++ or libc++; a release outside the bounds above;
 // libstdc++'s debug mode, whose containers are other class templates with
-// other iterators; and a libc++ ABI other than its stable one, under which
-// the iterators of a contiguous container are other types.
+// other iterators; libstdc++ without its C++11 string ABI, whose strings share
+// their characters between copies, which [string.require] forbids; and a
+// libc++ ABI other than its stable one, under which the iterators of a
+// contiguous container are other types.
 [[nodiscard]] std::expected<Configuration, std::string> read_configuration(const LibraryMacros& macros);
 
 // The configuration in the words a model's implementation identity and the

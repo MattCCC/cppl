@@ -32,6 +32,7 @@ models::LibraryMacros libstdcxx(std::string cplusplus, std::string release) {
     models::LibraryMacros macros;
     macros.cplusplus = std::move(cplusplus);
     macros.glibcxx_release = std::move(release);
+    macros.glibcxx_cxx11_abi = "1";
     return macros;
 }
 
@@ -116,6 +117,13 @@ CPPL_TEST(LibrariesAndReleasesNoModelIsBoundToAreRefused) {
     models::LibraryMacros debug = libstdcxx("202002L", "16");
     debug.glibcxx_debug = "1";
     CPPL_CHECK(refused_with(models::read_configuration(debug), "_GLIBCXX_DEBUG"));
+
+    // The old string ABI's strings share their characters between copies.
+    models::LibraryMacros shared = libstdcxx("202002L", "16");
+    shared.glibcxx_cxx11_abi = "0";
+    CPPL_CHECK(refused_with(models::read_configuration(shared), "_GLIBCXX_USE_CXX11_ABI '0'"));
+    shared.glibcxx_cxx11_abi.reset();
+    CPPL_CHECK(refused_with(models::read_configuration(shared), "_GLIBCXX_USE_CXX11_ABI undefined"));
 
     models::LibraryMacros unstable = libcxx("202002L", "220108");
     unstable.libcpp_abi_version = "2";

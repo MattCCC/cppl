@@ -1277,6 +1277,7 @@ library-model-standard	resource/models/src/configuration.cpp	const std::optional
 library-model-release-bounds	resource/models/src/configuration.cpp	!release.has_value() || *release < oldest || *release > newest	!release.has_value() || oldest > newest	^unit_resource_models_test$
 library-model-two-libraries	resource/models/src/configuration.cpp	if (gnu && llvm) {	if (false) {	^unit_resource_models_test$
 library-model-debug-mode	resource/models/src/configuration.cpp	if (macros.glibcxx_debug.has_value()) {	if (false) {	^unit_resource_models_test$
+library-model-string-abi	resource/models/src/configuration.cpp	if (macros.glibcxx_cxx11_abi != std::optional<std::string>("1")) {	if (false) {	^unit_resource_models_test$
 library-model-stable-abi	resource/models/src/configuration.cpp	if (macros.libcpp_abi_version != std::optional<std::string>("1")) {	if (false) {	^unit_resource_models_test$
 library-model-span-standard	resource/models/src/catalog.cpp	if (rank(configuration.standard) < rank(Standard::Cxx20)) {	if (false) {	^unit_resource_models_test$
 library-model-boolean-vector	resource/models/src/catalog.cpp	if (specialization.boolean_vector) {	if (false) {	^unit_resource_models_test$
