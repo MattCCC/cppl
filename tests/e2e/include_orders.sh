@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # A standard type is modeled by which declaration it is, whatever header
-# declared it first (RFC 0020 §1, SPEC.md STDMODEL-007). With libstdc++,
+# declared it first (RFC 0020 §1, SPEC.md STDMODEL-010). With libstdc++,
 # <cmath> declares std::char_traits first, inside an `extern "C++"` block,
 # which declares into namespace std all the same (C++ [dcl.link]).
 #
@@ -16,7 +16,7 @@ WORK="$3"
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/include_orders.XXXXXX")
 
-# SPEC: STDMODEL-007, STDMODEL-013
+# SPEC: STDMODEL-010, STDMODEL-013
 "$CPPL" -std=c++20 "$FIXTURES/string_after_cmath.cpp" -o "$run/program" --cppl-trust-report > "$run/report"
 for expected in '^Function contracts proven: +2$' '^Library-model-dependent claims: +2$' \
     '^Unresolved obligations: +0$'; do

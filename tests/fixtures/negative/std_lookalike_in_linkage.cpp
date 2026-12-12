@@ -2,7 +2,7 @@
 // an `extern "C++"` block that is itself inside another namespace is that
 // namespace's member, not the translation unit's std, so the string it
 // declares is a class of the program and is not modeled as std::string
-// (RFC 0020 §1, SPEC.md STDMODEL-007).
+// (RFC 0020 §1, SPEC.md STDMODEL-010).
 #include <cstddef>
 
 namespace mine {
