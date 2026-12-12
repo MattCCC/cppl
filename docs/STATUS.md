@@ -2698,7 +2698,7 @@ workstreams build on this contract. Nothing the compiler accepts today rests on
 the resource calculus.
 
 The resource specification intrinsics and resource contracts of the profile
-(RFC 0031 MSP-045, MSP-046, MSP-047, MSP-056; `SPEC.md` 32.9, MEM-024 to
+(RFC 0031 MSP-045, MSP-046, MSP-047, MSP-056; `SPEC.md` 32.8, MEM-024 to
 MEM-033) are `SPECIFIED`: `owns`, `alive`, `aliases`, `disjoint` and `borrows`,
 their recognition after ordinary lookup, the contract grammar, the guarded
 nullable capability in the profile, contract transfer and the equivalence of
@@ -4842,8 +4842,8 @@ below, and a change to a digest needs an RFC and a new version.
 
 | Frozen document | SHA-256 of its text, line endings as LF |
 | --- | --- |
-| `docs/SPEC.md` | `d310799834f52cfe23b901dc29ddd390f4c0d6af0bf24aa7914ea885bbe1c9b8` |
-| `docs/GRAMMAR.md` | `b1a036cbd8159b24a934003d28cf5cfb52c07cc4c1f7fa095dd5de7c49846795` |
+| `docs/SPEC.md` | `3b7098db74db45d2d6fe621c4bbe3ab5ec4d2664d2a96adff3e6b9c11d566568` |
+| `docs/GRAMMAR.md` | `1ee8cc7f6842e37f371e519e4bcaa05c0e088db7a10ce56bbdd1a09659945f3e` |
 | `docs/KERNEL.md` | `dfa028ba6996542c5d053cb3c3d0963e61d9d2160b1fc26cef79277bd39dd413` |
 
 1.1.0 amended the frozen documents by the RFCs and slices `CHANGELOG.md` lists

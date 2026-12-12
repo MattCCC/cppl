@@ -523,7 +523,7 @@ quantifiers, formal equality, implication, equivalence and contextual `old`.
 Unsupported semantics are errors, never implicit assumptions.
 
 In the memory safety profile (RFC 0031) a contract clause may also state
-resources (SPEC.md 32.9):
+resources (SPEC.md 32.8):
 
 ```ebnf
 resource-contract   ::= resource-conjunct {"&&" resource-conjunct}

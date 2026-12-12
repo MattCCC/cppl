@@ -4392,7 +4392,7 @@ prefix of an execution, and of the checking procedure is proven there, with no a
 unfinished proof. A proof about the calculus is not a proof about the checker that
 implements it: their correspondence is established and classified separately (`TRUST.md`).
 
-## 32.9 Resource specification intrinsics and resource contracts
+## 32.8 Resource specification intrinsics and resource contracts
 
 Here the specification vocabulary of the memory safety profile (RFC 0031 section 4.2) is
 stated: five intrinsics, the contract clauses that carry resources, and what each means in the
