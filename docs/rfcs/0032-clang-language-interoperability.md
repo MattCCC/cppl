@@ -1,10 +1,12 @@
-# RFC: Clang Language Interoperability and Mixed-Language Verification
+# RFC 0032: Clang Language Interoperability and Mixed-Language Verification
 
-- **Status:** Draft
-- **RFC number:** Unassigned
-- **Target:** Proposed for 1.2.0
-- **Scope:** Objective-C++ interoperability first; other Clang language modes reserved for separate proposals
-- **Related documents:** `SPEC.md`, `GRAMMAR.md`, `TRUST.md`, `STATUS.md`, Memory Safety Profile and Verified Resource Capabilities RFC
+- **Status:** Accepted
+- **Author:** Matt Czapliński
+- **Target version:** C++L 1.2.0
+- **RFC number:** 0032
+- **Scope:** Objective-C++ interoperability, native C interfaces, native library distribution with bound evidence, shared headers, and Swift and iOS simulator validation; other Clang language modes reserved for separate proposals
+- **Affected documents:** `SPEC.md`, `TRUST.md`, `COMPATIBILITY.md`, `ARCHITECTURE.md`, `STATUS.md`; `GRAMMAR.md` unchanged (CLI-006)
+- **Related work:** RFC 0017 (cross-translation-unit verification), RFC 0022 (V1 verified subset), RFC 0031 (memory safety profile, CLI-021 to CLI-023 and CLI-031)
 
 ## 1. Summary
 
@@ -269,7 +271,7 @@ The driver should represent effective language mode without hardcoding C++ every
 
 The initial feature is complete only when CLI-001 through CLI-033 applicable to the initial delivery are satisfied, the acceptance matrix passes for the supported configuration, and documentation accurately describes coverage. Requirements conditional on the future memory safety profiles become binding when those profiles are integrated; they are not claims of current support.
 
-The exact driver spelling beyond native language selection, supported SDK/toolchain versions, first validated target architectures and build integration details must be established through repository inspection and executable tests. The RFC number is intentionally unassigned. The 1.2.0 target is a proposal, not a delivery guarantee. iOS simulator validation is required by CLI-033; broader Objective-C verification is not implied by it.
+The exact driver spelling beyond native language selection, supported SDK/toolchain versions, first validated target architectures and build integration details must be established through repository inspection and executable tests. C++L 1.2.0 is held until this RFC's requirements for the initial delivery are met. iOS simulator validation is required by CLI-033; broader Objective-C verification is not implied by it.
 
 ## 12. References
 
