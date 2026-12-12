@@ -51,12 +51,14 @@ therefore analyzes a changed header directly. The policy is in `AGENTS.md` §36.
 
 Every test runs under `tests/support/bounded.sh`, locally and on every runner:
 no file a test writes may grow past 256 MiB and no process it starts may use
-more than 1800 CPU seconds. A runaway writer is stopped with `SIGXFSZ` and a
+more than 3600 CPU seconds. A runaway writer is stopped with `SIGXFSZ` and a
 spinning process with `SIGXCPU`, so a test that goes wrong fails rather than
 filling the disk, and a process left behind by an interrupted run does not keep
 going. `make test` runs CTest itself under the same limits, which caps the log
 it keeps. Windows has no such limit to set, so there the CTest timeout is the
-only bound.
+only bound. That timeout is 600 seconds a test, 2400 under AddressSanitizer or
+UndefinedBehaviorSanitizer and 7200 under ThreadSanitizer, since a sanitizer
+slows every process it instruments several times over.
 
 The heaviest script tests run their independent cases side by side through
 `tests/support/parallel.sh`: among them the proof evidence of every fixture,
@@ -65,13 +67,21 @@ cache of their own, and the arithmetic oracle's two language modes. Under CTest
 each runs `CPPL_TEST_JOBS` cases at once, and CTest counts as many of its `-j`
 slots for it, so `ctest -j N` keeps N processes busy and a runner that runs one
 test at a time still runs that test's cases side by side. `CPPL_TEST_JOBS` is
-4, one per processor of a hosted runner, and 1 under ThreadSanitizer, where one
-compile of the largest fixtures takes 7 to 9 GB; `-DCPPL_TEST_JOBS=<n>` sets it.
+4, one per processor of a hosted runner, where no compile of a fixture takes
+2 GB; 3 under AddressSanitizer, where the largest takes 3.2 GB; and 1 under
+ThreadSanitizer, where it takes 7 to 9 GB. `-DCPPL_TEST_JOBS=<n>` sets it.
 Run by hand, a script runs one case per online processor, or `CPPL_TEST_JOBS`
 of them (`CPPL_TEST_JOBS=1` runs them one at a time). A case has its own inputs
 and outputs, so this changes only when each case runs: every case still runs,
 and the test still fails on the first failing case in the order it names them,
 with that case's own messages.
+
+The CI test presets run tests side by side by the same measure: four at a time
+(`ci-test-base` in `CMakePresets.json`), three under AddressSanitizer and one
+under ThreadSanitizer. The ThreadSanitizer job deals the whole suite into four
+shards of every fourth test (`ctest --preset ci-tsan -I <shard>,,4`), each on a
+runner of its own, so the suite fits a runner's time one test at a time. Each
+job's `timeout-minutes` in `ci.yml` states the projection it leaves room for.
 
 The test scripts, like those under `scripts/`, run under `set -euo pipefail`,
 so they never pipe a producer into a consumer that may stop reading early:
@@ -106,7 +116,7 @@ name the same one.
 | `ci-windows-clang-cl` | Build & test / Windows Clang-CL | Windows |
 | `ci-asan` | AddressSanitizer | Linux, macOS |
 | `ci-ubsan` | UndefinedBehaviorSanitizer | Linux, macOS |
-| `ci-tsan` | ThreadSanitizer (nightly) | Linux |
+| `ci-tsan` | ThreadSanitizer (nightly, four shards) | Linux |
 | `ci-fuzz` | Fuzzing | Linux, macOS (LLVM, not AppleClang) |
 
 A sanitizer finding fails the run. ASan stops at its first report by default;

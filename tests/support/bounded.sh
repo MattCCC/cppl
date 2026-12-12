@@ -13,8 +13,9 @@ set -euo pipefail
 
 # 256 MiB per file, in bash's 1024-byte units. No test writes anything close.
 readonly max_file_kib=262144
-# Far past the slowest test's own timeout, so only a runaway reaches it.
-readonly max_cpu_seconds=1800
+# Far past what any one process a test starts takes, under a sanitizer too, so
+# only a runaway reaches it. A test's own bound is CTest's timeout.
+readonly max_cpu_seconds=3600
 
 lower() {
     local flag="$1" value="$2" current

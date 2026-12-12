@@ -72,18 +72,32 @@ set(CPPL_BOUNDED "${CMAKE_CURRENT_SOURCE_DIR}/support/bounded.sh")
 # directory, emptied before it runs and removed once it passes
 # (support/scratch.sh), so no run's files accumulate.
 set(CPPL_SCRATCH "${CMAKE_CURRENT_SOURCE_DIR}/support/scratch.sh")
-set(CPPL_TEST_TIMEOUT 600)
+# A sanitizer slows every process it instruments several times over, so its
+# bound grows with it: a test fails for running away, never for running
+# instrumented. On a hosted runner the slowest test is projected at about 1400
+# seconds under AddressSanitizer, three cases at a time, and 3200 to 4300 under
+# ThreadSanitizer, one at a time.
+if(CPPL_ENABLE_TSAN)
+    set(CPPL_TEST_TIMEOUT 7200)
+elseif(CPPL_ENABLE_ASAN OR CPPL_ENABLE_UBSAN)
+    set(CPPL_TEST_TIMEOUT 2400)
+else()
+    set(CPPL_TEST_TIMEOUT 600)
+endif()
 
 # A script that runs its cases side by side (support/parallel.sh) runs
 # CPPL_TEST_JOBS of them at once, and CTest counts as many of its slots for it:
 # `ctest -j N` keeps N processes busy and no more, and a runner that runs one
 # test at a time still runs that test's cases side by side. Four, one per
-# processor of a hosted runner, which has 16 GB. A sanitizer multiplies what a
-# compile takes: under ThreadSanitizer one compile of the largest fixtures takes
-# 7 to 9 GB, so there the cases run one at a time. -DCPPL_TEST_JOBS=<n> sets it.
+# processor of a hosted runner, which has 16 GB: no compile of a fixture takes
+# 2 GB. A sanitizer multiplies what a compile takes. Under AddressSanitizer the
+# largest takes 3.2 GB, so three run at once; under ThreadSanitizer 7 to 9 GB,
+# so one. -DCPPL_TEST_JOBS=<n> sets it.
 if(NOT DEFINED CPPL_TEST_JOBS)
     if(CPPL_ENABLE_TSAN)
         set(CPPL_TEST_JOBS 1)
+    elseif(CPPL_ENABLE_ASAN)
+        set(CPPL_TEST_JOBS 3)
     else()
         set(CPPL_TEST_JOBS 4)
     endif()

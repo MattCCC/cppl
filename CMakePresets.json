@@ -359,6 +359,16 @@
         "noTestsAction": "error"
       }
     },
+    {
+      "name": "ci-test-base",
+      "hidden": true,
+      "inherits": "test-base",
+      "description": "Shared CI test policy: four tests at a time, one per processor of a hosted runner. A test that runs its cases side by side takes as many of the four as it runs (tests/CMakeLists.txt, CPPL_TEST_JOBS).",
+      "execution": {
+        "noTestsAction": "error",
+        "jobs": 4
+      }
+    },
 
     {
       "name": "dev",
@@ -389,55 +399,61 @@
     {
       "name": "ci-linux-gcc",
       "configurePreset": "ci-linux-gcc",
-      "inherits": "test-base"
+      "inherits": "ci-test-base"
     },
     {
       "name": "ci-linux-clang",
       "configurePreset": "ci-linux-clang",
-      "inherits": "test-base"
+      "inherits": "ci-test-base"
     },
     {
       "name": "ci-macos-llvm",
       "configurePreset": "ci-macos-llvm",
-      "inherits": "test-base"
+      "inherits": "ci-test-base"
     },
     {
       "name": "ci-windows-clang-cl",
       "configurePreset": "ci-windows-clang-cl",
-      "inherits": "test-base"
+      "inherits": "ci-test-base"
     },
     {
       "name": "ci-quality",
       "configurePreset": "ci-quality",
-      "inherits": "test-base"
+      "inherits": "ci-test-base"
     },
     {
       "name": "ci-asan",
       "configurePreset": "ci-asan",
-      "inherits": "test-base"
+      "inherits": "ci-test-base",
+      "description": "Three tests at a time: under AddressSanitizer one compile of the largest fixture takes 3.2 GB of a hosted runner's 16.",
+      "execution": {
+        "noTestsAction": "error",
+        "jobs": 3
+      }
     },
     {
       "name": "ci-ubsan",
       "configurePreset": "ci-ubsan",
-      "inherits": "test-base"
+      "inherits": "ci-test-base"
     },
     {
       "name": "ci-tsan",
       "configurePreset": "ci-tsan",
-      "inherits": "test-base"
+      "inherits": "ci-test-base",
+      "description": "One test at a time: under ThreadSanitizer one compile of the largest fixtures takes 7 to 9 GB of a hosted runner's 16.",
+      "execution": {
+        "noTestsAction": "error",
+        "jobs": 1
+      }
     },
     {
       "name": "ci-fuzz",
       "configurePreset": "ci-fuzz",
-      "inherits": "test-base",
+      "inherits": "ci-test-base",
       "filter": {
         "include": {
           "label": "^fuzz$"
         }
-      },
-      "execution": {
-        "noTestsAction": "error",
-        "jobs": 4
       }
     }
   ],

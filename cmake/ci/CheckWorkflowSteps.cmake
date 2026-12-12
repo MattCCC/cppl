@@ -17,6 +17,10 @@
 #
 #   2. Every other job's cmake and ctest commands, with its preset named
 #      generically, are the script's commands for any other preset, in order.
+#      A job whose matrix deals the tests into shards, each shard running every
+#      Nth test from its own (`ctest ... -I ${{ matrix.shard }},,N`), runs over
+#      all its shards what the one unsharded ctest command runs, and is
+#      compared as that command.
 
 cmake_minimum_required(VERSION 3.25)
 
@@ -132,6 +136,7 @@ foreach(job IN LISTS jobs)
     set(commands "")
     foreach(command IN LISTS "job_${job}")
         string(REGEX REPLACE "--preset ci-[a-z0-9-]+" "--preset <preset>" command "${command}")
+        string(REGEX REPLACE "^(ctest .*) -I \\\${{ matrix\\.shard }},,[0-9]+$" "\\1" command "${command}")
         list(APPEND commands "${command}")
     endforeach()
     cppl_compare("the '${job}' job" "${commands}" "${script_other}")

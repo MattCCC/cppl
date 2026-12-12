@@ -108,7 +108,10 @@ jobs:
             preset: ci-windows-clang-cl
 
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    # Projected from local runs, a hosted runner being about twice as slow: the
+    # suite, four tests at a time, takes about 17 minutes after a build of about
+    # 20. 60 leaves half again.
+    timeout-minutes: 60
 
     env:
       CPPL_CI_PRESET: ${{ matrix.preset }}
@@ -180,7 +183,10 @@ jobs:
             preset: ci-ubsan
 
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # Projected from local runs, a hosted runner being about twice as slow:
+    # under AddressSanitizer, three tests at a time, the suite takes about 60
+    # minutes after a build of about 20. 120 leaves half again.
+    timeout-minutes: 120
 
     env:
       CPPL_CI_PRESET: ${{ matrix.preset }}
@@ -273,10 +279,21 @@ jobs:
         run: sh tools/formal/check.sh build/formal
 
   thread-sanitizer:
-    name: ThreadSanitizer
+    name: ThreadSanitizer (${{ matrix.shard }}/4)
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+
+    # The whole suite, dealt into four shards of every fourth test, each run
+    # one test at a time (the ci-tsan test preset) on a runner of its own.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    # Projected from local runs, a hosted runner being about twice as slow: the
+    # heaviest shard, with the proof evidence of every fixture, tests for 100
+    # to 130 minutes after about 25 of setup and build. 240 leaves half again.
+    timeout-minutes: 240
 
     env:
       CPPL_CI_PRESET: ci-tsan
@@ -308,7 +325,7 @@ jobs:
         run: cmake --build --preset ci-tsan
 
       - name: Test
-        run: ctest --preset ci-tsan
+        run: ctest --preset ci-tsan -I ${{ matrix.shard }},,4
 
   required:
     name: Required CI
