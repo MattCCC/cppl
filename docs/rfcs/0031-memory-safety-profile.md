@@ -2,8 +2,8 @@
 
 - **Status:** Draft
 - **Author:** Matt Czapliński
-- **Target version:** Proposed for incremental delivery starting with 1.2.0
-- **RFC number:** Unassigned
+- **Target version:** Proposed for incremental delivery in a later 1.x minor release; no release is committed. C++L 1.2.0 implements none of it.
+- **RFC number:** 0031
 - **Affected documents:** `SPEC.md`, `TRUST.md`, `FOUNDATIONS.md`, `GRAMMAR.md` (specification-intrinsic review only), `COMPATIBILITY.md`, `ARCHITECTURE.md`, `DESIGN.md`, `STATUS.md`
 - **Related work:** RFC 0014 (storage), RFC 0016 and RFC 0020 (related memory/bounds work), RFC 0022 (V1 verified subset)
 
@@ -62,7 +62,7 @@ The identifiers below are provisional RFC identifiers, to be reconciled with exi
 
 **[MSP-005]** Safety checking SHOULD be automatic where possible. Functional correctness contracts and termination proofs MUST NOT be mandatory solely because the memory safety profile is selected. Existing explicit `verified` obligations remain in force.
 
-#### Selected activation design
+#### Proposed activation design
 
 Profile activation is exclusively a compiler/build configuration concern. The proposed driver interface is:
 
@@ -76,7 +76,7 @@ cppl --profile=memory-safe-strict main.cpp
 | `memory-safe`        | Checked memory semantics by default; existing explicit unsafe boundaries are permitted and reported with their transitive effects and residual assumptions. |
 | `memory-safe-strict` | Rejects any unresolved program-specific memory-safety dependency in the claimed checked domain, including unchecked reachable operations.                   |
 
-The exact driver argument integration must be reconciled with the existing driver. The two policy meanings are selected by this RFC. No source-level activation attribute, namespace modifier, pragma, new ownership keyword, borrow type or explicit lifetime parameter is introduced. Build systems must propagate the selected policy through all relevant compilation and link steps; a native compiler silently ignoring the policy is not a valid checked build.
+The exact driver argument integration must be reconciled with the existing driver. The two policy meanings are proposed by this RFC. No source-level activation attribute, namespace modifier, pragma, new ownership keyword, borrow type or explicit lifetime parameter is introduced. Build systems must propagate the selected policy through all relevant compilation and link steps; a native compiler silently ignoring the policy is not a valid checked build.
 
 Ordinary functions in the profile acquire memory-safety obligations without requiring `verified`. Explicit `verified` retains its existing semantics and additional obligations. Existing `unsafe` syntax is reused, subject to MSP-025 through MSP-027. Strict mode does not turn an unsafe annotation into evidence.
 
@@ -92,11 +92,11 @@ Ordinary functions in the profile acquire memory-safety obligations without requ
 
 **[MSP-010]** `readable` and `writable` MUST retain their existing specified meanings. Their use MUST be justified in the applicable resource state and path. A checked contract may describe a required capability but MUST NOT manufacture it at the caller.
 
-#### Approved specification vocabulary
+#### Proposed specification vocabulary
 
 Reuse existing `expects`, `ensures`, `readable`, `writable`, `old`, `law`, `proof` and `ghost` wherever their existing semantics permit. The overarching design principle is minimum language extensions, maximum compiler intelligence. Ordinary C++ declarations and operations are the primary input to inference; annotations are only needed when the required evidence cannot otherwise be established or communicated across an interface.
 
-The following specification-domain intrinsic names and arities are selected by this RFC. Their implementation MUST reuse existing equivalent semantic machinery and preserve contextual recognition, contract grammar and the resource calculus.
+The following specification-domain intrinsic names and arities are proposed by this RFC. Their implementation MUST reuse existing equivalent semantic machinery and preserve contextual recognition, contract grammar and the resource calculus.
 
 | Intrinsic                 | Required meaning                                                                                                                                                                                    |
 | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -215,7 +215,7 @@ The global theorem should establish, by composition over execution, that every f
 
 ## 6. Illustrative examples
 
-Examples use ordinary C++ or existing C++L contract syntax extended with the approved specification intrinsics, and assume the selected compiler profile is enabled. No source annotation is necessary for profile activation. They describe intended acceptance after the relevant coverage is implemented, not current compiler behavior.
+Examples use ordinary C++ or existing C++L contract syntax extended with the proposed specification intrinsics, and assume the selected compiler profile is enabled. No source annotation is necessary for profile activation. They describe intended acceptance after the relevant coverage is implemented, not current compiler behavior.
 
 ### 6.1 Ownership and RAII: accept
 
@@ -326,7 +326,7 @@ verified void destroy(int* p)
 }
 ```
 
-This example illustrates the approved ownership vocabulary, not a sufficient universal `delete` contract. The call and body may be accepted only if the checker additionally establishes the correct allocation base, scalar deallocation form, applicable lifetime and destruction conditions. Otherwise stronger checked premises are necessary or verification MUST fail. Release authority is consumed and affected access evidence invalidated.
+This example illustrates the proposed ownership vocabulary, not a sufficient universal `delete` contract. The call and body may be accepted only if the checker additionally establishes the correct allocation base, scalar deallocation form, applicable lifetime and destruction conditions. Otherwise stronger checked premises are necessary or verification MUST fail. Release authority is consumed and affected access evidence invalidated.
 
 ## 7. Assurance reporting
 
@@ -343,7 +343,35 @@ This example illustrates the approved ownership vocabulary, not a sufficient uni
 
 **[MSP-040]** Existing `PROVEN` results MUST retain their defined logical meaning. A memory-safety claim MUST NOT be inferred merely from a count of proved propositions or a successful build in ordinary compatibility mode.
 
-## 8. Implementation strategy
+## 8. C++ interoperability
+
+| Area                | Effect of the profile                                                                                                                                                                                       |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ordinary C++        | Unchanged outside the profile (MSP-004). Inside it, ordinary code is accepted only where its memory operations are checked or a declared boundary covers them (MSP-002, MSP-003).                           |
+| Templates           | Each instantiation the domain uses is checked as instantiated (MSP-002), and its summary names the exact specialization (MSP-023).                                                                          |
+| Overload resolution | Clang resolves overloads and implicit conversions; the checker follows the resolved operation, including implicit calls (MSP-016, MSP-022).                                                                 |
+| ABI                 | No new object representation, calling convention or runtime ownership wrapper (MSP-004), and nothing is inserted at run time (MSP-034).                                                                     |
+| Standard library    | Through models bound to the selected C++ mode; a type name alone grants nothing (section 4.6, MSP-028).                                                                                                     |
+| `constexpr`         | The RFC states obligations for potentially evaluated runtime operations (MSP-002). How constant evaluation inside the domain is treated is not yet specified.                                               |
+| Exceptions          | Exceptional outcomes and cleanup are in scope (MSP-019, MSP-020, MSP-022). C++L's exceptions model is `PARTIAL` today: unwinding into a verified continuation (`SPEC.md` K.2) is not modeled (`STATUS.md`). |
+| FFI                 | Foreign callers of exported functions and native libraries are boundaries (MSP-027). C++L has no FFI contract checker yet (`STATUS.md`).                                                                    |
+
+## 9. Trust impact
+
+- A resource checker, and any flow analysis whose error could grant an invalid capability, is part of the end-to-end TCB for memory-safety claims (`TRUST.md` TCB-CAP-001), next to the existing memory-verifier entries TCB-MEM-001 to TCB-MEM-005. The logical kernel's trust is unchanged (MSP-035).
+- A Coq proof that the resource calculus is sound (MSP-036) establishes the rules, not the production checker. The checker's correctness and its correspondence to C++ stay trusted until addressed separately, as the C++-to-proof translation is today.
+- Standard-library models (MSP-028), `trusted` declarations and declared `unsafe` boundaries (MSP-025 to MSP-027) enter the trust closure a report lists (MSP-039). A conditional result is never promoted to an unconditional one.
+- Whether resource decisions are emitted as certificates that a smaller checker rechecks, which would move the inference engine out of the TCB, is not yet decided; section 15 leaves the certificate encoding open.
+
+## 10. Diagnostics
+
+- A refusal names the operation, its location, the evidence or semantics that could not be established, and the rule it fails (MSP-003). A missing fact is never reported as an assumed one.
+- Constructs the profile does not support are refused by name, as V1 refuses constructs outside its subset (RFC 0022), so a diagnostic distinguishes "not modeled" from "modeled and violated".
+- Where it can, a rejected resource claim names the event that ended the evidence, such as the `reset` in section 6.2 or the `clear` in section 6.5.
+- In `memory-safe-strict`, a failed build names each unresolved boundary and the dependency that reaches it (MSP-027).
+- Diagnostic names and encodings follow the existing diagnostic and report schemas (MSP-038).
+
+## 11. Implementation strategy
 
 Work may proceed in parallel where semantic interfaces are agreed. Integration gates are dependency-ordered; no milestone requires an artificial version-number delay.
 
@@ -359,7 +387,7 @@ Work may proceed in parallel where semantic interfaces are agreed. Integration g
 
 The first release may expose a deliberately restricted profile, provided unsupported features fail closed and the supported domain is documented. General Rust-comparable claims require completion of the relevant sequential and concurrency gates. No workstream may create a second independently authoritative storage model or proof engine.
 
-## 9. Acceptance criteria
+## 12. Acceptance criteria
 
 Every supported operation requires positive cases, nearest-invalid negative cases and cross-feature interaction tests. The following are mandatory test families before claiming the corresponding coverage:
 
@@ -367,7 +395,7 @@ Every supported operation requires positive cases, nearest-invalid negative case
 - Uninitialized reads, partial initialization, invalid object representation and illegal lifetime transitions.
 - Use-after-free, use-after-scope, double-free, mismatched deallocation, address reuse and escaping temporaries.
 - Forged capabilities, duplicated release authority, invalid permission recombination, overlapping ranges and stale logical facts.
-- Positive and negative cases for all five approved intrinsics, including forged borrow summaries, address reuse, zero-length ranges, ownership consumption, and inferred versus explicit contract equivalence.
+- Positive and negative cases for all five proposed intrinsics, including forged borrow summaries, address reuse, zero-length ranges, ownership consumption, and inferred versus explicit contract equivalence.
 - Both compiler profiles, existing unsafe syntax, contextual identifier compatibility, and rejection of unchecked reachable dependencies in strict mode.
 - Valid and invalid moves, nested RAII, custom deleters, exceptional cleanup and partial construction.
 - Container invalidation, iterator/view escapes, shared ownership and weak-pointer lifetime transitions.
@@ -387,7 +415,7 @@ The release gate also requires:
 5. Measured compilation time and memory overhead against a recorded baseline; no new mandatory runtime proof cost.
 6. Documentation and reports consistent with actual implemented coverage.
 
-## 10. Alternatives considered
+## 13. Alternatives considered
 
 - **Exact Rust borrow checker:** mature design inspiration, but a direct transplant could reject valid C++ alias patterns or require different language semantics. Prefer sound resource reasoning with conservative inference and explicit evidence.
 - **Pure theorem proving without resource analysis:** does not by itself establish the origin, linearity or lifetime of permissions. Routine safety would also impose excessive proof burden.
@@ -395,15 +423,24 @@ The release gate also requires:
 - **Separate memory-safe dialect or mandatory wrapper types:** would undermine incremental adoption and the existing C++ object model.
 - **A dedicated resource calculus integrated with existing verification:** recommended. Preserves the logical kernel boundary while allowing independently checked memory evidence.
 
-## 11. Compatibility and unresolved decisions
+## 14. Drawbacks
 
-This RFC selects compiler/build-level activation only (Option A), with the two policy modes described in section 4.1. No source-level profile syntax or ownership modifiers are proposed. The exact driver integration and certificate encoding remain subject to review. All five specification intrinsics in section 4.2 are approved design choices for this RFC; detailed formal rules and grammar integration remain subject to review. Existing contextual-word precedence MUST be preserved.
+- **Adoption cost.** Every potentially evaluated operation in the domain must be covered (MSP-002), so until coverage grows the profile rejects most existing C++ code, and the first useful domain is small.
+- **Trust growth.** The resource checker and the library models add to the TCB of memory-safety claims (section 9).
+- **Compilation cost.** Resource inference over every function in the domain adds compile time and memory. Section 12 measures it against a baseline, but nothing bounds it in advance.
+- **Formal workload.** A Coq soundness proof of a resource calculus is large, and it must be written in the repository's own Coq development, since the project admits no external proof framework.
+- **Model maintenance.** Each standard-library model must track the selected C++ mode and implementation (MSP-028); a stale model is a trust defect.
+- **Two kinds of claim.** Users must tell a `PROVEN` result from a memory-safety result (MSP-040). Unless reports make the difference plain, the profile invites overclaiming.
+
+## 15. Compatibility and unresolved decisions
+
+This RFC proposes compiler/build-level activation only (Option A), with the two policy modes described in section 4.1. No source-level profile syntax or ownership modifiers are proposed. The exact driver integration and certificate encoding remain subject to review. All five specification intrinsics in section 4.2 are proposed design choices for this RFC; detailed formal rules and grammar integration remain subject to review. Existing contextual-word precedence MUST be preserved.
 
 The permission representation, level of automatic inference, trusted standard-library model strategy and practical compilation-performance thresholds require design review. No unresolved choice permits weaker safety or an inflated assurance claim.
 
-The proposed release starting point is 1.2.0; it is not a commitment that all work will fit that release. Normative changes must follow the repository's RFC/versioning process. Existing specified semantics should be implemented rather than restated under conflicting rules; acceptance of this RFC should reconcile the new profile policy with the existing requirements before editing the frozen specification.
+Delivery would start in a later 1.x minor release; no release is committed, and C++L 1.2.0 implements none of this RFC. Normative changes must follow the repository's RFC/versioning process. Existing specified semantics should be implemented rather than restated under conflicting rules; acceptance of this RFC should reconcile the new profile policy with the existing requirements before editing the frozen specification.
 
-## 12. References
+## 16. References
 
 - C++L: [`SPEC.md`](https://github.com/MattCCC/cppl/blob/main/docs/SPEC.md), especially section 12.10 and the memory/library annexes.
 - C++L: [`TRUST.md`](https://github.com/MattCCC/cppl/blob/main/docs/TRUST.md), especially section 15 and correspondence/testing requirements.
@@ -414,7 +451,7 @@ The proposed release starting point is 1.2.0; it is not a commitment that all wo
 - John C. Reynolds, _Separation Logic: A Logic for Shared Mutable Data Structures_, LICS 2002.
 - John Boyland, _Checking Interference with Fractional Permissions_, SAS 2003.
 
-## 13. Conclusion
+## 17. Conclusion
 
 C++L should make memory safety a checked property of an explicitly selected execution domain, not an assumption inferred from successful compilation. The language should retain native C++ semantics while making ownership, lifetime and access validity mechanically established wherever supported.
 
