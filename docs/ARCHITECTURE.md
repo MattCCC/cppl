@@ -2710,9 +2710,15 @@ producing unit, --cppl-emit-interface=<file>
                 compiler version, the verification semantics version, the
                 verifier semantics digest, kernel, core, Clang, language mode,
                 target and the digest of every file the unit was preprocessed
-                from, records the executable digest for audit, and writes the
-                canonical text (compiler/artifact, format version 3) atomically;
-                a unit that fails removes an interface it left before
+                from, records the executable digest for audit, binds the
+                interface to the object by its SHA-256 and each entry to the
+                native symbol Clang gives its function, dropping an entry the
+                object does not define once as code (read by the recorded
+                llvm-nm, driver/src/native_files.cpp), names the records the
+                unit's claims rest on (driver/src/link_binding.cpp), and writes
+                the canonical text (compiler/artifact, format version 4)
+                atomically; a unit that fails removes an interface it left
+                before
 build           cmake/ComputeVerifierSemantics.cmake digests every source of the
                 semantic components cmake/VerifierSemanticsSources.cmake lists
                 into a generated header the driver reads, when the project is
@@ -2721,7 +2727,7 @@ build           cmake/ComputeVerifierSemantics.cmake digests every source of the
                 not (tests/architecture/verifier_semantics.sh)
 consuming unit, --cppl-import-interface=<file>...
   driver        reads each file strictly (compiler/artifact: canonical text,
-                bounded, checksummed, of format version 3), refuses one of
+                bounded, checksummed, of format version 4), refuses one of
                 another configuration or a stale one, one naming a library model
                 this compiler does not have (known_library_model), conflicting
                 records of one function and records whose dependencies are not
@@ -2730,8 +2736,10 @@ consuming unit, --cppl-import-interface=<file>...
                 linkage, is vir::Function::defined_elsewhere; its contract is
                 elaborated from this unit's own declaration
   obligations   import_contract states that contract and uses a record only
-                when its statement identity is the one stated here; the result
-                is a ContractVerification marked imported, with no condition
+                when its statement identity is the one stated here and its
+                native symbol is the one a call here links to (SPEC.md
+                BIND-003); the result is a ContractVerification marked
+                imported, with no condition
   automation    Composition::established treats an imported contract as
                 established; every condition that supposes it is still checked
                 by the kernel
@@ -2742,7 +2750,16 @@ consuming unit, --cppl-import-interface=<file>...
                 proof rested on, and every claim that is interface-dependent with
                 the records it rests on and their interfaces; no such claim is
                 assumption-free, and the report states that interface provenance
-                is unauthenticated (SPEC.md TUBOUND-014)
+                is unauthenticated (SPEC.md TUBOUND-014), and that what the unit
+                relies on is conditional until a link checks it (BIND-005)
+link, --cppl-import-interface=<file>...
+  driver        before the native link runs, validate_link reads every input
+                the command names (kind, SHA-256, symbols) and each interface,
+                and refuses the link unless each interface is bound to an input
+                by digest, each record is defined there as code and by no other
+                input, and every record a linked unit relies on is held
+                (SPEC.md BIND-004 to BIND-006, driver/src/link_binding.cpp);
+                the native link itself is unchanged
 ```
 
 The artifact component depends on the source system alone, so its reader is

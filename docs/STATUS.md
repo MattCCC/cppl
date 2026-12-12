@@ -1312,7 +1312,7 @@ linkage, by Clang's USR, with a canonical identity of what the contract states,
 whether it is total, and, each category apart, the trusted laws,
 standard-library models, unsafe blocks, runtime validation sites and contracts
 of other units its proof rests on, with a verification-result identity covering
-all of it (interface format version 3; an interface of version 1 or 2 is
+all of it (interface format version 4; an interface of version 1, 2 or 3 is
 refused). `--cppl-import-interface=<file>`, repeatable, makes a
 unit's contracts available to another. The consumer never reads a proposition
 from the file: it states the contract from its own declaration and uses a record
@@ -1342,8 +1342,23 @@ assumption-free, however little its records rest on. Totality crosses as recorde
 that crosses a unit is refused wherever it lies. Nothing here re-checks another
 unit's proof: the interface and its provenance are artifact and reuse TCB
 (`TRUST.md` 31.1), the integrity digest is unauthenticated, and a deliberately
-edited interface whose digest is recomputed is not detected. What binds the object linked to the
-interface imported is left to the build. `cppl-lsp` imports the interfaces a
+edited interface whose digest is recomputed is not detected. The object
+linked is bound to the interface imported (`SPEC.md` Annex L.2.2, BIND-001 to
+BIND-008, RFC 0032 CLI-030): each interface names, by SHA-256, the object its
+compile wrote, and each record that object and the native symbol defining its
+function there, written only for a function the object defines once as code;
+each names the records its unit's claims rest on. A compile relying on
+imported records reports that reliance as conditional, in text and JSON. A
+link cppl drives with `--cppl-import-interface` checks, before the native link
+runs, that each interface is bound by digest to an object it names, that each
+record is defined by that object and by no other input, and that every record
+a linked unit relies on is held; a rebuilt, replaced, swapped or missing object,
+a missing binding, an undefined or interposed symbol, a tampered interface, a
+response file and an unreadable input each refuse the link, in three standards
+(`e2e_link_binding`, `negative_link_binding`; `TRUST.md` 31.2, TCB-BIND-001 to
+TCB-BIND-004). Libraries are not bound yet: the library-binding step, archives
+checked member by member, shared libraries, frameworks and DLLs, and a command
+that compiles and links in one step stay conditional. `cppl-lsp` imports the interfaces a
 document's `compile_commands.json` entry names, read and checked by the same
 code as the CLI's, and names the imported contract beside the verdict of every
 claim resting on one (`lsp_interfaces_test`).
@@ -4991,7 +5006,7 @@ below, and a change to a digest needs an RFC and a new version.
 
 | Frozen document | SHA-256 of its text, line endings as LF |
 | --- | --- |
-| `docs/SPEC.md` | `b9c7e113c87d067e3a21df6208572fb007dd412f4bfda69a4a0ddbdb3fa856c7` |
+| `docs/SPEC.md` | `4c55e824043faadc88fb619d7f9ede444af8b46d26eb3b6f341373cedddbd695` |
 | `docs/GRAMMAR.md` | `1ee8cc7f6842e37f371e519e4bcaa05c0e088db7a10ce56bbdd1a09659945f3e` |
 | `docs/KERNEL.md` | `dfa028ba6996542c5d053cb3c3d0963e61d9d2160b1fc26cef79277bd39dd413` |
 

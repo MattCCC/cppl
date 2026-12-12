@@ -18,7 +18,9 @@
 #include "explain.hpp"
 #include "header_erasure.hpp"
 #include "interface_io.hpp"
+#include "link_binding.hpp"
 #include "memory_safety_report.hpp"
+#include "native_files.hpp"
 #include "pipeline.hpp"
 #include "profile_domain.hpp"
 #include "proof_cache_io.hpp"
@@ -59,6 +61,8 @@ struct UnitOutcome {
     // What the unit's verification interface records (SPEC.md TUBOUND-002).
     std::vector<std::string> files;
     std::vector<artifact::Entry> exported;
+    // Every record of another unit the unit's claims rest on (SPEC.md BIND-003).
+    std::vector<artifact::Dependency> relies;
     // What became of each obligation, for `cppl prove` and `cppl explain`.
     std::vector<ObligationRecord> obligations;
 };
@@ -192,6 +196,7 @@ UnitOutcome compile_unit(const Options& options, const Input& input, const std::
     outcome.failed = result.failed;
     outcome.files = result.files;
     outcome.exported = result.exported;
+    outcome.relies = detail::relied_records(result.counters.closure);
     outcome.obligations = result.obligations;
     summary.imports.insert(summary.imports.end(), result.counters.closure.imports.begin(),
                            result.counters.closure.imports.end());
@@ -307,6 +312,20 @@ int run_driver(int argc, const char* const* argv) {
         return 1;
     }
 
+    // Each record is bound to the object the command writes, so the command
+    // must write one, named in one spelling (SPEC.md BIND-001).
+    std::filesystem::path object;
+    if (!options.emit_interface.empty()) {
+        std::expected<std::filesystem::path, std::string> written = detail::object_written(options);
+        if (!written) {
+            std::cerr << "cppl: error: '--cppl-emit-interface' binds each record to the object this command writes, "
+                         "and "
+                      << written.error() << "\n";
+            return 1;
+        }
+        object = std::move(*written);
+    }
+
     // A trust report says what a compile established, so it is written for a
     // command that compiles something (TRUST.md 36.2).
     if (!options.emit_trust_report.empty() && (options.passthrough || options.inputs.empty())) {
@@ -328,6 +347,31 @@ int run_driver(int argc, const char* const* argv) {
         print_diagnostics(engine, options);
         if (engine.has_errors()) {
             return 1;
+        }
+    }
+
+    // A link cppl drives relies on the records it imports only once each is
+    // bound to an input it links, checked before anything is linked (SPEC.md
+    // BIND-004 to BIND-006).
+    if (!options.passthrough && options.inputs.empty() && !options.compile_only && !options.import_interfaces.empty()) {
+        const ScratchDirectory scratch;
+        if (scratch.path().empty()) {
+            std::cerr << "cppl: error: could not create a directory to read the inputs of this link\n";
+            return 1;
+        }
+        detail::SymbolReader symbols(scratch.path());
+        const std::expected<detail::LinkBinding, std::vector<std::string>> binding =
+            detail::validate_link(options, symbols);
+        if (!binding) {
+            for (const std::string& failure : binding.error()) {
+                std::cerr << "cppl: error: " << failure << "\n";
+            }
+            std::cerr << "cppl: note: a link relies on a record only where it links the object or library the "
+                         "record is bound to (SPEC.md BIND-004)\n";
+            return 1;
+        }
+        if (options.trust_report) {
+            detail::print_link_binding(*binding, std::cout);
         }
     }
 
@@ -413,6 +457,7 @@ int run_driver(int argc, const char* const* argv) {
 
     std::vector<std::string> files;
     std::vector<artifact::Entry> exported;
+    std::vector<artifact::Dependency> relies;
     // A command that only verifies reports every unit, so each unit is verified
     // with diagnostics of its own, as if it were compiled alone, and they are
     // gathered after it. A build stops at the first unit that fails, and so
@@ -443,6 +488,7 @@ int run_driver(int argc, const char* const* argv) {
         }
         files = std::move(outcome.files);
         exported = std::move(outcome.exported);
+        relies = std::move(outcome.relies);
     }
 
     // The claim of a profile build, decided once every unit is in its domain
@@ -539,6 +585,13 @@ int run_driver(int argc, const char* const* argv) {
         }
         recorded.sources = std::move(*sources);
         recorded.entries = std::move(exported);
+        recorded.relies = std::move(relies);
+        detail::SymbolReader symbols(scratch.path());
+        if (const auto bound = detail::bind_to_object(recorded, object, symbols); !bound) {
+            std::cerr << "cppl: error: cannot write verification interface '" << options.emit_interface
+                      << "': " << bound.error() << "\n";
+            return fail_with(1);
+        }
         if (const auto written = detail::write_interface(options.emit_interface, recorded); !written) {
             std::cerr << "cppl: error: cannot write verification interface '" << options.emit_interface
                       << "': " << written.error() << "\n";

@@ -354,6 +354,17 @@ void print_trust_report(const Options& options, const TrustSummary& summary) {
         std::cout << "Interface provenance:        unauthenticated; " << summary.imports.size()
                   << " imported contracts are believed on the build's word (TRUST.md TCB-XTU-010)\n";
     }
+    // A record is bound to the object that defines its function, and what a
+    // compile relies on holds of a program only once a link cppl drives checks
+    // that it links that object (SPEC.md BIND-005).
+    if (summary.imports.empty()) {
+        std::cout << "Implementation binding:      no imported contract is relied on\n";
+    } else {
+        std::cout << "Implementation binding:      conditional; " << summary.imports.size()
+                  << " imported contracts are relied on pending link validation: each holds of the program only "
+                     "where a cppl link checks that it links the object or library the record is bound to (SPEC.md "
+                     "BIND-005)\n";
+    }
     // Each claim about a body holding a validation expression, or proven
     // through the contract of one, with every such site, its own or a verified
     // callee's. The claim is PROVEN; what it rests on is that the program

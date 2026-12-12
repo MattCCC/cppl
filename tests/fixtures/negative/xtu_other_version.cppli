@@ -1,4 +1,4 @@
-cppl-verification-interface 4
+cppl-verification-interface 5
 compiler 1.2.0
 build 2045b830beb9090694d5730c1cdb8ff6d29e8d60594f5b993185148f2544bd4c
 semantics cppl-verification-3
@@ -10,6 +10,8 @@ language c++20
 target x86_64-unknown-linux-gnu
 flag -fwrapv
 unit /work/src/clamp.cpp
+object a0ea0005d8f2960fcf0d2ac91ed325acde6685569d9ac36b0d8147c0868a5479 /work/build/clamp.o
+relies e81d3b0e9d82feaaf5f6e55bdff24731d7eee08632ffa63801e6397290c5d20a c:@F@helper#i#
 source 1e0584a25d9f43bf5cbd0aec01eb1af2220ed085b4e7f1837b0d89958cae353a /work/include/clamp.hpp
 source 41cf6794ba4200b839c53531555f0f3998df4cbb01a4d5cb0b94e3ca5e23947d /work/src/clamp.cpp
 entry c:@F@clamp4#i#
@@ -18,10 +20,12 @@ statement b111c6e1d318f203063e5c16bab43c108326af0aa2f7b65760c95547a43dbe52
 contract forall%20(x:%20u32).%20x%20<%20100%20->%20result%20<%204
 status proven
 correctness total
+linkage _Z6clamp4j
+object a0ea0005d8f2960fcf0d2ac91ed325acde6685569d9ac36b0d8147c0868a5479
 premise 8f1f74adf65864c86d3d471ea8ca9e329d4282489edc156c99604264090774bf 3 /work/src/clamp.cpp bounded
 model 6daaf7dd69b0088d0ace33bd97c4a56fe3e84cd5937b00a5103a893e3f7fbdf1 std::vector%20model
 unsafe 12 5 /work/src/clamp.cpp
 runtime 20 9 /work/src/clamp.cpp Small (self%20<%204)
 depends e81d3b0e9d82feaaf5f6e55bdff24731d7eee08632ffa63801e6397290c5d20a c:@F@helper#i#
 end
-checksum 506c2b68fcf9808f8372079d241c13b554e1173d63486c7ba85bac21720ab8fc
+checksum 79e0a2406f7b3d026d405270a912a31f5455dd2e56afd5b73413f6a2ccaf39f2

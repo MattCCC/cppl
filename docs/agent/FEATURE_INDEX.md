@@ -98,6 +98,7 @@ section numbers move and rule IDs do not.
 | Translation units and modules | `TU-*`, `MODULE-*`, `TUBOUND-*` | §44, §45, Annex L | — | — | §18 |
 | Contracts across translation units (verification interfaces) | `TUBOUND-*`, `TU-002`–`TU-004` | Annex L.1, L.2.1, §44 | — | §114 | §31, §31.1 |
 | Headers shared with native consumers (erased headers) | `TU-005`–`TU-010`, `ERASE-017`, `TUBOUND-003`, `TUBOUND-005` | §44.1, §36 | — | — | §29 (`TCB-ERASE-013`) |
+| Evidence bound to its implementation (objects, libraries, links) | `BIND-*`, `TUBOUND-005`, `TUBOUND-010` | Annex L.2.2, L.5 | — | — | §31.1, §31.2 |
 
 ## Normative catalogues
 

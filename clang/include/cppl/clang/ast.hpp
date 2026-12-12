@@ -625,6 +625,14 @@ struct Function {
     // the same, so no other unit's proof can describe it (SPEC.md TUBOUND-004).
     bool external_linkage = false;
 
+    // The symbol that defines the function in a native object, as Clang
+    // mangles it for the unit's target, platform prefix included; empty for a
+    // function with no external linkage. A verification interface binds the
+    // record of the function's contract to the object defining this symbol
+    // (SPEC.md BIND-001), and the producing compile checks that its object
+    // defines it before writing the record.
+    std::string linkage_name;
+
     // The primary template this is a specialization of, empty when this is an
     // ordinary function. Clang's USR for a specialization already embeds its
     // template arguments, so `usr` distinguishes `f<4>` from `f<5>` and the

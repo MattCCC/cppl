@@ -59,13 +59,23 @@ compile() {
     echo "$status" > "$out.status"
 }
 
-# The two compiles produced the same files with the same bytes.
+# The two compiles produced the same files with the same bytes. An interface
+# names the object it is bound to, which each compile writes under its own
+# prefix, so the interfaces are compared with that name as the prefix's own
+# (SPEC.md BIND-001); the object's digest is compared as written.
 same() {
     local kind
     for kind in status stdout stderr o evidence json interface; do
         if [ -e "$1.$kind" ] || [ -e "$2.$kind" ]; then
             [ -e "$1.$kind" ] && [ -e "$2.$kind" ] || fail "$3: only one compile wrote its .$kind"
-            cmp -s "$1.$kind" "$2.$kind" || fail "$3: the .$kind differs: $(diff "$1.$kind" "$2.$kind" | head -n 20)"
+            if [ "$kind" = interface ]; then
+                sed -e '$d' -e "s|^\(object [0-9a-f]*\) $1\.o\$|\1 PREFIX.o|" "$1.$kind" > "$1.$kind.unnamed"
+                sed -e '$d' -e "s|^\(object [0-9a-f]*\) $2\.o\$|\1 PREFIX.o|" "$2.$kind" > "$2.$kind.unnamed"
+                cmp -s "$1.$kind.unnamed" "$2.$kind.unnamed" ||
+                    fail "$3: the .$kind differs: $(diff "$1.$kind.unnamed" "$2.$kind.unnamed" | head -n 20)"
+            else
+                cmp -s "$1.$kind" "$2.$kind" || fail "$3: the .$kind differs: $(diff "$1.$kind" "$2.$kind" | head -n 20)"
+            fi
         fi
     done
 }

@@ -754,6 +754,14 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
     // What an interface of this unit would record. The driver writes it only
     // once the whole unit, and its object, were produced without error.
     outcome.exported = obligations::exported_contracts(program, outcome.counters.closure);
+    // Each record names the symbol Clang gives its function, which the
+    // driver binds to the object it writes (SPEC.md BIND-001). One Clang does
+    // not name is left empty, and refused there.
+    for (artifact::Entry& entry : outcome.exported) {
+        if (const clangbridge::Function* function = unit.find_by_usr(entry.symbol)) {
+            entry.linkage = function->linkage_name;
+        }
+    }
 
     // A trusted law admitting a memory proposition is accounted for by its
     // recorded assumption rather than by an obligation (SPEC.md TRUSTED-003).

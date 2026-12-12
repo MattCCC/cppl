@@ -167,16 +167,26 @@ in_standard() {
     "$CLANG" "$text.runtime.o" "$ledger.runtime.o" "$statement.runtime.o" -o "emitted-$standard"
     [ "$("./emitted-$standard")" = "$expected" ] || fail "the emitted runtime programs ran differently ($standard)"
 
-    # SPEC: ERASE-002, ERASE-010, ABI-001 -- each unit is the same code as its
-    # erasure written by hand, whatever interface it wrote or read.
+    # SPEC: ERASE-002, ERASE-010, ABI-001, BIND-001 -- each unit is the same
+    # code as its erasure written by hand, whatever interface it wrote or
+    # read. An interface is bound to the object its compile writes, so the
+    # compile that writes one writes the object, byte for byte the one written
+    # without.
     for level in -O0 -O2; do
         base="$standard$level"
-        assembly "$base.text" "$CPPL" "-std=$standard" "$level" text.cpp "--cppl-emit-interface=$base.text.cppli"
+        assembly "$base.text" "$CPPL" "-std=$standard" "$level" text.cpp
         assembly "$base.text.reference" "$CLANG" "-std=$standard" "$level" text.reference.cpp
         same_code "text ($standard, $level)" "$base.text" "$base.text.reference"
-        assembly "$base.ledger" "$CPPL" "-std=$standard" "$level" ledger.cpp "--cppl-emit-interface=$base.ledger.cppli"
+        assembly "$base.ledger" "$CPPL" "-std=$standard" "$level" ledger.cpp
         assembly "$base.ledger.reference" "$CLANG" "-std=$standard" "$level" ledger.reference.cpp
         same_code "ledger ($standard, $level)" "$base.ledger" "$base.ledger.reference"
+        for unit in text ledger; do
+            "$CPPL" "-std=$standard" "$level" -c "$unit.cpp" -o "$base.$unit.bound.o" \
+                "--cppl-emit-interface=$base.$unit.cppli"
+            "$CPPL" "-std=$standard" "$level" -c "$unit.cpp" -o "$base.$unit.unbound.o"
+            cmp -s "$base.$unit.bound.o" "$base.$unit.unbound.o" ||
+                fail "writing an interface changed the object of $unit ($standard, $level)"
+        done
         assembly "$base.statement" "$CPPL" "-std=$standard" "$level" statement.cpp \
             "--cppl-import-interface=$text.cppli" "--cppl-import-interface=$ledger.cppli"
         assembly "$base.statement.reference" "$CLANG" "-std=$standard" "$level" statement.reference.cpp

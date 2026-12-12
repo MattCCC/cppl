@@ -1551,8 +1551,9 @@ the interface's provenance  that the interface imported is the one the
                             and its integrity digest detects only a change
                             after which the digest was not recomputed
 the object's correspondence that the object linked is the one compiled with
-                            the unit that wrote the interface (SPEC.md L.5);
-                            nothing binds the two
+                            the unit that wrote the interface: established by
+                            a link cppl drives, which checks it (31.2); a
+                            compile reports it as conditional until then
 ```
 
 **[TCB-XTU-007]** A claim proven through an imported contract MUST be reported with that contract, the interface that recorded it and the verification-result identity of the record, and, each in its own category, with every trusted law, library model, unsafe dependency and runtime validation site the producing unit's proof rested on and every further imported contract it was proven through, transitively across units. An imported contract MUST NOT be reported as a trusted law or as a library model. The claim MUST NOT be reported as assumption-free, and the imported contract MUST NOT be counted as proven by the consuming unit. The report states that interface provenance is unauthenticated whenever an interface was imported, so `Assumption-free` cannot be read as saying that any artifact was authenticated.
@@ -1568,6 +1569,42 @@ the object's correspondence that the object linked is the one compiled with
 TCB delta of this feature: no kernel rule, no axiom, no term or proposition former, no change to what the kernel accepts. The artifact and reuse TCB grows by the components listed above; the reporting TCB grows by the imported-closure propagation in `close_trust` and its report, whose completeness decides what a claim through an imported contract is reported as resting on (TCB-XTU-011).
 
 Format version 3 adds the `runtime` category (`SPEC.md` RUNTIMECHECK-015): each runtime validation site a recorded contract rests on, with its location, the refinement it tests and, shown only, its predicate. Its location and refinement are part of the verification-result identity, so a record from which a site was edited away is not the record a dependent was proven through (TCB-XTU-009). An interface of version 2 is refused, since it could not say whether a contract rested on a site.
+
+Format version 4 binds each record to its implementation (31.2): the interface names the object its compile wrote, by SHA-256, each entry names that object and the native symbol defining its function, and the unit names the records its claims rest on. The native symbol is part of the verification-result identity; the object is not. An interface of version 3 is refused, since it could not say which code was proven.
+
+## 31.2 Binding evidence to the implementation
+
+A record says what was proven of the code one compile produced. Before format version 4, nothing tied the object a program linked to the interface a caller imported, so a caller's claim held of whatever the build happened to link (31.1). This implementation binds them as `SPEC.md` Annex L.2.2 (BIND-001 to BIND-008) and RFC 0032 CLI-030 define, without changing the object: C++L objects stay ordinary native objects, linked by the native toolchain, and binding adds no packaging and no runtime.
+
+```text
+compile with an interface   writes the object, then reads it: its SHA-256 and
+                            the symbols it defines; every record names the
+                            object and its function's symbol, which the object
+                            defines once, as code (BIND-001)
+compile relying on records  reports the reliance as conditional, pending link
+                            validation, in text and JSON (BIND-005)
+link cppl drives            before the native link runs: each imported
+                            interface is bound by digest to an input it names;
+                            each record is defined by that input, as code, and
+                            by no other input; every record a linked unit's
+                            claims rest on is held (BIND-004 to BIND-006)
+```
+
+What the binding check does not have to believe, because it reads it itself: the bytes of every input the link names, by digest; which symbols each defines, and how; which records each linked unit's claims rest on, as its interface names them; and which interface each record comes from.
+
+What it does believe, and so what joins the artifact and reuse TCB:
+
+**[TCB-BIND-001]** That the compile which wrote an interface bound it to the object that compile produced, and that the object's symbol for each recorded function is the one Clang gives it (`clang_Cursor_getMangling`). The interface is written after the native compile, from the file it wrote (`bind_to_object` in `compiler/driver/src/link_binding.cpp`); a record bound to another symbol than the one a consumer's calls link to is refused where it would be used (`SPEC.md` BIND-003). An interface edited with its checksum recomputed can name another object or symbol, as it can name another contract (TCB-XTU-010): binding establishes which implementation the build links, not who wrote the interface.
+
+**[TCB-BIND-002]** That the llvm-nm of the LLVM installation this compiler was built with (`CPPL_DEFAULT_LLVM_NM`, never one found on the path) lists the symbols a file defines as the native linker sees them: an object's, each archive member's, and a shared library's dynamic symbols. Its listing is read strictly, and a line it cannot read refuses the file (`compiler/driver/src/native_files.cpp`). A function's code is bound only where llvm-nm lists it as `T`, defined in a text section; a weak, indirect or other definition is not, and no record of such a function is written, so an inline function or a template instantiation, which each unit using it defines and verifies itself, is relied on through no record. A file whose kind is not recognized, a thin archive and a universal binary are refused.
+
+**[TCB-BIND-003]** That the inputs a link names do not change between validation and the native link, which reads them after it. Validation and the link run as one command, and the files are the build's own; a party able to replace a build input while the build runs is outside what this check detects, as for a source file between preprocessing and compilation.
+
+**[TCB-BIND-004]** That nothing the link takes from outside the files its command names defines a bound symbol: libraries found by search (`-l`), the toolchain's own libraries and runtime, and files passed through to the linker (`-Wl,`, `-Xlinker`). Validation does not read them, and the link report states this assumption. Arguments read from a response file are not seen, so a link reading one is refused (`SPEC.md` BIND-008). That the shared library a program loads at run time is the one a link bound is likewise an assumption, stated in the report whenever a record relied on is bound to a shared library (`SPEC.md` BIND-007, Annex L.5).
+
+Not yet built: a library-binding step, archives checked member by member and shared libraries, frameworks and DLLs (BIND-002); a command that compiles and links in one step with imported interfaces is not validated, and its compile reports its reliance as conditional. Each is refused or reported conditional, never relied on unchecked.
+
+TCB delta of this feature: no kernel rule, no axiom, no change to what the kernel accepts, and no claim newly established. The artifact and reuse TCB gains the binding check and the assumptions TCB-BIND-001 to TCB-BIND-004, and loses the unchecked correspondence between the object linked and the interface imported, for every link cppl drives.
 
 ---
 

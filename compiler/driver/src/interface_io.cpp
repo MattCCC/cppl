@@ -103,36 +103,8 @@ std::expected<std::uintmax_t, std::string> regular_file_size(const std::filesyst
     return size;
 }
 
-// The SHA-256 of a regular file's content, read in bounded pieces and never
-// past the size it had when it was examined, so a file that changes while it
-// is read is not read without end.
 std::optional<source::Digest> digest_of_file(const std::filesystem::path& path) {
-    const std::expected<std::uintmax_t, std::string> size = regular_file_size(path);
-    if (!size || *size > kMaxSourceBytes) {
-        return std::nullopt;
-    }
-    std::ifstream stream(path, std::ios::binary);
-    if (!stream) {
-        return std::nullopt;
-    }
-    source::Hasher hasher;
-    std::array<char, std::size_t{1} << 16U> buffer{};
-    std::uintmax_t remaining = *size;
-    while (remaining > 0) {
-        const std::size_t wanted = static_cast<std::size_t>(std::min<std::uintmax_t>(remaining, buffer.size()));
-        stream.read(buffer.data(), static_cast<std::streamsize>(wanted));
-        const std::streamsize read = stream.gcount();
-        if (read <= 0) {
-            return std::nullopt; // shorter than it was
-        }
-        hasher.update(buffer.data(), static_cast<std::size_t>(read));
-        remaining -= static_cast<std::uintmax_t>(read);
-    }
-    // A byte past the size it had means it grew while it was read.
-    if (stream.bad() || stream.peek() != std::ifstream::traits_type::eof()) {
-        return std::nullopt;
-    }
-    return hasher.finish();
+    return digest_of_regular_file(path, kMaxSourceBytes);
 }
 
 // A file's content, refused unread when it is larger than an interface may be.
@@ -255,6 +227,35 @@ std::optional<std::string> unknown_model(const artifact::Interface& recorded) {
 
 } // namespace
 
+std::optional<source::Digest> digest_of_regular_file(const std::filesystem::path& path, std::uintmax_t limit) {
+    const std::expected<std::uintmax_t, std::string> size = regular_file_size(path);
+    if (!size || *size > limit) {
+        return std::nullopt;
+    }
+    std::ifstream stream(path, std::ios::binary);
+    if (!stream) {
+        return std::nullopt;
+    }
+    source::Hasher hasher;
+    std::array<char, std::size_t{1} << 16U> buffer{};
+    std::uintmax_t remaining = *size;
+    while (remaining > 0) {
+        const std::size_t wanted = static_cast<std::size_t>(std::min<std::uintmax_t>(remaining, buffer.size()));
+        stream.read(buffer.data(), static_cast<std::streamsize>(wanted));
+        const std::streamsize read = stream.gcount();
+        if (read <= 0) {
+            return std::nullopt; // shorter than it was
+        }
+        hasher.update(buffer.data(), static_cast<std::size_t>(read));
+        remaining -= static_cast<std::uintmax_t>(read);
+    }
+    // A byte past the size it had means it grew while it was read.
+    if (stream.bad() || stream.peek() != std::ifstream::traits_type::eof()) {
+        return std::nullopt;
+    }
+    return hasher.finish();
+}
+
 std::expected<artifact::Configuration, std::string> compared_configuration(const std::string& clang,
                                                                            const std::vector<std::string>& arguments,
                                                                            Language language) {
@@ -321,6 +322,20 @@ std::expected<artifact::Configuration, std::string> current_configuration(const 
         configuration->build = *build;
     }
     return configuration;
+}
+
+std::expected<artifact::Interface, std::string> read_interface_file(const std::string& path) {
+    std::expected<std::string, std::string> text = read_bounded(path);
+    if (!text) {
+        return std::unexpected(text.error());
+    }
+    std::expected<artifact::Interface, artifact::ParseError> recorded = artifact::parse(*text);
+    if (!recorded) {
+        return std::unexpected(recorded.error().reason + (recorded.error().line != 0
+                                                              ? " (line " + std::to_string(recorded.error().line) + ")"
+                                                              : std::string{}));
+    }
+    return std::move(*recorded);
 }
 
 obligations::Imports read_imports(const std::vector<std::string>& paths, const artifact::Configuration& configuration,

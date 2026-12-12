@@ -307,6 +307,7 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
         converted.qualified_name = function->qualified_name;
         converted.range.begin = function->location;
         converted.external_linkage = function->external_linkage;
+        converted.linkage_name = function->linkage_name;
         converted.constructed = function->constructed;
         // What the contract states of each member of the implicit object whose
         // type states a refinement of the whole (TRUST.md TCB-AGGREGATE-006).
@@ -343,6 +344,7 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
             converted.dispatch = std::move(dispatch);
             if (abstract) {
                 converted.external_linkage = false;
+                converted.linkage_name.clear();
             }
         }
 

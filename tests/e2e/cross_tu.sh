@@ -95,8 +95,9 @@ in_standard() {
     awk '/^entry /{e=$2} /^unsafe /{print e, $2}' "$interface" > unsafe.recorded
     [ "$(cat unsafe.recorded)" = "c:@F@sensor# $block_line" ] || fail "unsafe blocks recorded: $(cat unsafe.recorded)"
 
-    # SPEC: TUBOUND-002 -- deterministic: the same unit writes the same bytes.
-    "$CPPL" "-std=$standard" -c library.cpp -o "library-again.o" "--cppl-emit-interface=library-again.cppli"
+    # SPEC: TUBOUND-002 -- deterministic: the same unit writes the same bytes,
+    # bound to the same object.
+    "$CPPL" "-std=$standard" -c library.cpp -o "library-$standard.o" "--cppl-emit-interface=library-again.cppli"
     cmp "$interface" library-again.cppli || fail "two compiles of library wrote different interfaces ($standard)"
 
     # A unit proven through another unit's contract records that it is.
@@ -193,14 +194,20 @@ calls 'sensor', whose termination is not established" "client-$standard.err" ||
         same_text "$unit ($standard)" "$unit-$standard.runtime.tokens" "$unit-$standard.reference.tokens"
     done
 
-    # SPEC: ERASE-010, ABI-001 -- the same code as the erasure written by
-    # hand, whatever interface was written or read, at both levels.
+    # SPEC: ERASE-010, ABI-001, BIND-001 -- the same code as the erasure
+    # written by hand, whatever interface was written or read, at both levels.
+    # An interface is bound to the object its compile writes, so the compile
+    # that writes one writes the object, byte for byte the one written without.
     for level in -O0 -O2; do
         base="$standard$level"
-        assembly "$base.library" "$CPPL" "-std=$standard" "$level" library.cpp \
-            "--cppl-emit-interface=$base.library.cppli"
+        assembly "$base.library" "$CPPL" "-std=$standard" "$level" library.cpp
         assembly "$base.library.reference" "$CLANG" "-std=$standard" "$level" library.reference.cpp
         same_code "library ($standard, $level)" "$base.library" "$base.library.reference"
+        "$CPPL" "-std=$standard" "$level" -c library.cpp -o "$base.library.bound.o" \
+            "--cppl-emit-interface=$base.library.cppli"
+        "$CPPL" "-std=$standard" "$level" -c library.cpp -o "$base.library.unbound.o"
+        cmp -s "$base.library.bound.o" "$base.library.unbound.o" ||
+            fail "writing an interface changed the object of library ($standard, $level)"
         assembly "$base.client" "$CPPL" "-std=$standard" "$level" client.cpp "--cppl-import-interface=$interface" \
             "--cppl-import-interface=middle-$standard.cppli"
         assembly "$base.client.reference" "$CLANG" "-std=$standard" "$level" client.reference.cpp

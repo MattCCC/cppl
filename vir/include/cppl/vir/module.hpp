@@ -130,6 +130,12 @@ struct Function {
     // this unit's may describe it to others (SPEC.md TUBOUND-004).
     bool external_linkage = false;
 
+    // The native symbol Clang gives the function for the unit's target, empty
+    // where it has no external linkage: the symbol a call from this unit is
+    // linked to, so a record another unit binds to a different one is not the
+    // function this unit calls (SPEC.md BIND-003).
+    std::string linkage_name;
+
     // The standard-library models its contract or body uses, each once, in
     // `RepresentationKind` order (SPEC.md STDMODEL-018, RFC 0020 §10). What a
     // model states is a trusted assumption, so every claim resting on this

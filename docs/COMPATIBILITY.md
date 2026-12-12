@@ -730,6 +730,16 @@ an interface may be used, and one produced under another is refused. Two
 compilers built from the same semantic sources, of whatever build or release,
 use each other's interfaces.
 
+An interface is also bound to the object its compile wrote, by SHA-256, and
+each record to the native symbol defining its function there (`SPEC.md` Annex
+L.2.2). The object is unchanged: the binding reads it after it is written, and
+the native toolchain links it as any other. A link cppl drives with
+`--cppl-import-interface` reads its inputs before linking and refuses one that
+is not the object an interface is bound to, so link compatibility of a rebuilt
+or substituted object is not taken as the evidence it was not compiled with
+(COMPAT-TU-001). A link that imports no interface is the native link,
+unchanged.
+
 ---
 
 # 19. Modules

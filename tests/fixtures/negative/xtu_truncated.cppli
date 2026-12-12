@@ -1,4 +1,4 @@
-cppl-verification-interface 3
+cppl-verification-interface 4
 compiler 1.2.0
 build 2045b830beb9090694d5730c1cdb8ff6d29e8d60594f5b993185148f2544bd4c
 semantics cppl-verification-3
@@ -10,5 +10,7 @@ language c++20
 target x86_64-unknown-linux-gnu
 flag -fwrapv
 unit /work/src/clamp.cpp
+object a0ea0005d8f2960fcf0d2ac91ed325acde6685569d9ac36b0d8147c0868a5479 /work/build/clamp.o
+relies e81d3b0e9d82feaaf5f6e55bdff24731d7eee08632ffa63801e6397290c5d20a c:@F@helper#i#
 source 1e0584a25d9f43bf5cbd0aec01eb1af2220ed085b4e7f1837b0d89958cae353a /work/include/clamp.hpp
 source 41cf6794ba4200b839c

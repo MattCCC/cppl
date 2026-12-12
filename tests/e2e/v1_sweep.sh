@@ -196,6 +196,7 @@ Contracts holding vacuously: 0
 Partial-correctness contracts: 0
 Interface-dependent claims:  0
 Interface provenance:        no verification interface was imported
+Implementation binding:      no imported contract is relied on
 Runtime-check-dependent claims: 0
 Unsafe regions:              0
 Runtime validation sites:    0
@@ -230,6 +231,7 @@ Partial-correctness contracts: 1
   contract of configured_slots
 Interface-dependent claims:  0
 Interface provenance:        unauthenticated; 12 imported contracts are believed on the build's word (TRUST.md TCB-XTU-010)
+Implementation binding:      conditional; 12 imported contracts are relied on pending link validation: each holds of the program only where a cppl link checks that it links the object or library the record is bound to (SPEC.md BIND-005)
 Runtime-check-dependent claims: 1
   contract of accepted_units
     rests on the validation of Quantity (intake.cpp:$check_line:$check_column), in its own body
@@ -313,6 +315,7 @@ Interface-dependent claims:  8
   contract of position_after
     rests on the contract of signed_units, imported from stock.cppli, entry #, called in its own body
 Interface provenance:        unauthenticated; 16 imported contracts are believed on the build's word (TRUST.md TCB-XTU-010)
+Implementation binding:      conditional; 16 imported contracts are relied on pending link validation: each holds of the program only where a cppl link checks that it links the object or library the record is bound to (SPEC.md BIND-005)
 Runtime-check-dependent claims: 2
   contract of book
     rests on the validation of Quantity (intake.cpp:$check_line:$check_column), through the imported contract of accepted_units, imported from intake.cppli, entry #

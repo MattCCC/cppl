@@ -14,8 +14,10 @@ add_library(cppl_driver STATIC
     src/floating_target.cpp
     src/header_erasure.cpp
     src/interface_io.cpp
+    src/link_binding.cpp
     src/memory_safety.cpp
     src/memory_safety_report.cpp
+    src/native_files.cpp
     src/options.cpp
     src/pipeline.cpp
     src/process.cpp
@@ -36,8 +38,14 @@ target_link_libraries(cppl_driver
            cppl_erasure cppl_diagnostics cppl_kernel cppl_artifact
     PRIVATE cppl_project_options)
 
+# The symbol tables evidence is bound through are read by the llvm-nm of the
+# same LLVM installation as the Clang driver (cmake/LLVMToolchain.cmake,
+# TRUST.md TCB-BIND-002), recorded here rather than found on the path.
+cppl_find_llvm_tool(CPPL_LLVM_NM llvm-nm)
+
 target_compile_definitions(cppl_driver PRIVATE
     CPPL_DEFAULT_CLANG="${CPPL_DEFAULT_CLANG}"
+    CPPL_DEFAULT_LLVM_NM="${CPPL_LLVM_NM}"
     CPPL_VERSION="${PROJECT_VERSION}")
 
 # The verifier semantics digest of the sources this compiler is built from,

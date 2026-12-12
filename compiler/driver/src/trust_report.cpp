@@ -746,6 +746,11 @@ std::string render_trust_report(const TrustSummary& summary, const BuildRecord& 
     // An interface's integrity is checked and its origin is not (TRUST.md
     // TCB-XTU-010). That holds of every interface imported, whether or not a
     // claim rests on a contract it records; `imported_contracts` says which do.
+    // What this compile relies on of another unit holds of a program only
+    // where a link cppl drives binds each record to what it links (SPEC.md
+    // BIND-005); a compile never establishes that.
+    json.key("implementation_binding");
+    json.string(summary.imports.empty() ? "none_relied" : "conditional");
     json.key("interface_provenance");
     json.string(summary.imports.empty() && summary.interfaces_imported == 0 ? "none_imported" : "unauthenticated");
     // Only a build under a memory safety profile reports one, and only one

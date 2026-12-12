@@ -64,6 +64,9 @@ twin	formal_equality.cpp	negative/twins/formal_equality.cpp	error \[proof-failur
 twin	header_law_main.cpp	negative/twins/header_law_main.cpp	error \[kernel-rejection\]: law 'scale_preserves_amount' is not proven	-	-DVALUE=41
 twin	instantiated_proof.cpp	negative/twins/instantiated_proof.cpp	error \[proof-failure\]: 'identity_general' does not prove what proof 'identity_at_[0-9]+' claims	-	-
 twin	integer_domains.cpp	negative/twins/integer_domains.cpp	error \[proof-failure\]: verified function 'predecessor' does not satisfy its contract	-	-
+twin	link_binding/bounded.cpp	negative/twins/link_binding_bounded.cpp	error \[kernel-rejection\]: return path 'halve path [0-9]+' does not satisfy its contract	-	-
+twin	link_binding/relay.cpp	negative/twins/link_binding_relay.cpp	error \[kernel-rejection\]: return path 'relay path [0-9]+' does not satisfy its contract	link_binding/bounded.cpp	-
+twin	link_binding/client.cpp	negative/twins/link_binding_client.cpp	error \[kernel-rejection\]: return path 'relayed_half path [0-9]+' does not satisfy its contract	link_binding/bounded.cpp,link_binding/relay.cpp	-
 twin	logical_composition.cpp	negative/twins/logical_composition.cpp	error \[kernel-rejection\]: law 'resolved_equivalence' is not proven	-	-
 twin	member_storage.cpp	negative/twins/member_storage.cpp	error \[kernel-rejection\]: return path 'reset_then_read path [0-9]+' does not satisfy its contract	-	-
 twin	provenance_matrix.cpp	negative/twins/provenance_matrix.cpp	error \[proof-failure\]: verified function 'trusted_source' does not satisfy its contract	-	-
@@ -176,6 +179,8 @@ refused	broken_identity.cpp	identity_law.cpp	negative/broken_implementation.sh	-
 refused	unmarked_law.cpp	identity_law.cpp	negative/unproven_dependencies.sh	-	-
 refused	false_law.cpp	true_arithmetic_law.cpp	e2e/invalid_law.sh	-	-
 exempt	hello.cpp	-	ordinary C++ with no C++L in it	-	-
+exempt	link_binding/impostor.cpp	-	ordinary C++ with no C++L in it: an object a link is given in place of the one a record is bound to	-	-
+exempt	link_binding/interposer.cpp	-	ordinary C++ with no C++L in it: a second, weak definition of a bound symbol	-	-
 exempt	contextual_identifiers.cpp	-	ordinary C++ using C++L words as its own names; it states no claim	-	-
 exempt	words_as_cpp/declarator_lists.cpp	-	ordinary C++ using C++L words as its own names; it states no claim	-	-
 exempt	words_as_cpp/loop_bodies.cpp	-	ordinary C++ using C++L words as its own names; it states no claim	-	-

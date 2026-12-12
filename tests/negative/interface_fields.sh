@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPEC: TUBOUND-004, TUBOUND-005, TUBOUND-006, TUBOUND-009, TUBOUND-012, TUBOUND-013, TUBOUND-010
+# SPEC: TUBOUND-004, TUBOUND-005, TUBOUND-006, TUBOUND-009, TUBOUND-012, TUBOUND-013, TUBOUND-010, BIND-001, BIND-003
 # TRUST.md 31.1, TCB-XTU-007, TCB-XTU-008, TCB-XTU-009, TCB-XTU-010, TCB-LIB-010
 #
 # Every field of a verification interface, edited with the checksum recomputed
@@ -14,7 +14,13 @@
 # unusable, and so does every field of the configuration and staleness checks.
 # Each field that is provenance only (a name, a contract's description, where a
 # premise is reported, a predicate's text, the build, the producing unit, the
-# recorded flags) leaves the interface usable (TCB-XTU-009).
+# recorded flags, the name of the object it is bound to) leaves the interface
+# usable (TCB-XTU-009). The native symbol a record is bound to is part of its
+# identity, and a record bound to another symbol is not the function a call
+# here links to; an entry bound to an object the interface does not name is
+# refused whole (SPEC.md BIND-001, BIND-003). Whether the object a record is
+# bound to is the one linked is decided where cppl links it
+# (`negative/link_binding.sh`).
 #
 # A field edit to the record a claim is proven through directly is not detected
 # by itself; that is the stated limit of unauthenticated provenance, pinned by
@@ -68,7 +74,7 @@ reseal() {
             if (variant == "removed") next
             if (variant == "identity" || variant == "hash" || (variant == "value" && (field == "build" || field == "verifier"))) $2 = flip($2)
             else if (variant == "symbol") $2 = $2 "x"
-            else if (variant == "version") $2 = "4"
+            else if (variant == "version") $2 = "5"
             else if (variant == "path") $3 = $3 ".moved"
             else if (variant == "value" && field == "name") $2 = "renamed"
             else if (variant == "value" && field == "contract") $2 = "reworded"
@@ -128,7 +134,7 @@ while IFS='|' read -r entry field variant outcome; do
     edits=$((edits + 1))
     case_run edit "$entry" "$field" "$variant" "$outcome" "edits/$edits"
 done <<'EDITS'
--|cppl-verification-interface|version|it is format version '4', and this compiler reads only version 3
+-|cppl-verification-interface|version|it is format version '5', and this compiler reads only version 4
 -|compiler|value|it was produced by another C++L compiler version
 -|build|value|accepted
 -|semantics|value|it was verified under other verification semantics
@@ -140,6 +146,8 @@ done <<'EDITS'
 -|target|value|it was produced for another target
 -|flag|value|accepted
 -|unit|value|accepted
+-|object|hash|which the interface does not name
+-|object|path|accepted
 -|source|hash|it is stale
 -|source|path|it is stale
 c:@F@imported_model#|entry|symbol|transitive
@@ -157,6 +165,8 @@ c:@F@imported_plain#i#|statement|identity|transitive
 c:@F@imported_plain#i#|contract|value|accepted
 c:@F@imported_plain#i#|status|value|records status 'trusted'; only a proven contract is record
 c:@F@imported_plain#i#|correctness|value|transitive
+c:@F@imported_plain#i#|linkage|value|binds the contract of 'imported_plain' to the symbol 'other'
+c:@F@imported_plain#i#|object|hash|which the interface does not name
 c:@F@imported_trusted#i#|entry|symbol|transitive
 c:@F@imported_trusted#i#|name|value|accepted
 c:@F@imported_trusted#i#|statement|identity|transitive

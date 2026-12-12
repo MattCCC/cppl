@@ -1,0 +1,130 @@
+# Machine-readable manifest for contract evidence bound to its implementation.
+#
+# Rule IDs are anchors in docs/SPEC.md, the canonical specification. Extract the
+# normative text with:
+#
+#     cppl-spec-rules extract --feature implementation-binding
+
+feature: implementation-binding
+
+summary: >
+  A verification interface binds each record to the implementation it
+  describes: it names, by SHA-256, the object its compile wrote, and each
+  record names that object and the native symbol defining the function there,
+  which is part of the record's identity. A record is written only for a
+  function the object defines once, as code. Each interface names the records
+  of other units its unit's claims rest on. A compile relying on imported
+  records reports that reliance as conditional, pending link validation. A link
+  cppl drives, importing interfaces, checks before anything is linked that each
+  is bound by digest to an input it names, that each record is defined by that
+  input and by no other, and that every record a linked unit relies on is held
+  by one of them; any failure refuses the link. What the link does not read,
+  and the library loaded at run time, are stated assumptions. C++L objects stay
+  ordinary native objects; binding adds no packaging and no runtime.
+
+normative_sources:
+  spec:
+    - "Annex L.2.2 Evidence bound to its implementation"
+    - "Annex L.5 Dynamic/shared libraries"
+  trust:
+    - "§31.1 Verification interfaces as implemented"
+    - "§31.2 Binding evidence to the implementation"
+  rfc:
+    - "docs/rfcs/0032-clang-language-interoperability.md"
+
+rule_families:
+  - BIND
+
+rules:
+  - BIND-001
+  - BIND-002
+  - BIND-003
+  - BIND-004
+  - BIND-005
+  - BIND-006
+  - BIND-007
+  - BIND-008
+  - TUBOUND-005
+  - TUBOUND-010
+
+depends_on:
+  - cross-tu-contracts
+
+implementation:
+  artifact:
+    - compiler/artifact/include/cppl/artifact/interface.hpp
+    - compiler/artifact/src/interface.cpp
+    - compiler/artifact/src/interface_binding.hpp
+    - compiler/artifact/src/interface_binding.cpp
+    - compiler/artifact/src/interface_text.hpp
+    - compiler/artifact/src/interface_text.cpp
+  clang:
+    - clang/include/cppl/clang/ast.hpp
+    - clang/src/bridge.cpp
+  elaboration:
+    - compiler/elaboration/src/elaborate.cpp
+  vir:
+    - vir/include/cppl/vir/module.hpp
+  obligations:
+    - compiler/obligations/src/contracts.cpp
+  driver:
+    - compiler/driver/CMakeLists.txt
+    - compiler/driver/src/native_files.hpp
+    - compiler/driver/src/native_files.cpp
+    - compiler/driver/src/link_binding.hpp
+    - compiler/driver/src/link_binding.cpp
+    - compiler/driver/src/interface_io.hpp
+    - compiler/driver/src/interface_io.cpp
+    - compiler/driver/src/pipeline.cpp
+    - compiler/driver/src/driver.cpp
+    - compiler/driver/src/trust_report.cpp
+
+interactions:
+  - the verification-interface format, version 4
+  - the record identity, which covers the native symbol and not the object
+  - inline functions, template instantiations, weak and indirect definitions, which are not recorded
+  - the trust report of a compile, text and JSON, which states the reliance conditional
+  - the native linker, whose inputs are read and never changed
+  - shared libraries loaded at run time, an assumption stated
+
+tests:
+  positive:
+    - tests/fixtures/link_binding/bounded.hpp
+    - tests/fixtures/link_binding/bounded.cpp
+    - tests/fixtures/link_binding/relay.hpp
+    - tests/fixtures/link_binding/relay.cpp
+    - tests/fixtures/link_binding/client.cpp
+    - tests/e2e/link_binding.sh
+    - tests/unit/interface_test.cpp
+  negative:
+    - tests/fixtures/link_binding/impostor.cpp
+    - tests/fixtures/link_binding/interposer.cpp
+    - tests/fixtures/negative/xtu_format_v3.cppli
+    - tests/negative/link_binding.sh
+    - tests/negative/interface_fields.sh
+    - tests/negative/cross_tu.sh
+
+required_test_categories:
+  - each record bound to the object its compile wrote, by digest and by symbol; the object unchanged by writing the interface; three standards
+  - the records a unit's claims rest on named, and an imported contract no claim rests on not named
+  - a compile's reliance reported conditional, in text and JSON; none relied on said so
+  - a link checking every record, in any order of its inputs, with its report; a link importing nothing is the native link
+  - a rebuilt object, another object in its place, the object replaced after binding, the object not linked
+  - a missing binding, directly and through a third unit
+  - a symbol the bound object does not define
+  - a tampered interface; an interface of format version 3
+  - another input defining a bound symbol, which the native linker accepts
+  - a response file and an input that is not a native file
+  - an interface for a command writing no object or linking what it compiles
+  - a record bound to another symbol than the one a call links to, refused where it would be used
+
+completion_requires:
+  - no link relies on a record it does not link the implementation of
+  - any doubt about what is linked refuses the link
+  - a compile never reports its reliance as established
+  - what validation does not read is a stated assumption
+
+open_questions:
+  - A library-binding step, and archives checked member by member (BIND-002), are not built yet.
+  - Shared libraries, Mach-O dylibs, frameworks and XCFrameworks, and Windows DLLs through their import libraries, are not bound yet.
+  - A command that compiles and links in one step with imported interfaces is not validated; its reliance stays conditional.

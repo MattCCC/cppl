@@ -37,6 +37,8 @@ artifact::Interface sample() {
     recorded.configuration.target = "arm64-apple-macosx15.0.0";
     recorded.configuration.flags = {"-fwrapv", "-fno-exceptions"};
     recorded.unit = "/work/src/clamp library.cpp";
+    recorded.objects = {{hash_bytes("the object"), "/work/build/clamp library.o"}};
+    recorded.relies = {{"c:@F@helper#i#", hash_bytes("helper entry")}, {"c:@F@leaf#", hash_bytes("leaf entry")}};
     recorded.sources = {{"/work/src/clamp library.cpp", hash_bytes("source")},
                         {"/work/include/clamp.hpp", hash_bytes("header")}};
 
@@ -46,6 +48,8 @@ artifact::Interface sample() {
     clamp.statement = hash_bytes("statement");
     clamp.contract = "forall (x: u32). x < 100 -> result < 4";
     clamp.correctness = artifact::Correctness::Total;
+    clamp.linkage = "_Z6clamp4j";
+    clamp.object = hash_bytes("the object");
     clamp.premises = {{hash_bytes("law"), "bounded", "/work/src/clamp library.cpp", 3}};
     clamp.models = {{hash_bytes("a model"), "std::vector model"}, {hash_bytes("another model"), "std::span model"}};
     clamp.unsafe = {{"/work/src/clamp library.cpp", 12, 5}};
@@ -59,6 +63,8 @@ artifact::Interface sample() {
     other.statement = hash_bytes("other statement");
     other.contract = "true";
     other.correctness = artifact::Correctness::Partial;
+    other.linkage = "_Z7anotherv";
+    other.object = hash_bytes("the object");
 
     recorded.entries = {clamp, other};
     return recorded;
@@ -121,6 +127,7 @@ CPPL_TEST(an_interface_reads_back_as_written) {
     std::ranges::sort(expected.entries[1].models, {},
                       [](const artifact::Model& model) { return model.identity.to_hex(); });
     std::swap(expected.entries[1].runtime[0], expected.entries[1].runtime[1]);
+    std::ranges::sort(expected.relies, {}, [](const artifact::Dependency& record) { return record.entry.to_hex(); });
     CPPL_CHECK(*read == expected);
     CPPL_CHECK_EQ(text_of(*read), text);
 }
@@ -155,6 +162,14 @@ CPPL_TEST(an_entry_identity_covers_every_field_of_meaning) {
     changed = base;
     changed.correctness = artifact::Correctness::Partial;
     CPPL_CHECK(differs(changed));
+    // SPEC: BIND-003 -- a record of another native symbol describes another
+    // function; the object it is bound to is checked where it is linked.
+    changed = base;
+    changed.linkage = "_Z6clamp4i";
+    CPPL_CHECK(differs(changed));
+    changed = base;
+    changed.object = hash_bytes("a rebuilt object");
+    CPPL_CHECK(!differs(changed));
     changed = base;
     changed.premises.clear();
     CPPL_CHECK(differs(changed));
@@ -307,10 +322,10 @@ CPPL_TEST(a_truncated_interface_is_refused) {
 // SPEC: TUBOUND-005
 CPPL_TEST(another_format_or_version_is_named_as_such) {
     const std::string body = body_of(text_of(sample()));
-    CPPL_CHECK(body.starts_with("cppl-verification-interface 3\n"));
-    expect_refused(resealed(replaced(body, "cppl-verification-interface 3", "cppl-verification-interface 4")),
-                   "format version '4'");
-    expect_refused(resealed(replaced(body, "cppl-verification-interface 3", "some-other-format 3")),
+    CPPL_CHECK(body.starts_with("cppl-verification-interface 4\n"));
+    expect_refused(resealed(replaced(body, "cppl-verification-interface 4", "cppl-verification-interface 5")),
+                   "format version '5'");
+    expect_refused(resealed(replaced(body, "cppl-verification-interface 4", "some-other-format 4")),
                    "not a C++L verification interface");
     // Version 1 recorded no models, and version 2 no runtime validation sites,
     // so their entries could not say whether a contract rested on one: each is
@@ -324,12 +339,20 @@ CPPL_TEST(another_format_or_version_is_named_as_such) {
         }
         return text;
     };
+    // Version 3 bound no record to the implementation it describes, so
+    // nothing could check that the code linked is the code proven (SPEC.md
+    // BIND-001).
+    const std::string version_three = without(
+        without(without(replaced(body, "cppl-verification-interface 4", "cppl-verification-interface 3"), "linkage"),
+                "object"),
+        "relies");
+    expect_refused(resealed(version_three), "it is format version '3', and this compiler reads only version 4");
     const std::string version_two =
-        without(replaced(body, "cppl-verification-interface 3", "cppl-verification-interface 2"), "runtime");
-    expect_refused(resealed(version_two), "it is format version '2', and this compiler reads only version 3");
+        without(replaced(version_three, "cppl-verification-interface 3", "cppl-verification-interface 2"), "runtime");
+    expect_refused(resealed(version_two), "it is format version '2', and this compiler reads only version 4");
     const std::string version_one =
         without(replaced(version_two, "cppl-verification-interface 2", "cppl-verification-interface 1"), "model");
-    expect_refused(resealed(version_one), "it is format version '1', and this compiler reads only version 3");
+    expect_refused(resealed(version_one), "it is format version '1', and this compiler reads only version 4");
     expect_refused("\x7f"
                    "ELF",
                    "not a C++L verification interface");
@@ -502,4 +525,109 @@ CPPL_TEST(every_byte_of_a_field_survives_the_round_trip) {
     CPPL_CHECK(read.has_value());
     CPPL_CHECK_EQ(read->unit, recorded.unit);
     CPPL_CHECK_EQ(read->entries.back().name, every_byte);
+}
+
+// What an interface binds its records to is read as strictly as the records:
+// the one object a unit compiled to, every entry bound to it by its native
+// symbol, and the records the unit's claims rest on, each once and in order.
+//
+// SPEC: BIND-001, BIND-003, BIND-004
+CPPL_TEST(the_binding_of_records_to_an_object_is_read_strictly) {
+    const std::string body = body_of(text_of(sample()));
+    CPPL_CHECK(artifact::parse(resealed(body)).has_value());
+    const std::string object_line = "object " + hash_bytes("the object").to_hex() + " /work/build/clamp%20library.o\n";
+    CPPL_CHECK(body.find("unit /work/src/clamp%20library.cpp\n" + object_line + "relies ") != std::string::npos);
+    CPPL_CHECK(body.find("correctness total\nlinkage _Z6clamp4j\nobject " + hash_bytes("the object").to_hex() + "\n") !=
+               std::string::npos);
+
+    // A unit's interface names exactly the one object its unit compiled to.
+    expect_refused(resealed(replaced(body, object_line, "")), "names 0 objects");
+    const std::string second_object = "object " + hash_bytes("the object").to_hex() + " /work/build/z.o\n";
+    expect_refused(resealed(replaced(body, object_line, object_line + second_object)), "names 2 objects");
+    // Every entry is bound to an object the interface names.
+    expect_refused(resealed(replaced(body, "linkage _Z6clamp4j\nobject " + hash_bytes("the object").to_hex(),
+                                     "linkage _Z6clamp4j\nobject " + hash_bytes("another object").to_hex())),
+                   "which the interface does not name");
+    expect_refused(resealed(replaced(body, "linkage _Z6clamp4j\n", "")), "where 'linkage' was expected");
+    expect_refused(resealed(replaced(body, "linkage _Z6clamp4j\nobject ", "linkage _Z6clamp4j\n")),
+                   "where 'object' was expected");
+    expect_refused(resealed(replaced(body, "linkage _Z6clamp4j", "linkage _Z6clamp4j extra")), "has 2 fields, not 1");
+    expect_refused(resealed(replaced(body, object_line, "object " + hash_bytes("the object").to_hex() + "\n")),
+                   "has 1 fields, not 2");
+
+    // The records relied on, each once and in canonical order.
+    const std::size_t first_relies = body.find("relies ");
+    const std::size_t second_relies = body.find("relies ", first_relies + 1);
+    const std::string relies_a = body.substr(first_relies, second_relies - first_relies);
+    const std::string relies_b = body.substr(second_relies, body.find('\n', second_relies) + 1 - second_relies);
+    expect_refused(resealed(replaced(body, relies_a + relies_b, relies_b + relies_a)), "records relied on are not in");
+    expect_refused(resealed(replaced(body, relies_a, relies_a + relies_a)), "records relied on are not in");
+    expect_refused(resealed(replaced(body, relies_a, "relies " + hash_bytes("x").to_hex() + "\n")),
+                   "has 1 fields, not 2");
+    // Out of its place, the object is missing where it belongs.
+    expect_refused(resealed(replaced(body, object_line + relies_a, relies_a + object_line)), "names 0 objects");
+}
+
+// SPEC: BIND-001
+CPPL_TEST(an_interface_that_binds_nothing_it_holds_is_not_written) {
+    artifact::Interface recorded = sample();
+    recorded.entries.front().linkage.clear();
+    CPPL_CHECK(!artifact::serialize(recorded).has_value());
+
+    recorded = sample();
+    recorded.entries.front().object = hash_bytes("another object");
+    CPPL_CHECK(!artifact::serialize(recorded).has_value());
+
+    recorded = sample();
+    recorded.objects.clear();
+    CPPL_CHECK(!artifact::serialize(recorded).has_value());
+
+    recorded = sample();
+    recorded.objects.push_back({hash_bytes("another object"), "/work/build/other.o"});
+    CPPL_CHECK(!artifact::serialize(recorded).has_value());
+
+    recorded = sample();
+    recorded.objects.front().path.clear();
+    CPPL_CHECK(!artifact::serialize(recorded).has_value());
+
+    recorded = sample();
+    recorded.relies.front().symbol.clear();
+    CPPL_CHECK(!artifact::serialize(recorded).has_value());
+
+    // An interface with no record of its own still names its object and what
+    // its unit relies on, so a link of the unit binds those.
+    recorded = sample();
+    recorded.entries.clear();
+    const auto read = artifact::parse(text_of(recorded));
+    CPPL_CHECK(read.has_value());
+    CPPL_CHECK_EQ(read->relies.size(), std::size_t{2});
+}
+
+// A library's interface names the library and every object it was built
+// from, and each entry is bound to one of them.
+//
+// SPEC: BIND-002
+CPPL_TEST(a_library_interface_names_the_library_and_its_objects) {
+    artifact::Interface recorded = sample();
+    recorded.library = artifact::BoundFile{hash_bytes("the library"), "/work/build/libclamp.a"};
+    recorded.objects.push_back({hash_bytes("another object"), "/work/build/other.o"});
+    recorded.entries.back().object = hash_bytes("another object");
+    const std::string text = text_of(recorded);
+    const auto read = artifact::parse(text);
+    CPPL_CHECK(read.has_value());
+    CPPL_CHECK(read->library == recorded.library);
+    CPPL_CHECK_EQ(read->objects.size(), std::size_t{2});
+    CPPL_CHECK_EQ(text_of(*read), text);
+
+    const std::string body = body_of(text);
+    const std::string library_line = "library " + hash_bytes("the library").to_hex() + " /work/build/libclamp.a\n";
+    CPPL_CHECK(body.find("unit /work/src/clamp%20library.cpp\n" + library_line + "object ") != std::string::npos);
+    // Without the library line, it is one unit's interface naming two objects.
+    expect_refused(resealed(replaced(body, library_line, "")), "names 2 objects");
+
+    recorded.objects.clear();
+    CPPL_CHECK(!artifact::serialize(recorded).has_value());
+    recorded = sample();
+    recorded.library = artifact::BoundFile{hash_bytes("the library"), ""};
+    CPPL_CHECK(!artifact::serialize(recorded).has_value());
 }

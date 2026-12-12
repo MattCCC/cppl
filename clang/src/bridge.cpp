@@ -586,6 +586,9 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
         Function function;
         function.usr = take(clang_getCursorUSR(cursor));
         function.external_linkage = clang_getCursorLinkage(cursor) == CXLinkage_External;
+        if (function.external_linkage) {
+            function.linkage_name = take(clang_Cursor_getMangling(cursor));
+        }
         function.name = take(clang_getCursorSpelling(cursor));
         function.qualified_name = qualified_name_of(cursor);
         // A projected proof expression returns `decltype(auto)` over a

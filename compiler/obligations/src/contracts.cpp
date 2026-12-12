@@ -176,6 +176,19 @@ std::expected<ContractVerification, Refusal> import_contract(const vir::Function
                                         "proof is used only where the two agree (SPEC.md TUBOUND-004)"},
                                        location});
     }
+    // The record is bound to the symbol the function is defined by where it was
+    // proven; a call from this unit is linked to the symbol Clang gives the
+    // function here, and a record of another symbol describes another function
+    // (SPEC.md BIND-003).
+    if (recorded->entry.linkage != function.linkage_name) {
+        return std::unexpected(Refusal{"'" + recorded->origin + "' binds the contract of '" + function.qualified_name +
+                                           "' to the symbol '" + artifact::displayed(recorded->entry.linkage) +
+                                           "', and a call from this translation unit is linked to '" +
+                                           artifact::displayed(function.linkage_name) + "'",
+                                       {"a contract of another unit is used only for the symbol a call here links "
+                                        "to (SPEC.md BIND-003)"},
+                                       location});
+    }
     const bool total = recorded->entry.correctness == artifact::Correctness::Total;
     // Asking that a function terminate is part of its statement, so a unit that
     // proved it could not have recorded it partial; a record that does is not

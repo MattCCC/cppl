@@ -178,6 +178,7 @@ CPPL_TEST(an_empty_summary_is_a_complete_document) {
     }
     CPPL_CHECK(member(report, "unverified_ffi_boundaries").as_string() == "not_analysed");
     CPPL_CHECK(member(report, "interface_provenance").as_string() == "none_imported");
+    CPPL_CHECK(member(report, "implementation_binding").as_string() == "none_relied");
     // TRUST.md 7 to 17, 29: the translation to the core is stated as trusted
     // and not verified, in every report.
     const j::Value& translation = member(report, "trusted_translation");
@@ -376,6 +377,7 @@ CPPL_TEST(an_imported_interface_nothing_rests_on_is_still_unauthenticated) {
     summary.interfaces_imported = 1;
     const j::Value report = document(summary);
     CPPL_CHECK(member(report, "interface_provenance").as_string() == "unauthenticated");
+    CPPL_CHECK(member(report, "implementation_binding").as_string() == "none_relied");
     CPPL_CHECK(array(report, "imported_contracts").empty());
 }
 
@@ -399,6 +401,9 @@ CPPL_TEST(imported_contracts_carry_what_their_interface_recorded) {
     summary.imports.push_back(record);
     const j::Value report = document(summary);
     CPPL_CHECK(member(report, "interface_provenance").as_string() == "unauthenticated");
+    // SPEC: BIND-005 -- a compile cannot see what is linked, so what it
+    // relies on is conditional, never established.
+    CPPL_CHECK(member(report, "implementation_binding").as_string() == "conditional");
     const j::Value& imported = array(report, "imported_contracts")[0];
     CPPL_CHECK(imported.find("direct") == nullptr);
     CPPL_CHECK(member(imported, "correctness").as_string() == "total");

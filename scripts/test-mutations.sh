@@ -441,7 +441,7 @@ file-length-limit	cmake/ci/CheckFileLength.cmake	if(lines GREATER CPPL_FILELENGT
 version-reports-verifier-digest	compiler/driver/src/version.cpp	verifier.bytes = kVerifierSemanticsDigest;	verifier.bytes = {};	^integration_release_metadata$
 version-reports-semantics	compiler/driver/src/version.cpp	line("Verification semantics:", obligations::kVerificationSemanticsVersion);	line("Verification semantics:", "cppl-verification-0");	^integration_release_metadata$
 xtu-report-escapes-recorded-text	compiler/artifact/src/interface.cpp	if (byte >= 0x20U && byte <= 0x7EU && byte != '%') {	if (true) {	^unit_interface_test$|^negative_cross_tu$
-xtu-format-version	compiler/artifact/include/cppl/artifact/interface.hpp	inline constexpr std::uint32_t kFormatVersion = 3;	inline constexpr std::uint32_t kFormatVersion = 2;	^unit_interface_test$|^negative_cross_tu$
+xtu-format-version	compiler/artifact/include/cppl/artifact/interface.hpp	inline constexpr std::uint32_t kFormatVersion = 4;	inline constexpr std::uint32_t kFormatVersion = 3;	^unit_interface_test$|^negative_cross_tu$
 xtu-refusal-escapes-source	compiler/driver/src/interface_io.cpp	const std::string shown = artifact::displayed(file.path);	const std::string shown = file.path;	^negative_cross_tu$
 xtu-refusal-escapes-unit	compiler/driver/src/interface_io.cpp	"rebuild '" + artifact::displayed(recorded->unit) +	"rebuild '" + recorded->unit +	^negative_cross_tu$
 xtu-refusal-escapes-conflict	compiler/driver/src/interface_io.cpp	artifact::displayed(entry.name)	entry.name	^negative_cross_tu$
@@ -1308,6 +1308,24 @@ resource-call-chunk-meets	compiler/obligations/src/resource_call.cpp	&& meets(ch
 resource-call-footprint-exact	compiler/obligations/src/resource_call.cpp	{ return chunk.footprint == *wanted && meets(	{ return (chunk.footprint == *wanted || true) && meets(	^unit_resource_lowering_test$
 resource-call-one-allocation	compiler/obligations/src/resource_call.cpp	(instantiation.regions[region] != held->region || instantiation.generations[region] != held->generation)) {	(false)) {	^unit_resource_lowering_test$
 resource-call-live-held	compiler/obligations/src/resource_call.cpp	return chunk.footprint == *wanted && chunk.state != ObjectState::Absent;	return chunk.footprint == *wanted;	^unit_resource_lowering_test$
+bind-object-digest-compared	compiler/driver/src/link_binding.cpp	inputs[index].kind == NativeKind::Object && inputs[index].digest == recorded.objects.front().digest	inputs[index].kind == NativeKind::Object	^negative_link_binding$
+bind-relied-held	compiler/driver/src/link_binding.cpp	if (!holds.contains({record.symbol, record.entry.to_hex()})) {	if (false) {	^negative_link_binding$
+bind-relied-recorded	compiler/driver/src/link_binding.cpp	records.push_back(artifact::Dependency{imported.symbol, imported.entry});	(void)imported.symbol;	^(e2e|negative)_link_binding$
+bind-symbol-defined	compiler/driver/src/link_binding.cpp	const auto defined = bound.symbols.find(record.entry->linkage);	const auto defined = bound.symbols.begin();	^negative_link_binding$
+bind-symbol-strong-at-link	compiler/driver/src/link_binding.cpp	if (defined->second != Definition::Strong) {	if (false) {	^negative_link_binding$
+bind-interposition	compiler/driver/src/link_binding.cpp	if (other != record.input && (*inputs)[other].symbols.contains(record.entry->linkage)) {	if (false) {	^negative_link_binding$
+bind-response-file	compiler/driver/src/link_binding.cpp	if (argument.starts_with('@')) {	if (false) {	^negative_link_binding$
+bind-strong-only-recorded	compiler/driver/src/link_binding.cpp	if (found == defined->end() || found->second != Definition::Strong) {	if (found == defined->end()) {	^e2e_link_binding$
+bind-strong-is-text	compiler/driver/src/native_files.cpp	symbol->type == 'T' ? Definition::Strong : Definition::Replaceable	Definition::Strong	^(e2e|negative)_link_binding$
+bind-emit-needs-object	compiler/driver/src/link_binding.cpp	if (argument == "-S" || argument == "-fsyntax-only") {	if (false) {	^negative_link_binding$
+bind-emit-needs-compile	compiler/driver/src/link_binding.cpp	if (!compiles) {	if (false) {	^negative_link_binding$
+bind-link-validated	compiler/driver/src/driver.cpp	if (!options.passthrough && options.inputs.empty() && !options.compile_only &&	if (false && !options.passthrough && options.inputs.empty() && !options.compile_only &&	^negative_link_binding$
+bind-call-symbol	compiler/obligations/src/contracts.cpp	if (recorded->entry.linkage != function.linkage_name) {	if (false) {	^negative_link_binding$|^negative_interface_fields$
+bind-identity-covers-symbol	compiler/artifact/src/interface.cpp	hasher.update_field(entry.linkage);	(void)entry.linkage;	^unit_interface_test$
+bind-entry-object-named	compiler/artifact/src/interface_binding.cpp	if (!named) {	if (false) {	^unit_interface_test$|^negative_interface_fields$
+bind-unit-names-one-object	compiler/artifact/src/interface_binding.cpp	if (!recorded.library.has_value() && count != 1) {	if (false) {	^unit_interface_test$
+bind-reliance-conditional-json	compiler/driver/src/trust_report.cpp	json.string(summary.imports.empty() ? "none_relied" : "conditional");	json.string("none_relied");	^unit_trust_report_test$|^e2e_link_binding$
+bind-reliance-conditional-text	compiler/driver/src/trust_report_text.cpp	std::cout << "Implementation binding:      conditional; " << summary.imports.size()	std::cout << "Implementation binding:      established; " << summary.imports.size()	^e2e_link_binding$|^e2e_v1_sweep$
 MUTATIONS
 )
 

@@ -11,9 +11,12 @@
 #include "cppl/diagnostics/diagnostic.hpp"
 #include "cppl/driver/options.hpp"
 #include "cppl/obligations/interface.hpp"
+#include "cppl/source/digest.hpp"
 
+#include <cstdint>
 #include <expected>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -35,6 +38,12 @@ namespace cppl::driver::detail {
 // configuration and the digest of this compiler's own executable.
 [[nodiscard]] std::expected<artifact::Configuration, std::string> current_configuration(
     const std::string& clang, const std::vector<std::string>& arguments, Language language = Language::Cpp);
+
+// One interface file read strictly as an interface of this format version,
+// or why it cannot be: unreadable, larger than an interface may be, or
+// malformed (SPEC.md TUBOUND-005). Nothing about its configuration or its
+// sources is checked.
+[[nodiscard]] std::expected<artifact::Interface, std::string> read_interface_file(const std::string& path);
 
 // Reads each interface, refusing any that is malformed, of another format
 // version, produced under another configuration, or stale because a file it
@@ -63,6 +72,13 @@ namespace cppl::driver::detail {
 // name that is not a file, such as `<built-in>`, is not one of them.
 [[nodiscard]] std::expected<std::vector<artifact::SourceFile>, std::string> source_files(
     const std::vector<std::string>& files);
+
+// The SHA-256 of a regular file's content, read in bounded pieces and never
+// past the size it had when it was examined, so a file that changes while it
+// is read is not read without end; nothing for a file that is not regular, is
+// larger than `limit`, or cannot be read whole.
+[[nodiscard]] std::optional<source::Digest> digest_of_regular_file(const std::filesystem::path& path,
+                                                                   std::uintmax_t limit);
 
 // Writes an interface so that no reader can observe a partial one: to a file
 // beside the destination, renamed over it once complete.

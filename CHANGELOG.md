@@ -497,6 +497,27 @@ text and its status row in `docs/STATUS.md`.
   function that is not `verified`. No kernel change (`e2e_erased_headers`,
   `negative_erased_headers`, `unit_header_erasure_test`; `docs/STATUS.md`
   "Erased shared headers"; `docs/TRUST.md` TCB-ERASE-013).
+- Contract evidence bound to its implementation (RFC 0032 CLI-030; `SPEC.md`
+  Annex L.2.2, BIND-001 to BIND-008, and L.5): a caller's claim through an
+  imported contract held of whatever object the build linked, since nothing
+  tied the object to the interface. Verification-interface format version 4
+  names, by SHA-256, the object the compile wrote, binds each record to it and
+  to the native symbol defining the function there, which joins the record's
+  identity, and names the records the unit's claims rest on; a record is
+  written only for a function the object defines once, as code, so an inline
+  function or a template instantiation has none. An interface of version 3 is
+  refused, and `--cppl-emit-interface` needs a command writing an object with
+  `-c`. A compile relying on imported records reports the reliance as
+  conditional (`Implementation binding:`, JSON `implementation_binding`). A link
+  cppl drives with `--cppl-import-interface` checks before linking that each
+  interface is bound by digest to an object it names, each record defined
+  there, as code, and by no other input, and every record relied on held; it
+  refuses the link otherwise, and its trust report names each record bound and
+  what it assumes. Symbols are read by the recorded LLVM installation's
+  llvm-nm. Objects stay ordinary native objects; no packaging, no runtime, no
+  kernel change. Libraries, frameworks and DLLs are not bound yet
+  (`e2e_link_binding`, `negative_link_binding`; `docs/TRUST.md` 31.2,
+  TCB-BIND-001 to TCB-BIND-004).
 
 ## 1.1.0
 

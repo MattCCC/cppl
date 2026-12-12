@@ -220,16 +220,20 @@ case_run refuse checksum_fixture "it is corrupt: its checksum does not match its
     client.cpp "--cppl-import-interface=$NEGATIVE/xtu_checksum_mismatch.cppli"
 case_run refuse status_fixture "records status 'refused'; only a proven contract is recorded" \
     client.cpp "--cppl-import-interface=$NEGATIVE/xtu_status_refused.cppli"
-case_run refuse version_fixture "it is format version '4', and this compiler reads only version 3" \
+case_run refuse version_fixture "it is format version '5', and this compiler reads only version 4" \
     client.cpp "--cppl-import-interface=$NEGATIVE/xtu_other_version.cppli"
-# SPEC: TUBOUND-005, STDMODEL-018, RUNTIMECHECK-015 -- an intact interface of a
-# format before models (version 1) or runtime validation sites (version 2) were
-# recorded cannot say whether a contract rested on one, so it is refused whole
-# rather than read as resting on none (TRUST.md TCB-LIB-010).
-case_run refuse format_v1_fixture "it is format version '1', and this compiler reads only version 3" \
+# SPEC: TUBOUND-005, STDMODEL-018, RUNTIMECHECK-015, BIND-001 -- an intact
+# interface of a format before models (version 1) or runtime validation sites
+# (version 2) were recorded cannot say whether a contract rested on one, and
+# one before records were bound to their implementation (version 3) cannot say
+# which code was proven, so each is refused whole rather than read as resting
+# on none (TRUST.md TCB-LIB-010).
+case_run refuse format_v1_fixture "it is format version '1', and this compiler reads only version 4" \
     client.cpp "--cppl-import-interface=$NEGATIVE/xtu_format_v1.cppli"
-case_run refuse format_v2_fixture "it is format version '2', and this compiler reads only version 3" \
+case_run refuse format_v2_fixture "it is format version '2', and this compiler reads only version 4" \
     client.cpp "--cppl-import-interface=$NEGATIVE/xtu_format_v2.cppli"
+case_run refuse format_v3_fixture "it is format version '3', and this compiler reads only version 4" \
+    client.cpp "--cppl-import-interface=$NEGATIVE/xtu_format_v3.cppli"
 case_run refuse semantics_fixture "it was verified under other verification semantics: it records 'cppl-verification-0'" \
     client.cpp "--cppl-import-interface=$NEGATIVE/xtu_other_semantics.cppli"
 

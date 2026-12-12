@@ -1,12 +1,12 @@
 #include "cppl/artifact/interface.hpp"
 
 #include "cppl/source/digest.hpp"
+#include "interface_binding.hpp"
 #include "interface_text.hpp"
 
 #include <algorithm>
 #include <array>
 #include <cstddef>
-#include <cstdint>
 #include <expected>
 #include <optional>
 #include <string>
@@ -90,6 +90,8 @@ std::string entry_text(const Entry& entry) {
     line("contract " + encode(entry.contract));
     line("status proven");
     line("correctness " + std::string(describe(entry.correctness)));
+    line("linkage " + encode(entry.linkage));
+    line("object " + entry.object.to_hex());
     for (const std::string& premise : canonical_lines(entry.premises, premise_line)) {
         line(premise);
     }
@@ -111,8 +113,8 @@ std::string entry_text(const Entry& entry) {
 
 // Why an entry could not be read back as written, if it could not.
 std::optional<std::string> entry_problem(const Entry& entry) {
-    if (entry.symbol.empty() || entry.name.empty() || entry.contract.empty()) {
-        return "an entry lacks its symbol, name or contract";
+    if (entry.symbol.empty() || entry.name.empty() || entry.contract.empty() || entry.linkage.empty()) {
+        return "an entry lacks its symbol, name, contract or native symbol";
     }
     for (const Premise& premise : entry.premises) {
         if (premise.name.empty() || premise.file.empty() || premise.line == 0) {
@@ -210,6 +212,27 @@ std::expected<Entry, ParseError> parse_entry(Parser& parser, const Line& opening
     } else {
         return malformed("'correctness' is neither 'total' nor 'partial'", *correctness);
     }
+
+    // The implementation the record is bound to: the native symbol defining
+    // the function, and the object defining it (SPEC.md BIND-001).
+    auto linkage_line = parser.take("linkage", 1);
+    if (!linkage_line) {
+        return std::unexpected(linkage_line.error());
+    }
+    auto linkage = text_field(*linkage_line, 1);
+    if (!linkage) {
+        return std::unexpected(linkage.error());
+    }
+    entry.linkage = std::move(*linkage);
+    auto object_line = parser.take("object", 1);
+    if (!object_line) {
+        return std::unexpected(object_line.error());
+    }
+    auto object = digest_field(*object_line, 1);
+    if (!object) {
+        return std::unexpected(object.error());
+    }
+    entry.object = *object;
 
     std::string_view previous;
     while (true) {
@@ -384,7 +407,10 @@ source::Digest identify(const Entry& entry) {
     // each item once and in canonical order. The name and the contract's
     // description are for diagnostics, and a premise's or a model's name and
     // a premise's location only say where an assumption with that identity was
-    // written: none of them enters (SPEC.md TUBOUND-009).
+    // written: none of them enters (SPEC.md TUBOUND-009). The native symbol
+    // enters, since a record of another symbol describes another function; the
+    // object does not, since the same verified function rebuilt is bound anew
+    // where it is linked (SPEC.md BIND-003, BIND-004).
     const auto unique = []<typename Item, typename Key>(const std::vector<Item>& items, Key key) {
         std::vector<std::string> keys;
         keys.reserve(items.size());
@@ -397,8 +423,9 @@ source::Digest identify(const Entry& entry) {
         return keys;
     };
     source::Hasher hasher;
-    hasher.update_field("cppl-verification-interface-entry-v4");
+    hasher.update_field("cppl-verification-interface-entry-v5");
     hasher.update_field(entry.symbol);
+    hasher.update_field(entry.linkage);
     hasher.update_field(entry.statement.to_hex());
     hasher.update_field(describe(entry.correctness));
     // A runtime validation site is where it is and what it enters; the
@@ -459,6 +486,13 @@ std::expected<std::string, std::string> serialize(const Interface& recorded) {
     if (entries.size() > kMaxEntries) {
         return std::unexpected("more than " + std::to_string(kMaxEntries) + " contracts");
     }
+    const std::expected<std::string, std::string> binding = detail::binding_text(recorded);
+    if (!binding) {
+        return std::unexpected(binding.error());
+    }
+    if (const std::optional<std::string> unbound = detail::unbound_entry(recorded)) {
+        return std::unexpected(*unbound);
+    }
 
     std::string text;
     const auto line = [&text](std::string_view content) {
@@ -482,6 +516,7 @@ std::expected<std::string, std::string> serialize(const Interface& recorded) {
         line("flag " + encode(flag));
     }
     line("unit " + encode(recorded.unit));
+    text += *binding;
     for (const SourceFile& file : sources) {
         line("source " + file.digest.to_hex() + " " + encode(file.path));
     }
@@ -618,6 +653,9 @@ std::expected<Interface, ParseError> parse(std::string_view text) {
         return std::unexpected(unit.error());
     }
     recorded.unit = std::move(*unit);
+    if (auto binding = detail::parse_binding(parser, recorded); !binding) {
+        return std::unexpected(binding.error());
+    }
 
     std::string_view previous;
     while (true) {
@@ -676,6 +714,10 @@ std::expected<Interface, ParseError> parse(std::string_view text) {
             return std::unexpected(line.error());
         }
         return malformed("found " + quoted(line->key()) + " where an entry or the checksum was expected", *line);
+    }
+    // Every record is bound to an object the interface names (SPEC.md BIND-001).
+    if (const std::optional<std::string> unbound = detail::unbound_entry(recorded)) {
+        return std::unexpected(ParseError{*unbound, 0});
     }
     return recorded;
 }

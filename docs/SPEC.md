@@ -7846,6 +7846,64 @@ carries a proposition another unit reads as the meaning of a contract.
   Two imported interfaces recording different verification-result identities for one
   function are a diagnostic, and make that function's contract unavailable.
 
+### L.2.2 Evidence bound to its implementation
+
+C++L objects stay ordinary native objects, and the native toolchain links them into
+libraries and programs as it links any other; binding adds no packaging and no runtime. A
+record says what was proven of the code one compile produced, so a program relies on it
+only where it is linked to that code.
+
+- [BIND-001] A verification interface binds each record to the implementation it
+  describes. It names, by a cryptographic digest of its content, the native object the
+  producing unit's compile wrote, and each record names that object and the native symbol
+  that defines the record's function in it. An interface is written only by a compile
+  that writes such an object. A record is written only for a function the object defines
+  once, as code: a function with vague linkage, such as an inline function or a template
+  instantiation, which every unit using it may define, a weak definition another may
+  replace, and an indirect one a resolver chooses at load time have no one definition a
+  link is sure to use, and no record of one is written. An interface of a format that
+  binds nothing is refused (TUBOUND-005).
+
+- [BIND-002] A library's verification interface names, by digest, the library as the
+  native toolchain built it and each object it was built from, and binds each record to
+  the object among them that defines its function. An archive is checked member by member:
+  each member is one of the objects named.
+
+- [BIND-003] The native symbol a record is bound to is part of its verification-result
+  identity (TUBOUND-010); the object is not, since it is checked where the record is
+  linked. A unit uses an imported record only for the function whose calls it links to
+  that same symbol: a record bound to another symbol describes another function, and is
+  refused where it would be used.
+
+- [BIND-004] Each interface names the records of other units its unit's proven claims rest
+  on, directly or through the records they rest on. A link relies on an imported record
+  only when validation shows that an input the link names is the object or library the
+  record's interface is bound to, compared by digest, and that every record the claims of
+  its units rest on is held by an interface so bound. An interface bound to no input of
+  the link, since the object was rebuilt, replaced or not linked, and a record relied on
+  that no interface of the link binds are refused, and nothing is linked.
+
+- [BIND-005] The input a record is bound to defines the record's symbol, once, as code; a
+  record whose input does not is refused. A compile that relies on imported records cannot
+  see what will be linked, so it reports that reliance as conditional, pending link
+  validation, and never as established: what it proves of a function holds of a program
+  only where a validated link links the implementations its records are bound to.
+
+- [BIND-006] No input of a validated link other than the one a record is bound to defines
+  the record's symbol, since the native linker could bind references to that definition
+  instead. An input that does is refused, whether or not the native linker accepts it.
+
+- [BIND-007] A record bound to a shared library holds of a program only where the library
+  the program loads at run time is the one bound. Native dynamic loading does not
+  establish that (L.5), so a validated link states it as an assumption of what it relies
+  on, and never as established.
+
+- [BIND-008] What a link takes from outside the files it names is not read by validation:
+  libraries found by search, the toolchain's own libraries and runtime, and files passed
+  through to the linker. A validated link states the assumption that none of them defines
+  a bound symbol. Arguments read from a response file are not seen, and a link reading one
+  is refused.
+
 ## L.3 Headers
 
 - Existing C++ headers may carry C++L declarations.
@@ -7865,7 +7923,9 @@ carries a proposition another unit reads as the meaning of a contract.
 - Native dynamic linking does not itself authenticate or prove C++L metadata.
 - A verified caller may rely on a library contract only when the build/verifier environment
   establishes that the loaded implementation corresponds to the checked/trusted interface
-  assumptions.
+  assumptions. A validated link establishes that the library it links is the one bound
+  (BIND-004); that the library loaded at run time is that one is an assumption it states
+  (BIND-007).
 - That correspondence concern does not change native ABI semantics.
 
 ## L.6 C and foreign ABIs

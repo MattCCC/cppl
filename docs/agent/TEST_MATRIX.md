@@ -343,6 +343,24 @@ Manifest: `features/cross-tu-contracts.yaml`
 | Repeated declarations | negative, unit | covered — a header contract restated identically on a definition with loop clauses is used, one restated differently is refused (`e2e/cross_tu.sh`, `negative/cross_tu.sh`, `unit/cross_unit_contracts_test.cpp` citing `TU-003`; `xtu-restatements-agree`) |
 | Erasure and ABI | erasure, ABI | covered — see "Verification metadata across units" below |
 
+
+### implementation-binding
+
+Manifest: `features/implementation-binding.yaml`
+
+| Required case | Category | Status |
+| --- | --- | --- |
+| Binding to the object | positive, determinism | covered — each record bound to the object its compile wrote, by digest and by symbol, an inline function the object defines weakly not recorded, the object unchanged by writing the interface, in three standards (`e2e/link_binding.sh`, `e2e/cross_tu.sh`, `e2e/integration_ledger.sh` citing `BIND-001`; `bind-strong-only-recorded`, `bind-strong-is-text`) |
+| Reliance | positive | covered — the records a unit's claims rest on are named, an imported contract no claim rests on is not; a compile reports its reliance as conditional in text and JSON, and says when it relies on none (`e2e/link_binding.sh`, `unit/trust_report_test.cpp` citing `BIND-004`, `BIND-005`; `bind-relied-recorded`, `bind-reliance-conditional-json`, `bind-reliance-conditional-text`) |
+| Validated link | positive | covered — a link importing the three interfaces checks every record, in any order of its inputs, links and runs, and reports each record with its input and symbol and what it assumes; a link importing nothing is the native link (`e2e/link_binding.sh`) |
+| What is linked | negative, adversarial | covered — a rebuilt object, another object in its place, the object replaced after binding and the object not linked, each refused while the native linker takes it (`negative/link_binding.sh` citing `BIND-004`; `bind-object-digest-compared`, `bind-link-validated`) |
+| Missing binding | negative | covered — a record relied on that no interface of the link binds, directly and through a third unit (`negative/link_binding.sh`; `bind-relied-held`) |
+| Symbol | negative, adversarial | covered — a record bound to a symbol its object does not define, or defines only weakly, refused at the link; one bound to another symbol than a call links to, refused where it would be used; the native symbol in the record identity (`negative/link_binding.sh`, `negative/interface_fields.sh`, `unit/interface_test.cpp` citing `BIND-003`, `BIND-005`; `bind-symbol-defined`, `bind-symbol-strong-at-link`, `bind-call-symbol`, `bind-identity-covers-symbol`) |
+| Tampering and format | adversarial | covered — an interface edited without its checksum, every binding field edited and resealed, an interface of format version 3, an entry bound to an object the interface does not name, a unit's interface naming other than one object (`negative/link_binding.sh`, `negative/interface_fields.sh`, `negative/cross_tu.sh`, `unit/interface_test.cpp`; `bind-entry-object-named`, `bind-unit-names-one-object`) |
+| Interposition | negative, adversarial | covered — another input defining a bound symbol weakly, which the native linker accepts (`negative/link_binding.sh` citing `BIND-006`; `bind-interposition`) |
+| Unread inputs | negative | covered — a response file and an input that is not a native file, refused (`negative/link_binding.sh` citing `BIND-008`; `bind-response-file`) |
+| Writing an interface | negative | covered — for a command writing assembly, linking what it compiles, or naming its object in another spelling, refused (`negative/link_binding.sh`; `bind-emit-needs-object`, `bind-emit-needs-compile`) |
+| Libraries | positive, negative | not built — archives, shared libraries, frameworks and DLLs |
 ### verified-methods
 
 Manifest: `features/verified-methods.yaml`

@@ -2481,6 +2481,7 @@ rests on, each kind apart:
     "verified": false,
     "components": ["clang_semantics", "bridge", "elaboration", "obligation_construction", "erasure_check"]
   },
+  "implementation_binding": "none_relied",
   "interface_provenance": "none_imported"
 }
 ```
@@ -2495,6 +2496,15 @@ or not a claim rests on a contract it records (`TRUST.md` TCB-XTU-007,
 TCB-XTU-010); `imported_contracts` lists those a claim does rest on. The text
 report's `Interface provenance` line says the same, and says when no claim rests
 on what was imported.
+
+`implementation_binding` is `none_relied` when the compile established no
+imported contract, and `conditional` when it did: a compile cannot see what
+will be linked, so what it relies on holds of a program only where a link cppl
+drives checks that it links the object each record is bound to (`SPEC.md`
+BIND-005, `TRUST.md` 31.2). The text report's `Implementation binding` line
+says the same. Such a link, given the interfaces with `--cppl-import-interface`
+and `--cppl-trust-report`, prints a `C++L link binding report` naming each
+record it bound, the input and symbol it is bound to, and what it assumes.
 
 `trusted_closure_empty` answers whether a `PROVEN` claim rests on any trusted
 law, its own or one an imported record's proof rested on, and
@@ -3563,8 +3573,28 @@ cppl account.o main.o -o app
 
 `--cppl-emit-interface=<file>` names where one unit's interface goes; the build
 system decides the name, and the file is written only once the unit verified
-and its object was produced. `--cppl-import-interface=<file>` may be repeated,
-once per unit whose contracts this one uses.
+and its object was produced. It is given with `-c`, the object named `-o <file>`
+or after the source, since the interface is bound to that object by its SHA-256
+and to the symbol defining each function there (`SPEC.md` BIND-001).
+`--cppl-import-interface=<file>` may be repeated, once per unit whose contracts
+this one uses.
+
+Give the same interfaces to the link when cppl drives it:
+
+```sh
+cppl -c library.cpp -o library.o --cppl-emit-interface=library.cppli
+cppl -c client.cpp -o client.o --cppl-import-interface=library.cppli \
+    --cppl-emit-interface=client.cppli
+cppl client.o library.o -o program --cppl-import-interface=library.cppli \
+    --cppl-import-interface=client.cppli
+```
+
+Before linking, cppl checks that each interface is bound to an object the link
+names, that each record's symbol is defined there and by no other input, and
+that every record a linked unit's claims rest on is held by one of them; a
+rebuilt or replaced object, a missing interface or an interposed symbol refuses
+the link (`SPEC.md` BIND-004 to BIND-006). A compile alone reports what it
+relies on as conditional, pending that link.
 
 What the caller gets is exactly what it states. The contract the calling unit
 relies on is the one it builds from its own declaration of the function; the
