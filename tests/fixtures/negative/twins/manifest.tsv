@@ -256,3 +256,4 @@ twin	term_short_circuits.cpp	negative/twins/term_short_circuits.cpp	error \[proo
 twin	objective_cpp/c_linkage/checked.cpp	negative/twins/objective_cpp_c_linkage_checked.cpp	error \[kernel-rejection\]: return path 'linkage_hidden_twice path [0-9]+' does not satisfy its contract	-	-
 twin	objective_cpp/c_linkage/exported.cpp	negative/twins/objective_cpp_c_linkage_exported.cpp	error \[kernel-rejection\]: return path 'exported_twice path [0-9]+' does not satisfy its contract	-	-
 twin	objective_cpp/c_linkage/spelled.cpp	negative/twins/objective_cpp_c_linkage_spelled.cpp	error \[kernel-rejection\]: return path 'spelled_declared path [0-9]+' does not satisfy its contract	-	-
+twin	called_implications.cpp	negative/twins/called_implications.cpp	error \[kernel-rejection\]: return path 'holds path [0-9]+' does not satisfy its contract	-	-
