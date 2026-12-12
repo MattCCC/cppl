@@ -133,6 +133,20 @@ CPPL_TEST(a_construct_a_macro_spells_is_refused) {
     refused(written, {HeaderReading{"C++", read}}, "spelled by a macro's expansion");
 }
 
+// The same, the macro continued by a backslash onto a line of its own: it is
+// still the macro's expansion that spells the clause.
+// SPEC: TU-006
+CPPL_TEST(a_construct_a_continued_macro_spells_is_refused) {
+    const std::string written = "#define REQUIRES(c) \\\n"
+                                "    expects (c)\n"
+                                "verified int half(int value) REQUIRES(value >= 0);\n";
+    const std::string read = "# 1 \"half.h\"\n"
+                             "\n"
+                             "\n"
+                             "verified int half(int value) expects (value >= 0);\n";
+    refused(written, {HeaderReading{"C++", read}}, "spelled by a macro's expansion");
+}
+
 // SPEC: TU-008
 CPPL_TEST(a_construct_on_a_line_no_mode_reads_is_refused) {
     const std::string written = "#ifdef UNREAD\n"
