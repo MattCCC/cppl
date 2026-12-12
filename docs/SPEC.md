@@ -4398,7 +4398,7 @@ Here the specification vocabulary of the memory safety profile (RFC 0031 section
 stated: five intrinsics, the contract clauses that carry resources, and what each means in the
 resource state of §32.7. None of it exists outside the profile.
 
-[MEM-060] Inside the memory safety profile, `owns(p)`, `alive(p)`, `aliases(p, q)`,
+[MEM-024] Inside the memory safety profile, `owns(p)`, `alive(p)`, `aliases(p, q)`,
 `disjoint(p, n, q, m)` and `borrows(result, source)` are **specification intrinsics**. They are
 not globally reserved identifiers, not runtime functions, and not propositions of the logical
 kernel: each states a requirement on, or a guarantee about, the resource state, and is checked
@@ -4407,7 +4407,7 @@ with the contract that states them (RFC 0031 MSP-033). Outside the profile none 
 an intrinsic: each name is an ordinary C++ identifier wherever it is written, and no program's
 meaning changes (MSP-004).
 
-[MEM-061] A call is a candidate intrinsic only where all of the following hold: the unit is
+[MEM-025] A call is a candidate intrinsic only where all of the following hold: the unit is
 compiled in the profile; the call stands in an `expects` or `ensures` clause of a function
 declaration; its callee is the bare identifier, not preceded by `::`, a nested-name-specifier,
 `.` or `->`, and not followed by a template argument list; and it has the intrinsic's arity,
@@ -4418,25 +4418,25 @@ a Law, a proof, a refinement predicate, a loop clause or runtime code. A Law, `t
 therefore cannot state an intrinsic. `readable` and `writable` keep the resolution
 VERIFIED-036 gives them.
 
-[MEM-062] Before a candidate is read as the intrinsic, ordinary C++ lookup of its name is
+[MEM-026] Before a candidate is read as the intrinsic, ordinary C++ lookup of its name is
 considered where the clause stands (RFC 0031 MSP-047): unqualified lookup in the clause's scope,
 and argument-dependent lookup for its operands. If a viable ordinary interpretation and a valid
-intrinsic one (MEM-063) both exist, the clause is refused as ambiguous, and the diagnostic says
+intrinsic one (MEM-027) both exist, the clause is refused as ambiguous, and the diagnostic says
 how to keep the ordinary call by qualifying it (`::owns(p)`, `ns::owns(p)`) or to have the
 intrinsic by renaming the colliding declaration. If only the ordinary interpretation exists, the
 call is ordinary C++, subject to the verification restrictions on any other call in a contract.
 If only the intrinsic interpretation exists, it is the intrinsic. If neither exists, the clause
 is refused by name, never compiled as an unchecked call.
 
-[MEM-063] An intrinsic's operands are resolved by Clang. A pointer operand is a parameter of
+[MEM-027] An intrinsic's operands are resolved by Clang. A pointer operand is a parameter of
 pointer type, or, in an `ensures` clause of a function returning a pointer, `result`. The
 extents `n` and `m` of `disjoint` are integral element counts of the operand's pointee type, as
 the extent of `readable(p, n)` is. `borrows` stands only in an `ensures` clause; its first
 operand is `result`, which designates the pointer the function returns, and its second, the
 source, is a pointer parameter or a reference parameter. `result` is valid only where §12
-binds it. Any other operand makes the intrinsic interpretation invalid (MEM-062).
+binds it. Any other operand makes the intrinsic interpretation invalid (MEM-026).
 
-[MEM-064] A **resource clause** is `readable(...)`, `writable(...)`, `owns(...)` or
+[MEM-028] A **resource clause** is `readable(...)`, `writable(...)`, `owns(...)` or
 `borrows(...)`; an **observation** is `alive(...)`, `aliases(...)` or `disjoint(...)`. Inside the
 profile, a resource clause or an observation stands only as a top-level conjunct of an `expects`
 or `ensures` clause: the clause itself, or an operand of a conjunction written with `&&`,
@@ -4445,16 +4445,16 @@ flattened, its resource clauses are read together as one resource state, and its
 conjuncts are propositions in that state (RFC 0031 MSP-045). This is not a Boolean connective
 over resources and not a general separating conjunction. A resource clause or an observation
 under `!`, `||`, `->`, `<->`, a quantifier, `old`, or as the operand of a C++ operator or call is
-refused by name, with the one exception of MEM-067.
+refused by name, with the one exception of MEM-031.
 
-[MEM-065] Clauses never manufacture authority. Two resource clauses of one contract that state
+[MEM-029] Clauses never manufacture authority. Two resource clauses of one contract that state
 more than one whole permission over a leaf, or release authority twice over one region, as
 `writable(p) && writable(p)` and `owns(p) && owns(p)` do, are refused where they are stated: no
 state can hold both, so no caller can meet them and no callee may suppose them. Shared reads may
 be stated more than once, `readable(p) && readable(p)` being two shares of one leaf whose sum
 cannot exceed `1` (MEM-010), and observations stated more than once state one fact.
 
-[MEM-066] In the resource state of §32.7, where a precondition's clause states what the caller
+[MEM-030] In the resource state of §32.7, where a precondition's clause states what the caller
 supplies and the callee's entry state holds, and a postcondition's clause states what the
 normal outcome holds:
 
@@ -4489,7 +4489,7 @@ observed (MSP-037). A dependency `borrows` states is provenance, so it is kept b
 offset, member access and call that keeps provenance, and every event ending the source's
 generation or releasing its region ends what the returned pointer may reach (MEM-013).
 
-[MEM-067] The guarded nullable capability (RFC 0031 MSP-056, VERIFIED-046) is admitted in a
+[MEM-031] The guarded nullable capability (RFC 0031 MSP-056, VERIFIED-046) is admitted in a
 precondition of the profile as `p == nullptr || C(p)` or `p != nullptr -> C(p)`, with `nullptr`
 on either side of the test, `p` a pointer parameter named alike in the test and in `C(p)`, and
 `C(p)` exactly `readable(p)` or `writable(p)`. It is not a disjunction or an implication over
@@ -4502,7 +4502,7 @@ name until a rule of their own is specified: a guarded sized range, a guarded `o
 `alive`, `aliases` or `disjoint`, a test of another pointer, a guard in a postcondition, a guard
 nested in another guard, and a guard under any connective but a top-level `&&`.
 
-[MEM-068] **Contract transfer** (RFC 0031 MSP-046). A callee's entry state is exactly the
+[MEM-032] **Contract transfer** (RFC 0031 MSP-046). A callee's entry state is exactly the
 resources its precondition's clauses state; whatever else the caller holds is the caller's
 frame (MEM-019). At a call, the caller holds, on the route of the call, resources meeting every
 clause of the precondition, and they leave its state; a requirement is met only by resources
@@ -4517,7 +4517,7 @@ met only by authority the body obtained by an allocation, a transfer or a call, 
 exceptional exit is checked against the function's exceptional summary (MEM-019), never against
 `ensures`.
 
-[MEM-069] **Inference and explicit contracts** (RFC 0031 section 4.2). A function whose
+[MEM-033] **Inference and explicit contracts** (RFC 0031 section 4.2). A function whose
 contract states no resource clause has the summary its checked body establishes. Where its
 contract states resource clauses, they are its summary's resource requirements and guarantees,
 which its body is checked against. An explicit contract and an inferred summary stating the

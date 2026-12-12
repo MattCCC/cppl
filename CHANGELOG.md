@@ -41,7 +41,7 @@ text and its status row in `docs/STATUS.md`.
   status").
 - Resource specification intrinsics and resource contracts of the memory
   safety profile (RFC 0031 MSP-045, MSP-046, MSP-047, MSP-056; `SPEC.md` 32.9,
-  MEM-060 to MEM-069; `GRAMMAR.md` 1 and 32): `owns(p)`, `alive(p)`,
+  MEM-024 to MEM-033; `GRAMMAR.md` 1 and 32): `owns(p)`, `alive(p)`,
   `aliases(p, q)`, `disjoint(p, n, q, m)` and `borrows(result, source)` are
   intrinsics only in the profile, only as unqualified calls of their arity in
   `expects` and `ensures`, after ordinary C++ lookup has been considered, and
