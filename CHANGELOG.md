@@ -488,6 +488,12 @@ text and its status row in `docs/STATUS.md`.
   expanded where it is used, so a clause or a verified function written in a
   continued macro is still checked there (`formatter_test`, `unit_lexer_test`,
   `negative_continued_macro_claims`).
+- `cppl-format` indented a verified function inside an `extern "C" { ... }`
+  block as if the block were a class's: its clauses went to column 8 and its
+  opening brace to column 4, where clang-format leaves the block's other
+  declarations at column 0. A linkage specification's block now takes the
+  layout of namespace scope, so the README's C-linkage example is canonical
+  (`formatter_test`).
 - Long chains of guarded connectives (`SPEC.md` SPECEXPR-002, ARITH-010,
   EXPR-016, BOUNDARYEX-001): a specification's `||` or `->` restated its
   first operand whole, the definedness it owes included, both in what it
