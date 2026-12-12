@@ -962,7 +962,7 @@ flowchart LR
     OBJ --> MORE["other languages<br/>through native bindings"]
 ```
 
-```cpp
+```cpp cppl-example
 // half.cpp, compiled with cppl
 extern "C" {
 
