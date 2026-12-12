@@ -6,7 +6,7 @@ WORK="$3"
 CLANG="$4"
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/decided_selections.XXXXXX")
-for standard in c++17 c++20; do
+for standard in c++17 c++20 c++23; do
     "$CPPL" "-std=$standard" "$FIXTURES/decided_selections.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
     grep -Eq '^Function contracts proven: +1$' "$run/report"
