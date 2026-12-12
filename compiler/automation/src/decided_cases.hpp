@@ -21,9 +21,11 @@ struct DecidedBudget {
 // them; the other states the goal with that branch in place of the selection,
 // as any case analysis on a selection does. The outermost such selection is
 // taken first, so no case is taken inside a branch the premises exclude, as
-// taking the innermost selection first does. Nothing is assumed: the kernel
-// checks the refutation, the case and the analysis joining them.
-// Bounded by `budget`.
+// taking the innermost selection first does. Where the premises decide none,
+// cases are taken on the outermost selection whole, so that a choice nested in
+// one of its branches is taken cases on only in that branch. Nothing is
+// assumed: the kernel checks the refutation, the case and the analysis joining
+// them. Bounded by `budget`.
 [[nodiscard]] std::optional<kernel::ProofTerm> decided_case_split(const kernel::Proposition& goal,
                                                                   const BooleanSearch& search, DecidedBudget& budget);
 

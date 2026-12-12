@@ -50,9 +50,9 @@ std::optional<Evidence> search(const kernel::Context& context, const kernel::Pro
             return Evidence{proposed, std::string(kRewriting)};
         }
     }
-    // Then, where neither closed the goal, again with the selections the
-    // premises decide taken cases on first, so that a proof found as before
-    // is found exactly as before.
+    // Then, where neither closed the goal, again directed as `decided_first`
+    // says (arithmetic.hpp), the selections the premises decide taken cases
+    // on first, so that a proof found as before is found exactly as before.
     for (const bool decided_first : {false, true}) {
         if (decided_first && !concludes_with_selection(goal)) {
             break;

@@ -120,6 +120,26 @@ void decidable(const k::Term& term, std::vector<k::Term>& found) {
     }
 }
 
+std::optional<k::Term> outermost(const k::Term& term) {
+    if (selection_of(term) != nullptr) {
+        return term;
+    }
+    const std::vector<k::Term>* arguments = nullptr;
+    if (const auto* primitive = std::get_if<k::Prim>(&term.node)) {
+        arguments = &primitive->arguments;
+    } else if (const auto* call = std::get_if<k::Call>(&term.node)) {
+        arguments = &call->arguments;
+    }
+    if (arguments != nullptr) {
+        for (const k::Term& argument : *arguments) {
+            if (auto found = outermost(argument)) {
+                return found;
+            }
+        }
+    }
+    return std::nullopt;
+}
+
 void decidable_in(const k::Proposition& goal, std::vector<k::Term>& found) {
     if (const auto* equality = std::get_if<k::Eq>(&goal.node)) {
         decidable(equality->lhs, found);
@@ -162,6 +182,22 @@ std::optional<Selection> selection_in(const k::Proposition& goal, std::span<cons
     if (const auto* disjunction = std::get_if<k::Or>(&goal.node)) {
         auto found = selection_in(*disjunction->left, counting);
         return found ? found : selection_in(*disjunction->right, counting);
+    }
+    return std::nullopt;
+}
+
+std::optional<k::Term> outermost_selection(const k::Proposition& goal) {
+    if (const auto* equality = std::get_if<k::Eq>(&goal.node)) {
+        if (auto found = outermost(equality->lhs)) {
+            return found;
+        }
+        return outermost(equality->rhs);
+    }
+    if (const auto* disjunction = std::get_if<k::Or>(&goal.node)) {
+        if (auto found = outermost_selection(*disjunction->left)) {
+            return found;
+        }
+        return outermost_selection(*disjunction->right);
     }
     return std::nullopt;
 }

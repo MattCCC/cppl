@@ -4,6 +4,7 @@
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -25,6 +26,10 @@ namespace k = kernel;
 // constructing well before 2^32 of them. Raising this changes what the search
 // spends, never what is true.
 constexpr std::uint16_t kMaxEnumeratedWidth = 4;
+
+// The most sides `decided_by_values` takes cases on, one at a time. A cost
+// threshold of this search, as `kMaxEnumeratedWidth` is.
+constexpr std::size_t kMaxValueSides = 16;
 
 // The sides of a disjunction, flattened. Nesting associates to the right,
 // so an enumeration of several values is a chain of them.
@@ -113,6 +118,42 @@ bool decided_by_enumeration(const std::vector<const k::Proposition*>& sides) {
     return type && sides.size() >= (std::size_t{1} << type->width);
 }
 
+// Whether the sides equate one machine term to distinct literals of its type,
+// at any width: `m == 1 || m == 3 || m == 12`. Equality of machine integers is
+// decided, so whether the term is each literal in turn is a case the machine
+// settles; where it is none of them but the last, the last side has to follow
+// from the premises and that failure, as `m <= 12` with `m` neither 1 nor 3
+// does not give `m == 12`. No side is granted because the others fail.
+bool decided_by_values(const std::vector<const k::Proposition*>& sides) {
+    if (sides.size() > kMaxValueSides) {
+        return false;
+    }
+    std::optional<k::Term> subject;
+    std::optional<k::Type> type;
+    std::vector<k::Wide> values;
+    for (const k::Proposition* side : sides) {
+        const auto* equality = std::get_if<k::Eq>(&side->node);
+        if (equality == nullptr || !equality->type.is_integer() || !k::is_machine(equality->type.integer_type()) ||
+            (type && !(equality->type == *type))) {
+            return false;
+        }
+        type = equality->type;
+        const auto* right = std::get_if<k::Literal>(&equality->rhs.node);
+        const auto* left = std::get_if<k::Literal>(&equality->lhs.node);
+        if ((right == nullptr) == (left == nullptr)) {
+            return false;
+        }
+        const k::Term& value = right != nullptr ? equality->lhs : equality->rhs;
+        const k::Wide literal = right != nullptr ? right->value : left->value;
+        if ((subject && !(value == *subject)) || std::ranges::contains(values, literal)) {
+            return false;
+        }
+        subject = value;
+        values.push_back(literal);
+    }
+    return true;
+}
+
 // Whether the first side orders two machine terms. Machine order is total,
 // so where that order fails its converse holds, and the rest of the goal
 // has to follow from the converse: `b0 > 0 || (a == a0 && b == 0)` is
@@ -157,11 +198,14 @@ bool decided_by_first_order(const std::vector<const k::Proposition*>& sides) {
 // This answers what the search *builds*, not what is decidable. A goal it
 // declines is not thereby false or undecidable: a proof of the same goal
 // arrived at another way is checked by the kernel on its own merits.
-bool can_decide(const k::Proposition& goal) {
+bool can_decide(const k::Proposition& goal, bool values) {
     std::vector<const k::Proposition*> sides;
     sides_of(goal, sides);
     if (sides.size() < 2) {
         return false;
+    }
+    if (values && decided_by_values(sides)) {
+        return true;
     }
     return decided_by_order(sides) || decided_by_enumeration(sides) || decided_by_first_order(sides);
 }

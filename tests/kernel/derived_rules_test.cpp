@@ -59,7 +59,7 @@ k::ProofTerm split(const k::Term& condition, const k::Proposition& goal, k::Proo
 }
 
 // Automation's case analysis on a boolean (cases_on in
-// compiler/automation/src/arithmetic.cpp; ecases_on in Derived.v): the split
+// compiler/automation/src/disjunctions.cpp; ecases_on in Derived.v): the split
 // between one and zero, the motive ignoring the value.
 k::ProofTerm cases_on(const k::Term& condition, const k::Proposition& goal, k::ProofTerm when_true,
                       k::ProofTerm when_false) {

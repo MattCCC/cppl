@@ -134,6 +134,28 @@ text and its status row in `docs/STATUS.md`.
   claim refuted before is refuted exactly as before. The search stays
   untrusted and the kernel checks every certificate; no kernel change
   (`e2e_settled_refutation`; `docs/TRUST.md` TCB-PRODUCER-001).
+- Contracts a callee's implications decide (`SPEC.md` CALL-001, CONTRACT-002,
+  PROOF-002): a caller whose contract restates as nested `?:` choices the
+  groups of arguments a callee's postcondition gives a value each, as
+  `a == 1 || a == 4 -> result == 50`, stayed unresolved where it returns a
+  comparison with the callee's result. Proving one implication's premise tried
+  every other implication in turn, the cases of the choices shared one bound
+  on implications, and the group the choices reach only by excluding the others
+  is a disjunction C++ associates to the left, which no case analysis took
+  apart. The pass that takes decided selections first now also takes the
+  outermost selection whole where none is decided; takes cases on a premise's
+  selection before trying an implication, first one whose condition names what
+  a disjunction is about; tries only an implication concluding that two terms
+  the goal names are equal, proves its premise with no further implication and
+  gives each attempt back the bounds it spent; and takes a disjunction of
+  distinct values of one machine term apart by cases in either association,
+  trying each side by arithmetic alone and joining the cases by disjunction
+  elimination. Each case of its analyses has every premise the goal has, so a
+  goal it took cases on fails with the case that failed rather than being
+  searched again, and a contract it cannot prove is refused in seconds. The
+  passes before it are unchanged, so a goal they prove is proven exactly as
+  before. The search stays untrusted and the kernel checks every proof; no
+  kernel change (`e2e_called_implications`; `docs/TRUST.md` TCB-PRODUCER-001).
 - Contracts decided by early returns (`SPEC.md` PROOF-002, CONTRACT-002): the
   automatic search splits a goal on its innermost selection first, so a
   contract stated as one `&&` chain of bounds over nested `?:` choices, at a

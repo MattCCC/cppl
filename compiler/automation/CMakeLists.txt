@@ -19,6 +19,7 @@ add_library(cppl_automation STATIC
     src/tables.cpp
     src/composition.cpp
     src/relevance.cpp
+    src/disjunctions.cpp
     src/witnesses.cpp
     src/counterexample.cpp)
 

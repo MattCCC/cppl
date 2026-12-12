@@ -40,6 +40,10 @@ struct Selection {
 // condition the premises may decide on its own.
 [[nodiscard]] std::vector<kernel::Term> decidable_selections(const kernel::Proposition& goal);
 
+// The outermost selection in `goal`, an equality or a disjunction of them,
+// leftmost first, whatever its condition holds.
+[[nodiscard]] std::optional<kernel::Term> outermost_selection(const kernel::Proposition& goal);
+
 // Whether a selection occurs in what `goal` concludes, under its quantifiers
 // and premises and on either side of its conjunctions and disjunctions: a goal
 // with none is never taken cases on by its selections.
