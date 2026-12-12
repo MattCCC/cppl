@@ -1,39 +1,51 @@
 #!/usr/bin/env bash
-# The rechecker trusts the kernel and nothing else of the compiler (TRUST.md
-# "Independent rechecking"). What it includes and what it links are the kernel
-# and the evidence format: never the front end, the Clang bridge, elaboration,
-# obligations or automation that produced the evidence it checks.
+# The rechecker trusts the kernel and the independent resource checker, and
+# nothing else of the compiler (TRUST.md "Independent rechecking", 15.1). What
+# it includes and what it links are the kernel, the resource checker, the
+# evidence and certificate formats and the digest that binds one to the other:
+# never the front end, the Clang bridge, elaboration, obligations or automation
+# that produced what it checks.
 set -euo pipefail
 
 ROOT="$1"
 RECHECK="$2"
 
-# 1. Its sources, and the evidence format's, include only the kernel's headers,
-#    the format's own and the standard library.
+# 1. Its sources, and the formats', include only the kernel's and the resource
+#    checker's headers, the formats' own, the digest and the standard library.
 sources=("$ROOT"/tools/cppl-recheck/*.cpp
     "$ROOT"/compiler/artifact/include/cppl/artifact/evidence.hpp
+    "$ROOT"/compiler/artifact/include/cppl/artifact/certificate.hpp
     "$ROOT"/compiler/artifact/src/evidence_*.cpp
-    "$ROOT"/compiler/artifact/src/evidence_*.hpp)
-foreign=$(grep -hoE '#include[[:space:]]+"[^"]+"' "${sources[@]}" |
-    grep -vE '"(cppl/kernel/[a-z_]+\.hpp|cppl/artifact/evidence\.hpp|evidence_names\.hpp|evidence_reader\.hpp)"' || true)
+    "$ROOT"/compiler/artifact/src/evidence_*.hpp
+    "$ROOT"/compiler/artifact/src/certificate_*.cpp
+    "$ROOT"/compiler/artifact/src/certificate_*.hpp)
+allowed='cppl/kernel/[a-z_]+\.hpp|cppl/resource/[a-z_]+\.hpp|cppl/artifact/(evidence|certificate)\.hpp'
+allowed+='|cppl/source/digest\.hpp|(evidence|certificate)_(names|reader|writer)\.hpp'
+foreign=$(grep -hoE '#include[[:space:]]+"[^"]+"' "${sources[@]}" | grep -vE "\"($allowed)\"" || true)
 if [ -n "$foreign" ]; then
-    echo "the rechecker includes headers outside the kernel and the evidence format:" >&2
+    echo "the rechecker includes headers outside the kernel, the resource checker and the formats:" >&2
     echo "$foreign" >&2
     exit 1
 fi
 
-# 2. The built tool defines the kernel's check and no symbol of any other C++L
-#    component.
+# 2. The built tool defines the kernel's check and the resource checker's, and
+#    no symbol of any other C++L component but the digest.
 symbols=$(nm -C --defined-only "$RECHECK")
 if ! grep -q 'cppl::kernel::check(' <<< "$symbols"; then
     echo "the rechecker does not link the kernel's check" >&2
     exit 1
 fi
-others=$(grep -E 'cppl::' <<< "$symbols" | grep -vE 'cppl::(kernel|artifact)::' || true)
+if ! grep -q 'cppl::resource::check(' <<< "$symbols"; then
+    echo "the rechecker does not link the resource checker" >&2
+    exit 1
+fi
+others=$(grep -E 'cppl::' <<< "$symbols" |
+    grep -vE 'cppl::(kernel|resource|artifact)::|cppl::source::(Digest::|Hasher::|hash_bytes\(|\(anonymous namespace\)::kRoundConstants)' ||
+    true)
 if [ -n "$others" ]; then
-    echo "the rechecker links C++L components other than the kernel and the evidence format:" >&2
+    echo "the rechecker links C++L components other than the kernel, the resource checker and the formats:" >&2
     echo "$others" | head -n 20 >&2
     exit 1
 fi
 
-echo "the rechecker depends on nothing but the kernel, the evidence format and the standard library"
+echo "the rechecker depends on nothing but the kernel, the resource checker, the formats, the digest and the standard library"

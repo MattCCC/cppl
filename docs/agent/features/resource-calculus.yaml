@@ -79,6 +79,16 @@ implementation:
     - resource/src/check_summary.cpp
     - resource/src/check_terms.cpp
     - resource/src/check_support.hpp
+  artifact:
+    - compiler/artifact/include/cppl/artifact/certificate.hpp
+    - compiler/artifact/src/certificate_names.hpp
+    - compiler/artifact/src/certificate_reader.hpp
+    - compiler/artifact/src/certificate_read.cpp
+    - compiler/artifact/src/certificate_read_state.cpp
+    - compiler/artifact/src/certificate_read_program.cpp
+    - compiler/artifact/src/certificate_write.cpp
+    - compiler/artifact/src/certificate_evidence.cpp
+    - tools/cppl-recheck/main.cpp
   formal:
     - formal/coq/Resource.v
 
@@ -95,5 +105,13 @@ tests:
     - tests/unit/resource_contract_test.cpp
     - tests/unit/resource_terms_test.cpp
     - tests/unit/resource_check_test.cpp
+    - tests/unit/certificate_text_test.cpp
+  end_to_end:
+    - tests/e2e/resource_recheck.sh
+  fuzz:
+    - tests/fuzz/certificate.cpp
+  architecture:
+    - tests/architecture/resource_boundary.sh
+    - tests/architecture/recheck_boundary.sh
   regression:
     - tests/architecture/formal_model.sh

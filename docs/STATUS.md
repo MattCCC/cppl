@@ -2742,14 +2742,20 @@ library catalog (MEM-019), discharges by context or by kernel-proven evidence
 (MEM-020), binding, coverage and bounds (MEM-021) and the three verdicts
 (MEM-022); `unit_resource_check_test` checks RFC 0031 6.8's allocation and
 deletion, a bound the evidence proves, a guarded write under its null test and
-a call of a library model, each with its nearest refused twin. Not yet met,
-and so not claimed: the certificate's text encoding and the checker's run by
-`cppl-recheck`; the Coq soundness of the rules, of their composition over every
-finite prefix, of the guarded rule (MSP-056) and of the checking procedure
-(MSP-035, MSP-036, MEM-023); the checker's correspondence with the Coq checker
-(MSP-049); the certificate mutation tests (RFC 0031 section 12); and every
-producer of certificates, which other workstreams build on this contract.
-Nothing the compiler accepts today rests on the resource calculus.
+a call of a library model, each with its nearest refused twin. A certificate
+is written as canonical text (`compiler/artifact/include/cppl/artifact/certificate.hpp`)
+and `cppl-recheck <evidence> --resource <certificate>` checks it against the
+evidence it binds, as the kernel rechecked it (`unit_certificate_text_test`,
+`e2e_resource_recheck`); `architecture_resource_boundary` holds the checker to
+the kernel alone. Not yet met, and so not claimed: the reviewed library catalog
+passed to the checker by `cppl-recheck`, which passes none, so a certificate
+resting on an asserted library model is refused there; the Coq soundness of
+the rules, of their composition over every finite prefix, of the guarded rule
+(MSP-056) and of the checking procedure (MSP-035, MSP-036, MEM-023); the
+checker's correspondence with the Coq checker (MSP-049); the certificate
+mutation tests (RFC 0031 section 12); and every producer of certificates, which
+other workstreams build on this contract. Nothing the compiler accepts today
+rests on the resource calculus.
 
 The resource specification intrinsics and resource contracts of the profile
 (RFC 0031 MSP-045, MSP-046, MSP-047, MSP-056; `SPEC.md` 32.8, MEM-024 to

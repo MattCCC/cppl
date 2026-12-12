@@ -6,9 +6,21 @@
 // the reader refuses anything malformed, of another format version, or beyond
 // its bounds, and every proof it reads is put to kernel::check, whose answer is
 // the only one reported (TRUST.md "Independent rechecking").
+//
+// With `--resource <certificate>` it also puts a resource certificate of the
+// memory safety profile, bound to that evidence, to the independent resource
+// checker, which links the kernel and nothing else (TRUST.md 15.1, RFC 0031
+// MSP-048). The checker decides the certificate against the evidence as the
+// kernel found it, and against no library catalog, so a certificate resting
+// on an asserted library model is refused until the reviewed catalog is
+// passed here.
 
+#include "cppl/artifact/certificate.hpp"
 #include "cppl/artifact/evidence.hpp"
 #include "cppl/kernel/version.hpp"
+#include "cppl/resource/certificate.hpp"
+#include "cppl/resource/check.hpp"
+#include "cppl/resource/version.hpp"
 
 #include <cstddef>
 #include <cstdio>
@@ -44,9 +56,9 @@ std::string shown(std::string_view text) {
     return out;
 }
 
-// At most one byte more than a document may hold, so a larger file is refused
+// At most one byte more than a file may hold, so a larger file is refused
 // without being read whole.
-std::expected<std::string, std::string> read_bounded(const char* path) {
+std::expected<std::string, std::string> read_bounded(const char* path, std::size_t limit) {
     std::ifstream stream(path, std::ios::binary);
     if (!stream) {
         return std::unexpected(std::string("cannot open the file"));
@@ -54,7 +66,7 @@ std::expected<std::string, std::string> read_bounded(const char* path) {
     std::string text;
     constexpr std::size_t kChunk = std::size_t{1} << 16U;
     std::string buffer(kChunk, '\0');
-    while (text.size() <= cppl::artifact::kMaxEvidenceBytes) {
+    while (text.size() <= limit) {
         stream.read(buffer.data(), static_cast<std::streamsize>(kChunk));
         const std::streamsize got = stream.gcount();
         if (got <= 0) {
@@ -68,18 +80,81 @@ std::expected<std::string, std::string> read_bounded(const char* path) {
     return text;
 }
 
+std::string_view assurance_name(cppl::resource::Assurance assurance) {
+    switch (assurance) {
+        case cppl::resource::Assurance::Checked:
+            return "CHECKED";
+        case cppl::resource::Assurance::Conditional:
+            return "CONDITIONAL";
+        case cppl::resource::Assurance::Rejected:
+            break;
+    }
+    return "REJECTED";
+}
+
+std::string_view assumption_name(cppl::resource::Assumption::Kind kind) {
+    switch (kind) {
+        case cppl::resource::Assumption::Kind::ImportedSummary:
+            return "imported summary";
+        case cppl::resource::Assumption::Kind::AssertedSummary:
+            return "asserted summary";
+        case cppl::resource::Assumption::Kind::TrustedBoundary:
+            return "trusted boundary";
+        case cppl::resource::Assumption::Kind::RelativeEvidence:
+            break;
+    }
+    return "trusted premise";
+}
+
+// Puts the certificate at `path` to the resource checker against the evidence
+// `text` holds, as the kernel found it. Reports the verdict and every
+// assumption it rests on; true unless it is rejected.
+bool check_resources(const char* path, std::string_view text, const cppl::artifact::EvidenceDocument& document,
+                     const cppl::artifact::Recheck& rechecked) {
+    const std::expected<std::string, std::string> bytes = read_bounded(path, cppl::artifact::kMaxCertificateBytes);
+    if (!bytes) {
+        std::cerr << "cppl-recheck: rejected: '" << shown(path) << "': " << bytes.error() << "\n";
+        return false;
+    }
+    const auto certificate = cppl::artifact::read_certificate(*bytes);
+    if (!certificate) {
+        std::cerr << "cppl-recheck: rejected: '" << shown(path)
+                  << "' is not a resource certificate this rechecker reads: " << shown(certificate.error()) << "\n";
+        return false;
+    }
+    const cppl::resource::Evidence evidence = cppl::artifact::certificate_evidence(text, document, rechecked);
+    const cppl::resource::Verdict verdict = cppl::resource::check(*certificate, evidence);
+    for (const cppl::resource::Assumption& assumption : verdict.assumptions) {
+        std::cout << "ASSUMES " << assumption_name(assumption.kind) << " '" << shown(assumption.name)
+                  << "' in function '" << shown(assumption.function) << "'\n";
+    }
+    std::string line = "cppl-recheck: resource certificate '" + shown(path) + "' " +
+                       std::string(assurance_name(verdict.assurance)) + " of " +
+                       std::to_string(certificate->functions.size()) + " functions, by " +
+                       std::string(cppl::resource::kResourceCalculusVersion);
+    if (verdict.assurance == cppl::resource::Assurance::Rejected) {
+        line += ": " + shown(verdict.refusal);
+    }
+    std::cout << line << "\n";
+    return verdict.assurance != cppl::resource::Assurance::Rejected;
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
-    if (argc != 2 || std::string_view(argv[1]).empty() || std::string_view(argv[1]).starts_with("-")) {
-        std::cerr << "usage: cppl-recheck <evidence file>\n"
+    const bool resource = argc == 4 && std::string_view(argv[2]) == "--resource";
+    if ((argc != 2 && !resource) || std::string_view(argv[1]).empty() || std::string_view(argv[1]).starts_with("-") ||
+        (resource && (std::string_view(argv[3]).empty() || std::string_view(argv[3]).starts_with("-")))) {
+        std::cerr << "usage: cppl-recheck <evidence file> [--resource <certificate file>]\n"
                      "  checks again, with the kernel alone, every proof a compilation wrote with\n"
-                     "  'cppl --cppl-emit-evidence=<file>'; exits 0 only when the kernel accepts all of them\n";
+                     "  'cppl --cppl-emit-evidence=<file>'; exits 0 only when the kernel accepts all of them.\n"
+                     "  With --resource, also checks a resource certificate bound to that evidence with\n"
+                     "  the independent resource checker, and exits 0 only when it is not rejected\n";
         return kUsage;
     }
     const char* path = argv[1];
 
-    const std::expected<std::string, std::string> text = read_bounded(path);
+    const std::expected<std::string, std::string> text = read_bounded(path, cppl::artifact::kMaxEvidenceBytes);
     if (!text) {
         std::cerr << "cppl-recheck: error: '" << shown(path) << "': " << text.error() << "\n";
         return kUsage;
@@ -144,5 +219,6 @@ int main(int argc, char** argv) {
               << " proven relative to trusted premises, " << trusted << " trusted, " << rejected << " rejected of "
               << result.obligations.size() << " obligations, by " << cppl::kernel::kKernelVersion << " ("
               << cppl::kernel::kFormalCoreVersion << ")\n";
-    return result.passed() ? 0 : kRejected;
+    const bool resources_passed = !resource || check_resources(argv[3], *text, *document, result);
+    return result.passed() && resources_passed ? 0 : kRejected;
 }

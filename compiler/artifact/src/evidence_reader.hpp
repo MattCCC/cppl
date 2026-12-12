@@ -29,6 +29,10 @@ namespace cppl::artifact::detail {
 // read by a function of its own, kept out of line, so a level of nesting costs
 // the stack of the one former read there rather than the locals of every
 // former at once: the stack is what kMaxEvidenceDepth is chosen against.
+//
+// The resource certificate's reader (certificate_read.cpp) extends it, so a
+// certificate's tokens, bounds and kernel formers are read by these same
+// productions.
 class Reader {
   public:
     explicit Reader(std::string_view input) : input_(input) {}
@@ -39,7 +43,7 @@ class Reader {
 
     std::optional<EvidenceDocument> document();
 
-  private:
+  protected:
     std::string_view input_;
     std::size_t position_ = 0;
     std::size_t depth_ = 0;

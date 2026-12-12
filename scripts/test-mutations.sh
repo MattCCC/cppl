@@ -1317,6 +1317,13 @@ resource-call-chunk-meets	compiler/obligations/src/resource_call.cpp	&& meets(ch
 resource-call-footprint-exact	compiler/obligations/src/resource_call.cpp	{ return chunk.footprint == *wanted && meets(	{ return (chunk.footprint == *wanted || true) && meets(	^unit_resource_lowering_test$
 resource-call-one-allocation	compiler/obligations/src/resource_call.cpp	(instantiation.regions[region] != held->region || instantiation.generations[region] != held->generation)) {	(false)) {	^unit_resource_lowering_test$
 resource-call-live-held	compiler/obligations/src/resource_call.cpp	return chunk.footprint == *wanted && chunk.state != ObjectState::Absent;	return chunk.footprint == *wanted;	^unit_resource_lowering_test$
+certificate-text-canonical	compiler/artifact/src/certificate_read.cpp	if (write_certificate(*certificate) != text) {	if (false) {	^unit_certificate_text_test$|^e2e_resource_recheck$
+certificate-text-version	compiler/artifact/src/certificate_read.cpp	if (*version != kCertificateVersion) {	if (false) {	^unit_certificate_text_test$
+certificate-text-number-list-bound	compiler/artifact/src/certificate_reader.hpp	if (read.size() == resource::kMaxVariables) {	if (false) {	^unit_certificate_text_test$
+certificate-evidence-refused-names-nothing	compiler/artifact/src/certificate_evidence.cpp	if (rechecked.refused.has_value() || rechecked.obligations.size() != document.obligations.size()) {	if (rechecked.obligations.size() != document.obligations.size()) {	^unit_certificate_text_test$
+certificate-evidence-assumption-unproven	compiler/artifact/src/certificate_evidence.cpp	case RecheckStatus::Trusted:	case RecheckStatus::Trusted: entry.status = resource::EvidenceEntry::Status::Proven; break;	^unit_certificate_text_test$
+certificate-evidence-premises-named	compiler/artifact/src/certificate_evidence.cpp	entry.premises.push_back(premise.name);	(void)premise;	^unit_certificate_text_test$
+recheck-resource-verdict-exit	tools/cppl-recheck/main.cpp	return verdict.assurance != cppl::resource::Assurance::Rejected;	return true;	^e2e_resource_recheck$
 bind-object-digest-compared	compiler/driver/src/link_binding.cpp	inputs[index].kind == NativeKind::Object && inputs[index].digest == recorded.objects.front().digest	inputs[index].kind == NativeKind::Object	^negative_link_binding$
 bind-relied-held	compiler/driver/src/link_binding.cpp	if (!holds.contains({record.symbol, record.entry.to_hex()})) {	if (false) {	^negative_link_binding$
 bind-relied-recorded	compiler/driver/src/link_binding.cpp	records.push_back(artifact::Dependency{imported.symbol, imported.entry});	(void)imported.symbol;	^(e2e|negative)_link_binding$

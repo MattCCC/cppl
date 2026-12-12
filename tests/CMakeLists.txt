@@ -221,6 +221,11 @@ target_link_libraries(unit_interface_test PRIVATE cppl_artifact)
 cppl_add_unit_test(unit_evidence_test unit/evidence_test.cpp)
 target_link_libraries(unit_evidence_test PRIVATE cppl_artifact)
 
+# The resource certificate's text, and its check against the evidence it binds
+# as cppl-recheck checks it (SPEC.md MEM-021, TRUST.md 15.1).
+cppl_add_unit_test(unit_certificate_text_test unit/certificate_text_test.cpp)
+target_link_libraries(unit_certificate_text_test PRIVATE cppl_artifact cppl_resource)
+
 cppl_add_unit_test(unit_resource_state_test unit/resource_state_test.cpp)
 target_link_libraries(unit_resource_state_test PRIVATE cppl_resource)
 
@@ -622,6 +627,18 @@ set_tests_properties(e2e_proof_evidence PROPERTIES
     LABELS "${proof_evidence_tier};script"
     TIMEOUT ${CPPL_TEST_TIMEOUT})
 cppl_test_cases(e2e_proof_evidence "${CMAKE_CURRENT_SOURCE_DIR}/e2e/proof_evidence.sh")
+
+# cppl-recheck --resource puts a resource certificate to the independent
+# resource checker against the evidence it binds, and refuses one bound to
+# other evidence, malformed or not canonical (SPEC.md MEM-021, TRUST.md 15.1).
+add_test(NAME e2e_resource_recheck
+         COMMAND bash "${CPPL_BOUNDED}" bash "${CPPL_SCRATCH}" "${CPPL_TEST_WORK}/e2e_resource_recheck"
+                 bash "${CMAKE_CURRENT_SOURCE_DIR}/e2e/resource_recheck.sh"
+                 $<TARGET_FILE:cppl-recheck> "${CMAKE_SOURCE_DIR}" "${CPPL_TEST_WORK}/e2e_resource_recheck")
+cppl_test_tier(e2e_resource_recheck resource_recheck_tier)
+set_tests_properties(e2e_resource_recheck PROPERTIES
+    LABELS "${resource_recheck_tier};script"
+    TIMEOUT ${CPPL_TEST_TIMEOUT})
 # The proof-search cache: hits, misses, invalidation, corrupt, rejected and
 # concurrently written entries (TRUST.md 32.4).
 add_test(NAME e2e_proof_cache
@@ -1096,6 +1113,16 @@ add_test(NAME architecture_recheck_boundary
          COMMAND bash "${CPPL_BOUNDED}" bash "${CMAKE_CURRENT_SOURCE_DIR}/architecture/recheck_boundary.sh"
                  "${CMAKE_SOURCE_DIR}" "$<TARGET_FILE:cppl-recheck>")
 set_tests_properties(architecture_recheck_boundary PROPERTIES
+    LABELS "architecture;script"
+    TIMEOUT ${CPPL_TEST_TIMEOUT})
+
+# The resource checker, and the library models it reviews asserted summaries
+# against, depend on the kernel alone, never on a producer of certificates
+# (TRUST.md 15.1, RFC 0031 MSP-048).
+add_test(NAME architecture_resource_boundary
+         COMMAND bash "${CPPL_BOUNDED}" bash "${CMAKE_CURRENT_SOURCE_DIR}/architecture/resource_boundary.sh"
+                 "${CMAKE_SOURCE_DIR}" "$<TARGET_FILE:cppl_resource>" "$<TARGET_FILE:cppl_resource_models>")
+set_tests_properties(architecture_resource_boundary PROPERTIES
     LABELS "architecture;script"
     TIMEOUT ${CPPL_TEST_TIMEOUT})
 

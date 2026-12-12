@@ -1,0 +1,12 @@
+(imports
+(summary 14:c:@F@imported# 8:sha256:9 imported (logical) (ghosts) 0 0 (results) 0 0 (state (chunks) (tokens) (extents) (guarded) (provenances) (null)) (requires) (live) (outcome (state (chunks) (tokens) (extents) (guarded) (provenances) (null)) (facts)) (none)))
+(functions
+(function (summary 12:c:@F@caller# 8:sha256:1 checked (logical) (ghosts) 0 0 (results) 0 0 (state (chunks) (tokens) (extents) (guarded) (provenances) (null)) (requires) (live) (outcome (state (chunks) (tokens) (extents) (guarded) (provenances) (null)) (facts)) (none)) (logical) 0 0 0 (callees (callee 14:c:@F@imported# 8:sha256:9))
+(nodes
+(node (call 0 (logical) (pointers) (results) (saved) (pointer-results)) (edge normal 1))
+(node (return (logical) (pointers))))
+(proofs
+(node-proof (context) (state (chunks) (tokens) (extents) (guarded) (provenances) (null)) (discharges) (none) (instantiation (regions) (generations) (fresh) (versions) (logical)))
+(node-proof (context) (state (chunks) (tokens) (extents) (guarded) (provenances) (null)) (discharges) (none) (none)))
+(edges
+(edge-proof 0 0 feasible (steps) (discharges))))))

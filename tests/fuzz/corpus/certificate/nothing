@@ -1,0 +1,8 @@
+(imports)
+(functions
+(function (summary 13:c:@F@nothing# 8:sha256:0 checked (logical) (ghosts) 0 0 (results) 0 0 (state (chunks) (tokens) (extents) (guarded) (provenances) (null)) (requires) (live) (outcome (state (chunks) (tokens) (extents) (guarded) (provenances) (null)) (facts)) (none)) (logical) 0 0 0 (callees)
+(nodes
+(node (return (logical) (pointers))))
+(proofs
+(node-proof (context) (state (chunks) (tokens) (extents) (guarded) (provenances) (null)) (discharges) (none) (none)))
+(edges))))

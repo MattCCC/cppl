@@ -318,7 +318,7 @@ The production architecture is divided into explicit semantic components.
 | Diagnostics             | structured diagnostics/provenance                          |
 | Compiler services       | reusable API for CLI/LSP/tools                             |
 | `cppl-lsp`              | C++L editor protocol surface                               |
-| `cppl-recheck`          | rechecking written proof evidence with the kernel alone    |
+| `cppl-recheck`          | rechecking proof evidence and resource certificates        |
 
 No component should own semantics already assigned to another component merely
 for convenience.
@@ -1292,8 +1292,12 @@ checker that decides a
 certificate links `resource/` and the kernel and nothing else of the compiler,
 as `cppl-recheck` does (68.1); `TRUST.md` 15.1 classifies it. Producers call the
 same rules (`derive_node`, `derive_edge`, `arrive`) to build a certificate, and
-gain nothing the checker trusts: `check` derives every obligation again. It is
-not yet run by `cppl-recheck` (`STATUS.md`, "Memory model status").
+gain nothing the checker trusts: `check` derives every obligation again. A
+certificate is written and read as canonical text by `compiler/artifact`
+(`certificate.hpp`, spelled with the evidence format's own writer and reader),
+and `cppl-recheck <evidence> --resource <certificate>` puts it to the checker
+against the evidence as the kernel rechecked it, bound by the SHA-256 of the
+evidence's bytes (68.1).
 
 The Clang bridge lowers a body to its modeled program (`SPEC.md` 32.10) beside
 the function's ordinary lowering, from the same cursors and nothing else:
@@ -2951,6 +2955,16 @@ kernel::Context::definitions ── the definitions the kernel admitted ──�
                                                                       │
                                                                       ▼
             PROVEN / TRUSTED / REJECTED, per entry; nonzero exit on any rejection
+                                                                      │
+            --resource <certificate>:                                 ▼
+                          artifact::read_certificate (bounded, canonical, versioned)
+                          artifact::certificate_evidence: SHA-256 of the evidence
+                          bytes, each goal and what the kernel made of it
+                          resource::check (TRUST.md 15.1)
+                                                                      │
+                                                                      ▼
+            CHECKED / CONDITIONAL with its assumptions / REJECTED; nonzero exit
+            on rejection
 ```
 
 The evidence format lives in `compiler/artifact` beside the interface format

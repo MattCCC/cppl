@@ -32,7 +32,7 @@ Recheck recheck(const EvidenceDocument& document) {
         return result;
     }
 
-    kernel::Context context;
+    kernel::Context& context = result.context;
     for (const kernel::Definition& definition : document.definitions) {
         if (const auto admitted = context.define(definition); !admitted) {
             result.refused = "the kernel refused definition " + std::to_string(definition.id.value) + " '" +

@@ -97,9 +97,14 @@ text and its status row in `docs/STATUS.md`.
   kernel-proven evidence whose goal is its closure, and refuses by name
   whatever is missing, malformed, stale, contradictory or past a bound. It links
   the kernel and nothing of the compiler, and producers build certificates
-  against its own rules (`derive_node`, `derive_edge`). Not yet run by
-  `cppl-recheck`, not yet proven sound in Coq, and nothing the compiler accepts
-  rests on it (`STATUS.md`, "Memory model status"). `SPEC.md` MEM-009 now
+  against its own rules (`derive_node`, `derive_edge`). A certificate is
+  written as canonical text (`cppl-resource-certificate 1`, spelled with the
+  evidence format's own writer and reader), and `cppl-recheck <evidence>
+  --resource <certificate>` checks it against the evidence it binds, by the
+  SHA-256 of its bytes, as the kernel rechecked it, reporting CHECKED,
+  CONDITIONAL with every assumption, or REJECTED with the rule. Not yet proven
+  sound in Coq, no library catalog is passed by `cppl-recheck` yet, and nothing
+  the compiler accepts rests on it (`STATUS.md`, "Memory model status"). `SPEC.md` MEM-009 now
   counts a base or `[[no_unique_address]]` member by its own leaves, none for
   an empty one, and refuses a class with a virtual base by name.
 - Resource specification intrinsics and resource contracts of the memory

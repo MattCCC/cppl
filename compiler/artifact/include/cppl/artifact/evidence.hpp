@@ -124,6 +124,10 @@ struct Recheck {
     std::optional<std::string> refused;
     // One per obligation, in the document's order. Empty when refused.
     std::vector<RecheckedObligation> obligations;
+    // The definitions the kernel admitted, in the document's order: those a
+    // resource certificate bound to this evidence may call (certificate.hpp).
+    // Incomplete when refused.
+    kernel::Context context;
 
     [[nodiscard]] bool passed() const;
 };
