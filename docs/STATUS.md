@@ -3807,7 +3807,7 @@ not checked; the compile reports them.
 | `std::vector`              | `PARTIAL`     |
 | `std::string`              | `PARTIAL`     |
 | Smart pointers             | `NOT STARTED` |
-| Standard algorithms        | `NOT STARTED` |
+| Standard algorithms        | `PARTIAL`     |
 | libc++ specification layer | `NOT STARTED` |
 
 `std::array`, `std::vector`, `std::string` and dynamic-extent `std::span` are
@@ -3923,8 +3923,20 @@ associative containers, the container adaptors, `std::mdspan`,
 `std::string_view`, `std::unique_ptr`, `std::shared_ptr`, `std::weak_ptr`,
 `std::function`, `std::move_only_function`, `std::reference_wrapper`, and
 whatever `std::filesystem`, `std::chrono`, `std::pmr` and `std::ranges` declare,
-and the algorithms of `<algorithm>` and `<numeric>`. A comparator, hash or
-deleter of such a family is never assumed pure or lawful: no claim is made.
+and the algorithms of `<algorithm>` and `<numeric>` but one. A comparator, hash
+or deleter of such a family is never assumed pure or lawful: no claim is made.
+
+Standard algorithms are `PARTIAL`: `std::clamp(v, lo, hi)`, without a
+comparison, over one standard integer type other than `bool` and the
+character types of a stated encoding, is a trusted summary of the value
+[alg.clamp] states (`TRUST.md` TCB-LIB-015). It is recognized by its resolved
+identity in the translation unit's `std`, as the sequences are; its
+precondition `!(hi < lo)` is owed where each call is evaluated, so a call in a
+contract clause is refused; and every claim resting on it is reported as
+resting on the std::clamp model, never assumption-free. A reference bound to
+its result, the overload taking a comparison, a clamp over any other type and
+every other algorithm stay refused (`e2e_clamped_values`,
+`negative_clamped_values`).
 
 ---
 

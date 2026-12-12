@@ -147,6 +147,13 @@ if-condition-call-if-only	clang/src/lowering.hpp	const Locals& locals, unsigned 
 if-condition-call-writes-bound	clang/src/control.cpp	body = unknown(state, changed, std::move(body), leaf);	(void)changed;	^e2e_condition_calls$
 std-identity-through-linkage	clang/src/cursors.cpp	while (clang_getCursorKind(parent) == CXCursor_LinkageSpec)	while (false && clang_getCursorKind(parent) == CXCursor_LinkageSpec)	^e2e_include_orders$
 std-identity-global-namespace	clang/src/types.cpp	clang_getCursorKind(bridge::enclosing_scope(parent)) != CXCursor_TranslationUnit)	false)	^negative_include_orders$
+clamp-std-translation-unit	clang/src/library_functions.cpp	clang_getCursorKind(bridge::enclosing_scope(parent)) == CXCursor_TranslationUnit;	true;	^negative_clamped_values$
+clamp-integer-types	clang/src/library_functions.cpp	if (!clamped_integer(type)) {	if (false) {	^negative_clamped_values$
+clamp-clause-refused	clang/src/library_functions.cpp	if (signature.clause) {	if (false) {	^negative_clamped_values$
+clamp-arguments-scanned	clang/src/unmodeled_library.cpp	if (visit(argument, cursor, data) == CXChildVisit_Recurse) {	if (false && visit(argument, cursor, data) == CXChildVisit_Recurse) {	^negative_clamped_values$
+clamp-precondition-owed	compiler/obligations/src/library.cpp	summary.preconditions.push_back(kernel::predicate(less(pre.variable(2), pre.variable(1)), false));	(void)0;	^negative_clamped_values$
+clamp-returns-lower	compiler/obligations/src/library.cpp	both(kernel::predicate(below, true), returns(1)),	both(kernel::predicate(below, true), returns(2)),	^e2e_clamped_values$
+clamp-rests-on-model	clang/src/sum_types.cpp	(source::is_sum(call->library->container) || call->library->container == source::RepresentationKind::Clamp)) {	source::is_sum(call->library->container)) {	^e2e_clamped_values$
 switch-init-statement-refused	clang/src/switches.cpp	return reject("a 'switch' statement with an init-statement is not modeled");	(void)0;	^negative_switch_statements$
 switch-nested-label-refused	clang/src/switches.cpp	if (holds_switch_label(statement)) {	if (false && holds_switch_label(statement)) {	^negative_switch_statements$
 switch-unreachable-prefix-refused	clang/src/switches.cpp	if (entries.empty() && !is_switch_label(statement)) {	if (false && entries.empty() && !is_switch_label(statement)) {	^negative_switch_statements$

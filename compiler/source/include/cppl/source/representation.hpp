@@ -26,7 +26,11 @@ enum class RepresentationKind : std::uint8_t {
     // part of that value.
     Vector,
     String,
-    Span
+    Span,
+    // Not a representation: the model of `std::clamp` over one integer type,
+    // whose value a library summary states (SPEC.md STDOBL-043). It names
+    // what a claim resting on that summary rests on.
+    Clamp
 };
 
 // Whether a representation is one of the modeled standard sequences whose
@@ -66,6 +70,8 @@ enum class LibraryOperation : std::uint8_t {
     Get,     // the payload of one state, owing that state
     Emplace, // a value holding one payload, in that payload's state
     Reset,   // an optional holding nothing
+    // `std::clamp(v, lo, hi)` over one integer type, owing `!(hi < lo)`.
+    Clamp,
 };
 
 constexpr std::string_view describe(LibraryOperation operation) {
@@ -100,6 +106,8 @@ constexpr std::string_view describe(LibraryOperation operation) {
             return "emplace";
         case LibraryOperation::Reset:
             return "reset";
+        case LibraryOperation::Clamp:
+            return "clamp";
     }
     return "operation";
 }
@@ -121,6 +129,8 @@ constexpr std::string_view describe_model(RepresentationKind kind) {
             return "std::variant";
         case RepresentationKind::Expected:
             return "std::expected";
+        case RepresentationKind::Clamp:
+            return "std::clamp";
         case RepresentationKind::None:
         case RepresentationKind::ScopedEnum:
         case RepresentationKind::Pointer:

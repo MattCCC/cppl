@@ -45,6 +45,7 @@ add_library(cppl_clang STATIC
     src/formed_places.cpp
     src/ghost.cpp
     src/jumps.cpp
+    src/library_functions.cpp
     src/loops.cpp
     src/lowering.cpp
     src/nested_effects.cpp

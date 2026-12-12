@@ -301,6 +301,22 @@ text and its status row in `docs/STATUS.md`.
   kernel checks every step. Each claim reading or establishing a payload rests on its
   type's model, as before. No kernel change (`e2e_sum_type_operations`,
   `negative_sum_type_operations`; `docs/TRUST.md` TCB-LIB-012, TCB-LIB-014).
+- `std::clamp` over one integer type (`SPEC.md` STDOBL-043, STDMODEL-010):
+  every algorithm of `<algorithm>` was refused by name, so a body bounding a
+  value with `std::clamp(v, lo, hi)` could not be verified. A call without a
+  comparison, over one standard integer type other than `bool` and the
+  character types of a stated encoding, is now a trusted summary of the value
+  C++ [alg.clamp] states: `lo` where `v < lo`, else `hi` where `hi < v`, else
+  `v`. Its precondition `!(hi < lo)` is owed where each call is evaluated, so a
+  call in a contract clause is refused, and every claim resting on it is
+  reported as resting on the std::clamp model, never assumption-free, across
+  translation units included. The function is recognized by its resolved
+  identity in the translation unit's `std`; a `clamp` elsewhere, the overload
+  taking a comparison, a clamp over any other type and a reference bound to
+  its result stay refused, and the arguments of a modeled clamp are searched
+  for every other unmodeled use as before. No kernel change; the verification
+  semantics stays `cppl-verification-13` (`e2e_clamped_values`,
+  `negative_clamped_values`; `docs/TRUST.md` TCB-LIB-015).
 
 ### Fixes
 

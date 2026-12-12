@@ -16,6 +16,7 @@
 #include "entry_values.hpp"
 #include "enumerations.hpp"
 #include "floating.hpp"
+#include "library_functions.hpp"
 #include "places.hpp"
 #include "sequences.hpp"
 #include "signature.hpp"
@@ -342,6 +343,10 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
     if (kind == CXCursor_CallExpr) {
         if (const std::optional<SumCall> call = sum_call(cursor)) {
             return sum_expression(*call, cursor, signature, locals, depth);
+        }
+        // `std::clamp` over one integer type (SPEC.md STDOBL-043).
+        if (const std::optional<ClampCall> clamp = clamp_call(cursor)) {
+            return clamp_expression(*clamp, cursor, signature, locals, depth);
         }
         // A three-way comparison's result tested against literal 0 is the
         // comparison of its operands (SPEC.md CONSTRUCT-044).

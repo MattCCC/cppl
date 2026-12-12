@@ -55,8 +55,9 @@ CXCursor braced_payload(const SumCall& call);
 // payload list `list` formed: the summary establishing that payload.
 Expr braced_construction(const SumCall& call, CXCursor list, Expr value, CXCursor cursor);
 
-// Adds to `models` the model of every case-analysis summary `expr` calls, which
-// a claim resting on the lowered body rests on (TRUST.md TCB-LIB-010).
+// Adds to `models` the model of every case-analysis summary, and of every
+// `std::clamp` summary, `expr` calls, which a claim resting on the lowered body
+// rests on (TRUST.md TCB-LIB-010, TCB-LIB-015).
 void note_sum_models(const Expr& expr, std::set<source::RepresentationKind>& models);
 
 } // namespace cppl::clangbridge::detail

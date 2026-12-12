@@ -131,7 +131,10 @@ namespace cppl::obligations {
 // settles as the path stands, so a goal stated case by case under a guard is
 // reached through its own case before the search's bound is spent on the
 // others, and a contract version 12 left unresolved may be proven (SPEC.md
-// VERIFIED-008, LOOP-002).
+// VERIFIED-008, LOOP-002). It models `std::clamp` over one integer type by the
+// value the standard states, owing `!(hi < lo)` where each call is evaluated
+// and recording the std::clamp model of every contract that rests on it, where
+// version 12 refused the call (SPEC.md STDOBL-043; TRUST.md TCB-LIB-015).
 inline constexpr std::string_view kVerificationSemanticsVersion = "cppl-verification-13";
 
 // A contract another translation unit proved, offered to this one by the

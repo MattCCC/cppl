@@ -1345,6 +1345,25 @@ Every claim whose body reads or establishes a payload is reported under `Library
 
 TCB delta of the subset: kernel rules 0, axioms 0, term formers 0; trusted assumptions: three summary forms (get, emplace, reset), each stated at every payload projection of every specialization it is used at, a struct payload member by member; correspondence: the recognition of the operations, a struct payload's memberwise copy, the state observations, the alternative an overload selects, whole-place tracking of locals and parameters, the cleanup of a write's temporary, and the write scan's treatment of these writes. The erasure TCB is unchanged: every operation reaches the runtime program exactly as written, and nothing is checked at run time.
 
+## 28.3 `std::clamp`
+
+This implementation lets a verified body call `std::clamp(v, lo, hi)`, without a comparison, over one standard integer type other than `bool` and the character types of a stated encoding (`SPEC.md` STDOBL-043). Nothing of the library is verified; what is believed about it is listed here, and every claim that rests on it says so.
+
+**[TCB-LIB-015]** The **clamp summary** is a trusted assumption, stated once in `compiler/obligations/src/library.cpp` (`Clamp`) as a kernel proposition at the type `T` the call is resolved at:
+
+```text
+std::clamp(v, lo, hi)   requires !(hi < lo)
+                        (v < lo and result == lo)
+                     or (!(v < lo) and hi < v and result == hi)
+                     or (!(v < lo) and !(hi < v) and result == v)
+```
+
+It is the Returns element of C++ [alg.clamp] for the overload that compares with `operator<`, read at an integer type, where that operator is the built-in comparison of values. The precondition is an ordinary obligation where the call is evaluated, counted with the call preconditions, so the undefined behavior of bounds out of order ([alg.clamp], [structure.specifications]) is never reached from a verified body. A call in a contract clause, where no obligation can be owed, is refused. The function is recognized by Clang's resolved declaration, never by a spelling: a specialization of the function template `clamp` with three parameters and one type template argument, declared in the translation unit's namespace `std` as TCB-LIB-001 reads it, whose template argument is one of the modeled integer types (`clamp_call` in `clang/src/library_functions.cpp`). A `clamp` declared anywhere else, the overload taking a comparison, and a clamp over `bool`, a character type of a stated encoding or any other type are not the model, and each is refused as a call to an unverified function is. Every argument is a value of the type the call is resolved at, as overload resolution converted it. The `const T&` the call returns is read as the value it designates where Clang converts it to one, at once, while every bound the call was given is alive; a reference bound to the result is refused, as every reference binding that does not bind a tracked local object is, so a temporary bound it may designate is never read after its end. A call that a modeled clamp's arguments hold is checked for being modeled in turn, and every other library call in the expression is refused by name as before (`clang/src/unmodeled_library.cpp`).
+
+Every claim whose body calls it is reported under `Library-model-dependent claims` as resting on the std::clamp model and is never counted assumption-free, through the closure of TCB-LIB-010, across translation units included (`note_sum_models` in `clang/src/sum_types.cpp`, `known_library_model` in `compiler/obligations/src/interface.cpp`). Regressions: `e2e_clamped_values` (accepted over `int`, `long long` and `unsigned`, at a type named for the call, in a loop condition and nested, with the trust report and erasure checked) and `negative_clamped_values` (bounds not shown ordered, each claim past the summary, each unmodeled form, a reference bound to the result, an unmodeled algorithm in an argument, and a lookalike in a nested namespace `std`); mutation entries `clamp-std-translation-unit` to `clamp-rests-on-model`.
+
+TCB delta: kernel rules 0, axioms 0, term formers 0; trusted assumptions: one summary form, stated at each integer type a call is resolved at; correspondence: the recognition of the function and of the type it is resolved at, and the reading of the reference it returns as its value. The erasure TCB is unchanged: every call reaches the runtime program exactly as written, and nothing is checked at run time.
+
 ---
 
 # 29. Erasure and lowering trust

@@ -1,5 +1,6 @@
 #include "unmodeled_library.hpp"
 
+#include "library_functions.hpp"
 #include "places.hpp"
 #include "unsafe.hpp"
 
@@ -363,6 +364,29 @@ CXChildVisitResult visit(CXCursor cursor, CXCursor /*parent*/, CXClientData data
     auto& scan = *static_cast<Scan*>(data);
     // Code an unsafe block holds is not verified code (SPEC.md 26).
     if (unsafe_marker_of(cursor, *scan.prefix).has_value()) {
+        return CXChildVisit_Continue;
+    }
+    // A modeled call names the function it is a model of, and is searched
+    // only in its arguments. libclang reports the callee as what an implicit
+    // conversion or parentheses around a call refer to, so those are looked
+    // through to the call.
+    CXCursor called = cursor;
+    while (clang_getCursorKind(called) == CXCursor_UnexposedExpr || clang_getCursorKind(called) == CXCursor_ParenExpr) {
+        const std::vector<CXCursor> inner = bridge::children_of(called);
+        if (inner.size() != 1) {
+            break;
+        }
+        called = inner.front();
+    }
+    if (const std::optional<ClampCall> clamp = clamp_call(called)) {
+        for (const CXCursor argument : clamp->arguments) {
+            if (visit(argument, cursor, data) == CXChildVisit_Recurse) {
+                clang_visitChildren(argument, visit, data);
+            }
+            if (scan.refusal.has_value()) {
+                return CXChildVisit_Break;
+            }
+        }
         return CXChildVisit_Continue;
     }
     if (const std::optional<Use> use = use_of(cursor)) {

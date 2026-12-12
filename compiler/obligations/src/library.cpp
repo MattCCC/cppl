@@ -426,6 +426,37 @@ std::expected<LibrarySummary, Failure> library_summary(const vir::Call& call, co
             summary.postcondition = both(held_state(*held, summary.result, post.variable(count)), std::move(*stored));
             break;
         }
+        // `std::clamp(v, lo, hi)` over one integer type, as the standard's
+        // Returns element states it ([alg.clamp]): `lo` where `v < lo`, else
+        // `hi` where `hi < v`, else `v`. Its precondition, `!(hi < lo)`, is
+        // owed like any callee's; violating it is undefined behavior
+        // ([structure.specifications]).
+        case Op::Clamp: {
+            if (call.library->container != source::RepresentationKind::Clamp || count != 3 ||
+                !summary.result.is_integer() || !same(0, 1) || !same(1, 2) ||
+                !(summary.parameters[0] == summary.result)) {
+                return refuse("a clamp takes a value and two bounds of one integer type, and returns that type");
+            }
+            const kernel::IntType type = summary.result.integer_type();
+            const auto less = [&type](kernel::Term lhs, kernel::Term rhs) {
+                return kernel::Term::primitive(kernel::PrimOp::Less, type, {std::move(lhs), std::move(rhs)});
+            };
+            const auto returns = [&](std::size_t position) {
+                return SummaryTerms::compare(kernel::PrimOp::Equal, type, post.variable(count),
+                                             post.variable(position));
+            };
+            summary.preconditions.push_back(kernel::predicate(less(pre.variable(2), pre.variable(1)), false));
+            // The three outcomes, as one disjunction of what each case states:
+            // a case analysis on it is how a premise's cases are taken.
+            const kernel::Term below = less(post.variable(0), post.variable(1));
+            const kernel::Term above = less(post.variable(2), post.variable(0));
+            summary.postcondition = kernel::Proposition::disjunction(
+                both(kernel::predicate(below, true), returns(1)),
+                kernel::Proposition::disjunction(
+                    both(kernel::predicate(below, false), both(kernel::predicate(above, true), returns(2))),
+                    both(kernel::predicate(below, false), both(kernel::predicate(above, false), returns(0)))));
+            break;
+        }
         // An optional holding nothing: default construction, `std::nullopt`,
         // `reset()`.
         case Op::Reset: {
