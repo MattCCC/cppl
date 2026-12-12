@@ -41,6 +41,15 @@ struct BooleanBudget {
     std::size_t open = 0;
 };
 
+// Runs `attempt` with no case analysis on a comparison opened inside it. The
+// premise of an implication in scope is established this way: one that needs
+// such an analysis is reached by the analysis on the premise's own comparison
+// around the goal, and failing at each guard of a loop invariant
+// `(i == first -> v == 0) && (i > first -> v >= 0)` alone would otherwise
+// spend the budget that analysis needs.
+[[nodiscard]] std::optional<kernel::ProofTerm> without_cases(
+    BooleanBudget& budget, const std::function<std::optional<kernel::ProofTerm>()>& attempt);
+
 // Evidence for `goal` from a premise that states something about a comparison
 // as a value rather than as its truth: `int(r) == int(x > 0)`, the promoted
 // equality a `bool` postcondition `result == (x > 0)` states (C++ [expr.eq],

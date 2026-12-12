@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <set>
 #include <utility>
@@ -324,6 +325,14 @@ void variables_of(const k::Term& term, std::set<std::uint32_t>& found) {
         for (const auto& argument : floating->arguments)
             variables_of(argument, found);
     }
+}
+
+std::optional<k::ProofTerm> without_cases(BooleanBudget& budget,
+                                          const std::function<std::optional<k::ProofTerm>()>& attempt) {
+    const std::size_t open = std::exchange(budget.open, kMaxOpenBooleanSplits);
+    auto result = attempt();
+    budget.open = open;
+    return result;
 }
 
 std::optional<k::ProofTerm> boolean_case_split(const k::Proposition& goal, const BooleanSearch& search,

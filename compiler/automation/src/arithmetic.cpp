@@ -476,7 +476,7 @@ class Prover {
             }
             const Splits spent = splits_;
             implying_.push_back(proposition);
-            auto premise = prove(*implication->premise);
+            auto premise = without_cases(boolean_budget_, [&] { return prove(*implication->premise); });
             std::optional<k::ProofTerm> body;
             if (premise) {
                 body = under_premise(*implication->conclusion, [&] { return prove(goal); });
