@@ -522,7 +522,7 @@ Options parse(int argc, const char* const* argv) {
             } else if (argument.starts_with("--cppl-profile=")) {
                 // Only the `--cppl-` spelling is C++L's. Clang's own
                 // `--profile` is an ordinary argument and reaches Clang
-                // unchanged.
+                // unchanged (SPEC.md MEM-034, MEM-035).
                 const std::string name = argument.substr(std::string_view("--cppl-profile=").size());
                 if (const std::optional<Policy> policy = policy_named(name)) {
                     options.profile = strongest(options.profile, *policy);

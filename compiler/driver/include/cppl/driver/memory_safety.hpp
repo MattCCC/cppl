@@ -2,7 +2,8 @@
 
 // The memory safety profile's policy, domain and claim (RFC 0031 workstream A:
 // MSP-001 to MSP-005, MSP-025 to MSP-027, MSP-038 to MSP-044, MSP-052 to
-// MSP-054).
+// MSP-054; SPEC.md 32.9: MEM-034, MEM-037, MEM-038, MEM-039, MEM-040, MEM-041,
+// MEM-043, MEM-045).
 //
 // The policy decides what a claim may rest on, the domain lists what the claim
 // covers, and `evaluate` decides the claim. Nothing here checks a resource

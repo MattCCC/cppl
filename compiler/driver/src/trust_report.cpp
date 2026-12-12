@@ -573,7 +573,7 @@ void runtime_sites(Writer& json, const TrustSummary& summary) {
 }
 
 // What a profile build claims of memory safety (RFC 0031 MSP-038, MSP-039,
-// MSP-052): the policy each part was judged under, the claim, its scope, each
+// MSP-052; SPEC.md MEM-046): the policy each part was judged under, the claim, its scope, each
 // runtime-bearing definition with its outcome and what it rests on, the open
 // entry points, what the units declare, and the versioned baseline. Each
 // outcome is the one `judge` gives, as the text report's is.

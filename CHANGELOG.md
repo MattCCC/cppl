@@ -24,8 +24,8 @@ text and its status row in `docs/STATUS.md`.
 ### Language and proof system
 
 - Memory safety profile: activation, policy, runtime domain and claim (RFC
-  0031 workstream A; MSP-001 to MSP-005, MSP-025 to MSP-027, MSP-038 to
-  MSP-044, MSP-052 to MSP-054). `cppl --cppl-profile=memory-safe` and
+  0031 workstream A; `SPEC.md` 32.9, MEM-034 to MEM-046; MSP-001 to MSP-005,
+  MSP-025 to MSP-027, MSP-038 to MSP-044, MSP-052 to MSP-054). `cppl --cppl-profile=memory-safe` and
   `--cppl-profile=memory-safe-strict` put every unit a command compiles,
   ordinary C++ as much as C++L, in a runtime domain, read from the program
   Clang compiles for it: each function definition, each variable of static or

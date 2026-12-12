@@ -260,6 +260,8 @@ void scan_unit(const Options& options, const Input& input, const std::string& an
     }
 }
 
+// What the domain declares, its scope, and what its closure cannot account for
+// (SPEC.md MEM-039, MEM-043, MEM-044).
 void close_domain(const Options& options, const TrustSummary& summary, Domain& domain) {
     for (const ReportedAssumption& law : summary.trusted) {
         domain.declared.push_back(Dependency{DependencyKind::TrustedLaw, law.premise.name, law.premise.location});
@@ -344,6 +346,8 @@ void close_domain(const Options& options, const TrustSummary& summary, Domain& d
     }
 }
 
+// Each refusal by name, and the claim: an error where it is Rejected, so the
+// command writes nothing (SPEC.md MEM-037, MEM-042).
 Claim decide(const Domain& domain, diagnostics::Engine& engine) {
     using diagnostics::Category;
     using diagnostics::Severity;

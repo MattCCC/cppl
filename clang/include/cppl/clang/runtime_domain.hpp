@@ -1,7 +1,7 @@
 #pragma once
 
 // The runtime-bearing definitions of one translation unit, as the memory safety
-// profile's compilation domain counts them (RFC 0031 MSP-041).
+// profile's compilation domain counts them (RFC 0031 MSP-041, SPEC.md MEM-036).
 //
 // A compilation-domain claim covers every definition a unit emits or analyzes
 // as a definition, whether or not anything reaches it, together with the

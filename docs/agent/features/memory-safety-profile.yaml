@@ -1,0 +1,87 @@
+# Machine-readable manifest for the memory-safety-profile feature.
+#
+# Rule IDs are anchors in docs/SPEC.md, the canonical specification. Extract the
+# normative text with:
+#
+#     cppl-spec-rules extract --feature memory-safety-profile
+
+feature: memory-safety-profile
+
+summary: >
+  The memory safety profile's policy, runtime domain, closure and claim (RFC
+  0031, workstream A): `--cppl-profile=memory-safe` and
+  `--cppl-profile=memory-safe-strict`, the strongest of several governing; the
+  runtime-bearing definitions of every unit a command compiles, read from the
+  program Clang compiles; the closure over what is linked, read and emitted;
+  the four outcomes, aggregated so no part is promoted; open entry points;
+  strict refusal of every program-specific dependency; the versioned baseline;
+  and the report. A definition is covered only where the resource checker
+  accepts it (resource-calculus), so until it exists every runtime-bearing
+  definition is refused by name (STATUS.md "Memory model status").
+
+normative_sources:
+  spec:
+    - "§32.9 Memory safety profile: policy, runtime domain and claim"
+    - "§26 `unsafe`"
+  trust:
+    - "§37 Strict assurance policies"
+    - "§37.1 The memory safety profile"
+  rfc:
+    - "docs/rfcs/0031-memory-safety-profile.md"
+
+rule_families:
+  - MEM
+
+rules:
+  - MEM-034
+  - MEM-035
+  - MEM-036
+  - MEM-037
+  - MEM-038
+  - MEM-039
+  - MEM-040
+  - MEM-041
+  - MEM-042
+  - MEM-043
+  - MEM-044
+  - MEM-045
+  - MEM-046
+  - UNSAFE-001
+
+depends_on:
+  - resource-calculus
+  - trust-propagation
+
+implementation:
+  source:
+    - compiler/source/include/cppl/source/profile.hpp
+  driver:
+    - compiler/driver/include/cppl/driver/memory_safety.hpp
+    - compiler/driver/src/memory_safety.cpp
+    - compiler/driver/src/profile_domain.hpp
+    - compiler/driver/src/profile_domain.cpp
+    - compiler/driver/src/memory_safety_report.hpp
+    - compiler/driver/src/memory_safety_report.cpp
+    - compiler/driver/src/options.cpp
+    - compiler/driver/src/trust_report.cpp
+  clang:
+    - clang/include/cppl/clang/runtime_domain.hpp
+    - clang/src/runtime_domain.cpp
+
+interactions:
+  - unsafe functions and blocks as declared boundaries
+  - trusted laws and trusted memory laws as program-specific assumptions
+  - verification interfaces imported from other units
+  - the link closure and library evidence (RFC 0032 CLI-030)
+  - the trust report and its JSON schema
+
+tests:
+  positive:
+    - tests/unit/memory_safety_test.cpp
+    - tests/unit/driver_options_test.cpp
+    - tests/e2e/memory_safety_profile.sh
+  negative:
+    - tests/e2e/memory_safety_profile.sh
+    - tests/fixtures/negative/twins/memory_safety_no_runtime.cpp
+    - tests/fixtures/negative/twins/memory_safety_unsafe_boundary.cpp
+    - tests/fixtures/negative/twins/memory_safety_unsafe_main.cpp

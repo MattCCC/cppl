@@ -4526,6 +4526,99 @@ can tell no difference between them; an explicit clause is never required merely
 fact the summary already establishes. An inferred summary is no more authoritative than an
 explicit one: each is accepted only when the body's certificate is.
 
+## 32.9 Memory safety profile: policy, runtime domain and claim
+
+Here the policies of the memory safety profile (RFC 0031, workstream A) are
+stated, with the runtime domain a claim covers and the claim itself. Whether a
+definition is covered is decided by the resource calculus of 32.7, and what a
+contract may say of resources by 32.8.
+
+[MEM-034] `--cppl-profile=memory-safe` selects the memory-safe policy and
+`--cppl-profile=memory-safe-strict` the memory-safe-strict policy. No other name
+selects one, and a build that names none is compiled under the ordinary rules.
+Where several are named, the strongest governs whatever their order, ordinary
+being weaker than memory-safe and memory-safe weaker than memory-safe-strict, and
+nothing a unit, an option or an imported artifact says weakens it.
+
+[MEM-035] A build that names no profile is compiled, verified and reported as if
+the profile did not exist. Every option other than `--cppl-profile=` keeps its
+meaning under a profile and outside it, Clang's `--profile` among them.
+
+[MEM-036] Under a profile, the runtime domain of a command is every
+runtime-bearing definition of every unit it compiles, with C++L in it or
+without, as Clang compiles the unit: each function definition, each variable of
+static or thread storage duration whose initialization or destruction may run
+code, each explicit instantiation definition and each namespace-scope `asm`
+declaration. A declaration that runs nothing is not in the domain: a template no
+one instantiates, a `consteval` function, a variable of trivially destructible
+type whose initialization is constant, and an inline function a system header
+defines, which is emitted only where a definition of the domain refers to it. A
+declaration of a kind the profile does not classify is in the domain.
+
+[MEM-037] A definition of the domain is covered only where the resource checker
+accepts every operation it evaluates, its implicit operations included (32.7).
+Every other definition is refused by name as not modeled, which says that its
+memory safety is not established and not that it is unsafe.
+
+[MEM-038] A function declared `unsafe` (UNSAFE-001) is a declared boundary,
+whose body runs unchecked: the memory-safe policy admits it and reports what
+rests on it, and the memory-safe-strict policy refuses it. An unsafe block a
+definition reaches is a dependency of that definition, refused under
+memory-safe-strict. Unchecked execution invalidates every fact it could affect,
+and what holds after it holds only if that execution is defined.
+
+[MEM-039] Under memory-safe-strict no claim rests on a program-specific
+dependency: unchecked execution, a trusted law, a manually asserted or
+externally supplied library model, or a contract another unit recorded whose
+implementation no binding shows to be the one linked. A trusted law admitting a
+memory proposition, and a verification interface imported, are refused wherever
+they are declared.
+
+[MEM-040] A library function a definition reaches is one of three: (a) a checked
+implementation summary, bound to the implementation linked; (b) a manually
+asserted or externally supplied model; (c) behavior nothing models. A claim
+resting on (a) is as strong as the rest of it. A claim resting on (b) is at most
+Conditional under memory-safe and refused under memory-safe-strict. A claim
+resting on (c) is refused under either.
+
+[MEM-041] The claim of a command is Checked memory safety, Conditional,
+Unchecked or Rejected, in that order of strength. It is Checked where every
+definition of a closed domain is covered and nothing beyond the baseline is
+assumed; Conditional where what is checked rests on an open entry contract or
+an identified external contract or assumption; Unchecked where no guarantee is
+established for some execution; and Rejected where required evidence or
+coverage is absent, invalid or inconclusive. The claim is the weakest of its
+parts: no part is promoted by aggregation, by linking or by the reuse of an
+artifact.
+
+[MEM-042] A Rejected claim is an error, and the command writes no object,
+executable, verification interface or trust report.
+
+[MEM-043] A command that links an executable makes a closed claim, over the
+executable's roots: `main` and the initialization and teardown of every unit. A
+command that only compiles makes a modular claim, and one that links a shared
+library a claim over what the library defines. In either, each function of
+external linkage is an open entry point, which may be called with whatever its
+caller holds, and the claim is at most Conditional.
+
+[MEM-044] The domain admits only what its closure accounts for. A link input no
+evidence binds to the domain, an option that changes what is linked or where the
+program starts, an option that has the compiler emit code the C++ semantics of
+the program does not describe, and anything by which the compile reads text or
+declarations the domain is not read from (a precompiled header, a module, a
+response file, a configuration file, arguments the environment edits) make the
+claim Rejected. A command that compiles no unit, or hands its arguments to Clang
+unread, is refused under a profile rather than run without it.
+
+[MEM-045] Every claim names the baseline it rests on: versioned, enumerated, and
+holding nothing particular to a program or to a library it calls.
+
+[MEM-046] The trust report of a command under a profile states the policy and
+each policy requested, the scope of the domain and whether it is closed, the
+claim, each runtime-bearing definition with its outcome, reason and
+dependencies, each open entry point, each dependency the domain declares, and
+the baseline.
+
 ---
 
 # 33. Exceptions

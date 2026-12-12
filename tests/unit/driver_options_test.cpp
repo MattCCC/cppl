@@ -163,6 +163,7 @@ CPPL_TEST(an_obligation_is_named_only_to_explain_it_and_only_by_its_identity) {
 // RFC 0031: the memory safety profile is chosen with `--cppl-profile=`, and of
 // several the strongest governs whatever their order (MSP-001, MSP-005). Only
 // the `--cppl-` spelling is C++L's: Clang's own `--profile` is Clang's.
+// SPEC: MEM-034, MEM-035
 CPPL_TEST(the_strongest_profile_named_governs_and_clangs_profile_is_clangs) {
     using cppl::driver::Policy;
     const Options none = read({"-c", "x.cpp"});

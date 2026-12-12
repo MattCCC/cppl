@@ -1413,6 +1413,39 @@ exceptions by declaration     whether an operation may throw is its
                               declaration's to say; the row says what holds
 ```
 
+## memory-safety-profile
+
+Manifest: `features/memory-safety-profile.yaml`
+
+Normative sources: `MEM-034`–`MEM-046` (SPEC §32.9); RFC 0031 MSP-001 to
+MSP-005, MSP-025 to MSP-027, MSP-038 to MSP-044, MSP-052 to MSP-054; `TRUST.md`
+§37.1.
+
+### Components
+
+| Component | Responsibility | Paths |
+| --- | --- | --- |
+| policy setting | `--cppl-profile=`, the strongest named; `source::MemoryProfile` handed to the bridge and the projection. | `compiler/driver/src/options.cpp`, `compiler/source/include/cppl/source/profile.hpp` |
+| policy and claim | Outcomes, verdicts per definition and dependency, aggregation, open entry points, the baseline. | `compiler/driver/include/cppl/driver/memory_safety.hpp`, `compiler/driver/src/memory_safety.cpp` |
+| runtime-domain scan | Each unit's runtime-bearing definitions, from the program Clang compiles, under the driver's target, mode and configuration. | `clang/src/runtime_domain.cpp`, `compiler/driver/src/profile_domain.cpp` |
+| closure | Declared dependencies, scope, and refusal of what is linked, read or emitted outside the domain. | `compiler/driver/src/profile_domain.cpp`, `compiler/driver/src/driver.cpp` |
+| report | The text section, the JSON member, the `cppl prove` status line. | `compiler/driver/src/memory_safety_report.cpp`, `compiler/driver/src/trust_report.cpp` |
+
+### Required behavior
+
+```text
+strongest governs             order and later options never weaken a policy
+nothing outside               no profile named: output unchanged, report v1
+listed, never passed over     a declaration the scan cannot classify is listed
+refused by name               not modeled is not "unsafe"; no Checked without
+                              a checker's acceptance
+never promoted                a claim is the weakest of its parts
+closed only when linked       modular and shared-library claims stay open
+strict admits nothing         unchecked code, trusted laws, asserted models and
+unresolved                    unbound imports are refused
+fail closed                   what the closure cannot account for: Rejected
+```
+
 ## Adding a feature to this map
 
 1. Add the feature to `FEATURE_INDEX.md`.

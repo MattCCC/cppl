@@ -55,6 +55,7 @@ Domain domain_of(Policy policy, Scope scope, std::vector<Definition> definitions
 
 } // namespace
 
+// SPEC: MEM-034
 CPPL_TEST(the_stronger_policy_governs_in_either_order) {
     for (const Policy left : kPolicies) {
         for (const Policy right : kPolicies) {
@@ -72,6 +73,7 @@ CPPL_TEST(the_stronger_policy_governs_in_either_order) {
     CPPL_CHECK(!cppl::driver::policy_named("memory-safe-strict2").has_value());
 }
 
+// SPEC: MEM-041
 CPPL_TEST(a_claim_is_never_stronger_than_any_part_of_it) {
     for (const Outcome left : kOutcomes) {
         for (const Outcome right : kOutcomes) {
@@ -92,6 +94,7 @@ CPPL_TEST(a_claim_is_never_stronger_than_any_part_of_it) {
     CPPL_CHECK_EQ(claim.definitions[static_cast<std::size_t>(Outcome::Conditional)], std::size_t{1});
 }
 
+// SPEC: MEM-037
 CPPL_TEST(a_definition_not_modeled_is_rejected_under_either_policy) {
     Definition unmodeled = checked_function("f");
     unmodeled.coverage = Coverage::NotModeled;
@@ -106,6 +109,7 @@ CPPL_TEST(a_definition_not_modeled_is_rejected_under_either_policy) {
     }
 }
 
+// SPEC: MEM-038
 CPPL_TEST(a_declared_unsafe_boundary_is_unchecked_and_the_strict_policy_refuses_it) {
     Definition boundary = checked_function("raw");
     boundary.coverage = Coverage::DeclaredUnsafe;
@@ -115,6 +119,7 @@ CPPL_TEST(a_declared_unsafe_boundary_is_unchecked_and_the_strict_policy_refuses_
     CPPL_CHECK(strict.policy);
 }
 
+// SPEC: MEM-038, MEM-039, MEM-040
 CPPL_TEST(each_dependency_counts_as_its_category_and_the_strict_policy_admits_none_unresolved) {
     struct Row {
         DependencyKind kind;
@@ -141,6 +146,7 @@ CPPL_TEST(each_dependency_counts_as_its_category_and_the_strict_policy_admits_no
     }
 }
 
+// SPEC: MEM-039
 CPPL_TEST(a_declared_memory_assumption_rejects_a_strict_claim_even_unused) {
     for (const DependencyKind kind : {DependencyKind::TrustedMemoryLaw, DependencyKind::ImportedContract}) {
         Domain strict = domain_of(Policy::MemorySafeStrict, Scope::Executable, {checked_function("main")});
@@ -156,6 +162,7 @@ CPPL_TEST(a_declared_memory_assumption_rejects_a_strict_claim_even_unused) {
     }
 }
 
+// SPEC: MEM-043
 CPPL_TEST(only_an_executable_is_closed_and_an_open_entry_makes_a_claim_conditional) {
     const std::vector<Definition> definitions{checked_function("entry", true), checked_function("helper")};
     const auto executable = cppl::driver::evaluate(domain_of(Policy::MemorySafe, Scope::Executable, definitions));
@@ -176,6 +183,7 @@ CPPL_TEST(only_an_executable_is_closed_and_an_open_entry_makes_a_claim_condition
     }
 }
 
+// SPEC: MEM-044
 CPPL_TEST(anything_the_domain_cannot_account_for_rejects_the_claim) {
     Domain domain = domain_of(Policy::MemorySafe, Scope::Executable, {checked_function("main")});
     CPPL_CHECK(cppl::driver::evaluate(domain).outcome == Outcome::Checked);
@@ -186,6 +194,7 @@ CPPL_TEST(anything_the_domain_cannot_account_for_rejects_the_claim) {
     CPPL_CHECK(cppl::driver::evaluate(domain).outcome == Outcome::Rejected);
 }
 
+// SPEC: MEM-045
 CPPL_TEST(the_baseline_is_versioned_and_names_no_program_assumption) {
     CPPL_CHECK_EQ(cppl::driver::kBaselineVersion, 1U);
     CPPL_CHECK_EQ(cppl::driver::baseline().size(), std::size_t{9});

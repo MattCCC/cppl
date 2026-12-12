@@ -77,6 +77,21 @@ Manifest: `features/library-models.yaml`
 | Asserted summaries built from each row, compared by the checker with the table | positive, negative | not yet (`STATUS.md` "Memory model status") |
 | RFC 0031 6.2 and 6.5 and each invalidating operation refused through a checked certificate, in C++17, C++20 and C++23 | negative | not yet (`STATUS.md` "Memory model status") |
 
+### memory-safety-profile
+
+Manifest: `features/memory-safety-profile.yaml`
+
+| Required case | Category | Status |
+| --- | --- | --- |
+| Both profiles; the strongest governs in either order; unknown names refused; Clang's `--profile` untouched | positive, negative | covered (`unit/driver_options_test.cpp`, `e2e/memory_safety_profile.sh` citing `MEM-034`, `MEM-035`) |
+| Each kind of runtime-bearing definition refused by name; what runs nothing not listed; system headers, variable templates | positive, negative | covered (`e2e/memory_safety_profile.sh` citing `MEM-036`, `MEM-037`; twin `negative/twins/memory_safety_no_runtime.cpp`) |
+| Declared boundaries Unchecked, refused under strict; unsafe blocks named with what reaches them | positive, negative | covered (`unit/memory_safety_test.cpp`, `e2e/memory_safety_profile.sh` citing `MEM-038`) |
+| Strict refusal of trusted laws, asserted models, imported contracts; library categories | negative | covered (`unit/memory_safety_test.cpp` citing `MEM-039`, `MEM-040`) |
+| Conditional never promoted; open versus closed claims | positive, negative | covered (`unit/memory_safety_test.cpp`, `e2e/memory_safety_profile.sh` citing `MEM-041`, `MEM-043`) |
+| Closure refusals: link inputs and options, instrumentation, forced includes, PCH and modules, response and configuration files, edited arguments, other languages, header units, passthrough | negative, adversarial | covered (`e2e/memory_safety_profile.sh` citing `MEM-044`) |
+| Outside the profile unchanged; contextual identifiers | regression | covered (`e2e/memory_safety_profile.sh` citing `MEM-035`) |
+| Checked coverage of a definition; interface policy fields; link closure over bound libraries | positive, negative | not yet (`STATUS.md` "Memory model status") |
+
 ### refinement-types
 
 Manifest: `features/refinement-types.yaml`

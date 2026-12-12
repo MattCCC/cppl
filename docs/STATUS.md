@@ -2726,8 +2726,8 @@ and every verdict resting on them, which waits on the profile's activation and
 on the certificate checker (MSP-055).
 
 The memory safety profile's policy, runtime domain, closure and claim (RFC 0031
-workstream A; MSP-001 to MSP-005, MSP-025 to MSP-027, MSP-038 to MSP-044,
-MSP-052 to MSP-054) are `PARTIAL`. In place and tested in C++17, C++20 and
+workstream A; `SPEC.md` 32.9, MEM-034 to MEM-046; MSP-001 to MSP-005, MSP-025
+to MSP-027, MSP-038 to MSP-044, MSP-052 to MSP-054) are `PARTIAL`. In place and tested in C++17, C++20 and
 C++23 (`unit_memory_safety_test`, `unit_driver_options_test`,
 `e2e_memory_safety_profile`, with mutation rows `msp-*`):
 `--cppl-profile=memory-safe` and `--cppl-profile=memory-safe-strict`, the
@@ -4966,7 +4966,7 @@ below, and a change to a digest needs an RFC and a new version.
 
 | Frozen document | SHA-256 of its text, line endings as LF |
 | --- | --- |
-| `docs/SPEC.md` | `fa8abe59b0c9335f0f2e39b91a55855aba1806cd872b0e9f69cc40b27ee5581d` |
+| `docs/SPEC.md` | `243f3b5cac9c855cfbabc0000cbb20ffb0a8b7f0c431b40c35c058289617880d` |
 | `docs/GRAMMAR.md` | `1ee8cc7f6842e37f371e519e4bcaa05c0e088db7a10ce56bbdd1a09659945f3e` |
 | `docs/KERNEL.md` | `dfa028ba6996542c5d053cb3c3d0963e61d9d2160b1fc26cef79277bd39dd413` |
 
