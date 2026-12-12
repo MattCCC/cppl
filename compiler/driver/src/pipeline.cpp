@@ -215,9 +215,12 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
                            std::optional<std::string>& evidence, std::optional<std::string>& inventory) {
     PipelineOutcome outcome;
 
-    frontend::TokenStream stream = frontend::lex(
-        request.preprocessed_text, request.original_path,
-        request.language == Language::ObjectiveCpp ? frontend::Dialect::ObjectiveCpp : frontend::Dialect::Cpp);
+    // Objective-C's `@` words are its own in a unit of either Objective-C
+    // language, and never C++L (RFC 0032 CLI-001).
+    const bool objective_c = request.language == Language::ObjectiveCpp || request.objective_c_words;
+    frontend::TokenStream stream =
+        frontend::lex(request.preprocessed_text, request.original_path,
+                      objective_c ? frontend::Dialect::ObjectiveCpp : frontend::Dialect::Cpp);
     stream.use_written_columns([&request](const std::string& file) -> std::optional<std::string> {
         if (request.original_text.has_value() && file == request.original_path) {
             return std::string(*request.original_text);
@@ -876,6 +879,13 @@ PipelineOutcome run_pipeline(const PipelineRequest& request, diagnostics::Engine
         outcome.failed = true;
     }
     return outcome;
+}
+
+PipelineRequest::Rejection unsupported_language(const Input& input) {
+    return PipelineRequest::Rejection{
+        "'" + input.path + "' contains C++L constructs and is compiled as '" + input.type + "', selected by '" +
+            input.selected_by + "', a language C++L does not verify",
+        "C++L verifies C++ and Objective-C++ units; select one of them for it, or remove its C++L constructs"};
 }
 
 } // namespace cppl::driver::detail

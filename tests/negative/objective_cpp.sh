@@ -123,6 +123,12 @@ refuse objective-c-selected "$run/other_language.mm" \
 refuse c-header-selected "$run/other_language.mm" \
     "error [unsupported-semantics]: '$run/other_language.mm' contains C++L constructs and is compiled as 'c-header', selected by '-x c-header', a language C++L does not verify" \
     -- -x c-header
+# Objective-C's own `@` words, which are never C++L in a unit compiled as
+# Objective-C, do not hide the C++L beside them.
+cat "$2/objective_cpp/objective_c.mm" "$other" > "$run/objective_c_and_cppl.mm"
+refuse objective-c-words-and-cppl "$run/objective_c_and_cppl.mm" \
+    "error [unsupported-semantics]: '$run/objective_c_and_cppl.mm' contains C++L constructs and is compiled as 'objective-c', selected by '-x objective-c', a language C++L does not verify" \
+    -- -x objective-c
 # A native Objective-C unit is the native compiler's: C++L does not read it,
 # and Clang refuses its C++L.
 cp "$other" "$run/native.m"

@@ -166,4 +166,20 @@ for standard in c++17 c++20 c++23; do
         exit 1
     fi
 done
+
+# RFC 0032: CLI-001
+# A unit compiled as Objective-C, by `-x objective-c` whatever its name or by
+# `-ObjC` for a C++ name, holds Objective-C's `@` words and no C++L, and is the
+# code Clang makes of it: none of its words is taken for C++L. No C++ standard
+# applies to an Objective-C unit (Clang refuses `-std=c++17` with one), so it
+# is compiled in the language's own default.
+cp "$FIXTURES/objective_c.mm" "$run/objective_c.cpp"
+for level in -O0 -O2; do
+    assembly "$run/objective-c-cppl$level" "$CPPL" "$level" -x objective-c "$FIXTURES/objective_c.mm"
+    assembly "$run/objective-c-native$level" "$CLANG" "$level" -x objective-c "$FIXTURES/objective_c.mm"
+    same_code "objective_c.mm as Objective-C at $level" "$run/objective-c-cppl$level" "$run/objective-c-native$level"
+    assembly "$run/objc-option-cppl$level" "$CPPL" "$level" -ObjC "$run/objective_c.cpp"
+    assembly "$run/objc-option-native$level" "$CLANG" "$level" -ObjC "$run/objective_c.cpp"
+    same_code "objective_c.cpp with -ObjC at $level" "$run/objc-option-cppl$level" "$run/objc-option-native$level"
+done
 echo 'Objective-C++ units compiled natively, with their C++ regions checked and erased'

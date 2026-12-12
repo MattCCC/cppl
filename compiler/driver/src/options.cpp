@@ -372,6 +372,10 @@ const char* preprocessed_type(Language language) {
     return "c++-cpp-output";
 }
 
+bool reads_objective_c(const Input& input) {
+    return input.language == Language::ObjectiveCpp || input.type.starts_with("objective-c");
+}
+
 const char* source_type(Language language) {
     return language == Language::ObjectiveCpp ? "objective-c++" : "c++";
 }

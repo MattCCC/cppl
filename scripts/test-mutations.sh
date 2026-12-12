@@ -1406,6 +1406,8 @@ resource-intrinsic-quantifier	compiler/frontend/src/formal_projection.cpp	if (co
 resource-intrinsic-inside-expression	compiler/frontend/src/formal_projection.cpp	if (const std::size_t at = nested_intrinsic(tokens, begin, end); at != end) {	if (const std::size_t at = nested_intrinsic(tokens, begin, end); false && at != end) {	^(unit_resource_intrinsics_projection_test|negative_resource_intrinsics)$
 resource-intrinsic-bridge-capability-kind	clang/src/formal.cpp	if (kind != source::ProjectionKind::Readable && kind != source::ProjectionKind::Writable) {	if (false) {	^(unit_resource_intrinsics_projection_test|negative_resource_intrinsics)$
 resource-intrinsic-bridge-capability-shape	clang/src/formal.cpp	shape.kind == source::ProjectionKind::NullableCapability || is_intrinsic(shape.kind);	shape.kind == source::ProjectionKind::NullableCapability;	^(unit_resource_intrinsics_projection_test|negative_resource_intrinsics)$
+objc-unit-words-unread	compiler/driver/src/driver.cpp	request.objective_c_words = reads_objective_c(input);	request.objective_c_words = false;	^e2e_objective_cpp$
+objc-unit-words-as-cpp	compiler/driver/src/pipeline.cpp	const bool objective_c = request.language == Language::ObjectiveCpp || request.objective_c_words;	const bool objective_c = request.language == Language::ObjectiveCpp;	^e2e_objective_cpp$
 MUTATIONS
 )
 

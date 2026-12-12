@@ -67,6 +67,11 @@ struct Input {
 // CLI-008): `c++-cpp-output` or `objective-c++-cpp-output`.
 [[nodiscard]] const char* preprocessed_type(Language language);
 
+// Whether Clang reads `input` in a language whose `@` words are Objective-C's:
+// Objective-C++, or Objective-C selected for it, as `-x objective-c` or `-ObjC`
+// select it (RFC 0032 CLI-001).
+[[nodiscard]] bool reads_objective_c(const Input& input);
+
 // The `-x` value naming `language` for source text: `c++` or `objective-c++`.
 // What a question about the mode a unit is compiled in is asked in.
 [[nodiscard]] const char* source_type(Language language);

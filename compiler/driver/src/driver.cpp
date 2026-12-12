@@ -154,6 +154,7 @@ UnitOutcome compile_unit(const Options& options, const Input& input, const std::
     request.clang = options.clang;
     request.clang_arguments = base_arguments(options);
     request.language = input.language;
+    request.objective_c_words = reads_objective_c(input);
     request.profile = options.profile;
     request.emit = {options.emit_projection, options.emit_evidence};
     request.imports = &imports;
@@ -168,10 +169,7 @@ UnitOutcome compile_unit(const Options& options, const Input& input, const std::
         // Clang compiles it as C, Objective-C or another language, so none of
         // its C++L is read as C++ (RFC 0032 CLI-001).
         if (input.language == Language::Unsupported) {
-            return detail::PipelineRequest::Rejection{
-                "'" + input.path + "' contains C++L constructs and is compiled as '" + input.type + "', selected by '" +
-                    input.selected_by + "', a language C++L does not verify",
-                "C++L verifies C++ and Objective-C++ units; select one of them for it, or remove its C++L constructs"};
+            return detail::unsupported_language(input);
         }
         if (input.is_header) {
             return detail::PipelineRequest::Rejection{

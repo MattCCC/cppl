@@ -63,6 +63,11 @@ struct PipelineRequest {
     // 0032 CLI-002, CLI-008). Never `Language::Unsupported`, which is refused
     // before a unit is projected.
     Language language = Language::Cpp;
+    // Whether the unit's `@` words are Objective-C's, as they are in a unit
+    // compiled as Objective-C++ or as Objective-C (`reads_objective_c`).
+    // Recognition then never takes one for C++L, so a unit compiled as
+    // Objective-C is refused only for C++L it holds (RFC 0032 CLI-001).
+    bool objective_c_words = false;
 
     // The memory safety profile the unit is compiled under (RFC 0031), handed
     // to the bridge and the projection. `Ordinary` changes nothing (MSP-004).
@@ -214,5 +219,9 @@ struct PipelineOutcome {
 // C++L syntax at all: ordinary C++ is not this pipeline's concern past
 // recognition (compile_unit's existing behaviour, preserved exactly).
 [[nodiscard]] PipelineOutcome run_pipeline(const PipelineRequest& request, diagnostics::Engine& engine);
+
+// The refusal of a unit that holds C++L and is compiled in a language C++L
+// does not verify (RFC 0032 CLI-001).
+[[nodiscard]] PipelineRequest::Rejection unsupported_language(const Input& input);
 
 } // namespace cppl::driver::detail
