@@ -2,8 +2,10 @@
 // a system states are substituted for one of their unknowns before every pair
 // of rows is combined, which keeps the rows a Fourier-Motzkin step leaves no
 // more than it was given; where a substitution would leave the core's
-// integers, the search combines every pair instead. Each certificate found
-// here is put to the kernel, and a system with a solution gets none.
+// integers, the search combines every pair instead. A row whose unknowns'
+// coefficients share a factor its constant does not is rounded, by a split of
+// the integers. Each certificate found here is put to the kernel, and a system
+// with a solution gets none.
 
 #include "cppl/kernel/context.hpp"
 #include "cppl/kernel/linear.hpp"
@@ -111,6 +113,31 @@ CPPL_TEST(a_substitution_past_the_core_integers_falls_back_to_every_pair) {
     system.constraints.push_back(row({0, 0, 0, 1}, 0));
     system.constraints.push_back(row({0, 0, 0, -1}, 1));
     CPPL_CHECK(refuted(system));
+}
+
+// y = 400·q + 0 and y = m·p + r with r between 1 and m - 1, as the kernel
+// states a remainder by a constant: unknowns y, q, p and r. Over the rationals
+// p = 400q/m - r/m has a solution for every m, so only the integers refute it:
+// r is m times 400q/m - p, an integer when m divides 400, and none lies
+// strictly between 0 and m. The search splits on that form.
+k::ArithmeticSystem multiple_of_400_by(Wide m) {
+    auto system = over(4);
+    equal(system, {1, -400, 0, 0}, 0);                      // y = 400q
+    equal(system, {1, 0, -m, -1}, 0);                       // y = m·p + r
+    system.constraints.push_back(row({0, 0, 0, -1}, 1));    // r >= 1
+    system.constraints.push_back(row({0, 0, 0, 1}, 1 - m)); // r <= m - 1
+    return system;
+}
+
+CPPL_TEST(a_multiple_of_400_leaves_no_remainder_by_a_divisor_of_400) {
+    CPPL_CHECK(refuted(multiple_of_400_by(4)));
+    CPPL_CHECK(refuted(multiple_of_400_by(100)));
+    CPPL_CHECK(refuted(multiple_of_400_by(16)));
+}
+
+CPPL_TEST(a_multiple_of_400_by_another_modulus_gets_no_certificate) {
+    CPPL_CHECK(!refuted(multiple_of_400_by(32)));
+    CPPL_CHECK(!refuted(multiple_of_400_by(3)));
 }
 
 } // namespace

@@ -5,6 +5,7 @@
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
+#include "integer_rounding.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -156,6 +157,12 @@ std::optional<Substitution> substitution(const std::vector<Row>& rows, const std
     }
     return chosen;
 }
+
+// Passes over the standing constraints for rows to round one search may make.
+// A claim that holds needs rounding at few nodes; one that does not would
+// otherwise round at every node it spends, and past this bound is searched
+// over the rationals and the splits below alone.
+constexpr std::size_t kMaxRoundings = 128;
 
 // Fourier-Motzkin elimination. Returns the multiples of `active` that sum to a
 // positive constant, if the rational relaxation is already infeasible. With
@@ -453,6 +460,13 @@ class Search {
         if (auto refuted = relaxation_refuted()) {
             return refuted;
         }
+        // Rows rounded over the integers that refute the rationals with the
+        // standing constraints: a wrap whose bounds leave it no integer, or
+        // a remainder by 4 of a multiple of 400 that is not 0. Each is taken
+        // as a split whose other case contradicts the row it rounds.
+        if (auto cuts = refuting_cuts()) {
+            return apply(*cuts, 0);
+        }
         for (std::size_t index = 0; index < system_.disjunctions.size(); ++index) {
             if (split_[index]) {
                 continue;
@@ -510,6 +524,54 @@ class Search {
     }
 
   private:
+    // The cuts, none already standing, that the rationals use to refute the
+    // standing constraints with every such cut added; none if they do not.
+    std::optional<std::vector<Cut>> refuting_cuts() {
+        std::vector<Cut> cuts = rounded();
+        if (cuts.empty()) {
+            return std::nullopt;
+        }
+        const std::size_t standing = active_.size();
+        for (const Cut& cut : cuts) {
+            active_.push_back(at_most(cut));
+        }
+        bool abandoned = false;
+        const auto multipliers = eliminate(active_, system_.variables.size(), true, abandoned);
+        active_.resize(standing);
+        if (!multipliers) {
+            return std::nullopt;
+        }
+        std::vector<Cut> used;
+        for (std::size_t index = 0; index < cuts.size(); ++index) {
+            if ((*multipliers)[standing + index] != 0) {
+                used.push_back(std::move(cuts[index]));
+            }
+        }
+        if (used.empty()) {
+            return std::nullopt;
+        }
+        return used;
+    }
+
+    // The cuts the standing constraints allow, within the bound on passes.
+    std::vector<Cut> rounded() {
+        if (roundings_ >= kMaxRoundings) {
+            return {};
+        }
+        ++roundings_;
+        return integer_cuts(active_, system_.variables.size());
+    }
+
+    // Takes `cuts[from..]` in turn: in the case above each, the row it rounds
+    // is contradicted; below each, the next is taken, and then the rationals
+    // refute the constraints with every one standing.
+    std::optional<k::ArithmeticCertificate> apply(const std::vector<Cut>& cuts, std::size_t from) {
+        if (from == cuts.size()) {
+            return solve();
+        }
+        return split(cuts[from].form, cuts[from].bound, [&] { return apply(cuts, from + 1); }, [&] { return solve(); });
+    }
+
     // Where to examine a variable value by value: the integers the standing
     // constraints leave it, when they are few; otherwise, for a multiple, the
     // values around zero within its hint. None for a quotient the constraints
@@ -564,8 +626,23 @@ class Search {
             value < std::numeric_limits<std::int64_t>::min() + 1) {
             return std::nullopt;
         }
-        k::LinearConstraint at_most{{{variable, Wide{1}}}, -value};
-        k::LinearConstraint at_least{{{variable, Wide{-1}}}, value + 1};
+        return split({{variable, std::int64_t{1}}}, static_cast<std::int64_t>(value), below, above);
+    }
+
+    // form <= value | form >= value + 1
+    std::optional<k::ArithmeticCertificate> split(
+        const std::vector<std::pair<std::uint32_t, std::int64_t>>& form, std::int64_t value,
+        const std::function<std::optional<k::ArithmeticCertificate>()>& below,
+        const std::function<std::optional<k::ArithmeticCertificate>()>& above) {
+        if (value >= std::numeric_limits<std::int64_t>::max() || value <= std::numeric_limits<std::int64_t>::min()) {
+            return std::nullopt;
+        }
+        k::LinearConstraint at_most{{}, -Wide{value}};
+        k::LinearConstraint at_least{{}, Wide{value} + 1};
+        for (const auto& [variable, coefficient] : form) {
+            at_most.terms.emplace_back(variable, Wide{coefficient});
+            at_least.terms.emplace_back(variable, -Wide{coefficient});
+        }
         active_.push_back(std::move(at_most));
         auto first = below();
         active_.pop_back();
@@ -578,8 +655,7 @@ class Search {
         if (!second) {
             return std::nullopt;
         }
-        return k::ArithmeticCertificate{k::IntegerSplit{{{variable, std::int64_t{1}}},
-                                                        static_cast<std::int64_t>(-value),
+        return k::ArithmeticCertificate{k::IntegerSplit{form, -value,
                                                         k::Box<k::ArithmeticCertificate>{std::move(*first)},
                                                         k::Box<k::ArithmeticCertificate>{std::move(*second)}}};
     }
@@ -668,6 +744,7 @@ class Search {
     std::vector<bool> split_;
     std::vector<bool> pinned_;
     std::size_t nodes_ = 0;
+    std::size_t roundings_ = 0;
 };
 
 } // namespace

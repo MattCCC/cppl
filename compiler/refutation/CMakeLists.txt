@@ -7,6 +7,7 @@
 # close arithmetic goals, obligations to find the combination behind a written
 # `contradiction` (GRAMMAR.md 5.6). It depends on nothing but the kernel's types.
 add_library(cppl_refutation STATIC
+    src/integer_rounding.cpp
     src/refute.cpp)
 
 target_include_directories(cppl_refutation PUBLIC
