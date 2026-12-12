@@ -1272,6 +1272,11 @@ resource/include/cppl/resource/program.hpp      the modeled program: one
 resource/include/cppl/resource/certificate.hpp  node and edge proofs, ghost
                                                 steps, discharges, binding,
                                                 verdicts
+resource/include/cppl/resource/terms.hpp        the @Z terms rules build, one
+                                                spelling for producer and checker
+resource/include/cppl/resource/check.hpp        the checker, and the rules
+                                                producers build against
+resource/src/check*.cpp                         rules, steps, summaries, driver
 formal/coq/Resource.v                           the same shapes in Coq
 ```
 
@@ -1285,8 +1290,10 @@ instantiation from what the caller holds, in
 producer, so `cppl_obligations` links `resource/` and never the reverse. The
 checker that decides a
 certificate links `resource/` and the kernel and nothing else of the compiler,
-as `cppl-recheck` does (68.1). It is not yet implemented (`STATUS.md`, "Memory
-model status").
+as `cppl-recheck` does (68.1); `TRUST.md` 15.1 classifies it. Producers call the
+same rules (`derive_node`, `derive_edge`, `arrive`) to build a certificate, and
+gain nothing the checker trusts: `check` derives every obligation again. It is
+not yet run by `cppl-recheck` (`STATUS.md`, "Memory model status").
 
 ## 25.2 Memory safety profile: policy, domain and claim (RFC 0031)
 

@@ -61,7 +61,9 @@ Manifest: `features/resource-calculus.yaml`
 | Contract shapes: one node per operation, both continuations of a throwing allocation, one proof per edge, guarded capability | positive | covered (`unit/resource_contract_test.cpp` citing `MEM-014`, `MEM-016`, `MEM-017`) |
 | Model and checker agree on versions and formers | regression | covered (`architecture/formal_model.sh`) |
 | Rule soundness, composition, finite prefix, guarded rule, checker soundness | formal | not yet (`STATUS.md` "Memory safety profile") |
-| Independent checker: acceptance, and refusal of omitted operations and edges, forged feasibility, invalid transfer, missing exceptional edges, wrong premises, stale identities, malformed encodings, exhaustion | positive, negative, adversarial | not yet (`STATUS.md` "Memory safety profile") |
+| Rule terms: literal folding, the spelling settling a comparison, the evidence closure | positive, negative | covered (`unit/resource_terms_test.cpp` citing `MEM-017`, `MEM-020`) |
+| Independent checker: allocation and deletion, evidence-proven bounds, relative evidence conditional, guarded write under its test, library model call; deletion by another form, double release, missing exceptional edge, read after lifetime end, implicit leak, other evidence or calculus, omitted, reordered and extra edges and nodes, forged infeasibility, wrong or unproven evidence, unreviewed model, transfer without the callee's permission | positive, negative | covered (`unit/resource_check_test.cpp` citing `MEM-011` to `MEM-014`, `MEM-017` to `MEM-022`) |
+| Certificate mutation tests: malformed encodings, stale identities, exhaustion, and one mutation row per refusal | adversarial | not yet (`STATUS.md` "Memory safety profile") |
 
 ### library-models
 

@@ -739,6 +739,20 @@ The implementation MAY check these through a dedicated capability calculus rathe
 
 **[TCB-CAP-010]** A capability MUST grant no more access than its access path permits: `writable` of a pointer to `const T` or of a span of `const T` is refused where it is stated (`SPEC.md` VERIFIED-036, STDMODEL-016), so a const view never carries write access because the storage behind it could be written. A capability over zero elements designates nothing and MUST NOT be used to conclude anything of its pointer, non-nullness included; the data pointer of an empty container is a valid argument for it (`SPEC.md` STDMODEL-017). The first is checked in `build_capability` in `clang/src/formal.cpp` (correspondence TCB); the second holds because a capability is supposed on its own channel and never reaches the kernel as a proposition about its pointer's value (RFC 0014 §10). Both are pinned by `negative/containers.sh` and `e2e/containers.sh`.
 
+## 15.1 The resource certificate checker
+
+The memory safety profile's resource verdicts (RFC 0031; `SPEC.md` 32.7) are decided by one small checker, `resource/src/check*.cpp` with `resource/src/terms.cpp` and `resource/src/state.cpp`, behind `resource/include/cppl/resource/check.hpp`. It links the kernel and nothing of the compiler.
+
+**[TCB-RES-001]** The resource checker is part of the TCB of every resource verdict, as TCB-CAP-001 requires: it alone accepts a certificate, and nothing reports a resource verdict it has not checked (RFC 0031 MSP-055). It takes the modeled program, chooses each node's rule by the node's operation, derives every proposition owed itself, replays every ghost step, and requires every node and edge to be covered once; a producer's derivations are never read. It depends on the kernel's terms, propositions and `type_of`, and on no producer of certificates (front end, Clang bridge, elaboration, obligations, automation).
+
+**[TCB-RES-002]** That a modeled program is the source's -- every potentially evaluated operation a node, implicit calls, destructors and exceptional cleanup included, every way control leaves a node an edge, each type's leaves as `SPEC.md` MEM-009 lays them out, and each storage's kind and release form -- is source-to-model correspondence, trusted and the lowering's (RFC 0031 MSP-052). The checker refuses what it can see: a throwing allocation or a call of a callee that may throw without an exceptional edge, an unwind its contract does not allow on a reachable path, a release by another form, and a return still holding automatic storage. It cannot see an operation the lowering omitted.
+
+**[TCB-RES-003]** A proposition a rule owes is met by the node's context, compared by spelling, or by an obligation of the proof evidence whose goal is exactly the proposition's closure (`SPEC.md` MEM-020) and which `cppl-recheck` found proven by the kernel. Evidence proven relative to trusted premises makes the verdict conditional and names each premise (MEM-022); an assumed or refused obligation meets nothing.
+
+**[TCB-RES-004]** Imported summaries, asserted summaries and trusted boundaries (`Assume`) are trusted assumptions, each named in a conditional verdict and never promoted. An asserted library model whose implementation identity begins `cppl-model:` is accepted only where it equals an entry of the reviewed catalog exactly, so the model a verdict rests on is the reviewed one and not one a producer wrote.
+
+**[TCB-RES-005]** The checker's agreement with the resource calculus of `formal/coq` is not yet established: the plain Coq soundness of the rules and of the checking procedure, and the correspondence tables that hold the two to one another, are unmet requirements (`STATUS.md`, "Memory model status"). Until they are met, a resource verdict rests on review of the checker against `SPEC.md` 32.7, and no claim of RFC 0031 that requires MSP-035, MSP-036 or MSP-049 is made.
+
 ---
 
 # 16. Refinement correspondence

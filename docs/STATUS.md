@@ -2652,7 +2652,7 @@ never silently verified.
 | Memory verifier                | `PARTIAL`     |
 | Capabilities under a null test | `PROTOTYPE`   |
 | Bit-fields                     | `PARTIAL`     |
-| Resource calculus (RFC 0031)   | `SPECIFIED`   |
+| Resource calculus (RFC 0031)   | `PROTOTYPE`   |
 | Resource intrinsics (RFC 0031) | `SPECIFIED`   |
 | Profile and claim (RFC 0031)   | `PARTIAL`     |
 | Library models (RFC 0031)      | `SPECIFIED`   |
@@ -2718,24 +2718,30 @@ refuses first (`TRUST.md` TCB-AGGREGATE-005, `e2e_bit_fields`,
 `negative_bit_fields`, a refused twin, `negative_signed_arithmetic`).
 
 The resource calculus of the memory safety profile (RFC 0031 workstream B;
-`SPEC.md` 32.7, MEM-008 to MEM-023) is `SPECIFIED`. Its evidence contract is in
-place: the resource state (regions of leaves, chunks with dyadic permissions,
-object states, lifetime generations and content versions, release authority,
+`SPEC.md` 32.7, MEM-008 to MEM-023) is `PROTOTYPE` in its checker and
+`SPECIFIED` in its formal soundness. Its evidence contract is in place: the
+resource state (regions of leaves, chunks with dyadic permissions, object
+states, lifetime generations and content versions, release authority,
 provenance, extents, guarded resources), the modeled program a certificate is
 checked against, the judgment's shapes, the certificate and the verdicts, in
 `resource/include/cppl/resource`, with the same shapes stated in plain Coq in
 `formal/coq/Resource.v` and held to them by `architecture_formal_model`
-(calculus `cppl-resource-0.2.0`). The checker's interface is declared in
-`resource/include/cppl/resource/check.hpp`, and its implementation refuses every
-certificate by name until the rules are implemented. Not yet met, and so not
-claimed: the Coq soundness of the rules, of their composition
-over every finite prefix, of the guarded rule (MSP-056) and of the checking
-procedure (MSP-035, MSP-036, MEM-023); the independent certificate checker and
-its integration with `cppl-recheck` (MSP-048); its correspondence with the Coq
-checker (MSP-049); the certificate mutation tests (RFC 0031 section 12); the
-certificate's text encoding; and every producer of certificates, which other
-workstreams build on this contract. Nothing the compiler accepts today rests on
-the resource calculus.
+(calculus `cppl-resource-0.2.0`). The independent checker
+(`resource/include/cppl/resource/check.hpp`, `resource/src/check*.cpp`;
+`TRUST.md` 15.1) implements every rule of MEM-017, the ghost steps of MEM-018,
+calls against checked, imported and asserted summaries with the reviewed
+library catalog (MEM-019), discharges by context or by kernel-proven evidence
+(MEM-020), binding, coverage and bounds (MEM-021) and the three verdicts
+(MEM-022); `unit_resource_check_test` checks RFC 0031 6.8's allocation and
+deletion, a bound the evidence proves, a guarded write under its null test and
+a call of a library model, each with its nearest refused twin. Not yet met,
+and so not claimed: the certificate's text encoding and the checker's run by
+`cppl-recheck`; the Coq soundness of the rules, of their composition over every
+finite prefix, of the guarded rule (MSP-056) and of the checking procedure
+(MSP-035, MSP-036, MEM-023); the checker's correspondence with the Coq checker
+(MSP-049); the certificate mutation tests (RFC 0031 section 12); and every
+producer of certificates, which other workstreams build on this contract.
+Nothing the compiler accepts today rests on the resource calculus.
 
 The resource specification intrinsics and resource contracts of the profile
 (RFC 0031 MSP-045, MSP-046, MSP-047, MSP-056; `SPEC.md` 32.8, MEM-024 to

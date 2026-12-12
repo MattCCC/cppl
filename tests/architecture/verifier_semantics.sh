@@ -44,7 +44,7 @@ fresh() {
     copies=$((copies + 1))
     local copy="$run/copy-$copies"
     mkdir -p "$copy/docs" "$copy/tests/unit"
-    cp -R "$ROOT/compiler" "$ROOT/kernel" "$ROOT/vir" "$ROOT/clang" "$ROOT/stdlib" "$ROOT/src" "$ROOT/tools" "$copy/"
+    cp -R "$ROOT/compiler" "$ROOT/kernel" "$ROOT/resource" "$ROOT/vir" "$ROOT/clang" "$ROOT/stdlib" "$ROOT/src" "$ROOT/tools" "$copy/"
     cp "$ROOT/docs/SPEC.md" "$copy/docs/"
     cp "$ROOT/tests/unit/interface_test.cpp" "$copy/tests/unit/"
     printf '%s\n' "$copy"

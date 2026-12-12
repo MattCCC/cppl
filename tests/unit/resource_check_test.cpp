@@ -1,0 +1,687 @@
+// The independent resource certificate checker (SPEC.md MEM-016 to MEM-022;
+// RFC 0031 MSP-048, MSP-055).
+//
+// Each test builds a modeled program, produces its certificate the way a
+// producer does -- through the rules `derive_node` states, one node after
+// another -- and puts it to `check`. The positive cases are RFC 0031 6.8's
+// allocation and deletion, a read whose bound the evidence proves, a
+// guarded write under a null test and a call of a library model; the nearest
+// negatives change one thing each and are refused by name.
+
+#include "cppl/kernel/context.hpp"
+#include "cppl/kernel/proposition.hpp"
+#include "cppl/kernel/term.hpp"
+#include "cppl/kernel/types.hpp"
+#include "cppl/kernel/version.hpp"
+#include "cppl/resource/certificate.hpp"
+#include "cppl/resource/check.hpp"
+#include "cppl/resource/program.hpp"
+#include "cppl/resource/state.hpp"
+#include "cppl/resource/terms.hpp"
+#include "cppl/resource/version.hpp"
+#include "cppl/testing/test.hpp"
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <map>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <variant>
+#include <vector>
+
+namespace {
+
+namespace kernel = cppl::kernel;
+namespace resource = cppl::resource;
+
+using resource::Assurance;
+using resource::EdgeKind;
+using resource::ObjectState;
+
+const kernel::Type kZ{kernel::kMathInteger};
+
+kernel::Term var(std::uint32_t index) {
+    return kernel::Term::variable(kernel::VarIndex{index});
+}
+
+resource::Edge edge(EdgeKind kind, std::uint32_t target) {
+    return resource::Edge{kind, target};
+}
+
+resource::Edge normal(std::uint32_t target) {
+    return edge(EdgeKind::Normal, target);
+}
+
+const std::string kDigest(64, 'a');
+
+struct Fixture {
+    kernel::Context definitions;
+    resource::Evidence evidence;
+    resource::Certificate certificate;
+    std::vector<resource::Summary> catalog;
+
+    Fixture() {
+        evidence.digest = kDigest;
+        evidence.context = &definitions;
+        certificate.binding =
+            resource::Binding{std::string(resource::kResourceCalculusVersion), std::string(kernel::kKernelVersion),
+                              std::string(kernel::kFormalCoreVersion), "c++23 x86_64", kDigest};
+    }
+
+    // A copy types against its own definitions.
+    Fixture(const Fixture& other)
+        : definitions(other.definitions),
+          evidence(other.evidence),
+          certificate(other.certificate),
+          catalog(other.catalog) {
+        evidence.context = &definitions;
+    }
+    Fixture& operator=(const Fixture&) = delete;
+    Fixture(Fixture&&) = delete;
+    Fixture& operator=(Fixture&&) = delete;
+    ~Fixture() = default;
+
+    resource::Verdict check() const {
+        return resource::check(certificate, evidence, catalog);
+    }
+};
+
+// A producer for straight programs: each node's input is what the first
+// edge into it leaves, or what `inputs` states for it, and each proposition
+// owed is met by the context where it is a member and otherwise by a new
+// evidence obligation stating its closure, proven as `status` says. `steps`
+// adds ghost steps on an edge, and `instantiations` the instantiation of a
+// call. Where a rule refuses, `refusal` says why.
+struct Producer {
+    explicit Producer(Fixture& target) : fixture(target) {}
+
+    Fixture& fixture;
+    resource::EvidenceEntry::Status status = resource::EvidenceEntry::Status::Proven;
+    std::map<std::pair<std::uint32_t, std::uint32_t>, std::vector<resource::GhostStep>> steps;
+    std::map<std::uint32_t, resource::Instantiation> instantiations;
+    std::map<std::uint32_t, resource::NodeState> inputs;
+    std::string refusal;
+
+    bool refused(const std::string& message) {
+        refusal = message;
+        return false;
+    }
+
+    bool refused_by(std::string_view rule) const {
+        if (refusal.find(rule) != std::string::npos) {
+            return true;
+        }
+        std::fprintf(stderr, "     refused otherwise: %s\n", refusal.c_str());
+        return false;
+    }
+
+    std::vector<resource::Discharge> discharge(const resource::Function& function,
+                                               const std::vector<kernel::Proposition>& context,
+                                               const std::vector<kernel::Proposition>& owed) {
+        std::vector<resource::Discharge> discharges;
+        for (const auto& proposition : owed) {
+            bool found = false;
+            for (std::uint32_t index = 0; index < context.size(); ++index) {
+                if (context[index] == proposition) {
+                    discharges.emplace_back(resource::FromContext{index});
+                    found = true;
+                    break;
+                }
+            }
+            if (!found) {
+                discharges.emplace_back(
+                    resource::FromEvidence{static_cast<std::uint32_t>(fixture.evidence.obligations.size())});
+                fixture.evidence.obligations.push_back(
+                    resource::EvidenceEntry{resource::closure(function, context, proposition), status, {"law"}});
+            }
+        }
+        return discharges;
+    }
+
+    // Produces the certificate of `function` and adds it; false where a rule
+    // refuses, which a test of a refusal then checks with `check` itself.
+    bool produce(const resource::Function& function) {
+        resource::FunctionCertificate result;
+        result.program = function;
+        fixture.certificate.functions.push_back(result);
+        const std::size_t position = fixture.certificate.functions.size() - 1;
+        std::vector<std::optional<resource::NodeState>> known(function.nodes.size());
+        known[0] = resource::NodeState{function.contract.preconditions, function.contract.pre};
+        for (const auto& [node, state] : inputs) {
+            known[node] = state;
+        }
+        std::vector<resource::NodeProof> nodes(function.nodes.size());
+        std::vector<resource::EdgeProof> edges;
+        std::vector<std::vector<resource::EdgeProof>> per_node(function.nodes.size());
+        std::vector<bool> done(function.nodes.size(), false);
+        // Each node once its input is known, until none is left to do.
+        for (bool progress = true; progress;) {
+            progress = false;
+            for (std::uint32_t node = 0; node < function.nodes.size(); ++node) {
+                if (done[node] || !known[node]) {
+                    continue;
+                }
+                done[node] = true;
+                progress = true;
+                if (!produce_node(function, position, node, known, nodes[node], per_node[node])) {
+                    return false;
+                }
+            }
+        }
+        for (std::uint32_t node = 0; node < function.nodes.size(); ++node) {
+            if (!done[node]) {
+                return refused("node " + std::to_string(node) + " is reached by no edge");
+            }
+            for (auto& proof : per_node[node]) {
+                edges.push_back(std::move(proof));
+            }
+        }
+        fixture.certificate.functions[position].nodes = std::move(nodes);
+        fixture.certificate.functions[position].edges = std::move(edges);
+        return true;
+    }
+
+    bool produce_node(const resource::Function& function, std::size_t position, std::uint32_t node,
+                      std::vector<std::optional<resource::NodeState>>& known, resource::NodeProof& slot,
+                      std::vector<resource::EdgeProof>& edges) {
+        {
+            resource::NodeProof proof{*known[node], {}, std::nullopt, std::nullopt};
+            if (const auto found = instantiations.find(node); found != instantiations.end()) {
+                proof.instantiation = found->second;
+            }
+            auto derived = derive(position, node, proof);
+            if (!derived) {
+                return false;
+            }
+            proof.discharges = discharge(function, proof.input.context, derived->owed);
+            slot = proof;
+            for (std::uint32_t index = 0; index < function.nodes[node].edges.size(); ++index) {
+                const resource::NodeState& left = derived->edges[index];
+                resource::EdgeProof edge_proof{node, index, false, {}, {}};
+                if (const auto found = steps.find({node, index}); found != steps.end()) {
+                    edge_proof.steps = found->second;
+                }
+                auto stepped = resource::derive_edge(function, left, edge_proof.steps);
+                if (!stepped) {
+                    return refused(stepped.error());
+                }
+                const std::uint32_t target = function.nodes[node].edges[index].target;
+                if (!known[target]) {
+                    known[target] = stepped->state;
+                }
+                auto arrival = resource::arrive(stepped->state, *known[target]);
+                if (!arrival) {
+                    return refused(arrival.error());
+                }
+                auto owed = stepped->owed;
+                owed.insert(owed.end(), arrival->begin(), arrival->end());
+                edge_proof.discharges = discharge(function, left.context, owed);
+                edges.push_back(std::move(edge_proof));
+            }
+        }
+        return true;
+    }
+
+    // The chunk a rule takes is the first one it accepts; a refusal is the
+    // last one's.
+    std::optional<resource::NodeDerivation> derive(std::size_t function, std::uint32_t node,
+                                                   resource::NodeProof& proof) {
+        const resource::Operation& operation = fixture.certificate.functions[function].program.nodes[node].operation;
+        const bool chunked =
+            std::holds_alternative<resource::Begin>(operation) || std::holds_alternative<resource::Read>(operation) ||
+            std::holds_alternative<resource::ReadPointer>(operation) ||
+            std::holds_alternative<resource::Write>(operation) || std::holds_alternative<resource::End>(operation) ||
+            std::holds_alternative<resource::Release>(operation) ||
+            std::holds_alternative<resource::Launder>(operation) ||
+            std::holds_alternative<resource::Offset>(operation) || std::holds_alternative<resource::Member>(operation);
+        if (!chunked) {
+            auto derived = resource::derive_node(fixture.certificate, fixture.definitions, function, node, proof);
+            if (derived) {
+                return *derived;
+            }
+            refusal = derived.error();
+            return std::nullopt;
+        }
+        // With no chunk held, chunk 0 is tried still, so the rule says why.
+        const std::size_t held = std::max<std::size_t>(proof.input.resources.chunks.size(), 1);
+        for (std::uint32_t chunk = 0; chunk < held; ++chunk) {
+            proof.chunk = chunk;
+            auto derived = resource::derive_node(fixture.certificate, fixture.definitions, function, node, proof);
+            if (derived) {
+                return *derived;
+            }
+            refusal = derived.error();
+        }
+        proof.chunk.reset();
+        return std::nullopt;
+    }
+};
+
+// ---------------------------------------------------------------------------
+// void destroy_local() { int* p = new int(42); delete p; }  (RFC 0031 6.8)
+
+const resource::PointerVar kStorage{0};
+const resource::PointerVar kObject{1};
+const resource::RegionVar kRegion{0};
+
+resource::Function destroy_local(resource::ReleaseForm deletion = resource::ReleaseForm::DeleteScalar) {
+    resource::Function function;
+    function.contract.symbol = "c:@F@destroy_local#";
+    function.contract.implementation = "sha256:1";
+    function.contract.exceptional = resource::Outcome{};
+    function.pointers = 2;
+    function.regions = 1;
+    function.versions = 3;
+    resource::Acquire acquire;
+    acquire.result = kStorage;
+    acquire.region = kRegion;
+    acquire.storage = resource::StorageKind::Dynamic;
+    acquire.form = resource::ReleaseForm::DeleteScalar;
+    acquire.leaves = resource::integer(1);
+    function.nodes.push_back(resource::Node{acquire, {normal(1), edge(EdgeKind::Exceptional, 5)}});
+    function.nodes.push_back(resource::Node{
+        resource::Begin{kObject, kStorage, 1, 1, ObjectState::Initialized, resource::Version{1}}, {normal(2)}});
+    function.nodes.push_back(resource::Node{resource::End{kObject, 1, resource::Version{2}}, {normal(3)}});
+    function.nodes.push_back(resource::Node{resource::Release{kStorage, deletion, {}}, {normal(4)}});
+    function.nodes.push_back(resource::Node{resource::Return{}, {}});
+    function.nodes.push_back(resource::Node{resource::Unwind{}, {}});
+    return function;
+}
+
+// SPEC: MEM-012
+// SPEC: MEM-017
+CPPL_TEST(AllocationAndItsDeletionAreChecked) {
+    Fixture fixture;
+    Producer producer{fixture};
+    CPPL_CHECK(producer.produce(destroy_local()));
+    const resource::Verdict verdict = fixture.check();
+    CPPL_CHECK(verdict.assurance == Assurance::Checked);
+    CPPL_CHECK(verdict.assumptions.empty());
+    CPPL_CHECK(verdict.refusal.empty());
+}
+
+bool refused_by(const resource::Verdict& verdict, std::string_view rule) {
+    if (verdict.assurance == Assurance::Rejected && verdict.refusal.find(rule) != std::string::npos) {
+        return true;
+    }
+    std::fprintf(stderr, "     refused otherwise: %s\n", verdict.refusal.c_str());
+    return false;
+}
+
+// SPEC: MEM-012
+CPPL_TEST(DeletionByAnotherFormIsRefused) {
+    Fixture fixture;
+    Producer producer{fixture};
+    CPPL_CHECK(producer.produce(destroy_local()));
+    // `delete[]` of `new int`: the certificate is the same, the program not.
+    fixture.certificate.functions[0].program.nodes[3].operation =
+        resource::Release{kStorage, resource::ReleaseForm::DeleteArray, {}};
+    CPPL_CHECK(refused_by(fixture.check(), "MEM-012"));
+
+    Fixture freed;
+    Producer other{freed};
+    CPPL_CHECK(!other.produce(destroy_local(resource::ReleaseForm::Free)));
+    CPPL_CHECK(other.refused_by("MEM-012"));
+}
+
+// SPEC: MEM-012
+CPPL_TEST(ReleasedStorageCannotBeReleasedAgain) {
+    resource::Function function = destroy_local();
+    function.nodes[3].edges = {normal(6)};
+    function.nodes.push_back(
+        resource::Node{resource::Release{kStorage, resource::ReleaseForm::DeleteScalar, {}}, {normal(4)}});
+    Fixture fixture;
+    Producer producer{fixture};
+    CPPL_CHECK(!producer.produce(function));
+    CPPL_CHECK(producer.refused_by("MEM-017"));
+}
+
+// SPEC: MEM-019
+CPPL_TEST(ThrowingAllocationWithoutItsExceptionalEdgeIsRefused) {
+    Fixture fixture;
+    Producer producer{fixture};
+    CPPL_CHECK(producer.produce(destroy_local()));
+    fixture.certificate.functions[0].program.nodes[0].edges = {normal(1)};
+    fixture.certificate.functions[0].edges.erase(fixture.certificate.functions[0].edges.begin() + 1);
+    CPPL_CHECK(refused_by(fixture.check(), "MEM-017"));
+}
+
+// SPEC: MEM-011
+// SPEC: MEM-013
+CPPL_TEST(ReadAfterTheLifetimeEndsIsRefused) {
+    resource::Function function = destroy_local();
+    function.logical = {kZ, kZ};
+    // After the end, read through the pointer the beginning formed.
+    function.nodes[2].edges = {normal(6)};
+    function.nodes.push_back(resource::Node{
+        resource::Read{resource::LogicalVar{0}, resource::LogicalVar{1}, kObject, 1, resource::Version{2}},
+        {normal(3)}});
+    Fixture fixture;
+    Producer producer{fixture};
+    CPPL_CHECK(!producer.produce(function));
+    CPPL_CHECK(producer.refused_by("MEM-013"));
+}
+
+// The allocation and lifetime without the deletion: the return follows the
+// end directly.
+resource::Function leak() {
+    resource::Function function = destroy_local();
+    function.nodes.erase(function.nodes.begin() + 3);
+    function.nodes[0].edges = {normal(1), edge(EdgeKind::Exceptional, 4)};
+    function.nodes[2].edges = {normal(3)};
+    return function;
+}
+
+// SPEC: MEM-018
+CPPL_TEST(LeakIsExplicitAndAccepted) {
+    Fixture fixture;
+    Producer producer{fixture};
+    producer.steps[{2, 0}] = {resource::DropChunk{0}, resource::DropRelease{0}};
+    CPPL_CHECK(producer.produce(leak()));
+    CPPL_CHECK(fixture.check().assurance == Assurance::Checked);
+
+    // Without the drops the return holds what its contract does not leave.
+    Fixture leaking;
+    Producer silent{leaking};
+    CPPL_CHECK(!silent.produce(leak()));
+    CPPL_CHECK(silent.refused_by("MEM-019"));
+}
+
+// SPEC: MEM-021
+CPPL_TEST(CertificateBoundToOtherEvidenceIsRefused) {
+    Fixture fixture;
+    Producer producer{fixture};
+    CPPL_CHECK(producer.produce(destroy_local()));
+    fixture.evidence.digest = std::string(64, 'b');
+    CPPL_CHECK(refused_by(fixture.check(), "MEM-021"));
+    fixture.evidence.digest = kDigest;
+    fixture.certificate.binding.calculus = "cppl-resource-0.1.0";
+    CPPL_CHECK(refused_by(fixture.check(), "MEM-021"));
+}
+
+// SPEC: MEM-021
+CPPL_TEST(OmittedNodesAndEdgesAreRefused) {
+    Fixture fixture;
+    Producer producer{fixture};
+    CPPL_CHECK(producer.produce(destroy_local()));
+    CPPL_CHECK(fixture.check().assurance == Assurance::Checked);
+
+    Fixture edgeless = fixture;
+    edgeless.certificate.functions[0].edges.pop_back();
+    CPPL_CHECK(refused_by(edgeless.check(), "MEM-021"));
+
+    Fixture nodeless = fixture;
+    nodeless.certificate.functions[0].nodes.pop_back();
+    CPPL_CHECK(refused_by(nodeless.check(), "MEM-021"));
+
+    Fixture reordered = fixture;
+    std::swap(reordered.certificate.functions[0].edges[0], reordered.certificate.functions[0].edges[1]);
+    CPPL_CHECK(refused_by(reordered.check(), "MEM-021"));
+
+    Fixture extra = fixture;
+    extra.certificate.functions[0].edges.push_back(extra.certificate.functions[0].edges.back());
+    CPPL_CHECK(refused_by(extra.check(), "MEM-021"));
+}
+
+// SPEC: MEM-020
+CPPL_TEST(ForgedInfeasibilityIsRefused) {
+    Fixture fixture;
+    Producer producer{fixture};
+    CPPL_CHECK(producer.produce(destroy_local()));
+    // The allocation's exceptional edge marked infeasible, with nothing that
+    // proves `false`.
+    resource::EdgeProof& thrown = fixture.certificate.functions[0].edges[1];
+    thrown.infeasible = true;
+    thrown.discharges = {resource::FromContext{0}};
+    CPPL_CHECK(refused_by(fixture.check(), "MEM-020"));
+}
+
+// ---------------------------------------------------------------------------
+// int first(const int* p, int n) requires 1 <= n && readable(p, n)
+//   { return *p; }
+//
+// Logical variables: n (parameter 0), the value read, and its saved slot.
+
+resource::Function first(std::vector<kernel::Proposition> preconditions) {
+    resource::Function function;
+    function.contract.symbol = "c:@F@first#*1I#I#";
+    function.contract.implementation = "sha256:2";
+    function.contract.logical_parameters = {kZ};
+    function.contract.pointer_parameters = 1;
+    function.contract.regions = 1;
+    function.contract.preconditions = std::move(preconditions);
+    const resource::Chunk shared{resource::Footprint{kRegion, resource::Generation{0}, resource::integer(0), var(0)},
+                                 resource::Fraction{1, 1}, ObjectState::Initialized, resource::Version{0}};
+    function.contract.pre.chunks = {shared};
+    function.contract.pre.provenance = {resource::Provenance{resource::PointerVar{0}, kRegion, resource::Generation{0},
+                                                             resource::integer(0), resource::integer(0), var(0), 1}};
+    function.contract.normal.state.chunks = {shared};
+    function.logical = {kZ, kZ, kZ};
+    function.pointers = 1;
+    function.regions = 1;
+    function.versions = 1;
+    function.nodes.push_back(resource::Node{resource::Read{resource::LogicalVar{1}, resource::LogicalVar{2},
+                                                           resource::PointerVar{0}, 1, resource::Version{0}},
+                                            {normal(1)}});
+    function.nodes.push_back(resource::Node{resource::Return{}, {}});
+    return function;
+}
+
+// SPEC: MEM-020
+CPPL_TEST(BoundMetByTheContextIsChecked) {
+    Fixture fixture;
+    Producer producer{fixture};
+    CPPL_CHECK(producer.produce(first({resource::at_most(resource::integer(1), var(0))})));
+    CPPL_CHECK(fixture.evidence.obligations.empty());
+    CPPL_CHECK(fixture.check().assurance == Assurance::Checked);
+}
+
+// SPEC: MEM-020
+CPPL_TEST(BoundMetByTheEvidenceIsChecked) {
+    Fixture fixture;
+    Producer producer{fixture};
+    CPPL_CHECK(producer.produce(first({resource::below(resource::integer(0), var(0))})));
+    CPPL_CHECK_EQ(fixture.evidence.obligations.size(), std::size_t{2});
+    CPPL_CHECK(fixture.check().assurance == Assurance::Checked);
+
+    // The evidence's goal must be the closure under this node's context.
+    Fixture other = fixture;
+    other.evidence.obligations[0].goal =
+        resource::closure(other.certificate.functions[0].program, {}, resource::at_most(resource::integer(1), var(0)));
+    CPPL_CHECK(refused_by(other.check(), "MEM-020"));
+
+    // An obligation the kernel did not prove meets nothing.
+    Fixture unproven = fixture;
+    unproven.evidence.obligations[1].status = resource::EvidenceEntry::Status::Unproven;
+    CPPL_CHECK(refused_by(unproven.check(), "MEM-020"));
+}
+
+// SPEC: MEM-022
+CPPL_TEST(EvidenceRelativeToATrustedLawIsConditional) {
+    Fixture fixture;
+    Producer producer{fixture};
+    producer.status = resource::EvidenceEntry::Status::ProvenRelative;
+    CPPL_CHECK(producer.produce(first({resource::below(resource::integer(0), var(0))})));
+    const resource::Verdict verdict = fixture.check();
+    CPPL_CHECK(verdict.assurance == Assurance::Conditional);
+    CPPL_CHECK_EQ(verdict.assumptions.size(), std::size_t{1});
+    CPPL_CHECK(verdict.assumptions.front().kind == resource::Assumption::Kind::RelativeEvidence);
+    CPPL_CHECK_EQ(verdict.assumptions.front().name, std::string("law"));
+}
+
+// SPEC: MEM-020
+CPPL_TEST(ReadPastTheArrayIsNotProvable) {
+    // Nothing states n >= 1: the bound is owed and no context member meets
+    // it; a certificate claiming the context does is refused.
+    Fixture fixture;
+    Producer producer{fixture};
+    CPPL_CHECK(producer.produce(first({})));
+    resource::NodeProof& read = fixture.certificate.functions[0].nodes[0];
+    read.discharges = {resource::FromContext{0}, resource::FromContext{0}};
+    CPPL_CHECK(refused_by(fixture.check(), "MEM-020"));
+}
+
+// ---------------------------------------------------------------------------
+// void clear(int* p) requires p == nullptr || writable(p)
+//   { if (p != nullptr) *p = 0; }
+
+resource::Function clear(bool tested) {
+    resource::Function function;
+    function.contract.symbol = "c:@F@clear#*I#";
+    function.contract.implementation = "sha256:3";
+    function.contract.pointer_parameters = 1;
+    function.contract.regions = 1;
+    const resource::Provenance designated{
+        resource::PointerVar{0}, kRegion, resource::Generation{0}, resource::integer(0), resource::integer(0),
+        resource::integer(1),    1};
+    const resource::Chunk held{
+        resource::Footprint{kRegion, resource::Generation{0}, resource::integer(0), resource::integer(1)},
+        resource::Fraction::whole(), ObjectState::Indeterminate, resource::Version{0}};
+    function.contract.pre.guarded = {resource::Guarded{resource::PointerVar{0}, designated, {held}, {}, {}}};
+    function.pointers = 1;
+    function.regions = 1;
+    function.versions = 2;
+    if (tested) {
+        function.nodes.push_back(resource::Node{resource::TestNull{resource::PointerVar{0}},
+                                                {edge(EdgeKind::NotNull, 1), edge(EdgeKind::Null, 2)}});
+    } else {
+        function.nodes.push_back(resource::Node{resource::Null{resource::PointerVar{0}}, {normal(1)}});
+    }
+    function.nodes.push_back(
+        resource::Node{resource::Write{resource::PointerVar{0}, 1, resource::Version{1}}, {normal(2)}});
+    function.nodes.push_back(resource::Node{resource::Return{}, {}});
+    return function;
+}
+
+// SPEC: MEM-014
+CPPL_TEST(GuardedWriteUnderItsNullTestIsChecked) {
+    Fixture fixture;
+    Producer producer{fixture};
+    // The written chunk is given up before the return, whose contract leaves
+    // nothing, and the return starts from no fact, as both routes reach it.
+    producer.steps[{1, 0}] = {resource::DropChunk{0}};
+    producer.inputs[2] = resource::NodeState{};
+    CPPL_CHECK(producer.produce(clear(true)));
+    CPPL_CHECK(fixture.check().assurance == Assurance::Checked);
+}
+
+// SPEC: MEM-014
+CPPL_TEST(GuardedWriteWithoutItsTestIsRefused) {
+    // Without the test nothing opens the guarded chunk, and a write through
+    // the pointer designates nothing the state holds.
+    resource::Function function = clear(true);
+    function.nodes[0] = resource::Node{resource::Branch{kernel::Proposition::falsity()},
+                                       {edge(EdgeKind::True, 1), edge(EdgeKind::False, 2)}};
+    Fixture fixture;
+    Producer producer{fixture};
+    producer.inputs[2] = resource::NodeState{};
+    producer.steps[{0, 1}] = {resource::DropGuarded{0}};
+    CPPL_CHECK(!producer.produce(function));
+    CPPL_CHECK(producer.refused_by("MEM-013"));
+}
+
+// ---------------------------------------------------------------------------
+// A call of a library model: void touch(int* p) requires writable(p).
+
+resource::Summary touch(std::string implementation) {
+    resource::Summary summary;
+    summary.symbol = "c:@N@lib@F@touch#*I#";
+    summary.implementation = std::move(implementation);
+    summary.origin = resource::SummaryOrigin::Asserted;
+    summary.pointer_parameters = 1;
+    summary.regions = 1;
+    const resource::Chunk held{
+        resource::Footprint{kRegion, resource::Generation{0}, resource::integer(0), resource::integer(1)},
+        resource::Fraction::whole(), ObjectState::Indeterminate, resource::Version{0}};
+    summary.pre.chunks = {held};
+    summary.pre.provenance = {resource::Provenance{resource::PointerVar{0}, kRegion, resource::Generation{0},
+                                                   resource::integer(0), resource::integer(0), resource::integer(1),
+                                                   1}};
+    summary.normal.state.chunks = {held};
+    summary.normal.state.chunks.front().state = ObjectState::Initialized;
+    summary.normal.state.chunks.front().version = resource::Version{1};
+    return summary;
+}
+
+resource::Function caller(const resource::Summary& callee) {
+    resource::Function function;
+    function.contract.symbol = "c:@F@caller#*I#";
+    function.contract.implementation = "sha256:4";
+    function.contract.pointer_parameters = 1;
+    function.contract.regions = 1;
+    function.contract.pre = callee.pre;
+    function.contract.normal = callee.normal;
+    function.pointers = 1;
+    function.regions = 1;
+    function.versions = 2;
+    function.callees = {resource::Callee{callee.symbol, callee.implementation}};
+    resource::Call call;
+    call.pointers = {resource::PointerVar{0}};
+    function.nodes.push_back(resource::Node{call, {normal(1)}});
+    function.nodes.push_back(resource::Node{resource::Return{}, {}});
+    return function;
+}
+
+resource::Instantiation same_region() {
+    resource::Instantiation instantiation;
+    instantiation.regions = {kRegion};
+    instantiation.generations = {resource::Generation{0}};
+    instantiation.versions = {resource::Version{0}, resource::Version{1}};
+    return instantiation;
+}
+
+// SPEC: MEM-019
+// SPEC: MEM-022
+CPPL_TEST(CallOfAReviewedModelIsConditionalOnIt) {
+    const resource::Summary model = touch("cppl-model:touch;1;c++23;libc++");
+    Fixture fixture;
+    fixture.certificate.imports = {model};
+    fixture.catalog = {model};
+    Producer producer{fixture};
+    producer.instantiations[0] = same_region();
+    CPPL_CHECK(producer.produce(caller(model)));
+    const resource::Verdict verdict = fixture.check();
+    CPPL_CHECK(verdict.assurance == Assurance::Conditional);
+    CPPL_CHECK_EQ(verdict.assumptions.size(), std::size_t{1});
+    CPPL_CHECK(verdict.assumptions.front().kind == resource::Assumption::Kind::AssertedSummary);
+
+    // A model the reviewed catalog does not hold is refused.
+    Fixture unreviewed = fixture;
+    unreviewed.catalog.clear();
+    CPPL_CHECK(refused_by(unreviewed.check(), "MEM-019"));
+}
+
+// SPEC: MEM-019
+CPPL_TEST(CallWithoutWhatTheCalleeRequiresIsRefused) {
+    const resource::Summary model = touch("cppl-model:touch;1;c++23;libc++");
+    resource::Function function = caller(model);
+    // The caller holds only a share; the callee requires the whole.
+    function.contract.pre.chunks.front().permission = resource::Fraction{1, 1};
+    function.contract.normal.state.chunks.front().permission = resource::Fraction{1, 1};
+    Fixture fixture;
+    fixture.certificate.imports = {model};
+    fixture.catalog = {model};
+    Producer producer{fixture};
+    producer.instantiations[0] = same_region();
+    CPPL_CHECK(!producer.produce(function));
+    CPPL_CHECK(producer.refused_by("MEM-019"));
+}
+
+// SPEC: MEM-019
+CPPL_TEST(CallOfACalleeThatMayThrowNeedsItsExceptionalEdge) {
+    resource::Summary model = touch("cppl-model:touch;1;c++23;libc++");
+    model.exceptional = resource::Outcome{model.pre, {}};
+    Fixture fixture;
+    fixture.certificate.imports = {model};
+    fixture.catalog = {model};
+    Producer producer{fixture};
+    producer.instantiations[0] = same_region();
+    CPPL_CHECK(!producer.produce(caller(model)));
+    CPPL_CHECK(producer.refused_by("MEM-019"));
+}
+
+} // namespace

@@ -72,6 +72,13 @@ implementation:
     - resource/src/state.cpp
     - resource/src/terms.cpp
     - resource/src/check.cpp
+    - resource/src/check_call.cpp
+    - resource/src/check_rules.cpp
+    - resource/src/check_state.cpp
+    - resource/src/check_steps.cpp
+    - resource/src/check_summary.cpp
+    - resource/src/check_terms.cpp
+    - resource/src/check_support.hpp
   formal:
     - formal/coq/Resource.v
 
@@ -87,5 +94,6 @@ tests:
     - tests/unit/resource_state_test.cpp
     - tests/unit/resource_contract_test.cpp
     - tests/unit/resource_terms_test.cpp
+    - tests/unit/resource_check_test.cpp
   regression:
     - tests/architecture/formal_model.sh

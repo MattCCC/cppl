@@ -230,6 +230,10 @@ target_link_libraries(unit_resource_contract_test PRIVATE cppl_resource)
 cppl_add_unit_test(unit_resource_terms_test unit/resource_terms_test.cpp)
 target_link_libraries(unit_resource_terms_test PRIVATE cppl_resource)
 
+# The independent resource certificate checker (TRUST.md 15.1, MSP-048).
+cppl_add_unit_test(unit_resource_check_test unit/resource_check_test.cpp)
+target_link_libraries(unit_resource_check_test PRIVATE cppl_resource)
+
 # The standard-library models: the configuration each is bound to, and the
 # table of what each operation does to memory (SPEC.md STDOBL-044 to 055).
 cppl_add_unit_test(unit_resource_models_test unit/resource_models_test.cpp)

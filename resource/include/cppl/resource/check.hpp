@@ -84,9 +84,11 @@ struct NodeDerivation {
 };
 
 // Node `node` of function `function` of `certificate`, with `proof`'s input,
-// chunk and instantiation; its discharges are not looked at. A refusal names
-// the rule and what was not established.
+// chunk and instantiation; its discharges are not looked at. Terms are typed
+// against `definitions`, the evidence's. A refusal names the rule and what
+// was not established.
 [[nodiscard]] std::expected<NodeDerivation, std::string> derive_node(const Certificate& certificate,
+                                                                     const kernel::Context& definitions,
                                                                      std::size_t function, std::uint32_t node,
                                                                      const NodeProof& proof);
 

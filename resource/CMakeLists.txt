@@ -9,6 +9,12 @@
 # elaboration, obligations, automation). tests/architecture enforces this.
 add_library(cppl_resource STATIC
     src/check.cpp
+    src/check_call.cpp
+    src/check_rules.cpp
+    src/check_state.cpp
+    src/check_steps.cpp
+    src/check_summary.cpp
+    src/check_terms.cpp
     src/state.cpp
     src/terms.cpp)
 

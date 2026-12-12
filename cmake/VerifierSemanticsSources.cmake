@@ -25,6 +25,9 @@
 set(CPPL_SEMANTIC_COMPONENTS
     # The proof kernel and its formal core.
     kernel
+    # The resource calculus and its independent certificate checker, which
+    # alone decides a memory safety profile's resource verdict (RFC 0031).
+    resource
     # The verification IR.
     vir
     # The Clang bridge: correspondence code deciding what C++ means to the verifier.
@@ -73,7 +76,7 @@ set(CPPL_NON_SEMANTIC_FILES
     compiler/CMakeLists.txt)
 
 # The roots every source file lies under, whichever list classifies it.
-set(CPPL_SOURCE_ROOTS compiler kernel vir clang stdlib src tools)
+set(CPPL_SOURCE_ROOTS compiler kernel resource vir clang stdlib src tools)
 
 # What counts as a source: a C or C++ file, or a component's CMakeLists.
 set(CPPL_SOURCE_PATTERNS *.c *.cc *.cpp *.cxx *.h *.hh *.hpp *.hxx *.inc *.def CMakeLists.txt)

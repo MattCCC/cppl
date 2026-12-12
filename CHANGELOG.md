@@ -87,10 +87,19 @@ text and its status row in `docs/STATUS.md`.
   certificate binding operations, edges, states, rule applications, logical
   evidence, summaries, identities and configuration, and the verdicts are in
   `resource/include/cppl/resource`, and the same shapes in
-  `formal/coq/Resource.v` (calculus `cppl-resource-0.2.0`), with the checker's
-  interface in `check.hpp`. Specified only: no checker accepts a certificate yet,
-  and nothing the compiler accepts rests on it (`STATUS.md`, "Memory model
-  status").
+  `formal/coq/Resource.v` (calculus `cppl-resource-0.2.0`).
+- Independent resource certificate checker of the memory safety profile (RFC
+  0031 MSP-048; `SPEC.md` MEM-016 to MEM-022; `TRUST.md` 15.1): it chooses each
+  node's rule by its operation, derives every proposition owed, replays every
+  ghost step, requires every node and edge to be covered once, checks calls
+  against checked, imported and asserted summaries with library models held to
+  a reviewed catalog, meets each owed proposition by the context or by
+  kernel-proven evidence whose goal is its closure, and refuses by name
+  whatever is missing, malformed, stale, contradictory or past a bound. It links
+  the kernel and nothing of the compiler, and producers build certificates
+  against its own rules (`derive_node`, `derive_edge`). Not yet run by
+  `cppl-recheck`, not yet proven sound in Coq, and nothing the compiler accepts
+  rests on it (`STATUS.md`, "Memory model status").
 - Resource specification intrinsics and resource contracts of the memory
   safety profile (RFC 0031 MSP-045, MSP-046, MSP-047, MSP-056; `SPEC.md` 32.8,
   MEM-024 to MEM-033; `GRAMMAR.md` 1 and 32): `owns(p)`, `alive(p)`,
