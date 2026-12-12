@@ -7621,6 +7621,22 @@ proof bookkeeping (36, ABI-*).
 - Destructors run in the C++ specified order.
 - Their effects mutate the logical state of the exceptional continuation.
 - A destructor that ends lifetime invalidates all dependent facts.
+- [EXCEPTCONCUR-003] A statement of a verified body that may end by an exception has an
+  exceptional continuation beside its normal one. It begins where the statement began, with
+  every place the statement may have written before the exception holding a value no fact
+  describes; nothing established only where the statement completes, a callee's postcondition
+  included, holds there.
+- [EXCEPTCONCUR-004] On that continuation the destructor of each local alive where the exception
+  is thrown runs, the latest constructed first ([except.ctor]), each a call owing the
+  destructor's precondition at the values its object then holds; a local declared by an earlier
+  declarator of the same declaration is alive while a later declarator is initialized. With no
+  handler in the body, the exception then leaves the function, owing no postcondition.
+- [EXCEPTCONCUR-005] A call has an exceptional continuation unless its callee cannot leave it by
+  an exception: the callee is declared non-throwing, so an exception reaching its end calls
+  `std::terminate` (K.4), or a checked analysis of the unit's bodies shows the callee's every
+  site not to end by an exception, each site read as its C++ declaration states and never from a
+  summary of its value. Any other site an implementation does not lower with such a
+  continuation is refused by name.
 
 ## K.3 Catch handlers
 
@@ -7635,6 +7651,14 @@ proof bookkeeping (36, ABI-*).
   escapes.
 - If a semantic use requires exception freedom, that fact must be established separately
   from the ordinary postcondition.
+- [EXCEPTCONCUR-006] A declaration that a function does not throw states what its caller's
+  continuation is, never what its body does: an exception reaching the end of a verified
+  function so declared is refused by name or ends the program through `std::terminate` after
+  the cleanup on its path, which is checked like any other path and owes nothing after it. In
+  the resource calculus the same rule holds: a callee's summary has no exceptional outcome only
+  where its own checked certificate has no `Unwind` on a feasible path, and a summary not
+  checked in the same run is imported or asserted, which makes the verdict conditional
+  (MEM-019, MEM-022).
 
 ## K.5 Thread interference
 
