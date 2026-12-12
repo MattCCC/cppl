@@ -1041,6 +1041,12 @@ refutation-settled-lowest-rounded	compiler/refutation/src/refute.cpp	const Wide 
 decided-first-pass-runs	compiler/automation/src/evidence.cpp	if (decided_first && !concludes_with_selection(goal)) {	if (decided_first) {	^e2e_decided_selections$
 decided-first-taken-arm	compiler/automation/src/decided_cases.cpp	const bool taken = !excluded;	const bool taken = excluded;	^e2e_decided_selections$
 decided-first-arm-refuted	compiler/automation/src/decided_cases.cpp	auto contradiction = search.arithmetic(k::Proposition::falsity());	auto contradiction = std::optional<k::ProofTerm>{k::ProofTerm::reflexivity()};	^e2e_decided_selections$
+rounding-cut-floor	compiler/refutation/src/integer_rounding.cpp	const Wide bound = k::remainder(-row.constant, divisor) < 0 ? quotient - 1 : quotient;	const Wide bound = k::remainder(-row.constant, divisor) < 0 ? quotient : quotient + 1;	^unit_refutation_test$
+rounding-normalised-rows	compiler/refutation/src/integer_rounding.cpp	            if (divisor >= 2) {	            if (false) {	^e2e_integer_divisibility$
+rounding-unit-substitution	compiler/refutation/src/integer_rounding.cpp	if (row.coefficients[variable] == 1) {	if (false) {	^unit_refutation_test$
+rounding-at-each-node	compiler/refutation/src/refute.cpp	if (auto cuts = refuting_cuts()) {	if (auto cuts = false ? refuting_cuts() : std::nullopt) {	^unit_refutation_test$
+rounding-used-cuts	compiler/refutation/src/refute.cpp	if ((*multipliers)[standing + index] != 0) {	if (false) {	^unit_refutation_test$
+implied-premise-without-cases	compiler/automation/src/arithmetic.cpp	auto premise = without_cases(boolean_budget_, [&] { return prove(*implication->premise); });	auto premise = prove(*implication->premise);	^e2e_integer_divisibility$
 static-local-constant-admitted	clang/src/declarations.cpp	if (const std::optional<std::string> refused = static_local_refusal(declaration, name)) {	if (const std::optional<std::string> refused = std::optional<std::string>{"refused"}) {	^e2e_static_storage$
 static-local-mutable-refused	clang/src/static_storage.cpp	if (clang_isConstQualifiedType(declared) == 0 || clang_isVolatileQualifiedType(declared) != 0) {	if (false) {	^negative_static_storage$
 static-local-scalar-type	clang/src/static_storage.cpp	if ((canonical.kind < CXType_Bool || canonical.kind > CXType_Int128) && canonical.kind != CXType_Enum) {	if (false && canonical.kind != CXType_Enum) {	^negative_static_storage$
