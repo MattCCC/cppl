@@ -2,6 +2,7 @@
 
 #include "cppl/kernel/linear.hpp"
 #include "cppl/kernel/types.hpp"
+#include "row_hash.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -48,6 +49,11 @@ bool vanishes(const Row& row) {
     return std::ranges::all_of(row.coefficients, [](Wide value) { return value == 0; });
 }
 
+bool opposite(const Row& lhs, const Row& rhs) {
+    return lhs.constant == -rhs.constant &&
+           std::ranges::equal(lhs.coefficients, rhs.coefficients, [](Wide left, Wide right) { return left == -right; });
+}
+
 // Whether a row of `active` already says `form <= bound`, or more.
 bool stated(const std::vector<k::LinearConstraint>& active, const Cut& cut) {
     return std::ranges::any_of(active, [&](const k::LinearConstraint& constraint) {
@@ -66,6 +72,9 @@ std::optional<Cut> cut_of(const Row& row) {
     Wide divisor = 0;
     for (const Wide value : row.coefficients) {
         divisor = gcd(divisor, value);
+        if (divisor == 1) {
+            return std::nullopt;
+        }
     }
     if (divisor < 2 || row.constant == std::numeric_limits<Wide>::min() || k::remainder(row.constant, divisor) == 0) {
         return std::nullopt;
@@ -106,16 +115,11 @@ std::vector<Cut> integer_cuts(const std::vector<k::LinearConstraint>& active, st
     }
     // The least bound found for each form.
     std::map<std::vector<std::pair<std::uint32_t, std::int64_t>>, std::int64_t> found;
-    const auto offer = [&] {
-        for (const Row& row : rows) {
-            if (found.size() >= kMaxCandidateCuts) {
-                return;
-            }
-            if (auto cut = cut_of(row)) {
-                const auto [entry, inserted] = found.try_emplace(std::move(cut->form), cut->bound);
-                if (!inserted) {
-                    entry->second = std::min(entry->second, cut->bound);
-                }
+    const auto offer = [&](const Row& row) {
+        if (auto cut = cut_of(row)) {
+            const auto [entry, inserted] = found.try_emplace(std::move(cut->form), cut->bound);
+            if (!inserted) {
+                entry->second = std::min(entry->second, cut->bound);
             }
         }
     };
@@ -129,15 +133,17 @@ std::vector<Cut> integer_cuts(const std::vector<k::LinearConstraint>& active, st
         }
         return all;
     };
-    offer();
+    for (std::size_t index = 0; index < rows.size() && found.size() < kMaxCandidateCuts; ++index) {
+        offer(rows[index]);
+    }
     while (found.size() < kMaxCandidateCuts) {
         // A row divided by a factor of all its numbers says the same: that
         // makes `4x - 100y = 0` the equality `x - 25y = 0`, which then
         // substitutes `x`.
         for (Row& row : rows) {
             Wide divisor = row.constant;
-            for (const Wide value : row.coefficients) {
-                divisor = gcd(divisor, value);
+            for (std::size_t variable = 0; variable < variables && divisor != 1; ++variable) {
+                divisor = gcd(divisor, row.coefficients[variable]);
             }
             if (divisor >= 2) {
                 for (Wide& value : row.coefficients) {
@@ -146,32 +152,40 @@ std::vector<Cut> integer_cuts(const std::vector<k::LinearConstraint>& active, st
                 row.constant = k::divide(row.constant, divisor);
             }
         }
-        std::map<std::pair<std::vector<Wide>, Wide>, std::size_t> stated;
+        // Each row's hash with its position, the first stated first.
+        std::vector<std::uint64_t> hash(rows.size());
+        std::vector<std::pair<std::uint64_t, std::size_t>> stated;
+        stated.reserve(rows.size());
         for (std::size_t index = 0; index < rows.size(); ++index) {
-            stated.try_emplace(std::pair{rows[index].coefficients, rows[index].constant}, index);
+            hash[index] = row_hash(part_hash(rows[index].coefficients), rows[index].constant);
+            stated.emplace_back(hash[index], index);
         }
+        std::ranges::sort(stated);
         // An equality `e = 0` stated as `e <= 0` and `-e <= 0`, and an unknown
         // of coefficient 1 in `e`.
         std::optional<std::pair<std::size_t, std::size_t>> equality;
         std::size_t unknown = 0;
         for (std::size_t index = 0; index < rows.size() && !equality; ++index) {
             const Row& row = rows[index];
-            if (row.constant == std::numeric_limits<Wide>::min() ||
-                std::ranges::any_of(row.coefficients,
-                                    [](Wide value) { return value == std::numeric_limits<Wide>::min(); })) {
+            const std::uint64_t wanted = std::uint64_t{0} - hash[index];
+            auto entry = std::ranges::lower_bound(stated, std::pair{wanted, std::size_t{0}});
+            if (entry == stated.end() || entry->first != wanted || row.constant == std::numeric_limits<Wide>::min() ||
+                std::ranges::contains(row.coefficients, std::numeric_limits<Wide>::min())) {
                 continue;
             }
-            std::vector<Wide> opposite = row.coefficients;
-            for (Wide& value : opposite) {
-                value = -value;
+            std::optional<std::size_t> partner;
+            for (; entry != stated.end() && entry->first == wanted; ++entry) {
+                if (opposite(rows[entry->second], row)) {
+                    partner = entry->second;
+                    break;
+                }
             }
-            const auto partner = stated.find(std::pair{std::move(opposite), -row.constant});
-            if (partner == stated.end() || partner->second == index) {
+            if (!partner || *partner == index) {
                 continue;
             }
             for (std::size_t variable = 0; variable < variables; ++variable) {
                 if (row.coefficients[variable] == 1) {
-                    equality = std::pair{index, partner->second};
+                    equality = std::pair{index, *partner};
                     unknown = variable;
                     break;
                 }
@@ -185,6 +199,9 @@ std::vector<Cut> integer_cuts(const std::vector<k::LinearConstraint>& active, st
         const Row equal = rows[equality->first];
         std::vector<Row> next;
         next.reserve(rows.size());
+        // Only a row the substitution changes can round to a cut not already
+        // found: dividing a row by a factor of all its numbers leaves its cut.
+        std::vector<std::size_t> changed;
         for (std::size_t index = 0; index < rows.size(); ++index) {
             if (index == equality->first || index == equality->second) {
                 continue;
@@ -206,11 +223,16 @@ std::vector<Cut> integer_cuts(const std::vector<k::LinearConstraint>& active, st
                 }
             }
             if (!vanishes(row)) {
+                if (factor != 0) {
+                    changed.push_back(next.size());
+                }
                 next.push_back(std::move(row));
             }
         }
         rows = std::move(next);
-        offer();
+        for (std::size_t index = 0; index < changed.size() && found.size() < kMaxCandidateCuts; ++index) {
+            offer(rows[changed[index]]);
+        }
     }
     return cuts();
 }

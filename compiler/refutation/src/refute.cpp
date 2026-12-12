@@ -6,13 +6,13 @@
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
 #include "integer_rounding.hpp"
+#include "row_hash.hpp"
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <limits>
-#include <map>
 #include <optional>
 #include <utility>
 #include <variant>
@@ -60,6 +60,8 @@ struct Row {
     std::vector<Wide> coefficients;
     Wide constant = 0;
     std::vector<Wide> origin;
+    // The hash of `coefficients`.
+    std::uint64_t part = 0;
 };
 
 bool vanishes(const Row& row) {
@@ -68,10 +70,18 @@ bool vanishes(const Row& row) {
 
 void reduce(Row& row) {
     Wide divisor = row.constant;
-    for (const Wide value : row.coefficients)
+    for (const Wide value : row.coefficients) {
+        if (divisor == 1) {
+            return;
+        }
         divisor = gcd(divisor, value);
-    for (const Wide value : row.origin)
+    }
+    for (const Wide value : row.origin) {
+        if (divisor == 1) {
+            return;
+        }
         divisor = gcd(divisor, value);
+    }
     if (divisor <= 1) {
         return;
     }
@@ -109,6 +119,7 @@ std::optional<Row> combined(const Row& upper, const Row& lower, std::size_t vari
         return std::nullopt;
     }
     reduce(row);
+    row.part = part_hash(row.coefficients);
     return row;
 }
 
@@ -121,41 +132,103 @@ struct Substitution {
     std::size_t negative = 0;
 };
 
-std::optional<Substitution> substitution(const std::vector<Row>& rows, const std::vector<bool>& gone) {
-    std::map<std::pair<std::vector<Wide>, Wide>, std::size_t> stated;
+// Each row's hash, of its variable part alone or with its constant, with its
+// position, ordered so that of the rows of one hash the first stated comes
+// first.
+std::vector<std::pair<std::uint64_t, std::size_t>> hashes(const std::vector<Row>& rows, bool with_constant) {
+    std::vector<std::pair<std::uint64_t, std::size_t>> ordered;
+    ordered.reserve(rows.size());
     for (std::size_t index = 0; index < rows.size(); ++index) {
-        stated.try_emplace(std::pair{rows[index].coefficients, rows[index].constant}, index);
+        ordered.emplace_back(with_constant ? row_hash(rows[index].part, rows[index].constant) : rows[index].part,
+                             index);
     }
-    std::vector<std::size_t> mentions(gone.size(), 0);
-    for (const Row& row : rows) {
-        for (std::size_t variable = 0; variable < gone.size(); ++variable) {
-            mentions[variable] += row.coefficients[variable] != 0 ? 1u : 0u;
-        }
-    }
+    std::ranges::sort(ordered);
+    return ordered;
+}
+
+bool opposite(const Row& lhs, const Row& rhs) {
+    return lhs.constant == -rhs.constant &&
+           std::ranges::equal(lhs.coefficients, rhs.coefficients, [](Wide left, Wide right) { return left == -right; });
+}
+
+std::optional<Substitution> substitution(const std::vector<Row>& rows, const std::vector<bool>& gone) {
+    const auto stated = hashes(rows, true);
+    std::vector<std::size_t> mentions;
     std::optional<Substitution> chosen;
     for (std::size_t index = 0; index < rows.size(); ++index) {
-        std::vector<Wide> opposite = rows[index].coefficients;
-        bool representable = true;
-        for (Wide& value : opposite) {
-            representable = representable && value != std::numeric_limits<Wide>::min();
-            value = -value;
-        }
-        if (!representable || rows[index].constant == std::numeric_limits<Wide>::min()) {
+        const Row& row = rows[index];
+        const std::uint64_t wanted = std::uint64_t{0} - row_hash(row.part, row.constant);
+        auto entry = std::ranges::lower_bound(stated, std::pair{wanted, std::size_t{0}});
+        if (entry == stated.end() || entry->first != wanted || row.constant == std::numeric_limits<Wide>::min() ||
+            std::ranges::contains(row.coefficients, std::numeric_limits<Wide>::min())) {
             continue;
         }
-        const auto partner = stated.find(std::pair{std::move(opposite), -rows[index].constant});
-        if (partner == stated.end() || partner->second == index) {
+        std::optional<std::size_t> partner;
+        for (; entry != stated.end() && entry->first == wanted; ++entry) {
+            if (opposite(rows[entry->second], row)) {
+                partner = entry->second;
+                break;
+            }
+        }
+        if (!partner || *partner == index) {
             continue;
+        }
+        if (mentions.empty()) {
+            mentions.assign(gone.size(), 0);
+            for (const Row& other : rows) {
+                for (std::size_t variable = 0; variable < gone.size(); ++variable) {
+                    mentions[variable] += other.coefficients[variable] != 0 ? 1U : 0U;
+                }
+            }
         }
         for (std::size_t variable = 0; variable < gone.size(); ++variable) {
             const Wide coefficient = rows[index].coefficients[variable];
             if (gone[variable] || coefficient <= 0 || (chosen && mentions[variable] >= mentions[chosen->variable])) {
                 continue;
             }
-            chosen = Substitution{variable, index, partner->second};
+            chosen = Substitution{variable, index, *partner};
         }
     }
     return chosen;
+}
+
+// Of rows with the same variable part, the one with the largest constant
+// implies the others. It stands where the first of them stood; of rows as
+// strong, the first is kept.
+std::vector<Row> strongest(std::vector<Row> rows) {
+    const auto parts = hashes(rows, false);
+    std::vector<std::size_t> first(rows.size());
+    for (std::size_t begin = 0; begin < parts.size();) {
+        std::size_t end = begin;
+        while (end < parts.size() && parts[end].first == parts[begin].first) {
+            const std::size_t index = parts[end].second;
+            first[index] = index;
+            for (std::size_t earlier = begin; earlier < end; ++earlier) {
+                const std::size_t other = parts[earlier].second;
+                if (first[other] == other && rows[other].coefficients == rows[index].coefficients) {
+                    first[index] = other;
+                    break;
+                }
+            }
+            ++end;
+        }
+        begin = end;
+    }
+    std::vector<std::size_t> kept(rows.size());
+    for (std::size_t index = 0; index < rows.size(); ++index) {
+        if (first[index] == index) {
+            kept[index] = index;
+        } else if (rows[index].constant > rows[kept[first[index]]].constant) {
+            kept[first[index]] = index;
+        }
+    }
+    std::vector<Row> strongest;
+    for (std::size_t index = 0; index < rows.size(); ++index) {
+        if (first[index] == index) {
+            strongest.push_back(std::move(rows[kept[index]]));
+        }
+    }
+    return strongest;
 }
 
 // Passes over the standing constraints for rows to round one search may make.
@@ -183,6 +256,7 @@ std::optional<std::vector<Wide>> eliminate(const std::vector<k::LinearConstraint
             row.coefficients[variable] = coefficient;
         }
         row.origin[index] = 1;
+        row.part = part_hash(row.coefficients);
         rows.push_back(std::move(row));
     }
 
@@ -290,18 +364,7 @@ std::optional<std::vector<Wide>> eliminate(const std::vector<k::LinearConstraint
             }
         }
 
-        // Of rows with the same variable part, the one with the largest
-        // constant implies the others.
-        std::map<std::vector<Wide>, std::size_t> strongest;
-        rows.clear();
-        for (Row& row : next) {
-            const auto [entry, inserted] = strongest.try_emplace(row.coefficients, rows.size());
-            if (inserted) {
-                rows.push_back(std::move(row));
-            } else if (row.constant > rows[entry->second].constant) {
-                rows[entry->second] = std::move(row);
-            }
-        }
+        rows = strongest(std::move(next));
     }
 }
 
