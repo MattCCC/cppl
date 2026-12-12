@@ -586,8 +586,8 @@ premise-disjunction-in-conjunction	compiler/automation/src/arithmetic.cpp	} else
 first-order-split-offered	compiler/automation/src/decidable_sides.cpp	return decided_by_order(sides) || decided_by_enumeration(sides) || decided_by_first_order(sides);	return decided_by_order(sides) || decided_by_enumeration(sides);	^e2e_conditions$
 first-order-split-only-orders	compiler/automation/src/decidable_sides.cpp	return decided_by_order(sides) || decided_by_enumeration(sides) || decided_by_first_order(sides);	return decided_by_order(sides) || decided_by_enumeration(sides) || decide(*sides.front()).has_value();	^(e2e_disjunction|negative_conditions)$
 selection-in-disjunctive-goal	compiler/automation/src/selections.cpp	return found ? found : selection_in(*disjunction->right, counting);	return std::nullopt;	^e2e_conditions$
-premise-selection-split	compiler/automation/src/arithmetic.cpp	if (premises_[index - 1].selected) {	if (true) {	^e2e_conditions$
-implied-premise-proven	compiler/automation/src/arithmetic.cpp	auto premise = without_cases(boolean_budget_, [&] { return prove(*implication->premise); });	std::optional<k::ProofTerm> premise;	^e2e_conditions$
+premise-selection-split	compiler/automation/src/arithmetic.cpp	if (premises_[index - 1].selected || premises_[index - 1].restated) {	if (true) {	^e2e_conditions$
+implied-premise-proven	compiler/automation/src/arithmetic.cpp	premise = without_cases(boolean_budget_, [&] { return prove(*implication->premise); });	premise = std::nullopt;	^e2e_conditions$
 selection-route-reads-condition	compiler/obligations/src/contracts_routes.cpp	self(choice->operands[0], true, self);	self(choice->operands[0], inside, self);	^e2e_conditions$
 definedness-unsequenced-call	compiler/obligations/src/contracts_evaluation.cpp	if (!sequenced_before(site, *post.call)) {	if (false && !sequenced_before(site, *post.call)) {	^negative_signed_arithmetic$
 pure-definedness-refused	compiler/obligations/src/generate.cpp	if (const auto site = detail::first_definedness_site(defined)) {	if (const auto site = (false ? detail::first_definedness_site(defined) : std::nullopt)) {	^negative_signed_arithmetic$
@@ -937,7 +937,7 @@ quotient-toward-zero-second	compiler/automation/src/quotients.cpp	search.toward_
 table-hook	compiler/automation/src/boolean_cases.cpp	return table_case_split(goal, search, budget);	return std::nullopt;	^e2e_quotient_bounds$
 table-relevant	compiler/automation/src/tables.cpp	if (std::ranges::none_of(mentioned, [&](std::uint32_t index) { return table->stated.contains(index); })) {	if (false && std::ranges::none_of(mentioned, [&](std::uint32_t index) { return table->stated.contains(index); })) {	^e2e_quotient_bounds$
 table-sides	compiler/automation/src/tables.cpp	under_sides(search, goal, std::move(conjunctions), [&] { return Chain(*table, goal, search).from(0); });	under_sides(search, goal, {}, [&] { return Chain(*table, goal, search).from(0); });	^e2e_quotient_bounds$
-facts-cite-hypothesis	compiler/automation/src/arithmetic.cpp	} else if (known != result.end() && std::holds_alternative<k::Hypothesis>(evidence.node)) {	} else if (false && known != result.end() && std::holds_alternative<k::Hypothesis>(evidence.node)) {	^e2e_quotient_bounds$
+facts-cite-hypothesis	compiler/automation/src/arithmetic.cpp	} else if (eliminations(evidence) < eliminations(*known->evidence)) {	} else if (false) {	^e2e_quotient_bounds$
 offer-sides-taken-apart	compiler/automation/src/boolean_cases.cpp	if (conjunction != nullptr && !taken_apart) {	if (conjunction != nullptr && (true || !taken_apart)) {	^unit_table_cases_test$
 implied-selection-splits-given-back	compiler/automation/src/arithmetic.cpp	selection_splits_ = selections;	static_cast<void>(selections);	^e2e_quotient_bounds$
 float-literal-canonical	kernel/src/float_terms.cpp	if (!floating::canonicalb(literal.format, literal.bits)) {	if (false && !floating::canonicalb(literal.format, literal.bits)) {	^kernel_float
@@ -1048,7 +1048,9 @@ rounding-at-each-node	compiler/refutation/src/refute.cpp	if (auto cuts = refutin
 rounding-used-cuts	compiler/refutation/src/refute.cpp	if ((*multipliers)[standing + index] != 0) {	if (false) {	^unit_refutation_test$
 rounding-substituted-rows-offered	compiler/refutation/src/integer_rounding.cpp	changed.push_back(next.size());	static_cast<void>(next.size());	^unit_refutation_test$
 refutation-strongest-row-kept	compiler/refutation/src/refute.cpp	} else if (rows[index].constant > rows[kept[first[index]]].constant) {	} else if (false) {	^unit_refutation_test$
-implied-premise-without-cases	compiler/automation/src/arithmetic.cpp	auto premise = without_cases(boolean_budget_, [&] { return prove(*implication->premise); });	auto premise = prove(*implication->premise);	^e2e_integer_divisibility$
+implied-premise-without-cases	compiler/automation/src/arithmetic.cpp	premise = without_cases(boolean_budget_, [&] { return prove(*implication->premise); });	premise = prove(*implication->premise);	^e2e_integer_divisibility$
+implied-premise-arithmetic-first	compiler/automation/src/arithmetic.cpp	for (const bool searched : {false, true}) {	for (const bool searched : {true}) {	^e2e_guarded_cases$
+restated-facts	compiler/automation/src/arithmetic.cpp	if (auto fact = restating()) {	if (auto fact = std::optional<k::ArithmeticFact>{}) {	^e2e_guarded_cases$
 static-local-constant-admitted	clang/src/declarations.cpp	if (const std::optional<std::string> refused = static_local_refusal(declaration, name)) {	if (const std::optional<std::string> refused = std::optional<std::string>{"refused"}) {	^e2e_static_storage$
 static-local-mutable-refused	clang/src/static_storage.cpp	if (clang_isConstQualifiedType(declared) == 0 || clang_isVolatileQualifiedType(declared) != 0) {	if (false) {	^negative_static_storage$
 static-local-scalar-type	clang/src/static_storage.cpp	if ((canonical.kind < CXType_Bool || canonical.kind > CXType_Int128) && canonical.kind != CXType_Enum) {	if (false && canonical.kind != CXType_Enum) {	^negative_static_storage$

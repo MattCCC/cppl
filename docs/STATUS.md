@@ -3349,6 +3349,14 @@ by where the loop stands, `(i == first -> v == 0) && (i > first -> 0 <= v <=
 cap)`, is then used, where proving each guard alone had spent the analyses the
 split needed. No kernel change (`e2e_integer_divisibility`,
 `negative_integer_divisibility`, `unit_refutation_test`).
+Of the implications in scope, automation takes first those whose premise
+arithmetic settles as the path stands, so a loop invariant or postcondition
+stating one case per step count under a guard reaches its own case before the
+bound on implied premises is spent on the others. Before a goal is split into
+its conjuncts, a fact reached through four or more eliminations is supposed
+once as a premise by a cut the kernel checks, and arithmetic tries first the
+facts connected to the goal by a variable or a member, so each case's evidence
+cites its facts by hypothesis (`e2e_guarded_cases`, `negative_guarded_cases`).
 
 Products of unknowns are `PROTOTYPE`, with no kernel change. The linear
 translation reads `x * y` as a value of its type unrelated to `x` and `y`

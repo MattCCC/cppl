@@ -158,6 +158,21 @@ text and its status row in `docs/STATUS.md`.
   `cppl-verification-13` (`e2e_integer_divisibility`,
   `negative_integer_divisibility`, `unit_refutation_test`; `docs/TRUST.md`
   TCB-PRODUCER-001).
+- Cases stated under a guard (`SPEC.md` VERIFIED-008, LOOP-002): a loop
+  invariant or a postcondition stating one case per step count under a guard,
+  `value != 0 -> (steps == k -> value == rest * 2^k)` for each `k`, was not
+  proven, because the search tried the implications in scope in their written
+  order, proving each premise by a full search, and spent its bound on the
+  cases that did not apply before reaching the one that did. Automation now
+  takes first the implications whose premise arithmetic settles as the path
+  stands. Before a goal is split into its conjuncts, a fact in scope that four
+  or more eliminations reach is supposed once as a premise of its own, so the
+  arithmetic of each conjunct cites it by its hypothesis; and arithmetic is
+  attempted first on the facts that share a variable, or a member of one, with
+  the goal. The search and automation stay untrusted and the kernel checks
+  every step, the cuts included; no kernel change, and the verification
+  semantics stays `cppl-verification-13` (`e2e_guarded_cases`,
+  `negative_guarded_cases`; `docs/TRUST.md` TCB-PRODUCER-001).
 - Static and thread storage (`SPEC.md` E.19, E.20, CONCUR-002, CONSTRUCT-106,
   CONSTRUCT-107, CONSTRUCT-108): a local declared `static constexpr`, or
   `static const` with a literal, a negated literal or an enumerator for its

@@ -1,0 +1,20 @@
+#pragma once
+
+#include "cppl/kernel/proof.hpp"
+#include "cppl/kernel/proposition.hpp"
+
+#include <vector>
+
+namespace cppl::automation {
+
+// Which of `facts` an arithmetic `goal` is connected to: a fact sharing a
+// variable, or a member of one, with the goal or with a fact connected to it,
+// and every fact that calls a definition. The others constrain only values the
+// connected facts and the goal do not mention, so a refutation needs them only
+// where they contradict one another, which a search attempting the connected
+// facts first still finds by attempting all of them. This chooses what is
+// tried, never what is accepted: the kernel checks whatever evidence results.
+[[nodiscard]] std::vector<bool> connected_facts(const std::vector<kernel::ArithmeticFact>& facts,
+                                                const kernel::Proposition& goal);
+
+} // namespace cppl::automation

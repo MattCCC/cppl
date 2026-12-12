@@ -127,6 +127,11 @@ namespace cppl::obligations {
 // by a divisor of at least 2, by the kernel's integer lemma table, and takes
 // cases on a value a table of implications is premised on, so a contract
 // version 12 left unresolved may be proven (KERNEL.md 11, rule 19; RFC 0033).
+// It takes first, of the implications in scope, those whose premise arithmetic
+// settles as the path stands, so a goal stated case by case under a guard is
+// reached through its own case before the search's bound is spent on the
+// others, and a contract version 12 left unresolved may be proven (SPEC.md
+// VERIFIED-008, LOOP-002).
 inline constexpr std::string_view kVerificationSemanticsVersion = "cppl-verification-13";
 
 // A contract another translation unit proved, offered to this one by the

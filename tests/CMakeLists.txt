@@ -781,6 +781,8 @@ cppl_add_script_test(e2e_condition_calls e2e/condition_calls.sh)
 cppl_add_script_test(negative_condition_calls negative/condition_calls.sh)
 cppl_add_script_test(e2e_include_orders e2e/include_orders.sh)
 cppl_add_script_test(negative_include_orders negative/include_orders.sh)
+cppl_add_script_test(e2e_guarded_cases e2e/guarded_cases.sh)
+cppl_add_script_test(negative_guarded_cases negative/guarded_cases.sh)
 # A unit is verified for the target its program is compiled for, whatever
 # selects it: an option, the driver's name or a configuration file.
 cppl_add_script_test(negative_analysis_target negative/analysis_target.sh)

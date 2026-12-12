@@ -18,6 +18,7 @@ add_library(cppl_automation STATIC
     src/quotients.cpp
     src/tables.cpp
     src/composition.cpp
+    src/relevance.cpp
     src/witnesses.cpp
     src/counterexample.cpp)
 

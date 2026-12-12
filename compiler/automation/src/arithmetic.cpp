@@ -17,6 +17,7 @@
 #include "float_rows.hpp"
 #include "nonlinear.hpp"
 #include "quotients.hpp"
+#include "relevance.hpp"
 #include "selections.hpp"
 #include "witnesses.hpp"
 
@@ -54,6 +55,11 @@ constexpr std::size_t kMaxSelectionSplits = 16;
 // Implications in scope whose premise is proven rather than found, which are
 // likewise attempted only where nothing else closed a goal.
 constexpr std::size_t kMaxImpliedPremises = 16;
+
+// The eliminations a fact's evidence takes before the fact is restated as a
+// premise of its own ahead of a conjunction's split (`Prover::restating`).
+// Lowering this restates more facts, never more than are in scope.
+constexpr std::size_t kRestatedEliminations = 4;
 // Witnesses one proof search may try for existential goals, each by proving
 // the goal's instance at it, so a search for one that does not exist ends.
 constexpr std::size_t kMaxWitnessAttempts = 48;
@@ -72,6 +78,9 @@ struct Premise {
     // The existentials of this premise already being opened, by their position
     // among `existentials_of` it, exactly as `opened` records disjunctions.
     std::vector<std::size_t> witnessed = {};
+    // Whether this premise restates a fact already in scope (`restating`),
+    // which offers it to arithmetic as a hypothesis and to nothing else.
+    bool restated = false;
 };
 
 // An equality usable for rewriting, with its evidence at the leaf.
@@ -112,6 +121,15 @@ class Prover {
             return k::ProofTerm::implication_introduction(*implication->premise, std::move(*body));
         }
         if (const auto* conjunction = std::get_if<k::And>(&goal.node)) {
+            if (searching_ == 0) {
+                if (auto fact = restating()) {
+                    auto body = under_premise(fact->proposition, [&] { return prove(goal); }, true);
+                    if (!body)
+                        return std::nullopt;
+                    return k::ProofTerm::implication_elimination(k::Proposition::implication(fact->proposition, goal),
+                                                                 std::move(*body), std::move(*fact->evidence));
+                }
+            }
             // A side proven gives back what it spent, so each claim of a
             // conjunction is searched within the same bounds as on its own,
             // and a failing one still ends the search at its first side.
@@ -125,6 +143,16 @@ class Prover {
                 return std::nullopt;
             return k::ProofTerm::conjunction_introduction(std::move(*left), std::move(*right));
         }
+        ++searching_;
+        auto searched = search(goal);
+        --searching_;
+        return searched;
+    }
+
+  private:
+    // Evidence for a goal that is not a quantifier, an implication or a
+    // conjunction.
+    std::optional<k::ProofTerm> search(const k::Proposition& goal) {
         // An existential premise in scope is opened before the goal is
         // approached, because its witness may be what closes it. Opening one
         // loses nothing, so what the goal gets under it is the answer.
@@ -169,7 +197,6 @@ class Prover {
         return by_implied_or_selection(goal);
     }
 
-  private:
     // The premises in scope, restated at the leaf, each with its hypothesis,
     // and the conclusion of every implication among them whose premise is
     // available exactly as stated, by implication elimination: a postcondition
@@ -210,20 +237,52 @@ class Prover {
         return available;
     }
 
-    // What `in_scope` makes available; only equality leaves enter arithmetic,
-    // each cited by a hypothesis stating it alone where one does.
+    // What is in scope that arithmetic reads: its equality leaves.
     std::vector<k::ArithmeticFact> facts() const {
+        return facts_of(in_scope());
+    }
+
+    // The equality leaves of `scope`, each once.
+    static std::vector<k::ArithmeticFact> facts_of(std::vector<std::pair<k::Proposition, k::ProofTerm>> scope) {
         std::vector<k::ArithmeticFact> result;
-        for (auto& [proposition, evidence] : in_scope()) {
-            auto known =
-                std::ranges::find_if(result, [&](const auto& fact) { return fact.proposition == proposition; });
-            if (known == result.end() && std::holds_alternative<k::Eq>(proposition.node)) {
-                result.push_back(k::ArithmeticFact{proposition, k::Box<k::ProofTerm>{std::move(evidence)}});
-            } else if (known != result.end() && std::holds_alternative<k::Hypothesis>(evidence.node)) {
+        for (auto& [proposition, evidence] : scope) {
+            if (!std::holds_alternative<k::Eq>(proposition.node)) {
+                continue;
+            }
+            const auto known = std::ranges::find_if(
+                result, [&](const k::ArithmeticFact& fact) { return fact.proposition == proposition; });
+            if (known == result.end()) {
+                result.push_back(k::ArithmeticFact{std::move(proposition), k::Box<k::ProofTerm>{std::move(evidence)}});
+            } else if (eliminations(evidence) < eliminations(*known->evidence)) {
                 known->evidence = k::Box<k::ProofTerm>{std::move(evidence)};
             }
         }
         return result;
+    }
+
+    // How many eliminations `evidence` reaches its fact through.
+    static std::size_t eliminations(const k::ProofTerm& evidence) {
+        if (const auto* conjunction = std::get_if<k::ConjunctionElimination>(&evidence.node)) {
+            return 1 + eliminations(*conjunction->evidence);
+        }
+        if (const auto* implication = std::get_if<k::ImplicationElimination>(&evidence.node)) {
+            return 1 + eliminations(*implication->evidence) + eliminations(*implication->premise);
+        }
+        return 0;
+    }
+
+    // A fact in scope that a goal about to be split into its conjuncts would
+    // otherwise reach in each of them through `kRestatedEliminations` or more
+    // eliminations, each copying what it eliminates from. Restated as a premise
+    // by a cut, it is reached by its hypothesis instead, and the chain is in the
+    // proof once. The kernel checks the cut like any other step.
+    std::optional<k::ArithmeticFact> restating() const {
+        for (auto& fact : facts()) {
+            if (eliminations(*fact.evidence) >= kRestatedEliminations) {
+                return std::move(fact);
+            }
+        }
+        return std::nullopt;
     }
 
     // The disjunctions a premise states, itself or as a side of a conjunction,
@@ -461,36 +520,64 @@ class Prover {
     // A failed attempt gives back the case and selection splits it spent;
     // `kMaxImpliedPremises` bounds it.
     std::optional<k::ProofTerm> by_implied_premise(const k::Proposition& goal) {
-        const std::vector<std::pair<k::Proposition, k::ProofTerm>> available = in_scope();
-        for (const auto& [proposition, evidence] : available) {
-            const auto* implication = std::get_if<k::Implies>(&proposition.node);
-            if (implication == nullptr || std::ranges::contains(implying_, proposition) ||
-                std::ranges::any_of(available,
-                                    [&](const auto& entry) { return entry.first == *implication->premise; })) {
-                continue;
+        const auto available = in_scope();
+        const std::vector<k::ArithmeticFact> known = facts();
+        std::vector<bool> decided(available.size(), false);
+        for (const bool searched : {false, true}) {
+            for (std::size_t index = 0; index < available.size(); ++index) {
+                const auto& [proposition, evidence] = available[index];
+                const auto* implication = std::get_if<k::Implies>(&proposition.node);
+                if (implication == nullptr || decided[index] || std::ranges::contains(implying_, proposition) ||
+                    std::ranges::any_of(available,
+                                        [&](const auto& entry) { return entry.first == *implication->premise; })) {
+                    continue;
+                }
+                std::optional<k::ProofTerm> premise;
+                if (!searched) {
+                    premise = by_arithmetic_alone(*implication->premise, known);
+                    if (!premise) {
+                        continue;
+                    }
+                    decided[index] = true;
+                }
+                if (++implied_premises_ > kMaxImpliedPremises) {
+                    return std::nullopt;
+                }
+                const Splits spent = splits_;
+                const std::size_t selections = selection_splits_;
+                implying_.push_back(proposition);
+                if (searched) {
+                    premise = without_cases(boolean_budget_, [&] { return prove(*implication->premise); });
+                }
+                std::optional<k::ProofTerm> body;
+                if (premise) {
+                    body = under_premise(*implication->conclusion, [&] { return prove(goal); });
+                }
+                implying_.pop_back();
+                if (!premise || !body) {
+                    splits_ = spent;
+                    selection_splits_ = selections;
+                    continue;
+                }
+                return k::ProofTerm::implication_elimination(
+                    k::Proposition::implication(*implication->conclusion, goal), std::move(*body),
+                    k::ProofTerm::implication_elimination(proposition, evidence, std::move(*premise)));
             }
-            if (++implied_premises_ > kMaxImpliedPremises) {
-                return std::nullopt;
-            }
-            const Splits spent = splits_;
-            const std::size_t selections = selection_splits_;
-            implying_.push_back(proposition);
-            auto premise = without_cases(boolean_budget_, [&] { return prove(*implication->premise); });
-            std::optional<k::ProofTerm> body;
-            if (premise) {
-                body = under_premise(*implication->conclusion, [&] { return prove(goal); });
-            }
-            implying_.pop_back();
-            if (!premise || !body) {
-                splits_ = spent;
-                selection_splits_ = selections;
-                continue;
-            }
-            return k::ProofTerm::implication_elimination(
-                k::Proposition::implication(*implication->conclusion, goal), std::move(*body),
-                k::ProofTerm::implication_elimination(proposition, evidence, std::move(*premise)));
         }
         return std::nullopt;
+    }
+
+    // Evidence for `goal` by arithmetic alone, a conjunction side by side.
+    std::optional<k::ProofTerm> by_arithmetic_alone(const k::Proposition& goal,
+                                                    const std::vector<k::ArithmeticFact>& known) const {
+        if (const auto* conjunction = std::get_if<k::And>(&goal.node)) {
+            auto left = by_arithmetic_alone(*conjunction->left, known);
+            auto right = left ? by_arithmetic_alone(*conjunction->right, known) : std::nullopt;
+            if (!right)
+                return std::nullopt;
+            return k::ProofTerm::conjunction_introduction(std::move(*left), std::move(*right));
+        }
+        return by_arithmetic(goal, known);
     }
 
     // Evidence for `goal` by taking cases on a selection a premise states
@@ -505,7 +592,7 @@ class Prover {
     // the case splits its branches spent.
     std::optional<k::ProofTerm> by_premise_selection(const k::Proposition& goal) {
         for (std::size_t index = premises_.size(); index > 0; --index) {
-            if (premises_[index - 1].selected) {
+            if (premises_[index - 1].selected || premises_[index - 1].restated) {
                 continue;
             }
             const auto premise = k::shift(premises_[index - 1].proposition,
@@ -552,8 +639,10 @@ class Prover {
     // introduction that puts the premise there. The premise is recorded at the
     // current binder depth, so the hypothesis indices the leaves use match the
     // introductions the proof term actually has.
-    template <typename Body> std::optional<k::ProofTerm> under_premise(k::Proposition premise, Body&& body) {
+    template <typename Body>
+    std::optional<k::ProofTerm> under_premise(k::Proposition premise, Body&& body, bool restated = false) {
         premises_.push_back(Premise{premise, binders_.size()});
+        premises_.back().restated = restated;
         auto proof = std::forward<Body>(body)();
         premises_.pop_back();
         if (!proof) {
@@ -661,18 +750,44 @@ class Prover {
     // refuted into `False` with no goal taking part, and the goal is closed from
     // that by falsity elimination.
     std::optional<k::ProofTerm> by_arithmetic(const k::Proposition& goal) const {
+        return by_arithmetic(goal, facts());
+    }
+
+    // The same from `known`, attempting first the facts connected to the goal
+    // (relevance.hpp), whose evidence alone then enters the proof.
+    std::optional<k::ProofTerm> by_arithmetic(const k::Proposition& goal,
+                                              const std::vector<k::ArithmeticFact>& known) const {
         const auto* equality = std::get_if<k::Eq>(&goal.node);
         if (equality == nullptr && !std::holds_alternative<k::Falsity>(goal.node)) {
             return std::nullopt;
         }
         const bool stated = equality == nullptr || equality->type.is_integer();
-        std::vector<k::ArithmeticFact> used = facts();
+        if (stated && equality != nullptr) {
+            const std::vector<bool> connected = connected_facts(known, goal);
+            if (std::ranges::contains(connected, false)) {
+                if (auto proof = refuted(known, connected, goal)) {
+                    return proof;
+                }
+            }
+        }
+        auto proof = refuted(known, std::vector<bool>(known.size(), true), stated ? goal : k::Proposition::falsity());
+        if (!proof) {
+            return std::nullopt;
+        }
+        return stated ? proof : k::ProofTerm::falsity_elimination(std::move(*proof));
+    }
+
+    // Evidence for `goal` by linear arithmetic from the facts of `known` that
+    // `chosen` marks.
+    std::optional<k::ProofTerm> refuted(const std::vector<k::ArithmeticFact>& known, const std::vector<bool>& chosen,
+                                        const k::Proposition& goal) const {
         std::vector<k::Proposition> propositions;
-        propositions.reserve(used.size());
-        for (const auto& fact : used)
-            propositions.push_back(fact.proposition);
-        const auto system = k::arithmetic_system(context_, propositions, stated ? goal : k::Proposition::falsity(),
-                                                 k::CoreLimits{}, binders_);
+        for (std::size_t index = 0; index < known.size(); ++index) {
+            if (chosen[index]) {
+                propositions.push_back(known[index].proposition);
+            }
+        }
+        const auto system = k::arithmetic_system(context_, propositions, goal, k::CoreLimits{}, binders_);
         if (!system) {
             return std::nullopt;
         }
@@ -680,8 +795,13 @@ class Prover {
         if (!certificate) {
             return std::nullopt;
         }
-        auto proof = k::ProofTerm::linear_arithmetic(std::move(used), std::move(*certificate));
-        return stated ? proof : k::ProofTerm::falsity_elimination(std::move(proof));
+        std::vector<k::ArithmeticFact> used;
+        for (std::size_t index = 0; index < known.size(); ++index) {
+            if (chosen[index]) {
+                used.push_back(known[index]);
+            }
+        }
+        return k::ProofTerm::linear_arithmetic(std::move(used), std::move(*certificate));
     }
 
     bool definitional(const k::Proposition& goal) const {
@@ -825,6 +945,8 @@ class Prover {
     std::size_t selection_splits_ = 0;
     std::size_t implied_premises_ = 0;
     std::size_t witness_attempts_ = 0;
+    // How many searches the current goal is inside (`prove`).
+    std::size_t searching_ = 0;
     std::vector<k::Proposition> implying_;
     BooleanBudget boolean_budget_;
     FloatBudget float_budget_;
