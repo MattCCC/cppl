@@ -227,6 +227,10 @@ target_link_libraries(unit_resource_state_test PRIVATE cppl_resource)
 cppl_add_unit_test(unit_resource_contract_test unit/resource_contract_test.cpp)
 target_link_libraries(unit_resource_contract_test PRIVATE cppl_resource)
 
+cppl_add_unit_test(unit_resource_program_test unit/resource_program_test.cpp
+    unit/resource_program_test_refusals.cpp)
+target_link_libraries(unit_resource_program_test PRIVATE cppl_analysis cppl_resource cppl_diagnostics)
+
 cppl_add_unit_test(unit_resource_terms_test unit/resource_terms_test.cpp)
 target_link_libraries(unit_resource_terms_test PRIVATE cppl_resource)
 

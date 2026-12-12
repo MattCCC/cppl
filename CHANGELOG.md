@@ -133,6 +133,16 @@ text and its status row in `docs/STATUS.md`.
   included. Every model is an asserted summary, never a checked one. Specified
   and tabled only: no summary is built from the table yet, and nothing the
   compiler accepts rests on it (`STATUS.md`, "Memory model status").
+- Modeled program of a body under the memory safety profile (RFC 0031
+  workstream C2; `SPEC.md` 32.10, MEM-047 to MEM-052; `TRUST.md` TCB-MEM-006):
+  the Clang bridge lowers a body to the resource program's operations, an
+  allow-list that refuses by name every form it does not admit. This revision
+  admits integer, enumeration and `bool` objects of automatic storage, with
+  their storage acquired, their objects begun, ended at every exit of their
+  scope and released; reads and writes at their contents' versions; `if`,
+  loops, `break`, `continue` and `return`, `&&`, `||` and `!` as routes, and
+  join versions where routes meet. It runs only under a profile, and no
+  verdict rests on it (`STATUS.md`, "Memory model status").
 - Checked arithmetic builtins (RFC 0034; `SPEC.md` 29.8, ARITH-015 to
   ARITH-017): `__builtin_add_overflow(a, b, &x)`, `__builtin_sub_overflow` and
   `__builtin_mul_overflow` were refused, since `&` is not modeled, so a

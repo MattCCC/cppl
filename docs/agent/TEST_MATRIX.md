@@ -109,6 +109,20 @@ Manifest: `features/resource-intrinsics.yaml`
 | Mutation checks | mutation | covered (`resource-contract-*`, `resource-call-*` in `scripts/test-mutations.sh`) |
 | Recognition after ordinary lookup, grammar placement, erasure, every verdict refused until the checker checks it, in C++17, C++20 and C++23 | positive, negative, erasure | not yet (`STATUS.md` "Memory model status") |
 
+### resource-lowering
+
+Manifest: `features/resource-lowering.yaml`
+
+| Required case | Category | Status |
+| --- | --- | --- |
+| Straight bodies, default and self initialization, updates | positive | covered (`unit/resource_program_test.cpp` citing `MEM-047`, `MEM-048`, `MEM-049`, in C++17, C++20 and C++23) |
+| Join versions, an object initialized on one arm, routes of `&&`, `||` and `!`, loop heads, jumps, `for` and `do` | positive | covered (`unit/resource_program_test.cpp` citing `MEM-050`) |
+| Nothing lowered outside the profile, only verified definitions lowered | negative | covered (`unit/resource_program_test.cpp` citing `MEM-047`) |
+| Every form not admitted refused by name and rule, at its location | negative | covered (`unit/resource_program_test_refusals.cpp` citing `MEM-047`, `MEM-050`, `MEM-051`, `MEM-052`) |
+| Each refusal turned into a skip, each scope end, join version and route omitted | mutation | covered (`resource-unmodeled-statement-refused` to `resource-proof-only-declaration-refused` in `scripts/test-mutations.sh`) |
+| References, pointers, dynamic storage, calls, classes, RAII, moves, exceptional edges | positive, negative | not yet (`STATUS.md` "Memory model status") |
+| A certificate for each lowered program checked, and the bad programs of a mismatched delete, a double free and a use after free refused by the checker | positive, negative, adversarial | not yet: waits on the checker (MSP-055) |
+
 ### refinement-types
 
 Manifest: `features/refinement-types.yaml`

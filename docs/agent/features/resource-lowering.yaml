@@ -1,0 +1,67 @@
+# Machine-readable manifest for the resource-lowering feature.
+#
+# Rule IDs are anchors in docs/SPEC.md, the canonical specification. Extract the
+# normative text with:
+#
+#     cppl-spec-rules extract --feature resource-lowering
+
+feature: resource-lowering
+
+summary: >
+  The modeled program of a body under the memory safety profile (RFC 0031,
+  workstream C2): the Clang bridge lowers each operation of a body to the
+  operations of the resource program -- automatic objects acquired, begun,
+  ended on every path leaving their scope and released; reads and writes at the
+  version their contents hold; branches, loops and jumps with join versions
+  where routes meet -- from the program Clang resolved, as an allow-list that
+  refuses by name every form it does not admit. The program is source-to-model
+  correspondence, a description and not evidence: a certificate checked against
+  it decides memory safety (STATUS.md "Memory model status").
+
+normative_sources:
+  spec:
+    - "§32.7 Resource state, judgments and certificates"
+    - "§32.9 The modeled program of a body"
+  trust:
+    - "§14 Storage, places, regions and logical versions"
+  rfc:
+    - "docs/rfcs/0031-memory-safety-profile.md"
+
+rule_families:
+  - MEM
+
+rules:
+  - MEM-016
+  - MEM-017
+  - MEM-018
+  - MEM-047
+  - MEM-048
+  - MEM-049
+  - MEM-050
+  - MEM-051
+  - MEM-052
+
+depends_on:
+  - resource-calculus
+
+implementation:
+  clang:
+    - clang/include/cppl/clang/resource_program.hpp
+    - clang/src/resource_lowering.hpp
+    - clang/src/resource_lowering.cpp
+    - clang/src/resource_values.cpp
+    - clang/src/bridge.cpp
+
+interactions:
+  - the memory safety profile's activation, which asks for the lowering
+  - the function's ordinary value lowering, which owes each operation's definedness
+  - exceptional control flow, whose edges later revisions add
+  - the certificate producer and checker, which decide the program
+
+tests:
+  positive:
+    - tests/unit/resource_program_test.cpp
+  negative:
+    - tests/unit/resource_program_test_refusals.cpp
+  mutation:
+    - scripts/test-mutations.sh

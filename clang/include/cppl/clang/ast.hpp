@@ -1,5 +1,6 @@
 #pragma once
 
+#include "cppl/clang/resource_program.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/source/representation.hpp"
 #include "cppl/source/storage.hpp"
@@ -806,6 +807,13 @@ struct Function {
     // `RepresentationKind` order (RFC 0020 §10). A claim resting on this body
     // rests on what those models state.
     std::vector<source::RepresentationKind> library_models;
+
+    // Under a memory safety profile only (ParseRequest::profile), for a
+    // verified function this unit defines: its body's modeled program, or why
+    // it has none (SPEC.md 32.10, MEM-047). Outside the profile both stay
+    // empty and nothing is lowered.
+    std::optional<ResourceProgram> resource_program;
+    std::optional<ResourceRefusal> resource_refusal;
 };
 
 enum class Severity : std::uint8_t {

@@ -1295,6 +1295,26 @@ same rules (`derive_node`, `derive_edge`, `arrive`) to build a certificate, and
 gain nothing the checker trusts: `check` derives every obligation again. It is
 not yet run by `cppl-recheck` (`STATUS.md`, "Memory model status").
 
+The Clang bridge lowers a body to its modeled program (`SPEC.md` 32.10) beside
+the function's ordinary lowering, from the same cursors and nothing else:
+
+```text
+clang/include/cppl/clang/resource_program.hpp   the program, the location of
+                                                each node and the live objects
+                                                at its entry, or the refusal
+clang/src/resource_lowering.cpp                 statements: automatic objects,
+                                                scopes, routes, join versions
+clang/src/resource_values.cpp                   expressions: reads, writes and
+                                                the terms of values
+```
+
+The walk is an allow-list: a form it does not admit is refused by name
+(`TRUST.md` TCB-MEM-006). It runs only under a memory safety profile
+(`ParseRequest::profile`); under `Ordinary` no body is lowered. The
+certificate producer that derives a certificate from the program by the
+checker's rules belongs to the compiler, outside `resource/`, so the checker
+stays free of its producers.
+
 ## 25.2 Memory safety profile: policy, domain and claim (RFC 0031)
 
 `--cppl-profile=` selects the profile in the driver, which hands it on as
@@ -3870,6 +3890,7 @@ flowchart TD
     REFUTE --> CORE
     KERNEL --> CORE
     OBL --> RESOURCE
+    CLANG --> RESOURCE
     RESOURCE --> CORE
     CLI --> ARTIFACT
     OBL --> ARTIFACT

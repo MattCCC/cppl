@@ -2663,6 +2663,7 @@ never silently verified.
 | Resource intrinsics (RFC 0031) | `SPECIFIED`   |
 | Profile and claim (RFC 0031)   | `PARTIAL`     |
 | Library models (RFC 0031)      | `SPECIFIED`   |
+| Modeled program of a body      | `PARTIAL`     |
 
 The mutation model is the storage model of `SPEC.md` 12.10 (RFC 0014): places,
 versions and one write path that invalidates whatever may alias the storage
@@ -2832,6 +2833,26 @@ refusal of RFC 0031 6.2 and 6.5 and of each invalidating operation through a
 checked certificate; shared ownership (`shared_ptr`, `weak_ptr`), views,
 associative containers, and custom allocators and deleters (MSP-028). No
 verdict rests on a library model yet.
+
+The modeled program of a body (RFC 0031 workstream C2; `SPEC.md` 32.10, MEM-047
+to MEM-052; `TRUST.md` TCB-MEM-006) is `PARTIAL`. Under a memory safety
+profile the Clang bridge lowers a function that is not a member, over integer,
+enumeration and `bool` parameters, locals and results, to the operations of
+the resource program: each automatic object's storage acquired, its object
+begun and, on every path leaving its scope, ended and its storage released,
+the last declared first; each read and write at the version its contents
+hold; `if`, `while`, `do` and `for`, `break`, `continue` and `return`, with
+`&&`, `||` and `!` as routes, join versions where routes meet and at every
+loop head; and values as terms of the core's primitives
+(`unit_resource_program_test`, in C++17, C++20 and C++23). Every other form
+is refused by name, among them references, pointers, arrays, classes, calls,
+`new` and `delete`, `switch`, `goto`, `try` and `throw`, a modification inside
+an expression and flowing off the end of a function returning a value. The
+program is a description, not evidence: no definition is covered by it (MEM-037
+still refuses every one). Not yet met, and so not claimed: references
+and pointers, dynamic storage, calls, classes, construction, destruction, RAII
+and moves, exceptional edges, the certificate producer, and every verdict,
+which waits on the certificate checker (MSP-055).
 
 The exact formal memory calculus is not yet frozen.
 

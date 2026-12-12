@@ -67,6 +67,8 @@ add_library(cppl_clang STATIC
     src/refined_objects.cpp
     src/refinements.cpp
     src/refused_casts.cpp
+    src/resource_lowering.cpp
+    src/resource_values.cpp
     src/runtime_domain.cpp
     src/selections.cpp
     src/sequence_statements.cpp
@@ -89,7 +91,7 @@ target_include_directories(cppl_clang PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
 
 target_link_libraries(cppl_clang
-    PUBLIC cppl_source
+    PUBLIC cppl_source cppl_resource
     PRIVATE LibClang::LibClang cppl_project_options)
 
 # libclang lives outside the default loader paths on most installations.

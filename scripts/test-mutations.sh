@@ -1329,6 +1329,18 @@ bind-entry-object-named	compiler/artifact/src/interface_binding.cpp	if (!named) 
 bind-unit-names-one-object	compiler/artifact/src/interface_binding.cpp	if (!recorded.library.has_value() && count != 1) {	if (false) {	^unit_interface_test$
 bind-reliance-conditional-json	compiler/driver/src/trust_report.cpp	json.string(summary.imports.empty() ? "none_relied" : "conditional");	json.string("none_relied");	^unit_trust_report_test$|^e2e_link_binding$
 bind-reliance-conditional-text	compiler/driver/src/trust_report_text.cpp	std::cout << "Implementation binding:      conditional; " << summary.imports.size()	std::cout << "Implementation binding:      established; " << summary.imports.size()	^e2e_link_binding$|^e2e_v1_sweep$
+resource-unmodeled-statement-refused	clang/src/resource_lowering.cpp	    return std::unexpected(resource_unmodeled(statement, "statement"));	    return {};	^unit_resource_program_test$
+resource-unmodeled-expression-refused	clang/src/resource_values.cpp	    return std::unexpected(resource_unmodeled(expression, "expression"));	    return Value{kernel::Term::literal(kernel::kBoolean, 0), kernel::kBoolean};	^unit_resource_program_test$
+resource-scope-end-on-exit	clang/src/resource_lowering.cpp	        if (Done left = leave_scopes(keep, at); !left) {	        if (Done left = ((void)at, Done{}); !left) {	^unit_resource_program_test$
+resource-jump-ends-scopes	clang/src/resource_lowering.cpp	    const std::size_t scopes = loops_.back().scopes;	    const std::size_t scopes = state_.scopes.size();	^unit_resource_program_test$
+resource-join-version	clang/src/resource_lowering.cpp	        if (!agree) {	        if (false && !agree) {	^unit_resource_program_test$
+resource-loop-head-versions	clang/src/resource_lowering.cpp	    for (Live& live : state_.live) {	    for (Live& live : std::vector<Live>{}) {	^unit_resource_program_test$
+resource-short-circuit-route	clang/src/resource_values.cpp	            open_ = both ? first->when_true : first->when_false;	            open_ = both ? first->when_false : first->when_true;	^unit_resource_program_test$
+resource-assignment-inside-refused	clang/src/resource_values.cpp	        return std::unexpected(modifies_inside(expression, "an assignment"));	        return value_of(operands[1], depth + 1);	^unit_resource_program_test$
+resource-increment-inside-refused	clang/src/resource_values.cpp	        return std::unexpected(modifies_inside(expression, "an increment or a decrement"));	        return value_of(operands[0], depth + 1);	^unit_resource_program_test$
+resource-fall-off-refused	clang/src/resource_lowering.cpp	    if (reachable() && returns_value_) {	    if (false && reachable() && returns_value_) {	^unit_resource_program_test$
+resource-not-automatic-refused	clang/src/resource_lowering.cpp	    if ((storage != CX_SC_None && storage != CX_SC_Auto) || clang_getCursorTLSKind(variable) != CXTLS_None) {	    if (false && ((storage != CX_SC_None && storage != CX_SC_Auto) || clang_getCursorTLSKind(variable) != CXTLS_None)) {	^unit_resource_program_test$
+resource-proof-only-declaration-refused	clang/src/resource_lowering.cpp	    if (!prefix_.empty() && name.starts_with(prefix_)) {	    if (false && !prefix_.empty() && name.starts_with(prefix_)) {	^unit_resource_program_test$
 MUTATIONS
 )
 

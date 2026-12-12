@@ -1533,6 +1533,40 @@ fail closed                   whatever the calculus has no form for is refused
                               by name, never approximated
 ```
 
+---
+
+## resource-lowering
+
+Manifest: `features/resource-lowering.yaml`
+
+Normative sources: `MEM-047`–`MEM-052` (SPEC §32.10), `MEM-016`–`MEM-018`
+(SPEC §32.7); RFC 0031 MSP-007, MSP-011–MSP-021, MSP-052; `TRUST.md` §14
+(`TCB-MEM-006`).
+
+### Components
+
+| Component | Responsibility | Paths |
+| --- | --- | --- |
+| program | The modeled program of one body, the source location of each node, the live objects at each node's entry, or the refusal that stopped the lowering. | `clang/include/cppl/clang/resource_program.hpp` |
+| statements | Parameters and automatic locals acquired and begun; scopes ended and released on every exit, the last declared first; `if`, `while`, `do`, `for`, `break`, `continue`, `return`; join versions where routes meet and at loop heads; every other statement refused by kind. | `clang/src/resource_lowering.hpp`, `clang/src/resource_lowering.cpp` |
+| expressions | Reads at their contents' version, one write at the top of a full-expression, values as core terms, `&&`, `||` and `!` as routes; every other expression refused by kind. | `clang/src/resource_values.cpp` |
+| request | Lowered only for a definition the bridge verifies, under a memory safety profile; a member function the bridge does not verify carries a refusal. | `clang/src/bridge.cpp` |
+
+### Required behavior
+
+```text
+allow-list                    a form not admitted is refused by name, never
+                              stepped over (TCB-MEM-006)
+scope exits                   every path leaving a scope ends and releases its
+                              objects
+join versions                 differing contents meet at a fresh version
+routes                        an operand C++ does not evaluate is not read
+one modification              a full-expression modifies one object, at its top
+outside the profile           nothing is lowered
+not evidence                  no verdict rests on a program until a checked
+                              certificate does (MSP-055)
+```
+
 ## Adding a feature to this map
 
 1. Add the feature to `FEATURE_INDEX.md`.

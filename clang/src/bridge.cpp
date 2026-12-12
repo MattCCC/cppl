@@ -6,6 +6,7 @@
 #include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/location.hpp"
+#include "cppl/source/profile.hpp"
 #include "cppl/source/projection.hpp"
 #include "cppl/source/storage.hpp"
 #include "dispatch.hpp"
@@ -15,6 +16,7 @@
 #include "places.hpp"
 #include "proof_instantiation.hpp"
 #include "refinements.hpp"
+#include "resource_lowering.hpp"
 #include "signature.hpp"
 #include "types.hpp"
 #include "unsafe.hpp"
@@ -680,6 +682,15 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
         }
         if (standing.rejection.has_value()) {
             if (executable) {
+                // Its body is not lowered, so under the profile it has no
+                // modeled program either (SPEC.md MEM-052).
+                if (request.profile != source::MemoryProfile::Ordinary) {
+                    function.resource_refusal = detail::resource_refusal(
+                        cursor, "MEM-052",
+                        "a member function this implementation does not verify is not modeled by the resource "
+                        "program: " +
+                            *standing.rejection);
+                }
                 function.member_rejection = std::move(standing.rejection);
             } else {
                 function.has_body = true;
@@ -758,6 +769,19 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
                          request.selection.refinements, executable,
                          stated == stated_capabilities.end() ? nullptr : &stated->second, unsafe_effects,
                          request.selection.invariant_forms);
+            // Under the memory safety profile, a verified body this unit
+            // defines is lowered to its modeled program as well (SPEC.md
+            // MEM-047); outside it, nothing is.
+            if (request.profile != source::MemoryProfile::Ordinary && executable &&
+                clang_isCursorDefinition(body_cursor) != 0) {
+                auto modeled =
+                    detail::lower_resource_program(body_cursor, function.usr, request.selection.specification_prefix);
+                if (modeled) {
+                    function.resource_program = std::move(*modeled);
+                } else {
+                    function.resource_refusal = std::move(modeled.error());
+                }
+            }
         }
         result.functions.push_back(std::move(function));
     }

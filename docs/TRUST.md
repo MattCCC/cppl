@@ -663,6 +663,8 @@ A **place** identifies proof-relevant C++ storage. A **logical version** identif
 
 **[TCB-MEM-005]** The implementation MUST conservatively account for mutation through references, pointers, captured aliases, globals/statics, callbacks, virtual dispatch, escaped addresses, contained pointer/reference members, foreign code and other C++ access paths.
 
+**[TCB-MEM-006]** The modeled program a body is lowered to under the memory safety profile (`SPEC.md` 32.10, MEM-047 to MEM-052) is source-to-model correspondence, in the correspondence TCB (RFC 0031 MSP-052): a certificate checked against a program that is not the body's proves nothing about the body. The lowering MUST be an allow-list: every cursor kind and every implicit operation Clang exposes is either lowered or refused by name, and none is stepped over, approximated or assumed to do nothing. This implementation lowers in `clang/src/resource_lowering.cpp` and `clang/src/resource_values.cpp`, whose statement and expression walks end in a refusal naming the kind for every form they do not admit; every path leaving a scope ends and releases its objects, and every join gives differing contents a join version. A lowered program is a description, not evidence, and a refusal says only that a form is not modeled. Pinned by `unit_resource_program_test` and its refusal table, and by the `resource-*` rows of `scripts/test-mutations.sh`, which turn each refusal into a skip and each scope end, join version and route into its omission.
+
 ## 14.1 Aliasing and disjointness
 
 **[TCB-ALIAS-001]** Two places MUST be treated as potentially aliasing unless C++ semantics and checked evidence establish disjointness.
