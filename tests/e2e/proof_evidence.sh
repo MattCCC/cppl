@@ -7,12 +7,18 @@
 # even a file an earlier compile wrote. Then evidence the compiler wrote is
 # tampered with, and the tampering is rejected: by the reader when the bytes are
 # no longer a document of this format and version, by the kernel when they are.
+#
+# Each fixture is a case of its own, in files of its own, so the fixtures are
+# compiled and rechecked side by side (support/parallel.sh).
 set -euo pipefail
 
 CPPL="$1"
 FIXTURES="$2"
 WORK="$3"
 RECHECK="$4"
+
+# shellcheck source=../support/parallel.sh
+source "$(dirname "$0")/../support/parallel.sh"
 
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/proof-evidence.XXXXXX")
@@ -22,14 +28,11 @@ fail() {
     exit 1
 }
 
-verified=0
-refused=0
-proven=0
-index=0
-for fixture in "$FIXTURES"/*.cpp "$FIXTURES"/subset/*.cpp "$FIXTURES"/v1_sweep/*.cpp \
-    "$FIXTURES"/cross_feature/*.cpp "$FIXTURES"/negative/*.cpp; do
-    index=$((index + 1))
-    evidence="$run/$index.evidence"
+# evidence_of <fixture> <index>: the fixture's evidence, rechecked when it
+# verifies, and its outcome in <index>.outcome: `verified <proven>` or `refused`.
+evidence_of() {
+    local fixture="$1" index="$2"
+    local evidence="$run/$index.evidence" summary
     printf 'stale evidence of an earlier compile\n' > "$evidence"
     if "$CPPL" -std=c++20 -fsyntax-only "$fixture" --cppl-emit-evidence="$evidence" > "$run/$index.log" 2>&1; then
         [ -f "$evidence" ] || fail "$fixture verified and left no evidence"
@@ -40,18 +43,43 @@ for fixture in "$FIXTURES"/*.cpp "$FIXTURES"/subset/*.cpp "$FIXTURES"/v1_sweep/*
             "cppl-recheck: "*" proven assumption-free, "*" proven relative to trusted premises, "*" trusted, 0 rejected of "*) ;;
             *) fail "the recheck of $fixture ended '$summary'" ;;
         esac
-        proven=$((proven + $(echo "$summary" | sed -E 's/^cppl-recheck: ([0-9]+) proven assumption-free, ([0-9]+) proven relative.*/\1 + \2/')))
-        verified=$((verified + 1))
 
         # Deterministic: another compile of the unit, of another kind, writes
         # the same bytes.
         "$CPPL" -std=c++20 -c "$fixture" -o "$run/$index.o" --cppl-emit-evidence="$run/$index.again" \
             > /dev/null 2>&1 || fail "$fixture verified once and not again"
         cmp -s "$evidence" "$run/$index.again" || fail "two compiles of $fixture wrote different evidence"
+        echo "verified $(($(echo "$summary" | sed -E 's/^cppl-recheck: ([0-9]+) proven assumption-free, ([0-9]+) proven relative.*/\1 + \2/')))" \
+            > "$run/$index.outcome"
     else
         [ ! -e "$evidence" ] || fail "$fixture was refused and evidence remains at $evidence"
-        refused=$((refused + 1))
+        echo refused > "$run/$index.outcome"
     fi
+}
+
+cases_begin "$run/cases"
+index=0
+for fixture in "$FIXTURES"/*.cpp "$FIXTURES"/subset/*.cpp "$FIXTURES"/v1_sweep/*.cpp \
+    "$FIXTURES"/cross_feature/*.cpp "$FIXTURES"/negative/*.cpp; do
+    index=$((index + 1))
+    case_run evidence_of "$fixture" "$index"
+done
+cases_end
+
+verified=0
+refused=0
+proven=0
+outcome=1
+while [ "$outcome" -le "$index" ]; do
+    read -r kind count < "$run/$outcome.outcome"
+    case "$kind" in
+        verified)
+            proven=$((proven + count))
+            verified=$((verified + 1))
+            ;;
+        *) refused=$((refused + 1)) ;;
+    esac
+    outcome=$((outcome + 1))
 done
 
 # The fixtures exercise the format, not a handful of units: these only grow.

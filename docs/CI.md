@@ -59,11 +59,19 @@ it keeps. Windows has no such limit to set, so there the CTest timeout is the
 only bound.
 
 The heaviest script tests run their independent cases side by side through
-`tests/support/parallel.sh`, one per online processor or `CPPL_TEST_JOBS` of
-them (`CPPL_TEST_JOBS=1` runs them one at a time). A case has its own inputs and
-outputs, so this changes only when each case runs: every case still runs, and
-the test still fails on the first failing case in the order it names them, with
-that case's own messages.
+`tests/support/parallel.sh`: among them the proof evidence of every fixture,
+the proof-cache corpus, which deals each group's fixtures into shards with a
+cache of their own, and the arithmetic oracle's two language modes. Under CTest
+each runs `CPPL_TEST_JOBS` cases at once, and CTest counts as many of its `-j`
+slots for it, so `ctest -j N` keeps N processes busy and a runner that runs one
+test at a time still runs that test's cases side by side. `CPPL_TEST_JOBS` is
+4, one per processor of a hosted runner, and 1 under ThreadSanitizer, where one
+compile of the largest fixtures takes 7 to 9 GB; `-DCPPL_TEST_JOBS=<n>` sets it.
+Run by hand, a script runs one case per online processor, or `CPPL_TEST_JOBS`
+of them (`CPPL_TEST_JOBS=1` runs them one at a time). A case has its own inputs
+and outputs, so this changes only when each case runs: every case still runs,
+and the test still fails on the first failing case in the order it names them,
+with that case's own messages.
 
 The test scripts, like those under `scripts/`, run under `set -euo pipefail`,
 so they never pipe a producer into a consumer that may stop reading early:

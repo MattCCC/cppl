@@ -74,6 +74,32 @@ set(CPPL_BOUNDED "${CMAKE_CURRENT_SOURCE_DIR}/support/bounded.sh")
 set(CPPL_SCRATCH "${CMAKE_CURRENT_SOURCE_DIR}/support/scratch.sh")
 set(CPPL_TEST_TIMEOUT 600)
 
+# A script that runs its cases side by side (support/parallel.sh) runs
+# CPPL_TEST_JOBS of them at once, and CTest counts as many of its slots for it:
+# `ctest -j N` keeps N processes busy and no more, and a runner that runs one
+# test at a time still runs that test's cases side by side. Four, one per
+# processor of a hosted runner, which has 16 GB. A sanitizer multiplies what a
+# compile takes: under ThreadSanitizer one compile of the largest fixtures takes
+# 7 to 9 GB, so there the cases run one at a time. -DCPPL_TEST_JOBS=<n> sets it.
+if(NOT DEFINED CPPL_TEST_JOBS)
+    if(CPPL_ENABLE_TSAN)
+        set(CPPL_TEST_JOBS 1)
+    else()
+        set(CPPL_TEST_JOBS 4)
+    endif()
+endif()
+
+# cppl_test_cases(<test> <script>): the test runs CPPL_TEST_JOBS cases at once
+# if its script runs cases side by side.
+function(cppl_test_cases name script)
+    file(READ "${script}" text)
+    string(FIND "${text}" "support/parallel.sh" sourced)
+    if(sourced GREATER -1)
+        set_property(TEST ${name} PROPERTY PROCESSORS ${CPPL_TEST_JOBS})
+        set_property(TEST ${name} APPEND PROPERTY ENVIRONMENT "CPPL_TEST_JOBS=${CPPL_TEST_JOBS}")
+    endif()
+endfunction()
+
 # The prefix a test command that is not itself a bash script runs under. Windows
 # has no limit the wrapper could set, so such a test runs there directly; a bash
 # script test is wrapped everywhere, since bash is already required for it.
@@ -478,6 +504,7 @@ function(cppl_add_script_test name script)
     set_tests_properties(${name} PROPERTIES
         LABELS "${tier};script"
         TIMEOUT ${CPPL_TEST_TIMEOUT})
+    cppl_test_cases(${name} "${CMAKE_CURRENT_SOURCE_DIR}/${script}")
 endfunction()
 
 # cppl-format: the CLI surface of compiler/formatter (--check/-i), exercised
@@ -524,6 +551,7 @@ cppl_test_tier(e2e_proof_evidence proof_evidence_tier)
 set_tests_properties(e2e_proof_evidence PROPERTIES
     LABELS "${proof_evidence_tier};script"
     TIMEOUT ${CPPL_TEST_TIMEOUT})
+cppl_test_cases(e2e_proof_evidence "${CMAKE_CURRENT_SOURCE_DIR}/e2e/proof_evidence.sh")
 # The proof-search cache: hits, misses, invalidation, corrupt, rejected and
 # concurrently written entries (TRUST.md 32.4).
 add_test(NAME e2e_proof_cache
@@ -544,6 +572,7 @@ foreach(group IN ITEMS root subset negative)
     set_tests_properties(e2e_proof_cache_corpus_${group} PROPERTIES
         LABELS "${proof_cache_tier};script"
         TIMEOUT ${CPPL_TEST_TIMEOUT})
+    cppl_test_cases(e2e_proof_cache_corpus_${group} "${CMAKE_CURRENT_SOURCE_DIR}/e2e/proof_cache_corpus.sh")
 endforeach()
 cppl_add_script_test(e2e_invalid_law e2e/invalid_law.sh)
 # `cppl build`, `check`, `prove` and `explain`, and the counterexamples a
@@ -733,6 +762,7 @@ add_test(NAME e2e_arithmetic_properties
 set_tests_properties(e2e_arithmetic_properties PROPERTIES
     LABELS "e2e;script"
     TIMEOUT ${CPPL_TEST_TIMEOUT})
+cppl_test_cases(e2e_arithmetic_properties "${CMAKE_CURRENT_SOURCE_DIR}/e2e/arithmetic_properties.sh")
 cppl_add_script_test(e2e_verified_loops e2e/verified_loops.sh)
 # `switch` statements and statement-level commas (C++ [stmt.switch], [expr.comma]).
 cppl_add_script_test(e2e_switch_statements e2e/switch_statements.sh)
@@ -797,6 +827,7 @@ foreach(group IN ITEMS providers programs)
     set_tests_properties(e2e_erasure_equivalence_${group} PROPERTIES
         LABELS "e2e;script"
         TIMEOUT ${CPPL_TEST_TIMEOUT})
+    cppl_test_cases(e2e_erasure_equivalence_${group} "${CMAKE_CURRENT_SOURCE_DIR}/e2e/erasure_equivalence.sh")
 endforeach()
 cppl_add_script_test(e2e_abi_equivalence e2e/abi_equivalence.sh)
 cppl_add_script_test(e2e_erasure_source_mapping e2e/erasure_source_mapping.sh)

@@ -10,13 +10,16 @@
 # defined must verify, and the program must compute, at runtime and after
 # erasure, the value each contract states; every function it calls undefined
 # must be refused for its definedness, and for nothing else. It runs once for
-# C++17 and once for C++20, whose shifts differ. The seed is printed; set
+# C++17 and once for C++20, whose shifts differ, the two side by side in
+# directories of their own (support/parallel.sh). The seed is printed; set
 # CPPL_ARITHMETIC_SEED to replay one.
 set -euo pipefail
 CPPL="$1"
 WORK="$3"
 CLANG="$4"
 ORACLE="$5"
+# shellcheck source=../support/parallel.sh
+source "$(dirname "$0")/../support/parallel.sh"
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/arithmetic-properties.XXXXXX")
 seed="${CPPL_ARITHMETIC_SEED:-20260926}"
@@ -48,8 +51,10 @@ refused() {
     fi
 }
 
-for standard in c++17 c++20; do
-    out="$run/$standard"
+# against <standard>: the oracle's programs for the standard, compiled and run.
+against() {
+    local standard="$1"
+    local out="$run/$standard"
     mkdir -p "$out"
     "$ORACLE" "$seed" "$standard" "$out"
 
@@ -82,4 +87,10 @@ for standard in c++17 c++20; do
     echo "seed $seed ($standard): $(grep -c . "$out/undefined.names") undefined operations refused," \
         "$(grep -c . "$out/implementation.names" || true) implementation-defined shifts refused, and every defined" \
         "one verified with its value"
+}
+
+cases_begin "$run/cases"
+for standard in c++17 c++20; do
+    case_run against "$standard"
 done
+cases_end

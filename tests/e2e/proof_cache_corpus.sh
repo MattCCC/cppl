@@ -3,13 +3,19 @@
 # decides (TRUST.md 32.4, TCB-CACHE-002).
 #
 # Every fixture of a group is compiled three times: without a cache, against a
-# cache the group fills as it goes, and against that cache again once the
-# fixture's own searches are in it. The three compiles must agree byte for byte
+# cache its shard of the group fills as it goes, and against that cache again
+# once the fixture's own searches are in it. The three compiles must agree byte for byte
 # on everything a compile produces: its exit status, its diagnostics, its trust
 # report, its object file and its proof evidence, and outside the negative
 # fixtures its JSON trust report and verification interface too. The warm compile must
 # reuse every answer the cold one found, refuse and reject nothing, and search
 # again exactly the goals no search could close.
+#
+# The group is dealt into shards, fixture by fixture in turn, one shard to each
+# case that runs at once (support/parallel.sh). A shard compiles its fixtures in
+# order against a cache of its own, which the fixtures before each one in the
+# shard have filled; what each fixture is held to holds whatever the cache
+# already answers, so it is checked alike whichever fixtures those are.
 #
 # Usage: proof_cache_corpus.sh <cppl> <fixtures> <work> <root|subset|negative>
 set -euo pipefail
@@ -19,9 +25,11 @@ FIXTURES="$2"
 WORK="$3"
 GROUP="$4"
 
+# shellcheck source=../support/parallel.sh
+source "$(dirname "$0")/../support/parallel.sh"
+
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/proof-cache-corpus.XXXXXX")
-cache="$run/cache"
 
 fail() {
     echo "$*" >&2
@@ -66,14 +74,11 @@ count() {
     sed -n "s/^$2 //p" "$1"
 }
 
-index=0
-consulted=0
-reused=0
-for fixture in "${fixtures[@]}"; do
-    index=$((index + 1))
-    plain="$run/$index.plain"
-    cold="$run/$index.cold"
-    warm="$run/$index.warm"
+# check <index> <fixture> <cache>: the three compiles of one fixture agree, and
+# the cache answered the warm one as the cold one left it.
+check() {
+    local index="$1" fixture="$2" cache="$3"
+    local plain="$run/$index.plain" cold="$run/$index.cold" warm="$run/$index.warm" field failed_searches
     compile "$fixture" "$plain"
     compile "$fixture" "$cold" --cppl-proof-cache="$cache" --cppl-proof-cache-stats="$cold.stats"
     compile "$fixture" "$warm" --cppl-proof-cache="$cache" --cppl-proof-cache-stats="$warm.stats"
@@ -95,8 +100,37 @@ for fixture in "${fixtures[@]}"; do
             "$(cat "$cold.stats" "$warm.stats")"
     [ "$(count "$warm.stats" reused)" -eq $(($(count "$cold.stats" reused) + $(count "$cold.stats" recorded))) ] ||
         fail "$fixture: the warm compile did not reuse every answer: $(cat "$cold.stats" "$warm.stats")"
-    consulted=$((consulted + $(count "$warm.stats" consulted)))
-    reused=$((reused + $(count "$warm.stats" reused)))
+}
+
+# shard <shard> <shards>: every fixture dealt to the shard, in order, against
+# the shard's own cache.
+shard() {
+    local shard="$1" shards="$2" index=0 fixture
+    for fixture in "${fixtures[@]}"; do
+        index=$((index + 1))
+        if [ $(((index - 1) % shards)) -eq "$shard" ]; then
+            check "$index" "$fixture" "$run/cache.$shard"
+        fi
+    done
+}
+
+shards=$(parallel_jobs)
+cases_begin "$run/cases"
+current=0
+while [ "$current" -lt "$shards" ]; do
+    case_run shard "$current" "$shards"
+    current=$((current + 1))
+done
+cases_end
+
+index=${#fixtures[@]}
+consulted=0
+reused=0
+current=1
+while [ "$current" -le "$index" ]; do
+    consulted=$((consulted + $(count "$run/$current.warm.stats" consulted)))
+    reused=$((reused + $(count "$run/$current.warm.stats" reused)))
+    current=$((current + 1))
 done
 
 # The cache is exercised by this corpus, not by a handful of goals.
@@ -106,8 +140,8 @@ case "$GROUP" in
     negative) [ "$consulted" -ge 1 ] || fail "no search consulted the cache" ;;
 esac
 
-# No partial entry outlives the compile that wrote it.
-leftover=$(find "$cache" -name '*.partial-*' | head -n 1)
+# No partial entry outlives the compile that wrote it, in any shard's cache.
+leftover=$(find "$run" -path "$run/cache.*" -name '*.partial-*' | head -n 1)
 [ -z "$leftover" ] || fail "a partial entry was left behind: $leftover"
 
 echo "$index fixtures compiled alike without the cache, filling it and from it;" \
