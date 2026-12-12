@@ -8,8 +8,7 @@ struct Lock {
 
     verified ~Lock()
         expects (held == 0u)
-    {
-    }
+    {}
 };
 
 struct Count {
@@ -17,8 +16,7 @@ struct Count {
 
     verified ~Count()
         expects (left <= 5u)
-    {
-    }
+    {}
 };
 
 verified unsigned throwing(unsigned value)
@@ -147,6 +145,5 @@ verified unsigned conditioned(unsigned value)
 
 int main() {
     return static_cast<int>(held_across(0u) + thrown_while_held(0u) + released_by_callee(0u) + spoiled(0u) +
-                            inner_held(0u) + paired_held(0u) + returned_held(3u) + looped_held(0u) +
-                            conditioned(0u));
+                            inner_held(0u) + paired_held(0u) + returned_held(3u) + looped_held(0u) + conditioned(0u));
 }

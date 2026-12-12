@@ -77,12 +77,12 @@ unwound() {
     echo "exceptional_unwinding.cpp:$1: error [kernel-rejection]: call-site precondition for '$2 -> $3' is not proven"
 }
 refuse exceptional_unwinding \
-    "$(unwound 66:5 held_across Lock::~Lock)" \
-    "$(unwound 76:9 thrown_while_held Lock::~Lock)" \
-    "$(unwound 86:5 released_by_callee Lock::~Lock)" \
-    "$(unwound 94:5 spoiled Lock::~Lock)" \
-    "$(unwound 104:9 inner_held Count::~Count)" \
-    "$(unwound 113:21 paired_held Lock::~Lock)" \
-    "$(unwound 122:5 returned_held Lock::~Lock)" \
-    "$(unwound 133:9 looped_held Lock::~Lock)" \
-    "exceptional_unwinding.cpp:138:19: $(body conditioned "it calls 'throwing' at line 142 while local 'lock' is alive, and that call is not shown not to end by an exception, which would run the destructor of 'lock' where nothing shows what it is handed (SPEC.md CLASS-005, TRUST.md TCB-EXCEPT-003)")"
+    "$(unwound 64:5 held_across Lock::~Lock)" \
+    "$(unwound 74:9 thrown_while_held Lock::~Lock)" \
+    "$(unwound 84:5 released_by_callee Lock::~Lock)" \
+    "$(unwound 92:5 spoiled Lock::~Lock)" \
+    "$(unwound 102:9 inner_held Count::~Count)" \
+    "$(unwound 111:21 paired_held Lock::~Lock)" \
+    "$(unwound 120:5 returned_held Lock::~Lock)" \
+    "$(unwound 131:9 looped_held Lock::~Lock)" \
+    "exceptional_unwinding.cpp:136:19: $(body conditioned "it calls 'throwing' at line 140 while local 'lock' is alive, and that call is not shown not to end by an exception, which would run the destructor of 'lock' where nothing shows what it is handed (SPEC.md CLASS-005, TRUST.md TCB-EXCEPT-003)")"

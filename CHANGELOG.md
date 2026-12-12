@@ -436,17 +436,20 @@ text and its status row in `docs/STATUS.md`.
 
 ### Fixes
 
-- Soundness: a local whose destructor is verified, declared by a declaration
-  of several locals before one whose initializer may end by an exception, was
-  not seen as alive there, since only the locals alive where the declaration
-  began were. A contract was then proven although that destructor runs, if the
-  initializer throws, at values its precondition refuses, as in
-  `Lock first{1u}, second{throwing(v)};` before `first.held = 0u;`. Each later
-  declarator now has the exceptional continuation of its own, through the
-  destructors of the locals declared before it, and such a contract is refused
-  by its destructor's precondition. Released 1.1.0 accepts the program; 1.0.0
-  is not affected, since it verified no destructor (`SPEC.md` Annex K.2,
-  CLASS-005; `docs/TRUST.md` TCB-OBJ-012; `negative_exceptional_flow`).
+- Soundness: a destructor's precondition that fails was reported proven. In
+  a declaration of several locals, the refusal of a call that may end by an
+  exception while a local with a verified destructor is alive looked only at
+  the locals alive where the declaration began, never at those its earlier
+  declarators had just declared, so the refusal was skipped. For a `Lock`
+  whose verified destructor demands `held == 0u`, a function writing
+  `Lock first{1u}, second{throwing(v) * 0u};` and then `first.held = 0u;`
+  was verified, every obligation proven, although if `throwing` throws the
+  destructor of `first` runs with `held == 1`. Each later declarator now has
+  an exceptional continuation of its own, through the destructors of the
+  locals declared before it, and the program is refused by that destructor's
+  precondition. Released 1.1.0 accepts the program; 1.0.0 is not affected,
+  since it verified no destructor (`SPEC.md` Annex K.2, CLASS-005;
+  `docs/TRUST.md` TCB-OBJ-012; `negative_exceptional_flow`).
 - Soundness: the unit's analysis of which functions may end by an exception
   took every standard-library operation to be one that never throws, whatever
   its declaration. A verified function running `push_back`, which may throw

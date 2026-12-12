@@ -231,6 +231,7 @@ covered	exponent_tables.cpp	negative/exponent_tables_claims.cpp	negative/exponen
 covered	guarded_cases.cpp	negative/guarded_cases_false_claims.cpp	negative/guarded_cases.sh	-	-
 covered	integer_divisibility.cpp	negative/integer_divisibility_claims.cpp	negative/integer_divisibility.sh	-	-
 covered	nonthrowing_library_callee.cpp	negative/throwing_library_callee.cpp	negative/exceptional_flow.sh	-	-
+covered	exceptional_unwinding.cpp	negative/exceptional_unwinding.cpp	negative/exceptional_flow.sh	-	-
 covered	optional_struct_payloads.cpp	negative/optional_payload_unguarded.cpp	negative/sum_type_operations.sh	-	-
 covered	quotient_bounds.cpp	negative/quotient_off_by_one_guard.cpp	negative/quotient_bounds.sh	-	-
 twin	settled_refutation.cpp	negative/twins/settled_refutation.cpp	error \[proof-failure\]: verified function 'weight' does not satisfy its contract	-	-
