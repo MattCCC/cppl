@@ -304,17 +304,26 @@ bool opens_namespace_body(const std::vector<frontend::Token>& tokens, std::size_
     return false;
 }
 
+// Whether the '{' at `brace` opens a linkage specification's block, as in
+// `extern "C" {`.
+bool opens_linkage_block(const std::vector<frontend::Token>& tokens, std::size_t brace) {
+    return brace >= 2 && tokens[brace - 1].is(frontend::TokenKind::StringLiteral) &&
+           tokens[brace - 2].is_identifier("extern");
+}
+
 } // namespace
 
 namespace detail {
 
 // How many indent levels deep `offset` sits, independent of whatever column
 // the raw, not-yet-canonically-indented source happens to place it at: one
-// level per enclosing brace, except a namespace's own (this repo's
-// convention, matched by `namespace_scope_indentation_is_respected_for_
-// contract_clauses`: namespace scope does not indent its contents, class and
+// level per enclosing brace, except a namespace's own and a linkage
+// specification's (this repo's convention, matched by
+// `namespace_scope_indentation_is_respected_for_contract_clauses`: namespace
+// scope and an `extern "C"` block do not indent their contents, class and
 // block scope do - the same convention clang-format itself applies with
-// NamespaceIndentation: None). A loop, member function or Law nested inside
+// NamespaceIndentation: None and its braces attached, which leave an extern
+// block unindented). A loop, member function or Law nested inside
 // a class/block cannot rely on its raw source column for this reason: this
 // implementation's own indentation is the one authority, the same way
 // clang-format is the authority for ordinary C++ block indentation.
@@ -327,7 +336,7 @@ std::size_t layout_depth_at(const frontend::TokenStream& stream, std::size_t off
             break;
         }
         if (tokens[index].is_punctuator("{")) {
-            const bool counts = !opens_namespace_body(tokens, index);
+            const bool counts = !opens_namespace_body(tokens, index) && !opens_linkage_block(tokens, index);
             if (counts) {
                 ++depth;
             }

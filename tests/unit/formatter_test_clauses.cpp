@@ -289,6 +289,55 @@ CPPL_TEST(namespace_scope_indentation_is_respected_for_contract_clauses) {
     CPPL_CHECK(formatted.find("verified int f(int x)\n    ensures (result == x)\n{\n") != std::string::npos);
 }
 
+// A linkage specification's block indents its declarations no more than
+// namespace scope does, so its verified function's clauses and body are laid
+// out as there, and the layout once indented a level too far is put back.
+CPPL_TEST(linkage_block_lays_out_its_verified_function_as_namespace_scope) {
+    const std::string canonical = "extern \"C\" {\n"
+                                  "\n"
+                                  "verified int half(int value)\n"
+                                  "    expects (value >= 0)\n"
+                                  "    ensures (result >= 0 && result <= value)\n"
+                                  "{\n"
+                                  "    return value / 2;\n"
+                                  "}\n"
+                                  "}\n";
+    CPPL_CHECK_EQ(format_text(canonical), canonical);
+    const std::string indented = "extern \"C\" {\n"
+                                 "\n"
+                                 "verified int half(int value)\n"
+                                 "        expects (value >= 0)\n"
+                                 "        ensures (result >= 0 && result <= value)\n"
+                                 "    {\n"
+                                 "    return value / 2;\n"
+                                 "}\n"
+                                 "}\n";
+    CPPL_CHECK_EQ(format_text(indented), canonical);
+}
+
+CPPL_TEST(linkage_block_lays_out_each_of_two_verified_functions_as_namespace_scope) {
+    const std::string input = "extern \"C\" {\n"
+                              "verified int half(int value) expects(value>=0) ensures(result>=0&&result<=value)"
+                              "{return value/2;}\n"
+                              "verified int twice(int value) expects (value<1000) ensures(result==value*2)"
+                              "{return value*2;}\n"
+                              "}\n";
+    CPPL_CHECK_EQ(format_text(input), "extern \"C\" {\n"
+                                      "verified int half(int value)\n"
+                                      "    expects (value >= 0)\n"
+                                      "    ensures (result >= 0 && result <= value)\n"
+                                      "{\n"
+                                      "    return value / 2;\n"
+                                      "}\n"
+                                      "verified int twice(int value)\n"
+                                      "    expects (value < 1000)\n"
+                                      "    ensures (result == value * 2)\n"
+                                      "{\n"
+                                      "    return value * 2;\n"
+                                      "}\n"
+                                      "}\n");
+}
+
 CPPL_TEST(comments_inside_contract_predicate_are_preserved) {
     const std::string input = "verified int f(int x) ensures(/*same*/result==x){return x;}\n";
     const std::string formatted = format_text(input);

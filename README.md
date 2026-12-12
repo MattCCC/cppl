@@ -972,7 +972,6 @@ verified int half(int value)
 {
     return value / 2;
 }
-
 }
 ```
 
