@@ -63,11 +63,7 @@ struct Lowering {
 
 } // namespace
 
-Erased erase(const frontend::TokenStream& stream, const frontend::Syntax& syntax,
-             const frontend::Projection& projection, diagnostics::Engine& engine) {
-    const std::string_view original = stream.text();
-    const std::string_view runtime = projection.runtime;
-
+std::vector<source::ByteSpan> proof_only_spans(const frontend::Syntax& syntax) {
     std::vector<source::ByteSpan> spans;
     spans.reserve(syntax.laws.size() + syntax.proofs.size() + syntax.pure_markers.size());
     for (const frontend::LawDeclaration& law : syntax.laws) {
@@ -111,6 +107,15 @@ Erased erase(const frontend::TokenStream& stream, const frontend::Syntax& syntax
             spans.push_back(claim.erased);
         }
     }
+    return spans;
+}
+
+Erased erase(const frontend::TokenStream& stream, const frontend::Syntax& syntax,
+             const frontend::Projection& projection, diagnostics::Engine& engine) {
+    const std::string_view original = stream.text();
+    const std::string_view runtime = projection.runtime;
+
+    const std::vector<source::ByteSpan> spans = proof_only_spans(syntax);
 
     // A refinement type is runtime-bearing: what must stand in its place is the
     // alias it means, recomputed here from the declaration so that nothing the

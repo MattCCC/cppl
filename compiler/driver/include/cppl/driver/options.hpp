@@ -103,6 +103,11 @@ struct Options {
     // for `cppl-recheck` to check again with the kernel alone (SPEC.md FFI-003,
     // TRUST.md "Independent rechecking"). Empty means none.
     std::string emit_evidence;
+    // Where to write the erased form of the one header the command names, for
+    // C, Objective-C, C++ and Objective-C++ consumers that do not use C++L
+    // (SPEC.md TU-005). Empty means none. Given, the command erases that header
+    // and compiles nothing.
+    std::string emit_erased_header;
     // Verification interfaces of other units whose contracts this compile may
     // use, each validated before any of it is believed (SPEC.md TUBOUND-003).
     std::vector<std::string> import_interfaces;

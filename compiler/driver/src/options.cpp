@@ -482,6 +482,15 @@ Options parse(int argc, const char* const* argv) {
                 } else {
                     options.emit_evidence = path;
                 }
+            } else if (argument.starts_with("--cppl-emit-erased-header=")) {
+                const std::string path = argument.substr(std::string_view("--cppl-emit-erased-header=").size());
+                if (path.empty()) {
+                    options.errors.emplace_back("'--cppl-emit-erased-header=' names no file");
+                } else if (!options.emit_erased_header.empty()) {
+                    options.errors.emplace_back("'--cppl-emit-erased-header' is given more than once");
+                } else {
+                    options.emit_erased_header = path;
+                }
             } else if (argument.starts_with("--cppl-obligation=")) {
                 const std::string identity = argument.substr(std::string_view("--cppl-obligation=").size());
                 if (!is_obligation_identity(identity)) {

@@ -1,5 +1,6 @@
 add_library(cppl_erasure STATIC
-    src/erase.cpp)
+    src/erase.cpp
+    src/header.cpp)
 
 target_include_directories(cppl_erasure PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)

@@ -1,0 +1,65 @@
+/* A header shared between C++L and native consumers (SPEC.md TU-005 to
+ * TU-010): C-linkage declarations, macros, nested conditionals, includes and
+ * an Objective-C section, with C++L constructs among them. half.cpp proves its
+ * contracts. half.erased.h is what `--cppl-emit-erased-header` writes for it,
+ * byte for byte, with HALF_EXTRAS=2 defined so that every line holding C++L
+ * is read. */
+#ifndef CPPL_FIXTURE_HALF_H
+#define CPPL_FIXTURE_HALF_H
+
+#include <stddef.h>
+#include "half_types.h"
+
+#define HALF_LIMIT 1000000
+#define HALF_TWICE(value) ((value) * 2)
+#define HALF_SUM(first, second) \
+    ((first) + (second))
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+         int half(int value)
+                                                                             
+                                            ;
+
+int native_only(int value); /* untouched */
+
+#if defined(HALF_EXTRAS)
+#  if HALF_EXTRAS > 1
+         int half_extra(int value)                                           ;
+#  else
+int half_extra(int value);
+#  endif
+#endif
+
+         half_count half_count_of(half_count count)
+                          
+#if HALF_LIMIT > 0
+                             
+#endif
+    ;
+
+#ifdef __cplusplus
+}
+#endif
+
+#ifdef __cplusplus
+                                   
+                                 
+
+     inline unsigned half_identity(unsigned value) { return value; }
+#endif
+
+#ifdef __OBJC__
+#  ifdef __cplusplus
+         int half_bridged(int value)                                               ;
+#  endif
+__attribute__((objc_root_class))
+@interface HLFHalver
+- (int)half:(int)value;
+@property int proof;
+@end
+#endif
+
+#endif

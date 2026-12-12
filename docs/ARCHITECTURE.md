@@ -622,6 +622,28 @@ after the first line marker only when the file's extension also says it is
 preprocessed, and otherwise after the scratch path, which is removed when the
 build ends and differs in every build.
 
+A header shared with native consumers is erased on its own, by
+`cppl --cppl-emit-erased-header=<file> <header>` (`SPEC.md` 44.1, TU-005 to
+TU-010), which compiles nothing. The driver (`driver/src/header_erasure.cpp`)
+has Clang preprocess the header as C++, Objective-C++, C and Objective-C under
+the command's options, C++ first and required. `erasure/src/header.cpp` lexes
+the header as written, recognizes each reading with the recognizer a unit uses,
+maps each reading's tokens of the header back to the written ones line by
+line, and blanks the written text of each proof-only span that `erase.cpp`
+names (`proof_only_spans`), so a header's erasure and a unit's delete the same
+constructs. What the written text does not show whole -- a construct a macro
+spells, one partly in another file, one around a line its reading skips, C++L
+on a line no reading reads or in a macro's replacement list, a lowering -- is
+refused, never passed through.
+
+**[ARCH-ERASE-005]** An erased header MUST be validated before it is written, as
+the runtime program is: it differs from the header only by spaces outside
+directive lines and newlines; each mode that read the header preprocesses it,
+under the header's own name and directory, to the tokens and directives the
+header reads with its proof-only spans removed, with no C++L construct or
+domain left; and Clang accepts it in each such mode. It is written whole, by
+rename, only then.
+
 ---
 
 # 11. Clang semantic bridge

@@ -3671,6 +3671,69 @@ Keep in mind:
 `tests/fixtures/cross_tu/` is a complete three-unit example, built by
 `tests/e2e/cross_tu.sh`.
 
+### 15.5. A header shared with native C, Objective-C and C++
+
+A header that C, Objective-C or C++ code compiled without C++L also includes
+needs nothing when it carries no C++L, as one writing its contracts only
+through macros a native build defines empty (19.9). One that writes C++L
+directly is erased for native consumers (`SPEC.md` 44.1, TU-005 to TU-010):
+
+```c
+/* half.h */
+#ifdef __cplusplus
+extern "C" {
+#endif
+verified int half(int value) expects (value >= 0) ensures (result >= 0);
+#ifdef __cplusplus
+}
+#endif
+```
+
+```sh
+# Writes the erased header to native/half.h and compiles nothing; Clang
+# options apply as in a build.
+cppl --cppl-emit-erased-header=native/half.h half.h -std=c++20
+```
+
+The erased header is `half.h` with `verified` and the clauses replaced by
+spaces, so it declares `int half(int value);` with C linkage on the same line,
+and every other line, directive and comment is as written. Clang reads it as
+C, Objective-C, C++ and Objective-C++, and the same header and options always
+give the same bytes. Native code includes it in place of `half.h` and links
+with the object `cppl -c half.cpp` writes; it is an unchecked caller, and
+nothing it does is counted as verified. C++L code includes `half.h` itself and imports the
+interface of the unit that defines `half` (15.4): the erased header states no
+contract, so a C++L caller that includes it instead cannot rely on `half`'s.
+
+The header is erased for the macros and options the command gives, in each of
+the four languages Clang can preprocess it in; one it cannot is skipped with a
+warning, and C++ must read it. Refused, with the reason and nothing written:
+
+```text
+C++L that no language reads under the options given
+    define the macros that select the line; C++L in both arms of one #if
+    cannot be erased
+
+a construct a macro spells, or a macro that expands to C++L
+    erasure never changes a macro
+
+a construct written partly in another file, or around a line its reading skips
+
+a line directive (#line) in the header
+
+a refinement type, a validation or a case split
+    erasing them would change the program, not delete proof-only text
+
+clauses on a function that is not verified
+
+an erased form Clang refuses in a language that reads the header
+    for instance one still including another header that writes C++L: erase
+    that one too; a header not meant for a language says so with #error
+```
+
+`tests/fixtures/shared_headers/` is a complete example, with its erased form,
+C and C++ callers and a C++L caller, built by `tests/e2e/erased_headers.sh`.
+
 ## 16. Member contracts
 
 Use member lookup and `this`, not a second meaning for `self`.

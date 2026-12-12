@@ -3193,6 +3193,7 @@ Foreign code must not automatically count as verified.
 | Runtime-equivalence tests        | `PARTIAL`     |
 | ABI-equivalence tests            | `PARTIAL`     |
 | Formal erasure correctness proof | `NOT STARTED` |
+| Erased shared headers            | `PROTOTYPE`   |
 
 Erasure currently removes law and trusted-law declarations, proofs, contracts,
 loop invariants and measures, ghost declarations whole, the `verified`, `pure`
@@ -3279,6 +3280,39 @@ this implementation accepts, on the host's ABI. Units that use one another's
 contracts through verification interfaces compile to exactly the code of their
 erasures written by hand, and each links with the other's plain C++
 (`tests/e2e/cross_tu.sh`): an interface is never compiled and reaches no object.
+
+A header shared with native consumers is erased on request by
+`cppl --cppl-emit-erased-header=<file> <header> [Clang options]` (RFC 0032
+CLI-032, `SPEC.md` 44.1, TU-005 to TU-010). The erased header is the header
+with each C++L construct's written text replaced by spaces, so every
+declaration, linkage specification, macro, include, conditional directive and
+comment stays on its line and column, and a header with no C++L comes out byte
+for byte as it went in. The header is read as C++, Objective-C++, C and
+Objective-C under the command's one configuration; a mode Clang cannot
+preprocess it in is skipped with a warning, and C++ must read it. The erased
+form is written only once each mode that read the header reads it as the
+header with its C++L removed, with no construct or domain left, and Clang
+accepts it in that mode. Refused with a diagnostic, and nothing written: a
+construct a macro spells, a macro whose replacement holds C++L, a construct
+partly in another file or around a line its reading skips, C++L on a line no
+mode reads in the configuration, a line directive, a refinement type, a
+validation, a case split, clauses on a function that is not `verified`, and an
+erased form Clang refuses, as one still including a header that carries C++L.
+`tests/e2e/erased_headers.sh` erases a header with C-linkage declarations,
+macros, nested conditionals, includes and an Objective-C section in `c++17`,
+`c++20` and `c++23`, compares the result with its reference byte for byte and
+twice with itself, compiles it with plain Clang in all four languages, links C
+and C++ callers with the object C++L wrote for its definitions and runs them,
+and shows a C++L caller relying on the contracts only through the header with
+C++L and the defining unit's verification interface: refused without the
+interface, through the erased header, and with an interface of another
+standard. `tests/negative/erased_headers.sh` runs each refusal and each refused
+command; `unit_header_erasure_test` holds the checks to hand-written readings.
+`PROTOTYPE` because erasure takes one configuration: C++L in a branch no mode
+reads under it is refused rather than erased, so a header writing C++L in both
+arms of one `#if` cannot be erased; and binding generators are covered only
+through Clang's acceptance, since they read headers through Clang, and are not
+run.
 
 C++L's intended mature pipeline is:
 
@@ -4842,7 +4876,7 @@ below, and a change to a digest needs an RFC and a new version.
 
 | Frozen document | SHA-256 of its text, line endings as LF |
 | --- | --- |
-| `docs/SPEC.md` | `3b7098db74db45d2d6fe621c4bbe3ab5ec4d2664d2a96adff3e6b9c11d566568` |
+| `docs/SPEC.md` | `d7343cf220dd40f210d08fddf5d82aa48698565544be14736de8a2813eefcdc8` |
 | `docs/GRAMMAR.md` | `1ee8cc7f6842e37f371e519e4bcaa05c0e088db7a10ce56bbdd1a09659945f3e` |
 | `docs/KERNEL.md` | `dfa028ba6996542c5d053cb3c3d0963e61d9d2160b1fc26cef79277bd39dd413` |
 

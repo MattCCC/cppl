@@ -276,6 +276,11 @@ target_link_libraries(unit_projection_test PRIVATE cppl_frontend cppl_erasure cp
 target_compile_definitions(unit_projection_test PRIVATE
     CPPL_TEST_FIXTURES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
 
+# Shared-header erasure from readings written out by hand (SPEC.md TU-005 to
+# TU-010); e2e/erased_headers.sh has Clang make them.
+cppl_add_unit_test(unit_header_erasure_test unit/header_erasure_test.cpp)
+target_link_libraries(unit_header_erasure_test PRIVATE cppl_erasure cppl_diagnostics)
+
 cppl_add_unit_test(unit_frontend_property_test unit/frontend_property_test.cpp)
 target_link_libraries(unit_frontend_property_test PRIVATE cppl_frontend cppl_erasure cppl_diagnostics)
 
@@ -912,6 +917,11 @@ cppl_add_script_test(e2e_erasure_source_mapping e2e/erasure_source_mapping.sh)
 cppl_add_script_test(e2e_erasure_directives e2e/erasure_directives.sh)
 cppl_add_script_test(e2e_erasure_positions e2e/erasure_positions.sh)
 cppl_add_script_test(negative_erasure negative/erasure.sh)
+# Headers shared with native C, Objective-C, C++ and Objective-C++ consumers:
+# the erased header, its native compiles and callers, and every header and
+# command it refuses (SPEC.md TU-005 to TU-010, RFC 0032 CLI-032).
+cppl_add_script_test(e2e_erased_headers e2e/erased_headers.sh)
+cppl_add_script_test(negative_erased_headers negative/erased_headers.sh)
 cppl_add_script_test(negative_proof_instantiation negative/proof_instantiation.sh)
 
 cppl_add_script_test(negative_broken_implementation negative/broken_implementation.sh)

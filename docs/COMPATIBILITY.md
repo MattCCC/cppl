@@ -1494,6 +1494,19 @@ C++L does not require C code to understand proof metadata.
 
 **[COMPAT-C-001]** C ABI compatibility MUST remain independent of proof metadata.
 
+A header shared with C, Objective-C, C++ or Objective-C++ code is used by it
+unchanged when it carries no C++L. When it does, native code includes its
+erased header, which `cppl --cppl-emit-erased-header=<file> <header>` writes:
+the header with its C++L constructs replaced by spaces, keeping every
+declaration, linkage specification, macro, include and conditional directive
+where it stands, and accepted by Clang in each of the four languages that read
+the header (`SPEC.md` 44.1, TU-005 to TU-010). Its declarations carry the
+linkage the header gives, so native callers link with the objects C++L writes.
+It states no contract: a native caller is an unchecked caller, and C++L callers
+include the header itself and import the defining unit's verification
+interface. A header is erased for one configuration of macros and options; C++L
+on a line no language reads in it is refused, not passed through.
+
 ---
 
 # 57. Objective-C++

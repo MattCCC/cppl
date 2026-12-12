@@ -19,6 +19,7 @@
 #include "cppl/source/representation.hpp"
 #include "cppl/verifier_semantics.hpp"
 #include "explain.hpp"
+#include "header_erasure.hpp"
 #include "interface_io.hpp"
 #include "pipeline.hpp"
 #include "proof_cache_io.hpp"
@@ -661,6 +662,15 @@ int run_driver(int argc, const char* const* argv) {
     // TUBOUND-005). `--version` stays Clang's.
     if (options.version) {
         return detail::print_version(options.clang, base_arguments(options), options.standard);
+    }
+
+    // A shared header's erased form is written by a command of its own, which
+    // verifies and compiles nothing (SPEC.md TU-005).
+    if (!options.emit_erased_header.empty()) {
+        diagnostics::Engine engine;
+        const int status = detail::emit_erased_header(options, engine);
+        print_diagnostics(engine, options);
+        return status;
     }
 
     // `cppl check`, `prove` and `explain` verify every unit and write nothing.

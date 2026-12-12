@@ -4,9 +4,11 @@
 #include "cppl/frontend/projection.hpp"
 #include "cppl/frontend/syntax.hpp"
 #include "cppl/frontend/token.hpp"
+#include "cppl/source/location.hpp"
 
 #include <cstddef>
 #include <string_view>
+#include <vector>
 
 namespace cppl::erasure {
 
@@ -38,6 +40,15 @@ struct Erased {
     std::string_view runtime;
     Report report;
 };
+
+// The proof-only spans of `syntax`, which erasure blanks: each Law, proof and
+// ghost declaration whole, each `pure`, `unsafe` and `verified` marker, each
+// contract and loop clause, and each claim that a path cannot occur outside a
+// case split (SPEC.md ERASE-002, ERASE-003, ERASE-011, ERASE-016). A
+// runtime-bearing declaration, which is lowered rather than blanked, is not
+// among them. A unit's erasure and a shared header's (SPEC.md TU-005) erase
+// exactly these.
+[[nodiscard]] std::vector<source::ByteSpan> proof_only_spans(const frontend::Syntax& syntax);
 
 // Selects the runtime program and checks that erasure did what it claims.
 //

@@ -340,6 +340,30 @@ text and its status row in `docs/STATUS.md`.
   TCB-EXCEPT-002, TCB-OBJ-012; `e2e_exceptional_flow`,
   `negative_exceptional_flow`).
 
+### Tools
+
+- Erased headers for native consumers (RFC 0032 CLI-032; `SPEC.md` 44.1,
+  TU-005 to TU-010): a header shared between C++L and C, Objective-C, C++ or
+  Objective-C++ code compiled without C++L could only be used by that code if
+  it carried no C++L. `cppl --cppl-emit-erased-header=<file> <header> [Clang
+  options]` now writes the header with each C++L construct replaced by spaces,
+  every declaration, linkage specification, macro, include, conditional
+  directive and comment kept on its line and column, and compiles nothing. The
+  header is read as C++, Objective-C++, C and Objective-C under the command's
+  options, and the erased form is written, whole, only once each language that
+  read the header reads it as the header with its C++L removed and Clang
+  accepts it there; the same header and options give the same bytes, and a
+  header with no C++L comes out unchanged. It states no contract: C++L callers
+  include the header itself and import the defining unit's verification
+  interface. C++L that erasure cannot delete as written is refused with a
+  diagnostic, never passed through: a construct a macro spells or a macro that
+  expands to C++L, a construct partly in another file or around a line its
+  reading skips, C++L on a line no language reads under the options, a line
+  directive, a refinement type, a validation, a case split and clauses on a
+  function that is not `verified`. No kernel change (`e2e_erased_headers`,
+  `negative_erased_headers`, `unit_header_erasure_test`; `docs/STATUS.md`
+  "Erased shared headers"; `docs/TRUST.md` TCB-ERASE-013).
+
 ## 1.1.0
 
 Extends V1's verified subset and its proof system. The language specification,

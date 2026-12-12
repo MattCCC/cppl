@@ -5034,6 +5034,60 @@ refinement identities/predicates, Law/proof evidence, purity, totality, effect
 summaries and trust dependencies needed by callers. This metadata is independent
 of native ABI symbols.
 
+## 44.1 Headers shared with native consumers
+
+A shared header is one that native C, Objective-C, C++ or Objective-C++
+translation units include, as well as C++L ones.
+
+[TU-005] A shared header in which native consumers read no C++L construct is used by
+them unchanged, as is one that writes its C++L only through macros a native build
+defines empty (§3.2); the erased header of a header that carries no C++L
+construct is the header itself, byte for byte. A shared header that carries C++L
+constructs is included as written by C++L consumers, and by native consumers
+through its erased header.
+
+[TU-006] On request, the implementation writes a header's erased header: the header
+with the written text of each C++L construct deleted, every character of it other
+than a line break replaced by a space. Every other character is kept, so every
+declaration, attribute, linkage specification, macro definition, include,
+conditional directive and comment the header writes stays on its line and column,
+and a directive written inside a construct is kept where it stands. Erasure never
+changes a macro and deletes nothing it does not see written: a construct spelled
+wholly or partly by a macro's expansion, a macro whose replacement list holds a
+C++L construct word or domain, a construct written partly in another file, a
+construct that encloses a line a language mode reading it skips, and a header
+that writes a line directive are refused with a diagnostic.
+
+[TU-007] An erased header holds no C++L construct and is accepted by native compilers.
+In each language mode that reads it, it reads as the header does with its C++L
+deleted: the same tokens, on the same lines, under the same directives; and no
+C++L construct, clause or domain is left in it. The native compiler of each such
+mode accepts it, and binding generators, which read headers through Clang, read
+what that compiler reads. An erased header states no contract: a C++L consumer
+relies on a contract only through the declaration that states it and the
+verification interface that records its evidence (TU-004, TUBOUND-003), and an
+interface produced under another language mode or configuration is refused
+(TUBOUND-005). A native consumer of an erased header is an unchecked caller.
+
+[TU-008] A header is erased for one configuration: the command's macro definitions,
+include paths, target and other Clang options, read in C++, Objective-C++, C
+and Objective-C, the C++ modes in the standard the command selects. C++ must
+read the header; a mode whose preprocessing fails does not read it, with a
+warning, and no claim is made for that mode. C++L written on a line that no mode
+reads in that configuration is refused, since erasure cannot tell whether it is
+C++L there. A header the shared header includes is not erased with it: C++L it
+carries is reported, and the native compilers' acceptance (TU-007) refuses the
+erased header that still includes it.
+
+[TU-009] Only a construct whose erasure is deletion is erased from a shared header. A
+refinement type, a validation and a case split, which erasure lowers to C++
+(ERASE-010, ERASE-012), and contract clauses on a function that is not
+`verified`, which no C++L unit accepts, are refused with a diagnostic.
+
+[TU-010] Erasing the same header in the same configuration writes the same bytes. An
+erased header that any check of TU-006 to TU-009 refuses is not written, not even
+in part, and the header itself is never written over.
+
 ---
 
 # 45. Modules
