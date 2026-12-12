@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# RFC 0032: CLI-002, CLI-004, CLI-008, CLI-010, CLI-013, CLI-025, CLI-026
+# RFC 0032: CLI-002, CLI-004, CLI-008, CLI-010, CLI-013, CLI-025, CLI-026, CLI-029
 #
 # Objective-C++ programs compiled by `cppl` run as the programs Clang makes of
 # the same sources. Ordinary Objective-C++, a verified C++ function called from
@@ -7,7 +7,8 @@
 # and C++ exceptions each behave as natively compiled; an Objective-C caller
 # is owed no checked guarantee it did not establish; and a build of C++,
 # Objective-C++ and Objective-C units, one of them named in no language of its
-# own, links and runs with its dependencies recorded.
+# own, links and runs with its dependencies recorded; and verified functions
+# with C linkage are called from C and Objective-C as native ones are.
 #
 # The programs need an Objective-C runtime (support/objc_runtime.sh). Where
 # none links a program that runs, this is skipped, never passed: it exits 77,
@@ -141,5 +142,33 @@ for standard in c++17 c++20 c++23; do
         "$FIXTURES/mixed/scale.cpp" "$FIXTURES/mixed/main.cpp" "$mixed/plain.o" -o "$mixed/together" \
         "${OBJC_LIBRARIES[@]}"
     behaves 'the mixed build' '63 43' "$mixed/program" "$mixed/together"
+
+    # RFC 0032: CLI-013, CLI-029
+    # Verified C-linkage functions of an Objective-C++ unit called from C and
+    # from Objective-C, and those of a C++ unit called from Objective-C, by
+    # callers with no C++L, one passing an argument a precondition rules out:
+    # each program runs as the one linked with the native objects does, and
+    # finds the structure it passes laid out as the defining unit has it.
+    # e2e/objective_cpp_c_linkage.sh compares the objects and the C++ unit
+    # called from C.
+    linkage="$out/linkage"
+    mkdir -p "$linkage"
+    source_dir="$FIXTURES/c_linkage"
+    "$CPPL" "-std=$standard" -I "$FIXTURES" -I "$source_dir" -c "$source_dir/checked.mm" -o "$linkage/mm.o"
+    "$CLANG" "-std=$standard" -I "$FIXTURES" -I "$source_dir" -c "$source_dir/checked.reference.mm" \
+        -o "$linkage/mm-native.o"
+    "$CPPL" "-std=$standard" -I "$source_dir" -c "$source_dir/checked.cpp" -o "$linkage/cpp.o"
+    "$CLANG" "-std=$standard" -I "$source_dir" -c "$source_dir/checked.reference.cpp" -o "$linkage/cpp-native.o"
+    "$CLANG" -x c -std=c11 -I "$source_dir" -c "$source_dir/caller.c" -o "$linkage/caller-c.o"
+    "$CLANG" -I "$source_dir" -c "$source_dir/caller.m" -o "$linkage/caller-m.o"
+    for pairing in c-mm m-mm m-cpp; do
+        caller="${pairing%-*}"
+        unit="${pairing#*-}"
+        "$CLANG" "$linkage/caller-$caller.o" "$linkage/$unit.o" -o "$linkage/$pairing" "${OBJC_LIBRARIES[@]}"
+        "$CLANG" "$linkage/caller-$caller.o" "$linkage/$unit-native.o" -o "$linkage/$pairing-native" \
+            "${OBJC_LIBRARIES[@]}"
+        behaves "caller.$caller calling checked.$unit" '0 5 -1 42 42 layout same' "$linkage/$pairing" \
+            "$linkage/$pairing-native"
+    done
 done
 echo 'Objective-C++ programs compiled by cppl run as natively compiled'

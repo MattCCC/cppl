@@ -27,6 +27,8 @@ bool is_type_keyword(const Token& token);
 
 std::size_t specifiers_start(const std::vector<Token>& tokens, std::size_t index);
 
+bool linkage_or_attribute_before(const std::vector<Token>& tokens, std::size_t index);
+
 std::optional<std::size_t> template_header_start(const std::vector<Token>& tokens, std::size_t index);
 
 bool at_declaration_start(const std::vector<Token>& tokens, std::size_t index, Dialect dialect = Dialect::Cpp);

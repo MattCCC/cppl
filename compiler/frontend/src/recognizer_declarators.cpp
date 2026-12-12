@@ -232,7 +232,9 @@ std::optional<std::size_t> template_arguments_start(const std::vector<Token>& to
 // `for (...) decreases (m) {i};` after a `;` is a loop, not a function `for`.
 constexpr auto kNotDeclaratorNames = std::to_array<std::string_view>(
     {"alignas", "alignof", "catch", "co_await", "co_return", "co_yield", "delete", "for", "if", "new", "noexcept",
-     "requires", "return", "sizeof", "static_assert", "switch", "throw", "typeid", "while"});
+     "requires", "return", "sizeof", "static_assert", "switch", "throw", "typeid", "while",
+     // A GNU or Microsoft attribute before a declaration (RFC 0032 CLI-029).
+     "__attribute__", "__declspec"});
 
 } // namespace
 

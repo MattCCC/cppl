@@ -783,6 +783,12 @@ cppl_add_script_test(negative_objective_cpp_interfaces negative/objective_cpp_in
 # Objective-C in checked code, refused by name, under ARC and without it
 # (RFC 0032 CLI-012, CLI-016, CLI-017, CLI-018).
 cppl_add_script_test(negative_objective_c_in_checked_code negative/objective_c_in_checked_code.sh)
+# Verified functions with C linkage, given it by their header or by a linkage
+# specification of their own: the native symbols, visibility and layout, called
+# from C; and C++L that is erased refusing a linkage specification by name (RFC
+# 0032 CLI-029).
+cppl_add_script_test(e2e_objective_cpp_c_linkage e2e/objective_cpp_c_linkage.sh)
+cppl_add_script_test(negative_linkage_specification negative/linkage_specification.sh)
 cppl_add_script_test(e2e_concurrency e2e/concurrency.sh)
 cppl_add_script_test(negative_concurrency negative/concurrency.sh)
 cppl_add_script_test(negative_unmodeled_library negative/unmodeled_library.sh)

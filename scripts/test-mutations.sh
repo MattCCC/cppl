@@ -1364,6 +1364,11 @@ library-summary-exact-identity	resource/models/src/summaries.cpp	if (!written.ha
 library-summary-catalog-configuration	resource/models/src/summaries.cpp	if (key.configuration != *configuration) {	if (false) {	^unit_resource_summaries_test$
 library-summary-catalog-component-once	resource/models/src/summaries.cpp	return count == 1 ? found : std::nullopt;	return found;	^unit_resource_summaries_test$
 library-summary-guard-pointer	resource/models/src/summaries.cpp	return guard.provenance.pointer == guard.pointer && within(guard.provenance, scope) &&	return within(guard.provenance, scope) &&	^unit_resource_summaries_test$
+linkage-one-declaration-unread	compiler/frontend/src/recognizer.cpp	if (index >= 2 && tokens[index - 1].kind == TokenKind::StringLiteral && tokens[index - 2].is_identifier("extern")) {	if (false && index >= 2 && tokens[index - 1].kind == TokenKind::StringLiteral && tokens[index - 2].is_identifier("extern")) {	^(e2e_objective_cpp_c_linkage|negative_linkage_specification)$
+linkage-extension-attribute-unread	compiler/frontend/src/recognizer.cpp	return attribute ? scan - 1 : index;	return (static_cast<void>(attribute), index);	^(e2e_objective_cpp_c_linkage|negative_linkage_specification)$
+linkage-before-erased-unseen	compiler/frontend/src/recognizer.cpp	if ((tokens[at].is_identifier("extern") && at + 1 < index && tokens[at + 1].kind == TokenKind::StringLiteral) ||	if ((false && tokens[at].is_identifier("extern") && at + 1 < index && tokens[at + 1].kind == TokenKind::StringLiteral) ||	^negative_linkage_specification$
+linkage-before-erased-accepted	compiler/frontend/src/recognizer_scan.cpp	if (!linkage_or_attribute_before(tokens, keyword)) {	if (true || !linkage_or_attribute_before(tokens, keyword)) {	^negative_linkage_specification$
+linkage-attribute-as-declarator	compiler/frontend/src/recognizer_declarators.cpp	"__attribute__", "__declspec"});	"__declspec"});	^e2e_objective_cpp_c_linkage$
 MUTATIONS
 )
 

@@ -30,6 +30,7 @@ using detail::recognizer::has_specification_clause;
 using detail::recognizer::is_one_of;
 using detail::recognizer::is_specifier;
 using detail::recognizer::kSpecifiersAfterType;
+using detail::recognizer::linkage_or_attribute_before;
 using detail::recognizer::LoopClauses;
 using detail::recognizer::matching_brace;
 using detail::recognizer::matching_parenthesis;
@@ -50,6 +51,22 @@ using detail::recognizer::try_verified;
 using detail::recognizer::written_between;
 
 void Recognizer::read_declarations() {
+    // A linkage specification, or a GNU or Microsoft attribute, applies to the
+    // function or variable declared after it. A law, a proof, a refinement
+    // type and a ghost declaration are erased from the program, which would
+    // leave it to whatever is declared next, so it is refused by name before
+    // any of them (RFC 0032 CLI-029). Whether one was written is asked only of
+    // a declaration read as C++L, so the same words as C++ names are C++'s.
+    const auto refused_linkage = [&](std::size_t keyword, std::string_view what) {
+        if (!linkage_or_attribute_before(tokens, keyword)) {
+            return false;
+        }
+        report(engine, stream, tokens[keyword], diagnostics::Category::CpplSyntax,
+               "a linkage specification or a GNU or Microsoft attribute cannot apply to " + std::string(what),
+               std::string(what) + " is erased from the program and has no linkage, symbol or attributes; declare "
+                                   "it without them (RFC 0032 CLI-029)");
+        return true;
+    };
     std::size_t index = 0;
     while (index < tokens.size() && tokens[index].kind != TokenKind::EndOfFile) {
         if (tokens[index].is_punctuator("{")) {
@@ -201,7 +218,9 @@ void Recognizer::read_declarations() {
                 !scopes.empty() && scopes.back() == ScopeKind::Block && at_statement_start(tokens, index);
             if (in_block || at_declaration_start(tokens, index, stream.dialect())) {
                 if (const std::optional<std::size_t> end = ghost_declaration_end(tokens, index)) {
-                    written_ghosts.push_back(WrittenGhost{index, *end, in_block});
+                    if (!refused_linkage(index, "a ghost declaration")) {
+                        written_ghosts.push_back(WrittenGhost{index, *end, in_block});
+                    }
                     index = *end + 1;
                     continue;
                 }
@@ -218,7 +237,7 @@ void Recognizer::read_declarations() {
             RefinementType refinement;
             std::size_t next = index + 1;
             if (try_refinement_type(stream, index, engine, refinement, next)) {
-                if (!refinement.name.empty()) {
+                if (!refinement.name.empty() && !refused_linkage(index, "a refinement type")) {
                     if (at_namespace_scope()) {
                         syntax.refinement_types.push_back(std::move(refinement));
                     } else {
@@ -246,6 +265,9 @@ void Recognizer::read_declarations() {
                 if (!body.name.empty()) {
                     report(engine, stream, tokens[index], diagnostics::Category::CpplSyntax,
                            "a trusted Law ends with ';': an assumption cannot also have a proof body");
+                    law.name.clear();
+                }
+                if (!law.name.empty() && refused_linkage(index, "a trusted law")) {
                     law.name.clear();
                 }
                 if (!law.name.empty()) {
@@ -287,7 +309,7 @@ void Recognizer::read_declarations() {
             ProofDeclaration body;
             std::size_t next = index + 1;
             if (try_law(stream, index, engine, law, next, body, mode)) {
-                if (!law.name.empty()) {
+                if (!law.name.empty() && !refused_linkage(index, "a law")) {
                     if (!at_namespace_scope()) {
                         report(engine, stream, tokens[index], diagnostics::Category::UnsupportedSemantics,
                                "law '" + law.name + "' is declared outside namespace scope",
@@ -314,7 +336,7 @@ void Recognizer::read_declarations() {
             ProofDeclaration proof;
             std::size_t next = index + 1;
             if (try_proof(stream, index, engine, proof, next, mode)) {
-                if (!proof.name.empty()) {
+                if (!proof.name.empty() && !refused_linkage(index, "a proof")) {
                     if (!at_namespace_scope()) {
                         report(engine, stream, tokens[index], diagnostics::Category::UnsupportedSemantics,
                                "proof '" + proof.name + "' is declared outside namespace scope",

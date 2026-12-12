@@ -253,3 +253,6 @@ twin	objective_cpp/language_neutral.cpp	negative/twins/objective_cpp_language_ne
 exempt	objective_cpp/mixed/main.cpp	-	ordinary C++ with no C++L in it: the entry point of the mixed build	-	-
 twin	objective_cpp/mixed/scale.cpp	negative/twins/objective_cpp_mixed_scale.cpp	error \[kernel-rejection\]: return path 'scale_twice path [0-9]+' does not satisfy its contract	-	-
 twin	term_short_circuits.cpp	negative/twins/term_short_circuits.cpp	error \[proof-failure\]: verified function 'never_below' does not satisfy its contract	-	-
+twin	objective_cpp/c_linkage/checked.cpp	negative/twins/objective_cpp_c_linkage_checked.cpp	error \[kernel-rejection\]: return path 'linkage_hidden_twice path [0-9]+' does not satisfy its contract	-	-
+twin	objective_cpp/c_linkage/exported.cpp	negative/twins/objective_cpp_c_linkage_exported.cpp	error \[kernel-rejection\]: return path 'exported_twice path [0-9]+' does not satisfy its contract	-	-
+twin	objective_cpp/c_linkage/spelled.cpp	negative/twins/objective_cpp_c_linkage_spelled.cpp	error \[kernel-rejection\]: return path 'spelled_declared path [0-9]+' does not satisfy its contract	-	-

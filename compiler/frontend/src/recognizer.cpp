@@ -73,15 +73,51 @@ std::size_t skip_back_over_attribute(const std::vector<Token>& tokens, std::size
     return scan;
 }
 
+// The first token of a linkage specification for the one declaration after it,
+// `extern "C"` or `extern "C++"` (C++ [dcl.link]), ending just before `index`,
+// or `index` when the tokens before it are not one. The specification gives
+// the declaration a language linkage, as braces around it would. Which
+// languages there are is Clang's to say, so any string is read as one here.
+std::size_t skip_back_over_linkage(const std::vector<Token>& tokens, std::size_t index) {
+    if (index >= 2 && tokens[index - 1].kind == TokenKind::StringLiteral && tokens[index - 2].is_identifier("extern")) {
+        return index - 2;
+    }
+    return index;
+}
+
+// The `__attribute__` or `__declspec` of the GNU or Microsoft attribute ending
+// just before `index`, `__attribute__((visibility("hidden")))` or
+// `__declspec(dllexport)`, or `index` when the tokens before it are not one. A
+// function exported with C linkage is often spelled with one.
+std::size_t skip_back_over_extension_attribute(const std::vector<Token>& tokens, std::size_t index) {
+    if (index < 3 || !tokens[index - 1].is_punctuator(")")) {
+        return index;
+    }
+    std::size_t depth = 0;
+    for (std::size_t scan = index - 1;; --scan) {
+        if (tokens[scan].is_punctuator(")")) {
+            ++depth;
+        } else if (tokens[scan].is_punctuator("(") && --depth == 0) {
+            const bool attribute = scan > 0 && (tokens[scan - 1].is_identifier("__attribute__") ||
+                                                tokens[scan - 1].is_identifier("__declspec"));
+            return attribute ? scan - 1 : index;
+        }
+        if (scan == 0) {
+            return index; // unbalanced: not an attribute after all
+        }
+    }
+}
+
 } // namespace
 
 namespace detail::recognizer {
 
 // The first token of the declaration at `index`, walking back over the ordinary
-// specifiers and `[[...]]` attributes (GRAMMAR.md 40: "Ordinary attributes keep
-// their C++ placement") that may precede a C++L declaration. Either kind may
-// repeat and they may appear in either relative order, so both are skipped back
-// over together until neither applies any more.
+// specifiers, a linkage specification and GNU and Microsoft attributes (RFC
+// 0032 CLI-029), and `[[...]]` attributes (GRAMMAR.md 40: "Ordinary attributes
+// keep their C++ placement") that may precede a C++L declaration. Each may
+// repeat and they may appear in any relative order, so all are skipped back
+// over together until none applies any more.
 std::size_t specifiers_start(const std::vector<Token>& tokens, std::size_t index) {
     while (index > 0) {
         if (tokens[index - 1].is_identifier("static") || tokens[index - 1].is_identifier("inline") ||
@@ -91,14 +127,30 @@ std::size_t specifiers_start(const std::vector<Token>& tokens, std::size_t index
             --index;
             continue;
         }
-        const std::size_t after_attribute = skip_back_over_attribute(tokens, index);
-        if (after_attribute != index) {
-            index = after_attribute;
+        if (const std::size_t skipped =
+                std::min({skip_back_over_attribute(tokens, index), skip_back_over_linkage(tokens, index),
+                          skip_back_over_extension_attribute(tokens, index)});
+            skipped != index) {
+            index = skipped;
             continue;
         }
         break;
     }
     return index;
+}
+
+// Whether the specifiers before the declaration at `index` hold a linkage
+// specification or a GNU or Microsoft attribute: what applies to the function
+// or variable declared after it, and to nothing C++L erases (RFC 0032
+// CLI-029).
+bool linkage_or_attribute_before(const std::vector<Token>& tokens, std::size_t index) {
+    for (std::size_t at = specifiers_start(tokens, index); at < index; ++at) {
+        if ((tokens[at].is_identifier("extern") && at + 1 < index && tokens[at + 1].kind == TokenKind::StringLiteral) ||
+            tokens[at].is_identifier("__attribute__") || tokens[at].is_identifier("__declspec")) {
+            return true;
+        }
+    }
+    return false;
 }
 
 // The `template` token of the header introducing the declaration at `index`,
