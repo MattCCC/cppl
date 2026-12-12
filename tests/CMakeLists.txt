@@ -741,6 +741,11 @@ cppl_add_script_test(negative_nullable_capabilities negative/nullable_capabiliti
 # equality before combining every pair of rows (KERNEL.md 13).
 cppl_add_script_test(e2e_linear_equalities e2e/linear_equalities.sh)
 cppl_add_script_test(negative_linear_equalities negative/linear_equalities.sh)
+# Claims that need the integers, refuted by rounding rows whose coefficients
+# share a factor their constant does not, each rounding a split the kernel
+# checks (KERNEL.md 13); and loop invariants guarded by where the loop stands.
+cppl_add_script_test(e2e_integer_divisibility e2e/integer_divisibility.sh)
+cppl_add_script_test(negative_integer_divisibility negative/integer_divisibility.sh)
 cppl_add_script_test(e2e_feature_interactions e2e/feature_interactions.sh)
 cppl_add_script_test(negative_feature_interactions negative/feature_interactions.sh)
 # Pins a known defect and fails until it is fixed: an undefined operand of a
