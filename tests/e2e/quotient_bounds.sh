@@ -27,12 +27,12 @@ expect() {
 
 for standard in c++17 c++20 c++23; do
     "$CPPL" "-std=$standard" "$FIXTURES/quotient_bounds.cpp" -o "$run/program" \
-        --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
+        --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" "--cppl-emit-evidence=$run/evidence" > "$run/report"
     # SPEC: ARITH-006, ARITH-007, DEFINEDBEHAVIOR-001, LOOP-001
-    expect '^Function contracts proven: +8$'
+    expect '^Function contracts proven: +9$'
     expect '^  partial correctness only: +0$'
-    expect '^  assumption-free: +8$'
-    expect '^Defined operations proven: +37$'
+    expect '^  assumption-free: +9$'
+    expect '^Defined operations proven: +46$'
     expect '^Loop invariants proven: +2$'
     expect '^Loop measures proven: +1$'
     expect '^Unresolved obligations: +0$'
@@ -41,12 +41,22 @@ for standard in c++17 c++20 c++23; do
     expect '^Formal core version: +cppl-core-0\.14\.0$'
     "$run/program"
 
+    # The evidence of the power-of-ten table stays far within the 4194304 forms
+    # a document may hold: each case cites the invariant's clauses by the
+    # hypotheses the analysis supposed, not through every conjunction above
+    # them, which alone would take it to the limit.
+    forms=$(tr -cd '(' < "$run/evidence" | wc -c)
+    if [ "$forms" -gt 1000000 ]; then
+        echo "the evidence holds $forms forms, past the 1000000 expected" >&2
+        exit 1
+    fi
+
     # SPEC: RUNTIMECHECK-009, ERASE-003
     # The operations are the program's own, unchanged, and nothing checks them.
     for written in 'product = x * y;' 'x > INT64_MAX_VALUE / y' 'x < INT64_MIN_VALUE / y' 'y < INT64_MIN_VALUE / x' \
         'x < INT64_MAX_VALUE / y' 'return doubled >= divisor ? truncated + 1 : truncated;' \
         'return doubled <= -divisor ? truncated - 1 : truncated;' 'power = power * 10;' \
-        'return value / divisor * divisor;' 'return value / divisor - 1;' 'return value / divisor + 1;' \
+        'return value < 0 ? truncated - 1 : truncated + 1;' 'return value / divisor * divisor;' 'return value / divisor - 1;' 'return value / divisor + 1;' \
         'return count * factor;'; do
         if ! grep -Fq -e "$written" "$run/runtime.cpp"; then
             echo "the runtime program lost: $written" >&2

@@ -80,6 +80,13 @@ refuse quotient_rounding_wide_divisor \
     "quotient_rounding_wide_divisor.cpp:16:34: note: counterexample: the goal is false when value = 9223372036854775806, divisor = 9223372036854775807"
 
 # SPEC: ARITH-006, DEFINEDBEHAVIOR-001
+# Rounding that starts one short of half the divisor steps from zero where the
+# divisor is 1 and the quotient may be the least value.
+refuse quotient_rounding_early \
+    "quotient_rounding_early.cpp:23:24: error [kernel-rejection]: an operation in verified function 'round_half_away_early' is not shown to have defined behavior: signed overflow: 'truncated#0 - (long)1' on the signed type 'long' is not shown to stay within 'long'" \
+    "quotient_rounding_early.cpp:23:24: note: counterexample: the goal is false when value = -9223372036854775808, divisor = 1"
+
+# SPEC: ARITH-006, DEFINEDBEHAVIOR-001
 # A divisor of 1 leaves the quotient the least value, and one less leaves int64.
 refuse quotient_unhalved_divisor \
     "quotient_unhalved_divisor.cpp:15:12: error [kernel-rejection]: an operation in verified function 'quotient_minus_one_any' is not shown to have defined behavior: signed overflow: '(value / divisor) - (long)1' on the signed type 'long' is not shown to stay within 'long'" \

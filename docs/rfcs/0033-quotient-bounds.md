@@ -183,7 +183,9 @@ produced again.
 - `tests/unit/table_cases_test.cpp`: a conjunction is taken apart once,
   however often it is offered.
 - `e2e_proof_evidence`: the fixture's evidence, the 19-row table's included,
-  is read and accepted again by `cppl-recheck`.
+  is read and accepted again by `cppl-recheck`; `e2e_quotient_bounds` holds it
+  under a million forms, where citing the invariant's clauses through their
+  conjunctions alone takes it to the 4194304 a document may hold.
 - `e2e_quotient_bounds` and `negative_quotient_bounds`: the guards, the
   rounding and the table proven and run, and their twins refused (an
   off-by-one guard, a guard dividing by a divisor that may be zero, a guard of

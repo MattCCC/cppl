@@ -77,6 +77,28 @@ verified pure std::int64_t round_half_away(std::int64_t value, std::int64_t divi
     return doubled <= -divisor ? truncated - 1 : truncated;
 }
 
+// SPEC: ARITH-006, ARITH-007
+// The same rounding for any positive divisor, decided by the doubled
+// remainder's magnitude, which a selection on its sign states: only where that
+// magnitude reaches the divisor is the divisor shown to be at least 2, so the
+// selection is taken apart for the step from zero, after the contract's
+// implications have been tried and given back what they spent.
+verified pure std::int64_t round_half_away_by_magnitude(std::int64_t value, std::int64_t divisor)
+    expects(divisor > 0 && divisor <= INT64_MAX_VALUE / 2)
+    ensures((2 * (value % divisor) < divisor && 2 * (value % divisor) > -divisor -> result == value / divisor) &&
+            (value >= 0 && 2 * (value % divisor) >= divisor -> result == value / divisor + 1) &&
+            (value < 0 && 2 * (value % divisor) <= -divisor -> result == value / divisor - 1))
+{
+    const std::int64_t truncated = value / divisor;
+    const std::int64_t left_over = value % divisor;
+    const std::int64_t magnitude = left_over < 0 ? -(2 * left_over) : 2 * left_over;
+    if (magnitude < divisor)
+    {
+        return truncated;
+    }
+    return value < 0 ? truncated - 1 : truncated + 1;
+}
+
 // SPEC: ARITH-006, LOOP-001
 // The invariant states `power` as a table of `done`; `power * 10` fits case by
 // case, and each case of the next step's table follows from its own.
@@ -206,6 +228,10 @@ int main()
         round_half_away(INT64_MIN_VALUE, 3) != INT64_MIN_VALUE / 3 - 1 ||
         round_half_away(INT64_MAX_VALUE, 2) != INT64_MAX_VALUE / 2 + 1)
         return 9;
+    if (round_half_away_by_magnitude(25, 10) != 3 || round_half_away_by_magnitude(-25, 10) != -3 ||
+        round_half_away_by_magnitude(INT64_MIN_VALUE, 1) != INT64_MIN_VALUE ||
+        round_half_away_by_magnitude(INT64_MAX_VALUE, 1) != INT64_MAX_VALUE)
+        return 14;
     if (power_of_ten(0) != 1 || power_of_ten(4) != 10000 || power_of_ten(18) != 1000000000000000000)
         return 10;
     if (truncated_multiple(17, -5) != 15 || truncated_multiple(INT64_MAX_VALUE, -1) != INT64_MAX_VALUE ||
