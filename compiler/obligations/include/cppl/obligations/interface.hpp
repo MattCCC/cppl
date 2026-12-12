@@ -100,7 +100,10 @@ namespace cppl::obligations {
 // condition that is, whole or under `!`, a call writing what it is handed as a
 // step of its own, which version 12 refused (SPEC.md EXPR-002, VERIFIED-019),
 // and finds the standard library's templates through the `extern "C++"`
-// blocks a header first declares them in (STDMODEL-010).
+// blocks a header first declares them in (STDMODEL-010). It states a struct
+// payload of a case-analysis value member by member, and a payload a contract
+// clause reads as its projection, owing its state there (TRUST.md TCB-LIB-012,
+// TCB-LIB-014), where version 12 refused both.
 inline constexpr std::string_view kVerificationSemanticsVersion = "cppl-verification-13";
 
 // A contract another translation unit proved, offered to this one by the

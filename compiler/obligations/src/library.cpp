@@ -83,17 +83,17 @@ kernel::Proposition both(kernel::Proposition left, kernel::Proposition right) {
 struct SumState {
     kernel::IntType tag;
     kernel::Wide state = 0;
-    kernel::IntType payload;
+    kernel::Type payload;
 };
 
 std::optional<SumState> sum_state(source::RepresentationKind kind, const kernel::Type& type, std::uint32_t projection) {
     const auto* value = std::get_if<kernel::ValueType>(&type.node);
     if (value == nullptr || projection == 0 || projection >= value->projections.size() ||
-        !value->projections.front().is_integer() || !value->projections[projection].is_integer()) {
+        !value->projections.front().is_integer()) {
         return std::nullopt;
     }
     const std::size_t count = value->projections.size();
-    SumState found{value->projections.front().integer_type(), 0, value->projections[projection].integer_type()};
+    SumState found{value->projections.front().integer_type(), 0, value->projections[projection]};
     switch (kind) {
         case source::RepresentationKind::Optional:
             if (count != 2) {
@@ -115,7 +115,84 @@ std::optional<SumState> sum_state(source::RepresentationKind kind, const kernel:
     }
 }
 
+// The state a value of `type`, `value`, is in where it holds payload
+// `projection`: what reading that payload owes (TRUST.md TCB-LIB-012).
+kernel::Proposition held_state(const SumState& held, const kernel::Type& type, kernel::Term value) {
+    return SummaryTerms::compare(kernel::PrimOp::Equal, held.tag, kernel::Term::project(type, 0, std::move(value)),
+                                 kernel::Term::literal(held.tag, held.state));
+}
+
+// A payload's integer leaves, each with the projections that reach it: the
+// payload itself where it is an integer, and every integer member at any depth
+// of a struct payload. False where some member is neither, as an empty value.
+struct PayloadLeaf {
+    std::vector<std::uint32_t> path;
+    kernel::IntType type;
+};
+
+constexpr std::size_t kMaxPayloadDepth = 16;
+
+bool payload_leaves(const kernel::Type& type, std::vector<std::uint32_t>& path, std::vector<PayloadLeaf>& leaves) {
+    if (type.is_integer()) {
+        leaves.push_back(PayloadLeaf{path, type.integer_type()});
+        return true;
+    }
+    const auto* value = std::get_if<kernel::ValueType>(&type.node);
+    if (value == nullptr || value->projections.empty() || path.size() >= kMaxPayloadDepth) {
+        return false;
+    }
+    for (std::uint32_t position = 0; position < value->projections.size(); ++position) {
+        path.push_back(position);
+        const bool modeled = payload_leaves(value->projections[position], path, leaves);
+        path.pop_back();
+        if (!modeled) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// `term`, a value of `type`, projected along `path`.
+kernel::Term leaf_of(const kernel::Type& type, kernel::Term term, const std::vector<std::uint32_t>& path) {
+    const kernel::Type* domain = &type;
+    for (const std::uint32_t position : path) {
+        term = kernel::Term::project(*domain, position, std::move(term));
+        domain = &std::get<kernel::ValueType>(domain->node).projections[position];
+    }
+    return term;
+}
+
+// Two values of the payload type `type` agree on every integer leaf. The core
+// builds no struct value from its members, so a payload read, or one a
+// construction stores, is stated member by member: what holds of the payload
+// itself holds of each of its members (TRUST.md TCB-LIB-012, TCB-LIB-014).
+// Nothing where the payload has a member that is no integer.
+std::optional<kernel::Proposition> same_payload(const kernel::Type& type, const kernel::Term& lhs,
+                                                const kernel::Term& rhs) {
+    std::vector<std::uint32_t> path;
+    std::vector<PayloadLeaf> leaves;
+    if (!payload_leaves(type, path, leaves)) {
+        return std::nullopt;
+    }
+    std::optional<kernel::Proposition> agreed;
+    for (const PayloadLeaf& leaf : leaves) {
+        kernel::Proposition equal = SummaryTerms::compare(kernel::PrimOp::Equal, leaf.type,
+                                                          leaf_of(type, lhs, leaf.path), leaf_of(type, rhs, leaf.path));
+        agreed = agreed ? both(std::move(*agreed), std::move(equal)) : std::move(equal);
+    }
+    return agreed;
+}
+
 } // namespace
+
+std::optional<kernel::Proposition> payload_state(source::RepresentationKind kind, const kernel::Type& type,
+                                                 std::uint32_t projection, kernel::Term value) {
+    const std::optional<SumState> held = sum_state(kind, type, projection);
+    if (!held.has_value()) {
+        return std::nullopt;
+    }
+    return held_state(*held, type, std::move(value));
+}
 
 std::expected<LibrarySummary, Failure> library_summary(const vir::Call& call, const vir::Expr& site) {
     const source::SourceLocation& location = site.provenance.range.begin;
@@ -318,16 +395,17 @@ std::expected<LibrarySummary, Failure> library_summary(const vir::Call& call, co
             const std::uint32_t projection = call.library->projection;
             const std::optional<SumState> held =
                 count == 1 ? sum_state(call.library->container, summary.parameters[0], projection) : std::nullopt;
-            if (!held.has_value() || !summary.result.is_integer() ||
-                !(summary.result.integer_type() == held->payload)) {
-                return refuse("a payload is read of one value, and only a scalar payload is modeled");
+            std::optional<kernel::Proposition> read;
+            if (held.has_value() && summary.result == held->payload) {
+                read = same_payload(held->payload, post.variable(count),
+                                    kernel::Term::project(summary.parameters[0], projection, post.variable(0)));
             }
-            summary.preconditions.push_back(SummaryTerms::compare(
-                kernel::PrimOp::Equal, held->tag, kernel::Term::project(summary.parameters[0], 0, pre.variable(0)),
-                kernel::Term::literal(held->tag, held->state)));
-            summary.postcondition =
-                SummaryTerms::compare(kernel::PrimOp::Equal, held->payload, post.variable(count),
-                                      kernel::Term::project(summary.parameters[0], projection, post.variable(0)));
+            if (!held.has_value() || !read.has_value()) {
+                return refuse("a payload is read of one value, and only a payload of integers, or of a struct of "
+                              "them, is modeled");
+            }
+            summary.preconditions.push_back(held_state(*held, summary.parameters[0], pre.variable(0)));
+            summary.postcondition = std::move(*read);
             break;
         }
         // A value holding one payload, in that payload's state: construction
@@ -336,17 +414,16 @@ std::expected<LibrarySummary, Failure> library_summary(const vir::Call& call, co
         case Op::Emplace: {
             const std::uint32_t projection = call.library->projection;
             const std::optional<SumState> held = sum_state(call.library->container, summary.result, projection);
-            if (!held.has_value() || count != 1 || !summary.parameters[0].is_integer() ||
-                !(summary.parameters[0].integer_type() == held->payload)) {
-                return refuse("a value is given one scalar payload of its own type");
+            std::optional<kernel::Proposition> stored;
+            if (held.has_value() && count == 1 && summary.parameters[0] == held->payload) {
+                stored =
+                    same_payload(held->payload, kernel::Term::project(summary.result, projection, post.variable(count)),
+                                 post.variable(0));
             }
-            summary.postcondition =
-                both(SummaryTerms::compare(kernel::PrimOp::Equal, held->tag,
-                                           kernel::Term::project(summary.result, 0, post.variable(count)),
-                                           kernel::Term::literal(held->tag, held->state)),
-                     SummaryTerms::compare(kernel::PrimOp::Equal, held->payload,
-                                           kernel::Term::project(summary.result, projection, post.variable(count)),
-                                           post.variable(0)));
+            if (!held.has_value() || !stored.has_value()) {
+                return refuse("a value is given one payload of its own type, of integers or a struct of them");
+            }
+            summary.postcondition = both(held_state(*held, summary.result, post.variable(count)), std::move(*stored));
             break;
         }
         // An optional holding nothing: default construction, `std::nullopt`,

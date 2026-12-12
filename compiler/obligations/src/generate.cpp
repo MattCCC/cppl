@@ -388,7 +388,7 @@ std::expected<kernel::Term, detail::Failure> detail::lower_value(const vir::Expr
                                                                  const OpaqueBindings* opaque, Guarded guarded) {
     TermLowering lowering(definitions, binders, calls, versions, opaque);
     if (guarded != nullptr) {
-        lowering.applying(*guarded);
+        lowering.specifying(*guarded);
     }
     return lowering.lower(expression);
 }

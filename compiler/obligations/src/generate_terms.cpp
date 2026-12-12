@@ -348,6 +348,27 @@ std::expected<kernel::Term, Failure> TermLowering::lower(const vir::Expr& expr) 
                 return kernel::Term::variable(kernel::parameter_reference(parameter_count_, binding->second));
             }
         }
+        // A payload a specification reads is that payload's projection of the
+        // value, as the summary of the read states it (TRUST.md TCB-LIB-012);
+        // the state it owes is the specification's to state, as it states a
+        // nonzero divisor (definedness.cpp). A body's read is the result the
+        // path bound above, never this.
+        if (call->library.has_value() && source::is_sum(call->library->container) &&
+            call->library->operation == source::LibraryOperation::Get && payloads_) {
+            if (call->arguments.size() != 1)
+                return fail("malformed payload read", location);
+            auto domain = lower_type(call->arguments.front().type);
+            if (!domain || !domain->is_value())
+                return fail("a payload is read of a value with no abstract domain", location);
+            const auto& signature = std::get<kernel::ValueType>(domain->node).projections;
+            const std::uint32_t read = call->library->projection;
+            if (!type || read == 0 || read >= signature.size() || signature[read] != *type)
+                return fail("a payload read disagrees with its value's signature", location);
+            auto subject = lower(call->arguments.front());
+            if (!subject)
+                return subject;
+            return kernel::Term::project(*domain, read, std::move(*subject));
+        }
         std::optional<kernel::DefId> callee;
         if (const auto definition = definitions_.find(call->callee.usr); definition != definitions_.end()) {
             callee = definition->second;

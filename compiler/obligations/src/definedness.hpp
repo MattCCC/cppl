@@ -74,6 +74,12 @@ enum class Definedness : std::uint8_t {
     // A floating value converted to an integer type: it is finite and the
     // type holds its truncation (FLOAT-003).
     FloatTruncation,
+    // A payload of a std::optional, std::variant or std::expected read in a
+    // specification: the value is in that payload's state (SPEC.md
+    // STDMODEL-003 to STDMODEL-005, TRUST.md TCB-LIB-012). Only a specification
+    // is searched for these; a body's read owes it where the path makes it,
+    // as the summary of the read states.
+    PayloadState,
 };
 
 // One operation an expression evaluates whose behavior is defined only under a

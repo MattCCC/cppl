@@ -1,15 +1,27 @@
 // SPEC: STDMODEL-003, STDMODEL-004
 // Forms whose value the model does not state, each refused where it is
 // written: a move, whose source is left as the library says; a conversion of
-// the payload; a write through a payload reference; a payload that is not a
-// scalar; and a variant whose alternatives repeat a type.
+// the payload; a write through a payload reference; a payload copied by code
+// of the program's, or holding a member that is neither a scalar nor a struct
+// of them; and a variant
+// whose alternatives repeat a type.
 #include <optional>
 #include <utility>
 #include <variant>
 
-struct Point {
+struct Counted {
     int x;
-    int y;
+    Counted(int value) : x(value) {}
+    Counted(const Counted& other) : x(other.x + 1) {}
+};
+
+struct Measured {
+    int x;
+    double weight;
+};
+
+struct Pair {
+    int values[2];
 };
 
 verified int moved(std::optional<int> p)
@@ -19,7 +31,7 @@ verified int moved(std::optional<int> p)
     return 1;
 }
 
-verified int converted(int a)
+verified int converted(bool a)
     ensures (result == 1)
 {
     std::optional<long> o = a;
@@ -34,11 +46,26 @@ verified int written_through(int a)
     return 1;
 }
 
-verified int structured(std::optional<Point> o)
+verified int counted(std::optional<Counted> o)
     expects (o.has_value())
     ensures (result == 1)
 {
-    Point p = *o;
+    const int x = (*o).x;
+    return 1;
+}
+
+verified int measured(std::optional<Measured> o)
+    expects (o.has_value())
+    ensures (result == (*o).x)
+{
+    return 1;
+}
+
+verified int paired(std::optional<Pair> o)
+    expects (o.has_value())
+    ensures (result == 1)
+{
+    const Pair p = *o;
     return 1;
 }
 

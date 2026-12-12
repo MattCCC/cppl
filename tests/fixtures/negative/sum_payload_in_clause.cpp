@@ -1,11 +1,15 @@
-// SPEC: STDMODEL-003
-// A payload read owes its state where it is read; a contract clause states
-// the state it relies on instead, so a payload read in one is refused.
+// SPEC: STDMODEL-003, SPECEXPR-002
+// A payload read owes its state where it is read, in a contract clause as in a
+// body: nothing here shows the parameter engaged, so the postcondition's read
+// is not defined on every call. With `expects (o.has_value())` it is
+// (`held_count` in fixtures/optional_struct_payloads.cpp).
 #include <optional>
 
 verified int engaged_parameter(std::optional<int> o)
-    expects (o.has_value())
     ensures (result == *o)
 {
-    return *o;
+    if (o.has_value()) {
+        return *o;
+    }
+    return 0;
 }

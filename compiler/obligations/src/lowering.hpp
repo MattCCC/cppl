@@ -46,6 +46,8 @@ using VersionBindings = std::map<std::uint32_t, const vir::Expr*>;
 using OpaqueBindings = std::map<std::uint32_t, std::size_t>;
 
 std::optional<kernel::Type> core_type(const vir::Type& type);
+// With `guarded`, a specification's term: it may apply the guarded definitions
+// and read case-analysis payloads, each of which the specification owes.
 std::expected<kernel::Term, Failure> lower_value(const vir::Expr& expression, const DefinitionMap& definitions,
                                                  std::size_t binders, const CallBindings* calls = nullptr,
                                                  const VersionBindings* versions = nullptr,

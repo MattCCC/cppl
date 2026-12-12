@@ -87,7 +87,7 @@ detail::TermLowerer specification_terms(const DefinitionMap& definitions, std::s
                                         const Program& program) {
     return [&definitions, parameter_count, &program](const vir::Expr& term) {
         TermLowering lowering(definitions, parameter_count);
-        return lowering.applying(program.guarded).lower(term);
+        return lowering.specifying(program.guarded).lower(term);
     };
 }
 
@@ -316,7 +316,7 @@ std::expected<Specification, Failure> lowered(const vir::Expr& expression, const
                         location);
         }
         TermLowering lowering(definitions, parameter_count);
-        lowering.applying(program.guarded);
+        lowering.specifying(program.guarded);
         auto lhs = lowering.lower(equality->operands[0]);
         if (!lhs)
             return std::unexpected(lhs.error());

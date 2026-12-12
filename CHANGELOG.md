@@ -106,6 +106,35 @@ text and its status row in `docs/STATUS.md`.
   through one. A namespace named `std` that is not the translation unit's,
   inside a linkage specification or not, is still not the library. No kernel
   change (`e2e_include_orders`, `negative_include_orders`).
+- Struct payloads and payload reads in contracts (`SPEC.md` Annex J.3-J.5,
+  STDMODEL-003 to STDMODEL-005, SPECEXPR-002, ARITH-010): a `std::optional`,
+  `std::variant` or `std::expected` may now hold a struct whose members are
+  all modeled payloads, scalars or structs of them, which C++ copies
+  memberwise and destroys without running code of the program's. The `get`
+  and `emplace` summaries state such a payload member by member, one integer
+  equality per scalar member, so no equality of two struct values is ever
+  supposed. Such a value is constructed from a struct, from `std::nullopt` and
+  by `return T{a, b};` from a braced list whose members are each bound and owe
+  their refinements as a local's do, and a payload is read into a struct or
+  member by member, as `(*o).count`. A contract clause, a loop invariant and a
+  refinement predicate may now read a payload, where they were refused: the
+  read is the payload's projection and owes the state that holds it where the
+  clause evaluates it, under the operands of `->`, `&&`, `||` and `?:` that
+  select it, so `result.has_value() -> (*result).count == u` is provable and
+  the same read on a path that may return an empty value is not. A braced
+  list's element is converted to its member's integer type as C++ does, so
+  `Reading{0, s}` initializes an `std::int64_t` member where it was refused,
+  and an optional's construction, assignment and `emplace` from a value of
+  another integer type, as `return 0;` from a function returning
+  `std::optional<std::int64_t>`, store it converted as C++ converts it
+  (C++ [optional.ctor]), a narrowing one owing that the value fits.
+  The proof search also uses an implication it reaches by modus ponens whose
+  own premise it proves, as a callee's `o.has_value() -> (t >= v -> *o == v)`
+  called with `t` and `v` equal, and searches each side of a conjunction
+  within the bounds the side alone would have; it stays untrusted and the
+  kernel checks every step. Each claim reading or establishing a payload rests on its
+  type's model, as before. No kernel change (`e2e_sum_type_operations`,
+  `negative_sum_type_operations`; `docs/TRUST.md` TCB-LIB-012, TCB-LIB-014).
 
 ## 1.1.0
 

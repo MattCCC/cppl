@@ -114,9 +114,14 @@ class Prover {
             return k::ProofTerm::implication_introduction(*implication->premise, std::move(*body));
         }
         if (const auto* conjunction = std::get_if<k::And>(&goal.node)) {
+            // A side proven gives back what it spent, so each claim of a
+            // conjunction is searched within the same bounds as on its own,
+            // and a failing one still ends the search at its first side.
+            const auto budget = std::tuple{splits_, selection_splits_, implied_premises_, witness_attempts_};
             auto left = prove(*conjunction->left);
             if (!left)
                 return std::nullopt;
+            std::tie(splits_, selection_splits_, implied_premises_, witness_attempts_) = budget;
             auto right = prove(*conjunction->right);
             if (!right)
                 return std::nullopt;
@@ -180,8 +185,8 @@ class Prover {
     // available exactly as stated, by implication elimination: a postcondition
     // relating a Boolean result to a proposition, with the path's fact about
     // that result (SPEC.md RUNTIMECHECK-006, RUNTIMECHECK-011). Each
-    // implication is used at most once. Only equality leaves enter arithmetic.
-    std::vector<k::ArithmeticFact> facts() const {
+    // implication is used at most once.
+    std::vector<std::pair<k::Proposition, k::ProofTerm>> in_scope() const {
         std::vector<std::pair<k::Proposition, k::ProofTerm>> available;
         for (std::size_t index = 0; index < premises_.size(); ++index) {
             const Premise& premise = premises_[index];
@@ -212,8 +217,13 @@ class Prover {
                 progress = true;
             }
         }
+        return available;
+    }
+
+    // What `in_scope` makes available; only equality leaves enter arithmetic.
+    std::vector<k::ArithmeticFact> facts() const {
         std::vector<k::ArithmeticFact> result;
-        for (auto& [proposition, evidence] : available) {
+        for (auto& [proposition, evidence] : in_scope()) {
             if (std::holds_alternative<k::Eq>(proposition.node) &&
                 std::ranges::none_of(
                     result, [&](const k::ArithmeticFact& known) { return known.proposition == proposition; })) {
@@ -438,22 +448,17 @@ class Prover {
         return split;
     }
 
-    // Evidence for `goal` from an implication in scope, a premise or a side of
-    // one, whose own premise is not in scope as stated but is proven here: a
-    // callee's `(s == closed && e != button) -> r == closed`, called where
-    // `s == closed` is supposed and `e` is `timeout`. Its conclusion is then
-    // supposed for the goal, and the kernel checks both steps of that cut.
-    // An implication being used this way is not used again inside the proof
-    // of its own premise or under its conclusion.
+    // Evidence for `goal` from an implication in scope, a premise, a side of
+    // one or the conclusion of one whose premise is in scope, whose own
+    // premise is not in scope as stated but is proven here: a callee's
+    // `(s == closed && e != button) -> r == closed`, called where `s == closed`
+    // is supposed and `e` is `timeout`, or its `o.has_value() -> (t >= v ->
+    // *o == v)`, called with `t` and `v` equal where the path has shown the
+    // value held. Its conclusion is then supposed for the goal, and the kernel
+    // checks both steps of that cut. An implication being used this way is not
+    // used again inside the proof of its own premise or under its conclusion.
     std::optional<k::ProofTerm> by_implied_premise(const k::Proposition& goal) {
-        std::vector<std::pair<k::Proposition, k::ProofTerm>> available;
-        for (std::size_t index = 0; index < premises_.size(); ++index) {
-            const Premise& premise = premises_[index];
-            offer(
-                k::shift(premise.proposition, static_cast<std::uint32_t>(binders_.size() - premise.binders)),
-                k::ProofTerm::hypothesis(k::HypothesisIndex{static_cast<std::uint32_t>(premises_.size() - 1 - index)}),
-                available);
-        }
+        const std::vector<std::pair<k::Proposition, k::ProofTerm>> available = in_scope();
         for (const auto& [proposition, evidence] : available) {
             const auto* implication = std::get_if<k::Implies>(&proposition.node);
             if (implication == nullptr || std::ranges::contains(implying_, proposition) ||

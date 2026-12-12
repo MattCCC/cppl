@@ -44,6 +44,17 @@ Expr sum_expression(const SumCall& call, CXCursor cursor, const Signature& signa
 // trusted summary states its state and payload, or the value copied.
 Expr sum_value(const SumCall& call, CXCursor cursor, const Signature& signature, const Locals& locals, unsigned depth);
 
+// The braced list a construction of a case-analysis value is given for its
+// payload, as `T{a, b}` for a `std::optional<T>` of the struct `T`: the list,
+// or a null cursor. The list forms its struct where it stands, each member
+// bound and owing its refinement as a local's initializer's does
+// (`lower_braced`); the construction then holds that struct.
+CXCursor braced_payload(const SumCall& call);
+
+// The value the construction `call` makes from `value`, the struct its braced
+// payload list `list` formed: the summary establishing that payload.
+Expr braced_construction(const SumCall& call, CXCursor list, Expr value, CXCursor cursor);
+
 // Adds to `models` the model of every case-analysis summary `expr` calls, which
 // a claim resting on the lowered body rests on (TRUST.md TCB-LIB-010).
 void note_sum_models(const Expr& expr, std::set<source::RepresentationKind>& models);

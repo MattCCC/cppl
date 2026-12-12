@@ -282,8 +282,8 @@ std::optional<Expr> BodyLowering::lower_statement_form(CXCursor statement, const
         }
         // So does a write of a std::optional, std::variant or std::expected
         // from a temporary such as a `std::unexpected`: each operand it
-        // models is a scalar or a value of its own type with scalar payloads,
-        // whose destruction runs no code of the program's.
+        // models is a scalar, a struct of them or a value of its own type
+        // with such payloads, whose destruction runs no code of the program's.
         if (const std::optional<SumCall> call = sum_call(inner); call && is_sum_write(*call)) {
             return lower_call(inner, next, locals, depth);
         }

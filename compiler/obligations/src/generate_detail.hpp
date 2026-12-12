@@ -76,12 +76,23 @@ class TermLowering {
         return *this;
     }
 
+    // Lets the lowering read a case-analysis payload as its projection, which
+    // only a specification's lowering may: it owes the payload's state as a
+    // definedness condition where it reads it (SPEC.md ARITH-010; TRUST.md
+    // TCB-LIB-012). A body's read is a call its path binds, and a definition's
+    // is refused.
+    TermLowering& specifying(const std::vector<GuardedDefinition>& guarded) {
+        payloads_ = true;
+        return applying(guarded);
+    }
+
   private:
     // Defined in float_terms.cpp.
     std::expected<kernel::Term, Failure> lower_floating(const vir::Expr& expr, const vir::Floating& floating);
 
     const DefinitionMap& definitions_;
     const std::vector<GuardedDefinition>* guarded_ = nullptr;
+    bool payloads_ = false;
     std::size_t parameter_count_;
     const detail::CallBindings* calls_;
     detail::VersionBindings versions_;

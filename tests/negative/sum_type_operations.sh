@@ -76,20 +76,41 @@ refuse sum_wrong_alternative "sum_wrong_alternative.cpp:11:12: $(owed switched '
 refuse sum_error_of_value "sum_error_of_value.cpp:10:12: $(owed failed 'std::expected::error')"
 refuse sum_value_of_error "sum_value_of_error.cpp:11:12: $(owed replaced 'std::expected::value')"
 
-# SPEC: STDMODEL-003
-# A clause states the state it relies on; it reads no payload. A write is a
-# statement of its own.
-refuse sum_payload_in_clause \
-    "'std::optional::operator*' reads a payload, which owes its state where it is read; a contract clause states the state it needs"
+# SPEC: STDMODEL-003, SPECEXPR-002, ARITH-010
+# A clause reads a payload only where it shows the state that holds it: not
+# where nothing does, not under the outcome of `||` that rules it out, and not
+# where the state it shows is another path's. A wrong member is not the one the
+# payload's summary states. A write is a statement of its own.
+refuse sum_payload_in_clause "error [kernel-rejection]: return path 'engaged_parameter path 2' does not satisfy its contract"
+refuse optional_payload_unguarded \
+    "optional_payload_unguarded.cpp:19:9: error [kernel-rejection]: return path 'at_level path 1' does not satisfy its contract" \
+    "optional_payload_unguarded.cpp:19:9: error [kernel-rejection]: return path 'at_level path 2' does not satisfy its contract"
+refuse optional_payload_after_nullopt "optional_payload_after_nullopt.cpp:19:23: $(owed emptied 'std::optional::operator*')" \
+    "error [kernel-rejection]: return path 'cleared path 1' does not satisfy its contract"
+refuse optional_payload_wrong_member \
+    "error [kernel-rejection]: return path 'at_level path 3' does not satisfy its contract"
+# SPEC: STDMODEL-003, ARITH-008
+# A payload converted from a wider integer owes that the value fits.
+refuse optional_payload_narrowed \
+    "optional_payload_narrowed.cpp:12:12: error [kernel-rejection]: an operation in verified function 'narrowed' is not shown to have defined behavior: unrepresentable conversion: 'a#0' of type 'long' is not shown to be a value of 'int'"
+# SPEC: STDMODEL-003, ARITH-011
+# A pure body's read is no definition's, and owes its state as a body's does.
+refuse optional_payload_in_definition "optional_payload_in_definition.cpp:12:12: $(owed payload 'std::optional::operator*')"
+# SPEC: STDMODEL-003, R.6
+# Two reference parameters written with payloads may be one object.
+refuse optional_payload_aliased_outputs \
+    "optional_payload_aliased_outputs.cpp:36:5: error [kernel-rejection]: return path 'matched path 1' does not satisfy its contract"
 refuse sum_write_as_value "'std::optional::emplace' is modeled only as a statement of its own"
 
 # SPEC: STDMODEL-003, STDMODEL-004, EDGECASE-012
 # Forms whose value the model does not state.
 refuse sum_unmodeled_forms \
     "moving from a value of 'std::optional<int>' is not modeled; copy it instead" \
-    "'std::optional::constructor' is given 'int' for a payload of type 'long', a conversion that is not modeled" \
+    "'std::optional::constructor' is given 'bool' for a payload of type 'long', a conversion that is not modeled" \
     "verified function 'written_through' has a body this implementation cannot state as a value: only a local variable is assigned" \
-    "'std::optional::operator*' reads a payload of type 'Point'; only a scalar payload is modeled" \
+    "'std::optional::operator*' reads a payload of type 'Counted', which is not modeled: the copy constructor of 'Counted' is user-provided" \
+    "the postcondition of verified function 'measured' is not modeled by this implementation: 'std::optional::operator*' reads a payload of type 'Measured', which is not modeled: only a scalar, or a struct whose members are all such payloads, is" \
+    "verified function 'paired' has a body this implementation cannot state as a value: 'std::optional::operator*' reads a payload of type 'Pair', which is not modeled: only a scalar, or a struct whose members are all such payloads, is" \
     "the alternative 'std::variant::emplace' constructs is not one alternative of 'std::variant<int, int>'"
 
 echo 'std::optional, std::variant and std::expected operations refused past their boundaries'

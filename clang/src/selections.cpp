@@ -3,6 +3,7 @@
 #include "lowering.hpp"
 #include "places.hpp"
 #include "statements.hpp"
+#include "sum_types.hpp"
 #include "types.hpp"
 
 #include <clang-c/Index.h>
@@ -22,6 +23,7 @@
 namespace cppl::clangbridge::detail {
 
 using bridge::same_modeled_value;
+using bridge::strip_parens;
 using bridge::take;
 
 // A returned value. `c ? a : b`, `a && b` and `a || b` return what the arm
@@ -55,6 +57,22 @@ std::optional<Expr> BodyLowering::lower_returned(CXCursor value, CXCursor statem
                                     return completed(std::move(whole), state, statement);
                                 });
         });
+    }
+    // `return T{a, b};` from a function returning `std::optional<T>` forms the
+    // struct from its list as above, and returns the value holding it.
+    if (const std::optional<SumCall> made = signature.clause ? std::nullopt : sum_call(strip_parens(value))) {
+        if (const CXCursor list = braced_payload(*made); clang_Cursor_isNull(list) == 0) {
+            return forming(statement, [&]() -> std::optional<Expr> {
+                return lower_braced(list, "return value", locals, statement,
+                                    [&](Expr whole, const Locals& state) -> std::optional<Expr> {
+                                        Expr held = braced_construction(*made, list, std::move(whole), value);
+                                        if (const auto* refused = std::get_if<Unsupported>(&held.node)) {
+                                            return reject(refused->reason);
+                                        }
+                                        return completed(std::move(held), state, statement);
+                                    });
+            });
+        }
     }
     return forming(statement, [&]() -> std::optional<Expr> {
         Locals state = locals;

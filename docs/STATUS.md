@@ -3698,23 +3698,30 @@ and `writable` of `const` elements is refused where it is stated.
 
 `std::optional`, `std::variant` and `std::expected` are `PARTIAL`: verified
 code operates on them when every payload is a scalar (an integer, `bool` or an
-enumeration), implemented and tested end to end, with no formal evidence for
+enumeration) or a struct whose members are all such payloads, copied memberwise
+and destroyed without code of the program's, implemented and tested end to end, with no formal evidence for
 the summaries beyond what `TRUST.md` 28.2 assumes of the library. A value is
 one place whose projection 0 is its state, the signature the case providers
 split on. `has_value()`, the contextual conversion to `bool`, `index()` and
 `std::holds_alternative<T>` observe the state in a body and in a contract. `*o`,
 `o.value()`, `*e`, `e.value()`, `e.error()`, `std::get<i>` and `std::get<T>`
 read a payload through a trusted summary that owes its state where the path
-reads it, which the kernel proves or the function is refused; a contract clause
-reads no payload. Construction from a payload, `std::nullopt`,
+reads it, which the kernel proves or the function is refused; a struct payload
+is stated member by member. A contract clause, a loop invariant and a
+refinement predicate read a payload as its projection, owing its state where
+the clause evaluates the read, under the operands that select it. Construction
+from a payload, a braced list of a struct payload's members, `std::nullopt`,
 `std::unexpected(e)`, nothing or a copy, assignment of the same, `emplace` with
 one argument and `reset()` are trusted summaries giving the place a new version
 through the one write of tracked storage, so a stale payload fact, a write
 through a reference, a write in a loop and a write in a callee are all seen. A
 variant's alternative is chosen by an index or by exactly one alternative's
-type; a repeated type, a payload conversion, a move, `in_place` construction,
-`swap`, `value_or`, monadic operations, `operator->`, a payload that is not a
-scalar, a reference into a payload and a struct member of these types are
+type; an optional's payload given another integer type is converted as an
+initialization converts it, owing what that conversion owes; a repeated type,
+any other payload conversion, a move, `in_place` construction,
+`swap`, `value_or`, monadic operations, `operator->`, a payload that is neither
+a scalar nor a struct of them, a struct payload copied by code of the
+program's, a reference into a payload and a struct member of these types are
 refused (`negative_sum_type_operations`). Each claim that reads or establishes a
 payload is listed under `Library-model-dependent claims`; one that only
 observes a state is not, as before.

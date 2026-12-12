@@ -1,5 +1,6 @@
 #include "aggregate_values.hpp"
 #include "constructors.hpp"
+#include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/source/representation.hpp"
@@ -16,6 +17,7 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <variant>
 #include <vector>
 
 // The members an aggregate initializer leaves out (C++ [dcl.init.aggr]): each is
@@ -482,7 +484,20 @@ std::optional<std::string> BodyLowering::default_initialized(CXType declared, co
 std::optional<Expr> BodyLowering::initial_value(const AggregateLeaf& leaf, Locals& state,
                                                 std::vector<std::size_t>& invalidated, CXCursor at) {
     if (!leaf.value_initialized && !leaf.member_initializer.has_value()) {
-        return evaluate(leaf.initializer, state, invalidated);
+        // An element copy-initializes its member (C++ [dcl.init.aggr]), and
+        // the list Clang shows is the one written, without the integral
+        // conversion it performs there: `T{0, s}` gives a `long` member an
+        // `int`. That conversion is the one Clang's own tree records, the
+        // integral conversion of SPEC.md ARITH-008.
+        std::optional<Expr> value = evaluate(leaf.initializer, state, invalidated);
+        if (value && !std::holds_alternative<Unsupported>(value->node) && !same_modeled_value(leaf.type, value->type) &&
+            integral(leaf.type) && integral(value->type)) {
+            Type member = leaf.type;
+            member.refinements.clear();
+            member.bit_width = 0;
+            return integral_conversion(std::move(*value), std::move(member), leaf.initializer, false);
+        }
+        return value;
     }
     Expr first;
     first.type = leaf.type;

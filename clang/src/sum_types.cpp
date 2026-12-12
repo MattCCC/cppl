@@ -1,5 +1,6 @@
 #include "sum_types.hpp"
 
+#include "aggregate_values.hpp"
 #include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/location.hpp"
@@ -11,6 +12,7 @@
 #include "signature.hpp"
 #include "types.hpp"
 
+#include <algorithm>
 #include <clang-c/Index.h>
 #include <cstddef>
 #include <cstdint>
@@ -29,11 +31,14 @@
 // and each later projection a payload, the signature the case-analysis
 // providers split on. Observing the state is a projection. Reading a payload is
 // a call of a trusted library summary that owes the payload's state where the
-// path reads it, and states the payload read. Constructing or writing one is a
-// summary stating the state and payload it establishes, written to the place
-// through the one write of tracked storage: a new version, so nothing known of
-// the payload it held before describes it after. What each summary assumes of
-// the library is listed in TRUST.md TCB-LIB-012 to TCB-LIB-014.
+// path reads it, and states the payload read; read in a contract clause, it
+// owes that state where the clause would evaluate it. Constructing or writing
+// one is a summary stating the state and payload it establishes, written to the
+// place through the one write of tracked storage: a new version, so nothing
+// known of the payload it held before describes it after. A payload is a
+// scalar or a struct of them, which the summaries state member by member. What
+// each summary assumes of the library is listed in TRUST.md TCB-LIB-012 to
+// TCB-LIB-014.
 namespace cppl::clangbridge::detail {
 
 using bridge::children_of;
@@ -158,19 +163,125 @@ bool scalar(const Type& type) {
     return type.kind == TypeKind::Int || type.kind == TypeKind::Bool;
 }
 
-// Whether every payload of a case-analysis type is a scalar, or the empty
-// value of `std::expected<void, E>`: a copy of such a value is that value.
-bool scalar_payloads(const Type& type) {
+// Whether a payload of `type` is one the summaries state: a scalar, or a struct
+// whose every member is such a payload, which they state member by member
+// (TRUST.md TCB-LIB-012, TCB-LIB-014). A struct the bridge models has no
+// user-provided destructor at any depth (`convert_type`), so destroying the
+// payload runs no code of the program's.
+bool modeled_payload(const Type& type, unsigned depth = 0) {
+    if (scalar(type)) {
+        return true;
+    }
+    if (depth > kMaxPlaceDepth || type.representation.kind != source::RepresentationKind::Record ||
+        !aggregates::structural(type)) {
+        return false;
+    }
+    return std::ranges::all_of(type.projections,
+                               [depth](const Type& member) { return modeled_payload(member, depth + 1); });
+}
+
+// The C++ type of payload `projection` of `written`: the template argument that
+// payload is, in the order of the type's own arguments (C++ [optional],
+// [variant], [expected]).
+CXType payload_type(CXType written, std::uint32_t projection) {
+    return clang_getCanonicalType(clang_Type_getTemplateArgumentAsType(written, static_cast<unsigned>(projection) - 1));
+}
+
+// Why a payload of type `payload`, the C++ type `written`, is not one a value of
+// the model holds; nothing where it is. A struct payload enters and leaves the
+// value through C++'s memberwise copies only (TRUST.md TCB-AGGREGATE-002).
+std::optional<std::string> payload_refusal(const Type& payload, CXType written) {
+    if (scalar(payload)) {
+        return std::nullopt;
+    }
+    if (!modeled_payload(payload)) {
+        return "a payload of type '" + payload.spelling +
+               "', which is not modeled: only a scalar, or a struct whose members are all such payloads, is";
+    }
+    for (const aggregates::Copying copying : {aggregates::Copying::Construction, aggregates::Copying::Assignment}) {
+        if (std::optional<std::string> copied = aggregates::user_provided_copy(written, copying)) {
+            return "a payload of type '" + payload.spelling + "', which is not modeled: " + *copied;
+        }
+    }
+    return std::nullopt;
+}
+
+// Whether every payload of a case-analysis type `type`, the C++ type `written`,
+// is a modeled payload or the empty value of `std::expected<void, E>`: a copy of
+// such a value is that value.
+bool copied_payloads(const Type& type, CXType written) {
     for (std::size_t position = 1; position < type.projections.size(); ++position) {
         const Type& payload = type.projections[position];
-        if (!scalar(payload) && payload.representation.identity != "unit") {
+        if (payload.representation.identity != "unit" &&
+            payload_refusal(payload, payload_type(written, static_cast<std::uint32_t>(position))).has_value()) {
             return false;
         }
     }
     return true;
 }
 
+// A construction or write of `call`'s value holding `value` as payload
+// `projection`: the summary stating that state and that payload (TRUST.md
+// TCB-LIB-014).
+Expr emplace_payload(const SumCall& call, std::uint32_t projection, Expr value, CXCursor cursor) {
+    const K family = call.type.representation.kind;
+    const std::string qualified = library_name(family, call.constructor ? std::string("constructor") : call.name);
+    if (projection == 0 || projection >= call.type.projections.size()) {
+        return unsupported_expression(cursor,
+                                      "'" + qualified + "' establishes a payload outside the resolved signature");
+    }
+    const Type& payload = call.type.projections[projection];
+    if (const std::optional<std::string> refused = payload_refusal(payload, payload_type(call.written, projection))) {
+        return unsupported_expression(cursor,
+                                      "'" + qualified + "' establishes " + *refused + " (TRUST.md TCB-LIB-014)");
+    }
+    // An optional's converting construction, assignment and `emplace`
+    // initialize the payload from the value given, converted as an
+    // initialization converts it (C++ [optional.ctor], [optional.assign]):
+    // between integer types, the integral conversion, which owes what any
+    // conversion owes where its target may not hold the value (SPEC.md
+    // ARITH-008). A variant's alternative chosen by a conversion is refused
+    // where it is chosen.
+    if (!same_modeled_value(payload, value.type) && family == K::Optional && integral(payload) &&
+        integral(value.type)) {
+        Type converted = payload;
+        converted.refinements.clear();
+        converted.bit_width = 0;
+        value = integral_conversion(std::move(value), std::move(converted), cursor, false);
+    }
+    if (!same_modeled_value(payload, value.type)) {
+        return unsupported_expression(cursor, "'" + qualified + "' is given '" + value.type.spelling +
+                                                  "' for a payload of type '" + payload.spelling +
+                                                  "', a conversion that is not modeled");
+    }
+    return library_call({family, Op::Emplace, projection}, call.type, qualified, {std::move(value)}, call.type, cursor);
+}
+
 } // namespace
+
+CXCursor braced_payload(const SumCall& call) {
+    if (!call.constructor || call.arguments.size() != 1) {
+        return clang_getNullCursor();
+    }
+    const CXCursor list = aggregates::braced_list(strip_parens(aggregates::copied_value(call.arguments.front())));
+    if (clang_Cursor_isNull(list) != 0 || !aggregates::structural(convert_type(clang_getCursorType(list)))) {
+        return clang_getNullCursor();
+    }
+    return list;
+}
+
+Expr braced_construction(const SumCall& call, CXCursor list, Expr value, CXCursor cursor) {
+    // The payload a struct converts to is the value of an optional or an
+    // expected, and the one alternative of a variant of exactly its type.
+    const std::optional<std::uint32_t> projection = call.type.representation.kind == K::Variant
+                                                        ? alternative_of(call.written, clang_getCursorType(list))
+                                                        : std::optional<std::uint32_t>{1};
+    if (!projection.has_value()) {
+        return unsupported_expression(cursor, "the braced list given to '" + call.type.spelling +
+                                                  "' is not exactly one alternative of it");
+    }
+    return emplace_payload(call, *projection, std::move(value), cursor);
+}
 
 std::optional<SumCall> sum_call(CXCursor cursor) {
     if (clang_getCursorKind(cursor) != CXCursor_CallExpr) {
@@ -322,19 +433,14 @@ Expr sum_expression(const SumCall& call, CXCursor cursor, const Signature& signa
         return unsupported_expression(cursor, "'" + qualified + "' is not a modeled operation of " + model +
                                                   " (SPEC.md STDMODEL-003 to STDMODEL-005)");
     }
-    if (signature.clause) {
-        return unsupported_expression(cursor, "'" + qualified +
-                                                  "' reads a payload, which owes its state where it is read; a "
-                                                  "contract clause states the state it needs with has_value(), "
-                                                  "index() or a case split instead (SPEC.md STDMODEL-003)");
-    }
+    // Read in a contract clause, the payload owes its state where the clause
+    // would evaluate the read, as a divisor owes being nonzero there.
     if (*projection >= subject.type.projections.size()) {
         return unsupported_expression(cursor, "'" + qualified + "' reads a payload outside the resolved signature");
     }
     const Type payload = subject.type.projections[*projection];
-    if (!scalar(payload)) {
-        return unsupported_expression(cursor, "'" + qualified + "' reads a payload of type '" + payload.spelling +
-                                                  "'; only a scalar payload is modeled (TRUST.md TCB-LIB-012)");
+    if (const std::optional<std::string> refused = payload_refusal(payload, payload_type(call.written, *projection))) {
+        return unsupported_expression(cursor, "'" + qualified + "' reads " + *refused + " (TRUST.md TCB-LIB-012)");
     }
     if (!same_modeled_value(convert_type(value_type(clang_getCursorType(cursor))), payload)) {
         return unsupported_expression(cursor, "'" + qualified + "' returns a value that is not its payload type");
@@ -360,32 +466,24 @@ Expr sum_value(const SumCall& call, CXCursor cursor, const Signature& signature,
                                                       "' establishes a payload outside the resolved "
                                                       "signature");
         }
-        const Type& payload = call.type.projections[projection];
-        if (!scalar(payload)) {
-            return unsupported_expression(cursor, "'" + qualified + "' establishes a payload of type '" +
-                                                      payload.spelling +
-                                                      "'; only a scalar payload is modeled (TRUST.md TCB-LIB-014)");
-        }
         Expr value;
         if (argument.has_value()) {
             value = build_expression(*argument, signature, locals, depth + 1);
             if (std::holds_alternative<Unsupported>(value.node)) {
                 return value;
             }
-            if (!same_modeled_value(payload, value.type)) {
-                return unsupported_expression(cursor, "'" + qualified + "' is given '" + value.type.spelling +
-                                                          "' for a payload of type '" + payload.spelling +
-                                                          "', a conversion that is not modeled");
-            }
-        } else {
+        } else if (scalar(call.type.projections[projection])) {
             // A payload constructed from no argument is value-initialized,
             // which for a scalar is zero (C++ [dcl.init]).
-            value.type = payload;
+            value.type = call.type.projections[projection];
             value.location = presumed_location(clang_getCursorLocation(cursor));
             value.node = IntLiteral{0};
+        } else {
+            return unsupported_expression(cursor, "'" + qualified + "' value-initializes a payload of type '" +
+                                                      call.type.projections[projection].spelling +
+                                                      "', which is modeled only from a value given for it");
         }
-        return library_call({family, Op::Emplace, projection}, call.type, qualified, {std::move(value)}, call.type,
-                            cursor);
+        return emplace_payload(call, projection, std::move(value), cursor);
     };
     const auto reset = [&]() {
         return library_call({family, Op::Reset, 0}, call.type, qualified, {}, call.type, cursor);
@@ -410,13 +508,14 @@ Expr sum_value(const SumCall& call, CXCursor cursor, const Signature& signature,
         const CXCursor argument = call.arguments.front();
         const CXType given = value_type(clang_getCursorType(argument));
         // A copy is the value copied: a payload is a scalar, whose copy is
-        // its value (TRUST.md TCB-LIB-014). A move is not modeled, since
-        // what it leaves in its source is the library's to say.
+        // its value, or a struct of them C++ copies memberwise (TRUST.md
+        // TCB-LIB-014). A move is not modeled, since what it leaves in its
+        // source is the library's to say.
         if (clang_equalTypes(given, call.written) != 0) {
-            if (!scalar_payloads(call.type)) {
+            if (!copied_payloads(call.type, call.written)) {
                 return unsupported_expression(cursor, "copying '" + call.type.spelling +
-                                                          "' is modeled only with scalar payloads (TRUST.md "
-                                                          "TCB-LIB-014)");
+                                                          "' is modeled only with payloads that are scalars or "
+                                                          "structs of them copied memberwise (TRUST.md TCB-LIB-014)");
             }
             if (moved_operand_of(argument).has_value()) {
                 return unsupported_expression(cursor, "moving from a value of '" + call.type.spelling +
