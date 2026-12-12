@@ -743,6 +743,10 @@ msp-closure-link-options	compiler/driver/src/profile_domain.cpp	} else if (links
 msp-shared-library-open	compiler/driver/src/profile_domain.cpp	domain.scope = shared ? Scope::SharedLibrary : Scope::Executable;	domain.scope = shared ? Scope::Executable : Scope::Executable;	^e2e_memory_safety_profile$
 msp-unsafe-block-dependency	compiler/driver/src/profile_domain.cpp	definition.dependencies.push_back(Dependency{DependencyKind::UnsafeCode, {}, block});	(void)block;	^e2e_memory_safety_profile$
 msp-declared-unsafe-coverage	compiler/driver/src/profile_domain.cpp	definition.coverage = found.unsafe ? Coverage::DeclaredUnsafe : Coverage::NotModeled;	definition.coverage = Coverage::NotModeled;	^e2e_memory_safety_profile$
+msp-trusted-law-declared	compiler/driver/src/profile_domain.cpp	domain.declared.push_back(Dependency{DependencyKind::TrustedLaw, law.premise.name, law.premise.location});	(void)law;	^e2e_memory_safety_profile$
+msp-trusted-memory-law-declared	compiler/driver/src/profile_domain.cpp	domain.declared.push_back(Dependency{DependencyKind::TrustedMemoryLaw, law.name, law.location});	(void)law;	^e2e_memory_safety_profile$
+msp-imported-interface-declared	compiler/driver/src/profile_domain.cpp	if (!named) {	if (!named && false) {	^e2e_memory_safety_profile$
+msp-declared-refusal-named	compiler/driver/src/profile_domain.cpp	report(engine, Severity::Error, Category::Policy, profile + verdict.reason, dependency.location);	(void)verdict;	^e2e_memory_safety_profile$
 msp-profile-report-version	compiler/driver/src/trust_report.cpp	json.number(summary.memory_safety.has_value() ? kProfileTrustReportVersion : kTrustReportVersion);	json.number(kTrustReportVersion);	^e2e_memory_safety_profile$
 msp-scan-destructor	clang/src/runtime_domain.cpp	if (!destroyed_trivially(type, 0)) {	if (false) {	^e2e_memory_safety_profile$
 msp-scan-provided-destructor	clang/src/runtime_domain.cpp	(clang_CXXMethod_isDefaulted(method) == 0 || clang_CXXMethod_isVirtual(method) != 0)) {	(false)) {	^e2e_memory_safety_profile$

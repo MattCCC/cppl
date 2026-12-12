@@ -85,3 +85,4 @@ tests:
     - tests/fixtures/negative/twins/memory_safety_no_runtime.cpp
     - tests/fixtures/negative/twins/memory_safety_unsafe_boundary.cpp
     - tests/fixtures/negative/twins/memory_safety_unsafe_main.cpp
+    - tests/fixtures/negative/twins/memory_safety_trusted_laws.cpp

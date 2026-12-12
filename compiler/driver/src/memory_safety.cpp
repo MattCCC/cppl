@@ -260,7 +260,7 @@ Verdict judge_declared(Policy policy, const Dependency& dependency) {
         case DependencyKind::TrustedMemoryLaw:
             return {Outcome::Rejected,
                     subject_of(dependency) +
-                        " is a program-specific memory-safety assumption, which the strict policy does not admit (RFC "
+                        ", is a program-specific memory-safety assumption, which the strict policy does not admit (RFC "
                         "0031 MSP-027, MSP-044)",
                     true};
         case DependencyKind::ImportedContract:

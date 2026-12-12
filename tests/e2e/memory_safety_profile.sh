@@ -15,6 +15,9 @@
 #   - a declared unsafe boundary is Unchecked under memory-safe, reported with
 #     its open entry point, and refused under memory-safe-strict; `main`
 #     linked into an executable makes a closed claim;
+#   - trusted laws and imported interfaces are listed as declared
+#     dependencies; memory-safe-strict refuses a trusted law admitting a
+#     memory proposition, and every imported interface, wherever declared;
 #   - a link input, a link option, an instrumentation option, a response file
 #     and arguments the environment edits are refused, and so is a command
 #     that only links;
@@ -32,6 +35,7 @@ set -euo pipefail
 
 CPPL="$1"
 FIXTURES="$2/memory_safety"
+TWINS="$2/negative/twins"
 WORK="$3"
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/memory-safety.XXXXXX")
@@ -225,6 +229,55 @@ for standard in c++17 c++20 c++23; do
     expect_line "$out/library.report" '^  scope: +shared library: '
     expect_line "$out/library.report" '^  closed: +no$'
     expect_line "$out/library.report" '^    read_cell, whose memory safety holds only for callers that meet its entry contract$'
+
+    # Trusted laws no runtime-bearing definition rests on are declared
+    # dependencies, listed, and the claim stays Checked under either policy;
+    # the strict one refuses a trusted law admitting a memory proposition
+    # wherever it is declared.
+    twin="$TWINS/memory_safety_trusted_laws.cpp"
+    for profile in memory-safe memory-safe-strict; do
+        "$CPPL" "-std=$standard" "--cppl-profile=$profile" -c "$FIXTURES/trusted_laws.cpp" -o "$out/laws.o" \
+            --cppl-trust-report --cppl-emit-interface="$out/laws.$profile.cppli" > "$out/laws.$profile.report" \
+            2> "$out/laws.$profile.err" || fail "trusted laws nothing runtime rests on were refused under $profile ($standard)"
+        [ -s "$out/laws.$profile.err" ] && fail "trusted laws nothing runtime rests on drew a diagnostic ($standard)"
+        expect_line "$out/laws.$profile.report" '^  claim: +Checked memory safety$'
+        expect_line "$out/laws.$profile.report" '^  declared dependencies: +1$'
+        expect_line "$out/laws.$profile.report" "^    the trusted law 'adding_zero' \\(.*trusted_laws\\.cpp:10\\), checked: it takes effect only through a definition resting on it\$"
+    done
+    "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$twin" -o "$out/memory-law.o" --cppl-trust-report \
+        > "$out/memory-law.report" 2> "$out/memory-law.err" ||
+        fail "a trusted memory law nothing rests on was refused under memory-safe ($standard)"
+    expect_line "$out/memory-law.report" '^  claim: +Checked memory safety$'
+    expect_line "$out/memory-law.report" '^  declared dependencies: +2$'
+    expect_line "$out/memory-law.report" "^    the trusted law 'device_window' \\(.*memory_safety_trusted_laws\\.cpp:18\\), which admits a memory proposition, checked: "
+    if "$CPPL" "-std=$standard" --cppl-profile=memory-safe-strict -c "$twin" -o "$out/memory-law-strict.o" \
+        --cppl-emit-trust-report="$out/memory-law-strict.json" 2> "$out/memory-law.strict.err"; then
+        fail "the strict policy admitted a trusted memory law ($standard)"
+    fi
+    [ -f "$out/memory-law-strict.o" ] && fail "a rejected compile wrote its object ($standard)"
+    [ -f "$out/memory-law-strict.json" ] && fail "a rejected compile wrote a trust report ($standard)"
+    expect_line "$out/memory-law.strict.err" "memory_safety_trusted_laws\\.cpp:18:13: error \\[policy\\]: memory-safe-strict profile: the trusted law 'device_window' \\(.*memory_safety_trusted_laws\\.cpp:18\\), which admits a memory proposition, is a program-specific memory-safety assumption, which the strict policy does not admit"
+    refuse_line "$out/memory-law.strict.err" "'adding_zero'"
+    expect_line "$out/memory-law.strict.err" 'the memory-safety claim of this compile is Rejected \(RFC 0031 MSP-038\): 0 of 0 runtime-bearing definitions refused'
+
+    # A verification interface another unit recorded is a declared
+    # dependency: listed under memory-safe, refused under memory-safe-strict,
+    # since no interface yet records the policy it was compiled under or binds
+    # its implementation, even one a strict compile wrote.
+    for written in memory-safe memory-safe-strict; do
+        interface="$out/laws.$written.cppli"
+        "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/no_runtime.cpp" -o "$out/importer.o" \
+            --cppl-import-interface="$interface" --cppl-trust-report > "$out/importer.report" \
+            2> "$out/importer.err" || fail "an imported interface was refused under memory-safe ($standard)"
+        expect_line "$out/importer.report" '^  claim: +Checked memory safety$'
+        expect_line "$out/importer.report" "^    the imported contract '$(literal "$interface")', checked: "
+        if "$CPPL" "-std=$standard" --cppl-profile=memory-safe-strict -c "$FIXTURES/no_runtime.cpp" \
+            -o "$out/importer-strict.o" --cppl-import-interface="$interface" 2> "$out/importer.strict.err"; then
+            fail "the strict policy admitted an interface written under $written ($standard)"
+        fi
+        [ -f "$out/importer-strict.o" ] && fail "a rejected compile wrote its object ($standard)"
+        expect_line "$out/importer.strict.err" "^error \\[policy\\]: memory-safe-strict profile: the verification interface '$(literal "$interface")' records no memory-safety policy and binds no implementation"
+    done
 
     # What the link closure cannot account for is refused: a link input, a
     # link option, an instrumentation option, a response file, and a command
