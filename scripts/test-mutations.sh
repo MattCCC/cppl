@@ -1099,6 +1099,7 @@ rounding-used-cuts	compiler/refutation/src/refute.cpp	if ((*multipliers)[standin
 directive-spliced-lines	compiler/frontend/src/lexer.cpp	while (!is_marker && cursor < text_.size() && cursor > offset_ &&	while (false && cursor < text_.size() && cursor > offset_ &&	^unit_lexer_test$|^formatter_test$
 format-directive-withheld	compiler/formatter/src/format.cpp	if (directive_spells_cppl(request.text.substr(directive.span.offset, directive.span.length))) {	if (false) {	^formatter_test$
 format-directive-clause-words	compiler/formatter/src/format_clauses.cpp	{"verified", "law", "proof", "proves", "expects", "ensures", "decreases", "invariant"}) {	std::initializer_list<std::string_view>{}) {	^formatter_test$
+exponent-tables-arithmetic-first	compiler/automation/src/arithmetic.cpp	for (const bool searched : {false, true}) {	for (const bool searched : {true}) {	^e2e_exponent_tables$
 rounding-substituted-rows-offered	compiler/refutation/src/integer_rounding.cpp	changed.push_back(next.size());	static_cast<void>(next.size());	^unit_refutation_test$
 refutation-strongest-row-kept	compiler/refutation/src/refute.cpp	} else if (rows[index].constant > rows[kept[first[index]]].constant) {	} else if (false) {	^unit_refutation_test$
 implied-premise-without-cases	compiler/automation/src/arithmetic.cpp	premise = without_cases(boolean_budget_, [&] { return prove(*implication->premise); });	premise = prove(*implication->premise);	^e2e_integer_divisibility$
