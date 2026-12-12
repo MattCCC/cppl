@@ -4683,14 +4683,15 @@ below, and a change to a digest needs an RFC and a new version.
 
 | Frozen document | SHA-256 of its text, line endings as LF |
 | --- | --- |
-| `docs/SPEC.md` | `e48dc3bca25772e1b242452fca82b814b630c1898144afccebf01123409fecb8` |
+| `docs/SPEC.md` | `439f89e6f182fff5996d1ed9b4637f298de94cf0025953812728bdff6d3a21a5` |
 | `docs/GRAMMAR.md` | `119daaa9efaeb9626177ff5fd12ffe6a3d56fb0fff990c76d68702507266e1a4` |
 | `docs/KERNEL.md` | `1d77a8ba5244e3059c17b16e93c0fc15189c679847b5fff9935cff005d3cfbeb` |
 
 1.1.0 amended the frozen documents by the RFCs and slices `CHANGELOG.md` lists
-under "1.1.0". 1.2.0 leaves their text as 1.1.0 froze it and moves only their
-freeze statements to 1.2.0, with the project version and the verification
-semantics; the digests above are of that text.
+under "1.1.0", and 1.2.0 amends `SPEC.md` by those it lists under "1.2.0",
+leaves `GRAMMAR.md` and `KERNEL.md` as 1.1.0 froze them, and moves the freeze
+statements of all three to 1.2.0, with the project version and the
+verification semantics; the digests above are of that text.
 
 The verification semantics of 1.0.0 is `cppl-verification-9`, that of 1.1.0 is
 `cppl-verification-12` and that of 1.2.0 is `cppl-verification-13`, and the

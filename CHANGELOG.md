@@ -6,10 +6,11 @@ evidence in [`docs/STATUS.md`](docs/STATUS.md), "V1 closure".
 
 ## 1.2.0
 
-Extends 1.1.0's verified subset and its proof system without changing the
-text of the language specification, the grammar or the kernel calculus: they
-are the text 1.1.0 froze, and their freeze statements move to 1.2.0
-(`docs/STATUS.md`, "V1 closure: stability"). Kernel `cppl-kernel-0.13.0` and
+Extends 1.1.0's verified subset and its proof system. It amends the language
+specification by the RFCs and slices below, each naming the normative text it
+changes; the grammar and the kernel calculus are the text 1.1.0 froze, and
+the freeze statements of all three move to 1.2.0 (`docs/STATUS.md`, "V1
+closure: stability"). Kernel `cppl-kernel-0.13.0` and
 formal core `cppl-core-0.13.0`, as in 1.1.0, and verification semantics
 `cppl-verification-13`: an interface an earlier build wrote is refused, not
 read, and a proof-cache entry it wrote is not reused. The concurrency model,
