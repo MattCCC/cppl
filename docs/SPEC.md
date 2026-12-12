@@ -21881,6 +21881,88 @@ element or position they designate. Dereference, `->`, subscript and increment r
 dereferenceable iterator; decrement and advance require a result within the range; difference
 and comparison require two iterators of one range.
 
+[STDOBL-056] A statement is used through its **summary** (MEM-019): an asserted summary of the
+resource calculus for one call, made from the statement and a **key** the producer reads from
+the call as Clang resolves it. The key names the configuration, the specialization and the
+operation; the leaf counts (MEM-009) of the object and of an operand of a modeled type; an
+array's extent; the container a span is made from; the state the object and the operand are
+held in; the comparison an iterator comparison makes; the number of arguments where an
+operation has several forms; whether the declaration may exit by an exception (STDOBL-049); and
+the callee's semantic identity, which MUST be declared in namespace `std`, or in `__gnu_cxx` for
+an iterator of libstdc++, and is refused by name otherwise. The summary's implementation
+identity is the statement's (STDOBL-044) followed by every field of the key in a fixed order,
+the semantic identity last. An identity is read only where it is exactly what the catalog
+writes for the key it encodes. The catalog the checker is given holds the summary of each key
+bound to the configuration the certificate's binding names; a key of another configuration,
+and one the table states nothing for or refuses, yields no entry, so a call asserting it is
+refused.
+
+[STDOBL-057] A summary holds an object of a modeled type by its own storage: a chunk of exactly
+its leaf count at its place, the whole of it where the operation may change the object and
+half where it only reads it, given back initialized, and at the same version where only read.
+An object being constructed starts as absent storage. A leaf count of zero, and an operand's
+leaf count other than the object's where both are of one type, are refused. Where the
+declaration lets an exception out, the exceptional exit gives back everything the call took
+where the statement says the operation then has no effect. Otherwise a vector or string, and
+an operand it changes, are left holding their own storage only, a state in which they may be
+destroyed, cleared or assigned and nothing else; an object being constructed is left as the
+absent storage it was; and for a read, a vector's `swap` and every other family the
+operation is refused by name.
+
+[STDOBL-058] A unique_ptr's owned object is one leaf of a region of its own, held with its
+`delete` authority and its extent, and designated by a pointer the producer keeps for the
+unique_ptr. `make_unique` acquires it in a fresh region from no argument or one, read at half,
+and acquires nothing where it throws. Destruction, `reset()`, assignment of `nullptr`, move
+assignment and `reset(p)` take the object owned before guarded by that pointer (MEM-014), which
+a caller meets holding the object, holding the guard, or with the pointer null. `reset(p)`
+requires what `p` owns as `new T` left it, or `p` null, or the guard of `p`, and keeps it. A
+move or a swap changes nothing the state holds: the producer gives the receiving unique_ptr the
+other's pointer, and the one moved from the null pointer the summary returns. `get`,
+`operator bool` and `release` are stated for a unique_ptr that owns one object, owns none, or
+may own one; `operator*` and `operator->` only for one that owns one, and are refused for any
+other.
+
+[STDOBL-059] A vector's or string's elements are the chunk [0, n) of a region of their own,
+whole and initialized, with a **pin**: a guarded resource (MEM-014) of a pointer the producer
+keeps for the container, holding nothing, whose provenance is [0, n] of that region, so n is
+never misstated by splitting the chunk. The producer MUST NOT test that pointer against the
+null pointer. An operation that replaces the storage takes the pin and the chunk and gives back
+a new pin and chunk in a fresh region, so every iterator, pointer and reference into the old
+region reaches nothing; a vector's `erase` is summarized so, more conservatively than
+STDOBL-051 states it. A vector's `pop_back` ends the last element and keeps the rest's chunk
+and generation under a pin of one fewer. A read takes half the object and the pin, and gives
+them back. `data`, `begin` and `end` owe 0 < n, since an empty vector may hold no storage;
+`operator[]` owes i < n; `front` and `back` owe 0 < n; `at` owes nothing, and states i < n
+where it returns and n <= i where it throws. A container moved from is given back holding
+elements of a size no model states. Of a string, no operation forming a pointer or reference
+to a character is summarized (`data`, `begin`, `end`, `operator[]`, `at`, `front`, `back`),
+since a string may hold its characters within its own object, one leaf of it; nor is
+construction from `const char*`, whose length the characters' values decide. A string's
+`insert` and `erase` are summarized in their index forms, `insert(index, count, ch)` and
+`erase(index, count)`, owing index <= n.
+
+[STDOBL-060] A span's view is a pin of a pointer the producer keeps for the span, whose
+provenance is the range [a, a+m] it views. A default-constructed span views nothing. One made
+from a vector views its elements under the vector's pin, which it reads; one made from an array
+views the array's elements, which must be alive; one made from a pointer and a count owes
+0 < count, and the range within the pointer's array object held alive. `operator[]`, `front`
+and `back` require a chunk of exactly the viewed range to be held alive, so a span whose
+storage was replaced or ended reaches nothing; `data`, `begin` and `end` owe 0 < m; `first`,
+`last` and `subspan` make a span of the part they name, owing it within the range. A span of a
+string is refused.
+
+[STDOBL-061] The elements of an `array<T, N>` are the N leaves of its own object, so its leaf
+count MUST be N, and N at least 1. An element access requires the array alive as one chunk,
+and gives a pointer within [o, o+N] of its region; `fill` takes the whole array and the value
+at half; `swap` takes both arrays whole.
+
+[STDOBL-062] An iterator is a pointer value whose provenance is its range [lo, hi]
+(STDOBL-055). Every operation on one requires a chunk of exactly that range to be held alive,
+so an iterator into storage replaced or ended since it was formed is refused wherever it is
+used. Dereference, `->` and increment owe i < hi; decrement owes lo < i; advance and subscript
+owe their result within the range; difference and comparison take two iterators of the same
+region, generation and range, and state their result over the two positions.
+
 # Normative Annex Z — Semantic edge-case catalogue
 
 ## Z.1 self-aliasing assignment

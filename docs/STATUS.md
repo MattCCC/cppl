@@ -2816,7 +2816,7 @@ build. Not yet met, and so not claimed:
   input and link option is refused until library evidence binds it.
 - No release claim rests on the profile (MSP-055).
 The library models of the memory safety profile (RFC 0031 workstream D;
-`SPEC.md` Y.44, STDOBL-044 to STDOBL-055; `TRUST.md` 28.4) are `SPECIFIED`.
+`SPEC.md` Y.44, STDOBL-044 to STDOBL-062; `TRUST.md` 28.4) are `SPECIFIED`.
 Their table is in place (`resource/models`, `unit_resource_models_test`): for
 `std::unique_ptr` with `std::make_unique`, `std::vector`, `std::string`,
 `std::span` and `std::array` with scalar elements and default policies, and
@@ -5040,7 +5040,7 @@ below, and a change to a digest needs an RFC and a new version.
 
 | Frozen document | SHA-256 of its text, line endings as LF |
 | --- | --- |
-| `docs/SPEC.md` | `24166fa2a941e0c43200bef9ef65f7e7a1f34f9f6c07a5a28b42c45a3cfd0fc9` |
+| `docs/SPEC.md` | `46ac9820d4d83cd7b6f78a63fd213fa4c14534db69cbb83523dccc3fdcaa623c` |
 | `docs/GRAMMAR.md` | `1ee8cc7f6842e37f371e519e4bcaa05c0e088db7a10ce56bbdd1a09659945f3e` |
 | `docs/KERNEL.md` | `dfa028ba6996542c5d053cb3c3d0963e61d9d2160b1fc26cef79277bd39dd413` |
 
