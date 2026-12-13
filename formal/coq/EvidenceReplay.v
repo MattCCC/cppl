@@ -143,7 +143,7 @@ Proof.
     + exact (IH id E H).
 Qed.
 
-(* Admitted definitions are precisely the input prefix, reversed for lookup.
+(* Accepted definitions are precisely the input prefix, reversed for lookup.
    No successful admission can silently add, lose or replace a definition. *)
 Theorem replay_admit_order : forall pending ds result,
   replay_admit ds pending = Some result -> result = rev pending ++ ds.
