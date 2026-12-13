@@ -51,6 +51,18 @@ RUN wget -q https://apt.llvm.org/llvm.sh \
         "llvm-${LLVM_MAJOR}-dev" \
     && rm -rf /var/lib/apt/lists/* llvm.sh
 
+# The existing image can also serve formal verification without imposing its
+# extra toolchain on normal Linux CI builds. Ubuntu supplies Coq 8.18.
+ARG CPPL_FORMAL=0
+RUN case "${CPPL_FORMAL}" in \
+      0) ;; \
+      1) apt-get update \
+         && apt-get install --no-install-recommends --yes \
+            coq ocaml ocaml-findlib libzarith-ocaml-dev libgmp-dev \
+         && rm -rf /var/lib/apt/lists/* ;; \
+      *) exit 2 ;; \
+    esac
+
 # Read by the ci-linux-* presets. The environment supplies the path; no preset
 # and no CMake file contains it. Derived from the ARG so the version is stated
 # once.

@@ -164,6 +164,18 @@
     },
 
     {
+      "name": "ci-formal",
+      "displayName": "CI / Formal model and replay",
+      "description": "Local Linux Coq audit, extracted checker and differential verification.",
+      "inherits": "ci-linux-clang",
+      "binaryDir": "${sourceDir}/build/ci/formal",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CPPL_BUILD_COQ_REPLAY": "ON"
+      }
+    },
+
+    {
       "name": "ci-macos-llvm",
       "displayName": "CI / macOS Homebrew LLVM",
       "description": "macOS build using the Homebrew LLVM named by LLVM_ROOT. Mirrors the GitHub 'macOS Clang 22' matrix entry. Never falls back to AppleClang.",
@@ -318,6 +330,10 @@
       "configurePreset": "ci-linux-clang"
     },
     {
+      "name": "ci-formal",
+      "configurePreset": "ci-formal"
+    },
+    {
       "name": "ci-macos-llvm",
       "configurePreset": "ci-macos-llvm"
     },
@@ -405,6 +421,16 @@
       "name": "ci-linux-clang",
       "configurePreset": "ci-linux-clang",
       "inherits": "ci-test-base"
+    },
+    {
+      "name": "ci-formal",
+      "configurePreset": "ci-formal",
+      "inherits": "ci-test-base",
+      "filter": {
+        "include": {
+          "name": "^(architecture_(formal_model|coq_replay_boundary)|formal_kernel_model|formal_coq_.*)$"
+        }
+      }
     },
     {
       "name": "ci-macos-llvm",

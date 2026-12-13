@@ -21,6 +21,7 @@ BUILD_DIR ?= build/$(PRESET)
 # directory, so they do not share state. `JOBS=1` restores serial execution.
 JOBS ?= $(shell getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)
 VERBOSE ?= 0
+FORMAL_SHARDS ?= 8
 
 ifeq ($(strip $(JOBS)),)
 BUILD_JOBS :=
@@ -62,6 +63,8 @@ endif
 	ci-native \
 	ci-linux-gcc \
 	ci-linux-clang \
+	ci-formal \
+	ci-formal-full \
 	ci-quality \
 	ci-asan \
 	ci-ubsan \
@@ -93,6 +96,8 @@ help:
 		'  ci-full           Every CI environment available on this machine' \
 		'  ci-linux-gcc      Linux GCC CI, through Docker' \
 		'  ci-linux-clang    Linux Clang CI, through Docker' \
+		'  ci-formal         Coq audit, extraction and replay tests, through Docker' \
+		'  ci-formal-full    As ci-formal, plus captured full suite and replay mutations' \
 		'  ci-quality        The Quality job, on Linux (through Docker elsewhere)' \
 		'  ci-asan           AddressSanitizer CI profile, natively' \
 		'  ci-ubsan          UndefinedBehaviorSanitizer CI profile, natively' \
@@ -279,6 +284,14 @@ ci-linux-gcc:
 ## ci-linux-clang: Linux Clang CI, reproduced through Docker
 ci-linux-clang:
 	./tools/ci/linux.sh clang
+
+## ci-formal: Formal model and differential replay, through Docker
+ci-formal:
+	./tools/ci/linux.sh formal "$(JOBS)" "$(FORMAL_SHARDS)"
+
+## ci-formal-full: All formal gates, full-suite capture and replay mutations
+ci-formal-full:
+	./tools/ci/linux.sh formal-full "$(JOBS)" "$(FORMAL_SHARDS)"
 
 ## ci-quality: The Quality job (repository checks, formatting, static analysis)
 ## on Linux, where GitHub runs it: natively on a Linux host, else through Docker

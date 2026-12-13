@@ -104,6 +104,32 @@ on purpose, as in `diff a b | head -n 40 >&2 || true`, may be cut short.
 
 ## Reference checker tests
 
+From the repository root, Docker is the only host dependency for the local
+formal gates (Linux toolchain and Coq/OCaml/Zarith are installed in the existing
+CI Dockerfile with its optional formal build argument):
+
+```sh
+make ci-formal JOBS=8
+make ci-formal-full JOBS=8 FORMAL_SHARDS=34
+```
+
+`ci-formal` builds the extracted checker and runs the formal model, architecture,
+known-answer, boundary, differential, stress and build-replay tests registered
+in CTest. `ci-formal-full` additionally builds all test executables, runs the
+ordinary test suite under `replay-suite.sh` and runs the existing replay mutation
+suite. Every step must succeed; missing tools or an empty CTest selection fail.
+`FORMAL_SHARDS` defaults to 8 and accepts 1 through 64. `JOBS` controls build and
+test parallelism. It does not change what is verified.
+
+Both use the Linux `ci-formal` preset and a fresh Docker volume mounted at
+`build/` in the container (including `build/mutations`), never the native build
+cache. Successful runs remove the volume. Failed runs print its name and an
+inspection command so the build logs, captures and mutation artifacts remain
+available. Remove that volume when finished investigating. These are local
+opt-in gates; the hosted workflow and ordinary CI profiles remain unchanged.
+The current model, including M7 changes once applied, is audited as it exists
+in the checkout; no command can certify an unapplied patch.
+
 The [optional replay build](DEVELOPER_GUIDE.md#1910-rechecking-a-compilation)
 has a dedicated target. Reuse its build directory so the Coq model test can
 check the same source, import and toolchain keys as extraction. After editing

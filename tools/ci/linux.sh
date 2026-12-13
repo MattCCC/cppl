@@ -8,6 +8,8 @@
 #   tools/ci/linux.sh clang
 #   tools/ci/linux.sh quality
 #   tools/ci/linux.sh asan
+#   tools/ci/linux.sh formal [jobs] [stress-shards]
+#   tools/ci/linux.sh formal-full [jobs] [stress-shards]
 #
 # Docker needs host-level commands, which is the only reason this script
 # exists. It builds the image, mounts the repository, and runs the commands
@@ -27,8 +29,9 @@ case "${profile}" in
     ubsan)   preset=ci-ubsan ;;
     tsan)    preset=ci-tsan ;;
     fuzz)    preset=ci-fuzz ;;
+    formal|formal-full) preset=ci-formal ;;
     "")
-        echo "usage: tools/ci/linux.sh <gcc|clang|quality|asan|ubsan|tsan|fuzz>" >&2
+        echo "usage: tools/ci/linux.sh <gcc|clang|quality|asan|ubsan|tsan|fuzz|formal|formal-full> [jobs] [stress-shards]" >&2
         exit 2
         ;;
     *)
@@ -53,9 +56,27 @@ if ! docker info >/dev/null 2>&1; then
 fi
 
 image=cppl-ci-linux
+formal=0
+mount=/workspace/build/ci
+if [ "${preset}" = ci-formal ]; then
+    formal=1
+    image=cppl-ci-linux-formal
+    # The full run also writes build/mutations; isolate that from the host.
+    mount=/workspace/build
+    jobs="${2:-4}"
+    shards="${3:-8}"
+    case "${jobs}" in ''|0*|*[!0-9]*) echo 'jobs must be a positive integer' >&2; exit 2 ;; esac
+    case "${shards}" in ''|0*|*[!0-9]*) echo 'stress shards must be 1..64' >&2; exit 2 ;; esac
+    [ "${shards}" -le 64 ] || { echo 'stress shards must be 1..64' >&2; exit 2; }
+    set -- --env "CPPL_FORMAL_MODE=${profile}" --env "CPPL_FORMAL_JOBS=${jobs}" \
+        --env "CPPL_COQ_STRESS_SHARDS=${shards}"
+else
+    set --
+fi
 
 docker build \
     --file docker/ci/Dockerfile \
+    --build-arg "CPPL_FORMAL=${formal}" \
     --tag "${image}" \
     .
 
@@ -65,7 +86,7 @@ docker build \
 # each other. The source is mounted read-write because the build is configured
 # from it, but no CI build output reaches the host.
 #
-# Each run has a volume of its own, removed when the run ends. Every run starts
+# Each run has a volume of its own, normally removed when the run ends. Every run starts
 # its preset's tree from scratch anyway, so nothing is lost; one volume shared
 # by every run on the host let two runs of one preset -- from two checkouts, or
 # two sessions -- delete and rebuild each other's tree while tests ran, so a run
@@ -77,7 +98,18 @@ volume="cppl-ci-linux-build-$(id -u)-$$"
 # by the developer -- which would otherwise leave the build tree unwritable.
 # Ownership is fixed once, as root, before the build runs as the user.
 docker volume create "${volume}" >/dev/null
-trap 'docker volume rm --force "${volume}" >/dev/null 2>&1 || true' EXIT
+cleanup() {
+    status=$?
+    if [ "${formal}" = 1 ] && [ "${status}" -ne 0 ]; then
+        printf 'Formal CI failed; build/log volume retained: %s\n' "${volume}" >&2
+        printf 'Inspect: docker run --rm -it -v %s:/build %s bash\n' "${volume}" "${image}" >&2
+        printf 'Remove: docker volume rm %s\n' "${volume}" >&2
+    else
+        docker volume rm --force "${volume}" >/dev/null 2>&1 || true
+    fi
+    exit "${status}"
+}
+trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
@@ -93,8 +125,9 @@ docker run \
     --init \
     --user "$(id -u):$(id -g)" \
     --volume "${root}:/workspace" \
-    --volume "${volume}:/workspace/build/ci" \
+    --volume "${volume}:${mount}" \
     --env "CPPL_CI_PRESET=${preset}" \
+    "$@" \
     --workdir /workspace \
     "${image}" \
     sh -c '

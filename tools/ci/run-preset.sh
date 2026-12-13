@@ -21,6 +21,10 @@ if [ -z "${preset}" ]; then
 fi
 
 case "${preset}" in
+    ci-formal)
+        # Local opt-in gate; the ordinary hosted CI commands stay unchanged.
+        sh tools/ci/formal.sh
+        ;;
     ci-quality)
         cmake -P cmake/ci/CheckHostPaths.cmake
         cmake -P cmake/ci/CheckPresetLayout.cmake
