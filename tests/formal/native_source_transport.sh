@@ -48,13 +48,20 @@ for bytes in 'a' 'a\r\n' '\377\n' '\000\n' '\t\n'; do
     reject native_ascii "$work/text"
 done
 # All generated Coq certificates must be deterministic and keep their audit count.
-for row in 'source 12' 'storage 4' 'layout 17' 'builder 32' 'certificate 7' 'substitution 4' 'frames 10' 'typing 10'; do
+for row in 'source 20' 'storage 4' 'layout 17' 'builder 32' 'certificate 7' 'substitution 4' 'frames 10' 'typing 15'; do
     read -r mode count <<< "$row"
     bash "$native_tools/capture_native_sources.sh" "$mode" "$source_root" "$work/first.v"
     bash "$native_tools/capture_native_sources.sh" "$mode" "$source_root" "$work/second.v"
     cmp "$work/first.v" "$work/second.v"
-    [[ $(grep -c '^Print Assumptions ' "$work/first.v") -eq $count ]]
-    ! grep -q '^@@' "$work/first.v"
+    actual=$(grep -c '^Print Assumptions ' "$work/first.v" || true)
+    if [[ $actual != "$count" ]]; then
+        echo "$mode capture expected $count assumption audits, found $actual" >&2
+        exit 1
+    fi
+    if grep -q '^@@' "$work/first.v"; then
+        echo "$mode capture contains an unexpanded template marker" >&2
+        exit 1
+    fi
     pass
     # Each source file in the mode's dependency set must be pinned.
     case $mode in
