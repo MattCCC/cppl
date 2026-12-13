@@ -22,6 +22,14 @@ BUILD_DIR ?= build/$(PRESET)
 JOBS ?= $(shell getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)
 VERBOSE ?= 0
 FORMAL_SHARDS ?= 8
+# Coq development and optional local Docker proof cache. The normal formal CI
+# modes still use a fresh build volume and no persistent cache by default.
+COQ_BUILD_DIR ?= build/formal
+COQ_PROFILE_DIR ?= build/formal-profile
+COQ_CACHE_DIR ?= build/formal-cache
+COQ_DOCKER ?= 0
+COQ_KEEP_GOING ?= 0
+FORMAL_CACHE ?=
 
 ifeq ($(strip $(JOBS)),)
 BUILD_JOBS :=
@@ -65,6 +73,12 @@ endif
 	ci-linux-clang \
 	ci-formal \
 	ci-formal-full \
+	coq \
+	coq-clean \
+	coq-module \
+	coq-profile \
+	coq-selftest \
+	ci-m7 \
 	ci-quality \
 	ci-asan \
 	ci-ubsan \
@@ -104,6 +118,16 @@ help:
 		'  ci-fuzz           Fuzzing CI profile (libFuzzer, ASan, UBSan), natively' \
 		'  ci-checks         Host-path, preset-layout, frozen-document and file-length checks (no build)' \
 		'  ci-clean          Remove every CI build tree' \
+		'' \
+		'Coq development (JOBS=n, COQ_DOCKER=1 for Docker):' \
+		'  coq               Full incremental Coq compilation and assumption audit' \
+		'  coq-clean         Recompile every proof without using cached objects' \
+		'  coq-module        Compile MODULE=Name and its dependency closure only' \
+		'  coq-profile       Fresh compilation with per-command Coq timings' \
+		'  coq-selftest      Test dependency scheduler and cache (real Coq if installed)' \
+		'  ci-m7             Native regression, source capture and generated Coq audits' \
+		'  COQ_KEEP_GOING=1  Report independent failures in the same build' \
+		'  FORMAL_CACHE=1    Opt in to persistent Coq objects for Docker formal CI' \
 		'' \
 		'Quality:' \
 		'  format            Apply source formatting' \
@@ -287,11 +311,41 @@ ci-linux-clang:
 
 ## ci-formal: Formal model and differential replay, through Docker
 ci-formal:
-	./tools/ci/linux.sh formal "$(JOBS)" "$(FORMAL_SHARDS)"
+	CPPL_FORMAL_CACHE="$(FORMAL_CACHE)" CPPL_COQ_KEEP_GOING="$(COQ_KEEP_GOING)" ./tools/ci/linux.sh formal "$(JOBS)" "$(FORMAL_SHARDS)"
 
 ## ci-formal-full: All formal gates, full-suite capture and replay mutations
 ci-formal-full:
-	./tools/ci/linux.sh formal-full "$(JOBS)" "$(FORMAL_SHARDS)"
+	CPPL_FORMAL_CACHE="$(FORMAL_CACHE)" CPPL_COQ_KEEP_GOING="$(COQ_KEEP_GOING)" ./tools/ci/linux.sh formal-full "$(JOBS)" "$(FORMAL_SHARDS)"
+
+# All policy and platform handling live in the formal developer frontend.
+COQ_RUN = CPPL_COQ_JOBS="$(JOBS)" CPPL_COQ_BUILD_DIR="$(COQ_BUILD_DIR)" \
+	CPPL_COQ_PROFILE_DIR="$(COQ_PROFILE_DIR)" CPPL_COQ_CACHE_DIR="$(COQ_CACHE_DIR)" \
+	CPPL_COQ_DOCKER="$(COQ_DOCKER)" CPPL_COQ_KEEP_GOING="$(COQ_KEEP_GOING)" \
+	CPPL_FORMAL_CACHE="$(FORMAL_CACHE)" sh tools/formal/run-coq.sh
+
+## coq: Full incremental proof compilation and assumption audit
+coq:
+	$(COQ_RUN) coq
+
+## coq-clean: Full proof compilation with all cache reads disabled
+coq-clean:
+	$(COQ_RUN) coq-clean
+
+## coq-module: Focused proof compilation, not a full audit
+coq-module:
+	$(COQ_RUN) coq-module "$(MODULE)"
+
+## coq-profile: Full fresh proof compilation with timing information
+coq-profile:
+	$(COQ_RUN) coq-profile
+
+## coq-selftest: Validate the scheduler and proof cache
+coq-selftest:
+	bash tests/formal/coq_build_scheduler.sh
+
+## ci-m7: Native source gate, without claiming complete M7 refinement
+ci-m7:
+	$(COQ_RUN) m7
 
 ## ci-quality: The Quality job (repository checks, formatting, static analysis)
 ## on Linux, where GitHub runs it: natively on a Linux host, else through Docker

@@ -154,6 +154,94 @@ translation and proof edge corpora: changed term order can change variable
 and certificate positions. See the M5/M6 exit evidence below for their
 independent closure requirements.
 
+## Incremental Coq development and profiling
+
+When repairing proof scripts, avoid rebuilding the C++ frontend and running
+replay or mutation tests after every edit. These commands use the same
+`tools/formal/check.sh` and full `.vo` compilation as the model gate:
+
+```sh
+make coq JOBS=16
+make coq-module MODULE=NativeBoundedContext JOBS=16
+make coq JOBS=16 COQ_KEEP_GOING=1
+make coq-profile JOBS=16
+make coq-clean JOBS=16
+make coq-selftest
+make ci-m7 JOBS=16
+```
+
+`coq` compiles and audits all model modules and the four generated edge
+corpora. `coq-module` compiles only the named module and its transitive
+imports; its exit status is **not** a full model/assumption audit. The entire
+import graph still has to be valid. `COQ_KEEP_GOING=1` continues independent
+branches after a failed proof and returns failure; dependents of that proof
+cannot pass. Fix the `.err` file for the first failing dependency. `JOBS`
+limits the number of simultaneous `coqc` processes; use a smaller value on
+machines short of memory. Direct calls to `check.sh` honor `CPPL_COQ_JOBS`
+(or `CPPL_FORMAL_JOBS`), with a default of at most eight processes.
+
+`ci-m7` runs the existing full native-source fragment gate, including native
+ASan/UBSan regressions, deterministic capture, all ten generated-input proof
+modules and their original exact assumption-count checks. It is not a claim
+of complete M7 refinement and does not replace M5/M6 replay or mutation CI.
+The generated-input proofs are scheduled in the same dependency graph as the
+model; their native captures are still regenerated and verified on every run.
+
+The scheduler uses `coqdep` and the existing GNU Make job pool, without a
+barrier at the end of each topological round. A module starts when its own
+imports have completed. Missing or cyclic local dependencies are errors.
+The cache key includes source bytes, imported keys and object hashes, compiler
+and standard-library identities, compiler options and scheduler implementation.
+The recorded `.vo`, `.glob` and compiler logs are checked before reuse.
+`.vos` or `.vok` files alone never satisfy the full proof check. Coq user startup
+configuration is disabled (`-q`); additional external loadpaths disable cache
+reuse. The cache is trusted local build state, not an authenticated proof
+archive. Do not import cache entries from an untrusted machine.
+
+Native `make coq` and `coq-module` use `COQ_BUILD_DIR` (default `build/formal`)
+and the shared `COQ_CACHE_DIR` (default `build/formal-cache`). The M7 source
+gate retains its own `CPPL_NATIVE_SOURCE_DIR`. A build-directory lock prevents
+simultaneous writes by two model builds. If a process was killed and left a
+`.coq-lock`, remove it only after confirming no build is active. The focused
+build deliberately does not leave a full `audit.txt` marker. `coq-clean`
+forces every module to compile, ignoring both local and shared cache entries;
+use a fresh directory or this command for independent proof verification.
+
+`coq-profile` runs a fresh compilation with `coqc -time` in a separate build
+directory (`COQ_PROFILE_DIR`, default `build/formal-profile`). Inspect
+`coq-timing.tsv` (module wall time, sorted descending) and
+`coq-command-timing.tsv` (command character ranges and timings), plus per-module
+`.out` and `.err` files. A failed proof still returns failure and retains the
+completed timing rows. Profile before replacing expensive tactics or splitting
+modules; do not weaken statements, skip proofs or replace them with assumptions
+for a shorter build. `make coq-selftest` exercises the scheduler, invalidation,
+corruption, focused builds and graph errors using a test double; when Coq is
+installed it also runs a small real proof smoke test. Neither replaces the
+model audit.
+
+All the proof commands and `ci-m7` can also run through the existing Docker
+formal image, with no host Coq installation:
+
+```sh
+make coq JOBS=16 COQ_DOCKER=1
+make coq-module MODULE=NativeBoundedContext JOBS=16 COQ_DOCKER=1
+make coq-profile JOBS=16 COQ_DOCKER=1
+make coq-clean JOBS=16 COQ_DOCKER=1
+make ci-m7 JOBS=16 COQ_DOCKER=1 FORMAL_CACHE=1
+make ci-formal JOBS=16 FORMAL_CACHE=1
+```
+
+The Docker developer `coq` and `coq-module` actions default to a persistent,
+content-addressed proof-object volume scoped to the checkout and invoking user.
+They do not share or retain the mutable CMake build tree. `FORMAL_CACHE=0`
+opts out; `coq-clean` and `coq-profile` never reuse cached objects. The host
+profile files are copied to a new directory under `build/formal-profile-docker`.
+The cache volume name is printed when used; remove that volume with
+`docker volume rm <printed-name>` only when no build is running. Local cache
+storage can be reclaimed by removing `COQ_CACHE_DIR` between builds. Normal
+`ci-formal` and `ci-formal-full` remain clean by default, with the optional
+`FORMAL_CACHE=1` reusing only checked Coq objects, never native build outputs.
+
 ## Reference checker tests
 
 From the repository root, Docker is the only host dependency for the local
@@ -173,7 +261,7 @@ suite. Every step must succeed; missing tools or an empty CTest selection fail.
 `FORMAL_SHARDS` defaults to 8 and accepts 1 through 64. `JOBS` controls build and
 test parallelism. It does not change what is verified.
 
-Both use the Linux `ci-formal` preset and a fresh Docker volume mounted at
+Both use the Linux `ci-formal` preset and a fresh build Docker volume mounted at
 `build/` in the container (including `build/mutations`), never the native build
 cache. Successful runs remove the volume. Failed runs print its name and an
 inspection command so the build logs, captures and mutation artifacts remain

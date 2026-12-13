@@ -7,7 +7,11 @@ cd "$root"
 out=${CPPL_NATIVE_SOURCE_DIR:-"$root/build/formal-native-source"}
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
-rm -f "$out/source-fragment-passed"
+mkdir "$out/.native-source-lock" 2>/dev/null || { echo "native source gate already running: $out" >&2; exit 1; }
+trap 'rmdir "$out/.native-source-lock"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+rm -f "$out/source-fragment-passed" "$out"/Native*Input.audit
 coqc=${COQC:-coqc}
 # Resolve relative compiler paths before changing the working directory.
 coqc=$(command -v "$coqc") || { echo 'coqc not found' >&2; exit 1; }
@@ -22,69 +26,29 @@ bash tools/formal/capture_native_sources.sh certificate "$root" "$out/NativeCert
 bash tools/formal/capture_native_sources.sh substitution "$root" "$out/NativeSubstitutionInput.v"
 bash tools/formal/capture_native_sources.sh frames "$root" "$out/NativeCheckerFrameInput.v"
 bash tools/formal/capture_native_sources.sh typing "$root" "$out/NativeTypingInput.v"
-COQC="$coqc" bash tools/formal/check.sh "$out"
+# Generated proofs participate in the same dependency graph and cache as the
+# model. All original capture and exact assumption-count checks still run.
+COQC="$coqc" bash tools/formal/check.sh "$out" --native-inputs
 (
     cd "$out"
-    rm -f NativeSourceInput.vo NativeSourceInput.vos NativeSourceInput.vok NativeSourceInput.glob
-    "$coqc" -Q . CppL NativeSourceInput.v > NativeSourceInput.audit 2>&1
-    cat NativeSourceInput.audit
-    expected=$(grep -c '^Print Assumptions ' NativeSourceInput.v)
-    closed=$(grep -c '^Closed under the global context$' NativeSourceInput.audit || true)
-    [ "$expected" = 20 ] && [ "$closed" = "$expected" ] || { echo 'source certificate assumption audit failed' >&2; exit 1; }
-    rm -f NativeFactRowsInput.vo NativeFactRowsInput.vos NativeFactRowsInput.vok NativeFactRowsInput.glob
-    "$coqc" -Q . CppL NativeFactRowsInput.v > NativeFactRowsInput.audit 2>&1
-    cat NativeFactRowsInput.audit
-    expected=$(grep -c '^Print Assumptions ' NativeFactRowsInput.v)
-    closed=$(grep -c '^Closed under the global context$' NativeFactRowsInput.audit || true)
-    [ "$expected" = 6 ] && [ "$closed" = "$expected" ] || { echo 'native fact capture audit failed' >&2; exit 1; }
-    rm -f NativeStorageInput.vo NativeStorageInput.vos NativeStorageInput.vok NativeStorageInput.glob
-    "$coqc" -Q . CppL NativeStorageInput.v > NativeStorageInput.audit 2>&1
-    cat NativeStorageInput.audit
-    expected=$(grep -c '^Print Assumptions ' NativeStorageInput.v)
-    closed=$(grep -c '^Closed under the global context$' NativeStorageInput.audit || true)
-    [ "$expected" = 4 ] && [ "$closed" = "$expected" ] || { echo 'native storage source audit failed' >&2; exit 1; }
-    rm -f NativeLayoutInput.vo NativeLayoutInput.vos NativeLayoutInput.vok NativeLayoutInput.glob
-    "$coqc" -Q . CppL NativeLayoutInput.v > NativeLayoutInput.audit 2>&1
-    cat NativeLayoutInput.audit
-    expected=$(grep -c '^Print Assumptions ' NativeLayoutInput.v)
-    closed=$(grep -c '^Closed under the global context$' NativeLayoutInput.audit || true)
-    [ "$expected" = 17 ] && [ "$closed" = "$expected" ] || { echo 'native layout source audit failed' >&2; exit 1; }
-    rm -f NativeBuilderInput.vo NativeBuilderInput.vos NativeBuilderInput.vok NativeBuilderInput.glob
-    "$coqc" -Q . CppL NativeBuilderInput.v > NativeBuilderInput.audit 2>&1
-    cat NativeBuilderInput.audit
-    expected=$(grep -c '^Print Assumptions ' NativeBuilderInput.v)
-    closed=$(grep -c '^Closed under the global context$' NativeBuilderInput.audit || true)
-    [ "$expected" = 32 ] && [ "$closed" = "$expected" ] || { echo 'native Builder fragment execution audit failed' >&2; exit 1; }
-    rm -f NativeCertificateInput.vo NativeCertificateInput.vos NativeCertificateInput.vok NativeCertificateInput.glob
-    "$coqc" -Q . CppL NativeCertificateInput.v > NativeCertificateInput.audit 2>&1
-    cat NativeCertificateInput.audit
-    expected=$(grep -c '^Print Assumptions ' NativeCertificateInput.v)
-    closed=$(grep -c '^Closed under the global context$' NativeCertificateInput.audit || true)
-    [ "$expected" = 7 ] && [ "$closed" = "$expected" ] || { echo 'native certificate source execution audit failed' >&2; exit 1; }
-    rm -f NativeSubstitutionInput.vo NativeSubstitutionInput.vos NativeSubstitutionInput.vok NativeSubstitutionInput.glob
-    "$coqc" -Q . CppL NativeSubstitutionInput.v > NativeSubstitutionInput.audit 2>&1
-    cat NativeSubstitutionInput.audit
-    expected=$(grep -c '^Print Assumptions ' NativeSubstitutionInput.v)
-    closed=$(grep -c '^Closed under the global context$' NativeSubstitutionInput.audit || true)
-    [ "$expected" = 4 ] && [ "$closed" = "$expected" ] || { echo 'native substitution source execution audit failed' >&2; exit 1; }
-    rm -f NativeCheckerFrameInput.vo NativeCheckerFrameInput.vos NativeCheckerFrameInput.vok NativeCheckerFrameInput.glob
-    "$coqc" -Q . CppL NativeCheckerFrameInput.v > NativeCheckerFrameInput.audit 2>&1
-    cat NativeCheckerFrameInput.audit
-    expected=$(grep -c '^Print Assumptions ' NativeCheckerFrameInput.v)
-    closed=$(grep -c '^Closed under the global context$' NativeCheckerFrameInput.audit || true)
-    [ "$expected" = 10 ] && [ "$closed" = "$expected" ] || { echo 'native checker frame source audit failed' >&2; exit 1; }
-    rm -f NativeTypingRowsInput.vo NativeTypingRowsInput.vos NativeTypingRowsInput.vok NativeTypingRowsInput.glob
-    "$coqc" -Q . CppL NativeTypingRowsInput.v > NativeTypingRowsInput.audit 2>&1
-    cat NativeTypingRowsInput.audit
-    expected=$(grep -c '^Print Assumptions ' NativeTypingRowsInput.v)
-    closed=$(grep -c '^Closed under the global context$' NativeTypingRowsInput.audit || true)
-    [ "$expected" = 2 ] && [ "$closed" = "$expected" ] || { echo 'native typing result audit failed' >&2; exit 1; }
-    rm -f NativeTypingInput.vo NativeTypingInput.vos NativeTypingInput.vok NativeTypingInput.glob
-    "$coqc" -Q . CppL NativeTypingInput.v > NativeTypingInput.audit 2>&1
-    cat NativeTypingInput.audit
-    expected=$(grep -c '^Print Assumptions ' NativeTypingInput.v)
-    closed=$(grep -c '^Closed under the global context$' NativeTypingInput.audit || true)
-    [ "$expected" = 15 ] && [ "$closed" = "$expected" ] || { echo 'native typing source audit failed' >&2; exit 1; }
+    audit_input() {
+        local module=$1 required=$2 expected closed
+        cat "$module.out" "$module.err" > "$module.audit"
+        cat "$module.audit"
+        expected=$(grep -c '^Print Assumptions ' "$module.v")
+        closed=$(grep -c '^Closed under the global context$' "$module.audit" || true)
+        [[ $expected == "$required" && $closed == "$expected" ]] || { echo "$module assumption audit failed" >&2; exit 1; }
+    }
+    audit_input NativeSourceInput 20
+    audit_input NativeFactRowsInput 6
+    audit_input NativeStorageInput 4
+    audit_input NativeLayoutInput 17
+    audit_input NativeBuilderInput 32
+    audit_input NativeCertificateInput 7
+    audit_input NativeSubstitutionInput 4
+    audit_input NativeCheckerFrameInput 10
+    audit_input NativeTypingRowsInput 2
+    audit_input NativeTypingInput 15
 )
 # Detect ordinary source drift during the run, without treating this as a
 # proof of filesystem integrity or an adversarial host threat model.

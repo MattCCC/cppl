@@ -4,27 +4,48 @@
 # docs/KERNEL.md 17) and requires every theorem Audit.v names to rest on no
 # axiom and no admitted proof (TRUST.md TCB-META-003).
 #
-#   tools/formal/check.sh [build directory]
+#   tools/formal/check.sh [build directory] [--module NAME | --native-inputs]
 #
 # The sources are compiled in a copy under the build directory, so the source
 # tree gains no Coq output. Modules that do not import one another compile side
 # by side, and a module whose text, imports and coqc are what it last compiled
-# from there is not compiled again (see "compile" below).
+# from there is not compiled again. The Make DAG has no round barriers.
 
 set -eu
 
 root=$(cd "$(dirname "$0")/../.." && pwd)
 out="${1:-${root}/build/formal}"
 coqc="${COQC:-coqc}"
-
-if ! command -v "${coqc}" >/dev/null 2>&1; then
-    echo "coqc not found; install Coq 8.18 or set COQC" >&2
-    exit 1
+mode=${2:-all}
+case "$mode:$#" in
+    all:0|all:1|--native-inputs:2) target=all ;;
+    --module:3) target="module_$3" ;;
+    *) echo "usage: $0 [build directory] [--module NAME | --native-inputs]" >&2; exit 2 ;;
+esac
+# Resolve caller-relative tool paths before entering the build directory.
+coqc=$(command -v "$coqc") || { echo 'coqc not found; install Coq 8.18 or set COQC' >&2; exit 1; }
+case "$coqc" in /*) ;; *) coqc="$PWD/$coqc" ;; esac
+coqdep=${COQDEP:-$(dirname "$coqc")/coqdep}
+coqdep=$(command -v "$coqdep") || { echo 'matching coqdep not found' >&2; exit 1; }
+case "$coqdep" in /*) ;; *) coqdep="$PWD/$coqdep" ;; esac
+COQC=$coqc COQDEP=$coqdep
+export COQC COQDEP
+# Optional external cache paths are relative to the caller, not the output.
+if [ -n "${CPPL_COQ_CACHE_DIR:-}" ]; then
+    mkdir -p "$CPPL_COQ_CACHE_DIR"
+    CPPL_COQ_CACHE_DIR=$(cd "$CPPL_COQ_CACHE_DIR" && pwd)
+    export CPPL_COQ_CACHE_DIR
 fi
-
 mkdir -p "${out}"
-cp "${root}"/formal/coq/*.v "${out}/"
 cd "${out}"
+# Never let concurrent invocations replace a live .vo or its audit output.
+mkdir .coq-lock 2>/dev/null || { echo "Coq build directory busy: $PWD/.coq-lock (remove only if no build is active)" >&2; exit 1; }
+trap 'rmdir .coq-lock' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+# An unsuccessful full build cannot leave a previous full-audit result.
+rm -f audit.txt
+cp "${root}"/formal/coq/*.v .
 
 "${coqc}" --version
 
@@ -422,97 +443,34 @@ for source in "${root}"/formal/coq/*.v; do
     modules="${modules} ${module}"
 done
 modules="${modules} NormalizeEdges TranslationEdges CheckEdges FloatEdges"
-coqdep="${COQDEP:-$(dirname "$(command -v "${coqc}")")/coqdep}"
+# M7's generated inputs are present only when the native capture gate asks
+# for them. The ordinary full model continues to compile the four edge tables.
+if [ "$mode" = --native-inputs ]; then
+    modules="$modules NativeSourceInput NativeFactRowsInput NativeStorageInput NativeLayoutInput NativeBuilderInput NativeCertificateInput NativeSubstitutionInput NativeCheckerFrameInput NativeTypingRowsInput NativeTypingInput"
+fi
+# Retire old managed source/object files. In particular a deleted .v must not
+# remain available in the CppL loadpath under its former name.
+if [ -f .coq-managed ]; then
+    while IFS= read -r old; do
+        case "$old" in ''|*[!A-Za-z0-9_]*) echo 'invalid managed Coq module' >&2; exit 1 ;; esac
+        case " $modules " in *" $old "*) ;; *)
+            rm -f "$old.v" "$old.vo" "$old.vos" "$old.vok" "$old.glob" "$old.key" "$old.manifest" "$old.out" "$old.err" ;;
+        esac
+    done < .coq-managed
+fi
 # shellcheck disable=SC2086
-"${coqdep}" -Q . CppL $(for module in ${modules}; do printf '%s.v ' "${module}"; done) > depends.txt
-
-# imports <module>: the modules of the model <module> imports, one a line.
-imports() {
-    sed -n "s/^$1\\.vo [^:]*: $1\\.v//p" depends.txt | tr ' ' '\n' | sed -n 's/^\([A-Za-z0-9_]*\)\.vo$/\1/p'
-}
-
-digest() {
-    if command -v sha256sum >/dev/null 2>&1; then
-        sha256sum | cut -d' ' -f1
-    else
-        shasum -a 256 | cut -d' ' -f1
-    fi
-}
-
-# A module is compiled again unless everything its compiled form follows from
-# is what it was compiled from: its own text, the key of each module it imports,
-# and this coqc. That content's digest is its key, written beside the .vo only
-# once coqc has accepted the module, with what coqc printed for it. An
-# unchanged model is checked by its keys alone, and a change recompiles what
-# depends on it and nothing else. No time is read: an edit that keeps a file's
-# time still changes its key.
-version=$("${coqc}" --version; command -v "${coqc}"; printf '%s\n' "-Q . CppL" "${COQPATH:-}" "${COQLIB:-}")
-
-# compile <module>: <module>.out and <module>.err hold what coqc printed.
-compile() {
-    for imported in $(imports "$1"); do
-        [ -s "${imported}.key" ] || { echo "error: $1 imports ${imported}, which did not compile" >&2; return 1; }
-    done
-    key=$({
-        printf '%s\n' "${version}"
-        cat "$1.v"
-        for imported in $(imports "$1"); do
-            printf '%s %s\n' "${imported}" "$(cat "${imported}.key")"
-        done
-    } | digest)
-    if [ -f "$1.vo" ] && [ -f "$1.key" ] && [ "$(cat "$1.key")" = "${key}" ]; then
-        return 0
-    fi
-    rm -f "$1.key"
-    "${coqc}" -Q . CppL "$1.v" > "$1.out" 2> "$1.err" || return 1
-    printf '%s\n' "${key}" > "$1.key"
-}
-
-# Each round compiles, side by side, every module whose imports have all
-# compiled, then shows what coqc printed for each, in order. A round with a
-# failure ends the check.
-compiled=" "
-remaining="${modules}"
-while [ -n "${remaining# }" ]; do
-    ready=""
-    waiting=""
-    for module in ${remaining}; do
-        pending=""
-        for imported in $(imports "${module}"); do
-            case "${compiled}" in
-                *" ${imported} "*) ;;
-                *) pending=1 ;;
-            esac
-        done
-        if [ -n "${pending}" ]; then
-            waiting="${waiting} ${module}"
-        else
-            ready="${ready} ${module}"
-        fi
-    done
-    if [ -z "${ready}" ]; then
-        echo "error: no module of${waiting} can compile before another of them" >&2
-        exit 1
-    fi
-    pids=""
-    for module in ${ready}; do
-        compile "${module}" &
-        pids="${pids} $!"
-    done
-    failed=""
-    for pid in ${pids}; do
-        wait "${pid}" || failed=1
-    done
-    for module in ${ready}; do
-        if [ -f "${module}.out" ]; then cat "${module}.out"; fi
-        if [ -f "${module}.err" ]; then cat "${module}.err" >&2; fi
-    done
-    if [ -n "${failed}" ]; then
-        exit 1
-    fi
-    compiled="${compiled}${ready# } "
-    remaining="${waiting}"
+printf '%s\n' $modules > .coq-managed
+# shellcheck disable=SC2086
+bash "${root}/tools/formal/coq-build.sh" "$target" $modules
+# Report warnings from modules that were actually visited; raw stdout and
+# timings are retained beside every .vo instead of flooding the console.
+for module in ${modules}; do
+    if [ -f ".coq-visited.$module" ] && [ -s "$module.err" ]; then cat "$module.err" >&2; fi
 done
+if [ "$mode" = --module ]; then
+    echo "Focused Coq compilation passed: $3 (NOT a full assumption audit)"
+    exit 0
+fi
 
 cp Audit.out audit.txt
 cat audit.txt
@@ -529,6 +487,14 @@ if grep -nE '\b(Admitted|admit|Axiom|Parameter|Conjecture)\b' "${root}"/formal/c
     TranslationEdges.v CheckEdges.v FloatEdges.v; then
     echo "error: the model contains an axiom or an unfinished proof" >&2
     exit 1
+fi
+
+if [ "$mode" = --native-inputs ]; then
+    for module in ${modules}; do
+        if grep -nE '\b(Admitted|admit|Axiom|Parameter|Conjecture)\b' "$module.v"; then
+            echo "error: unfinished proof in $module" >&2; exit 1
+        fi
+    done
 fi
 
 echo "formal model: ${theorems} theorems checked, none resting on an axiom; ${edges} normalization edges, ${floats} float edges, ${translations} translations and ${rules} verdicts computed; ${limited} rows at the kernel's limits not stated"

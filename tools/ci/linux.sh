@@ -10,6 +10,9 @@
 #   tools/ci/linux.sh asan
 #   tools/ci/linux.sh formal [jobs] [stress-shards]
 #   tools/ci/linux.sh formal-full [jobs] [stress-shards]
+#   tools/ci/linux.sh coq|coq-clean|coq-profile|m7 [jobs]
+#   tools/ci/linux.sh coq-module [jobs] MODULE
+#   CPPL_FORMAL_CACHE=1 tools/ci/linux.sh formal [jobs] [stress-shards]
 #
 # Docker needs host-level commands, which is the only reason this script
 # exists. It builds the image, mounts the repository, and runs the commands
@@ -29,9 +32,9 @@ case "${profile}" in
     ubsan)   preset=ci-ubsan ;;
     tsan)    preset=ci-tsan ;;
     fuzz)    preset=ci-fuzz ;;
-    formal|formal-full) preset=ci-formal ;;
+    formal|formal-full|coq|coq-clean|coq-module|coq-profile|m7) preset=ci-formal ;;
     "")
-        echo "usage: tools/ci/linux.sh <gcc|clang|quality|asan|ubsan|tsan|fuzz|formal|formal-full> [jobs] [stress-shards]" >&2
+        echo "usage: tools/ci/linux.sh <gcc|clang|quality|asan|ubsan|tsan|fuzz|formal|formal-full|coq|coq-clean|coq-module|coq-profile|m7> [jobs] [stress-shards|module]" >&2
         exit 2
         ;;
     *)
@@ -57,6 +60,7 @@ fi
 
 image=cppl-ci-linux
 formal=0
+cache=0
 mount=/workspace/build/ci
 if [ "${preset}" = ci-formal ]; then
     formal=1
@@ -64,12 +68,27 @@ if [ "${preset}" = ci-formal ]; then
     # The full run also writes build/mutations; isolate that from the host.
     mount=/workspace/build
     jobs="${2:-4}"
-    shards="${3:-8}"
     case "${jobs}" in ''|0*|*[!0-9]*) echo 'jobs must be a positive integer' >&2; exit 2 ;; esac
-    case "${shards}" in ''|0*|*[!0-9]*) echo 'stress shards must be 1..64' >&2; exit 2 ;; esac
-    [ "${shards}" -le 64 ] || { echo 'stress shards must be 1..64' >&2; exit 2; }
-    set -- --env "CPPL_FORMAL_MODE=${profile}" --env "CPPL_FORMAL_JOBS=${jobs}" \
-        --env "CPPL_COQ_STRESS_SHARDS=${shards}"
+    default_cache=0
+    case "$profile" in coq|coq-module) default_cache=1 ;; esac
+    cache=${CPPL_FORMAL_CACHE:-$default_cache}
+    case "$cache" in 0|1) ;; *) echo 'CPPL_FORMAL_CACHE must be 0 or 1' >&2; exit 2 ;; esac
+    case "$profile" in coq-clean|coq-profile) cache=0 ;; esac
+    case "$profile" in
+        formal|formal-full)
+            shards="${3:-8}"
+            case "${shards}" in ''|0*|*[!0-9]*) echo 'stress shards must be 1..64' >&2; exit 2 ;; esac
+            [ "${shards}" -le 64 ] || { echo 'stress shards must be 1..64' >&2; exit 2; }
+            set -- --env "CPPL_FORMAL_MODE=${profile}" --env "CPPL_FORMAL_JOBS=${jobs}" \
+                --env "CPPL_COQ_STRESS_SHARDS=${shards}" ;;
+        coq-module)
+            module=${3:-}
+            case "$module" in ''|*[!A-Za-z0-9_]*) echo 'coq-module requires MODULE' >&2; exit 2 ;; esac
+            set -- --env "CPPL_COQ_MODULE=$module" ;;
+        *) set -- ;;
+    esac
+    set -- "$@" --env "CPPL_FORMAL_ACTION=$profile" --env "CPPL_COQ_JOBS=$jobs" \
+        --env "CPPL_COQ_KEEP_GOING=${CPPL_COQ_KEEP_GOING:-0}"
 else
     set --
 fi
@@ -92,6 +111,26 @@ docker build \
 # two sessions -- delete and rebuild each other's tree while tests ran, so a run
 # could test binaries built from sources it was never given.
 volume="cppl-ci-linux-build-$(id -u)-$$"
+# An optional persistent proof-object cache is separate from the disposable
+# CMake/build tree. It is scoped to the invoking user and checkout, not a
+# mutable shared CMake tree. The Coq driver verifies keys and artifact bytes.
+if [ "$cache" = 1 ]; then
+    checkout_key=$(printf '%s' "$root" | git hash-object --stdin)
+    cache_volume="cppl-ci-coq-cache-$(id -u)-${checkout_key}"
+    docker volume create "$cache_volume" >/dev/null
+    docker run --rm --user 0:0 --volume "$cache_volume:/coq-cache" "$image" \
+        chown "$(id -u):$(id -g)" /coq-cache
+    set -- "$@" --volume "$cache_volume:/coq-cache" --env CPPL_COQ_CACHE_DIR=/coq-cache
+    printf 'Persistent local Coq cache: %s\n' "$cache_volume"
+fi
+if [ "$profile" = coq-profile ]; then
+    # The ordinary build volume is still disposable. Retain the timing files
+    # on the host, also when the profiler encounters a failing proof.
+    mkdir -p "$root/build/formal-profile-docker"
+    profile_out=$(mktemp -d "$root/build/formal-profile-docker/run.XXXXXXXX")
+    set -- "$@" --volume "$profile_out:/coq-profile"
+    printf 'Coq profile output: %s\n' "$profile_out"
+fi
 
 # Docker creates a named volume owned by root. The container runs as the
 # invoking user -- so that anything written into the source mount stays owned
@@ -132,6 +171,20 @@ docker run \
     "${image}" \
     sh -c '
         set -eu
-        cmake -E rm -rf "build/ci/${1#ci-}"
-        sh tools/ci/run-preset.sh "$1"
+        case "${CPPL_FORMAL_ACTION:-}" in
+            coq) sh tools/formal/check.sh build/formal ;;
+            coq-clean) CPPL_COQ_CLEAN=1 sh tools/formal/check.sh build/formal ;;
+            coq-module) sh tools/formal/check.sh build/formal --module "$CPPL_COQ_MODULE" ;;
+            coq-profile)
+                status=0
+                CPPL_COQ_CLEAN=1 CPPL_COQ_PROFILE=1 sh tools/formal/check.sh build/formal || status=$?
+                for file in build/formal/coq-timing.tsv build/formal/coq-command-timing.tsv build/formal/*.out build/formal/*.err; do
+                    if [ -f "$file" ]; then cp "$file" /coq-profile/; fi
+                done
+                exit "$status" ;;
+            m7) bash tools/formal/verify_native_source.sh ;;
+            *)
+                cmake -E rm -rf "build/ci/${1#ci-}"
+                sh tools/ci/run-preset.sh "$1" ;;
+        esac
     ' sh "${preset}"
