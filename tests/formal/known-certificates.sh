@@ -71,6 +71,9 @@ add wide-positive PROVEN 0 "(L (Constraint (L) $max))" "$empty" "(FarkasSum (L (
 add wide-negative REJECTED 0 "(L (Constraint (L) -$max))" "$empty" "(FarkasSum (L (Pair 0 $max)))" ExactCertificateCase
 add max-ok PROVEN 0 "(L (Constraint (L) $max))" "$empty" "$f0"
 add product-overflow REJECTED 0 "(L (Constraint (L) $max))" "$empty" "(FarkasSum (L (Pair 0 $max)))"
+# The scaled constant overflows, but its sum with -1 is representable.
+add product-cancel REJECTED 0 "(L (Constraint (L) -1) (Constraint (L) 85070591730234615865843651857942052864))" \
+    "$empty" "(FarkasSum (L (Pair 0 1) (Pair 1 2)))"
 add sum-overflow REJECTED 0 "(L (Constraint (L) $max) (Constraint (L) 1) (Constraint (L) -1))" "$empty" \
     "(FarkasSum (L (Pair 0 1) (Pair 1 1) (Pair 2 1)))"
 add empty REJECTED 0 "$empty" "$empty" "$bad"
@@ -78,4 +81,4 @@ add absent REJECTED 0 "$empty" "$empty" "$f1"
 printf '))\n' >> "$wire"
 status=0; "$checker" --test-cases "$wire" > "$work/certificates.actual" || status=$?
 [[ $status == 1 ]]; diff -u "$expected" "$work/certificates.actual"
-[[ $count == 693 ]]; printf '%s\n' "$count known-answer certificate cases passed"
+[[ $count == 694 ]]; printf '%s\n' "$count known-answer certificate cases passed"

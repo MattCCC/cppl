@@ -12,10 +12,12 @@
 # genuine test failure counts as catching a mutation.
 #
 # Usage: scripts/test-mutations.sh [--only <name>]... [--jobs <n>] [--list]
-#                                   [--reuse <run directory>] [--check-anchors]
+#                                   [--reuse <run directory>] [--check-anchors] [--coq-replay]
 #
 # --only selects entries; the control run before them then runs only the tests
 # they name, rather than the whole suite.
+# --coq-replay selects the optional extracted checker instead of the native
+# compiler. The ordinary anchor check covers both without requiring Coq.
 #
 # --check-anchors only checks that every selected entry's anchor occurs exactly
 # once in its file, and builds nothing. CTest runs it (ci_mutation_anchors), so
@@ -1406,6 +1408,29 @@ resource-intrinsic-bridge-capability-shape	clang/src/formal.cpp	shape.kind == so
 MUTATIONS
 )
 
+# Mutate the executable boundary. Changing a theorem's statement or proof
+# until Coq refuses to build it would give a build error, not a caught mutant.
+replay_mutations=$(cat <<'REPLAY'
+replay-assumption	tools/formal/replay_driver.ml	ReplayTrusted -> "TRUSTED"	ReplayTrusted -> "PROVEN"	^formal_coq_known_rules$
+replay-relative	tools/formal/replay_driver.ml	ReplayRelative -> "RELATIVE"	ReplayRelative -> "PROVEN"	^formal_coq_known_rules$
+replay-premise-names	tools/formal/replay_driver.ml	" %S" name) premises	" %S" name) []	^formal_coq_known_rules$
+replay-obligation	tools/formal/replay_driver.ml	try replay_one admitted entry	try ReplayProven	^formal_coq_known_rules$
+replay-definitions	tools/formal/replay_driver.ml	(bytes c) (list definition ds)	(bytes c) []	^formal_coq_known_rules$
+replay-kernel-version	tools/formal/replay_driver.ml	replay_prepare (bytes k)	replay_prepare replay_kernel_version	^formal_coq_wire_boundary$
+replay-literal	tools/formal/replay_limits.ml	check_magnitude width x;	();	^formal_coq_known_rules$
+replay-coefficient	tools/formal/replay_limits.ml	check_magnitude modulus x;	();	^formal_coq_known_rules$
+replay-farkas-product	formal/coq/ReplayLimits.v	wide (k * constant c) &&	true &&	^formal_coq_known_certificates$
+replay-farkas-sum	formal/coq/ReplayLimits.v	bounded_form next &&	true &&	^formal_coq_known_certificates$
+replay-trailing	tools/formal/replay_driver.ml	if !pos <> size then bad ();	();	^formal_coq_wire_boundary$
+replay-public-input	tools/formal/replay_driver.ml	-> run_document, path	-> run, path	^formal_coq_wire_boundary$
+replay-negative-index	tools/formal/replay_driver.ml	if Big_int_Z.sign_big_int n < 0 then bad (); n	n	^formal_coq_wire_boundary$
+replay-integer-spelling	tools/formal/replay_driver.ml	if s.[start] = '0' &&	if false &&	^formal_coq_wire_boundary$
+replay-canonical-refusal	tools/cppl-coq-replay/main.cpp	return 3;	return 0;	^formal_coq_evidence_boundary$
+replay-rejected-exit	tools/formal/replay_driver.ml	if !rejected then 1 else 0	if !rejected then 0 else 0	^formal_coq_known_rules$
+replay-report-count	tests/formal/compare-evidence.sh	if ($0 != summary) bad=1	if (0) bad=1	^formal_coq_adapter_protocol$
+REPLAY
+)
+
 # These carry embedded newlines, so they are held separately rather than being
 # squeezed onto one line above.
 multiline_names=(forall-recursive-evidence implication-recursive-evidence
@@ -1584,6 +1609,7 @@ jobs=4
 ctest_timeout=120
 list_only=0
 check_only=0
+replay=OFF
 reuse=""
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -1591,14 +1617,22 @@ while [ $# -gt 0 ]; do
         --jobs) jobs="$2"; shift 2 ;;
         --list) list_only=1; shift ;;
         --check-anchors) check_only=1; shift ;;
+        --coq-replay) replay=ON; shift ;;
         --reuse) reuse="$2"; shift 2 ;;
         *) echo "unknown argument: $1" >&2; exit 2 ;;
     esac
 done
 
+if [ "$replay" = ON ]; then
+    mutations="$replay_mutations"
+elif [ "$check_only" -eq 1 ]; then
+    mutations="$mutations
+$replay_mutations"
+fi
+
 all_names() {
     printf '%s\n' "$mutations" | cut -f1
-    printf '%s\n' "${multiline_names[@]}"
+    if [ "$replay" = OFF ]; then printf '%s\n' "${multiline_names[@]}"; fi
 }
 
 if [ "$list_only" -eq 1 ]; then
@@ -1609,6 +1643,9 @@ fi
 # Validated here rather than inside the command substitution that collects the
 # names, where a failure would exit only the subshell and be lost.
 known=$(all_names)
+if [ "$replay" = ON ] && [ ${#only[@]} -eq 0 ]; then
+    while IFS= read -r name; do only+=("$name"); done <<< "$known"
+fi
 for name in ${only+"${only[@]}"}; do
     if ! grep -qx -- "$name" <<< "$known"; then
         echo "no such mutation: $name" >&2
@@ -1718,7 +1755,7 @@ echo "Mutation artifacts: $run"
 # checkout's and a reused build rebuilds only what changed.
 mkdir -p "$source_copy"
 copied() {
-    find . \( -name .git -o -name build -o -name 'build-*' -o -name tmp \
+    find . \( -name .git -o -name build -o \( -type d -name 'build-*' \) -o -name tmp \
         -o -name .code-review-graph -o -name .claude -o -name .codex \) -prune \
         -o ! -name . "$@"
 }
@@ -1771,10 +1808,18 @@ export GIT_CEILING_DIRECTORIES="$run"
 # of the dozens of executables a one-file change relinks. Every entry rebuilds,
 # so that is most of what a run spends.
 cmake -S "$source_copy" -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+      "-DCPPL_BUILD_COQ_REPLAY=$replay" \
       "-DCMAKE_CXX_FLAGS_RELWITHDEBINFO=-O2 -DNDEBUG" \
       -DCPPL_WARNINGS_AS_ERRORS=ON ${LLVM_ROOT:+"-DLibClang_ROOT=$LLVM_ROOT"} > "$run/configure.log" 2>&1 ||
     { echo "Control configure failed; see $run/configure.log" >&2; exit 1; }
-cmake --build "$build" -j "$jobs" > "$run/build.log" 2>&1 ||
+build_mutation() {
+    if [ "$replay" = ON ]; then
+        cmake --build "$build" -j "$jobs" --target coq-replay-tests
+    else
+        cmake --build "$build" -j "$jobs"
+    fi
+}
+build_mutation > "$run/build.log" 2>&1 ||
     { echo "Control build failed; see $run/build.log" >&2; exit 1; }
 
 if command -v sha256sum > /dev/null 2>&1; then
@@ -1930,7 +1975,7 @@ while IFS= read -r name <&3; do
     # stdin is redirected away from these because the loop reads the remaining
     # mutation names from it, and a child that consumes it ends the run early.
     outcome="unknown"
-    if ! cmake --build "$build" -j "$jobs" > "$log_dir/build.log" 2>&1 < /dev/null; then
+    if ! build_mutation > "$log_dir/build.log" 2>&1 < /dev/null; then
         outcome="build-error"
     else
         status=0
@@ -1979,7 +2024,7 @@ while IFS= read -r name <&3; do
 done 3<<< "$names"
 
 # Leaves no runnable mutated compiler behind.
-cmake --build "$build" -j "$jobs" > "$run/restored-build.log" 2>&1 ||
+build_mutation > "$run/restored-build.log" 2>&1 ||
     { echo "Restoring the unmutated build failed; see $run/restored-build.log" >&2; exit 1; }
 
 echo "$caught/$total mutations caught"

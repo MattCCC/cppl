@@ -73,6 +73,13 @@ never deleted for not matching.
 
 ## 3. When an entry is required
 
+The optional [Coq replay build](DEVELOPER_GUIDE.md#1910-rechecking-a-compilation)
+has its own group in the same runner. Run
+`scripts/test-mutations.sh --coq-replay --jobs 8` with that toolchain.
+`--coq-replay --list` lists the entries and `--coq-replay --only <name>`
+selects one. The ordinary `--check-anchors` checks both groups. Native
+mutation runs require no proof assistant.
+
 Every new check that stands between an input and a stronger result gets an
 entry, and the entry is shown caught before the commit that adds the check
 lands:
