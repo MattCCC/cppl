@@ -62,17 +62,22 @@ Definition replay_goal (ps : list (string * prop)) (P : prop) : prop :=
   fold_right (fun p Q => PImp (snd p) Q) P ps.
 Definition replay_named (ps : list (string * prop)) : bool :=
   forallb (fun p => negb (String.eqb (fst p) EmptyString)) ps.
+Definition replay_facts_budget (Fs : list prop) : bool := Nat.leb (List.length Fs) 256.
+
 Definition replay_linear ds G Fs P k : bool :=
-  match arithmetic_system (replay_sig ds) (replay_body ds) G max_linear_depth Fs P with
-  | Some sys => bounded_certificate sys k
-  | None => false
-  end.
+  if replay_facts_budget Fs then
+    match arithmetic_system (replay_sig ds) (replay_body ds) G max_linear_depth Fs P with
+    | Some sys => bounded_certificate sys k
+    | None => false
+    end
+  else false.
 
 Lemma replay_linear_checked : forall ds G Fs P k,
   replay_linear ds G Fs P k = true ->
   lin_ok (replay_sig ds) (replay_body ds) G Fs P k = true.
 Proof.
   intros ds G Fs P k. unfold replay_linear, lin_ok.
+  destruct (replay_facts_budget Fs); [|intros H; discriminate H].
   destruct (arithmetic_system _ _ _ _ _ _); [apply bounded_certificate_checked|auto].
 Qed.
 
@@ -265,15 +270,24 @@ Definition replay_constraint (ts : list (nat * Z)) (c : Z) : constraint :=
 
 (* Compute the normal form last. A normalization refusal must never mask
    a mismatch in typing, instantiation or lifting. *)
-Definition replay_terms (ds : list replay_definition) (G : list ty)
+Definition replay_terms_inputs (ds : list replay_definition) (G : list ty)
     (t : term) (P : prop) (a : term) (cutoff : nat)
     (T : option ty) (inst_t : term) (inst_p : prop)
-    (shift_t : term) (shift_p : prop) : option term :=
+    (shift_t : term) (shift_p : prop) : option (list replay_definition) :=
   match replay_admit [] ds, T with
   | Some admitted, Some U =>
       if teq (type_of (replay_sig admitted) (rev G) t) U &&
       term_eqb (inst a 0 t) inst_t && prop_eqb (pinst a 0 P) inst_p &&
       term_eqb (shift 1 cutoff t) shift_t && prop_eqb (pshift 1 cutoff P) shift_p
-      then Some (nf (replay_sig admitted) (replay_body admitted) t) else None
+      then Some admitted else None
   | _, _ => None
+  end.
+
+Definition replay_terms_normal (admitted : list replay_definition) (t : term) : term :=
+  nf (replay_sig admitted) (replay_body admitted) t.
+
+Definition replay_terms ds G t P a cutoff T inst_t inst_p shift_t shift_p : option term :=
+  match replay_terms_inputs ds G t P a cutoff T inst_t inst_p shift_t shift_p with
+  | Some admitted => Some (replay_terms_normal admitted t)
+  | None => None
   end.

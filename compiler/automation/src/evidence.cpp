@@ -13,6 +13,10 @@
 #include "cppl/obligations/status.hpp"
 #include "selections.hpp"
 
+#ifdef CPPL_CAPTURE_REPLAY
+#include "replay_capture.hpp"
+#endif
+
 #include <cstddef>
 #include <optional>
 #include <string>
@@ -115,6 +119,9 @@ std::vector<obligations::ObligationResult> verify(const obligations::Program& pr
         accepted->assign(program.obligations.size(), std::nullopt);
     }
     Composition composition(program, cache);
+#ifdef CPPL_CAPTURE_REPLAY
+    detail::ReplayCapture replay_capture(program);
+#endif
 
     for (std::size_t index = 0; index < program.obligations.size(); ++index) {
         const obligations::Obligation& obligation = program.obligations[index];
@@ -141,6 +148,9 @@ std::vector<obligations::ObligationResult> verify(const obligations::Program& pr
                 engine.report(std::move(diagnostic));
                 results.push_back(obligations::ObligationResult{
                     obligation, obligations::Verdict::unresolved("a trusted law has no obligation to discharge"), {}});
+#ifdef CPPL_CAPTURE_REPLAY
+                replay_capture.no_candidate(obligation);
+#endif
                 continue;
             }
             results.push_back(obligations::ObligationResult{
@@ -148,6 +158,9 @@ std::vector<obligations::ObligationResult> verify(const obligations::Program& pr
                 obligations::Verdict::trusted(obligation.range.begin.file + ":" +
                                               std::to_string(obligation.range.begin.line)),
                 "explicit trusted assumption"});
+#ifdef CPPL_CAPTURE_REPLAY
+            replay_capture.trusted(obligation);
+#endif
             continue;
         }
 
@@ -157,6 +170,9 @@ std::vector<obligations::ObligationResult> verify(const obligations::Program& pr
         if (written == nullptr && program.proof_refused(obligation)) {
             results.push_back(obligations::ObligationResult{
                 obligation, obligations::Verdict::unresolved("the proof written for this law was refused"), {}});
+#ifdef CPPL_CAPTURE_REPLAY
+            replay_capture.no_candidate(obligation);
+#endif
             continue;
         }
 
@@ -166,6 +182,9 @@ std::vector<obligations::ObligationResult> verify(const obligations::Program& pr
         if (obligation.refusal.has_value()) {
             results.push_back(
                 obligations::ObligationResult{obligation, obligations::Verdict::unresolved(*obligation.refusal), {}});
+#ifdef CPPL_CAPTURE_REPLAY
+            replay_capture.no_candidate(obligation);
+#endif
             continue;
         }
 
@@ -214,11 +233,18 @@ std::vector<obligations::ObligationResult> verify(const obligations::Program& pr
         std::string strategy;
         std::string counterexample;
 
+#ifdef CPPL_CAPTURE_REPLAY
+        if (!evidence.has_value())
+            replay_capture.no_candidate(obligation);
+#endif
         if (evidence.has_value()) {
             strategy = evidence->strategy;
             const kernel::CheckResult checked =
                 kernel::check(program.context, obligations::relative_to(premises, obligation.goal), evidence->proof,
                               kernel::CoreLimits{});
+#ifdef CPPL_CAPTURE_REPLAY
+            replay_capture.candidate(obligation, premises, evidence->proof, checked.has_value());
+#endif
             if (checked.has_value()) {
                 verdict = obligations::Verdict::proven(*checked, obligation, premises);
                 if (composition.owns(index)) {
@@ -330,6 +356,9 @@ std::vector<obligations::ObligationResult> verify(const obligations::Program& pr
     if (transitions != nullptr) {
         *transitions = composition.transitions();
     }
+#ifdef CPPL_CAPTURE_REPLAY
+    replay_capture.finish();
+#endif
     return results;
 }
 

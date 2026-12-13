@@ -209,12 +209,18 @@ let run_case output = function
                          else check_certificate {nvars; constraints; disjunctions} proof)
   | Form [Atom "TermCase"; ds; g; t; p; a; cutoff; typed; normal; it; ip; st; sp] ->
       let expected = optional term normal in
-      let ok = try
-        match replay_terms (list definition ds) (list ty g) (term t) (prop p) (term a)
-          (nat cutoff) (optional ty typed) (term it) (prop ip) (term st) (prop sp), expected with
-        | Some got, Some wanted -> term_eqb got wanted
-        | _ -> false
-      with Replay_limits.Coefficient_out_of_range -> expected = None
+      let input = term t in
+      let admitted = try
+        replay_terms_inputs (list definition ds) (list ty g) input (prop p) (term a)
+          (nat cutoff) (optional ty typed) (term it) (prop ip) (term st) (prop sp)
+        with Replay_limits.Coefficient_out_of_range -> None in
+      let ok = match admitted with
+        | None -> false
+        | Some context ->
+            (try
+               let got = replay_terms_normal context input in
+               match expected with Some wanted -> term_eqb got wanted | None -> false
+             with Replay_limits.Coefficient_out_of_range -> expected = None)
       in comparison output ok
   | item -> run_document output item
 let run output = function

@@ -31,6 +31,12 @@ target_link_libraries(cppl_automation
     PUBLIC cppl_kernel cppl_obligations cppl_diagnostics
     PRIVATE cppl_refutation cppl_project_options)
 
+if(CPPL_BUILD_COQ_REPLAY)
+    target_sources(cppl_automation PRIVATE src/replay_capture.cpp)
+    target_compile_definitions(cppl_automation PRIVATE CPPL_CAPTURE_REPLAY=1)
+    target_link_libraries(cppl_automation PRIVATE cppl_artifact)
+endif()
+
 add_library(cppl::automation ALIAS cppl_automation)
 
 # Each header is analyzed on its own (cmake/HeaderChecks.cmake).

@@ -43,8 +43,24 @@ Fixpoint certificate_fits (s : system) (active : list constraint) (k : certifica
       end
   end.
 
+(* The native default resource policy, not an additional logical rule. *)
+Fixpoint certificate_nodes (k : certificate) : nat :=
+  match k with
+  | FarkasSum _ => 1%nat
+  | IntegerSplit _ _ lo hi | DisjunctionCases _ lo hi =>
+      S (Nat.add (certificate_nodes lo) (certificate_nodes hi))
+  end.
+Fixpoint certificate_depth (k : certificate) : nat :=
+  match k with
+  | FarkasSum _ => O
+  | IntegerSplit _ _ lo hi | DisjunctionCases _ lo hi =>
+      S (Nat.max (certificate_depth lo) (certificate_depth hi))
+  end.
+Definition certificate_budget (k : certificate) : bool :=
+  Nat.leb (certificate_nodes k) 16384 && Nat.leb (certificate_depth k) 512.
+
 Definition bounded_certificate (s : system) (k : certificate) :=
-  certificate_fits s (constraints s) k && check_certificate s k.
+  (certificate_budget k && certificate_fits s (constraints s) k) && check_certificate s k.
 
 Lemma bounded_certificate_checked : forall s k,
   bounded_certificate s k = true -> check_certificate s k = true.

@@ -1,3 +1,4 @@
+#include "build_binding.hpp"
 #include "cppl/artifact/evidence.hpp"
 #include "wire.hpp"
 
@@ -30,6 +31,8 @@ std::string read_bounded(const char* path) {
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc >= 2 && std::string_view(argv[1]) == "--describe-build-unit")
+        return cppl::replay::describe_build_unit(argc, argv);
     if (argc != 2 || std::string_view(argv[1]).empty() || std::string_view(argv[1]).starts_with("-")) {
         std::cerr << "usage: cppl-coq-replay <canonical.evidence> > replay.wire\n";
         return 2;

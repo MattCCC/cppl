@@ -13,4 +13,4 @@ Extraction "replay_arithmetic.ml" Z.modulo Semantics.tin_rangeb.
 Extract Constant Z.modulo => "Replay_limits.modulo".
 Extract Constant Semantics.tin_rangeb => "Replay_limits.in_range".
 Extraction "cppl_checker.ml" replay_run replay_certificate replay_constraint replay_terms
-  replay_prepare replay_one Certificate.check_certificate Syntax.term_eqb.
+  replay_terms_inputs replay_terms_normal replay_prepare replay_one Certificate.check_certificate Syntax.term_eqb.

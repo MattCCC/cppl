@@ -81,6 +81,9 @@ option(
     ON
 )
 
+# Opt-in reference checker and observation of verification test judgments.
+option(CPPL_BUILD_COQ_REPLAY "Build the independently extracted Coq reference checker and differential tests" OFF)
+
 # Set by every ci-* preset. It enables the configure-time environment banner
 # that makes a local run and a GitHub run directly comparable. It must never
 # change what gets built.

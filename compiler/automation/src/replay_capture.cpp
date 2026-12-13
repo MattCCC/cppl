@@ -1,0 +1,175 @@
+#include "replay_capture.hpp"
+
+#include "cppl/artifact/evidence.hpp"
+#include "cppl/kernel/check.hpp"
+#include "cppl/kernel/context.hpp"
+#include "cppl/kernel/version.hpp"
+#include "cppl/obligations/obligation.hpp"
+#include "cppl/obligations/status.hpp"
+
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <random>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace cppl::automation::detail {
+namespace {
+namespace fs = std::filesystem;
+
+void write(const fs::path& path, std::string_view text) {
+    std::ofstream out(path, std::ios::binary | std::ios::trunc);
+    if (!out || !out.write(text.data(), static_cast<std::streamsize>(text.size())))
+        throw std::runtime_error("M5 capture cannot write " + path.string());
+    out.close();
+    if (!out)
+        throw std::runtime_error("M5 capture cannot close " + path.string());
+}
+
+artifact::EvidenceObligation entry_of(const obligations::Obligation& obligation) {
+    artifact::EvidenceObligation entry;
+    entry.id = obligation.id.text();
+    entry.origin = obligations::describe(obligation.origin);
+    entry.subject = obligation.subject;
+    entry.location = {obligation.range.begin.file, obligation.range.begin.line, obligation.range.begin.column};
+    entry.goal = obligation.goal;
+    return entry;
+}
+
+void premises_of(artifact::EvidenceObligation& entry, const std::vector<obligations::TrustedPremise>& premises) {
+    for (const auto& premise : premises)
+        entry.premises.push_back({premise.name, premise.proposition});
+}
+} // namespace
+
+ReplayCapture::ReplayCapture(const obligations::Program& program) : program_(program) {
+    const char* root = std::getenv("CPPL_REPLAY_CAPTURE_DIR");
+    if (root == nullptr)
+        return;
+    const fs::path base(root);
+    if (!base.is_absolute() || !fs::is_directory(base) || fs::is_symlink(fs::symlink_status(base)))
+        throw std::runtime_error("M5 capture needs a private absolute directory");
+    std::random_device random;
+    for (unsigned attempt = 0; attempt < 64; ++attempt) {
+        const auto candidate = base / ("verify-" + std::to_string(random()) + "-" + std::to_string(random()));
+        if (fs::create_directory(candidate)) {
+            directory_ = candidate;
+            break;
+        }
+    }
+    if (directory_.empty())
+        throw std::runtime_error("M5 capture cannot allocate a verification record");
+    // A directory without complete is an error, even if a test expected the
+    // compiler process to fail. Never silently omit a partially written batch.
+    document_.kernel = kernel::kKernelVersion;
+    document_.core = kernel::kFormalCoreVersion;
+    document_.definitions = program.context.definitions();
+}
+
+void ReplayCapture::mark(const obligations::Obligation& obligation) {
+    if (observed_ >= program_.obligations.size() || &obligation != &program_.obligations[observed_])
+        throw std::runtime_error("M5 capture omitted, duplicated or reordered an obligation");
+    ++observed_;
+}
+
+void ReplayCapture::add(artifact::EvidenceObligation entry, std::string status) {
+    document_.obligations.push_back(std::move(entry));
+    statuses_.push_back(std::move(status));
+    if (statuses_.size() == 32)
+        flush();
+}
+
+void ReplayCapture::candidate(const obligations::Obligation& obligation,
+                              const std::vector<obligations::TrustedPremise>& premises,
+                              const kernel::ProofTerm& proof, bool accepted) {
+    if (directory_.empty())
+        return;
+    mark(obligation);
+    auto entry = entry_of(obligation);
+    premises_of(entry, premises);
+    entry.proof = proof;
+    ++candidates_;
+    add(std::move(entry), !accepted ? "REJECTED" : premises.empty() ? "PROVEN" : "RELATIVE");
+}
+
+void ReplayCapture::trusted(const obligations::Obligation& obligation) {
+    if (directory_.empty())
+        return;
+    mark(obligation);
+    ++trusted_;
+    add(entry_of(obligation), "TRUSTED");
+}
+
+void ReplayCapture::no_candidate(const obligations::Obligation& obligation) {
+    if (directory_.empty())
+        return;
+    mark(obligation);
+    ++skipped_;
+}
+
+void ReplayCapture::flush() {
+    if (statuses_.empty())
+        return;
+    const auto text = artifact::write_evidence(document_);
+    // Split a large group, without dropping any claim or increasing the
+    // canonical reader's resource limits. A single oversized claim fails.
+    if (text.size() > artifact::kMaxEvidenceBytes || !artifact::read_evidence(text)) {
+        if (statuses_.size() == 1)
+            throw std::runtime_error("M5 capture exceeds canonical evidence limits");
+        auto entries = std::move(document_.obligations);
+        auto statuses = std::move(statuses_);
+        document_.obligations.clear();
+        statuses_.clear();
+        for (std::size_t i = 0; i < entries.size(); ++i) {
+            document_.obligations.push_back(std::move(entries[i]));
+            statuses_.push_back(std::move(statuses[i]));
+            flush();
+        }
+        return;
+    }
+    const auto base = directory_ / ("batch-" + std::to_string(batches_++));
+    std::string expected;
+    for (std::size_t i = 0; i < statuses_.size(); ++i)
+        expected += statuses_[i] + " " + std::to_string(i) + "\n";
+    expected += "COMPLETE " + std::to_string(statuses_.size()) + "\n";
+    write(base.string() + ".evidence", text);
+    write(base.string() + ".expected", expected);
+    document_.obligations.clear();
+    statuses_.clear();
+}
+
+void ReplayCapture::finish() {
+    if (directory_.empty())
+        return;
+    if (observed_ != program_.obligations.size() || candidates_ + trusted_ + skipped_ != observed_)
+        throw std::runtime_error("M5 capture did not account for every obligation");
+    // Law-instance proofs checked while generating the program have no
+    // separate obligation. Compare these too, using the same native judgment.
+    for (const auto& proof : program_.proofs) {
+        if (!proof.law || proof.closes_law)
+            continue;
+        artifact::EvidenceObligation entry;
+        entry.id = "proof:" + proof.name;
+        entry.origin = "proof of a law instance";
+        entry.subject = proof.name;
+        entry.goal = proof.goal;
+        entry.location = {proof.range.begin.file, proof.range.begin.line, proof.range.begin.column};
+        entry.proof = proof.term;
+        premises_of(entry, proof.assumptions);
+        const bool accepted = kernel::check(program_.context, obligations::relative_to(proof.assumptions, proof.goal),
+                                            proof.term, kernel::CoreLimits{}).has_value();
+        ++instances_;
+        add(std::move(entry), !accepted ? "REJECTED" : proof.assumptions.empty() ? "PROVEN" : "RELATIVE");
+    }
+    flush();
+    // No candidate is not a trusted assumption and is not a kernel verdict.
+    // Account for these separately, including obligations refused before search.
+    write(directory_ / "complete", std::to_string(program_.obligations.size()) + " " +
+          std::to_string(candidates_) + " " + std::to_string(trusted_) + " " + std::to_string(skipped_) + " " +
+          std::to_string(instances_) + " " + std::to_string(batches_) + "\n");
+}
+} // namespace cppl::automation::detail

@@ -1428,6 +1428,10 @@ replay-integer-spelling	tools/formal/replay_driver.ml	if s.[start] = '0' &&	if f
 replay-canonical-refusal	tools/cppl-coq-replay/main.cpp	return 3;	return 0;	^formal_coq_evidence_boundary$
 replay-rejected-exit	tools/formal/replay_driver.ml	if !rejected then 1 else 0	if !rejected then 0 else 0	^formal_coq_known_rules$
 replay-report-count	tests/formal/compare-evidence.sh	if ($0 != summary) bad=1	if (0) bad=1	^formal_coq_adapter_protocol$
+replay-certificate-budget	formal/coq/ReplayLimits.v	certificate_budget k && certificate_fits	true && certificate_fits	^formal_coq_resource_limits$
+replay-fact-budget	formal/coq/EvidenceReplay.v	Nat.leb (List.length Fs) 256.	Nat.leb (List.length Fs) 257.	^formal_coq_resource_limits$
+replay-build-manifest	tools/formal/replay-build.sh	cmp -s "$work/manifest" "$bundle/manifest" || fail	true || fail	^formal_coq_closure_protocol$
+replay-capture-accounting	tools/formal/check-capture.sh	(( observed == candidates+trusted+standalone && observed_trusted == trusted ))	(( 1 ))	^formal_coq_closure_protocol$
 REPLAY
 )
 

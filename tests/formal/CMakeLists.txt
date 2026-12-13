@@ -87,3 +87,28 @@ add_test(NAME formal_coq_adapter_protocol
     COMMAND ${CPPL_BOUNDED_PREFIX} bash "${CMAKE_CURRENT_SOURCE_DIR}/protocol-test.sh"
             "${CMAKE_SOURCE_DIR}" "${CPPL_TEST_WORK}/formal_coq_adapter_protocol")
 set_tests_properties(formal_coq_adapter_protocol PROPERTIES LABELS "formal;protocol" TIMEOUT ${CPPL_TEST_TIMEOUT})
+
+if(CPPL_BUILD_COQ_REPLAY)
+    add_test(NAME formal_coq_resource_limits
+        COMMAND ${CPPL_BOUNDED_PREFIX} bash "${CPPL_SCRATCH}" "${CPPL_TEST_WORK}/formal_coq_resource_limits"
+                bash "${CMAKE_CURRENT_SOURCE_DIR}/replay-limits.sh" "${CMAKE_SOURCE_DIR}"
+                "${CPPL_REPLAY_CHECKER}" "${CPPL_TEST_WORK}/formal_coq_resource_limits")
+    add_test(NAME formal_coq_capture_smoke
+        COMMAND ${CPPL_BOUNDED_PREFIX} bash "${CPPL_SCRATCH}" "${CPPL_TEST_WORK}/formal_coq_capture_smoke"
+                bash "${CMAKE_CURRENT_SOURCE_DIR}/capture-smoke.sh" "${CMAKE_SOURCE_DIR}"
+                $<TARGET_FILE:cppl> $<TARGET_FILE:cppl-coq-replay> "${CPPL_REPLAY_CHECKER}"
+                "${CPPL_TEST_WORK}/formal_coq_capture_smoke")
+    add_test(NAME formal_coq_build_replay
+        COMMAND ${CPPL_BOUNDED_PREFIX} bash "${CPPL_SCRATCH}" "${CPPL_TEST_WORK}/formal_coq_build_replay"
+                bash "${CMAKE_CURRENT_SOURCE_DIR}/build-replay.sh" "${CMAKE_SOURCE_DIR}"
+                $<TARGET_FILE:cppl> $<TARGET_FILE:cppl-coq-replay> "${CPPL_REPLAY_CHECKER}"
+                "${CPPL_TEST_WORK}/formal_coq_build_replay")
+    set_tests_properties(formal_coq_resource_limits formal_coq_capture_smoke formal_coq_build_replay PROPERTIES
+        LABELS "formal;kernel;known-answer" TIMEOUT ${CPPL_TEST_TIMEOUT})
+endif()
+
+add_test(NAME formal_coq_closure_protocol
+    COMMAND ${CPPL_BOUNDED_PREFIX} bash "${CPPL_SCRATCH}" "${CPPL_TEST_WORK}/formal_coq_closure_protocol"
+            bash "${CMAKE_CURRENT_SOURCE_DIR}/closure-protocol.sh" "${CMAKE_SOURCE_DIR}"
+            "${CPPL_TEST_WORK}/formal_coq_closure_protocol")
+set_tests_properties(formal_coq_closure_protocol PROPERTIES LABELS "formal;protocol" TIMEOUT ${CPPL_TEST_TIMEOUT})

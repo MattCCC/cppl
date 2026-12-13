@@ -28,7 +28,7 @@ artifact::EvidenceDocument no_evidence() {
 std::expected<artifact::EvidenceDocument, std::string> record_evidence(
     const obligations::Program& program, const std::vector<obligations::ObligationResult>& results,
     const std::vector<std::optional<kernel::ProofTerm>>& accepted) {
-    if (accepted.size() != results.size()) {
+    if (accepted.size() != results.size() || results.size() != program.obligations.size()) {
         return std::unexpected(std::string("the accepted evidence does not match the verified obligations"));
     }
     artifact::EvidenceDocument document = no_evidence();
@@ -37,6 +37,13 @@ std::expected<artifact::EvidenceDocument, std::string> record_evidence(
     for (std::size_t index = 0; index < results.size(); ++index) {
         const obligations::ObligationResult& result = results[index];
         const obligations::Obligation& obligation = result.obligation;
+        const auto& expected = program.obligations[index];
+        if (obligation.id.text() != expected.id.text() || !(obligation.goal == expected.goal) ||
+            obligation.origin != expected.origin || obligation.subject != expected.subject ||
+            result.verdict.is_trusted() != expected.trusted ||
+            (result.verdict.is_trusted() && accepted[index].has_value())) {
+            return std::unexpected(std::string("the evidence result does not match the generated obligation"));
+        }
         artifact::EvidenceObligation recorded;
         if (result.verdict.is_proven() && accepted[index].has_value()) {
             recorded.proof = accepted[index];

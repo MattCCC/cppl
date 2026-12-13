@@ -1,0 +1,100 @@
+#!/usr/bin/env bash
+# Test only the shell build/capture protocol with deliberately small fake
+# processes. The real compiler/extraction gates are separate CTest tests.
+set -euo pipefail
+[[ $# == 2 ]] || exit 2
+root=$1 work=$2
+mkdir -p "$work/mock"
+work=$(cd "$work" && pwd -P)
+cat > "$work/mock/compiler" <<'MOCK'
+#!/usr/bin/env bash
+set -euo pipefail
+src='' out='' evidence='' iface=''
+while (( $# )); do
+    case $1 in
+        -c) src=$2; shift ;;
+        -o) out=$2; shift ;;
+        --cppl-emit-evidence=*) evidence=${1#*=} ;;
+        --cppl-emit-interface=*) iface=${1#*=} ;;
+    esac
+    shift
+done
+[[ -n $out ]]
+if [[ -z $src ]]; then printf 'linked output\n' > "$out"; exit 0; fi
+case "$src" in */refused.cpp) exit 1 ;; esac
+hash() { if command -v sha256sum >/dev/null; then sha256sum < "$1"; else shasum -a 256 < "$1"; fi | cut -d' ' -f1; }
+printf 'object of %s\n' "$src" > "$out"
+case "$src" in
+    */first.cpp) printf 'PROVEN 0\nCOMPLETE 1\n' > "$evidence" ;;
+    */second.cpp) printf 'RELATIVE 0 "assumption"\nTRUSTED 1 "assumption"\nCOMPLETE 2\n' > "$evidence" ;;
+    *) printf 'COMPLETE 0\n' > "$evidence" ;;
+esac
+header=-
+if [[ $src == */first.cpp ]]; then header=$(hash "${src%/*}/shared.hpp"); fi
+printf '%s\n' "$(hash "$0")" "$(hash "$out")" "$(hash "$src")" "$header" > "$iface"
+MOCK
+cat > "$work/mock/emitter" <<'MOCK'
+#!/usr/bin/env bash
+set -euo pipefail
+hash() { if command -v sha256sum >/dev/null; then sha256sum < "$1"; else shasum -a 256 < "$1"; fi | cut -d' ' -f1; }
+if [[ $1 == --describe-build-unit ]]; then
+    [[ $# == 6 ]]
+    { read -r compiler; read -r object; read -r source; read -r header; ! read -r extra; } < "$3"
+    [[ $compiler == "$(hash "$6")" && $object == "$(hash "$4")" && $source == "$(hash "$5")" ]]
+    if [[ $header != - ]]; then [[ $header == "$(hash "${5%/*}/shared.hpp")" ]]; fi
+    awk '/^PROVEN /{p++} /^RELATIVE /{r++} /^TRUSTED /{t++} /^COMPLETE /{n=$2} END{print "COUNTS",n+0,p+0,r+0,t+0; print "SOURCES 1"}' "$2"
+else
+    [[ $# == 1 ]]; cat "$1"
+fi
+MOCK
+cat > "$work/mock/checker" <<'MOCK'
+#!/usr/bin/env bash
+set -euo pipefail
+[[ $# == 1 ]]; cat "$1"
+if grep -q '^REJECTED ' "$1"; then exit 1; fi
+MOCK
+chmod +x "$work/mock/"*
+compiler="$work/mock/compiler"; emitter="$work/mock/emitter"; checker="$work/mock/checker"
+# Run the real orchestrator's positive and adversarial plan cases, not a
+# separate reimplementation of the shell logic.
+bash "$root/tests/formal/build-replay.sh" "$root" "$compiler" "$emitter" "$checker" "$work/build"
+# An altered tool must be refused before its first instruction executes.
+receipt=$(if command -v sha256sum >/dev/null; then sha256sum < "$work/build/bundle/manifest"; else shasum -a 256 < "$work/build/bundle/manifest"; fi | cut -d' ' -f1)
+cat > "$work/mock/foreign" <<'MOCK'
+#!/usr/bin/env bash
+printf 'executed\n' > "$CPPL_PROTOCOL_TOOL_MARKER"
+exit 0
+MOCK
+chmod +x "$work/mock/foreign"
+export CPPL_PROTOCOL_TOOL_MARKER="$work/executed"
+if "$root/tools/formal/replay-build.sh" verify "$work/build/plan" "$work/build/bundle" "$compiler" "$work/mock/foreign" "$checker" "$receipt" > "$work/bad-tool.out" 2>&1; then exit 1; fi
+[[ ! -e $CPPL_PROTOCOL_TOOL_MARKER ]]
+unset CPPL_PROTOCOL_TOOL_MARKER
+records="$work/records"; mkdir -p "$records/call"
+record="$records/call"; check="$root/tools/formal/check-capture.sh"
+printf '4 2 1 1 0 1\n' > "$record/complete"
+printf 'PROVEN 0\nREJECTED 1\nTRUSTED 2 "assumption"\nCOMPLETE 3\n' > "$record/batch-0.evidence"
+printf 'PROVEN 0\nREJECTED 1\nTRUSTED 2\nCOMPLETE 3\n' > "$record/batch-0.expected"
+"$check" "$records" "$emitter" "$checker" > "$work/ok"
+grep -qx 'M5 COMPLETE calls=1 obligations=4 checked=2 trusted=1 no_candidate=1 law_instances=0' "$work/ok"
+refuse() {
+    if "$check" "$records" "$emitter" "$checker" > "$work/reject.out" 2> "$work/reject.err"; then
+        echo "capture protocol accepted $1" >&2; exit 1
+    fi
+    [[ ! -s $work/reject.out ]]
+}
+cp "$record/complete" "$work/saved"
+printf '4 1 1 2 0 1\n' > "$record/complete"; refuse missing-candidate
+printf '4 2 1 0 0 1\n' > "$record/complete"; refuse wrong-accounting
+printf '4 2 1 1 0 2\n' > "$record/complete"; refuse missing-batch
+printf '4 2 1 1 0 1\nextra\n' > "$record/complete"; refuse trailing-completion
+mv "$work/saved" "$record/complete"
+cp "$record/batch-0.evidence" "$work/saved"
+printf 'PROVEN 0\nPROVEN 1\nTRUSTED 2 "assumption"\nCOMPLETE 3\n' > "$record/batch-0.evidence"; refuse disagreement
+printf 'PROVEN 0\nREJECTED 1\nTRUSTED 2\nCOMPLETE 3\n' > "$record/batch-0.evidence"; refuse missing-trust-name
+printf 'PROVEN 0\n' > "$record/batch-0.evidence"; refuse partial-verdict
+mv "$work/saved" "$record/batch-0.evidence"
+mkdir "$records/incomplete"; refuse incomplete-record; rmdir "$records/incomplete"
+touch "$record/extra"; refuse extra-artifact; rm "$record/extra"
+"$check" "$records" "$emitter" "$checker" | grep -q '^M5 COMPLETE '
+printf '%s\n' 'M5/M6 closure protocol: build mutations and nine capture refusals passed (mock processes only)'
