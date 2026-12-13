@@ -1152,15 +1152,67 @@ arithmetic (`KERNEL.md` 17); `@N`'s membership and obligations and the
 conversions into and out of `@Z` are proven to mean what they state; the C++ kernel
 is not proven to implement the model.
 
-**Reference checker and evidence replay (M5, M6):** `PARTIAL`. The
-[optional checker](DEVELOPER_GUIDE.md#1910-rechecking-a-compilation) runs
-the extracted Coq judgment on a translation of canonical evidence. The
-[differential tests](CI.md#reference-checker-tests) compare generator inputs,
-kernel and evidence fuzz seeds and the compiler's proof-evidence fixtures.
-They do not yet cover every obligation produced by every build. The native
-kernel remains trusted. The executable's translation and extraction boundary,
-remaining differences in resource limits and the origin of the document are
-open correspondence questions (`TRUST.md`, TCB-META-002, TCB-RECHECK-004).
+**Reference checker (M5):** `PARTIAL`, with the executable and test
+integration implemented. `tools/formal/build-replay.sh` audits the existing
+model and the 12 replay theorems, then extracts the checker into OCaml and
+links Zarith. The native kernel and proof calculus are unchanged by replay.
+The differential suite uses the existing generator and kernel fuzz corpora,
+canonical evidence fixtures, all proof rule and certificate constructors,
+lemma rows, boundary cases and replay mutations. Eight default stress shards
+add at least 236,000 inputs to the 13,500 baseline generator inputs; these
+are configured cases, not a record of successful execution.
+
+The opt-in observation build (`CPPL_BUILD_COQ_REPLAY`) additionally records
+final judgments in `automation::verify`, including rejected candidates,
+explicit assumptions and the count of obligations without a candidate.
+`tools/formal/replay-suite.sh` runs the ordinary suite with observation enabled
+and compares the recorded judgments with the reference checker. Standalone
+law-instance evidence retained in the program is checked again for capture.
+This is not a trace of every native checker invocation: direct kernel calls,
+refused proofs discarded during generation and speculative search calls are
+not generally observed by this hook. The M5 coverage review must account for
+all generated obligations with a submitted candidate in the suite, including
+paths outside the hook; separate generator and corpus tests are not evidence
+that an unobserved path ran. An obligation with no candidate is accounted for,
+not claimed to be a rejected proof or an independently proven proposition.
+
+**Re-checkable evidence (M6):** `PARTIAL`, with single-unit and explicit
+build-plan replay implemented. The evidence recorder checks result count,
+identity, goal and trust classification against the generated obligations.
+`tools/formal/replay-build.sh` captures the units named by a trusted ordered
+plan, emits evidence and existing verification interfaces alongside their
+objects, optionally links, and checks every listed proof with the extracted
+checker. Its manifest binds the plan, argument files, evidence, interfaces,
+objects, optional linked output and the three executable identities. Verify
+mode requires the manifest SHA-256 retained independently from the bundle,
+checks source and dependency digests through the interfaces, and replays all
+listed claims with exact verdict counts. A missing or substituted artifact
+must fail, even if its replacement contains valid proofs or no proofs at all.
+The manifest is not a signature and does not discover units missing from the
+trusted plan or obligations never generated from the source.
+
+**M5/M6 closure gates:** see [the reference checker tests](CI.md#reference-checker-tests).
+Record the exact revision and toolchain, a successful complete build, closed
+model and replay audits, successful extraction, all focused and stress tests,
+the observed ordinary suite with complete accounting and no disagreements,
+and replay mutations with no survivors or execution errors. The multi-unit
+capture and independently anchored verification tests must pass, including
+trust classification and omission, substitution, stale-input and failed-build
+cases. Review coverage of paths outside the observation hook and resolve any
+unexplained native/reference differences within the admitted input domain,
+including resource refusals. Native normalization step, polynomial size and
+monomial degree limits and term-order correspondence are not established by
+the new certificate and fact limits alone. Do not waive a disagreement by
+counting it as a pass. Repeat the gates on the integrated revision when the
+next mathematical correspondence changes land.
+
+No successful run of these gates is asserted by this implementation record.
+M5 and M6 remain `PARTIAL` until their respective exit evidence is recorded.
+The native compile continues to rely on the C++ kernel; a replay claim has the
+separate trust boundary stated in `TRUST.md` (TCB-META-002, TCB-META-003,
+TCB-RECHECK-004). Exact native-to-model correspondence, source-to-core
+completeness, erasure, resource safety and authentication of untrusted
+producers are not established by differential tests or a manifest.
 
 ---
 
@@ -4981,11 +5033,14 @@ library (`quot_in_range`, `mul_quot_in_range`, `quot_antitone_nonneg`,
 and no other row (`int_row_beyond`); `check_sound` covers rule 19 with them,
 and `Audit.v` requires each closed.
 
-M5 and M6 extend this gate with optional replay. Their scope and remaining
-work are recorded under the mechanized soundness model above.
+M5 and M6 extend this gate with optional replay, whole-suite observation and
+explicit build-plan capture and verification. Their implementation status and
+separate closure conditions are recorded under the mechanized soundness model
+above. A pass of G13 alone does not close either milestone.
 
 Pass condition: `check_sound` with no hypothesis, audited closed by
-`tools/formal/check.sh`.
+`tools/formal/check.sh`. The replay gate additionally audits `ReplayAudit.v`
+and builds the extracted executable from that audited model.
 
 ## V1 closure: adversarial testing (G14)
 

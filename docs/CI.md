@@ -158,6 +158,36 @@ and per-case origins under `build/replay/tests/work/`. Compare statuses and
 exit codes. Any disagreement fails the test. The tests of the exact
 certificate model also exercise products outside the native range.
 
+### M5 and M6 exit evidence
+
+The focused selection above also covers the registered resource-limit,
+capture, build-replay and closure-protocol tests. Before running it, build the
+whole replay configuration when preparing milestone closure; the smaller
+`coq-replay-tests` target alone is not the ordinary regression suite.
+After the focused tests pass, run the ordinary suite with observation and
+then the replay mutation suite (use a new capture directory on every run):
+
+```sh
+cmake --build build/replay --parallel 8 &&
+ctest --test-dir build/replay --parallel 8 --no-tests=error --output-on-failure \
+  -R 'architecture_(formal_model|coq_replay_boundary)|formal_kernel_model|formal_coq_' &&
+bash tools/formal/replay-suite.sh build/replay build/replay-capture 8 &&
+bash scripts/test-mutations.sh --coq-replay --jobs 8
+```
+
+The closure record must identify the tested commit, any local changes,
+platform, native compiler, Coq, OCaml and Zarith versions, and configured shard
+count. Retain the CTest log, closed model and replay assumption audits, the
+extraction result, capture summary and mutation report. `M5 COMPLETE` from
+the capture checker establishes the recorded accounting and differential
+agreement, not complete coverage of every native checking path. Review
+remaining paths and resource-limit discrepancies against the M5 criteria in
+`STATUS.md`. The M6 build replay test must demonstrate successful independent
+verification of the anchored multi-unit bundle and reject missing, exchanged,
+changed and stale inputs and artifacts. Do not count a failed build, a skipped
+check, an empty selection, a surviving mutation or an execution error as a
+pass. Run again after integrating changes to the mathematical core.
+
 ---
 
 # 2. What each CI preset corresponds to

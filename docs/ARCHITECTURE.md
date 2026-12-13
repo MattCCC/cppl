@@ -3007,7 +3007,22 @@ term operations and certificates.
 
 Neither executable feeds verdicts into the compiler or its proof cache.
 The comparison tests run both paths on the same input and fail on a
-disagreement. See [the model](KERNEL.md), [trust boundary](TRUST.md) and
+disagreement. The opt-in `ReplayCapture` observer in automation records final
+candidate judgments and counts obligations without a candidate without
+changing the native decision. `replay-suite.sh` and `check-capture.sh` drive
+and reconcile those observations. No additional proof calculus is introduced.
+
+For an explicit build plan, `replay-build.sh` uses the ordinary compiler to
+produce one evidence document, verification interface and object per planned
+unit, with optional linking through the existing interface binding path.
+`cppl-coq-replay --describe-build-unit` reads the existing artifact formats
+and checks source, object and compiler bindings; its counts are metadata, not
+proof verdicts. The wrapper anchors the resulting manifest with an externally
+retained digest and requires every unit to pass the extracted checker. Capture
+and verify are separate operations; verification must not infer the expected
+unit list or trusted digest from the untrusted bundle itself. This is a
+build orchestration and artifact integrity layer, not a source correspondence
+proof. See [the model](KERNEL.md), [trust boundary](TRUST.md) and
 [developer guide](DEVELOPER_GUIDE.md#1910-rechecking-a-compilation).
 
 ---

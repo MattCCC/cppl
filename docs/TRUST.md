@@ -2189,18 +2189,46 @@ checker or compiled Coq module invalidates that claim.
 `EvidenceReplay.v` admits definitions in order and checks the goal closed
 over its listed premises. The soundness theorems retain the model's conditions
 on projections, indexed elements and defined calls. `ReplayLimits.v` checks
-intermediate certificate arithmetic in native order. Its acceptance implies
-the unbounded certificate check. The executable also refuses out-of-range
-`@Z` literals and polynomial coefficients at the extracted range and residue
-operations. These OCaml guards can interrupt evaluation and otherwise return
-the standard extracted operation's result. The separate `ReplayAudit.v` checks
-the Coq theorems. It does not certify the guards, extraction, transport or
-the correspondence to the native implementation. Resource limits and term
-ordering can still differ. Investigate every disagreement.
+intermediate certificate arithmetic in native order, bounds the certificate
+at 16,384 nodes and depth 512, and `EvidenceReplay.v` bounds each linear step
+at 256 facts. Acceptance still implies the unbounded certificate check.
+The executable also refuses out-of-range `@Z` literals and polynomial
+coefficients at the extracted range and residue operations. These OCaml guards
+can interrupt evaluation and otherwise return the standard extracted
+operation's result. The separate `ReplayAudit.v` audits the replay theorems.
+It does not certify the guards, extraction, transport or correspondence to
+the native implementation. Remaining normalization and translation limits and
+term ordering can differ. Investigate every disagreement.
 
 The reported premises and assumptions retain the distinctions of
 TCB-RECHECK-003. Replay adds no axiom and changes no native verdict.
-TCB-RECHECK-004 still applies to the provenance and completeness of the file.
+Whole-suite observation is a differential test, not a new verification
+judgment. It accounts for every obligation reaching `automation::verify` and
+rechecks retained law-instance proofs. Absence of a candidate supplies no
+mathematical judgment. The observation hook does not cover every call to the
+kernel; the coverage and exit criteria are recorded in `STATUS.md`.
+
+**Build-plan replay (TCB-RECHECK-004).** `tools/formal/replay-build.sh`
+provides a separate practical integrity boundary for a captured build.
+The caller supplies the complete ordered unit plan and retains the returned
+manifest digest independently. Capture uses the native compiler, its existing
+verification interfaces and canonical proof evidence, and requires the
+extracted checker to accept each listed proof. Verify mode checks the anchored
+manifest and current artifact bytes, source and dependency digests from the
+interfaces, executable identities and independent replay verdicts. The
+manifest records hashes of the compiler, emitter and checker executables,
+not the entire dynamic toolchain, host environment or external library closure.
+It assumes trusted tools and plan, a stable build environment and a trustworthy
+capture and receipt. Hashes detect changes relative to that receipt; an
+attacker controlling both the receipt and bundle can replace both. No signature
+or attestation is implied. Explicit `TRUSTED` and `RELATIVE` statuses retain
+their meaning, including in a successful build report.
+
+TCB-RECHECK-004 still applies: neither the manifest nor independent replay
+establishes that the plan names every unit an external build system intended,
+that the compiler generated every required source obligation, or that its
+lowering and erasure are correct. Imported contracts, models, unsafe code,
+runtime validation and resource claims keep their existing trust boundaries.
 Replay does not establish source correspondence, erasure or resource safety.
 
 - **Model and version (TCB-META-001).** `formal/coq` states the core `cppl-core-0.14.0`. `tests/architecture/formal_model.sh` fails if the kernel's core version, or its number of term formers, integer primitives, float primitives, float lemma rows, integer lemma rows or evidence formers, differs from the model's.

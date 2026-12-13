@@ -4892,8 +4892,54 @@ the document passed replay. Read each line before drawing conclusions.
 `PROVEN` is assumption-free, `RELATIVE` lists the premises, and `TRUSTED`
 identifies an explicit assumption. `COMPLETE 0` means there were no claims.
 A refusal or rejected proof exits 1. Treat any other failure as an incomplete
-check. Replay cannot tell you whether the document includes every obligation
-of the intended build. See [the trust boundary](TRUST.md) and
+check. A single-document replay cannot tell you whether the document includes
+every obligation of the intended build.
+
+#### Rechecking an explicit build plan
+
+For multiple units, use `tools/formal/replay-build.sh` with an independently
+specified ordered plan. The plan directory contains `units.list` (one unique
+unit ID per line, in compilation order) and `<ID>.args` for each unit. Each
+argument file is a NUL-terminated absolute source path followed by zero or more
+NUL-terminated compiler arguments. The wrapper owns output paths, compilation
+mode and evidence/interface emission. A `cppl-import-unit:<ID>` argument
+imports a previously compiled planned unit's interface. Optional `link.args`
+contains NUL-terminated linker arguments; an empty file requests linking the
+planned objects with no additional flags. An absent file means no link.
+
+For example, for two independent units `first.cpp` and `second.cpp` already
+present in the repository root, one containing `main`:
+
+```sh
+repo=$(pwd -P)
+tools="$repo/build/replay/bin"
+plan=$(mktemp -d)
+printf 'first\nsecond\n' > "$plan/units.list"
+printf '%s\0' "$repo/first.cpp" -std=c++20 > "$plan/first.args"
+printf '%s\0' "$repo/second.cpp" -std=c++20 > "$plan/second.args"
+: > "$plan/link.args"
+bundle="$plan/bundle"
+receipt=$(bash tools/formal/replay-build.sh capture "$plan" "$bundle" \
+  "$tools/cppl" "$tools/cppl-coq-replay" "$tools/cppl-coq-checker")
+```
+
+Retain the returned digest in a trusted location independent of the bundle.
+For a later check use that independently retained value (not a digest computed
+from the bundle under examination):
+
+```sh
+bash tools/formal/replay-build.sh verify "$plan" "$bundle" \
+  "$tools/cppl" "$tools/cppl-coq-replay" "$tools/cppl-coq-checker" "$receipt"
+```
+
+The last line on success is `BUILD-REPLAY COMPLETE <unit-count>`. Review the
+per-unit proof and trust statuses before relying on the result. A zero-claim
+unit is allowed if the trusted plan and captured artifacts actually name it.
+The plan is trusted executable build input, not a sandbox for arbitrary flags.
+Keep its inputs stable during capture and verification. This checks completeness
+relative to that plan and recorded generated claims, not formal completeness
+of obligations generated from C++ source. See [the trust boundary](TRUST.md),
+[implementation status](STATUS.md) and
 [the verification commands](CI.md#reference-checker-tests).
 
 ## 20. C++L cheat sheet
