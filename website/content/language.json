@@ -1,0 +1,868 @@
+[
+  {
+    "id": "verified",
+    "title": "verified functions",
+    "group": "Contracts & execution",
+    "description": "Mark a function for formal verification without changing its native runtime interface.",
+    "fixture": "verified_functions.cpp",
+    "code": "verified unsigned identity(unsigned x)\n    ensures (result == x)\n{\n    return x;\n}",
+    "why": "A verified function generates obligations for its supported body and contract. The kernel checks evidence; ordinary unverified C++ is not silently promoted to verified code.",
+    "steps": [
+      "The input x is an unsigned machine integer.",
+      "The return expression is x.",
+      "The postcondition requires the returned value to equal x."
+    ],
+    "challenge": "Change return x; to return 0u;. Does the original contract still hold?",
+    "answer": "No. x = 1u is a counterexample. An implementation must not report the unchanged obligation as proven.",
+    "limits": "Only the supported verified subset is modeled. A proven postcondition is conditional on its premises and trust closure.",
+    "refs": [],
+    "keywords": [
+      "verified",
+      "function",
+      "contract"
+    ],
+    "related": [
+      "expects",
+      "ensures",
+      "verified-calls"
+    ],
+    "variant": "verified unsigned identity(unsigned x)\n    ensures (result == x)\n{\n    return 0u;\n}"
+  },
+  {
+    "id": "expects",
+    "title": "expects — preconditions",
+    "group": "Contracts & execution",
+    "description": "State what a caller must establish before entering a verified function.",
+    "fixture": "verified_functions.cpp",
+    "code": "verified unsigned zero_if_zero(unsigned x)\n    expects (x == 0u)\n    ensures (result == 0u)\n{\n    return x;\n}",
+    "why": "A precondition is a caller obligation, not a universal assertion about inputs. The body may reason from it.",
+    "steps": [
+      "At entry the contract supposes x == 0u.",
+      "The body returns x.",
+      "Substitution of the entry fact establishes result == 0u."
+    ],
+    "challenge": "Can a verified caller pass 7u without establishing x == 0u?",
+    "answer": "No. The call violates the precondition. A check or a different contract is needed at an input boundary.",
+    "limits": "An expects clause is not automatically a runtime input validator. Check unverified callers and boundary policy.",
+    "refs": [],
+    "keywords": [],
+    "related": [
+      "verified",
+      "ensures",
+      "validate"
+    ]
+  },
+  {
+    "id": "ensures",
+    "title": "ensures & result — postconditions",
+    "group": "Contracts & execution",
+    "description": "Describe the property a verified function must establish on return.",
+    "fixture": "verified_paths.cpp",
+    "code": "verified unsigned clamp(unsigned x)\n    ensures (result <= 10u)\n{\n    if (x <= 10u)\n        return x;\n    return 10u;\n}",
+    "why": "The postcondition is checked against every modeled return path. result denotes the returned value in the postcondition.",
+    "steps": [
+      "If x <= 10u, returning x preserves the bound.",
+      "Otherwise, the function returns 10u.",
+      "Both returns satisfy the same condition."
+    ],
+    "challenge": "Replace the last return with return 11u;. What happens for x = 12u?",
+    "answer": "The returned value is 11u, contradicting result <= 10u. The unchanged postcondition cannot be proven.",
+    "limits": "A postcondition specifies only the stated property, not the entire intended behavior or termination.",
+    "refs": [],
+    "keywords": [],
+    "related": [
+      "verified",
+      "expects",
+      "decreases"
+    ],
+    "variant": "verified unsigned clamp(unsigned x)\n    ensures (result <= 10u)\n{\n    if (x <= 10u)\n        return x;\n    return 11u;\n}"
+  },
+  {
+    "id": "old",
+    "title": "old — entry-state values",
+    "group": "Contracts & execution",
+    "description": "Relate a value after a mutation to the value at function entry.",
+    "fixture": "entry_values.cpp",
+    "code": "verified void increment(int& x)\n    expects (x >= 0 && x < 1000)\n    ensures (x == old(x) + 1)\n{\n    x = x + 1;\n}",
+    "why": "old(x) denotes the entry value of x, not an earlier arbitrary statement or a new runtime copy.",
+    "steps": [
+      "The caller establishes the signed range.",
+      "The assignment increases x by one without signed overflow.",
+      "The final x is one more than the entry x."
+    ],
+    "challenge": "If x starts at 12, what does old(x) mean after the assignment?",
+    "answer": "old(x) remains 12; x is now 13. The expression x == old(x) + 1 holds.",
+    "limits": "Use old only in supported formal entry-state contexts. Aliasing and unsupported effects can invalidate available knowledge.",
+    "refs": [],
+    "keywords": [],
+    "related": [
+      "ghost",
+      "ensures",
+      "verified-calls"
+    ]
+  },
+  {
+    "id": "verified-calls",
+    "title": "Verified call composition",
+    "group": "Contracts & execution",
+    "description": "Prove a caller from the callee’s checked contract and path facts.",
+    "fixture": "verified_paths.cpp",
+    "code": "verified unsigned bounded(unsigned x)\n    expects (x <= 10u)\n    ensures (result <= 10u)\n{\n    return x;\n}\n\nverified unsigned guarded_call(unsigned x)\n    ensures (result <= 10u)\n{\n    if (x <= 10u) {\n        return bounded(x);\n    } else {\n        return bounded(10u);\n    }\n}",
+    "why": "Contracts compose: a caller owes each callee premise and may use the established postcondition.",
+    "steps": [
+      "The first branch knows x <= 10u.",
+      "The second supplies a literal satisfying the same precondition.",
+      "Both calls return a result bounded by 10u."
+    ],
+    "challenge": "Remove the if and call bounded(x) unconditionally. What obligation is missing?",
+    "answer": "The caller no longer establishes x <= 10u for arbitrary x. The callee contract alone cannot prove its own premise.",
+    "limits": "Only supported call/effect composition is covered; trust dependencies propagate through calls.",
+    "refs": [],
+    "keywords": [],
+    "related": [
+      "expects",
+      "ensures",
+      "verified"
+    ],
+    "variant": "verified unsigned bounded(unsigned x)\n    expects (x <= 10u)\n    ensures (result <= 10u)\n{\n    return x;\n}\n\nverified unsigned guarded_call(unsigned x)\n    ensures (result <= 10u)\n{\n    return bounded(x);\n}"
+  },
+  {
+    "id": "pure",
+    "title": "pure functions",
+    "group": "Laws & proofs",
+    "description": "Define a function usable as a supported pure term in formal propositions.",
+    "fixture": "written_proof.cpp",
+    "code": "pure int identity(int x) {\n    return x;\n}\n\nlaw identity_returns_input(int x)\n    proves (identity(x) == x);",
+    "why": "A pure function has the formal admissibility requirements for use in proof expressions. Pure is not a blanket claim that any function is total or safe.",
+    "steps": [
+      "identity returns its argument.",
+      "The law names an equality about the pure application.",
+      "Evidence must establish the law in the modeled semantics."
+    ],
+    "challenge": "Could an arbitrary logging or state-mutating operation be used as a pure proof term?",
+    "answer": "No. Effects must not enter the proof as though they were pure mathematical computation.",
+    "limits": "Consult the supported purity rules and implementation status; ordinary C++ functions are not automatically pure.",
+    "refs": [],
+    "keywords": [],
+    "related": [
+      "law",
+      "proof",
+      "ghost"
+    ]
+  },
+  {
+    "id": "law",
+    "title": "law & proves — named propositions",
+    "group": "Laws & proofs",
+    "description": "Name a reusable statement about a program or mathematical model.",
+    "fixture": "identity_law.cpp",
+    "code": "pure int identity(int x) {\n    return x;\n}\n\nlaw identity_returns_input(int x)\n    proves (identity(x) == x);",
+    "why": "A law states what must be true. It is not an executable boolean assertion, and it must be discharged unless explicitly trusted.",
+    "steps": [
+      "The law is parameterized by x.",
+      "The proposition states that identity preserves x.",
+      "Checked evidence establishes the proposition for permitted arguments."
+    ],
+    "challenge": "Replace the conclusion with identity(x) == 0. Is it true for every int?",
+    "answer": "No. x = 1 refutes the unguarded law. Naming the law does not make it true.",
+    "limits": "Use admissible formal expressions. Trusted laws are assumptions, not proved facts.",
+    "refs": [],
+    "keywords": [],
+    "related": [
+      "proof",
+      "pure",
+      "trusted-law"
+    ],
+    "variant": "pure int identity(int x) {\n    return x;\n}\n\nlaw identity_returns_input(int x)\n    proves (identity(x) == 0);"
+  },
+  {
+    "id": "proof",
+    "title": "proof — written evidence",
+    "group": "Laws & proofs",
+    "description": "Supply a proof body for a proposition instead of relying solely on automation.",
+    "fixture": "written_proof.cpp",
+    "code": "pure int identity(int x) {\n    return x;\n}\n\nlaw identity_returns_input(int x)\n    proves (identity(x) == x);\n\nproof identity_returns_input_holds(int x)\n    proves (identity_returns_input(x))\n{\n    refl;\n}",
+    "why": "A proof supplies evidence for the goal named by proves. Proof commands produce evidence the kernel must accept.",
+    "steps": [
+      "Expand the law to identity(x) == x.",
+      "Reduce the pure application to x.",
+      "Reflexivity closes the resulting equality."
+    ],
+    "challenge": "Change the law to identity(x) == 0. Can refl alone prove it?",
+    "answer": "No. Reduction does not make x and 0 equal for all x.",
+    "limits": "A proof script is not itself a guarantee until checked; automation may leave obligations unresolved.",
+    "refs": [],
+    "keywords": [],
+    "related": [
+      "refl",
+      "exact",
+      "apply",
+      "let"
+    ],
+    "variant": "pure int identity(int x) {\n    return x;\n}\n\nlaw identity_returns_input(int x)\n    proves (identity(x) == 0);\n\nproof identity_returns_input_holds(int x)\n    proves (identity_returns_input(x))\n{\n    refl;\n}"
+  },
+  {
+    "id": "refl",
+    "title": "refl — reflexivity",
+    "group": "Laws & proofs",
+    "description": "Close a goal using definitional equality or the supported reflexivity rule.",
+    "fixture": "written_proof.cpp",
+    "code": "pure int identity(int x) {\n    return x;\n}\n\nlaw identity_returns_input(int x)\n    proves (identity(x) == x);\n\nproof identity_returns_input_holds(int x)\n    proves (identity_returns_input(x))\n{\n    refl;\n}",
+    "why": "Reflexivity establishes equality of terms recognized as equal by the calculus. It is not a command that asserts an arbitrary equation.",
+    "steps": [
+      "The goal is the law’s equality.",
+      "The supported reduction identifies identity(x) with x.",
+      "The kernel checks the resulting reflexive evidence."
+    ],
+    "challenge": "Does refl prove 1u == 2u?",
+    "answer": "No. Distinct unsigned literals are not equal.",
+    "limits": "Supported normalization and reflexivity rules determine what closes; do not assume every true equality reduces automatically.",
+    "refs": [],
+    "keywords": [],
+    "related": [
+      "proof",
+      "rewrite",
+      "eq"
+    ]
+  },
+  {
+    "id": "exact",
+    "title": "exact — reuse checked evidence",
+    "group": "Laws & proofs",
+    "description": "Close a goal with already available evidence of the matching proposition.",
+    "fixture": "instantiated_proof.cpp",
+    "code": "pure unsigned identity(unsigned x) {\n    return x;\n}\n\nlaw identity_returns_input(unsigned x)\n    proves (identity(x) == x);\n\nproof identity_general(unsigned x)\n    proves (identity_returns_input(x))\n{\n    refl;\n}\n\nlaw identity_of_41()\n    proves (identity(41u) == 41u);\n\nproof identity_at_41()\n    proves (identity_of_41())\n{\n    exact identity_general(41u);\n}",
+    "why": "Instantiate a general proof at a particular term and use the evidence directly.",
+    "steps": [
+      "identity_general establishes the parameterized proposition.",
+      "Passing 41u instantiates the evidence at that value.",
+      "The instantiated conclusion matches the goal."
+    ],
+    "challenge": "Would exact identity_general; (without 41u) be the same evidence for this goal?",
+    "answer": "No. The fixture explicitly distinguishes the general proposition from its instance; the specific argument is needed here.",
+    "limits": "The evidence must match the goal under supported definitional equality and instantiation rules.",
+    "refs": [],
+    "keywords": [],
+    "related": [
+      "proof",
+      "apply",
+      "let"
+    ],
+    "variant": "pure unsigned identity(unsigned x) {\n    return x;\n}\n\nlaw identity_returns_input(unsigned x)\n    proves (identity(x) == x);\n\nproof identity_general(unsigned x)\n    proves (identity_returns_input(x))\n{\n    refl;\n}\n\nlaw identity_of_41()\n    proves (identity(41u) == 41u);\n\nproof identity_at_41()\n    proves (identity_of_41())\n{\n    exact identity_general;\n}"
+  },
+  {
+    "id": "apply",
+    "title": "apply — use a lemma",
+    "group": "Laws & proofs",
+    "description": "Apply existing evidence and discharge any remaining premises.",
+    "fixture": "written_proof.cpp",
+    "code": "pure int identity(int x) {\n    return x;\n}\n\npure int twice_identity(int x) {\n    return identity(identity(x));\n}\n\nlaw identity_returns_input(int x)\n    proves (identity(x) == x);\n\nproof identity_returns_input_holds(int x)\n    proves (identity_returns_input(x))\n{\n    refl;\n}\n\nlaw identity_is_its_own_inverse(int x)\n    proves (twice_identity(x) == x);\n\nproof identity_is_its_own_inverse_holds(int x)\n    proves (identity_is_its_own_inverse(x))\n{\n    apply identity_returns_input_holds;\n}",
+    "why": "Application uses a lemma whose conclusion matches the goal under the supported rules, possibly creating premise obligations.",
+    "steps": [
+      "The first proof establishes identity(x) == x.",
+      "twice_identity(x) reduces to the same value as identity(x).",
+      "apply uses the existing checked evidence for the definitionally equal goal."
+    ],
+    "challenge": "If a lemma requires a premise, can apply silently assume it?",
+    "answer": "No. Remaining premises must be discharged by evidence; see the let example for an explicit application followed by exact.",
+    "limits": "Unification/instantiation and supported normalization are limited by the actual proof language.",
+    "refs": [],
+    "keywords": [],
+    "related": [
+      "exact",
+      "assume",
+      "let"
+    ]
+  },
+  {
+    "id": "assume",
+    "title": "assume — name a premise",
+    "group": "Laws & proofs",
+    "description": "Introduce the premise of an implication into the local proof context.",
+    "fixture": "conditional_proof.cpp",
+    "code": "pure unsigned add_one(unsigned x) {\n    return x + 1u;\n}\n\nlaw increment_is_stable(unsigned x)\n    expects (add_one(x) == x)\n    proves (add_one(x) == x);\n\nproof increment_is_stable_holds(unsigned x)\n    proves (increment_is_stable(x))\n{\n    assume premise : add_one(x) == x;\n    exact premise;\n}",
+    "why": "An assume command names a premise the goal already supposes. This example proves a conditional statement, not the unconditional claim that adding one preserves a number.",
+    "steps": [
+      "The law is an implication from its expects clause.",
+      "assume names the supplied premise.",
+      "exact uses that premise as evidence for the identical conclusion."
+    ],
+    "challenge": "Does this prove that add_one(5u) equals 5u?",
+    "answer": "No. It proves an implication with that equality as its premise. The premise is not established by the proof.",
+    "limits": "assume cannot introduce arbitrary new axioms. An explicitly trusted law is a different mechanism.",
+    "refs": [],
+    "keywords": [],
+    "related": [
+      "expects",
+      "exact",
+      "let",
+      "trusted-law"
+    ]
+  },
+  {
+    "id": "rewrite",
+    "title": "rewrite — substitute equals",
+    "group": "Laws & proofs",
+    "description": "Use established equality to transform a goal before closing it.",
+    "fixture": "rewritten_proof.cpp",
+    "code": "pure unsigned identity(unsigned x) {\n    return x;\n}\n\nlaw identity_at_zero(unsigned x)\n    expects (x == 0u)\n    proves (identity(x) == 0u);\n\nproof identity_at_zero_holds(unsigned x)\n    proves (identity_at_zero(x))\n{\n    assume h : x == 0u;\n    rewrite h;\n    refl;\n}",
+    "why": "An equality can justify substituting one term for another in an admissible goal.",
+    "steps": [
+      "The goal reduces to x == 0u.",
+      "h records the premise x == 0u.",
+      "Rewriting and reflexivity close the equality."
+    ],
+    "challenge": "Can you rewrite x to 0u without h or any other evidence?",
+    "answer": "No. The equality is what authorizes the transformation.",
+    "limits": "Rewriting is a checked proof operation, not textual search and replace in runtime C++.",
+    "refs": [],
+    "keywords": [],
+    "related": [
+      "assume",
+      "refl",
+      "let"
+    ]
+  },
+  {
+    "id": "let",
+    "title": "let — intermediate proof evidence",
+    "group": "Laws & proofs",
+    "description": "Prove an intermediate proposition, name its evidence, and reuse it in the rest of a proof.",
+    "fixture": "proof_let.cpp",
+    "code": "pure unsigned identity(unsigned x) {\n    return x;\n}\n\nlaw identity_at_zero(unsigned x)\n    expects (x == 0u)\n    proves (identity(x) == 0u);\n\nproof identity_at_zero_holds(unsigned x)\n    proves (identity_at_zero(x))\n{\n    assume h : x == 0u;\n    rewrite h;\n    refl;\n}\n\nlaw successor_at_zero(unsigned x)\n    expects (x == 0u)\n    proves (identity(x) + 1u == 1u && identity(x) + 2u == 2u);\n\nproof successor_at_zero_holds(unsigned x)\n    proves (successor_at_zero(x))\n{\n    assume h : x == 0u;\n    let z : identity(x) == 0u = {\n        apply identity_at_zero_holds(x);\n        exact h;\n    }\n    rewrite z;\n    refl;\n}",
+    "why": "Proof let is forward reasoning: establish a smaller fact with matching evidence, bind its name, then use it. RFC 0024 also defines the expression form let h : P = e;. It creates no runtime variable.",
+    "steps": [
+      "h is the implication premise x == 0u.",
+      "The nested proof applies the lemma and discharges its premise with exact h.",
+      "z names the checked fact identity(x) == 0u.",
+      "rewrite z transforms both occurrences in the conjunction; refl closes the resulting goal."
+    ],
+    "challenge": "Remove exact h from the nested proof. Can z be treated as an established fact?",
+    "answer": "No. The nested application has an undischarged premise. The binding requires checked evidence before z may be used.",
+    "limits": "The name is scoped to the rest of its proof body. Do not confuse let evidence with ghost value snapshots or C++ locals. The kernel checks introduction and use; consult RFC 0024 for grammar and scope.",
+    "refs": [
+      "rfcs/0024-proof-let"
+    ],
+    "keywords": [],
+    "related": [
+      "apply",
+      "exact",
+      "rewrite",
+      "ghost"
+    ],
+    "variant": "pure unsigned identity(unsigned x) {\n    return x;\n}\n\nlaw identity_at_zero(unsigned x)\n    expects (x == 0u)\n    proves (identity(x) == 0u);\n\nproof identity_at_zero_holds(unsigned x)\n    proves (identity_at_zero(x))\n{\n    assume h : x == 0u;\n    rewrite h;\n    refl;\n}\n\nlaw successor_at_zero(unsigned x)\n    expects (x == 0u)\n    proves (identity(x) + 1u == 1u && identity(x) + 2u == 2u);\n\nproof successor_at_zero_holds(unsigned x)\n    proves (successor_at_zero(x))\n{\n    assume h : x == 0u;\n    let z : identity(x) == 0u = {\n        apply identity_at_zero_holds(x);\n    }\n    rewrite z;\n    refl;\n}"
+  },
+  {
+    "id": "induction",
+    "title": "induction — proof by induction",
+    "group": "Laws & proofs",
+    "description": "Establish a proposition over an unsigned parameter from a base and successor case.",
+    "fixture": "induction.cpp",
+    "code": "pure unsigned add(unsigned x, unsigned y) {\n    return x + y;\n}\n\nlaw add_zero(unsigned x)\n    proves (add(x, 0u) == x);\n\nproof add_zero_by_induction(unsigned x)\n    proves (add_zero(x))\n{\n    induction x;\n}",
+    "why": "The short induction form asks automation to discharge the cases that the kernel requires. The base and bounded successor rule cover the supported unsigned domain.",
+    "steps": [
+      "Prove the proposition at zero.",
+      "For a predecessor below the maximum, suppose the induction hypothesis.",
+      "Establish the proposition at its successor; the kernel checks both cases."
+    ],
+    "challenge": "Does the successor step permit pred + 1u to wrap back to zero?",
+    "answer": "No. The bounded machine-integer induction rule supplies a range premise for the successor step.",
+    "limits": "This example uses the short form. See the fixture and grammar for explicit zero and successor arms. It is a mathematical proof, not a runtime loop.",
+    "refs": [],
+    "keywords": [],
+    "related": [
+      "decreases",
+      "proof",
+      "forall"
+    ]
+  },
+  {
+    "id": "eq",
+    "title": "Eq — formal equality",
+    "group": "Logic & propositions",
+    "description": "State equality explicitly in the proof language with a selected type.",
+    "fixture": "formal_equality.cpp",
+    "code": "pure int identity(int x) {\n    return x;\n}\n\nproof signed_identity(int x)\n    proves (Eq<int>(identity(x), x))\n{\n    refl;\n}",
+    "why": "Eq<T> is a formal equality proposition in an admissible proof context.",
+    "steps": [
+      "The type of both terms is int.",
+      "identity(x) reduces to x.",
+      "Reflexivity supplies the equality evidence."
+    ],
+    "challenge": "Is Eq<int>(1, 2) true just because both operands have the same type?",
+    "answer": "No. Sharing a type does not establish equality of values.",
+    "limits": "Formal equality is contextual; ordinary C++ names remain ordinary outside formal contexts.",
+    "refs": [],
+    "keywords": [],
+    "related": [
+      "refl",
+      "forall",
+      "rewrite"
+    ]
+  },
+  {
+    "id": "forall",
+    "title": "forall — universal quantification",
+    "group": "Logic & propositions",
+    "description": "Specify a proposition for every value in a modeled domain.",
+    "fixture": "quantified_propositions.cpp",
+    "code": "pure unsigned identity(unsigned x) {\n    return x;\n}\n\nlaw identity_everywhere(unsigned x)\n    proves (forall (unsigned y) { Eq<unsigned>(identity(y), y) });\n\nproof identity_everywhere_holds(unsigned x)\n    proves (identity_everywhere(x))\n{\n    refl;\n}",
+    "why": "A universally quantified proposition is not a finite collection of test cases. The evidence must cover the quantified domain.",
+    "steps": [
+      "y is bound within the proposition.",
+      "The equality states identity(y) == y independently of the outer x.",
+      "The pure identity function supports reflexive evidence for the arbitrary y."
+    ],
+    "challenge": "Would testing y = 0 and y = 1 establish this universal proposition?",
+    "answer": "No. Those are two instances, not evidence for the entire domain.",
+    "limits": "The domain is the specified C++ or mathematical type, not automatically all mathematical integers.",
+    "refs": [
+      "rfcs/0008-quantified-and-implicational-propositions"
+    ],
+    "keywords": [],
+    "related": [
+      "exists",
+      "eq",
+      "induction"
+    ]
+  },
+  {
+    "id": "exists",
+    "title": "exists — existential propositions",
+    "group": "Logic & propositions",
+    "description": "Express that at least one value in a domain satisfies a proposition.",
+    "fixture": "integer_domains.cpp",
+    "code": "law some_integer()\n    proves (exists (@Z z) { z + 1 == 6 });",
+    "why": "An existential claim needs evidence of existence, not an assumption that a witness can be found.",
+    "steps": [
+      "The bound variable z ranges over mathematical integers.",
+      "The value 5 satisfies z + 1 == 6.",
+      "Existence evidence establishes the proposition; the witness is not a runtime output."
+    ],
+    "challenge": "Would z = 4 be a valid witness?",
+    "answer": "No. 4 + 1 is 5, not 6. The witness 5 satisfies the goal.",
+    "limits": "This excerpt states a law; it does not demonstrate the syntax of an explicit witness command. See the grammar and RFC for supported evidence forms.",
+    "refs": [
+      "rfcs/0023-existential-quantification"
+    ],
+    "keywords": [],
+    "related": [
+      "forall",
+      "mathematical-integers",
+      "proof"
+    ]
+  },
+  {
+    "id": "connectives",
+    "title": "&&, || & -> — logical composition",
+    "group": "Logic & propositions",
+    "description": "Compose formal propositions with conjunction, disjunction and implication.",
+    "fixture": "disjunction.cpp",
+    "code": "law bounded_by_cases(unsigned x)\n    expects (x == 0u || x == 1u)\n    proves (x <= 1u);",
+    "why": "Conjunction requires evidence of both components, disjunction allows evidence of one side, and implication establishes a conclusion under its premise.",
+    "steps": [
+      "The premise is a disjunction.",
+      "If x == 0u, then x <= 1u.",
+      "If x == 1u, then x <= 1u. Both cases establish the conclusion."
+    ],
+    "challenge": "If a premise permits x == 2u as well, does the same conclusion follow?",
+    "answer": "No. 2u is a counterexample under the expanded premise.",
+    "limits": "Formal connectives are propositions, not a substitute for runtime C++ short-circuit semantics. Consult the grammar for supported implication and connective forms.",
+    "refs": [
+      "rfcs/0009-conjunction",
+      "rfcs/0011-disjunction"
+    ],
+    "keywords": [],
+    "related": [
+      "assume",
+      "cases",
+      "forall"
+    ],
+    "variant": "law bounded_by_cases(unsigned x)\n    expects (x == 0u || x == 1u || x == 2u)\n    proves (x <= 1u);"
+  },
+  {
+    "id": "ghost",
+    "title": "ghost — proof-only state",
+    "group": "State & control flow",
+    "description": "Capture a runtime value in proof-only state without keeping a runtime variable.",
+    "fixture": "ghost_state.cpp",
+    "code": "verified unsigned count(unsigned n)\n    ensures (result == n)\n{\n    ghost unsigned bound = n;\n    unsigned i = 0u;\n    while (i < n)\n        invariant (i <= bound && bound == n)\n    {\n        ++i;\n    }\n    return i;\n}",
+    "why": "A ghost local records a value for reasoning. Its declaration is erased; runtime code must not depend on it.",
+    "steps": [
+      "The ghost bound captures n.",
+      "The invariant relates the runtime counter i to the snapshot.",
+      "On loop exit the guard is false and the invariant bounds i, establishing i == n.",
+      "The runtime loop still compares i with n, not with bound."
+    ],
+    "challenge": "Replace the runtime loop guard with while (i < bound). Is that permitted?",
+    "answer": "No. Runtime control flow would depend on proof-only state. The ghost declaration cannot be erased while preserving that behavior.",
+    "limits": "Ghosts are typed proof-only locals in supported verified bodies, not ordinary mutable storage. Their initializers must be admissible, and they cannot control a runtime branch, index, return value or mutation.",
+    "refs": [],
+    "keywords": [],
+    "related": [
+      "let",
+      "old",
+      "invariant",
+      "decreases"
+    ],
+    "variant": "verified unsigned count(unsigned n)\n    ensures (result == n)\n{\n    ghost unsigned bound = n;\n    unsigned i = 0u;\n    while (i < bound)\n        invariant (i <= bound && bound == n)\n    {\n        ++i;\n    }\n    return i;\n}"
+  },
+  {
+    "id": "invariant",
+    "title": "invariant — loop reasoning",
+    "group": "State & control flow",
+    "description": "Describe what must hold before a loop and after each continuing iteration.",
+    "fixture": "verified_loops.cpp",
+    "code": "verified unsigned count_up(unsigned n)\n    ensures (result == n)\n{\n    unsigned i = 0u;\n    while (i < n)\n        invariant (i <= n)\n    {\n        i = i + 1u;\n    }\n    return i;\n}",
+    "why": "A loop invariant lets the verifier reason about any number of iterations without enumerating them.",
+    "steps": [
+      "Initially i = 0u, so i <= n.",
+      "A continuing iteration has i < n; incrementing preserves i <= n.",
+      "At exit i >= n and the invariant says i <= n; therefore i == n."
+    ],
+    "challenge": "What if the body increments i by 2u instead?",
+    "answer": "For n = 1u the next i is 2u, breaking the invariant. The original loop proof is no longer valid.",
+    "limits": "An invariant is a partial-correctness obligation, not a termination proof. The actual modeled effects, arithmetic and exits matter.",
+    "refs": [],
+    "keywords": [],
+    "related": [
+      "decreases",
+      "ghost",
+      "ensures"
+    ],
+    "variant": "verified unsigned count_up(unsigned n)\n    ensures (result == n)\n{\n    unsigned i = 0u;\n    while (i < n)\n        invariant (i <= n)\n    {\n        i = i + 2u;\n    }\n    return i;\n}"
+  },
+  {
+    "id": "decreases",
+    "title": "decreases — termination",
+    "group": "State & control flow",
+    "description": "State a well-founded measure that becomes smaller as execution continues.",
+    "fixture": "termination.cpp",
+    "code": "verified unsigned count_down(unsigned n)\n    ensures (result == 0u)\n    decreases (n)\n{\n    if (n == 0u) {\n        return 0u;\n    }\n    return count_down(n - 1u);\n}",
+    "why": "A decreasing unsigned measure justifies progress under the supported termination rules.",
+    "steps": [
+      "n = 0u is the base case.",
+      "Otherwise n > 0u, so n - 1u is defined and strictly smaller.",
+      "The recursive call descends the measure; the return contract composes."
+    ],
+    "challenge": "Replace the recursive call with count_down(n). Does the measure decrease?",
+    "answer": "No. The measure remains unchanged, so the declared termination argument fails.",
+    "limits": "Total correctness depends on the modeled loops and calls. A termination proof is not a bound on execution time or native stack use.",
+    "refs": [],
+    "keywords": [],
+    "related": [
+      "invariant",
+      "induction",
+      "verified-calls"
+    ],
+    "variant": "verified unsigned count_down(unsigned n)\n    ensures (result == 0u)\n    decreases (n)\n{\n    if (n == 0u) {\n        return 0u;\n    }\n    return count_down(n);\n}"
+  },
+  {
+    "id": "cases",
+    "title": "cases & omit — proof-only case splits",
+    "group": "State & control flow",
+    "description": "Split a proof into admissible cases of a runtime value without adding a runtime branch.",
+    "fixture": "case_split.cpp",
+    "code": "enum class Mode : unsigned { idle = 0u, busy = 1u };\n\nproof same(unsigned x)\n    proves (x == x)\n{\n    refl;\n}\n\nverified unsigned settled(Mode m)\n    expects (static_cast<unsigned>(m) <= 1u)\n    ensures (result / (result + 1u) == 0u)\n{\n    cases m {\n        Mode::idle => {\n        }\n\n        Mode::busy => {\n        }\n\n        omit unnamed by contradiction same(0u);\n    }\n    return static_cast<unsigned>(m);\n}",
+    "why": "Case splitting makes facts available per modeled value; omitted cases require a checked impossibility argument.",
+    "steps": [
+      "The contract restricts the enum representation to 0 or 1.",
+      "The named cases make the return value concrete.",
+      "The remaining unnamed case is impossible under the precondition."
+    ],
+    "challenge": "Can you omit Mode::busy simply because the developer expects idle?",
+    "answer": "No. The given precondition permits busy. Omitting that case would need stronger valid evidence.",
+    "limits": "Supported subjects, patterns, completeness and omission rules are defined in SPEC/GRAMMAR. cases is not a runtime switch.",
+    "refs": [],
+    "keywords": [],
+    "related": [
+      "contradiction",
+      "induction",
+      "ensures"
+    ],
+    "variant": "enum class Mode : unsigned { idle = 0u, busy = 1u };\n\nproof same(unsigned x)\n    proves (x == x)\n{\n    refl;\n}\n\nverified unsigned settled(Mode m)\n    expects (static_cast<unsigned>(m) <= 1u)\n    ensures (result / (result + 1u) == 0u)\n{\n    cases m {\n        Mode::idle => {\n        }\n\n        omit Mode::busy by contradiction same(0u);\n\n        omit unnamed by contradiction same(0u);\n    }\n    return static_cast<unsigned>(m);\n}"
+  },
+  {
+    "id": "contradiction",
+    "title": "contradiction — impossible paths",
+    "group": "State & control flow",
+    "description": "Show that a modeled execution path cannot be reached under its established facts.",
+    "fixture": "impossible_path.cpp",
+    "code": "pure unsigned zero() {\n    return 0u;\n}\n\nproof nothing()\n    proves (zero() == 0u)\n{\n    refl;\n}\n\nverified void check(int x)\n    expects (x >= 0)\n{\n    if (x < 0) {\n        contradiction nothing;\n    }\n}",
+    "why": "The kernel must check that the path facts plus evidence are contradictory. The proof-only statement is not a runtime trap.",
+    "steps": [
+      "The entry condition establishes x >= 0.",
+      "The branch condition is x < 0.",
+      "Those facts cannot both hold, so the path is impossible."
+    ],
+    "challenge": "Remove expects (x >= 0). Is the branch still impossible?",
+    "answer": "No. x = -1 reaches it. The named trivial proof does not establish a contradiction by itself.",
+    "limits": "Never use contradiction to hide a reachable bug; proof evidence and path facts must justify it.",
+    "refs": [],
+    "keywords": [],
+    "related": [
+      "cases",
+      "expects",
+      "proof"
+    ],
+    "variant": "pure unsigned zero() {\n    return 0u;\n}\n\nproof nothing()\n    proves (zero() == 0u)\n{\n    refl;\n}\n\nverified void check(int x)\n{\n    if (x < 0) {\n        contradiction nothing;\n    }\n}"
+  },
+  {
+    "id": "type",
+    "title": "type, where & self — refinements",
+    "group": "Types & arithmetic",
+    "description": "Attach a formal predicate to an ordinary C++ base type.",
+    "fixture": "refinement_types.cpp",
+    "code": "type NonNegative = int where (self >= 0);\ntype Percentage = NonNegative where (self <= 100);\ntype Small = unsigned where (self < 10u);\ntype Index(unsigned n) = unsigned where (self < n);\n\nverified int fifty(int x)\n    ensures (result == 50)\n{\n    Percentage p = 50;\n    return p;\n}",
+    "why": "Refinements add obligations when a value enters the refined type. The runtime representation remains the base type.",
+    "steps": [
+      "NonNegative requires self >= 0.",
+      "Percentage adds self <= 100.",
+      "A literal 50 satisfies both predicates at construction."
+    ],
+    "challenge": "Change Percentage p = 50; to Percentage p = 150;. Which obligation fails?",
+    "answer": "The inherited non-negative predicate holds, but self <= 100 does not. The unchanged result == 50 postcondition would also fail.",
+    "limits": "Refinements are not automatic runtime validation or a distinct runtime ABI type. Supported boundary forms are documented in STATUS.",
+    "refs": [],
+    "keywords": [],
+    "related": [
+      "validate",
+      "expects",
+      "mathematical-integers"
+    ],
+    "variant": "type NonNegative = int where (self >= 0);\ntype Percentage = NonNegative where (self <= 100);\ntype Small = unsigned where (self < 10u);\ntype Index(unsigned n) = unsigned where (self < n);\n\nverified int fifty(int x)\n    ensures (result == 50)\n{\n    Percentage p = 150;\n    return p;\n}"
+  },
+  {
+    "id": "validate",
+    "title": "validate — explicit runtime validation",
+    "group": "Types & arithmetic",
+    "description": "Test a refinement predicate at a runtime boundary and use the established property.",
+    "fixture": "runtime_validation.cpp",
+    "code": "type Percentage = int where (self >= 0 && self <= 100);\n\nverified int validated_percentage(int raw)\n    ensures (result >= 0 && result <= 100)\n{\n    if (validate<Percentage>(raw)) {\n        Percentage p = raw;\n        return p;\n    }\n    return 0;\n}",
+    "why": "validate<R>(e) evaluates the refinement predicate at runtime. On the success path, the value may enter the refinement; the verification report records the dependency as RUNTIME-CHECKED. An ordinary if with the predicate itself is a distinct mechanism: its path facts can justify a static crossing.",
+    "steps": [
+      "The program tests whether raw satisfies Percentage.",
+      "On success, the predicate establishes 0 <= raw <= 100.",
+      "The crossing into Percentage is justified on this path.",
+      "On failure, return 0; the result also satisfies the postcondition."
+    ],
+    "challenge": "Move Percentage p = raw; before the validation. Is the crossing justified?",
+    "answer": "No. At that location the unknown input has not been validated. The later check cannot retroactively establish the earlier crossing.",
+    "limits": "Explicit runtime validations survive erasure. The predicate must be admissible for runtime evaluation, and only the appropriate path and value version gain the fact. Consult SPEC §28 for the supported crossings.",
+    "refs": [
+      "rfcs/0021-runtime-checked-refinement-construction"
+    ],
+    "keywords": [],
+    "related": [
+      "type",
+      "expects",
+      "ensures"
+    ],
+    "variant": "type Percentage = int where (self >= 0 && self <= 100);\n\nverified int validated_percentage(int raw)\n    ensures (result >= 0 && result <= 100)\n{\n    Percentage p = raw;\n    if (validate<Percentage>(raw)) {\n        return p;\n    }\n    return 0;\n}"
+  },
+  {
+    "id": "mathematical-integers",
+    "title": "@Z & @N — mathematical integers",
+    "group": "Types & arithmetic",
+    "description": "Reason over exact unbounded mathematical integers and natural numbers in proof contexts.",
+    "fixture": "integer_domains.cpp",
+    "code": "law exact_sum(int x, int y)\n    proves (@Z(x) + @Z(y) - @Z(y) == @Z(x));\n\nlaw naturals_are_nonnegative()\n    proves (forall (@N n) { @Z(n) >= 0 });\n\nverified int add(int a, int b)\n    expects (@Z(a) + @Z(b) <= 2147483647 && @Z(a) + @Z(b) >= -2147483648)\n    ensures (@Z(result) == @Z(a) + @Z(b))\n{\n    return a + b;\n}",
+    "why": "Exact mathematical expressions let the contract state representability before performing bounded machine arithmetic.",
+    "steps": [
+      "Lift both int inputs to @Z for an exact mathematical sum.",
+      "Require that the sum fits the illustrated 32-bit signed int range.",
+      "The machine addition then agrees with the exact sum."
+    ],
+    "challenge": "For a = 2147483647 and b = 1, does the mathematical sum overflow?",
+    "answer": "No. @Z can represent 2147483648, but the specified machine int range cannot; the precondition rejects the input.",
+    "limits": "The example uses the fixture’s target int width. @N is nonnegative, conversions have domain obligations, and neither domain creates a runtime arbitrary-precision type.",
+    "refs": [
+      "rfcs/0026-mathematical-integers"
+    ],
+    "keywords": [],
+    "related": [
+      "type",
+      "checked-arithmetic",
+      "floating-point"
+    ]
+  },
+  {
+    "id": "checked-arithmetic",
+    "title": "Checked arithmetic builtins",
+    "group": "Types & arithmetic",
+    "description": "Use supported overflow-aware C++ compiler builtins and reason about their result flags.",
+    "fixture": "overflow_builtins.cpp",
+    "code": "verified bool checked_sum(long a, long b, long& sum)\n    ensures (result == false -> sum == a + b)\n{\n    return __builtin_add_overflow(a, b, &sum);\n}",
+    "why": "The builtin stores a converted result and reports whether the exact result was representable. The contract only claims exactness when no overflow occurred.",
+    "steps": [
+      "Compute the mathematical sum through the builtin.",
+      "The returned flag reports non-representability.",
+      "When the flag is false, the stored sum equals the exact operation in the modeled type."
+    ],
+    "challenge": "Is sum == a + b guaranteed when the function returns true?",
+    "answer": "No. A true flag reports overflow. The contract deliberately makes no exactness claim on that path.",
+    "limits": "These are modeled compiler builtins, not arbitrary library functions. Read RFC 0034 and STATUS for target-specific support.",
+    "refs": [
+      "rfcs/0034-checked-arithmetic-builtins"
+    ],
+    "keywords": [],
+    "related": [
+      "mathematical-integers",
+      "quotient-bounds",
+      "connectives"
+    ]
+  },
+  {
+    "id": "quotient-bounds",
+    "title": "Quotient bounds — guarding multiplication",
+    "group": "Types & arithmetic",
+    "description": "Reason about signed multiplication with quotient guards before computing the product.",
+    "fixture": "quotient_bounds.cpp",
+    "code": "#include <cstdint>\n#include <limits>\n\nconstexpr std::int64_t INT64_MAX_VALUE = std::numeric_limits<std::int64_t>::max();\nconstexpr std::int64_t INT64_MIN_VALUE = std::numeric_limits<std::int64_t>::min();\n\nverified bool product_fits(std::int64_t x, std::int64_t y, std::int64_t& product)\n    ensures ((result == true -> product == x * y) && (x == 0 || y == 0 -> result == true))\n{\n    if (x == 0 || y == 0) {\n        product = 0;\n        return true;\n    }\n    if (y > 0) {\n        if (x > 0) {\n            if (x > INT64_MAX_VALUE / y) {\n                return false;\n            }\n        } else if (x < INT64_MIN_VALUE / y) {\n            return false;\n        }\n    } else {\n        if (x > 0) {\n            if (y < INT64_MIN_VALUE / x) {\n                return false;\n            }\n        } else if (x < INT64_MAX_VALUE / y) {\n            return false;\n        }\n    }\n    product = x * y;\n    return true;\n}",
+    "why": "A quotient can establish a safe multiplication range without performing the risky multiplication first. The proof needs the sign cases and integer division semantics.",
+    "steps": [
+      "Handle zero before the nonzero-divisor guards.",
+      "For positive factors, x <= INT64_MAX / y bounds the product.",
+      "Other sign cases establish lower or upper bounds as appropriate.",
+      "Only the surviving paths execute the multiplication."
+    ],
+    "challenge": "For positive y = 2 and x = INT64_MAX, can the positive-factor guard permit multiplication?",
+    "answer": "No. x exceeds INT64_MAX / 2. Returning false avoids signed overflow.",
+    "limits": "This is a dev fixture from RFC 0033. Division truncation, signed limits and sign cases are essential; do not simplify the guards without rechecking the proof.",
+    "refs": [
+      "rfcs/0033-quotient-bounds"
+    ],
+    "keywords": [],
+    "related": [
+      "checked-arithmetic",
+      "mathematical-integers"
+    ]
+  },
+  {
+    "id": "floating-point",
+    "title": "Floating-point semantics",
+    "group": "Types & arithmetic",
+    "description": "Understand why formal claims about float and double must respect machine rounding.",
+    "fixture": "floating_values.cpp",
+    "code": "verified bool tenths_double()\n    ensures (!result)\n{\n    return 0.1 + 0.2 == 0.3;\n}\n\nverified bool tenths_float()\n    ensures (result)\n{\n    return 0.1f + 0.2f == 0.3f;\n}",
+    "why": "The fixture models IEC 559 binary32 and binary64 arithmetic rather than exact real arithmetic. The two examples differ because of rounding.",
+    "steps": [
+      "The literals are rounded into their machine types.",
+      "The addition is rounded under the modeled floating-point environment.",
+      "The final equality differs between these binary64 and binary32 cases."
+    ],
+    "challenge": "Can a proof replace all floating-point operations with real-number algebra?",
+    "answer": "No. Rounding, NaNs, signed zero and other machine behavior can invalidate real-number identities.",
+    "limits": "Requires the modeled target/options and default floating-point environment, including -ffp-contract=off in this fixture. See RFC 0030 and STATUS; not all floating operations or compiler options are supported.",
+    "refs": [
+      "rfcs/0030-floating-point"
+    ],
+    "keywords": [],
+    "related": [
+      "mathematical-integers",
+      "checked-arithmetic"
+    ]
+  },
+  {
+    "id": "capabilities",
+    "title": "readable & writable — memory capabilities",
+    "group": "Memory & trust",
+    "description": "Declare the memory access a verified function requires from its caller.",
+    "fixture": "memory_capabilities.cpp",
+    "code": "verified void touch(unsigned* p)\n    expects (writable(p))\n{\n    *p = 7u;\n}\n\nverified void fill(unsigned* p, unsigned n)\n    expects (writable(p, n))\n{\n    if (n > 1u) {\n        p[1u] = 5u;\n    }\n}",
+    "why": "A capability is a formal memory-access premise. Sized capabilities describe the accessible element range; a verified caller must establish the required access.",
+    "steps": [
+      "touch requires writable access before dereferencing p.",
+      "fill requires writable access for n elements.",
+      "The guard n > 1u establishes the index 1u is within the stated range."
+    ],
+    "challenge": "Can fill write p[1u] when n is 1u without the guard?",
+    "answer": "No. An extent of one element does not include index 1u.",
+    "limits": "A capability is not generated just by checking a pointer for non-nullness. Consult RFC 0031 and the status matrix for the limits of the memory safety profile.",
+    "refs": [
+      "rfcs/0031-memory-safety-profile"
+    ],
+    "keywords": [],
+    "related": [
+      "nullable-capabilities",
+      "expects",
+      "unsafe"
+    ],
+    "variant": "verified void touch(unsigned* p)\n    expects (writable(p))\n{\n    *p = 7u;\n}\n\nverified void fill(unsigned* p, unsigned n)\n    expects (writable(p, n))\n{\n    p[1u] = 5u;\n}"
+  },
+  {
+    "id": "nullable-capabilities",
+    "title": "Nullable memory capabilities",
+    "group": "Memory & trust",
+    "description": "Model optional output pointers with a conditional writable capability.",
+    "fixture": "nullable_capabilities.cpp",
+    "code": "verified void clear_flag(bool* out)\n    expects (out == nullptr || writable(out))\n{\n    if (out != nullptr) {\n        *out = false;\n    }\n}",
+    "why": "The precondition permits null, or requires writable access for a non-null pointer. The guard selects the path where the capability may be used.",
+    "steps": [
+      "Null is an allowed input, and that path does not dereference out.",
+      "The non-null branch can use the conditional capability.",
+      "The write stores false only where the pointer has the required access."
+    ],
+    "challenge": "Remove if (out != nullptr). Which allowed input causes a problem?",
+    "answer": "nullptr. The original contract permits it, so an unconditional dereference cannot be justified.",
+    "limits": "RFC 0035 adds these specific nullable forms. Do not generalize them to unrestricted capability disjunctions or assume a complete borrow checker.",
+    "refs": [
+      "rfcs/0035-nullable-capabilities"
+    ],
+    "keywords": [],
+    "related": [
+      "capabilities",
+      "expects",
+      "connectives"
+    ],
+    "variant": "verified void clear_flag(bool* out)\n    expects (out == nullptr || writable(out))\n{\n    *out = false;\n}"
+  },
+  {
+    "id": "trusted-law",
+    "title": "trusted law — explicit trust",
+    "group": "Memory & trust",
+    "description": "Understand how an assumed law changes the trust closure of a proof.",
+    "fixture": "unsafe_boundary.cpp",
+    "code": "pure unsigned zero() {\n    return 0u;\n}\n\ntrusted law broken_counter()\n    proves (zero() == 1u);\n\nproof counter_is_one()\n    proves (zero() == 1u)\n{\n    exact broken_counter;\n}",
+    "why": "This deliberately false upstream fixture illustrates an explicit trusted premise. A claim depending on it may be reported relative to that premise, not as unconditional correctness.",
+    "steps": [
+      "The function zero returns 0u.",
+      "The trusted law assumes the false statement zero() == 1u.",
+      "The proof relies on that premise and inherits its trust dependency."
+    ],
+    "challenge": "Does the presence of exact make the trusted law true?",
+    "answer": "No. It transfers the assumption into the proof. A trust report must expose that dependency.",
+    "limits": "Do not copy this false law into real software. Minimize and audit trusted premises; distinguish checked evidence from assumed facts.",
+    "refs": [],
+    "keywords": [],
+    "related": [
+      "unsafe",
+      "law",
+      "assume"
+    ]
+  },
+  {
+    "id": "unsafe",
+    "title": "unsafe — explicit verification boundary",
+    "group": "Memory & trust",
+    "description": "Recognize code that executes as C++ without the stronger verified guarantees.",
+    "fixture": "unsafe_boundary.cpp",
+    "code": "unsigned device_reads = 0u;\n\nunsafe unsigned read_device();\n\nunsafe unsigned read_device() {\n    ++device_reads;\n    return 42u;\n}",
+    "why": "An unsafe boundary makes unverified behavior explicit; it does not establish facts about the effects it may perform.",
+    "steps": [
+      "The function mutates global runtime state.",
+      "The unsafe marker declares the boundary.",
+      "Claims that depend on unsafe behavior must expose their trust dependencies."
+    ],
+    "challenge": "Does unsafe make a memory write or arithmetic operation safe?",
+    "answer": "No. It marks a boundary where stronger guarantees are not established. The underlying C++ still executes.",
+    "limits": "Unsafe blocks and functions have distinct rules. Knowledge about possibly written state and capabilities may be lost; inspect the trust report and SPEC §26.",
+    "refs": [],
+    "keywords": [],
+    "related": [
+      "trusted-law",
+      "capabilities",
+      "verified"
+    ]
+  }
+]

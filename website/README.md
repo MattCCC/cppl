@@ -120,3 +120,11 @@ math, links, fences and generated documentation. Run both before publication.
 The local server approximates static directory routing, not all Cloudflare
 behavior. The full Cloudflare deployment and real browser test should be
 validated in a preview deployment.
+
+## Developer handbook and guided playground
+
+`content/language.json` is the single educational catalog used by the static generator, the full-text search index and `/playground/`. Every topic has a stable `/docs/language/<id>/` URL, source fixture provenance, a proof walkthrough, a challenge, limits, and related topics. Some challenges also show deliberately modified code. The source fixture revision is pinned in `lib/language.mjs`; update the pin and recheck all excerpts when refreshing the catalog. The imported upstream specification and RFCs remain normative.
+
+The playground links directly to individual lessons (`/playground/#let`, `/playground/#ghost`, etc.). The code and challenge answers are present in static HTML; a small native module enables step-by-step navigation and copying. These are guided examples, not compiler execution or a proof certificate. The original three slider-based examples are unchanged. No new dependencies are required.
+
+Run `npm test` and `npm run test:integration` after editing a topic, then build from a complete `dev` checkout and verify the site on a phone-sized viewport. The source snapshot importer continues to use the chosen Git commit; instructional examples have their own explicit source revision.

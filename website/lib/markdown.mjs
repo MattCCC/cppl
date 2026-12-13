@@ -56,13 +56,13 @@ function mathPlugin(md) {
 
 // A deliberately small lexical highlighter for the site's own C++/C++L examples.
 // This is presentation only, not a parser or a compiler; other languages remain plain.
-const lex = /\/\*[\s\S]*?\*\/|\/\/[^\n]*|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|\b(?:0x[\da-fA-F]+|\d+(?:\.\d+)?)(?:[uUlLfF]+)?\b|\b[A-Za-z_][A-Za-z_0-9]*\b/g;
-const words = new Set('verified expects ensures law proof proves invariant decreases refine refinement trusted unsafe assert assume theorem return if else while for break continue switch case default auto const constexpr consteval void bool char short int long unsigned signed float double struct class public private namespace using template typename true false nullptr new delete try catch throw static inline noexcept'.split(' '));
+const lex = /\/\*[\s\S]*?\*\/|\/\/[^\n]*|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|\b(?:0x[\da-fA-F]+|\d+(?:\.\d+)?)(?:[uUlLfF]+)?\b|@[ZN]\b|\b[A-Za-z_][A-Za-z_0-9]*\b/g;
+const words = new Set('verified pure expects ensures result old law proof proves invariant decreases type where self ghost let refl exact apply rewrite assume cases omit contradiction induction decompose components forall exists Eq readable writable validate trusted unsafe assert return if else while for break continue switch case default auto const constexpr consteval void bool char short int long unsigned signed float double struct class public private namespace using template typename true false nullptr new delete try catch throw static inline noexcept'.split(' '));
 function highlight(source,lang) {
   if(!/^(?:c\+\+|cpp|cxx|c|cppl|c\+\+l|h|hpp)$/i.test(lang)) return '';
   let out='',last=0;
   for(const m of source.matchAll(lex)) {
-    const token=m[0], type=token.startsWith('//')||token.startsWith('/*')?'comment':/^['"]/.test(token)?'string':/^\d/.test(token)?'number':words.has(token)?'keyword':'';
+    const token=m[0], type=token.startsWith('//')||token.startsWith('/*')?'comment':/^['"]/.test(token)?'string':/^\d/.test(token)?'number':(words.has(token)||token==='@Z'||token==='@N')?'keyword':'';
     out+=esc(source.slice(last,m.index))+(type?`<span class="hljs-${type}">${esc(token)}</span>`:esc(token));last=m.index+token.length;
   }
   return out+esc(source.slice(last));

@@ -7,7 +7,7 @@ export const jsonScript = value => JSON.stringify(value).replace(/</g, '\\u003c'
 export const docUrl = d => '/docs/' + d.slug.split('/').map(encodeURIComponent).join('/') + '/';
 export const guideUrl = g => `/guides/${encodeURIComponent(g.slug)}/`;
 const links = [['/learn/','Learn'],['/guides/','Guides'],['/docs/','Docs'],['/rfcs/','RFCs'],['/playground/','Playground'],['/status/','Status']];
-const nav = path => links.map(([href,name]) => `<a href="${href}"${path===href?' aria-current="page"':''}>${name}</a>`).join('\n');
+const nav = path => links.map(([href,name]) => `<a href="${href}"${(path===href||href!=='/'&&path.startsWith(href))?' aria-current="page"':''}>${name}</a>`).join('\n');
 export function layout({route,title,description=DESCRIPTION,body,preview=false,noindex=false,scripts=[],article=false}) {
   const fullTitle = route==='/' ? TITLE : `${title} | C++L`;
   const canonical = SITE + route;
