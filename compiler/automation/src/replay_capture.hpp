@@ -34,7 +34,7 @@ class ReplayCapture {
     std::size_t skipped_ = 0;
     std::size_t candidates_ = 0;
     std::size_t trusted_ = 0;
-    std::size_t instances_ = 0;
+    std::size_t written_checks_ = 0;
     std::size_t batches_ = 0;
 };
 } // namespace cppl::automation::detail

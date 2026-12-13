@@ -2,6 +2,7 @@
 
 #include "cppl/artifact/evidence.hpp"
 #include "cppl/artifact/interface.hpp"
+#include "cppl/artifact/replay_report.hpp"
 #include "cppl/source/digest.hpp"
 
 #include <algorithm>
@@ -97,7 +98,13 @@ int describe_build_unit(int argc, char** argv) {
         }
         // These are claims in the canonical document, not checker verdicts.
         std::cout << "COUNTS " << evidence->obligations.size() << ' ' << proven << ' ' << relative << ' ' << trusted
-                  << "\nSOURCES " << iface->sources.size() << '\n' << std::flush;
+                  << "\nSOURCES " << iface->sources.size() << '\n';
+        for (std::size_t i = 0; i < evidence->obligations.size(); ++i) {
+            const auto& entry = evidence->obligations[i];
+            const char* status = !entry.proof ? "TRUSTED" : entry.premises.empty() ? "PROVEN" : "RELATIVE";
+            std::cout << artifact::replay_report_line(status, i, entry);
+        }
+        std::cout << "COMPLETE " << evidence->obligations.size() << '\n' << std::flush;
         return std::cout ? 0 : 2;
     } catch (const std::exception& e) {
         std::cerr << "cppl-coq-replay: build binding: " << e.what() << '\n';

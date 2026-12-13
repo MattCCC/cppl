@@ -139,7 +139,7 @@ check_result() {
 # current bytes. The separately retained hash is the trust anchor: a digest
 # stored next to an untrusted manifest would not authenticate anything.
 manifest() {
-    local id target meta counts sources compiler_hash emitter_hash checker_hash plan_hash args_hash evidence_hash interface_hash object_hash
+    local id target meta counts sources tail compiler_hash emitter_hash checker_hash plan_hash args_hash evidence_hash interface_hash object_hash
     compiler_hash=$(hash "$compiler"); emitter_hash=$(hash "$emitter"); checker_hash=$(hash "$checker"); plan_hash=$(hash "$plan/units.list")
     printf 'CPPL-BUILD-REPLAY 1\ncompiler %s\nemitter %s\nchecker %s\nplan %s\nunits %s\n' \
         "$compiler_hash" "$emitter_hash" "$checker_hash" "$plan_hash" "${#units[@]}"
@@ -171,12 +171,16 @@ manifest() {
             [[ $anchored_row == "unit $id $args_hash $evidence_hash $interface_hash $object_hash "* ]] || fail "artifact bytes differ: $id"
         fi
         meta=$("$emitter" --describe-build-unit "$target/evidence" "$target/interface" "$target/object.o" "$source_path" "$compiler") || fail "invalid binding: $id"
-        counts=${meta%%$'\n'*}; sources=${meta#*$'\n'}
+        counts=${meta%%$'\n'*}; tail=${meta#*$'\n'}
+        sources=${tail%%$'\n'*}
+        [[ $tail == *$'\n'* ]] || fail 'missing expected judgment stream'
+        printf '%s\n' "${tail#*$'\n'}" > "$work/expected"
         [[ $counts =~ ^COUNTS\ [0-9]+\ [0-9]+\ [0-9]+\ [0-9]+$ && $sources =~ ^SOURCES\ [0-9]+$ ]] || fail "malformed binding metadata: $id"
         printf 'unit %s %s %s %s %s %s %s\n' "$id" "$args_hash" "$evidence_hash" \
             "$interface_hash" "$object_hash" "$counts" "$sources"
         "$root/tools/formal/replay.sh" "$target/evidence" "$emitter" "$checker" > "$work/result" || fail "reference replay failed: $id"
         check_result "${counts#COUNTS }" "$work/result"
+        cmp -s "$work/expected" "$work/result" || fail "reference judgment sequence or premise identity differs: $id"
         # Preserve evidence trust classification in the human-readable report.
         printf 'UNIT %s\n' "$id" >> "$work/report"
         cat "$work/result" >> "$work/report"

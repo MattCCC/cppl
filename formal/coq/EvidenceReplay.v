@@ -129,6 +129,49 @@ Proof.
     eapply IH. exact E.
 Qed.
 
+Definition replay_definition_id (d : replay_definition) : nat :=
+  match d with ReplayDefinition id _ _ _ => id end.
+
+Lemma replay_lookup_missing : forall ds id,
+  replay_lookup ds id = None -> ~ In id (map replay_definition_id ds).
+Proof.
+  induction ds as [|[key ps R b] rest IH]; intros id E; simpl in *.
+  - tauto.
+  - destruct (Nat.eqb id key) eqn:K; [discriminate|].
+    apply Nat.eqb_neq in K. intros [H|H].
+    + apply K. symmetry. exact H.
+    + exact (IH id E H).
+Qed.
+
+(* Admitted definitions are precisely the input prefix, reversed for lookup.
+   No successful admission can silently add, lose or replace a definition. *)
+Theorem replay_admit_order : forall pending ds result,
+  replay_admit ds pending = Some result -> result = rev pending ++ ds.
+Proof.
+  induction pending as [|[id ps R b] rest IH]; intros ds result E;
+    cbn [replay_admit] in E.
+  - destruct (forallb (replay_def_ok ds) ds); [|discriminate].
+    inversion E; reflexivity.
+  - destruct (replay_lookup ds id); [discriminate|].
+    destruct (replay_def_ok ds (ReplayDefinition id ps R b)); [|discriminate].
+    rewrite (IH _ _ E). simpl. rewrite <- app_assoc. reflexivity.
+Qed.
+
+Theorem replay_admit_unique : forall pending ds result,
+  NoDup (map replay_definition_id ds) ->
+  replay_admit ds pending = Some result -> NoDup (map replay_definition_id result).
+Proof.
+  induction pending as [|[id ps R b] rest IH]; intros ds result H E;
+    cbn [replay_admit] in E.
+  - destruct (forallb (replay_def_ok ds) ds); [|discriminate].
+    inversion E; subst. exact H.
+  - destruct (replay_lookup ds id) eqn:K; [discriminate|].
+    destruct (replay_def_ok ds (ReplayDefinition id ps R b)); [|discriminate].
+    eapply IH; [|exact E]. simpl. constructor.
+    + apply replay_lookup_missing. exact K.
+    + exact H.
+Qed.
+
 Lemma replay_signature_ok : forall ds,
   forallb (replay_def_ok ds) ds = true ->
   forall id ps R, replay_sig ds id = Some (ps, R) -> ty_ok R = true.
@@ -212,6 +255,90 @@ Proof.
   split; [eapply replay_admit_valid; exact A|reflexivity].
 Qed.
 
+(* Total classification of the four possible results, in both directions. *)
+Theorem replay_proven_iff : forall ds id ps P e,
+  replay_one ds (ReplayObligation id ps P e) = ReplayProven <->
+  ps = [] /\ exists p, e = Some p /\ replay_check ds P p = true.
+Proof.
+  intros ds id ps P e. split; [apply replay_proven_exact|].
+  intros [E [p [F C]]]. subst ps e.
+  change ((if replay_check ds P p then ReplayProven else ReplayRejected) = ReplayProven).
+  rewrite C. reflexivity.
+Qed.
+
+Theorem replay_relative_iff : forall ds id ps P e,
+  replay_one ds (ReplayObligation id ps P e) = ReplayRelative <->
+  ps <> [] /\ replay_named ps = true /\
+  exists p, e = Some p /\ replay_check ds (replay_goal ps P) p = true.
+Proof.
+  intros ds id ps P e. split; [apply replay_relative_exact|].
+  intros [N [Names [p [E C]]]]. subst e. destruct ps as [|a rest].
+  - exfalso. apply N. reflexivity.
+  - change ((if replay_named (a :: rest) && replay_check ds (replay_goal (a :: rest) P) p
+             then ReplayRelative else ReplayRejected) = ReplayRelative).
+    rewrite Names, C. reflexivity.
+Qed.
+
+Theorem replay_rejected_iff : forall ds id ps P e,
+  replay_one ds (ReplayObligation id ps P e) = ReplayRejected <->
+  match e with
+  | None => ps <> []
+  | Some p => replay_named ps && replay_check ds (replay_goal ps P) p = false
+  end.
+Proof.
+  intros ds id ps P [p|]; destruct ps as [|a rest].
+  - change ((if replay_check ds P p then ReplayProven else ReplayRejected) = ReplayRejected
+             <-> replay_check ds P p = false).
+    destruct (replay_check ds P p); split; intro H; try discriminate; reflexivity.
+  - change ((if replay_named (a :: rest) && replay_check ds (replay_goal (a :: rest) P) p
+             then ReplayRelative else ReplayRejected) = ReplayRejected <->
+             replay_named (a :: rest) && replay_check ds (replay_goal (a :: rest) P) p = false).
+    destruct (replay_named (a :: rest) && replay_check ds (replay_goal (a :: rest) P) p);
+      split; intro H; try discriminate; reflexivity.
+  - split; intro H; [discriminate|exfalso; apply H; reflexivity].
+  - split; intro H; [intro E; discriminate E|reflexivity].
+Qed.
+
+(* Completeness here is about the document supplied, not whether a compiler
+   generated every source obligation. A successful replay gives exactly one
+   judgment per supplied entry, including rejected and trusted entries. *)
+Theorem replay_run_iff : forall k c ds os results,
+  replay_run (ReplayDocument k c ds os) = Some results <->
+  k = replay_kernel_version /\ c = core_version /\
+  exists admitted, replay_admit [] ds = Some admitted /\
+    results = map (replay_one admitted) os.
+Proof.
+  intros k c ds os results. unfold replay_run, replay_prepare.
+  split.
+  - destruct (String.eqb k replay_kernel_version && String.eqb c core_version) eqn:V;
+      [|discriminate].
+    destruct (replay_admit [] ds) as [admitted|] eqn:A; [|discriminate].
+    intro E. inversion E; subst. apply andb_true_iff in V as [K C].
+    apply String.eqb_eq in K. apply String.eqb_eq in C.
+    split; [exact K|]. split; [exact C|]. exists admitted. split; [first [exact A | reflexivity]|reflexivity].
+  - intros [K [C [admitted [A R]]]]. subst k c results.
+    rewrite !String.eqb_refl, A. reflexivity.
+Qed.
+
+Theorem replay_run_length : forall k c ds os results,
+  replay_run (ReplayDocument k c ds os) = Some results ->
+  List.length results = List.length os.
+Proof.
+  intros k c ds os results H. apply replay_run_checked in H as [admitted [_ [_ R]]].
+  rewrite R, map_length. reflexivity.
+Qed.
+
+Theorem replay_run_nth : forall k c ds os results i o,
+  replay_run (ReplayDocument k c ds os) = Some results ->
+  nth_error os i = Some o ->
+  exists admitted, replay_admit [] ds = Some admitted /\
+    nth_error results i = Some (replay_one admitted o).
+Proof.
+  intros k c ds os results i o H O.
+  apply replay_run_checked in H as [admitted [A [_ R]]].
+  exists admitted. split; [exact A|]. rewrite R, nth_error_map, O. reflexivity.
+Qed.
+
 (* Soundness of the acceptance procedure, relative only to the same model
    interpretation obligations as Linear.kernel_sound. Context admission is
    checked here, rather than a new hypothesis supplied by the producer. *)
@@ -259,6 +386,72 @@ Proof.
   intros id ps P e H. apply replay_relative_exact in H as [_ [_ [p [_ K]]]].
   eapply replay_check_sound. exact K.
 Qed.
+(* A relative verdict asserts the ordered implication, never an unconditional
+   theorem. Eliminating the implication requires every named premise. *)
+Lemma replay_goal_entailment : forall ps P,
+  holds Abs I [] (replay_goal ps P) <->
+  (Forall (fun p => holds Abs I [] (snd p)) ps -> holds Abs I [] P).
+Proof.
+  induction ps as [|a rest IH]; intros P; simpl [replay_goal].
+  - split; intros H; [intro; exact H|apply H; constructor].
+  - change ((holds Abs I [] (snd a) -> holds Abs I [] (replay_goal rest P)) <->
+            (Forall (fun p => holds Abs I [] (snd p)) (a :: rest) -> holds Abs I [] P)).
+    split.
+    + intros H F. inversion F as [|a' rest' Ha Hrest]; subst.
+      apply (proj1 (IH P) (H Ha)). exact Hrest.
+    + intros H Ha. apply (proj2 (IH P)). intro F. apply H. constructor; assumption.
+Qed.
+
+Theorem replay_relative_entails : forall id ps P e,
+  replay_one ds (ReplayObligation id ps P e) = ReplayRelative ->
+  Forall (fun p => holds Abs I [] (snd p)) ps -> holds Abs I [] P.
+Proof.
+  intros id ps P e H F.
+  apply (proj1 (replay_goal_entailment ps P)); [eapply replay_relative_sound; exact H|exact F].
+Qed.
+
+(* Trusted is deliberately NOT a semantic assertion. A rejected entry has
+   no semantic guarantee either. This predicate describes every result. *)
+Definition replay_result_valid (o : replay_obligation) (r : replay_status) : Prop :=
+  match o with ReplayObligation _ ps P e =>
+    match r with
+    | ReplayProven => ps = [] /\ holds Abs I [] P
+    | ReplayRelative => ps <> [] /\ replay_named ps = true /\
+        (Forall (fun p => holds Abs I [] (snd p)) ps -> holds Abs I [] P)
+    | ReplayTrusted => ps = [] /\ e = None
+    | ReplayRejected => True
+    end
+  end.
+
+Theorem replay_one_valid : forall o, replay_result_valid o (replay_one ds o).
+Proof.
+  intros [id ps P e].
+  destruct (replay_one ds (ReplayObligation id ps P e)) eqn:R; simpl.
+  - split.
+    + apply replay_proven_exact in R as [N _]. exact N.
+    + eapply replay_proven_sound. exact R.
+  - pose proof R as E. apply replay_relative_exact in E as [N [Names _]].
+    split; [exact N|]. split; [exact Names|].
+    eapply replay_relative_entails. exact R.
+  - apply replay_trusted_exact in R. exact R.
+  - constructor.
+Qed.
+
+Theorem replay_all_valid : forall os,
+  Forall2 replay_result_valid os (map (replay_one ds) os).
+Proof.
+  induction os as [|o rest IH]; simpl; constructor; auto using replay_one_valid.
+Qed.
+
+Theorem replay_document_valid : forall k c input os results,
+  replay_prepare k c input = Some ds ->
+  replay_run (ReplayDocument k c input os) = Some results ->
+  Forall2 replay_result_valid os results.
+Proof.
+  intros k c input os results A E. cbn [replay_run] in E.
+  rewrite A in E. inversion E; subst. apply replay_all_valid.
+Qed.
+
 End ReplaySound.
 
 Definition replay_certificate (variables : nat) (cs : list constraint)
@@ -268,19 +461,35 @@ Definition replay_certificate (variables : nat) (cs : list constraint)
 Definition replay_constraint (ts : list (nat * Z)) (c : Z) : constraint :=
   {| terms := ts; constant := c |}.
 
+(* Equality of optional typing results includes genuine typing refusals.
+   The substitutions must still be compared, independently of that outcome. *)
+Definition replay_type_matches (actual expected : option ty) : bool :=
+  match expected with
+  | Some T => teq actual T
+  | None => match actual with None => true | Some _ => false end
+  end.
+
+Lemma replay_type_matches_exact : forall actual expected,
+  replay_type_matches actual expected = true <-> actual = expected.
+Proof.
+  intros actual [T|]; unfold replay_type_matches.
+  - split; [apply teq_true|]. intro E. rewrite E. apply teq_some.
+  - destruct actual; split; intro H; try discriminate; reflexivity.
+Qed.
+
 (* Compute the normal form last. A normalization refusal must never mask
    a mismatch in typing, instantiation or lifting. *)
 Definition replay_terms_inputs (ds : list replay_definition) (G : list ty)
     (t : term) (P : prop) (a : term) (cutoff : nat)
     (T : option ty) (inst_t : term) (inst_p : prop)
     (shift_t : term) (shift_p : prop) : option (list replay_definition) :=
-  match replay_admit [] ds, T with
-  | Some admitted, Some U =>
-      if teq (type_of (replay_sig admitted) (rev G) t) U &&
+  match replay_admit [] ds with
+  | Some admitted =>
+      if replay_type_matches (type_of (replay_sig admitted) (rev G) t) T &&
       term_eqb (inst a 0 t) inst_t && prop_eqb (pinst a 0 P) inst_p &&
       term_eqb (shift 1 cutoff t) shift_t && prop_eqb (pshift 1 cutoff P) shift_p
       then Some admitted else None
-  | _, _ => None
+  | None => None
   end.
 
 Definition replay_terms_normal (admitted : list replay_definition) (t : term) : term :=

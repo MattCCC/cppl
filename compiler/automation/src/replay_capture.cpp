@@ -1,7 +1,7 @@
 #include "replay_capture.hpp"
 
 #include "cppl/artifact/evidence.hpp"
-#include "cppl/kernel/check.hpp"
+#include "cppl/artifact/replay_report.hpp"
 #include "cppl/kernel/context.hpp"
 #include "cppl/kernel/version.hpp"
 #include "cppl/obligations/obligation.hpp"
@@ -134,7 +134,7 @@ void ReplayCapture::flush() {
     const auto base = directory_ / ("batch-" + std::to_string(batches_++));
     std::string expected;
     for (std::size_t i = 0; i < statuses_.size(); ++i)
-        expected += statuses_[i] + " " + std::to_string(i) + "\n";
+        expected += artifact::replay_report_line(statuses_[i], i, document_.obligations[i]);
     expected += "COMPLETE " + std::to_string(statuses_.size()) + "\n";
     write(base.string() + ".evidence", text);
     write(base.string() + ".expected", expected);
@@ -147,29 +147,29 @@ void ReplayCapture::finish() {
         return;
     if (observed_ != program_.obligations.size() || candidates_ + trusted_ + skipped_ != observed_)
         throw std::runtime_error("M5 capture did not account for every obligation");
-    // Law-instance proofs checked while generating the program have no
-    // separate obligation. Compare these too, using the same native judgment.
-    for (const auto& proof : program_.proofs) {
-        if (!proof.law || proof.closes_law)
-            continue;
+    flush();
+    // These are the original judgments, not a second invocation of the
+    // native checker. Rejected proofs never enter program.proofs, and later
+    // context admission must not change the inputs that were actually seen.
+    for (const auto& check : program_.replay_written_checks) {
+        const auto& proof = check.proof;
+        document_.definitions = check.definitions;
         artifact::EvidenceObligation entry;
         entry.id = "proof:" + proof.name;
-        entry.origin = "proof of a law instance";
+        entry.origin = "direct written proof check";
         entry.subject = proof.name;
         entry.goal = proof.goal;
         entry.location = {proof.range.begin.file, proof.range.begin.line, proof.range.begin.column};
         entry.proof = proof.term;
         premises_of(entry, proof.assumptions);
-        const bool accepted = kernel::check(program_.context, obligations::relative_to(proof.assumptions, proof.goal),
-                                            proof.term, kernel::CoreLimits{}).has_value();
-        ++instances_;
-        add(std::move(entry), !accepted ? "REJECTED" : proof.assumptions.empty() ? "PROVEN" : "RELATIVE");
+        ++written_checks_;
+        add(std::move(entry), !check.accepted ? "REJECTED" : proof.assumptions.empty() ? "PROVEN" : "RELATIVE");
+        flush();
     }
-    flush();
     // No candidate is not a trusted assumption and is not a kernel verdict.
     // Account for these separately, including obligations refused before search.
     write(directory_ / "complete", std::to_string(program_.obligations.size()) + " " +
           std::to_string(candidates_) + " " + std::to_string(trusted_) + " " + std::to_string(skipped_) + " " +
-          std::to_string(instances_) + " " + std::to_string(batches_) + "\n");
+          std::to_string(written_checks_) + " " + std::to_string(batches_) + "\n");
 }
 } // namespace cppl::automation::detail

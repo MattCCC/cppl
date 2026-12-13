@@ -43,6 +43,10 @@ target_link_libraries(cppl_obligations
            cppl_artifact
     PRIVATE cppl_refutation cppl_project_options)
 
+if(CPPL_BUILD_COQ_REPLAY)
+    target_compile_definitions(cppl_obligations PRIVATE CPPL_CAPTURE_REPLAY=1)
+endif()
+
 add_library(cppl::obligations ALIAS cppl_obligations)
 
 # Each header is analyzed on its own (cmake/HeaderChecks.cmake).

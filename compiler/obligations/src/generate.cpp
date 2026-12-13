@@ -26,6 +26,9 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#ifdef CPPL_CAPTURE_REPLAY
+#include <cstdlib>
+#endif
 #include <expected>
 #include <iterator>
 #include <map>
@@ -297,6 +300,12 @@ void lower_proofs(const vir::Module& module, const elaboration::Result& elaborat
                 const kernel::CheckResult checked =
                     kernel::check(program.context, relative_to(written.assumptions, written.goal), written.term,
                                   kernel::CoreLimits{});
+#ifdef CPPL_CAPTURE_REPLAY
+                if (std::getenv("CPPL_REPLAY_CAPTURE_DIR") != nullptr) {
+                    program.replay_written_checks.push_back(
+                        {program.context.definitions(), written, checked.has_value()});
+                }
+#endif
                 if (!checked.has_value()) {
                     diagnostics::Diagnostic diagnostic;
                     diagnostic.severity = diagnostics::Severity::Error;

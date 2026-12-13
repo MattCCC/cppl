@@ -43,6 +43,7 @@ if [[ $1 == --describe-build-unit ]]; then
     [[ $compiler == "$(hash "$6")" && $object == "$(hash "$4")" && $source == "$(hash "$5")" ]]
     if [[ $header != - ]]; then [[ $header == "$(hash "${5%/*}/shared.hpp")" ]]; fi
     awk '/^PROVEN /{p++} /^RELATIVE /{r++} /^TRUSTED /{t++} /^COMPLETE /{n=$2} END{print "COUNTS",n+0,p+0,r+0,t+0; print "SOURCES 1"}' "$2"
+    cat "$2"
 else
     [[ $# == 1 ]]; cat "$1"
 fi
@@ -50,7 +51,13 @@ MOCK
 cat > "$work/mock/checker" <<'MOCK'
 #!/usr/bin/env bash
 set -euo pipefail
-[[ $# == 1 ]]; cat "$1"
+[[ $# == 1 ]]
+case "${CPPL_PROTOCOL_CORRUPT:-}" in
+    relative) sed 's/^RELATIVE 0 "assumption"$/RELATIVE 0 "another"/' "$1" ;;
+    trusted) sed 's/^TRUSTED 1 "assumption"$/TRUSTED 1 "another"/' "$1" ;;
+    order) sed -e 's/^RELATIVE 0 "assumption"$/TRUSTED 0 "assumption"/' -e 's/^TRUSTED 1 "assumption"$/RELATIVE 1 "assumption"/' "$1" ;;
+    *) cat "$1" ;;
+esac
 if grep -q '^REJECTED ' "$1"; then exit 1; fi
 MOCK
 chmod +x "$work/mock/"*
@@ -60,6 +67,17 @@ compiler="$work/mock/compiler"; emitter="$work/mock/emitter"; checker="$work/moc
 bash "$root/tests/formal/build-replay.sh" "$root" "$compiler" "$emitter" "$checker" "$work/build"
 # An altered tool must be refused before its first instruction executes.
 receipt=$(if command -v sha256sum >/dev/null; then sha256sum < "$work/build/bundle/manifest"; else shasum -a 256 < "$work/build/bundle/manifest"; fi | cut -d' ' -f1)
+# With the same tool bytes and the same aggregate counts, a faulty checker
+# must not be able to exchange trust identities or reorder verdict classes.
+for mode in relative trusted order; do
+    if CPPL_PROTOCOL_CORRUPT="$mode" "$root/tools/formal/replay-build.sh" verify \
+        "$work/build/plan" "$work/build/bundle" "$compiler" "$emitter" "$checker" "$receipt" \
+        > "$work/bad-result.out" 2> "$work/bad-result.err"; then
+        echo "build replay accepted a changed judgment stream: $mode" >&2; exit 1
+    fi
+    [[ ! -s $work/bad-result.out ]]
+    grep -q 'reference judgment sequence or premise identity differs' "$work/bad-result.err"
+done
 cat > "$work/mock/foreign" <<'MOCK'
 #!/usr/bin/env bash
 printf 'executed\n' > "$CPPL_PROTOCOL_TOOL_MARKER"
@@ -74,9 +92,9 @@ records="$work/records"; mkdir -p "$records/call"
 record="$records/call"; check="$root/tools/formal/check-capture.sh"
 printf '4 2 1 1 0 1\n' > "$record/complete"
 printf 'PROVEN 0\nREJECTED 1\nTRUSTED 2 "assumption"\nCOMPLETE 3\n' > "$record/batch-0.evidence"
-printf 'PROVEN 0\nREJECTED 1\nTRUSTED 2\nCOMPLETE 3\n' > "$record/batch-0.expected"
+printf 'PROVEN 0\nREJECTED 1\nTRUSTED 2 "assumption"\nCOMPLETE 3\n' > "$record/batch-0.expected"
 "$check" "$records" "$emitter" "$checker" > "$work/ok"
-grep -qx 'M5 COMPLETE calls=1 obligations=4 checked=2 trusted=1 no_candidate=1 law_instances=0' "$work/ok"
+grep -qx 'M5 COMPLETE calls=1 obligations=4 checked=2 trusted=1 no_candidate=1 written_checks=0' "$work/ok"
 refuse() {
     if "$check" "$records" "$emitter" "$checker" > "$work/reject.out" 2> "$work/reject.err"; then
         echo "capture protocol accepted $1" >&2; exit 1
@@ -92,9 +110,10 @@ mv "$work/saved" "$record/complete"
 cp "$record/batch-0.evidence" "$work/saved"
 printf 'PROVEN 0\nPROVEN 1\nTRUSTED 2 "assumption"\nCOMPLETE 3\n' > "$record/batch-0.evidence"; refuse disagreement
 printf 'PROVEN 0\nREJECTED 1\nTRUSTED 2\nCOMPLETE 3\n' > "$record/batch-0.evidence"; refuse missing-trust-name
+printf 'PROVEN 0\nREJECTED 1\nTRUSTED 2 "different"\nCOMPLETE 3\n' > "$record/batch-0.evidence"; refuse wrong-trust-name
 printf 'PROVEN 0\n' > "$record/batch-0.evidence"; refuse partial-verdict
 mv "$work/saved" "$record/batch-0.evidence"
 mkdir "$records/incomplete"; refuse incomplete-record; rmdir "$records/incomplete"
 touch "$record/extra"; refuse extra-artifact; rm "$record/extra"
 "$check" "$records" "$emitter" "$checker" | grep -q '^M5 COMPLETE '
-printf '%s\n' 'M5/M6 closure protocol: build mutations and nine capture refusals passed (mock processes only)'
+printf '%s\n' 'M5/M6 closure protocol: build mutations, three verdict-stream refusals and ten capture refusals passed (mock processes only)'

@@ -31,19 +31,17 @@ for record in "${records[@]}"; do
         for path in "$base.evidence" "$base.expected"; do [[ -f $path && ! -L $path ]] || fail "missing batch: $base"; done
         status=0
         "$root/tools/formal/replay.sh" "$base.evidence" "$emitter" "$checker" > "$work/actual" || status=$?
-        # Strip only reporting names, not statuses or indices. A relative or
-        # trusted status with no quoted name is malformed, not a match.
-        sed -E -e 's/^(RELATIVE [0-9]+) ".+"$/\1/' -e 's/^(TRUSTED [0-9]+) ".*"$/\1/' "$work/actual" > "$work/status"
-        if grep -Eq '^(RELATIVE|TRUSTED) [0-9]+$' "$work/actual"; then fail "missing trust names: $base"; fi
+        # Compare the full native report, including each premise in order.
         expected_exit=0
         if grep -q '^REJECTED ' "$base.expected"; then expected_exit=1; fi
-        if [[ $status != "$expected_exit" ]] || ! cmp -s "$base.expected" "$work/status"; then
+        if [[ $status != "$expected_exit" ]] || ! cmp -s "$base.expected" "$work/actual"; then
             diff -u "$base.expected" "$work/actual" >&2 || true
             fail "reference disagreement: $base"
         fi
         count=$(awk '
             complete { bad=1; next }
-            /^(PROVEN|RELATIVE|TRUSTED|REJECTED) [0-9]+$/ { if ($2!=n+0) bad=1; n++; next }
+            /^(PROVEN|REJECTED) [0-9]+$/ { if ($2!=n+0) bad=1; n++; next }
+            /^(RELATIVE|TRUSTED) [0-9]+ ".*"$/ { if ($2!=n+0) bad=1; n++; next }
             /^COMPLETE [0-9]+$/ { if ($2!=n+0 || n==0) bad=1; complete=1; next }
             { bad=1 }
             END { if (bad || !complete) exit 1; print n+0 }
@@ -56,6 +54,6 @@ for record in "${records[@]}"; do
     calls=$((calls+1)); total=$((total+all)); checked=$((checked+candidates))
     assumed=$((assumed+trusted)); no_candidate=$((no_candidate+skipped)); instances=$((instances+standalone))
 done
-(( checked > 0 )) || fail 'no candidate judgments compared'
-printf 'M5 COMPLETE calls=%d obligations=%d checked=%d trusted=%d no_candidate=%d law_instances=%d\n' \
+(( checked + instances > 0 )) || fail 'no candidate judgments compared'
+printf 'M5 COMPLETE calls=%d obligations=%d checked=%d trusted=%d no_candidate=%d written_checks=%d\n' \
     "$calls" "$total" "$checked" "$assumed" "$no_candidate" "$instances"

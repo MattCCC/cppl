@@ -24,7 +24,7 @@ leaf='(FarkasSum (L (Pair 0 1)))'
 small=$leaf
 for ((i=0;i<13;i++)); do small="(IntegerSplit (L) 0 $small $small)"; done
 # 2^14-1 nodes: the largest odd node count no greater than the native cap.
-large="(IntegerSplit (L) 0 $small (IntegerSplit (L) 0 $leaf $leaf))"
+large="(IntegerSplit (L) 0 $small $leaf)"
 check "(CertificateCase 0 (L (Constraint (L) 1)) (L) $small)" 0 $'MATCH\n'
 check "(CertificateCase 0 (L (Constraint (L) 1)) (L) $large)" 1 $'REJECTED\n'
 # The exact mathematical model is still unbounded. Only replay refuses.
@@ -33,6 +33,30 @@ chain=$leaf
 for ((i=0;i<512;i++)); do chain="(IntegerSplit (L) 0 $chain $leaf)"; done
 check "(CertificateCase 0 (L (Constraint (L) 1)) (L) $chain)" 0 $'MATCH\n'
 check "(CertificateCase 0 (L (Constraint (L) 1)) (L) (IntegerSplit (L) 0 $chain $leaf))" 1 $'REJECTED\n'
+# IntegerSplit stores signed 64-bit coefficients and a signed 64-bit constant,
+# even though the arithmetic system and Farkas multipliers are 128-bit.
+for split in 9223372036854775807 -9223372036854775808; do
+    check "(CertificateCase 1 (L (Constraint (L) 1)) (L) (IntegerSplit (L (Pair 0 $split)) $split $leaf $leaf))" 0 $'MATCH\n'
+done
+for split in 9223372036854775808 -9223372036854775809; do
+    for form in "(IntegerSplit (L) $split $leaf $leaf)" \
+                "(IntegerSplit (L (Pair 0 $split)) 0 $leaf $leaf)"; do
+        check "(CertificateCase 1 (L (Constraint (L) 1)) (L) $form)" 1 $'REJECTED\n'
+        check "(ExactCertificateCase 1 (L (Constraint (L) 1)) (L) $form)" 0 $'MATCH\n'
+    done
+done
+# In one row, a variable can appear more than once in the mathematical
+# representation. The intermediate sum max+1 is not a native Wide, even
+# though the final coefficient is zero. The exact model still refutes it.
+max=170141183460469231731687303715884105727
+min=-170141183460469231731687303715884105728
+for row in "(L (Pair 0 $max) (Pair 0 1) (Pair 0 -$max) (Pair 0 -1))" \
+           "(L (Pair 0 $min) (Pair 0 -1) (Pair 0 $max) (Pair 0 2))"; do
+    check "(CertificateCase 1 (L (Constraint $row 1)) (L) $leaf)" 1 $'REJECTED\n'
+    check "(ExactCertificateCase 1 (L (Constraint $row 1)) (L) $leaf)" 0 $'MATCH\n'
+done
+# The order below stays within signed Wide at every addition.
+check "(CertificateCase 1 (L (Constraint (L (Pair 0 $max) (Pair 0 -$max) (Pair 0 1) (Pair 0 -1)) 1)) (L) $leaf)" 0 $'MATCH\n'
 # An already contradictory hypothesis gives a valid certificate; repeated
 # valid facts exercise the resource gate independently of arithmetic validity.
 p='(PEq (TInt 32 false) (Lit 32 false 1) (Lit 32 false 2))'
@@ -47,6 +71,12 @@ t='(TInt 8 false)'; v='(Var 0)'; shifted='(Var 1)'; a='(Lit 8 false 7)'
 p="(PEq $t $v $v)"; ip="(PEq $t $a $a)"; sp="(PEq $t $shifted $shifted)"
 check "(TermCase (L) (L $t) $v $p $a 0 (Some $t) (Some $v) $a $ip $shifted $sp)" 0 $'MATCH\n'
 check "(TermCase (L) (L $t) $v $p $a 0 (Some $t) None $a $ip $v $sp)" 1 $'REJECTED\n'
+# A variable outside its binder context is not typable, but substitution and
+# normalization still have defined structural results. Both typing refusals
+# must agree; the absent type is not a wildcard for any other result.
+check "(TermCase (L) (L) $v $p $a 0 None (Some $v) $a $ip $shifted $sp)" 0 $'MATCH\n'
+check "(TermCase (L) (L) $v $p $a 0 (Some $t) (Some $v) $a $ip $shifted $sp)" 1 $'REJECTED\n'
+check "(TermCase (L) (L) $v $p $a 0 None (Some $v) $v $ip $shifted $sp)" 1 $'REJECTED\n'
 z='(TInt 0 true)'; huge='(Lit 0 true 170141183460469231731687303715884105728)'
 zp="(PEq $z $huge $huge)"
 check "(TermCase (L) (L $z) $huge $zp (Lit 0 true 0) 0 (Some $z) None $huge $zp $huge $zp)" 1 $'REJECTED\n'

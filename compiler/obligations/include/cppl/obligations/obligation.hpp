@@ -301,6 +301,16 @@ struct Program {
     // author said how the law is established, and that evidence did not hold.
     std::vector<vir::LawId> refused_proofs;
 
+    // Test-only observations of checks made before automation::verify. Keep
+    // the exact context at the check, including rejected written proofs.
+    // The type stays identical in all translation units of either build.
+    struct ObservedWrittenCheck {
+        std::vector<kernel::Definition> definitions;
+        WrittenProof proof;
+        bool accepted;
+    };
+    std::vector<ObservedWrittenCheck> replay_written_checks = {};
+
     [[nodiscard]] const WrittenProof* proof_for(vir::LawId law) const;
     [[nodiscard]] bool proof_refused(vir::LawId law) const;
 
