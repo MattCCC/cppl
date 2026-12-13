@@ -1,0 +1,13 @@
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { importSource } from './scripts/source.mjs';
+import { generate } from './lib/generate.mjs';
+if(Number(process.versions.node.split('.')[0])<26)throw Error('C++L website requires Node.js 26 or newer');
+const args=process.argv.slice(2);
+if(args.some(a=>a!=='--preview')||args.length>1)throw Error('Usage: node build.mjs [--preview]');
+const preview=args.includes('--preview');
+process.chdir(fileURLToPath(new URL('.',import.meta.url)));
+const {createMarkdownRenderer}=await import('./lib/markdown.mjs');
+const source=preview?{snapshot:JSON.parse(await readFile('content/preview.json','utf8')),notices:{}}:importSource();
+const result=await generate({...source,render:createMarkdownRenderer(),preview});
+console.log(`${preview?'Preview (do not deploy)':'Production'}: ${result.pages} pages, ${result.documents} upstream documents, ${result.rfcs} RFC files, ${result.assets} static files → ${result.output}`);

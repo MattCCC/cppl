@@ -1,0 +1,20 @@
+<div class="wrap section narrow">
+<div class="eyebrow">FOUNDATIONS / RESEARCH</div>
+<h1 class="page-title">Correctness needs evidence.</h1>
+<p class="lead">The aim is to connect formal propositions with the semantics of actual C++ programs, rather than silently substitute ideal arithmetic for machine arithmetic.</p>
+<div class="formula">Γ ⊢ e : Proof(P)</div>
+<p>Under premises Γ, evidence e establishes proposition P according to the checking rules. Failing to find evidence is not evidence that P is false, nor does the absence of a counterexample establish P.</p>
+<h2 id="multos">Industrial evidence: the MULTOS certification authority</h2>
+<p>Praxis used formal specifications in Z and SPARK contracts for the security-critical functions of the MULTOS root certification authority. The delivered system contained about 100,000 lines, primarily SPARK and Ada, alongside some C, C++ and SQL. Four defects were fixed under warranty in the first operational year: one specification defect and three implementation defects.</p>
+<p>IEEE Spectrum reported a defect density of 0.04 per 1,000 lines and cited conventional-development estimates of 2 to 10 per 1,000 lines. A 2017 paper by White, Matthews and Chapman documents the project history and reports the same long-term density.</p>
+<div class="formula">(1 − 0.04 / 2) × 100 = 98%<br>(1 − 0.04 / 10) × 100 = 99.6%</div>
+<p>These percentages are calculated relative to the cited estimates, not measured against a control project. The outcome reflects the overall development process, including specification, verification, engineering discipline and testing. It does not isolate the effect of SPARK or predict C++L defect rates.</p>
+<p><a class="textlink" href="https://spectrum.ieee.org/the-exterminators">Philip E. Ross, The Exterminators, IEEE Spectrum ↗</a><br><a class="textlink" href="https://doi.org/10.1098/rsta.2015.0402">White, Matthews and Chapman, Formal verification: will the seedling ever flower? (2017) ↗</a>
+</p>
+<p>C++L-specific measurements require separate evaluation. <a class="textlink" href="/benchmarks/">Read our benchmark methodology →</a>
+</p>
+<h2>Machine semantics and erasure</h2>
+<p>Bounded integers, overflow, conversions and undefined behavior affect what can be proved. The proof layer is designed to erase before native compilation; external assumptions and runtime validations must remain visible.</p>
+<div class="docgrid"><a class="doccard" href="/docs/foundations/">Mathematical foundations ↗</a><a class="doccard" href="/docs/kernel/">Kernel calculus ↗</a><a class="doccard" href="/docs/trust/">Trusted computing base ↗</a><a class="doccard" href="/docs/spec/">Normative semantics ↗</a>
+</div>
+</div>

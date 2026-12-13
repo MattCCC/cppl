@@ -1,0 +1,158 @@
+[
+  {
+    "slug": "first-verified-function",
+    "title": "Your first verified C++ function",
+    "description": "Learn how a simple result bound becomes a compile-time obligation.",
+    "category": "Getting started",
+    "body": "Start with a function whose job is to return an unsigned number no greater than ten. The signature alone does not tell a caller about that bound. The implementation might accidentally return its input unchanged.\n\n```cpp\nverified unsigned clamp(unsigned x)\n    ensures (result <= 10u)\n{\n    if (x <= 10u)\n        return x;\n    return 10u;\n}\n```\n\n## Read the contract\n\n`verified` asks for formal checking in the supported language subset. `ensures` describes the result on return. The first path is reached only if the input is at most ten; the other returns ten directly. The checker must establish the same promise on both paths.\n\n## Try to break it\n\nReplace the second return with `return x;`. An input of eleven violates the guarantee. The [interactive lab](/playground/) lets you explore this difference without installing anything. It is an educational model, not the compiler.\n\n## Take the next step\n\nInstall the upstream compiler on a supported platform, then follow the developer guide to compile a translation unit and read its verification report. The authoritative documentation defines the exact command and accepted syntax. The sample above follows the upstream introductory example; it was not compiled in this website build environment.",
+    "refs": [
+      "install",
+      "developer_guide",
+      "status"
+    ]
+  },
+  {
+    "slug": "contracts",
+    "title": "Contracts: preconditions and postconditions",
+    "description": "Understand what callers must establish and what a verified function must deliver.",
+    "category": "Language concepts",
+    "body": "A contract splits responsibility between caller and implementation. A precondition describes permitted inputs; a postcondition describes the promised outcome. Neither is just a helpful comment.\n\n```cpp\nverified int remaining(int balance, int charge)\n    expects (balance >= 0 && charge >= 0)\n    expects (charge <= balance)\n    ensures (result >= 0)\n{\n    return balance - charge;\n}\n```\n\n## Why the subtraction is safe\n\nBoth values are nonnegative signed integers and the charge is at most the balance. Their difference lies between zero and the balance, which also rules out signed overflow. The contract does not allow an arbitrary caller to pass a larger charge.\n\n## At the boundary\n\nReal inputs arrive from files, users and networks. Validate those inputs before claiming they satisfy a precondition. Do not mark an unvalidated value as trusted merely to get a build through. A checked failure path is a legitimate product decision; a false assumption is not.\n\n## Avoid weak specifications\n\nA function returning zero for every charge would satisfy the result bound. If that is not acceptable, specify the exact result relationship as well. Formal verification checks the property you actually state, not the business intention you forgot to encode. This is an illustrative fragment; consult the current status for support.",
+    "refs": [
+      "spec",
+      "grammar",
+      "trust"
+    ]
+  },
+  {
+    "slug": "laws-and-evidence",
+    "title": "Laws, proofs and checked evidence",
+    "description": "Explore the difference between specifying a proposition and establishing it.",
+    "category": "Language concepts",
+    "body": "A law expresses a reusable proposition. A proof supplies evidence for the proposition. The important distinction is that writing a claim does not make it true.\n\n## From intent to obligation\n\nImagine a payment engine that promises not to create money during a fee-free transfer. A reusable conservation property could express that rule independently of the specific transfer implementation. Establishing it requires a model of balances, the transfer's effects and permitted inputs. Every amount representation and overflow assumption matters.\n\n## Who checks the evidence?\n\nA proof search mechanism may try multiple approaches. A small checking boundary should determine whether the evidence is valid according to the formal rules. The search process itself is not a trusted authority just because it found an answer.\n\n## Three different outcomes\n\nA valid proof supports the proposition; a valid counterexample can refute a universal claim; failure to find either leaves it unresolved. A timeout is not evidence that a theorem is false. Read the kernel and formal foundations for actual proof rules and check the implementation status before using a construct.",
+    "refs": [
+      "kernel",
+      "foundations",
+      "spec"
+    ]
+  },
+  {
+    "slug": "tests-and-proofs",
+    "title": "Why formal verification complements testing",
+    "description": "Learn what tests and formal proofs can establish, and where each is valuable.",
+    "category": "Verification",
+    "body": "Tests execute selected cases. A property-based test executes many generated cases. A formal proof instead reasons about a stated domain using permitted rules and premises.\n\n## A concrete difference\n\nSuppose a pricing function must never return a negative value. Testing discounts of 0, 10 and 50 might pass even if the implementation fails for a discount greater than the price. A proof of the bound cannot ignore those allowed inputs. Either constrain the domain correctly or repair the implementation.\n\n## What proofs do not cover\n\nA proof of the pricing bound says nothing by itself about whether the UI shows the right currency, whether the database commits, or whether the business rule was sensible. Integration tests, security tests, fuzzing and usability testing remain important. A proof also relies on its model and trusted assumptions.\n\n## Measure honestly\n\nCompare test-only and verification-assisted workflows on the same faulty programs, specifications and time budget. Separate invalid programs rejected by unsupported syntax from actual violated properties. The [benchmark methodology](/benchmarks/) explains how to report such results without inventing a percentage.",
+    "refs": [
+      "trust",
+      "status"
+    ]
+  },
+  {
+    "slug": "machine-arithmetic",
+    "title": "Machine integers are not mathematical integers",
+    "description": "Understand overflow, unsigned wraparound and the role of exact proof domains.",
+    "category": "Verification",
+    "body": "Mathematical integers do not have a fixed storage width. C++ machine integers do. In particular, unsigned arithmetic wraps modulo its width; signed overflow has undefined behavior under ordinary C++ semantics.\n\n```cpp\nunsigned next(unsigned x) {\n    return x + 1u;\n}\n```\n\nIf `x` is the maximum unsigned value, the result is zero. A claim that the result is always larger than `x` is false. For signed integers, replacing unsigned with signed would introduce an additional defined-behavior obligation.\n\n## Model the intended domain\n\nA financial amount or counter might be modeled in exact arithmetic while stored in a bounded integer at runtime. C++L's specification includes exact proof-only domains; moving between these domains and machine representations needs justified conditions. Never use an exact-integer theorem as a shortcut past a machine overflow check.\n\n## Practical review\n\nIdentify storage widths, signedness, conversions, intermediate expressions and bounds before writing the guarantee. A nonnegative final result does not by itself prove that every intermediate operation was defined. Consult the current verified subset for supported arithmetic.",
+    "refs": [
+      "foundations",
+      "spec",
+      "status"
+    ]
+  },
+  {
+    "slug": "loops-and-termination",
+    "title": "Loop invariants and termination",
+    "description": "Discover how invariants summarize repeated execution and decreasing measures justify termination.",
+    "category": "Language concepts",
+    "body": "A loop may execute more times than any test suite can reasonably enumerate. An invariant records what must hold at the start of an iteration and be preserved across iterations.\n\n```cpp\nverified unsigned count_to(unsigned n)\n    ensures (result == n)\n{\n    unsigned i = 0u;\n    while (i < n)\n        invariant (i <= n)\n        decreases (n - i)\n    {\n        ++i;\n    }\n    return i;\n}\n```\n\n## Three proof steps\n\nInitially zero is no greater than the unsigned bound. A continuing iteration has `i < n`, so incrementing preserves `i <= n` without wrapping. At exit the guard is false; combined with the invariant, this gives equality.\n\nThe decreasing measure also matters: `n - i` decreases on each continuing iteration and cannot go below zero. This addresses termination, a different property from correctness of the returned value. The example is drawn from the upstream introductory documentation; the current compiler must be consulted for exact coverage.",
+    "refs": [
+      "spec",
+      "developer_guide",
+      "status"
+    ]
+  },
+  {
+    "slug": "refinements-and-validation",
+    "title": "Refinements and external input",
+    "description": "Separate static guarantees from runtime checks at the boundary of a system.",
+    "category": "Language concepts",
+    "body": "An ordinary integer can represent a percentage, but it can also represent 500 or -1. A refinement adds a predicate describing the intended subset of values. The predicate matters only if crossings into the refined domain are justified.\n\n## External values\n\nA network message may contain any representable number. Static verification cannot predict what a remote client will send tomorrow. Validate the received value explicitly, handle rejection and carry the established fact into the successful branch.\n\nA branch testing that an integer is between zero and one hundred establishes those bounds on that branch. A dedicated refinement validation can also establish a property dynamically. These mechanisms should not be confused with silently inserting checks wherever a proof fails.\n\n## Runtime versus static\n\nA runtime check proves nothing about tomorrow's network traffic, but can establish something about a value that has just been checked. The formal report must preserve that distinction. See the specification for `type`, `where` and validation syntax; use only constructs supported by the selected compiler version.",
+    "refs": [
+      "spec",
+      "grammar",
+      "trust"
+    ]
+  },
+  {
+    "slug": "trust-boundaries",
+    "title": "Read a verification report without overclaiming",
+    "description": "Distinguish proven, trusted, runtime-checked, unsafe, unverified and unresolved claims.",
+    "category": "Verification",
+    "body": "A verification label is only useful if its meaning is precise. C++L distinguishes multiple assurance states instead of giving every function the same green check mark.\n\n| State | Interpretation |\n| --- | --- |\n| PROVEN | Evidence accepted under listed premises. |\n| TRUSTED | An explicit assumption is accepted. |\n| RUNTIME-CHECKED | A concrete value or path was checked dynamically. |\n| UNSAFE | A boundary outside the strongest verification guarantees. |\n| UNVERIFIED | No proof claim is established. |\n| UNRESOLVED | A required obligation is not discharged. |\n\n## Trace the dependency chain\n\nA proven property can still rely on a trusted external library model, translation or toolchain. Inspect these dependencies before treating the result as adequate for a critical component. The report is not a certificate that the entire application has no bugs.\n\n## Review rule\n\nWhen a proof fails, investigate the missing evidence, the specification and the implementation. Do not upgrade assumptions to facts to make a dashboard green. Try the [assurance quiz](/learn/#assurance-quiz) to practice reading scenarios.",
+    "refs": [
+      "trust",
+      "status",
+      "kernel"
+    ]
+  },
+  {
+    "slug": "memory-safety",
+    "title": "What memory safety means for C++L",
+    "description": "Understand why non-null pointers are not sufficient and how coverage differs from design.",
+    "category": "Verification",
+    "body": "A non-null pointer may be dangling, out of bounds, misaligned or refer to storage without a live object. Merely checking it against null does not establish that dereferencing it is defined.\n\n## Required facts\n\nMemory reasoning needs to account for lifetime, storage, initialization, access rights, bounds and aliases. Mutation or destruction through another reference may invalidate a fact that previously held. Ownership and borrowing can organize these dependencies, but each operation must have modeled rules.\n\n## Current guarantees versus proposals\n\nThe language design discusses resource capabilities and memory safety. An accepted RFC is a design decision, not proof that all standard-library containers, iterators, smart pointers, exception paths or concurrency have shipped with checked semantics. Read the implementation status and relevant RFCs for the exact release before relying on them.\n\n## Safe adoption\n\nStart with bounded arithmetic or small functions over modeled types. For a memory-heavy component, inventory unsupported constructs and explicit external assumptions first. Continue using sanitizers and other C++ safety tools where appropriate.",
+    "refs": [
+      "status",
+      "spec",
+      "trust"
+    ]
+  },
+  {
+    "slug": "proof-erasure",
+    "title": "Proof erasure and native performance",
+    "description": "See why compile-time proof machinery does not need to execute in a native binary.",
+    "category": "Architecture",
+    "body": "C++L separates runtime computation from specification and proof information. The compiler checks the latter before producing C++ for native compilation. A proof-only value must not secretly determine runtime behavior.\n\n## What disappears?\n\nContracts, evidence and ghost-only reasoning are intended to disappear when the proof layer is erased. Ordinary branches, loops, arithmetic and explicit runtime validation remain. An input guard added to repair a bug is still real work in the executable.\n\n## What this does not promise\n\nZero runtime proof overhead is not a benchmark showing that every C++L application runs faster than an equivalent C++ application. Verification also consumes build time. Compare emitted code and runtime performance under the same compiler, optimization level and inputs; compare compile-time costs separately.\n\n## Inspect the boundary\n\nUse the [proof lab](/playground/) to switch between a contract-bearing example and its illustrative erased C++. For actual erasure and ABI behavior, follow the compiler architecture and developer guide.",
+    "refs": [
+      "architecture",
+      "compatibility",
+      "status"
+    ]
+  },
+  {
+    "slug": "incremental-adoption",
+    "title": "Introduce C++L into an existing C++ codebase",
+    "description": "A practical migration plan starting with one narrow, valuable invariant.",
+    "category": "Getting started",
+    "body": "Do not begin by declaring an entire application verified. First choose a small function with a meaningful property and dependencies that fit the current verified subset.\n\n## A staged workflow\n\n1. Record the current tests and expected behavior.\n2. State the smallest useful contract, including input bounds and machine arithmetic assumptions.\n3. Run real verification and inspect any unresolved obligations.\n4. Review the trust closure and preserve existing regression tests.\n5. Expand to neighboring functions only when their semantics and boundaries are modeled.\n\n## Build and release\n\nKeep ordinary C++ compilation and native integration tests. Track compiler and specification revisions, the exact verification configuration and reports for protected components. If a change affects a contract, review callers as well as the implementation.\n\n## Select the right candidate\n\nPure calculations, ranges, bounded parsers and deterministic state transitions are good conceptual starting points. Whether a particular implementation is eligible depends on its C++ constructs. Avoid introducing trusted assumptions as a migration convenience.",
+    "refs": [
+      "install",
+      "compatibility",
+      "developer_guide",
+      "status"
+    ]
+  },
+  {
+    "slug": "ai-generated-code",
+    "title": "Verifying AI-generated C++",
+    "description": "Use an evidence checker as a gate for specific requirements without trusting a model’s confidence.",
+    "category": "Use cases",
+    "body": "An AI assistant can draft a function, propose contracts and search for proof evidence. Its confidence score is not a mathematical argument. The checker, rather than the assistant, determines whether supplied evidence is acceptable.\n\n## Specify before generating\n\nHave a human approve the required property and domain before asking the agent to implement it. For example, a parser might be required to preserve a cursor within a validated input range. The implementation, proof and tests can then be generated together and checked independently.\n\n## Protect the intent\n\nWhen an agent encounters an unresolved obligation, forbid it from weakening the requirement, introducing unauthorized trust or excluding cases simply to pass verification. Changes to a specification are design decisions that need review.\n\n## Keep independent evidence\n\nRun the actual compiler and existing tests. Review any trusted dependencies, unsafe code and unsupported constructs. Never treat a successful proof of a narrow contract as approval of arbitrary generated code, security or product behavior.",
+    "refs": [
+      "trust",
+      "developer_guide",
+      "status"
+    ]
+  },
+  {
+    "slug": "formal-foundations",
+    "title": "The mathematics behind C++L, without the jargon",
+    "description": "A developer-friendly introduction to propositions, constructive evidence and machine semantics.",
+    "category": "Verification",
+    "body": "A proposition is a precise statement that can be the subject of reasoning. A proof is evidence that the statement follows from allowed premises and rules. Formal verification makes those rules explicit enough for a machine to check.\n\n## Why lack of a counterexample is not enough\n\nSearching a large set of inputs and finding no failure does not show that the remaining inputs are safe. A proof must cover the entire specified domain. In a constructive setting, evidence for a statement is not interchangeable with merely failing to refute it.\n\n## Reason about the actual program\n\nA mathematical model needs to connect to C++ execution. Bounded integers, undefined behavior and library effects matter. A proof about a simplified ideal program is not automatically a proof about the native implementation.\n\n## Where to go deeper\n\nThe foundations and kernel documents describe the actual calculus and the formalization in the upstream project. The introductory explanation here is not a substitute for their definitions.",
+    "refs": [
+      "foundations",
+      "kernel",
+      "architecture"
+    ]
+  }
+]

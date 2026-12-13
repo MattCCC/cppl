@@ -1,0 +1,60 @@
+<div class="wrap section">
+<div class="eyebrow">LEARN / 01</div>
+<h1 class="page-title">Your first verified function.</h1>
+<p class="lead">Start with an ordinary C++ function. Add a promise about its result. Then see why a single counterexample prevents that promise from being established.</p>
+<div class="split learnsplit">
+<div>
+<h2>1. State the property</h2>
+<p><code>ensures</code> describes what must hold after a normal return. <code>expects</code> describes what callers must establish before entering the function.</p>
+<h2>2. Find the missing case</h2>
+<p>Move the slider. A passing sample is not a proof. A violating sample refutes the claimed property for that input.</p>
+<h2>3. Repair the code</h2>
+<p>Switch to Corrected to see a path-based explanation. The actual compiler must establish its obligations with checked evidence.</p>
+<h2>4. Inspect the runtime code</h2>
+<p>Use Erase proofs to see the equivalent ordinary C++ shape. A real compiler performs the actual erasure; explicit runtime checks remain.</p>
+</div><!-- LAB:full -->
+</div>
+<section class="section">
+<div class="eyebrow">NEXT CONCEPTS</div>
+<h2>Beyond a single contract.</h2>
+<div class="docgrid">
+<div class="doccard">
+<h3>Reusable Laws</h3>
+<p>A Law names a proposition. A proof supplies evidence for it, so other verified code can rely on that proposition where its premises hold.</p><pre class="snippet"><code>law zero_is_zero()
+    proves (0 == 0);
+
+proof zero_is_zero_holds()
+    proves (zero_is_zero())
+{
+    refl;
+}</code></pre><small>Illustrative syntax; see the normative guide for supported proof forms.</small>
+</div>
+<div class="doccard">
+<h3>Loop invariants</h3>
+<p>An invariant is a property that must be established before a loop and preserved by its continuing iterations. A decreasing measure can express termination.</p><pre class="snippet"><code>while (i &lt; n)
+    invariant (i &lt;= n)
+    decreases (n - i)
+{
+    ++i;
+}</code></pre><small>Illustrative fragment, assuming suitable unsigned values and initial state.</small>
+</div>
+<div class="doccard">
+<h3>Refinements and validation</h3>
+<p>A refinement attaches a property to a value. External inputs need an explicit way to establish that property; a runtime validation is not a universal proof.</p><a class="textlink" href="/docs/spec/">Read the specification →</a>
+</div>
+<div class="doccard">
+<h3>Machine arithmetic</h3>
+<p>A mathematical fact about integers does not automatically hold for a bounded C++ integer. Signed overflow, unsigned wrapping, and division constraints matter.</p><a class="textlink" href="/docs/foundations/">Explore the foundations →</a>
+</div>
+</div>
+<h2>Run actual verification locally.</h2>
+<p>After installing the upstream compiler, save an example as <code>main.cpp</code> and invoke the compiler. Consult the developer guide for the supported verification options and exact diagnostics.</p><pre class="snippet"><code>cppl -std=c++20 -c main.cpp -o main.o</code></pre><p class="fine">The command compiles a translation unit without linking. Satisfy any verified call boundaries. The examples on this page have not been compiled with C++L here.</p><a class="button" href="/docs/install/">Installation guide →</a>
+</section>
+<section class="section"><!-- QUIZ -->
+<h2>Keep learning</h2>
+<p><a class="button" href="/guides/">Browse all developer guides →</a>
+</p>
+<div class="three"><a class="feature" href="/docs/developer_guide/">Laws and proofs →</a><a class="feature" href="/docs/spec/">Formal semantics →</a><a class="feature" href="/docs/trust/">Trust and limitations →</a>
+</div>
+</section>
+</div>

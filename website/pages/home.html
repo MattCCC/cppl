@@ -1,0 +1,102 @@
+<section class="hero wrap">
+<div class="hero-copy">
+<div class="eyebrow"><span class="dot"></span> OPEN SOURCE <span class="sep">/</span> EXPERIMENTAL LANGUAGE</div>
+<h1>Don&#39;t just test correctness.<br><em>Prove it.</em>
+</h1>
+<p class="lead">C++ with Laws brings machine-checkable intent to C++. Specify what must hold, verify the evidence, and ship ordinary native code.</p>
+<div class="actions"><a class="button primary" href="/learn/">Start learning <span>→</span></a><a class="button" href="/docs/install/">Get the compiler</a>
+</div>
+<p class="fine">C++ semantics · explicit trust · no runtime proof machinery</p>
+</div>
+<div class="hero-visual"><!-- LAB:compact -->
+</div>
+</section>
+<div class="statusbar">
+<div class="wrap statusinner"><span class="statusdot"></span> <strong>Experimental — not production-ready</strong><span>Verification is limited to the supported subset and stated trust boundary.</span><a href="/status/">Read status →</a>
+</div>
+</div>
+<section class="wrap section research-evidence" aria-labelledby="research-evidence-title">
+<div class="evidence-panel">
+<div class="evidence-copy">
+<div class="eyebrow">THE CASE FOR FORMAL VERIFICATION</div>
+<h2 id="research-evidence-title"><span class="evidence-stat">98–99.6%</span> lower defect density</h2>
+<p class="evidence-context">Observed in the MULTOS certification authority, compared with published estimates for conventional development.</p>
+<p>Formal methods have a track record in industrial software. C++L aims to bring the same discipline of explicit specifications and checked evidence to existing C++ codebases.</p><a class="textlink" href="/research/#multos">Explore the case study →</a>
+</div>
+<figure class="evidence-chart"><figcaption>Reported defects per 1,000 lines of code</figcaption>
+<div class="evidence-row">
+<div class="evidence-label"><span>Conventional development · upper estimate</span><strong>10</strong>
+</div>
+<div class="evidence-track" aria-hidden="true">
+<div class="evidence-bar width-100">
+</div>
+</div>
+</div>
+<div class="evidence-row">
+<div class="evidence-label"><span>Conventional development · lower estimate</span><strong>2</strong>
+</div>
+<div class="evidence-track" aria-hidden="true">
+<div class="evidence-bar width-20">
+</div>
+</div>
+</div>
+<div class="evidence-row">
+<div class="evidence-label"><span>MULTOS certification authority</span><strong>0.04</strong>
+</div>
+<div class="evidence-track" aria-hidden="true">
+<div class="evidence-bar evidence-bar-accent width-0-4">
+</div>
+</div>
+</div>
+<div class="evidence-scale" aria-hidden="true"><span>0</span><span>5</span><span>10</span>
+</div>
+<p class="evidence-observation"><strong>4 defects</strong> reported in the first year across approximately <strong>100,000 lines</strong> of delivered software.</p>
+</figure>
+<div class="evidence-sources">
+<p>Historical comparison, not a controlled experiment or a C++L benchmark. The conventional rates are estimates, not a matched baseline. No equivalent reduction is claimed for C++L.</p>
+<div><a href="https://spectrum.ieee.org/the-exterminators">IEEE Spectrum: The Exterminators ↗</a><a href="https://doi.org/10.1098/rsta.2015.0402">Royal Society case study (2017) ↗</a>
+</div>
+</div>
+</div>
+</section>
+<section class="wrap section">
+<div class="eyebrow">THE IDEA</div>
+<h2>Make correctness a build-time concern.</h2>
+<p class="sublead">A compiler can enforce a promise only when the promise is precise and its evidence is checked. C++L makes those promises part of the language.</p>
+<div class="three"><a href="/learn/" class="feature"><span class="num">01 /</span>
+<h3>Specify intent</h3>
+<p>Turn an invariant into an explicit contract or Law, rather than a comment that may be forgotten.</p><span class="textlink">Explore →</span></a><a href="/docs/trust/" class="feature"><span class="num">02 /</span>
+<h3>Check evidence</h3>
+<p>The compiler derives obligations. Evidence must pass its checking rules; missing evidence is not a proof.</p><span class="textlink">Explore →</span></a><a href="/docs/architecture/" class="feature"><span class="num">03 /</span>
+<h3>Erase the proof layer</h3>
+<p>The accepted program becomes ordinary C++ for native compilation. Explicit runtime validations remain runtime code.</p><span class="textlink">Explore →</span></a>
+</div>
+</section>
+<section class="wrap section">
+<div class="eyebrow">THE COMPILATION MODEL</div>
+<h2>Proofs in. Native code out.</h2>
+<div class="pipeline">
+<div><span>01</span><strong>C++L source</strong>
+</div>
+<div><span>02</span><strong>Proof obligations</strong>
+</div>
+<div><span>03</span><strong>Checked evidence</strong>
+</div>
+<div><span>04</span><strong>Proof erasure</strong>
+</div>
+<div><span>05</span><strong>Clang / LLVM</strong>
+</div>
+<div><span>06</span><strong>Native binary</strong>
+</div>
+</div>
+<p class="fine">A proof is relative to the language model, declared premises and trusted computing base. Unverified code is not automatically proven.</p>
+</section>
+<section class="wrap section split">
+<div>
+<div class="eyebrow">BUILT FOR DEVELOPERS</div>
+<h2>Start with one function.<br>Expand with confidence.</h2>
+<p class="sublead">Financial rules, parser invariants, bounded arithmetic and protocol logic are natural places to explore formal guarantees.</p><a class="textlink" href="/compare/">How it compares →</a>
+</div>
+<div class="stack"><a class="feature" href="/guides/">Explore developer guides <span>↗</span></a><a class="feature" href="/use-cases/">Practical use cases <span>↗</span></a><a class="feature" href="/docs/">Read the language reference <span>↗</span></a><a class="feature" href="/rfcs/">Explore language design RFCs <span>↗</span></a><a class="feature" href="/research/">Understand the mathematics <span>↗</span></a><a class="feature" href="https://github.com/MattCCC/cppl">Contribute on GitHub <span>↗</span></a>
+</div>
+</section>

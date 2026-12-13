@@ -1,0 +1,308 @@
+{
+  "mode": "preview",
+  "repo": "https://github.com/MattCCC/cppl",
+  "ref": "dev",
+  "commit": null,
+  "commitDate": null,
+  "inventory": [
+    "README.md",
+    "LICENSE.md",
+    "CHANGELOG.md",
+    "SECURITY.md",
+    "CONTRIBUTING.md",
+    "CODE_OF_CONDUCT.md",
+    "ACKNOWLEDGEMENTS.md",
+    "AGENTS.md",
+    "docs/INSTALL.md",
+    "docs/SPEC.md",
+    "docs/GRAMMAR.md",
+    "docs/DEVELOPER_GUIDE.md",
+    "docs/ARCHITECTURE.md",
+    "docs/DESIGN.md",
+    "docs/FOUNDATIONS.md",
+    "docs/TRUST.md",
+    "docs/COMPATIBILITY.md",
+    "docs/STATUS.md",
+    "docs/ROADMAP.md",
+    "docs/CI.md",
+    "docs/KERNEL.md",
+    "docs/rfcs/0022-v1-verified-subset.md",
+    "docs/rfcs/0031-memory-safety-profile.md",
+    "docs/rfcs/0032-clang-language-interoperability.md",
+    "docs/rfcs/0033-quotient-bounds.md",
+    "docs/rfcs/0034-checked-arithmetic-builtins.md",
+    "docs/rfcs/0035-nullable-capabilities.md"
+  ],
+  "docs": [
+    {
+      "path": "README.md",
+      "slug": "readme",
+      "title": "Introduction",
+      "description": "C++L extends supported C++ with formal specifications and compile-time evidence.",
+      "rfc": false,
+      "status": null,
+      "sha256": "45cbc03b41299b03edf65c0363dc6ae48466bea2adefc9ff07cd98990779b3c4",
+      "text": "# Introduction\n\nC++L extends supported C++ with formal specifications and compile-time evidence.\n\n**Preview only:** the full repository snapshot has not been imported. [Read the original](https://github.com/MattCCC/cppl/blob/dev/README.md).\n"
+    },
+    {
+      "path": "LICENSE.md",
+      "slug": "license",
+      "title": "License",
+      "description": "Consult the upstream source for the authoritative text.",
+      "rfc": false,
+      "status": null,
+      "sha256": "1ba291c52789da61defe3b9245679a29a64b5d08d82a4b04cbb9480b0cdb087f",
+      "text": "# License\n\nConsult the upstream source for the authoritative text.\n\n**Preview only:** the full repository snapshot has not been imported. [Read the original](https://github.com/MattCCC/cppl/blob/dev/LICENSE.md).\n"
+    },
+    {
+      "path": "CHANGELOG.md",
+      "slug": "changelog",
+      "title": "Release notes",
+      "description": "Consult the upstream source for the authoritative text.",
+      "rfc": false,
+      "status": null,
+      "sha256": "3ae49df3649962f10e5b3c3b83544f577cc21abc46b51b269d8f27222e521122",
+      "text": "# Release notes\n\nConsult the upstream source for the authoritative text.\n\n**Preview only:** the full repository snapshot has not been imported. [Read the original](https://github.com/MattCCC/cppl/blob/dev/CHANGELOG.md).\n"
+    },
+    {
+      "path": "SECURITY.md",
+      "slug": "security",
+      "title": "Security policy",
+      "description": "Consult the upstream source for the authoritative text.",
+      "rfc": false,
+      "status": null,
+      "sha256": "c50f41d29e464b0b10c5cd882c32f539cd31c6e9f38d03be41fee9dd41a57965",
+      "text": "# Security policy\n\nConsult the upstream source for the authoritative text.\n\n**Preview only:** the full repository snapshot has not been imported. [Read the original](https://github.com/MattCCC/cppl/blob/dev/SECURITY.md).\n"
+    },
+    {
+      "path": "CONTRIBUTING.md",
+      "slug": "contributing",
+      "title": "Contributing",
+      "description": "Consult the upstream source for the authoritative text.",
+      "rfc": false,
+      "status": null,
+      "sha256": "4304f68850a972f1fcdcbd09a0a37ddb582d46ef1d505b12861de53e92cc0be2",
+      "text": "# Contributing\n\nConsult the upstream source for the authoritative text.\n\n**Preview only:** the full repository snapshot has not been imported. [Read the original](https://github.com/MattCCC/cppl/blob/dev/CONTRIBUTING.md).\n"
+    },
+    {
+      "path": "CODE_OF_CONDUCT.md",
+      "slug": "code_of_conduct",
+      "title": "Code of conduct",
+      "description": "Consult the upstream source for the authoritative text.",
+      "rfc": false,
+      "status": null,
+      "sha256": "e2a468a44a4fd034f614d78b5935f2488187809e5cd0499a1aad5d2726b3640a",
+      "text": "# Code of conduct\n\nConsult the upstream source for the authoritative text.\n\n**Preview only:** the full repository snapshot has not been imported. [Read the original](https://github.com/MattCCC/cppl/blob/dev/CODE_OF_CONDUCT.md).\n"
+    },
+    {
+      "path": "ACKNOWLEDGEMENTS.md",
+      "slug": "acknowledgements",
+      "title": "Acknowledgements",
+      "description": "Consult the upstream source for the authoritative text.",
+      "rfc": false,
+      "status": null,
+      "sha256": "abcd84865abf40a9a51d72a0f44bee500bdfe6496a2599d8aaf210ad33d507e9",
+      "text": "# Acknowledgements\n\nConsult the upstream source for the authoritative text.\n\n**Preview only:** the full repository snapshot has not been imported. [Read the original](https://github.com/MattCCC/cppl/blob/dev/ACKNOWLEDGEMENTS.md).\n"
+    },
+    {
+      "path": "AGENTS.md",
+      "slug": "agents",
+      "title": "Agent guidance",
+      "description": "Consult the upstream source for the authoritative text.",
+      "rfc": false,
+      "status": null,
+      "sha256": "d802625a655b5cca4bdb252977c74c8ea0adb5d4bb1185316f34389bd7870066",
+      "text": "# Agent guidance\n\nConsult the upstream source for the authoritative text.\n\n**Preview only:** the full repository snapshot has not been imported. [Read the original](https://github.com/MattCCC/cppl/blob/dev/AGENTS.md).\n"
+    },
+    {
+      "path": "docs/INSTALL.md",
+      "slug": "install",
+      "title": "Installation",
+      "description": "Read the upstream installation guide for exact LLVM requirements and release verification.",
+      "rfc": false,
+      "status": null,
+      "sha256": "1d2e96bd8e553ae51745d0ab23f0088823589ee27fe35424221d1d3749a241de",
+      "text": "# Installation\n\nRead the upstream installation guide for exact LLVM requirements and release verification.\n\n**Preview only:** the full repository snapshot has not been imported. [Read the original](https://github.com/MattCCC/cppl/blob/dev/docs/INSTALL.md).\n"
+    },
+    {
+      "path": "docs/SPEC.md",
+      "slug": "spec",
+      "title": "Language specification",
+      "description": "The normative language semantics live upstream. A specification is not a claim of implementation coverage.",
+      "rfc": false,
+      "status": null,
+      "sha256": "d6ca0c716dbb00546515f91238cdb334092f6ac353a813fbca8a03ffe353dbcb",
+      "text": "# Language specification\n\nThe normative language semantics live upstream. A specification is not a claim of implementation coverage.\n\n**Preview only:** the full repository snapshot has not been imported. [Read the original](https://github.com/MattCCC/cppl/blob/dev/docs/SPEC.md).\n"
+    },
+    {
+      "path": "docs/GRAMMAR.md",
+      "slug": "grammar",
+      "title": "Grammar",
+      "description": "The upstream grammar defines valid concrete syntax.",
+      "rfc": false,
+      "status": null,
+      "sha256": "e1acb277cb5d27bf4ed908ca51ddd0ddb7b5aa957aecb2118aa82b7341ea7662",
+      "text": "# Grammar\n\nThe upstream grammar defines valid concrete syntax.\n\n**Preview only:** the full repository snapshot has not been imported. [Read the original](https://github.com/MattCCC/cppl/blob/dev/docs/GRAMMAR.md).\n"
+    },
+    {
+      "path": "docs/DEVELOPER_GUIDE.md",
+      "slug": "developer_guide",
+      "title": "Developer guide",
+      "description": "Consult the upstream source for the authoritative text.",
+      "rfc": false,
+      "status": null,
+      "sha256": "7ca7b53a1575224e7b4845f0e115e383a9b2449875ef9e17560d6343ff4cb014",
+      "text": "# Developer guide\n\nConsult the upstream source for the authoritative text.\n\n**Preview only:** the full repository snapshot has not been imported. [Read the original](https://github.com/MattCCC/cppl/blob/dev/docs/DEVELOPER_GUIDE.md).\n"
+    },
+    {
+      "path": "docs/ARCHITECTURE.md",
+      "slug": "architecture",
+      "title": "Compiler architecture",
+      "description": "Consult the upstream source for the authoritative text.",
+      "rfc": false,
+      "status": null,
+      "sha256": "4216c5adebf40c7ab5a36a76f9ef1608b7eca3b74e30930b5dde7dbb91771222",
+      "text": "# Compiler architecture\n\nConsult the upstream source for the authoritative text.\n\n**Preview only:** the full repository snapshot has not been imported. [Read the original](https://github.com/MattCCC/cppl/blob/dev/docs/ARCHITECTURE.md).\n"
+    },
+    {
+      "path": "docs/DESIGN.md",
+      "slug": "design",
+      "title": "Design rationale",
+      "description": "Consult the upstream source for the authoritative text.",
+      "rfc": false,
+      "status": null,
+      "sha256": "154653db0d954b8fff0b424b60266d710c20e7849329235445e664bfb41ac434",
+      "text": "# Design rationale\n\nConsult the upstream source for the authoritative text.\n\n**Preview only:** the full repository snapshot has not been imported. [Read the original](https://github.com/MattCCC/cppl/blob/dev/docs/DESIGN.md).\n"
+    },
+    {
+      "path": "docs/FOUNDATIONS.md",
+      "slug": "foundations",
+      "title": "Mathematical foundations",
+      "description": "Formal propositions and checked evidence are central to C++L.",
+      "rfc": false,
+      "status": null,
+      "sha256": "bf67fb37734273e4418847021b8bab7e4f53c548bf3a8c6a13e5c12e29a72c49",
+      "text": "# Mathematical foundations\n\nFormal propositions and checked evidence are central to C++L.\n\n**Preview only:** the full repository snapshot has not been imported. [Read the original](https://github.com/MattCCC/cppl/blob/dev/docs/FOUNDATIONS.md).\n"
+    },
+    {
+      "path": "docs/TRUST.md",
+      "slug": "trust",
+      "title": "Trust boundaries",
+      "description": "The trust closure includes the kernel, translation and relevant toolchain and external assumptions.",
+      "rfc": false,
+      "status": null,
+      "sha256": "7c78792fa73400b758ddb8b7aa22b1f949a5de649556ebfb31791b746651d52b",
+      "text": "# Trust boundaries\n\nThe trust closure includes the kernel, translation and relevant toolchain and external assumptions.\n\n**Preview only:** the full repository snapshot has not been imported. [Read the original](https://github.com/MattCCC/cppl/blob/dev/docs/TRUST.md).\n"
+    },
+    {
+      "path": "docs/COMPATIBILITY.md",
+      "slug": "compatibility",
+      "title": "Compatibility",
+      "description": "Supported C++ and platform coverage are documented upstream.",
+      "rfc": false,
+      "status": null,
+      "sha256": "08198addf10fc1faa6087218c1f9d457eb8016fc3ec0e7e56947908744c8c938",
+      "text": "# Compatibility\n\nSupported C++ and platform coverage are documented upstream.\n\n**Preview only:** the full repository snapshot has not been imported. [Read the original](https://github.com/MattCCC/cppl/blob/dev/docs/COMPATIBILITY.md).\n"
+    },
+    {
+      "path": "docs/STATUS.md",
+      "slug": "status",
+      "title": "Implementation status",
+      "description": "Consult this document to distinguish current implementation from design intent.",
+      "rfc": false,
+      "status": null,
+      "sha256": "3dab7b6fc980ef837169bd6a5afcf5a671e12114e9fd7382c96ceaaede868473",
+      "text": "# Implementation status\n\nConsult this document to distinguish current implementation from design intent.\n\n**Preview only:** the full repository snapshot has not been imported. [Read the original](https://github.com/MattCCC/cppl/blob/dev/docs/STATUS.md).\n"
+    },
+    {
+      "path": "docs/ROADMAP.md",
+      "slug": "roadmap",
+      "title": "Roadmap",
+      "description": "C++L reference: Roadmap",
+      "rfc": false,
+      "status": null,
+      "sha256": "3c3e8d1cd4199e98f7e751725162e2dfc51b90d625784e2dd3e65e2377fe2f2d",
+      "text": "# Roadmap\n\nFuture milestones are not release guarantees.\n\n**Preview only:** the full repository snapshot has not been imported. [Read the original](https://github.com/MattCCC/cppl/blob/dev/docs/ROADMAP.md).\n"
+    },
+    {
+      "path": "docs/CI.md",
+      "slug": "ci",
+      "title": "Local CI",
+      "description": "Consult the upstream source for the authoritative text.",
+      "rfc": false,
+      "status": null,
+      "sha256": "9da77dc15525ee59dbdd97c97ac05ca19b4c66f1ca34f9337ba62504d4fbb990",
+      "text": "# Local CI\n\nConsult the upstream source for the authoritative text.\n\n**Preview only:** the full repository snapshot has not been imported. [Read the original](https://github.com/MattCCC/cppl/blob/dev/docs/CI.md).\n"
+    },
+    {
+      "path": "docs/KERNEL.md",
+      "slug": "kernel",
+      "title": "Kernel calculus",
+      "description": "The checking calculus and its formal model are documented upstream.",
+      "rfc": false,
+      "status": null,
+      "sha256": "393ecbc4ab5a5556d1f9361c4561509554d560fe6275c2a8e8b42c7159478cc4",
+      "text": "# Kernel calculus\n\nThe checking calculus and its formal model are documented upstream.\n\n**Preview only:** the full repository snapshot has not been imported. [Read the original](https://github.com/MattCCC/cppl/blob/dev/docs/KERNEL.md).\n"
+    },
+    {
+      "path": "docs/rfcs/0022-v1-verified-subset.md",
+      "slug": "rfcs/0022-v1-verified-subset",
+      "title": "RFC 0022 — V1 verified subset",
+      "description": "Consult the upstream source for the authoritative text.",
+      "rfc": true,
+      "status": null,
+      "sha256": "54d843f4118f864a4b53709add695f16dba97d42507a2702373a55637cab3f2c",
+      "text": "# RFC 0022 — V1 verified subset\n\nConsult the upstream source for the authoritative text.\n\n**Preview only:** the full repository snapshot has not been imported. [Read the original](https://github.com/MattCCC/cppl/blob/dev/docs/rfcs/0022-v1-verified-subset.md).\n"
+    },
+    {
+      "path": "docs/rfcs/0031-memory-safety-profile.md",
+      "slug": "rfcs/0031-memory-safety-profile",
+      "title": "RFC 0031 — Memory safety profile",
+      "description": "C++L reference: RFC 0031 — Memory safety profile",
+      "rfc": true,
+      "status": null,
+      "sha256": "f7673642181ceb5fb4ea62f65d6e64ef1da2d390cc99398cc9e616fdec65c47b",
+      "text": "# RFC 0031 — Memory safety profile\n\n**Preview only:** [Read the original development RFC](https://github.com/MattCCC/cppl/blob/dev/docs/rfcs/0031-memory-safety-profile.md). Implementation and release status must be checked upstream.\n"
+    },
+    {
+      "path": "docs/rfcs/0032-clang-language-interoperability.md",
+      "slug": "rfcs/0032-clang-language-interoperability",
+      "title": "RFC 0032 — Clang language interoperability",
+      "description": "C++L reference: RFC 0032 — Clang language interoperability",
+      "rfc": true,
+      "status": null,
+      "sha256": "7a7c21b553d073e6f0c6d4233787c03154202caf7d2b1e38a938e98c512c96ef",
+      "text": "# RFC 0032 — Clang language interoperability\n\n**Preview only:** [Read the original development RFC](https://github.com/MattCCC/cppl/blob/dev/docs/rfcs/0032-clang-language-interoperability.md). Implementation and release status must be checked upstream.\n"
+    },
+    {
+      "path": "docs/rfcs/0033-quotient-bounds.md",
+      "slug": "rfcs/0033-quotient-bounds",
+      "title": "RFC 0033 — Quotient bounds",
+      "description": "C++L reference: RFC 0033 — Quotient bounds",
+      "rfc": true,
+      "status": null,
+      "sha256": "a9906ba69b14732bba84878048db01cecdd41acd444608050a5ca841dc7ae997",
+      "text": "# RFC 0033 — Quotient bounds\n\n**Preview only:** [Read the original development RFC](https://github.com/MattCCC/cppl/blob/dev/docs/rfcs/0033-quotient-bounds.md). Implementation and release status must be checked upstream.\n"
+    },
+    {
+      "path": "docs/rfcs/0034-checked-arithmetic-builtins.md",
+      "slug": "rfcs/0034-checked-arithmetic-builtins",
+      "title": "RFC 0034 — Checked arithmetic builtins",
+      "description": "C++L reference: RFC 0034 — Checked arithmetic builtins",
+      "rfc": true,
+      "status": null,
+      "sha256": "9d0b285240918e96f3440bdf1ab6c10903fbbf8bdfd3855d00b789b5d8bffc26",
+      "text": "# RFC 0034 — Checked arithmetic builtins\n\n**Preview only:** [Read the original development RFC](https://github.com/MattCCC/cppl/blob/dev/docs/rfcs/0034-checked-arithmetic-builtins.md). Implementation and release status must be checked upstream.\n"
+    },
+    {
+      "path": "docs/rfcs/0035-nullable-capabilities.md",
+      "slug": "rfcs/0035-nullable-capabilities",
+      "title": "RFC 0035 — Nullable capabilities",
+      "description": "C++L reference: RFC 0035 — Nullable capabilities",
+      "rfc": true,
+      "status": null,
+      "sha256": "680805aaabe324427107bbb40e8f5b84f76a88ce5ae4657040e8722cc1b6321f",
+      "text": "# RFC 0035 — Nullable capabilities\n\n**Preview only:** [Read the original development RFC](https://github.com/MattCCC/cppl/blob/dev/docs/rfcs/0035-nullable-capabilities.md). Implementation and release status must be checked upstream.\n"
+    }
+  ]
+}

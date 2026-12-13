@@ -1,0 +1,72 @@
+[
+  {
+    "route": "/",
+    "file": "home.html",
+    "title": "C++L — Provable C++, without replacing C++",
+    "description": "C++ with Laws adds machine-checkable contracts, proofs and explicit trust boundaries to supported C++, with proof erasure before native compilation.",
+    "noindex": false
+  },
+  {
+    "route": "/learn/",
+    "file": "learn.html",
+    "title": "Learn C++L",
+    "description": "An interactive introduction to contracts, proof obligations, evidence and proof erasure.",
+    "noindex": false
+  },
+  {
+    "route": "/playground/",
+    "file": "playground.html",
+    "title": "Interactive proof lab",
+    "description": "Explore illustrative C++L contract failures and repairs in an interactive browser lab.",
+    "noindex": false
+  },
+  {
+    "route": "/research/",
+    "file": "research.html",
+    "title": "Formal foundations and research",
+    "description": "Explore C++L proof calculus, constructive evidence, machine semantics and trust model.",
+    "noindex": false
+  },
+  {
+    "route": "/compare/",
+    "file": "compare.html",
+    "title": "C++L vs C++ and Rust",
+    "description": "Compare the approaches of C++L, conventional C++, Rust, SPARK and Dafny without unsupported performance or safety claims.",
+    "noindex": false
+  },
+  {
+    "route": "/benchmarks/",
+    "file": "benchmarks.html",
+    "title": "Benchmarks and evaluation",
+    "description": "A transparent framework for measuring C++L verification coverage, bug detection, build cost and runtime erasure.",
+    "noindex": false
+  },
+  {
+    "route": "/community/",
+    "file": "community.html",
+    "title": "Community and contributing",
+    "description": "Contribute to C++L, report compiler issues and participate in language design discussions.",
+    "noindex": false
+  },
+  {
+    "route": "/faq/",
+    "file": "faq.html",
+    "title": "Frequently asked questions",
+    "description": "Answers about C++L, formal verification, C++ compatibility, performance, memory safety, tooling and proof coverage.",
+    "noindex": false
+  },
+  {
+    "route": "/use-cases/",
+    "file": "use-cases.html",
+    "title": "C++L use cases",
+    "description": "Explore practical formal verification candidates in finance, parsing, protocols, algorithms and AI-assisted development.",
+    "noindex": false
+  },
+  {
+    "route": "/search/",
+    "file": "search.html",
+    "title": "Search documentation",
+    "description": "Search the C++L reference and RFC archive.",
+    "noindex": true
+  }
+]

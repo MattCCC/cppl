@@ -1,0 +1,45 @@
+<article class="wrap section narrow">
+<div class="eyebrow">REFERENCE / FAQ</div>
+<h1 class="page-title">Frequently asked questions</h1>
+<p class="lead">Straight answers for developers evaluating C++L.</p>
+<div class="stack">
+<details class="doccard faq"><summary>What is C++L?</summary>
+<p>C++ with Laws adds compile-time specifications and checked proof evidence to supported C++. Ordinary runtime computation remains native C++.</p>
+</details>
+<details class="doccard faq"><summary>Does it replace C++?</summary>
+<p>No. It is designed for incremental adoption within existing C++ codebases, subject to the supported subset and toolchain.</p>
+</details>
+<details class="doccard faq"><summary>Do I need a mathematics degree?</summary>
+<p>No to get started. Simple bounds and contracts are approachable. Complex proofs may require expertise in logic and formal methods.</p>
+</details>
+<details class="doccard faq"><summary>Does it make my entire application bug-free?</summary>
+<p>No. Guarantees cover the stated properties, modeled behavior and explicit premises. Missing requirements and unverified code remain risks.</p>
+</details>
+<details class="doccard faq"><summary>Do I still need tests?</summary>
+<p>Yes. Tests validate integration, external systems, performance and real-world requirements. Formal verification can strengthen the assurance of specific modeled properties.</p>
+</details>
+<details class="doccard faq"><summary>What happens if verification cannot finish?</summary>
+<p>An unresolved obligation is not a proof and does not by itself establish a bug. Investigate the implementation, specification, supported semantics or missing evidence.</p>
+</details>
+<details class="doccard faq"><summary>Does formal verification slow down execution?</summary>
+<p>Proof-only machinery is intended to erase before native compilation. Explicit runtime validations and actual algorithm changes remain; verification can increase build time.</p>
+</details>
+<details class="doccard faq"><summary>Is all C++ memory-safe under C++L?</summary>
+<p>No. Full memory safety requires modeled lifetime, ownership, access and library behavior. The current status and memory-safety RFCs define the scope.</p>
+</details>
+<details class="doccard faq"><summary>Is C++L production-ready?</summary>
+<p>The upstream project currently identifies itself as experimental. Check the release-specific status and trust model before adoption.</p>
+</details>
+<details class="doccard faq"><summary>Is the browser playground a real compiler?</summary>
+<p>No. It illustrates fixed examples and counterexamples. Use the actual upstream compiler for verification and certificates.</p>
+</details>
+<details class="doccard faq"><summary>Can I use C++L with AI coding agents?</summary>
+<p>Yes as a verification workflow where supported: agents can propose implementations and evidence, but checked evidence and independently reviewed requirements determine assurance.</p>
+</details>
+<details class="doccard faq"><summary>Where is the specification?</summary>
+<p>The documentation index mirrors the authoritative upstream Markdown at a recorded Git commit, including the specification, grammar, status and RFCs.</p>
+</details>
+</div>
+<p><a class="textlink" href="/guides/">Read the developer guides →</a>
+</p>
+</article>

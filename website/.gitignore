@@ -1,0 +1,6 @@
+node_modules/
+dist/
+.dist-*/
+.wrangler/
+.DS_Store
+dist-preview/
