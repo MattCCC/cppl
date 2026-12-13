@@ -13,6 +13,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <limits>
 #include <optional>
 #include <string>
 #include <utility>
@@ -425,6 +426,10 @@ struct Assumption {
         }
 
         const Assumption& assumption = assumptions[assumptions.size() - 1 - assumed->index.value];
+        if (assumption.binders > locals.size() ||
+            locals.size() - assumption.binders > std::numeric_limits<std::uint32_t>::max()) {
+            return reject(RejectionKind::MalformedProofTerm, "hypothesis binder distance is not representable");
+        }
         const Proposition available =
             shift(assumption.proposition, static_cast<std::uint32_t>(locals.size() - assumption.binders));
         if (!(available == proposition)) {
@@ -659,7 +664,10 @@ std::string describe(RejectionKind kind) {
 }
 
 std::expected<Acceptance, Rejection> check(const Context& context, const Proposition& proposition,
-                                           const ProofTerm& proof, const CoreLimits& limits) {
+                                           const ProofTerm& proof, const CoreLimits& limits) try {
+    if (limits.max_term_depth == std::numeric_limits<std::uint32_t>::max()) {
+        return reject(RejectionKind::CoreFailure, "depth limit leaves no room for a checked successor");
+    }
     std::vector<Type> locals;
 
     if (auto well_formed = validate_proposition(context, locals, proposition, limits, 0); !well_formed) {
@@ -675,6 +683,8 @@ std::expected<Acceptance, Rejection> check(const Context& context, const Proposi
     }
 
     return Acceptance{proposition};
+} catch (const SubstitutionOverflow&) {
+    return reject(RejectionKind::MalformedProofTerm, "substitution index or binder depth overflows");
 }
 
 } // namespace cppl::kernel

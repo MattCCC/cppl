@@ -4,11 +4,23 @@
 #include "cppl/kernel/term.hpp"
 
 #include <cstdint>
+#include <limits>
 #include <utility>
 #include <variant>
 #include <vector>
 
 namespace cppl::kernel {
+
+namespace {
+
+std::uint32_t checked_index_add(std::uint32_t index, std::uint32_t amount) {
+    if (amount > std::numeric_limits<std::uint32_t>::max() - index) {
+        throw SubstitutionOverflow{};
+    }
+    return index + amount;
+}
+
+} // namespace
 
 Term shift(const Term& term, std::uint32_t amount, std::uint32_t cutoff) {
     if (amount == 0) {
@@ -19,7 +31,7 @@ Term shift(const Term& term, std::uint32_t amount, std::uint32_t cutoff) {
         if (variable->index.value < cutoff) {
             return term;
         }
-        return Term::variable(VarIndex{variable->index.value + amount});
+        return Term::variable(VarIndex{checked_index_add(variable->index.value, amount)});
     }
 
     if (const auto* call = std::get_if<Call>(&term.node)) {
@@ -71,7 +83,7 @@ Proposition shift(const Proposition& proposition, std::uint32_t amount, std::uin
     }
 
     if (const auto* quantified = std::get_if<Forall>(&proposition.node)) {
-        return Proposition::for_all(quantified->binder, shift(*quantified->body, amount, cutoff + 1));
+        return Proposition::for_all(quantified->binder, shift(*quantified->body, amount, checked_index_add(cutoff, 1)));
     }
 
     if (const auto* implication = std::get_if<Implies>(&proposition.node)) {
@@ -94,7 +106,7 @@ Proposition shift(const Proposition& proposition, std::uint32_t amount, std::uin
     }
 
     if (const auto* existential = std::get_if<Exists>(&proposition.node)) {
-        return Proposition::exists(existential->binder, shift(*existential->body, amount, cutoff + 1));
+        return Proposition::exists(existential->binder, shift(*existential->body, amount, checked_index_add(cutoff, 1)));
     }
 
     const auto& equality = std::get<Eq>(proposition.node);
@@ -157,7 +169,7 @@ Term instantiate(const Term& body, const Term& argument, std::uint32_t depth) {
 
 Proposition instantiate(const Proposition& body, const Term& argument, std::uint32_t depth) {
     if (const auto* quantified = std::get_if<Forall>(&body.node)) {
-        return Proposition::for_all(quantified->binder, instantiate(*quantified->body, argument, depth + 1));
+        return Proposition::for_all(quantified->binder, instantiate(*quantified->body, argument, checked_index_add(depth, 1)));
     }
 
     if (const auto* implication = std::get_if<Implies>(&body.node)) {
@@ -180,7 +192,7 @@ Proposition instantiate(const Proposition& body, const Term& argument, std::uint
     }
 
     if (const auto* existential = std::get_if<Exists>(&body.node)) {
-        return Proposition::exists(existential->binder, instantiate(*existential->body, argument, depth + 1));
+        return Proposition::exists(existential->binder, instantiate(*existential->body, argument, checked_index_add(depth, 1)));
     }
 
     const auto& equality = std::get<Eq>(body.node);

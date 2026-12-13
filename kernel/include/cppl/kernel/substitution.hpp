@@ -7,6 +7,10 @@
 
 namespace cppl::kernel {
 
+// Thrown only if a de Bruijn index or binder depth cannot be represented.
+// The public proof checker catches this and rejects the evidence.
+struct SubstitutionOverflow {};
+
 // Raises every variable free at or above `cutoff` by `amount`.
 //
 // A term stated outside a binder means something different underneath it: the

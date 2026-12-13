@@ -1,0 +1,128 @@
+(* Generated from the two pinned source files, not a proof of C++ in general. *)
+
+From Coq Require Import List String Bool.
+
+From CppL Require Import NativeSourceFragment.
+
+Import ListNotations.
+Open Scope string_scope.
+
+@@cpp_source@@
+
+@@header_source@@
+
+Example exact_source_fragment : source_matches cpp_source header_source = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Fixpoint replace_line (n : nat) (xs : list string) : list string :=
+  match n, xs with
+  | O, _ :: rest => "changed source" :: rest
+  | S k, x :: rest => x :: replace_line k rest
+  | _, [] => []
+  end.
+
+Example refuses_changed_cpp_0 : source_matches (replace_line 11%nat cpp_source) header_source = false.
+Proof. vm_compute. reflexivity. Qed.
+
+Example refuses_changed_cpp_1 : source_matches (replace_line 19%nat cpp_source) header_source = false.
+Proof. vm_compute. reflexivity. Qed.
+
+Example refuses_changed_cpp_2 : source_matches (replace_line 63%nat cpp_source) header_source = false.
+Proof. vm_compute. reflexivity. Qed.
+
+Example refuses_changed_cpp_3 : source_matches (replace_line 68%nat cpp_source) header_source = false.
+Proof. vm_compute. reflexivity. Qed.
+
+Example refuses_changed_cpp_4 : source_matches (replace_line 72%nat cpp_source) header_source = false.
+Proof. vm_compute. reflexivity. Qed.
+
+Example refuses_changed_cpp_5 : source_matches (replace_line 80%nat cpp_source) header_source = false.
+Proof. vm_compute. reflexivity. Qed.
+
+Example refuses_changed_cpp_6 : source_matches (replace_line 109%nat cpp_source) header_source = false.
+Proof. vm_compute. reflexivity. Qed.
+
+Example refuses_changed_cpp_7 : source_matches (replace_line 117%nat cpp_source) header_source = false.
+Proof. vm_compute. reflexivity. Qed.
+
+Example refuses_changed_cpp_8 : source_matches (replace_line 126%nat cpp_source) header_source = false.
+Proof. vm_compute. reflexivity. Qed.
+
+Example refuses_changed_cpp_9 : source_matches (replace_line 142%nat cpp_source) header_source = false.
+Proof. vm_compute. reflexivity. Qed.
+
+Example refuses_changed_header : source_matches cpp_source (replace_line 10%nat header_source) = false.
+Proof. vm_compute. reflexivity. Qed.
+
+Print Assumptions exact_source_fragment.
+
+Print Assumptions refuses_changed_cpp_0.
+
+Print Assumptions refuses_changed_cpp_1.
+
+Print Assumptions refuses_changed_cpp_2.
+
+Print Assumptions refuses_changed_cpp_3.
+
+Print Assumptions refuses_changed_cpp_4.
+
+Print Assumptions refuses_changed_cpp_5.
+
+Print Assumptions refuses_changed_cpp_6.
+
+Print Assumptions refuses_changed_cpp_7.
+
+Print Assumptions refuses_changed_cpp_8.
+
+Print Assumptions refuses_changed_cpp_9.
+
+Print Assumptions refuses_changed_header.
+
+(* The quotient bits are placed at their final positions by the interpreted
+   statements, not represented by the reference Euclidean division result. *)
+From Coq Require Import ZArith.
+From CppL Require Import NativeDivisionMachine.
+Local Open Scope Z_scope.
+Definition captured_division := firstn 19 (skipn 23 cpp_source).
+Example captured_division_parsed : parse_division captured_division = Some native_division_program.
+Proof. vm_compute. reflexivity. Qed.
+Theorem captured_division_universal : forall n d,
+  0 <= n < radix 128 -> 0 < d <= radix 127 ->
+  execute_division captured_division n d = Some (n/d,n mod d).
+Proof. intros. eapply parsed_division_refines; [exact captured_division_parsed|eassumption|eassumption]. Qed.
+Example captured_division_changed_write :
+  parse_division (firstn 15 captured_division ++ ["            quotient += Unsigned{1} << bit;"] ++ skipn 16 captured_division)%list =
+  Some (DivisionProgram BitwiseOr UnsignedAdd).
+Proof. vm_compute. reflexivity. Qed.
+Example captured_division_changed_loop_refused :
+  parse_division (firstn 11 captured_division ++ ["    for (int bit = 126; bit >= 0; --bit) {"] ++ skipn 12 captured_division)%list = None.
+Proof. vm_compute. reflexivity. Qed.
+Print Assumptions captured_division_parsed.
+Print Assumptions captured_division_universal.
+Print Assumptions captured_division_changed_write.
+Print Assumptions captured_division_changed_loop_refused.
+Theorem captured_signed_division_universal : forall n d,
+  -radix 127 <= n < radix 127 -> -radix 127 <= d < radix 127 -> d <> 0 ->
+  -radix 127 <= Z.quot n d < radix 127 ->
+  execute_signed_division captured_division n d = Some (Z.quot n d,Z.rem n d).
+Proof. intros. eapply parsed_signed_division_refines; [exact captured_division_parsed|eassumption|eassumption|eassumption|eassumption]. Qed.
+Print Assumptions captured_signed_division_universal.
+Definition captured_quotient_wrapper := firstn 7 (skipn 47 cpp_source).
+Definition captured_remainder_wrapper := firstn 6 (skipn 55 cpp_source).
+Example captured_quotient_wrapper_parsed :
+  parse_signed_wrapper captured_quotient_wrapper = Some (SignedWrapper QuotientRegister SignDifference).
+Proof. vm_compute. reflexivity. Qed.
+Example captured_remainder_wrapper_parsed :
+  parse_signed_wrapper captured_remainder_wrapper = Some (SignedWrapper RemainderRegister SignNumerator).
+Proof. vm_compute. reflexivity. Qed.
+Theorem captured_signed_wrappers_universal : forall n d,
+  -radix 127 <= n < radix 127 -> -radix 127 <= d < radix 127 -> d <> 0 ->
+  -radix 127 <= Z.quot n d < radix 127 ->
+  execute_signed_wrappers captured_division captured_quotient_wrapper captured_remainder_wrapper n d =
+  Some (Z.quot n d,Z.rem n d).
+Proof. intros. eapply signed_wrappers_refine;
+  [exact captured_division_parsed|exact captured_quotient_wrapper_parsed|exact captured_remainder_wrapper_parsed|
+    eassumption|eassumption|eassumption|eassumption]. Qed.
+Print Assumptions captured_quotient_wrapper_parsed.
+Print Assumptions captured_remainder_wrapper_parsed.
+Print Assumptions captured_signed_wrappers_universal.

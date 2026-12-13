@@ -1,0 +1,25 @@
+(* Generated from exact production sources; source-fragment scope only. *)
+From Coq Require Import List String Bool.
+From CppL Require Import NativeBoxSource NativePredicateExecution.
+Import ListNotations.
+Open Scope string_scope.
+@@box_input@@
+
+@@predicate_input_file@@
+
+Definition predicate_input := firstn 22 (skipn 10 predicate_input_file).
+Example box_input_exact : admits_box_source box_input = true.
+Proof. vm_compute. reflexivity. Qed.
+Example predicate_input_exact : lines_eqb predicate_input predicate_source = true.
+Proof. vm_compute. reflexivity. Qed.
+Fixpoint change_line n (xs : list string) : list string :=
+  match n,xs with O,_::rest => "mutated source"::rest
+  | S k,x::rest => x::change_line k rest | _,[] => [] end.
+Example box_mutation_refused : admits_box_source (change_line 23 box_input) = false.
+Proof. vm_compute. reflexivity. Qed.
+Example predicate_mutation_refused : lines_eqb (change_line 5 predicate_input) predicate_source = false.
+Proof. vm_compute. reflexivity. Qed.
+Print Assumptions box_input_exact.
+Print Assumptions predicate_input_exact.
+Print Assumptions box_mutation_refused.
+Print Assumptions predicate_mutation_refused.

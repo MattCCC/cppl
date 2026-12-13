@@ -1,0 +1,61 @@
+(* Raw transport of the current production Checker class and its declarations. *)
+From Coq Require Import List String Bool Arith ZArith.
+From CppL Require Import NativeCertificateSource NativeCertificateRunner
+  NativeCertificateExecution Certificate NativeSystemTransport.
+Import ListNotations.
+Local Open Scope string_scope.
+@@captured_certificate_class@@
+@@captured_certificate_entry@@
+@@captured_certificate_support@@
+Definition captured_certificate_unit := CertificateSource captured_certificate_class
+  captured_certificate_entry captured_certificate_support.
+Example captured_certificate_compiles :
+  compile_certificate_source captured_certificate_unit = Some checker_program.
+Proof. vm_compute. reflexivity. Qed.
+Fixpoint certificate_corrupt_line (n : nat) (xs : list string) : list string :=
+  match n,xs with
+  | O,_::rest => "not a source statement"::rest
+  | S k,x::rest => x::certificate_corrupt_line k rest
+  | _,[] => [] end.
+Definition certificate_source_refuses src : bool :=
+  match compile_certificate_source src with None => true | Some _ => false end.
+Example captured_certificate_class_mutations :
+  forallb (fun i => certificate_source_refuses
+    (CertificateSource (certificate_corrupt_line i captured_certificate_class)
+      captured_certificate_entry captured_certificate_support))
+    (seq 0 (List.length captured_certificate_class)) = true.
+Proof. vm_compute. reflexivity. Qed.
+Example captured_certificate_entry_mutations :
+  forallb (fun i => certificate_source_refuses
+    (CertificateSource captured_certificate_class (certificate_corrupt_line i captured_certificate_entry)
+      captured_certificate_support))
+    (seq 0 (List.length captured_certificate_entry)) = true.
+Proof. vm_compute. reflexivity. Qed.
+Example captured_certificate_support_mutations :
+  forallb (fun i => certificate_source_refuses
+    (CertificateSource captured_certificate_class captured_certificate_entry
+      (certificate_corrupt_line i captured_certificate_support)))
+    (seq 0 (List.length captured_certificate_support)) = true.
+Proof. vm_compute. reflexivity. Qed.
+Theorem captured_certificate_exact : forall sys limits fuel cert t,
+  execute_certificate_source captured_certificate_unit sys limits fuel cert = Some t ->
+  check_certificate sys cert = true.
+Proof. intros. eapply execute_certificate_source_exact; eauto. Qed.
+Theorem captured_certificate_count : forall sys limits fuel cert t,
+  execute_certificate_source captured_certificate_unit sys limits fuel cert = Some t ->
+  certificate_nodes t = certificate_node_count cert /\
+  (certificate_nodes t <= certificate_max_nodes limits)%nat /\
+  (certificate_nodes t <= certificate_size_max limits)%nat.
+Proof. intros. eapply execute_certificate_source_count; eauto. Qed.
+Theorem captured_certificate_transport : forall sys target limits fuel cert t,
+  system_equiv sys target ->
+  execute_certificate_source captured_certificate_unit sys limits fuel cert = Some t ->
+  check_certificate target cert = true.
+Proof. intros. eapply execute_certificate_source_transport; eauto. Qed.
+Print Assumptions captured_certificate_compiles.
+Print Assumptions captured_certificate_class_mutations.
+Print Assumptions captured_certificate_entry_mutations.
+Print Assumptions captured_certificate_support_mutations.
+Print Assumptions captured_certificate_exact.
+Print Assumptions captured_certificate_count.
+Print Assumptions captured_certificate_transport.

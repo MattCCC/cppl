@@ -142,6 +142,9 @@ std::expected<Type, CoreError> float_primitive_type(FloatOp op, const Type& anno
     if (!is_supported(annotation)) {
         return fail(CoreErrorKind::MalformedType, describe(op) + " is annotated with an unsupported type");
     }
+    if (arity(op) == 0) {
+        return fail(CoreErrorKind::MalformedPrimitive, "unrecognized float primitive");
+    }
     if (arguments.size() != arity(op)) {
         return fail(CoreErrorKind::ArityMismatch, describe(op) + " expects " + std::to_string(arity(op)) +
                                                       " arguments but received " + std::to_string(arguments.size()));
@@ -189,7 +192,7 @@ std::expected<Type, CoreError> float_primitive_type(FloatOp op, const Type& anno
 
 std::expected<Term, CoreError> normalize_float_primitive(FloatOp op, const Type& annotation,
                                                          std::vector<Term> operands) {
-    if (!is_supported(annotation) || operands.size() != arity(op)) {
+    if (!is_supported(annotation) || arity(op) == 0 || operands.size() != arity(op)) {
         return fail(CoreErrorKind::MalformedPrimitive, "malformed float primitive " + describe(op));
     }
     // FOfInt folds an integer literal of any type, read at its own type.

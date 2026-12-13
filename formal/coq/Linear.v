@@ -477,6 +477,19 @@ End Translation.
    whose depth the kernel bounds by max_term_depth. *)
 Definition max_linear_depth : nat := 4096.
 
+(* The existing translation is independent of which sound certificate
+   procedure closes the resulting integer system. *)
+Definition lin_ok_at (fuel : nat) (decide : system -> certificate -> bool)
+    (sig : nat -> option (list ty * ty)) (body : nat -> option term)
+    (G : list ty) (Fs : list prop) (P : prop) (k : certificate) : bool :=
+  match arithmetic_system sig body G fuel Fs P with
+  | Some sys => decide sys k
+  | None => false
+  end.
+
+(* Preserve the original checker and its default depth. *)
+Definition lin_ok_with := lin_ok_at max_linear_depth.
+
 (* Rule 9's check (check_under in kernel/src/check.cpp): the facts and the
    negated goal translated, and the certificate refuting the system. *)
 Definition lin_ok (sig : nat -> option (list ty * ty)) (body : nat -> option term)
@@ -1635,15 +1648,19 @@ Qed.
 
 (* M3: an accepted certificate means the facts entail the goal. This is
    Checker.v's lin_sound, for lin_ok. *)
-Theorem lin_sound_model : forall Fs P k, lin_ok sig body G Fs P k = true ->
+Theorem lin_sound_model_at : forall (fuel : nat) (decide : system -> certificate -> bool),
+  (forall s k, decide s k = true -> forall sg,
+    Forall (sat sg) (constraints s) ->
+    (forall m0 m1, In (m0,m1) (disjunctions s) -> sat sg m0 \/ sat sg m1) -> False) ->
+  forall Fs P k, lin_ok_at fuel decide sig body G Fs P k = true ->
   Forall (fun F => valid sig G F = true) Fs -> valid sig G P = true ->
   Forall (holds Abs I rho) Fs -> holds Abs I rho P.
 Proof.
-  intros Fs P k E VF VP HF. unfold lin_ok, arithmetic_system in E.
-  destruct (translation_sound max_linear_depth) as [Hv [_ [_ [_ Ht]]]].
-  destruct (facts sig body G max_linear_depth empty Fs) as [S1|] eqn:E1; [|discriminate].
+  intros fuel decide decide_sound Fs P k E VF VP HF. unfold lin_ok_at, arithmetic_system in E.
+  destruct (translation_sound fuel) as [Hv [_ [_ [_ Ht]]]].
+  destruct (facts sig body G fuel empty Fs) as [S1|] eqn:E1; [|discriminate].
   pose proof (facts_sound _ _ _ _ Hv Ht Good_empty VF HF E1) as G1.
-  destruct (refuted sig body G max_linear_depth S1 P) as [S2|] eqn:E2; [|discriminate].
+  destruct (refuted sig body G fuel S1 P) as [S2|] eqn:E2; [|discriminate].
   cbn beta iota in E.
   assert (Dec : holds Abs I rho P \/ ~ holds Abs I rho P).
   { destruct P as [T a b|T Q|T Q|A B|A B|A B|]; try discriminate E2.
@@ -1656,7 +1673,29 @@ Proof.
   destruct Dec as [Hp|Hn]; [exact Hp|exfalso].
   destruct (refuted_sound _ _ _ _ Hv Ht G1 VP Hn E2) as [[H1 _] _].
   destruct (H1 _ (agrees_build _)) as [C [D _]].
-  exact (check_certificate_sound _ _ E _ C D).
+  exact (decide_sound _ _ E _ C D).
+Qed.
+
+Theorem lin_sound_model_with : forall (decide : system -> certificate -> bool),
+  (forall s k, decide s k = true -> forall sg,
+    Forall (sat sg) (constraints s) ->
+    (forall m0 m1, In (m0,m1) (disjunctions s) -> sat sg m0 \/ sat sg m1) -> False) ->
+  forall Fs P k, lin_ok_with decide sig body G Fs P k = true ->
+  Forall (fun F => valid sig G F = true) Fs -> valid sig G P = true ->
+  Forall (holds Abs I rho) Fs -> holds Abs I rho P.
+Proof.
+  intros decide decide_sound Fs P k E VF VP HF.
+  exact (lin_sound_model_at max_linear_depth decide decide_sound Fs P k E VF VP HF).
+Qed.
+
+(* The original theorem and decision procedure retain their public types and
+   computational behavior. Only the soundness argument is factored. *)
+Theorem lin_sound_model : forall Fs P k, lin_ok sig body G Fs P k = true ->
+  Forall (fun F => valid sig G F = true) Fs -> valid sig G P = true ->
+  Forall (holds Abs I rho) Fs -> holds Abs I rho P.
+Proof.
+  intros Fs P k E VF VP HF.
+  exact (lin_sound_model_with check_certificate check_certificate_sound Fs P k E VF VP HF).
 Qed.
 
 End Sound.

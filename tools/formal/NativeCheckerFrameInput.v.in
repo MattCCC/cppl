@@ -1,0 +1,70 @@
+(* Actual reviewed check.cpp fragments; the source pin is checked by shell,
+   the recognition and operational contract are checked in Coq. *)
+From Coq Require Import List String Bool Arith.
+From CppL Require Import NativeCheckerFrameSource NativeCheckerFrames NativeBoxSource.
+From CppL Require Import NativeAcceptance.
+Import ListNotations.
+Local Open Scope string_scope.
+@@frame_conditional_motive@@
+@@frame_equality_motive@@
+@@frame_universal_body@@
+@@frame_implication_body@@
+@@frame_hypothesis_read@@
+@@acceptance_tail@@
+@@acceptance_constructor@@
+Example captured_conditional_motive : compile_frame_fragment frame_conditional_motive = Some ConditionalMotive.
+Proof. vm_compute. reflexivity. Qed.
+Example captured_equality_motive : compile_frame_fragment frame_equality_motive = Some EqualityMotive.
+Proof. vm_compute. reflexivity. Qed.
+Example captured_universal_body : compile_frame_fragment frame_universal_body = Some UniversalBody.
+Proof. vm_compute. reflexivity. Qed.
+Example captured_implication_body : compile_frame_fragment frame_implication_body = Some ImplicationBody.
+Proof. vm_compute. reflexivity. Qed.
+Example captured_hypothesis_read : compile_frame_fragment frame_hypothesis_read = Some HypothesisRead.
+Proof. vm_compute. reflexivity. Qed.
+Fixpoint corrupt_frame_line (i : nat) (xs : list string) : list string :=
+  match i,xs with O,_::rest => "not a C++ statement"::rest
+  | S k,x::rest => x::corrupt_frame_line k rest | _,[] => [] end.
+Definition frame_mutations_refused src :=
+  forallb (fun i => match compile_frame_fragment (corrupt_frame_line i src) with
+                    | None => true | Some _ => false end) (seq 0 (List.length src)).
+Example captured_frame_mutations_refused : forallb frame_mutations_refused
+  [frame_conditional_motive;frame_equality_motive;frame_universal_body;frame_implication_body;frame_hypothesis_read] = true.
+Proof. vm_compute. reflexivity. Qed.
+Definition captured_frame_source f := match f with
+  | ConditionalMotive => frame_conditional_motive | EqualityMotive => frame_equality_motive
+  | UniversalBody => frame_universal_body | ImplicationBody => frame_implication_body
+  | HypothesisRead => frame_hypothesis_read end.
+Theorem captured_frame_call_contract : forall sig typing_depth normal arith m facts pol c,
+  execute_frame_fragment sig typing_depth normal arith m facts pol (captured_frame_source (call_fragment c)) c =
+    Some (interpret_frame_call sig typing_depth normal arith m facts pol c) /\
+  frame_contract (interpret_frame_call sig typing_depth normal arith m facts pol c) (frame_call_spec sig normal arith m facts c).
+Proof.
+  intros sig typing_depth normal arith m facts pol c. split.
+  - destruct c; cbn [call_fragment captured_frame_source]; unfold execute_frame_fragment;
+      rewrite ?captured_conditional_motive, ?captured_equality_motive, ?captured_universal_body,
+        ?captured_implication_body, ?captured_hypothesis_read; reflexivity.
+  - apply interpret_frame_call_contract.
+Qed.
+Print Assumptions captured_conditional_motive.
+Print Assumptions captured_equality_motive.
+Print Assumptions captured_universal_body.
+Print Assumptions captured_implication_body.
+Print Assumptions captured_hypothesis_read.
+Print Assumptions captured_frame_mutations_refused.
+Print Assumptions captured_frame_call_contract.
+Example captured_acceptance_source :
+  recognize_acceptance_tail acceptance_tail acceptance_constructor = true.
+Proof. vm_compute. reflexivity. Qed.
+Example captured_acceptance_mutations_refused :
+  forallb (fun i => negb (recognize_acceptance_tail (corrupt_frame_line i acceptance_tail) acceptance_constructor))
+    (seq 0 (List.length acceptance_tail)) &&
+  forallb (fun i => negb (recognize_acceptance_tail acceptance_tail (corrupt_frame_line i acceptance_constructor)))
+    (seq 0 (List.length acceptance_constructor)) = true.
+Proof. vm_compute. reflexivity. Qed.
+Theorem captured_acceptance_fields :
+  acceptance_tail = acceptance_tail_source /\ acceptance_constructor = acceptance_constructor_source.
+Proof. apply acceptance_source_exact. exact captured_acceptance_source. Qed.
+Print Assumptions captured_acceptance_source.
+Print Assumptions captured_acceptance_mutations_refused.
+Print Assumptions captured_acceptance_fields.

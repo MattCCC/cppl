@@ -11,6 +11,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <limits>
 #include <map>
 #include <optional>
 #include <set>
@@ -34,6 +35,12 @@ std::unexpected<CoreError> fail(std::string detail) {
 
 [[nodiscard]] bool multiply(Wide lhs, Wide rhs, Wide& out) {
     return !__builtin_mul_overflow(lhs, rhs, &out);
+}
+
+// Subtract directly: negating the least signed Wide before subtraction
+// would itself have undefined behavior, even if the difference fits.
+[[nodiscard]] bool subtract_wide(Wide& into, Wide value) {
+    return !__builtin_sub_overflow(into, value, &into);
 }
 
 // Machine types only: `@Z` has no modulus, and no least or greatest value.
@@ -296,6 +303,9 @@ class Builder {
             }
             expression.constant = centered(type, read->constant);
             const auto [least, greatest] = wrap_range(expression, type);
+            if (system_.variables.size() > std::numeric_limits<std::uint32_t>::max()) {
+                return fail("the arithmetic system has more representable variables than the core allows");
+            }
             const auto wrap = static_cast<std::uint32_t>(system_.variables.size());
             system_.variables.push_back(ArithmeticVariable{VariableRole::Wrap, type, *normalized, least, greatest});
             expression.terms.emplace(wrap, -modulus(type));
@@ -331,7 +341,11 @@ class Builder {
         if (!add(low_numerator, -highest(type)) || !add(high_numerator, -lowest(type))) {
             return {1, 0};
         }
-        return {-floor_divide(-low_numerator, modulus(type)), floor_divide(high_numerator, modulus(type))};
+        // ceil(n/d) for positive d without negating n (which may be Wide's minimum).
+        const Wide d = modulus(type);
+        const Wide q = divide(low_numerator, d);
+        const Wide lower = q + (remainder(low_numerator, d) > 0 ? 1 : 0);
+        return {lower, floor_divide(high_numerator, d)};
     }
 
     static Wide floor_divide(Wide numerator, Wide denominator) {
@@ -347,6 +361,9 @@ class Builder {
         TypedTerm key{type, render_factors(type, factors)};
         if (const auto found = variables_.find(key); found != variables_.end()) {
             return found->second;
+        }
+        if (system_.variables.size() > std::numeric_limits<std::uint32_t>::max()) {
+            return fail("the arithmetic system has more representable variables than the core allows");
         }
         const auto index = static_cast<std::uint32_t>(system_.variables.size());
         system_.variables.push_back(ArithmeticVariable{VariableRole::Value, type, key.term, 0, 0});
@@ -388,7 +405,11 @@ class Builder {
             return std::unexpected(rhs.error());
         }
         if (primitive.op == PrimOp::AddFits) {
-            auto sum = subtract(*lhs, negated(*rhs));
+            auto opposite = negated(*rhs);
+            if (!opposite) {
+                return std::unexpected(opposite.error());
+            }
+            auto sum = subtract(*lhs, *opposite);
             if (!sum) {
                 return std::unexpected(sum.error());
             }
@@ -452,6 +473,9 @@ class Builder {
         Wide least = expression.constant;
         Wide greatest = expression.constant;
         for (const auto& [variable, coefficient] : expression.terms) {
+            if (variable >= system_.variables.size()) {
+                return std::nullopt;
+            }
             const ArithmeticVariable& known = system_.variables[variable];
             if (known.role != VariableRole::Value) {
                 return std::nullopt;
@@ -489,7 +513,11 @@ class Builder {
         if (!below) {
             return std::unexpected(below.error());
         }
-        auto above = finish(negated(expression), highest(type) + 1);
+        auto opposite = negated(expression);
+        if (!opposite) {
+            return std::unexpected(opposite.error());
+        }
+        auto above = finish(*opposite, highest(type) + 1);
         if (!above) {
             return std::unexpected(above.error());
         }
@@ -528,6 +556,9 @@ class Builder {
         // From `@Z` into a machine type the value is reduced by some multiple
         // of 2^width that no range of the source bounds, so the hint is empty.
         if (is_unbounded(from)) {
+            if (system_.variables.size() > std::numeric_limits<std::uint32_t>::max()) {
+                return fail("the arithmetic system has more representable variables than the core allows");
+            }
             const auto wrap = static_cast<std::uint32_t>(system_.variables.size());
             system_.variables.push_back(ArithmeticVariable{
                 VariableRole::Wrap, target, Term::primitive(PrimOp::Convert, target, primitive.arguments), 1, 0});
@@ -545,6 +576,9 @@ class Builder {
         // [ceil((lowest(from) - highest) / 2^width), floor((highest(from) - lowest) / 2^width)].
         const Wide least = -floor_divide(highest(target) - lowest(from), modulus(target));
         const Wide greatest = floor_divide(highest(from) - lowest(target), modulus(target));
+        if (system_.variables.size() > std::numeric_limits<std::uint32_t>::max()) {
+            return fail("the arithmetic system has more representable variables than the core allows");
+        }
         const auto wrap = static_cast<std::uint32_t>(system_.variables.size());
         system_.variables.push_back(ArithmeticVariable{VariableRole::Wrap, target,
                                                        Term::primitive(PrimOp::Convert, target, primitive.arguments),
@@ -604,10 +638,18 @@ class Builder {
         };
         const auto same_sign = [&]() -> std::expected<void, CoreError> {
             // dividend >= 0 -> remainder >= 0, and dividend <= -1 -> remainder <= 0.
-            if (auto nonnegative = either(*dividend, 1, negated(remainder), 0); !nonnegative) {
+            auto opposite_remainder = negated(remainder);
+            if (!opposite_remainder) {
+                return std::unexpected(opposite_remainder.error());
+            }
+            auto opposite_dividend = negated(*dividend);
+            if (!opposite_dividend) {
+                return std::unexpected(opposite_dividend.error());
+            }
+            if (auto nonnegative = either(*dividend, 1, *opposite_remainder, 0); !nonnegative) {
                 return nonnegative;
             }
-            return either(negated(*dividend), 0, remainder, 0);
+            return either(*opposite_dividend, 0, remainder, 0);
         };
 
         const auto* literal = std::get_if<Literal>(&primitive.arguments[1].node);
@@ -622,6 +664,11 @@ class Builder {
             if (auto divided = equal(*dividend, identity); !divided) {
                 return divided;
             }
+            // A well-typed literal is already bounded, but keep the
+            // arithmetic builder fail-closed if called on malformed input.
+            if (!is_representable(kMathInteger, divisor)) {
+                return fail("a division constant leaves the core's integers");
+            }
             const Wide largest = (divisor < 0 ? -divisor : divisor) - 1;
             if (auto below = constrain(remainder, -largest); !below) {
                 return below;
@@ -629,7 +676,11 @@ class Builder {
             if (!is_signed) {
                 return {};
             }
-            if (auto above = constrain(negated(remainder), -largest); !above) {
+            auto opposite = negated(remainder);
+            if (!opposite) {
+                return std::unexpected(opposite.error());
+            }
+            if (auto above = constrain(*opposite, -largest); !above) {
                 return above;
             }
             return same_sign();
@@ -656,7 +707,11 @@ class Builder {
             return constrain(*within, 0);
         }
         // divisor >= 1 -> remainder >= 1 - divisor.
-        auto shortfall = subtract(negated(remainder), *divisor);
+        auto opposite = negated(remainder);
+        if (!opposite) {
+            return std::unexpected(opposite.error());
+        }
+        auto shortfall = subtract(*opposite, *divisor);
         if (!shortfall) {
             return std::unexpected(shortfall.error());
         }
@@ -691,8 +746,11 @@ class Builder {
         if (!is_machine(type)) {
             return {};
         }
-        Expression below = negated(expression);
-        if (auto lower = constrain(below, lowest(type)); !lower) {
+        auto below = negated(expression);
+        if (!below) {
+            return std::unexpected(below.error());
+        }
+        if (auto lower = constrain(*below, lowest(type)); !lower) {
             return lower;
         }
         Wide top = 0;
@@ -750,27 +808,22 @@ class Builder {
         return finish(*difference, margin);
     }
 
-    static Expression negated(const Expression& expression) {
-        Expression result;
-        for (const auto& [variable, coefficient] : expression.terms) {
-            result.terms.emplace(variable, -coefficient);
-        }
-        result.constant = -expression.constant;
-        return result;
+    static std::expected<Expression, CoreError> negated(const Expression& expression) {
+        return scaled(expression, -1);
     }
 
     static std::expected<Expression, CoreError> subtract(const Expression& lhs, const Expression& rhs) {
         Expression result = lhs;
         for (const auto& [variable, coefficient] : rhs.terms) {
             Wide& entry = result.terms[variable];
-            if (!add(entry, -coefficient)) {
+            if (!subtract_wide(entry, coefficient)) {
                 return fail("an arithmetic coefficient overflows the core's integers");
             }
             if (entry == 0) {
                 result.terms.erase(variable);
             }
         }
-        if (!add(result.constant, -rhs.constant)) {
+        if (!subtract_wide(result.constant, rhs.constant)) {
             return fail("an arithmetic constant overflows the core's integers");
         }
         return result;
@@ -812,10 +865,11 @@ class Checker {
           active_(system.constraints) {}
 
     std::expected<void, std::string> check(const ArithmeticCertificate& certificate, std::uint32_t depth) {
-        if (++nodes_ > limits_.max_certificate_nodes) {
+        if (nodes_ >= limits_.max_certificate_nodes) {
             return std::unexpected("the certificate has more than " + std::to_string(limits_.max_certificate_nodes) +
                                    " nodes");
         }
+        ++nodes_;
         if (depth > limits_.max_term_depth) {
             return std::unexpected("the certificate nests deeper than the core allows");
         }
@@ -865,6 +919,9 @@ class Checker {
   private:
     std::expected<void, std::string> descend(LinearConstraint added, const ArithmeticCertificate& certificate,
                                              std::uint32_t depth) {
+        if (depth == std::numeric_limits<std::uint32_t>::max()) {
+            return std::unexpected("the certificate depth cannot be incremented");
+        }
         active_.push_back(std::move(added));
         auto result = check(certificate, depth + 1);
         active_.pop_back();

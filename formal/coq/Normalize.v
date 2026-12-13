@@ -41,6 +41,7 @@
    result type over its parameters (body_typed). *)
 
 From Coq Require Import ZArith List Bool Lia Permutation Setoid Morphisms.
+From Coq Require String DecimalString.
 Import ListNotations.
 From CppL Require Import Syntax Semantics Typing Checker.
 From CppL Require FloatRound FloatOps FloatEncode FloatKernel.
@@ -79,8 +80,43 @@ Definition lex (c1 c2 : comparison) : comparison :=
 
 Definition bcmp (a b : bool) : comparison :=
   match a, b with
-  | false, true => Lt | true, false => Gt | _, _ => Eq
+  | true, false => Lt | false, true => Gt | _, _ => Eq
   end.
+
+(* C++ orders IntType's enum Signed (0) before Unsigned (1). Its other
+   type comparisons use the bytewise lexical order of describe(Type), not
+   an order on the numeric widths, extents or nominal identities alone.
+   These descriptions cover admitted types (no malformed native variant).
+   Keep the decimal spelling: e.g. "i16" sorts before "i8". *)
+Definition decimal_nat (n : nat) : String.string :=
+  DecimalString.NilZero.string_of_uint (Nat.to_uint n).
+
+Fixpoint type_order_key (T : ty) : String.string :=
+  match T with
+  | TInt w s =>
+      if Nat.eqb w 0 && s then "z"%string
+      else String.append (if s then "i"%string else "u"%string) (decimal_nat w)
+  | TFloat F =>
+      match F with Binary32 => "float(binary32)"%string | Binary64 => "float(binary64)"%string end
+  | TIndexed U k =>
+      String.append "indexed["%string (String.append (decimal_nat k)
+        (String.append "]{"%string (String.append (type_order_key U) "}"%string)))
+  | TValue name observations =>
+      String.append "value["%string
+        (String.append (decimal_nat (String.length name))
+          (String.append ":"%string (String.append name
+            (String.append "]{"%string
+              (String.append
+                ((fix go (ts : list ty) : String.string :=
+                   match ts with
+                   | [] => String.EmptyString
+                   | U :: us => String.append (type_order_key U)
+                                  (String.append ";"%string (go us))
+                   end) observations) "}"%string)))))
+  end.
+
+Definition type_order_cmp (a b : ty) : comparison :=
+  String.compare (type_order_key a) (type_order_key b).
 
 Fixpoint tcmp (a b : term) {struct a} : comparison :=
   match a, b with
@@ -106,18 +142,21 @@ Fixpoint tcmp (a b : term) {struct a} : comparison :=
                   | _, [] => Gt
                   | x :: xs', y :: ys' => lex (tcmp x y) (go xs' ys')
                   end) ts ts')))
-  | Proj _ i u, Proj _ i' u' => lex (Nat.compare i i') (tcmp u u')
-  | Elem _ u x, Elem _ u' x' => lex (tcmp u u') (tcmp x x')
+  | Proj D i u, Proj D' i' u' =>
+      lex (type_order_cmp D D') (lex (Nat.compare i i') (tcmp u u'))
+  | Elem D u x, Elem D' u' x' =>
+      lex (type_order_cmp D D') (lex (tcmp u u') (tcmp x x'))
   | FLit F b, FLit F' b' => lex (Nat.compare (fmt_rank F) (fmt_rank F')) (Z.compare b b')
-  | FPrim o _ ts, FPrim o' _ ts' =>
+  | FPrim o T ts, FPrim o' T' ts' =>
       lex (Nat.compare (fop_rank o) (fop_rank o'))
+        (lex (type_order_cmp T T')
         ((fix go (xs ys : list term) {struct xs} : comparison :=
             match xs, ys with
             | [], [] => Eq
             | [], _ => Lt
             | _, [] => Gt
             | x :: xs', y :: ys' => lex (tcmp x y) (go xs' ys')
-            end) ts ts')
+            end) ts ts'))
   | _, _ => Nat.compare (rank a) (rank b)
   end.
 

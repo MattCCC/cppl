@@ -1,0 +1,101 @@
+(* Independent capture of the pinned native typing and context source. *)
+From Coq Require Import List String Bool Arith.
+From CppL Require Import NativeTypingSource NativeTypingExecution NativeBoundedContext.
+Import ListNotations.
+Local Open Scope string_scope.
+@@typing_source@@
+@@admission_source@@
+@@float_type_source@@
+@@term_dispatch_source@@
+Definition captured_typing_source := TypingSourceBundle captured_typing
+  captured_admission captured_float_type captured_term_dispatch.
+Example captured_typing_source_recognized :
+  recognize_typing_source captured_typing_source = true.
+Proof. vm_compute. reflexivity. Qed.
+Theorem captured_typing_source_exact : captured_typing_source = reviewed_typing_source.
+Proof. apply (proj1 (recognize_typing_source_exact _)). exact captured_typing_source_recognized. Qed.
+Fixpoint corrupt_typing_line (i : nat) (xs : list string) : list string :=
+  match i,xs with O,_::rest => "not a C++ statement"::rest
+  | S k,x::rest => x::corrupt_typing_line k rest | _,[] => [] end.
+Example captured_typing_mutations_refused :
+  forallb (fun i => negb (recognize_typing_source (TypingSourceBundle
+    (corrupt_typing_line i captured_typing) captured_admission captured_float_type captured_term_dispatch)))
+      (seq 0 (List.length captured_typing)) &&
+  forallb (fun i => negb (recognize_typing_source (TypingSourceBundle
+    captured_typing (corrupt_typing_line i captured_admission) captured_float_type captured_term_dispatch)))
+      (seq 0 (List.length captured_admission)) &&
+  forallb (fun i => negb (recognize_typing_source (TypingSourceBundle
+    captured_typing captured_admission (corrupt_typing_line i captured_float_type) captured_term_dispatch)))
+      (seq 0 (List.length captured_float_type)) &&
+  forallb (fun i => negb (recognize_typing_source (TypingSourceBundle
+    captured_typing captured_admission captured_float_type (corrupt_typing_line i captured_term_dispatch))))
+      (seq 0 (List.length captured_term_dispatch)) = true.
+Proof. vm_compute. reflexivity. Qed.
+Theorem captured_typing_runs_model : forall ds locals depth t,
+  source_infer captured_typing_source ds locals depth t =
+  infer_native_raw (EvidenceReplay.replay_sig ds) locals depth t.
+Proof. intros. unfold source_infer. now rewrite captured_typing_source_recognized. Qed.
+Theorem captured_admission_runs_model : forall ds row,
+  source_define captured_typing_source ds row = bounded_define ds row.
+Proof. intros. unfold source_define. now rewrite captured_typing_source_recognized. Qed.
+Theorem captured_context_runs_model : forall pending,
+  source_context captured_typing_source pending = bounded_context pending.
+Proof. intros. unfold source_context. now rewrite captured_typing_source_recognized. Qed.
+Print Assumptions captured_typing_source_recognized.
+Print Assumptions captured_typing_source_exact.
+Print Assumptions captured_typing_mutations_refused.
+Print Assumptions captured_typing_runs_model.
+Print Assumptions captured_admission_runs_model.
+Print Assumptions captured_context_runs_model.
+@@normalization_source@@
+@@normalization_entry@@
+Definition captured_normalization_source := NormalizationSourceBundle captured_typing_source
+  captured_normalization captured_normalization_entry.
+Example captured_normalization_recognized :
+  recognize_normalization_source captured_normalization_source = true.
+Proof. vm_compute. reflexivity. Qed.
+Theorem captured_normalization_source_exact : captured_normalization_source = reviewed_normalization_source.
+Proof. apply (proj1 (recognize_normalization_source_exact _)). exact captured_normalization_recognized. Qed.
+Example captured_normalization_mutations_refused :
+  forallb (fun i => negb (recognize_normalization_source (NormalizationSourceBundle
+    captured_typing_source (corrupt_typing_line i captured_normalization) captured_normalization_entry)))
+      (seq 0 (List.length captured_normalization)) &&
+  forallb (fun i => negb (recognize_normalization_source (NormalizationSourceBundle
+    captured_typing_source captured_normalization (corrupt_typing_line i captured_normalization_entry))))
+      (seq 0 (List.length captured_normalization_entry)) = true.
+Proof. vm_compute. reflexivity. Qed.
+Theorem captured_normalization_runs_model : forall ds depth degree limit t,
+  source_normalize captured_normalization_source ds depth degree limit t =
+  NativeNormalizerExecution.normalize_public (EvidenceReplay.replay_sig ds) (EvidenceReplay.replay_body ds)
+    (NativePrimitiveExecution.extended_integer_leaf depth degree limit) NativePrimitiveExecution.extended_float_leaf limit depth t.
+Proof. intros. unfold source_normalize. now rewrite captured_normalization_recognized. Qed.
+Print Assumptions captured_normalization_recognized.
+Print Assumptions captured_normalization_source_exact.
+Print Assumptions captured_normalization_mutations_refused.
+Print Assumptions captured_normalization_runs_model.
+
+(* The parsed loop has an independent operational relation, and the theorem
+   ranges over all represented vectors and IDs, rather than a finite sample. *)
+From CppL Require Import NativeLookupSemantics NativeExecution NativeContainers.
+Definition captured_lookup := firstn 8 (skipn 33 captured_admission).
+Example captured_lookup_parsed : parse_lookup captured_lookup = Some native_lookup_program.
+Proof. vm_compute. reflexivity. Qed.
+Theorem captured_lookup_universal : forall v id,
+  execute_lookup captured_lookup v id = Some (Returned v (vector_context_lookup v id)).
+Proof. intros. apply parsed_native_lookup_exact. exact captured_lookup_parsed. Qed.
+Example captured_lookup_changed_condition :
+  parse_lookup (firstn 2 captured_lookup ++ ["        if (definition.id != id) {"] ++ skipn 3 captured_lookup)%list =
+  Some (LookupProgram CompareNotEqual ReturnAddress).
+Proof. vm_compute. reflexivity. Qed.
+Example captured_lookup_changed_return :
+  parse_lookup (firstn 3 captured_lookup ++ ["            return nullptr;"] ++ skipn 4 captured_lookup)%list =
+  Some (LookupProgram CompareEqual ReturnNull).
+Proof. vm_compute. reflexivity. Qed.
+Example captured_lookup_bad_scope :
+  parse_lookup (firstn 6 captured_lookup ++ ["    return &definition;"] ++ skipn 7 captured_lookup)%list = None.
+Proof. vm_compute. reflexivity. Qed.
+Print Assumptions captured_lookup_parsed.
+Print Assumptions captured_lookup_universal.
+Print Assumptions captured_lookup_changed_condition.
+Print Assumptions captured_lookup_changed_return.
+Print Assumptions captured_lookup_bad_scope.

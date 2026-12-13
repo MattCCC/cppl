@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <limits>
 #include <span>
 #include <string>
 #include <type_traits>
@@ -277,6 +278,9 @@ std::unexpected<CoreError> fail(CoreErrorKind kind, std::string detail) {
                     arguments.push_back(std::move(*normalized));
                 }
 
+                if (steps == limits.max_normalization_steps) {
+                    return fail(CoreErrorKind::NormalizationBudgetExhausted, "normalization exceeded its step budget");
+                }
                 ++steps;
                 auto unfolded = substitute(definition->body, arguments, limits, depth + 1);
                 if (!unfolded) {
@@ -295,6 +299,9 @@ std::unexpected<CoreError> fail(CoreErrorKind kind, std::string detail) {
                     arguments.push_back(std::move(*normalized));
                 }
 
+                if (steps == limits.max_normalization_steps) {
+                    return fail(CoreErrorKind::NormalizationBudgetExhausted, "normalization exceeded its step budget");
+                }
                 ++steps;
                 if constexpr (std::is_same_v<Node, Projection>) {
                     if (!is_supported(node.domain) || !node.domain.is_value() || arguments.size() != 1 ||
@@ -432,10 +439,16 @@ const Definition* Context::lookup(DefId id) const noexcept {
 
 std::expected<Type, CoreError> type_of(const Context& context, std::span<const Type> locals, const Term& term,
                                        const CoreLimits& limits) {
+    if (limits.max_term_depth == std::numeric_limits<std::uint32_t>::max()) {
+        return fail(CoreErrorKind::DepthLimitExceeded, "depth limit leaves no room for a checked successor");
+    }
     return type_of_impl(context, locals, term, limits, 0);
 }
 
 std::expected<Term, CoreError> normalize(const Context& context, const Term& term, const CoreLimits& limits) {
+    if (limits.max_term_depth == std::numeric_limits<std::uint32_t>::max()) {
+        return fail(CoreErrorKind::DepthLimitExceeded, "depth limit leaves no room for a checked successor");
+    }
     std::uint64_t steps = 0;
     return normalize_impl(context, term, limits, steps, 0);
 }

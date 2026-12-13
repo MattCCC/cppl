@@ -1,0 +1,75 @@
+(* Generated exact source slices. No C++ semantic translation. *)
+From Coq Require Import List String Bool.
+From CppL Require Import NativeBoxSource NativeLayoutSource NativeProofConstruction.
+Import ListNotations.
+Open Scope string_scope.
+@@layout_types@@
+
+@@layout_terms@@
+
+@@layout_props@@
+
+@@layout_proofs@@
+
+@@premise_file@@
+
+Definition source_types := firstn 1 (skipn 133 layout_types).
+Example source_types_exact : lines_eqb source_types type_variant_source = true.
+Proof. vm_compute. reflexivity. Qed.
+Example source_types_changed_refused : lines_eqb ("changed source" :: tl source_types) type_variant_source = false.
+Proof. vm_compute. reflexivity. Qed.
+Definition source_terms := firstn 1 (skipn 212 layout_terms).
+Example source_terms_exact : lines_eqb source_terms term_variant_source = true.
+Proof. vm_compute. reflexivity. Qed.
+Example source_terms_changed_refused : lines_eqb ("changed source" :: tl source_terms) term_variant_source = false.
+Proof. vm_compute. reflexivity. Qed.
+Definition source_props := firstn 1 (skipn 90 layout_props).
+Example source_props_exact : lines_eqb source_props prop_variant_source = true.
+Proof. vm_compute. reflexivity. Qed.
+Example source_props_changed_refused : lines_eqb ("changed source" :: tl source_props) prop_variant_source = false.
+Proof. vm_compute. reflexivity. Qed.
+Definition source_certs := firstn 1 (skipn 317 layout_proofs).
+Example source_certs_exact : lines_eqb source_certs certificate_variant_source = true.
+Proof. vm_compute. reflexivity. Qed.
+Example source_certs_changed_refused : lines_eqb ("changed source" :: tl source_certs) certificate_variant_source = false.
+Proof. vm_compute. reflexivity. Qed.
+Definition source_proofs := firstn 6 (skipn 389 layout_proofs).
+Example source_proofs_exact : lines_eqb source_proofs evidence_variant_source = true.
+Proof. vm_compute. reflexivity. Qed.
+Example source_proofs_changed_refused : lines_eqb ("changed source" :: tl source_proofs) evidence_variant_source = false.
+Proof. vm_compute. reflexivity. Qed.
+Definition source_base := firstn 3 (skipn 92 premise_file).
+Example source_base_exact : lines_eqb source_base induction_base_source = true.
+Proof. vm_compute. reflexivity. Qed.
+Example source_base_changed_refused : lines_eqb ("changed source" :: tl source_base) induction_base_source = false.
+Proof. vm_compute. reflexivity. Qed.
+Definition source_step := firstn 9 (skipn 104 premise_file).
+Example source_step_exact : lines_eqb source_step induction_step_source = true.
+Proof. vm_compute. reflexivity. Qed.
+Example source_step_changed_refused : lines_eqb ("changed source" :: tl source_step) induction_step_source = false.
+Proof. vm_compute. reflexivity. Qed.
+Definition source_exists := firstn 3 (skipn 114 premise_file).
+Example source_exists_exact : lines_eqb source_exists existential_premise_source = true.
+Proof. vm_compute. reflexivity. Qed.
+Example source_exists_changed_refused : lines_eqb ("changed source" :: tl source_exists) existential_premise_source = false.
+Proof. vm_compute. reflexivity. Qed.
+Example captured_declarations_exact : declarations_match
+  [source_types;source_terms;source_props;source_certs;source_proofs] declaration_sources = true.
+Proof. vm_compute. reflexivity. Qed.
+Print Assumptions source_types_exact.
+Print Assumptions source_types_changed_refused.
+Print Assumptions source_terms_exact.
+Print Assumptions source_terms_changed_refused.
+Print Assumptions source_props_exact.
+Print Assumptions source_props_changed_refused.
+Print Assumptions source_certs_exact.
+Print Assumptions source_certs_changed_refused.
+Print Assumptions source_proofs_exact.
+Print Assumptions source_proofs_changed_refused.
+Print Assumptions source_base_exact.
+Print Assumptions source_base_changed_refused.
+Print Assumptions source_step_exact.
+Print Assumptions source_step_changed_refused.
+Print Assumptions source_exists_exact.
+Print Assumptions source_exists_changed_refused.
+Print Assumptions captured_declarations_exact.

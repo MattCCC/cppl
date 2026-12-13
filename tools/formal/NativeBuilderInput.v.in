@@ -1,0 +1,165 @@
+(* Generated raw source; the closed Coq grammar interprets the unit. *)
+From Coq Require Import List String Bool ZArith.
+From CppL Require Import NativeBuilderSource NativeBuilderGrammar
+  NativeBuilderMachine NativeBuilderArithmetic Linear Certificate NativeBuilderRegistration.
+Import ListNotations.
+Open Scope string_scope.
+Fixpoint corrupt_line (n : nat) (src : list string) : list string :=
+  match n,src with
+  | O,_::rest => "not an admitted source statement"::rest
+  | S k,x::rest => x::corrupt_line k rest
+  | _,[] => [] end.
+Definition grammar_refuses (src : list string) : bool :=
+  match compile_builder_fragment src with None => true | Some _ => false end.
+@@captured_builder_scaled@@
+
+Example captured_builder_scaled_compiled : compile_builder_fragment captured_builder_scaled = Some (CompiledMethod Scaled (MapBody scaled_program)).
+Proof. vm_compute. reflexivity. Qed.
+Example captured_builder_scaled_mutation : forallb (fun i => grammar_refuses (corrupt_line i captured_builder_scaled)) (seq 0 (List.length captured_builder_scaled)) = true.
+Proof. vm_compute. reflexivity. Qed.
+@@captured_builder_subtract@@
+
+Example captured_builder_subtract_compiled : compile_builder_fragment captured_builder_subtract = Some (CompiledMethod Subtract (MapBody subtract_program)).
+Proof. vm_compute. reflexivity. Qed.
+Example captured_builder_subtract_mutation : forallb (fun i => grammar_refuses (corrupt_line i captured_builder_subtract)) (seq 0 (List.length captured_builder_subtract)) = true.
+Proof. vm_compute. reflexivity. Qed.
+@@captured_builder_finish@@
+
+Example captured_builder_finish_compiled : compile_builder_fragment captured_builder_finish = Some (CompiledMethod Finish (MapBody finish_program)).
+Proof. vm_compute. reflexivity. Qed.
+Example captured_builder_finish_mutation : forallb (fun i => grammar_refuses (corrupt_line i captured_builder_finish)) (seq 0 (List.length captured_builder_finish)) = true.
+Proof. vm_compute. reflexivity. Qed.
+@@captured_builder_linear@@
+
+Example captured_builder_linear_compiled : compile_builder_fragment captured_builder_linear = Some (CompiledMethod LinearCall CallBody).
+Proof. vm_compute. reflexivity. Qed.
+Example captured_builder_linear_mutation : forallb (fun i => grammar_refuses (corrupt_line i captured_builder_linear)) (seq 0 (List.length captured_builder_linear)) = true.
+Proof. vm_compute. reflexivity. Qed.
+@@captured_builder_static_range@@
+
+Example captured_builder_static_range_compiled : compile_builder_fragment captured_builder_static_range = Some (CompiledMethod StaticRange RangeBody).
+Proof. vm_compute. reflexivity. Qed.
+Example captured_builder_static_range_mutation : forallb (fun i => grammar_refuses (corrupt_line i captured_builder_static_range)) (seq 0 (List.length captured_builder_static_range)) = true.
+Proof. vm_compute. reflexivity. Qed.
+@@captured_builder_support@@
+
+Example captured_support_compiles : compile_builder_support captured_builder_support = true.
+Proof. vm_compute. reflexivity. Qed.
+Example captured_support_mutations :
+  forallb (fun i => negb (compile_builder_support (corrupt_line i captured_builder_support)))
+    (seq 0 (List.length captured_builder_support)) = true.
+Proof. vm_compute. reflexivity. Qed.
+Definition captured_builder_unit := BuilderSourceBundle captured_builder_scaled
+  captured_builder_subtract captured_builder_finish captured_builder_linear
+  captured_builder_static_range captured_builder_support.
+Example captured_builder_unit_compiles :
+  compile_builder_unit captured_builder_unit = Some (LinkedBuilder scaled_program subtract_program finish_program).
+Proof. vm_compute. reflexivity. Qed.
+Theorem captured_scaled_universal : forall e k r,
+  execute_builder_source captured_builder_unit (RunScaled e k) = Some (ExpressionResult r) ->
+  expr_equiv r (escale e k).
+Proof. intros. eapply source_scaled_refines; eauto. Qed.
+Theorem captured_subtract_universal : forall a b r,
+  execute_builder_source captured_builder_unit (RunSubtract a b) = Some (ExpressionResult r) ->
+  expr_equiv r (esub a b).
+Proof. intros. eapply source_subtract_refines; eauto. Qed.
+Theorem captured_finish_universal : forall e k r,
+  execute_builder_source captured_builder_unit (RunFinish e k) = Some (ConstraintResult r) ->
+  constraint_equiv r (finish e k).
+Proof. intros. eapply source_finish_refines; eauto. Qed.
+Theorem captured_linear_universal : forall a b k r,
+  execute_builder_source captured_builder_unit (RunLinear a b k) = Some (ConstraintResult r) ->
+  constraint_equiv r (finish (esub a b) k).
+Proof. intros. eapply source_linear_refines; eauto. Qed.
+Theorem captured_range_universal : forall s e lo hi sg,
+  range_valid (native_range_lookup s) sg ->
+  execute_builder_source captured_builder_unit (RunStaticRange s e) = Some (RangeResult (lo,hi)) ->
+  (lo <= eval_e sg e <= hi)%Z.
+Proof. intros. eapply source_range_sound; eauto. Qed.
+Theorem captured_range_exact : forall s e lo hi,
+  execute_builder_source captured_builder_unit (RunStaticRange s e) = Some (RangeResult (lo,hi)) ->
+  static_range s e = Some (lo,hi).
+Proof. intros. eapply source_range_refines; eauto. Qed.
+Theorem captured_admitted_execution_refines : forall call result,
+  source_success captured_builder_unit call result -> invocation_contract call result.
+Proof. intros. eapply admitted_builder_execution_refines; eauto. Qed.
+Print Assumptions captured_builder_scaled_compiled.
+Print Assumptions captured_builder_scaled_mutation.
+Print Assumptions captured_builder_subtract_compiled.
+Print Assumptions captured_builder_subtract_mutation.
+Print Assumptions captured_builder_finish_compiled.
+Print Assumptions captured_builder_finish_mutation.
+Print Assumptions captured_builder_linear_compiled.
+Print Assumptions captured_builder_linear_mutation.
+Print Assumptions captured_builder_static_range_compiled.
+Print Assumptions captured_builder_static_range_mutation.
+Print Assumptions captured_support_compiles.
+Print Assumptions captured_support_mutations.
+Print Assumptions captured_builder_unit_compiles.
+Print Assumptions captured_scaled_universal.
+Print Assumptions captured_subtract_universal.
+Print Assumptions captured_finish_universal.
+Print Assumptions captured_linear_universal.
+Print Assumptions captured_range_universal.
+Print Assumptions captured_range_exact.
+Print Assumptions captured_admitted_execution_refines.
+
+@@captured_allocation_0@@
+Example captured_allocation_0_compiles : compile_allocation_guard captured_allocation_0 = Some AllocateWrap.
+Proof. vm_compute. reflexivity. Qed.
+Example captured_allocation_0_mutations :
+  forallb (fun i => match compile_allocation_guard (corrupt_line i captured_allocation_0) with None => true | Some _ => false end)
+    (seq 0 (List.length captured_allocation_0)) = true.
+Proof. vm_compute. reflexivity. Qed.
+Theorem captured_allocation_0_universal : forall n result,
+  execute_allocation_source captured_allocation_0 (Z.of_nat n) = Some result ->
+  native_variable_index n = Some n /\ result = Z.of_nat n.
+Proof. intros. eapply allocation_source_refines_index; eauto. Qed.
+
+@@captured_allocation_1@@
+Example captured_allocation_1_compiles : compile_allocation_guard captured_allocation_1 = Some AllocateIndex.
+Proof. vm_compute. reflexivity. Qed.
+Example captured_allocation_1_mutations :
+  forallb (fun i => match compile_allocation_guard (corrupt_line i captured_allocation_1) with None => true | Some _ => false end)
+    (seq 0 (List.length captured_allocation_1)) = true.
+Proof. vm_compute. reflexivity. Qed.
+Theorem captured_allocation_1_universal : forall n result,
+  execute_allocation_source captured_allocation_1 (Z.of_nat n) = Some result ->
+  native_variable_index n = Some n /\ result = Z.of_nat n.
+Proof. intros. eapply allocation_source_refines_index; eauto. Qed.
+
+@@captured_allocation_2@@
+Example captured_allocation_2_compiles : compile_allocation_guard captured_allocation_2 = Some AllocateWrap.
+Proof. vm_compute. reflexivity. Qed.
+Example captured_allocation_2_mutations :
+  forallb (fun i => match compile_allocation_guard (corrupt_line i captured_allocation_2) with None => true | Some _ => false end)
+    (seq 0 (List.length captured_allocation_2)) = true.
+Proof. vm_compute. reflexivity. Qed.
+Theorem captured_allocation_2_universal : forall n result,
+  execute_allocation_source captured_allocation_2 (Z.of_nat n) = Some result ->
+  native_variable_index n = Some n /\ result = Z.of_nat n.
+Proof. intros. eapply allocation_source_refines_index; eauto. Qed.
+
+@@captured_allocation_3@@
+Example captured_allocation_3_compiles : compile_allocation_guard captured_allocation_3 = Some AllocateWrap.
+Proof. vm_compute. reflexivity. Qed.
+Example captured_allocation_3_mutations :
+  forallb (fun i => match compile_allocation_guard (corrupt_line i captured_allocation_3) with None => true | Some _ => false end)
+    (seq 0 (List.length captured_allocation_3)) = true.
+Proof. vm_compute. reflexivity. Qed.
+Theorem captured_allocation_3_universal : forall n result,
+  execute_allocation_source captured_allocation_3 (Z.of_nat n) = Some result ->
+  native_variable_index n = Some n /\ result = Z.of_nat n.
+Proof. intros. eapply allocation_source_refines_index; eauto. Qed.
+Print Assumptions captured_allocation_0_compiles.
+Print Assumptions captured_allocation_0_mutations.
+Print Assumptions captured_allocation_0_universal.
+Print Assumptions captured_allocation_1_compiles.
+Print Assumptions captured_allocation_1_mutations.
+Print Assumptions captured_allocation_1_universal.
+Print Assumptions captured_allocation_2_compiles.
+Print Assumptions captured_allocation_2_mutations.
+Print Assumptions captured_allocation_2_universal.
+Print Assumptions captured_allocation_3_compiles.
+Print Assumptions captured_allocation_3_mutations.
+Print Assumptions captured_allocation_3_universal.

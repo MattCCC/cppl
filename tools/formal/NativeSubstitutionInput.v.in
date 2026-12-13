@@ -1,0 +1,36 @@
+(* Transport of the actual substitution.cpp and public header; no C++
+   parsing decisions in shell. *)
+From Coq Require Import List String Bool Arith.
+From CppL Require Import Syntax Typing NativeSubstitutionExecution NativeSubstitutionSource.
+Import ListNotations.
+Local Open Scope string_scope.
+@@substitution_source@@
+@@substitution_header_source@@
+Example captured_substitution_compiles :
+  compile_substitution substitution_source substitution_header_source = Some substitution_program.
+Proof. vm_compute. reflexivity. Qed.
+Fixpoint corrupt_substitution_line (i : nat) (xs : list string) : list string :=
+  match i,xs with
+  | O,_::rest => "not a C++ statement"::rest
+  | S k,x::rest => x::corrupt_substitution_line k rest
+  | _,[] => [] end.
+Definition substitution_refused (src hdr : list string) : bool :=
+  match compile_substitution src hdr with Some _ => false | None => true end.
+Example captured_substitution_source_mutations :
+  forallb (fun i => substitution_refused (corrupt_substitution_line i substitution_source) substitution_header_source)
+    (seq 0 (List.length substitution_source)) = true.
+Proof. vm_compute. reflexivity. Qed.
+Example captured_substitution_header_mutations :
+  forallb (fun i => substitution_refused substitution_source (corrupt_substitution_line i substitution_header_source))
+    (seq 0 (List.length substitution_header_source)) = true.
+Proof. vm_compute. reflexivity. Qed.
+Theorem captured_substitution_refines : forall call result,
+  substitution_run sub_word_bound call result -> substitution_contract call result.
+Proof.
+  intros call result R. apply (admitted_substitution_execution_refines substitution_source substitution_header_source call result).
+  split; [exact captured_substitution_compiles|exact R].
+Qed.
+Print Assumptions captured_substitution_compiles.
+Print Assumptions captured_substitution_source_mutations.
+Print Assumptions captured_substitution_header_mutations.
+Print Assumptions captured_substitution_refines.
