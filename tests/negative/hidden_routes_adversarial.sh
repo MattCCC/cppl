@@ -9,8 +9,8 @@
 # C array, a loop variable's and a structured binding's copy, a rewritten
 # `!=`, a constructor's default argument, a virtual call through a base
 # pointer, an array element's destructor, a base's default member initializer
-# and a function template's default argument: each call is refused as not
-# shown not to end by an exception. It writes no program and is described as
+# and a function template's default argument: each call is refused by the
+# destructor's precondition on its exceptional continuation. It is described as
 # proven nowhere. The counterparts are proven and run by
 # `e2e/hidden_routes_adversarial.sh`.
 set -euo pipefail
@@ -55,10 +55,10 @@ refuse() {
     done
 }
 
-# unwinding <line:column> <function> <callee> <line>: the call is not shown not
-# to end by an exception while the lock is alive.
+# unwinding <line:column> <function>: the exceptional continuation runs
+# the destructor while the lock holds 1 (Annex K.2).
 unwinding() {
-    echo "hidden_routes_adv_calls.cpp:$1: error [unsupported-semantics]: verified function '$2' has a body this implementation cannot state as a value: it calls '$3' at line $4 while local 'lock' is alive, and that call is not shown not to end by an exception, which would run the destructor of 'lock' where nothing shows what it is handed (SPEC.md CLASS-005, TRUST.md TCB-EXCEPT-003)"
+    echo "hidden_routes_adv_calls.cpp:$1: error [kernel-rejection]: call-site precondition for '$2 -> Lock::~Lock' is not proven"
 }
 
 # The rewritten `!=` needs C++20.
@@ -66,17 +66,17 @@ for standard in c++20 c++23; do
     # SPEC: EXCEPT-001, CLASS-005
     # Each route Clang runs without a spelled call is seen while a lock is alive.
     refuse hidden_routes_adv_calls "$standard" \
-        "$(unwinding 233:19 vector_loop_caller vector_loop_risky 237)" \
-        "$(unwinding 242:19 rewritten_caller rewritten_risky 246)" \
-        "$(unwinding 251:19 ctor_default_caller ctor_default_risky 255)" \
-        "$(unwinding 260:19 dispatched_caller dispatched_risky 264)" \
-        "$(unwinding 269:19 array_destroyed_caller array_destroyed_risky 273)" \
-        "$(unwinding 278:19 base_initializer_caller base_initializer_risky 282)" \
-        "$(unwinding 287:19 template_default_caller template_default_risky 291)" \
-        "$(unwinding 296:19 std_array_loop_caller std_array_loop_risky 300)" \
-        "$(unwinding 305:19 c_array_loop_caller c_array_loop_risky 309)" \
-        "$(unwinding 314:19 loop_copy_caller loop_copy_risky 318)" \
-        "$(unwinding 323:19 binding_copy_caller binding_copy_risky 327)"
+        "$(unwinding 237:5 vector_loop_caller)" \
+        "$(unwinding 246:5 rewritten_caller)" \
+        "$(unwinding 255:5 ctor_default_caller)" \
+        "$(unwinding 264:5 dispatched_caller)" \
+        "$(unwinding 273:5 array_destroyed_caller)" \
+        "$(unwinding 282:5 base_initializer_caller)" \
+        "$(unwinding 291:5 template_default_caller)" \
+        "$(unwinding 300:5 std_array_loop_caller)" \
+        "$(unwinding 309:5 c_array_loop_caller)" \
+        "$(unwinding 318:5 loop_copy_caller)" \
+        "$(unwinding 327:5 binding_copy_caller)"
 done
 
 echo 'exceptions raised by routes no call spells are seen while a lock is alive'

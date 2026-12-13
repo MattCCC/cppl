@@ -14,8 +14,8 @@
 # handed beside a write could not be that write's storage, or if a three-way
 # comparison converted narrow operands to unsigned. Each is refused with its
 # exact diagnostics, writes no program and is never described as proven; a
-# local a backward `goto` destroys and a call that may throw while a
-# destructor is pending are refused by name. The true claims of the same
+# local a backward `goto` destroys is refused by name; a throwing call
+# while a destructor is pending owes its precondition. The true claims of the same
 # constructions are proven and run by `e2e/objects_adversarial.sh`.
 set -euo pipefail
 
@@ -97,8 +97,8 @@ for standard in c++17 c++20; do
     # SPEC: CONTRACT-012, CLASS-005, UNSAFE-004, CONSTRUCT-112
     # The destructor is handed what a const initializer, a call through a
     # reference, an unsafe pointer, a returned assignment and a reference
-    # binding left; a local a backward `goto` destroys and a call that may throw
-    # while a destructor is pending are refused by name.
+    # binding left; a local a backward `goto` destroys is refused by name.
+    # An exception from push_back runs the lock's destructor while it holds 1.
     refuse objects_adv_destructor_writes "$standard" \
         "$(destroyed objects_adv_destructor_writes 30:5 constant)" \
         "$(destroyed objects_adv_destructor_writes 38:5 called)" \
@@ -106,7 +106,7 @@ for standard in c++17 c++20; do
         "$(destroyed objects_adv_destructor_writes 56:5 returned_write)" \
         "$(destroyed objects_adv_destructor_writes 65:5 bound_alias)" \
         "objects_adv_destructor_writes.cpp:68:19: error [unsupported-semantics]: verified function 'backward' has a body this implementation cannot state as a value: a 'goto' to 'again', a label before it, forms a loop that states no invariant, which is not modeled" \
-        "objects_adv_destructor_writes.cpp:82:19: error [unsupported-semantics]: verified function 'pushed' has a body this implementation cannot state as a value: it calls 'std::vector::push_back' at line 86 while local 'lock' is alive, and that call is not shown not to end by an exception"
+        "$(destroyed objects_adv_destructor_writes 86:5 pushed)"
 
     # SPEC: REFINEOBL-002, REFINE-055, UNSAFE-004, CONSTRUCT-063, CONSTRUCT-061, CONSTRUCT-056
     # Every route that updates an object whose type refines the whole owes its

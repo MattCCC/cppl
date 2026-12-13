@@ -48,6 +48,8 @@ RUN wget -q https://apt.llvm.org/llvm.sh \
         "clang-tidy-${LLVM_MAJOR}" \
         "clang-tools-${LLVM_MAJOR}" \
         "libclang-${LLVM_MAJOR}-dev" \
+        "libc++-${LLVM_MAJOR}-dev" \
+        "libc++abi-${LLVM_MAJOR}-dev" \
         "llvm-${LLVM_MAJOR}-dev" \
     && rm -rf /var/lib/apt/lists/* llvm.sh
 

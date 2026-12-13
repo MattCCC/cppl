@@ -140,13 +140,15 @@ refuse aggressive "$accepted" c++20 "-ffp-contract=off -ffp-model=aggressive" "$
     "the program is compiled with fast-math, which relaxes IEEE 754 (SPEC.md FLOAT-004)"
 refuse finite_math "$accepted" c++20 "-ffp-contract=off -ffinite-math-only" "$returns" \
     "the target does not define __FINITE_MATH_ONLY__ as 0, which IEC 559 binary32 and binary64 have (SPEC.md FLOAT-004)"
-refuse no_sse2 "$accepted" c++20 "-ffp-contract=off -mno-sse2" "$returns" \
-    "the target evaluates 'float' or 'double' outside SSE registers, where the x87 unit holds excess precision (SPEC.md FLOAT-004)"
-# A 32-bit unit includes no header, which a 64-bit system need not have.
+# These are x86 target tests, not host tests. Use a header-free unit and
+# compile only: neither an x86 sysroot nor an x86 linker is needed on ARM.
 printf 'verified double halved()\n    ensures (result == 1.5)\n{\n    return 3.0 / 2.0;\n}\n' > "$run/x87.cpp"
-refuse x87 "$run/x87.cpp" c++20 "-ffp-contract=off -m32 -march=i386 -c" \
-    "x87.cpp:1:17: error [unsupported-semantics]: 'halved' returns 'double', which is not modeled" \
-    "the target evaluates 'float' or 'double' outside SSE registers, where the x87 unit holds excess precision (SPEC.md FLOAT-004)"
+x87_return="x87.cpp:1:17: error [unsupported-semantics]: 'halved' returns 'double', which is not modeled"
+x87_reason="the target evaluates 'float' or 'double' outside SSE registers, where the x87 unit holds excess precision (SPEC.md FLOAT-004)"
+refuse no_sse2 "$run/x87.cpp" c++20 "--target=x86_64-unknown-linux-gnu -ffp-contract=off -mno-sse2 -c" \
+    "$x87_return" "$x87_reason"
+refuse x87 "$run/x87.cpp" c++20 "--target=i386-unknown-linux-gnu -ffp-contract=off -march=i386 -c" \
+    "$x87_return" "$x87_reason"
 # A configuration file the driver reads may name any option: it is refused,
 # whatever it holds.
 mkdir "$run/config"
@@ -157,7 +159,7 @@ for option in -ffp-model=fast -fno-honor-nans -fno-honor-infinities -funsafe-mat
     -freciprocal-math -fassociative-math -fapprox-func -fexcess-precision=fast -fdenormal-fp-math=preserve-sign \
     -fcx-limited-range -mllvm; do
     arguments="-ffp-contract=off $option"
-    [ "$option" = -mllvm ] && arguments="-ffp-contract=off -mllvm -x86-asm-syntax=intel"
+    [ "$option" = -mllvm ] && arguments="-ffp-contract=off -mllvm -inline-threshold=1"
     refuse "option${option//[^a-z]/_}" "$accepted" c++20 "$arguments" "$returns" \
         "the program is compiled with '$option', which bears on floating-point evaluation in a way this compiler does not model (SPEC.md FLOAT-004)"
 done

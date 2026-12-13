@@ -47,12 +47,19 @@ refuse_in() {
         cat "$run/$name.log" >&2
         exit 1
     fi
+    if [ "$status" -ne 1 ]; then
+        echo "$name ended with status $status, not a normal refusal" >&2
+        cat "$run/$name.log" >&2
+        exit 1
+    fi
     if [ -e "$run/$name" ]; then
         echo "a program was produced for $name" >&2
+        cat "$run/$name.log" >&2
         exit 1
     fi
     if [ -e "$run/$name.runtime.ii" ]; then
         echo "a runtime program was written for $name" >&2
+        cat "$run/$name.log" >&2
         exit 1
     fi
     local message

@@ -14,8 +14,8 @@
 # dependent base's conversion, value-initialize an aggregate holding a
 # partial specialization with a default constructor template, and destroy
 # objects whose destructor is `noexcept(B)` with `B` false or belongs to an
-# explicit specialization: each call is refused as not shown not to end by an
-# exception. It writes no program and is described as proven nowhere. The
+# explicit specialization: each call is refused by the destructor's precondition
+# on its exceptional continuation. No program is written or described as proven. The
 # counterparts are proven and run by `e2e/instantiated_routes_adversarial.sh`.
 set -euo pipefail
 
@@ -59,29 +59,29 @@ refuse() {
     done
 }
 
-# unwinding <line:column> <function> <callee> <line>: the call is not shown not
-# to end by an exception while the lock is alive.
+# unwinding <line:column> <function>: the exceptional continuation runs
+# the destructor while the lock holds 1 (Annex K.2).
 unwinding() {
-    echo "instantiated_routes_adv_calls.cpp:$1: error [unsupported-semantics]: verified function '$2' has a body this implementation cannot state as a value: it calls '$3' at line $4 while local 'lock' is alive, and that call is not shown not to end by an exception, which would run the destructor of 'lock' where nothing shows what it is handed (SPEC.md CLASS-005, TRUST.md TCB-EXCEPT-003)"
+    echo "instantiated_routes_adv_calls.cpp:$1: error [kernel-rejection]: call-site precondition for '$2 -> Lock::~Lock' is not proven"
 }
 
 for standard in c++17 c++20; do
     # SPEC: EXCEPT-001, CLASS-005
     # Each instantiated class and each first use is seen while a lock is alive.
     refuse instantiated_routes_adv_calls "$standard" \
-        "$(unwinding 311:19 block_extern_caller block_extern_risky 315)" \
-        "$(unwinding 320:19 member_tl_caller member_tl_risky 324)" \
-        "$(unwinding 329:19 template_member_tl_caller template_member_tl_risky 333)" \
-        "$(unwinding 338:19 using_tl_caller using_tl_risky 342)" \
-        "$(unwinding 347:19 derived_member_tl_caller derived_member_tl_risky 351)" \
-        "$(unwinding 356:19 partial_ctor_caller partial_ctor_risky 360)" \
-        "$(unwinding 365:19 member_class_ctor_caller member_class_ctor_risky 369)" \
-        "$(unwinding 374:19 partial_conversion_caller partial_conversion_risky 378)" \
-        "$(unwinding 383:19 member_class_conversion_caller member_class_conversion_risky 387)" \
-        "$(unwinding 392:19 dependent_base_caller dependent_base_risky 396)" \
-        "$(unwinding 401:19 partial_default_ctor_caller partial_default_ctor_risky 405)" \
-        "$(unwinding 410:19 dependent_noexcept_caller dependent_noexcept_risky 414)" \
-        "$(unwinding 419:19 explicit_dtor_caller explicit_dtor_risky 423)"
+        "$(unwinding 315:5 block_extern_caller)" \
+        "$(unwinding 324:5 member_tl_caller)" \
+        "$(unwinding 333:5 template_member_tl_caller)" \
+        "$(unwinding 342:5 using_tl_caller)" \
+        "$(unwinding 351:5 derived_member_tl_caller)" \
+        "$(unwinding 360:5 partial_ctor_caller)" \
+        "$(unwinding 369:5 member_class_ctor_caller)" \
+        "$(unwinding 378:5 partial_conversion_caller)" \
+        "$(unwinding 387:5 member_class_conversion_caller)" \
+        "$(unwinding 396:5 dependent_base_caller)" \
+        "$(unwinding 405:5 partial_default_ctor_caller)" \
+        "$(unwinding 414:5 dependent_noexcept_caller)" \
+        "$(unwinding 423:5 explicit_dtor_caller)"
 done
 
 echo 'exceptions raised through instantiated classes and thread_local objects are seen while a lock is alive'

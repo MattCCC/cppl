@@ -12,8 +12,8 @@
 # whose copy throws, construct through an inheriting constructor whose base's
 # default argument throws, by parentheses and by braces, `delete` through a
 # conversion to a pointer that throws and initialize an aggregate by
-# parentheses through a conversion that throws: each call is refused as not
-# shown not to end by an exception. It writes no program and is described as
+# parentheses through a conversion that throws: each call is refused by the
+# destructor's precondition on its exceptional continuation. It is described as
 # proven nowhere. The counterparts are proven and run by
 # `e2e/closed_routes_adversarial.sh`.
 set -euo pipefail
@@ -58,10 +58,10 @@ refuse() {
     done
 }
 
-# unwinding <line:column> <function> <callee> <line>: the call is not shown not
-# to end by an exception while the lock is alive.
+# unwinding <line:column> <function>: the exceptional continuation runs
+# the destructor while the lock holds 1 (Annex K.2).
 unwinding() {
-    echo "closed_routes_adv_calls.cpp:$1: error [unsupported-semantics]: verified function '$2' has a body this implementation cannot state as a value: it calls '$3' at line $4 while local 'lock' is alive, and that call is not shown not to end by an exception, which would run the destructor of 'lock' where nothing shows what it is handed (SPEC.md CLASS-005, TRUST.md TCB-EXCEPT-003)"
+    echo "closed_routes_adv_calls.cpp:$1: error [kernel-rejection]: call-site precondition for '$2 -> Lock::~Lock' is not proven"
 }
 
 # An aggregate initialized by parentheses needs C++20.
@@ -69,18 +69,18 @@ for standard in c++20 c++23; do
     # SPEC: EXCEPT-001, CLASS-005
     # Each construct a block holds that may throw is seen while a lock is alive.
     refuse closed_routes_adv_calls "$standard" \
-        "$(unwinding 303:19 deleted_caller deleted_risky 307)" \
-        "$(unwinding 312:19 member_ctor_caller member_ctor_risky 316)" \
-        "$(unwinding 321:19 base_ctor_caller base_ctor_risky 325)" \
-        "$(unwinding 330:19 range_increment_caller range_increment_risky 334)" \
-        "$(unwinding 339:19 range_begin_caller range_begin_risky 343)" \
-        "$(unwinding 348:19 binding_get_caller binding_get_risky 352)" \
-        "$(unwinding 357:19 capture_copy_caller capture_copy_risky 361)" \
-        "$(unwinding 366:19 member_default_caller member_default_risky 370)" \
-        "$(unwinding 375:19 inherited_default_caller inherited_default_risky 379)" \
-        "$(unwinding 384:19 inherited_braced_caller inherited_braced_risky 388)" \
-        "$(unwinding 393:19 delete_converted_caller delete_converted_risky 397)" \
-        "$(unwinding 402:19 paren_aggregate_caller paren_aggregate_risky 406)"
+        "$(unwinding 307:5 deleted_caller)" \
+        "$(unwinding 316:5 member_ctor_caller)" \
+        "$(unwinding 325:5 base_ctor_caller)" \
+        "$(unwinding 334:5 range_increment_caller)" \
+        "$(unwinding 343:5 range_begin_caller)" \
+        "$(unwinding 352:5 binding_get_caller)" \
+        "$(unwinding 361:5 capture_copy_caller)" \
+        "$(unwinding 370:5 member_default_caller)" \
+        "$(unwinding 379:5 inherited_default_caller)" \
+        "$(unwinding 388:5 inherited_braced_caller)" \
+        "$(unwinding 397:5 delete_converted_caller)" \
+        "$(unwinding 406:5 paren_aggregate_caller)"
 done
 
 echo 'exceptions raised from what unsafe blocks hold are seen while a lock is alive'

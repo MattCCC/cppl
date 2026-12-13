@@ -15,6 +15,7 @@ set -euo pipefail
 
 CPPL="$1"
 WORK="$3"
+CLANG="$4"
 
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/unmodeled-library.XXXXXX")
@@ -28,10 +29,12 @@ fail() {
 unit=""
 standard=""
 expected=()
+stdlib=()
 begin() {
     unit="$1"
     standard="$2"
     expected=()
+    stdlib=()
     cat > "$run/$unit.cpp"
 }
 
@@ -51,7 +54,7 @@ refused() {
 check() {
     local log="$run/$unit.log" status=0 diagnostic errors
     echo 'int main() { return 0; }' >> "$run/$unit.cpp"
-    (cd "$run" && "$CPPL" "-std=$standard" -c "$unit.cpp" -o "$unit.o") > "$log" 2>&1 || status=$?
+    (cd "$run" && "$CPPL" "-std=$standard" ${stdlib[@]+"${stdlib[@]}"} -c "$unit.cpp" -o "$unit.o") > "$log" 2>&1 || status=$?
     # A refusal is an ordinary failure; a crash or a missing tool is not one.
     [ "$status" -eq 1 ] || { cat "$log" >&2; fail "unit '$unit' ended with status $status, not a refusal"; }
     [ ! -e "$run/$unit.o" ] || fail "an object was written for unit '$unit'"
@@ -373,12 +376,33 @@ verified int larger(int x)
 CPP
 check
 
-# SPEC: STDOBL-016, STDOBL-028
-# The C++23 families: a multidimensional view and a move-only callable.
-begin library23 c++23 <<'CPP'
-#include <functional>
+# Choose a real standard-library implementation of each C++23 facility.
+# Clang's language version does not imply the installed libstdc++ provides
+# every C++23 header. Probe the actual type, not just header existence.
+# A missing facility is a setup failure, never a successful refusal or skip.
+select_cxx23_library() {
+    local facility="$1" probe="$2"
+    stdlib=()
+    if printf '%s\n' "$probe" | "$CLANG" -std=c++23 -x c++ -fsyntax-only - \
+        > "$run/$facility.default.log" 2>&1; then
+        return
+    fi
+    if printf '%s\n' "$probe" | "$CLANG" -std=c++23 -stdlib=libc++ -x c++ -fsyntax-only - \
+        > "$run/$facility.libcxx.log" 2>&1; then
+        stdlib=(-stdlib=libc++)
+        return
+    fi
+    cat "$run/$facility.default.log" "$run/$facility.libcxx.log" >&2
+    fail "no installed C++23 standard library implements $facility"
+}
+
+# SPEC: STDOBL-016
+begin library23_mdspan c++23 <<'CPP'
 #include <mdspan>
 CPP
+select_cxx23_library mdspan '#include <mdspan>
+using M = std::mdspan<int, std::extents<int, 2, 2>>;
+static_assert(sizeof(M) > 0);'
 refused dimensioned 'std::mdspan<' std::mdspan 'a non-owning multidimensional view' STDOBL-016 <<'CPP'
 verified int dimensioned(int x)
     ensures (true)
@@ -389,6 +413,15 @@ verified int dimensioned(int x)
 }
 
 CPP
+check
+
+# SPEC: STDOBL-028
+begin library23_move_only c++23 <<'CPP'
+#include <functional>
+CPP
+select_cxx23_library move_only_function '#include <functional>
+using F = std::move_only_function<int(int)>;
+static_assert(sizeof(F) > 0);'
 refused moved_callable 'return f(x);' std::move_only_function 'a move-only type-erased callable' STDOBL-028 <<'CPP'
 verified int moved_callable(std::move_only_function<int(int)>& f, int x)
     ensures (true)

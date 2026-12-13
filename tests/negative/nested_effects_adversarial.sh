@@ -13,7 +13,8 @@
 #   - the same storage reached through a reference local, two reference
 #     parameters, a member and a reference parameter, a member and a call, a
 #     reference to an array and a range-for reference;
-#   - effects in operands C++ evaluates only on some paths;
+#   - effects in operands C++ evaluates only on some paths: unsupported
+#     value expressions and false contracts for modeled if conditions;
 #   - contracts that would hold only if an effect were lost, done twice, read
 #     at the wrong time or not owed what it writes: in a comma, a condition,
 #     a loop head, a validation, a refined local, a callee's precondition.
@@ -304,12 +305,13 @@ CPP
 
 # SPEC: EXPR-015
 refuse conditional_operands "c++14 c++20" \
-    "$(body and_right "$conditional")" "$(body or_right "$conditional")" \
+    "$(path and_right 1)" "$(path or_right 1)" \
     "$(body true_arm "$conditional")" "$(body false_arm "$conditional")" \
-    "$(body nested_right "$conditional")" "$(body comma_right "$conditional_comma")" <<'CPP'
+    "$(body nested_right "$conditional")" "$(path comma_right 1)" \
+    "$(body comma_value_arm "$conditional_comma")" <<'CPP'
 verified unsigned and_right(unsigned x, unsigned y)
     expects (x < 100u && y < 100u)
-    ensures (result == result)
+    ensures (result == 0u)
 {
     if (x > 0u && (y = x) > 0u) {
         return y;
@@ -319,7 +321,7 @@ verified unsigned and_right(unsigned x, unsigned y)
 
 verified unsigned or_right(unsigned x, unsigned y)
     expects (x < 100u && y < 100u)
-    ensures (result == result)
+    ensures (result == y + 1u)
 {
     if (x > 0u || y++ > 0u) {
         return y;
@@ -353,12 +355,20 @@ verified unsigned nested_right(unsigned x, unsigned y)
 
 verified unsigned comma_right(unsigned x, unsigned y)
     expects (x < 100u && y < 100u)
-    ensures (result == result)
+    ensures (result == 0u)
 {
     if (x > 0u && (y = 1u, y > 0u)) {
         return y;
     }
     return 0u;
+}
+
+verified unsigned comma_value_arm(unsigned x, unsigned y)
+    expects (x < 100u && y < 100u)
+    ensures (result == result)
+{
+    unsigned z = x > 0u ? (y = 1u, y) : 0u;
+    return z;
 }
 CPP
 
