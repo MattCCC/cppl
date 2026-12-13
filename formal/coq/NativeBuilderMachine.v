@@ -70,7 +70,7 @@ Lemma emit_nonzero_value : forall acc v a sg,
 Proof.
   intros acc v a sg. unfold emit_nonzero. destruct (a =? 0) eqn:E.
   - apply Z.eqb_eq in E. subst a. ring.
-  - rewrite machine_linear_app. change (linear sg acc + (a * sg v + 0) = _). ring.
+  - rewrite machine_linear_app. unfold linear. cbn [fold_right fst snd]. ring.
 Qed.
 Definition scale_step (k : Z) (acc : coeffs) (row : nat * Z) : option coeffs :=
   let (v,a) := row in
@@ -145,7 +145,8 @@ Theorem subtract_rows_value : forall rows acc out sg,
 Proof.
   induction rows as [|[v a] rows IH]; intros acc out sg E; cbn [run_rows subtract_step fst snd] in E.
   - inversion E; subst out. change (linear sg acc = linear sg acc - 0). ring.
-  - destruct (map_sub_entry acc v a) as [next|] eqn:K; [|discriminate].
+  - unfold subtract_step at 1 in E. cbn [fst snd] in E.
+    destruct (map_sub_entry acc v a) as [next|] eqn:K; [|discriminate].
     rewrite (IH _ _ sg E), (map_sub_entry_value _ _ _ _ sg K).
     change (linear sg acc-a*sg v-linear sg rows = linear sg acc-(a*sg v+linear sg rows)). ring.
 Qed.
@@ -307,7 +308,8 @@ Theorem machine_range_sound : forall ranges e lo hi sg,
   lo <= eval_e sg e <= hi.
 Proof.
   intros ranges e lo hi sg V E. unfold machine_static_range in E.
-  pose proof (range_rows_sound _ _ _ _ _ _ _ _ V ltac:(lia) E) as P.
+  pose proof (range_rows_sound ranges (canonical_rows (eterms e)) (econst e) (econst e)
+    lo hi sg (econst e) V ltac:(lia) E) as P.
   unfold eval_e. rewrite canonical_rows_linear in P. lia.
 Qed.
 
@@ -356,7 +358,7 @@ Proof.
     destruct (nth_error (svars s) v) as [known|] eqn:N; [|discriminate].
     destruct (arole known) eqn:Role; [|discriminate].
     change (var_range s v known = Some (vl,vh)) in R.
-    rewrite R. rewrite <- L, <- H. now apply IH.
+    rewrite R. cbn [fst snd]. rewrite <- L, <- H. now apply IH.
 Qed.
 Theorem machine_static_range_refines : forall s e l h,
   machine_static_range (native_range_lookup s) e = Some (l,h) ->
@@ -460,7 +462,8 @@ Theorem subtract_rows_ordered : forall rows acc out,
 Proof.
   induction rows as [|[v a] rows IH]; intros acc out O E; cbn [run_rows subtract_step fst snd] in E.
   - inversion E; subst out. exact O.
-  - destruct (map_sub_entry acc v a) as [next|] eqn:T; [|discriminate].
+  - unfold subtract_step at 1 in E. cbn [fst snd] in E.
+    destruct (map_sub_entry acc v a) as [next|] eqn:T; [|discriminate].
     eapply IH; [eapply map_sub_entry_ordered; eauto|exact E].
 Qed.
 

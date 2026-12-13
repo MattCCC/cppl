@@ -30,7 +30,8 @@ Proof.
   - apply Z.leb_le in E.
     assert (2 ^ 128 <= 2 ^ k) by (apply Z.pow_le_mono_r; lia).
     symmetry. apply Z.mod_small. lia.
-  - rewrite <- Z.ones_equiv. apply Z.land_ones. exact Hk.
+  - replace (2 ^ k - 1) with (Z.ones k) by (rewrite Z.ones_equiv; lia).
+    apply Z.land_ones. exact Hk.
 Qed.
 
 (* C++ uses two shifts and tests the low bit, including the half-spacing
@@ -58,7 +59,9 @@ Proof.
   change (2 ^ 1) with 2.
   rewrite (native_low_bits_correct (J / 2) 1 (half_fits J H) ltac:(lia)).
   change (2 ^ 1) with 2.
-  rewrite !Zeven_mod. reflexivity.
+  assert (even_mod : forall n, Z.even n = (n mod 2 =? 0)).
+  { intro n. apply eq_true_iff_eq. rewrite Zeven_mod, <- Zeq_is_eq_bool, Z.eqb_eq. reflexivity. }
+  now rewrite !even_mod.
 Qed.
 
 Lemma native_rne_j_fits : forall J exact,

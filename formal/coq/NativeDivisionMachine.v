@@ -74,7 +74,7 @@ Proof.
   pose proof (div_pair_unique (2*radix k) n (n/radix k/2)
     ((n/radix k) mod 2 * radix k + n mod radix k)
     (n/(2*radix k)) (n mod (2*radix k)) ltac:(lia) ltac:(nia) M E ltac:(nia)) as U.
-  inversion U; reflexivity.
+  symmetry. exact (f_equal snd U).
 Qed.
 Lemma aligned_quotient_bit : forall q k,
   q mod radix (S k) = 0 -> bit_at q k = 0 /\
@@ -261,32 +261,28 @@ Lemma signed_pair_exact : forall n d q r,
   signed_math_pair n d q r = (Z.quot n d,Z.rem n d).
 Proof.
   intros n d q r Q B S. unfold signed_math_pair.
-  rewrite (magnitude_sign_split n), (magnitude_sign_split d) in S.
-  rewrite (magnitude_sign_split d) in B.
-  destruct (n <? 0) eqn:N, (d <? 0) eqn:D; cbn [xorb] in *;
-    pose proof (magnitude_sign_split d) as AD; rewrite D in AD;
-    first [apply Z.ltb_lt in N | apply Z.ltb_ge in N];
-    first [apply Z.ltb_lt in D | apply Z.ltb_ge in D].
-  all: match goal with |- (?a,?b) = (Z.quot n d,Z.rem n d) =>
-    let R := fresh "R" in let E := fresh "E" in
-    assert (R : Zquot.Remainder n d b) by (unfold Zquot.Remainder; rewrite AD; lia);
-    assert (E : n = d*a+b) by nia;
-    destruct (Zquot_mod_unique_full n d a b R E) as [QR RR]; now rewrite QR, RR
-  end.
+  assert (D : d <> 0) by (intro H; subst d; simpl in B; lia).
+  rewrite Z.mul_comm in S.
+  rewrite (Z.quot_unique _ _ _ _ (Z.abs_nonneg n) B S),
+          (Z.rem_unique _ _ _ _ (Z.abs_nonneg n) B S).
+  rewrite (magnitude_sign_split n), (magnitude_sign_split d).
+  destruct (n <? 0), (d <? 0); cbn [xorb];
+    rewrite ?Z.quot_opp_l, ?Z.quot_opp_r, ?Z.rem_opp_l, ?Z.rem_opp_r, ?Z.opp_involutive by lia;
+    reflexivity.
 Qed.
 Definition signed_word_read x := if x <? radix 127 then x else x-radix 128.
-Definition restore_signed_word neg x :=
+Definition restore_signed_word (neg : bool) x :=
   signed_word_read (if neg then word128 (unsigned_complement128 x+1) else x).
-Lemma restore_signed_word_exact : forall neg x,
+Lemma restore_signed_word_exact : forall (neg : bool) x,
   0 <= x -> -radix 127 <= (if neg then -x else x) < radix 127 ->
   restore_signed_word neg x = if neg then -x else x.
 Proof.
   intros [] x X R; unfold restore_signed_word, signed_word_read.
-  - cbn [word128].
+  - unfold word128.
     replace (unsigned_complement128 x+1) with (radix 128-x) by
-      (unfold unsigned_complement128, radix; change (2^128-1-x+1 = 2^128-x); ring).
+      (unfold unsigned_complement128; change (2^128-x = 2^128-1-x+1); ring).
     pose proof (radix_positive 127) as P.
-    assert (W : radix 128 = 2*radix 127) by (change (radix (S 127) = _); apply radix_successor).
+    pose proof (radix_successor 127) as W.
     destruct (Z.eq_dec x 0) as [->|NZ].
     + rewrite Z.sub_0_r, Z.mod_same by lia.
       assert (E : (0 <? radix 127) = true) by (apply Z.ltb_lt; lia). now rewrite E.
@@ -315,7 +311,7 @@ Proof.
   pose proof (abs_signed_range d D) as AD.
   assert (DP : 0 < Z.abs d) by (rewrite magnitude_sign_split; destruct (d <? 0) eqn:E;
     [apply Z.ltb_lt in E|apply Z.ltb_ge in E]; lia).
-  assert (W : radix 128 = 2*radix 127) by (change (radix (S 127) = _); apply radix_successor).
+  pose proof (radix_successor 127) as W.
   pose proof (radix_positive 127) as P.
   unfold execute_signed_division.
   rewrite (native_magnitude_sound n N), (native_magnitude_sound d D).
@@ -390,6 +386,7 @@ Theorem signed_wrappers_refine : forall ds qs rs p n d,
   execute_signed_wrappers ds qs rs n d = Some (Z.quot n d,Z.rem n d).
 Proof.
   intros ds qs rs p n d P Q R N D NZ F. unfold execute_signed_wrappers.
-  rewrite Q,R. change (execute_signed_division ds n d = _).
-  eapply parsed_signed_division_refines; eauto.
+  rewrite Q,R. pose proof (parsed_signed_division_refines ds p n d P N D NZ F) as H.
+  unfold execute_signed_division in H.
+  destruct (execute_division ds (native_magnitude n) (native_magnitude d)) as [[q r]|]; exact H.
 Qed.

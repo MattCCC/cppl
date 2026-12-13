@@ -176,6 +176,6 @@ Theorem transported_control_refines : forall C n l m facts fuel build P e,
   kernel_check_at C n l check_certificate P e = true.
 Proof.
   intros C n l m facts fuel build P e R E. unfold kernel_check_at.
-  eapply execute_public_refines_to; [|exact E].
+  eapply execute_public_refines_with_normal; [| |exact E]. { intros t r H. now inversion H. }
   intros G Fs Q k A. eapply transported_arithmetic_refines; [exact R|exact A].
 Qed.

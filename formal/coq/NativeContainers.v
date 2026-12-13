@@ -33,7 +33,7 @@ Definition vector_empty {A} identity : vector_state A :=
   {| vector_identity := identity; vector_epoch := 0; vector_capacity := 0;
      vector_next_stamp := 0; vector_entries := [] |}.
 Lemma vector_empty_wf : forall A identity, @vector_wf A (vector_empty identity).
-Proof. intros. split; [simpl; lia|]. split; constructor. Qed.
+Proof. intros. split; [apply Nat.le_refl|]. split; constructor. Qed.
 
 Definition set_vector_buffer {A} (v : vector_state A) epoch capacity : vector_state A :=
   {| vector_identity := vector_identity v; vector_epoch := epoch; vector_capacity := capacity;
@@ -153,7 +153,7 @@ Qed.
 Lemma removelast_map : forall A B (f : A -> B) l, map f (removelast l) = removelast (map f l).
 Proof.
   intros A B f l. induction l as [|x l IH]; [reflexivity|].
-  destruct l as [|y l]; [reflexivity|]. simpl. now rewrite IH.
+  destruct l as [|y l]; [reflexivity|]. simpl. f_equal. exact IH.
 Qed.
 Lemma removelast_prefix : forall A (l : list A), exists tail, l = removelast l ++ tail.
 Proof.

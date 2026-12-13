@@ -3,7 +3,7 @@
    negation for division by -1 uses the same counted Reader as subtraction.
    Success is refinement to the reference leaf, not yet native C++ execution. *)
 From Coq Require Import ZArith List Bool Lia.
-From CppL Require Import Syntax Semantics Normalize NativeBudget
+From CppL Require Import Syntax Semantics Typing Normalize NativeBudget
   NativeArithmeticCertificate NativePolynomialExecution NativePolynomialReader
   NativeNormalizerExecution NativeFloatExecution.
 From CppL Require FloatKernel FloatRound FloatEncode.
@@ -55,7 +55,7 @@ Theorem divide_run_refines : forall depth degree limit w s quot used a b t after
   t = Normalize.divide w s quot a b /\ used <= after <= limit.
 Proof.
   intros depth degree limit w s quot used a b t after L M B E.
-  unfold divide_run in E. rewrite !primitive_literal_exact in E. unfold Normalize.divide.
+  unfold divide_run in E. rewrite (primitive_literal_exact w s a), (primitive_literal_exact w s b) in E. unfold Normalize.divide.
   destruct (Normalize.lit_value w s b) as [y|] eqn:Y.
   - destruct (y =? 0); [inversion E; subst; split; [reflexivity|lia]|].
     destruct (Normalize.lit_value w s a) as [x|] eqn:X.
@@ -64,7 +64,7 @@ Proof.
       destruct (y =? -1); [|inversion E; subst; split; [reflexivity|lia]].
       destruct quot; [eapply reader_render_refines; eauto|inversion E; subst; split; [reflexivity|lia]].
   - destruct (Normalize.lit_value w s a) as [x|];
-      inversion E; subst; split; [reflexivity|lia].
+      inversion E; subst; split; try reflexivity; lia.
 Qed.
 
 (* Use checked signed-Wide arithmetic for constant representability. In the
@@ -82,7 +82,7 @@ Definition fits_run o w s used a b : option normal_result :=
 Lemma fits_run_refines : forall o w s used a b t after,
   fits_run o w s used a b = Some (t,after) -> t = Normalize.fits w s o a b /\ after = used.
 Proof.
-  intros o w s used a b t after E. unfold fits_run in E. rewrite !primitive_literal_exact in E.
+  intros o w s used a b t after E. unfold fits_run in E. rewrite (primitive_literal_exact w s a), (primitive_literal_exact w s b) in E.
   unfold Normalize.fits. destruct (Normalize.lit_value w s a) as [x|];
     destruct (Normalize.lit_value w s b) as [y|]; try (inversion E; auto; fail).
   destruct (checked_wide (match o with AddFits => x+y | SubFits => x-y | _ => x*y end)) as [z|] eqn:Z;
@@ -208,7 +208,7 @@ Lemma float_binary_run_exact : forall o F x y fallback t,
   float_binary_run o F x y fallback = Some t -> t = fold2 o F x y fallback.
 Proof.
   intros o F x y fallback t E. destruct o; cbn [float_binary_run fold2] in *;
-    try solve [inversion E; reflexivity]; eapply option_float_exact; [|exact E].
+    try solve [inversion E; reflexivity]. all: eapply option_float_exact; [|exact E].
   - apply float_add_run_exact.
   - apply float_sub_run_exact.
   - apply float_mul_run_exact.
@@ -227,7 +227,7 @@ Lemma float_unary_run_exact : forall o T a fallback t,
   float_unary_run o T a fallback = Some t -> t = fold1 o T a fallback.
 Proof.
   intros o T a fallback t E. destruct o, T, a; cbn [float_unary_run fold1] in *;
-    try solve [inversion E; reflexivity]; eapply option_float_exact; [|exact E].
+    try solve [inversion E; reflexivity]. all: eapply option_float_exact; [|exact E].
   - apply execute_float_of_int_refines.
   - apply float_convert_run_exact.
 Qed.
@@ -254,14 +254,14 @@ Theorem extended_primitive_contract : forall depth degree limit,
 Proof. intros. split; [now apply extended_integer_contract|apply extended_float_contract]. Qed.
 
 Example quotient_negative_one_charged :
-  extended_integer_leaf 4 8 2 OQuot 8 true [Var 0;Lit 8 true (-1)] 0 = None.
+  extended_integer_leaf 4 8 2 OQuot 8%nat true [Var 0;Lit 8 true (-1)] 0 = None.
 Proof. vm_compute. reflexivity. Qed.
 Example quotient_negative_one_exact :
-  extended_integer_leaf 4 8 3 OQuot 8 true [Var 0;Lit 8 true (-1)] 0 =
+  extended_integer_leaf 4 8 3 OQuot 8%nat true [Var 0;Lit 8 true (-1)] 0 =
   Some (Prim SubWrap 8 true [Lit 8 true 0;Var 0],3).
 Proof. vm_compute. reflexivity. Qed.
 Example integer_select_charges_no_reader :
-  extended_integer_leaf 4 8 0 OSelect 8 true [Lit 1 false 1;Var 0;Var 1] 0 = Some (Var 0,0).
+  extended_integer_leaf 4 8 0 OSelect 8%nat true [Lit 1 false 1;Var 0;Var 1] 0 = Some (Var 0,0).
 Proof. vm_compute. reflexivity. Qed.
 Example finite_float_add :
   extended_float_leaf FAdd (TFloat Binary32) [FLit Binary32 1065353216;FLit Binary32 1065353216] = Some (FLit Binary32 1073741824).

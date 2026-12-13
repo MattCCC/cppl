@@ -319,6 +319,7 @@ Print Assumptions NativeContextAdmission.def_ok_extension.
 Print Assumptions NativeContextAdmission.fresh_admission_preserves_valid.
 Print Assumptions NativeContextAdmission.replay_admit_shape.
 Print Assumptions NativeContextAdmission.replay_admit_unique.
+Print Assumptions NativeContextAdmission.context_define_checked.
 Print Assumptions NativeContextAdmission.context_define_success.
 Print Assumptions NativeContextAdmission.nodup_snoc.
 Print Assumptions NativeContextAdmission.context_define_preserves.
@@ -439,6 +440,7 @@ Print Assumptions NativeTypeAdmission.decode_float_type_valid.
 Print Assumptions NativeTypeAdmission.decode_vector_valid.
 Print Assumptions NativeTypeAdmission.value_type_valid.
 Print Assumptions NativeTypeAdmission.native_type_admission_refines.
+Print Assumptions NativeTypeAdmission.admitted_native_type_result.
 Print Assumptions NativeTypeAdmission.admitted_native_type_valid.
 Print Assumptions NativeTypeAdmission.decode_vector_inverse.
 Print Assumptions NativeTypeAdmission.native_type_decode_inverse.
@@ -1022,6 +1024,7 @@ Print Assumptions NativePolynomialBuilder.factor_variable_refines.
 Print Assumptions NativePolynomialBuilder.monomial_rows_refines.
 Print Assumptions NativePolynomialBuilder.cache_expression_refines.
 Print Assumptions NativePolynomialBuilder.wrap_expression_refines.
+Print Assumptions NativePolynomialBuilder.builder_normal_at.
 Print Assumptions NativePolynomialBuilder.builder_normal_exact.
 Print Assumptions NativePolynomialBuilder.polynomial_value_corresponds.
 Print Assumptions NativePolynomialBuilder.normalized_value_corresponds.

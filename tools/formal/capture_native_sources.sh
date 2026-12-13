@@ -44,10 +44,10 @@ case $mode in
         for path in kernel/src/{context,float_terms,term}.cpp kernel/include/cppl/kernel/{context,term,types,floating}.hpp; do pin "$path"; done
         template=NativeTypingInput.v.in ;;
     certificate)
-        for path in kernel/src/linear.cpp kernel/include/cppl/kernel/{types,proof,context,linear}.hpp; do pin "$path"; done
+        for path in kernel/src/{certificate.cpp,linear.cpp,linear_arithmetic.hpp} kernel/include/cppl/kernel/{types,proof,context,linear}.hpp; do pin "$path"; done
         template=NativeCertificateInput.v.in ;;
     builder|probe)
-        for path in kernel/src/linear.cpp kernel/src/types.cpp kernel/include/cppl/kernel/types.hpp kernel/include/cppl/kernel/linear.hpp; do pin "$path"; done
+        for path in kernel/src/{linear.cpp,linear_arithmetic.hpp,types.cpp} kernel/include/cppl/kernel/types.hpp kernel/include/cppl/kernel/linear.hpp; do pin "$path"; done
         template=NativeBuilderInput.v.in ;;
     *) native_error "unknown mode: $mode"; exit 2 ;;
 esac
@@ -56,10 +56,10 @@ if [[ $mode == probe ]]; then
     # Change one access specifier in a disposable test copy, never the source.
     awk '
         /^class Builder \{/ {inside=1; builders++}
-        /^class Checker \{/ {inside=0; checkers++}
+        inside && /^};$/ {inside=0; ends++}
         inside && /^  private:$/ {$0="  public:"; edits++}
         {print}
-        END {if(builders!=1 || checkers!=1 || edits!=1) exit 1}
+        END {if(builders!=1 || ends!=1 || edits!=1) exit 1}
     ' "$root/kernel/src/linear.cpp" > "$work/output"
 else
     while IFS= read -r line; do
@@ -91,29 +91,29 @@ else
             @@term_dispatch_source@@) fragment captured_term_dispatch kernel/src/term.cpp 12 182 ;;
             @@normalization_source@@) fragment captured_normalization kernel/src/context.cpp 203 329 ;;
             @@normalization_entry@@) fragment captured_normalization_entry kernel/src/context.cpp 447 455 ;;
-            @@captured_certificate_class@@) fragment captured_certificate_class kernel/src/linear.cpp 859 974 ;;
-            @@captured_certificate_entry@@) fragment captured_certificate_entry kernel/src/linear.cpp 995 1000 ;;
+            @@captured_certificate_class@@) fragment captured_certificate_class kernel/src/certificate.cpp 24 139 ;;
+            @@captured_certificate_entry@@) fragment captured_certificate_entry kernel/src/certificate.cpp 142 147 ;;
             @@captured_certificate_support@@)
                 {
-                    slice kernel/src/linear.cpp 31 38
+                    slice kernel/src/linear.cpp 26 33
                     slice kernel/include/cppl/kernel/types.hpp 21 23
                     slice kernel/include/cppl/kernel/proof.hpp 289 321
                     slice kernel/include/cppl/kernel/context.hpp 76 88
                     slice kernel/include/cppl/kernel/linear.hpp 20 54
                 } > "$work/support"
                 native_coq_list captured_certificate_support "$work/support" ;;
-            @@captured_builder_scaled@@) fragment captured_builder_scaled kernel/src/linear.cpp 725 741 ;;
-            @@captured_builder_subtract@@) fragment captured_builder_subtract kernel/src/linear.cpp 814 830 ;;
-            @@captured_builder_finish@@) fragment captured_builder_finish kernel/src/linear.cpp 831 844 ;;
-            @@captured_builder_linear@@) fragment captured_builder_linear kernel/src/linear.cpp 802 809 ;;
-            @@captured_builder_static_range@@) fragment captured_builder_static_range kernel/src/linear.cpp 471 504 ;;
-            @@captured_allocation_0@@) fragment captured_allocation_0 kernel/src/linear.cpp 305 309 ;;
-            @@captured_allocation_1@@) fragment captured_allocation_1 kernel/src/linear.cpp 364 368 ;;
-            @@captured_allocation_2@@) fragment captured_allocation_2 kernel/src/linear.cpp 558 562 ;;
-            @@captured_allocation_3@@) fragment captured_allocation_3 kernel/src/linear.cpp 578 582 ;;
+            @@captured_builder_scaled@@) fragment captured_builder_scaled kernel/src/linear.cpp 731 747 ;;
+            @@captured_builder_subtract@@) fragment captured_builder_subtract kernel/src/linear.cpp 820 836 ;;
+            @@captured_builder_finish@@) fragment captured_builder_finish kernel/src/linear.cpp 837 850 ;;
+            @@captured_builder_linear@@) fragment captured_builder_linear kernel/src/linear.cpp 808 815 ;;
+            @@captured_builder_static_range@@) fragment captured_builder_static_range kernel/src/linear.cpp 477 510 ;;
+            @@captured_allocation_0@@) fragment captured_allocation_0 kernel/src/linear.cpp 311 315 ;;
+            @@captured_allocation_1@@) fragment captured_allocation_1 kernel/src/linear.cpp 370 374 ;;
+            @@captured_allocation_2@@) fragment captured_allocation_2 kernel/src/linear.cpp 564 568 ;;
+            @@captured_allocation_3@@) fragment captured_allocation_3 kernel/src/linear.cpp 584 588 ;;
             @@captured_builder_support@@)
                 {
-                    for bounds in '27 30' '31 34' '35 38' '41 44' '50 53' '54 57' '58 61' '91 95' '846 856'; do
+                    for bounds in '41 44' '26 29' '30 33' '47 50' '56 59' '60 63' '64 67' '97 101' '852 862'; do
                         read -r a b <<< "$bounds"; slice kernel/src/linear.cpp "$a" "$b"
                     done
                     slice kernel/include/cppl/kernel/types.hpp 21 23

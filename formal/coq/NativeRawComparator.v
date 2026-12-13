@@ -81,11 +81,11 @@ Proof.
   - inversion E. reflexivity.
   - destruct (decode_term t) as [u|] eqn:D; [|discriminate].
     destruct (collect (map decode_term ts)) as [vs|] eqn:C; [|discriminate].
-    inversion E; subst us. cbn [map]. rewrite (T _ D), (IH _ C). reflexivity.
+    inversion E; subst us. cbn [map]. rewrite (T u eq_refl), (IH vs eq_refl). reflexivity.
 Qed.
 Theorem raw_decode_inverse : forall r t, decode_term r = Some t -> encode_term t = r.
 Proof.
-  apply raw_term_ind'.
+  apply (raw_term_ind' (fun r => forall t, decode_term r = Some t -> encode_term t = r)).
   - intros i t E. inversion E. reflexivity.
   - intros w s z t E. inversion E. reflexivity.
   - intros d ts H t E. cbn [decode_term lift1] in E.

@@ -3,6 +3,7 @@
    semantic hypothesis. This module does not interpret C++ execution. *)
 From Coq Require Import ZArith List Bool Lia.
 From CppL Require Import Syntax Semantics Typing Checker Normalize Certificate Linear NativeArithmeticCertificate BoundedKernel NativeRuleControl.
+From CppL Require Import EvidenceArguments.
 Import ListNotations.
 
 Definition kernel_check_at (C : context) (normal_fuel linear_fuel : nat)
@@ -43,11 +44,11 @@ Qed.
 
 Theorem kernel_check_at_default : forall C P e,
   kernel_check_at C max_depth max_linear_depth check_certificate P e = kernel_check C P e.
-Proof. reflexivity. Qed.
+Proof. intros. unfold kernel_check_at, kernel_check, nf, lin_ok, lin_ok_at. reflexivity. Qed.
 
 Theorem bounded_kernel_check_at_default : forall C P e,
   kernel_check_at C max_depth max_linear_depth native_check_certificate P e = bounded_kernel_check C P e.
-Proof. reflexivity. Qed.
+Proof. intros. unfold kernel_check_at, bounded_kernel_check, nf, lin_ok_with. reflexivity. Qed.
 
 Corollary bounded_kernel_check_at_sound : forall (C : context) (M : model C) n l P e,
   kernel_check_at C n l native_check_certificate P e = true ->
@@ -93,8 +94,10 @@ Theorem bounded_control_exact_at : forall (C : context) n l m P e,
   kernel_check_at C n l check_certificate P e = true.
 Proof.
   intros C n l m P e V R. unfold kernel_check_at, check. rewrite V. cbn [andb].
-  eapply native_rule_refines_to; [|exact R]. intros G Fs Q k E.
-  eapply native_linear_refines_at; exact E.
+  eapply native_rule_refines_with_normal; [| |exact R].
+  - intros t r H. now inversion H.
+  - intros G Fs Q k E.
+    eapply native_linear_refines_at; exact E.
 Qed.
 
 Corollary bounded_control_exact_default : forall (C : context) m P e,
@@ -103,8 +106,9 @@ Corollary bounded_control_exact_default : forall (C : context) m P e,
     (lin_ok_with native_check_certificate (c_sig C) (c_body C)) m [] [] P e ->
   kernel_check C P e = true.
 Proof.
-  intros C m P e V R. rewrite <- (kernel_check_at_default C P e).
-  eapply bounded_control_exact_at; eauto.
+  intros C m P e V. rewrite <- (kernel_check_at_default C P e).
+  unfold nf, lin_ok_with. generalize max_depth max_linear_depth.
+  intros n l R. exact (bounded_control_exact_at C n l m P e V R).
 Qed.
 
 (* Concrete witness: 513 calls, each individually admitted. The native API
@@ -136,10 +140,7 @@ Proof.
   destruct d as [|d].
   - inversion B; subst b. reflexivity.
   - inversion B; subst b.
-    change ((match chain_sig d with
-      | Some ([], R) => Some R
-      | _ => None
-      end) = Some chain_ty).
+    cbn [type_of].
     unfold chain_sig. apply Nat.ltb_lt in L.
     assert (Nat.ltb d 513 = true) as L' by (apply Nat.ltb_lt; lia).
     rewrite L'. reflexivity.

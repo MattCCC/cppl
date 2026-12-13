@@ -84,7 +84,7 @@ Proof.
     destruct (normalize_arguments step after ts) as [[tail last]|] eqn:T; [|discriminate].
     inversion E; subst us final.
     destruct (H _ _ _ _ B U) as [V K].
-    destruct (IH _ _ _ ltac:(lia) T) as [R J]. subst u tail. split; [reflexivity|lia].
+    destruct (IH after tail last ltac:(lia) T) as [R J]. subst u tail. split; [reflexivity|lia].
 Qed.
 
 (* The primitive call can spend further steps (the polynomial Reader does).
@@ -191,36 +191,36 @@ Proof.
     destruct (normal_charge after) as [next|] eqn:N; [|discriminate].
     destruct (definition_substitute k us b) as [unfolded|] eqn:D; [|discriminate].
     destruct (normalize_arguments_refines _ _ _ IH _ _ _ _ B U) as [V K].
-    destruct (normal_charge_refines _ _ ltac:(lia) Limit N) as [_ NK].
-    destruct (IH _ _ _ _ ltac:(lia) E) as [Result Bounds].
+    destruct (normal_charge_refines after next ltac:(lia) Limit N) as [_ NK].
+    destruct (IH next unfolded r final ltac:(lia) E) as [Result Bounds].
     apply definition_substitute_refines in D. subst unfolded us.
     split; [exact Result|lia].
   - destruct (normalize_arguments (normalize_run k) used ts) as [[us after]|] eqn:U; [|discriminate].
     destruct (normal_charge after) as [next|] eqn:N; [|discriminate].
     destruct (normalize_arguments_refines _ _ _ IH _ _ _ _ B U) as [V K].
-    destruct (normal_charge_refines _ _ ltac:(lia) Limit N) as [_ NK].
-    destruct (IP _ _ _ _ _ _ _ ltac:(lia) E) as [Result Bounds]. subst us.
+    destruct (normal_charge_refines after next ltac:(lia) Limit N) as [_ NK].
+    destruct (IP o w s us next r final ltac:(lia) E) as [Result Bounds]. subst us.
     split; [exact Result|lia].
   - destruct (normalize_run k used u) as [[v after]|] eqn:U; [|discriminate].
     destruct (normal_charge after) as [next|] eqn:N; [|discriminate].
     destruct (projection_admitted D i); [|discriminate].
     destruct (IH _ _ _ _ B U) as [V K].
-    destruct (normal_charge_refines _ _ ltac:(lia) Limit N) as [_ NK].
+    destruct (normal_charge_refines after next ltac:(lia) Limit N) as [_ NK].
     inversion E; subst. split; [reflexivity|lia].
   - destruct (normalize_run k used u) as [[v after]|] eqn:U; [|discriminate].
     destruct (normalize_run k after x) as [[y last]|] eqn:X; [|discriminate].
     destruct (normal_charge last) as [next|] eqn:N; [|discriminate].
     destruct (element_admitted D); [|discriminate].
     destruct (IH _ _ _ _ B U) as [V K].
-    destruct (IH _ _ _ _ ltac:(lia) X) as [Y J].
-    destruct (normal_charge_refines _ _ ltac:(lia) Limit N) as [_ NK].
+    destruct (IH after x y last ltac:(lia) X) as [Y J].
+    destruct (normal_charge_refines last next ltac:(lia) Limit N) as [_ NK].
     inversion E; subst. split; [reflexivity|lia].
   - inversion E; subst. split; [reflexivity|lia].
   - destruct (normalize_arguments (normalize_run k) used ts) as [[us after]|] eqn:U; [|discriminate].
     destruct (normal_charge after) as [next|] eqn:N; [|discriminate].
     destruct (fp o T us) as [v|] eqn:F; cbn [option_map] in E; [|discriminate].
     destruct (normalize_arguments_refines _ _ _ IH _ _ _ _ B U) as [V K].
-    destruct (normal_charge_refines _ _ ltac:(lia) Limit N) as [_ NK].
+    destruct (normal_charge_refines after next ltac:(lia) Limit N) as [_ NK].
     pose proof (FP _ _ _ _ F) as Result. inversion E; subst. split; [reflexivity|lia].
 Qed.
 

@@ -15,7 +15,7 @@ Proof.
   induction xs as [|x xs IH]; intros [|y ys] E; cbn [fields fold_right] in E;
     try discriminate; [reflexivity|].
   assert (X : x = y) by congruence.
-  assert (R : fields xs = fields ys) by congruence.
+  assert (R : fields xs = fields ys) by (unfold fields; congruence).
   subst y. f_equal. now apply IH.
 Qed.
 Lemma vector_field_injective : forall xs ys,
@@ -79,7 +79,7 @@ Lemma evidence_rows_layout : forall fs,
   fields (map arithmetic_fact_layout fs).
 Proof.
   induction fs as [|[P p] fs IH]; cbn [map fields fold_right arithmetic_fact_layout fst snd];
-    [reflexivity|]. now rewrite IH.
+    [reflexivity|]. f_equal. exact IH.
 Qed.
 
 (* Inversion on finite constructor fields. Keep vector-field equalities
@@ -192,7 +192,7 @@ Qed.
 Theorem evidence_layout_injective : layout_injective evid_layout.
 Proof.
   unfold layout_injective.
-  induction a using evid_ind'; destruct b; intro E; cbn [evid_layout] in E;
+  induction a using evid_ind'; intros rhs E; destruct rhs; cbn [evid_layout] in E;
     try rewrite !evidence_rows_layout in E;
     unfold tagged in E; try discriminate E;
     unpack_layout; subst; try reflexivity;

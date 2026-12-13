@@ -321,7 +321,7 @@ Proof.
   { change (0 <= Z.ones 128 < 2 ^ 128). rewrite O. lia. }
   pose proof (Bits.lxor_sum 128%nat x (Z.ones 128) Hx Hy) as E.
   rewrite Z.land_ones in E by lia. rewrite Z.mod_small in E by exact H.
-  rewrite O in E. unfold unsigned_complement128. lia.
+  rewrite E, O. unfold unsigned_complement128. lia.
 Qed.
 
 Definition native_magnitude (x : Z) : Z :=

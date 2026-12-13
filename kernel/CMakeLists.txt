@@ -5,6 +5,7 @@
 # tooling (ARCHITECTURE.md 56, 95; TRUST.md 5.4). tests/architecture enforces this.
 add_library(cppl_kernel STATIC
     src/arithmetic.cpp
+    src/certificate.cpp
     src/check.cpp
     src/context.cpp
     src/float_facts.cpp

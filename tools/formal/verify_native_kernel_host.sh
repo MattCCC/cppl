@@ -22,7 +22,7 @@ for source in "$root"/kernel/src/*.cpp; do
     "$cxx" "${flags[@]}" -c "$source" -o "$obj"
     objects+=("$obj")
 done
-[ "${#objects[@]}" = 13 ]
+[ "${#objects[@]}" = 14 ]
 for test in checked_substitution_native native_type_admission native_budget native_context_admission native_context_unwind native_fuel native_recursive_values native_linear_certificates native_certificate_nested native_substitution_traversal native_comparator native_typing native_wide_division native_lookup; do
     "$cxx" "${flags[@]}" "$root/tests/formal/$test.cpp" "${objects[@]}" -o "$work/$test"
     "$work/$test"
@@ -35,4 +35,4 @@ if [ -n "$capture" ]; then cp "$work/NativeTypingRowsInput.v" "$(dirname "$captu
 [ "$(grep -c '^  ((' "$work/NativeFactRowsInput.v")" = 1266 ]
 if [ -n "$capture" ]; then cp "$work/NativeFactRowsInput.v" "$capture"; fi
 printf '%s\n' 'Captured 1266 native fact configurations for Coq comparison (384 integer, 882 float).'
-printf '%s\n' 'Full native kernel host regression passed (13 translation units, ASan/UBSan); not a refinement proof.'
+printf '%s\n' 'Full native kernel host regression passed (14 translation units, ASan/UBSan); not a refinement proof.'

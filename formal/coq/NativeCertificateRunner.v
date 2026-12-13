@@ -45,10 +45,10 @@ Proof.
   destruct (depth_can_descend d) eqn:B; [|discriminate E].
   unfold depth_can_descend in B. apply Z.ltb_lt in B.
   destruct (vector_push row (S (vector_size (certificate_active s))) None (certificate_active s))
-    as [pushed u|raised err||] eqn:Push; try discriminate E.
+    as [pushed u|raised err| | ] eqn:Push; try discriminate E.
   destruct u.
   destruct (run (S d) (change_active s pushed) cert) as [child|] eqn:Run; [|discriminate E].
-  destruct (vector_pop (certificate_active child)) as [popped u|raised err||] eqn:Pop; try discriminate E.
+  destruct (vector_pop (certificate_active child)) as [popped u|raised err| | ] eqn:Pop; try discriminate E.
   destruct u. inversion E; subst t.
   eapply RunDescend; eauto.
 Qed.

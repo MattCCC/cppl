@@ -7,6 +7,7 @@
 From Coq Require Import ZArith List Bool Lia.
 From CppL Require Import Syntax Semantics Typing Checker Certificate Linear
   Normalize FloatFacts IntFacts CheckedSubstitution NativeArithmeticCertificate BoundedKernel.
+From CppL Require Import EvidenceArguments.
 Import ListNotations.
 Local Open Scope nat_scope.
 
@@ -88,10 +89,10 @@ Inductive native_rule_accept : list ty -> list (prop * nat) -> prop -> evid cert
 | NRAndI : forall G H A B e1 e2,
     native_rule_accept G H A e1 -> native_rule_accept G H B e2 ->
     native_rule_accept G H (PAnd A B) (EAndI e1 e2)
-| NRAndE : forall G H A B e side P,
+| NRAndE : forall G H A B e (side : bool) P,
     Typing.valid sig G (PAnd A B) = true -> native_rule_accept G H (PAnd A B) e ->
     prop_eqb (if side then B else A) P = true -> native_rule_accept G H P (EAndE (PAnd A B) e side)
-| NROrI : forall G H A B e side,
+| NROrI : forall G H A B e (side : bool),
     native_rule_accept G H (if side then B else A) e ->
     native_rule_accept G H (POr A B) (EOrI e side)
 | NROrE : forall G H A B e0 e1 e2 P,
@@ -242,6 +243,9 @@ Theorem bounded_control_sound : forall (C : context) (M : model C) m P e,
   Semantics.holds (m_carrier C M) (m_interp C M) [] P.
 Proof.
   intros C M m P e V R. apply (bounded_kernel_sound C M P e).
-  unfold bounded_kernel_check, check. rewrite V. cbn [andb].
+  unfold bounded_kernel_check. revert R.
+  generalize (nf (c_sig C) (c_body C))
+    (lin_ok_with native_check_certificate (c_sig C) (c_body C)).
+  intros normal decide R. unfold check. rewrite V. cbn [andb].
   exact (native_rule_refines _ _ _ _ _ _ _ _ R).
 Qed.

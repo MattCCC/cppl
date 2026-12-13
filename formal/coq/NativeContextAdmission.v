@@ -7,11 +7,11 @@ Import ListNotations.
 Definition signature_extension (old new : nat -> option (list ty * ty)) : Prop :=
   forall d ps r, old d = Some (ps,r) -> new d = Some (ps,r).
 
-Fixpoint arguments_typed (S : nat -> option (list ty * ty)) (G : list ty)
-  (ps : list ty) (ts : list term) {struct ts} : bool :=
+Definition arguments_typed (S : nat -> option (list ty * ty)) (G : list ty) :=
+  fix go (ps : list ty) (ts : list term) {struct ts} : bool :=
   match ps, ts with
   | [], [] => true
-  | p :: ps', u :: ts' => teq (type_of S G u) p && arguments_typed S G ps' ts'
+  | p :: ps', u :: ts' => teq (type_of S G u) p && go ps' ts'
   | _, _ => false
   end.
 
@@ -63,7 +63,7 @@ Proof.
     destruct (arguments_typed S G ps ts) eqn:A; [|discriminate E].
     rewrite (arguments_extension ts IH ps G S S' X A). exact E.
   - destruct (ty_ok (TInt w s)) eqn:OK; cbn [negb] in E |- *; [|discriminate E].
-    apply Forall_forall in IH.
+    rewrite Forall_forall in IH.
     destruct o; destruct ts as [|a [|b [|c [|z zs]]]];
       cbn beta iota zeta in E |- *; try discriminate E;
       lift_typed_children E S S' G X.
@@ -72,9 +72,10 @@ Proof.
   - destruct D; cbn beta iota zeta in E |- *; try discriminate E;
       lift_typed_children E S S' G X.
   - exact E.
-  - apply Forall_forall in IH.
-    destruct o, T0; destruct ts as [|a [|b [|c cs]]];
+  - rewrite Forall_forall in IH.
+    destruct o, T0; destruct ts as [|a [|arg2 [|arg3 cs]]];
       cbn beta iota zeta in E |- *; try discriminate E;
+      try match type of E with context [int_ok ?w] => destruct (int_ok w); [|discriminate E] end;
       lift_typed_children E S S' G X.
 Qed.
 
@@ -228,16 +229,25 @@ Definition context_define (ds : list replay_definition) (row : replay_definition
   | None => if replay_def_ok ds row then Some (ds ++ [row]) else None
   end.
 
+Lemma context_define_checked : forall ds row next,
+  context_define ds row = Some next -> replay_def_ok ds row = true.
+Proof.
+  intros ds row next E. unfold context_define in E.
+  destruct (replay_lookup ds (definition_id row)); [discriminate|].
+  destruct (replay_def_ok ds row); [reflexivity|discriminate].
+Qed.
+
 Theorem context_define_success : forall ds key ps R b next,
   context_define ds (ReplayDefinition key ps R b) = Some next ->
   replay_lookup ds key = None /\ forallb ty_ok ps = true /\ ty_ok R = true /\
   type_of (replay_sig ds) (rev ps) b = Some R /\ next = ds ++ [ReplayDefinition key ps R b].
 Proof.
-  intros ds key ps R b next E. cbn [context_define definition_id] in E.
+  intros ds key ps R b next E. unfold context_define in E. cbn [definition_id] in E.
   destruct (replay_lookup ds key) eqn:L; [discriminate E|].
   destruct (replay_def_ok ds (ReplayDefinition key ps R b)) eqn:C; [|discriminate E].
   cbn [replay_def_ok] in C. apply andb_true_iff in C as [C B].
-  apply andb_true_iff in C as [P T]. apply teq_true in B. inversion E; subst next.
+  apply andb_true_iff in C as [C T]. apply andb_true_iff in C as [_ P].
+  apply teq_true in B. inversion E; subst next.
   repeat split; assumption || reflexivity.
 Qed.
 
@@ -266,7 +276,7 @@ Proof.
   - rewrite forallb_forall in F |- *. intros row H. apply in_app_or in H. destruct H as [H|H].
     + eapply def_ok_extension; [exact X|apply F; exact H].
     + simpl in H. destruct H as [H|H]; [|contradiction]. subst row.
-      eapply def_ok_extension; [exact X|]. cbn [replay_def_ok]. rewrite P,T,B,teq_some. reflexivity.
+      eapply def_ok_extension; [exact X|]. eapply context_define_checked. exact E.
   - split.
     + rewrite map_app. cbn [map definition_id]. apply nodup_snoc; [exact U|now apply lookup_absent].
     + split; [exact X|intros; eapply append_body_preserved; eauto].
@@ -274,7 +284,7 @@ Qed.
 
 Corollary context_duplicate_refused : forall ds key ps R b old,
   replay_lookup ds key = Some old -> context_define ds (ReplayDefinition key ps R b) = None.
-Proof. intros. cbn [context_define definition_id]. now rewrite H. Qed.
+Proof. intros. unfold context_define. cbn [definition_id]. now rewrite H. Qed.
 
 Corollary context_old_typing_preserved : forall ds row next t G T,
   context_define ds row = Some next -> type_of (replay_sig ds) G t = Some T ->
@@ -353,7 +363,7 @@ Proof.
     destruct (arguments_typed S G ps ts) eqn:A; [|discriminate E].
     apply known_calls_flatmap. eapply typed_arguments_known; eauto.
   - destruct (ty_ok (TInt w s)) eqn:OK; cbn [negb] in E; [|discriminate E].
-    apply Forall_forall in IH.
+    rewrite Forall_forall in IH.
     destruct o; destruct ts as [|a [|b [|c [|z zs]]]];
       cbn beta iota zeta in E; try discriminate E;
       successful_children E S G; known_primitive_children IH G.
@@ -365,9 +375,10 @@ Proof.
       rewrite forallb_app; apply andb_true_iff; split;
       [eapply IHu; eassumption|eapply IHx; eassumption].
   - reflexivity.
-  - apply Forall_forall in IH.
-    destruct o, T0; destruct ts as [|a [|b [|c cs]]];
+  - rewrite Forall_forall in IH.
+    destruct o, T0; destruct ts as [|a [|arg2 [|arg3 cs]]];
       cbn beta iota zeta in E; try discriminate E;
+      try match type of E with context [int_ok ?w] => destruct (int_ok w); [|discriminate E] end;
       successful_children E S G; known_primitive_children IH G.
 Qed.
 
@@ -467,8 +478,7 @@ Proof.
     pose proof (context_define_success ds key ps R b next D) as [L [P [T [B N]]]].
     cbn [replay_admit]. rewrite (lookup_reverse_unique ds key U), L.
     rewrite (replay_def_ok_reverse_unique ds (ReplayDefinition key ps R b) U).
-    assert (Good : replay_def_ok ds (ReplayDefinition key ps R b) = true).
-    { cbn [replay_def_ok]. rewrite P,T,B,teq_some. reflexivity. }
+    pose proof (context_define_checked _ _ _ D) as Good.
     rewrite Good. replace (ReplayDefinition key ps R b :: rev ds) with (rev next).
     + exact (IH next result U' F' H).
     + rewrite N, rev_app_distr. reflexivity.

@@ -39,7 +39,12 @@ refuse_in() {
     local run="$1" name="$2"
     shift 2
     local status=0
-    "$CPPL" -std=c++17 "$FIXTURES/$name.cpp" -o "$run/$name" "--cppl-emit-projection=$run/$name.runtime.ii" \
+    local flags=(-std=c++17)
+    # ARITH-014: this claim is false for signed wchar_t, true on AArch64 Linux.
+    if [[ $name == chars_wide_sign ]]; then
+        flags+=(--target=x86_64-linux-gnu)
+    fi
+    "$CPPL" "${flags[@]}" "$FIXTURES/$name.cpp" -o "$run/$name" "--cppl-emit-projection=$run/$name.runtime.ii" \
         > "$run/$name.log" 2>&1 || status=$?
 
     if [ "$status" -eq 0 ]; then

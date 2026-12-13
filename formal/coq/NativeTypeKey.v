@@ -66,9 +66,9 @@ Lemma decimal_decode_exact : forall n,
 Proof.
   intro n. unfold decimal_nat. pose proof (DecimalNat.Unsigned.of_to n) as R.
   destruct (Nat.to_uint n) eqn:E; try rewrite E in R.
-  - rewrite DecimalString.NilZero.usu_nil. cbn [option_map].
-    change (Some (Nat.of_uint Decimal.Nil) = Some n). now rewrite R.
-  all: try (rewrite DecimalString.NilZero.usu by discriminate; cbn [option_map]; now rewrite R).
+  { rewrite DecimalString.NilZero.usu_nil. cbn [option_map].
+    change (Some (Nat.of_uint Decimal.Nil) = Some n). now rewrite R. }
+  all: rewrite DecimalString.NilZero.usu by discriminate; cbn [option_map]; now rewrite R.
 Qed.
 Lemma read_decimal_exact : forall n r, digit_boundary r = true ->
   read_decimal (decimal_nat n ++ r) = Some (n,r).
@@ -176,23 +176,26 @@ Proof.
       * destruct s, (Nat.eqb w 0) eqn:W.
         -- apply Nat.eqb_eq in W. subst w. reflexivity.
         -- cbn [type_order_key]. try rewrite W.
-           cbn [String.append parse_key parse_integer key_bind].
+           cbn [andb String.append parse_key]. unfold parse_integer, key_bind.
            now rewrite read_decimal_exact by exact B.
-        -- cbn [type_order_key]. try rewrite W. cbn [String.append parse_key parse_integer key_bind].
+        -- cbn [type_order_key]. try rewrite W. cbn [andb String.append parse_key]. unfold parse_integer, key_bind.
            now rewrite read_decimal_exact by exact B.
-        -- cbn [type_order_key]. try rewrite W. cbn [String.append parse_key parse_integer key_bind].
+        -- cbn [type_order_key]. try rewrite W. cbn [andb String.append parse_key]. unfold parse_integer, key_bind.
            now rewrite read_decimal_exact by exact B.
       * rewrite key_height_value in H. rewrite key_value_spelling.
-        repeat rewrite key_app_assoc. cbn [String.append parse_key consume Ascii.eqb].
-        cbn [key_bind]. rewrite read_decimal_exact by reflexivity. cbn [key_bind String.append consume Ascii.eqb].
-        rewrite take_bytes_exact. cbn [key_bind String.append consume Ascii.eqb].
-        rewrite IHo by lia. reflexivity.
+        repeat rewrite key_app_assoc. cbn [String.append parse_key consume Ascii.eqb Bool.eqb].
+        cbn [key_bind]. rewrite read_decimal_exact by reflexivity. cbn [key_bind String.append consume Ascii.eqb Bool.eqb].
+        rewrite take_bytes_exact. cbn [key_bind String.append consume Ascii.eqb Bool.eqb].
+        specialize (IHo ts r ltac:(lia)). cbn [String.append] in IHo.
+        rewrite IHo. reflexivity.
       * cbn [key_height] in H. rewrite key_indexed_spelling.
         repeat rewrite key_app_assoc. cbn [String.append parse_key].
         (* The first byte after the i is n; the integer parser refuses. *)
-        rewrite indexed_prefix_is_not_integer. cbn [consume key_bind String.append Ascii.eqb].
+        pose proof (indexed_prefix_is_not_integer (decimal_nat k ++ ("]{" ++ (type_order_key t ++ ("}" ++ r))))) as I.
+        cbn [String.append] in I. rewrite I. cbn [consume key_bind String.append Ascii.eqb Bool.eqb].
         rewrite read_decimal_exact by reflexivity.
-        cbn [key_bind String.append consume Ascii.eqb]. rewrite IHt by (try lia; reflexivity).
+        specialize (IHt t ("}" ++ r) ltac:(lia) eq_refl). cbn [String.append] in IHt.
+        cbn [key_bind String.append consume Ascii.eqb Bool.eqb]. rewrite IHt.
         reflexivity.
       * destruct F; reflexivity.
     + intros [|t ts] r H; [reflexivity|].
@@ -205,7 +208,7 @@ Proof.
       specialize (IHo ts r) as O. assert (C : (observations_height ts <= n)%nat) by lia.
       specialize (O C).
       cbn [parse_observations]. rewrite key_not_closing, T.
-      cbn [key_bind String.append consume Ascii.eqb]. rewrite O. reflexivity.
+      cbn [String.append] in O. cbn [key_bind String.append consume Ascii.eqb Bool.eqb]. rewrite O. reflexivity.
 Qed.
 
 Theorem type_order_key_injective : forall a b, type_order_key a = type_order_key b -> a=b.

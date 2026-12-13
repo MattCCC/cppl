@@ -137,7 +137,7 @@ Qed.
    existing model, not an implementation of native type admission, reduction,
    term order or the arithmetic builder. M7 owns those execution relations. *)
 From Coq Require Import String.
-From CppL Require Import Syntax Checker.
+From CppL Require Import Syntax Checker EvidenceArguments.
 
 Fixpoint replay_type_nodes (fuel : nat) (T : ty) {struct fuel} : nat :=
   match fuel with
@@ -225,8 +225,10 @@ Theorem replay_type_budget_bounds : forall T,
   replay_type_budget T = true ->
   replay_type_shape 65 T = true /\ (replay_type_nodes 65 T <= 4096)%nat.
 Proof.
-  intros T H. unfold replay_type_budget in H. apply andb_true_iff in H as [A B].
-  apply Nat.leb_le in B. auto.
+  intro T. unfold replay_type_budget.
+  generalize (replay_type_nodes 65 T) (replay_type_shape 65 T).
+  intros nodes shape H. apply andb_true_iff in H as [A B].
+  split; [exact A|now apply Nat.leb_le].
 Qed.
 
 Theorem replay_nominal_budget_bounds : forall name ts,
@@ -234,10 +236,11 @@ Theorem replay_nominal_budget_bounds : forall name ts,
   (0 < String.length name <= 4096)%nat /\ (List.length ts <= 256)%nat.
 Proof.
   intros name ts H. apply replay_type_budget_bounds in H as [H _].
-  change (Nat.ltb 0 (String.length name) && Nat.leb (String.length name) 4096 &&
-          Nat.leb (List.length ts) 256 && forallb (replay_type_shape 64) ts = true) in H.
+  remember 65%nat as fuel eqn:F in H. clear F. destruct fuel; [discriminate|].
+  cbn [replay_type_shape] in H.
   repeat rewrite andb_true_iff in H. destruct H as [[[A B] C] _].
-  apply Nat.ltb_lt in A. apply Nat.leb_le in B. apply Nat.leb_le in C. auto.
+  apply Nat.ltb_lt in A. apply Nat.leb_le in B. apply Nat.leb_le in C.
+  exact (conj (conj A B) C).
 Qed.
 
 (* Guard every generated row, not only rows named by a certificate. In the

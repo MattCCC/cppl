@@ -19,9 +19,11 @@ Definition native_type_supported (T : ty) : bool :=
 Lemma native_type_supported_sound : forall T,
   native_type_supported T = true -> ty_ok T = true.
 Proof.
-  intros T E. unfold native_type_supported in E.
-  destruct (admit_native_type (encode_native_type T)) as [U|] eqn:A; [|discriminate].
-  apply ty_eqb_eq in E. subst U. eapply admitted_native_type_valid; eauto.
+  intro T. unfold native_type_supported.
+  pose proof (admitted_native_type_valid (encode_native_type T)) as Valid.
+  revert Valid. generalize (admit_native_type (encode_native_type T)).
+  intros [U|] Valid E; [|discriminate].
+  apply ty_eqb_eq in E. subst U. now apply Valid.
 Qed.
 
 Fixpoint infer_children (infer : term -> option ty) (ts : list term) : option (list ty) :=
@@ -84,7 +86,7 @@ Lemma call_children_sound : forall sig G ts As d ps R,
   match_types As ps = true -> type_of sig G (Call d ts) = Some R.
 Proof.
   intros sig G ts As d ps R D H M. apply match_types_eq in M. subst ps.
-  cbn [type_of]. rewrite D.
+  cbn [type_of]. rewrite D. clear D.
   induction H as [|t T ts As E H IH]; cbn beta iota zeta in *.
   - reflexivity.
   - rewrite E. cbn [teq]. rewrite ty_eqb_refl. exact IH.
@@ -117,7 +119,7 @@ Lemma native_float_result_sound : forall sig G o U ts As T,
   type_of sig G (FPrim o U ts) = Some T.
 Proof.
   intros sig G o U ts As T H R.
-  destruct o, U; destruct As as [|a [|b [|c rest]]];
+  destruct o, U; destruct As as [|a [|arg2 [|arg3 rest]]];
     cbn [native_float_result] in R; try discriminate;
     decompose_inferred; cbn [type_of]; use_inferred;
     cbn [teq]; try exact R;

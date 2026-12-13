@@ -12,13 +12,15 @@ c054b3f4cce8e5028f1c6d1c9b338a2ce76362ff  kernel/include/cppl/kernel/term.hpp  1
 0ffc672668a997b3e5e297c4b90f533d678ec3b7  kernel/include/cppl/kernel/types.hpp  7ceb43ead67b31e86d756da75df06f20c22bafeccfc14dfd3102f4370a36372d
 4d3751730d58903a5780d3f90e74a4b01c953c41  kernel/include/cppl/kernel/version.hpp
 3ab0ad0d23c4a5c0c8edf231c31d236afbfe1abb  kernel/src/arithmetic.cpp
+c535ebcc2161492a1075824be317ba58a73c29cb  kernel/src/certificate.cpp
 be0ffa8e465098c206b82626284ad66c6a79cf79  kernel/src/check.cpp
 037e9439d3d923a4bf029a097d51512883d4292e  kernel/src/context.cpp
 246868d53cd0731b39b1e1c2da024469044c93c8  kernel/src/float_facts.cpp
 e8a4115463135cab53aec3cd6099db4173d6ca91  kernel/src/float_terms.cpp
 c216b1d1488eed0a22955791539e96f1d46f7799  kernel/src/floating.cpp
 d8aedda1b47c614a5a45c50eafc1cba9f5cc4b18  kernel/src/int_facts.cpp
-dc4d9d4e8381d932d194ffef279cb6c33f32a6ec  kernel/src/linear.cpp
+3b27f8700c4dd592d2be5f0970b461ed6741175c  kernel/src/linear.cpp
+7736ed3137771b8b69f361332800f250629fb804  kernel/src/linear_arithmetic.hpp
 9a199b68b54cf66fa98d0e15b3ba05ebdc541049  kernel/src/proof.cpp  7620f0aef7b4e548aaac072ed38be91e2cb661498f91135b193387a91c732441
 67a8c214dea9831fa4ea3c434870b27281e160ef  kernel/src/proposition.cpp  a439a7a1be1e0cb45e76811fdbc072dfd56723dbd4eb0cd30c5442036f30b457
 e58afc235eef2f60801d50f62e726bed2386400c  kernel/src/substitution.cpp

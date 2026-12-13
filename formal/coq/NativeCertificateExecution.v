@@ -1,5 +1,5 @@
 (* Operational successful-execution relation for the certificate Checker in
-   kernel/src/linear.cpp. The active constraint stack is a vector, not an
+   kernel/src/certificate.cpp. The active constraint stack is a vector, not an
    assumed list; both child calls must return and both pushes must be popped.
    The Farkas leaf uses the storage-level map accumulation. Native uint32_t
    depths, size_t counters and int64_t split fields are represented only on

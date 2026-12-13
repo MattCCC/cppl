@@ -93,12 +93,18 @@ Proof.
   intros sig body G [|fuel] a b t w s out e R E; [discriminate|].
   destruct t as [i|w' s' v|d ts|o w' s' ts|D i u|D u x|F bits|o T ts];
     try solve [eapply literal_value_refines; [exact R|exact E]].
-  cbn [native_atomic_value] in E. cbn [Linear.value nf max_depth norm].
-  rewrite <- (bs_values a b R).
+  cbn [native_atomic_value] in E. cbn [Linear.value].
+  assert (N : nf sig body (Var i) = Var i) by reflexivity.
+  rewrite N, <- (bs_values a b R).
   destruct (find_value (svalues a) w s (Var i)) as [cached|] eqn:C.
   - inversion E; subst. exists b. split; [reflexivity|exact R].
   - destruct (native_atomic_variable fuel a w s i) as [[next j]|] eqn:V; [|discriminate].
-    inversion E; subst out e. cbn [read atom fst snd single Z.eqb andb].
+    inversion E; subst out e.
+    change (exists next0,
+      (match Linear.variable sig body G fuel b w s [Var i] with
+       | Some (a',j') => Some (with_value a' w s (Var i) (evar j'),evar j')
+       | None => None end) = Some (next0,evar j) /\
+      builder_state_equiv (with_value next w s (Var i) (evar j)) next0).
     destruct (native_atomic_variable_refines sig body G _ _ _ _ _ _ _ _ R V) as [next' [E' R']].
     rewrite E'. exists (with_value next' w s (Var i) (evar j)). split; [reflexivity|].
     now apply builder_state_cache.

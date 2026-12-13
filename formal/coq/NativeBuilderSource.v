@@ -483,7 +483,7 @@ Proof.
     + apply map_execution_exact in E. cbn [run_linked_builder]. now rewrite E.
     + apply map_execution_exact in E. apply map_execution_exact in F.
       cbn [run_linked_builder]. now rewrite E,F.
-    + apply row_execution_exact in E. cbn [run_linked_builder machine_static_range]. now rewrite E.
+    + apply row_execution_exact in E. cbn [run_linked_builder]. unfold machine_static_range. now rewrite E.
   - destruct call as [e k|a b|e k|a b k|s e]; intro E; cbn [run_linked_builder] in E.
     + destruct (run_map_program (lb_scaled unit) e (enone 0) k) as [[r|c]|] eqn:C;
         cbn [lift_expression_result] in E; try discriminate.
@@ -497,7 +497,7 @@ Proof.
     + destruct (run_map_program (lb_subtract unit) a b 0) as [[d|c]|] eqn:C; try discriminate.
       destruct (run_map_program (lb_finish unit) d (enone 0) k) as [[r|c]|] eqn:F;
         cbn [lift_constraint_result] in E; try discriminate.
-      inversion E; subst result. eapply LinkedLinear; now apply map_execution_exact.
+      inversion E; subst result. eapply LinkedLinear with (difference := d); now apply map_execution_exact.
     + unfold machine_static_range in E.
       destruct (run_rows (range_step (native_range_lookup s)) (canonical_rows (eterms e)) (econst e,econst e)) as [r|] eqn:C;
         cbn [option_map] in E; [|discriminate].

@@ -68,8 +68,8 @@ for row in 'source 20' 'storage 4' 'layout 17' 'builder 32' 'certificate 7' 'sub
         source) paths=(kernel/src/types.cpp kernel/include/cppl/kernel/types.hpp) ;;
         storage) paths=(kernel/include/cppl/kernel/box.hpp kernel/src/proposition.cpp) ;;
         layout) paths=(kernel/include/cppl/kernel/{types,term,proposition,proof}.hpp kernel/src/proof.cpp) ;;
-        builder) paths=(kernel/src/linear.cpp kernel/src/types.cpp kernel/include/cppl/kernel/{types,linear}.hpp) ;;
-        certificate) paths=(kernel/src/linear.cpp kernel/include/cppl/kernel/{types,proof,context,linear}.hpp) ;;
+        builder) paths=(kernel/src/{linear.cpp,linear_arithmetic.hpp,types.cpp} kernel/include/cppl/kernel/{types,linear}.hpp) ;;
+        certificate) paths=(kernel/src/{certificate.cpp,linear.cpp,linear_arithmetic.hpp} kernel/include/cppl/kernel/{types,proof,context,linear}.hpp) ;;
         substitution) paths=(kernel/src/substitution.cpp kernel/include/cppl/kernel/{substitution,term,proposition,types,box}.hpp) ;;
         frames) paths=(kernel/src/check.cpp kernel/include/cppl/kernel/{check,context,proof,proposition,types,term,box,substitution}.hpp) ;;
         typing) paths=(kernel/src/{context,float_terms,term}.cpp kernel/include/cppl/kernel/{context,term,types,floating}.hpp) ;;
@@ -87,7 +87,7 @@ for row in 'source 20' 'storage 4' 'layout 17' 'builder 32' 'certificate 7' 'sub
 done
 bash "$native_tools/capture_native_sources.sh" probe "$source_root" "$work/probe.cpp"
 # Verify the disposable probe is identical except for the one access line.
-awk '/^class Builder \{/ {inside=1} /^class Checker \{/ {inside=0}
+awk '/^class Builder \{/ {inside=1} /^};$/ {inside=0}
      inside && /^  public:$/ {seen++; if(seen==2) $0="  private:"} {print}
      END {if(seen!=2) exit 1}' "$work/probe.cpp" > "$work/restored.cpp"
 cmp "$work/restored.cpp" "$source_root/kernel/src/linear.cpp"; pass

@@ -3,7 +3,7 @@
    fixed-width OCaml integers for mathematical values or indices. *)
 From Coq Require Import Extraction ExtrOcamlBasic ExtrOcamlNativeString
   ExtrOcamlNatBigInt ExtrOcamlZBigInt.
-From CppL Require Import EvidenceReplay.
+From CppL Require Import EvidenceReplay ReplayNormalization.
 Extraction Language OCaml.
 (* Preserve the standard Zarith mapping. At modulus zero, Normalize.v uses
    the identity residue to hold exact @Z coefficients. The executable may
@@ -13,5 +13,5 @@ Extraction "replay_arithmetic.ml" Z.modulo Semantics.tin_rangeb.
 Extract Constant Z.modulo => "Replay_limits.modulo".
 Extract Constant Semantics.tin_rangeb => "Replay_limits.in_range".
 Extraction "cppl_checker.ml" replay_run replay_certificate replay_constraint replay_terms
-  replay_terms_inputs replay_terms_normal replay_prepare replay_one Certificate.check_certificate Syntax.term_eqb
+  replay_terms_inputs replay_terms_normal replay_normalization replay_prepare replay_one Certificate.check_certificate Syntax.term_eqb
   replay_type_supported replay_context_observe replay_order_code replay_system_observe replay_system_matches.

@@ -129,7 +129,9 @@ Proof.
   intros sig body G [|k] a b t w s out e R E; [discriminate|].
   destruct t as [i|w' s' v|d ts|o w' s' ts|D i u|D u x|F bits|o T ts]; try discriminate E.
   cbn [literal_value_run] in E. destruct (same_int w s w' s') eqn:T; [|discriminate].
-  cbn [Linear.value nf max_depth norm]. rewrite <- (bs_values a b R).
+  cbn [Linear.value].
+  assert (N : nf sig body (Lit w' s' v) = Lit w' s' v) by reflexivity.
+  rewrite N, <- (bs_values a b R).
   destruct (find_value (svalues a) w s (Lit w' s' v)) as [cached|] eqn:C.
   - inversion E; subst. exists b. split; [reflexivity|exact R].
   - destruct (checked_wide (twrap w s (v mod tmod w))) as [c|] eqn:K; [|discriminate].

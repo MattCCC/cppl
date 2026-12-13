@@ -87,6 +87,17 @@ void collect_calls(const vir::Expr& expression, const Contracts& contracts, std:
     } else if (const auto* next = std::get_if<vir::Iterate>(&expression.node)) {
         for (const auto& operand : next->operands)
             collect_calls(operand, contracts, calls);
+    } else if (const auto* edge = std::get_if<vir::ExceptionalEdge>(&expression.node)) {
+        // Both continuations need their callees and library summaries before
+        // the path walk checks them independently (SPEC.md EXCEPT-001).
+        for (const auto& operand : edge->operands)
+            collect_calls(operand, contracts, calls);
+    } else if (const auto* thrown = std::get_if<vir::ExceptionalExit>(&expression.node)) {
+        for (const auto& operand : thrown->operands)
+            collect_calls(operand, contracts, calls);
+    } else if (const auto* split = std::get_if<vir::CaseSplit>(&expression.node)) {
+        for (const auto& operand : split->operands)
+            collect_calls(operand, contracts, calls);
     } else if (const auto* region = std::get_if<vir::UnsafeRegion>(&expression.node)) {
         // The block's own calls are not lowered; these are the path's after it.
         for (const auto& operand : region->operands)

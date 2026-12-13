@@ -42,11 +42,11 @@ Proof.
   induction H as [|x xs Hx Hxs IH]; intros ys E.
   - cbn [map collect] in E. inversion E. reflexivity.
   - cbn [map collect lift2] in E.
-    destruct (f x) as [v|] eqn:F; [|discriminate].
-    destruct (collect (map f xs)) as [vs|] eqn:C; [|discriminate].
+    destruct (f x) as [v|]; [|discriminate].
+    destruct (collect (map f xs)) as [vs|]; [|discriminate].
     injection E as <-. cbn [map]. f_equal.
-    + exact (Hx v F).
-    + eapply IH; eauto.
+    + exact (Hx v eq_refl).
+    + exact (IH vs eq_refl).
 Qed.
 
 (* All term formers use one traversal; a failed child cannot be discarded.
@@ -67,7 +67,8 @@ Theorem checked_tsubst_refines : forall f g t r,
   (forall i u, f i = Some u -> u = g i) ->
   checked_tsubst f t = Some r -> r = tsubst g t.
 Proof.
-  intros f g t. induction t using term_ind'; intros r A E; cbn [checked_tsubst tsubst] in *.
+  intros f g t. induction t as [i|w s v|d ts H|o w s ts H|D i t IHt|D t u IHt IHu|Fl bl|fo Tf tsf H]
+    using term_ind'; intros r A E; cbn [checked_tsubst tsubst] in *.
   - eapply A; exact E.
   - inversion E. reflexivity.
   - destruct (collect (map (checked_tsubst f) ts)) as [us|] eqn:C; cbn [lift1] in E; [|discriminate].
@@ -79,7 +80,7 @@ Proof.
   - destruct (checked_tsubst f t) as [v|] eqn:C; cbn [lift1] in E; [|discriminate].
     injection E as <-. f_equal. eapply IHt; eauto.
   - destruct (checked_tsubst f t) as [v|] eqn:C; cbn [lift2] in E; [|discriminate].
-    destruct (checked_tsubst f u) as [z|] eqn:D; cbn [lift2] in E; [|discriminate].
+    destruct (checked_tsubst f u) as [z|] eqn:U; cbn [lift2] in E; [|discriminate].
     injection E as <-. f_equal; eauto.
   - inversion E. reflexivity.
   - destruct (collect (map (checked_tsubst f) tsf)) as [us|] eqn:C; cbn [lift1] in E; [|discriminate].

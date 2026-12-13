@@ -63,7 +63,7 @@ Proof.
   - simpl in E. inversion E; subst. simpl. ring.
   - cbn [checked_terms] in E.
     destruct (checked_madd (coeff_at v acc) a k) eqn:K; [|discriminate].
-    rewrite (IH _ _ sg E), linear_add_coeff. cbn [linear fold_right fst snd]. ring.
+    rewrite (IH _ _ sg E), linear_add_coeff. unfold linear. cbn [fold_right fst snd]. ring.
 Qed.
 
 Fixpoint checked_combination (active : list constraint) (ms : list (nat * Z))
@@ -257,7 +257,7 @@ Proof.
   - destruct (Nat.eqb w v) eqn:E; cbn [map fst] in H |- *.
     + right. exact H.
     + destruct H as [H|H]; [right; now left|].
-      destruct (IH v a u H) as [H|H]; [now left|right; now right].
+      destruct (IH v a u H) as [Eq|InTail]; [now left|right; now right].
 Qed.
 
 Lemma add_coeff_unique : forall xs v a,
@@ -268,7 +268,7 @@ Proof.
   - destruct (Nat.eqb w v) eqn:E; cbn [map fst].
     + exact U.
     + inversion U as [|? ? Fresh Rest]; subst. constructor.
-      * intro H. destruct (add_coeff_support _ _ _ _ H) as [H|H]; [|contradiction].
+      * intro H. destruct (add_coeff_support _ _ _ _ H) as [Eq|InTail]; [|contradiction].
         apply Nat.eqb_neq in E. contradiction.
       * now apply IH.
 Qed.

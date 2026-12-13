@@ -520,6 +520,7 @@ unwinding-written-unknown	clang/src/unwinding.cpp	            (!every && !watch.
 unwinding-covered-sites	clang/src/unwinding.cpp	        return std::ranges::any_of(covered_sites,	        return true || std::ranges::any_of(covered_sites,	^negative_exceptional_flow$
 unwinding-later-declarator	clang/src/declarations.cpp	    if (index > 0 && !destructions.empty() && clang_equalCursors(excepting_declarator, declaration) == 0 &&	    if (false && index > 0 && !destructions.empty() && clang_equalCursors(excepting_declarator, declaration) == 0 &&	^negative_exceptional_flow$
 unwinding-prune-shown	compiler/elaboration/src/elaborate_expressions.cpp	        if (shown_ && std::ranges::all_of(edge->sites, [&](const clangbridge::ThrowingSite& site) {	        if (shown_ || std::ranges::all_of(edge->sites, [&](const clangbridge::ThrowingSite& site) {	^(negative_destructors|negative_exceptional_flow)$
+unwinding-collect-calls	compiler/obligations/src/walks.cpp	const auto* edge = std::get_if<vir::ExceptionalEdge>(&expression.node))	const auto* edge = std::get_if<vir::ExceptionalEdge>(&expression.node); edge && false)	^negative_objects_adversarial$
 unwinding-walk-exceptional	compiler/obligations/src/contracts_conditions.cpp	        return walk(edge->operands[1], std::move(scope), loops);	        return {};	^(negative_destructors|negative_exceptional_flow)$
 throwing-typeid	clang/src/destructions.cpp	    if (kind == CXCursor_CXXTypeidExpr) {	    if (false) {	^negative_unsafe_exits_adversarial$
 throwing-dispatch-overrides	clang/src/destructions.cpp	                sites.push_back(Function::ExposedCall{target, site->callee, std::string(), at});	                static_cast<void>(target);	^negative_unsafe_exits_adversarial$
@@ -645,7 +646,7 @@ product-range-corners	kernel/src/linear.cpp	!multiply(a, b, product) || product 
 widening-conversion-range	kernel/src/linear.cpp	ranges_.emplace(variable, std::pair{lowest(from), highest(from)});	ranges_.emplace(variable, std::pair{Wide{0}, Wide{0}});	^kernel_definedness_test$|^unit_definedness_arithmetic_test$|^negative_signed_arithmetic$
 conversion-identity-widening-only	kernel/src/linear.cpp	if (lowest(from) >= lowest(target) && highest(from) <= highest(target)) {	if (true) {	^kernel_definedness_test$|^unit_definedness_arithmetic_test$
 truncating-remainder-magnitude	kernel/src/linear.cpp	const Wide largest = (divisor < 0 ? -divisor : divisor) - 1;	const Wide largest = (divisor < 0 ? -divisor : divisor) - 2;	^kernel_definedness_test$|^unit_definedness_arithmetic_test$
-remainder-sign-of-dividend	kernel/src/linear.cpp	return either(negated(*dividend), 0, remainder, 0);	return either(negated(*dividend), 0, remainder, 1);	^kernel_definedness_test$|^unit_definedness_arithmetic_test$
+remainder-sign-of-dividend	kernel/src/linear.cpp	return either(*opposite_dividend, 0, remainder, 0);	return either(*opposite_dividend, 0, remainder, 1);	^kernel_definedness_test$|^unit_definedness_arithmetic_test$
 representability-fails-outside	kernel/src/linear.cpp	return holds ? bound(**exact, primitive->type) : outside(**exact, primitive->type);	return holds ? bound(**exact, primitive->type) : (false ? outside(**exact, primitive->type) : bound(**exact, primitive->type));	^kernel_definedness_test$|^unit_definedness_arithmetic_test$
 definedness-not-self-supposed	compiler/obligations/src/contracts_evaluation.cpp	emit(before, Origin::DefinedBehavior, function_.qualified_name, site.operation->provenance.range,	before.events.emplace_back(*condition); emit(before, Origin::DefinedBehavior, function_.qualified_name, site.operation->provenance.range,	^negative_signed_arithmetic$
 bit-field-storage-width	clang/src/types.cpp	resolved = std::move(*storage);	(void)storage;	^e2e_bit_fields$
@@ -669,13 +670,13 @@ pointer-call-havocs-aliases	clang/src/calls.cpp	for (const std::size_t reached :
 pointer-call-havoc-without-reference-writes	clang/src/calls.cpp	        havoc_pointees({});	        (void)0;	^negative_verified_storage$
 pointer-call-havoc-beside-reference-writes	clang/src/calls.cpp	    havoc_pointees(targets);	    (void)targets;	^negative_verified_storage$
 representability-outside-below	kernel/src/linear.cpp	finish(expression, Wide{1} - lowest(type))	finish(expression, Wide{2} - lowest(type))	^kernel_definedness_test$
-representability-outside-above	kernel/src/linear.cpp	finish(negated(expression), highest(type) + 1)	finish(negated(expression), highest(type) + 2)	^kernel_definedness_test$
+representability-outside-above	kernel/src/linear.cpp	finish(*opposite, highest(type) + 1)	finish(*opposite, highest(type) + 2)	^kernel_definedness_test$
 conversion-wrap-modulus	kernel/src/linear.cpp	reduced.terms.emplace(wrap, -modulus(target));	reduced.terms.emplace(wrap, -2 * modulus(target));	^kernel_definedness_test$
 division-identity-divisor	kernel/src/linear.cpp	identity.terms.emplace(*quotient, divisor);	identity.terms.emplace(*quotient, divisor + 1);	^kernel_definedness_test$
 unknown-divisor-remainder-below	kernel/src/linear.cpp	either(*divisor, 0, *excess, 1)	either(*divisor, 0, *excess, 2)	^kernel_definedness_test$
 unknown-divisor-remainder-above	kernel/src/linear.cpp	either(*divisor, 0, *shortfall, 1)	either(*divisor, 0, *shortfall, 2)	^kernel_definedness_test$
 unsigned-remainder-within-dividend	kernel/src/linear.cpp	return constrain(*within, 0);	return constrain(*within, 1);	^kernel_definedness_test$
-remainder-sign-of-nonnegative-dividend	kernel/src/linear.cpp	either(*dividend, 1, negated(remainder), 0)	either(*dividend, 1, negated(remainder), 1)	^kernel_definedness_test$
+remainder-sign-of-nonnegative-dividend	kernel/src/linear.cpp	either(*dividend, 1, *opposite_remainder, 0)	either(*dividend, 1, *opposite_remainder, 1)	^kernel_definedness_test$
 refined-binder-membership	compiler/obligations/src/generate_propositions.cpp	auto supposed = suppose_membership(program, quantified->binders, std::move(stated), location);	std::expected<kernel::Proposition, Failure> supposed = std::move(stated);	^negative_quantified_propositions$|^unit_quantified_propositions_test$
 refined-parameter-membership	compiler/obligations/src/generate_propositions.cpp	auto ranged = suppose_membership(program, types, std::move(body), {}, &unstated);	auto ranged = ((void)program, std::expected<kernel::Proposition, Failure>(std::move(body)));	^negative_quantified_propositions$|^unit_quantified_propositions_test$
 forall-binder-refinement-kept	clang/src/formal.cpp	binder_type.refinements = std::move(*refined);	(void)refined;	^negative_quantified_propositions$|^e2e_refined_quantifiers$
@@ -1437,6 +1438,7 @@ replay-certificate-depth	formal/coq/ReplayLimits.v	Nat.leb (certificate_depth k)
 replay-build-judgment-sequence	tools/formal/replay-build.sh	cmp -s "$work/expected" "$work/result" || fail	true || fail	^formal_coq_closure_protocol$
 replay-capture-trust-identity	tools/formal/check-capture.sh	! cmp -s "$base.expected" "$work/actual"	! true	^formal_coq_closure_protocol$
 replay-definition-structural	formal/coq/EvidenceReplay.v	forallb replay_type_budget ps && replay_type_budget R && replay_term_budget b &&	true &&	^formal_coq_resource_policy$
+replay-polynomial-terms	formal/coq/NativePolynomialExecution.v	if Nat.leb (length l) 256 then	if Nat.leb (length l) 257 then	^formal_coq_resource_correspondence$
 replay-term-depth	formal/coq/ReplayLimits.v	Definition replay_term_budget := replay_term_shape 513.	Definition replay_term_budget := replay_term_shape 514.	^formal_coq_resource_policy$
 replay-proposition-depth	formal/coq/ReplayLimits.v	Definition replay_prop_budget := replay_prop_shape 513.	Definition replay_prop_budget := replay_prop_shape 514.	^formal_coq_resource_policy$
 replay-evidence-depth	formal/coq/ReplayLimits.v	Definition replay_evidence_budget := replay_evidence_shape 513.	Definition replay_evidence_budget := replay_evidence_shape 514.	^formal_coq_resource_policy$

@@ -40,8 +40,8 @@
    Context::define admits a definition only when its body has its declared
    result type over its parameters (body_typed). *)
 
-From Coq Require Import ZArith List Bool Lia Permutation Setoid Morphisms.
-From Coq Require String DecimalString.
+From Coq Require Import ZArith String List Bool Lia Permutation Setoid Morphisms.
+From Coq Require DecimalString.
 Import ListNotations.
 From CppL Require Import Syntax Semantics Typing Checker.
 From CppL Require FloatRound FloatOps FloatEncode FloatKernel.

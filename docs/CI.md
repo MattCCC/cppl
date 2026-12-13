@@ -117,7 +117,7 @@ make ci-formal-full JOBS=8 FORMAL_SHARDS=34
 
 The host gate verifies the `native-source.blobs` inventory, runs native
 source transport and budget mutations, storage and Builder helper tests,
-compiles all 13 kernel translation units with ASan/UBSan, and runs the
+compiles all 14 kernel translation units with ASan/UBSan, and runs the
 focused regressions. For isolated debugging use:
 
 ```sh

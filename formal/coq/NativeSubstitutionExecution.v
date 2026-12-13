@@ -18,7 +18,7 @@ Proof.
   destruct ((i <? m) && (n <? m) && (n <=? m-1-i)) eqn:B; [|discriminate].
   injection E as <-. apply andb_true_iff in B as [B H].
   apply andb_true_iff in B as [I N]. apply Nat.ltb_lt in I,N. apply Nat.leb_le in H.
-  unfold checked_index_add. rewrite (proj2 (Nat.ltb_lt _ _) ltac:(lia)). reflexivity.
+  unfold checked_index_add. rewrite (proj2 (Nat.ltb_lt (i+n) m) ltac:(lia)). reflexivity.
 Qed.
 Theorem native_sub_add_exact_on_words : forall m i n,
   i < m -> n < m -> native_sub_add m i n = checked_index_add m i n.
@@ -154,16 +154,16 @@ Proof. intros m a k P Q E. unfold native_prop_inst, checked_pinst in *. eapply n
 
 Theorem native_term_shift_refines : forall m n c t u,
   native_term_shift m n c t u -> u = shift n c t.
-Proof. intros; eapply checked_shift_refines; now apply native_term_shift_checked. Qed.
+Proof. intros; apply native_term_shift_checked in H; now apply checked_shift_refines in H. Qed.
 Theorem native_term_inst_refines : forall m a k t u,
   native_term_inst m a k t u -> u = inst a k t.
-Proof. intros; eapply checked_inst_refines; now apply native_term_inst_checked. Qed.
+Proof. intros; apply native_term_inst_checked in H; now apply checked_inst_refines in H. Qed.
 Theorem native_prop_shift_refines : forall m n c P Q,
   native_prop_shift m n c P Q -> Q = pshift n c P.
-Proof. intros; eapply checked_pshift_refines; now apply native_prop_shift_checked. Qed.
+Proof. intros; apply native_prop_shift_checked in H; now apply checked_pshift_refines in H. Qed.
 Theorem native_prop_inst_refines : forall m a k P Q,
   native_prop_inst m a k P Q -> Q = pinst a k P.
-Proof. intros; eapply checked_pinst_refines; now apply native_prop_inst_checked. Qed.
+Proof. intros; apply native_prop_inst_checked in H; now apply checked_pinst_refines in H. Qed.
 
 (* Completeness of the success relation for the checked value-level walk.
    This is independent of whether the C++ implementation realizes the walk. *)
@@ -181,7 +181,8 @@ Theorem native_walk_complete : forall (step : nat -> term -> Prop) f,
   (forall i u, f i = Some u -> step i u) ->
   forall t u, checked_tsubst f t = Some u -> native_twalk step t u.
 Proof.
-  intros step f H. apply term_ind'.
+  intros step f H. apply (term_ind' (fun t =>
+    forall u, checked_tsubst f t = Some u -> native_twalk step t u)).
   - intros i u E. constructor. now apply H.
   - intros w s z u E. cbn [checked_tsubst] in E. injection E as <-. constructor.
   - intros d xs IH u E. cbn [checked_tsubst] in E.

@@ -89,12 +89,12 @@ Proof.
   intros f g t H. revert t. apply term_ind'.
   - intros i. exact (H i).
   - intros w s z. reflexivity.
-  - intros d ts R. cbn [raw_walk encode_term checked_tsubst]. rewrite raw_rows_commute by exact R. destruct (collect (map (checked_tsubst f) ts)); reflexivity.
-  - intros o w s ts R. cbn [raw_walk encode_term checked_tsubst]. rewrite raw_rows_commute by exact R. destruct (collect (map (checked_tsubst f) ts)); reflexivity.
+  - intros d ts R. cbn [raw_walk encode_term checked_tsubst]. rewrite (raw_rows_commute (checked_tsubst f) _ _ R). destruct (collect (map (checked_tsubst f) ts)); reflexivity.
+  - intros o w s ts R. cbn [raw_walk encode_term checked_tsubst]. rewrite (raw_rows_commute (checked_tsubst f) _ _ R). destruct (collect (map (checked_tsubst f) ts)); reflexivity.
   - intros D i t R. cbn [raw_walk encode_term checked_tsubst map collect]. rewrite R. destruct (checked_tsubst f t); reflexivity.
   - intros D t u Rt Ru. cbn [raw_walk encode_term checked_tsubst map collect]. rewrite Rt, Ru. destruct (checked_tsubst f t), (checked_tsubst f u); reflexivity.
   - intros F b. reflexivity.
-  - intros o T ts R. cbn [raw_walk encode_term checked_tsubst]. rewrite raw_rows_commute by exact R. destruct (collect (map (checked_tsubst f) ts)); reflexivity.
+  - intros o T ts R. cbn [raw_walk encode_term checked_tsubst]. rewrite (raw_rows_commute (checked_tsubst f) _ _ R). destruct (collect (map (checked_tsubst f) ts)); reflexivity.
 Qed.
 Theorem raw_walk_encoded : forall f t,
   raw_walk (fun i => option_map encode_term (f i)) (encode_term t) =
@@ -107,7 +107,7 @@ Proof.
   - inversion E. reflexivity.
   - destruct (f x) as [v|] eqn:V; cbn [lift2] in E; [|discriminate].
     destruct (collect (map f xs)) as [us|] eqn:C; cbn [lift2] in E; [|discriminate].
-    injection E as <-. cbn [length]. now rewrite (IH _ C).
+    injection E as <-. cbn [length]. now rewrite (IH us eq_refl).
 Qed.
 Theorem raw_projection_preserves_arity : forall f D i ts out,
   raw_walk f (RawProj D i ts) = Some out -> exists us, out = RawProj D i us /\ length ts = length us.

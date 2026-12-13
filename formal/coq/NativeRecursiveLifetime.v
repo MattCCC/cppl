@@ -148,7 +148,7 @@ Lemma release_old : forall base old,
   Forall (fun a => a < base) old -> release_since base old = old.
 Proof.
   intros base old H. induction H as [|a old A H IH]; cbn [release_since filter]; [reflexivity|].
-  apply Nat.ltb_lt in A. rewrite A. now rewrite IH.
+  apply Nat.ltb_lt in A. rewrite A. f_equal. exact IH.
 Qed.
 Lemma release_fresh : forall n base start, base <= start -> release_since base (seq start n) = [].
 Proof.
@@ -232,7 +232,7 @@ Proof.
   inversion E; subst after e. simpl. rewrite release_partial_copy by exact B.
   split; [reflexivity|]. split.
   - split; [exact N|]. apply Forall_forall. rewrite Forall_forall in B.
-    intros a I. specialize (B a I). lia.
+    intros a I. cbn in I |- *. specialize (B a I). lia.
   - auto.
 Qed.
 Theorem recursive_copy_invalid : forall h t budget,

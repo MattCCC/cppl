@@ -1,4 +1,4 @@
-(* Closed source grammar for the certificate-checking class in linear.cpp.
+(* Closed source grammar for the certificate-checking class in certificate.cpp.
    The grammar consumes the entire class, with productions for individual
    control-flow regions, plus the public entry and its support declarations.
    Each production has the operational meaning implemented in
@@ -454,6 +454,6 @@ Theorem source_control_refines_with_builder : forall src C n l m facts control_f
   kernel_check_at C n l check_certificate P e = true.
 Proof.
   intros src C n l m facts control_fuel limits certificate_fuel build P e R E.
-  unfold kernel_check_at. eapply execute_public_refines_to; [|exact E].
+  unfold kernel_check_at. eapply execute_public_refines_with_normal; [| |exact E]. { intros t r H. now inversion H. }
   intros G Fs Q k A. eapply source_arithmetic_refines; [exact R|exact A].
 Qed.

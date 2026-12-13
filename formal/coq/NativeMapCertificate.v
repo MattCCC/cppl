@@ -66,7 +66,7 @@ Proof.
     assert (D : checked_madd (coeff_at v xs) a k = Some z) by (rewrite <- R; exact C).
     apply checked_madd_exact in C. subst z.
     destruct (IH _ _ _ (map_add_refines _ _ _ _ R) E) as [ys [Y M]].
-    exists ys. split; [cbn [checked_terms]; rewrite D; exact Y|exact M].
+    rewrite (Z.mul_comm a k) in Y. exists ys. split; [cbn [checked_terms]; rewrite D; exact Y|exact M].
 Qed.
 
 Fixpoint map_checked_combination (active : list constraint) (ms : list (nat * Z))
@@ -142,7 +142,7 @@ Proof.
   intros k ts. induction ts as [|[v a] ts IH]; intros xs ys D E; cbn [checked_terms] in E.
   - inversion E; subst. exact D.
   - destruct (checked_madd (coeff_at v xs) a k); [|discriminate].
-    eapply IH; [now apply add_coeff_unique|exact E].
+    exact (IH _ _ (add_coeff_unique xs v (k*a) D) E).
 Qed.
 Lemma checked_combination_unique : forall active ms xs c ys k,
   NoDup (map fst xs) -> checked_combination active ms xs c = Some (ys,k) -> NoDup (map fst ys).
@@ -167,7 +167,7 @@ Proof.
   destruct (map_checked_combination active (pair::rest) empty_coefficients 0) as [[m k]|] eqn:C; [|discriminate].
   apply andb_true_iff in E as [Z P].
   destruct (map_combination_refines _ _ _ _ _ _ _ empty_coefficients_repr C) as [xs [X R]].
-  assert (NoDup (map fst xs)) as D by (eapply checked_combination_unique; [constructor|exact X]).
+  pose proof (checked_combination_unique active (pair::rest) [] 0 xs k (NoDup_nil _) X) as D.
   assert (all_zero xs = true) as A.
   { apply coeff_at_zero_all; [exact D|]. intro v. rewrite <- R. now apply map_all_zero_coefficient. }
   unfold native_farkas. now rewrite I,X,A,P.

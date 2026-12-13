@@ -5,7 +5,7 @@
    renderer and term ordering are the existing represented-value model;
    their connection to actual C++ objects and instructions remains open. *)
 From Coq Require Import ZArith List Bool Lia.
-From CppL Require Import Syntax Semantics Normalize NativeBudget
+From CppL Require Import Syntax Semantics Typing Normalize NativeBudget
   NativePolynomialExecution NativeNormalizerExecution.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -33,7 +33,7 @@ Proof.
   - inversion E; subst. split; [reflexivity|lia].
   - destruct (step (p,z) x) as [[p' z']|] eqn:S; [|discriminate].
     destruct (H _ _ _ _ _ Bnd S) as [V K].
-    destruct (IH _ _ _ _ ltac:(lia) E) as [R J]. subst p'. split; [exact R|lia].
+    destruct (IH p' z' q u ltac:(lia) E) as [R J]. subst p'. split; [exact R|lia].
 Qed.
 
 Section Reader.
@@ -128,14 +128,14 @@ Proof.
       [|inversion E; subst; split; [reflexivity|lia]].
     destruct (read_run k next a) as [[l after]|] eqn:A; [|discriminate].
     destruct (read_run k after b) as [[r last]|] eqn:R; [|discriminate].
-    destruct (IH _ _ _ _ ltac:(lia) A) as [LA KA].
-    destruct (IH _ _ _ _ ltac:(lia) R) as [RB KB].
+    destruct (IH next a l after ltac:(lia) A) as [LA KA].
+    destruct (IH after b r last ltac:(lia) R) as [RB KB].
     apply andb_true_iff in S as [Op _]. destruct o; cbn [is_arith] in Op; try discriminate.
     + destruct (execute_psum m l r 1) as [v|] eqn:V; cbn [option_map] in E; [|discriminate].
       pose proof (execute_psum_refines m M l r 1 v V) as P. inversion E; subst. split; [reflexivity|lia].
     + destruct (execute_psum m l r (m-1)) as [v|] eqn:V; cbn [option_map] in E; [|discriminate].
       pose proof (execute_psum_refines m M l r (m-1) v V) as P. inversion E; subst. split; [reflexivity|lia].
-    + destruct (reader_product_refines _ _ _ _ _ ltac:(lia) E) as [V J]. subst l r. split; [exact V|lia].
+    + destruct (reader_product_refines l r last q u ltac:(lia) E) as [V J]. subst l r. split; [exact V|lia].
 Qed.
 End Reader.
 
@@ -179,7 +179,7 @@ Proof.
   destruct (read_run w s limit degree (S depth) z b) as [[q u]|] eqn:C; [|discriminate].
   destruct (execute_psum (tmod w) p q (tmod w-1)) as [v|] eqn:V; cbn [option_map] in E; [|discriminate].
   destruct (reader_read_refines w s limit degree M L _ _ _ _ _ B A) as [P K].
-  destruct (reader_read_refines w s limit degree M L _ _ _ _ _ ltac:(lia) C) as [Q J].
+  destruct (reader_read_refines w s limit degree M L (S depth) z b q u ltac:(lia) C) as [Q J].
   pose proof (execute_psum_refines (tmod w) M p q (tmod w-1) v V) as R.
   inversion E; subst. split; [reflexivity|lia].
 Qed.
@@ -212,17 +212,17 @@ Proof.
 Qed.
 
 Example reader_zero_depth_rejects_children :
-  arithmetic_integer_leaf 0 8 20 AddWrap 8 true [Lit 8 true 1;Lit 8 true 2] 0 = None.
+  arithmetic_integer_leaf 0 8 20 AddWrap 8%nat true [Lit 8 true 1;Lit 8 true 2] 0 = None.
 Proof. vm_compute. reflexivity. Qed.
 Example reader_add_charges_three :
-  arithmetic_integer_leaf 2 8 3 AddWrap 8 true [Lit 8 true 1;Lit 8 true 2] 0 = Some (Lit 8 true 3,3).
+  arithmetic_integer_leaf 2 8 3 AddWrap 8%nat true [Lit 8 true 1;Lit 8 true 2] 0 = Some (Lit 8 true 3,3).
 Proof. vm_compute. reflexivity. Qed.
 Example reader_mul_charges_pair :
-  arithmetic_integer_leaf 2 8 3 MulWrap 8 true [Var 0;Var 1] 0 = None.
+  arithmetic_integer_leaf 2 8 3 MulWrap 8%nat true [Var 0;Var 1] 0 = None.
 Proof. vm_compute. reflexivity. Qed.
 Example reader_mul_degree_refusal :
-  arithmetic_integer_leaf 2 1 4 MulWrap 8 true [Var 0;Var 1] 0 = None.
+  arithmetic_integer_leaf 2 1 4 MulWrap 8%nat true [Var 0;Var 1] 0 = None.
 Proof. vm_compute. reflexivity. Qed.
 Example reader_mul_exact :
-  arithmetic_integer_leaf 2 2 4 MulWrap 8 true [Var 0;Var 1] 0 = Some (Prim MulWrap 8 true [Var 0;Var 1],4).
+  arithmetic_integer_leaf 2 2 4 MulWrap 8%nat true [Var 0;Var 1] 0 = Some (Prim MulWrap 8 true [Var 0;Var 1],4).
 Proof. vm_compute. reflexivity. Qed.

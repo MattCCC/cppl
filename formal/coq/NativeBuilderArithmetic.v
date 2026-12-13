@@ -45,7 +45,8 @@ Proof.
     pose proof (IH rest sg ltac:(first [exact R | reflexivity])) as V.
     apply checked_wide_exact in C as [C _].
     destruct (z =? 0) eqn:Z0; inversion E; subst ys.
-    + apply Z.eqb_eq in Z0. change (linear sg rest = k * (a * sg v + linear sg xs)). rewrite V. nia.
+    + apply Z.eqb_eq in Z0. change (linear sg rest = k * (a * sg v + linear sg xs)).
+      rewrite V, Z.mul_add_distr_l, Z.mul_assoc, (Z.mul_comm k a), <- C, Z0. ring.
     + change (z * sg v + linear sg rest = k * (a * sg v + linear sg xs)).
       rewrite C, V. ring.
 Qed.
@@ -127,7 +128,7 @@ Theorem builder_linear_sat : forall a b margin c sg,
   (sat sg c <-> eval_e sg a + margin <= eval_e sg b).
 Proof.
   intros a b margin c sg E. pose proof (builder_linear_refines _ _ _ _ E sg) as R.
-  unfold sat. rewrite R. change (sat sg (finish (esub a b) margin) <-> _).
+  unfold sat. rewrite R. fold (sat sg (finish (esub a b) margin)).
   rewrite sat_finish, eval_esub. lia.
 Qed.
 Definition builder_pair (a b : expr) (margin : Z) : option (constraint * constraint) :=
@@ -204,7 +205,7 @@ Theorem builder_static_range_sound : forall ranges e lo hi sg,
   lo <= eval_e sg e <= hi.
 Proof.
   intros ranges e lo hi sg R E. unfold builder_static_range in E.
-  pose proof (builder_range_terms_sound _ _ _ _ _ _ sg (econst e) R ltac:(lia) E) as B.
+  pose proof (builder_range_terms_sound ranges (eterms e) (econst e) (econst e) lo hi sg (econst e) R ltac:(lia) E) as B.
   unfold eval_e. lia.
 Qed.
 

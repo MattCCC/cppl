@@ -214,8 +214,10 @@ let run_case output = function
       let ok = match context with
         | None -> false
         | Some context ->
-            (try let got = replay_terms_normal context input in
-                 match expected with Some wanted -> term_eqb got wanted | None -> false
+            (try match replay_normalization context input, expected with
+                 | Some got, Some wanted -> term_eqb got wanted
+                 | None, None -> true
+                 | _, _ -> false
              with Replay_limits.Coefficient_out_of_range -> expected = None)
       in comparison output ok
   | Form [Atom "SystemCase"; ds; g; fs; p; wanted] ->

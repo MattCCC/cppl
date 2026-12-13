@@ -458,7 +458,7 @@ Lemma substitution_production_exact : forall src p tail,
 Proof.
   intros src p tail E. apply read_production_exact in E as [prefix [I S]].
   unfold productions in I. apply in_map_iff in I as [q [Q _]].
-  inversion Q; subst. exact S.
+  inversion Q; subst. reflexivity.
 Qed.
 Theorem parse_substitution_consumes : forall fuel src code,
   parse_substitution fuel src = Some code -> src = List.concat (map piece_source code).

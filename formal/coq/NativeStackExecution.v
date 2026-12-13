@@ -3,6 +3,7 @@
    push/pop and index operations of the vector model to that logical view. *)
 From Coq Require Import List Arith Bool Lia.
 From CppL Require Import Syntax Checker Certificate NativeExecution NativeContainers CheckedSubstitution.
+From CppL Require Import EvidenceArguments.
 Import ListNotations.
 Local Open Scope nat_scope.
 
@@ -87,6 +88,6 @@ Corollary stack_hypothesis_chk : forall sig nf lin m locals H H' k P R,
   chk sig nf certificate lin (stack_view locals) (stack_view H) P (EHyp k) = true.
 Proof.
   intros sig nf lin m locals H H' k P R E Eq.
-  apply stack_hypothesis_refines in E as [_ [A [n [N [_ R]]]]]. subst R.
+  apply stack_hypothesis_refines in E as [_ [A [n [N [_ Shift]]]]]. subst R.
   cbn [chk]. now rewrite N.
 Qed.

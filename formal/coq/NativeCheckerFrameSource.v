@@ -5,6 +5,7 @@
 From Coq Require Import List String Bool Arith.
 From CppL Require Import Syntax Typing Checker Certificate NativeExecution
   NativeControlExecution NativeCheckerFrames NativeBoxSource.
+From CppL Require Import EvidenceArguments.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope list_scope.

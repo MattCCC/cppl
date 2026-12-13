@@ -7,6 +7,7 @@
 From Coq Require Import List Bool Arith Lia.
 From CppL Require Import Syntax Semantics Typing Checker Certificate Linear Normalize
   FloatFacts IntFacts NativeRuleControl CheckedSubstitution KernelFuel NativeArithmeticCertificate.
+From CppL Require Import EvidenceArguments.
 Import ListNotations.
 Local Open Scope nat_scope.
 
@@ -178,8 +179,9 @@ Theorem execute_kernel_model_refines : forall C n l m facts fuel P e,
   kernel_check_at C n l check_certificate P e = true.
 Proof.
   intros C n l m facts fuel P e E. unfold execute_kernel_model in E. unfold kernel_check_at.
-  eapply execute_public_refines_to; [|exact E].
-  intros G Fs Q k R. eapply native_linear_refines_at; exact R.
+  eapply execute_public_refines_with_normal; [| |exact E].
+  - intros t r H. now inversion H.
+  - intros G Fs Q k R. eapply native_linear_refines_at; exact R.
 Qed.
 Theorem execute_kernel_model_sound : forall (C : context) (M : model C) n l m facts fuel P e,
   execute_kernel_model C n l m facts fuel P e = true -> holds (m_carrier C M) (m_interp C M) [] P.

@@ -74,9 +74,7 @@ Proof.
   - apply Z.eqb_eq in B. subst. rewrite Zmod_0_r. now apply math_coefficient_exact in E.
   - destruct M as [M|M]; [subst; discriminate|]. inversion E; subst r.
     rewrite machine_coefficient_exact by exact M.
-    destruct M as [M Q]. rewrite Zmult_mod.
-    change ((machine_coefficient m a * machine_coefficient m b) mod m = (a*b) mod m).
-    rewrite !machine_coefficient_exact by (split; assumption). symmetry. apply Zmult_mod.
+    rewrite Zmult_mod_idemp_l. now apply machine_coefficient_exact.
 Qed.
 
 (* The mask used after unsigned arithmetic is the mathematical residue on
@@ -123,7 +121,11 @@ Definition execute_accumulate (p : poly) (k : list term) (raw : Z) : option poly
   | Some c => if c =? 0 then Some p else
       match k with
       | [] => option_map (fun v => (fst p,v)) (coefficient_add m (snd p) c)
-      | _ => option_map (fun l => (l,snd p)) (execute_ins k c (fst p))
+      (* Reader checks the default limit after each map update. A later
+         cancellation cannot recover from an earlier oversized map. *)
+      | _ => match execute_ins k c (fst p) with
+             | Some l => if Nat.leb (length l) 256 then Some (l,snd p) else None
+             | None => None end
       end
   end.
 Lemma execute_accumulate_refines : forall p k c r,
@@ -136,6 +138,7 @@ Proof.
   - destruct (coefficient_add m (snd p) (c mod m)) as [u|] eqn:U; cbn [option_map] in E; [|discriminate].
     apply coefficient_add_exact in U; [|exact Hm]. subst u. congruence.
   - destruct (execute_ins (t::ts) (c mod m) (fst p)) as [l|] eqn:L; cbn [option_map] in E; [|discriminate].
+    destruct (Nat.leb (length l) 256); [|discriminate].
     apply execute_ins_refines in L. subst l. congruence.
 Qed.
 Lemma accumulated_residue : forall p k c,
@@ -187,7 +190,8 @@ Proof.
   subst p. destruct (coefficient_mul m (snd added) scale) as [c|] eqn:C; [|discriminate].
   apply coefficient_mul_exact in C; [|exact Hm]. subst c.
   destruct (coefficient_add _ _ _) as [z|] eqn:Z; cbn [option_map] in E; [|discriminate].
-  apply coefficient_add_exact in Z; [|exact Hm]. rewrite add_residue_right in Z. subst z. congruence.
+  apply coefficient_add_exact in Z; [|exact Hm]. rewrite add_residue_right in Z. subst z.
+  injection E as <-. reflexivity.
 Qed.
 Definition execute_pair (acc : poly) (lm rm : mono) : option poly :=
   match coefficient_mul m (snd lm) (snd rm) with
@@ -212,3 +216,7 @@ Proof.
   eapply checked_fold_refines; [|exact V]. intros a rm b B. eapply execute_pair_refines; exact B.
 Qed.
 End ReaderExecution.
+
+Example oversized_accumulation_refused :
+  execute_accumulate 0 (map (fun i => ([Var (S i)],1)) (seq 0 257),0) [Var 0] 1 = None.
+Proof. vm_compute. reflexivity. Qed.

@@ -4,6 +4,7 @@
    must still show that each actual field access realizes this representation. *)
 From Coq Require Import List String Bool Arith ZArith Lia.
 From CppL Require Import Syntax Checker Certificate Normalize NativeOwnedStorage.
+From CppL Require Import EvidenceArguments.
 Import ListNotations.
 Local Open Scope nat_scope.
 
@@ -99,7 +100,7 @@ Theorem deep_copy_contract : forall t base u,
 Proof.
   intros t base u W B E. unfold deep_copy in E. destruct (read_tree t) as [v|] eqn:R; [|discriminate].
   inversion E; subst u. split; [now apply relocate_wf|]. split; [now apply relocate_disjoint|].
-  split; [now apply relocate_below|]. exists v. split; [exact R|now rewrite relocate_read].
+  split; [now apply relocate_below|]. exists v. split; [reflexivity|now rewrite relocate_read].
 Qed.
 Theorem invalid_payload_not_copied : forall t base,
   read_tree t = None -> deep_copy base t = None.

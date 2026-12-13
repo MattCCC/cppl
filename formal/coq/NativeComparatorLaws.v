@@ -57,10 +57,13 @@ Proof.
     try (solve [cbn [cmp_chain]; auto]).
   - destruct (Ascii.compare b c), (String.compare b' c'); cbn [cmp_chain]; auto.
   - destruct (Ascii.compare a b), (String.compare a' b'); cbn [cmp_chain]; auto.
-  - change (cmp_chain (lex (Ascii.compare a b) (String.compare a' b'))
-      (lex (Ascii.compare b c) (String.compare b' c'))
-      (lex (Ascii.compare a c) (String.compare a' c'))).
-    apply lex_chain; [unfold Ascii.compare; apply n_chain|apply IH].
+  - pose proof (n_chain (N_of_ascii a) (N_of_ascii b) (N_of_ascii c)) as H.
+    change (cmp_chain (Ascii.compare a b) (Ascii.compare b c) (Ascii.compare a c)) in H.
+    specialize (IH b' c').
+    destruct (Ascii.compare a b), (Ascii.compare b c), (Ascii.compare a c);
+      cbn [cmp_chain] in H; try discriminate; try exact IH;
+      destruct (String.compare a' b'), (String.compare b' c'), (String.compare a' c');
+      cbn [cmp_chain] in *; auto; congruence.
 Qed.
 Lemma type_key_chain : comparator_chain type_order_cmp.
 Proof. intros a b c. unfold type_order_cmp. apply string_chain. Qed.
@@ -68,7 +71,11 @@ Lemma type_key_reverse : forall a, reverse_at type_order_cmp a.
 Proof. intros a b. unfold type_order_cmp. apply String.compare_antisym. Qed.
 Lemma type_key_equivalence : forall a b,
   type_order_cmp a b = Eq <-> type_order_key a = type_order_key b.
-Proof. intros a b. unfold type_order_cmp. apply String.compare_eq_iff. Qed.
+Proof.
+  intros a b. unfold type_order_cmp. split; [apply String.compare_eq_iff|].
+  intros E. rewrite E. pose proof (String.compare_antisym (type_order_key b) (type_order_key b)) as H.
+  destruct (String.compare (type_order_key b) (type_order_key b)); [reflexivity|discriminate|discriminate].
+Qed.
 
 Definition vector_cmp {A} (cmp : A -> A -> comparison) : list A -> list A -> comparison :=
   fix go (xs ys : list A) {struct xs} : comparison :=
@@ -103,7 +110,7 @@ Proof.
 Qed.
 Lemma tcmp_rank_prefix : forall a b,
   lex (Nat.compare (rank a) (rank b)) (tcmp a b) = tcmp a b.
-Proof. destruct a,b; reflexivity. Qed.
+Proof. intros a b. destruct a,b; reflexivity. Qed.
 Lemma tcmp_chain_same_rank : forall a b c,
   (rank a = rank b -> rank b = rank c -> cmp_chain (tcmp a b) (tcmp b c) (tcmp a c)) ->
   cmp_chain (tcmp a b) (tcmp b c) (tcmp a c).
@@ -169,7 +176,7 @@ Theorem term_comparison_equiv_left : forall a b c,
 Proof. intros a b c E. pose proof (term_comparison_chain a b c) as C. rewrite E in C. exact C. Qed.
 Theorem term_comparison_equiv_right : forall a b c,
   tcmp b c = Eq -> tcmp a b = tcmp a c.
-Proof. intros a b c E. pose proof (term_comparison_chain a b c) as C. rewrite E in C. symmetry. exact C. Qed.
+Proof. intros a b c E. pose proof (term_comparison_chain a b c) as C. rewrite E in C. symmetry. destruct (tcmp a b); exact C. Qed.
 Theorem term_comparison_equiv_trans : forall a b c,
   tcmp a b = Eq -> tcmp b c = Eq -> tcmp a c = Eq.
 Proof. intros a b c E F. rewrite (term_comparison_equiv_left a b c E). exact F. Qed.
@@ -188,23 +195,23 @@ Proof. induction xs; constructor; auto using term_comparison_reverse. Qed.
 Theorem typed_key_chain : comparator_chain typed_key_cmp.
 Proof.
   intros [[w s] t] [[v r] u] [[k p] q]. cbn [typed_key_cmp].
-  repeat apply lex_chain; auto using nat_chain, b_chain, term_comparison_chain.
+  repeat apply lex_chain; [apply nat_chain|apply b_chain|apply term_comparison_chain].
 Qed.
 Theorem typed_key_reverse : forall a, reverse_at typed_key_cmp a.
 Proof.
   intros [[w s] t] [[v r] u]. cbn [typed_key_cmp]. repeat rewrite lex_reverse.
-  repeat f_equal; auto using nat_reverse, bool_reverse, term_comparison_reverse.
+  repeat f_equal; [apply nat_reverse|apply bool_reverse|apply term_comparison_reverse].
 Qed.
 Theorem factor_key_chain : comparator_chain factor_key_cmp.
 Proof. intros a b c. unfold factor_key_cmp. apply lex_chain; [apply nat_chain|apply vector_chain, all_chain_terms]. Qed.
 Theorem factor_key_reverse : forall a, reverse_at factor_key_cmp a.
 Proof. intros a b. unfold factor_key_cmp. rewrite lex_reverse. f_equal; [apply nat_reverse|apply vector_reverse, all_reverse_terms]. Qed.
 Lemma vector_cmp_lcmp : forall xs ys, vector_cmp tcmp xs ys = lcmp xs ys.
-Proof. induction xs as [|x xs IH]; intros [|y ys]; cbn [vector_cmp lcmp]; try reflexivity. now rewrite IH. Qed.
+Proof. reflexivity. Qed.
 Theorem factor_order_exact : forall a b,
   flt a b = true <-> factor_key_cmp a b = Lt.
 Proof.
-  intros a b. unfold flt, factor_key_cmp. rewrite vector_cmp_lcmp.
+  intros a b. unfold flt, factor_key_cmp. change (vector_cmp tcmp a b) with (lcmp a b).
   destruct (Nat.compare_spec (List.length a) (List.length b)) as [E|L|G].
   - rewrite E, Nat.ltb_irrefl, Nat.eqb_refl. cbn [lex orb andb]. destruct (lcmp a b); cbn; intuition discriminate.
   - assert (B : Nat.ltb (List.length a) (List.length b) = true) by now apply Nat.ltb_lt.
@@ -245,8 +252,8 @@ Qed.
 Theorem term_comparison_eq : forall a b, tcmp a b = Eq <-> a=b.
 Proof.
   assert (F : forall a b, tcmp a b = Eq -> a=b).
-  { apply term_ind'; intros;
-      match goal with H : tcmp ?a ?b = Eq |- _ =>
+  { apply (term_ind' (fun a => forall b, tcmp a b = Eq -> a=b)); intros;
+      lazymatch goal with H : tcmp ?a ?b = Eq |- _ =>
         pose proof (tcmp_eq_rank a b H) as R; destruct b; cbn [rank] in R; try discriminate;
         cbn [tcmp] in H
       end;
@@ -277,7 +284,7 @@ Theorem factor_key_eq : forall a b, factor_key_cmp a b = Eq <-> a=b.
 Proof.
   intros a b. split.
   - unfold factor_key_cmp. intro E. apply lex_eq_parts in E as [_ V].
-    eapply vector_eq_injective; [|exact V]. induction a; constructor; auto.
+    eapply vector_eq_injective; [|exact V]. clear V. induction a; constructor; auto.
     intros y Y. now apply term_comparison_eq.
   - intros ->. unfold factor_key_cmp. rewrite Nat.compare_refl. cbn [lex].
     induction b; cbn [vector_cmp]; [reflexivity|]. rewrite term_comparison_reflexive. exact IHb.

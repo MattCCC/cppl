@@ -24,7 +24,7 @@ Lemma consume_lines_exact : forall wanted actual rest,
   consume_lines wanted actual = Some rest <-> actual = (wanted ++ rest)%list.
 Proof.
   induction wanted as [|w ws IH]; intros actual rest; cbn [consume_lines].
-  - split; congruence.
+  - cbn [List.app]. split; congruence.
   - destruct actual as [|a tail]; [split; discriminate|].
     destruct (String.eqb w a) eqn:E.
     + apply String.eqb_eq in E. subst a. rewrite IH. cbn [app]. split; congruence.
@@ -378,7 +378,7 @@ Proof.
     destruct (run_rows (map_transition p k) (input_map p a b) (initial_map p a)) as [rows|] eqn:R.
     + destruct (map_constant p a b k) as [z|] eqn:C; cbn [option_map] in E.
       * subst result. eapply MapReturned; [now apply row_execution_exact|exact C].
-      * subst result. eapply MapConstantRefused; [now apply row_execution_exact|exact C].
+      * subst result. eapply MapConstantRefused with (rows := rows); [now apply row_execution_exact|exact C].
     + subst result. apply MapLoopRefused. now apply row_execution_exact.
 Qed.
 Lemma scaled_program_execution : forall e b k,

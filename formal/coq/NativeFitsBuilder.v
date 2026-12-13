@@ -119,7 +119,7 @@ Proof.
   - congruence.
   - destruct (checked_wide (x*y)) as [z|] eqn:Z0; [|discriminate].
     apply checked_wide_exact in Z0 as [Z0 _]. subst z.
-    destruct ((min_int w s <=? x*y) && (x*y <=? max_int w s)); [now apply IH|congruence].
+    destruct ((min_int w s <=? x*y) && (x*y <=? max_int w s)); [now apply IH|now inversion E].
 Qed.
 Definition product_fits_run a l r w s : option bool :=
   match machine_static_range (native_range_lookup a) l, machine_static_range (native_range_lookup a) r with

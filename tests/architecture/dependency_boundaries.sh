@@ -11,7 +11,13 @@ KERNEL_LIBRARY="$2"
 
 # 1. The kernel's sources include only their own headers and the standard library.
 foreign_includes=$(grep -rhoE '#include[[:space:]]+"[^"]+"' "$KERNEL_SOURCE" \
-    | grep -v 'cppl/kernel/' || true)
+    | grep -v 'cppl/kernel/' \
+    | while IFS= read -r directive; do
+        # A private header beside the kernel sources has no public include path.
+        header=${directive#*\"}
+        header=${header%\"}
+        [[ "$header" =~ ^[a-z_]+\.hpp$ && -f "$KERNEL_SOURCE/src/$header" ]] || printf '%s\n' "$directive"
+    done || true)
 if [ -n "$foreign_includes" ]; then
     echo "the kernel includes headers from outside itself:" >&2
     echo "$foreign_includes" >&2

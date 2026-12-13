@@ -87,6 +87,9 @@ Definition replay_check ds P e : bool :=
   replay_prop_budget P && replay_evidence_budget e &&
   check (replay_sig ds) (nf (replay_sig ds) (replay_body ds)) certificate
     (replay_linear ds) P e.
+(* Reason about classification independently of the concrete recursion
+   budgets. Unfolding the checker here expands the entire budget tree. *)
+Local Opaque replay_check.
 Definition replay_one ds (o : replay_obligation) : replay_status :=
   match o with
   | ReplayObligation _ ps P None =>
@@ -345,6 +348,18 @@ Qed.
 (* Soundness of the acceptance procedure, relative only to the same model
    interpretation obligations as Linear.kernel_sound. Context admission is
    checked here, rather than a new hypothesis supplied by the producer. *)
+Local Transparent replay_check.
+Lemma replay_check_checked : forall ds P e,
+  replay_check ds P e = true ->
+  check (replay_sig ds) (nf (replay_sig ds) (replay_body ds)) certificate
+    (replay_linear ds) P e = true.
+Proof.
+  intros ds P e. unfold replay_check.
+  generalize (replay_prop_budget P && replay_evidence_budget e)
+    (check (replay_sig ds) (nf (replay_sig ds) (replay_body ds)) certificate (replay_linear ds) P e).
+  intros [] b E; [exact E|discriminate].
+Qed.
+Local Opaque replay_check replay_linear.
 Section ReplaySound.
 Variable ds : list replay_definition.
 Hypothesis Hds : forallb (replay_def_ok ds) ds = true.
@@ -366,7 +381,7 @@ Hypothesis call_body : forall d ps R b args,
 Theorem replay_check_sound : forall P e,
   replay_check ds P e = true -> holds Abs I [] P.
 Proof.
-  intros P e E. unfold replay_check in E. apply andb_true_iff in E as [_ E].
+  intros P e E. apply replay_check_checked in E.
   pose proof (replay_signature_ok ds Hds) as S.
   pose proof (replay_body_typed ds Hds) as B.
   apply (check_sound (replay_sig ds) S (nf (replay_sig ds) (replay_body ds))
@@ -504,12 +519,13 @@ Definition replay_terms ds G t P a cutoff T inst_t inst_p shift_t shift_p : opti
   | None => None
   end.
 
+Local Transparent replay_check replay_linear.
 Theorem replay_check_structural : forall ds P e,
   replay_check ds P e = true ->
   replay_prop_budget P = true /\ replay_evidence_budget e = true.
 Proof.
-  intros ds P e H. unfold replay_check in H.
-  apply andb_true_iff in H as [H _]. apply andb_true_iff in H. exact H.
+  intros ds P e. unfold replay_check. generalize (replay_prop_budget P) (replay_evidence_budget e).
+  intros [] [] H; try discriminate; auto.
 Qed.
 
 Theorem replay_linear_system_bounded : forall ds G Fs P k sys,

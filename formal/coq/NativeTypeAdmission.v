@@ -137,13 +137,20 @@ Qed.
 Definition admit_native_type (x : raw_type) : option ty :=
   option_map fst (decode_native_type 65 4096 x).
 
+(* Invert the projection once, without reducing the decoder at its full
+   depth and node budgets during proof checking. *)
+Lemma admitted_native_type_result : forall x T,
+  admit_native_type x = Some T -> exists k, decode_native_type 65 4096 x = Some (T,k).
+Proof.
+  intros x T. unfold admit_native_type. generalize (decode_native_type 65 4096 x).
+  intros [[U k]|] E; [|discriminate]. inversion E; subst. now exists k.
+Qed.
+
 Theorem admitted_native_type_valid : forall x T,
   admit_native_type x = Some T -> ty_ok T = true.
 Proof.
-  intros x T E. unfold admit_native_type in E.
-  destruct (decode_native_type 65 4096 x) as [[U k]|] eqn:D; [|discriminate].
-  pose proof (proj1 (native_type_admission_refines 65 4096 x U k D)) as V.
-  inversion E; subst; exact V.
+  intros x T E. apply admitted_native_type_result in E as [k D].
+  exact (proj1 (native_type_admission_refines 65 4096 x T k D)).
 Qed.
 
 (* The native structural equality of admitted type trees is not nominal-name
@@ -198,10 +205,8 @@ Qed.
 Theorem admitted_native_type_inverse : forall x T,
   admit_native_type x = Some T -> encode_native_type T = x.
 Proof.
-  intros x T E. unfold admit_native_type in E.
-  destruct (decode_native_type 65 4096 x) as [[U k]|] eqn:D; [|discriminate].
-  pose proof (native_type_decode_inverse _ _ _ _ _ D) as V.
-  inversion E; subst; exact V.
+  intros x T E. apply admitted_native_type_result in E as [k D].
+  exact (native_type_decode_inverse _ _ _ _ _ D).
 Qed.
 
 Theorem admitted_native_type_identity : forall x y T U,
@@ -259,8 +264,7 @@ Qed.
 Corollary admitted_native_type_node_bound : forall x T,
   admit_native_type x = Some T -> raw_type_nodes x <= 4096.
 Proof.
-  intros x T E. unfold admit_native_type in E.
-  destruct (decode_native_type 65 4096 x) as [[U k]|] eqn:D; [|discriminate].
+  intros x T E. apply admitted_native_type_result in E as [k D].
   pose proof (native_type_exact_nodes _ _ _ _ _ D). lia.
 Qed.
 
