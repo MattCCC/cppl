@@ -14,6 +14,9 @@
 #include "cppl/kernel/types.hpp"
 #include "cppl/obligations/generate.hpp"
 #include "cppl/obligations/obligation.hpp"
+#ifdef CPPL_CAPTURE_REPLAY
+#include "cppl/obligations/replay_observation.hpp"
+#endif
 #include "cppl/source/location.hpp"
 #include "cppl/vir/ids.hpp"
 #include "cppl/vir/module.hpp"
@@ -300,7 +303,14 @@ std::optional<kernel::ProofTerm> automatic_case(const Body& body, const kernel::
     if (body.automation != nullptr && *body.automation) {
         candidate = (*body.automation)(body.context, closed);
     }
-    if (!candidate.has_value() || !kernel::check(body.context, closed, *candidate, kernel::CoreLimits{})) {
+    const bool accepted = candidate.has_value() &&
+        kernel::check(body.context, closed, *candidate, kernel::CoreLimits{}).has_value();
+#ifdef CPPL_CAPTURE_REPLAY
+    if (candidate)
+        observe_auxiliary_check(body.program, "automatic induction " + label, body.context, closed, *candidate,
+                                location, accepted);
+#endif
+    if (!accepted) {
         report(engine, diagnostics::Category::ProofFailure, location,
                "automation does not establish the '" + label + "' case of induction over '" + induction.subject + "'",
                "the case to prove is " + kernel::describe(goal) + "; write the arms to prove it explicitly");

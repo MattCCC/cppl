@@ -8,6 +8,9 @@
 #include "cppl/kernel/term.hpp"
 #include "cppl/obligations/contracts.hpp"
 #include "cppl/obligations/obligation.hpp"
+#ifdef CPPL_CAPTURE_REPLAY
+#include "cppl/obligations/replay_observation.hpp"
+#endif
 
 #include <algorithm>
 #include <cstddef>
@@ -377,6 +380,11 @@ std::expected<Evidence, std::string> Composition::propose(std::size_t obligation
         return std::unexpected("no evidence for reasoning from the callee contracts");
     }
     const auto checked = kernel::check(program_.context, *stage.reasoning, candidate->proof, {});
+#ifdef CPPL_CAPTURE_REPLAY
+    obligations::observe_auxiliary_check(program_, "contract-only reasoning", program_.context, *stage.reasoning,
+                                         candidate->proof, source::SourceLocation{"<contract-only reasoning>", 1, 1},
+                                         checked.has_value());
+#endif
     if (!checked) {
         return std::unexpected("contract-only goal: " + kernel::describe(*stage.reasoning) + "; " +
                                checked.error().detail);
@@ -484,6 +492,10 @@ std::expected<void, std::string> Composition::accept(std::size_t obligation, con
                                 function.result, function.named_value, function.returned_value, function.postcondition,
                                 kernel::ProofTerm::reflexivity(), std::move(body->proof)));
         const auto checked = kernel::check(program_.context, function.theorem, exported, {});
+#ifdef CPPL_CAPTURE_REPLAY
+        obligations::observe_auxiliary_check(program_, "callee contract linkage", program_.context, function.theorem,
+                                             exported, program_.obligations[obligation].range.begin, checked.has_value());
+#endif
         if (!checked) {
             return std::unexpected("callee contract linkage failed: " + checked.error().detail);
         }

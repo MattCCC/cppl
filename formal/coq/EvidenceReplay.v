@@ -40,6 +40,7 @@ Definition replay_body ds id : option term :=
 Definition replay_def_ok (ds : list replay_definition) (d : replay_definition) : bool :=
   match d with
   | ReplayDefinition _ ps R b =>
+      forallb replay_type_budget ps && replay_type_budget R && replay_term_budget b &&
       forallb ty_ok ps && ty_ok R && teq (type_of (replay_sig ds) (rev ps) b) R
   end.
 
@@ -67,7 +68,7 @@ Definition replay_facts_budget (Fs : list prop) : bool := Nat.leb (List.length F
 Definition replay_linear ds G Fs P k : bool :=
   if replay_facts_budget Fs then
     match arithmetic_system (replay_sig ds) (replay_body ds) G max_linear_depth Fs P with
-    | Some sys => bounded_certificate sys k
+    | Some sys => replay_system_budget sys && bounded_certificate sys k
     | None => false
     end
   else false.
@@ -78,10 +79,12 @@ Lemma replay_linear_checked : forall ds G Fs P k,
 Proof.
   intros ds G Fs P k. unfold replay_linear, lin_ok.
   destruct (replay_facts_budget Fs); [|intros H; discriminate H].
-  destruct (arithmetic_system _ _ _ _ _ _); [apply bounded_certificate_checked|auto].
+  destruct (arithmetic_system _ _ _ _ _ _); [|auto].
+  intros H. apply andb_true_iff in H as [_ H]. apply bounded_certificate_checked. exact H.
 Qed.
 
 Definition replay_check ds P e : bool :=
+  replay_prop_budget P && replay_evidence_budget e &&
   check (replay_sig ds) (nf (replay_sig ds) (replay_body ds)) certificate
     (replay_linear ds) P e.
 Definition replay_one ds (o : replay_obligation) : replay_status :=
@@ -363,7 +366,7 @@ Hypothesis call_body : forall d ps R b args,
 Theorem replay_check_sound : forall P e,
   replay_check ds P e = true -> holds Abs I [] P.
 Proof.
-  intros P e E. unfold replay_check in E.
+  intros P e E. unfold replay_check in E. apply andb_true_iff in E as [_ E].
   pose proof (replay_signature_ok ds Hds) as S.
   pose proof (replay_body_typed ds Hds) as B.
   apply (check_sound (replay_sig ds) S (nf (replay_sig ds) (replay_body ds))
@@ -500,3 +503,91 @@ Definition replay_terms ds G t P a cutoff T inst_t inst_p shift_t shift_p : opti
   | Some admitted => Some (replay_terms_normal admitted t)
   | None => None
   end.
+
+Theorem replay_check_structural : forall ds P e,
+  replay_check ds P e = true ->
+  replay_prop_budget P = true /\ replay_evidence_budget e = true.
+Proof.
+  intros ds P e H. unfold replay_check in H.
+  apply andb_true_iff in H as [H _]. apply andb_true_iff in H. exact H.
+Qed.
+
+Theorem replay_linear_system_bounded : forall ds G Fs P k sys,
+  replay_linear ds G Fs P k = true ->
+  arithmetic_system (replay_sig ds) (replay_body ds) G max_linear_depth Fs P = Some sys ->
+  replay_system_budget sys = true.
+Proof.
+  intros ds G Fs P k sys H E. unfold replay_linear in H.
+  destruct (replay_facts_budget Fs); [|discriminate]. rewrite E in H.
+  apply andb_true_iff in H. tauto.
+Qed.
+
+(* These endpoints are only differential test observations, not proof
+   judgments. In particular term order and builder execution must come from
+   the shared model (M7), not be reimplemented by this transport. *)
+Definition replay_type_supported (T : ty) : bool := replay_type_budget T && ty_ok T.
+Definition replay_context_observe := replay_admit [].
+Definition replay_order_code (a b : term) : nat :=
+  match tcmp a b with Lt => 0%nat | Eq => 1%nat | Gt => 2%nat end.
+
+(* Constraints may have repeated variable indices in the mathematical
+   representation. Compare their coefficient functions and constant, while
+   preserving the exact order of rows and of disjunction members. *)
+Definition replay_coefficient_at (i : nat) (ts : list (nat * Z)) : Z :=
+  fold_right (fun p acc => if Nat.eqb i (fst p) then (snd p + acc)%Z else acc) 0%Z ts.
+Definition replay_row_matches (a b : constraint) : bool :=
+  Z.eqb (constant a) (constant b) &&
+  forallb (fun i => Z.eqb (replay_coefficient_at i (terms a))
+                          (replay_coefficient_at i (terms b)))
+          (map fst (List.app (terms a) (terms b))).
+
+Fixpoint replay_list_matches {A : Type} (eq : A -> A -> bool) (xs ys : list A) : bool :=
+  match xs, ys with
+  | [], [] => true
+  | x :: rest, y :: tail => eq x y && replay_list_matches eq rest tail
+  | _, _ => false
+  end.
+Definition replay_system_matches (a b : system) : bool :=
+  Nat.eqb (nvars a) (nvars b) && replay_list_matches replay_row_matches (constraints a) (constraints b) &&
+  replay_list_matches (fun x y => replay_row_matches (fst x) (fst y) && replay_row_matches (snd x) (snd y))
+                      (disjunctions a) (disjunctions b).
+Definition replay_system_observe ds G Fs P : option system :=
+  match replay_admit [] ds with
+  | None => None
+  | Some context =>
+      if replay_facts_budget Fs then
+        match arithmetic_system (replay_sig context) (replay_body context) (rev G) max_linear_depth Fs P with
+        | Some sys => if replay_system_budget sys then Some sys else None
+        | None => None
+        end
+      else None
+  end.
+
+Lemma replay_list_matches_length : forall A eq (xs ys : list A),
+  replay_list_matches eq xs ys = true -> List.length xs = List.length ys.
+Proof.
+  intros A eq xs. induction xs as [|x rest IH]; intros [|y tail] H;
+    simpl in H; try discriminate.
+  - reflexivity.
+  - apply andb_true_iff in H as [_ H]. simpl. f_equal. apply IH. exact H.
+Qed.
+
+Theorem replay_row_matches_coefficients : forall a b i,
+  replay_row_matches a b = true -> In i (map fst (List.app (terms a) (terms b))) ->
+  constant a = constant b /\ replay_coefficient_at i (terms a) = replay_coefficient_at i (terms b).
+Proof.
+  intros a b i H M. unfold replay_row_matches in H. apply andb_true_iff in H as [C H].
+  apply Z.eqb_eq in C. rewrite forallb_forall in H. specialize (H i M).
+  apply Z.eqb_eq in H. auto.
+Qed.
+
+Theorem replay_system_matches_shape : forall a b,
+  replay_system_matches a b = true -> nvars a = nvars b /\
+  List.length (constraints a) = List.length (constraints b) /\
+  List.length (disjunctions a) = List.length (disjunctions b).
+Proof.
+  intros a b H. unfold replay_system_matches in H.
+  apply andb_true_iff in H as [H D]. apply andb_true_iff in H as [N C].
+  apply Nat.eqb_eq in N. apply replay_list_matches_length in C.
+  apply replay_list_matches_length in D. auto.
+Qed.

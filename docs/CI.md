@@ -188,6 +188,25 @@ changed and stale inputs and artifacts. Do not count a failed build, a skipped
 check, an empty selection, a surviving mutation or an execution error as a
 pass. Run again after integrating changes to the mathematical core.
 
+`formal_coq_resource_policy` exercises type admission, structural depth and
+canonical evidence representability at their actual native boundaries.
+`formal_coq_resource_correspondence` compares native normal forms or refusals,
+term ordering and the ordered arithmetic constraint systems with the existing
+extracted model, including intermediate overflow and cancellation cases.
+The latter is an integration gate: the shared M7 execution model must supply
+native normalization and builder correspondence. Neither test is expected-fail.
+Do not introduce a separate normalization or translation calculus in replay.
+
+Build replay manifest version 2 additionally binds a separately recorded
+claim inventory generated from the verifier's obligations and results, before
+proof serialization. It includes the ordered claims, their goals, premises,
+locations, context and trust classes. The reference transport compares the
+inventory to the canonical evidence before accepting a bundle for replay.
+This is completeness relative to the generated program and the supplied build
+plan, not a proof of source-to-core completeness. The canonical format's
+existing resource limits are retained: an unrepresentable proof must cause
+requested evidence emission to fail, not disappear from the document.
+
 ---
 
 # 2. What each CI preset corresponds to

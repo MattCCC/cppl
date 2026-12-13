@@ -89,10 +89,10 @@ compile_unit() {
     mkdir "$target"
     cp "$plan/$id.args" "$target/args"
     before=$(hash "$source_path")
-    "$compiler" "${command_flags[@]+${command_flags[@]}}" -c "$source_path" -o "$target/object.o" \
+    CPPL_REPLAY_BUILD_INVENTORY=1 "$compiler" "${command_flags[@]+${command_flags[@]}}" -c "$source_path" -o "$target/object.o" \
         "--cppl-emit-evidence=$target/evidence" "--cppl-emit-interface=$target/interface" >&2
     [[ $(hash "$source_path") == "$before" ]] || fail 'primary source changed during compilation'
-    for file in args object.o evidence interface; do regular "$target/$file"; done
+    for file in args object.o evidence evidence.inventory interface; do regular "$target/$file"; done
     compiled+=("$id")
 }
 
@@ -139,9 +139,9 @@ check_result() {
 # current bytes. The separately retained hash is the trust anchor: a digest
 # stored next to an untrusted manifest would not authenticate anything.
 manifest() {
-    local id target meta counts sources tail compiler_hash emitter_hash checker_hash plan_hash args_hash evidence_hash interface_hash object_hash
+    local id target meta counts sources tail compiler_hash emitter_hash checker_hash plan_hash args_hash evidence_hash interface_hash object_hash inventory_hash
     compiler_hash=$(hash "$compiler"); emitter_hash=$(hash "$emitter"); checker_hash=$(hash "$checker"); plan_hash=$(hash "$plan/units.list")
-    printf 'CPPL-BUILD-REPLAY 1\ncompiler %s\nemitter %s\nchecker %s\nplan %s\nunits %s\n' \
+    printf 'CPPL-BUILD-REPLAY 2\ncompiler %s\nemitter %s\nchecker %s\nplan %s\nunits %s\n' \
         "$compiler_hash" "$emitter_hash" "$checker_hash" "$plan_hash" "${#units[@]}"
     printf '%s\0' "$plan" > "$work/plan-path"
     local cwd_hash
@@ -160,24 +160,25 @@ manifest() {
         unit_args "$id"
         target="$bundle/units/$id"
         [[ -d $target && ! -L $target ]] || fail "missing unit: $id"
-        for file in args object.o evidence interface; do regular "$target/$file"; done
-        entries=("$target"/*); (( ${#entries[@]} == 4 )) || fail "unexpected files in unit $id"
+        for file in args object.o evidence evidence.inventory interface; do regular "$target/$file"; done
+        entries=("$target"/*); (( ${#entries[@]} == 5 )) || fail "unexpected files in unit $id"
         cmp -s "$plan/$id.args" "$target/args" || fail "arguments differ: $id"
         args_hash=$(hash "$target/args"); evidence_hash=$(hash "$target/evidence")
         interface_hash=$(hash "$target/interface"); object_hash=$(hash "$target/object.o")
+        inventory_hash=$(hash "$target/evidence.inventory")
         if [[ $mode == verify ]]; then
             local anchored_row
             anchored_row=$(grep -F "unit $id " "$bundle/manifest") || fail "unit absent from trusted manifest: $id"
-            [[ $anchored_row == "unit $id $args_hash $evidence_hash $interface_hash $object_hash "* ]] || fail "artifact bytes differ: $id"
+            [[ $anchored_row == "unit $id $args_hash $evidence_hash $interface_hash $object_hash $inventory_hash "* ]] || fail "artifact bytes differ: $id"
         fi
-        meta=$("$emitter" --describe-build-unit "$target/evidence" "$target/interface" "$target/object.o" "$source_path" "$compiler") || fail "invalid binding: $id"
+        meta=$("$emitter" --describe-build-unit "$target/evidence" "$target/interface" "$target/object.o" "$source_path" "$compiler" "$target/evidence.inventory") || fail "invalid binding: $id"
         counts=${meta%%$'\n'*}; tail=${meta#*$'\n'}
         sources=${tail%%$'\n'*}
         [[ $tail == *$'\n'* ]] || fail 'missing expected judgment stream'
         printf '%s\n' "${tail#*$'\n'}" > "$work/expected"
         [[ $counts =~ ^COUNTS\ [0-9]+\ [0-9]+\ [0-9]+\ [0-9]+$ && $sources =~ ^SOURCES\ [0-9]+$ ]] || fail "malformed binding metadata: $id"
-        printf 'unit %s %s %s %s %s %s %s\n' "$id" "$args_hash" "$evidence_hash" \
-            "$interface_hash" "$object_hash" "$counts" "$sources"
+        printf 'unit %s %s %s %s %s %s %s %s\n' "$id" "$args_hash" "$evidence_hash" \
+            "$interface_hash" "$object_hash" "$inventory_hash" "$counts" "$sources"
         "$root/tools/formal/replay.sh" "$target/evidence" "$emitter" "$checker" > "$work/result" || fail "reference replay failed: $id"
         check_result "${counts#COUNTS }" "$work/result"
         cmp -s "$work/expected" "$work/result" || fail "reference judgment sequence or premise identity differs: $id"
@@ -224,7 +225,7 @@ else
     [[ $7 =~ ^[0-9a-f]{64}$ && $(hash "$bundle/manifest") == "$7" ]] || fail 'manifest does not match trusted digest'
     # Authenticate tools against the trusted receipt before running them.
     compiler_hash=$(hash "$compiler"); emitter_hash=$(hash "$emitter"); checker_hash=$(hash "$checker")
-    [[ $(sed -n '1p' "$bundle/manifest") == 'CPPL-BUILD-REPLAY 1' &&
+    [[ $(sed -n '1p' "$bundle/manifest") == 'CPPL-BUILD-REPLAY 2' &&
        $(sed -n '2p' "$bundle/manifest") == "compiler $compiler_hash" &&
        $(sed -n '3p' "$bundle/manifest") == "emitter $emitter_hash" &&
        $(sed -n '4p' "$bundle/manifest") == "checker $checker_hash" ]] || fail 'tool identity differs'

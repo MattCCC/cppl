@@ -45,11 +45,16 @@ for name in direct_true direct_false; do
     [[ $found == 1 ]] || { echo "missing or duplicate original direct judgment: $name" >&2; exit 1; }
 done
 
+"$compiler" -std=c++20 -fsyntax-only "$root/tests/fixtures/induction.cpp"
+"$compiler" -std=c++20 -fsyntax-only "$root/tests/fixtures/verified_calls.cpp"
+for origin in "automatic induction" "contract-only reasoning" "callee contract linkage"; do
+    grep -Fq "$origin" "$work"/records/*/*.evidence || { echo "missing auxiliary judgment: $origin" >&2; exit 1; }
+done
 unset CPPL_REPLAY_CAPTURE_DIR
 "$root/tools/formal/check-capture.sh" "$work/records" "$emitter" "$checker" > "$work/result"
 grep -Eq '^M5 COMPLETE calls=([4-9]|[1-9][0-9]+) ' "$work/result"
 grep -Eq 'checked=[1-9][0-9]* trusted=[1-9][0-9]* ' "$work/result"
-grep -Eq 'written_checks=([2-9]|[1-9][0-9]+)$' "$work/result"
+grep -Eq 'written_checks=([2-9]|[1-9][0-9]+) auxiliary_checks=[1-9][0-9]*$' "$work/result"
 # Refused candidates must not be silently omitted, nor accepted as assumptions.
 grep -q '^REJECTED ' "$work"/records/*/*.expected
 # A missing completion record is a hard failure, even for an expected failed compile.

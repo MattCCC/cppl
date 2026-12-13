@@ -35,6 +35,16 @@ grep -q '^PROVEN ' "$work/result"
 grep -q '^RELATIVE ' "$work/result"
 grep -q '^TRUSTED ' "$work/result"
 grep -q '^COMPLETE 0$' "$work/result"
+# Compare a substituted but valid canonical document against the original
+# inventory before the manifest is consulted. Both tools must reject it.
+for substitute in plain second; do
+    status=0
+    "$emitter" --describe-build-unit "$bundle/units/$substitute/evidence" \
+        "$bundle/units/first/interface" "$bundle/units/first/object.o" \
+        "$plan/first.cpp" "$cppl" "$bundle/units/first/evidence.inventory" \
+        > "$work/preseal.out" 2> "$work/preseal.err" || status=$?
+    [[ $status != 0 && ! -s $work/preseal.out ]]
+done
 reject() {
     if verify > "$work/bad.out" 2> "$work/bad.err"; then echo "M6 accepted mutation $1" >&2; exit 1; fi
     [[ ! -s $work/bad.out ]] || { echo 'partial successful build result leaked' >&2; exit 1; }
@@ -46,13 +56,17 @@ change() {
     reject "$label"
     mv "$work/saved" "$file"
 }
-for kind in evidence interface object.o args; do change "$bundle/units/first/$kind" "$kind"; done
+for kind in evidence evidence.inventory interface object.o args; do change "$bundle/units/first/$kind" "$kind"; done
 change "$plan/shared.hpp" header
 change "$plan/first.cpp" source
 change "$plan/first.args" plan-arguments
 change "$bundle/manifest" manifest
 change "$bundle/program" linked-output
 change "$plan/link.args" link-arguments
+# An independently recorded inventory is also mandatory.
+mv "$bundle/units/first/evidence.inventory" "$work/saved-inventory"
+reject missing-inventory
+mv "$work/saved-inventory" "$bundle/units/first/evidence.inventory"
 # A valid but empty document is a particularly important attack: every
 # supplied proof still holds vacuously, but the trusted anchor must reject it.
 cp "$bundle/units/first/evidence" "$work/saved"

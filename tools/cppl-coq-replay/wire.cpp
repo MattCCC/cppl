@@ -373,4 +373,38 @@ std::string terms(const kernel::Context& context, const std::vector<kernel::Type
     bound(out);
     return out;
 }
+
+std::string type_case(const kernel::Type& t, bool supported) {
+    std::string out = "(TypeCase " + type(t) + " " + boolean(supported) + ")\n";
+    bound(out);
+    return out;
+}
+std::string order_case(const kernel::Term& a, const kernel::Term& b, std::uint32_t order) {
+    std::string out = "(OrderCase " + term(a) + " " + term(b) + " " + nat(order) + ")\n";
+    bound(out);
+    return out;
+}
+std::string normalization_case(const kernel::Context& context, const kernel::Term& input,
+                               const std::optional<kernel::Term>& normal) {
+    std::string out = "(NormalizationCase " + array(context.definitions(), definition) + " " + term(input) + " " +
+                      (normal ? "(Some " + term(*normal) + ")" : "None") + ")\n";
+    bound(out);
+    return out;
+}
+std::string system_case(const kernel::Context& context, const std::vector<kernel::Type>& locals,
+                        const std::vector<kernel::Proposition>& facts, const kernel::Proposition& goal,
+                        const std::optional<kernel::ArithmeticSystem>& expected) {
+    std::string result = "None";
+    if (expected) {
+        result = "(Some (System " + nat(expected->variables.size()) + " " + array(expected->constraints, constraint) +
+                 " " + array(expected->disjunctions, [](const auto& pair) {
+                     return "(Pair " + constraint(pair[0]) + " " + constraint(pair[1]) + ")";
+                 }) + "))";
+    }
+    std::string out = "(SystemCase " + array(context.definitions(), definition) + " " +
+                      array(locals, [](const kernel::Type& t) { return type(t); }) + " " +
+                      array(facts, prop) + " " + prop(goal) + " " + result + ")\n";
+    bound(out);
+    return out;
+}
 } // namespace cppl::replay

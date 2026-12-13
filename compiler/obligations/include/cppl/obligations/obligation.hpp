@@ -311,6 +311,16 @@ struct Program {
     };
     std::vector<ObservedWrittenCheck> replay_written_checks = {};
 
+    struct ObservedAuxiliaryCheck {
+        std::vector<kernel::Definition> definitions;
+        std::string origin;
+        kernel::Proposition goal;
+        kernel::ProofTerm proof;
+        source::SourceLocation location;
+        bool accepted;
+    };
+    mutable std::vector<ObservedAuxiliaryCheck> replay_auxiliary_checks = {};
+
     [[nodiscard]] const WrittenProof* proof_for(vir::LawId law) const;
     [[nodiscard]] bool proof_refused(vir::LawId law) const;
 

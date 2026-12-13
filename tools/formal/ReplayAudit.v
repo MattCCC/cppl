@@ -30,3 +30,12 @@ Print Assumptions replay_admit_order.
 Print Assumptions replay_admit_unique.
 Print Assumptions replay_type_matches_exact.
 Print Assumptions bounded_add_terms_value.
+Print Assumptions replay_type_budget_bounds.
+Print Assumptions replay_nominal_budget_bounds.
+Print Assumptions replay_system_rows_bounded.
+Print Assumptions replay_system_disjunctions_bounded.
+Print Assumptions replay_check_structural.
+Print Assumptions replay_linear_system_bounded.
+Print Assumptions replay_list_matches_length.
+Print Assumptions replay_row_matches_coefficients.
+Print Assumptions replay_system_matches_shape.

@@ -13,13 +13,13 @@ let max_nodes = 24 * 1024 * 1024
 
 type wire = Atom of string | Form of wire list
 
-let parse s =
+let parse depth_limit s =
   let size = Stdlib.String.length s in
   let pos = ref 0 and nodes = ref 0 in
   let whitespace = function ' ' | '\n' -> true | _ -> false in
   let skip () = while !pos < size && whitespace s.[!pos] do incr pos done in
   let rec item depth =
-    if depth > max_depth then bad ();
+    if depth > depth_limit then bad ();
     incr nodes;
     if !nodes > max_nodes then bad ();
     skip ();
@@ -202,6 +202,36 @@ let comparison output ok =
   if ok then 0 else 1
 
 let run_case output = function
+  | Form [Atom "TypeCase"; t; supported] ->
+      comparison output (replay_type_supported (ty t) = bool supported)
+  | Form [Atom "OrderCase"; a; b; wanted] ->
+      comparison output (Big_int_Z.eq_big_int (replay_order_code (term a) (term b)) (nat wanted))
+  | Form [Atom "NormalizationCase"; ds; t; normal] ->
+      let expected = optional term normal in
+      let input = term t in
+      let context = try replay_context_observe (list definition ds)
+                    with Replay_limits.Coefficient_out_of_range -> None in
+      let ok = match context with
+        | None -> false
+        | Some context ->
+            (try let got = replay_terms_normal context input in
+                 match expected with Some wanted -> term_eqb got wanted | None -> false
+             with Replay_limits.Coefficient_out_of_range -> expected = None)
+      in comparison output ok
+  | Form [Atom "SystemCase"; ds; g; fs; p; wanted] ->
+      let decode_system = function
+        | Form [Atom "System"; n; cs; ds] ->
+            {nvars = nat n; constraints = list constraint_ cs;
+             disjunctions = list (pair constraint_ constraint_) ds}
+        | _ -> bad () in
+      let expected = optional decode_system wanted in
+      let defs = list definition ds and locals = list ty g and facts = list prop fs and goal = prop p in
+      let actual = try replay_system_observe defs locals facts goal
+                   with Replay_limits.Coefficient_out_of_range -> None in
+      comparison output (match actual, expected with
+        | None, None -> true
+        | Some a, Some b -> replay_system_matches a b
+        | _, _ -> false)
   | Form [Atom (("CertificateCase" | "ExactCertificateCase") as tag); n; cs; ds; k] ->
       let nvars = nat n and constraints = list constraint_ cs
       and disjunctions = list (pair constraint_ constraint_) ds and proof = cert k in
@@ -239,15 +269,15 @@ let read_bounded path =
       else (Stdlib.Buffer.add_subbytes buffer chunk 0 got; loop ())
     in loop ())
 let () =
-  let check, path = match Stdlib.Sys.argv with
-    | [|_; path|] -> run_document, path
-    | [|_; "--test-cases"; path|] -> run, path
+  let check, path, depth_limit = match Stdlib.Sys.argv with
+    | [|_; path|] -> run_document, path, max_depth
+    | [|_; "--test-cases"; path|] -> run, path, 2048
     | _ -> prerr_endline "usage: cppl-coq-checker [--test-cases] <replay.wire>"; exit 2
   in
   (* Do not publish a prefix of verdicts if a later case is malformed or fails. *)
   let output = Stdlib.Buffer.create 4096 in
   let result = try
-    let status = check output (parse (read_bounded path)) in
+    let status = check output (parse depth_limit (read_bounded path)) in
     if Stdlib.Buffer.length output > max_bytes then bad ();
     Stdlib.Buffer.output_buffer stdout output; flush stdout; status
   with

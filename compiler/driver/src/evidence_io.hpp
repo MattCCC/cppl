@@ -21,6 +21,12 @@ namespace cppl::driver::detail {
     const obligations::Program& program, const std::vector<obligations::ObligationResult>& results,
     const std::vector<std::optional<kernel::ProofTerm>>& accepted);
 
+// An internal opt-in build capture, separate from the proof serializer.
+[[nodiscard]] bool replay_inventory_requested();
+[[nodiscard]] std::string empty_replay_inventory();
+[[nodiscard]] std::expected<std::string, std::string> record_replay_inventory(
+    const obligations::Program& program, const std::vector<obligations::ObligationResult>& results);
+
 // The evidence of a unit with nothing to verify: no definition, no obligation.
 [[nodiscard]] artifact::EvidenceDocument no_evidence();
 

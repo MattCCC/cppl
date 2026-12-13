@@ -29,6 +29,13 @@ case "$src" in
     */second.cpp) printf 'RELATIVE 0 "assumption"\nTRUSTED 1 "assumption"\nCOMPLETE 2\n' > "$evidence" ;;
     *) printf 'COMPLETE 0\n' > "$evidence" ;;
 esac
+[[ ${CPPL_REPLAY_BUILD_INVENTORY:-} == 1 ]]
+cp "$evidence" "$evidence.inventory"
+case "${CPPL_PROTOCOL_INVENTORY:-}" in
+    omit) printf "COMPLETE 0\n" > "$evidence" ;;
+    replace) printf "PROVEN 0\nCOMPLETE 1\n" > "$evidence" ;;
+    missing) rm "$evidence.inventory" ;;
+esac
 header=-
 if [[ $src == */first.cpp ]]; then header=$(hash "${src%/*}/shared.hpp"); fi
 printf '%s\n' "$(hash "$0")" "$(hash "$out")" "$(hash "$src")" "$header" > "$iface"
@@ -38,7 +45,8 @@ cat > "$work/mock/emitter" <<'MOCK'
 set -euo pipefail
 hash() { if command -v sha256sum >/dev/null; then sha256sum < "$1"; else shasum -a 256 < "$1"; fi | cut -d' ' -f1; }
 if [[ $1 == --describe-build-unit ]]; then
-    [[ $# == 6 ]]
+    [[ $# == 7 ]]
+    cmp -s "$2" "$7"
     { read -r compiler; read -r object; read -r source; read -r header; ! read -r extra; } < "$3"
     [[ $compiler == "$(hash "$6")" && $object == "$(hash "$4")" && $source == "$(hash "$5")" ]]
     if [[ $header != - ]]; then [[ $header == "$(hash "${5%/*}/shared.hpp")" ]]; fi
@@ -65,6 +73,14 @@ compiler="$work/mock/compiler"; emitter="$work/mock/emitter"; checker="$work/moc
 # Run the real orchestrator's positive and adversarial plan cases, not a
 # separate reimplementation of the shell logic.
 bash "$root/tests/formal/build-replay.sh" "$root" "$compiler" "$emitter" "$checker" "$work/build"
+for corruption in omit replace missing; do
+    if CPPL_PROTOCOL_INVENTORY="$corruption" "$root/tools/formal/replay-build.sh" capture \
+        "$work/build/plan" "$work/initial-$corruption" "$compiler" "$emitter" "$checker" \
+        > "$work/bad-inventory.out" 2> "$work/bad-inventory.err"; then
+        echo "initial capture sealed mismatched inventory: $corruption" >&2; exit 1
+    fi
+    [[ ! -s $work/bad-inventory.out && ! -e $work/initial-$corruption/manifest ]]
+done
 # An altered tool must be refused before its first instruction executes.
 receipt=$(if command -v sha256sum >/dev/null; then sha256sum < "$work/build/bundle/manifest"; else shasum -a 256 < "$work/build/bundle/manifest"; fi | cut -d' ' -f1)
 # With the same tool bytes and the same aggregate counts, a faulty checker
@@ -90,11 +106,11 @@ if "$root/tools/formal/replay-build.sh" verify "$work/build/plan" "$work/build/b
 unset CPPL_PROTOCOL_TOOL_MARKER
 records="$work/records"; mkdir -p "$records/call"
 record="$records/call"; check="$root/tools/formal/check-capture.sh"
-printf '4 2 1 1 0 1\n' > "$record/complete"
+printf '4 2 1 1 0 0 1\n' > "$record/complete"
 printf 'PROVEN 0\nREJECTED 1\nTRUSTED 2 "assumption"\nCOMPLETE 3\n' > "$record/batch-0.evidence"
 printf 'PROVEN 0\nREJECTED 1\nTRUSTED 2 "assumption"\nCOMPLETE 3\n' > "$record/batch-0.expected"
 "$check" "$records" "$emitter" "$checker" > "$work/ok"
-grep -qx 'M5 COMPLETE calls=1 obligations=4 checked=2 trusted=1 no_candidate=1 written_checks=0' "$work/ok"
+grep -qx 'M5 COMPLETE calls=1 obligations=4 checked=2 trusted=1 no_candidate=1 written_checks=0 auxiliary_checks=0' "$work/ok"
 refuse() {
     if "$check" "$records" "$emitter" "$checker" > "$work/reject.out" 2> "$work/reject.err"; then
         echo "capture protocol accepted $1" >&2; exit 1
@@ -102,10 +118,14 @@ refuse() {
     [[ ! -s $work/reject.out ]]
 }
 cp "$record/complete" "$work/saved"
-printf '4 1 1 2 0 1\n' > "$record/complete"; refuse missing-candidate
-printf '4 2 1 0 0 1\n' > "$record/complete"; refuse wrong-accounting
-printf '4 2 1 1 0 2\n' > "$record/complete"; refuse missing-batch
-printf '4 2 1 1 0 1\nextra\n' > "$record/complete"; refuse trailing-completion
+# An auxiliary judgment is counted independently from final obligations.
+printf '4 2 1 1 0 1 1\n' > "$record/complete"
+refuse missing-auxiliary
+printf '4 2 1 1 0 0 1\n' > "$record/complete"
+printf '4 1 1 2 0 0 1\n' > "$record/complete"; refuse missing-candidate
+printf '4 2 1 0 0 0 1\n' > "$record/complete"; refuse wrong-accounting
+printf '4 2 1 1 0 0 2\n' > "$record/complete"; refuse missing-batch
+printf '4 2 1 1 0 0 1\nextra\n' > "$record/complete"; refuse trailing-completion
 mv "$work/saved" "$record/complete"
 cp "$record/batch-0.evidence" "$work/saved"
 printf 'PROVEN 0\nPROVEN 1\nTRUSTED 2 "assumption"\nCOMPLETE 3\n' > "$record/batch-0.evidence"; refuse disagreement

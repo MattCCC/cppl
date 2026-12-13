@@ -1,6 +1,7 @@
 #include "build_binding.hpp"
 
 #include "cppl/artifact/evidence.hpp"
+#include "cppl/artifact/replay_inventory.hpp"
 #include "cppl/artifact/interface.hpp"
 #include "cppl/artifact/replay_report.hpp"
 #include "cppl/source/digest.hpp"
@@ -63,14 +64,16 @@ source::Digest digest_file(const fs::path& path) {
 } // namespace
 
 int describe_build_unit(int argc, char** argv) {
-    if (argc != 7) {
-        std::cerr << "usage: cppl-coq-replay --describe-build-unit <evidence> <interface> <object> <source> <compiler>\n";
+    if (argc != 8) {
+        std::cerr << "usage: cppl-coq-replay --describe-build-unit <evidence> <interface> <object> <source> <compiler> <inventory>\n";
         return 2;
     }
     try {
         const auto evidence = artifact::read_evidence(read_text(argv[2], artifact::kMaxEvidenceBytes));
         const auto iface = artifact::parse(read_text(argv[3], artifact::kMaxBytes));
         require(evidence.has_value() && iface.has_value(), "invalid canonical build artifact");
+        require(read_text(argv[7], artifact::kMaxEvidenceBytes) == artifact::replay_inventory(*evidence),
+                "evidence does not match the independently recorded claim inventory");
         require(!iface->library && iface->objects.size() == 1, "not a single compiled unit interface");
         require(iface->configuration.kernel == evidence->kernel && iface->configuration.core == evidence->core,
                 "interface and evidence versions differ");

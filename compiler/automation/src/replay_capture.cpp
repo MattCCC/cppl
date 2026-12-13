@@ -166,10 +166,27 @@ void ReplayCapture::finish() {
         add(std::move(entry), !check.accepted ? "REJECTED" : proof.assumptions.empty() ? "PROVEN" : "RELATIVE");
         flush();
     }
+    // Induction arms and composed callee contracts are separate, actually
+    // submitted judgments, including those refused before final verification.
+    // Consume this queue once so a reused Program cannot replay old checks.
+    auto auxiliary = std::exchange(program_.replay_auxiliary_checks, {});
+    for (const auto& check : auxiliary) {
+        document_.definitions = check.definitions;
+        artifact::EvidenceObligation entry;
+        entry.id = "auxiliary:" + std::to_string(auxiliary_checks_++);
+        entry.origin = check.origin;
+        entry.subject = check.origin;
+        entry.location = {check.location.file, check.location.line, check.location.column};
+        entry.goal = check.goal;
+        entry.proof = check.proof;
+        add(std::move(entry), check.accepted ? "PROVEN" : "REJECTED");
+        flush();
+    }
     // No candidate is not a trusted assumption and is not a kernel verdict.
     // Account for these separately, including obligations refused before search.
     write(directory_ / "complete", std::to_string(program_.obligations.size()) + " " +
           std::to_string(candidates_) + " " + std::to_string(trusted_) + " " + std::to_string(skipped_) + " " +
-          std::to_string(written_checks_) + " " + std::to_string(batches_) + "\n");
+          std::to_string(written_checks_) + " " + std::to_string(auxiliary_checks_) + " " +
+          std::to_string(batches_) + "\n");
 }
 } // namespace cppl::automation::detail

@@ -112,3 +112,20 @@ add_test(NAME formal_coq_closure_protocol
             bash "${CMAKE_CURRENT_SOURCE_DIR}/closure-protocol.sh" "${CMAKE_SOURCE_DIR}"
             "${CPPL_TEST_WORK}/formal_coq_closure_protocol")
 set_tests_properties(formal_coq_closure_protocol PROPERTIES LABELS "formal;protocol" TIMEOUT ${CPPL_TEST_TIMEOUT})
+
+# Keep the replay policy gate separate from exact native execution
+# correspondence. Neither gate waives a disagreement or marks it WILL_FAIL.
+if(CPPL_BUILD_COQ_REPLAY)
+    add_executable(cppl-formal-resource-correspondence resource-correspondence.cpp)
+    target_link_libraries(cppl-formal-resource-correspondence PRIVATE cppl_replay_wire cppl_project_options)
+    add_dependencies(coq-replay-tests cppl-formal-resource-correspondence)
+    foreach(mode IN ITEMS policy correspondence)
+        add_test(NAME formal_coq_resource_${mode}
+            COMMAND ${CPPL_BOUNDED_PREFIX} bash "${CPPL_SCRATCH}" "${CPPL_TEST_WORK}/formal_coq_resource_${mode}"
+                    bash "${CMAKE_CURRENT_SOURCE_DIR}/run-resource-correspondence.sh"
+                    $<TARGET_FILE:cppl-formal-resource-correspondence> "${CPPL_REPLAY_CHECKER}"
+                    $<TARGET_FILE:cppl-coq-replay> "${mode}" "${CPPL_TEST_WORK}/formal_coq_resource_${mode}")
+        set_tests_properties(formal_coq_resource_${mode} PROPERTIES LABELS "formal;kernel;differential"
+            TIMEOUT ${CPPL_TEST_TIMEOUT})
+    endforeach()
+endif()

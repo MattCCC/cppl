@@ -25,4 +25,12 @@ inline constexpr std::size_t kMaxWireBytes = std::size_t{128} << 20U;
                                 const std::optional<kernel::Type>& typed, const std::optional<kernel::Term>& normal,
                                 const kernel::Term& instantiated, const kernel::Proposition& instantiated_prop,
                                 const kernel::Term& shifted, const kernel::Proposition& shifted_prop);
+// Private test vocabulary. These serialize native test observations only.
+[[nodiscard]] std::string type_case(const kernel::Type& type, bool supported);
+[[nodiscard]] std::string order_case(const kernel::Term& a, const kernel::Term& b, std::uint32_t order);
+[[nodiscard]] std::string normalization_case(const kernel::Context& context, const kernel::Term& input,
+                                             const std::optional<kernel::Term>& normal);
+[[nodiscard]] std::string system_case(const kernel::Context& context, const std::vector<kernel::Type>& locals,
+                                     const std::vector<kernel::Proposition>& facts, const kernel::Proposition& goal,
+                                     const std::optional<kernel::ArithmeticSystem>& expected);
 } // namespace cppl::replay

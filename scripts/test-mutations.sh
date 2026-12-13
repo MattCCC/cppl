@@ -1431,11 +1431,16 @@ replay-report-count	tests/formal/compare-evidence.sh	if ($0 != summary) bad=1	if
 replay-certificate-budget	formal/coq/ReplayLimits.v	Nat.leb (certificate_nodes k) 16384	Nat.leb (certificate_nodes k) 16385	^formal_coq_resource_limits$
 replay-fact-budget	formal/coq/EvidenceReplay.v	Nat.leb (List.length Fs) 256.	Nat.leb (List.length Fs) 257.	^formal_coq_resource_limits$
 replay-build-manifest	tools/formal/replay-build.sh	cmp -s "$work/manifest" "$bundle/manifest" || fail	true || fail	^formal_coq_closure_protocol$
-replay-capture-accounting	tools/formal/check-capture.sh	(( observed == candidates+trusted+standalone && observed_trusted == trusted ))	(( 1 ))	^formal_coq_closure_protocol$
+replay-capture-accounting	tools/formal/check-capture.sh	(( observed == candidates+trusted+standalone+auxiliary && observed_trusted == trusted ))	(( 1 ))	^formal_coq_closure_protocol$
 replay-split-word	formal/coq/ReplayLimits.v	Definition split_word (z : Z) := (- (2 ^ 63) <=? z) && (z <? 2 ^ 63).	Definition split_word (z : Z) := wide z.	^formal_coq_resource_limits$
 replay-certificate-depth	formal/coq/ReplayLimits.v	Nat.leb (certificate_depth k) 512	Nat.leb (certificate_depth k) 513	^formal_coq_resource_limits$
 replay-build-judgment-sequence	tools/formal/replay-build.sh	cmp -s "$work/expected" "$work/result" || fail	true || fail	^formal_coq_closure_protocol$
 replay-capture-trust-identity	tools/formal/check-capture.sh	! cmp -s "$base.expected" "$work/actual"	! true	^formal_coq_closure_protocol$
+replay-definition-structural	formal/coq/EvidenceReplay.v	forallb replay_type_budget ps && replay_type_budget R && replay_term_budget b &&	true &&	^formal_coq_resource_policy$
+replay-term-depth	formal/coq/ReplayLimits.v	Definition replay_term_budget := replay_term_shape 513.	Definition replay_term_budget := replay_term_shape 514.	^formal_coq_resource_policy$
+replay-proposition-depth	formal/coq/ReplayLimits.v	Definition replay_prop_budget := replay_prop_shape 513.	Definition replay_prop_budget := replay_prop_shape 514.	^formal_coq_resource_policy$
+replay-evidence-depth	formal/coq/ReplayLimits.v	Definition replay_evidence_budget := replay_evidence_shape 513.	Definition replay_evidence_budget := replay_evidence_shape 514.	^formal_coq_resource_policy$
+replay-build-inventory	tools/cppl-coq-replay/build_binding.cpp	read_text(argv[7], artifact::kMaxEvidenceBytes) == artifact::replay_inventory(*evidence)	true	^formal_coq_build_replay$
 REPLAY
 )
 
