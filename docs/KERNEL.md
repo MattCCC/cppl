@@ -5,9 +5,9 @@
 Formal core: `cppl-core-0.14.0` — Kernel: `cppl-kernel-0.14.0`
 (`kernel/include/cppl/kernel/version.hpp`)
 
-**Frozen:** C++L 1.2.0. A change to this text needs an RFC and a new version
-(`STATUS.md`, "V1 closure: stability"); the kernel and formal-core versions
-change only with the calculus (section 18).
+**Status:** Active kernel reference. The kernel implementation, formal model
+and this document remain open to changes. Semantic changes retain the
+versioning and review requirements in section 18.
 
 This document states exactly the calculus the kernel in `kernel/` decides: its
 types, terms, propositions and evidence, the typing and well-formedness
@@ -1547,11 +1547,251 @@ The correspondence from source to core (`TRUST.md` 7–19) and erasure (`TRUST.m
 29) are outside this plan; each needs its own formal account before any part of
 it can leave the correspondence or runtime TCB.
 
+### 17.1. Native execution refinement (M7)
+
+M7 extends the mechanized core with models of the production kernel's
+execution. Its target is an implication from an actual successful native
+execution to acceptance by the existing mathematical checker, followed by
+its soundness theorem. It does not add another production checker or replace
+the M5/M6 replay architecture. The following modules are in `formal/coq/`;
+their new proof scripts and source certificates are subject to the closure
+conditions in [STATUS.md](STATUS.md#native-kernel-refinement-m7).
+
+#### Mathematical acceptance and resource bounds
+
+`NativeArithmeticCertificate.v`, `BoundedKernel.v`, `NativeRuleControl.v`,
+`NativeControlExecution.v` and `KernelFuel.v` compose the bounded arithmetic
+certificate decision with the existing typing, normalization, translation and
+nineteen proof rules. `native_check_certificate_refines` relates a successful
+forward accumulation to the original `Certificate.check_certificate`, with
+exact coefficient and constant sums under the checked Wide range.
+`native_control_refines_to` and `bounded_control_exact_at` target the existing
+exact checker; the default-fuel equality targets `Linear.kernel_check`.
+`Linear.v` factors the certificate decision and translation recursion depth
+without changing the original `lin_ok` interface.
+
+Native depth is configurable, so the fixed reference fuel 512 is not a
+universal upper bound on successful native normalization. `KernelFuel.v`
+provides `kernel_check_at` and its mathematical soundness endpoint. The
+normalizer internal to the linear translator still uses fixed `nf`, distinct
+from its translation recursion fuel. A full native correspondence must
+account for both. The 513-definition chain in the budget regression exposes
+this distinction. Fuel exhaustion is not a native rejection or timeout.
+
+`NativeBudget.v` models checked normalization charges, sequential charging
+and representable successors. Production guards check additions before
+charging, refuse the maximum uint32 depth limit where recursion would wrap,
+and prevent a terminal operation from charging past the budget. The default
+limits are unchanged. Certificate node and depth guards likewise precede
+incrementing. Successful resource guards are arithmetic contracts, not
+proofs that every native call observes them.
+
+#### Types, integer and floating-point operations
+
+`NativeTypeAdmission.v` retains malformed raw tags, signatures, extents and
+indexed-vector arities. Its recursive traversal shares the 4096-node budget
+across siblings; root depth zero allows depth 64. Abstract identities are
+nonempty byte strings of at most 4096 bytes; observation vectors have at
+most 256 members. A successful decode targets `ty_ok` and has an exact
+re-encoding and node-count contract. This representation does not admit
+arbitrary invalid or moved-from C++ objects.
+
+`NativeIntegerRefinement.v` covers scalar type admission, representability,
+range bounds, mask/wrap operations and unsigned magnitude. The scalar
+interpreter in `NativeSourceFragment.v` covers supported field reads,
+constant comparisons, short-circuit logic, acyclic predicate calls, early
+returns and reviewed shift/cast/bitwise forms. Its exact source forms cover
+`is_supported_width`, `is_machine`, `is_unbounded`, scalar `is_supported`,
+`minimum_value`, `maximum_value`, `is_representable`, `wrap_into` and
+`magnitude`.
+
+`RestoringDivision.v` uses the prefix invariant `prefix = q*d+r`, with
+`0 <= r < d`. `NativeDivisionMachine.v` interprets the positional quotient
+writes in `divide_magnitudes`, including the 64-bit fast path, bit alignment
+for OR, remainder shifts and the 128-bit register bounds. Its signed-wrapper
+semantics use complement-plus-one and two's-complement signed reconstruction.
+The candidate universal results apply to nonzero divisors and representable
+signed truncating quotients; neither division by zero nor the signed minimum
+quotient by -1 is claimed defined or exact. The two's-complement 128-bit word
+interpretation and actual compiler operations remain correspondence obligations.
+
+`NativeFloatBits.v` models guarded bit shifts, low bits, round-to-nearest-even
+and `round_cell` against `FloatCell.v`, distinguishing resource refusal from
+IEEE overflow. `NativeFloatExecution.v` and `NativePrimitiveExecution.v`
+cover guarded finite arithmetic, special values, comparison, classification
+and conversions via the existing float model. These leaf contracts do not
+by themselves establish all machine-level computations, including native
+`bit_width` and the representation of every canonical encoding. The
+production float typer and normalizer explicitly reject unknown FloatOp
+tags, whose arity would otherwise be zero.
+
+`NativeFactRows.v` describes the finite accepting key space: 384 integer
+configurations (six rows at 64 signed widths) and 882 float configurations
+(51 rows in both formats and the conversion combinations at rows 15/16/50,
+both signednesses and widths 0 through 64). The captured list includes
+expected refusals. `capture_native_fact_rows.cpp` obtains full proposition
+trees from the actual row functions; the generated Gallina equality checks
+link these trees to `int_row_sound` and `float_row_sound`. This is finite
+validation, not a proof of arbitrary malformed native inputs or fact-rule
+execution.
+
+#### Typing, contexts and substitution
+
+`NativeTypingExecution.v` independently models all eight term variants,
+17 integer and 16 float primitives, supported types, recursive depth,
+argument order and reverse binder indexing. Successful results refine
+`Typing.type_of`; the model does not reproduce every rejection diagnostic
+or failure ordering. The checker frames and recursive Builder conversion
+reuse this traversal. Float canonicality remains a formal leaf contract.
+
+`NativeContextAdmission.v` and `NativeBoundedContext.v` use the upstream
+`replay_definition`, `replay_lookup`, `replay_sig`, `replay_body`,
+`replay_def_ok` and `replay_admit`. They check duplicate IDs, all parameter
+and result types, and body typing against the preceding definitions, at the
+native default depth 512. The native vector is oldest-first and the replay
+list newest-first; uniqueness of IDs makes their lookups agree. Dependencies
+are ranked by insertion position, not numeric ID. The same admitted rows
+supply both signatures and bodies; final defensive validation supplies the
+existing logical context fields. The vector commit model preserves earlier
+definitions on refusal or allocation failure and tracks reference invalidation
+on reallocation. `NativeLookupSemantics.v` additionally parses the native
+const-reference range-for: end test, stamped-reference read, comparison,
+advance and pointer/null return. `lookup_returns` is a fuel-independent
+relation with candidate totality, determinism and exact lookup theorems over
+all represented vectors (not only unique IDs or sampled lengths).
+
+`CheckedSubstitution.v` and `NativeSubstitutionExecution.v` model all four
+`shift`/`instantiate` overloads for terms and propositions, binder cutoffs,
+recursive argument traversal and checked unsigned index arithmetic.
+`NativeRawSubstitution.v` retains raw argument vectors, including malformed
+projection/element arities, and relates encoded and decoded term trees.
+The production `substitution.cpp` throws `SubstitutionOverflow` on an
+unrepresentable successor/addition; the public checker catches that marker
+and refuses. Hypothesis distance is checked before narrowing to uint32.
+Direct callers of the substitution functions must handle the exceptional
+exit. An arbitrary invalid C++ object is outside this contract.
+
+#### Normalization and ordered representation
+
+`NativeNormalizerExecution.v` models definition-body substitution in
+`context.cpp` separately from de Bruijn shifting/instantiation. Reverse
+argument selection, recursive argument order, unfolding, depth and the shared
+step counter are explicit. `NativePolynomialReader.v` threads the same
+counter across nested monomial work and checked degree charges;
+`NativePolynomialExecution.v` covers bounded coefficient, sum and product
+operations. `NativePrimitiveExecution.v` composes the remaining integer and
+float paths with these operations. The contracts refine successful modeled
+normalization to the appropriate fuel-indexed mathematical normalizer.
+
+`Normalize.v` aligns signedness order and type annotation comparisons in
+projection, element and float primitive nodes with the native comparator.
+`NativeTypeKey.v` parses the length-prefixed identity, decimal and nested
+parts of its type key, including arbitrary byte identities. The associated
+injectivity and ordering scripts in `NativeComparatorLaws.v` relate term,
+typed-term and factor keys to ordered-map/set operations.
+`NativeRawComparator.v` retains entire raw child vectors even for malformed
+arities. `NativeMapOrder.v` provides canonical ordering of distinct numeric
+coefficient keys, preserves extensional row/range evaluation and rejects
+duplicate keys. Cache insertion order is not assumed to be ascending;
+the ordered view is used when reading native map coefficients. Comparator
+or normalizer changes can affect certificate variable numbering and require
+rerunning the existing replay, normalization and translation corpora.
+
+#### Linear Builder and certificate execution
+
+`NativeBuilderArithmetic.v` relates checked scale, subtraction, row completion,
+paired comparisons and interval accumulation to `Linear.eval_e` and
+`Certificate.value` for arbitrary valuations. `NativeBuilderGrammar.v`
+parses the five reviewed Builder helper methods and their declarations;
+`NativeBuilderMachine.v` interprets initialization, iteration, checked
+constant operations, return and range guards in order. The range contracts
+require valid variable metadata; `NativeBuilderRegistration.v` derives the
+metadata premise from the modeled `Linear.Good` invariant, not from an
+assumption that all native execution maintains it. Registration models fresh
+uint32 slots, stable previous indices, cache lookup and first-wins ranges.
+Production Builder guards the narrowing casts and range subscripts.
+
+`NativeBuilderRows.v` relates states with identical metadata and variable
+allocation order and position-wise equivalent constraints/disjunctions.
+`NativeAtomicBuilder.v`, `NativePolynomialBuilder.v`, `NativeFitsBuilder.v`,
+`NativeBooleanBuilder.v`, `NativeDivisionRows.v` and `NativeRecursiveBuilder.v`
+compose value/variable caching, factor registration, polynomial reads,
+representability and Boolean comparisons, widening/narrowing and recursive
+quotient/remainder construction. Division identity is registered before
+recursive quotient/remainder construction to avoid re-entering the same
+case. `NativeLinearSafety.v` covers checked signed Wide subtraction,
+multiplication/negation and wrap hints; the production code refuses
+unrepresentable arithmetic instead of first negating a signed minimum.
+The checked-negation path may conservatively refuse a case whose combined
+mathematical operation fits.
+
+`NativeSystemTransport.v` transports acceptance between position-wise
+extensionally equivalent systems with equal variable counts, including all
+three certificate constructors. This permits map normalization of coefficient
+lists but not arbitrary reordering of constraint positions. The
+`builder_correspondence` interface must still be established for every
+reachable native Builder state, not merely for the modeled recursive Builder.
+
+`NativeMapCertificate.v`, `NativeCertificateLoops.v`,
+`NativeCertificateExecution.v` and `NativeCertificateRunner.v` model the
+multiplier loop, exact map accumulation, split-row construction, active
+constraint push/pop, sibling recursion and common node budget. The checked
+sum/refutation contracts target `Certificate.refutes` for FarkasSum,
+IntegerSplit and DisjunctionCases. The source grammar in
+`NativeCertificateSource.v` recognizes the complete reviewed Checker class,
+public `refutes` wrapper and helper declarations. Its represented execution
+is not an independent proof of the C++ standard library or actual Checker
+object state.
+
+#### Storage, control and publication
+
+`NativeExecution.v` separates normal return, raised exception with
+post-state, undefined behavior, termination and evaluator exhaustion. Its
+finite loop relation and scope cleanup model execution, including unwinding.
+`NativeOwnedStorage.v`, `NativeBoxSource.v` and `NativeContainers.v` cover
+fresh logical owning cells, exclusive Box ownership, deep copy, move,
+vector capacity and epoch-stamped references, ordered map/set nodes,
+variant active tags and expected access. Null/dead dereference is undefined;
+undefined behavior cannot be treated as a normal refusal or caught exception.
+
+`NativeRecursiveValue.v`, `NativeLayoutSource.v`,
+`NativeRecursiveLifetime.v` and `NativeLayoutInjectivity.v` instantiate
+abstract payload layouts for the four Type, eight Term, seven Proposition,
+three certificate and nineteen ProofTerm variants. Candidate contracts cover
+injectivity of the layouts, fresh/disjoint copied tokens, rollback of partial
+copy allocation, preservation of a destination until a copy succeeds,
+recursive destruction, independent roots and live reads. Pure shape
+projection is distinct from live dereference. The tokens are logical
+owning-cell identities, not actual C++ addresses or byte layout. These
+models do not establish arbitrary STL exception guarantees.
+
+`NativeStackExecution.v`, `NativeProofConstruction.v`,
+`NativePredicateExecution.v` and `NativeCheckerFrames.v` model proof-premise
+construction, binder/hypothesis order, all seven proposition-validation
+constructors and all nineteen proof rules, temporary motives, the two
+branches of case analysis, and restoration of binder/hypothesis values on
+normal return. A sibling receives the updated physical vector state; its
+logical stacks must not inherit temporary binders or hypotheses. Exceptions
+are separate outcomes and do not imply that a manual pop ran. Public
+validation clears locals before checking the proof.
+
+`NativeAcceptance.v` models the final copy of the exact checked proposition.
+`owned_kernel_refines` and `owned_kernel_sound` connect successful live
+publication to the mathematical checker and its soundness. The
+`vector_admitted_owned_check` composition additionally binds the checker to
+the same admitted definition rows. A failed copy does not publish an
+Acceptance. The endpoint remains a theorem candidate about represented
+execution; establishing it for every actual native execution is M7's
+remaining implementation-level obligation. See [TRUST.md](TRUST.md#55-native-kernel-correspondence-m7)
+for the assurance boundary, [CI.md](CI.md#native-kernel-refinement-checks-m7)
+for the gates, and [STATUS.md](STATUS.md#native-kernel-refinement-m7) for
+verification status.
+
 ---
 
 ## 18. Changing the core
 
-A change to anything this document states — a type, term or proof former, a
+A semantic change to the calculus — a type, term or proof former, a
 primitive's meaning, a typing or well-formedness condition, substitution,
 normalization, a rule, the arithmetic translation, certificate checking or a
 limit's effect — changes the formal core. It needs:
@@ -1566,6 +1806,12 @@ limit's effect — changes the formal core. It needs:
   proofs, so that `tools/formal/check.sh` and `architecture_formal_model` pass;
 - an RFC when the change is substantial, and the soundness review of
   `.agents/skills/cppl-soundness-review`.
+
+Documentation, implementation hardening and mechanization may evolve without
+a language release or a calculus version bump when they preserve the admitted
+semantics. Such changes still require soundness review and the applicable
+regression and proof gates; a change to proof or artifact compatibility must
+follow the corresponding versioning rules.
 
 The `static_assert`s on the term and proof formers make an added alternative
 fail to compile until every site deciding its meaning has been reviewed.

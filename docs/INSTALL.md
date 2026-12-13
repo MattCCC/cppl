@@ -178,10 +178,10 @@ compiler does what `STATUS.md` records as implemented, with the trust boundary
     a refinement checked.
 
   1.0.0 is V1 (`STATUS.md`, "V1 closure"), and 1.1.0 and 1.2.0 extend it. Its
-  language specification, grammar and kernel calculus are frozen at 1.2.0
-  (`SPEC.md`,
-  `GRAMMAR.md`, `KERNEL.md`),
-  and a later change to any of them needs an RFC and a new version. A
+  language specification and grammar are frozen at 1.2.0 (`SPEC.md`,
+  `GRAMMAR.md`), and a later change to either needs an RFC and a new version.
+  The kernel remains under active development; semantic changes follow the
+  review and versioning rules in `KERNEL.md` section 18. A
   verification interface written by an earlier build is refused, not read.
 
 ## The release record

@@ -1,10 +1,10 @@
 # C++L Status
 
 **Project status:** C++L 1.2.0, extending V1 (1.0.0): gates G1 to G17 are met; G18 is met when the release workflow attests the archive of the signed tag (see [V1 closure](#v1-closure))  
-**Stability:** Stable within V1: the specification, the grammar and the kernel are frozen at 1.2.0  
+**Stability:** The language specification and grammar are frozen at 1.2.0; the kernel remains under active development\
 **Production ready:** No: the maintainer's review of the kernel and further testing of proofs come first (README, "Status"); V1 claims only the verified subset of RFC 0022 on Linux x86_64  
 **Language specification frozen:** Yes, at C++L 1.2.0  
-**Proof system frozen:** Yes, at C++L 1.2.0  
+**Proof system frozen:** No - active kernel development with semantic versioning\
 **ABI guarantees:** No
 
 C++L is currently being designed as a source-compatible C++ superset with first-class Laws, machine-checked proofs, dependent/refinement types, proof erasure, and ordinary native C++ output through Clang/LLVM.
@@ -5042,6 +5042,46 @@ Pass condition: `check_sound` with no hypothesis, audited closed by
 `tools/formal/check.sh`. The replay gate additionally audits `ReplayAudit.v`
 and builds the extracted executable from that audited model.
 
+### Native kernel refinement (M7)
+
+`PARTIAL` - implementation checkpoint; not a verified native kernel. The
+M7 models, source fragments, native regressions and audit entries are
+present. The candidate proof scripts have not yet been mechanically checked
+as a whole, and the full native-to-model execution correspondence remains
+open. M5/M6 and the original G13 guarantee retain their independent scope.
+
+| Area | Checkpoint evidence / remaining obligation |
+| --- | --- |
+| Scalars, typing, substitutions, normalization, recursive Builder and certificate traversal | Extended executable models and refinement scripts; actual native operations and all resource configurations still require correspondence. |
+| Checker frames and publication | All 19 logical rule branches, stack operations and owned Acceptance are modeled; native execution must realize these contracts. |
+| Storage and ordering | All 41 payload alternatives, comparator/cache models, logical lifetimes and partial-copy cleanup; compiler/STL/allocator representation correspondence is open. |
+| Restricted source execution | Independent loop semantics for lookup and wide division, scalar and Builder fragments, plus exact recognition of other regions; only represented-domain candidate theorems. |
+| Context admission | Bounded typing, dependency rank, vector commit and single-source signature/body tables; native context realization remains open. |
+| Mechanical validation | Coq compilation, complete assumption audit, full host kernel build, generated source/fact/typing certificates and full formal CI remain to be run on the actual checkout. |
+
+Authoring evidence for the checkpoint based on `dev` at
+`48ddae372c541bb81f3e4124782ed33519fefb42` includes isolated native builds
+with GCC 14/C++23, ASan/UBSan and optimized builds. The recorded regressions
+include 200,419 valid signed quotient/remainder pairs, 33,409 lookup
+pointer/null comparisons, 19,360 integer/float typing configurations
+(7,968/11,392), 5,374 substitution cases, 64,009 term and 2,916 type
+comparisons, 530 recursive allocation-failure prefixes, 499 variant
+comparisons, 41 allocation-free moves, 24 map insertion permutations and
+four context admission allocation-failure prefixes. These are counts of
+cases in separate fixtures, not a count of independent formal proofs or a
+coverage percentage. Some fixtures use exact pinned complete sources, others
+verified source excerpts and reconstructed declarations; unused normalizer
+sections were discarded in the isolated typing/lookup builds. The native
+typing snapshots were byte-identical across optimized and sanitizer builds.
+The 480 unknown-float normalization checks still require the complete kernel
+build. The full host and Coq gates did not run in the authoring environment.
+
+The complete implementation scope is in `KERNEL.md` section 17.1. For closure,
+require the actual-checkout evidence specified in
+[CI.md](CI.md#native-kernel-refinement-checks-m7), together with the universal
+native correspondence obligation in `TRUST.md` 5.5. Neither passing a finite
+suite nor adding an entry to `Audit.v` is a completion certificate.
+
 ## V1 closure: adversarial testing (G14)
 
 `IMPLEMENTED`. Every kernel rule, primitive and verifier check named in
@@ -5134,9 +5174,11 @@ Interface provenance stays TCB: authentication is not implemented
 
 ## V1 closure: stability (G17)
 
-`IMPLEMENTED`. `CMakeLists.txt` names version 1.2.0, and `SPEC.md`,
-`GRAMMAR.md` and `KERNEL.md` each state that they are frozen at it. This file's
-header says the language specification and the proof system are frozen at it.
+`IMPLEMENTED`. `CMakeLists.txt` names version 1.2.0; `SPEC.md` and
+`GRAMMAR.md` remain frozen at that release. The kernel and its reference
+are not frozen. Kernel changes retain the semantic review and versioning
+requirements of `KERNEL.md` 18. The updated G17 policy must pass CI on the
+actual checkpoint checkout.
 The kernel and formal-core versions change only with the calculus
 (`KERNEL.md` 18): 1.0.0 froze `cppl-kernel-0.9.0` and `cppl-core-0.9.0`,
 existential quantification (RFC 0023) moves them to `cppl-kernel-0.10.0`
@@ -5145,26 +5187,20 @@ and `cppl-core-0.10.0`, the mathematical integers `@Z` (RFC 0026) to
 `cppl-kernel-0.12.0` and `cppl-core-0.12.0`, and its float lemma rows 23 to 50
 to `cppl-kernel-0.13.0` and `cppl-core-0.13.0`, which 1.1.0 froze, and the
 integer lemma table (RFC 0033) to `cppl-kernel-0.14.0` and `cppl-core-0.14.0`,
-which 1.2.0 freezes.
-`ci_frozendocuments`
-(`cmake/ci/CheckFrozenDocuments.cmake`) fails on any change to a frozen document that does not change its digest
-below, and a change to a digest needs an RFC and a new version.
+which 1.2.0 introduced.
+`ci_frozendocuments` (`cmake/ci/CheckFrozenDocuments.cmake`) still checks
+the frozen language and grammar digests below; a change to those digests
+needs an RFC and a new version. It checks the kernel and core version names
+in `KERNEL.md` against the version header without freezing its contents.
 
 | Frozen document | SHA-256 of its text, line endings as LF |
 | --- | --- |
 | `docs/SPEC.md` | `e4f708651b9a556bcde1a6922f4a7475023e01a3bbe98085e34ca4a1f0d4caf0` |
 | `docs/GRAMMAR.md` | `1ee8cc7f6842e37f371e519e4bcaa05c0e088db7a10ce56bbdd1a09659945f3e` |
-| `docs/KERNEL.md` | `c94877015e46f13e1ab601ccbd9d3e61c3aa10b943a6b107add39550eea371d2` |
 
-1.1.0 amended the frozen documents by the RFCs and slices `CHANGELOG.md` lists
-under "1.1.0", and 1.2.0 amends `SPEC.md` and `KERNEL.md` by those it lists
-under "1.2.0", amends `GRAMMAR.md` only by the specification-intrinsic review
-RFC 0031 allows (the memory safety profile's resource contract clauses, section
-32), and moves the freeze
-statements of all three to 1.2.0, with the project version and the
-verification semantics; the digests above include the 1.2.0 update to the
-M5 and M6 mechanization record. That update describes the optional checker
-and leaves the calculus and the native verification semantics unchanged.
+The release history and RFCs remain recorded in `CHANGELOG.md`. The M5/M6
+mechanization record and M7 native refinement extend the kernel documentation
+without redefining the source language or its grammar.
 
 The verification semantics of 1.0.0 is `cppl-verification-9`, that of 1.1.0 is
 `cppl-verification-12` and that of 1.2.0 is `cppl-verification-13`, and the
@@ -5177,8 +5213,7 @@ TUBOUND-005, TUBOUND-013).
 `PARTIAL`. On the release candidate, the release archive is built, tested and
 installed on the one platform a release claims ("Profiles on the release
 candidate"), and no ABI is guaranteed. Open: an archive that `release.yml` has
-built, tested and attested from a pushed, signed tag at the version G17
-freezes.
+built, tested and attested from a pushed, signed tag at the release version checked by G17.
 
 ### Tested platform
 

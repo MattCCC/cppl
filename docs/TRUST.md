@@ -294,6 +294,46 @@ Smallness is a design objective, not a semantic claim.
 
 **[TCB-CORE-015]** A claim that the kernel is "small" MUST NOT exclude linked libraries or generated tables that participate in proof acceptance.
 
+## 5.5 Native kernel correspondence (M7)
+
+M7 targets a universally quantified refinement from actual C++ execution to
+the existing mechanized checker, not a second production checker. A native
+acceptance theorem must identify the actual context, input proposition and
+evidence, the execution trace, resource configuration, representation and
+returned proposition. For every admitted execution, a successful native
+return must imply mathematical checker acceptance at the appropriate limits
+and publication of exactly the proposition checked. The proof must exclude
+reachable undefined behavior; exceptions, termination, normal rejection and
+model fuel exhaustion are distinct outcomes. It must not assume the very
+native-to-model correspondence it is meant to establish.
+
+The native-source manifest binds the reviewed source identities. The
+restricted syntax and execution relations in the Coq model interpret
+selected scalar, lookup, division and Builder statements. Other admitted
+regions, including type and control dispatch, may still use exact source
+recognition followed by a manually modeled operation. A matching blob or
+source line is evidence of identity, not proof of C++ execution semantics.
+Updating a source pin requires re-establishing the surrounding source and
+operation contracts and rerunning the matching and proof gates.
+
+The represented heaps and containers use mathematical tokens, ordered
+values and explicit lifetimes. The correspondence to the actual C++ object
+model, iterator/reference validity, allocations, STL and exceptions must
+be established for all reachable operations. Actual compiler, ABI and
+machine-code correspondence, and the trusted host capture/transport and
+build configuration remain within the applicable trust boundaries. The
+ordinary semantic-model hypotheses of the existing logical soundness theorem
+are not removed by M7. No extra axiom or external solver is an authority for
+M7's intended mathematical proofs.
+
+Finite native captures, differential testing, sanitizers, source recognition,
+model-level soundness and `Print Assumptions` are separate evidence. Even a
+closed model theorem does not prove that native execution realizes its
+premises. No native TCB component leaves the trust closure until the relevant
+implementation correspondence is proved and audited; M5/M6 replay remains
+independent of this obligation. Current evidence and remaining obligations
+are recorded in [STATUS.md](STATUS.md#native-kernel-refinement-m7).
+
 ---
 
 # 6. Untrusted proof producers

@@ -103,6 +103,31 @@ malformed proof → rejected
 
 with extensive adversarial tests.
 
+## Native kernel refinement (M7)
+
+The native refinement milestone extends the mechanized kernel guarantee to
+production execution. Its current implementation and evidence are recorded
+in `STATUS.md`; the technical contracts are in `KERNEL.md` 17.1 and the
+assurance boundary in `TRUST.md` 5.5.
+
+Closure requires:
+
+1. Stabilize the checkpoint: compile and audit all Coq modules and generated
+   certificates; run the full native host gate and formal/replay regressions.
+2. Complete source-execution correspondence for every reachable operation,
+   including actual object representation, STL, allocation and unwinding,
+   native integer/float operations, typing/substitution/normalization,
+   Builder/certificate execution, checker control and Acceptance publication.
+3. Establish resource and representation invariants from real native
+   execution, including the configurable depth and translation-fuel
+   distinction, rather than assuming them at the public entry point.
+4. Compose the universal native acceptance theorem with the existing
+   mathematical soundness theorem; exclude reachable undefined behavior and
+   audit the theorem and all required dependencies. Record the verified
+   commit, configuration and remaining external trust explicitly.
+
+Source identity, passing tests and model-only refinement do not close M7.
+
 ---
 
 # Phase 2 - Verification IR
@@ -743,7 +768,7 @@ registers passes on the release candidate built from a clean tree.
 | G14 | adversarial testing | The full mutation suite kills every entry, or classifies it equivalent under `MUTATION_TESTING.md` 5. `ci-asan`, `ci-ubsan` and `ci-fuzz` are green. | "V1 closure: adversarial testing" |
 | G15 | correspondence TCB | The trusted translation layer is either verified, or stated as TCB in every document and report that describes a PROVEN claim. | "V1 closure: correspondence TCB" |
 | G16 | artifact provenance | Interface provenance is authenticated, or is stated as TCB in every report that uses an interface. | "V1 closure: artifact provenance" |
-| G17 | stability | `SPEC.md`, `GRAMMAR.md` and `KERNEL.md` are frozen at the release version, and `STATUS.md` says so. | "V1 closure: stability" |
+| G17 | stability | `SPEC.md` and `GRAMMAR.md` are frozen at the release version; `STATUS.md` records active kernel development, and the kernel/core version names agree. | "V1 closure: stability" |
 | G18 | delivery | The release archive is built, tested, attested and installed on every platform the release claims (`integration_installed_package`). `INSTALL.md` names exactly those platforms. The ABI statement matches `COMPATIBILITY.md`. | "V1 closure: delivery" |
 
 ---

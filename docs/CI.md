@@ -102,6 +102,58 @@ on purpose, as in `diff a b | head -n 40 >&2 || true`, may be cut short.
 
 ---
 
+## Native kernel refinement checks (M7)
+
+Run from the actual checkout with Coq 8.18 (or the configured `COQC` and
+matching `COQDEP`) and a supported C++23 compiler. These are separate from
+M5/M6 replay and do not certify the universal native-execution endpoint.
+
+```sh
+CXX=g++-14 bash tools/formal/verify_native_kernel_host.sh
+CXX=g++-14 bash tools/formal/verify_native_source.sh
+make ci-formal JOBS=8
+make ci-formal-full JOBS=8 FORMAL_SHARDS=34
+```
+
+The host gate verifies the `native-source.blobs` inventory, runs native
+source transport and budget mutations, storage and Builder helper tests,
+compiles all 13 kernel translation units with ASan/UBSan, and runs the
+focused regressions. For isolated debugging use:
+
+```sh
+CXX=g++-14 bash tools/formal/verify_native_storage.sh
+CXX=g++-14 bash tools/formal/verify_native_builder.sh
+CXX=g++-14 bash tools/formal/verify_native_type_admission.sh
+CXX=g++-14 bash tools/formal/verify_checked_substitution.sh
+```
+
+The source gate runs the host gate and `tools/formal/check.sh`, compiles
+and audits generated source, storage, layout, Builder, certificate,
+substitution, frame, typing and fact-row modules, and checks deterministic
+recapture. Generated files belong under the build directory (default
+`build/formal-native-source`, overridable by `CPPL_NATIVE_SOURCE_DIR`).
+The source-fragment marker is not a full-M7 marker. Missing tools, inventory
+or capture drift, failed proofs, assumptions or tests must fail the gate.
+Do not refresh pins merely to bypass a source mismatch.
+
+The native capture uses Bash, Git, awk/sed, the project's hash tools and C++;
+Gallina owns the restricted grammar and interpretation. Source transport
+checks malformed bytes, exact escaping, missing/extra sources, symlinks,
+per-file drift and test-only access changes. The fact-row snapshot contains
+1,266 configurations; the typing snapshot contains 19,360 ordered key and
+result records. The generated Coq checks compare the complete snapshots
+against independent model enumerations, including refusals. A native
+success count or byte-identical snapshot alone is not that proof.
+
+For checkpoint review retain the tested commit and dirty-state record,
+compiler/Coq versions, full host test logs, Coq module and generated
+assumption-audit results, source manifest and capture identities, and
+ordinary formal/replay/mutation results. A skipped gate is not a pass.
+Rebuild the existing replay test target and rerun the normalization,
+translation and proof edge corpora: changed term order can change variable
+and certificate positions. See the M5/M6 exit evidence below for their
+independent closure requirements.
+
 ## Reference checker tests
 
 From the repository root, Docker is the only host dependency for the local

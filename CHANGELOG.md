@@ -4,6 +4,28 @@ All notable changes to C++L are recorded here. A release's guarantees are
 stated in [`docs/INSTALL.md`](docs/INSTALL.md), "What a release claims", and its
 evidence in [`docs/STATUS.md`](docs/STATUS.md), "V1 closure".
 
+## Unreleased
+
+### Formal kernel refinement (M7 checkpoint)
+
+- Extend the existing Coq kernel model with bounded native execution,
+  checked integer and floating-point operations, substitution, normalization,
+  typing, context admission, linear translation, certificate execution,
+  checker frames, recursive storage lifetimes and Acceptance publication.
+- Add restricted source grammars, source inventory checks, captured native
+  fact/typing rows and native regression gates. The universal C++ execution
+  correspondence and complete mechanical audit remain open (see
+  `docs/STATUS.md`, native kernel refinement).
+- Harden production kernel arithmetic and accounting: check substitution
+  and depth successors, hypothesis-distance narrowing, normalization and
+  certificate budgets, Builder variable-index casts and signed Wide
+  subtraction/negation; reject unknown floating primitive tags. Resource
+  boundary failures may now conservatively refuse. No new proof former is
+  introduced by this checkpoint.
+- Keep the kernel and its reference documentation open to implementation
+  changes; preserve semantic version identity and review requirements.
+  The release freeze of `SPEC.md` and `GRAMMAR.md` is unchanged.
+
 ## 1.2.0
 
 Extends 1.1.0's verified subset and its proof system. It amends the language

@@ -6,8 +6,8 @@
 #
 #   cmake -P cmake/ci/CheckFrozenDocuments.cmake
 #
-# From version 1.0.0 on, docs/SPEC.md, docs/GRAMMAR.md and docs/KERNEL.md are
-# frozen at the version CMakeLists.txt names (docs/ROADMAP.md, gate G17). A
+# docs/SPEC.md and docs/GRAMMAR.md are frozen at the version CMakeLists.txt
+# names (docs/ROADMAP.md, gate G17). The kernel reference is not frozen. A
 # freeze that is only a sentence would survive any edit, so it is checked:
 #
 #   1. Each frozen document states `**Frozen:** C++L <version>`.
@@ -18,8 +18,7 @@
 #      changing the recorded digest in the same commit, which a reviewer sees,
 #      and which docs/STATUS.md says needs an RFC and a new version.
 #
-#   3. docs/STATUS.md's header says the language specification and the proof
-#      system are frozen at that version.
+#   3. docs/STATUS.md records the language freeze and active kernel development.
 #
 #   4. The core and kernel versions docs/KERNEL.md names are the ones
 #      kernel/include/cppl/kernel/version.hpp defines.
@@ -53,7 +52,7 @@ endif()
 set(problems "")
 cppl_read_normalized("${CPPL_CI_ROOT}/docs/STATUS.md" status_text)
 
-foreach(document IN ITEMS SPEC GRAMMAR KERNEL)
+foreach(document IN ITEMS SPEC GRAMMAR)
     set(relative "docs/${document}.md")
     cppl_read_normalized("${CPPL_CI_ROOT}/${relative}" text)
 
@@ -72,12 +71,14 @@ foreach(document IN ITEMS SPEC GRAMMAR KERNEL)
     endif()
 endforeach()
 
-foreach(field IN ITEMS "Language specification frozen" "Proof system frozen")
-    string(FIND "${status_text}" "**${field}:** Yes, at C++L ${version}" stated)
-    if(stated EQUAL -1)
-        string(APPEND problems "  docs/STATUS.md does not say `**${field}:** Yes, at C++L ${version}`\n")
-    endif()
-endforeach()
+string(FIND "${status_text}" "**Language specification frozen:** Yes, at C++L ${version}" stated)
+if(stated EQUAL -1)
+    string(APPEND problems "  docs/STATUS.md does not state the language freeze at C++L ${version}\n")
+endif()
+string(FIND "${status_text}" "**Proof system frozen:** No - active kernel development with semantic versioning" stated)
+if(stated EQUAL -1)
+    string(APPEND problems "  docs/STATUS.md does not state active kernel development\n")
+endif()
 
 cppl_read_normalized("${CPPL_CI_ROOT}/kernel/include/cppl/kernel/version.hpp" kernel_versions)
 cppl_read_normalized("${CPPL_CI_ROOT}/docs/KERNEL.md" kernel_reference)
@@ -94,6 +95,6 @@ foreach(constant IN ITEMS kKernelVersion kFormalCoreVersion)
 endforeach()
 
 if(problems)
-    message(FATAL_ERROR "Frozen documents of C++L ${version} differ from what was frozen:\n${problems}")
+    message(FATAL_ERROR "Release stability checks for C++L ${version} failed:\n${problems}")
 endif()
-message(STATUS "Frozen documents: SPEC.md, GRAMMAR.md and KERNEL.md are the text frozen at C++L ${version}.")
+message(STATUS "Frozen documents: SPEC.md and GRAMMAR.md match C++L ${version}; kernel and core version names agree.")
