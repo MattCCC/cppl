@@ -1,0 +1,127 @@
+[
+  {
+    "id": "first-project",
+    "title": "Build your first verified program",
+    "description": "From an ordinary C++ file to a small, meaningful verified contract.",
+    "track": "Start here",
+    "topics": [
+      "verified",
+      "expects",
+      "ensures"
+    ]
+  },
+  {
+    "id": "proof-workflow",
+    "title": "Think in obligations, not tactics",
+    "description": "A repeatable method for writing a proof and diagnosing a failed one.",
+    "track": "Start here",
+    "topics": [
+      "law",
+      "proof",
+      "let",
+      "rewrite",
+      "assume",
+      "exact"
+    ]
+  },
+  {
+    "id": "debugging-verification",
+    "title": "Debug a refused verification",
+    "description": "Separate counterexamples, missing evidence, unsupported syntax and runtime bugs.",
+    "track": "Everyday engineering",
+    "topics": [
+      "verified",
+      "checked-arithmetic",
+      "invariant",
+      "unsafe"
+    ]
+  },
+  {
+    "id": "boundary-design",
+    "title": "Design an input-validation boundary",
+    "description": "Keep external data and erased preconditions from being confused.",
+    "track": "Everyday engineering",
+    "topics": [
+      "type",
+      "validate",
+      "expects",
+      "old"
+    ]
+  },
+  {
+    "id": "stateful-components",
+    "title": "Verify a stateful C++ component",
+    "description": "Use constructors, member contracts, old values and destruction together.",
+    "track": "Everyday engineering",
+    "topics": [
+      "constructors",
+      "member-functions",
+      "old",
+      "destructors",
+      "exception-paths"
+    ]
+  },
+  {
+    "id": "safe-numeric-code",
+    "title": "Write safe numerical C++",
+    "description": "Use machine-aware bounds, exact arithmetic propositions and checked builtins.",
+    "track": "Deepen your skills",
+    "topics": [
+      "mathematical-integers",
+      "checked-arithmetic",
+      "quotient-bounds",
+      "floating-point"
+    ]
+  },
+  {
+    "id": "adoption-playbook",
+    "title": "Adopt C++L in an existing codebase",
+    "description": "A practical rollout without rewriting all existing C++ or overclaiming coverage.",
+    "track": "Deepen your skills",
+    "topics": [
+      "verified-calls",
+      "unsafe",
+      "trusted-law",
+      "capabilities"
+    ]
+  },
+  {
+    "id": "review-a-proof",
+    "title": "Review a verification result",
+    "description": "A concrete checklist for reviewing code written by humans or AI.",
+    "track": "Deepen your skills",
+    "topics": [
+      "proof",
+      "trusted-law",
+      "unsafe",
+      "partial-correctness"
+    ]
+  },
+  {
+    "id": "cheat-sheet",
+    "kind": "resource",
+    "title": "C++L syntax cheat sheet",
+    "description": "A compact lookup for contracts, proof commands, refinements and trust boundaries.",
+    "track": "Quick reference",
+    "topics": [
+      "verified",
+      "let",
+      "ghost",
+      "type",
+      "validate"
+    ]
+  },
+  {
+    "id": "glossary",
+    "kind": "resource",
+    "title": "Formal verification glossary",
+    "description": "Plain-English definitions of the terms you will encounter in C++L.",
+    "track": "Quick reference",
+    "topics": [
+      "law",
+      "proof",
+      "partial-correctness",
+      "unsafe"
+    ]
+  }
+]

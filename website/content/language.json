@@ -127,6 +127,145 @@
     "variant": "verified unsigned bounded(unsigned x)\n    expects (x <= 10u)\n    ensures (result <= 10u)\n{\n    return x;\n}\n\nverified unsigned guarded_call(unsigned x)\n    ensures (result <= 10u)\n{\n    return bounded(x);\n}"
   },
   {
+    "id": "member-functions",
+    "title": "Verified member functions",
+    "group": "Contracts & execution",
+    "description": "Express a class method’s promise using its object state.",
+    "fixture": "verified_methods.cpp",
+    "code": "struct Counter {\n    unsigned value;\n    unsigned limit;\n\n    verified void bump()\n        expects (value < limit)\n        ensures (value <= limit)\n    {\n        value = value + 1u;\n    }\n};",
+    "why": "Express a class method’s promise using its object state. Here the increment is only allowed when the counter is below its limit.",
+    "steps": [
+      "At entry, value is smaller than limit.",
+      "Since limit is unsigned, adding one on this route cannot wrap.",
+      "The updated value is at most the original limit."
+    ],
+    "challenge": "What happens if the method increments by two?",
+    "answer": "For value = 4 and limit = 5, the new value is 6. The original promise fails.",
+    "limits": "The method model is limited to supported object shapes and calls; consult implementation status.",
+    "refs": [],
+    "keywords": [
+      "member functions",
+      "Verified member functions"
+    ],
+    "related": [
+      "verified",
+      "old",
+      "expects"
+    ],
+    "variant": "struct Counter {\n    unsigned value;\n    unsigned limit;\n    verified void bump()\n        expects (value < limit)\n        ensures (value <= limit)\n    {\n        value = value + 2u;\n    }\n};"
+  },
+  {
+    "id": "constructors",
+    "title": "Verified constructors",
+    "group": "Contracts & execution",
+    "description": "Specify what an object must look like after construction.",
+    "fixture": "constructors.cpp",
+    "code": "struct Span {\n    unsigned low;\n    unsigned high;\n\n    verified Span(unsigned base, unsigned width)\n        expects (base <= 1000u && width <= 1000u)\n        ensures (low == base && high == base + width) : low(base),\n          high(low + width) {}\n};",
+    "why": "Specify what an object must look like after construction. A constructor contract can relate initialized fields to its inputs.",
+    "steps": [
+      "The caller owes the bounds on base and width.",
+      "C++ initializes members in declaration order: low before high.",
+      "Both fields satisfy the normal-return contract."
+    ],
+    "challenge": "Why does high use low only after low is initialized?",
+    "answer": "C++ initialization order is member declaration order, not the written order of the initializer list. Reading an uninitialized member is not justified.",
+    "limits": "This is a supported constructor pattern, not a guarantee about every constructor or inheritance structure.",
+    "refs": [],
+    "keywords": [
+      "constructors",
+      "Verified constructors"
+    ],
+    "related": [
+      "member-functions",
+      "expects",
+      "ensures"
+    ]
+  },
+  {
+    "id": "destructors",
+    "title": "Verified destructors & lifetime exits",
+    "group": "Contracts & execution",
+    "description": "Attach a requirement to a supported destruction path.",
+    "fixture": "destructors.cpp",
+    "code": "struct Depth {\n    unsigned level;\n\n    verified explicit Depth(unsigned start)\n        expects (start <= 8u)\n        ensures (level == start) : level(start) {}\n\n    verified ~Depth()\n        expects (level <= 8u)\n        ensures (old(level) <= 8u)\n    {}\n\n    verified void enter()\n        expects (level < 8u)\n        ensures (level == old(level) + 1u)\n    {\n        level = level + 1u;\n    }\n\n    verified void leave()\n        expects (level > 0u)\n        ensures (level == old(level) - 1u)\n    {\n        level = level - 1u;\n    }\n};",
+    "why": "Attach a requirement to a supported destruction path. The caller must establish the destructor precondition when the object’s lifetime ends.",
+    "steps": [
+      "Construction establishes level <= 8u.",
+      "Entering and leaving have their own preconditions and postconditions.",
+      "The destructor reads entry-state level through old in its postcondition, not live object storage after destruction."
+    ],
+    "challenge": "Can a verified scope exit leave level equal to 9?",
+    "answer": "That would violate the destructor precondition. A modeled exit owes the precondition at the destruction point.",
+    "limits": "This is not a claim of full RAII or global memory safety; see the verified subset and memory profile status.",
+    "refs": [],
+    "keywords": [
+      "destructors",
+      "Verified destructors & lifetime exits"
+    ],
+    "related": [
+      "constructors",
+      "member-functions",
+      "old",
+      "exception-paths"
+    ]
+  },
+  {
+    "id": "exception-paths",
+    "title": "Exceptions & unwinding",
+    "group": "Contracts & execution",
+    "description": "Account for verified destructor obligations when an exception leaves a scope.",
+    "fixture": "exceptional_unwinding.cpp",
+    "code": "struct Lock {\n    unsigned held;\n\n    verified ~Lock()\n        expects (held == 0u)\n    {}\n};\n\nverified unsigned thrown(unsigned value)\n    ensures (result == 0u)\n{\n    Lock lock{1u};\n    lock.held = 0u;\n    if (value != 0u) {\n        throw 1;\n    }\n    return 0u;\n}",
+    "why": "Account for verified destructor obligations when an exception leaves a scope. A normal-return postcondition does not by itself prohibit a throw.",
+    "steps": [
+      "The lock begins with held equal to one.",
+      "The assignment sets held to zero before either exit.",
+      "Normal return and the modeled exceptional exit both owe the destructor requirement."
+    ],
+    "challenge": "Remove lock.held = 0u;. Is returning zero enough?",
+    "answer": "No. The destructor precondition is violated on the exits even though the normal-return result is correct.",
+    "limits": "Specific exception/unwinding patterns are modeled; consult status rather than assuming general exception safety.",
+    "refs": [],
+    "keywords": [
+      "exception paths",
+      "Exceptions & unwinding"
+    ],
+    "related": [
+      "destructors",
+      "ensures",
+      "unsafe"
+    ],
+    "variant": "struct Lock {\n    unsigned held;\n    verified ~Lock()\n        expects (held == 0u)\n    {}\n};\nverified unsigned thrown(unsigned value)\n    ensures (result == 0u)\n{\n    Lock lock{1u};\n    if (value != 0u) { throw 1; }\n    return 0u;\n}"
+  },
+  {
+    "id": "output-parameters",
+    "title": "Output parameters & initialized storage",
+    "group": "Contracts & execution",
+    "description": "Describe what a reference output contains after a call.",
+    "fixture": "out_parameters.cpp",
+    "code": "verified void either(unsigned& r, bool c)\n    ensures (r == (c ? 1u : 2u))\n{\n    if (c) {\n        r = 1u;\n    } else {\n        r = 2u;\n    }\n}",
+    "why": "Describe what a reference output contains after a call. A supported output-only path writes the object before any read of its prior value.",
+    "steps": [
+      "The true path initializes r to 1u.",
+      "The false path initializes r to 2u.",
+      "The postcondition states both possibilities and the caller can use the established output."
+    ],
+    "challenge": "Remove the false-branch assignment. Could the callee still guarantee the result?",
+    "answer": "No. The false branch may leave an old or indeterminate value, rather than establish r == 2u.",
+    "limits": "Output-only treatment requires the actual modeled write-before-read behavior; it is not a blanket rule for references.",
+    "refs": [],
+    "keywords": [
+      "output parameters",
+      "Output parameters & initialized storage"
+    ],
+    "related": [
+      "old",
+      "verified-calls",
+      "ensures"
+    ],
+    "variant": "verified void either(unsigned& r, bool c)\n    ensures (r == (c ? 1u : 2u))\n{\n    if (c) {\n        r = 1u;\n    }\n}"
+  },
+  {
     "id": "pure",
     "title": "pure functions",
     "group": "Laws & proofs",
@@ -377,6 +516,33 @@
     ]
   },
   {
+    "id": "decompose",
+    "title": "decompose — product structure",
+    "group": "Laws & proofs",
+    "description": "Expose the fields of a supported product type in a proof.",
+    "fixture": "proof_instantiation.cpp",
+    "code": "struct Point {\n    unsigned x;\n    unsigned y;\n};\n\ntemplate <class T> struct Crate {\n    T item;\n    bool sealed;\n};\n\nproof crate_components(const Crate<Point>& c)\n    proves (Eq<bool>(true, true))\n{\n    decompose c {\n        components(item, sealed) => {\n            refl;\n        }\n    }\n}",
+    "why": "Expose the fields of a supported product type in a proof. This fixture uses a deliberately simple goal so the structural operation is isolated.",
+    "steps": [
+      "The object is a Crate<Point>, with two components.",
+      "The proof arm binds item and sealed without creating runtime variables.",
+      "The goal is reflexive equality; refl supplies its evidence."
+    ],
+    "challenge": "Would decompose itself prove that sealed is true?",
+    "answer": "No. It exposes the components, not arbitrary facts about their values.",
+    "limits": "Only supported product shapes are modeled; arbitrary class decomposition is not guaranteed.",
+    "refs": [],
+    "keywords": [
+      "decompose",
+      "decompose — product structure"
+    ],
+    "related": [
+      "cases",
+      "proof",
+      "refl"
+    ]
+  },
+  {
     "id": "eq",
     "title": "Eq — formal equality",
     "group": "Logic & propositions",
@@ -479,6 +645,34 @@
       "forall"
     ],
     "variant": "law bounded_by_cases(unsigned x)\n    expects (x == 0u || x == 1u || x == 2u)\n    proves (x <= 1u);"
+  },
+  {
+    "id": "refined-quantifiers",
+    "title": "Quantifying over refined values",
+    "group": "Logic & propositions",
+    "description": "Use a refinement to restrict the domain of a quantified proposition.",
+    "fixture": "refined_quantifiers.cpp",
+    "code": "type Small = unsigned where (self < 10u);\n\npure unsigned twice(unsigned x) {\n    return x + x;\n}\n\nlaw twice_small_bounded(unsigned n)\n    proves (forall (Small s) { twice(s) < 20u });",
+    "why": "Use a refinement to restrict the domain of a quantified proposition. A Small value is an unsigned value with an additional fact.",
+    "steps": [
+      "Small provides s < 10u.",
+      "Doubling an unsigned value in that range produces at most 18u.",
+      "The law concerns every Small, not every unsigned value."
+    ],
+    "challenge": "Would replacing Small with unsigned preserve the claim?",
+    "answer": "No. For example, 10u doubles to 20u.",
+    "limits": "Instantiation at an arbitrary term owes membership in the refinement.",
+    "refs": [],
+    "keywords": [
+      "refined quantifiers",
+      "Quantifying over refined values"
+    ],
+    "related": [
+      "type",
+      "forall",
+      "pure"
+    ],
+    "variant": "type Small = unsigned where (self < 10u);\npure unsigned twice(unsigned x) { return x + x; }\nlaw twice_small_bounded(unsigned n)\n    proves (forall (unsigned s) { twice(s) < 20u });"
   },
   {
     "id": "ghost",
@@ -606,6 +800,60 @@
       "proof"
     ],
     "variant": "pure unsigned zero() {\n    return 0u;\n}\n\nproof nothing()\n    proves (zero() == 0u)\n{\n    refl;\n}\n\nverified void check(int x)\n{\n    if (x < 0) {\n        contradiction nothing;\n    }\n}"
+  },
+  {
+    "id": "variant-cases",
+    "title": "Variant alternatives & valueless",
+    "group": "State & control flow",
+    "description": "Reason about each alternative of a supported sum type without adding a runtime visit.",
+    "fixture": "structural_cases.cpp",
+    "code": "#include <variant>\nusing Repeated = std::variant<int, int, bool>;\n\nproof variant_alternatives(Repeated v)\n    proves (Eq<bool>(true, true))\n{\n    cases v {\n        alternative<0>(first) => {\n            refl;\n        }\n        alternative<1>(second) => {\n            refl;\n        }\n        alternative<2>(third) => {\n            refl;\n        }\n        valueless => {\n            refl;\n        }\n    }\n}",
+    "why": "Reason about each alternative of a supported sum type without adding a runtime visit. The alternatives are identified by index, including repeated payload types.",
+    "steps": [
+      "Indices 0 and 1 distinguish the two int alternatives.",
+      "Index 2 binds a bool payload; valueless has no payload.",
+      "Each branch supplies evidence for the same proposition."
+    ],
+    "challenge": "Can the second int case be dropped because the first is also int?",
+    "answer": "No. The alternatives are distinct even when their payload types match.",
+    "limits": "The linked fixture covers a supported variant shape; this is not a general std::visit model.",
+    "refs": [],
+    "keywords": [
+      "variant cases",
+      "Variant alternatives & valueless"
+    ],
+    "related": [
+      "cases",
+      "decompose",
+      "proof"
+    ]
+  },
+  {
+    "id": "partial-correctness",
+    "title": "Partial versus total correctness",
+    "group": "State & control flow",
+    "description": "Distinguish a correct result if a function returns from a proof that it actually terminates.",
+    "fixture": "partial_correctness.cpp",
+    "code": "verified unsigned loop_nodec(unsigned n)\n    ensures (result >= n)\n{\n    unsigned i = 0u;\n    while (i < n)\n        invariant (i <= n)\n    {\n        i = i + 0u;\n    }\n    return i;\n}",
+    "why": "Distinguish a correct result if a function returns from a proof that it actually terminates. The fixture intentionally contains a nonterminating route.",
+    "steps": [
+      "For n > 0 the loop never advances.",
+      "If the loop exits, i is at least n by the exit condition.",
+      "A partial postcondition says nothing about whether an execution eventually returns."
+    ],
+    "challenge": "Does adding decreases (n - i) prove termination without changing the loop?",
+    "answer": "No. The measure must strictly descend on every continuing iteration; it stays constant here.",
+    "limits": "A total contract also depends on termination of relevant callees. Do not execute this example with n > 0.",
+    "refs": [],
+    "keywords": [
+      "partial correctness",
+      "Partial versus total correctness"
+    ],
+    "related": [
+      "decreases",
+      "invariant",
+      "ensures"
+    ]
   },
   {
     "id": "type",
@@ -864,5 +1112,33 @@
       "capabilities",
       "verified"
     ]
+  },
+  {
+    "id": "container-bounds",
+    "title": "Container indexing & bounds",
+    "group": "Memory & trust",
+    "description": "Use a bounds guard to establish a safe access to a modeled container.",
+    "fixture": "containers.cpp",
+    "code": "#include <array>\n#include <cstddef>\n\nverified unsigned array_guarded(std::size_t i)\n    ensures (result == 5u)\n{\n    std::array<unsigned, 3> a{1u, 2u, 3u};\n    if (i < a.size()) {\n        a[i] = 5u;\n        return a[i];\n    }\n    return 5u;\n}",
+    "why": "Use a bounds guard to establish a safe access to a modeled container. The return contract is proved on both paths.",
+    "steps": [
+      "The array has three elements.",
+      "The branch condition gives a valid index on the write and read path.",
+      "The fallback avoids indexing and returns the same specified value."
+    ],
+    "challenge": "Remove the guard and access a[i] directly. What input is problematic?",
+    "answer": "i = 3 is outside the three valid indices, even if a test happens to return five.",
+    "limits": "Only modeled operations and lifetime rules of supported containers count; arbitrary STL use is not verified.",
+    "refs": [],
+    "keywords": [
+      "container bounds",
+      "Container indexing & bounds"
+    ],
+    "related": [
+      "capabilities",
+      "verified",
+      "expects"
+    ],
+    "variant": "#include <array>\n#include <cstddef>\nverified unsigned array_guarded(std::size_t i)\n    ensures (result == 5u)\n{\n    std::array<unsigned, 3> a{1u, 2u, 3u};\n    a[i] = 5u;\n    return a[i];\n}"
   }
 ]

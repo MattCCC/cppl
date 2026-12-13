@@ -50,7 +50,7 @@ The original license/notice is copied alongside the generated documentation.
 
 For local preview of a new RFC, commit it to your development branch first.
 Do not publish private or draft material into the public source checkout:
-all eligible Markdown (including non-docs directories) is intentionally indexed.
+all eligible Markdown is imported for provenance. Only explicitly curated public guides, technical language references and RFCs are indexed; other documents remain in GitHub and have noindex source-link pages.
 Hidden directories and the website's own Markdown are excluded. Raw HTML is
 escaped, document images are source links rather than external embeds, and
 relative Markdown links resolve to generated docs or commit-pinned GitHub
@@ -76,7 +76,7 @@ Every page is full HTML, served directly by Cloudflare. No SPA or JS router.
 `/playground/` remains on the main domain. It is an educational simulation,
 not a real compiler: no user source is uploaded and no proof is claimed.
 Only home, learn, playground and search load executable JS. All other pages
-work without JS. Search includes the imported documentation and guides.
+work without JS. Search includes the public editorial guides, handbook, technical reference and RFCs, not raw agent instructions or source-only documents.
 No external fonts, analytics or third-party browser requests are required.
 
 The homepage includes the historical MULTOS certification authority case
@@ -128,3 +128,28 @@ validated in a preview deployment.
 The playground links directly to individual lessons (`/playground/#let`, `/playground/#ghost`, etc.). The code and challenge answers are present in static HTML; a small native module enables step-by-step navigation and copying. These are guided examples, not compiler execution or a proof certificate. The original three slider-based examples are unchanged. No new dependencies are required.
 
 Run `npm test` and `npm run test:integration` after editing a topic, then build from a complete `dev` checkout and verify the site on a phone-sized viewport. The source snapshot importer continues to use the chosen Git commit; instructional examples have their own explicit source revision.
+
+## Public editorial documentation
+
+`content/docs/*.md` contains the 14 human-readable pages in Get started and Project. Edit these Markdown files rather than changing the upstream compiler documentation for presentation. Each page keeps its existing URL and links to the exact upstream document at the imported revision. The compiler Git snapshot remains complete and its hashes remain unchanged. `lib/human-docs.mjs` lists the editorial routes and their last reviewed source revision. When the language or release changes, review the guides against the new source, then update that revision. Do not silently interpret an accepted RFC as implemented.
+
+Formal language references and RFCs retain their original text. Other repository documents (including `docs/agent/`, agent rules and engineering/tool internals) are not copied as prose into public pages or the public search index. Existing source-only routes show a link to GitHub and are marked noindex. `/docs/repository-sources/` provides a complete, noindex source inventory. Technical links to rewritten documents go directly to the original source so section anchors remain meaningful. Legal and security summaries are expressly subordinate to their authoritative source.
+
+### Guided learning and quick reference
+
+The human-friendly learning path is generated from `content/learning/index.json`
+and the Markdown file named by each entry's `id`. Course entries become
+`/learn/<id>/`, while entries marked `kind: "resource"` become `/docs/<id>/`.
+Every course entry links to the existing language-handbook topics and matching
+playground exercises. Add the source material and update the catalog together;
+there is no separate runtime routing configuration. The generator validates the
+linked topic IDs and includes public content in the search index and sitemap.
+
+The handbook (`content/language.json`) remains the one catalog for language
+examples and their corresponding lessons. Use fixture excerpts from a known
+revision and explicitly identify teaching variants, source status and limitations.
+Do not imply that the browser compiles C++L. The new reading module enhances
+editorial pages with copy and heading navigation; all prose, code and exercises
+remain available without it. The focused playground retains all lesson anchors,
+and offers all lessons in the no-script fallback. Search supports category scope,
+shareable query URLs, and keyboard navigation. It does not call a search API.
