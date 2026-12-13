@@ -93,7 +93,7 @@ Inductive while_returns {S} (condition : computation S bool)
     body t = Returned u tt -> while_returns condition body u v ->
     while_returns condition body s v.
 
-Lemma bind_returned : forall S A B (f : computation S A) g s u b,
+Lemma bind_returned : forall S A B (f : computation S A) (g : A -> computation S B) s u b,
   bind f g s = Returned u b -> exists t a, f s = Returned t a /\ g a t = Returned u b.
 Proof.
   intros S A B f g s u b E. unfold bind in E.
