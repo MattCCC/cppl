@@ -475,6 +475,7 @@ add_subdirectory(compiler)
 add_subdirectory(tools/cppl-lsp)
 add_subdirectory(tools/cppl-format)
 add_subdirectory(tools/cppl-recheck)
+add_subdirectory(tools/cppl-coq-replay)
 add_subdirectory(tools/cppl-spec-rules)
 add_subdirectory(src/lsp)
 

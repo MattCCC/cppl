@@ -22,6 +22,7 @@
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
 #include "cppl/refutation/refute.hpp"
+#include "cppl/testing/certificate_sample.hpp"
 #include "cppl/testing/fuzz.hpp"
 #include "cppl/testing/kernel_generator.hpp"
 
@@ -29,6 +30,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -149,8 +151,8 @@ std::string show(const std::vector<Wide>& point) {
 
 } // namespace
 
-extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size) {
-    gen::ByteChoices choices({data, size});
+void cppl::testing::exercise_certificate(std::span<const std::uint8_t> bytes, const CertificateObserver& observe) {
+    gen::ByteChoices choices(bytes);
     k::ArithmeticSystem system;
     const std::uint32_t variables = 1 + choices.below(3);
     for (std::uint32_t variable = 0; variable < variables; ++variable) {
@@ -173,6 +175,9 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     const k::ArithmeticCertificate decoded =
         certificate(choices, variables, system.constraints.size(), system.disjunctions.size(), 3);
     const auto first = k::refutes(system, decoded, limits);
+    if (observe) {
+        observe(system, decoded, first.has_value());
+    }
     const auto second = k::refutes(system, decoded, limits);
     cppl::testing::fuzz::require(first.has_value() == second.has_value(), "the checker's verdict is deterministic");
     if (first && witness) {
@@ -184,10 +189,18 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     }
 
     if (const auto proposed = cppl::refutation::refute(system)) {
-        if (k::refutes(system, *proposed, k::CoreLimits{}) && witness) {
+        const auto accepted = k::refutes(system, *proposed, k::CoreLimits{});
+        if (observe) {
+            observe(system, *proposed, accepted.has_value());
+        }
+        if (accepted && witness) {
             cppl::testing::fuzz::require_none("SOUNDNESS: a proposed certificate refutes a system satisfied at " +
                                               show(*witness));
         }
     }
+}
+
+extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size) {
+    cppl::testing::exercise_certificate({data, size}, {});
     return 0;
 }

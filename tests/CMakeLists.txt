@@ -1174,9 +1174,13 @@ set_tests_properties(architecture_formal_model PROPERTIES
 # CI's Formal model job installs Coq and runs the same script.
 find_program(CPPL_COQC_EXECUTABLE NAMES coqc)
 if(CPPL_COQC_EXECUTABLE)
+    set(model_dir "${CPPL_TEST_WORK}/formal")
+    if(CPPL_BUILD_COQ_REPLAY)
+        set(model_dir "${CPPL_REPLAY_MODEL_DIR}")
+    endif()
     add_test(NAME formal_kernel_model
              COMMAND ${CPPL_BOUNDED_PREFIX} ${CMAKE_COMMAND} -E env "COQC=${CPPL_COQC_EXECUTABLE}"
-                     sh "${CMAKE_SOURCE_DIR}/tools/formal/check.sh" "${CPPL_TEST_WORK}/formal")
+                     sh "${CMAKE_SOURCE_DIR}/tools/formal/check.sh" "${model_dir}")
     set_tests_properties(formal_kernel_model PROPERTIES
         LABELS "formal;kernel"
         TIMEOUT ${CPPL_TEST_TIMEOUT})
@@ -1287,3 +1291,5 @@ if(CPPL_NODE_EXECUTABLE)
         LABELS "editors;repository"
         TIMEOUT ${CPPL_TEST_TIMEOUT})
 endif()
+
+add_subdirectory(formal)

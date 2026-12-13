@@ -1,0 +1,251 @@
+(* Only the private transport is decoded here. The canonical cppl-evidence
+   reader is C++; all logical decisions are in the extracted Coq module.
+   No Obj.magic, Marshal, evaluation of supplied source, or native-width
+   conversion of mathematical numbers. *)
+open Cppl_checker
+
+exception Bad_wire
+let bad () = raise Bad_wire
+let max_bytes = 128 * 1024 * 1024
+let max_depth = 520
+(* bit_bounds.cpp emits over 17 million wire atoms and forms. *)
+let max_nodes = 24 * 1024 * 1024
+
+type wire = Atom of string | Form of wire list
+
+let parse s =
+  let size = Stdlib.String.length s in
+  let pos = ref 0 and nodes = ref 0 in
+  let whitespace = function ' ' | '\n' -> true | _ -> false in
+  let skip () = while !pos < size && whitespace s.[!pos] do incr pos done in
+  let rec item depth =
+    if depth > max_depth then bad ();
+    incr nodes;
+    if !nodes > max_nodes then bad ();
+    skip ();
+    if !pos = size then bad ();
+    match s.[!pos] with
+    | '(' ->
+        incr pos;
+        let rec rest acc =
+          skip ();
+          if !pos = size then bad ();
+          if s.[!pos] = ')' then (incr pos; Form (Stdlib.List.rev acc))
+          else let value = item (depth + 1) in rest (value :: acc)
+        in rest []
+    | ')' -> bad ()
+    | _ ->
+        let start = !pos in
+        while !pos < size && not (whitespace s.[!pos]) && s.[!pos] <> '(' && s.[!pos] <> ')' do
+          (match s.[!pos] with 'a'..'z' | 'A'..'Z' | '0'..'9' | '-' -> () | _ -> bad ());
+          incr pos
+        done;
+        if !pos = start || !pos - start > 131073 then bad ();
+        Atom (Stdlib.String.sub s start (!pos - start))
+  in
+  let result = item 0 in
+  skip ();
+  if !pos <> size then bad ();
+  result
+
+let list f = function
+  | Form (Atom "L" :: xs) -> Stdlib.List.rev (Stdlib.List.rev_map f xs)
+  | _ -> bad ()
+let pair f g = function
+  | Form [Atom "Pair"; a; b] -> (f a, g b)
+  | _ -> bad ()
+let bool = function Atom "true" -> true | Atom "false" -> false | _ -> bad ()
+let integer = function
+  | Atom s ->
+      let len = Stdlib.String.length s in
+      let start = if len > 0 && s.[0] = '-' then 1 else 0 in
+      if len = start || len - start > 39 then bad ();
+      if s.[start] = '0' && (len - start <> 1 || start <> 0) then bad ();
+      for i = start to len - 1 do
+        if s.[i] < '0' || s.[i] > '9' then bad ()
+      done;
+      Big_int_Z.big_int_of_string s
+  | _ -> bad ()
+let nat w =
+  let n = integer w in
+  if Big_int_Z.sign_big_int n < 0 then bad (); n
+let bytes = function
+  | Atom s when Stdlib.String.length s > 0 && s.[0] = 'x' && Stdlib.String.length s mod 2 = 1 ->
+      let digit = function
+        | '0'..'9' as c -> Stdlib.Char.code c - Stdlib.Char.code '0'
+        | 'a'..'f' as c -> Stdlib.Char.code c - Stdlib.Char.code 'a' + 10
+        | _ -> bad ()
+      in
+      Stdlib.String.init ((Stdlib.String.length s - 1) / 2) (fun i ->
+        Stdlib.Char.chr (16 * digit s.[2*i+1] + digit s.[2*i+2]))
+  | _ -> bad ()
+
+let fmt = function Atom "Binary32" -> Binary32 | Atom "Binary64" -> Binary64 | _ -> bad ()
+let op = function
+  | Atom "AddWrap" -> AddWrap | Atom "SubWrap" -> SubWrap | Atom "MulWrap" -> MulWrap
+  | Atom "OEq" -> OEq | Atom "ONe" -> ONe | Atom "OLt" -> OLt | Atom "OLe" -> OLe
+  | Atom "OGt" -> OGt | Atom "OGe" -> OGe | Atom "ONot" -> ONot | Atom "OSelect" -> OSelect
+  | Atom "AddFits" -> AddFits | Atom "SubFits" -> SubFits | Atom "MulFits" -> MulFits
+  | Atom "OQuot" -> OQuot | Atom "ORem" -> ORem | Atom "OConvert" -> OConvert
+  | _ -> bad ()
+let fop = function
+  | Atom "FAdd" -> FAdd | Atom "FSub" -> FSub | Atom "FMul" -> FMul | Atom "FDiv" -> FDiv
+  | Atom "FNeg" -> FNeg | Atom "FEq" -> FEq | Atom "FLt" -> FLt | Atom "FLe" -> FLe
+  | Atom "FUnord" -> FUnord | Atom "IsNan" -> IsNan | Atom "IsInf" -> IsInf
+  | Atom "IsFinite" -> IsFinite | Atom "Signbit" -> Signbit | Atom "FOfInt" -> FOfInt
+  | Atom "FTrunc" -> FTrunc | Atom "FConvert" -> FConvert | _ -> bad ()
+let rec ty = function
+  | Form [Atom "TInt"; w; s] -> TInt (nat w, bool s)
+  | Form [Atom "TValue"; id; obs] -> TValue (bytes id, list ty obs)
+  | Form [Atom "TIndexed"; e; k] -> TIndexed (ty e, nat k)
+  | Form [Atom "TFloat"; f] -> TFloat (fmt f)
+  | _ -> bad ()
+let rec term = function
+  | Form [Atom "Var"; i] -> Var (nat i)
+  | Form [Atom "Lit"; w; s; z] -> Lit (nat w, bool s, integer z)
+  | Form [Atom "Call"; d; args] -> Call (nat d, list term args)
+  | Form [Atom "Prim"; o; w; s; args] -> Prim (op o, nat w, bool s, list term args)
+  | Form [Atom "Proj"; t; i; a] -> Proj (ty t, nat i, term a)
+  | Form [Atom "Elem"; t; a; b] -> Elem (ty t, term a, term b)
+  | Form [Atom "FLit"; f; z] -> FLit (fmt f, integer z)
+  | Form [Atom "FPrim"; o; t; args] -> FPrim (fop o, ty t, list term args)
+  | _ -> bad ()
+let rec prop = function
+  | Form [Atom "PEq"; t; a; b] -> PEq (ty t, term a, term b)
+  | Form [Atom "PAll"; t; p] -> PAll (ty t, prop p)
+  | Form [Atom "PEx"; t; p] -> PEx (ty t, prop p)
+  | Form [Atom "PImp"; a; b] -> PImp (prop a, prop b)
+  | Form [Atom "PAnd"; a; b] -> PAnd (prop a, prop b)
+  | Form [Atom "POr"; a; b] -> POr (prop a, prop b)
+  | Atom "PFalse" -> PFalse
+  | _ -> bad ()
+let coefficients = list (pair nat integer)
+let rec cert = function
+  | Form [Atom "FarkasSum"; xs] -> FarkasSum (coefficients xs)
+  | Form [Atom "IntegerSplit"; xs; z; a; b] -> IntegerSplit (coefficients xs, integer z, cert a, cert b)
+  | Form [Atom "DisjunctionCases"; i; a; b] -> DisjunctionCases (nat i, cert a, cert b)
+  | _ -> bad ()
+let rec proof = function
+  | Atom "ERefl" -> ERefl
+  | Form [Atom "EAllI"; t; e] -> EAllI (ty t, proof e)
+  | Form [Atom "EAllE"; p; e; t] -> EAllE (prop p, proof e, term t)
+  | Form [Atom "EHyp"; k] -> EHyp (nat k)
+  | Form [Atom "EImpI"; p; e] -> EImpI (prop p, proof e)
+  | Form [Atom "EImpE"; p; a; b] -> EImpE (prop p, proof a, proof b)
+  | Form [Atom "EEqE"; t; a; b; p; e; f] -> EEqE (ty t, term a, term b, prop p, proof e, proof f)
+  | Form [Atom "ECond"; t; c; a; b; p; e; f] -> ECond (ty t, term c, term a, term b, prop p, proof e, proof f)
+  | Form [Atom "ELin"; fs; k] -> ELin (list (pair prop proof) fs, cert k)
+  | Form [Atom "EAndI"; a; b] -> EAndI (proof a, proof b)
+  | Form [Atom "EAndE"; p; e; s] -> EAndE (prop p, proof e, bool s)
+  | Form [Atom "EOrI"; e; s] -> EOrI (proof e, bool s)
+  | Form [Atom "EOrE"; p; e; a; b] -> EOrE (prop p, proof e, proof a, proof b)
+  | Form [Atom "EFalseE"; e] -> EFalseE (proof e)
+  | Form [Atom "EInd"; t; a; b] -> EInd (ty t, proof a, proof b)
+  | Form [Atom "EExI"; t; w; p; e] -> EExI (ty t, term w, prop p, proof e)
+  | Form [Atom "EExE"; p; a; b] -> EExE (prop p, proof a, proof b)
+  | Form [Atom "EFloat"; k; ts] -> EFloat (nat k, list ty ts)
+  | Form [Atom "EInt"; k; ts] -> EInt (nat k, list ty ts)
+  | _ -> bad ()
+let definition = function
+  | Form [Atom "ReplayDefinition"; id; ps; r; b] -> ReplayDefinition (nat id, list ty ps, ty r, term b)
+  | _ -> bad ()
+let optional f = function
+  | Atom "None" -> None
+  | Form [Atom "Some"; p] -> Some (f p)
+  | _ -> bad ()
+let obligation = function
+  | Form [Atom "ReplayObligation"; id; ps; p; e] ->
+      ReplayObligation (bytes id, list (pair bytes prop) ps, prop p, optional proof e)
+  | _ -> bad ()
+let constraint_ = function
+  | Form [Atom "Constraint"; xs; z] -> replay_constraint (coefficients xs) (integer z)
+  | _ -> bad ()
+
+let status_name = function
+  | ReplayProven -> "PROVEN" | ReplayRelative -> "RELATIVE"
+  | ReplayTrusted -> "TRUSTED" | ReplayRejected -> "REJECTED"
+let report output obligations = function
+  | None -> Stdlib.Buffer.add_string output "REFUSED\n"; 1
+  | Some results ->
+      let rejected = ref false in
+      let i = ref 0 in
+      Stdlib.List.iter2 (fun (ReplayObligation (id, premises, _, _)) result ->
+        Stdlib.Printf.bprintf output "%s %d" (status_name result) !i;
+        (match result with
+        | ReplayRelative ->
+            Stdlib.List.iter (fun (name, _) -> Stdlib.Printf.bprintf output " %S" name) premises
+        | ReplayTrusted -> Stdlib.Printf.bprintf output " %S" id
+        | ReplayProven | ReplayRejected -> ());
+        Stdlib.Buffer.add_char output '\n';
+        incr i;
+        if result = ReplayRejected then rejected := true) obligations results;
+      Stdlib.Printf.bprintf output "COMPLETE %d\n" (Stdlib.List.length results);
+      if !rejected then 1 else 0
+let run_document output = function
+  | Form [Atom "ReplayDocument"; k; c; ds; os] ->
+      let obligations = list obligation os in
+      (* Map the extracted judgment in order as in replay_run, isolating a
+         resource refusal to the obligation that exhausted the budget. *)
+      let context = try replay_prepare (bytes k) (bytes c) (list definition ds)
+                    with Replay_limits.Coefficient_out_of_range -> None in
+      let results = match context with
+        | None -> None
+        | Some admitted -> Some (Stdlib.List.map (fun entry ->
+            try replay_one admitted entry
+            with Replay_limits.Coefficient_out_of_range -> ReplayRejected) obligations)
+      in report output obligations results
+  | _ -> bad ()
+
+(* Test inputs do not denote theorems. Never report a match as PROVEN. *)
+let comparison output ok =
+  Stdlib.Buffer.add_string output (if ok then "MATCH\n" else "REJECTED\n");
+  if ok then 0 else 1
+
+let run_case output = function
+  | Form [Atom (("CertificateCase" | "ExactCertificateCase") as tag); n; cs; ds; k] ->
+      let nvars = nat n and constraints = list constraint_ cs
+      and disjunctions = list (pair constraint_ constraint_) ds and proof = cert k in
+      comparison output (if tag = "CertificateCase" then replay_certificate nvars constraints disjunctions proof
+                         else check_certificate {nvars; constraints; disjunctions} proof)
+  | Form [Atom "TermCase"; ds; g; t; p; a; cutoff; typed; normal; it; ip; st; sp] ->
+      let expected = optional term normal in
+      let ok = try
+        match replay_terms (list definition ds) (list ty g) (term t) (prop p) (term a)
+          (nat cutoff) (optional ty typed) (term it) (prop ip) (term st) (prop sp), expected with
+        | Some got, Some wanted -> term_eqb got wanted
+        | _ -> false
+      with Replay_limits.Coefficient_out_of_range -> expected = None
+      in comparison output ok
+  | item -> run_document output item
+let run output = function
+  | Form [Atom "Batch"; Form (Atom "L" :: (_ :: _ as cases))] ->
+      Stdlib.List.fold_left (fun status item -> let next = run_case output item in
+          if Stdlib.Buffer.length output > max_bytes then bad (); Stdlib.max status next) 0 cases
+  | item -> run_case output item
+let read_bounded path =
+  let ch = open_in_bin path in
+  Stdlib.Fun.protect ~finally:(fun () -> close_in_noerr ch) (fun () ->
+    let buffer = Stdlib.Buffer.create 65536 and chunk = Stdlib.Bytes.create 65536 in
+    let rec loop () =
+      let got = input ch chunk 0 (Stdlib.Bytes.length chunk) in
+      if got = 0 then Stdlib.Buffer.contents buffer
+      else if Stdlib.Buffer.length buffer > max_bytes - got then bad ()
+      else (Stdlib.Buffer.add_subbytes buffer chunk 0 got; loop ())
+    in loop ())
+let () =
+  let check, path = match Stdlib.Sys.argv with
+    | [|_; path|] -> run_document, path
+    | [|_; "--test-cases"; path|] -> run, path
+    | _ -> prerr_endline "usage: cppl-coq-checker [--test-cases] <replay.wire>"; exit 2
+  in
+  (* Do not publish a prefix of verdicts if a later case is malformed or fails. *)
+  let output = Stdlib.Buffer.create 4096 in
+  let result = try
+    let status = check output (parse (read_bounded path)) in
+    if Stdlib.Buffer.length output > max_bytes then bad ();
+    Stdlib.Buffer.output_buffer stdout output; flush stdout; status
+  with
+    | Bad_wire -> prerr_endline "cppl-coq-checker: malformed wire"; 2
+    | Sys_error _ | Stack_overflow | Out_of_memory | Invalid_argument _ | Failure _ ->
+        prerr_endline "cppl-coq-checker: execution failed"; 2
+  in exit result

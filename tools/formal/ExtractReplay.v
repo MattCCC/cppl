@@ -1,0 +1,16 @@
+(* Extract the actual Coq checker, not a separately implemented one.
+   The standard extraction mappings use Zarith for nat and Z; never native
+   fixed-width OCaml integers for mathematical values or indices. *)
+From Coq Require Import Extraction ExtrOcamlBasic ExtrOcamlNativeString
+  ExtrOcamlNatBigInt ExtrOcamlZBigInt.
+From CppL Require Import EvidenceReplay.
+Extraction Language OCaml.
+(* Preserve the standard Zarith mapping. At modulus zero, Normalize.v uses
+   the identity residue to hold exact @Z coefficients. The executable may
+   refuse a coefficient outside the native magnitude, never truncate it. *)
+From Coq Require Import ZArith.
+Extraction "replay_arithmetic.ml" Z.modulo Semantics.tin_rangeb.
+Extract Constant Z.modulo => "Replay_limits.modulo".
+Extract Constant Semantics.tin_rangeb => "Replay_limits.in_range".
+Extraction "cppl_checker.ml" replay_run replay_certificate replay_constraint replay_terms
+  replay_prepare replay_one Certificate.check_certificate Syntax.term_eqb.

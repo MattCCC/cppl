@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# Private wire decoder and its CLI: no accepted prefix on an invalid batch;
+# distinguish logical refusal (1) from malformed/failed execution (2).
+set -euo pipefail
+[[ $# == 3 ]] || exit 2
+root=$1 checker=$2 work=$3
+mkdir -p "$work"
+kernel=$(sed -n 's/.*kKernelVersion = "\([^"]*\)".*/\1/p' "$root/kernel/include/cppl/kernel/version.hpp")
+core=$(sed -n 's/.*kFormalCoreVersion = "\([^"]*\)".*/\1/p' "$root/kernel/include/cppl/kernel/version.hpp")
+hex() { printf 'x'; printf '%s' "$1" | od -An -v -tx1 | tr -d ' \n'; }
+k=$(hex "$kernel"); c=$(hex "$core")
+empty="(ReplayDocument $k $c (L) (L))"
+truep='(PEq (TInt 8 false) (Lit 8 false 1) (Lit 8 false 1))'
+proof="(ReplayDocument $k $c (L) (L (ReplayObligation x (L) $truep (Some ERefl))))"
+refused="(ReplayDocument x $c (L) (L))"
+count=0
+check() {
+    local value=$1 expected_status=$2 expected=$3 status=0
+    printf '%s\n' "$value" > "$work/case.wire"
+    "$checker" --test-cases "$work/case.wire" > "$work/case.actual" 2> "$work/case.err" || status=$?
+    printf '%s' "$expected" > "$work/case.expected"
+    if [[ $status != "$expected_status" ]] || ! cmp -s "$work/case.expected" "$work/case.actual"; then
+        echo "wire case $count expected $expected_status, got $status: $value" >&2
+        cat "$work/case.actual" "$work/case.err" >&2; exit 1
+    fi
+    count=$((count+1))
+}
+check "$empty" 0 $'COMPLETE 0\n'
+check "$proof" 0 $'PROVEN 0\nCOMPLETE 1\n'
+check "$refused" 1 $'REFUSED\n'
+check "(Batch (L $proof $refused $empty))" 1 $'PROVEN 0\nCOMPLETE 1\nREFUSED\nCOMPLETE 0\n'
+# Only the explicitly selected test interface accepts batches or model probes.
+for value in "(Batch (L $proof))" '(ExactCertificateCase 0 (L (Constraint (L) 1)) (L) (FarkasSum (L (Pair 0 1))))'; do
+    printf '%s\n' "$value" > "$work/test-only.wire"
+    status=0
+    "$checker" "$work/test-only.wire" > "$work/case.actual" 2> "$work/case.err" || status=$?
+    [[ $status == 2 && ! -s "$work/case.actual" ]]
+done
+for bad in '' '()' '(Batch (L))' '(Batch (L (Batch (L))))' '(Unknown)' ')' '(' \
+    "$empty trailing" "$empty $empty" "(Batch (L $proof (Unknown)))" "(Batch (L $proof (ReplayDocument)))" \
+    "(ReplayDocument $k $c (L) (L) extra)" "(ReplayDocument $k $c (X) (L))" \
+    "(ReplayDocument x0 $c (L) (L))" "(ReplayDocument xgg $c (L) (L))" \
+    "(ReplayDocument xFF $c (L) (L))" "(ReplayDocument $k $c (L) (L (ReplayObligation x (L) $truep (Some Unknown))))" \
+    "(ReplayDocument $k $c (L) (L (ReplayObligation x (L) $truep (Some (ERefl)))))" \
+    "(ReplayDocument $k $c (L) (L (ReplayObligation x (L) $truep (Some (EHyp -1)))))" \
+    '(CertificateCase -1 (L) (L) (FarkasSum (L)))' '(CertificateCase 01 (L) (L) (FarkasSum (L)))' \
+    '(CertificateCase -0 (L) (L) (FarkasSum (L)))' '(CertificateCase +1 (L) (L) (FarkasSum (L)))' \
+    '(CertificateCase 1000000000000000000000000000000000000000 (L) (L) (FarkasSum (L)))' \
+    '(CertificateCase 0 (L (Constraint (L) 1)) (L) (FarkasSum (L (Pair 0 1.0))))' \
+    '(CertificateCase 0 (L (Constraint (L) 1)) (L) (FarkasSum (L (Pair 0 -))))'; do
+    check "$bad" 2 ''
+    # A previous well-formed result may not leak on any decode failure.
+    # Empty text is excluded because adding it would not change the batch.
+    if [[ -n $bad && $bad != "$empty $empty" && $bad != "$empty trailing" ]]; then
+        check "(Batch (L $proof $bad))" 2 ''
+    fi
+done
+# Every proper nonempty truncation of the complete small proof document fails
+# at the decoder rather than being mistaken for a successful empty document.
+for ((i=1; i<${#proof}; ++i)); do check "${proof:0:i}" 2 ''; done
+# Exact upper bound for raw parse nesting, and one beyond it, exercised as
+# malformed inputs (no model computation needed for these hostile trees).
+for depth in 521 1024 4096; do
+    printf -v left '%*s' "$depth" ''; left=${left// /\(}; printf -v right '%*s' "$depth" ''; right=${right// /\)}
+    check "$left$right" 2 ''
+done
+for atom_size in 131074 262144; do
+    printf -v atom '%*s' "$atom_size" ''; atom=${atom// /a}; check "(ReplayDocument $atom $c (L) (L))" 2 ''
+done
+# Actual binary payloads rather than a shell string (which cannot hold NUL).
+for byte in '\000' '\377' '\011' '\015'; do
+    printf '%s' "$empty" > "$work/binary.wire"; printf '%b' "$byte" >> "$work/binary.wire"
+    status=0; "$checker" "$work/binary.wire" > "$work/case.actual" 2> "$work/case.err" || status=$?
+    [[ $status == 2 && ! -s "$work/case.actual" ]]; count=$((count+1))
+done
+for mode in no-arg missing-file extra-arg; do
+    status=0
+    case $mode in
+        no-arg) "$checker" > "$work/case.actual" 2> "$work/case.err" || status=$? ;;
+        missing-file) "$checker" "$work/absent.wire" > "$work/case.actual" 2> "$work/case.err" || status=$? ;;
+        extra-arg) "$checker" "$work/case.wire" extra > "$work/case.actual" 2> "$work/case.err" || status=$? ;;
+    esac
+    [[ $status == 2 && ! -s "$work/case.actual" ]]; count=$((count+1))
+done
+printf '%s\n' "$count wire boundary and CLI assertions passed"

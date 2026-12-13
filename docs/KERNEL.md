@@ -1096,8 +1096,8 @@ to rest on nothing but Coq's kernel: no axiom and no admitted proof
 | M2 term operations | done | `Semantics.v` (`eval_shift`, `eval_inst`, `holds_pshift`, `holds_pinst`), `Typing.v` (typing preserved by both), `Normalize.v` (`nf_sound`: normalization keeps the type and the meaning of every typed term; `nfprim_sound` for the float folds, which compute with `FloatKernel.v`) |
 | M3 arithmetic | done | `Linear.v` (`lin_sound_model`: the translation of section 12), `Certificate.v` (`check_certificate_sound`: certificate checking, section 13) |
 | M4 the rules | done, with no premise about normalization or arithmetic left | `Checker.v` (`check_sound`, `check_consistent`), `FloatFacts.v` (`float_row_sound`, rule 18, on `FloatOrder.v`), `IntFacts.v` (`int_row_sound`, rule 19), `Consistency.v`, `Normalize.v` (`check_sound_normalized`), `Linear.v` (`check_sound_closed`, `check_consistent_closed`, `kernel_sound`, `kernel_consistent`); `Derived.v` (the compositions proof statements and automation build, each accepted exactly when its parts are, and the well-founded order termination measures descend in) |
-| M5 reference checker | not started | |
-| M6 re-checkable evidence | not started | |
+| M5 reference checker | partial | `tools/formal/ExtractReplay.v` extracts the checker for differential tests against the native kernel |
+| M6 re-checkable evidence | partial | `EvidenceReplay.v` checks the definitions and obligations of a translated evidence document |
 
 `check_sound` is the soundness theorem of M4: if `check` accepts evidence `e`
 for `P`, `P` holds in every interpretation and every environment. It takes the
@@ -1475,9 +1475,8 @@ translation are transcribed the same way from `kernel/src/context.cpp`,
 `kernel/src/arithmetic.cpp` and `kernel/src/linear.cpp`. The drift test
 catches a changed set of formers, not a changed rule, and the three tables
 check normalization, translation and the rules on their rows only. The C++ kernel
-therefore stays in the logical TCB
-(TCB-META-002) until M5 runs an extracted checker beside it and M6 lets it
-re-check a build's evidence.
+therefore stays in the logical TCB (TCB-META-002). Running an extracted
+checker on the same samples tests correspondence on those inputs only.
 
 `Bits.v` is not about the kernel. It proves, over the integers and the model's
 `wrap`, the identities by which the obligation generator
@@ -1521,18 +1520,28 @@ environment. Rule 15 needs finiteness of the unsigned type; rules 2, 4, 7, 8,
 16 and 17 need M2; rule 9 needs M3. Exit: consistency relative to the calculus —
 `False` has no closed evidence.
 
-**M5 — An executable reference checker.** A checker extracted from M4 run
-beside the C++ kernel on the same inputs: the in-suite generator, every fuzz
-corpus and every obligation the test suite produces. A disagreement is a defect
-in one of the two. This is differential evidence about the C++ kernel, not a
-replacement for it.
+**M5 — An executable reference checker.** The extracted checker applies
+`Checker.check` with `Normalize.nf` and the arithmetic translation of
+`Linear.v`. `ReplayLimits.v` checks the products and running sums of each
+Farkas combination in input order. `bounded_certificate_checked` and
+`replay_linear_checked` show that passing those checks still requires
+acceptance by the model. The executable also enforces the magnitude bound
+on literals and polynomial coefficients at `@Z` (TCB-META-003). The underlying
+mathematical model retains its unbounded integers. The goal is differential
+agreement on the generator, fuzz corpora and every obligation the suite
+produces. See [the comparison tests](CI.md#reference-checker-tests).
 
-**M6 — Re-checkable evidence.** A versioned, serialized form of accepted
-evidence (the *Serialized proof certificate format* of `STATUS.md`, not started),
-so the extracted checker can re-check every obligation of a build. Only when a
-build's claims are re-checked that way does trust move from the C++ kernel to
-the mechanized checker and its proof assistant, and `TRUST.md` 5 records the
-change when it happens.
+**M6 — Re-checkable evidence.** `EvidenceReplay.v` accepts a translated
+document of the current kernel and core versions. Each definition must type
+check against its predecessors. The final environment is checked again for
+the signature and body conditions of the soundness theorem. For an obligation
+with premises, `replay_relative_sound` establishes the implication over those
+premises. `replay_proven_sound` establishes the goal for a closed proof under
+the same interpretation conditions as M4. An explicit assumption has neither
+proof nor premises and remains `TRUSTED`. `tools/formal/ReplayAudit.v` audits
+these theorems separately. Rechecking all obligations of a build also
+requires evidence from every translation unit and a way to establish its
+completeness and origin (TCB-RECHECK-004).
 
 The correspondence from source to core (`TRUST.md` 7–19) and erasure (`TRUST.md`
 29) are outside this plan; each needs its own formal account before any part of

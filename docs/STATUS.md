@@ -1150,8 +1150,17 @@ and certificate checking are mechanized, at the machine integer types and at
 `@Z`, and the checker is proven sound with no premise about normalization or
 arithmetic (`KERNEL.md` 17); `@N`'s membership and obligations and the
 conversions into and out of `@Z` are proven to mean what they state; the C++ kernel
-is not proven to implement the model, and the reference checker and
-re-checkable evidence (M5, M6) are not started.
+is not proven to implement the model.
+
+**Reference checker and evidence replay (M5, M6):** `PARTIAL`. The
+[optional checker](DEVELOPER_GUIDE.md#1910-rechecking-a-compilation) runs
+the extracted Coq judgment on a translation of canonical evidence. The
+[differential tests](CI.md#reference-checker-tests) compare generator inputs,
+kernel and evidence fuzz seeds and the compiler's proof-evidence fixtures.
+They do not yet cover every obligation produced by every build. The native
+kernel remains trusted. The executable's translation and extraction boundary,
+remaining differences in resource limits and the origin of the document are
+open correspondence questions (`TRUST.md`, TCB-META-002, TCB-RECHECK-004).
 
 ---
 
@@ -4972,8 +4981,8 @@ library (`quot_in_range`, `mul_quot_in_range`, `quot_antitone_nonneg`,
 and no other row (`int_row_beyond`); `check_sound` covers rule 19 with them,
 and `Audit.v` requires each closed.
 
-Beyond the gate, and open: M5, a reference checker, and M6, re-checkable
-evidence, through which trust would move from the C++ kernel to the model.
+M5 and M6 extend this gate with optional replay. Their scope and remaining
+work are recorded under the mechanized soundness model above.
 
 Pass condition: `check_sound` with no hypothesis, audited closed by
 `tools/formal/check.sh`.
@@ -5090,7 +5099,7 @@ below, and a change to a digest needs an RFC and a new version.
 | --- | --- |
 | `docs/SPEC.md` | `e4f708651b9a556bcde1a6922f4a7475023e01a3bbe98085e34ca4a1f0d4caf0` |
 | `docs/GRAMMAR.md` | `1ee8cc7f6842e37f371e519e4bcaa05c0e088db7a10ce56bbdd1a09659945f3e` |
-| `docs/KERNEL.md` | `dfa028ba6996542c5d053cb3c3d0963e61d9d2160b1fc26cef79277bd39dd413` |
+| `docs/KERNEL.md` | `c94877015e46f13e1ab601ccbd9d3e61c3aa10b943a6b107add39550eea371d2` |
 
 1.1.0 amended the frozen documents by the RFCs and slices `CHANGELOG.md` lists
 under "1.1.0", and 1.2.0 amends `SPEC.md` and `KERNEL.md` by those it lists
@@ -5098,7 +5107,9 @@ under "1.2.0", amends `GRAMMAR.md` only by the specification-intrinsic review
 RFC 0031 allows (the memory safety profile's resource contract clauses, section
 32), and moves the freeze
 statements of all three to 1.2.0, with the project version and the
-verification semantics; the digests above are of that text.
+verification semantics; the digests above include the 1.2.0 update to the
+M5 and M6 mechanization record. That update describes the optional checker
+and leaves the calculus and the native verification semantics unchanged.
 
 The verification semantics of 1.0.0 is `cppl-verification-9`, that of 1.1.0 is
 `cppl-verification-12` and that of 1.2.0 is `cppl-verification-13`, and the

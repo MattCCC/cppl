@@ -319,6 +319,8 @@ The production architecture is divided into explicit semantic components.
 | Compiler services       | reusable API for CLI/LSP/tools                             |
 | `cppl-lsp`              | C++L editor protocol surface                               |
 | `cppl-recheck`          | rechecking proof evidence and resource certificates        |
+| `cppl-coq-replay`       | translating canonical evidence for optional model replay   |
+| `cppl-coq-checker`      | executing the extracted Coq checker on that translation   |
 
 No component should own semantics already assigned to another component merely
 for convenience.
@@ -2991,6 +2993,22 @@ the requested path.
 so a reader fault, a premise left out or an assumption written as a proof cannot
 produce a `PROVEN`. An entry proven relative to the premises it lists is
 `RELATIVE`, never `PROVEN`.
+
+### Optional replay against the model
+
+`cppl-coq-replay` uses the same canonical reader and translates the parsed
+document into a private, bounded stream of constructors. It never submits
+proofs to the native checker. `tools/formal/replay_driver.ml` decodes that
+stream for `cppl-coq-checker`, which uses the definitions extracted from
+`formal/coq/EvidenceReplay.v`. Definition admission precedes any obligation.
+The driver reports results in document order only after checking the whole
+input. The test interface additionally accepts batches and direct probes of
+term operations and certificates.
+
+Neither executable feeds verdicts into the compiler or its proof cache.
+The comparison tests run both paths on the same input and fail on a
+disagreement. See [the model](KERNEL.md), [trust boundary](TRUST.md) and
+[developer guide](DEVELOPER_GUIDE.md#1910-rechecking-a-compilation).
 
 ---
 

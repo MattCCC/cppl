@@ -102,6 +102,38 @@ on purpose, as in `diff a b | head -n 40 >&2 || true`, may be cut short.
 
 ---
 
+## Reference checker tests
+
+The [optional replay build](DEVELOPER_GUIDE.md#1910-rechecking-a-compilation)
+has a dedicated target. Reuse its build directory so the Coq model test can
+check the same source, import and toolchain keys as extraction. After editing
+the checker, run the focused tests first.
+
+```sh
+cmake --build build/replay --target coq-replay-tests --parallel
+ctest --test-dir build/replay --parallel 8 --output-on-failure --no-tests=error \
+  -R 'architecture_coq_replay_boundary|formal_coq_(adapter_protocol|known_|fact_rows|wire_boundary|evidence_boundary|samples)'
+```
+
+For review, include the model audit, all stress shards and the compiler
+fixtures. The last test compiles each verified unit twice, compares its
+evidence byte for byte and checks tampered documents and fuzz seeds.
+
+```sh
+ctest --test-dir build/replay --parallel 8 --output-on-failure --no-tests=error \
+  -R 'architecture_(formal_model|coq_replay_boundary)|formal_kernel_model|formal_coq_'
+```
+
+The default eight stress shards use distinct deterministic seeds.
+`CPPL_COQ_STRESS_SHARDS` accepts 1 through 64 at configure time. Each shard
+adds 21,000 proof, 6,000 term and 2,500 certificate inputs plus solver
+proposals. A failing batch leaves its wire data, expected and actual output
+and per-case origins under `build/replay/tests/work/`. Compare statuses and
+exit codes. Any disagreement fails the test. The tests of the exact
+certificate model also exercise products outside the native range.
+
+---
+
 # 2. What each CI preset corresponds to
 
 Preset names are a stable, project-owned API. A workflow job and a developer

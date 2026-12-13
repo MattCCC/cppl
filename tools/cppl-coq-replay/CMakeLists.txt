@@ -1,0 +1,37 @@
+# M5/M6 transport, not a second proof checker. Optional extraction needs Coq,
+# OCaml and Zarith only for this reference tool, not for ordinary C++L builds.
+add_library(cppl_replay_wire STATIC wire.cpp)
+target_link_libraries(cppl_replay_wire PUBLIC cppl_artifact PRIVATE cppl_project_options)
+target_include_directories(cppl_replay_wire PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+cppl_check_headers(cppl_replay_wire)
+add_executable(cppl-coq-replay main.cpp)
+target_link_libraries(cppl-coq-replay PRIVATE cppl_replay_wire cppl_project_options)
+
+option(CPPL_BUILD_COQ_REPLAY "Build the independently extracted Coq reference checker and differential tests" OFF)
+if(CPPL_BUILD_COQ_REPLAY)
+    find_program(CPPL_COQC_EXECUTABLE NAMES coqc REQUIRED)
+    find_program(CPPL_REPLAY_OCAMLFIND NAMES ocamlfind REQUIRED)
+    execute_process(COMMAND "${CPPL_REPLAY_OCAMLFIND}" query zarith RESULT_VARIABLE zarith_status
+                    OUTPUT_QUIET ERROR_QUIET)
+    if(NOT zarith_status EQUAL 0)
+        message(FATAL_ERROR "CPPL_BUILD_COQ_REPLAY needs OCaml Zarith")
+    endif()
+    set(root "${CMAKE_SOURCE_DIR}")
+    # The model test revalidates the same content keys after the build.
+    set(CPPL_REPLAY_MODEL_DIR "${CMAKE_CURRENT_BINARY_DIR}/extracted/model" PARENT_SCOPE)
+    file(GLOB formal_sources CONFIGURE_DEPENDS "${root}/formal/coq/*.v" "${root}/tests/kernel/*_edges.tsv")
+    set(CPPL_REPLAY_CHECKER "${CMAKE_BINARY_DIR}/bin/cppl-coq-checker${CMAKE_EXECUTABLE_SUFFIX}"
+        CACHE INTERNAL "Path to independently extracted reference checker" FORCE)
+    add_custom_command(OUTPUT "${CPPL_REPLAY_CHECKER}"
+        COMMAND ${CMAKE_COMMAND} -E env "COQC=${CPPL_COQC_EXECUTABLE}" "OCAMLFIND=${CPPL_REPLAY_OCAMLFIND}"
+                sh "${root}/tools/formal/build-replay.sh" "${CMAKE_CURRENT_BINARY_DIR}/extracted" "${CPPL_REPLAY_CHECKER}"
+        DEPENDS ${formal_sources} "${root}/tools/formal/check.sh" "${root}/tools/formal/build-replay.sh"
+                "${root}/tools/formal/ReplayAudit.v" "${root}/tools/formal/ExtractReplay.v"
+                "${root}/tools/formal/replay_driver.ml" "${root}/tools/formal/replay_limits.ml"
+                "${CPPL_COQC_EXECUTABLE}" "${CPPL_REPLAY_OCAMLFIND}"
+        VERBATIM USES_TERMINAL)
+    add_custom_target(cppl-coq-checker-build ALL DEPENDS "${CPPL_REPLAY_CHECKER}")
+else()
+    # Keep header ownership and explicit builds, without work in normal builds.
+    set_target_properties(cppl_replay_wire cppl-coq-replay PROPERTIES EXCLUDE_FROM_ALL TRUE)
+endif()

@@ -4864,6 +4864,38 @@ PROJECT_VERIFIED std::int64_t add_minor(std::int64_t a, std::int64_t b)
 
 `e2e_optional_annotations` builds such a file both ways in C++17 and C++20.
 
+### 19.10. Rechecking a compilation
+
+To inspect the claims of one translation unit, keep the evidence and run the
+native rechecker on it. Use the same compiler flags as the original build.
+
+```sh
+cppl -std=c++20 -c example.cpp -o example.o --cppl-emit-evidence=example.evidence
+cppl-recheck example.evidence
+```
+
+For a second check with the extracted Coq model, use a separate build tree.
+This keeps Coq, OCaml and the differential tests out of the usual edit cycle.
+In addition to the compiler build dependencies, install Coq 8.18, OCaml with
+`ocamlopt`, Findlib and Zarith development files. From the repository root run
+
+```sh
+cmake -S . -B build/replay -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DCPPL_BUILD_TESTS=ON -DCPPL_BUILD_COQ_REPLAY=ON
+cmake --build build/replay --target coq-replay-tests --parallel
+sh tools/formal/replay.sh example.evidence \
+  build/replay/bin/cppl-coq-replay build/replay/bin/cppl-coq-checker
+```
+
+Use the compiler from the same revision as the checker. A zero exit means
+the document passed replay. Read each line before drawing conclusions.
+`PROVEN` is assumption-free, `RELATIVE` lists the premises, and `TRUSTED`
+identifies an explicit assumption. `COMPLETE 0` means there were no claims.
+A refusal or rejected proof exits 1. Treat any other failure as an incomplete
+check. Replay cannot tell you whether the document includes every obligation
+of the intended build. See [the trust boundary](TRUST.md) and
+[the verification commands](CI.md#reference-checker-tests).
+
 ## 20. C++L cheat sheet
 
 ### Core constructs

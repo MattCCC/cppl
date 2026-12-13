@@ -1,0 +1,89 @@
+add_test(NAME architecture_coq_replay_boundary
+    COMMAND bash "${CPPL_BOUNDED}" bash "${CMAKE_SOURCE_DIR}/tests/architecture/coq_replay_boundary.sh"
+            "${CMAKE_SOURCE_DIR}")
+set_tests_properties(architecture_coq_replay_boundary PROPERTIES LABELS "architecture;formal" TIMEOUT ${CPPL_TEST_TIMEOUT})
+
+# Opt-in is explicit: when enabled a missing tool or any disagreement fails.
+if(CPPL_BUILD_COQ_REPLAY)
+    add_executable(cppl-formal-samples samples.cpp ../fuzz/kernel_certificate.cpp)
+    target_include_directories(cppl-formal-samples PRIVATE "$<TARGET_PROPERTY:cppl_testing,INTERFACE_INCLUDE_DIRECTORIES>")
+    target_link_libraries(cppl-formal-samples PRIVATE cppl_replay_wire cppl_kernel_testing cppl_refutation cppl_project_options)
+    # A fuzz build's project_options carry fuzzer-no-link, exactly as with the
+    # ordinary standalone test executables. The captured source has no main.
+    add_test(NAME formal_coq_samples
+        COMMAND bash "${CPPL_BOUNDED}" bash "${CPPL_SCRATCH}" "${CPPL_TEST_WORK}/formal_coq_samples"
+                bash "${CMAKE_CURRENT_SOURCE_DIR}/run-samples.sh" $<TARGET_FILE:cppl-formal-samples>
+                "${CPPL_REPLAY_CHECKER}" "${CMAKE_SOURCE_DIR}/tests/fuzz/corpus"
+                "${CPPL_TEST_WORK}/formal_coq_samples")
+    add_test(NAME formal_coq_evidence
+        COMMAND bash "${CPPL_BOUNDED}" bash "${CPPL_SCRATCH}" "${CPPL_TEST_WORK}/formal_coq_evidence"
+                bash "${CMAKE_SOURCE_DIR}/tests/e2e/coq_replay.sh" $<TARGET_FILE:cppl>
+                "${CPPL_TEST_FIXTURES}" "${CPPL_TEST_WORK}/formal_coq_evidence"
+                $<TARGET_FILE:cppl-recheck> $<TARGET_FILE:cppl-coq-replay> "${CPPL_REPLAY_CHECKER}")
+    set_tests_properties(formal_coq_samples formal_coq_evidence PROPERTIES
+        LABELS "formal;kernel;differential" TIMEOUT ${CPPL_TEST_TIMEOUT})
+    set_tests_properties(formal_coq_evidence PROPERTIES PROCESSORS ${CPPL_TEST_JOBS}
+        ENVIRONMENT "CPPL_TEST_JOBS=${CPPL_TEST_JOBS}")
+endif()
+
+if(CPPL_BUILD_COQ_REPLAY)
+    add_test(NAME formal_coq_known_rules
+        COMMAND ${CPPL_BOUNDED_PREFIX} bash "${CMAKE_CURRENT_SOURCE_DIR}/known-evidence.sh"
+                "${CMAKE_SOURCE_DIR}" "${CPPL_TEST_WORK}/formal_coq_known_rules"
+                $<TARGET_FILE:cppl-recheck> $<TARGET_FILE:cppl-coq-replay> "${CPPL_REPLAY_CHECKER}")
+    add_test(NAME formal_coq_known_certificates
+        COMMAND ${CPPL_BOUNDED_PREFIX} bash "${CMAKE_CURRENT_SOURCE_DIR}/known-certificates.sh"
+                "${CPPL_REPLAY_CHECKER}" "${CPPL_TEST_WORK}/formal_coq_known_certificates")
+    set_tests_properties(formal_coq_known_rules formal_coq_known_certificates PROPERTIES
+        LABELS "formal;kernel;known-answer" TIMEOUT ${CPPL_TEST_TIMEOUT})
+
+    # Separate shards retain reproducible counterexamples and allow CTest to
+    # parallelize without sharing the scratch directory. Default: 236,000+
+    # additional inputs, not counting extra solver-proposed certificates.
+    set(CPPL_COQ_STRESS_SHARDS 8 CACHE STRING "Number of reference checker stress shards (1..64)")
+    if(NOT CPPL_COQ_STRESS_SHARDS MATCHES "^[1-9][0-9]*$" OR CPPL_COQ_STRESS_SHARDS GREATER 64)
+        message(FATAL_ERROR "CPPL_COQ_STRESS_SHARDS must be between 1 and 64")
+    endif()
+    math(EXPR last_shard "${CPPL_COQ_STRESS_SHARDS} - 1")
+    foreach(shard RANGE ${last_shard})
+        set(name "formal_coq_stress_${shard}")
+        add_test(NAME ${name}
+            COMMAND ${CPPL_BOUNDED_PREFIX} bash "${CPPL_SCRATCH}" "${CPPL_TEST_WORK}/${name}"
+                    bash "${CMAKE_CURRENT_SOURCE_DIR}/run-samples.sh" $<TARGET_FILE:cppl-formal-samples>
+                    "${CPPL_REPLAY_CHECKER}" "${CMAKE_SOURCE_DIR}/tests/fuzz/corpus"
+                    "${CPPL_TEST_WORK}/${name}" "${shard}")
+        set_tests_properties(${name} PROPERTIES LABELS "formal;kernel;differential;stress" TIMEOUT ${CPPL_TEST_TIMEOUT})
+    endforeach()
+endif()
+
+if(CPPL_BUILD_COQ_REPLAY)
+    add_executable(cppl-formal-fact-rows fact-rows.cpp)
+    target_link_libraries(cppl-formal-fact-rows PRIVATE cppl_artifact cppl_project_options)
+    # Compile native tools alongside extraction, with one explicit target for
+    # building just what the replay suite needs.
+    add_custom_target(coq-replay-tests DEPENDS cppl cppl-recheck cppl-coq-replay
+        cppl-formal-samples cppl-formal-fact-rows cppl-coq-checker-build)
+    add_test(NAME formal_coq_fact_rows
+        COMMAND ${CPPL_BOUNDED_PREFIX} bash "${CMAKE_CURRENT_SOURCE_DIR}/run-fact-rows.sh"
+                "${CMAKE_SOURCE_DIR}" "${CPPL_TEST_WORK}/formal_coq_fact_rows" $<TARGET_FILE:cppl-formal-fact-rows>
+                $<TARGET_FILE:cppl-recheck> $<TARGET_FILE:cppl-coq-replay> "${CPPL_REPLAY_CHECKER}")
+    add_test(NAME formal_coq_wire_boundary
+        COMMAND ${CPPL_BOUNDED_PREFIX} bash "${CMAKE_CURRENT_SOURCE_DIR}/wire-boundary.sh"
+                "${CMAKE_SOURCE_DIR}" "${CPPL_REPLAY_CHECKER}" "${CPPL_TEST_WORK}/formal_coq_wire_boundary")
+    set_tests_properties(formal_coq_fact_rows formal_coq_wire_boundary PROPERTIES
+        LABELS "formal;kernel;known-answer" TIMEOUT ${CPPL_TEST_TIMEOUT})
+endif()
+
+if(CPPL_BUILD_COQ_REPLAY)
+    add_test(NAME formal_coq_evidence_boundary
+        COMMAND ${CPPL_BOUNDED_PREFIX} bash "${CMAKE_CURRENT_SOURCE_DIR}/evidence-boundary.sh"
+                "${CMAKE_SOURCE_DIR}" "${CPPL_TEST_WORK}/formal_coq_evidence_boundary"
+                $<TARGET_FILE:cppl-recheck> $<TARGET_FILE:cppl-coq-replay> "${CPPL_REPLAY_CHECKER}")
+    set_tests_properties(formal_coq_evidence_boundary PROPERTIES LABELS "formal;kernel;known-answer" TIMEOUT ${CPPL_TEST_TIMEOUT})
+endif()
+
+# Adapter process-boundary tests do not require a proof assistant.
+add_test(NAME formal_coq_adapter_protocol
+    COMMAND ${CPPL_BOUNDED_PREFIX} bash "${CMAKE_CURRENT_SOURCE_DIR}/protocol-test.sh"
+            "${CMAKE_SOURCE_DIR}" "${CPPL_TEST_WORK}/formal_coq_adapter_protocol")
+set_tests_properties(formal_coq_adapter_protocol PROPERTIES LABELS "formal;protocol" TIMEOUT ${CPPL_TEST_TIMEOUT})
