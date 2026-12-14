@@ -29,6 +29,9 @@ FNR==NR {
     if (clean(words[1]) != m ".v") fail("missing source for " m)
     for(i=2;i<=n;i++) {
         d=clean(words[i]); if(d=="") continue
+        # Rocq 9.3 lists its worker executable on ordinary .vo rules.
+        # Only the toolchain path validated by the driver is exempt.
+        if (d == ENVIRON["CPPL_ROCQ_GRAPH_WORKER"] || d == ENVIRON["CPPL_ROCQ_GRAPH_WORKER_RAW"]) continue
         if (d !~ /\.vo$/) fail("unsupported dependency " d " for " m)
         sub(/\.vo$/,"",d)
         if (!(d in known)) fail("untracked dependency " d " for " m)

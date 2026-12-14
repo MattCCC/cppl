@@ -62,7 +62,6 @@ for m in "${modules[@]}"; do sources+=("$m.v"); done
 "$coqdep" -Q . CppL "${sources[@]}" > depends.txt 2> coqdep.err || { cat coqdep.err >&2; exit 1; }
 if [[ -s coqdep.err ]]; then cat coqdep.err >&2; exit 1; fi
 printf '%s\n' "${modules[@]}" > .coq-modules
-awk -f "$here/rocq-build-graph.awk" .coq-modules depends.txt > .rocq-build.mk
 # Fingerprint the installed toolchain and its standard libraries, not merely
 # the reported version. A trusted local cache is an optimization, not an
 # independently authenticated proof artifact. External loadpaths disable
@@ -73,7 +72,17 @@ depbin=$(command -v "$coqdep")
 "$coqbin" -config >> .coq-toolchain
 coqlib=$("$coqbin" -where)
 [[ -d $coqlib ]] || { echo "Rocq library not found: $coqlib" >&2; exit 1; }
-corelib=$(sed -n 's/^\(ROCQCORELIB\|COQCORELIB\)=//p' .coq-toolchain | head -n 1)
+corelib=$(sed -n 's/^\(ROCQRUNTIMELIB\|ROCQCORELIB\|COQCORELIB\)=//p' .coq-toolchain | head -n 1)
+# Rocq 9.3 emits the installed worker as a dependency of each proof.
+# Resolve it from the compiler configuration, not from the dependency file.
+rocq_worker=""
+rocq_worker_raw=""
+if [[ -n $corelib && -f $corelib/rocqworker && -x $corelib/rocqworker ]]; then
+    rocq_worker_raw="${corelib%/}/rocqworker"
+    rocq_worker="$(cd "$corelib" && pwd -P)/rocqworker"
+fi
+CPPL_ROCQ_GRAPH_WORKER="$rocq_worker" CPPL_ROCQ_GRAPH_WORKER_RAW="$rocq_worker_raw" \
+    awk -f "$here/rocq-build-graph.awk" .coq-modules depends.txt > .rocq-build.mk
 # Rocq's prelude, runtime plugins and Stdlib are separate packages. The
 # wrapper hash alone says nothing about the actual executable or libraries.
 # For a known opam layout fingerprint the complete installed library tree.
@@ -103,7 +112,7 @@ if [[ -n ${ROCQ:-} ]]; then
     fi
 fi
 {
-    printf '%s\n' 'cppl-rocq-cache-v3' '-q -Q . CppL' "profile=$CPPL_COQ_BUILD_PROFILE" "$(uname -s) $(uname -m)" "$coqbin" "$depbin" "$coqlib" "$corelib"
+    printf '%s\n' 'cppl-rocq-cache-v4' '-q -Q . CppL' "profile=$CPPL_COQ_BUILD_PROFILE" "$(uname -s) $(uname -m)" "$coqbin" "$depbin" "$coqlib" "$corelib"
     if [[ -n ${ROCQ:-} ]]; then
         printf 'rocq-path %s\n' "$ROCQ"
         printf 'rocq '; coq_hash_file "$ROCQ"
@@ -114,13 +123,16 @@ fi
         printf 'version-pins '; coq_hash_file "$here/rocq-versions.sh"
         printf 'toolchain-resolver '; coq_hash_file "$here/rocq-env.sh"
     fi
+    if [[ -n $rocq_worker ]]; then
+        printf 'rocqworker %s ' "$rocq_worker"; coq_hash_file "$rocq_worker"
+    fi
     printf 'coqc '; coq_hash_file "$coqbin"
     printf 'coqdep '; coq_hash_file "$depbin"
     printf 'worker '; coq_hash_file "$CPPL_COQ_BUILD_WORKER"
     printf 'driver '; coq_hash_file "$here/rocq-build.sh"
     printf 'hash-helper '; coq_hash_file "$here/rocq-build-hash.sh"
     printf 'graph '; coq_hash_file "$here/rocq-build-graph.awk"
-    printf 'ROCQPATH=%s\nROCQLIB=%s\nROCQCORELIB=%s\nROCQINIT=%s\n' "${ROCQPATH:-}" "${ROCQLIB:-}" "${ROCQCORELIB:-}" "${ROCQINIT:-}"
+    printf 'ROCQPATH=%s\nROCQLIB=%s\nROCQCORELIB=%s\nROCQRUNTIMELIB=%s\nROCQINIT=%s\n' "${ROCQPATH:-}" "${ROCQLIB:-}" "${ROCQCORELIB:-}" "${ROCQRUNTIMELIB:-}" "${ROCQINIT:-}"
     printf 'COQPATH=%s\nCOQLIB=%s\nCOQCORELIB=%s\nOCAMLPATH=%s\nCOQINIT=%s\n' "${COQPATH:-}" "${COQLIB:-}" "${COQCORELIB:-}" "${OCAMLPATH:-}" "${COQINIT:-}"
 } > .coq-fingerprint.tmp
 # Hash file contents in batches, preserving paths and a deterministic order.
@@ -137,7 +149,7 @@ cat .coq-toolchain >> .coq-fingerprint.tmp
 mv .coq-fingerprint.tmp .coq-fingerprint
 export CPPL_COQ_BUILD_FINGERPRINT
 CPPL_COQ_BUILD_FINGERPRINT=$(coq_hash_file .coq-fingerprint)
-if [[ -n ${COQPATH:-}${COQLIB:-}${COQCORELIB:-}${ROCQPATH:-}${ROCQLIB:-}${ROCQCORELIB:-}${ROCQINIT:-}${OCAMLPATH:-}${COQINIT:-}${LD_LIBRARY_PATH:-}${DYLD_LIBRARY_PATH:-}${CAML_LD_LIBRARY_PATH:-}${XDG_DATA_HOME:-}${XDG_DATA_DIRS:-} ||
+if [[ -n ${COQPATH:-}${COQLIB:-}${COQCORELIB:-}${ROCQPATH:-}${ROCQLIB:-}${ROCQCORELIB:-}${ROCQRUNTIMELIB:-}${ROCQINIT:-}${OCAMLPATH:-}${COQINIT:-}${LD_LIBRARY_PATH:-}${DYLD_LIBRARY_PATH:-}${CAML_LD_LIBRARY_PATH:-}${XDG_DATA_HOME:-}${XDG_DATA_DIRS:-} ||
       ( -n ${ROCQ:-} && -n ${HOME:-} && ( -d $HOME/.local/share/coq || -d $HOME/.local/share/rocq ) ) ]]; then
 
     export CPPL_COQ_BUILD_CLEAN=1 CPPL_COQ_BUILD_CACHE=''
