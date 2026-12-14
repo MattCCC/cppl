@@ -4874,10 +4874,13 @@ cppl -std=c++20 -c example.cpp -o example.o --cppl-emit-evidence=example.evidenc
 cppl-recheck example.evidence
 ```
 
-For a second check with the extracted Coq model, use a separate build tree.
-This keeps Coq, OCaml and the differential tests out of the usual edit cycle.
-In addition to the compiler build dependencies, install Coq 8.18, OCaml with
-`ocamlopt`, Findlib and Zarith development files. From the repository root run
+For a second check with the extracted Rocq model, use a separate build tree.
+This keeps Rocq, OCaml and the differential tests out of the usual edit cycle.
+In addition to the compiler build dependencies, install the toolchain pinned in
+`tools/formal/rocq-versions.sh` (Rocq 9.3.0, Stdlib 9.2.0, OCaml 4.14.2 with
+`ocamlopt`), Findlib and Zarith development files;
+`tools/formal/install-rocq.sh` installs it and
+`tools/formal/check-rocq-toolchain.sh` checks it. From the repository root run
 
 ```sh
 cmake -S . -B build/replay -G Ninja -DCMAKE_BUILD_TYPE=Release \

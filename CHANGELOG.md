@@ -25,6 +25,52 @@ evidence in [`docs/STATUS.md`](docs/STATUS.md), "V1 closure".
 - Keep the kernel and its reference documentation open to implementation
   changes; preserve semantic version identity and review requirements.
   The release freeze of `SPEC.md` and `GRAMMAR.md` is unchanged.
+- New kernel sources for the checkpoint: `ordered_table.hpp` (the owning AVL
+  tree behind the five Builder tables and the certificate coefficient
+  accumulator), `frame_buffer.hpp` (the checker's locals, assumptions and
+  arithmetic facts), `builder_fuel.hpp` (the shared 4096 active-call budget of
+  the recursive Builder entries), `term_rebuild.hpp` (single-pass definition
+  substitution) and `src/certificate.cpp`; about forty native regressions
+  under `tests/formal` (`STATUS.md`, native kernel refinement).
+
+### Reference checker and re-checkable evidence (M5, M6)
+
+- The Rocq checker is extracted to OCaml and linked with Zarith
+  (`tools/formal/build-replay.sh`, `ReplayAudit.v`, `ReplayExecution.v`).
+  `cppl-coq-replay` translates canonical evidence for it and
+  `cppl-coq-checker` runs it; neither feeds a verdict back into the compiler
+  or its proof cache (`CPPL_BUILD_COQ_REPLAY`, `DEVELOPER_GUIDE.md` 19.10).
+- An opt-in observation build records the final judgment of every candidate
+  in `automation::verify` and counts obligations without one, and
+  `tools/formal/replay-suite.sh` compares the ordinary suite's judgments with
+  the reference checker's (`compiler/automation/src/replay_capture.cpp`).
+- Evidence publication compares a separately generated claim inventory with
+  the round-tripped canonical document, and manifest v2 binds that inventory.
+  `tools/formal/replay-build.sh` captures and verifies an explicit, trusted
+  build plan: evidence, interfaces, objects and an optional link, with the
+  manifest anchored by an independently retained SHA-256.
+- The obligations layer gains an independent structural coverage pass over
+  the input VIR and the completed contract graph
+  (`compiler/obligations/src/coverage*.hpp`); it checks no proof.
+- M5 and M6 stay `PARTIAL` until their closure gates are recorded
+  (`STATUS.md`, mechanized soundness model; `CI.md`, reference checker tests).
+
+### Rocq toolchain
+
+- The model moves from `formal/coq` to `formal/rocq`, and the configured proof
+  assistant is Rocq 9.3.0 with Stdlib 9.2.0 and OCaml 4.14.2, pinned in
+  `tools/formal/rocq-versions.sh` (`KERNEL.md` 17). Earlier audit records
+  apply to Coq 8.18.0; a clean Rocq audit is required after the migration.
+- `make rocq` builds the model incrementally from its dependency graph
+  (`tools/formal/rocq-build.sh`), and formal CI runs under Docker or Podman
+  from an isolated source snapshot with a reused proof volume (`CI.md`).
+
+### Website
+
+- `website/` holds the static C++L website: a documentation browser, the
+  language handbook, interactive lessons and search, built with Node.js 26
+  and no runtime dependencies (`website/README.md`). It is not part of the
+  compiler build.
 
 ## 1.2.0
 

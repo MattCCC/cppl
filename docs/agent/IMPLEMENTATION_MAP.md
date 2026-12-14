@@ -1585,6 +1585,63 @@ not evidence                  no verdict rests on a program until a checked
                               certificate does (MSP-055)
 ```
 
+## kernel-mechanization
+
+The mechanized model of the kernel, its reference checker and the native
+refinement checkpoint (`KERNEL.md` 17 and 17.1; `STATUS.md`, mechanized
+soundness model and native kernel refinement; `TRUST.md` TCB-META-001 to
+TCB-META-003, TCB-RECHECK-004 and 5.5). It adds no SPEC rule and no proof
+former: the native kernel stays the proof authority of a compile.
+
+### Components
+
+```text
+formal model            formal/rocq/                      Rocq model of the core, checker,
+                                                          derived rules, floats and resources
+model audit             formal/rocq/Audit.v,              every listed theorem closed under
+                        tools/formal/check.sh             the global context
+reference checker (M5)  formal/rocq/EvidenceReplay.v,     extracted to OCaml; never feeds the
+                        ReplayExecution.v,                compiler or its proof cache
+                        tools/formal/ReplayAudit.v,
+                        tools/formal/replay_driver.ml
+replay adapter          tools/cppl-coq-replay/            canonical evidence to the checker's
+                                                          bounded constructor stream
+observation             compiler/automation/src/          opt-in record of each candidate's
+                        replay_capture.cpp                final judgment (CPPL_BUILD_COQ_REPLAY)
+evidence inventory      compiler/driver/src/evidence_io.cpp,  claim inventory against the
+(M6)                    compiler/artifact/include/cppl/   canonical document; manifest v2
+                        artifact/replay_inventory.hpp
+build-plan replay       tools/formal/replay-build.sh      capture and verify of a trusted plan
+coverage accounting     compiler/obligations/src/         structural accounting over VIR and
+                        coverage*.hpp                     the contract graph; checks no proof
+native refinement (M7)  kernel/include/cppl/kernel/       Builder tables, checker frames, the
+                        ordered_table.hpp,                recursive-call budget and term
+                        frame_buffer.hpp,                 reconstruction the model refines
+                        builder_fuel.hpp,
+                        term_rebuild.hpp
+source capture          tools/formal/capture_*,           pins the native sources the model
+                        tools/formal/Native*Input.v.in,   is stated of
+                        tools/formal/native-source.blobs
+Rocq build              tools/formal/rocq-*.sh, Makefile  incremental build from the
+                        (`make rocq`)                     dependency graph
+```
+
+### Required behavior
+
+```text
+one authority           a replay verdict is reported beside the native one,
+                        never substituted for it
+disagreement fails      a native/reference difference fails the comparison;
+                        it is never counted as a pass
+inventory complete      a published document holds every generated claim, and
+                        a missing or substituted artifact fails verification
+audited closed          no model theorem rests on an axiom or admitted proof
+model tracks kernel     a core change moves the model's version and former
+                        counts with it (architecture_formal_model)
+refinement is partial   no passing finite suite or Audit.v entry is a
+                        completion certificate for M7
+```
+
 ## Adding a feature to this map
 
 1. Add the feature to `FEATURE_INDEX.md`.

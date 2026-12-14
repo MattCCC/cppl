@@ -675,6 +675,22 @@ agrees with it.
 | Contracts never through an erased header | negative, cross-unit | covered — a C++L caller is accepted through the header and the defining unit's interface, and refused without the interface, through the erased header, through the erased header and the interface, and with an interface of another standard or of another `HALF_LIMIT`, which is accepted where both units were built with it; the twin of each unit is refused (`e2e/erased_headers.sh`, `negative/twins/shared_headers_*.cpp` citing `TU-007`, `TUBOUND-003`, `TUBOUND-005`) |
 | What erasure cannot delete is refused | negative, mutation | covered — a construct a macro spells, a macro expanding to C++L, a construct partly in another file or around a line its reading skips, C++L on a line no mode reads, a line directive, a refinement, a validation, a case split, unchecked clauses, malformed C++L, C++L the recognizer leaves that Clang refuses, a header C++ cannot read, one C reads otherwise once erased, one including a header with C++L, and each refused command, none writing a file; each check is mutation-checked (`negative/erased_headers.sh`, `unit/header_erasure_test.cpp` citing `TU-006` to `TU-010`; `header-erasure-*`) |
 
+### kernel mechanization and replay
+
+Rules: none in `SPEC.md`; `KERNEL.md` 17 and 17.1, `STATUS.md` mechanized
+soundness model and native kernel refinement, `CI.md` reference checker tests
+and native kernel refinement checks.
+
+| Required case | Category | Status |
+| --- | --- | --- |
+| Model audit | formal | covered — `formal_kernel_model` runs `tools/formal/check.sh` over `Audit.v`; gate open until a clean Rocq 9.3.0 audit is recorded |
+| Model and kernel shapes agree | formal, adversarial | covered — `architecture_formal_model` compares core version and former, primitive, lemma-row and resource constructor counts |
+| Reference checker against the native one | formal, adversarial | partial — `formal_coq_evidence`, `formal_coq_known_rules`, `formal_coq_known_certificates`, `formal_coq_samples` and the stress shards; the observed ordinary suite (`replay-suite.sh`) is a closure gate not yet recorded |
+| Adapter and wire bounds | adversarial | covered — `formal_coq_wire_boundary`, `formal_coq_adapter_protocol`, `formal_coq_resource_limits`, `architecture_coq_replay_boundary` |
+| Evidence inventory and build plans | formal, adversarial | covered — `formal_coq_evidence_boundary`, `formal_coq_capture_smoke`, `formal_capture_ledgers`, `formal_coq_build_replay`, `formal_replay_build_snapshot`: omission, substitution and stale inputs fail |
+| Replay refusals under mutation | mutation | covered — replay rows of `scripts/test-mutations.sh` (`MUTATION_TESTING.md`) |
+| Native refinement regressions | adversarial, formal | partial — `tests/formal/native_*` (budgets, Builder admission and fuel, ordered tables, frame buffer, storage, substitution, typing, context revision, acceptance lifetime); universal correspondence open |
+
 Status here describes test coverage, not implementation maturity.
 `docs/STATUS.md` is authoritative for the latter, and neither weakens what
 `docs/SPEC.md` requires.
