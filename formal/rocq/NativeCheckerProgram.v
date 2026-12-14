@@ -94,7 +94,7 @@ Definition source_rule_plan (validate : prop -> action)
    operation handles native normal/exception/undefined/exhaustion control;
    building a continuation does not execute it. Out-of-order or absent
    instructions are refused rather than silently replaced. *)
-Fixpoint run_instruction_tail (code : list nat) pc (acc : action) (rest : list action) : action :=
+Fixpoint run_instruction_tail (code : list nat) pc (acc : action) (rest : list action) {struct rest} : action :=
   match rest with
   | [] => acc
   | a::xs => match code with
