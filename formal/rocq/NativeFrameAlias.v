@@ -52,9 +52,9 @@ Proof.
   unfold frame_readonly_alias_push in E.
   destruct (nth_error (vector_entries v) index) as [[stamp original]|] eqn:Read;
     [|discriminate].
-  exists stamp, original. split; [exact Read|].
+  exists stamp, original. split; [reflexivity|].
   rewrite frame_buffer_push_projection in E.
-  now eapply vector_push_values.
+  exact (vector_push_values _ _ _ _ _ _ E).
 Qed.
 
 Theorem readonly_alias_failure_atomic : forall A (v w : vector_state A) index
@@ -121,7 +121,7 @@ Proof.
     as [[stamp original]|] eqn:Read; [|discriminate].
   pose proof (push_storage_refines A abi tag v w original base fresh W E)
     as [Good [Values _]].
-  exists stamp, original. now repeat split.
+  exists stamp, original. exact (conj eq_refl (conj Good Values)).
 Qed.
 
 Theorem allocated_readonly_alias_failure_atomic : forall A abi tag
