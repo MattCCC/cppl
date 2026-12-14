@@ -81,6 +81,7 @@ Print Assumptions captured_normalization_runs_model.
 (* The parsed loop has an independent operational relation, and the theorem
    ranges over all represented vectors and IDs, rather than a finite sample. *)
 From CppL Require Import NativeLookupSemantics NativeExecution NativeContainers.
+Local Open Scope string_scope.
 Definition captured_lookup := firstn 8 (skipn 33 captured_admission).
 Example captured_lookup_parsed : parse_lookup captured_lookup = Some native_lookup_program.
 Proof. vm_compute. reflexivity. Qed.
