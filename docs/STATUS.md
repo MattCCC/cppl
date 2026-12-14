@@ -2942,7 +2942,7 @@ invalidating operation through a checked certificate; shared ownership
 allocators and deleters (MSP-028). No verdict rests on a library model yet.
 
 The modeled program of a body (RFC 0031 workstream C2; `SPEC.md` 32.10, MEM-047
-to MEM-052; `TRUST.md` TCB-MEM-006) is `PARTIAL`. Under a memory safety
+to MEM-052 and MEM-055; `TRUST.md` TCB-MEM-006) is `PARTIAL`. Under a memory safety
 profile the Clang bridge lowers a function that is not a member, over integer,
 enumeration and `bool` parameters, locals and results, to the operations of
 the resource program: each automatic object's storage acquired, its object
@@ -2951,8 +2951,10 @@ the last declared first; each read and write at the version its contents
 hold; `if`, `while`, `do` and `for`, `break`, `continue` and `return`, with
 `&&`, `||` and `!` as routes, join versions where routes meet and at every
 loop head; and values as terms of the core's primitives
-(`unit_resource_program_test`, in C++17, C++20 and C++23). Every other form
-is refused by name, among them references, pointers, arrays, classes, calls,
+(`unit_resource_program_test`, in C++17, C++20 and C++23). Local lvalue
+references and pointers to those objects are followed to the object each
+designates, and an access through one is made to it (MEM-055). Every other form
+is refused by name, among them pointer parameters, pointer arithmetic, arrays, classes, calls,
 `new` and `delete`, `switch`, `goto`, `try` and `throw`, a modification inside
 an expression and flowing off the end of a function returning a value. Each
 program is given a certificate by the producer in
@@ -2964,7 +2966,7 @@ value, a local released as if deleted, released twice, read after its end or
 left unreleased (`unit_resource_certificate_test`, in C++17, C++20 and C++23).
 Nothing in the compile produces or checks a certificate yet, so no definition
 is covered by one (MEM-037 still refuses every one). Not yet met, and so not
-claimed: references and pointers, dynamic storage, calls, classes,
+claimed: pointer parameters and every pointer use MEM-055 refuses, dynamic storage, calls, classes,
 construction, destruction, RAII and moves, exceptional edges, the producer's
 place in the compile with its evidence obligations proven by the kernel, and
 every verdict (MSP-055).
@@ -5225,7 +5227,7 @@ in `KERNEL.md` against the version header without freezing its contents.
 
 | Frozen document | SHA-256 of its text, line endings as LF |
 | --- | --- |
-| `docs/SPEC.md` | `a5420bb5dbd69649b45450b4d98f081ee7cd191b2d799e60671f45106f30fab3` |
+| `docs/SPEC.md` | `1314225890cded30e6a382115b7e6766804f7f90d0614ff0531debde1d13cbd1` |
 | `docs/GRAMMAR.md` | `1ee8cc7f6842e37f371e519e4bcaa05c0e088db7a10ce56bbdd1a09659945f3e` |
 
 The release history and RFCs remain recorded in `CHANGELOG.md`. The M5/M6

@@ -251,7 +251,13 @@ text and its status row in `docs/STATUS.md`.
   value, a local released as if deleted, released twice, read after its end
   or left unreleased. It runs only under a profile, nothing in the compile
   produces a certificate yet, and no verdict rests on it (`STATUS.md`, "Memory
-  model status").
+  model status"). Local lvalue references and pointers to those objects are
+  admitted (MEM-055): neither is an object of the program, an access through
+  one is made to the object it designates at its contents' version, and one
+  that designates no live object is refused by the checker; a pointer must
+  designate the same object, or be null, on every route that meets. Pointer
+  parameters, pointer arithmetic and every other use of a pointer stay
+  refused by name.
 - Checked arithmetic builtins (RFC 0034; `SPEC.md` 29.8, ARITH-015 to
   ARITH-017): `__builtin_add_overflow(a, b, &x)`, `__builtin_sub_overflow` and
   `__builtin_mul_overflow` were refused, since `&` is not modeled, so a

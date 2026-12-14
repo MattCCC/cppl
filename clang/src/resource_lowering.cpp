@@ -135,7 +135,9 @@ std::uint32_t ResourceLowering::emit(resource::Operation operation, CXCursor at)
     std::vector<LiveObject> live;
     live.reserve(state_.live.size());
     for (const Live& object : state_.live) {
-        live.push_back(object.object);
+        if (object.naming == Naming::Object) {
+            live.push_back(object.object);
+        }
     }
     live_.push_back(std::move(live));
     open_ = {OpenEnd{index, resource::EdgeKind::Normal}};
@@ -185,11 +187,19 @@ ResourceLowering::Done ResourceLowering::join(std::vector<Route> routes, CXCurso
                                                     "the objects live where routes meet here could not be matched"));
         }
     }
+    for (const Route& route : routes) {
+        if (Done agreed = agree(route.state, first, at); !agreed) {
+            return agreed;
+        }
+    }
     state_ = std::move(routes.front().state);
     for (const Route& route : routes) {
         open_.insert(open_.end(), route.ends.begin(), route.ends.end());
     }
     for (std::size_t index = 0; index < state_.live.size(); ++index) {
+        if (state_.live[index].naming != Naming::Object) {
+            continue;
+        }
         LiveObject& joined = state_.live[index].object;
         bool agree = true;
         for (std::size_t other = 1; other < routes.size(); ++other) {
@@ -209,7 +219,9 @@ ResourceLowering::Done ResourceLowering::join(std::vector<Route> routes, CXCurso
 // from every iteration's end alike.
 void ResourceLowering::rejoin_versions() {
     for (Live& live : state_.live) {
-        live.object.version = fresh_version();
+        if (live.naming == Naming::Object) {
+            live.object.version = fresh_version();
+        }
     }
 }
 
@@ -257,8 +269,12 @@ ResourceLowering::Done ResourceLowering::leave_scopes(std::size_t keep, CXCursor
 }
 
 // An automatic object's lifetime ends, then its storage is released by the
-// end of its scope (MEM-048; MSP-017).
+// end of its scope (MEM-048; MSP-017). A reference or a pointer is no object
+// of the program and has nothing to end (MEM-055).
 ResourceLowering::Done ResourceLowering::end_object(std::size_t index, CXCursor at) {
+    if (state_.live[index].naming != Naming::Object) {
+        return {};
+    }
     LiveObject& object = state_.live[index].object;
     const resource::Version ended = fresh_version();
     emit(resource::End{object.pointer, object.leaves, ended}, at);
@@ -495,13 +511,17 @@ ResourceLowering::Done ResourceLowering::lower_variable(CXCursor variable) {
                                                     "' is not an automatic object, which the resource program "
                                                     "does not model yet"));
     }
+    std::vector<CXCursor> initializer = expressions_among(children_of(variable));
+    const CXTypeKind declared = clang_getCanonicalType(clang_getCursorType(variable)).kind;
+    if (declared == CXType_LValueReference || declared == CXType_Pointer) {
+        return lower_alias(variable, name, std::move(initializer));
+    }
     const auto scalar = resource_scalar(clang_getCursorType(variable));
     if (!scalar) {
         return std::unexpected(resource_refusal(variable, std::string(kUnmodeled),
                                                 "local '" + name + "' is " + scalar.error() +
                                                     ", which the resource program does not model yet"));
     }
-    std::vector<CXCursor> initializer = expressions_among(children_of(variable));
     if (initializer.size() > 1) {
         return std::unexpected(resource_refusal(variable, std::string(kAutomatic),
                                                 "the initializer of local '" + name + "' could not be resolved"));
@@ -647,8 +667,14 @@ ResourceLowering::Done ResourceLowering::lower_while(CXCursor statement, unsigne
     }
     Loop loop = std::move(loops_.back());
     loops_.pop_back();
+    if (Done agreed = agree(state_, head_state, statement); reachable() && !agreed) {
+        return agreed;
+    }
     link(open_, head);
     for (const Route& route : loop.continues) {
+        if (Done agreed = agree(route.state, head_state, statement); !agreed) {
+            return agreed;
+        }
         link(route.ends, head);
     }
     loop.breaks.push_back(Route{routes->when_false, head_state});
@@ -667,6 +693,7 @@ ResourceLowering::Done ResourceLowering::lower_do(CXCursor statement, unsigned d
                                                 "the parts of this 'do' loop could not be resolved"));
     }
     rejoin_versions();
+    const PathState head_state = state_;
     const auto head = static_cast<std::uint32_t>(program_.nodes.size());
     loops_.push_back(Loop{state_.scopes.size(), {}, {}});
     if (Done lowered = lower_loop_body(parts[0], depth); !lowered) {
@@ -682,6 +709,9 @@ ResourceLowering::Done ResourceLowering::lower_do(CXCursor statement, unsigned d
         auto routes = condition(parts[1], depth + 1);
         if (!routes) {
             return std::unexpected(routes.error());
+        }
+        if (Done agreed = agree(state_, head_state, statement); !agreed) {
+            return agreed;
         }
         link(routes->when_true, head);
         loop.breaks.push_back(Route{routes->when_false, state_});
@@ -749,6 +779,9 @@ ResourceLowering::Done ResourceLowering::lower_for(CXCursor statement, unsigned 
             if (Done stepped = lower_effect(*parts->increment); !stepped) {
                 return stepped;
             }
+        }
+        if (Done agreed = agree(state_, head_state, statement); reachable() && !agreed) {
+            return agreed;
         }
         link(open_, head);
         loop.breaks.push_back(Route{routes.when_false, head_state});

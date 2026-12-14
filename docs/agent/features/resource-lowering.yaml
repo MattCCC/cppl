@@ -46,6 +46,7 @@ rules:
   - MEM-050
   - MEM-051
   - MEM-052
+  - MEM-055
 
 depends_on:
   - resource-calculus

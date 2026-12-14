@@ -11,6 +11,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -50,11 +51,38 @@ class ResourceLowering {
     };
 
   private:
-    // An automatic object live on the path being lowered.
+    // What a name in scope stands for in the program: an automatic object, or
+    // a local reference or pointer, which is a pointer of the program and not
+    // an object (MEM-055).
+    enum class Naming : std::uint8_t { Object, Reference, Pointer };
+    // A name in scope on the path being lowered. `type` is an object's, or
+    // the referent's or the pointee's. An object's region, pointers and
+    // contents are `object`; a reference or a pointer is `alias`, and
+    // designates the object of region `designates`, or nothing where it is
+    // null.
     struct Live {
         CXCursor declaration = clang_getNullCursor();
         kernel::IntType type;
+        Naming naming = Naming::Object;
         LiveObject object;
+        resource::PointerVar alias{};
+        std::optional<resource::RegionVar> designates;
+    };
+    // Where an access goes: through `pointer`, to the object of `region`,
+    // which is `object` while it is live and none once its lifetime ended;
+    // no region where the pointer is null.
+    struct Place {
+        resource::PointerVar pointer;
+        std::optional<resource::RegionVar> region;
+        Live* object = nullptr;
+        kernel::IntType type;
+    };
+    // A pointer's value: a pointer variable's, and the object it designates,
+    // or no variable for `nullptr`.
+    struct PointerValue {
+        std::optional<resource::PointerVar> pointer;
+        std::optional<resource::RegionVar> region;
+        kernel::IntType type;
     };
     // What the lowering tracks along a path: the live objects, the first
     // declared first, and where each open scope's objects begin among them.
@@ -115,14 +143,22 @@ class ResourceLowering {
 
     // Expressions (resource_values.cpp).
     Done lower_effect(CXCursor expression);
-    Lowered<Live*> place_of(CXCursor expression);
-    Lowered<Value> read_object(Live& live, CXCursor at);
-    Done write_object(Live& live, CXCursor at);
     Lowered<Value> value_of(CXCursor expression, unsigned depth);
     Lowered<Value> binary_value(CXCursor expression, unsigned depth);
     Lowered<Value> unary_value(CXCursor expression, unsigned depth);
     Lowered<Value> literal_value(CXCursor expression);
     Lowered<Routes> condition(CXCursor expression, unsigned depth);
+
+    // Places, references and pointers (resource_places.cpp).
+    Lowered<Place> place_of(CXCursor expression, unsigned depth);
+    [[nodiscard]] Place place_through(resource::PointerVar pointer, std::optional<resource::RegionVar> region,
+                                      const kernel::IntType& type);
+    Lowered<Value> read_place(const Place& place, CXCursor at);
+    Done write_place(const Place& place, CXCursor at);
+    Lowered<PointerValue> pointer_value(CXCursor expression, unsigned depth);
+    Done lower_alias(CXCursor variable, const std::string& name, std::vector<CXCursor> initializer);
+    Done assign_pointer(CXCursor left, CXCursor right, CXCursor at);
+    Done agree(const PathState& arriving, const PathState& target, CXCursor at) const;
 
     std::string symbol_;
     std::string prefix_;

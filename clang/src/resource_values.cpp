@@ -39,6 +39,7 @@ constexpr std::string_view kCorrespondence = "MEM-047";
 constexpr std::string_view kValues = "MEM-049";
 constexpr std::string_view kSequencing = "MEM-051";
 constexpr std::string_view kUnmodeled = "MEM-052";
+constexpr std::string_view kPointers = "MEM-055";
 
 std::vector<CXCursor> operands_of(CXCursor expression) {
     std::vector<CXCursor> found;
@@ -85,35 +86,40 @@ ResourceLowering::Done ResourceLowering::lower_effect(CXCursor expression) {
     const bool assigns =
         kind == CXCursor_BinaryOperator && clang_getCursorBinaryOperatorKind(top) == CXBinaryOperator_Assign;
     if ((assigns || kind == CXCursor_CompoundAssignOperator) && operands.size() == 2) {
+        // A pointer is assigned a pointer; any other modification of one is
+        // arithmetic, refused where its place is resolved (MEM-055).
+        if (assigns && clang_getCanonicalType(clang_getCursorType(operands[0])).kind == CXType_Pointer) {
+            return assign_pointer(operands[0], operands[1], top);
+        }
         // The right operand is sequenced before the left one and the
         // assignment (C++17 [expr.ass]); before C++17 nothing in the right
         // operand writes, so the order of its reads is immaterial.
         if (auto value = value_of(operands[1], 0); !value) {
             return std::unexpected(value.error());
         }
-        auto target = place_of(operands[0]);
+        auto target = place_of(operands[0], 0);
         if (!target) {
             return std::unexpected(target.error());
         }
         if (!assigns) {
-            if (auto old = read_object(**target, top); !old) {
+            if (auto old = read_place(*target, top); !old) {
                 return std::unexpected(old.error());
             }
         }
-        return write_object(**target, top);
+        return write_place(*target, top);
     }
     if (kind == CXCursor_UnaryOperator && operands.size() == 1) {
         const CXUnaryOperatorKind op = clang_getCursorUnaryOperatorKind(top);
         if (op == CXUnaryOperator_PreInc || op == CXUnaryOperator_PreDec || op == CXUnaryOperator_PostInc ||
             op == CXUnaryOperator_PostDec) {
-            auto target = place_of(operands[0]);
+            auto target = place_of(operands[0], 0);
             if (!target) {
                 return std::unexpected(target.error());
             }
-            if (auto old = read_object(**target, top); !old) {
+            if (auto old = read_place(*target, top); !old) {
                 return std::unexpected(old.error());
             }
-            return write_object(**target, top);
+            return write_place(*target, top);
         }
     }
     // A discarded value: its reads are made, which asks no less than C++ does
@@ -121,48 +127,6 @@ ResourceLowering::Done ResourceLowering::lower_effect(CXCursor expression) {
     if (auto value = value_of(top, 0); !value) {
         return std::unexpected(value.error());
     }
-    return {};
-}
-
-// The object an assignment or an increment modifies: a local or a parameter
-// of this function, named (MEM-049).
-ResourceLowering::Lowered<ResourceLowering::Live*> ResourceLowering::place_of(CXCursor expression) {
-    CXCursor designated = expression;
-    while (clang_getCursorKind(designated) == CXCursor_ParenExpr && operands_of(designated).size() == 1) {
-        designated = operands_of(designated).front();
-    }
-    if (clang_getCursorKind(designated) != CXCursor_DeclRefExpr) {
-        return std::unexpected(resource_refusal(designated, std::string(kUnmodeled),
-                                                "an object designated by a " + resource_kind_name(designated) +
-                                                    " is not modeled by the resource program yet"));
-    }
-    Live* live = find_live(clang_getCursorReferenced(designated));
-    if (live == nullptr) {
-        return std::unexpected(resource_refusal(designated, std::string(kUnmodeled),
-                                                "'" + take(clang_getCursorSpelling(designated)) +
-                                                    "' is not an automatic object of this function, which the "
-                                                    "resource program does not model yet"));
-    }
-    return live;
-}
-
-// A read of an object's whole value: a fresh value, named nowhere else, of
-// the version its contents hold (MEM-049).
-ResourceLowering::Lowered<ResourceLowering::Value> ResourceLowering::read_object(Live& live, CXCursor at) {
-    const kernel::IntType type = live.type;
-    const resource::LogicalVar target = fresh_logical(type);
-    const resource::LogicalVar saved = fresh_logical(type);
-    emit(resource::Read{target, saved, live.object.pointer, live.object.leaves, live.object.version}, at);
-    return Value{kernel::Term::variable(kernel::VarIndex{target.value}), type};
-}
-
-// A write of an object's whole value: its contents get a fresh version, and
-// its object is initialized (MEM-049).
-ResourceLowering::Done ResourceLowering::write_object(Live& live, CXCursor at) {
-    const resource::Version written = fresh_version();
-    emit(resource::Write{live.object.pointer, live.object.leaves, written}, at);
-    live.object.version = written;
-    live.object.state = resource::ObjectState::Initialized;
     return {};
 }
 
@@ -184,18 +148,14 @@ ResourceLowering::Lowered<ResourceLowering::Value> ResourceLowering::value_of(CX
         case CXCursor_CXXBoolLiteralExpr:
             return literal_value(expression);
         case CXCursor_DeclRefExpr: {
-            const CXCursor referenced = clang_getCursorReferenced(expression);
-            if (clang_getCursorKind(referenced) == CXCursor_EnumConstantDecl) {
+            if (clang_getCursorKind(clang_getCursorReferenced(expression)) == CXCursor_EnumConstantDecl) {
                 return literal_value(expression);
             }
-            Live* live = find_live(referenced);
-            if (live == nullptr) {
-                return std::unexpected(resource_refusal(expression, std::string(kUnmodeled),
-                                                        "'" + take(clang_getCursorSpelling(expression)) +
-                                                            "' is not an automatic object of this function, which "
-                                                            "the resource program does not model yet"));
+            auto place = place_of(expression, depth + 1);
+            if (!place) {
+                return std::unexpected(place.error());
             }
-            return read_object(*live, expression);
+            return read_place(*place, expression);
         }
         // An implicit conversion libclang does not name: a read of the object its
         // operand designates, or a conversion of its value, and either is the
@@ -230,6 +190,13 @@ ResourceLowering::Lowered<ResourceLowering::Value> ResourceLowering::value_of(CX
         case CXCursor_CompoundAssignOperator:
             return std::unexpected(modifies_inside(expression, "a compound assignment"));
         case CXCursor_UnaryOperator:
+            if (clang_getCursorUnaryOperatorKind(expression) == CXUnaryOperator_Deref) {
+                auto place = place_of(expression, depth + 1);
+                if (!place) {
+                    return std::unexpected(place.error());
+                }
+                return read_place(*place, expression);
+            }
             return unary_value(expression, depth);
         default:
             break;
@@ -244,6 +211,13 @@ ResourceLowering::Lowered<ResourceLowering::Value> ResourceLowering::binary_valu
                                                 "the operands of this operator could not be resolved"));
     }
     const CXBinaryOperatorKind op = clang_getCursorBinaryOperatorKind(expression);
+    for (const CXCursor operand : operands) {
+        if (clang_getCanonicalType(clang_getCursorType(operand)).kind == CXType_Pointer) {
+            return std::unexpected(resource_refusal(expression, std::string(kPointers),
+                                                    "the operator '" + take(clang_getBinaryOperatorKindSpelling(op)) +
+                                                        "' on a pointer is not modeled by the resource program yet"));
+        }
+    }
     kernel::PrimOp primitive = kernel::PrimOp::AddWrap;
     bool compares = false;
     switch (op) {

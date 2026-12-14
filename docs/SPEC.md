@@ -4702,13 +4702,31 @@ statements; `if` with no init-statement or condition variable that is not `if co
 statement. As values it admits literals, enumerators, named locals and parameters, parentheses,
 implicit conversions and `static_cast`, functional and C-style casts between those scalars,
 `+`, `-`, `*`, `/`, `%`, the comparisons, unary `+`, `-` and `!`, and, as conditions only, `&&`,
-`||` and `!`. Everything else is refused by name, among it references and pointers, arrays,
+`||` and `!`. Everything else is refused by name, among it references and pointers other
+than the local ones MEM-055 admits, arrays,
 objects of class type, calls of every kind (implicit constructor and destructor calls
 included), `new` and `delete`, lambdas, `switch`, `goto` and labels, `try` and `throw`,
 range-based `for`, objects of static or thread storage duration, a proof-only declaration in a
 body, `?:`, the comma operator, bitwise and shift operators, `sizeof`, and `&&` or `||` used as
 a value. A later revision of this section widens the list rule by rule; until it admits a form,
-the form's refusal stands.
+the form's refusal stands. MEM-055 is the first such widening.
+
+[MEM-055] **Local references and pointers.** The lowering admits a local lvalue reference, and
+a local pointer, to one of the scalar types MEM-052 admits. Neither is an object of the
+program: it has no storage the program acquires, since nothing the lowering admits takes its
+address, and it has nothing to end where its scope ends. Binding a reference to an object of
+its type, or initializing or assigning a pointer with `&` of such an object, with another such
+local pointer or with `nullptr`, makes it designate that object, or nothing. A read or write
+through a reference, or through `*` of a pointer, is an access to the object it designates, at
+the version that object's contents hold; where it designates no live object the access is made
+all the same, and the certificate checker refuses it (MEM-013). Where routes meet, a pointer
+designates the same object, or is null, on every route, or the body is refused. Refused by
+name: a reference or pointer with no initializer, a reference bound to anything but an object
+of its type, a pointer to anything but such an object, `*` of a null pointer constant, a null
+pointer constant other than `nullptr`, an implicit conversion to a pointer from another type,
+pointer arithmetic, a pointer used other than by `*`, by `&` of what it designates or by being
+assigned a pointer, and every pointer that is not a local pointer of the function, its
+parameters among them.
 
 ## 32.11 Memory safety records of verification interfaces
 
