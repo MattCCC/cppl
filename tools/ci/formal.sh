@@ -12,7 +12,7 @@ case "$shards" in ''|0*|*[!0-9]*) echo 'stress shards must be 1..64' >&2; exit 2
 
 # Fail before configuring if a toolchain dependency is unavailable. Coq's
 # version is printed for reproducibility; the audited build decides validity.
-coqc --version
+rocq -v
 ocamlopt -version
 ocamlfind query zarith
 
