@@ -34,7 +34,7 @@ Lemma order_code_cmp_reverse : forall a b,
   order_code_cmp a b = CompOpp (order_code_cmp b a).
 Proof.
   induction a as [|x xs IH]; intros [|y ys]; cbn [order_code_cmp]; try reflexivity.
-  rewrite (Z.compare_antisym y x). destruct (Z.compare x y); cbn [lex CompOpp]; auto.
+  rewrite (Z.compare_antisym x y). destruct (Z.compare x y); cbn [lex CompOpp]; auto.
 Qed.
 Lemma order_code_cmp_trans : forall a b c,
   order_code_cmp a b = Lt -> order_code_cmp b c = Lt -> order_code_cmp a c = Lt.
@@ -48,7 +48,7 @@ Proof.
   - apply Z.compare_eq_iff in X. subst y. rewrite Y. reflexivity.
   - apply Z.compare_eq_iff in Y. subst z. rewrite X. reflexivity.
   - apply Z.compare_lt_iff in X,Y.
-    assert (C : Z.compare x z = Lt) by (apply Z.compare_lt_iff; lia).
+    assert (C : Z.compare x z = Lt) by (apply Z.compare_lt_iff; exact (Z.lt_trans _ _ _ X Y)).
     rewrite C. reflexivity.
 Qed.
 
@@ -128,47 +128,47 @@ Qed.
 
 Theorem term_code_prefix : forall a, term_code_prefix_property a.
 Proof.
-  induction a as [i|w s z|d ts H|o w s ts H|D i u IH|D u IHu x IHx|F z|o T ts H]
+  induction a as [i|w s z|d ts H|o w s ts H|D i u IH|D u x IHu IHx|F z|o T ts H]
     using term_ind'; unfold term_code_prefix_property in *;
     intros b l r; destruct b as [j|w' s' z'|d' us|o' w' s' us|D' j u'|D' u' x'|F' z'|o' T' us];
     try reflexivity.
-  - change (lex (Z.compare (Z.of_nat i) (Z.of_nat j)) (order_code_cmp l r) = _).
+  - match goal with |- _ = ?rhs => change (lex (Z.compare (Z.of_nat i) (Z.of_nat j)) (order_code_cmp l r) = rhs) end.
     rewrite Nat2Z.inj_compare. reflexivity.
-  - change (lex (Z.compare (Z.of_nat w) (Z.of_nat w'))
+  - match goal with |- _ = ?rhs => change (lex (Z.compare (Z.of_nat w) (Z.of_nat w'))
       (lex (Z.compare (signed_order_code s) (signed_order_code s'))
-        (lex (Z.compare z z') (order_code_cmp l r))) = _).
+        (lex (Z.compare z z') (order_code_cmp l r))) = rhs) end.
     rewrite Nat2Z.inj_compare, signed_code_exact. cbn [tcmp].
     now rewrite <- !order_lex_assoc.
-  - change (lex (Z.compare (Z.of_nat d) (Z.of_nat d'))
-      (order_code_cmp (arguments_order_code ts ++ l) (arguments_order_code us ++ r)) = _).
+  - match goal with |- _ = ?rhs => change (lex (Z.compare (Z.of_nat d) (Z.of_nat d'))
+      (order_code_cmp (arguments_order_code ts ++ l) (arguments_order_code us ++ r)) = rhs) end.
     rewrite Nat2Z.inj_compare, (argument_code_prefix ts H us l r).
-    change (_ = lex (lex (Nat.compare d d') (lcmp ts us)) (order_code_cmp l r)).
+    match goal with |- ?lhs = _ => change (lhs = lex (lex (Nat.compare d d') (lcmp ts us)) (order_code_cmp l r)) end.
     symmetry. apply order_lex_assoc.
-  - change (lex (Z.compare (Z.of_nat (op_rank o)) (Z.of_nat (op_rank o')))
+  - match goal with |- _ = ?rhs => change (lex (Z.compare (Z.of_nat (op_rank o)) (Z.of_nat (op_rank o')))
       (lex (Z.compare (Z.of_nat w) (Z.of_nat w'))
         (lex (Z.compare (signed_order_code s) (signed_order_code s'))
-          (order_code_cmp (arguments_order_code ts ++ l) (arguments_order_code us ++ r)))) = _).
+          (order_code_cmp (arguments_order_code ts ++ l) (arguments_order_code us ++ r)))) = rhs) end.
     rewrite !Nat2Z.inj_compare, signed_code_exact, (argument_code_prefix ts H us l r).
-    change (_ = lex (lex (Nat.compare (op_rank o) (op_rank o'))
-      (lex (Nat.compare w w') (lex (bcmp s s') (lcmp ts us)))) (order_code_cmp l r)).
+    match goal with |- ?lhs = _ => change (lhs = lex (lex (Nat.compare (op_rank o) (op_rank o'))
+      (lex (Nat.compare w w') (lex (bcmp s s') (lcmp ts us)))) (order_code_cmp l r)) end.
     now rewrite !order_lex_assoc.
-  - change (order_code_cmp ((string_order_code (type_order_key D) ++ Z.of_nat i :: term_order_code u) ++ l)
-      ((string_order_code (type_order_key D') ++ Z.of_nat j :: term_order_code u') ++ r) = _).
+  - match goal with |- _ = ?rhs => change (order_code_cmp ((string_order_code (type_order_key D) ++ Z.of_nat i :: term_order_code u) ++ l)
+      ((string_order_code (type_order_key D') ++ Z.of_nat j :: term_order_code u') ++ r) = rhs) end.
     rewrite <- !app_assoc, string_code_prefix. cbn [app order_code_cmp].
     rewrite Nat2Z.inj_compare, IH. cbn [tcmp type_order_cmp]. now rewrite !order_lex_assoc.
-  - change (order_code_cmp ((string_order_code (type_order_key D) ++ term_order_code u ++ term_order_code x) ++ l)
-      ((string_order_code (type_order_key D') ++ term_order_code u' ++ term_order_code x') ++ r) = _).
+  - match goal with |- _ = ?rhs => change (order_code_cmp ((string_order_code (type_order_key D) ++ term_order_code u ++ term_order_code x) ++ l)
+      ((string_order_code (type_order_key D') ++ term_order_code u' ++ term_order_code x') ++ r) = rhs) end.
     rewrite <- !app_assoc, string_code_prefix, IHu, IHx.
     cbn [tcmp type_order_cmp]. now rewrite !order_lex_assoc.
-  - change (lex (Z.compare (Z.of_nat (fmt_rank F)) (Z.of_nat (fmt_rank F')))
-      (lex (Z.compare z z') (order_code_cmp l r)) = _).
+  - match goal with |- _ = ?rhs => change (lex (Z.compare (Z.of_nat (fmt_rank F)) (Z.of_nat (fmt_rank F')))
+      (lex (Z.compare z z') (order_code_cmp l r)) = rhs) end.
     rewrite Nat2Z.inj_compare. cbn [tcmp]. symmetry. apply order_lex_assoc.
-  - change (lex (Z.compare (Z.of_nat (fop_rank o)) (Z.of_nat (fop_rank o')))
+  - match goal with |- _ = ?rhs => change (lex (Z.compare (Z.of_nat (fop_rank o)) (Z.of_nat (fop_rank o')))
       (order_code_cmp ((string_order_code (type_order_key T) ++ arguments_order_code ts) ++ l)
-        ((string_order_code (type_order_key T') ++ arguments_order_code us) ++ r)) = _).
+        ((string_order_code (type_order_key T') ++ arguments_order_code us) ++ r)) = rhs) end.
     rewrite Nat2Z.inj_compare, <- !app_assoc, string_code_prefix, (argument_code_prefix ts H us l r).
-    change (_ = lex (lex (Nat.compare (fop_rank o) (fop_rank o'))
-      (lex (type_order_cmp T T') (lcmp ts us))) (order_code_cmp l r)).
+    match goal with |- ?lhs = _ => change (lhs = lex (lex (Nat.compare (fop_rank o) (fop_rank o'))
+      (lex (type_order_cmp T T') (lcmp ts us))) (order_code_cmp l r)) end.
     unfold type_order_cmp. now rewrite !order_lex_assoc.
 Qed.
 Lemma order_lex_end : forall c, lex c Eq = c.
@@ -227,7 +227,7 @@ Theorem degree_order_strict_weak :
 Proof.
   split; [intro a; rewrite degree_order_self; discriminate|]. split; [apply degree_order_trans|].
   intros a b c A B C D. apply degree_order_incomparability in A; [|exact B].
-  apply degree_order_incomparability in C; [|exact D]. rewrite !degree_order_code_exact, A, C.
+  apply degree_order_incomparability in C; [|exact D]. rewrite !degree_order_code_exact, C, A.
   rewrite order_code_cmp_self. split; discriminate.
 Qed.
 

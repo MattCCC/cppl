@@ -50,7 +50,7 @@ Proof.
     cbn [DecimalString.NilZero.string_of_uint].
   all: try solve [rewrite spelling_uint_digits by exact H; now rewrite N].
   cbn [String.append spelling_uint spelling_digit DecimalString.uint_of_char].
-  rewrite spelling_uint_stop by exact H. change (Nat.of_uint Decimal.Nil,rest) = (n,rest).
+  rewrite spelling_uint_stop by exact H. change ((Nat.of_uint Decimal.Nil,rest) = (n,rest)).
   now rewrite N.
 Qed.
 
@@ -134,7 +134,7 @@ Definition spelling_read_header (s : string) : option (spelling_head * string) :
 Lemma spelling_fields_unfold : forall ts,
   ((fix go (xs : list ty) : string :=
       match xs with [] => "" | U::us => type_order_key U ++ (";" ++ go us) end) ts) = spelling_fields ts.
-Proof. induction ts; simpl; [reflexivity|now rewrite IHts]. Qed.
+Proof. reflexivity. Qed.
 
 Lemma spelling_read_signed : forall w tail,
   spelling_boundary tail = true ->
@@ -157,11 +157,11 @@ Proof.
   intros T rest B. destruct T as [w s|id ts|U k|F].
   - destruct s; destruct w as [|w].
     + reflexivity.
-    + change (spelling_read_header (String "i"%char (decimal_nat (S w) ++ rest)) = _).
+    + change (spelling_read_header (String "i"%char (decimal_nat (S w) ++ rest)) = Some (HeadInt (S w) true,rest)).
       now apply spelling_read_signed.
-    + change (let '(n,r) := spelling_number (decimal_nat 0 ++ rest) in Some (HeadInt n false,r)) = _.
+    + change ((let '(n,r) := spelling_number (decimal_nat 0 ++ rest) in Some (HeadInt n false,r)) = Some (HeadInt 0 false,rest)).
       now rewrite spelling_nat_digits.
-    + change (let '(n,r) := spelling_number (decimal_nat (S w) ++ rest) in Some (HeadInt n false,r)) = _.
+    + change ((let '(n,r) := spelling_number (decimal_nat (S w) ++ rest) in Some (HeadInt n false,r)) = Some (HeadInt (S w) false,rest)).
       now rewrite spelling_nat_digits.
   - cbn [type_order_key spelling_header spelling_body]. rewrite spelling_fields_unfold.
     rewrite !spelling_append_assoc.
@@ -169,12 +169,12 @@ Proof.
       | (n,tail) => match spelling_strip ":" tail with
         | Some name => match spelling_take n name with
           | Some (i,after) => option_map (fun r => (HeadValue i,r)) (spelling_strip "]{" after)
-          | None => None end | None => None end end = _).
+          | None => None end | None => None end end = Some (HeadValue id, spelling_fields ts ++ "}" ++ rest)).
     rewrite spelling_nat_digits by reflexivity. rewrite spelling_strip_exact, spelling_take_exact, spelling_strip_exact.
     reflexivity.
   - cbn [type_order_key spelling_header spelling_body]. rewrite !spelling_append_assoc.
-    change (let '(n,tail) := spelling_number (decimal_nat k ++ ("]{" ++ type_order_key U ++ "}" ++ rest)) in
-      option_map (fun r => (HeadIndexed n,r)) (spelling_strip "]{" tail)) = _.
+    change ((let '(n,tail) := spelling_number (decimal_nat k ++ ("]{" ++ type_order_key U ++ "}" ++ rest)) in
+      option_map (fun r => (HeadIndexed n,r)) (spelling_strip "]{" tail)) = Some (HeadIndexed k,type_order_key U ++ "}" ++ rest)).
     rewrite spelling_nat_digits by reflexivity. rewrite spelling_strip_exact. reflexivity.
   - destruct F; reflexivity.
 Qed.
@@ -208,8 +208,9 @@ Theorem spelling_prefix_unique : forall a, spelling_prefix_property a.
 Proof.
   induction a as [w s|id xs All|u k IH|F] using ty_ind';
     unfold spelling_prefix_property in *; intros b l r L R E;
-    pose proof (spelling_header_exact _ _ L) as A;
-    pose proof (spelling_header_exact _ _ R) as B;
+    match type of E with type_order_key ?a ++ _ = _ =>
+      pose proof (spelling_header_exact a l L) as A end;
+    pose proof (spelling_header_exact b r R) as B;
     rewrite E in A; rewrite B in A;
     destruct b as [v t|name ys|v j|G]; cbn [spelling_header spelling_body] in A;
     try discriminate;
@@ -218,12 +219,12 @@ Proof.
         assert (Headers : h'=h) by congruence;
         assert (Bodies : body'=body) by congruence
     end;
-    try solve [split; congruence].
+    cbn [String.append] in Bodies; try solve [split; congruence].
   - assert (id=name) by congruence. subst name. rewrite !spelling_append_assoc in Bodies.
     destruct (spelling_fields_exact xs All ys l r Bodies) as [-> ->]. auto.
   - assert (k=j) by congruence. subst j. rewrite !spelling_append_assoc in Bodies.
     destruct (IH v ("}" ++ l) ("}" ++ r) eq_refl eq_refl Bodies) as [-> Rest].
-    split; [reflexivity|congruence].
+    cbn [String.append] in Rest. split; [reflexivity|congruence].
 Qed.
 Theorem type_order_key_injective : forall a b, type_order_key a = type_order_key b -> a=b.
 Proof.
