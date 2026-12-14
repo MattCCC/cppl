@@ -238,7 +238,7 @@ Proof.
   pose proof (admitted_coefficient_modulus w s Ty) as M.
   pose proof (reader_read_refines_at w s limit degree max_terms M B (S depth) 0 t p used ltac:(lia) R) as [Value Steps].
   split; [exact S1|]. split; [exact S2|]. split; [exact S3|].
-  split; [exact Ty|]. split; [exact D|]. split; assumption.
+  split; [reflexivity|]. split; [exact D|]. split; assumption.
 Qed.
 Theorem polynomial_source_mutation_refused : forall rs fs es w s depth degree max_terms limit t,
   (rs <> polynomial_reader_source \/ fs <> polynomial_finish_source \/ es <> polynomial_entry_source) ->
