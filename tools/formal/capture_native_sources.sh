@@ -111,7 +111,7 @@ else
                     slice kernel/src/linear.cpp 26 33
                     slice kernel/include/cppl/kernel/types.hpp 21 23
                     slice kernel/include/cppl/kernel/proof.hpp 289 321
-                    slice kernel/include/cppl/kernel/context.hpp 76 88
+                    slice kernel/include/cppl/kernel/context.hpp 122 134
                     slice kernel/include/cppl/kernel/linear.hpp 20 54
                 } > "$work/support"
                 native_coq_list captured_certificate_support "$work/support" ;;
