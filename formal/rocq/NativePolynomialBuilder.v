@@ -287,8 +287,9 @@ Theorem polynomial_value_step_with_terms_refines : forall C depth degree limit m
   exists next, Linear.value (c_sig C) (c_body C) G (S depth) (S k) b t w s = Some (next,e) /\ builder_state_equiv out next.
 Proof.
   intros C depth degree limit max_terms G k run L V a b t w s out e R E.
-  unfold polynomial_value_step_with_terms in E. rewrite tree_find_expression_exact in E. destruct (int_ty_ok w s) eqn:T; [|discriminate].
+  unfold polynomial_value_step_with_terms in E. destruct (int_ty_ok w s) eqn:T; [|discriminate].
   destruct (builder_normal_configured C depth degree limit max_terms t) as [u|] eqn:N; [|discriminate].
+  rewrite tree_find_expression_exact in E.
   pose proof (builder_normal_configured_exact _ _ _ _ _ _ _ L N) as NF.
   cbn [Linear.value]. fold (Linear.variable (c_sig C) (c_body C) G (S depth)).
   rewrite <- NF, <- (bs_values a b R).
@@ -339,7 +340,7 @@ Theorem normalized_value_corresponds : forall C degree limit G,
   0 <= limit <= uint64_max -> value_corresponds (c_sig C) (c_body C) G max_depth (normalized_value C degree limit).
 Proof. exact polynomial_value_corresponds. Qed.
 
-Arguments polynomial_value_run _ _%nat_scope _%Z_scope _%nat_scope _ _ _%nat_scope _.
+Arguments polynomial_value_run _ _%_nat_scope _%_Z_scope _%_nat_scope _ _ _%_nat_scope _.
 Example polynomial_allocates_wrap :
   match polynomial_value_run chain_context 8 100 3 Linear.empty
     (Prim AddWrap 8 true [Var 0;Var 1]) 8 true with
@@ -392,12 +393,12 @@ Proof.
 Qed.
 
 Example polynomial_configured_cap_one_refuses_two_terms :
-  polynomial_value_run_with_terms chain_context (Nat.pred max_depth) 8 100 1 3 Linear.empty
-    (Prim AddWrap 0 true [Var 0;Var 1]) 0 true = None.
+  polynomial_value_run_with_terms chain_context (Nat.pred max_depth) 8 100 1 3%nat Linear.empty
+    (Prim AddWrap 0 true [Var 0;Var 1]) 0%nat true = None.
 Proof. vm_compute. reflexivity. Qed.
 Example polynomial_configured_cap_two_accepts_two_terms :
-  match polynomial_value_run_with_terms chain_context (Nat.pred max_depth) 8 100 2 3 Linear.empty
-    (Prim AddWrap 0 true [Var 0;Var 1]) 0 true with
+  match polynomial_value_run_with_terms chain_context (Nat.pred max_depth) 8 100 2 3%nat Linear.empty
+    (Prim AddWrap 0 true [Var 0;Var 1]) 0%nat true with
   | Some (out,e) => length (svars out) = 2%nat /\ scons out = [] /\
                     eterms e = [(0%nat,1);(1%nat,1)]
   | None => False end.
