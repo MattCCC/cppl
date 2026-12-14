@@ -1,7 +1,7 @@
 (* Bind the concrete table to Builder's existing checked coefficient loops.
    No new arithmetic, normalization, or certificate algorithm is introduced. *)
 From Stdlib Require Import List Bool Arith ZArith Lia Sorting.Sorted.
-From CppL Require Import NativeOrderedTable NativeContainers NativeMapOrder NativeBuilderMachine NativeBuilderArithmetic.
+From CppL Require Import NativeOrderedTable NativeContainers NativeMapOrder NativeBuilderMachine NativeBuilderArithmetic NativeLinearSafety.
 Import ListNotations.
 Local Open Scope Z_scope.
 Definition coefficient_tree := ordered_tree (nat*Z).
@@ -39,19 +39,19 @@ Lemma coefficient_list_subtract_exact : forall rows v a,
 Proof.
   intros rows. induction rows as [|[u b] rows IH]; intros v a O; unfold list_coefficient_subtract.
   - cbn [ordered_find map_sub_entry]. destruct (checked_subtract 0 a) as [z|]; [|reflexivity].
-    cbn [ordered_erase ordered_put option_map zero_or_entry]. destruct (Z.eqb z 0); reflexivity.
+    cbn [ordered_erase ordered_put option_map zero_or_entry]. unfold zero_or_entry. destruct (Z.eqb z 0); reflexivity.
   - unfold key_ordered, key_lt in O. cbn [map fst] in O. inversion O as [|? ? Tail All]; subst.
     assert (Right : Forall (fun p : nat*Z => Nat.compare u (fst p) = Lt) rows).
     { apply Forall_forall. intros p I. rewrite Forall_forall in All. apply All. apply in_map. exact I. }
     cbn [ordered_find map_sub_entry]. destruct (Nat.compare v u) eqn:C.
     + apply Nat.compare_eq_iff in C. subst u.
       destruct (checked_subtract b a) as [z|]; [|reflexivity]. cbn [option_map zero_or_entry ordered_put ordered_erase].
-      rewrite Nat.compare_refl. destruct (Z.eqb z 0); [|reflexivity].
+      unfold zero_or_entry. rewrite Nat.compare_refl. destruct (Z.eqb z 0); [|reflexivity].
       f_equal. eapply erase_right_absent; eauto using Nat.compare_eq_iff, natural_compare_transitive, Nat.compare_refl.
     + assert (Absent : @ordered_find nat Nat.compare Z v rows = None).
       { eapply right_keys_absent; eauto using Nat.compare_eq_iff, natural_compare_transitive. }
       rewrite Absent. destruct (checked_subtract 0 a) as [z|]; [|reflexivity].
-      cbn [option_map zero_or_entry ordered_put ordered_erase]. rewrite C. destruct (Z.eqb z 0); [|reflexivity].
+      cbn [option_map zero_or_entry ordered_put ordered_erase]. unfold zero_or_entry. rewrite C. destruct (Z.eqb z 0); [|reflexivity].
       f_equal. f_equal. eapply erase_right_absent; eauto using Nat.compare_eq_iff, natural_compare_transitive.
     + specialize (IH v a Tail). unfold list_coefficient_subtract in IH. rewrite <- IH.
       destruct (checked_subtract (match @ordered_find nat Nat.compare Z v rows with Some z => z | None => 0 end) a) as [z|]; [|reflexivity].
@@ -79,7 +79,7 @@ Theorem coefficient_subtract_loop_exact : forall rows t,
   coefficient_ordered t -> option_map tree_rows (coefficient_subtract_rows t rows) =
   run_rows subtract_step rows (tree_rows t).
 Proof.
-  induction rows as [|[v a] rows IH]; intros t O; [reflexivity|]. cbn [coefficient_subtract_rows run_rows subtract_step fst snd].
+  induction rows as [|[v a] rows IH]; intros t O; [reflexivity|]. cbn [coefficient_subtract_rows run_rows]. unfold subtract_step at 1. cbn [fst snd].
   pose proof (coefficient_subtract_exact t v a O) as E. destruct (coefficient_subtract t v a) as [next|] eqn:N;
     cbn [option_map] in E; rewrite <- E; [|reflexivity].
   apply IH. eapply coefficient_subtract_preserves; eauto.

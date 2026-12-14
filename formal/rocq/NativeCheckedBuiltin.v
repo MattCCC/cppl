@@ -74,7 +74,7 @@ Theorem builtin_failure_exact : forall op a b x,
     x = wide_residue (builtin_integer op a b) /\ ~ wide_representable (builtin_integer op a b).
 Proof.
   intros. unfold builtin_store. destruct (checked_wide (builtin_integer op a b)) eqn:E.
-  - split; [discriminate|]. intros [_ N]. apply checked_wide_exact in E as [_ R]. contradiction.
+  - split; [discriminate|]. intros [_ N]. apply checked_wide_exact in E as [-> R]. exfalso. exact (N R).
   - apply checked_wide_none_builtin in E. split; intros H.
     + inversion H; subst. auto.
     + destruct H as [-> _]. reflexivity.
