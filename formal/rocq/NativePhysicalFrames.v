@@ -131,7 +131,7 @@ Proof.
   split.
   - split; [exact V|]. split; [exact H|]. split.
     + apply (proj1 (physical_disjoint_exact l h (replace_locals s v p) V H)); exact B.
-    + split; [exact WP|]. unfold physical_payload_matches. cbn [project_frames replace_locals physical_locals physical_assumptions physical_payloads frame_locals frame_assumptions local_values assumption_values].
+    + split; [exact WP|]. unfold physical_payload_matches, local_values, assumption_values, project_frames, replace_locals. cbn [physical_locals physical_assumptions physical_payloads frame_locals frame_assumptions].
       rewrite (vector_push_values _ _ _ _ _ _ Projection). exact MP.
   - split; [exact Projection|reflexivity].
 Qed.
@@ -159,7 +159,7 @@ Proof.
   split.
   - split; [exact L|]. split; [exact V|]. split.
     + apply (proj1 (physical_disjoint_exact l h (replace_assumptions s v p) L V)); exact B.
-    + split; [exact WP|]. unfold physical_payload_matches. cbn [project_frames replace_assumptions physical_locals physical_assumptions physical_payloads frame_locals frame_assumptions local_values assumption_values].
+    + split; [exact WP|]. unfold physical_payload_matches, local_values, assumption_values, project_frames, replace_assumptions. cbn [physical_locals physical_assumptions physical_payloads frame_locals frame_assumptions].
       rewrite (vector_push_values _ _ _ _ _ _ Projection). exact MP.
   - split; [exact Projection|reflexivity].
 Qed.
@@ -188,7 +188,7 @@ Proof.
   - split; [exact V|]. split; [exact H|]. split.
     + unfold physical_disjoint in *. cbn [replace_locals physical_locals physical_assumptions].
       intros a b x y A B. rewrite Layout in A. eapply D; eauto.
-    + split; [exact WP|]. unfold physical_payload_matches. cbn [replace_locals project_frames physical_locals physical_assumptions physical_payloads frame_locals frame_assumptions local_values assumption_values].
+    + split; [exact WP|]. unfold physical_payload_matches, local_values, assumption_values, project_frames, replace_locals. cbn [physical_locals physical_assumptions physical_payloads frame_locals frame_assumptions].
       rewrite (vector_pop_values _ _ _ R). exact MP.
   - split; [exact R|reflexivity].
 Qed.
@@ -206,7 +206,7 @@ Proof.
   - split; [exact L|]. split; [exact V|]. split.
     + unfold physical_disjoint in *. cbn [replace_assumptions physical_locals physical_assumptions].
       intros a b x y A B. rewrite Layout in B. eapply D; eauto.
-    + split; [exact WP|]. unfold physical_payload_matches. cbn [replace_assumptions project_frames physical_locals physical_assumptions physical_payloads frame_locals frame_assumptions local_values assumption_values].
+    + split; [exact WP|]. unfold physical_payload_matches, local_values, assumption_values, project_frames, replace_assumptions. cbn [physical_locals physical_assumptions physical_payloads frame_locals frame_assumptions].
       rewrite (vector_pop_values _ _ _ R). exact MP.
   - split; [exact R|reflexivity].
 Qed.
@@ -236,7 +236,7 @@ Proof.
     + unfold physical_disjoint in *.
       intros p q a b A B. cbn [replace_locals physical_locals physical_assumptions] in A,B.
       rewrite Layout in A. eapply D; eauto.
-    + split; [exact WP|]. unfold physical_payload_matches. cbn [replace_locals project_frames physical_locals physical_assumptions physical_payloads frame_locals frame_assumptions local_values assumption_values].
+    + split; [exact WP|]. unfold physical_payload_matches, local_values, assumption_values, project_frames, replace_locals. cbn [physical_locals physical_assumptions physical_payloads frame_locals frame_assumptions].
       rewrite (proj2 (vector_clear_wf _ _ _ R)). exact MP.
   - exact (conj R (conj eq_refl (conj O Layout))).
 Qed.
@@ -318,7 +318,7 @@ Theorem physical_hypothesis_backed : forall l h s i,
       (physical_assumptions s) = Returned (physical_assumptions s) (A,n).
 Proof.
   intros l h s i [L [H _]] I. cbn [project_frames frame_assumptions] in I.
-  destruct (live_element_in_bounds _ _ _ _ _ H ltac:(lia)) as [[A n] E]. eauto.
+  destruct (live_element_in_bounds _ _ _ _ (vector_size (av_values (physical_assumptions s)) - 1 - i) H ltac:(lia)) as [[A n] E]. eauto.
 Qed.
 Lemma physical_hypothesis_refines : forall l h m i P,
   physical_refines l h (physical_hypothesis m i P) (frame_hypothesis m i P).
@@ -326,16 +326,17 @@ Proof.
   intros l h m i P s W. unfold physical_hypothesis, frame_hypothesis.
   cbn [project_frames frame_assumptions frame_locals].
   destruct (i <? vector_size (av_values (physical_assumptions s))) eqn:B.
-  - apply Nat.ltb_lt in B. destruct (physical_hypothesis_backed l h s i W B) as [A [n E]].
+  - apply Nat.ltb_lt in B as Bound. destruct (physical_hypothesis_backed l h s i W Bound) as [A [n E]].
     rewrite E. pose proof W as W0. destruct W as [L [H [D [WP MP]]]].
-    pose proof (live_element_stack_lookup _ _ _ _ _ _ H B E) as Lookup.
-    rewrite Lookup.
+    pose proof (live_element_stack_lookup _ _ _ _ _ _ H Bound E) as Lookup.
     pose proof Lookup as Indexed. apply stack_lookup_refines in Indexed as [_ Indexed].
     destruct (payload_assumption_read _ _ _ _ _ WP MP Indexed) as [root [Slot Read]].
     rewrite Slot. apply live_matches_exact in Read. rewrite Read. unfold hypothesis_outcome.
-    destruct (checked_hypothesis m (vector_size (av_values (physical_locals s))) n A P);
-      cbn [physical_result]; [split; [exact W0|split; [reflexivity|split; reflexivity]]|exact W0].
-  - split; [exact W|split; [reflexivity|split; reflexivity]].
+    destruct (checked_hypothesis m (vector_size (av_values (physical_locals s))) n A P) eqn:Checked; [|exact W0].
+    split; [exact W0|]. split; [|split; reflexivity].
+    cbn [project_frames frame_locals frame_assumptions]. now rewrite B, Lookup, Checked.
+  - split; [exact W|]. split; [|split; reflexivity].
+    cbn [project_frames frame_assumptions]. now rewrite B.
 Qed.
 
 (* Manual pop is reached only on normal return, including rejection. An
@@ -365,7 +366,7 @@ Proof.
   pose proof (vector_push_values _ _ _ _ _ _ P) as Values.
   assert (V : local_values (project_frames after) = local_values (project_frames s) ++ [T]) by
     (unfold local_values in *; congruence).
-  assert (Nonempty : local_values (project_frames after) <> []) by (rewrite V; intros K; apply app_eq_nil in K; tauto).
+  assert (Nonempty : local_values (project_frames after) <> []) by (rewrite V; intros K; apply app_eq_nil in K as [_ K]; discriminate).
   destruct (physical_pop_local_total l h after A Nonempty) as [last [Pop [Last [PopSpec Keep]]]]. rewrite Pop.
   cbn [physical_result]. split; [exact Last|]. split.
   - unfold frame_with_local. cbn [abi_frame_policy local_capacity local_failure]. rewrite P.
@@ -393,7 +394,7 @@ Proof.
   pose proof (vector_push_values _ _ _ _ _ _ P) as Values.
   assert (V : assumption_values (project_frames after) = assumption_values (project_frames s) ++ [(A,vector_size (frame_locals (project_frames s)))]) by
     (unfold assumption_values in *; congruence).
-  assert (Nonempty : assumption_values (project_frames after) <> []) by (rewrite V; intros K; apply app_eq_nil in K; tauto).
+  assert (Nonempty : assumption_values (project_frames after) <> []) by (rewrite V; intros K; apply app_eq_nil in K as [_ K]; discriminate).
   destruct (physical_pop_assumption_total l h after Wafter Nonempty) as [last [Pop [Last [PopSpec Keep]]]]. rewrite Pop.
   cbn [physical_result]. split; [exact Last|]. split.
   - unfold frame_with_assumption. cbn [abi_frame_policy assumption_capacity assumption_failure]. rewrite P.
@@ -421,12 +422,12 @@ Definition physical_type t T : physical_action := fun s =>
   if payload_locals_readable (physical_payloads s) (local_values (project_frames s)) then
     physical_guard (fun L _ => teq (infer_native_public sig L limit t) T) s
   else Some Undefined.
-Definition physical_motive validate T P := physical_local l place T (validate P).
+Definition physical_motive (validate : prop -> physical_action) T P := physical_local l place T (validate P).
 Local Infix ";;" := physical_then (at level 50, left associativity).
 (* A single ELin scope owns the reserved buffer and the copied facts until
    its consumer has returned or thrown. Nested rule checks have distinct
    local arenas. A failed reserve or copy never invokes the next operation. *)
-Definition physical_fact_head validate rec P e :=
+Definition physical_fact_head (validate : prop -> physical_action) (rec : prop -> evid certificate -> physical_action) P e :=
   validate P ;; physical_const (is_eq P) ;; rec P e.
 Fixpoint physical_facts_loop validate rec (fs : list (prop * evid certificate))
     (after : list prop -> physical_action) b s {struct fs}
@@ -473,9 +474,9 @@ Proof.
   intros v r fs after s heap E. unfold physical_facts_run in E. rewrite fact_reserve_source_exact in E.
   destruct (fact_reserve (length fs) (fact_reserve_failure place (length fs))) as [b u|b ex| |] eqn:Reserve; try discriminate.
   - eapply physical_facts_loop_cleanup; [|exact E].
-    unfold fact_reserve in Reserve. destruct (length fs), (fact_reserve_failure place _); inversion Reserve; apply fact_reserved_wf.
+    unfold fact_reserve in Reserve. destruct (fact_reserve_failure place (length fs)), (length fs); inversion Reserve; apply fact_reserved_wf.
   - eapply fact_finish_cleanup; [|exact E].
-    unfold fact_reserve in Reserve. destruct (length fs), (fact_reserve_failure place _); inversion Reserve; apply fact_reserved_wf.
+    unfold fact_reserve in Reserve. destruct (fact_reserve_failure place (length fs)), (length fs); inversion Reserve; apply fact_reserved_wf.
 Qed.
 Definition physical_ops : frame_operations physical_action :=
   @mkFrameOperations physical_action physical_const physical_guard physical_type
@@ -523,7 +524,7 @@ Proof.
       destruct (fact_push_success P (fact_copy_budget place P) b next B Push) as [Next [Capacity Values]].
       assert (Size : length (fact_entries next) = S (length (fact_entries b))).
       { unfold fact_values in Values. apply (f_equal (@length prop)) in Values.
-        rewrite app_length, !map_length in Values. simpl in Values. lia. }
+        rewrite length_app, !length_map in Values. simpl in Values. lia. }
       assert (Cap' : length fs + length (fact_entries next) <= fact_capacity next) by
         (rewrite Size, Capacity; simpl in Cap; lia).
       specialize (IH next Next Cap' t Wt). rewrite Values, <- app_assoc in IH. simpl in IH.
@@ -548,14 +549,14 @@ Proof.
   destruct (fact_reserve (length fs) (fact_reserve_failure place (length fs))) as [b []|b ex| |] eqn:Reserve;
     cbn [physical_result fact_finish fst]; try exact W.
   - assert (B : b = fact_reserved (length fs)).
-    { unfold fact_reserve in Reserve. destruct (length fs), (fact_reserve_failure place _); inversion Reserve; reflexivity. }
+    { unfold fact_reserve in Reserve. destruct (fact_reserve_failure place (length fs)), (length fs); inversion Reserve; reflexivity. }
     subst b. pose proof (physical_facts_loop_refines v w rec spec after after_spec V R A fs
       (fact_reserved (length fs)) (fact_reserved_wf (length fs))) as Loop.
     assert (Cap : length fs + length (fact_entries (fact_reserved (length fs))) <= fact_capacity (fact_reserved (length fs)))
-      by (cbn [fact_entries fact_capacity fact_reserved]; lia).
+      by (change (length fs + 0 <= length fs); lia).
     specialize (Loop Cap s W). exact Loop.
-  - unfold fact_reserve in Reserve. destruct (length fs), (fact_reserve_failure place _); discriminate.
-  - unfold fact_reserve in Reserve. destruct (length fs), (fact_reserve_failure place _); discriminate.
+  - unfold fact_reserve in Reserve. destruct (fact_reserve_failure place (length fs)), (length fs); discriminate.
+  - unfold fact_reserve in Reserve. destruct (fact_reserve_failure place (length fs)), (length fs); discriminate.
 Qed.
 Definition physical_dispatch_program code validate rec P e :=
   @dispatch_from_code physical_action physical_ops normal arith_accept m facts code validate rec P e.
@@ -563,7 +564,7 @@ Definition physical_dispatch := physical_dispatch_program canonical_code.
 Local Ltac solve_physical R V := repeat first
   [apply physical_then_refines | apply physical_option_refines; intro | apply physical_substitution_refines; intro
   | apply physical_motive_refines; [exact V] | apply physical_local_refines | apply physical_assumption_refines
-  | apply physical_facts_refines; [exact V|exact R|intro] | apply physical_hypothesis_refines
+  | apply physical_hypothesis_refines
   | apply physical_const_refines | apply physical_type_refines | apply physical_guard_refines | apply V | apply R].
 Theorem physical_dispatch_refines : forall v w rec spec,
   (forall P, physical_refines l h (v P) (w P)) ->
@@ -586,6 +587,11 @@ Proof.
   - solve_physical R V.
   - destruct T; solve_physical R V.
   - solve_physical R V.
+    apply physical_facts_refines with
+      (after_spec := fun stored => frame_guard (fun L _ => arith_accept (rev L) stored P cert)).
+    + exact V.
+    + exact R.
+    + intro. apply physical_guard_refines.
   - destruct P; solve_physical R V.
   - destruct Q; solve_physical R V.
   - destruct P; solve_physical R V.
@@ -816,9 +822,9 @@ Proof.
   destruct (configured_physical_check C L allowed l h place P e) as [[t b|t ex| |]|] eqn:F;
     cbn [project_physical_outcome] in Run; try discriminate.
   inversion Run; subst b frames. pose proof (configured_physical_check_refines _ _ _ _ _ _ _ _ _ _ F) as [Live Check].
-  cbn [project_physical_outcome publish_acceptance publish_copy] in E. rewrite Copy in E.
+  unfold publish_acceptance, project_physical_outcome, publish_copy in E. rewrite Copy in E.
   inversion E; subst retired. split; [|now apply physical_retire_wf].
-  unfold public_scope_finish. rewrite Check. cbn [publish_acceptance publish_copy]. rewrite Copy.
+  unfold public_scope_finish. rewrite Check. unfold publish_acceptance, publish_copy. rewrite Copy.
   cbn [public_release_witness]. now rewrite physical_retire_projection.
 Qed.
 Theorem physical_owned_scope_sound : forall (C : context) (M : model C) L allowed l h place budget heap goal evidence P e after copy retired accepted,
@@ -942,10 +948,10 @@ Proof.
   destruct raw as [[s b|s ex| |]|]; cbn [snd project_physical_outcome] in E; try discriminate.
   - destruct b; cbn [publish_acceptance] in E.
     + destruct (publish_copy budget goal heap); try discriminate.
-      inversion E; subst retired; exists s; split; [reflexivity|left; eexists; reflexivity].
+      all: inversion E; subst retired; exists s; split; [reflexivity|left; eexists; reflexivity].
     + inversion E; subst retired; exists s; split; [reflexivity|left; eexists; reflexivity].
-  - destruct ex; cbn [publish_acceptance] in E; inversion E; subst retired;
-      exists s; split; [reflexivity|right; eexists; reflexivity].
+  - destruct ex; cbn [publish_acceptance] in E; inversion E; subst retired.
+    all: exists s; split; [reflexivity|right; eexists; reflexivity].
 Qed.
 Theorem physical_owned_scope_releases_all : forall C L allowed l h place budget heap goal evidence P e retired,
   snd (physical_owned_scope C L allowed l h place budget heap goal evidence P e) = Some retired ->
@@ -954,8 +960,8 @@ Proof.
   intros C L allowed l h place budget heap goal evidence P e retired E.
   unfold physical_owned_scope in E. destruct (configured_depth_admitted L); [|discriminate].
   destruct (live_matches heap goal (prop_layout P) && live_matches heap evidence (evid_layout e)); [|discriminate].
-  apply physical_scope_retirement_origin in E as [s [-> [ [b Run] | [ex Run] ]]];
-    pose proof (configured_physical_completed_wf C L allowed l h place P e) as W;
+  apply physical_scope_retirement_origin in E as [s [-> [ [b Run] | [ex Run] ]]].
+  all: pose proof (configured_physical_completed_wf C L allowed l h place P e) as W;
     rewrite Run in W; split; [eapply physical_retire_releases_all; exact W|eapply physical_retire_wf; exact W].
 Qed.
 
