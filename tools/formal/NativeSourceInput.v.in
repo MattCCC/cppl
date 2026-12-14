@@ -83,6 +83,7 @@ Print Assumptions refuses_changed_header.
 From Stdlib Require Import ZArith.
 From CppL Require Import NativeDivisionMachine.
 Local Open Scope Z_scope.
+Local Open Scope string_scope.
 Definition captured_division := firstn 19 (skipn 23 cpp_source).
 Example captured_division_parsed : parse_division captured_division = Some native_division_program.
 Proof. vm_compute. reflexivity. Qed.
