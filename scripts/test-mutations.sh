@@ -1438,7 +1438,7 @@ replay-certificate-depth	formal/coq/ReplayLimits.v	Nat.leb (certificate_depth k)
 replay-build-judgment-sequence	tools/formal/replay-build.sh	cmp -s "$work/expected" "$work/result" || fail	true || fail	^formal_coq_closure_protocol$
 replay-capture-trust-identity	tools/formal/check-capture.sh	! cmp -s "$base.expected" "$work/actual"	! true	^formal_coq_closure_protocol$
 replay-definition-structural	formal/coq/EvidenceReplay.v	forallb replay_type_budget ps && replay_type_budget R && replay_term_budget b &&	true &&	^formal_coq_resource_policy$
-replay-polynomial-terms	formal/coq/NativePolynomialExecution.v	if Nat.leb (length l) 256 then	if Nat.leb (length l) 257 then	^formal_coq_resource_correspondence$
+replay-polynomial-terms	formal/coq/NativePolynomialExecution.v	Definition native_default_polynomial_terms : nat := 256%nat.	Definition native_default_polynomial_terms : nat := 257%nat.	^formal_coq_resource_correspondence$
 replay-term-depth	formal/coq/ReplayLimits.v	Definition replay_term_budget := replay_term_shape 513.	Definition replay_term_budget := replay_term_shape 514.	^formal_coq_resource_policy$
 replay-proposition-depth	formal/coq/ReplayLimits.v	Definition replay_prop_budget := replay_prop_shape 513.	Definition replay_prop_budget := replay_prop_shape 514.	^formal_coq_resource_policy$
 replay-evidence-depth	formal/coq/ReplayLimits.v	Definition replay_evidence_budget := replay_evidence_shape 513.	Definition replay_evidence_budget := replay_evidence_shape 514.	^formal_coq_resource_policy$

@@ -141,13 +141,14 @@ Proof.
     pose proof (pow2_pos g Hg) as Hpg.
     destruct (Z.eqb_spec m 0) as [M0|M0].
     + subst m. rewrite Z.mul_0_l. reflexivity.
-    + replace (m * 2 ^ g =? 0) with false by (symmetry; apply Z.eqb_neq; nia).
+    + assert (Hscaled : 0 < m * 2 ^ g) by (apply Z.mul_pos_pos; lia).
+      replace (m * 2 ^ g =? 0) with false by (symmetry; apply Z.eqb_neq; lia).
       destruct (sig_mul f m g Hg Hm Hmg) as [Hce Hsi].
       cbn [encode]. destruct (Z.ltb_spec N 0) as [Neg|Pos].
       * rewrite (cexp_opp f), (sig_opp f), Hce, Hsi.
-        replace (- (m * 2 ^ g) <? 0) with true by (symmetry; apply Z.ltb_lt; nia). reflexivity.
+        replace (- (m * 2 ^ g) <? 0) with true by (symmetry; apply Z.ltb_lt; lia). reflexivity.
       * rewrite Hce, Hsi.
-        replace (m * 2 ^ g <? 0) with false by (symmetry; apply Z.ltb_ge; nia). reflexivity.
+        replace (m * 2 ^ g <? 0) with false by (symmetry; apply Z.ltb_ge; lia). reflexivity.
   - reflexivity.
 Qed.
 
@@ -281,6 +282,27 @@ Proof.
   unfold N. destruct sx, sy; cbn [signed xorb]; symmetry; first [apply Z.ltb_lt | apply Z.ltb_ge]; nia.
 Qed.
 
+(* Keep nonlinear arithmetic out of the division proof's large context of
+   powers, rounding parameters, and local definitions. This lemma is proved
+   once using the Euclidean remainder bounds and monotonic scaling. *)
+Local Lemma scaled_euclidean_cell A d q r W :
+  0 < W -> 0 <= r < d -> A = d * q + r ->
+  q*d*W <= A*W < (q+1)*d*W /\
+  (negb (r =? 0) = false <-> q*d*W = A*W).
+Proof.
+  intros HW Hr H. rewrite (Z.mul_comm d q) in H.
+  assert (HL : q*d <= A) by lia.
+  assert (HU : A < (q+1)*d) by (rewrite Z.mul_add_distr_r, Z.mul_1_l; lia).
+  split.
+  - split.
+    + apply Z.mul_le_mono_nonneg_r; lia.
+    + clear - HU HW. nia.
+  - rewrite negb_false_iff, Z.eqb_eq. split; intro E.
+    + rewrite H, E, Z.add_0_r. reflexivity.
+    + assert (Q : q*d = A) by (apply (Z.mul_cancel_r _ _ W ltac:(lia)); exact E).
+      lia.
+Qed.
+
 Theorem kdiv_fin_correct sx mx qx sy my qy :
   operand f mx qx -> operand f my qy ->
   kdiv_fin f sx mx qx sy my qy =
@@ -303,7 +325,7 @@ Proof.
   assert (HD : D = my * 2 ^ qy) by (unfold D; apply abs_w; lia).
   assert (HsgY : Z.sgn (signed sy my * 2 ^ qy) = if sy then -1 else 1)
     by (destruct sy; cbn [signed]; [apply Z.sgn_neg | apply Z.sgn_pos]; nia).
-  assert (HD0 : 0 < D) by (rewrite HD; nia).
+  assert (HD0 : 0 < D) by (rewrite HD; apply Z.mul_pos_pos; lia).
   assert (HP : 0 < mx * 2 ^ qx * 2 ^ (- emin f)) by (apply Z.mul_pos_pos; [apply Z.mul_pos_pos|]; lia).
   assert (HN : N = (if xorb sx sy then -1 else 1) * (mx * 2 ^ qx * 2 ^ (- emin f)))
     by (unfold N; rewrite HsgY; destruct sx, sy; cbn [signed xorb]; ring).
@@ -320,22 +342,24 @@ Proof.
     replace (mx * 2 ^ K * (2 ^ qy * 2 ^ Z.max k 0)) with (mx * (2 ^ K * 2 ^ qy * 2 ^ Z.max k 0)) by ring.
     f_equal. rewrite <- !pow2_add by lia. rewrite <- pow2_succ by lia. f_equal. unfold k. lia. }
   set (W := 2 ^ qy * 2 ^ Z.max k 0) in *.
-  assert (HW : 0 < W) by (unfold W; nia).
+  assert (HW : 0 < W) by (unfold W; apply Z.mul_pos_pos; lia).
   assert (Hcell : cell (Z.abs N) D n0 k (negb (r =? 0))).
   { unfold cell. rewrite Hid, HD.
     replace (n0 * 2 ^ Z.max k 0 * (my * 2 ^ qy)) with (n0 * my * W) by (unfold W; ring).
     replace ((n0 + 1) * 2 ^ Z.max k 0 * (my * 2 ^ qy)) with ((n0 + 1) * my * W) by (unfold W; ring).
-    split; [split; nia|]. split.
-    - intros H. apply negb_false_iff, Z.eqb_eq in H. nia.
-    - intros H. apply negb_false_iff, Z.eqb_eq.
-      assert (n0 * my = A) by (apply (Z.mul_cancel_r _ _ W ltac:(lia)); nia). lia. }
+    exact (scaled_euclidean_cell A my n0 r W HW Hr Hdm). }
   assert (Hbig : 2 ^ prec f <= n0).
   { pose proof (Z.log2_spec mx ltac:(lia)) as [Hmx1 _]. pose proof (Z.log2_spec my ltac:(lia)) as [_ Hmy1].
     assert (HA : 2 ^ prec f * 2 ^ Z.succ (Z.log2 my) <= A).
     { unfold A. rewrite <- pow2_add by lia.
       replace (prec f + Z.succ (Z.log2 my)) with (Z.log2 mx + K) by (unfold K; lia).
-      rewrite pow2_add by lia. pose proof (pow2_pos (Z.log2 mx) ltac:(lia)). nia. }
-    apply Z.div_le_lower_bound; [lia|]. nia. }
+      rewrite pow2_add by lia. apply Z.mul_le_mono_nonneg_r; lia. }
+    apply Z.div_le_lower_bound; [lia|].
+    pose proof (pow2_pos (prec f) ltac:(lia)) as Hprec.
+    (* The lower bound on the quotient needs only monotonic multiplication. *)
+    assert (HB : 2 ^ prec f * my <= 2 ^ prec f * 2 ^ Z.succ (Z.log2 my))
+      by (apply Z.mul_le_mono_nonneg_l; lia).
+    replace (my * 2 ^ prec f) with (2 ^ prec f * my) by ring. lia. }
   assert (Hn0 : 0 <= n0) by lia.
   destruct (sticky_cell_correct (Z.abs N) D n0 k (negb (r =? 0)) HD0 Hn0 (or_intror Hbig) Hcell)
     as (Hc & He & Hn & Hfine).
@@ -734,6 +758,18 @@ Proof.
   destruct (Z.eqb_spec (ffrac f b) 0) as [T0|T0]; [|discriminate]. rewrite Et, T0, Z.add_0_r. reflexivity.
 Qed.
 
+(* Isolate the finite-key arithmetic before the 16-way classification
+   split. Later sign comparisons are linear in these two key magnitudes. *)
+Local Lemma finite_key_bound e t :
+  0 <= e < top f -> 0 <= t < hp f ->
+  0 <= e * hp f + t < top f * hp f.
+Proof.
+  intros He Hfrac. pose proof (hp_ge_2 f) as Hh.
+  assert (HE : 0 <= e * hp f) by (apply Z.mul_nonneg_nonneg; lia).
+  assert (HU : (e+1)*hp f <= top f*hp f) by (apply Z.mul_le_mono_nonneg_r; lia).
+  rewrite Z.mul_add_distr_r, Z.mul_1_l in HU. lia.
+Qed.
+
 Theorem kcompare_correct x y :
   0 <= x < 2 * span f -> 0 <= y < 2 * span f ->
   kcompare f x y = fcompare (decode f x) (decode f y).
@@ -743,7 +779,7 @@ Proof.
   pose proof (decode_view x Rx) as Vx. pose proof (decode_view y Ry) as Vy.
   pose proof (finite_view x Rx) as Fx. pose proof (finite_view y Ry) as Fy.
   pose proof (inf_view x Rx) as Ix. pose proof (inf_view y Ry) as Iy.
-  assert (HR : 0 < top f * hp f) by nia.
+  assert (HR : 0 < top f * hp f) by (apply Z.mul_pos_pos; lia).
   unfold kcompare. revert Vx Vy Fx Fy Ix Iy.
   destruct (classify f x) eqn:Cx, (classify f y) eqn:Cy; intros Vx Vy Fx Fy Ix Iy;
     rewrite ?Vx, ?Vy; try reflexivity;
@@ -755,20 +791,24 @@ Proof.
   all: try (cbn [fcompare]; f_equal; rewrite Kx, Ky;
             destruct (fsign f x), (fsign f y); cbn [signed Bool.eqb];
             first [apply Z.compare_refl | apply Z.compare_lt_iff | apply Z.compare_gt_iff]; lia).
-  all: try (cbn [fcompare]; f_equal; rewrite Kx; unfold key; rewrite Hry;
+  all: try (pose proof (finite_key_bound (fexp f y) (ffrac f y) ltac:(lia) HTy) as BY;
+            cbn [fcompare]; f_equal; rewrite Kx; unfold key; rewrite Hry;
             destruct (fsign f x), (fsign f y); cbn [signed];
-            first [apply Z.compare_lt_iff | apply Z.compare_gt_iff]; nia).
-  all: try (cbn [fcompare]; f_equal; rewrite Ky; unfold key; rewrite Hrx;
+            first [apply Z.compare_lt_iff | apply Z.compare_gt_iff]; first [lia | nia]).
+  all: try (pose proof (finite_key_bound (fexp f x) (ffrac f x) ltac:(lia) HTx) as BX;
+            cbn [fcompare]; f_equal; rewrite Ky; unfold key; rewrite Hrx;
             destruct (fsign f x), (fsign f y); cbn [signed];
-            first [apply Z.compare_lt_iff | apply Z.compare_gt_iff]; nia).
+            first [apply Z.compare_lt_iff | apply Z.compare_gt_iff]; first [lia | nia]).
   all: rewrite <- Vx, <- Vy.
-  all: destruct (Fx ltac:(auto)) as (_ & Fnx & Ux); destruct (Fy ltac:(auto)) as (_ & Fny & Uy).
+  all: destruct (Fx ltac:(auto)) as (LX & Fnx & Ux); destruct (Fy ltac:(auto)) as (LY & Fny & Uy).
+  all: pose proof (finite_key_bound (fexp f x) (ffrac f x) ltac:(lia) HTx) as BX;
+       pose proof (finite_key_bound (fexp f y) (ffrac f y) ltac:(lia) HTy) as BY.
   all: rewrite (fcompare_finite _ _ Fnx Fny), Ux, Uy; f_equal; unfold key; rewrite Hrx, Hry.
   all: symmetry; apply compare_signed; try (apply mag_nonneg; lia).
   all: try (intros; apply mag_lt; lia).
   all: try (intros; apply mag_eq; lia).
   all: try (apply mag_zero_iff; lia).
-  all: nia.
+  all: first [lia | nia].
 Qed.
 
 Theorem ktrunc_correct x : 0 <= x < 2 * span f -> ktrunc f x = trunc f (decode f x).

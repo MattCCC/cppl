@@ -1367,6 +1367,23 @@ Print Assumptions NativeLayoutInjectivity.live_owned_tree_is_readable.
 Print Assumptions NativeLayoutInjectivity.moved_from_box_is_not_readable.
 Print Assumptions NativeLayoutInjectivity.duplicate_owner_token_refused.
 
+(* The arbitrary polynomial-limit model, not just its default instantiation. *)
+From CppL Require ReplayNormalization.
+Print Assumptions NativePolynomialExecution.execute_accumulate_refines_at.
+Print Assumptions NativePolynomialExecution.execute_scaled_refines_at.
+Print Assumptions NativePolynomialExecution.execute_psum_refines_at.
+Print Assumptions NativePolynomialExecution.execute_pair_refines_at.
+Print Assumptions NativePolynomialExecution.execute_pprod_refines_at.
+Print Assumptions NativePolynomialReader.reader_read_refines_at.
+Print Assumptions NativePolynomialReader.reader_render_refines_at.
+Print Assumptions NativePolynomialReader.reader_equality_refines_at.
+Print Assumptions NativePolynomialReader.arithmetic_integer_leaf_contract_at.
+Print Assumptions NativePrimitiveExecution.machine_range_fits_wide.
+Print Assumptions NativePrimitiveExecution.divide_run_refines_at.
+Print Assumptions NativePrimitiveExecution.extended_integer_contract_at.
+Print Assumptions NativePrimitiveExecution.extended_primitive_contract_at.
+Print Assumptions ReplayNormalization.replay_normalization_refines_at.
+
 From CppL Require NativeAcceptance.
 Print Assumptions NativeAcceptance.live_matches_exact.
 Print Assumptions NativeAcceptance.publication_requires_success.

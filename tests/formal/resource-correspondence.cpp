@@ -214,6 +214,26 @@ void system_case(Cases& c, const std::string& name, const std::vector<k::Type>& 
 }
 void correspondence(Cases& c) {
     k::Context context;
+    // A mathematical product above signed Wide is a successful false Fits
+    // result, not a refusal to normalize. Check both differential entry paths.
+    const k::IntType u64{64, k::Signedness::Unsigned};
+    const k::Wide maximum = (k::Wide{1} << 64) - 1;
+    struct FitsCase { std::string name; k::Wide rhs; bool wanted; };
+    for (const auto& [name, rhs, wanted] :
+         std::vector<FitsCase>{
+             {"wide-product-overflow", maximum, false},
+             {"wide-product-fits", 1, true},
+             {"wide-product-not-fits", 2, false}}) {
+        const auto t = bin(k::PrimOp::MulFits, u64, lit(u64, maximum), lit(u64, rhs));
+        const auto normal = k::normalize(context, t, k::CoreLimits{});
+        require(normal.has_value() && *normal == lit(k::kBoolean, wanted ? 1 : 0), "native Fits boundary changed");
+        c.add(name, r::normalization_case(context, t, std::optional<k::Term>(*normal)));
+        const auto p = k::Proposition::equality(k::Type::integer(1, k::Signedness::Unsigned), t, *normal);
+        const auto a = lit(u8, 0);
+        const std::optional<k::Type> typed{k::Type::integer(1, k::Signedness::Unsigned)};
+        c.add(name + "-term", r::terms(context, {}, t, p, a, 0, typed, std::optional<k::Term>(*normal),
+              k::instantiate(t, a), k::instantiate(p, a), k::shift(t, 1, 0), k::shift(p, 1, 0)));
+    }
     for (const unsigned n : {255U, 256U, 257U}) {
         std::vector<k::Term> ts;
         for (unsigned i = 0; i < n; ++i) ts.push_back(variable(i));
@@ -263,6 +283,14 @@ void correspondence(Cases& c) {
     normal_case(c, "z-product-overflow", context, bin(k::PrimOp::MulWrap, z, lit(z, max), lit(z, 2)));
     normal_case(c, "z-overflow-before-cancellation", context,
         bin(k::PrimOp::SubWrap, z, bin(k::PrimOp::AddWrap, z, lit(z, max), lit(z, 1)), lit(z, 1)));
+    {
+        const auto t = bin(k::PrimOp::MulWrap, z, lit(z, max), lit(z, 2));
+        require(!k::normalize(context, t, k::CoreLimits{}).has_value(), "native overflow must refuse normalization");
+        const auto p = k::Proposition::equality(Z, t, t);
+        const auto a = lit(u8, 0);
+        c.add("z-product-overflow-term", r::terms(context, {}, t, p, a, 0, std::optional<k::Type>(Z), std::nullopt,
+              k::instantiate(t, a), k::instantiate(p, a), k::shift(t, 1, 0), k::shift(p, 1, 0)));
+    }
     const auto lhs = bin(k::PrimOp::MulWrap, z, lit(z, max), x);
     const auto rhs = bin(k::PrimOp::MulWrap, z, lit(z, -max), x);
     system_case(c, "builder-overflow-coefficients", {Z}, {k::Proposition::equality(Z, lhs, rhs)}, k::Proposition::falsity());

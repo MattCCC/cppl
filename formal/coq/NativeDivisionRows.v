@@ -218,8 +218,12 @@ Proof.
       destruct (native_append_variable a v) as [[a1 j]|] eqn:A; [|discriminate];
       apply append_variable_exact in A as [I [U _]]; subst a1 j;
       destruct (expression_keys_unique (eplus operand (length (svars a)) (-modulus (S w)))); [|discriminate];
-      rewrite <- (bs_vars a b R);
-      eapply native_equal_rows_refines; [now apply builder_state_variables|exact E]
+      (* Fix the input states before applying refinement: inferring the
+         left state from the reference result leaves it unconstrained. *)
+      pose proof (builder_state_variables a b v R) as RV;
+      pose proof (native_equal_rows_refines (with_var a v) (with_var b v)
+        (evar i) (eplus operand (length (svars a)) (-modulus (S w))) out RV E) as RE;
+      rewrite (bs_vars a b R) in RE; exact RE
     end.
 Qed.
 

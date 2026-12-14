@@ -201,6 +201,16 @@ let comparison output ok =
   Stdlib.Buffer.add_string output (if ok then "MATCH\n" else "REJECTED\n");
   if ok then 0 else 1
 
+(* Both differential probes observe the same bounded normalizer. A successful
+   Boolean false is a term, not a resource refusal. Only the two None results
+   match a refusal; a failed context admission still rejects the case. *)
+let normalization_matches context input expected =
+  try match replay_normalization context input, expected with
+      | Some got, Some wanted -> term_eqb got wanted
+      | None, None -> true
+      | _, _ -> false
+  with Replay_limits.Coefficient_out_of_range -> expected = None
+
 let run_case output = function
   | Form [Atom "TypeCase"; t; supported] ->
       comparison output (replay_type_supported (ty t) = bool supported)
@@ -213,12 +223,7 @@ let run_case output = function
                     with Replay_limits.Coefficient_out_of_range -> None in
       let ok = match context with
         | None -> false
-        | Some context ->
-            (try match replay_normalization context input, expected with
-                 | Some got, Some wanted -> term_eqb got wanted
-                 | None, None -> true
-                 | _, _ -> false
-             with Replay_limits.Coefficient_out_of_range -> expected = None)
+        | Some context -> normalization_matches context input expected
       in comparison output ok
   | Form [Atom "SystemCase"; ds; g; fs; p; wanted] ->
       let decode_system = function
@@ -248,11 +253,7 @@ let run_case output = function
         with Replay_limits.Coefficient_out_of_range -> None in
       let ok = match admitted with
         | None -> false
-        | Some context ->
-            (try
-               let got = replay_terms_normal context input in
-               match expected with Some wanted -> term_eqb got wanted | None -> false
-             with Replay_limits.Coefficient_out_of_range -> expected = None)
+        | Some context -> normalization_matches context input expected
       in comparison output ok
   | item -> run_document output item
 let run output = function

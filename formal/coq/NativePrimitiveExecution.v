@@ -34,7 +34,7 @@ Proof. intros w s t. destruct t; reflexivity. Qed.
 
 (* Quotient/remainder dispatch. The -1 symbolic quotient must enter the
    polynomial reader, and can fail its shared step budget. *)
-Definition divide_run depth degree limit w s (quot : bool) used a b : option normal_result :=
+Definition divide_run_at depth degree limit max_terms w s (quot : bool) used a b : option normal_result :=
   let opaque := Prim (if quot then OQuot else ORem) w s [a;b] in
   match primitive_literal w s b with
   | Some y => if y =? 0 then integer_return used (if quot then Lit w s 0 else a)
@@ -42,40 +42,60 @@ Definition divide_run depth degree limit w s (quot : bool) used a b : option nor
       | Some x => integer_literal_return w s used (if quot then twrap w s (Z.quot x y) else Z.rem x y)
       | None => if y =? 1 then integer_return used (if quot then a else Lit w s 0)
         else if y =? -1 then
-          if quot then reader_render depth degree limit w s used (Prim SubWrap w s [Lit w s 0;a])
+          if quot then reader_render_at depth degree limit max_terms w s used (Prim SubWrap w s [Lit w s 0;a])
           else integer_return used (Lit w s 0)
         else integer_return used opaque end
   | None => match primitive_literal w s a with
     | Some x => integer_return used (if x =? 0 then Lit w s 0 else opaque)
     | None => integer_return used opaque end
   end.
-Theorem divide_run_refines : forall depth degree limit w s quot used a b t after,
+Theorem divide_run_refines_at : forall depth degree limit max_terms w s quot used a b t after,
   0 <= limit <= uint64_max -> coefficient_modulus (tmod w) -> 0 <= used <= limit ->
-  divide_run depth degree limit w s quot used a b = Some (t,after) ->
+  divide_run_at depth degree limit max_terms w s quot used a b = Some (t,after) ->
   t = Normalize.divide w s quot a b /\ used <= after <= limit.
 Proof.
-  intros depth degree limit w s quot used a b t after L M B E.
-  unfold divide_run in E. rewrite (primitive_literal_exact w s a), (primitive_literal_exact w s b) in E. unfold Normalize.divide.
+  intros depth degree limit max_terms w s quot used a b t after L M B E.
+  unfold divide_run_at in E. rewrite (primitive_literal_exact w s a), (primitive_literal_exact w s b) in E. unfold Normalize.divide.
   destruct (Normalize.lit_value w s b) as [y|] eqn:Y.
   - destruct (y =? 0); [inversion E; subst; split; [reflexivity|lia]|].
     destruct (Normalize.lit_value w s a) as [x|] eqn:X.
     + apply integer_literal_return_exact in E as [-> ->]. split; [reflexivity|lia].
     + destruct (y =? 1); [inversion E; subst; split; [reflexivity|lia]|].
       destruct (y =? -1); [|inversion E; subst; split; [reflexivity|lia]].
-      destruct quot; [eapply reader_render_refines; eauto|inversion E; subst; split; [reflexivity|lia]].
+      destruct quot; [eapply reader_render_refines_at; eauto|inversion E; subst; split; [reflexivity|lia]].
   - destruct (Normalize.lit_value w s a) as [x|];
       inversion E; subst; split; try reflexivity; lia.
 Qed.
 
-(* Use checked signed-Wide arithmetic for constant representability. In the
-   overflow case this model refuses, rather than asserting the native false
-   result without the machine-width bound proof. Nonconstant operands retain
-   the reference order; actual comparator correspondence remains separate. *)
+(* A supported machine integer fits inside signed Wide. Prove this once,
+   including unsigned 64-bit, rather than treating overflow as a refusal. *)
+Lemma machine_range_fits_wide : forall w s z,
+  int_ok w = true -> tin_rangeb w s z = true -> fits_wide z = true.
+Proof.
+  intros w s z W R. unfold int_ok in W.
+  apply andb_true_iff in W as [L U]. apply Nat.leb_le in L,U.
+  destruct w as [|w]; [lia|].
+  apply tin_rangeb_iff in R.
+  change (in_range (S w) s z) in R.
+  unfold in_range, min_int, max_int in R.
+  assert (P : 2 ^ Z.of_nat (S w) <= 2 ^ 127)
+    by (apply Z.pow_le_mono_r; lia).
+  assert (Q : 2 ^ (Z.of_nat (S w) - 1) <= 2 ^ 127)
+    by (apply Z.pow_le_mono_r; lia).
+  unfold fits_wide, ReplayLimits.wide. apply andb_true_iff.
+  destruct s; split; [apply Z.leb_le|apply Z.ltb_lt|apply Z.leb_le|apply Z.ltb_lt]; lia.
+Qed.
+
+(* C++ returns Boolean false when an exact sum/product exceeds signed Wide.
+   For unsupported widths retain the previous conservative refusal. *)
+
 Definition fits_run o w s used a b : option normal_result :=
   match primitive_literal w s a, primitive_literal w s b with
   | Some x, Some y =>
-      option_map (fun z => (Lit 1 false (b2z (tin_rangeb w s z)),used))
-        (checked_wide (match o with AddFits => x+y | SubFits => x-y | _ => x*y end))
+      match checked_wide (match o with AddFits => x+y | SubFits => x-y | _ => x*y end) with
+      | Some z => integer_return used (Lit 1 false (b2z (tin_rangeb w s z)))
+      | None => if int_ok w then integer_return used (Lit 1 false 0) else None
+      end
   | _,_ => integer_return used
       (if negb (op_eqb o SubFits) && tlt b a then Prim o w s [b;a] else Prim o w s [a;b])
   end.
@@ -85,12 +105,18 @@ Proof.
   intros o w s used a b t after E. unfold fits_run in E. rewrite (primitive_literal_exact w s a), (primitive_literal_exact w s b) in E.
   unfold Normalize.fits. destruct (Normalize.lit_value w s a) as [x|];
     destruct (Normalize.lit_value w s b) as [y|]; try (inversion E; auto; fail).
-  destruct (checked_wide (match o with AddFits => x+y | SubFits => x-y | _ => x*y end)) as [z|] eqn:Z;
-    cbn [option_map] in E; [|discriminate]. apply checked_wide_exact in Z as [Z _].
-  inversion E; subst. auto.
+  set (exact_value := match o with AddFits => x+y | SubFits => x-y | _ => x*y end) in *.
+  destruct (checked_wide exact_value) as [z|] eqn:C.
+  - apply checked_wide_exact in C as [C _]. inversion E; subst. auto.
+  - destruct (int_ok w) eqn:W; [|discriminate].
+    assert (F : tin_rangeb w s exact_value = false).
+    { destruct (tin_rangeb w s exact_value) eqn:R; [|reflexivity].
+      pose proof (machine_range_fits_wide w s exact_value W R) as H.
+      unfold checked_wide in C. rewrite H in C. discriminate. }
+    rewrite F. inversion E; subst. split; reflexivity.
 Qed.
 
-Definition extended_integer_leaf depth degree limit : integer_normalizer :=
+Definition extended_integer_leaf_at depth degree limit max_terms : integer_normalizer :=
   fun o w s ts used =>
     if negb (int_ty_ok w s) || negb (Nat.eqb (length ts) (arity o)) then integer_return used (Prim o w s ts)
     else match o,ts with
@@ -102,20 +128,20 @@ Definition extended_integer_leaf depth degree limit : integer_normalizer :=
     | OGe,[a;b] => integer_return used (Normalize.negate (Normalize.less w s a b))
     | AddFits,[a;b] | SubFits,[a;b] | MulFits,[a;b] =>
         if Nat.eqb w 0 then None else fits_run o w s used a b
-    | OQuot,[a;b] => divide_run depth degree limit w s true used a b
-    | ORem,[a;b] => divide_run depth degree limit w s false used a b
+    | OQuot,[a;b] => divide_run_at depth degree limit max_terms w s true used a b
+    | ORem,[a;b] => divide_run_at depth degree limit max_terms w s false used a b
     | OConvert,[a] => integer_return used (Normalize.convert w s a)
-    | _,_ => arithmetic_integer_leaf depth degree limit o w s ts used
+    | _,_ => arithmetic_integer_leaf_at depth degree limit max_terms o w s ts used
     end.
-Theorem extended_integer_contract : forall depth degree limit,
+Theorem extended_integer_contract_at : forall depth degree limit max_terms,
   0 <= limit <= uint64_max ->
   forall o w s ts used t after, 0 <= used <= limit ->
-    extended_integer_leaf depth degree limit o w s ts used = Some (t,after) ->
+    extended_integer_leaf_at depth degree limit max_terms o w s ts used = Some (t,after) ->
     t = nprim o w s ts /\ used <= after <= limit.
 Proof.
-  intros depth degree limit L o w s ts used t after B E.
-  pose proof (proj1 (arithmetic_integer_leaf_contract depth degree limit L)) as Base.
-  unfold extended_integer_leaf in E. unfold nprim.
+  intros depth degree limit max_terms L o w s ts used t after B E.
+  pose proof (proj1 (arithmetic_integer_leaf_contract_at depth degree limit max_terms L)) as Base.
+  unfold extended_integer_leaf_at in E. unfold nprim.
   destruct (negb (int_ty_ok w s) || negb (Nat.eqb (length ts) (arity o))) eqn:G.
   - inversion E; subst. split; [reflexivity|lia].
   - apply orb_false_iff in G as [Ty Len]. apply negb_false_iff in Ty,Len.
@@ -127,7 +153,7 @@ Proof.
       try solve [specialize (Base _ _ _ _ _ _ _ B E); unfold nprim in Base; rewrite G' in Base; exact Base];
       try solve [destruct (Nat.eqb w 0); [discriminate E|];
         apply fits_run_refines in E as [-> ->]; split; [reflexivity|lia]];
-      eapply divide_run_refines; eauto.
+      eapply divide_run_refines_at; eauto.
 Qed.
 
 (* IEEE dispatch mirrors the special cases in FloatKernel, but the finite
@@ -248,10 +274,26 @@ Proof.
     destruct (flit_bits a), (flit_bits b); try solve [inversion E; reflexivity].
     eapply float_binary_run_exact; exact E.
 Qed.
-Theorem extended_primitive_contract : forall depth degree limit,
+Theorem extended_primitive_contract_at : forall depth degree limit max_terms,
   0 <= limit <= uint64_max ->
-  primitive_contract (extended_integer_leaf depth degree limit) extended_float_leaf limit.
-Proof. intros. split; [now apply extended_integer_contract|apply extended_float_contract]. Qed.
+  primitive_contract (extended_integer_leaf_at depth degree limit max_terms) extended_float_leaf limit.
+Proof. intros. split; [now apply extended_integer_contract_at|apply extended_float_contract]. Qed.
+
+Definition divide_run depth degree limit := divide_run_at depth degree limit native_default_polynomial_terms.
+Definition divide_run_refines depth degree limit := divide_run_refines_at depth degree limit native_default_polynomial_terms.
+Definition extended_integer_leaf depth degree limit := extended_integer_leaf_at depth degree limit native_default_polynomial_terms.
+Definition extended_integer_contract depth degree limit := extended_integer_contract_at depth degree limit native_default_polynomial_terms.
+Definition extended_primitive_contract depth degree limit := extended_primitive_contract_at depth degree limit native_default_polynomial_terms.
+
+Example unsigned_wide_product_is_false_not_refused :
+  extended_integer_leaf 4 8 10 MulFits 64%nat false
+    [Lit 64 false 18446744073709551615;Lit 64 false 18446744073709551615] 0 =
+    Some (Lit 1 false 0,0).
+Proof. vm_compute. reflexivity. Qed.
+Example unsigned_wide_boundary_fits :
+  extended_integer_leaf 4 8 10 MulFits 64%nat false
+    [Lit 64 false 18446744073709551615;Lit 64 false 1] 0 = Some (Lit 1 false 1,0).
+Proof. vm_compute. reflexivity. Qed.
 
 Example quotient_negative_one_charged :
   extended_integer_leaf 4 8 2 OQuot 8%nat true [Var 0;Lit 8 true (-1)] 0 = None.

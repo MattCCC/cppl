@@ -1,6 +1,7 @@
 From CppL Require Import EvidenceReplay ReplayLimits ReplayNormalization.
 Print Assumptions replay_check_checked.
 Print Assumptions replay_normalization_refines.
+Print Assumptions replay_normalization_refines_at.
 Print Assumptions bounded_certificate_checked.
 Print Assumptions replay_linear_checked.
 Print Assumptions replay_admit_valid.

@@ -207,6 +207,20 @@ build deliberately does not leave a full `audit.txt` marker. `coq-clean`
 forces every module to compile, ignoring both local and shared cache entries;
 use a fresh directory or this command for independent proof verification.
 
+For a focused cold profile of the floating-point critical path, use the same
+scheduler with its profile option and an isolated output directory:
+
+```sh
+CPPL_COQ_JOBS=8 CPPL_COQ_CLEAN=1 CPPL_COQ_PROFILE=1 \
+  sh tools/formal/check.sh build/formal-float-profile --module FloatKernel
+```
+
+Compare `FloatKernel` in `coq-timing.tsv` and the slowest commands in
+`coq-command-timing.tsv` between clean runs on the same toolchain and machine.
+The division, rounding and comparison proofs isolate arithmetic lemmas from
+large contexts; no floating-point definition, edge or theorem is skipped.
+A focused profile is not a full assumption audit.
+
 `coq-profile` runs a fresh compilation with `coqc -time` in a separate build
 directory (`COQ_PROFILE_DIR`, default `build/formal-profile`). Inspect
 `coq-timing.tsv` (module wall time, sorted descending) and
