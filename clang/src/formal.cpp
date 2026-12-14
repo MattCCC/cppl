@@ -5,6 +5,7 @@
 #include "cppl/source/projection.hpp"
 #include "cppl/source/representation.hpp"
 #include "expressions.hpp"
+#include "intrinsics.hpp"
 #include "places.hpp"
 #include "refinements.hpp"
 #include "signature.hpp"
@@ -33,33 +34,6 @@ using bridge::strip_parens;
 using bridge::take;
 
 namespace {
-
-// Whether a shape is one of the resource specification intrinsics of the
-// memory safety profile (SPEC.md MEM-024).
-bool is_intrinsic(source::ProjectionKind kind) {
-    using Kind = source::ProjectionKind;
-    return kind == Kind::Owns || kind == Kind::Alive || kind == Kind::Aliases || kind == Kind::Disjoint ||
-           kind == Kind::Borrows;
-}
-
-std::string intrinsic_name(source::ProjectionKind kind) {
-    using Kind = source::ProjectionKind;
-    return kind == Kind::Owns       ? "owns"
-           : kind == Kind::Alive    ? "alive"
-           : kind == Kind::Aliases  ? "aliases"
-           : kind == Kind::Disjoint ? "disjoint"
-                                    : "borrows";
-}
-
-// No resource intrinsic is lowered yet, so every clause stating one is refused
-// by name, never read as a capability or a proposition (SPEC.md MEM-024; RFC
-// 0031 MSP-055).
-std::string intrinsic_refusal(source::ProjectionKind kind) {
-    return "'" + intrinsic_name(kind) +
-           "' is a resource specification intrinsic of the memory safety profile (SPEC.md MEM-024); no contract "
-           "stating one is checked yet, since no resource certificate is produced for the resource checker to "
-           "check it by (RFC 0031 MSP-055)";
-}
 
 // The schema describes only syntax emitted by the projector. Every C++ leaf,
 // parameter type and declaration reference is resolved independently by Clang.
@@ -206,7 +180,7 @@ std::expected<Capability, std::string> build_capability(CXCursor cursor, source:
     // Only `readable` and `writable` are capabilities this decodes; any other
     // kind reaching here is refused, never read as one of them.
     if (kind != source::ProjectionKind::Readable && kind != source::ProjectionKind::Writable) {
-        return std::unexpected(is_intrinsic(kind) ? intrinsic_refusal(kind)
+        return std::unexpected(is_intrinsic(kind) ? intrinsic_refusal(cursor, kind, signature)
                                                   : std::string("malformed memory capability probe"));
     }
     const std::vector<CXCursor>& parameters = signature.parameters;

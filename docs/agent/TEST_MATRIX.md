@@ -117,7 +117,7 @@ Manifest: `features/resource-intrinsics.yaml`
 | Mutation checks | mutation | covered (`resource-contract-*`, `resource-call-*`, `resource-intrinsic-*` in `scripts/test-mutations.sh`) |
 | Recognition in the profile only, in contract clauses only, unqualified and of its arity; placement as a top-level conjunct; the guarded forms; erasure of the probes | positive, negative, erasure | covered (`unit/resource_intrinsics_projection_test.cpp` citing `MEM-024`, `MEM-025`, `MEM-028`, `MEM-031`) |
 | Every contract stating an intrinsic refused by name under the profile, the names ordinary C++ outside it, each in C++17, C++20 and C++23 | negative | covered (`negative/resource_intrinsics.sh` citing `MEM-024`, `MEM-025`, `MEM-028`, `MEM-031`) |
-| Ordinary lookup consulted, ambiguity refused, operands resolved | positive, negative | not yet (`STATUS.md` "Memory model status"; `MEM-026`, `MEM-027`) |
+| Ordinary lookup consulted, ambiguity refused, argument-dependent lookup refused conservatively, operands resolved, each in C++17, C++20 and C++23 | negative | covered (`negative/resource_intrinsics.sh` citing `MEM-026`, `MEM-027`); an ordinary call kept as ordinary C++ under the profile, not yet (`STATUS.md` "Memory model status") |
 
 ### resource-lowering
 

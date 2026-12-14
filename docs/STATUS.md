@@ -2863,11 +2863,16 @@ guarded form but `readable(p)` or `writable(p)` of the tested pointer
 contract stating one by name, so no verdict rests on an intrinsic until a
 certificate for it is produced and checked (MSP-055;
 `negative_resource_intrinsics`, in C++17, C++20 and C++23). Outside the profile the five names are ordinary C++
-and nothing changes. Not yet complete: ordinary lookup is not yet consulted
-(MEM-026), so under the profile a call of a function named like an intrinsic,
-in a contract clause, is read as the intrinsic and refused rather than kept as
-the ordinary call or refused as ambiguous; its operands are not yet resolved
-(MEM-027). Not yet met, and so not claimed: call-site satisfaction and every
+and nothing changes. Before an intrinsic is refused for that reason, Clang's
+ordinary lookup of its name where the clause stands is consulted, and its
+operands are resolved (MEM-026, MEM-027). A call ordinary lookup also finds
+is refused as ambiguous. Argument-dependent lookup is not made: a call with
+an operand of a type that has an associated namespace or class is refused as
+ambiguous wherever the unit declares a function of that name, which is
+stricter than MEM-026. A call whose operands no intrinsic takes is refused by
+name, and so is one that only an ordinary call could be: an ordinary call in
+a contract under the profile is not checked yet, so the diagnostic says to
+qualify it (`negative_resource_intrinsics`). Not yet met, and so not claimed: call-site satisfaction and every
 verdict resting on an intrinsic, which wait on the compile producing a
 certificate for it and running the resource checker on it (MSP-055).
 

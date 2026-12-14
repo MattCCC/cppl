@@ -58,6 +58,8 @@ implementation:
     - compiler/frontend/src/projection.cpp
     - compiler/frontend/src/projection_declarations.cpp
   clang:
+    - clang/src/intrinsics.hpp
+    - clang/src/intrinsics.cpp
     - clang/src/formal.cpp
   obligations:
     - compiler/obligations/include/cppl/obligations/resource_contract.hpp

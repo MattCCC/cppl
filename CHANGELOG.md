@@ -207,8 +207,11 @@ text and its status row in `docs/STATUS.md`.
   `--cppl-profile=` each intrinsic is read where it may stand and refused by
   the rule it breaks elsewhere, and every contract stating one is refused by
   name, so no verdict rests on one until a certificate for it is checked;
-  outside the profile the five names are ordinary C++. Nothing calls the
-  lowering yet (`STATUS.md`, "Memory model status").
+  outside the profile the five names are ordinary C++. A call ordinary lookup
+  also finds, or argument-dependent lookup might, is refused as ambiguous,
+  and one whose operands no intrinsic takes is refused by name (MEM-026,
+  MEM-027). Nothing calls the lowering yet (`STATUS.md`, "Memory model
+  status").
 - Library models of the memory safety profile (RFC 0031 workstream D;
   `SPEC.md` Y.44, STDOBL-044 to STDOBL-063; `TRUST.md` TCB-LIB-016 to 019):
   one reviewed table, in `resource/models`, of what `std::unique_ptr` with

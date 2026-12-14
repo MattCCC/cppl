@@ -1,10 +1,10 @@
 // Resource specification intrinsics of the memory safety profile (SPEC.md
 // MEM-024 to MEM-030), each where a rule admits it. Under the profile each is
-// read as the intrinsic and refused by name, since no checker checks one yet
-// (RFC 0031 MSP-055). Outside the profile none of the five names is an
-// intrinsic, and each is the ordinary C++ it always was: here, a name nothing
-// declares. tests/negative/resource_intrinsics.sh pins each refusal in C++17,
-// C++20 and C++23.
+// read as the intrinsic and refused by name, since no certificate is checked
+// for one yet (RFC 0031 MSP-055). Outside the profile none of the five names
+// is an intrinsic, and each is the ordinary C++ it always was: here, a name
+// nothing declares. tests/negative/resource_intrinsics.sh pins each refusal in
+// C++17, C++20 and C++23.
 
 verified void consume(int* p)
     expects (owns(p));
@@ -16,8 +16,8 @@ verified int* lend(int* p)
     expects (readable(p))
     ensures (borrows(result, p));
 
-// A member of the same name is ordinary lookup's to find; the intrinsic is
-// still read, and still refused, never compiled as an unchecked call.
+// Ordinary lookup finds the member of the same name as well, so the clause is
+// ambiguous and refused (MEM-026), never compiled as an unchecked call.
 struct Tracker {
     bool alive(int* p) const;
 
