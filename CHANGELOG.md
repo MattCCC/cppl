@@ -408,6 +408,23 @@ text and its status row in `docs/STATUS.md`.
   every step, the cuts included; no kernel change, and the verification
   semantics stays `cppl-verification-13` (`e2e_guarded_cases`,
   `negative_guarded_cases`; `docs/TRUST.md` TCB-PRODUCER-001).
+- Cases bounded by their last case (`SPEC.md` VERIFIED-008, LOOP-002): a loop
+  invariant stating one case per count of trailing zeros, up to the nine an
+  `int` can have, was not proven to keep the count at most nine, since only
+  the case at nine rules out a tenth and the search never took that case. A
+  table's case analysis began only for a goal mentioning what a case
+  concludes, not for one bounding the count itself, and only for cases stated
+  as premises, not for cases an invariant states under a premise,
+  `m != 0 -> (cases)`, which arithmetic concludes once `m != 0` is supposed
+  but no analysis took apart. Automation now begins the analysis for a goal
+  bounding what the cases are taken on, unless the goal equates a term with a
+  literal as a case's premise does, and finds a table among the conclusions of
+  implications whose premise is in scope as stated, supposing each such
+  conclusion that states a case before taking cases. The search stays
+  untrusted and the kernel checks every case; no kernel change, and the
+  verification semantics stays `cppl-verification-13`
+  (`e2e_trailing_zeros`, `negative_trailing_zeros`; `docs/TRUST.md`
+  TCB-PRODUCER-001).
 - Static and thread storage (`SPEC.md` E.19, E.20, CONCUR-002, CONSTRUCT-106,
   CONSTRUCT-107, CONSTRUCT-108): a local declared `static constexpr`, or
   `static const` with a literal, a negated literal or an enumerator for its

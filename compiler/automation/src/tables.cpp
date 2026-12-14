@@ -49,6 +49,29 @@ Available in_scope(const BooleanSearch& search) {
     return available;
 }
 
+// `available` with the sides of the conclusion of each implication among its
+// entries whose premise is one of them as stated, as arithmetic concludes them
+// in its own scope.
+Available concluded(Available available) {
+    const std::size_t stated = available.size();
+    for (std::size_t index = 0; index < stated; ++index) {
+        const auto* implication = std::get_if<k::Implies>(&available[index].first.node);
+        if (implication == nullptr) {
+            continue;
+        }
+        const auto premise =
+            std::ranges::find_if(available, [&](const auto& entry) { return entry.first == *implication->premise; });
+        if (premise == available.end()) {
+            continue;
+        }
+        k::Proposition conclusion = *implication->conclusion;
+        k::ProofTerm evidence =
+            k::ProofTerm::implication_elimination(available[index].first, available[index].second, premise->second);
+        offer_sides(conclusion, std::move(evidence), available);
+    }
+    return available;
+}
+
 // `goal` by `body`, under both sides of each conjunction in scope at the
 // positions `pending`, taken from its back, supposed on their own, and so on down
 // each side that is a conjunction itself. Each level restates only its own
@@ -96,9 +119,8 @@ struct Equated {
     k::Wide value = 0;
 };
 
-std::optional<Equated> equated(const k::Proposition& proposition) {
-    const auto* implication = std::get_if<k::Implies>(&proposition.node);
-    const auto* equality = implication != nullptr ? std::get_if<k::Eq>(&implication->premise->node) : nullptr;
+std::optional<Equated> literal_equality(const k::Proposition& proposition) {
+    const auto* equality = std::get_if<k::Eq>(&proposition.node);
     if (equality == nullptr || !equality->type.is_integer()) {
         return std::nullopt;
     }
@@ -109,6 +131,11 @@ std::optional<Equated> equated(const k::Proposition& proposition) {
     }
     return Equated{equality->type.integer_type(), right != nullptr ? equality->lhs : equality->rhs,
                    right != nullptr ? right->value : left->value};
+}
+
+std::optional<Equated> equated(const k::Proposition& proposition) {
+    const auto* implication = std::get_if<k::Implies>(&proposition.node);
+    return implication != nullptr ? literal_equality(*implication->premise) : std::nullopt;
 }
 
 // Adds every variable `proposition` mentions free, by its index at the depth
@@ -139,13 +166,19 @@ void variables_in(const k::Proposition& proposition, std::uint32_t depth, std::s
         proposition.node);
 }
 
+bool share_a_variable(const std::set<std::uint32_t>& some, const std::set<std::uint32_t>& others) {
+    return std::ranges::any_of(some, [&](std::uint32_t index) { return others.contains(index); });
+}
+
 // A subject at least two implications in scope are premised on the values of,
-// those values, smallest first, and the variables their conclusions mention.
+// those values, smallest first, the variables their conclusions mention and
+// the variables the subject mentions.
 struct Table {
     k::IntType type;
     k::Term subject;
     std::vector<k::Wide> values;
     std::set<std::uint32_t> stated;
+    std::set<std::uint32_t> read;
 };
 
 std::optional<Table> table_in(const Available& available) {
@@ -158,7 +191,7 @@ std::optional<Table> table_in(const Available& available) {
         auto table = std::ranges::find_if(
             tables, [&](const Table& known) { return known.type == found->type && known.subject == found->subject; });
         if (table == tables.end()) {
-            tables.push_back(Table{found->type, found->subject, {}, {}});
+            tables.push_back(Table{found->type, found->subject, {}, {}, {}});
             table = std::prev(tables.end());
         }
         if (!std::ranges::contains(table->values, found->value)) {
@@ -176,9 +209,54 @@ std::optional<Table> table_in(const Available& available) {
                 variables_in(*std::get<k::Implies>(entry.first.node).conclusion, 0, table.stated);
             }
         }
+        variables_of(table.subject, table.read);
         return std::move(table);
     }
     return std::nullopt;
+}
+
+// Whether `proposition` or a side of it states a case of `table`.
+bool states_a_case(const k::Proposition& proposition, const Table& table) {
+    if (const std::optional<Equated> found = equated(proposition);
+        found && found->type == table.type && found->subject == table.subject) {
+        return true;
+    }
+    if (const auto* conjunction = std::get_if<k::And>(&proposition.node)) {
+        return states_a_case(*conjunction->left, table) || states_a_case(*conjunction->right, table);
+    }
+    return false;
+}
+
+// `goal` by `body`, with the conclusion supposed of each implication in scope
+// whose premise is in scope as stated and which states a case of `table`, as
+// `n != 0 -> (d == 0 -> ...) && ...` does once `n != 0` is supposed: arithmetic
+// concludes it in its own scope, but only a premise is taken apart side by
+// side (`under_sides`) and offers its cases to a chain.
+std::optional<k::ProofTerm> under_concluded(const BooleanSearch& search, const k::Proposition& goal, const Table& table,
+                                            const std::function<std::optional<k::ProofTerm>()>& body) {
+    const Available available = in_scope(search);
+    for (const auto& [proposition, proof] : available) {
+        const auto* implication = std::get_if<k::Implies>(&proposition.node);
+        if (implication == nullptr || !states_a_case(*implication->conclusion, table) ||
+            std::ranges::any_of(available,
+                                [&](const auto& entry) { return entry.first == *implication->conclusion; })) {
+            continue;
+        }
+        const auto premise =
+            std::ranges::find_if(available, [&](const auto& entry) { return entry.first == *implication->premise; });
+        if (premise == available.end()) {
+            continue;
+        }
+        auto inner =
+            search.supposing(*implication->conclusion, [&] { return under_concluded(search, goal, table, body); });
+        if (!inner) {
+            return std::nullopt;
+        }
+        return k::ProofTerm::implication_elimination(
+            k::Proposition::implication(*implication->conclusion, goal), std::move(*inner),
+            k::ProofTerm::implication_elimination(proposition, proof, premise->second));
+    }
+    return body();
 }
 
 k::ProofTerm cases_on(const k::Term& condition, const k::Proposition& goal, k::ProofTerm when_true,
@@ -293,30 +371,36 @@ std::optional<k::ProofTerm> table_case_split(const k::Proposition& goal, const B
     if (budget.tabling || budget.tables >= kMaxTableAnalyses) {
         return std::nullopt;
     }
-    const std::optional<Table> table = table_in(in_scope(search));
+    const std::optional<Table> table = table_in(concluded(in_scope(search)));
     if (!table) {
         return std::nullopt;
     }
     // Only a goal that mentions what the table states could use a case of it,
-    // so one such as the premise `step == 10` an implication's use is
-    // attempted with, which mentions none of it, begins no analysis.
+    // and one that bounds what the cases are taken on may need the last case
+    // refuted, as `steps + 1 <= 9` needs where only `steps == 9`'s conclusion
+    // contradicts the path. A goal equating a term with a literal, as the
+    // premise `step == 10` an implication's use is attempted with, is the
+    // shape of a case's premise rather than of a bound, and begins none.
     std::set<std::uint32_t> mentioned;
     variables_in(goal, 0, mentioned);
-    if (std::ranges::none_of(mentioned, [&](std::uint32_t index) { return table->stated.contains(index); })) {
+    const std::optional<Equated> equation = literal_equality(goal);
+    if (!share_a_variable(mentioned, table->stated) &&
+        (!share_a_variable(mentioned, table->read) || (equation && equation->type.width > 1))) {
         return std::nullopt;
     }
     ++budget.tables;
     budget.tabling = true;
-    std::vector<std::size_t> conjunctions;
-    const std::vector<k::Proposition> premises = search.premises();
-    for (std::size_t position = 0; position < premises.size(); ++position) {
-        if (std::holds_alternative<k::And>(premises[position].node)) {
-            conjunctions.push_back(position);
+    auto proof = under_concluded(search, goal, *table, [&] {
+        std::vector<std::size_t> conjunctions;
+        const std::vector<k::Proposition> premises = search.premises();
+        for (std::size_t position = 0; position < premises.size(); ++position) {
+            if (std::holds_alternative<k::And>(premises[position].node)) {
+                conjunctions.push_back(position);
+            }
         }
-    }
-    std::ranges::reverse(conjunctions);
-    auto proof =
-        under_sides(search, goal, std::move(conjunctions), [&] { return Chain(*table, goal, search).from(0); });
+        std::ranges::reverse(conjunctions);
+        return under_sides(search, goal, std::move(conjunctions), [&] { return Chain(*table, goal, search).from(0); });
+    });
     budget.tabling = false;
     return proof;
 }

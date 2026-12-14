@@ -918,6 +918,8 @@ cppl_add_script_test(e2e_guarded_cases e2e/guarded_cases.sh)
 cppl_add_script_test(negative_guarded_cases negative/guarded_cases.sh)
 cppl_add_script_test(e2e_clamped_values e2e/clamped_values.sh)
 cppl_add_script_test(negative_clamped_values negative/clamped_values.sh)
+cppl_add_script_test(e2e_trailing_zeros e2e/trailing_zeros.sh)
+cppl_add_script_test(negative_trailing_zeros negative/trailing_zeros.sh)
 # A unit is verified for the target its program is compiled for, whatever
 # selects it: an option, the driver's name or a configuration file.
 cppl_add_script_test(negative_analysis_target negative/analysis_target.sh)

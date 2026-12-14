@@ -1030,7 +1030,7 @@ quotient-halved	compiler/automation/src/quotients.cpp	search.halved(quotient);	s
 quotient-toward-zero-first	compiler/automation/src/quotients.cpp	search.toward_zero(quotient, operands.second);	static_cast<void>(operands);	^e2e_quotient_bounds$
 quotient-toward-zero-second	compiler/automation/src/quotients.cpp	search.toward_zero(quotient, operands.first);	static_cast<void>(operands);	^e2e_quotient_bounds$
 table-hook	compiler/automation/src/boolean_cases.cpp	return table_case_split(goal, search, budget);	return std::nullopt;	^e2e_quotient_bounds$
-table-relevant	compiler/automation/src/tables.cpp	if (std::ranges::none_of(mentioned, [&](std::uint32_t index) { return table->stated.contains(index); })) {	if (false && std::ranges::none_of(mentioned, [&](std::uint32_t index) { return table->stated.contains(index); })) {	^e2e_quotient_bounds$
+table-relevant	compiler/automation/src/tables.cpp	if (!share_a_variable(mentioned, table->stated) &&	if (false && !share_a_variable(mentioned, table->stated) &&	^e2e_quotient_bounds$
 table-sides	compiler/automation/src/tables.cpp	under_sides(search, goal, std::move(conjunctions), [&] { return Chain(*table, goal, search).from(0); });	under_sides(search, goal, {}, [&] { return Chain(*table, goal, search).from(0); });	^e2e_quotient_bounds$
 facts-cite-hypothesis	compiler/automation/src/scope.cpp	} else if (eliminations_of(scope, index) < eliminations_of(scope, *known)) {	} else if (eliminations_of(scope, index) < eliminations_of(scope, *known) && false) {	^e2e_quotient_bounds$
 offer-sides-taken-apart	compiler/automation/src/boolean_cases.cpp	if (conjunction != nullptr && !taken_apart) {	if (conjunction != nullptr && (true || !taken_apart)) {	^unit_table_cases_test$
@@ -1163,6 +1163,11 @@ exponent-tables-arithmetic-first	compiler/automation/src/arithmetic.cpp	for (con
 format-linkage-block-unindented	compiler/formatter/src/format_clauses.cpp	tokens[brace - 2].is_identifier("extern");	tokens[brace - 2].is_identifier("extern") && false;	^formatter_test$
 scope-found-renewed	compiler/automation/src/arithmetic.cpp	if (scope_.available == nullptr || scope_.stamp != stamp || scope_.binders != binders_.size()) {	if (scope_.available == nullptr) {	^(unit_arithmetic_test|e2e_exponent_tables)$
 conjunct-comparison-cases-given-back	compiler/automation/src/arithmetic.cpp	std::tie(boolean_budget_.splits, boolean_budget_.restated) = cases;	static_cast<void>(cases);	^e2e_allowance_verdicts$
+table-subject-bound	compiler/automation/src/tables.cpp	(!share_a_variable(mentioned, table->read) || (equation && equation->type.width > 1))) {	(true || (equation && equation->type.width > 1))) {	^e2e_trailing_zeros$
+table-literal-goal	compiler/automation/src/tables.cpp	(!share_a_variable(mentioned, table->read) || (equation && equation->type.width > 1))) {	(!share_a_variable(mentioned, table->read) || (false && equation && equation->type.width > 1))) {	^e2e_(trailing_zeros|exponent_tables|quotient_bounds)$
+table-concluded-found	compiler/automation/src/tables.cpp	offer_sides(conclusion, std::move(evidence), available);	(void)evidence;	^e2e_trailing_zeros$
+table-concluded-supposed	compiler/automation/src/tables.cpp	const Available available = in_scope(search);	const Available available{};	^e2e_trailing_zeros$
+table-concluded-cases	compiler/automation/src/tables.cpp	return states_a_case(*conjunction->left, table) || states_a_case(*conjunction->right, table);	return conjunction == nullptr;	^e2e_trailing_zeros$
 rounding-substituted-rows-offered	compiler/refutation/src/integer_rounding.cpp	changed.push_back(next.size());	static_cast<void>(next.size());	^unit_refutation_test$
 refutation-strongest-row-kept	compiler/refutation/src/refute.cpp	} else if (rows[index].constant > rows[kept[first[index]]].constant) {	} else if (false) {	^unit_refutation_test$
 implied-premise-without-cases	compiler/automation/src/arithmetic.cpp	premise = without_cases(boolean_budget_, [&] { return prove(*implication->premise); });	premise = prove(*implication->premise);	^e2e_integer_divisibility$

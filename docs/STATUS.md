@@ -3684,6 +3684,13 @@ its conjuncts, a fact reached through four or more eliminations is supposed
 once as a premise by a cut the kernel checks, and arithmetic tries first the
 facts connected to the goal by a variable or a member, so each case's evidence
 cites its facts by hypothesis (`e2e_guarded_cases`, `negative_guarded_cases`).
+A table of implications premised on the values of one term is also taken
+where the goal bounds the term rather than mentioning what a case concludes,
+so a count bounded only by its last case, whose conclusion contradicts the
+path, is kept within its cases; and where the cases are the conclusion of an
+implication whose premise is in scope as stated, `m != 0 -> (cases)`, that
+conclusion is supposed and taken apart first (`e2e_trailing_zeros`,
+`negative_trailing_zeros`).
 
 Products of unknowns are `PROTOTYPE`, with no kernel change. The linear
 translation reads `x * y` as a value of its type unrelated to `x` and `y`

@@ -159,6 +159,10 @@ namespace cppl::obligations {
 // version 12 owed it wherever the clause was stated, so a contract version 12
 // refused may be proven, and the identity of one whose term holds such an
 // operation differs from version 12's (SPEC.md ARITH-010, TUBOUND-004).
+// It finds a table of cases among the conclusions of implications whose
+// premise is in scope, and takes cases where a goal bounds what the cases are
+// taken on, so a count kept within its cases only by refuting the last may be
+// proven where version 12 left it unresolved (SPEC.md VERIFIED-008, LOOP-002).
 inline constexpr std::string_view kVerificationSemanticsVersion = "cppl-verification-13";
 
 // A contract another translation unit proved, offered to this one by the
