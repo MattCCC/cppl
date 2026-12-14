@@ -235,8 +235,11 @@ text and its status row in `docs/STATUS.md`.
   configuration is read from the unit's own preprocessed macros and stated in
   the trust report (text, and `library_models` in the JSON member
   `memory_safety`), with the binding component its certificates are checked
-  under or the refusal by name. Nothing the compiler accepts rests on a summary
-  yet: no producer emits one (`STATUS.md`, "Memory model status").
+  under or the refusal by name. Put to the resource checker in programs lowered
+  by hand, RFC 0031 6.2 and 6.5 and a use after each operation that may
+  replace a vector's storage or end a unique_ptr's object are refused by name.
+  Nothing the compiler accepts rests on a summary yet: no producer emits one
+  (`STATUS.md`, "Memory model status").
 - Modeled program of a body under the memory safety profile (RFC 0031
   workstream C2; `SPEC.md` 32.10, MEM-047 to MEM-052; `TRUST.md` TCB-MEM-006):
   the Clang bridge lowers a body to the resource program's operations, an

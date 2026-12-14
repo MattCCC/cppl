@@ -2933,11 +2933,16 @@ producer asserts parsed back exactly and the checker's catalog
 profile the driver reads each unit's configuration from the unit's own
 preprocessed macros and the trust report states it, with its binding
 component, or why no model applies there, by name
-(`e2e_library_model_configuration`). Not yet met, and so not claimed: a
-producer that reads the key from Clang, with the leaf counts of sequential
-memory lowering, and emits the summaries; `cppl-recheck` handing the catalog to
-the checker (MSP-048); the refusal of RFC 0031 6.2 and 6.5 and of each
-invalidating operation through a checked certificate; shared ownership
+(`e2e_library_model_configuration`). Programs lowered by hand that call the
+summaries are put to the resource checker with the catalog the binding
+selects (`unit_resource_library_check_test`): RFC 0031 6.2 and 6.5 and a use
+after each operation that may replace a vector's storage or end a unique_ptr's
+object are refused by the checker's rules, by name, and the same programs with
+the use first are checked, conditional on the asserted models they call. Not
+yet met, and so not claimed: a producer that reads the key from Clang, with
+the leaf counts of sequential memory lowering, and emits the summaries, so
+that a C++ unit's own calls are checked so; `cppl-recheck` handing the catalog
+to the checker (MSP-048); shared ownership
 (`shared_ptr`, `weak_ptr`), views, associative containers, and custom
 allocators and deleters (MSP-028). No verdict rests on a library model yet.
 

@@ -85,8 +85,10 @@ tests:
   positive:
     - tests/unit/resource_models_test.cpp
     - tests/unit/resource_summaries_test.cpp
+    - tests/unit/resource_library_check_test.cpp
     - tests/e2e/library_model_configuration.sh
   negative:
     - tests/unit/resource_models_test.cpp
     - tests/unit/resource_summaries_test.cpp
+    - tests/unit/resource_library_check_test.cpp
     - tests/e2e/library_model_configuration.sh

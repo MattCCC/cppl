@@ -84,7 +84,8 @@ Manifest: `features/library-models.yaml`
 | The catalog holds only the binding's configuration; a missing, repeated or out-of-bounds component, another configuration's key and a key without a summary yield no entry | negative | covered (`unit/resource_summaries_test.cpp` citing `STDOBL-056`) |
 | Under a profile each unit's configuration read from its own headers and reported: libstdc++ and libc++ bound, with their binding component, in C++17, C++20 and C++23; libstdc++'s debug mode, its pre-C++11 string ABI, an unstable libc++ ABI and a unit naming no library refused by name with the claim unchanged; two units each read; nothing reported outside the profile | positive, negative | covered (`e2e/library_model_configuration.sh` citing `STDOBL-063`) |
 | The checker's comparison of asserted imports with the catalog, through `cppl-recheck` | positive, negative | not yet (`STATUS.md` "Memory model status") |
-| RFC 0031 6.2 and 6.5 and each invalidating operation refused through a checked certificate, in C++17, C++20 and C++23 | negative | not yet (`STATUS.md` "Memory model status") |
+| RFC 0031 6.2 and 6.5 and each invalidating operation of a vector and a unique_ptr refused by the checker's rules in a certificate calling the summaries, with the use before it checked and conditional on the models, in C++17, C++20 and C++23 | positive, negative | covered (`unit/resource_library_check_test.cpp` citing `STDOBL-047`, `STDOBL-050`, `STDOBL-058`, `STDOBL-059`, `STDOBL-062`) |
+| The same, from a C++ unit through a producer that reads each call's key from Clang | positive, negative | not yet (`STATUS.md` "Memory model status") |
 
 ### memory-safety-profile
 
