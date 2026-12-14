@@ -418,7 +418,7 @@ xtu-models-known-by-name	compiler/obligations/src/interface.cpp	known.identity =
 xtu-result-identity-dependencies	compiler/artifact/src/interface.cpp	{"depends", unique(entry.depends, dependency_line)}	{"depends", std::vector<std::string>{}}	^unit_interface_test$
 xtu-internal-linkage-not-imported	compiler/elaboration/src/elaborate.cpp	converted.defined_elsewhere = candidate.contract != nullptr && function->external_linkage;	converted.defined_elsewhere = candidate.contract != nullptr;	^negative_cross_tu$
 xtu-internal-linkage-not-exported	compiler/obligations/src/contracts_build.cpp	    if (function.external_linkage) {	    if (true) {	^e2e_cross_tu$|^unit_cross_unit_contracts_test$
-xtu-restatements-agree	compiler/obligations/src/contracts.cpp	if (!restatements_agree(function, pure_definitions, program, engine)) {	if (false && !restatements_agree(function, pure_definitions, program, engine)) {	^negative_cross_tu$|^unit_cross_unit_contracts_test$
+xtu-restatements-agree	compiler/obligations/src/contracts.cpp	if (!restated_later && !restatements_agree(function, pure_definitions, program, engine)) {	if (false && !restated_later && !restatements_agree(function, pure_definitions, program, engine)) {	^negative_cross_tu$|^unit_cross_unit_contracts_test$
 xtu-trusted-through-import	compiler/obligations/src/trust.cpp	return !claim.premises.empty() || std::ranges::any_of(claim.imported	return !claim.premises.empty() || std::ranges::any_of(std::vector<ImportedDependency>{}	^e2e_cross_tu$|^e2e_integration_ledger$
 xtu-unsafe-through-import	compiler/obligations/src/trust.cpp	return !claim.unsafe.empty() || std::ranges::any_of(claim.imported	return !claim.unsafe.empty() || std::ranges::any_of(std::vector<ImportedDependency>{}	^e2e_cross_tu$|^e2e_integration_ledger$|^e2e_cross_feature$
 xtu-imported-closure-through-calls	compiler/obligations/src/trust.cpp	changed = through[index].emplace(imported, false).second || changed;	(void)imported;	^e2e_cross_tu$
@@ -915,7 +915,7 @@ refined-object-receiver	clang/src/lowering.cpp	lowering.register_refined_object(
 refined-object-member-completed	clang/src/constructions.cpp	return owing_objects(written, initialization.at,	return [&](const Branch& go) { return go(written); }(	^negative_refined_objects$
 refined-object-default-member	clang/src/constructions.cpp	if (std::optional<std::string> refused = default_initialized_member(plan, locals)) {	if (std::optional<std::string> refused = std::optional<std::string>{}) {	^negative_refined_objects$
 refined-object-entry-premise	compiler/obligations/src/contracts_build.cpp	if (!function.constructed.has_value()) {	if (false) {	^e2e_refined_objects$
-refined-object-exit-premise	compiler/obligations/src/contracts_build.cpp	plan.postcondition = kernel::Proposition::conjunction(std::move(plan.postcondition), std::move(*left));	static_cast<void>(left);	^e2e_refined_objects$
+refined-object-exit-premise	compiler/obligations/src/contracts_build.cpp	plan.postcondition = conjoined(plan.postcondition, plan.postcondition_applications, std::move(*left));	static_cast<void>(left);	^e2e_refined_objects$
 refined-object-premise-leaves	compiler/obligations/src/contracts_build.cpp	path.push_back(static_cast<std::uint32_t>(index));	path.push_back(static_cast<std::uint32_t>(aggregate->operands.size() - 1 - index));	^e2e_refined_objects$
 refined-object-override	compiler/obligations/src/contracts_overrides.cpp	if (!function.object_premises.empty()) {	if (false) {	^negative_refined_objects$
 refined-object-premises	clang/src/bridge.cpp	function.object_premises = std::move(*premises);	static_cast<void>(premises);	^(e2e|negative)_refined_objects$
@@ -1177,7 +1177,7 @@ format-directive-withheld	compiler/formatter/src/format.cpp	if (directive_spells
 format-directive-clause-words	compiler/formatter/src/format_clauses.cpp	{"verified", "law", "proof", "proves", "expects", "ensures", "decreases", "invariant"}) {	std::initializer_list<std::string_view>{}) {	^formatter_test$
 exponent-tables-arithmetic-first	compiler/automation/src/arithmetic.cpp	for (const bool searched : {false, true}) {	for (const bool searched : {true}) {	^e2e_exponent_tables$
 format-linkage-block-unindented	compiler/formatter/src/format_clauses.cpp	tokens[brace - 2].is_identifier("extern");	tokens[brace - 2].is_identifier("extern") && false;	^formatter_test$
-format-linkage-block-unindented	compiler/formatter/src/format_clauses.cpp	const bool counts = !opens_namespace_body(tokens, index) && !opens_linkage_block(tokens, index);	const bool counts = !opens_namespace_body(tokens, index);	^formatter_test$
+format-linkage-block-counted	compiler/formatter/src/format_clauses.cpp	const bool counts = !opens_namespace_body(tokens, index) && !opens_linkage_block(tokens, index);	const bool counts = !opens_namespace_body(tokens, index);	^formatter_test$
 format-macro-blanked	compiler/formatter/src/format_macros.cpp	out[offset] = ' ';	static_cast<void>(out[offset]);	^formatter_test$
 format-macro-recognized-only	compiler/formatter/src/format_macros.cpp	return !recognized.contains(declaration.keyword);	return false;	^formatter_test$
 format-macro-specifiers-not-blanked	compiler/formatter/src/format_macros.cpp	if (!is_ordinary_specifier(before)) {	if (true) {	^formatter_test$
@@ -1448,8 +1448,8 @@ objc-unit-words-as-cpp	compiler/driver/src/pipeline.cpp	const bool objective_c =
 bind-library-digest-compared	compiler/driver/src/link_binding.cpp	recorded.library.has_value() ? library && file.digest == recorded.library->digest	recorded.library.has_value() ? library	^negative_library_binding$
 bind-archive-member-named	compiler/driver/src/link_binding.cpp	if (!named) {	if (false && (!named)) {	^negative_library_binding$
 bind-archive-member-bound	compiler/driver/src/link_binding.cpp	if (bound == members.end()) {	if (false && (bound == members.end())) {	^negative_library_binding$
-bind-archive-member-defines	compiler/driver/src/link_binding.cpp	if (defined == input.member_symbols[index].end() || defined->second != Definition::Strong) {	if (false && (defined == input.member_symbols[index].end() || defined->second != Definition::Strong)) {	^negative_library_binding$
-bind-archive-member-alone	compiler/driver/src/link_binding.cpp	if (other != index && input.member_symbols[other].contains(entry.linkage)) {	if (false && (other != index && input.member_symbols[other].contains(entry.linkage))) {	^negative_library_binding$
+bind-archive-member-defines	compiler/driver/src/link_binding.cpp	if (defined == member_symbols[index].end() || defined->second != Definition::Strong) {	if (false && (defined == member_symbols[index].end() || defined->second != Definition::Strong)) {	^negative_library_binding$
+bind-archive-member-alone	compiler/driver/src/link_binding.cpp	if (other != index && member_symbols[other].contains(entry.linkage)) {	if (false && (other != index && member_symbols[other].contains(entry.linkage))) {	^negative_library_binding$
 bind-unexported-shared-only	compiler/driver/src/link_binding.cpp	if (bound.file.kind != NativeKind::SharedLibrary) {	if (false && (bound.file.kind != NativeKind::SharedLibrary)) {	^negative_library_binding$
 bind-unexported-not-called	compiler/obligations/src/contracts.cpp	if (!recorded->entry.exported) {	if (false && (!recorded->entry.exported)) {	^negative_library_binding$
 bind-unexported-written	compiler/artifact/src/interface.cpp	if (!entry.exported) {	if (false && (!entry.exported)) {	^unit_interface_test$|^e2e_library_binding$
