@@ -132,7 +132,7 @@ Lemma list_find_append : forall k xs ys,
 Proof. intros k xs. induction xs as [|[q v] xs IH]; intros ys; cbn [app ordered_find]; auto. destruct (cmp k q); auto. Qed.
 Lemma list_find_absent : forall k xs,
   Forall (fun p => cmp k (fst p) <> Eq) xs -> @ordered_find K cmp V k xs = None.
-Proof. intros k xs H. induction H as [|[q v] xs H _ IH]; cbn [ordered_find] in *; auto. destruct (cmp k q); congruence. Qed.
+Proof. intros k xs H. induction H as [|[q v] xs H _ IH]; cbn [ordered_find fst] in *; auto. destruct (cmp k q); congruence. Qed.
 Lemma left_keys_absent : forall xs k q,
   Forall (fun p => cmp (fst p) q = Lt) xs -> (cmp k q = Eq \/ cmp k q = Gt) ->
   @ordered_find K cmp V k xs = None.
@@ -278,9 +278,10 @@ Proof.
     destruct (tree_detach_first (OTNode ll a lr)) as [[old tail]|] eqn:F; [|discriminate].
     (* Keep the recursive call folded, since the nonempty left child is the
        argument of the induction hypothesis. *)
-    inversion E; subst old rest. rewrite rebalance_rows.
+    injection E as E1 E2. subst old rest. change (tree_rows (OTNode (OTNode ll a lr) x r) =
+      row :: tree_rows (tree_rebalance (OTNode tail x r))). rewrite rebalance_rows.
     change (tree_rows (OTNode ll a lr) ++ x :: tree_rows r = row :: tree_rows tail ++ x :: tree_rows r).
-    now rewrite (IH row tail F).
+    now rewrite (IH row tail eq_refl).
 Qed.
 Fixpoint tree_remove (k : K) (t : table_tree) : table_tree * bool :=
   match t with
@@ -300,7 +301,7 @@ Fixpoint tree_remove (k : K) (t : table_tree) : table_tree * bool :=
 Lemma tree_detach_nonempty : forall t, t <> OTEmpty -> exists row rest, tree_detach_first t = Some (row,rest).
 Proof.
   induction t as [|l IH row r _]; intro N; [contradiction|]. destruct l as [|ll a lr].
-  - eauto.
+  - exists row, r. reflexivity.
   - destruct (IH ltac:(discriminate)) as [old [rest E]].
     change (exists row0 rest0, (match tree_detach_first (OTNode ll a lr) with
       | Some (old0,tail) => Some (old0,tree_rebalance (OTNode tail row r)) | None => None end) = Some (row0,rest0)).
@@ -358,7 +359,7 @@ Proof.
         | None => (OTNode (OTNode ll a lr) (q,u) (OTNode rl b rr),false) end)) =
         tree_rows (OTNode ll a lr) ++ tree_rows (OTNode rl b rr)).
       destruct (tree_detach_nonempty (OTNode rl b rr) ltac:(discriminate)) as [row [rest E]].
-      rewrite E. cbn [fst]. rewrite rebalance_rows. cbn [tree_rows] at 1.
+      rewrite E. cbn [fst]. rewrite rebalance_rows.
       now rewrite (detach_first_rows _ _ _ E).
   - rewrite (erase_right_absent _ _ _ Right (or_intror C)).
     pose proof (IHl L) as I. destruct (tree_remove k l) as [l' b] eqn:E. try rewrite E in I. cbn [fst] in I.
@@ -511,7 +512,7 @@ Ltac split_avl_hypotheses :=
   repeat match goal with H : _ /\ _ |- _ => destruct H end.
 Ltac avl_height_arithmetic :=
   cbn [avl_balanced height_gap tree_height] in *;
-  try unfold height_gap in *; split_avl_hypotheses;
+  try unfold height_gap in *; split_avl_hypotheses; cbn [tree_height] in *;
   repeat split; try assumption;
   repeat match goal with
   | H : context [Nat.max ?a ?b] |- _ =>
@@ -546,5 +547,6 @@ Theorem balanced_node_not_rotated : forall A (l r : ordered_tree A) x,
   height_gap l r 1 -> tree_rebalance (OTNode l x r) = OTNode l x r.
 Proof.
   intros A l r x [L R]. cbn [tree_rebalance].
-  rewrite (proj2 (Nat.ltb_ge _ _) ltac:(lia)), (proj2 (Nat.ltb_ge _ _) ltac:(lia)). reflexivity.
+  rewrite (proj2 (Nat.ltb_ge (S (tree_height r)) (tree_height l)) ltac:(lia)),
+          (proj2 (Nat.ltb_ge (S (tree_height l)) (tree_height r)) ltac:(lia)). reflexivity.
 Qed.
