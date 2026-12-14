@@ -119,6 +119,9 @@ Definition replay_execution_check (C : context) (P : prop) (e : evid certificate
   replay_prop_budget P && replay_evidence_budget e &&
   replay_physical_decide C replay_execution_configuration replay_system_budget P e.
 
+(* Conversion needs only the configured fuel projections, never the
+   reduction of an entire physical execution at the default limits. *)
+Local Opaque kernel_check_at_normal replay_physical_decide replay_prop_budget replay_evidence_budget.
 Theorem replay_execution_check_exact : forall C P e,
   replay_execution_check C P e = true ->
   kernel_check_at_normal C (S replay_execution_depth) max_linear_depth check_certificate P e = true.
@@ -149,7 +152,7 @@ Proof.
         apply (proj1 (replay_goal_entailment (m_carrier C M) (m_interp C M) (a::rest) P)).
         eapply replay_execution_check_sound. exact K.
     + exact I.
-  - destruct ps; cbn [replay_result_valid]; auto.
+  - destruct ps; [split; reflexivity|exact I].
 Qed.
 
 Definition replay_execution_run (d : replay_document) : option (list replay_status) :=
@@ -173,7 +176,7 @@ Theorem replay_execution_run_length : forall k c ds os results,
   replay_execution_run (ReplayDocument k c ds os) = Some results -> List.length results = List.length os.
 Proof.
   intros k c ds os results E. apply replay_execution_run_checked in E as [C [_ R]].
-  rewrite R, map_length. reflexivity.
+  rewrite R, length_map. reflexivity.
 Qed.
 
 Theorem replay_execution_run_valid : forall k c ds os C (M : model C) results,
@@ -236,11 +239,11 @@ Theorem replay_execution_trusted_exact : forall C id ps P e,
 Proof.
   intros C id ps P [e|]; destruct ps as [|p ps].
   - unfold replay_execution_one, replay_one_with.
-    destruct (replay_named [] && replay_execution_check C (replay_goal [] P) e);
-      split; [discriminate|intros [_ H]; discriminate H].
+    destruct (replay_named [] && replay_execution_check C (replay_goal [] P) e).
+    all: split; [discriminate|intros [_ H]; discriminate H].
   - unfold replay_execution_one, replay_one_with.
-    destruct (replay_named (p::ps) && replay_execution_check C (replay_goal (p::ps) P) e);
-      split; [discriminate|intros [H _]; discriminate H].
+    destruct (replay_named (p::ps) && replay_execution_check C (replay_goal (p::ps) P) e).
+    all: split; [discriminate|intros [H _]; discriminate H].
   - split; [intros _; split; reflexivity|intros _; reflexivity].
   - split; [discriminate|intros [H _]; discriminate H].
 Qed.
