@@ -591,6 +591,21 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
         if (function.external_linkage) {
             function.linkage_name = take(clang_Cursor_getMangling(cursor));
         }
+        // An instantiation of a template, implicit or explicit, reports the
+        // primary's own location, while an explicit specialization is written
+        // somewhere else, as a verified declaration of its own, and reports
+        // that. Comparing the two is what separates them: the C API exposes no
+        // specialization-kind predicate.
+        const std::optional<CXCursor> primary = specialized_template(cursor);
+        const bool explicit_specialization =
+            primary.has_value() && physical_offset(cursor) != physical_offset(*primary) &&
+            std::ranges::find(request.selection.verified_offsets, physical_offset(cursor)) !=
+                request.selection.verified_offsets.end();
+        // An instantiation is emitted by every unit using it, as an inline
+        // function is; an explicit specialization is an ordinary definition
+        // unless it is declared inline (SPEC.md BIND-001).
+        function.vague_linkage =
+            clang_Cursor_isFunctionInlined(cursor) != 0 || (primary.has_value() && !explicit_specialization);
         function.name = take(clang_getCursorSpelling(cursor));
         function.qualified_name = qualified_name_of(cursor);
         // A projected proof expression returns `decltype(auto)` over a
@@ -611,7 +626,7 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
         // it was instantiated at. Its `usr` already differs per specialization,
         // so this identifies which declaration's contract it carries without
         // ever merging two of them (SPEC.md TEMPLATE-001, TEMPLATE-003).
-        if (const auto primary = specialized_template(cursor); primary.has_value()) {
+        if (primary.has_value()) {
             function.primary_usr = take(clang_getCursorUSR(*primary));
             function.template_arguments = template_arguments_of(cursor);
             // An implicit instantiation carries the contract written on the
@@ -623,16 +638,7 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
             // than the primary's. Re-keying it to the primary would hand it a
             // contract written for a different body and would collide with the
             // primary's own declaration (SPEC.md TEMPLATE-001, TEMPLATE-003).
-            //
-            // An implicit instantiation reports the primary's own location,
-            // while an explicit specialization is written somewhere else and
-            // reports that. Comparing the two is what separates them: the C
-            // API exposes no specialization-kind predicate.
-            const bool states_own_contract =
-                physical_offset(cursor) != physical_offset(*primary) &&
-                std::ranges::find(request.selection.verified_offsets, physical_offset(cursor)) !=
-                    request.selection.verified_offsets.end();
-            if (!states_own_contract) {
+            if (!explicit_specialization) {
                 function.analysis_offset = physical_offset(*primary);
                 function.location = presumed_location(clang_getCursorLocation(*primary));
             }

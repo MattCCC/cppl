@@ -2504,7 +2504,8 @@ drives checks that it links the object each record is bound to (`SPEC.md`
 BIND-005, `TRUST.md` 31.2). The text report's `Implementation binding` line
 says the same. Such a link, given the interfaces with `--cppl-import-interface`
 and `--cppl-trust-report`, prints a `C++L link binding report` naming each
-record it bound, the input and symbol it is bound to, and what it assumes.
+record it bound, the input and symbol it is bound to, and what it assumes; a
+library build adds a `C++L library binding report`.
 
 `trusted_closure_empty` answers whether a `PROVEN` claim rests on any trusted
 law, its own or one an imported record's proof rested on, and
@@ -3595,6 +3596,28 @@ that every record a linked unit's claims rest on is held by one of them; a
 rebuilt or replaced object, a missing interface or an interposed symbol refuses
 the link (`SPEC.md` BIND-004 to BIND-006). A compile alone reports what it
 relies on as conditional, pending that link.
+
+A library cppl builds from such units gets an interface of its own:
+
+```sh
+cppl -fPIC -c library.cpp -o library.o --cppl-emit-interface=library.cppli
+cppl --emit-static-lib library.o -o liblibrary.a \
+    --cppl-import-interface=library.cppli --cppl-emit-interface=liblibrary.cppli
+cppl -shared library.o -o liblibrary.so \
+    --cppl-import-interface=library.cppli --cppl-emit-interface=libshared.cppli
+cppl client.o liblibrary.a -o program --cppl-import-interface=client.cppli \
+    --cppl-import-interface=liblibrary.cppli
+```
+
+The library's interface names the library and every object it was built from
+by SHA-256, and holds its units' records, each bound to its object; a unit
+compiles against it as against its units' interfaces. A link names the library
+as a file, not with `-l`, so that it can read it: an archive is checked member
+by member, a shared library by the symbols it exports, and the library loaded
+at run time is assumed to be the one bound (`SPEC.md` BIND-002, BIND-007). A
+shared library's record of a function it does not export is kept, marked
+`unexported`: a unit relies on it only through the library's own records, and
+a call of its own to that function is refused the record.
 
 What the caller gets is exactly what it states. The contract the calling unit
 relies on is the one it builds from its own declaration of the function; the

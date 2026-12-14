@@ -631,3 +631,33 @@ CPPL_TEST(a_library_interface_names_the_library_and_its_objects) {
     recorded.library = artifact::BoundFile{hash_bytes("the library"), ""};
     CPPL_CHECK(!artifact::serialize(recorded).has_value());
 }
+
+// A shared library's interface marks the records of the functions it does not
+// export, after the object each is bound to; only a library's interface marks
+// one so.
+//
+// SPEC: BIND-002
+CPPL_TEST(only_a_library_interface_marks_a_record_unexported) {
+    artifact::Interface recorded = sample();
+    recorded.library = artifact::BoundFile{hash_bytes("the library"), "/work/build/libclamp.so"};
+    recorded.entries.front().exported = false;
+    const std::string text = text_of(recorded);
+    const auto read = artifact::parse(text);
+    CPPL_CHECK(read.has_value());
+    for (const artifact::Entry& entry : read->entries) {
+        CPPL_CHECK_EQ(entry.exported, entry.linkage != "_Z6clamp4j");
+    }
+    CPPL_CHECK_EQ(text_of(*read), text);
+
+    const std::string body = body_of(text);
+    const std::string bound = "linkage _Z6clamp4j\nobject " + hash_bytes("the object").to_hex() + "\n";
+    CPPL_CHECK(body.find(bound + "unexported\n") != std::string::npos);
+    // Whether a record is exported is not what it records.
+    CPPL_CHECK(artifact::identify(recorded.entries.front()) == artifact::identify(sample().entries.front()));
+    expect_refused(resealed(replaced(body, bound + "unexported\n", bound + "unexported yes\n")), "has 1 fields, not 0");
+    const std::string library_line = "library " + hash_bytes("the library").to_hex() + " /work/build/libclamp.so\n";
+    expect_refused(resealed(replaced(body, library_line, "")), "only a library's interface marks one so");
+
+    recorded.library.reset();
+    CPPL_CHECK(!artifact::serialize(recorded).has_value());
+}

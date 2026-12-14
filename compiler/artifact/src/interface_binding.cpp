@@ -177,6 +177,11 @@ std::optional<std::string> unbound_entry(const Interface& recorded) {
             return "the record of " + quoted(entry.name) + " is bound to object " + entry.object.to_short_hex(16) +
                    ", which the interface does not name";
         }
+        // Only a library leaves a function it defines unexported.
+        if (!entry.exported && !recorded.library.has_value()) {
+            return "the record of " + quoted(entry.name) +
+                   " is marked unexported, and only a library's interface marks one so";
+        }
     }
     return std::nullopt;
 }

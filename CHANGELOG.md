@@ -740,10 +740,23 @@ text and its status row in `docs/STATUS.md`.
   there, as code, and by no other input, and every record relied on held; it
   refuses the link otherwise, and its trust report names each record bound and
   what it assumes. Symbols are read by the recorded LLVM installation's
-  llvm-nm. Objects stay ordinary native objects; no packaging, no runtime, no
-  kernel change. Libraries, frameworks and DLLs are not bound yet
-  (`e2e_link_binding`, `negative_link_binding`; `docs/TRUST.md` 31.2,
-  TCB-BIND-001 to TCB-BIND-004).
+  llvm-nm, each file twice so that a Mach-O weak definition is read as weak,
+  and an inline function or an instantiation of a template, which a COFF
+  object keeps in a COMDAT section, has no record, while an explicit
+  specialization has one. A library build cppl drives with
+  `--cppl-emit-interface` and its units' interfaces (`--emit-static-lib`,
+  `-shared`) writes the library's interface, naming the library and every
+  object it was built from by SHA-256; an archive is read back member by
+  member, a shared library's records of functions it does not export are
+  marked `unexported` and refused to a unit's own calls, and only what the
+  library relies on outside itself is named. A link against the library
+  checks it as it checks an object, an archive member by member, and states
+  that a shared library loaded at run time is assumed to be the one bound.
+  Objects stay ordinary native objects; no packaging, no runtime, no kernel
+  change. Frameworks, XCFrameworks and DLLs are not bound yet
+  (`e2e_link_binding`, `negative_link_binding`, `negative_link_binding_formats`,
+  `e2e_library_binding`, `negative_library_binding`, `unit_archive_test`;
+  `docs/TRUST.md` 31.2, TCB-BIND-001 to TCB-BIND-005).
 
 ## 1.1.0
 

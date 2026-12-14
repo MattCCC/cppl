@@ -202,6 +202,18 @@ std::expected<ContractVerification, Refusal> import_contract(const vir::Function
                                         "to (SPEC.md BIND-003)"},
                                        location});
     }
+    // A shared library does not export the function, so a call from this
+    // unit is not linked to the definition the record is bound to; the record
+    // holds only for the library's own calls (SPEC.md BIND-002).
+    if (!recorded->entry.exported) {
+        return std::unexpected(Refusal{"'" + recorded->origin + "' binds the contract of '" + function.qualified_name +
+                                           "' to the symbol '" + artifact::displayed(recorded->entry.linkage) +
+                                           "', which the library it describes does not export, so no call from this "
+                                           "translation unit is linked to it",
+                                       {"a contract of a function a shared library keeps to itself is used only by the "
+                                        "library's own records (SPEC.md BIND-002)"},
+                                       location});
+    }
     const bool total = recorded->entry.correctness == artifact::Correctness::Total;
     // Asking that a function terminate is part of its statement, so a unit that
     // proved it could not have recorded it partial; a record that does is not

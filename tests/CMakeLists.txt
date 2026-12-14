@@ -345,6 +345,11 @@ target_link_libraries(unit_trust_report_test PRIVATE cppl_driver cppl_lsp)
 cppl_add_unit_test(unit_dependencies_test unit/dependencies_test.cpp)
 target_link_libraries(unit_dependencies_test PRIVATE cppl_driver)
 
+# A static library read member by member, in each archive format a native
+# toolchain writes (SPEC.md BIND-002).
+cppl_add_unit_test(unit_archive_test unit/archive_test.cpp)
+target_link_libraries(unit_archive_test PRIVATE cppl_driver)
+
 # Which argument of a command line is an option's value, as Clang's driver
 # reads it.
 cppl_add_unit_test(unit_driver_options_test unit/driver_options_test.cpp)
@@ -994,6 +999,13 @@ cppl_add_script_test(e2e_cross_tu e2e/cross_tu.sh)
 cppl_add_script_test(negative_cross_tu negative/cross_tu.sh)
 cppl_add_script_test(e2e_link_binding e2e/link_binding.sh)
 cppl_add_script_test(negative_link_binding negative/link_binding.sh)
+cppl_add_script_test(negative_link_binding_formats negative/link_binding_formats.sh)
+# Libraries bound to the records of the units they are built from (RFC 0032
+# CLI-030): ELF static and shared libraries. On a host whose toolchain builds
+# no ELF libraries these exit 77 and are reported skipped, never passed.
+cppl_add_script_test(e2e_library_binding e2e/library_binding.sh)
+cppl_add_script_test(negative_library_binding negative/library_binding.sh)
+set_tests_properties(e2e_library_binding negative_library_binding PROPERTIES SKIP_RETURN_CODE 77)
 cppl_add_script_test(negative_interface_integrity negative/interface_integrity.sh)
 cppl_add_script_test(negative_interface_fields negative/interface_fields.sh)
 

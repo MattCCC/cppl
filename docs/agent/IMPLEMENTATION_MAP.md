@@ -631,17 +631,17 @@ Manifest: `features/implementation-binding.yaml`
 
 Normative sources: `BIND-001`–`BIND-008` (SPEC Annex L.2.2), Annex L.5,
 `TUBOUND-005`, `TUBOUND-010`; `TRUST.md` §31.1, §31.2 (TCB-BIND-001 to
-TCB-BIND-004); RFC 0032 CLI-030.
+TCB-BIND-005); RFC 0032 CLI-030.
 
 ### Components
 
 | Component | Responsibility | Paths |
 | --- | --- | --- |
-| artifact | Format version 4: the unit-level `library`, `object` and `relies` lines and each entry's `linkage` and `object`, written canonically and read strictly; an entry bound to an object the interface does not name refused; the native symbol in the record identity. | `compiler/artifact/src/interface_binding.cpp`, `compiler/artifact/src/interface.cpp` |
-| bridge, elaboration | The native symbol Clang gives a function with external linkage (`Function::linkage_name`), carried to VIR. | `clang/src/bridge.cpp`, `compiler/elaboration/src/elaborate.cpp`, `vir/include/cppl/vir/module.hpp` |
-| obligations | A record bound to another symbol than the one a call here links to refused at import (BIND-003). | `compiler/obligations/src/contracts.cpp` (`import_contract`) |
-| native files | What kind of native file an input is, from its first bytes; what it defines and how, read by the recorded llvm-nm (`CPPL_DEFAULT_LLVM_NM`) and parsed strictly. | `compiler/driver/src/native_files.cpp` |
-| driver | The object a compile writes (`object_written`); the records a unit's claims rest on (`relied_records`); binding the interface to the object after it is written (`bind_to_object`); validating a link before it runs (`validate_link`) and its report; the conditional reliance of a compile, in text and JSON. | `compiler/driver/src/link_binding.cpp`, `compiler/driver/src/driver.cpp`, `compiler/driver/src/trust_report.cpp` |
+| artifact | Format version 4: the unit-level `library`, `object` and `relies` lines and each entry's `linkage`, `object` and optional `unexported`, written canonically and read strictly; an entry bound to an object the interface does not name refused, and one marked unexported outside a library's interface; the native symbol in the record identity, and the object and the mark not. | `compiler/artifact/src/interface_binding.cpp`, `compiler/artifact/src/interface.cpp` |
+| bridge, elaboration | The native symbol Clang gives a function with external linkage (`Function::linkage_name`), carried to VIR; whether the function has vague linkage, inline or an instantiation of a template, told from an explicit specialization by where it reports itself declared (`Function::vague_linkage`). | `clang/src/bridge.cpp`, `clang/include/cppl/clang/ast.hpp`, `compiler/elaboration/src/elaborate.cpp`, `vir/include/cppl/vir/module.hpp` |
+| obligations | A record bound to another symbol than the one a call here links to refused at import (BIND-003), and a record its library does not export refused for a call (BIND-002). | `compiler/obligations/src/contracts.cpp` (`import_contract`) |
+| native files | What kind of native file an input is, from its first bytes; what it defines and how, read by the recorded llvm-nm (`CPPL_DEFAULT_LLVM_NM`) twice, the second time with `--no-weak`, and parsed strictly; an archive's members read, digested and copied out by the implementation itself (`read_archive`), GNU, BSD and COFF, with each index only ahead of the members. | `compiler/driver/src/native_files.cpp`, `compiler/driver/src/archive.cpp`, `compiler/driver/include/cppl/driver/archive.hpp` |
+| driver | The object a compile writes (`object_written`); the records a unit's claims rest on (`relied_records`); binding the interface to the object after it is written (`bind_to_object`), without the records of functions of vague linkage (`pipeline.cpp`); validating a link before it runs (`validate_link`), an archive member by member (`read_members`, `member_problem`), and its report; the library a link builds (`library_written`), its units checked before it is linked (`library_units`), bound after (`bind_library`) and removed when it cannot be, and its report (`run_bound_link`); the conditional reliance of a compile, in text and JSON. | `compiler/driver/src/link_binding.cpp`, `compiler/driver/src/library_binding.cpp`, `compiler/driver/src/pipeline.cpp`, `compiler/driver/src/driver.cpp`, `compiler/driver/src/trust_report.cpp` |
 
 ### Required behavior
 
@@ -656,6 +656,18 @@ a link importing           is refused unless each interface is bound to an
 interfaces                 input it names, each record is defined by that
                            input and no other, and every record relied on is
                            held; nothing is linked when refused
+a link building a library   from the units whose interfaces it imports, one
+with --cppl-emit-interface  configuration and one content of each source;
+                            names the library and each input by digest, binds
+                            each record to the archive member or the shared
+                            library defining it, marks a shared library's
+                            unexported records, and relies on what no unit of
+                            it records; nothing is left behind when refused
+a link of a library         as of an object, by the library's digest; an
+                            archive member by member, each one the interface
+                            names, each record's member the only one defining
+                            its symbol; an unexported record only of a shared
+                            library, and never for a call
 what the link does not     an assumption stated in its report
 read, the library loaded
 at run time
@@ -664,16 +676,21 @@ at run time
 ### Existing surface
 
 ```text
-tests/fixtures/link_binding/              three units, an impostor and an interposer in plain C++
+tests/fixtures/link_binding/              three units, an impostor, an interposer, template instances, a weak definition
+tests/support/native_symbols.sh           the host's object format and each function's symbol in it
 tests/e2e/link_binding.sh                 binding, reliance, conditional reports, validated links
 tests/negative/link_binding.sh            every refusal, with the intact link accepted
+tests/negative/link_binding_formats.sh    ELF, Mach-O and COFF objects bound and validated on any host
+tests/e2e/library_binding.sh              ELF archives and shared libraries built, bound and linked
+tests/negative/library_binding.sh         every library refusal, with the intact build and link accepted
 tests/negative/interface_fields.sh        the binding fields edited and resealed
 tests/unit/interface_test.cpp             the binding lines read strictly
+tests/unit/archive_test.cpp               GNU, BSD and COFF archives read, and malformed ones refused
 ```
 
-Not built: the library-binding step and archives checked member by member
-(BIND-002), shared libraries, frameworks and DLLs, and validation of a command
-that compiles and links in one step.
+Not built: frameworks, XCFrameworks and DLLs with their import libraries,
+libraries built or linked on a host that is not ELF, and validation of a
+command that compiles and links in one step.
 
 ## verified-methods
 

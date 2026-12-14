@@ -1362,21 +1362,21 @@ recheck-resource-catalog-asserted-only	compiler/artifact/src/certificate_evidenc
 recheck-resource-catalog-bound-configuration	compiler/artifact/src/certificate_evidence.cpp	return resource::models::library_summaries(certificate.binding.configuration, keys);	return resource::models::library_summaries(resource::models::configuration_component(keys.empty() ? resource::models::Configuration{} : keys.front().configuration), keys);	^unit_certificate_text_test$
 resource-boundary-include-own-directory	tests/architecture/resource_boundary.sh	[[ "$included" =~ ^[a-z_]+\.hpp$ ]] && [ -f "$directory/$included" ] && [ ! -L "$directory/$included" ]	[[ "$included" =~ ^[a-z_]+\.hpp$ ]]	^architecture_resource_boundary_fixtures$
 resource-boundary-include-no-link	tests/architecture/resource_boundary.sh	 && [ ! -L "$directory/$included" ]; then	; then	^architecture_resource_boundary_fixtures$
-bind-object-digest-compared	compiler/driver/src/link_binding.cpp	inputs[index].kind == NativeKind::Object && inputs[index].digest == recorded.objects.front().digest	inputs[index].kind == NativeKind::Object	^negative_link_binding$
+bind-object-digest-compared	compiler/driver/src/link_binding.cpp	file.digest == recorded.objects.front().digest) {	true) {	^negative_link_binding$
 bind-relied-held	compiler/driver/src/link_binding.cpp	if (!holds.contains({record.symbol, record.entry.to_hex()})) {	if (false) {	^negative_link_binding$
 bind-relied-recorded	compiler/driver/src/link_binding.cpp	records.push_back(artifact::Dependency{imported.symbol, imported.entry});	(void)imported.symbol;	^(e2e|negative)_link_binding$
-bind-symbol-defined	compiler/driver/src/link_binding.cpp	const auto defined = bound.symbols.find(record.entry->linkage);	const auto defined = bound.symbols.begin();	^negative_link_binding$
+bind-symbol-defined	compiler/driver/src/link_binding.cpp	const auto defined = bound.symbols.find(entry.linkage);	const auto defined = bound.symbols.begin();	^negative_(link|library)_binding$
 bind-symbol-strong-at-link	compiler/driver/src/link_binding.cpp	if (defined->second != Definition::Strong) {	if (false) {	^negative_link_binding$
 bind-interposition	compiler/driver/src/link_binding.cpp	if (other != record.input && (*inputs)[other].symbols.contains(record.entry->linkage)) {	if (false) {	^negative_link_binding$
 bind-response-file	compiler/driver/src/link_binding.cpp	if (argument.starts_with('@')) {	if (false) {	^negative_link_binding$
-bind-strong-only-recorded	compiler/driver/src/link_binding.cpp	if (found == defined->end() || found->second != Definition::Strong) {	if (found == defined->end()) {	^e2e_link_binding$
-bind-strong-is-text	compiler/driver/src/native_files.cpp	symbol->type == 'T' ? Definition::Strong : Definition::Replaceable	Definition::Strong	^(e2e|negative)_link_binding$
+bind-strong-only-recorded	compiler/driver/src/link_binding.cpp	if (found == defined->end() || found->second != Definition::Strong) {	if (found == defined->end()) {	^e2e_link_binding$|^negative_link_binding_formats$
+bind-strong-is-text	compiler/driver/src/native_files.cpp	symbol->type == 'T' ? Definition::Strong : Definition::Replaceable	Definition::Strong	^negative_link_binding_formats$
 bind-emit-needs-object	compiler/driver/src/link_binding.cpp	if (argument == "-S" || argument == "-fsyntax-only") {	if (false) {	^negative_link_binding$
-bind-emit-needs-compile	compiler/driver/src/link_binding.cpp	if (!compiles) {	if (false) {	^negative_link_binding$
+bind-emit-needs-compile	compiler/driver/src/link_binding.cpp	if (!compiles) {	if (false && (!compiles)) {	^negative_link_binding$
 bind-link-validated	compiler/driver/src/driver.cpp	if (!options.passthrough && options.inputs.empty() && !options.compile_only &&	if (false && !options.passthrough && options.inputs.empty() && !options.compile_only &&	^negative_link_binding$
 bind-call-symbol	compiler/obligations/src/contracts.cpp	if (recorded->entry.linkage != function.linkage_name) {	if (false) {	^negative_link_binding$|^negative_interface_fields$
 bind-identity-covers-symbol	compiler/artifact/src/interface.cpp	hasher.update_field(entry.linkage);	(void)entry.linkage;	^unit_interface_test$
-bind-entry-object-named	compiler/artifact/src/interface_binding.cpp	if (!named) {	if (false) {	^unit_interface_test$|^negative_interface_fields$
+bind-entry-object-named	compiler/artifact/src/interface_binding.cpp	if (!named) {	if (false && (!named)) {	^unit_interface_test$|^negative_interface_fields$
 bind-unit-names-one-object	compiler/artifact/src/interface_binding.cpp	if (!recorded.library.has_value() && count != 1) {	if (false) {	^unit_interface_test$
 bind-reliance-conditional-json	compiler/driver/src/trust_report.cpp	json.string(summary.imports.empty() ? "none_relied" : "conditional");	json.string("none_relied");	^unit_trust_report_test$|^e2e_link_binding$
 bind-reliance-conditional-text	compiler/driver/src/trust_report_text.cpp	std::cout << "Implementation binding:      conditional; " << summary.imports.size()	std::cout << "Implementation binding:      established; " << summary.imports.size()	^e2e_link_binding$|^e2e_v1_sweep$
@@ -1441,6 +1441,31 @@ resource-intrinsic-bridge-capability-kind	clang/src/formal.cpp	if (kind != sourc
 resource-intrinsic-bridge-capability-shape	clang/src/formal.cpp	shape.kind == source::ProjectionKind::NullableCapability || is_intrinsic(shape.kind);	shape.kind == source::ProjectionKind::NullableCapability;	^(unit_resource_intrinsics_projection_test|negative_resource_intrinsics)$
 objc-unit-words-unread	compiler/driver/src/driver.cpp	request.objective_c_words = reads_objective_c(input);	request.objective_c_words = false;	^e2e_objective_cpp$
 objc-unit-words-as-cpp	compiler/driver/src/pipeline.cpp	const bool objective_c = request.language == Language::ObjectiveCpp || request.objective_c_words;	const bool objective_c = request.language == Language::ObjectiveCpp;	^e2e_objective_cpp$
+bind-library-digest-compared	compiler/driver/src/link_binding.cpp	recorded.library.has_value() ? library && file.digest == recorded.library->digest	recorded.library.has_value() ? library	^negative_library_binding$
+bind-archive-member-named	compiler/driver/src/link_binding.cpp	if (!named) {	if (false && (!named)) {	^negative_library_binding$
+bind-archive-member-bound	compiler/driver/src/link_binding.cpp	if (bound == members.end()) {	if (false && (bound == members.end())) {	^negative_library_binding$
+bind-archive-member-defines	compiler/driver/src/link_binding.cpp	if (defined == input.member_symbols[index].end() || defined->second != Definition::Strong) {	if (false && (defined == input.member_symbols[index].end() || defined->second != Definition::Strong)) {	^negative_library_binding$
+bind-archive-member-alone	compiler/driver/src/link_binding.cpp	if (other != index && input.member_symbols[other].contains(entry.linkage)) {	if (false && (other != index && input.member_symbols[other].contains(entry.linkage))) {	^negative_library_binding$
+bind-unexported-shared-only	compiler/driver/src/link_binding.cpp	if (bound.file.kind != NativeKind::SharedLibrary) {	if (false && (bound.file.kind != NativeKind::SharedLibrary)) {	^negative_library_binding$
+bind-unexported-not-called	compiler/obligations/src/contracts.cpp	if (!recorded->entry.exported) {	if (false && (!recorded->entry.exported)) {	^negative_library_binding$
+bind-unexported-written	compiler/artifact/src/interface.cpp	if (!entry.exported) {	if (false && (!entry.exported)) {	^unit_interface_test$|^e2e_library_binding$
+bind-unexported-read	compiler/artifact/src/interface.cpp	entry.exported = !unexported->has_value();	entry.exported = true;	^unit_interface_test$|^negative_library_binding$
+bind-unexported-needs-library	compiler/artifact/src/interface_binding.cpp	if (!entry.exported && !recorded.library.has_value()) {	if (false && (!entry.exported && !recorded.library.has_value())) {	^unit_interface_test$
+bind-library-built	compiler/driver/src/library_binding.cpp	if (!shared && !archive) {	if (false && (!shared && !archive)) {	^negative_library_binding$
+bind-library-one-kind	compiler/driver/src/library_binding.cpp	if (shared && archive) {	if (false && (shared && archive)) {	^negative_library_binding$
+bind-library-imports-needed	compiler/driver/src/driver.cpp	if (!written || options.import_interfaces.empty()) {	if (!written) {	^negative_library_binding$
+bind-library-unit-is-object	compiler/driver/src/library_binding.cpp	if (binding.inputs[unit.input].kind != NativeKind::Object) {	if (false && (binding.inputs[unit.input].kind != NativeKind::Object)) {	^negative_library_binding$
+bind-library-has-unit	compiler/driver/src/library_binding.cpp	return std::unexpected("no interface this command imports is bound to an object the library is built from");	return found;	^negative_library_binding$
+bind-library-one-configuration	compiler/driver/src/library_binding.cpp	} else if (!same_configuration(found.units.front()->recorded.configuration, unit.recorded.configuration)) {	} else if (false && (!same_configuration(found.units.front()->recorded.configuration, unit.recorded.configuration))) {	^negative_library_binding$
+bind-library-one-source-content	compiler/driver/src/library_binding.cpp	if (!added && !(known->second == source.digest)) {	if (false && (!added && !(known->second == source.digest))) {	^negative_library_binding$
+bind-library-export-read	compiler/driver/src/library_binding.cpp	kept.exported = exported != file->exported.end() && exported->second == Definition::Strong;	kept.exported = true; (void)exported;	^(e2e|negative)_library_binding$
+bind-library-relies-internal	compiler/driver/src/library_binding.cpp	if (!held.contains({record.symbol, record.entry.to_hex()})) {	if (true) {	^e2e_library_binding$
+bind-weak-unlisted	compiler/driver/src/native_files.cpp	if (!not_weak->contains(name)) {	if (false && (!not_weak->contains(name))) {	^negative_link_binding_formats$
+bind-vague-linkage-dropped	compiler/driver/src/pipeline.cpp	return function != nullptr && function->vague_linkage;	return function != nullptr && false;	^negative_link_binding_formats$
+bind-vague-instantiation	clang/src/bridge.cpp	clang_Cursor_isFunctionInlined(cursor) != 0 || (primary.has_value() && !explicit_specialization);	clang_Cursor_isFunctionInlined(cursor) != 0;	^negative_link_binding_formats$
+bind-explicit-specialization-bound	clang/src/bridge.cpp	clang_Cursor_isFunctionInlined(cursor) != 0 || (primary.has_value() && !explicit_specialization);	clang_Cursor_isFunctionInlined(cursor) != 0 || primary.has_value();	^(e2e|negative)_cross_tu$|^negative_link_binding_formats$
+archive-index-first	compiler/driver/src/archive.cpp	return first && stream.skip(length);	return (first || true) && stream.skip(length);	^unit_archive_test$
+archive-name-table-first	compiler/driver/src/archive.cpp	if (!first || !names.empty() || length > kMaxNameTableBytes) {	if (!names.empty() || length > kMaxNameTableBytes) {	^unit_archive_test$
 MUTATIONS
 )
 

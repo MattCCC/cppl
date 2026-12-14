@@ -767,7 +767,13 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
     outcome.exported = obligations::exported_contracts(program, outcome.counters.closure);
     // Each record names the symbol Clang gives its function, which the
     // driver binds to the object it writes (SPEC.md BIND-001). One Clang does
-    // not name is left empty, and refused there.
+    // not name is left empty, and refused there. A function of vague linkage
+    // has no one definition a link is sure to use, so no record of it is
+    // written: each unit that defines it verifies its own.
+    std::erase_if(outcome.exported, [&unit](const artifact::Entry& entry) {
+        const clangbridge::Function* function = unit.find_by_usr(entry.symbol);
+        return function != nullptr && function->vague_linkage;
+    });
     for (artifact::Entry& entry : outcome.exported) {
         if (const clangbridge::Function* function = unit.find_by_usr(entry.symbol)) {
             entry.linkage = function->linkage_name;

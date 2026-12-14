@@ -4,6 +4,7 @@
 # the implementation so the command-line tool does not become the compiler
 # (ARCHITECTURE.md 5).
 add_library(cppl_driver STATIC
+    src/archive.cpp
     src/arguments.cpp
     src/buffer_compile.cpp
     src/crash.cpp
@@ -14,6 +15,7 @@ add_library(cppl_driver STATIC
     src/floating_target.cpp
     src/header_erasure.cpp
     src/interface_io.cpp
+    src/library_binding.cpp
     src/link_binding.cpp
     src/memory_safety.cpp
     src/memory_safety_report.cpp

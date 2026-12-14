@@ -93,6 +93,9 @@ std::string entry_text(const Entry& entry) {
     line("correctness " + std::string(describe(entry.correctness)));
     line("linkage " + encode(entry.linkage));
     line("object " + entry.object.to_hex());
+    if (!entry.exported) {
+        line("unexported");
+    }
     for (const std::string& premise : canonical_lines(entry.premises, premise_line)) {
         line(premise);
     }
@@ -234,6 +237,11 @@ std::expected<Entry, ParseError> parse_entry(Parser& parser, const Line& opening
         return std::unexpected(object.error());
     }
     entry.object = *object;
+    auto unexported = parser.take_if("unexported", 0);
+    if (!unexported) {
+        return std::unexpected(unexported.error());
+    }
+    entry.exported = !unexported->has_value();
 
     std::string_view previous;
     while (true) {

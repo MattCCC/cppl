@@ -18,6 +18,7 @@
 #include "explain.hpp"
 #include "header_erasure.hpp"
 #include "interface_io.hpp"
+#include "library_binding.hpp"
 #include "link_binding.hpp"
 #include "memory_safety_report.hpp"
 #include "native_files.hpp"
@@ -303,8 +304,19 @@ int run_driver(int argc, const char* const* argv) {
     }
 
     // An interface records what one unit proved, so it is written for a command
-    // that compiles exactly one (SPEC.md TUBOUND-002).
-    if (!options.emit_interface.empty() && (options.passthrough || options.inputs.size() != 1)) {
+    // that compiles exactly one (SPEC.md TUBOUND-002), or for a link that
+    // builds a library from units that did, each with its interface (BIND-002).
+    std::optional<detail::LibraryOutput> library;
+    if (!options.emit_interface.empty() && !options.passthrough && options.inputs.empty() && !options.compile_only) {
+        std::expected<detail::LibraryOutput, std::string> written = detail::library_written(options);
+        if (!written || options.import_interfaces.empty()) {
+            std::cerr << "cppl: error: '--cppl-emit-interface' on a link records the interface of the library it "
+                         "builds from the interfaces it imports, and "
+                      << (written ? std::string("this command imports none") : written.error()) << "\n";
+            return 1;
+        }
+        library = std::move(*written);
+    } else if (!options.emit_interface.empty() && (options.passthrough || options.inputs.size() != 1)) {
         std::cerr << "cppl: error: '--cppl-emit-interface' records the verification interface of one translation "
                      "unit, and this command compiles "
                   << (options.passthrough ? std::string("none") : std::to_string(options.inputs.size())) << "\n";
@@ -314,7 +326,7 @@ int run_driver(int argc, const char* const* argv) {
     // Each record is bound to the object the command writes, so the command
     // must write one, named in one spelling (SPEC.md BIND-001).
     std::filesystem::path object;
-    if (!options.emit_interface.empty()) {
+    if (!options.emit_interface.empty() && !library.has_value()) {
         std::expected<std::filesystem::path, std::string> written = detail::object_written(options);
         if (!written) {
             std::cerr << "cppl: error: '--cppl-emit-interface' binds each record to the object this command writes, "
@@ -350,28 +362,11 @@ int run_driver(int argc, const char* const* argv) {
     }
 
     // A link cppl drives relies on the records it imports only once each is
-    // bound to an input it links, checked before anything is linked (SPEC.md
+    // bound to an input it links, checked before anything is linked; a library
+    // it builds is then bound to the records of its units (SPEC.md BIND-002,
     // BIND-004 to BIND-006).
     if (!options.passthrough && options.inputs.empty() && !options.compile_only && !options.import_interfaces.empty()) {
-        const ScratchDirectory scratch;
-        if (scratch.path().empty()) {
-            std::cerr << "cppl: error: could not create a directory to read the inputs of this link\n";
-            return 1;
-        }
-        detail::SymbolReader symbols(scratch.path());
-        const std::expected<detail::LinkBinding, std::vector<std::string>> binding =
-            detail::validate_link(options, symbols);
-        if (!binding) {
-            for (const std::string& failure : binding.error()) {
-                std::cerr << "cppl: error: " << failure << "\n";
-            }
-            std::cerr << "cppl: note: a link relies on a record only where it links the object or library the "
-                         "record is bound to (SPEC.md BIND-004)\n";
-            return 1;
-        }
-        if (options.trust_report) {
-            detail::print_link_binding(*binding, std::cout);
-        }
+        return detail::run_bound_link(options, library);
     }
 
     if (options.passthrough || options.inputs.empty()) {

@@ -738,7 +738,12 @@ the native toolchain links it as any other. A link cppl drives with
 is not the object an interface is bound to, so link compatibility of a rebuilt
 or substituted object is not taken as the evidence it was not compiled with
 (COMPAT-TU-001). A link that imports no interface is the native link,
-unchanged.
+unchanged. A static or shared library cppl builds from such objects is the
+library the native toolchain builds, byte for byte; its interface names it by
+SHA-256 beside the objects it was built from, so a library rebuilt or
+substituted after binding, however link-compatible, is refused where it is
+linked, and the shared library loaded at run time is an assumption a link
+states, never one it establishes (Annex L.5).
 
 ---
 

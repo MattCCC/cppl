@@ -19,11 +19,17 @@
 #include <cstddef>
 #include <expected>
 #include <filesystem>
+#include <optional>
 #include <ostream>
 #include <string>
 #include <vector>
 
 namespace cppl::driver::detail {
+
+// Why the file a command writes is not named as one `-o <file>` names it, so
+// that the file bound would be the file written: `-o` joined to its value, or
+// `--output` in any spelling. Nothing when it is so named, or not named.
+[[nodiscard]] std::optional<std::string> output_spelling_problem(const Options& options);
 
 // The object a compile writes, when it writes one this implementation can
 // bind: a compile with `-c` naming its object as `-o <file>`, or as Clang
@@ -58,21 +64,40 @@ struct BoundRecord {
     std::string input;       // the input of the link that defines it, as the command names it
     source::Digest digest;   // that input's digest
     bool shared = false;     // whether the input is a shared library, loaded at run time
+    bool exported = true;    // whether the input exports the symbol; else only its own code calls it
+};
+
+// An input a link names as a file, as validation read it.
+struct LinkedInput {
+    std::string argument; // as the command names it
+    source::Digest digest;
+    NativeKind kind = NativeKind::Object;
+};
+
+// An imported interface, and the input of the link it is bound to.
+struct BoundInterface {
+    std::string origin; // the path it was read from
+    artifact::Interface recorded;
+    std::size_t input = 0; // into LinkBinding::inputs
 };
 
 // What a link established about the records the units it links rest on.
 struct LinkBinding {
-    std::size_t interfaces = 0;       // the imported interfaces, each bound to an input
-    std::vector<BoundRecord> records; // every record they hold, each checked
-    std::size_t relied = 0;           // the records their units' claims rest on, each among those
+    std::vector<LinkedInput> inputs;        // every input named as a file, in order
+    std::vector<BoundInterface> interfaces; // the imported interfaces, each bound to an input
+    std::vector<BoundRecord> records;       // every record they hold, each checked
+    std::size_t relied = 0;                 // the records their units' claims rest on, each among those
 };
 
 // Checks, before a link cppl drives runs, every interface it imports and every
-// record those rest on (SPEC.md BIND-004 to BIND-006): each interface binds an
-// input of the link by digest; each record relied on is recorded by one of
-// them; and each record they hold is defined, by its symbol, by the input it is
-// bound to and by no other input of the link. Every failure is returned, each
-// as a message; nothing is linked when there is one.
+// record those rest on (SPEC.md BIND-002, BIND-004 to BIND-006): each interface
+// binds an input of the link by digest, a unit's interface the object its unit
+// compiled to and a library's the library; each member of an archive so bound
+// is one of the objects its interface names; each record relied on is recorded
+// by one of them; and each record they hold is defined, by its symbol, by the
+// input it is bound to, in an archive by the member it is bound to, and by no
+// other input or member of the link. Every failure is returned, each as a
+// message; nothing is linked when there is one.
 [[nodiscard]] std::expected<LinkBinding, std::vector<std::string>> validate_link(const Options& options,
                                                                                  SymbolReader& symbols);
 

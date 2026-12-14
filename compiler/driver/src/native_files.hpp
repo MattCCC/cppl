@@ -9,6 +9,8 @@
 //
 // This header is a private implementation detail of cppl_driver.
 
+#include "cppl/driver/archive.hpp"
+
 #include <cstddef>
 #include <cstdint>
 #include <expected>
@@ -43,9 +45,12 @@ inline constexpr std::uintmax_t kMaxNativeBytes = std::uintmax_t{1} << 36U;
 // other, an indirect one is chosen by a resolver when the program is loaded,
 // and an inline function or a template instantiation has vague linkage, so
 // every unit that uses it may define a copy and the link keeps any one
-// (SPEC.md BIND-001).
+// (SPEC.md BIND-001). An ELF or Mach-O file defines such a copy weakly; a
+// COFF object puts it in a COMDAT section, which a listing does not tell from
+// any other code, so the producing compile also leaves out every function
+// Clang gives vague linkage.
 enum class Definition : std::uint8_t {
-    Strong,      // llvm-nm's `T`: code defined here and nowhere else a link takes
+    Strong,      // llvm-nm's `T`, of a symbol it does not read as weak: code defined here once
     Replaceable, // any other definition: weak, indirect, unique, or not code
 };
 
@@ -64,9 +69,21 @@ class SymbolReader {
     // dynamic symbols, which are all another module can bind to.
     [[nodiscard]] std::expected<SymbolTable, std::string> defined(const std::filesystem::path& file, NativeKind kind);
 
+    // The members of a static library in the System V, GNU, BSD or COFF
+    // archive format, each copied out to a directory of its own in the
+    // scratch directory; refused, with the reason, when the file is not one
+    // such archive read whole (read_archive).
+    [[nodiscard]] std::expected<ArchiveContent, std::string> members(const std::filesystem::path& archive);
+
   private:
+    // What one listing of llvm-nm says `file` defines; with `no_weak`, every
+    // symbol it reads as weak left out.
+    [[nodiscard]] std::expected<SymbolTable, std::string> listing(const std::filesystem::path& file, NativeKind kind,
+                                                                  bool no_weak);
+
     std::filesystem::path scratch_;
     std::size_t listings_ = 0;
+    std::size_t archives_ = 0;
 };
 
 } // namespace cppl::driver::detail

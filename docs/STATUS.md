@@ -1456,9 +1456,28 @@ a linked unit relies on is held; a rebuilt, replaced, swapped or missing object,
 a missing binding, an undefined or interposed symbol, a tampered interface, a
 response file and an unreadable input each refuse the link, in three standards
 (`e2e_link_binding`, `negative_link_binding`; `TRUST.md` 31.2, TCB-BIND-001 to
-TCB-BIND-004). Libraries are not bound yet: the library-binding step, archives
-checked member by member, shared libraries, frameworks and DLLs, and a command
-that compiles and links in one step stay conditional. `cppl-lsp` imports the interfaces a
+TCB-BIND-005). Records are bound in ELF, Mach-O and COFF objects alike, each
+format's weak definitions read as weak, and an inline function or an
+instantiation of a template has no record, while an explicit specialization
+has one (`negative_link_binding_formats`, on any host). A
+library build cppl drives with `--cppl-emit-interface` and the units'
+interfaces (`--emit-static-lib`, `-shared`) writes the library's interface:
+the library and every object it was built from, by SHA-256, each record bound
+to its object, an archive read back member by member, a shared library's
+records of functions it does not export marked so and used only through the
+library's own records, and only the records relied on outside the library
+named; a link against the library checks it as it checks an object, an
+archive member by member. Another library, one rebuilt after binding, a
+missing binding, an undefined or interposed symbol, a tampered interface, a
+foreign, absent or duplicated archive member, a member not defining its
+record's symbol, an unexported record bound to an archive or used for a call,
+and a library build whose units are not
+the objects bound, were verified under different configurations or from
+different content of one source each refuse, in three standards, on ELF hosts
+(`e2e_library_binding`, `negative_library_binding`, `unit_archive_test`);
+elsewhere those tests are skipped. Frameworks, XCFrameworks and DLLs with
+their import libraries, and a command that compiles and links in one step,
+stay conditional. `cppl-lsp` imports the interfaces a
 document's `compile_commands.json` entry names, read and checked by the same
 code as the CLI's, and names the imported contract beside the verdict of every
 claim resting on one (`lsp_interfaces_test`).
@@ -5252,7 +5271,7 @@ in `KERNEL.md` against the version header without freezing its contents.
 
 | Frozen document | SHA-256 of its text, line endings as LF |
 | --- | --- |
-| `docs/SPEC.md` | `341d8dc455008b9b49f58acbcbd1b1411dd246f8502683ea8f391b1f69c0d37a` |
+| `docs/SPEC.md` | `0303901e9f32fcc07bc906e8a2b3b725cc37ab79aae271492a62bff728b1538f` |
 | `docs/GRAMMAR.md` | `1ee8cc7f6842e37f371e519e4bcaa05c0e088db7a10ce56bbdd1a09659945f3e` |
 
 The release history and RFCs remain recorded in `CHANGELOG.md`. The M5/M6

@@ -189,6 +189,13 @@ struct Entry {
     // not, since a link checks it anew and a caller never does.
     std::string linkage;
     source::Digest object;
+    // Whether the library the record is bound to exports its symbol. A shared
+    // library's record of a function it defines and does not export is kept,
+    // marked so: only the library's own code calls the function, and another
+    // unit relies on the record only through records of the library resting on
+    // it (SPEC.md BIND-002). Every record of an object or an archive is
+    // exported. Like the object, it is not part of the record's identity.
+    bool exported = true;
     std::vector<Premise> premises;
     std::vector<Model> models;
     std::vector<UnsafeBlock> unsafe;

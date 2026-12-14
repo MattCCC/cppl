@@ -31,6 +31,8 @@ WORK="$3"
 CLANG="$4"
 # shellcheck source=../support/parallel.sh
 source "$(dirname "$0")/../support/parallel.sh"
+# shellcheck source=../support/native_symbols.sh
+source "$(dirname "$0")/../support/native_symbols.sh"
 
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/link-binding-refused.XXXXXX")
@@ -61,21 +63,24 @@ imports=(--cppl-import-interface=bounded.cppli --cppl-import-interface=relay.cpp
     --cppl-import-interface=client.cppli)
 
 # refused <name> <pattern> <cppl arguments...>: the command fails, writes no
-# <name> program, and says why, matching <pattern>.
+# <name>.bin, and says why, matching <pattern>.
 refused() {
     local name="$1" pattern="$2"
     shift 2
-    if "$CPPL" "$@" -o "$name" > "$name.out" 2> "$name.err"; then
+    if "$CPPL" "$@" -o "$name.bin" > "$name.out" 2> "$name.err"; then
         fail "accepted what must be refused: $name"
     fi
-    [ ! -e "$name" ] || fail "$name was written"
+    [ ! -e "$name.bin" ] || fail "$name.bin was written"
     grep -Eq -- "$pattern" "$name.err" || { cat "$name.err" >&2; fail "$name was refused, but not because: $pattern"; }
 }
 
 in_standard() {
-    local standard="$1" spelled
+    local standard="$1" spelled bounded_add bounded_sub halve
     # The standard as a pattern matches its own name.
     spelled=${standard//+/\\+}
+    bounded_add=$(native_symbol bounded_add)
+    bounded_sub=$(native_symbol bounded_sub)
+    halve=$(native_symbol halve)
     mkdir "$run/$standard"
     cp "$FIXTURES"/link_binding/* "$run/$standard/"
     cd "$run/$standard"
@@ -88,8 +93,8 @@ in_standard() {
     "$CLANG" "-std=$standard" -c interposer.cpp -o interposer.o
 
     # The intact link, accepted.
-    "$CPPL" client.o relay.o bounded.o -o intact "${imports[@]}"
-    ./intact || fail "the intact program did not run ($standard)"
+    "$CPPL" client.o relay.o bounded.o -o intact.bin "${imports[@]}"
+    ./intact.bin || fail "the intact program did not run ($standard)"
 
     # SPEC: BIND-004 -- the object bounded's records are bound to, rebuilt,
     # replaced or absent: no input of the link is that object.
@@ -108,7 +113,7 @@ in_standard() {
         refused swapped_link "$unbound" client.o relay.o bounded.o "${imports[@]}"
     )
     # The native linker takes each of them; only the binding refuses.
-    "$CLANG" client.o relay.o impostor.o -o impostor-native
+    "$CLANG" client.o relay.o impostor.o -o impostor-native.bin
 
     # SPEC: BIND-004 -- the claims of relay and client rest on bounded_add,
     # and no imported interface binds that record.
@@ -118,21 +123,21 @@ in_standard() {
         client.o relay.o bounded.o --cppl-import-interface=bounded.cppli --cppl-import-interface=client.cppli
 
     # SPEC: BIND-005 -- a record bound to a symbol its object does not define.
-    reseal bounded.cppli undefined.cppli 's/^linkage _Z11bounded_addjj$/linkage _Z11bounded_subjj/'
-    refused undefined_symbol "the record of 'bounded_add' in 'undefined\\.cppli' is bound to the symbol '_Z11bounded_subjj', which 'bounded\\.o' does not define" \
+    reseal bounded.cppli undefined.cppli "s/^linkage $bounded_add\$/linkage $bounded_sub/"
+    refused undefined_symbol "the record of 'bounded_add' in 'undefined\\.cppli' is bound to the symbol '$(native_pattern "$bounded_sub")', which 'bounded\\.o' does not define" \
         client.o relay.o bounded.o --cppl-import-interface=undefined.cppli --cppl-import-interface=relay.cppli \
         --cppl-import-interface=client.cppli
 
     # SPEC: BIND-005 -- a record bound to a symbol its object defines only
-    # weakly, as it defines the inline capped: the link may keep another
-    # definition.
-    reseal bounded.cppli weakly.cppli 's/^linkage _Z5halvej$/linkage _Z6cappedj/'
-    refused weak_symbol "the record of 'halve' in 'weakly\\.cppli' is bound to the symbol '_Z6cappedj', which 'bounded\\.o' defines only as a definition another may replace" \
-        client.o relay.o bounded.o --cppl-import-interface=weakly.cppli --cppl-import-interface=relay.cppli \
+    # weakly: bounded's records bound to interposer.o, which defines
+    # bounded_add so, and the link may keep another definition in its place.
+    reseal bounded.cppli weakly.cppli "s/$(sha256 < bounded.o)/$(sha256 < interposer.o)/g"
+    refused weak_symbol "the record of 'bounded_add' in 'weakly\\.cppli' is bound to the symbol '$(native_pattern "$bounded_add")', which 'interposer\\.o' does not define once, as code" \
+        client.o relay.o interposer.o --cppl-import-interface=weakly.cppli --cppl-import-interface=relay.cppli \
         --cppl-import-interface=client.cppli
 
     # SPEC: BIND-001 -- an interface edited without its checksum.
-    sed 's/^linkage _Z5halvej$/linkage _Z5halvei/' bounded.cppli > tampered.cppli
+    sed "s/^linkage $halve\$/linkage $bounded_sub/" bounded.cppli > tampered.cppli
     cmp -s bounded.cppli tampered.cppli && fail "the tampering changed nothing"
     refused tampered "cannot use verification interface 'tampered\\.cppli': it is corrupt: its checksum does not match its content" \
         client.o relay.o bounded.o --cppl-import-interface=tampered.cppli --cppl-import-interface=relay.cppli \
@@ -140,8 +145,8 @@ in_standard() {
 
     # SPEC: BIND-006 -- another input defines bounded_add, weakly, which the
     # native linker accepts, and the program may be bound to either.
-    "$CLANG" client.o relay.o bounded.o interposer.o -o interposed-native
-    refused interposed "the record of 'bounded_add' in 'bounded\\.cppli' is bound to the symbol '_Z11bounded_addjj' of 'bounded\\.o', and 'interposer\\.o' defines it too, so the link may bind it there" \
+    "$CLANG" client.o relay.o bounded.o interposer.o -o interposed-native.bin
+    refused interposed "the record of 'bounded_add' in 'bounded\\.cppli' is bound to the symbol '$(native_pattern "$bounded_add")' of 'bounded\\.o', and 'interposer\\.o' defines it too, so the link may bind it there" \
         client.o relay.o bounded.o interposer.o "${imports[@]}"
 
     # SPEC: BIND-008 -- what the link cannot see or read is not bound to.
@@ -163,17 +168,17 @@ in_standard() {
     if "$CPPL" "-std=$standard" -c bounded.cpp --output=joined.o --cppl-emit-interface=joined.cppli 2> joined.err; then
         fail "accepted an object named in a spelling the binding does not read"
     fi
-    grep -Fq "this command names its output as '--output=joined.o'; name the object as '-o <file>'" joined.err ||
+    grep -Fq "this command names its output as '--output=joined.o'; name it as '-o <file>'" joined.err ||
         { cat joined.err >&2; fail "the joined output was refused, but not because of its spelling"; }
 
     # SPEC: BIND-003 -- a record bound to another symbol than the one a call
     # from the consumer links to is not that function's, wherever it is used.
-    reseal bounded.cppli elsewhere.cppli 's/^linkage _Z5halvej$/linkage _Z5halvei/'
+    reseal bounded.cppli elsewhere.cppli "s/^linkage $halve\$/linkage $bounded_sub/"
     if "$CPPL" "-std=$standard" -c client.cpp -o elsewhere.o --cppl-import-interface=elsewhere.cppli \
         --cppl-import-interface=relay.cppli 2> elsewhere.err; then
         fail "a record bound to another symbol was used"
     fi
-    grep -Fq "'elsewhere.cppli' binds the contract of 'halve' to the symbol '_Z5halvei', and a call from this translation unit is linked to '_Z5halvej'" elsewhere.err ||
+    grep -Fq "'elsewhere.cppli' binds the contract of 'halve' to the symbol '$bounded_sub', and a call from this translation unit is linked to '$halve'" elsewhere.err ||
         { cat elsewhere.err >&2; fail "the record of another symbol was refused, but not because of its symbol"; }
 }
 

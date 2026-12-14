@@ -1,5 +1,6 @@
 #include "native_files.hpp"
 
+#include "cppl/driver/archive.hpp"
 #include "cppl/driver/process.hpp"
 
 #include <algorithm>
@@ -174,12 +175,45 @@ std::expected<NativeKind, std::string> native_kind(const std::filesystem::path& 
 }
 
 std::expected<SymbolTable, std::string> SymbolReader::defined(const std::filesystem::path& file, NativeKind kind) {
+    std::expected<SymbolTable, std::string> symbols = listing(file, kind, false);
+    if (!symbols) {
+        return symbols;
+    }
+    // llvm-nm writes a weak definition of a Mach-O file as `T`, and leaves it
+    // out when asked for no weak symbol, as it does in every format: a symbol
+    // only the full listing has is weak, whatever letter it was written with.
+    const std::expected<SymbolTable, std::string> not_weak = listing(file, kind, true);
+    if (!not_weak) {
+        return not_weak;
+    }
+    for (auto& [name, definition] : *symbols) {
+        if (!not_weak->contains(name)) {
+            definition = Definition::Replaceable;
+        }
+    }
+    return symbols;
+}
+
+std::expected<ArchiveContent, std::string> SymbolReader::members(const std::filesystem::path& archive) {
+    const std::filesystem::path directory = scratch_ / ("archive-" + std::to_string(archives_++));
+    std::error_code error;
+    if (!std::filesystem::create_directory(directory, error) || error) {
+        return std::unexpected("its members cannot be copied out to be read");
+    }
+    return read_archive(archive, directory);
+}
+
+std::expected<SymbolTable, std::string> SymbolReader::listing(const std::filesystem::path& file, NativeKind kind,
+                                                              bool no_weak) {
     std::error_code error;
     const std::filesystem::path absolute = std::filesystem::absolute(file, error);
     if (error) {
         return std::unexpected("it has no absolute path");
     }
     std::vector<std::string> arguments = {"-P", "--defined-only", "--extern-only", "--quiet"};
+    if (no_weak) {
+        arguments.emplace_back("--no-weak");
+    }
     if (kind == NativeKind::SharedLibrary) {
         // An ELF shared object's dynamic symbols are what another module
         // binds to; a Mach-O dynamic library has one symbol table, whose

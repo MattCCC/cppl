@@ -2826,7 +2826,20 @@ link, --cppl-import-interface=<file>...
                 by digest, each record is defined there as code and by no other
                 input, and every record a linked unit relies on is held
                 (SPEC.md BIND-004 to BIND-006, driver/src/link_binding.cpp);
-                the native link itself is unchanged
+                an archive a library's interface describes is read member by
+                member (driver/src/archive.cpp), each member one of the
+                objects named and the one a record is bound to the only one
+                defining its symbol; the native link itself is unchanged
+library build, --emit-static-lib or -shared, --cppl-emit-interface=<file>
+  driver        validated as any link, and refused before the native link when
+                the units' interfaces disagree on configuration or a source;
+                then bind_library reads the library written, an archive member
+                by member and a shared library's exported symbols, and writes
+                its interface: the library and every object it was built from
+                by SHA-256, each unit's records with their objects, those of
+                functions a shared library does not export marked so, and only
+                the records relied on outside the library (SPEC.md BIND-002,
+                driver/src/library_binding.cpp)
 ```
 
 The artifact component depends on the source system alone, so its reader is

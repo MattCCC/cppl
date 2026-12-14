@@ -1,6 +1,7 @@
 #include "link_binding.hpp"
 
 #include "cppl/artifact/interface.hpp"
+#include "cppl/driver/archive.hpp"
 #include "cppl/driver/options.hpp"
 #include "cppl/obligations/trust.hpp"
 #include "cppl/source/digest.hpp"
@@ -22,12 +23,14 @@
 namespace cppl::driver::detail {
 namespace {
 
-// An input of a link, as the command names it, with what binding needs of it.
+// An input of a link, with what binding needs of it.
 struct LinkInput {
-    std::string argument;
-    source::Digest digest;
-    NativeKind kind = NativeKind::Object;
+    LinkedInput file;
     SymbolTable symbols;
+    // An archive's members and what each defines, read once an interface is
+    // bound to the archive (SPEC.md BIND-002).
+    std::optional<ArchiveContent> archive;
+    std::vector<SymbolTable> member_symbols;
 };
 
 std::string short_digest(const source::Digest& digest) {
@@ -52,21 +55,134 @@ std::expected<std::vector<LinkInput>, std::string> link_inputs(const Options& op
         if (!defined) {
             return std::unexpected(named + defined.error());
         }
-        inputs.push_back(LinkInput{argument, *digest, *kind, std::move(*defined)});
+        inputs.push_back(LinkInput{LinkedInput{argument, *digest, *kind}, std::move(*defined), std::nullopt, {}});
     }
     return inputs;
 }
 
 // The input of the link an interface describes: the object one unit compiled
-// to (SPEC.md BIND-004).
+// to, or the library a library's interface names (SPEC.md BIND-004).
 std::optional<std::size_t> described_input(const artifact::Interface& recorded, const std::vector<LinkInput>& inputs) {
-    if (recorded.library.has_value() || recorded.objects.size() != 1) {
-        return std::nullopt;
-    }
     for (std::size_t index = 0; index < inputs.size(); ++index) {
-        if (inputs[index].kind == NativeKind::Object && inputs[index].digest == recorded.objects.front().digest) {
+        const LinkedInput& file = inputs[index].file;
+        const bool library = file.kind == NativeKind::Archive || file.kind == NativeKind::SharedLibrary;
+        if (recorded.library.has_value() ? library && file.digest == recorded.library->digest
+                                         : file.kind == NativeKind::Object && recorded.objects.size() == 1 &&
+                                               file.digest == recorded.objects.front().digest) {
             return index;
         }
+    }
+    return std::nullopt;
+}
+
+std::string undescribed(const std::string& origin, const artifact::Interface& recorded) {
+    const std::string what = recorded.library.has_value() ? "library" : "object";
+    const artifact::BoundFile& bound = recorded.library.has_value() ? *recorded.library : recorded.objects.front();
+    return "verification interface '" + origin + "' is bound to the " + what + " '" + artifact::displayed(bound.path) +
+           "' (" + short_digest(bound.digest) + "), and no input of this link is that " + what +
+           ": it was rebuilt, replaced or not linked";
+}
+
+// Reads, once, the members of an archive an interface is bound to, and what
+// each defines; then checks that each is an object the interface names
+// (SPEC.md BIND-002).
+std::optional<std::string> read_members(LinkInput& input, const BoundInterface& bound, SymbolReader& symbols) {
+    const std::string& argument = input.file.argument;
+    if (!input.archive.has_value()) {
+        const std::string named = "the input '" + argument + "' of this link cannot be checked: ";
+        std::expected<ArchiveContent, std::string> content = symbols.members(argument);
+        if (!content) {
+            return named + content.error();
+        }
+        if (!(content->digest == input.file.digest)) {
+            return named + "it changed while it was read";
+        }
+        std::vector<SymbolTable> tables;
+        for (const ArchiveMember& member : content->members) {
+            const std::string of =
+                "the member '" + artifact::displayed(member.name) + "' of '" + argument + "' cannot be checked: ";
+            const std::expected<NativeKind, std::string> kind = native_kind(member.copy);
+            if (!kind || *kind != NativeKind::Object) {
+                return of + (kind ? std::string("it is not an object") : kind.error());
+            }
+            std::expected<SymbolTable, std::string> defined = symbols.defined(member.copy, NativeKind::Object);
+            if (!defined) {
+                return of + defined.error();
+            }
+            tables.push_back(std::move(*defined));
+        }
+        input.archive = std::move(*content);
+        input.member_symbols = std::move(tables);
+    }
+    for (const ArchiveMember& member : input.archive->members) {
+        const bool named = std::ranges::any_of(bound.recorded.objects, [&member](const artifact::BoundFile& file) {
+            return file.digest == member.digest;
+        });
+        if (!named) {
+            return "the archive '" + argument + "' holds the member '" + artifact::displayed(member.name) + "' (" +
+                   short_digest(member.digest) + "), which is none of the objects verification interface '" +
+                   bound.origin + "' names it was built from";
+        }
+    }
+    return std::nullopt;
+}
+
+// Why a record bound to an archive is not bound to one member of it: the
+// member it names is not there, does not define its symbol as code, or is not
+// the only member defining it, so the link could take another (SPEC.md
+// BIND-002, BIND-005, BIND-006). `name` names the record, and `argument` the
+// archive, whose members `member_symbols` holds the symbols of, in order.
+std::optional<std::string> member_problem(const artifact::Entry& entry, const ArchiveContent& archive,
+                                          const std::vector<SymbolTable>& member_symbols, const std::string& argument,
+                                          const std::string& name) {
+    const std::vector<ArchiveMember>& members = archive.members;
+    const auto bound =
+        std::ranges::find_if(members, [&entry](const ArchiveMember& member) { return member.digest == entry.object; });
+    if (bound == members.end()) {
+        return name + " is bound to the object " + short_digest(entry.object) + ", which '" + argument +
+               "' holds no member of";
+    }
+    const auto index = static_cast<std::size_t>(bound - members.begin());
+    const std::string symbol = "the symbol '" + artifact::displayed(entry.linkage) + "' of the member '" +
+                               artifact::displayed(bound->name) + "' of '" + argument + "'";
+    const auto defined = member_symbols[index].find(entry.linkage);
+    if (defined == member_symbols[index].end() || defined->second != Definition::Strong) {
+        return name + " is bound to " + symbol + ", which does not define it as code";
+    }
+    for (std::size_t other = 0; other < members.size(); ++other) {
+        if (other != index && member_symbols[other].contains(entry.linkage)) {
+            std::string problem = name + " is bound to " + symbol + ", and its member '";
+            problem += artifact::displayed(members[other].name);
+            problem += "' defines it too, so the link may take that one";
+            return problem;
+        }
+    }
+    return std::nullopt;
+}
+
+// Why the input a record is bound to does not define the record's symbol once,
+// as code, in an archive in the member it is bound to (SPEC.md BIND-002,
+// BIND-005). A shared library's own link bound the records of the functions it
+// does not export, whose symbols no other module sees. `name` names the record.
+std::optional<std::string> definition_problem(const artifact::Entry& entry, const LinkInput& bound,
+                                              const std::string& name) {
+    const std::string& argument = bound.file.argument;
+    if (!entry.exported) {
+        if (bound.file.kind != NativeKind::SharedLibrary) {
+            return name + " is marked unexported, and '" + argument + "' is not a shared library";
+        }
+        return std::nullopt;
+    }
+    const std::string symbol = "the symbol '" + artifact::displayed(entry.linkage) + "'";
+    const auto defined = bound.symbols.find(entry.linkage);
+    if (defined == bound.symbols.end()) {
+        return name + " is bound to " + symbol + ", which '" + argument + "' does not define";
+    }
+    if (defined->second != Definition::Strong) {
+        return name + " is bound to " + symbol + ", which '" + argument + "' does not define once, as code";
+    }
+    if (bound.archive.has_value()) {
+        return member_problem(entry, *bound.archive, bound.member_symbols, argument, name);
     }
     return std::nullopt;
 }
@@ -79,6 +195,22 @@ struct HeldRecord {
 };
 
 } // namespace
+
+std::optional<std::string> output_spelling_problem(const Options& options) {
+    for (std::size_t index = 0; index < options.arguments.size(); ++index) {
+        if (index < options.option_value.size() && options.option_value[index]) {
+            continue;
+        }
+        const std::string& argument = options.arguments[index];
+        // `-o` joined to its value, or `--output`: the output is named in one
+        // spelling only, so the file bound is the file written.
+        if (argument.starts_with("--output") || (argument.starts_with("-o") && argument != "-o" &&
+                                                 !argument.starts_with("-obj") && !argument.starts_with("-offload"))) {
+            return "this command names its output as '" + argument + "'; name it as '-o <file>'";
+        }
+    }
+    return std::nullopt;
+}
 
 std::expected<std::filesystem::path, std::string> object_written(const Options& options) {
     bool compiles = false;
@@ -93,13 +225,9 @@ std::expected<std::filesystem::path, std::string> object_written(const Options& 
         if (argument == "-c") {
             compiles = true;
         }
-        // `-o` joined to its value, or `--output`: the object is named in one
-        // spelling only, so the file bound is the file written.
-        if (argument.starts_with("--output") || (argument.starts_with("-o") && argument != "-o" &&
-                                                 !argument.starts_with("-obj") && !argument.starts_with("-offload"))) {
-            return std::unexpected("this command names its output as '" + argument +
-                                   "'; name the object as '-o <file>'");
-        }
+    }
+    if (const std::optional<std::string> problem = output_spelling_problem(options)) {
+        return std::unexpected(*problem);
     }
     if (!compiles) {
         return std::unexpected("this command links what it compiles; compile the unit with '-c', and bind what it "
@@ -188,9 +316,9 @@ std::expected<LinkBinding, std::vector<std::string>> validate_link(const Options
     }
 
     LinkBinding binding;
-    std::vector<artifact::Interface> interfaces;
-    std::vector<std::size_t> described;
-    std::vector<std::string> origins;
+    for (const LinkInput& input : *inputs) {
+        binding.inputs.push_back(input.file);
+    }
     for (const std::string& path : options.import_interfaces) {
         std::expected<artifact::Interface, std::string> recorded = read_interface_file(path);
         if (!recorded) {
@@ -199,74 +327,73 @@ std::expected<LinkBinding, std::vector<std::string>> validate_link(const Options
         }
         const std::optional<std::size_t> input = described_input(*recorded, *inputs);
         if (!input.has_value()) {
-            failures.push_back("verification interface '" + path + "' is bound to the object '" +
-                               artifact::displayed(recorded->objects.front().path) + "' (" +
-                               short_digest(recorded->objects.front().digest) +
-                               "), and no input of this link is that object: it was rebuilt, replaced or not linked");
+            failures.push_back(undescribed(path, *recorded));
             continue;
         }
-        interfaces.push_back(std::move(*recorded));
-        described.push_back(*input);
-        origins.push_back(path);
+        BoundInterface bound{path, std::move(*recorded), *input};
+        if ((*inputs)[*input].file.kind == NativeKind::Archive) {
+            if (const std::optional<std::string> problem = read_members((*inputs)[*input], bound, symbols)) {
+                failures.push_back(*problem);
+                continue;
+            }
+        }
+        binding.interfaces.push_back(std::move(bound));
     }
-    binding.interfaces = interfaces.size();
 
     // Every record the imported interfaces hold, each checked however many of
     // them hold it, and the set of them by symbol and identity. Digests have no
     // order, so a record is keyed by its identity's text.
     std::vector<HeldRecord> held;
     std::set<std::pair<std::string, std::string>> holds;
-    for (std::size_t index = 0; index < interfaces.size(); ++index) {
-        for (const artifact::Entry& entry : interfaces[index].entries) {
-            held.push_back(HeldRecord{&entry, described[index], origins[index]});
+    for (const BoundInterface& bound : binding.interfaces) {
+        for (const artifact::Entry& entry : bound.recorded.entries) {
+            held.push_back(HeldRecord{&entry, bound.input, bound.origin});
             holds.emplace(entry.symbol, artifact::identify(entry).to_hex());
         }
     }
 
-    // Each record is defined, by its symbol, by the input it is bound to, and
-    // by no other input of the link, which could be bound to in its place
-    // (SPEC.md BIND-005, BIND-006).
+    // Each record is defined, by its symbol, by the input it is bound to, in
+    // an archive by the member it is bound to, and by no other input or member
+    // of the link, which could be bound to in its place (SPEC.md BIND-002,
+    // BIND-005, BIND-006).
     for (const HeldRecord& record : held) {
         const LinkInput& bound = (*inputs)[record.input];
+        const std::string& argument = bound.file.argument;
         const std::string name =
             "the record of '" + artifact::displayed(record.entry->name) + "' in '" + record.origin + "'";
-        const auto defined = bound.symbols.find(record.entry->linkage);
-        if (defined == bound.symbols.end()) {
-            failures.push_back(name + " is bound to the symbol '" + artifact::displayed(record.entry->linkage) +
-                               "', which '" + bound.argument + "' does not define");
-            continue;
-        }
-        if (defined->second != Definition::Strong) {
-            failures.push_back(name + " is bound to the symbol '" + artifact::displayed(record.entry->linkage) +
-                               "', which '" + bound.argument + "' defines only as a definition another may replace");
+        if (const std::optional<std::string> problem = definition_problem(*record.entry, bound, name)) {
+            failures.push_back(*problem);
             continue;
         }
         bool alone = true;
         for (std::size_t other = 0; other < inputs->size(); ++other) {
             if (other != record.input && (*inputs)[other].symbols.contains(record.entry->linkage)) {
                 alone = false;
-                failures.push_back(name + " is bound to the symbol '" + artifact::displayed(record.entry->linkage) +
-                                   "' of '" + bound.argument + "', and '" + (*inputs)[other].argument +
-                                   "' defines it too, so the link may bind it there");
+                std::string problem = name + " is bound to the symbol '";
+                problem += artifact::displayed(record.entry->linkage);
+                problem += "' of '" + argument + "', and '";
+                problem += (*inputs)[other].file.argument;
+                problem += "' defines it too, so the link may bind it there";
+                failures.push_back(std::move(problem));
             }
         }
         if (alone) {
-            binding.records.push_back(BoundRecord{record.entry->name, record.entry->symbol, record.entry->linkage,
-                                                  artifact::identify(*record.entry), bound.argument, bound.digest,
-                                                  bound.kind == NativeKind::SharedLibrary});
+            binding.records.push_back(BoundRecord{
+                record.entry->name, record.entry->symbol, record.entry->linkage, artifact::identify(*record.entry),
+                argument, bound.file.digest, bound.file.kind == NativeKind::SharedLibrary, record.entry->exported});
         }
     }
 
     // Each record a claim of a linked unit rests on is held by an interface
     // of this link (SPEC.md BIND-004).
     std::set<std::pair<std::string, std::string>> relied;
-    for (std::size_t index = 0; index < interfaces.size(); ++index) {
-        for (const artifact::Dependency& record : interfaces[index].relies) {
+    for (const BoundInterface& bound : binding.interfaces) {
+        for (const artifact::Dependency& record : bound.recorded.relies) {
             if (!relied.emplace(record.symbol, record.entry.to_hex()).second) {
                 continue;
             }
             if (!holds.contains({record.symbol, record.entry.to_hex()})) {
-                failures.push_back("the claims of '" + origins[index] + "' rest on the record of '" +
+                failures.push_back("the claims of '" + bound.origin + "' rest on the record of '" +
                                    artifact::displayed(record.symbol) + "', entry " + short_digest(record.entry) +
                                    ", and no interface this link imports binds that record to an input it links");
                 continue;
@@ -283,12 +410,13 @@ std::expected<LinkBinding, std::vector<std::string>> validate_link(const Options
 void print_link_binding(const LinkBinding& binding, std::ostream& out) {
     out << "C++L link binding report\n";
     out << "=========================\n\n";
-    out << "Interfaces bound to inputs:  " << binding.interfaces << "\n";
+    out << "Interfaces bound to inputs:  " << binding.interfaces.size() << "\n";
     out << "Records bound:               " << binding.records.size() << "\n";
     for (const BoundRecord& record : binding.records) {
         out << "  bound:                     contract of " << artifact::displayed(record.name) << " ["
             << artifact::displayed(record.symbol) << "], entry " << short_digest(record.identity) << ", to '"
-            << record.input << "' (" << short_digest(record.digest) << "), which defines '"
+            << record.input << "' (" << short_digest(record.digest)
+            << (record.exported ? "), which defines '" : "), which keeps to itself '")
             << artifact::displayed(record.linkage) << "'\n";
     }
     out << "Records relied on:           " << binding.relied

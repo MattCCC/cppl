@@ -33,6 +33,8 @@ WORK="$3"
 CLANG="$4"
 # shellcheck source=../support/parallel.sh
 source "$(dirname "$0")/../support/parallel.sh"
+# shellcheck source=../support/native_symbols.sh
+source "$(dirname "$0")/../support/native_symbols.sh"
 
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/link-binding.XXXXXX")
@@ -55,9 +57,12 @@ states() {
 }
 
 in_standard() {
-    local standard="$1" spelled
+    local standard="$1" spelled bounded_add halve capped_sum
     # The standard as a pattern matches its own name.
     spelled=${standard//+/\\+}
+    bounded_add=$(native_symbol bounded_add)
+    halve=$(native_symbol halve)
+    capped_sum=$(native_symbol capped_sum)
     mkdir "$run/$standard"
     cp "$FIXTURES"/link_binding/* "$run/$standard/"
     cd "$run/$standard"
@@ -74,11 +79,12 @@ in_standard() {
     [ "$(grep -c '^entry ' bounded.cppli)" = 3 ] || fail "bounded recorded other than three contracts"
     [ "$(grep -c "^object $object\$" bounded.cppli)" = 3 ] ||
         fail "a record of bounded is not bound to the object its compile wrote ($standard)"
-    grep -Eq '^linkage _Z11bounded_addjj$' bounded.cppli || fail "bounded_add is not bound to its symbol ($standard)"
-    grep -Eq '^linkage _Z5halvej$' bounded.cppli || fail "halve is not bound to its symbol ($standard)"
-    grep -Eq '^linkage _Z10capped_sumjj$' bounded.cppli || fail "capped_sum is not bound to its symbol ($standard)"
-    # SPEC: BIND-001 -- capped is inline: bounded.o defines it, weakly, as
-    # every unit using it does, and no record of it is written.
+    grep -Fqx "linkage $bounded_add" bounded.cppli || fail "bounded_add is not bound to its symbol ($standard)"
+    grep -Fqx "linkage $halve" bounded.cppli || fail "halve is not bound to its symbol ($standard)"
+    grep -Fqx "linkage $capped_sum" bounded.cppli || fail "capped_sum is not bound to its symbol ($standard)"
+    # SPEC: BIND-001 -- capped is inline: bounded.o defines it as every unit
+    # using it does, weakly or in a COMDAT section, and no record of it is
+    # written.
     grep -Eq '^Function contracts proven: +4$' bounded.report || fail "bounded did not prove capped ($standard)"
     ! grep -q '^entry c:@F@capped#i#$' bounded.cppli || fail "a record of the inline capped was written ($standard)"
     # A unit that imports nothing relies on nothing.
@@ -108,15 +114,15 @@ in_standard() {
 
     # SPEC: BIND-004, BIND-005, BIND-006, BIND-007 -- the link checks every
     # record against what it links, links, and the program runs.
-    "$CPPL" client.o relay.o bounded.o -o program --cppl-import-interface=bounded.cppli \
+    "$CPPL" client.o relay.o bounded.o -o program.bin --cppl-import-interface=bounded.cppli \
         --cppl-import-interface=relay.cppli --cppl-import-interface=client.cppli --cppl-trust-report > link.report
-    ./program || fail "the linked program did not run ($standard)"
+    ./program.bin || fail "the linked program did not run ($standard)"
     states '^C\+\+L link binding report$' link.report
     states '^Interfaces bound to inputs: +3$' link.report
     states '^Records bound: +5$' link.report
     states '^Records relied on: +3 ' link.report
-    states "^  bound: +contract of bounded_add \\[c:@F@bounded_add#i#i#\\], entry [0-9a-f]{16}, to 'bounded\\.o' \\(${object:0:16}\\), which defines '_Z11bounded_addjj'$" link.report
-    states "^  bound: +contract of halve \\[c:@F@halve#i#\\], entry [0-9a-f]{16}, to 'bounded\\.o' \\(${object:0:16}\\), which defines '_Z5halvej'$" link.report
+    states "^  bound: +contract of bounded_add \\[c:@F@bounded_add#i#i#\\], entry [0-9a-f]{16}, to 'bounded\\.o' \\(${object:0:16}\\), which defines '$(native_pattern "$bounded_add")'$" link.report
+    states "^  bound: +contract of halve \\[c:@F@halve#i#\\], entry [0-9a-f]{16}, to 'bounded\\.o' \\(${object:0:16}\\), which defines '$(native_pattern "$halve")'$" link.report
     states "^  bound: +contract of relay \\[c:@F@relay#i#\\], entry [0-9a-f]{16}, to 'relay\\.o'" link.report
     states "^  bound: +contract of relayed_half \\[c:@F@relayed_half#i#\\], entry [0-9a-f]{16}, to 'client\\.o'" link.report
     states '^Loaded implementation: +none relied on is loaded at run time' link.report
@@ -124,20 +130,20 @@ in_standard() {
 
     # The order of the inputs and interfaces is the link's own.
     "$CPPL" --cppl-import-interface=client.cppli bounded.o --cppl-import-interface=relay.cppli client.o relay.o \
-        --cppl-import-interface=bounded.cppli -o reordered
-    ./reordered || fail "the program linked in another order did not run ($standard)"
+        --cppl-import-interface=bounded.cppli -o reordered.bin
+    ./reordered.bin || fail "the program linked in another order did not run ($standard)"
     # Without a trust report, a checked link prints nothing of its own.
-    "$CPPL" client.o relay.o bounded.o -o quiet --cppl-import-interface=bounded.cppli \
+    "$CPPL" client.o relay.o bounded.o -o quiet.bin --cppl-import-interface=bounded.cppli \
         --cppl-import-interface=relay.cppli --cppl-import-interface=client.cppli > quiet.out
     [ ! -s quiet.out ] || fail "a link without a trust report printed: $(cat quiet.out)"
 
     # A link that imports no interface is the native link: nothing is checked
     # and nothing is relied on.
-    "$CPPL" client.o relay.o bounded.o -o native > native.out
+    "$CPPL" client.o relay.o bounded.o -o native.bin > native.out
     [ ! -s native.out ] || fail "a link importing nothing printed: $(cat native.out)"
-    ./native || fail "the natively linked program did not run ($standard)"
-    "$CLANG" client.o relay.o bounded.o -o by-clang
-    cmp -s native by-clang || fail "a link importing nothing is not the native link ($standard)"
+    ./native.bin || fail "the natively linked program did not run ($standard)"
+    "$CLANG" client.o relay.o bounded.o -o by-clang.bin
+    cmp -s native.bin by-clang.bin || fail "a link importing nothing is not the native link ($standard)"
 }
 
 cases_begin "$run/cases"

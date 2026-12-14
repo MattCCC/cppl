@@ -8049,16 +8049,26 @@ only where it is linked to that code.
   producing unit's compile wrote, and each record names that object and the native symbol
   that defines the record's function in it. An interface is written only by a compile
   that writes such an object. A record is written only for a function the object defines
-  once, as code: a function with vague linkage, such as an inline function or a template
-  instantiation, which every unit using it may define, a weak definition another may
-  replace, and an indirect one a resolver chooses at load time have no one definition a
-  link is sure to use, and no record of one is written. An interface of a format that
-  binds nothing is refused (TUBOUND-005).
+  once, as code: a function with vague linkage, such as an inline function or an
+  instantiation of a template, implicit or explicit, which every unit using it may define,
+  a weak definition another may replace, and an indirect one a resolver chooses at load
+  time have no one definition a link is sure to use, and no record of one is written. An
+  explicit specialization not declared inline is an ordinary definition. An interface of
+  a format that binds nothing is refused (TUBOUND-005).
 
 - [BIND-002] A library's verification interface names, by digest, the library as the
   native toolchain built it and each object it was built from, and binds each record to
-  the object among them that defines its function. An archive is checked member by member:
-  each member is one of the objects named.
+  the object among them that defines its function. It is written only by a link that
+  builds the library from units whose interfaces it imports, verified under one
+  configuration from one content of each source they share; a library that cannot be
+  bound is not left behind as though it were built. An archive is checked member by member:
+  each member is one of the objects named, and the member a record is bound to defines the
+  record's symbol, once, as code, and no other member defines it. A shared library's
+  record of a function it defines and does not export is kept, marked so: no call from
+  another unit is linked to that definition, so another unit uses the record only through
+  the records of the library that rest on it, and a unit's own call to the function is
+  refused the record. What a unit of the library rests on that another unit of it records
+  is bound by the library's own link; the interface names as relied on only the rest.
 
 - [BIND-003] The native symbol a record is bound to is part of its verification-result
   identity (TUBOUND-010); the object is not, since it is checked where the record is
@@ -8075,10 +8085,13 @@ only where it is linked to that code.
   that no interface of the link binds are refused, and nothing is linked.
 
 - [BIND-005] The input a record is bound to defines the record's symbol, once, as code; a
-  record whose input does not is refused. A compile that relies on imported records cannot
-  see what will be linked, so it reports that reliance as conditional, pending link
-  validation, and never as established: what it proves of a function holds of a program
-  only where a validated link links the implementations its records are bound to.
+  record whose input does not is refused. A record a shared library marks unexported was
+  checked by the library's own link (BIND-002), since no other module sees its symbol,
+  and a record so marked that is bound to anything but a shared library is refused. A
+  compile that relies on imported records cannot see what will be linked, so it reports
+  that reliance as conditional, pending link validation, and never as established: what
+  it proves of a function holds of a program only where a validated link links the
+  implementations its records are bound to.
 
 - [BIND-006] No input of a validated link other than the one a record is bound to defines
   the record's symbol, since the native linker could bind references to that definition

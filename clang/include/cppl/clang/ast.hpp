@@ -633,6 +633,14 @@ struct Function {
     // (SPEC.md BIND-001), and the producing compile checks that its object
     // defines it before writing the record.
     std::string linkage_name;
+    // Whether every unit using the function may define it, and a link keeps
+    // any one definition: an inline function, explicitly or implicitly (one
+    // defined in its class, a constexpr one), or an instantiation of a
+    // template, implicit or explicit. An explicit specialization not declared
+    // inline is an ordinary definition. Its definition is in a COMDAT section
+    // of a COFF object, and weak in an ELF or Mach-O one, and no record of its
+    // contract is written (SPEC.md BIND-001).
+    bool vague_linkage = false;
 
     // The primary template this is a specialization of, empty when this is an
     // ordinary function. Clang's USR for a specialization already embeds its
