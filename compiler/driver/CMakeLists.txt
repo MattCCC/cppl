@@ -21,6 +21,7 @@ add_library(cppl_driver STATIC
     src/options.cpp
     src/pipeline.cpp
     src/process.cpp
+    src/profile_artifacts.cpp
     src/profile_domain.cpp
     src/proof_cache_io.cpp
     src/scratch.cpp

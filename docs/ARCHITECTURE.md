@@ -1346,6 +1346,11 @@ clang/src/runtime_domain.cpp                        the runtime-bearing
                                                     definitions of a unit's
                                                     compiled program
 compiler/driver/src/memory_safety_report.cpp        the report section
+compiler/driver/src/profile_artifacts.cpp           the record an emitted
+                                                    interface carries, and the
+                                                    judging of each imported one
+compiler/artifact/src/interface_profile.cpp         the record's canonical text
+                                                    and its strict reader
 ```
 
 Every unit a profile command compiles is scanned after its pipeline has run,
@@ -1359,6 +1364,16 @@ report. A definition is covered only where a checker accepted its certificate
 (25.1): a producer that checks one sets its coverage to `Checked` with the
 dependencies its certificate names, keyed by the definition's USR, and nothing
 of the policy, the domain or the report changes for it.
+
+A verification interface a profile compile writes carries its record (SPEC.md
+MEM-053): the policy, claim, scope, baseline, each runtime-bearing definition
+with its outcome, and each program-specific dependency, as a section of format
+4 after the binding section, which an ordinary compile does not write. The
+artifact reader refuses a section with a field unknown, missing, repeated or
+out of place, and one whose claim is stronger than its parts, by the same check
+the writer applies. A compile under a profile reads the record of each
+interface it imports before deciding its claim, and refuses by name one written
+under a weaker policy (MEM-054).
 
 ---
 

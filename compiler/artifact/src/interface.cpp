@@ -2,6 +2,7 @@
 
 #include "cppl/source/digest.hpp"
 #include "interface_binding.hpp"
+#include "interface_profile.hpp"
 #include "interface_text.hpp"
 
 #include <algorithm>
@@ -490,6 +491,10 @@ std::expected<std::string, std::string> serialize(const Interface& recorded) {
     if (!binding) {
         return std::unexpected(binding.error());
     }
+    const std::expected<std::string, std::string> safety = detail::safety_text(recorded);
+    if (!safety) {
+        return std::unexpected(safety.error());
+    }
     if (const std::optional<std::string> unbound = detail::unbound_entry(recorded)) {
         return std::unexpected(*unbound);
     }
@@ -517,6 +522,7 @@ std::expected<std::string, std::string> serialize(const Interface& recorded) {
     }
     line("unit " + encode(recorded.unit));
     text += *binding;
+    text += *safety;
     for (const SourceFile& file : sources) {
         line("source " + file.digest.to_hex() + " " + encode(file.path));
     }
@@ -655,6 +661,9 @@ std::expected<Interface, ParseError> parse(std::string_view text) {
     recorded.unit = std::move(*unit);
     if (auto binding = detail::parse_binding(parser, recorded); !binding) {
         return std::unexpected(binding.error());
+    }
+    if (auto safety = detail::parse_safety(parser, recorded); !safety) {
+        return std::unexpected(safety.error());
     }
 
     std::string_view previous;

@@ -67,6 +67,12 @@ implementation:
     - compiler/driver/src/memory_safety_report.cpp
     - compiler/driver/src/options.cpp
     - compiler/driver/src/trust_report.cpp
+    - compiler/driver/src/profile_artifacts.hpp
+    - compiler/driver/src/profile_artifacts.cpp
+  artifact:
+    - compiler/artifact/include/cppl/artifact/interface.hpp
+    - compiler/artifact/src/interface_profile.hpp
+    - compiler/artifact/src/interface_profile.cpp
   clang:
     - clang/include/cppl/clang/runtime_domain.hpp
     - clang/src/runtime_domain.cpp
@@ -82,8 +88,10 @@ tests:
   positive:
     - tests/unit/memory_safety_test.cpp
     - tests/unit/driver_options_test.cpp
+    - tests/unit/interface_safety_test.cpp
     - tests/e2e/memory_safety_profile.sh
   negative:
+    - tests/unit/interface_safety_test.cpp
     - tests/e2e/memory_safety_profile.sh
     - tests/fixtures/negative/twins/memory_safety_no_runtime.cpp
     - tests/fixtures/negative/twins/memory_safety_unsafe_boundary.cpp

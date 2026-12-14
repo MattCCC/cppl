@@ -32,6 +32,7 @@ add_library(cppl_artifact STATIC
     src/evidence_write.cpp
     src/interface.cpp
     src/interface_binding.cpp
+    src/interface_profile.cpp
     src/interface_text.cpp
     src/proof_cache.cpp)
 

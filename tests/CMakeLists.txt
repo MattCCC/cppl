@@ -215,6 +215,8 @@ target_link_libraries(unit_digest_test PRIVATE cppl_source)
 
 cppl_add_unit_test(unit_interface_test unit/interface_test.cpp)
 target_link_libraries(unit_interface_test PRIVATE cppl_artifact)
+cppl_add_unit_test(unit_interface_safety_test unit/interface_safety_test.cpp)
+target_link_libraries(unit_interface_safety_test PRIVATE cppl_artifact)
 
 # Proof evidence: the format, its strict reader, and the recheck that puts every
 # proof to the kernel (TRUST.md "Independent rechecking").

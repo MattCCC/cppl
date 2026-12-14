@@ -94,11 +94,12 @@ Manifest: `features/memory-safety-profile.yaml`
 | Both profiles; the strongest governs in either order; unknown names refused; Clang's `--profile` untouched | positive, negative | covered (`unit/driver_options_test.cpp`, `e2e/memory_safety_profile.sh` citing `MEM-034`, `MEM-035`) |
 | Each kind of runtime-bearing definition refused by name; what runs nothing not listed; system headers, variable templates | positive, negative | covered (`e2e/memory_safety_profile.sh` citing `MEM-036`, `MEM-037`; twin `negative/twins/memory_safety_no_runtime.cpp`) |
 | Declared boundaries Unchecked, refused under strict; unsafe blocks named with what reaches them | positive, negative | covered (`unit/memory_safety_test.cpp`, `e2e/memory_safety_profile.sh` citing `MEM-038`) |
-| Strict refusal of trusted laws, asserted models, imported contracts; library categories; declared trusted laws and imported interfaces listed, a trusted memory law and an imported interface refused under strict | positive, negative | covered (`unit/memory_safety_test.cpp` citing `MEM-039`, `MEM-040`; `e2e/memory_safety_profile.sh` citing `MEM-039`; twin `negative/twins/memory_safety_trusted_laws.cpp`) |
+| Strict refusal of trusted laws, asserted models, imported contracts; library categories; declared trusted laws and imported interfaces listed, a trusted memory law refused under strict | positive, negative | covered (`unit/memory_safety_test.cpp` citing `MEM-039`, `MEM-040`; `e2e/memory_safety_profile.sh` citing `MEM-039`; twin `negative/twins/memory_safety_trusted_laws.cpp`) |
 | Conditional never promoted; open versus closed claims | positive, negative | covered (`unit/memory_safety_test.cpp`, `e2e/memory_safety_profile.sh` citing `MEM-041`, `MEM-043`) |
 | Closure refusals: link inputs and options, instrumentation, forced includes, PCH and modules, response and configuration files, edited arguments, other languages, header units, passthrough | negative, adversarial | covered (`e2e/memory_safety_profile.sh` citing `MEM-044`) |
 | Outside the profile unchanged; contextual identifiers | regression | covered (`e2e/memory_safety_profile.sh` citing `MEM-035`) |
-| Checked coverage of a definition; interface policy fields; link closure over bound libraries | positive, negative | not yet (`STATUS.md` "Memory model status") |
+| Interface record: written by a profile compile and absent from an ordinary one; read strictly, a field unknown, missing, repeated or misplaced refused; a claim stronger than its parts neither written nor read; an imported interface written under a weaker policy refused, a compatible one declared | positive, negative, adversarial | covered (`unit/interface_safety_test.cpp` citing `MEM-053`; `unit/memory_safety_test.cpp`, `e2e/memory_safety_profile.sh` citing `MEM-054`) |
+| Checked coverage of a definition; link closure over bound libraries | positive, negative | not yet (`STATUS.md` "Memory model status") |
 
 ### resource-intrinsics
 

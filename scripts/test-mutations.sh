@@ -748,8 +748,19 @@ msp-unsafe-block-dependency	compiler/driver/src/profile_domain.cpp	definition.de
 msp-declared-unsafe-coverage	compiler/driver/src/profile_domain.cpp	definition.coverage = found.unsafe ? Coverage::DeclaredUnsafe : Coverage::NotModeled;	definition.coverage = Coverage::NotModeled;	^e2e_memory_safety_profile$
 msp-trusted-law-declared	compiler/driver/src/profile_domain.cpp	domain.declared.push_back(Dependency{DependencyKind::TrustedLaw, law.premise.name, law.premise.location});	(void)law;	^e2e_memory_safety_profile$
 msp-trusted-memory-law-declared	compiler/driver/src/profile_domain.cpp	domain.declared.push_back(Dependency{DependencyKind::TrustedMemoryLaw, law.name, law.location});	(void)law;	^e2e_memory_safety_profile$
-msp-imported-interface-declared	compiler/driver/src/profile_domain.cpp	if (!named) {	if (!named && false) {	^e2e_memory_safety_profile$
+msp-imported-interface-declared	compiler/driver/src/profile_artifacts.cpp	domain.declared.push_back(Dependency{DependencyKind::ImportedContract, path, {}});	static_cast<void>(path);	^e2e_memory_safety_profile$
 msp-declared-refusal-named	compiler/driver/src/profile_domain.cpp	report(engine, Severity::Error, Category::Policy, profile + verdict.reason, dependency.location);	(void)verdict;	^e2e_memory_safety_profile$
+msp-record-not-ordinary	compiler/artifact/src/interface_profile.cpp	if (spelled(kPolicies, record.policy).empty()) {	if (false) {	^unit_interface_safety_test$
+msp-record-strict-claim-unchecked	compiler/artifact/src/interface_profile.cpp	if (strict && record.claim == SafetyOutcome::Unchecked) {	if (false) {	^unit_interface_safety_test$
+msp-record-strict-definition-unchecked	compiler/artifact/src/interface_profile.cpp	if (strict && definition.outcome == SafetyOutcome::Unchecked) {	if (false) {	^unit_interface_safety_test$
+msp-record-claim-not-stronger	compiler/artifact/src/interface_profile.cpp	if (definition.outcome > record.claim) {	if (false) {	^unit_interface_safety_test$
+msp-record-open-entry-conditional	compiler/artifact/src/interface_profile.cpp	if (definition.external && record.scope != SafetyScope::Executable && record.claim == SafetyOutcome::Checked) {	if (false) {	^unit_interface_safety_test$
+msp-record-strict-assumption	compiler/artifact/src/interface_profile.cpp	if (strict && dependency.kind != SafetyAssumption::TrustedLaw &&	if (false && dependency.kind != SafetyAssumption::TrustedLaw &&	^unit_interface_safety_test$
+msp-record-checked-when-written	compiler/artifact/src/interface_profile.cpp	if (const std::optional<std::string> problem = safety_problem(record)) {	if (const std::optional<std::string> problem = std::optional<std::string>{}) {	^unit_interface_safety_test$
+msp-record-checked-when-read	compiler/artifact/src/interface_profile.cpp	if (const std::optional<std::string> refused = safety_problem(record)) {	if (const std::optional<std::string> refused = std::optional<std::string>{}) {	^unit_interface_safety_test$
+msp-record-definitions-ordered	compiler/artifact/src/interface_profile.cpp	if (!previous.empty() && !(previous < definition_text.fields[1])) {	if (false) {	^unit_interface_safety_test$
+msp-import-weaker-policy-refused	compiler/driver/src/profile_artifacts.cpp	if (recorded < domain.policy) {	if (false) {	^e2e_memory_safety_profile$
+msp-interface-records-profile	compiler/driver/src/driver.cpp	recorded.memory_safety = std::move(*safety);	static_cast<void>(safety);	^e2e_memory_safety_profile$
 msp-profile-report-version	compiler/driver/src/trust_report.cpp	json.number(summary.memory_safety.has_value() ? kProfileTrustReportVersion : kTrustReportVersion);	json.number(kTrustReportVersion);	^e2e_memory_safety_profile$
 msp-scan-destructor	clang/src/runtime_domain.cpp	if (!destroyed_trivially(type, 0)) {	if (false) {	^e2e_memory_safety_profile$
 msp-scan-provided-destructor	clang/src/runtime_domain.cpp	(clang_CXXMethod_isDefaulted(method) == 0 || clang_CXXMethod_isVirtual(method) != 0)) {	(false)) {	^e2e_memory_safety_profile$

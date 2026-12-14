@@ -2896,10 +2896,12 @@ build. Not yet met, and so not claimed:
 - Invalidation after unchecked execution (MSP-054) is recorded as a dependency
   of each definition reaching an unsafe block; the checker that invalidates the
   facts it could affect does not exist yet.
-- The verification interface records no policy, domain or claim (MSP-042,
-  MSP-043) until format 4: an imported interface is refused under
-  `memory-safe-strict`, and under `memory-safe` a claim resting on what it
-  records would be Conditional.
+- The verification interface records the policy, claim, scope, baseline,
+  definitions and dependencies of a profile compile (MEM-053), and an
+  imported interface written under a weaker policy is refused (MEM-054). No
+  definition is yet traced to the imported records it rests on, since none is
+  covered; under `memory-safe-strict` a definition resting on one stays
+  refused until a validated link binds it.
 - A configuration file the driver reads, a forced include, a precompiled
   header or a module, a unit compiled as another language and a header
   compiled on its own are refused, since the closure does not read what they

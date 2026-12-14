@@ -1496,6 +1496,7 @@ MSP-044, MSP-052 to MSP-054; `TRUST.md` §37.1.
 | runtime-domain scan | Each unit's runtime-bearing definitions, from the program Clang compiles, under the driver's target, mode and configuration. | `clang/src/runtime_domain.cpp`, `compiler/driver/src/profile_domain.cpp` |
 | closure | Declared dependencies, scope, and refusal of what is linked, read or emitted outside the domain. | `compiler/driver/src/profile_domain.cpp`, `compiler/driver/src/driver.cpp` |
 | report | The text section, the JSON member, the `cppl prove` status line. | `compiler/driver/src/memory_safety_report.cpp`, `compiler/driver/src/trust_report.cpp` |
+| interface record | The record an emitted verification interface carries and its strict reader; each imported interface judged by the policy it records. | `compiler/artifact/src/interface_profile.cpp`, `compiler/driver/src/profile_artifacts.cpp` |
 
 ### Required behavior
 
@@ -1510,6 +1511,9 @@ closed only when linked       modular and shared-library claims stay open
 strict admits nothing         unchecked code, trusted laws, asserted models and
 unresolved                    unbound imports are refused
 fail closed                   what the closure cannot account for: Rejected
+no artifact weakens           an interface written under a weaker policy is
+                              refused; a record stronger than its parts is
+                              neither written nor read
 ```
 
 ## resource-intrinsics

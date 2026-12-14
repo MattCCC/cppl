@@ -1,6 +1,7 @@
 #pragma once
 
 #include "cppl/source/digest.hpp"
+#include "cppl/source/profile.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -46,6 +47,9 @@ inline constexpr std::string_view kMagic = "cppl-verification-interface";
 // record of another interface what it describes rests on, so a link can check
 // that each one is bound to what it links. An interface of version 3 binds
 // nothing, and is refused.
+// An interface a compile under a memory safety profile writes also records
+// the policy, the claim and the domain of its unit (SPEC.md MEM-053); one
+// compiled under the ordinary rules records none of it.
 inline constexpr std::uint32_t kFormatVersion = 4;
 
 // Bounds on what a reader accepts and a writer produces. A reader never scans or
@@ -58,6 +62,7 @@ inline constexpr std::size_t kMaxFlags = std::size_t{1} << 12U;
 inline constexpr std::size_t kMaxEntryItems = std::size_t{1} << 14U;
 inline constexpr std::size_t kMaxObjects = std::size_t{1} << 16U;
 inline constexpr std::size_t kMaxRelies = std::size_t{1} << 16U;
+inline constexpr std::size_t kMaxSafetyItems = std::size_t{1} << 16U;
 
 // What must be the same where an interface is produced and where it is used for
 // a recorded contract to mean the same thing in both places (SPEC.md TUBOUND-005).
@@ -204,6 +209,53 @@ struct BoundFile {
     friend bool operator==(const BoundFile&, const BoundFile&) = default;
 };
 
+// What a compile under a memory safety profile decided of its unit (SPEC.md
+// MEM-053, RFC 0031 MSP-042, MSP-043): the policy, the claim and the domain it
+// covers, and what the claim rests on beyond the baseline. A reader judges an
+// interface it imports by these, never by what the importing unit assumes. A
+// Rejected claim writes no interface (MEM-042), so none is recorded.
+enum class SafetyOutcome : std::uint8_t { Checked, Conditional, Unchecked };
+
+enum class SafetyScope : std::uint8_t { Modular, Executable, SharedLibrary };
+
+// A program-specific dependency, as cppl/driver/memory_safety.hpp classifies
+// it; a checked library summary is no dependency, and behavior nothing models
+// writes no interface.
+enum class SafetyAssumption : std::uint8_t { UnsafeCode, TrustedLaw, TrustedMemoryLaw, LibraryModel, ImportedContract };
+
+// A runtime-bearing definition of the domain and its outcome. `symbol` is
+// Clang's USR, the identity; `name` is for a report. An external one is an
+// entry point another unit may call.
+struct SafetyDefinition {
+    SafetyOutcome outcome = SafetyOutcome::Unchecked;
+    bool external = false;
+    std::string symbol;
+    std::string name;
+
+    friend bool operator==(const SafetyDefinition&, const SafetyDefinition&) = default;
+};
+
+// A dependency the claim rests on, or the domain declares, beyond the baseline:
+// its kind, and what it is as the report names it.
+struct SafetyDependency {
+    SafetyAssumption kind = SafetyAssumption::UnsafeCode;
+    std::string subject;
+
+    friend bool operator==(const SafetyDependency&, const SafetyDependency&) = default;
+};
+
+struct MemorySafetyRecord {
+    // Never `Ordinary`: an ordinary compile records no section at all.
+    source::MemoryProfile policy = source::MemoryProfile::MemorySafe;
+    SafetyOutcome claim = SafetyOutcome::Checked;
+    SafetyScope scope = SafetyScope::Modular;
+    std::uint32_t baseline = 0; // the version of the baseline the claim names
+    std::vector<SafetyDefinition> definitions;
+    std::vector<SafetyDependency> assumes;
+
+    friend bool operator==(const MemorySafetyRecord&, const MemorySafetyRecord&) = default;
+};
+
 struct Interface {
     Configuration configuration;
     std::string unit; // the producing unit's main input, absolute; a library's path for a library
@@ -218,6 +270,10 @@ struct Interface {
     // the library, rests on, directly or through the records it rests on: what
     // a link of what this interface describes must bind too (SPEC.md BIND-004).
     std::vector<Dependency> relies;
+    // The memory safety profile the unit was compiled under and what it
+    // claimed; absent for a unit compiled under the ordinary rules (SPEC.md
+    // MEM-053).
+    std::optional<MemorySafetyRecord> memory_safety;
     std::vector<SourceFile> sources;
     std::vector<Entry> entries;
 
@@ -239,9 +295,9 @@ struct Interface {
 // The canonical text. Repeated items are put in canonical order and exact
 // duplicates dropped; an empty field, two sources at one path with different
 // content, two entries for one symbol, a unit's interface that does not name
-// exactly one object, an entry whose object the interface does not name, or a
-// result past the bounds above is an error, because it could not be read back
-// as written.
+// exactly one object, an entry whose object the interface does not name, a
+// memory safety record whose claim is stronger than its parts, or a result past
+// the bounds above is an error, because it could not be read back as written.
 [[nodiscard]] std::expected<std::string, std::string> serialize(const Interface& recorded);
 
 struct ParseError {
@@ -261,8 +317,9 @@ struct ParseError {
 // magic or version, a size or line past the bounds, a checksum that does not
 // match, a missing, unknown, repeated or misplaced field, an out-of-order or
 // duplicated item, a non-canonical token or number, a status other than
-// `proven`, a unit's interface that does not name exactly one object, and an
-// entry bound to an object the interface does not name.
+// `proven`, a unit's interface that does not name exactly one object, an
+// entry bound to an object the interface does not name, and a memory safety
+// record whose claim is stronger than its parts (SPEC.md MEM-053).
 [[nodiscard]] std::expected<Interface, ParseError> parse(std::string_view text);
 
 } // namespace cppl::artifact

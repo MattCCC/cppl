@@ -149,6 +149,12 @@ bool destroyed_trivially(CXType type, unsigned depth) {
         type.kind == CXType_RValueReference) {
         return true;
     }
+    // A type libclang gives no kind of its own, such as `char8_t`, is read by
+    // what Clang says of it: a POD type is destroyed trivially, and a
+    // dependent one is not known to be.
+    if (type.kind == CXType_Unexposed) {
+        return clang_isPODType(type) != 0;
+    }
     if (type.kind != CXType_Record) {
         return false;
     }
@@ -510,6 +516,19 @@ class Scan {
         const CXCursorKind kind = clang_getCursorKind(cursor);
         switch (kind) {
             case CXCursor_LambdaExpr:
+                // A lambda that captures nothing, in a variable the language
+                // initializes as a constant: the closure object has no
+                // member, is constant-initialized and destroyed trivially, and
+                // its call operator is an inline function, emitted only where
+                // a definition calls it, and listed as a definition where the
+                // program writes it.
+                if (constant && captures_nothing(cursor)) {
+                    lambda(cursor);
+                    return std::nullopt;
+                }
+                if (constant) {
+                    return "its initializer holds a lambda that captures, whose closure the profile does not read";
+                }
                 return "its initializer holds a lambda, whose body is code";
             case CXCursor_CXXNewExpr:
             case CXCursor_CXXDeleteExpr:
@@ -604,10 +623,46 @@ class Scan {
         return std::nullopt;
     }
 
+    // Whether a lambda captures nothing: its introducer is `[]`, with no
+    // capture default and no capture, so its closure type has no member.
+    [[nodiscard]] bool captures_nothing(CXCursor lambda) const {
+        const std::vector<std::string> words = spellings(unit_, clang_getCursorExtent(lambda));
+        return words.size() >= 2 && words[0] == "[" && words[1] == "]";
+    }
+
+    // The call operator of a lambda a constant holds. A system header's is an
+    // inline function like any other it defines, emitted only where emitted
+    // code calls it; the program's own is a function definition of the
+    // domain, listed once however many variables refer to the constant.
+    void lambda(CXCursor cursor) {
+        const CXSourceLocation at = clang_getCursorLocation(cursor);
+        if (clang_Location_isInSystemHeader(at) != 0) {
+            return;
+        }
+        RuntimeDefinition definition;
+        definition.kind = RuntimeDefinitionKind::Function;
+        definition.name = "lambda";
+        definition.location = presumed_location(at);
+        definition.symbol = "lambda@" + definition.location.file + ":" + std::to_string(definition.location.line) +
+                            ":" + std::to_string(definition.location.column);
+        if (!lambdas_.insert(definition.symbol).second) {
+            return;
+        }
+        definition.reason = "its runtime operations are not modeled by the profile yet";
+        const CXSourceRange extent = clang_getCursorExtent(cursor);
+        for (const source::SourceLocation& block : request_.unsafe_blocks) {
+            if (contains(extent, block)) {
+                definition.unsafe_blocks.push_back(block);
+            }
+        }
+        found_.push_back(std::move(definition));
+    }
+
     CXTranslationUnit unit_;
     const RuntimeDomainRequest& request_;
     std::vector<RuntimeDefinition> found_;
     std::set<std::string> unsafe_symbols_;
+    std::set<std::string> lambdas_;
 };
 
 } // namespace

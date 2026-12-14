@@ -111,7 +111,7 @@ text and its status row in `docs/STATUS.md`.
   claim Rejected; a unit whose declarations run nothing is Checked. A function declared `unsafe`
   is Unchecked under `memory-safe` and refused under `memory-safe-strict`,
   which admits no unchecked execution, trusted law, manually asserted library
-  model or imported contract. What the closure cannot account for is refused:
+  model or contract of another unit that no validated link binds. What the closure cannot account for is refused:
   a link input, a link option and a command that only links, until library
   evidence binds them (RFC 0032 CLI-030); an instrumentation option, a forced
   include, a precompiled header or module, a response file, a configuration
@@ -124,8 +124,21 @@ text and its status row in `docs/STATUS.md`.
   `memory_safety` member. Without a profile nothing changes: the report stays
   version 1, and Clang's own `--profile` is Clang's. `source::MemoryProfile`
   carries the policy to the bridge and the projection. Not yet: checked
-  coverage of any definition, policy fields in the verification interface, and
-  link closure over bound libraries (`STATUS.md`, "Memory model status").
+  coverage of any definition, and link closure over bound libraries
+  (`STATUS.md`, "Memory model status").
+- Memory safety profile: the verification interface records what a profile
+  compile decided (`SPEC.md` 32.11, MEM-053, MEM-054; MSP-042, MSP-043). An
+  interface written under a profile carries, after its binding section, the
+  policy, the claim, its scope, the baseline version, each runtime-bearing
+  definition with its outcome and whether it is an entry point, and each
+  program-specific dependency; one written without a profile is unchanged. The
+  reader refuses a field unknown, missing, repeated or out of place, a record
+  naming the ordinary rules, and a claim stronger than its parts. A compile
+  under a profile refuses by name an imported interface written under a weaker
+  policy, one with no record counting as ordinary, so no artifact weakens the
+  policy that governs; one written under the same or a stronger policy is a
+  declared dependency, which `memory-safe-strict` now admits where nothing
+  rests on it. The interface format stays version 4.
 - Stack unwinding through verified destructors (RFC 0031 workstream C1,
   MSP-020, MSP-022; `SPEC.md` Annex K.2): a `throw`, and a call not shown not
   to end by an exception, while a local whose destructor is verified was alive

@@ -10,6 +10,7 @@
 #include "cppl/resource/models/configuration.hpp"
 #include "cppl/resource/models/summaries.hpp"
 #include "cppl/source/location.hpp"
+#include "profile_artifacts.hpp"
 #include "target.hpp"
 
 #include <algorithm>
@@ -304,14 +305,7 @@ void close_domain(const Options& options, const TrustSummary& summary, Domain& d
     for (const obligations::TrustedMemoryAssumption& law : summary.memory_trusted) {
         domain.declared.push_back(Dependency{DependencyKind::TrustedMemoryLaw, law.name, law.location});
     }
-    for (const std::string& path : options.import_interfaces) {
-        const bool named = std::ranges::any_of(domain.declared, [&path](const Dependency& dependency) {
-            return dependency.kind == DependencyKind::ImportedContract && dependency.name == path;
-        });
-        if (!named) {
-            domain.declared.push_back(Dependency{DependencyKind::ImportedContract, path, {}});
-        }
-    }
+    judge_imports(options, domain);
 
     // A command that links makes a claim about what it links; one that only
     // compiles makes a modular claim (MSP-043).

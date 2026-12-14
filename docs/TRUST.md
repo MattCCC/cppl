@@ -2104,6 +2104,18 @@ What the claim rests on:
   unread or compiles nothing is refused under a profile rather than run
   without it. Library evidence that binds a link input (RFC 0032 CLI-030) is
   not yet consulted, so each is refused.
+- **The interface record** (`compiler/artifact/src/interface_profile.cpp`,
+  `compiler/driver/src/profile_artifacts.cpp`) is part of the artifact and
+  reuse TCB. A verification interface a profile compile writes records its
+  policy, claim, scope, baseline, definitions with their outcomes and its
+  program-specific dependencies (`SPEC.md` MEM-053); one written without a
+  profile records none. The reader refuses a record whose claim is stronger
+  than its parts, and a compile under a profile refuses an imported interface
+  written under a weaker policy, one with no record counting as ordinary
+  (MEM-054). The record is the producing compile's decision, read as untrusted
+  input like the rest of the interface (TCB-XTU-005): it is checked for
+  consistency, not decided again, and it is relied on only to admit an
+  interface whose policy is no weaker than the importer's.
 - **The baseline** is versioned and enumerated in every claim (MSP-052),
   version 1 naming nine assumptions: the logical kernel and formal core; the
   resource certificate checker; the source-to-model correspondence, this scan

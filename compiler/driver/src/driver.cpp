@@ -22,6 +22,7 @@
 #include "memory_safety_report.hpp"
 #include "native_files.hpp"
 #include "pipeline.hpp"
+#include "profile_artifacts.hpp"
 #include "profile_domain.hpp"
 #include "proof_cache_io.hpp"
 #include "trust_report_text.hpp"
@@ -584,6 +585,18 @@ int run_driver(int argc, const char* const* argv) {
         recorded.sources = std::move(*sources);
         recorded.entries = std::move(exported);
         recorded.relies = std::move(relies);
+        // Under a profile, what the compile claimed, for every reader to judge
+        // by (SPEC.md MEM-053).
+        if (summary.memory_safety.has_value()) {
+            std::expected<artifact::MemorySafetyRecord, std::string> safety =
+                detail::safety_record(*summary.memory_safety);
+            if (!safety) {
+                std::cerr << "cppl: error: cannot write verification interface '" << options.emit_interface
+                          << "': " << safety.error() << "\n";
+                return fail_with(1);
+            }
+            recorded.memory_safety = std::move(*safety);
+        }
         detail::SymbolReader symbols(scratch.path());
         if (const auto bound = detail::bind_to_object(recorded, object, symbols); !bound) {
             std::cerr << "cppl: error: cannot write verification interface '" << options.emit_interface

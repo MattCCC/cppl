@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPEC: MEM-034, MEM-035, MEM-036, MEM-037, MEM-038, MEM-039, MEM-041, MEM-042, MEM-043, MEM-044, MEM-045, MEM-046
+# SPEC: MEM-034, MEM-035, MEM-036, MEM-037, MEM-038, MEM-039, MEM-041, MEM-042, MEM-043, MEM-044, MEM-045, MEM-046, MEM-053, MEM-054
 # RFC 0031 workstream A: MSP-001 to MSP-005, MSP-025 to MSP-027, MSP-038 to
 # MSP-044, MSP-052 to MSP-054; TRUST.md 37, TCB-POLICY-001 to TCB-POLICY-003.
 #
@@ -15,9 +15,13 @@
 #   - a declared unsafe boundary is Unchecked under memory-safe, reported with
 #     its open entry point, and refused under memory-safe-strict; `main`
 #     linked into an executable makes a closed claim;
-#   - trusted laws and imported interfaces are listed as declared
-#     dependencies; memory-safe-strict refuses a trusted law admitting a
-#     memory proposition, and every imported interface, wherever declared;
+#   - trusted laws are listed as declared dependencies, and memory-safe-strict
+#     refuses a trusted law admitting a memory proposition wherever declared;
+#   - an interface a profile compile writes records its policy, claim, scope,
+#     baseline, definitions and dependencies, and an ordinary one none of
+#     them; an imported interface written under a weaker policy than the one
+#     that governs is refused, and one written under the same or a stronger
+#     one is listed as a declared dependency;
 #   - a link input, a link option, an instrumentation option, a response file
 #     and arguments the environment edits are refused, and so is a command
 #     that only links;
@@ -260,23 +264,46 @@ for standard in c++17 c++20 c++23; do
     refuse_line "$out/memory-law.strict.err" "'adding_zero'"
     expect_line "$out/memory-law.strict.err" 'the memory-safety claim of this compile is Rejected \(RFC 0031 MSP-038\): 0 of 0 runtime-bearing definitions refused'
 
-    # A verification interface another unit recorded is a declared
-    # dependency: listed under memory-safe, refused under memory-safe-strict,
-    # since no interface yet records the policy it was compiled under or binds
-    # its implementation, even one a strict compile wrote.
-    for written in memory-safe memory-safe-strict; do
+    # An interface records the policy it was written under and what its
+    # compile claimed; one written under the ordinary rules records neither.
+    "$CPPL" "-std=$standard" -c "$FIXTURES/trusted_laws.cpp" -o "$out/laws.o" \
+        --cppl-emit-interface="$out/laws.ordinary.cppli"
+    refuse_line "$out/laws.ordinary.cppli" '^(profile|claim|scope|baseline|definition|assumes) '
+    strict_interface="$out/laws.memory-safe-strict.cppli"
+    expect_line "$strict_interface" '^profile memory-safe-strict$'
+    expect_line "$strict_interface" '^claim checked$'
+    expect_line "$strict_interface" '^scope modular$'
+    expect_line "$strict_interface" '^baseline 1$'
+    expect_line "$strict_interface" "^assumes trusted-law the%20trusted%20law%20'adding_zero'%20\\("
+    "$CPPL" "-std=$standard" --cppl-profile=memory-safe -w -c "$FIXTURES/unsafe_boundary.cpp" \
+        -o "$out/boundary-unit.o" --cppl-emit-interface="$out/boundary.cppli" ||
+        fail "a declared boundary's interface was not written under memory-safe ($standard)"
+    expect_line "$out/boundary.cppli" '^profile memory-safe$'
+    expect_line "$out/boundary.cppli" '^claim unchecked$'
+    expect_line "$out/boundary.cppli" '^definition [^ ]+ unchecked external read_cell$'
+
+    # An imported interface is judged by the policy it records: one written
+    # under a policy weaker than the one that governs is refused by name, and
+    # one written under the same or a stronger one is a declared dependency.
+    for written in ordinary memory-safe memory-safe-strict; do
         interface="$out/laws.$written.cppli"
-        "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/no_runtime.cpp" -o "$out/importer.o" \
-            --cppl-import-interface="$interface" --cppl-trust-report > "$out/importer.report" \
-            2> "$out/importer.err" || fail "an imported interface was refused under memory-safe ($standard)"
-        expect_line "$out/importer.report" '^  claim: +Checked memory safety$'
-        expect_line "$out/importer.report" "^    the imported contract '$(literal "$interface")', checked: "
-        if "$CPPL" "-std=$standard" --cppl-profile=memory-safe-strict -c "$FIXTURES/no_runtime.cpp" \
-            -o "$out/importer-strict.o" --cppl-import-interface="$interface" 2> "$out/importer.strict.err"; then
-            fail "the strict policy admitted an interface written under $written ($standard)"
-        fi
-        [ -f "$out/importer-strict.o" ] && fail "a rejected compile wrote its object ($standard)"
-        expect_line "$out/importer.strict.err" "^error \\[policy\\]: memory-safe-strict profile: the verification interface '$(literal "$interface")' records no memory-safety policy and binds no implementation"
+        for profile in memory-safe memory-safe-strict; do
+            stem="$out/importer.$written.$profile"
+            if [ "$written" = ordinary ] || [ "$written:$profile" = memory-safe:memory-safe-strict ]; then
+                if "$CPPL" "-std=$standard" "--cppl-profile=$profile" -c "$FIXTURES/no_runtime.cpp" -o "$stem.o" \
+                    --cppl-import-interface="$interface" 2> "$stem.err"; then
+                    fail "an interface written under $written was admitted under $profile ($standard)"
+                fi
+                [ -f "$stem.o" ] && fail "a rejected compile wrote its object ($standard)"
+                expect_line "$stem.err" "^error \\[policy\\]: $profile profile: the verification interface '$(literal "$interface")' is refused: it was written under '$written', weaker than '$profile', the policy that governs this command, and no artifact weakens that policy"
+            else
+                "$CPPL" "-std=$standard" "--cppl-profile=$profile" -c "$FIXTURES/no_runtime.cpp" -o "$stem.o" \
+                    --cppl-import-interface="$interface" --cppl-trust-report > "$stem.report" 2> "$stem.err" ||
+                    fail "an interface written under $written was refused under $profile ($standard)"
+                expect_line "$stem.report" '^  claim: +Checked memory safety$'
+                expect_line "$stem.report" "^    the imported contract '$(literal "$interface")', checked: "
+            fi
+        done
     done
 
     # What the link closure cannot account for is refused: a link input, a

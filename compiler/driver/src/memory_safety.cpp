@@ -263,12 +263,10 @@ Verdict judge_declared(Policy policy, const Dependency& dependency) {
                         ", is a program-specific memory-safety assumption, which the strict policy does not admit (RFC "
                         "0031 MSP-027, MSP-044)",
                     true};
+        // An imported interface is declared here only once it records a
+        // policy no weaker than this one (SPEC.md MEM-054); a definition
+        // resting on what it records is judged as such.
         case DependencyKind::ImportedContract:
-            return {Outcome::Rejected,
-                    "the verification interface '" + dependency.name +
-                        "' records no memory-safety policy and binds no implementation, so the strict policy admits "
-                        "nothing it records (RFC 0031 MSP-043)",
-                    true};
         case DependencyKind::UnsafeCode:
         case DependencyKind::TrustedLaw:
         case DependencyKind::CheckedLibrary:

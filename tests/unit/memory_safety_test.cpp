@@ -148,17 +148,32 @@ CPPL_TEST(each_dependency_counts_as_its_category_and_the_strict_policy_admits_no
 
 // SPEC: MEM-039
 CPPL_TEST(a_declared_memory_assumption_rejects_a_strict_claim_even_unused) {
-    for (const DependencyKind kind : {DependencyKind::TrustedMemoryLaw, DependencyKind::ImportedContract}) {
-        Domain strict = domain_of(Policy::MemorySafeStrict, Scope::Executable, {checked_function("main")});
-        strict.declared.push_back(dependency(kind));
-        const auto verdict = cppl::driver::judge_declared(Policy::MemorySafeStrict, dependency(kind));
-        CPPL_CHECK(verdict.outcome == Outcome::Rejected);
-        CPPL_CHECK(verdict.policy);
-        CPPL_CHECK(cppl::driver::evaluate(strict).outcome == Outcome::Rejected);
-        // The permissive policy counts it only where a definition rests on it.
-        Domain permissive = strict;
-        permissive.policy = Policy::MemorySafe;
-        CPPL_CHECK(cppl::driver::evaluate(permissive).outcome == Outcome::Checked);
+    Domain strict = domain_of(Policy::MemorySafeStrict, Scope::Executable, {checked_function("main")});
+    strict.declared.push_back(dependency(DependencyKind::TrustedMemoryLaw));
+    const auto verdict =
+        cppl::driver::judge_declared(Policy::MemorySafeStrict, dependency(DependencyKind::TrustedMemoryLaw));
+    CPPL_CHECK(verdict.outcome == Outcome::Rejected);
+    CPPL_CHECK(verdict.policy);
+    CPPL_CHECK(cppl::driver::evaluate(strict).outcome == Outcome::Rejected);
+    // The permissive policy counts it only where a definition rests on it.
+    Domain permissive = strict;
+    permissive.policy = Policy::MemorySafe;
+    CPPL_CHECK(cppl::driver::evaluate(permissive).outcome == Outcome::Checked);
+}
+
+// An imported interface is declared only once it records a policy no weaker
+// than the one that governs, and then counts only where a definition rests on
+// what it records, under either policy; one recorded under a weaker policy is
+// excluded before it is declared.
+//
+// SPEC: MEM-054
+CPPL_TEST(a_declared_compatible_interface_counts_only_through_what_rests_on_it) {
+    for (const Policy policy : {Policy::MemorySafe, Policy::MemorySafeStrict}) {
+        Domain domain = domain_of(policy, Scope::Executable, {checked_function("main")});
+        domain.declared.push_back(dependency(DependencyKind::ImportedContract));
+        CPPL_CHECK(cppl::driver::judge_declared(policy, dependency(DependencyKind::ImportedContract)).outcome ==
+                   Outcome::Checked);
+        CPPL_CHECK(cppl::driver::evaluate(domain).outcome == Outcome::Checked);
     }
 }
 
