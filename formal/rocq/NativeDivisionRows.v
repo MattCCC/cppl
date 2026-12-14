@@ -212,7 +212,7 @@ Proof.
     try (destruct ((min_int (S w) s <=? min_int (S fw) fs) && (max_int (S fw) fs <=? max_int (S w) s)));
     try solve [eapply native_equal_rows_refines; [exact R|exact E]];
     try solve [destruct (find_range (sranges a) i); [discriminate|];
-      eapply native_equal_rows_refines; [now apply builder_state_range|exact E]];
+      eapply native_equal_rows_refines; [exact (builder_state_range a b i _ R)|exact E]];
     match type of E with
     | context [native_append_variable a ?v] =>
       destruct (native_append_variable a v) as [[a1 j]|] eqn:A; [|discriminate];
