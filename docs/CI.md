@@ -104,8 +104,8 @@ on purpose, as in `diff a b | head -n 40 >&2 || true`, may be cut short.
 
 ## Native kernel refinement checks (M7)
 
-Run from the actual checkout with Coq 8.18 (or the configured `COQC` and
-matching `COQDEP`) and a supported C++23 compiler. These are separate from
+Run from the actual checkout with Rocq 9.3.0 and a supported C++23
+compiler (see the pinned toolchain below). These are separate from
 M5/M6 replay and do not certify the universal native-execution endpoint.
 
 ```sh
@@ -153,6 +153,41 @@ Rebuild the existing replay test target and rerun the normalization,
 translation and proof edge corpora: changed term order can change variable
 and certificate positions. See the M5/M6 exit evidence below for their
 independent closure requirements.
+
+## Rocq toolchain
+
+The formal toolchain is pinned to Rocq 9.3.0, Stdlib 9.2.0 (its own release
+series), and OCaml 4.14.2. Docker and the hosted formal job install the same
+packages via `tools/formal/install-rocq.sh`; ordinary C++ builds do not need
+these tools. The first image build compiles the toolchain from opam sources.
+Subsequent builds reuse Docker layers. The version pins live in
+`tools/formal/rocq-versions.sh`. Transitive opam and OS packages are not
+fully locked; capture the actual environment for release evidence.
+
+For local work, use the Docker targets below, or create a dedicated opam
+root (install opam, a C compiler, make, m4, pkg-config, and GMP development
+headers first):
+
+```sh
+sh tools/formal/install-rocq.sh "$HOME/.cppl-rocq"
+export PATH="$HOME/.cppl-rocq/cppl-rocq/bin:$PATH"
+rocq -v
+make rocq JOBS=16
+```
+
+The installer uses a dedicated root and keeps opam sandboxing enabled for
+local installs (install the OS sandbox helper, e.g. bubblewrap on Linux).
+Only the isolated Docker and hosted CI builders disable opam sandboxing. `make rocq`, `rocq-clean`, `rocq-module`,
+`rocq-profile`, and `rocq-selftest` are aliases of the existing `coq*` targets.
+Their `COQ_*` settings and replay executable names remain stable. The native
+compiler and scanner are `rocq compile` and `rocq dep`; `ROCQ` selects the
+launcher. Legacy `COQC` and `COQDEP` overrides are explicit and disable proof
+cache reuse; the compiler must report the pinned Rocq version. The upstream
+compatibility commands and legacy `From Coq` library imports remain during
+the proof repair phase. No proof statement, resource limit, or acceptance
+policy changes. The new cache namespace and runtime/library fingerprints
+prevent old Coq objects from being used by the Rocq gate. A successful old
+audit is not a successful Rocq audit. Run the clean gate after the upgrade.
 
 ## Incremental Coq development and profiling
 

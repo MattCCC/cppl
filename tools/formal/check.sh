@@ -15,21 +15,12 @@ set -eu
 
 root=$(cd "$(dirname "$0")/../.." && pwd)
 out="${1:-${root}/build/formal}"
-coqc="${COQC:-coqc}"
 mode=${2:-all}
 case "$mode:$#" in
     all:0|all:1|--native-inputs:2) target=all ;;
     --module:3) target="module_$3" ;;
     *) echo "usage: $0 [build directory] [--module NAME | --native-inputs]" >&2; exit 2 ;;
 esac
-# Resolve caller-relative tool paths before entering the build directory.
-coqc=$(command -v "$coqc") || { echo 'coqc not found; install Coq 8.18 or set COQC' >&2; exit 1; }
-case "$coqc" in /*) ;; *) coqc="$PWD/$coqc" ;; esac
-coqdep=${COQDEP:-$(dirname "$coqc")/coqdep}
-coqdep=$(command -v "$coqdep") || { echo 'matching coqdep not found' >&2; exit 1; }
-case "$coqdep" in /*) ;; *) coqdep="$PWD/$coqdep" ;; esac
-COQC=$coqc COQDEP=$coqdep
-export COQC COQDEP
 # Optional external cache paths are relative to the caller, not the output.
 if [ -n "${CPPL_COQ_CACHE_DIR:-}" ]; then
     mkdir -p "$CPPL_COQ_CACHE_DIR"
@@ -37,14 +28,18 @@ if [ -n "${CPPL_COQ_CACHE_DIR:-}" ]; then
     export CPPL_COQ_CACHE_DIR
 fi
 mkdir -p "${out}"
-cd "${out}"
+out=$(cd "${out}" && pwd)
 # Never let concurrent invocations replace a live .vo or its audit output.
-mkdir .coq-lock 2>/dev/null || { echo "Coq build directory busy: $PWD/.coq-lock (remove only if no build is active)" >&2; exit 1; }
-trap 'rmdir .coq-lock' EXIT
+mkdir "$out/.coq-lock" 2>/dev/null || { echo "Rocq build directory busy: $out/.coq-lock (remove only if no build is active)" >&2; exit 1; }
+trap 'rmdir "$out/.coq-lock"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
-# An unsuccessful full build cannot leave a previous full-audit result.
-rm -f audit.txt
+# Invalidate earlier audit evidence even when the new toolchain is unavailable.
+rm -f "$out/audit.txt"
+# Resolve the pinned Rocq installation before entering the build directory.
+. "$root/tools/formal/rocq-env.sh"
+coqc=$COQC
+cd "${out}"
 cp "${root}"/formal/coq/*.v .
 
 "${coqc}" --version

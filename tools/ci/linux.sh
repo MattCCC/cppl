@@ -116,12 +116,12 @@ volume="cppl-ci-linux-build-$(id -u)-$$"
 # mutable shared CMake tree. The Coq driver verifies keys and artifact bytes.
 if [ "$cache" = 1 ]; then
     checkout_key=$(printf '%s' "$root" | git hash-object --stdin)
-    cache_volume="cppl-ci-coq-cache-$(id -u)-${checkout_key}"
+    cache_volume="cppl-ci-rocq-cache-$(id -u)-${checkout_key}"
     docker volume create "$cache_volume" >/dev/null
     docker run --rm --user 0:0 --volume "$cache_volume:/coq-cache" "$image" \
         chown "$(id -u):$(id -g)" /coq-cache
     set -- "$@" --volume "$cache_volume:/coq-cache" --env CPPL_COQ_CACHE_DIR=/coq-cache
-    printf 'Persistent local Coq cache: %s\n' "$cache_volume"
+    printf 'Persistent local Rocq cache: %s\n' "$cache_volume"
 fi
 if [ "$profile" = coq-profile ]; then
     # The ordinary build volume is still disposable. Retain the timing files

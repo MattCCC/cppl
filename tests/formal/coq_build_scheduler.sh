@@ -6,8 +6,8 @@ root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 runner="$root/tools/formal/coq-build.sh"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-real_coqc=$(command -v "${COQC:-coqc}" || true)
-real_coqdep=$(command -v "${COQDEP:-coqdep}" || true)
+real_rocq=$(command -v "${ROCQ:-rocq}" || true)
+unset ROCQ
 mkdir -p "$work/bin" "$work/lib" "$work/cache" "$work/one" "$work/two" "$work/slots"
 export TEST_LIB="$work/lib" TEST_SLOTS="$work/slots"
 printf 'standard library fixture\n' > "$TEST_LIB/Prelude.vo"
@@ -58,7 +58,7 @@ MOCK
 chmod +x "$work/bin/coqc" "$work/bin/coqdep"
 export COQC="$work/bin/coqc" COQDEP="$work/bin/coqdep" CPPL_COQ_JOBS=2
 export CPPL_COQ_CACHE_DIR="$work/cache" CPPL_COQ_CLEAN=0 CPPL_COQ_PROFILE=0 CPPL_COQ_KEEP_GOING=0
-unset COQPATH COQINIT OCAMLPATH LD_LIBRARY_PATH DYLD_LIBRARY_PATH
+unset COQPATH COQLIB COQCORELIB COQINIT ROCQPATH ROCQLIB ROCQCORELIB ROCQINIT OCAMLPATH LD_LIBRARY_PATH DYLD_LIBRARY_PATH CAML_LD_LIBRARY_PATH XDG_DATA_HOME XDG_DATA_DIRS
 cd "$work/one"
 printf 'slow\n' > Slow.v
 printf 'fast\n' > Fast.v
@@ -131,6 +131,49 @@ reject env CPPL_COQ_JOBS=0 bash "$runner" all "${modules[@]}"
 MAKEFLAGS=n CPPL_COQ_CLEAN=1 build
 expect_count compiled 4
 printf '%s\n' 'Coq scheduler/cache test double: PASS (dependency scheduling, limits, local/shared cache, invalidation, corruption, profile, focus, failure and graph rejection).'
+# The production entry point must select native Rocq commands and fingerprint
+# their runtime rather than merely the stable repository wrapper scripts.
+(
+    prefix="$work/rocq-prefix"
+    mkdir -p "$prefix/.opam-switch" "$prefix/bin" "$prefix/lib/rocq-runtime" "$prefix/lib/rocq-core" \
+        "$prefix/lib/rocq-stdlib" "$work/rocq-build" "$work/rocq-home"
+    export HOME="$work/rocq-home"
+    export TEST_COQC="$COQC" TEST_COQDEP="$COQDEP"
+    printf 'runtime fixture\n' > "$prefix/lib/rocq-runtime/Plugin.cmxs"
+    printf 'stdlib fixture\n' > "$prefix/lib/rocq-stdlib/Example.vo"
+    cat > "$prefix/bin/rocq" <<'MOCK'
+#!/bin/sh
+set -eu
+case "$1" in
+    -v) echo "The Rocq Prover, version ${TEST_ROCQ_VERSION:-9.3.0}" ;;
+    compile) shift; exec "$TEST_COQC" "$@" ;;
+    dep) shift; exec "$TEST_COQDEP" "$@" ;;
+    *) exit 2 ;;
+esac
+MOCK
+    chmod +x "$prefix/bin/rocq"
+    unset COQC COQDEP
+    export ROCQ="$prefix/bin/rocq"
+    reject env TEST_ROCQ_VERSION=8.18.0 sh -c 'root=$1; . "$root/tools/formal/rocq-env.sh"' sh "$root"
+    reject env TEST_ROCQ_VERSION=9.3.01 sh -c 'root=$1; . "$root/tools/formal/rocq-env.sh"' sh "$root"
+    reject env TEST_ROCQ_VERSION=9.3.0+dev sh -c 'root=$1; . "$root/tools/formal/rocq-env.sh"' sh "$root"
+    reject env COQC="$TEST_COQC" sh -c 'root=$1; . "$root/tools/formal/rocq-env.sh"' sh "$root"
+    source "$root/tools/formal/rocq-env.sh"
+    [[ $COQC == "$root/tools/formal/rocq-compile.sh" && $COQDEP == "$root/tools/formal/rocq-dep.sh" ]]
+    cp ./*.v "$work/rocq-build/"
+    cd "$work/rocq-build"
+    build; expect_count compiled 4
+    build; expect_count local 4
+    printf '# replaced runtime binary\n' >> "$ROCQ"
+    build; expect_count compiled 4
+    printf 'changed plugin\n' >> "$prefix/lib/rocq-runtime/Plugin.cmxs"
+    build; expect_count compiled 4
+    printf 'changed Stdlib\n' >> "$prefix/lib/rocq-stdlib/Example.vo"
+    build; expect_count compiled 4
+    ROCQPATH="$work/external" build; expect_count compiled 4
+    ROCQPATH="$work/external" build; expect_count compiled 4
+    echo 'Rocq version, native dispatch and toolchain cache test double: PASS'
+)
 # Exercise actual Docker frontend argument construction without a daemon.
 # No native or Coq compilation is claimed by this dispatch test.
 mkdir -p "$work/docker-fixture/tools/ci" "$work/docker-bin"
@@ -163,10 +206,12 @@ if grep -q 'CPPL_COQ_CACHE_DIR=/coq-cache' "$TEST_DOCKER_LOG"; then echo "unexpe
 CPPL_FORMAL_CACHE=1 docker_frontend m7 8
 grep -q 'CPPL_FORMAL_ACTION=m7' "$TEST_DOCKER_LOG"
 echo 'Docker frontend dispatch test double: PASS'
-if [[ -n $real_coqc && -n $real_coqdep ]]; then
+if [[ -n $real_rocq ]]; then
     mkdir "$work/real"
     cd "$work/real"
-    export COQC="$real_coqc" COQDEP="$real_coqdep" CPPL_COQ_CACHE_DIR='' CPPL_COQ_CLEAN=0 CPPL_COQ_PROFILE=0
+    unset COQC COQDEP
+    export ROCQ="$real_rocq" CPPL_COQ_CACHE_DIR='' CPPL_COQ_CLEAN=0 CPPL_COQ_PROFILE=0
+    source "$root/tools/formal/rocq-env.sh"
     printf 'Definition one : nat := 1.\n' > One.v
     printf 'From CppL Require Import One.\nLemma one_ok : one = 1. Proof. reflexivity. Qed.\n' > Check.v
     printf 'From CppL Require Import Check.\nPrint Assumptions one_ok.\n' > Audit.v
@@ -174,8 +219,13 @@ if [[ -n $real_coqc && -n $real_coqdep ]]; then
     grep -qx 'Closed under the global context' Audit.out
     expect_count compiled 3
     bash "$runner" all One Check Audit
-    expect_count local 3
-    echo 'Real Coq smoke: PASS'
+    # Non-opam layouts are intentionally not cached.
+    if awk -F '\t' '$2=="local" { hit=1 } END { exit !hit }' coq-timing.tsv; then
+        expect_count local 3
+    else
+        expect_count compiled 3
+    fi
+    echo 'Real Rocq smoke: PASS'
 else
-    echo 'Real Coq smoke: SKIPPED (coqc/coqdep unavailable; test double is not a proof audit)'
+    echo 'Real Rocq smoke: SKIPPED (rocq unavailable; test double is not a proof audit)'
 fi

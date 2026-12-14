@@ -54,16 +54,22 @@ RUN wget -q https://apt.llvm.org/llvm.sh \
     && rm -rf /var/lib/apt/lists/* llvm.sh
 
 # The existing image can also serve formal verification without imposing its
-# extra toolchain on normal Linux CI builds. Ubuntu supplies Coq 8.18.
+# extra toolchain on normal Linux CI builds. Install pinned Rocq, not Ubuntu Coq.
 ARG CPPL_FORMAL=0
+COPY tools/formal/rocq-versions.sh tools/formal/install-rocq.sh /tmp/cppl-rocq-install/
 RUN case "${CPPL_FORMAL}" in \
       0) ;; \
       1) apt-get update \
          && apt-get install --no-install-recommends --yes \
-            coq ocaml ocaml-findlib libzarith-ocaml-dev libgmp-dev \
-         && rm -rf /var/lib/apt/lists/* ;; \
+            opam m4 pkg-config libgmp-dev patch unzip \
+         && rm -rf /var/lib/apt/lists/* \
+         && OPAMROOTISOK=1 CPPL_ROCQ_ISOLATED=1 sh /tmp/cppl-rocq-install/install-rocq.sh /opt/cppl-rocq \
+         && OPAMROOTISOK=1 OPAMROOT=/opt/cppl-rocq opam clean --yes \
+         && chmod a+rx /opt/cppl-rocq \
+         && chmod -R a+rX /opt/cppl-rocq/cppl-rocq ;; \
       *) exit 2 ;; \
     esac
+ENV PATH="/opt/cppl-rocq/cppl-rocq/bin:${PATH}"
 
 # Read by the ci-linux-* presets. The environment supplies the path; no preset
 # and no CMake file contains it. Derived from the ARG so the version is stated

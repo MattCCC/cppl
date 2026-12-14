@@ -29,8 +29,12 @@ export CPPL_COQ_BUILD_PROFILE=${CPPL_COQ_PROFILE:-0}
 export CPPL_COQ_BUILD_CLEAN=${CPPL_COQ_CLEAN:-0}
 case "$CPPL_COQ_BUILD_PROFILE:$CPPL_COQ_BUILD_CLEAN" in 0:0|0:1|1:0|1:1) ;; *) echo 'invalid Coq profile/clean setting' >&2; exit 2;; esac
 # Always use full coqc; .vos/.vok are never accepted as compiled proofs.
-export CPPL_COQ_BUILD_COQC=${COQC:-coqc}
-coqdep=${COQDEP:-coqdep}
+if [[ -z ${COQC:-} || -z ${COQDEP:-} ]]; then
+    root=$(cd "$here/../.." && pwd)
+    source "$here/rocq-env.sh"
+fi
+export CPPL_COQ_BUILD_COQC=$COQC
+coqdep=$COQDEP
 make_bin=${CPPL_COQ_MAKE:-make}
 for executable in "$CPPL_COQ_BUILD_COQC" "$coqdep" "$make_bin"; do
     command -v "$executable" >/dev/null || { echo "missing tool: $executable" >&2; exit 1; }
@@ -68,37 +72,76 @@ depbin=$(command -v "$coqdep")
 "$coqbin" --version > .coq-toolchain
 "$coqbin" -config >> .coq-toolchain
 coqlib=$("$coqbin" -where)
-[[ -d $coqlib ]] || { echo "Coq library not found: $coqlib" >&2; exit 1; }
-corelib=$(sed -n 's/^COQCORELIB=//p' .coq-toolchain | head -n 1)
-# Coq 8.18 installs its plugins either below COQLIB or in a sibling coq-core.
-if [[ -z $corelib && -d $(dirname "$coqlib")/coq-core ]]; then corelib=$(dirname "$coqlib")/coq-core; fi
+[[ -d $coqlib ]] || { echo "Rocq library not found: $coqlib" >&2; exit 1; }
+corelib=$(sed -n 's/^\(ROCQCORELIB\|COQCORELIB\)=//p' .coq-toolchain | head -n 1)
+# Rocq's prelude, runtime plugins and Stdlib are separate packages. The
+# wrapper hash alone says nothing about the actual executable or libraries.
+# For a known opam layout fingerprint the complete installed library tree.
+libs=("$coqlib" "$corelib")
+rocqbindir=''
+if [[ -n ${ROCQ:-} ]]; then
+    rocqbindir=$(cd "$(dirname "$ROCQ")" && pwd -P)
+    prefixlib="$rocqbindir/../lib"
+    if [[ -d $prefixlib && -d $rocqbindir/../.opam-switch ]]; then
+        prefixlib=$(cd "$prefixlib" && pwd -P)
+        libs=("$prefixlib")
+        # If an installation reports a library elsewhere, include it too.
+        for lib in "$coqlib" "$corelib"; do
+            [[ -n $lib && -d $lib ]] || continue
+            lib=$(cd "$lib" && pwd -P)
+            if [[ $lib != "$prefixlib" && $lib != "$prefixlib/"* ]]; then libs+=("$lib"); fi
+        done
+    else
+        # Unknown package layout: compile normally but do not assume that
+        # every loaded plugin/Stdlib object has been fingerprinted.
+        export CPPL_COQ_BUILD_CLEAN=1 CPPL_COQ_BUILD_CACHE=''
+        echo 'Non-opam Rocq layout: rebuilding without proof-object cache.'
+    fi
+    if [[ $coqbin != "$here/rocq-compile.sh" || $depbin != "$here/rocq-dep.sh" ]]; then
+        export CPPL_COQ_BUILD_CLEAN=1 CPPL_COQ_BUILD_CACHE=''
+        echo 'External compiler/dependency override: rebuilding without cache.'
+    fi
+fi
 {
-    printf '%s\n' 'cppl-coq-cache-v2' '-q -Q . CppL' "profile=$CPPL_COQ_BUILD_PROFILE" "$(uname -s) $(uname -m)" "$coqbin" "$depbin" "$coqlib" "$corelib"
+    printf '%s\n' 'cppl-rocq-cache-v3' '-q -Q . CppL' "profile=$CPPL_COQ_BUILD_PROFILE" "$(uname -s) $(uname -m)" "$coqbin" "$depbin" "$coqlib" "$corelib"
+    if [[ -n ${ROCQ:-} ]]; then
+        printf 'rocq-path %s\n' "$ROCQ"
+        printf 'rocq '; coq_hash_file "$ROCQ"
+        # Include the runtime's command executables (rocq may dispatch).
+        for exe in "$rocqbindir"/rocq*; do
+            if [[ -f $exe && -x $exe ]]; then printf '%s ' "$exe"; coq_hash_file "$exe"; fi
+        done
+        printf 'version-pins '; coq_hash_file "$here/rocq-versions.sh"
+        printf 'toolchain-resolver '; coq_hash_file "$here/rocq-env.sh"
+    fi
     printf 'coqc '; coq_hash_file "$coqbin"
     printf 'coqdep '; coq_hash_file "$depbin"
     printf 'worker '; coq_hash_file "$CPPL_COQ_BUILD_WORKER"
     printf 'driver '; coq_hash_file "$here/coq-build.sh"
     printf 'hash-helper '; coq_hash_file "$here/coq-build-hash.sh"
     printf 'graph '; coq_hash_file "$here/coq-build-graph.awk"
+    printf 'ROCQPATH=%s\nROCQLIB=%s\nROCQCORELIB=%s\nROCQINIT=%s\n' "${ROCQPATH:-}" "${ROCQLIB:-}" "${ROCQCORELIB:-}" "${ROCQINIT:-}"
     printf 'COQPATH=%s\nCOQLIB=%s\nCOQCORELIB=%s\nOCAMLPATH=%s\nCOQINIT=%s\n' "${COQPATH:-}" "${COQLIB:-}" "${COQCORELIB:-}" "${OCAMLPATH:-}" "${COQINIT:-}"
 } > .coq-fingerprint.tmp
 # Hash file contents in batches, preserving paths and a deterministic order.
 # Separate from the metadata above so failure from find/hash is propagated.
-for lib in "$coqlib" "$corelib"; do
+for lib in "${libs[@]}"; do
     [[ -n $lib && -d $lib ]] || continue
     if [[ $CPPL_COQ_BUILD_HASH == sha256sum ]]; then
-        find -L "$lib" -type f \( -name '*.vo' -o -name '*.vos' -o -name '*.vok' -o -name '*.cmxs' -o -name '*.cma' -o -name '*.cmo' -o -name '*.cmxa' -o -name '*.cmi' -o -name '*.so' \) -exec sha256sum {} + | sort >> .coq-fingerprint.tmp
+        find -L "$lib" -type f \( -name '*.vo' -o -name '*.vos' -o -name '*.vok' -o -name '*.cmxs' -o -name '*.cma' -o -name '*.cmo' -o -name '*.cmxa' -o -name '*.cmx' -o -name 'META' -o -name 'META.*' -o -name '*.cmi' -o -name '*.so' \) -exec sha256sum {} + | sort >> .coq-fingerprint.tmp
     else
-        find -L "$lib" -type f \( -name '*.vo' -o -name '*.vos' -o -name '*.vok' -o -name '*.cmxs' -o -name '*.cma' -o -name '*.cmo' -o -name '*.cmxa' -o -name '*.cmi' -o -name '*.so' \) -exec shasum -a 256 {} + | sort >> .coq-fingerprint.tmp
+        find -L "$lib" -type f \( -name '*.vo' -o -name '*.vos' -o -name '*.vok' -o -name '*.cmxs' -o -name '*.cma' -o -name '*.cmo' -o -name '*.cmxa' -o -name '*.cmx' -o -name 'META' -o -name 'META.*' -o -name '*.cmi' -o -name '*.so' \) -exec shasum -a 256 {} + | sort >> .coq-fingerprint.tmp
     fi
 done
 cat .coq-toolchain >> .coq-fingerprint.tmp
 mv .coq-fingerprint.tmp .coq-fingerprint
 export CPPL_COQ_BUILD_FINGERPRINT
 CPPL_COQ_BUILD_FINGERPRINT=$(coq_hash_file .coq-fingerprint)
-if [[ -n ${COQPATH:-}${OCAMLPATH:-}${COQINIT:-}${LD_LIBRARY_PATH:-}${DYLD_LIBRARY_PATH:-} ]]; then
+if [[ -n ${COQPATH:-}${COQLIB:-}${COQCORELIB:-}${ROCQPATH:-}${ROCQLIB:-}${ROCQCORELIB:-}${ROCQINIT:-}${OCAMLPATH:-}${COQINIT:-}${LD_LIBRARY_PATH:-}${DYLD_LIBRARY_PATH:-}${CAML_LD_LIBRARY_PATH:-}${XDG_DATA_HOME:-}${XDG_DATA_DIRS:-} ||
+      ( -n ${ROCQ:-} && -n ${HOME:-} && ( -d $HOME/.local/share/coq || -d $HOME/.local/share/rocq ) ) ]]; then
+
     export CPPL_COQ_BUILD_CLEAN=1 CPPL_COQ_BUILD_CACHE=''
-    echo 'External Coq/OCaml loadpath: rebuilding without cache.'
+    echo 'External Rocq/OCaml loadpath: rebuilding without cache.'
 fi
 # Do not inherit -n/-i/-k or a parent make's jobserver from an outer build.
 # The explicit pool bounds concurrent coqc processes and starts each dependent
@@ -118,7 +161,7 @@ build_status=0
         if [[ -f .coq-visited.$m ]]; then cat ".coq-visited.$m"; fi
     done | sort -t $'\t' -k1,1nr -k3,3
 } > coq-timing.tsv
-awk -F '\t' 'NR>1 { count[$2]++ } END { printf "Coq DAG: %d compiled, %d local hits, %d shared hits, %d failed\n", count["compiled"], count["local"], count["shared"], count["failed"] }' coq-timing.tsv
+awk -F '\t' 'NR>1 { count[$2]++ } END { printf "Rocq DAG: %d compiled, %d local hits, %d shared hits, %d failed\n", count["compiled"], count["local"], count["shared"], count["failed"] }' coq-timing.tsv
 if [[ $CPPL_COQ_BUILD_PROFILE == 1 ]]; then
     # coqc -time reports character ranges and elapsed seconds in each .out.
     # Keep raw output and collect a sortable view without changing proof tactics.

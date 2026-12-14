@@ -260,7 +260,7 @@ jobs:
   formal:
     name: Formal model
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 45
 
     steps:
       - name: Checkout
@@ -268,12 +268,14 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install Coq
+      - name: Install pinned Rocq toolchain
         run: |
           # The image's Microsoft apt source serves nothing installed here, and its outages fail apt-get update.
           sudo find /etc/apt/sources.list.d -type f -exec grep -q packages.microsoft.com {} \; -delete
           sudo apt-get update
-          sudo apt-get install -y coq
+          sudo apt-get install -y --no-install-recommends opam m4 pkg-config libgmp-dev patch unzip
+          CPPL_ROCQ_ISOLATED=1 sh tools/formal/install-rocq.sh "$RUNNER_TEMP/cppl-rocq"
+          echo "$RUNNER_TEMP/cppl-rocq/cppl-rocq/bin" >> "$GITHUB_PATH"
 
       - name: Check the kernel model
         run: sh tools/formal/check.sh build/formal

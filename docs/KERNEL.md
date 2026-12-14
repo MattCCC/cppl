@@ -1079,8 +1079,11 @@ generated derivations cover what the generator can build.
 
 ## 17. Mechanization plan
 
-The core is mechanized in part, in Coq 8.18.0, in `formal/coq`
+The core is mechanized in part, in `formal/coq`. The configured proof
+assistant is Rocq 9.3.0 (Stdlib 9.2.0), replacing Coq 8.18.0
 (`tools/formal/check.sh`, CTest `formal_kernel_model`, CI job *Formal model*).
+Earlier audit records apply to their original toolchain; a clean Rocq audit
+is required after the migration.
 The model states `cppl-core-0.14.0` (`core_version` in `Syntax.v`), and
 `tests/architecture/formal_model.sh` fails if the kernel's core version or its
 number of term formers, primitives, float primitives, float lemma rows,

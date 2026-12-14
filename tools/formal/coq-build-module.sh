@@ -36,7 +36,7 @@ valid() {
 }
 mark() {
     printf '%s\t%s\t%s\n' "$1" "$2" "$m" > ".coq-visited.$m"
-    printf 'Coq %s: %s (%ss)\n' "$m" "$2" "$1"
+    printf 'Rocq %s: %s (%ss)\n' "$m" "$2" "$1"
 }
 if [[ $CPPL_COQ_BUILD_CLEAN == 0 ]] && valid .; then
     mark 0 local
@@ -60,7 +60,7 @@ if [[ -n $cache ]]; then
 fi
 flags=(-q -Q . CppL)
 if [[ $CPPL_COQ_BUILD_PROFILE == 1 ]]; then flags+=(-time); fi
-printf 'Coq %s: compiling\n' "$m"
+printf 'Rocq %s: compiling\n' "$m"
 TIMEFORMAT='%3R'
 if { time "$CPPL_COQ_BUILD_COQC" "${flags[@]}" "$m.v" > "$m.out" 2> "$m.err"; } 2> "$m.seconds"; then
     [[ -s $m.vo ]] || { echo "coqc produced no full object for $m" >&2; exit 1; }
@@ -69,7 +69,7 @@ if { time "$CPPL_COQ_BUILD_COQC" "${flags[@]}" "$m.v" > "$m.out" 2> "$m.err"; } 
 else
     mark "$(cat "$m.seconds")" failed
     cat "$m.out"; cat "$m.err" >&2
-    echo "Coq compilation failed: $m (logs: $PWD/$m.out, $PWD/$m.err)" >&2
+    echo "Rocq compilation failed: $m (logs: $PWD/$m.out, $PWD/$m.err)" >&2
     exit 1
 fi
 mark "$(cat "$m.seconds")" compiled

@@ -78,6 +78,11 @@ endif
 	coq-module \
 	coq-profile \
 	coq-selftest \
+	rocq \
+	rocq-clean \
+	rocq-module \
+	rocq-profile \
+	rocq-selftest \
 	ci-m7 \
 	ci-quality \
 	ci-asan \
@@ -119,12 +124,12 @@ help:
 		'  ci-checks         Host-path, preset-layout, frozen-document and file-length checks (no build)' \
 		'  ci-clean          Remove every CI build tree' \
 		'' \
-		'Coq development (JOBS=n, COQ_DOCKER=1 for Docker):' \
-		'  coq               Full incremental Coq compilation and assumption audit' \
-		'  coq-clean         Recompile every proof without using cached objects' \
-		'  coq-module        Compile MODULE=Name and its dependency closure only' \
-		'  coq-profile       Fresh compilation with per-command Coq timings' \
-		'  coq-selftest      Test dependency scheduler and cache (real Coq if installed)' \
+		'Rocq development (JOBS=n, COQ_DOCKER=1 for Docker):' \
+		'  rocq              Full incremental Rocq compilation and assumption audit (coq alias)' \
+		'  rocq-clean        Recompile every proof without using cached objects' \
+		'  rocq-module       Compile MODULE=Name and its dependency closure only' \
+		'  rocq-profile      Fresh compilation with per-command Rocq timings' \
+		'  rocq-selftest     Test dependency scheduler and cache (real Rocq if installed)' \
 		'  ci-m7             Native regression, source capture and generated Coq audits' \
 		'  COQ_KEEP_GOING=1  Report independent failures in the same build' \
 		'  FORMAL_CACHE=1    Opt in to persistent Coq objects for Docker formal CI' \
@@ -342,6 +347,13 @@ coq-profile:
 ## coq-selftest: Validate the scheduler and proof cache
 coq-selftest:
 	bash tests/formal/coq_build_scheduler.sh
+
+# Stable legacy commands share the exact same targets, configuration and audit.
+rocq: coq
+rocq-clean: coq-clean
+rocq-module: coq-module
+rocq-profile: coq-profile
+rocq-selftest: coq-selftest
 
 ## ci-m7: Native source gate, without claiming complete M7 refinement
 ci-m7:

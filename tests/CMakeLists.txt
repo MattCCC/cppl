@@ -1170,16 +1170,16 @@ set_tests_properties(architecture_formal_model PROPERTIES
     LABELS "architecture;script"
     TIMEOUT ${CPPL_TEST_TIMEOUT})
 
-# The model itself, compiled by Coq, with every theorem resting on no axiom.
-# CI's Formal model job installs Coq and runs the same script.
-find_program(CPPL_COQC_EXECUTABLE NAMES coqc)
-if(CPPL_COQC_EXECUTABLE)
+# The model itself, compiled by Rocq, with every theorem resting on no axiom.
+# CI's Formal model job installs Rocq and runs the same script.
+find_program(CPPL_ROCQ_EXECUTABLE NAMES rocq)
+if(CPPL_ROCQ_EXECUTABLE)
     set(model_dir "${CPPL_TEST_WORK}/formal")
     if(CPPL_BUILD_COQ_REPLAY)
         set(model_dir "${CPPL_REPLAY_MODEL_DIR}")
     endif()
     add_test(NAME formal_kernel_model
-             COMMAND ${CPPL_BOUNDED_PREFIX} ${CMAKE_COMMAND} -E env "COQC=${CPPL_COQC_EXECUTABLE}"
+             COMMAND ${CPPL_BOUNDED_PREFIX} ${CMAKE_COMMAND} -E env "ROCQ=${CPPL_ROCQ_EXECUTABLE}"
                      sh "${CMAKE_SOURCE_DIR}/tools/formal/check.sh" "${model_dir}")
     set_tests_properties(formal_kernel_model PROPERTIES
         LABELS "formal;kernel"

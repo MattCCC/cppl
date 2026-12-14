@@ -12,10 +12,8 @@ trap 'rmdir "$out/.native-source-lock"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 rm -f "$out/source-fragment-passed" "$out"/Native*Input.audit
-coqc=${COQC:-coqc}
-# Resolve relative compiler paths before changing the working directory.
-coqc=$(command -v "$coqc") || { echo 'coqc not found' >&2; exit 1; }
-case "$coqc" in /*) ;; *) coqc="$PWD/$coqc" ;; esac
+. "$root/tools/formal/rocq-env.sh"
+coqc=$COQC
 bash tools/formal/check_native_inventory.sh "$root"
 bash tools/formal/verify_native_kernel_host.sh "$out/NativeFactRowsInput.v"
 bash tools/formal/capture_native_sources.sh source "$root" "$out/NativeSourceInput.v"
