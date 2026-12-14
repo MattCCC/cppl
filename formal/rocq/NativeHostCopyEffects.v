@@ -19,7 +19,7 @@ Fixpoint replace_payload {A} (index : nat) (changed : A)
       | None => None end
   | _, _ => None end.
 
-Theorem replace_payload_stamps : forall A i changed entries next,
+Theorem replace_payload_stamps : forall A i (changed : A) entries next,
   replace_payload i changed entries = Some next ->
   map fst next = map fst entries.
 Proof.
@@ -78,7 +78,7 @@ Theorem pure_copy_failure_atomic : forall A (v : vector_state A) index stamp ori
 Proof.
   intros A v index stamp original ex Read.
   unfold copy_exception_state.
-  now rewrite (replace_payload_same A index (vector_entries v) stamp original Read).
+  rewrite (replace_payload_same A index (vector_entries v) stamp original Read). destruct v. reflexivity.
 Qed.
 
 Definition counterexample_vector : vector_state nat :=

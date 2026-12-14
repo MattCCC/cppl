@@ -21,7 +21,7 @@ Theorem transfer_prefix_exact : forall A (remaining moved : list A),
 Proof.
   intros A remaining. induction remaining as [|x xs IH]; intros moved; simpl.
   - now rewrite app_nil_r.
-  - rewrite IH. now rewrite <- app_assoc.
+  - rewrite IH. simpl. now rewrite <- app_assoc.
 Qed.
 (* A slot is not a value after its move. Model the two simultaneous
    allocations explicitly: moving constructs a previously vacant destination
@@ -139,7 +139,7 @@ Theorem relocate_next_prefix : forall A (done : list A) (x : A) (todo : list A)
 Proof.
   intros A done. induction done as [|y ys IH]; intros x todo tail; simpl.
   - reflexivity.
-  - now rewrite IH.
+  - cbn [map] in IH. now rewrite IH.
 Qed.
 Theorem relocate_next_completed_refused : forall A (done : list A) (tail : list (relocation_slot A)),
   relocate_next (List.length done) (repeat RelocationMoved (List.length done))
@@ -205,7 +205,7 @@ Lemma retire_at_last : forall A n (tail : list (relocation_slot A)),
 Proof.
   intros A n. induction n as [|n IH]; intros tail.
   - reflexivity.
-  - cbn [repeat app retire_at]. rewrite IH. reflexivity.
+  - cbn [repeat app retire_at]. cbn [repeat app] in IH. rewrite IH. reflexivity.
 Qed.
 Lemma relocation_repeat_snoc : forall A (x : A) n (tail : list A),
   repeat x n ++ x :: tail = repeat x (S n) ++ tail.
