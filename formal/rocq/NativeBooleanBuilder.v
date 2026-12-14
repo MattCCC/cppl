@@ -32,7 +32,7 @@ Proof.
   intros a b o holds l r out R E. destruct o, holds; cbn [comparison_rows] in E; try discriminate E;
     eauto using native_before_row_refines, native_equal_rows_refines, native_differ_rows_refines.
 Qed.
-Definition boolean_fallback (run : value_procedure) fuel a cond holds : option state :=
+Definition boolean_fallback (run : value_procedure) fuel a cond (holds : bool) : option state :=
   match run fuel a cond 1%nat false with
   | Some (next,e) => native_equal_rows next e (enone (if holds then 1 else 0))
   | None => None end.
@@ -49,7 +49,7 @@ Proof.
   exists (Linear.equal s' e (enone (if holds then 1 else 0))).
   split; [reflexivity|eapply native_equal_rows_refines; eauto].
 Qed.
-Definition fits_truth_run (run : value_procedure) fuel a cond o w s l r holds : option state :=
+Definition fits_truth_run (run : value_procedure) fuel a cond o w s l r (holds : bool) : option state :=
   match run fuel a l w s with
   | Some (a1,le) => match run fuel a1 r w s with
     | Some (a2,re) => match exact_expression_run o le re with
@@ -125,23 +125,17 @@ Proof.
     + inversion E; subst. exists b. auto.
     + exists (constrain b (enone 0) 1). split; [reflexivity|].
       eapply native_constrain_row_refines; [exact R|intros sg; reflexivity|exact E].
-  - destruct ts as [|l [|r [|x ts]]];
-      try solve [destruct o; cbn [truth_run Linear.truth] in *;
-        eapply boolean_fallback_refines; [exact V|exact R|exact E]].
-    + destruct o; cbn [truth_run Linear.truth] in *;
-        try solve [eapply boolean_fallback_refines; [exact V|exact R|exact E]].
-      eapply IH; eauto.
-    + destruct o; cbn [truth_run Linear.truth is_comparison is_fits] in *;
-        try solve [eapply boolean_fallback_refines; [exact V|exact R|exact E]];
-        try solve [eapply fits_truth_run_refines; [exact V|exact R|exact E]];
-        match type of E with
-        | context [run k a l w s] =>
-          destruct (run k a l w s) as [[a1 le]|] eqn:L; [|discriminate E];
-          destruct (run k a1 r w s) as [[a2 re]|] eqn:RR; [|discriminate E];
-          destruct (V _ _ _ _ _ _ _ _ R L) as [b1 [L' R1]];
-          destruct (V _ _ _ _ _ _ _ _ R1 RR) as [b2 [R' R2]];
-          rewrite L',R'; eexists; split; [reflexivity|eapply comparison_rows_refines; [exact R2|exact E]]
-        end.
+  - fold (Linear.value sig body G normal_fuel) (Linear.truth sig body G normal_fuel).
+    destruct ts as [|l [|r [|x ts]]]; destruct o;
+      cbn [truth_run Linear.truth is_comparison is_fits] in E |- *;
+      try solve [eapply boolean_fallback_refines; [exact V|exact R|exact E]];
+      try solve [eapply IH; [exact R|exact E]];
+      try solve [eapply fits_truth_run_refines; [exact V|exact R|exact E]].
+    all: destruct (run k a l w s) as [[a1 le]|] eqn:L; [|discriminate E];
+      destruct (run k a1 r w s) as [[a2 re]|] eqn:RR; [|discriminate E];
+      destruct (V _ _ _ _ _ _ _ _ R L) as [b1 [L' R1]];
+      destruct (V _ _ _ _ _ _ _ _ R1 RR) as [b2 [R' R2]];
+      rewrite L',R'; eexists; split; [reflexivity|exact (comparison_rows_refines _ _ _ _ _ _ _ R2 E)].
 Qed.
 
 (* Both Boolean sides are evaluated before deciding which literal branch to
@@ -186,8 +180,8 @@ Proof.
     | context [run fuel a l 1%nat false] =>
         destruct (run fuel a l 1%nat false) as [[a1 le]|] eqn:A; [|discriminate E];
         destruct (run fuel a1 r 1%nat false) as [[a2 re]|] eqn:B; [|discriminate E];
-        destruct (V _ _ _ _ _ _ _ _ R A) as [b1 [A' R1]];
-        destruct (V _ _ _ _ _ _ _ _ R1 B) as [b2 [B' R2]];
+        destruct (V _ _ _ _ _ _ _ _ R A) as [nextL [A' R1]];
+        destruct (V _ _ _ _ _ _ _ _ R1 B) as [nextR [B' R2]];
         rewrite A',B'; eexists; split; [reflexivity|eauto using native_equal_rows_refines,native_differ_rows_refines]
     end.
 Qed.
