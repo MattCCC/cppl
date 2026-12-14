@@ -144,8 +144,8 @@ Lemma scoped_result_safe : forall I r cleanup,
   result_safe I r -> safe_leaf I cleanup -> result_safe I (scoped_result r cleanup).
 Proof.
   intros I [[s c|s ex| |]|] cleanup R C; simpl in *; try exact R.
-  - specialize (C s R). destruct (cleanup s) as [t []|t raised| |]; simpl in *; auto.
-  - specialize (C s R). destruct (cleanup s) as [t []|t raised| |]; simpl in *; auto.
+  - specialize (C s R). unfold scoped. destruct (cleanup s) as [t []|t raised| |]; simpl in *; auto.
+  - specialize (C s R). unfold scoped. destruct (cleanup s) as [t []|t raised| |]; simpl in *; auto.
 Qed.
 Lemma noexcept_statement_safe : forall I r,
   result_safe I r -> result_safe I (noexcept_statement r).
@@ -156,7 +156,7 @@ Theorem execute_statement_safe : forall I,
   (forall exp, safe_leaf I (expression exp)) ->
   forall fuel p s, I s -> result_safe I (execute_statement fuel p s).
 Proof.
-  intros I Act Test Exp fuel. induction fuel as [|k IH]; intros p s W; [constructor|].
+  intros I Act TestSafe Exp fuel. induction fuel as [|k IH]; intros p s W; [constructor|].
   destruct p as [|op|exp| | |p q|cond p q|cond body|ex|p ex handler|p cleanup|p]; cbn [execute_statement].
   - exact W.
   - apply map_outcome_safe, Act, W.
@@ -164,9 +164,9 @@ Proof.
   - exact W.
   - exact W.
   - apply next_statement_safe; [apply IH|intros; apply IH]; assumption.
-  - apply branch_statement_safe; [apply Test|intros; apply IH|intros; apply IH]; assumption.
+  - apply branch_statement_safe; [apply TestSafe|intros; apply IH|intros; apply IH]; assumption.
   - apply branch_statement_safe.
-    + apply Test, W.
+    + apply TestSafe, W.
     + intros t T. apply loop_statement_safe; [apply IH|intros; apply IH]; assumption.
     + intros t T. exact T.
   - exact W.
@@ -179,8 +179,8 @@ Corollary execute_statement_no_undefined : forall I,
   (forall exp, safe_leaf I (expression exp)) ->
   forall fuel p s, I s -> execute_statement fuel p s <> Some Undefined.
 Proof.
-  intros I Act Test Exp fuel p s W E.
-  pose proof (execute_statement_safe I Act Test Exp fuel p s W) as Safe.
+  intros I Act TestSafe Exp fuel p s W E.
+  pose proof (execute_statement_safe I Act TestSafe Exp fuel p s W) as Safe.
   rewrite E in Safe. exact Safe.
 Qed.
 Corollary execute_statement_return_preserves : forall I,
@@ -188,8 +188,8 @@ Corollary execute_statement_return_preserves : forall I,
   (forall exp, safe_leaf I (expression exp)) ->
   forall fuel p s t v, I s -> execute_statement fuel p s = Some (Returned t v) -> I t.
 Proof.
-  intros I Act Test Exp fuel p s t v W E.
-  pose proof (execute_statement_safe I Act Test Exp fuel p s W) as Safe.
+  intros I Act TestSafe Exp fuel p s t v W E.
+  pose proof (execute_statement_safe I Act TestSafe Exp fuel p s W) as Safe.
   now rewrite E in Safe.
 Qed.
 
@@ -252,7 +252,7 @@ Lemma completed_next : forall a b f g,
   (forall s, completed_result_extends (f s) (g s)) ->
   completed_result_extends (next_statement a f) (next_statement b g).
 Proof.
-  intros [[s c|s ex| |]|] b f g H K r E; try discriminate.
+  unfold completed_result_extends. intros [[s c|s ex| |]|] b f g H K r E; try discriminate.
   - specialize (H _ eq_refl). subst b. destruct c; simpl in *; eauto.
   - specialize (H _ eq_refl). now subst b.
   - specialize (H _ eq_refl). now subst b.
@@ -263,14 +263,14 @@ Lemma completed_branch : forall t f g h j,
   (forall s, completed_result_extends (h s) (j s)) ->
   completed_result_extends (branch_statement t f h) (branch_statement t g j).
 Proof.
-  intros [s [|]|s ex| |] f g h j F H r E; simpl in *; auto.
+  unfold completed_result_extends. intros [s [|]|s ex| |] f g h j F H r E; simpl in *; auto.
 Qed.
 Lemma completed_loop : forall a b f g,
   completed_result_extends a b ->
   (forall s, completed_result_extends (f s) (g s)) ->
   completed_result_extends (loop_statement a f) (loop_statement b g).
 Proof.
-  intros [[s c|s ex| |]|] b f g H K r E; try discriminate.
+  unfold completed_result_extends. intros [[s c|s ex| |]|] b f g H K r E; try discriminate.
   - specialize (H _ eq_refl). subst b. destruct c; simpl in *; eauto.
   - specialize (H _ eq_refl). now subst b.
   - specialize (H _ eq_refl). now subst b.
@@ -281,7 +281,7 @@ Lemma completed_catch : forall a b ex f g,
   (forall s, completed_result_extends (f s) (g s)) ->
   completed_result_extends (catch_statement a ex f) (catch_statement b ex g).
 Proof.
-  intros [[s c|s raised| |]|] b ex f g H K r E; try discriminate.
+  unfold completed_result_extends. intros [[s c|s raised| |]|] b ex f g H K r E; try discriminate.
   - specialize (H _ eq_refl). now subst b.
   - specialize (H _ eq_refl). subst b. simpl in *. destruct (exception_kind_eq_dec raised ex); eauto.
   - specialize (H _ eq_refl). now subst b.
@@ -344,8 +344,8 @@ Theorem finite_statement_safe : forall I,
   (forall exp, safe_leaf I (expression exp)) ->
   forall p s r, I s -> finite_statement_execution p s r -> outcome_safe I r.
 Proof.
-  intros I Act Test Exp p s r W [fuel E].
-  pose proof (execute_statement_safe I Act Test Exp fuel p s W) as Safe.
+  intros I Act TestSafe Exp p s r W [fuel E].
+  pose proof (execute_statement_safe I Act TestSafe Exp fuel p s W) as Safe.
   rewrite E in Safe. exact Safe.
 Qed.
 Theorem finite_statement_no_undefined : forall I,
@@ -353,7 +353,7 @@ Theorem finite_statement_no_undefined : forall I,
   (forall exp, safe_leaf I (expression exp)) ->
   forall p s, I s -> ~ finite_statement_execution p s Undefined.
 Proof.
-  intros I Act Test Exp p s W E.
-  exact (finite_statement_safe I Act Test Exp p s Undefined W E).
+  intros I Act TestSafe Exp p s W E.
+  exact (finite_statement_safe I Act TestSafe Exp p s Undefined W E).
 Qed.
 End Execute.

@@ -166,7 +166,7 @@ Proof.
       cbn [machine_step project_configuration option_map].
     + destruct r as [t []|t e| |]; reflexivity.
     + destruct r as [t []|t e| |]; reflexivity.
-    + destruct r as [t a|t e| |]; try reflexivity. destruct (exception_kind_eq_dec e ex); reflexivity.
+    + destruct r as [t a|t e| |]; try reflexivity. cbn [project_outcome]. destruct (exception_kind_eq_dec e ex); reflexivity.
     + rewrite project_close_scope. reflexivity.
     + rewrite project_close_noexcept. reflexivity.
   - reflexivity.
@@ -212,7 +212,7 @@ Variable expression : Expr -> computation S A.
 Local Notation eval := (@execute_statement S A Op Test Expr action test expression).
 Local Notation step := (@machine_step S A Op Test Expr action test expression).
 
-Lemma scope_some : forall r op,
+Lemma scope_some : forall (r : outcome S (control A)) op,
   scoped_result (Some r) (action op) = Some (close_scope (action op) r).
 Proof. intros [] op; reflexivity. Qed.
 Lemma noexcept_some : forall (r : outcome S (control A)),
