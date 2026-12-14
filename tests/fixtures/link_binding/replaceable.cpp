@@ -7,8 +7,7 @@
 verified unsigned fallback(unsigned x)
     ensures (result == x);
 
-__attribute__((weak)) unsigned fallback(unsigned x)
-{
+__attribute__((weak)) unsigned fallback(unsigned x) {
     return x;
 }
 

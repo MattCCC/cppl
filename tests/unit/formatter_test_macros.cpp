@@ -69,8 +69,7 @@ CPPL_TEST(several_macros_before_verified_are_each_read_through_their_definitions
 // An ordinary specifier on either side of the macro is C++'s own word, read as
 // C++ reads it rather than taken for a macro.
 CPPL_TEST(specifiers_around_a_macro_are_read_as_cpp_reads_them) {
-    const std::string input =
-        kExport + "static EXPORT_API inline verified int f(int v) expects(v>=0) { return v; }\n";
+    const std::string input = kExport + "static EXPORT_API inline verified int f(int v) expects(v>=0) { return v; }\n";
     CPPL_CHECK_EQ(format_text(input), kExport + "static EXPORT_API inline verified int f(int v)\n"
                                                 "    expects (v >= 0)\n"
                                                 "{\n"

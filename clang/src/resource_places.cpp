@@ -183,7 +183,7 @@ ResourceLowering::Done ResourceLowering::write_place(const Place& place, CXCurso
 // A pointer's value: a local pointer's, `&` of a place, `nullptr`, or one of
 // them with qualifiers added to what it points to (MEM-055).
 ResourceLowering::Lowered<ResourceLowering::PointerValue> ResourceLowering::pointer_value(CXCursor expression,
-                                                                                         unsigned depth) {
+                                                                                          unsigned depth) {
     if (depth > kMaxNesting) {
         return std::unexpected(resource_refusal(expression, std::string(kUnmodeled),
                                                 "an expression nested more deeply than the lowering follows"));
@@ -193,9 +193,9 @@ ResourceLowering::Lowered<ResourceLowering::PointerValue> ResourceLowering::poin
     const std::vector<CXCursor> operands = operands_of(value);
     const auto pointee = pointee_scalar(clang_getCursorType(value));
     if (!pointee) {
-        return std::unexpected(resource_refusal(value, std::string(kPointers),
-                                                "a pointer to " + pointee.error() +
-                                                    " is not modeled by the resource program yet"));
+        return std::unexpected(
+            resource_refusal(value, std::string(kPointers),
+                             "a pointer to " + pointee.error() + " is not modeled by the resource program yet"));
     }
     if (kind == CXCursor_UnaryOperator && clang_getCursorUnaryOperatorKind(value) == CXUnaryOperator_AddrOf &&
         operands.size() == 1) {
@@ -287,9 +287,9 @@ ResourceLowering::Done ResourceLowering::lower_alias(CXCursor variable, const st
         initializer = std::move(elements);
     }
     if (initializer.empty() && !null) {
-        return std::unexpected(resource_refusal(variable, std::string(kPointers),
-                                                "local " + noun + " '" + name +
-                                                    "' with no initializer is not modeled by the resource program yet"));
+        return std::unexpected(resource_refusal(
+            variable, std::string(kPointers),
+            "local " + noun + " '" + name + "' with no initializer is not modeled by the resource program yet"));
     }
     if (initializer.size() > 1) {
         return std::unexpected(resource_refusal(variable, std::string(kCorrespondence),
@@ -325,9 +325,9 @@ ResourceLowering::Done ResourceLowering::lower_alias(CXCursor variable, const st
             return std::unexpected(place.error());
         }
         if (!(place->type == *designated)) {
-            return std::unexpected(resource_refusal(variable, std::string(kCorrespondence),
-                                                    "the object reference '" + name +
-                                                        "' is bound to is not of its type"));
+            return std::unexpected(
+                resource_refusal(variable, std::string(kCorrespondence),
+                                 "the object reference '" + name + "' is bound to is not of its type"));
         }
         emit(resource::Copy{live.alias, place->pointer}, variable);
         live.designates = place->region;
@@ -351,8 +351,8 @@ ResourceLowering::Done ResourceLowering::lower_alias(CXCursor variable, const st
 // pointer gets the value's pointer and designates what it does (MEM-055).
 ResourceLowering::Done ResourceLowering::assign_pointer(CXCursor left, CXCursor right, CXCursor at) {
     const CXCursor named = without_parentheses(left);
-    Live* live = clang_getCursorKind(named) == CXCursor_DeclRefExpr ? find_live(clang_getCursorReferenced(named))
-                                                                     : nullptr;
+    Live* live =
+        clang_getCursorKind(named) == CXCursor_DeclRefExpr ? find_live(clang_getCursorReferenced(named)) : nullptr;
     if (live == nullptr || live->naming != Naming::Pointer) {
         return std::unexpected(resource_refusal(named, std::string(kPointers),
                                                 "a pointer that is not a local pointer of this function is not "
@@ -363,9 +363,9 @@ ResourceLowering::Done ResourceLowering::assign_pointer(CXCursor left, CXCursor 
         return std::unexpected(value.error());
     }
     if (!(value->type == live->type)) {
-        return std::unexpected(resource_refusal(at, std::string(kCorrespondence),
-                                                "the pointer assigned to '" + live->object.name +
-                                                    "' does not point to its type"));
+        return std::unexpected(
+            resource_refusal(at, std::string(kCorrespondence),
+                             "the pointer assigned to '" + live->object.name + "' does not point to its type"));
     }
     if (value->pointer.has_value()) {
         emit(resource::Copy{live->alias, *value->pointer}, at);
@@ -381,8 +381,7 @@ ResourceLowering::Done ResourceLowering::assign_pointer(CXCursor left, CXCursor 
 // every route that arrives, so an access after the meeting is made at one
 // object's version. A pointer that does not is refused, never merged
 // (MEM-050, MEM-055).
-ResourceLowering::Done ResourceLowering::agree(const PathState& arriving, const PathState& target,
-                                               CXCursor at) const {
+ResourceLowering::Done ResourceLowering::agree(const PathState& arriving, const PathState& target, CXCursor at) const {
     if (arriving.live.size() < target.live.size()) {
         return std::unexpected(resource_refusal(at, std::string(kCorrespondence),
                                                 "the objects live where routes meet here could not be matched"));

@@ -4,8 +4,8 @@
 
 extern "C" {
 verified unsigned cppl_probe(unsigned x)
-        ensures (result == x)
-    {
+    ensures (result == x)
+{
     return x;
 }
 }
