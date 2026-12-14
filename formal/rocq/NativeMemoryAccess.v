@@ -104,7 +104,7 @@ Proof.
       * subst p. rewrite update_same in P. inversion P; subst a. rewrite update_other in Q by exact G. eapply Fresh; eauto.
       * subst q. rewrite update_same in Q. inversion Q; subst b. rewrite update_other in P by exact E.
         apply layout_disjoint_symmetric. eapply Fresh; eauto.
-      * rewrite update_other in P by exact E. rewrite update_other in Q by exact G. eapply Disjoint; eauto.
+      * rewrite update_other in P by exact E. rewrite update_other in Q by exact G. exact (Disjoint p q a b N P Q).
 Qed.
 Definition laid_make {A} dst (x : A) l failure : computation (laid_memory A) unit := fun s =>
   match slots (laid_heap s) dst with
@@ -121,7 +121,7 @@ Theorem laid_make_safe : forall A (s : laid_memory A) dst x l failure,
   | Undefined => False | Terminated => True end.
 Proof.
   intros A s dst x l failure W D F. unfold laid_make. rewrite D.
-  destruct failure as [ex|]; [exact W|]. rewrite (F eq_refl). now apply laid_allocate_wf.
+  destruct failure as [ex|]; [exact W|]. rewrite (F eq_refl). exact (laid_allocate_wf A s dst x l W D (F eq_refl)).
 Qed.
 Theorem laid_make_projection : forall A (s t : laid_memory A) dst x l failure,
   laid_make dst x l failure s = Returned t tt -> box_make dst x failure (laid_heap s) = Returned (laid_heap t) tt.
@@ -196,7 +196,7 @@ Proof.
   destruct ((pointer_offset p <=? object_bytes l) && (0 <=? Z.of_nat (pointer_offset p) + delta)%Z &&
     (Z.of_nat (pointer_offset p) + delta <=? Z.of_nat (object_bytes l))%Z) eqn:B; [|discriminate].
   repeat rewrite andb_true_iff in B. destruct B as [[Old Lo] Hi]. apply Nat.leb_le in Old. apply Z.leb_le in Lo,Hi.
-  inversion E; subst q. split; [reflexivity|]. exists l. split; [exact L|]. split; [exact Old|]. simpl. split; lia.
+  inversion E; subst q. split; [reflexivity|]. exists l. split; [reflexivity|]. split; [exact Old|]. simpl. split; lia.
 Qed.
 Definition complete_accessb l p access :=
   (pointer_offset p =? 0) && (access_bytes access =? object_bytes l) &&
@@ -224,7 +224,7 @@ Proof.
   destruct (laid_layout s (pointer_token p)) as [l|] eqn:L; [|discriminate].
   destruct (cells (laid_heap s) (pointer_token p)) as [v|] eqn:V; [|discriminate].
   destruct (complete_accessb l p access) eqn:B; [|discriminate].
-  inversion E; subst t v. split; [reflexivity|]. exists l. split; [exact L|]. split; [exact V|]. now apply complete_accessb_exact.
+  inversion E; subst t v. split; [reflexivity|]. exists l. split; [reflexivity|]. split; [reflexivity|]. now apply complete_accessb_exact.
 Qed.
 Theorem laid_read_defined : forall A (s : laid_memory A) p access l,
   laid_wf s -> laid_layout s (pointer_token p) = Some l -> complete_access l p access ->

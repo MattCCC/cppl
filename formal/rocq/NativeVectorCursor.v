@@ -18,10 +18,10 @@ Definition tracked_empty {A} id : tracked_vector A :=
   {| tracked_values := vector_empty id; tracked_boundary := 0 |}.
 Definition tracked_wf {A} (v : tracked_vector A) := vector_wf (tracked_values v).
 Definition tracked_size {A} (v : tracked_vector A) := vector_size (tracked_values v).
-Definition tracked_replace {A} (v : tracked_vector A) (w : vector_state A) invalidate :=
+Definition tracked_replace {A} (v : tracked_vector A) (w : vector_state A) (invalidate : bool) :=
   {| tracked_values := w;
      tracked_boundary := if invalidate then S (tracked_boundary v) else tracked_boundary v |}.
-Definition tracked_mutation {A} (op : computation (vector_state A) unit) invalidate
+Definition tracked_mutation {A} (op : computation (vector_state A) unit) (invalidate : vector_state A -> vector_state A -> bool)
     : computation (tracked_vector A) unit := fun v =>
   match op (tracked_values v) with
   | Returned w _ => Returned (tracked_replace v w (invalidate (tracked_values v) w)) tt
@@ -52,7 +52,7 @@ Theorem tracked_pop_wf : forall A (v w : tracked_vector A),
 Proof. intros. eapply tracked_mutation_wf; [intros; eapply vector_pop_wf; eauto|eassumption|eassumption]. Qed.
 Theorem tracked_clear_wf : forall A (v w : tracked_vector A),
   tracked_wf v -> tracked_clear v = Returned w tt -> tracked_wf w.
-Proof. intros. eapply tracked_mutation_wf; [intros a b W E; exact (proj1 (vector_clear_wf _ _ _ E))|eassumption|eassumption]. Qed.
+Proof. intros. eapply (tracked_mutation_wf _ vector_clear (fun _ _ => true)); [intros a b W E; exact (proj1 (vector_clear_wf _ _ _ E))|eassumption|eassumption]. Qed.
 Theorem tracked_reserve_wf : forall A (v w : tracked_vector A) requested capacity failure,
   tracked_wf v -> tracked_reserve requested capacity failure v = Returned w tt -> tracked_wf w.
 Proof. intros. eapply tracked_mutation_wf; [intros; eapply reserve_preserves_wf; eauto|eassumption|eassumption]. Qed.
@@ -99,7 +99,7 @@ Definition cursor_deref {A} (r : vector_cursor) : computation (tracked_vector A)
   end.
 Definition cursor_offset {A} (r : vector_cursor) (delta : Z) : computation (tracked_vector A) vector_cursor := fun v =>
   match cursor_position v r with
-  | Some i => let j := Z.of_nat i + delta in
+  | Some i => let j := (Z.of_nat i + delta)%Z in
       if (0 <=? j)%Z && (j <=? Z.of_nat (tracked_size v))%Z then
         match cursor_at v (Z.to_nat j) with Some r' => Returned v r' | None => Undefined end
       else Undefined
@@ -189,7 +189,7 @@ Proof.
   apply andb_true_iff in B as [B1 B2]. apply Z.leb_le in B1,B2.
   destruct (cursor_at v (Z.to_nat (Z.of_nat i + delta))) as [r|] eqn:R; [|discriminate].
   inversion E; subst w q. split; [reflexivity|]. exists i, (Z.to_nat (Z.of_nat i + delta)).
-  split; [exact I|]. split; [now apply cursor_borrow_position in R|].
+  split; [reflexivity|]. split; [now apply cursor_borrow_position in R|].
   split; [now rewrite Z2Nat.id|]. lia.
 Qed.
 Theorem cursor_offset_defined : forall A (v : tracked_vector A) p i delta,
@@ -223,7 +223,7 @@ Proof.
   intros A v w p q b E. unfold cursor_equal in E.
   destruct (cursor_position v p) as [i|] eqn:P; [|discriminate].
   destruct (cursor_position v q) as [j|] eqn:Q; [|discriminate].
-  inversion E; subst. split; [reflexivity|]. exists i,j. split; [exact P|]. split; [exact Q|apply Nat.eqb_eq].
+  inversion E; subst. split; [reflexivity|]. exists i,j. split; [reflexivity|]. split; [reflexivity|apply Nat.eqb_eq].
 Qed.
 
 (* Non-owning spans retain a reference for each element.  Bounds, stale
