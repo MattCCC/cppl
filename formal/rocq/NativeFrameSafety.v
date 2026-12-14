@@ -98,7 +98,7 @@ Proof.
     assert (E : vector_values (frame_locals after) = vector_values L ++ [T]) by congruence.
     destruct (vector_pop_snoc_total _ _ _ _ E) as [last Pop]. rewrite Pop.
     cbn [safe_frame_result]. split.
-    + split; cbn [frame_locals frame_assumptions]; [eapply vector_pop_wf; eauto|exact WH'].
+    + split; cbn [frame_locals frame_assumptions]; [exact (vector_pop_wf _ _ _ WL' Pop)|exact WH'].
     + unfold same_frames, local_values, assumption_values. cbn [frame_locals frame_assumptions].
       split; [rewrite (vector_pop_values _ _ _ Pop), E, stack_removelast_snoc; reflexivity|exact HV].
   - apply vector_push_exception_unchanged in Push. subst next. split; assumption.
@@ -122,7 +122,7 @@ Proof.
     assert (E : vector_values (frame_assumptions after) = vector_values H ++ [(A,vector_size L)]) by congruence.
     destruct (vector_pop_snoc_total _ _ _ _ E) as [last Pop]. rewrite Pop.
     cbn [safe_frame_result]. split.
-    + split; cbn [frame_locals frame_assumptions]; [exact WL'|eapply vector_pop_wf; eauto].
+    + split; cbn [frame_locals frame_assumptions]; [exact WL'|exact (vector_pop_wf _ _ _ WH' Pop)].
     + unfold same_frames, local_values, assumption_values. cbn [frame_locals frame_assumptions].
       split; [exact LV|rewrite (vector_pop_values _ _ _ Pop), E, stack_removelast_snoc; reflexivity].
   - apply vector_push_exception_unchanged in Push. subst next. split; assumption.
