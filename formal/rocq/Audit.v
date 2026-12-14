@@ -2560,7 +2560,7 @@ Print Assumptions NativeTypedTables.typed_list_lookup.
 Print Assumptions NativeTypedTables.typed_insert_same.
 Print Assumptions NativeTypedTables.typed_insert_other.
 Print Assumptions NativeTypedTables.typed_insert_balanced.
-Print Assumptions NativeTypedTables.register_variable_table_exact.
+Print Assumptions NativeBuilderRegistration.register_variable_table_exact.
 Print Assumptions NativeOrderedTableSource.source_table_insert_complete.
 Print Assumptions NativeOrderedTableSource.source_table_remove_complete.
 Print Assumptions NativeOrderedTableSource.source_table_iteration_exact.

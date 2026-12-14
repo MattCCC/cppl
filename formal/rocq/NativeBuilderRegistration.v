@@ -139,6 +139,41 @@ Proof.
     apply append_variable_exact in A as [_ [-> _]]. inversion E; subst.
     cbn [with_varmap with_var svarmap]. apply varmap_find_append. exact C.
 Qed.
+(* Registration depends on the table view. The Builder machine uses the
+   view independently of its source-level registration proofs. *)
+From CppL Require Import NativeTypedTables NativeOrderedTable NativeOrderedSearch.
+Definition register_variable_table s t w sign term : option (state * ordered_tree (typed_key*nat) * nat) :=
+  match native_register_value s w sign term with
+  | None => None
+  | Some (next,i) => Some (next,typed_insert t (w,sign,term) i,i) end.
+Theorem register_variable_table_exact : forall s t w sign term s' t' i,
+  variable_table_agrees s t -> register_variable_table s t w sign term = Some (s',t',i) ->
+  variable_table_agrees s' t' /\ native_register_value s w sign term = Some (s',i) /\
+  typed_lookup t' (w,sign,term) = Some i.
+Proof.
+  intros s t w sign term s' t' i [O Lookup] E. unfold register_variable_table in E.
+  destruct (native_register_value s w sign term) as [[next j]|] eqn:R; [|discriminate].
+  inversion E; subst s' t' i; clear E. split; [|split; [exact R|]].
+  - split; [apply typed_insert_ordered; exact O|]. intros w' sign' t'.
+    unfold native_register_value in R. destruct (find_var (svarmap s) w sign term) as [old|] eqn:F.
+    + inversion R; subst next j. pose proof (Lookup w sign term) as Hit. rewrite F in Hit.
+      assert (Flag : snd (@tree_insert typed_key nat typed_compare (w,sign,term) old t) = false).
+      { rewrite insert_flag_exact. unfold typed_lookup in Hit. now rewrite Hit. }
+      unfold typed_insert. rewrite insert_hit_unchanged by exact Flag. apply Lookup.
+    + destruct (native_append_variable s (mkV RValue w sign term (enone 0%Z))) as [[u idx]|] eqn:A; [|discriminate].
+      apply append_variable_exact in A as [_ [-> _]]. inversion R; subst next j.
+      cbn [with_varmap with_var svarmap].
+      destruct (typed_compare (w',sign',t') (w,sign,term)) eqn:C.
+      * apply typed_compare_equal in C. inversion C; subst w' sign' t'.
+        rewrite typed_insert_same, Lookup,F by exact O. symmetry. now apply varmap_find_append.
+      * assert (N : (w',sign',t')<>(w,sign,term)) by (intro H; apply typed_compare_equal in H; congruence).
+        rewrite typed_insert_other by assumption. rewrite Lookup. symmetry. now apply varmap_append_other.
+      * assert (N : (w',sign',t')<>(w,sign,term)) by (intro H; apply typed_compare_equal in H; congruence).
+        rewrite typed_insert_other by assumption. rewrite Lookup. symmetry. now apply varmap_append_other.
+  - rewrite typed_insert_same, Lookup by exact O. unfold native_register_value in R.
+    destruct (find_var (svarmap s) w sign term) as [old|]; [inversion R; reflexivity|reflexivity].
+Qed.
+
 Theorem native_register_value_preserves : forall s w sign t s' i,
   native_varmap_valid s -> native_register_value s w sign t = Some (s',i) ->
   native_varmap_valid s'.
