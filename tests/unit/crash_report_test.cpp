@@ -5,6 +5,17 @@
 
 #include "cppl/testing/test.hpp"
 
+#if defined(__SANITIZE_THREAD__)
+#define CPPL_THREAD_SANITIZER 1
+#elif defined(__has_feature)
+#if __has_feature(thread_sanitizer)
+#define CPPL_THREAD_SANITIZER 1
+#endif
+#endif
+#ifndef CPPL_THREAD_SANITIZER
+#define CPPL_THREAD_SANITIZER 0
+#endif
+
 #if !defined(_WIN32)
 
 #include "cppl/driver/crash.hpp"
@@ -84,9 +95,18 @@ CPPL_TEST(a_stack_overflow_is_reported_and_ends_the_process_by_its_signal) {
     static_cast<void>(::close(ends[0]));
 
     CPPL_CHECK(ended == child);
+#if CPPL_THREAD_SANITIZER
+    // ThreadSanitizer holds a signal raised in a handler until the handler
+    // returns, so `raise` returns there and the handler ends the process with
+    // the status of one the fault killed (compiler/driver/src/crash.cpp).
+    const bool ended_by_status =
+        WIFEXITED(status) && (WEXITSTATUS(status) == 128 + SIGSEGV || WEXITSTATUS(status) == 128 + SIGBUS);
+    CPPL_CHECK(WIFSIGNALED(status) || ended_by_status);
+#else
     // Killed by the fault itself, as a caller waiting on the process sees a
     // crash, not an exit status chosen to resemble one.
     CPPL_CHECK(WIFSIGNALED(status));
+#endif
     if (WIFSIGNALED(status)) {
         const int signal = WTERMSIG(status);
         const bool fault = signal == SIGSEGV || signal == SIGBUS;
