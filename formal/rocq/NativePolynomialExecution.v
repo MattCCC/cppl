@@ -155,8 +155,8 @@ Proof.
   intros p k c r S E. unfold execute_accumulate_at in E.
   destruct (coefficient m c) as [v|]; [|discriminate].
   destruct (v =? 0); [inversion E; subst; exact S|]. destruct k as [|t ts].
-  - destruct (coefficient_add m (snd p) v); inversion E; subst; exact S.
-  - destruct (execute_ins_at max_terms (t::ts) v (fst p)) as [l|] eqn:L; [|discriminate].
+  - match type of E with context [option_map _ ?sum] => destruct sum end; inversion E; subst; exact S.
+  - match type of E with context [option_map _ ?ins] => destruct ins as [l|] eqn:L end; [|discriminate].
     inversion E; subst r. cbn [fst]. pose proof (execute_ins_at_sorted _ _ _ _ _ S L) as [Sorted _]. exact Sorted.
 Qed.
 Lemma accumulated_residue : forall p k c,
@@ -265,8 +265,10 @@ Proof.
   intros into added scale r W E. unfold execute_psum_at in E.
   destruct (checked_fold _ _ _) as [p|] eqn:F; [|discriminate].
   assert (S : factor_sorted (fst p)).
-  { eapply (checked_fold_preserves mono poly _ (fun x => factor_sorted (fst x)));
-      [intros; eapply execute_scaled_sorted_at; eauto|exact W|exact F]. }
+  { exact (checked_fold_preserves mono poly (fun q kc => execute_scaled_at q kc scale)
+        (fun x => factor_sorted (fst x))
+        (fun q kc => execute_scaled_sorted_at q kc scale)
+      (fst added) into p W F). }
   destruct (coefficient_mul m (snd added) scale) as [v|]; [|discriminate].
   destruct (coefficient_add m (snd p) v); cbn [option_map] in E; [|discriminate].
   inversion E; subst r. exact S.
@@ -275,11 +277,12 @@ Theorem execute_pprod_sorted_at : forall l r p,
   execute_pprod_at l r = Some p -> factor_sorted (fst p).
 Proof.
   intros l r p E. unfold execute_pprod_at in E.
-  eapply (checked_fold_preserves mono poly _ (fun x => factor_sorted (fst x)));
-    [|apply factor_sorted_empty|exact E].
+  eapply (checked_fold_preserves mono poly
+    (fun a lm => checked_fold (fun b rm => execute_pair_at b lm rm) (each r) a) (fun x => factor_sorted (fst x)));
+    [| |exact E]. 2: exact factor_sorted_empty.
   intros acc lm next W F.
-  eapply (checked_fold_preserves mono poly _ (fun x => factor_sorted (fst x)));
-    [intros; eapply execute_pair_sorted_at; eauto|exact W|exact F].
+  eapply (checked_fold_preserves mono poly (fun a rm => execute_pair_at a lm rm) (fun x => factor_sorted (fst x)));
+    [|exact W|exact F]. intros a rm b H Step. exact (execute_pair_sorted_at a lm rm b H Step).
 Qed.
 End ReaderExecution.
 

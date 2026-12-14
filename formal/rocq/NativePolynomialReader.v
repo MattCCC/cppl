@@ -153,10 +153,10 @@ Theorem reader_product_sorted : forall l r z q u,
 Proof.
   intros l r z q u E. unfold product_run in E.
   change (factor_sorted (fst (fst (q,u)))) .
-  eapply (checked_fold_preserves mono (poly*Z)%type _ (fun st => factor_sorted (fst (fst st))));
-    [|apply factor_sorted_empty|exact E].
+  eapply (checked_fold_preserves mono (poly*Z)%type (fun st lm => checked_fold (pair_run lm) (each r) st) (fun st => factor_sorted (fst (fst st))));
+    [| |exact E]. 2: exact factor_sorted_empty.
   intros st lm final W F.
-  eapply (checked_fold_preserves mono (poly*Z)%type _ (fun st => factor_sorted (fst (fst st))));
+  eapply (checked_fold_preserves mono (poly*Z)%type (pair_run lm) (fun st => factor_sorted (fst (fst st))));
     [|exact W|exact F].
   intros [p used] rm [next last] H R. eapply reader_pair_sorted; eauto.
 Qed.
