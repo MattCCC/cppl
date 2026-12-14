@@ -1,6 +1,6 @@
 (* Generated from the two pinned source files, not a proof of C++ in general. *)
 
-From Coq Require Import List String Bool.
+From Stdlib Require Import List String Bool.
 
 From CppL Require Import NativeSourceFragment.
 
@@ -80,7 +80,7 @@ Print Assumptions refuses_changed_header.
 
 (* The quotient bits are placed at their final positions by the interpreted
    statements, not represented by the reference Euclidean division result. *)
-From Coq Require Import ZArith.
+From Stdlib Require Import ZArith.
 From CppL Require Import NativeDivisionMachine.
 Local Open Scope Z_scope.
 Definition captured_division := firstn 19 (skipn 23 cpp_source).

@@ -366,7 +366,7 @@ struct ConditionalElimination {
 
 // Row `row` of the float lemma table at `types` (RFC 0030, KERNEL.md 11). The
 // row is a closed proposition, each proven by the FloatOps.v theorem it
-// transcribes (formal/coq/FloatFacts.v, `float_row_sound`); the goal must be
+// transcribes (formal/rocq/FloatFacts.v, `float_row_sound`); the goal must be
 // exactly it, and is instantiated with the eliminations like any other fact.
 struct FloatFact {
     std::uint32_t row = 0;
@@ -378,7 +378,7 @@ struct FloatFact {
 // Row `row` of the integer lemma table at `types` (RFC 0033, KERNEL.md 11).
 // Each row is a closed proposition about a signed machine type's truncated
 // quotient and the representability of a product, proven in
-// formal/coq/IntFacts.v (`int_row_sound`); the goal must be exactly it.
+// formal/rocq/IntFacts.v (`int_row_sound`); the goal must be exactly it.
 struct IntFact {
     std::uint32_t row = 0;
     std::vector<Type> types;

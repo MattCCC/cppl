@@ -15,7 +15,7 @@
 #include <vector>
 
 // Typing and normalization of `flit` and `fprim` (RFC 0030, "The term
-// formers", "Normalization"). The values are formal/coq/FloatKernel.v's,
+// formers", "Normalization"). The values are formal/rocq/FloatKernel.v's,
 // computed in floating.cpp.
 namespace cppl::kernel {
 

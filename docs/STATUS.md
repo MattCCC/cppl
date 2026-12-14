@@ -598,7 +598,7 @@ an equality of structured values such as two records included, because falsity
 elimination looks only at the evidence for `False`. Automation closes a goal
 from contradictory premises the same way, so a path whose premises cannot hold
 is proven whatever its goal equates. No axiom or trusted mechanism is added.
-`formal/coq/Derived.v` states the composition as a derived rule: the checker's
+`formal/rocq/Derived.v` states the composition as a derived rule: the checker's
 verdict on it does not depend on the goal, and what it is accepted for is that
 the context cannot occur (`chk_contradiction`, `contradiction_goal_free`,
 `contradiction_sound`; `KERNEL.md` 17). Three rows of
@@ -668,7 +668,7 @@ does not make a class a sum. A statement is read with at most 64 arms, omissions
 included, and arms nest at most 32 deep. See `SPEC.md` 20.1 and 20.4 for the
 boundary, and `TRUST.md` 19 for what each provider does and does not state.
 Each split elaborates to conditional elimination at a boolean discriminator;
-`formal/coq/Derived.v` proves that it is accepted exactly when each case proves
+`formal/rocq/Derived.v` proves that it is accepted exactly when each case proves
 the goal with its discriminator's truth or falsity supposed, and that it is
 sound (`chk_split`, `split_sound`; `KERNEL.md` 17). Three rows of
 `tests/kernel/check_edges.tsv` and `kernel_derived_rules_test` check the same
@@ -885,7 +885,7 @@ an implication introduction eliminated at the evidence for `P`, so it adds no
 kernel rule and no trust; evidence resting on a trusted law makes the claim
 relative to it. Driven by `e2e_proof_let` and `negative_proof_let`; normative
 text `SPEC.md` 15.6.7 (`PROOF-012` to `PROOF-015`) and `GRAMMAR.md` 5.10, for
-C++L 1.1.0. The derived rule is stated and proven in `formal/coq/Derived.v`:
+C++L 1.1.0. The derived rule is stated and proven in `formal/rocq/Derived.v`:
 the composition is accepted exactly when the evidence proves `P` in the
 context standing at the `let`, without `h`, and the rest proves the goal with
 `P` supposed, at the top and underneath the goal's quantifiers, and it is
@@ -966,7 +966,7 @@ The kernel implements seventeen rules:
 
 `KERNEL.md` states each rule with its side conditions exactly, and how far they
 are mechanized. The two mechanization rows are `PARTIAL`: a Coq model of the
-checking judgment (`formal/coq`, KERNEL.md 17) proves that whatever evidence it
+checking judgment (`formal/rocq`, KERNEL.md 17) proves that whatever evidence it
 accepts establishes a true proposition, relative to two stated premises,
 normalization preserving meaning and the arithmetic translation being exact;
 discharges both for models of the kernel's normalization, its arithmetic
@@ -1039,7 +1039,7 @@ and neither is inferred.
 Written proof declarations added no rule of their own: `refl`, `exact`,
 `apply`, `assume`, `rewrite` and `contradiction`, and the arms and omissions of
 `cases` and `decompose`, elaborate into terms built from these rules.
-`formal/coq/Derived.v` states the compositions of proof `let`, `assume`,
+`formal/rocq/Derived.v` states the compositions of proof `let`, `assume`,
 `rewrite`, `apply`, proof instantiation, definitional conversion of an
 equality, a split of `cases`, `contradiction` and `induction` with written
 arms as derived rules, and proves each accepted exactly when its parts are,
@@ -2566,7 +2566,7 @@ both cases and checks them with its unsigned induction rule (core/kernel 0.9.0,
 refused twin (`e2e_induction`, `negative_induction`). With written arms it is
 accepted exactly when the zero arm proves the base and the successor arm the
 successor's case with those two supposed, and it is sound (`chk_induction`,
-`induction_sound` in `formal/coq/Derived.v`, `KERNEL.md` 17); it erases whole
+`induction_sound` in `formal/rocq/Derived.v`, `KERNEL.md` 17); it erases whole
 (`fixtures/equivalence/induction.cpp`). A signed integer, an enumeration, a
 refinement, a pointer and a class have no principle and are refused (INDUCT-004),
 and induction over pointer structures and the `@` domains is not started, so
@@ -2614,7 +2614,7 @@ contract is total only when every loop and callee it depends on terminates.
 Where a descent is not proven, the diagnostic names the measure before and
 after. Where a contract is proven but its termination is not established, a
 warning names why. That the descents are enough rests on the order they state
-being well founded: `formal/coq/Derived.v` proves that the descent obligation
+being well founded: `formal/rocq/Derived.v` proves that the descent obligation
 means the lexicographic order of the measure's values, and that this order on
 nonnegative values admits no infinite descent (`holds_plex`, `descent_wf`,
 `no_infinite_descent`; `KERNEL.md` 17). It also proves the induction a
@@ -2794,7 +2794,7 @@ states, lifetime generations and content versions, release authority,
 provenance, extents, guarded resources), the modeled program a certificate is
 checked against, the judgment's shapes, the certificate and the verdicts, in
 `resource/include/cppl/resource`, with the same shapes stated in plain Coq in
-`formal/coq/Resource.v` and held to them by `architecture_formal_model`
+`formal/rocq/Resource.v` and held to them by `architecture_formal_model`
 (calculus `cppl-resource-0.2.0`). The independent checker
 (`resource/include/cppl/resource/check.hpp`, `resource/src/check*.cpp`;
 `TRUST.md` 15.1) implements every rule of MEM-017, the ghost steps of MEM-018,
@@ -3050,7 +3050,7 @@ the budget; an operation past `kMaxBitTermNodes` is refused; and every goal that
 uses the lemma carries its evidence, about 3 MB as `--cppl-emit-evidence`
 writes it for 32-bit operands and 6.5 MB for 64-bit ones, which the compiler
 holds while it checks the translation unit. The lowering's identities are proven
-over the model's integers in `formal/coq/Bits.v`, as correspondence lemmas
+over the model's integers in `formal/rocq/Bits.v`, as correspondence lemmas
 outside the trusted base. The arithmetic property test runs every operator at
 the edges of eight types and seeded values, in C++17 and C++20, against the
 host's executed value and the standard's definedness for the mode
@@ -3698,7 +3698,7 @@ read as an unknown (`e2e_nonlinear_arithmetic`, `negative_nonlinear_arithmetic`,
 
 Bounds through a quotient by an unknown divisor are `PROTOTYPE`, on the
 kernel's rule 19 (RFC 0033, `KERNEL.md` 11). Its six rows, each proven by
-`formal/coq/IntFacts.v`, state at a signed machine type that a quotient times
+`formal/rocq/IntFacts.v`, state at a signed machine type that a quotient times
 its divisor fits unless the dividend is the least value or the divisor -1, that
 a factor between zero and another keeps a product within the type, and that a
 quotient moves toward zero as a positive divisor grows.
@@ -4725,7 +4725,7 @@ Evidence:
   `kernel_substitution_property_test`, `kernel_evidence_regression_test`,
   `e2e_valid_law`, `e2e_invalid_law` and `negative_written_proofs`; for the
   floats `kernel_float_test`, `kernel_float_edges_test` (the vectors of
-  `formal/coq/FloatExamples.v`), `kernel_float_differential_test` (against the
+  `formal/rocq/FloatExamples.v`), `kernel_float_differential_test` (against the
   host's binary64 and binary32 hardware) and `unit_evidence_test`;
 - mutation entries: one for each rule's check, and the `float-*` set for the
   float typing, folds, operand order, rounding, rows and substitution.
@@ -4962,7 +4962,7 @@ compositions rests on reading too; `kernel_derived_rules_test` checks the same
 equations of the C++ kernel, and `unit_automation_compositions_test` the
 compositions automation builds.
 
-Evidence: `formal/coq/Linear.v`; `formal/coq/Audit.v` prints the assumptions
+Evidence: `formal/rocq/Linear.v`; `formal/rocq/Audit.v` prints the assumptions
 of `lin_sound_model`, `check_sound_closed`, `check_consistent_closed`,
 `kernel_sound` and `kernel_consistent` with the earlier theorems, and
 `tools/formal/check.sh` requires each to be closed under the global context (CTest `formal_kernel_model`, CI job *Formal model*).

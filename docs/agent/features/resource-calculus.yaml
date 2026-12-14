@@ -90,7 +90,7 @@ implementation:
     - compiler/artifact/src/certificate_evidence.cpp
     - tools/cppl-recheck/main.cpp
   formal:
-    - formal/coq/Resource.v
+    - formal/rocq/Resource.v
 
 interactions:
   - nullable capabilities (VERIFIED-046) as guarded resources

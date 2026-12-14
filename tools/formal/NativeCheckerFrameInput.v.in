@@ -1,6 +1,6 @@
 (* Actual reviewed check.cpp fragments; the source pin is checked by shell,
    the recognition and operational contract are checked in Coq. *)
-From Coq Require Import List String Bool Arith.
+From Stdlib Require Import List String Bool Arith.
 From CppL Require Import NativeCheckerFrameSource NativeCheckerFrames NativeBoxSource.
 From CppL Require Import NativeAcceptance.
 Import ListNotations.

@@ -2,7 +2,7 @@
 # builds from them (docs/KERNEL.md 12). Read by kernel_translation_edges_test,
 # which translates each with the kernel, and by tools/formal/check.sh, which
 # states each as a Coq Example about the model's translation
-# (formal/coq/Linear.v) proven by computation. The two agreeing on every row is
+# (formal/rocq/Linear.v) proven by computation. The two agreeing on every row is
 # evidence that the model builds what the kernel builds, constraint for
 # constraint and in the kernel's order, which is what a certificate's positions
 # name (docs/KERNEL.md 17); neither side reads the other.
@@ -114,7 +114,7 @@ z	-	u1 LessEqual z Remainder z v0 z:3 z:2 u1:1	3 | 0:-1 1:-3 2:1 =0 ; 0:1 1:3 2:
 z	-	z Convert z v0 v0	2 | 0:1 1:-1 =0 ; 0:-1 1:1 =0 | 0:1 1:-1 =1 or 0:-1 1:1 =1
 z z	u1 Less z v0 v1 u1:1	u1 LessEqual z AddWrap z v0 z:1 v1 u1:1	2 | 0:1 1:-1 =1 ; 0:-1 1:1 =0 | -
 # @N is z at its nonnegative values, and a value moves between a machine type
-# and z by conversion (formal/coq/Domains.v): a - b at @N from b <= a, @N(x) of
+# and z by conversion (formal/rocq/Domains.v): a - b at @N from b <= a, @N(x) of
 # a signed machine value, a machine value through z and back, and a value of z
 # within u8 through u8 and back.
 z z	u1 LessEqual z v0 v1 u1:1	u1 LessEqual z z:0 SubWrap z v1 v0 u1:1	2 | 0:-1 1:1 =0 ; 0:1 1:-1 =1 | -

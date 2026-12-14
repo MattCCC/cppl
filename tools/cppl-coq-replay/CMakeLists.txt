@@ -19,7 +19,7 @@ if(CPPL_BUILD_COQ_REPLAY)
     set(root "${CMAKE_SOURCE_DIR}")
     # The model test revalidates the same content keys after the build.
     set(CPPL_REPLAY_MODEL_DIR "${CMAKE_CURRENT_BINARY_DIR}/extracted/model" PARENT_SCOPE)
-    file(GLOB formal_sources CONFIGURE_DEPENDS "${root}/formal/coq/*.v" "${root}/tests/kernel/*_edges.tsv")
+    file(GLOB formal_sources CONFIGURE_DEPENDS "${root}/formal/rocq/*.v" "${root}/tests/kernel/*_edges.tsv")
     set(CPPL_REPLAY_CHECKER "${CMAKE_BINARY_DIR}/bin/cppl-coq-checker${CMAKE_EXECUTABLE_SUFFIX}"
         CACHE INTERNAL "Path to independently extracted reference checker" FORCE)
     add_custom_command(OUTPUT "${CPPL_REPLAY_CHECKER}"
@@ -28,8 +28,8 @@ if(CPPL_BUILD_COQ_REPLAY)
         DEPENDS ${formal_sources} "${root}/tools/formal/check.sh" "${root}/tools/formal/build-replay.sh"
                 "${root}/tools/formal/rocq-versions.sh" "${root}/tools/formal/rocq-env.sh"
                 "${root}/tools/formal/rocq-compile.sh" "${root}/tools/formal/rocq-dep.sh"
-                "${root}/tools/formal/coq-build.sh" "${root}/tools/formal/coq-build-module.sh"
-                "${root}/tools/formal/coq-build-hash.sh" "${root}/tools/formal/coq-build-graph.awk"
+                "${root}/tools/formal/rocq-build.sh" "${root}/tools/formal/rocq-build-module.sh"
+                "${root}/tools/formal/rocq-build-hash.sh" "${root}/tools/formal/rocq-build-graph.awk"
                 "${root}/tools/formal/ReplayAudit.v" "${root}/tools/formal/ExtractReplay.v"
                 "${root}/tools/formal/replay_driver.ml" "${root}/tools/formal/replay_limits.ml"
                 "${CPPL_ROCQ_EXECUTABLE}" "${CPPL_ROCQ_OCAMLFIND}"

@@ -3,7 +3,7 @@
 // quotient rounded half away from zero, and powers of ten tabulated by a loop
 // whose invariant states the power for each step. Each operation is shown to
 // stay within its type by the integer lemma table's rows, which the kernel
-// checks and formal/coq/IntFacts.v proves, and by cases on the table the
+// checks and formal/rocq/IntFacts.v proves, and by cases on the table the
 // invariant states. The refused twins are fixtures/negative/quotient_*.cpp and
 // power_of_ten_*.cpp.
 

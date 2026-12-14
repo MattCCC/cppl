@@ -8,7 +8,7 @@ quantification", "Existential introduction/elimination"). Normative text:
 sections 7, 10 and 11, rules 16 and 17; semantics: `docs/FOUNDATIONS.md` 25;
 syntax: `docs/GRAMMAR.md` §28, unchanged; trust impact: `docs/TRUST.md`
 (TCB-CORE-003, TCB-LOGIC-004). The formal core becomes `cppl-core-0.10.0` and
-the kernel `cppl-kernel-0.10.0`. The Coq model of `formal/coq` mechanizes the
+the kernel `cppl-kernel-0.10.0`. The Coq model of `formal/rocq` mechanizes the
 same two rules separately.
 
 ## Summary

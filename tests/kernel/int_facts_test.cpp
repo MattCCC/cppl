@@ -1,6 +1,6 @@
 // The integer lemma table of the core (RFC 0033): its rule concludes a row
 // exactly, at a signed machine type, and nothing else; and each row is what
-// formal/coq/IntFacts.v states, written again here apart from the kernel's
+// formal/rocq/IntFacts.v states, written again here apart from the kernel's
 // transcription.
 
 #include "cppl/kernel/check.hpp"
@@ -38,7 +38,7 @@ std::optional<k::RejectionKind> rejection(const k::Proposition& goal, const k::P
     return result.error().kind;
 }
 
-// The rows as formal/coq/IntFacts.v writes them: `sall2`/`sall3` binders,
+// The rows as formal/rocq/IntFacts.v writes them: `sall2`/`sall3` binders,
 // `is1`/`is0` truths, `sp` primitives and `slit` literals.
 k::Term var(std::uint32_t index) {
     return k::Term::variable(k::VarIndex{index});

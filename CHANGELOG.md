@@ -109,7 +109,7 @@ text and its status row in `docs/STATUS.md`.
   certificate binding operations, edges, states, rule applications, logical
   evidence, summaries, identities and configuration, and the verdicts are in
   `resource/include/cppl/resource`, and the same shapes in
-  `formal/coq/Resource.v` (calculus `cppl-resource-0.2.0`).
+  `formal/rocq/Resource.v` (calculus `cppl-resource-0.2.0`).
 - Independent resource certificate checker of the memory safety profile (RFC
   0031 MSP-048; `SPEC.md` MEM-016 to MEM-022; `TRUST.md` 15.1): it chooses each
   node's rule by its operation, derives every proposition owed, replays every
@@ -232,7 +232,7 @@ text and its status row in `docs/STATUS.md`.
   six rows at a signed machine type: a quotient times its divisor fits unless
   the dividend is the least value or the divisor -1, a factor between zero and
   another keeps a product within the type, and a quotient moves toward zero as
-  a positive divisor grows. `formal/coq/IntFacts.v` proves each row in every
+  a positive divisor grows. `formal/rocq/IntFacts.v` proves each row in every
   interpretation (`int_row_sound`), with no axiom. Automation instantiates the
   rows at the quotients a goal mentions, takes cases on a value a table of
   implications is premised on, such as `(step == k -> power == 10^k)`, for a
@@ -652,8 +652,8 @@ row in `docs/STATUS.md`.
   correspondence code grows by `clang/src/base_subobjects.cpp` (`e2e_multiple_inheritance`,
   `negative_multiple_inheritance`, `e2e_downcasts`, `negative_downcasts`).
 - Float lemma rows 23 to 50 (RFC 0030, `KERNEL.md` 11): `float_fact` concludes
-  one of 51 rows, each proven in `formal/coq/FloatFacts.v` from
-  `formal/coq/FloatOrder.v`, so an obligation on float operands that are not
+  one of 51 rows, each proven in `formal/rocq/FloatFacts.v` from
+  `formal/rocq/FloatOrder.v`, so an obligation on float operands that are not
   literals can be discharged from bounds. They state that a finite value is
   neither NaN nor infinite and one that is neither is finite, that a value
   between finite bounds is finite, that negation keeps the class and reverses
@@ -720,7 +720,7 @@ row in `docs/STATUS.md`.
   and `float(binary64)`, the literal `flit`, well typed only when canonical,
   the sixteen primitives `fprim` (`fadd` to `fconvert`), and the rule
   `float_fact`, which concludes one of 23 rows proven in
-  `formal/coq/FloatFacts.v`. Normalization folds a primitive on literals by an
+  `formal/rocq/FloatFacts.v`. Normalization folds a primitive on literals by an
   integer-only transcription of the proven evaluation (`FloatKernel.v`), and
   otherwise only orders the operands of `fadd` and `fmul`. Kernel and core
   `0.12.0`; evidence gains `(float F)`, `(flit F BITS)`, `(fprim OP TYPE ...)`
@@ -1418,7 +1418,7 @@ row in `docs/STATUS.md`.
 
 - Coq: existential introduction and elimination sound; the shift and bitwise
   lowering identities, including the shift-count selection for a variable
-  count (`formal/coq/Bits.v`, `Audit.v`): 32 theorems, none resting on an
+  count (`formal/rocq/Bits.v`, `Audit.v`): 32 theorems, none resting on an
   axiom. The existential rules have rows in the kernel/model edge table.
 - Coq: the mathematical integers `@Z` (`cppl-core-0.11.0`) as the integer type
   of width 0. Typing, checking, normalization and the arithmetic translation
@@ -1428,7 +1428,7 @@ row in `docs/STATUS.md`.
   not state the two rows that pin the kernel's 2^127 - 1 limit
   (`docs/KERNEL.md` 17; STATUS "Mechanized soundness model").
 - Coq: `@N` and the conversions between the machine integers and `@Z`, as the
-  obligations generator states them (`formal/coq/Domains.v`). The theorems
+  obligations generator states them (`formal/rocq/Domains.v`). The theorems
   cover the following:
   - `@N`'s membership and the quantifiers over it mean the naturals.
   - `+`, `*`, `/` and `%` of naturals are natural.
@@ -1441,7 +1441,7 @@ row in `docs/STATUS.md`.
   This adds 8 audited theorems (42 in all, none resting on an axiom), 4
   translation rows and 7 verdict rows in the kernel/model edge tables
   (`docs/KERNEL.md` 17; `docs/TRUST.md` 41).
-- Coq: proof `let` (RFC 0024) as a derived rule (`formal/coq/Derived.v`). The
+- Coq: proof `let` (RFC 0024) as a derived rule (`formal/rocq/Derived.v`). The
   composition it elaborates to, an implication introduction over the rest of
   the body eliminated at the evidence for its proposition, is accepted exactly
   when the evidence proves the proposition without naming `h` and the rest
@@ -1453,7 +1453,7 @@ row in `docs/STATUS.md`.
   goal (`scripts/test-mutations.sh`).
 - Coq: `assume`, `rewrite`, `apply`, proof instantiation, a split of
   `cases`, `contradiction` and `induction` with written arms as derived rules
-  (`formal/coq/Derived.v`). `assume` adds exactly the premise the goal
+  (`formal/rocq/Derived.v`). `assume` adds exactly the premise the goal
   supposes and `rewrite` checks the rest at the equality's right side; `apply`
   and instantiation are accepted exactly when the evidence and each premise's
   evidence, or each argument's type, are; a split is accepted exactly when
@@ -1468,7 +1468,7 @@ row in `docs/STATUS.md`.
   split's case premise and motive, a contradiction's named evidence, an
   application's discharges and an instantiation's substitution.
 - Coq: definitional conversion of an equality, and the compositions
-  automation builds, as derived rules (`formal/coq/Derived.v`). Evidence for
+  automation builds, as derived rules (`formal/rocq/Derived.v`). Evidence for
   one equality offered for another whose sides share their normal forms is
   accepted exactly when the evidence is, and is sound; symmetry, a total
   contract's theorem linked to its body, definitional evidence and case
@@ -1482,7 +1482,7 @@ row in `docs/STATUS.md`.
 - Coq: automation's rewrite through the motive it builds, its split on a
   selection inside a premise, a proof's closure over its trusted laws, their
   discharge where a relative proof is used, and an omitted case's closure, as
-  derived rules (`formal/coq/Derived.v`); the goal is shown to be the instance
+  derived rules (`formal/rocq/Derived.v`); the goal is shown to be the instance
   of the motive a rewrite builds, and an omitted case to be accepted whatever
   its goal. A proven descent is shown to be a step of the measure order, and a
   recursion group's establishment to be well-founded induction in it over any
@@ -1500,7 +1500,7 @@ row in `docs/STATUS.md`.
   lexicographic comparisons.
 - Coq: IEEE 754 binary arithmetic, the model floating point is to rest on (RFC
   0030, draft; `SPEC.md` 30, FLOAT-001, FLOAT-002, COVERAGE-012), built from
-  `Z` alone (`formal/coq/FloatRound.v`, `FloatOps.v`, `FloatExamples.v`).
+  `Z` alone (`formal/rocq/FloatRound.v`, `FloatOps.v`, `FloatExamples.v`).
   - Rounding to nearest, ties to even, of an exact quotient is proven to give a
     representable value; no other value is strictly closer; a tie goes to the
     even one; that value is unique; and it overflows exactly at half a spacing
@@ -1519,7 +1519,7 @@ row in `docs/STATUS.md`.
   Nothing in the kernel or the bridge changes, and floating-point values stay
   refused (STATUS "V1 closure: kernel assurance, mechanized model (G13)").
 - Coq: the kernel's literal of a float (RFC 0030), fixed as the IEEE 754
-  interchange encoding with a single canonical NaN (`formal/coq/FloatEncode.v`).
+  interchange encoding with a single canonical NaN (`formal/rocq/FloatEncode.v`).
   Every encoding is proven to denote a value of its format, and canonical
   encodings and values to correspond one to one, so two literals are one value
   exactly when their encodings are equal. Examples check the encodings against
@@ -1527,7 +1527,7 @@ row in `docs/STATUS.md`.
   `0x7FF8000000000000`. This adds 4 audited theorems (118 in all, none resting
   on an axiom).
 - Coq: the kernel's evaluation of floating-point primitives (RFC 0030,
-  `formal/coq/FloatCell.v`, `formal/coq/FloatKernel.v`).
+  `formal/rocq/FloatCell.v`, `formal/rocq/FloatKernel.v`).
   - Each operation keeps only a bounded summary of its exact result: a
     significand, an exponent and a sticky bit. Rounding works from guard and
     sticky bits, with integers below 2^128.
@@ -1552,7 +1552,7 @@ row in `docs/STATUS.md`.
     Nothing else is rewritten, and a float term is never read as a
     polynomial.
   - The rule `float_fact(k, ts)` concludes row `k` of a table of 23 closed
-    propositions (`formal/coq/FloatFacts.v`), each proven in every
+    propositions (`formal/rocq/FloatFacts.v`), each proven in every
     interpretation from the theorem of `FloatOps.v` it transcribes.
   - `check_sound` and `nf_sound` are proven of the extended core, and
     `tests/architecture/formal_model.sh` compares the kernel's `FloatOp`

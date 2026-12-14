@@ -1,5 +1,5 @@
 (* Independent capture of the pinned native typing and context source. *)
-From Coq Require Import List String Bool Arith.
+From Stdlib Require Import List String Bool Arith.
 From CppL Require Import NativeTypingSource NativeTypingExecution NativeBoundedContext.
 Import ListNotations.
 Local Open Scope string_scope.

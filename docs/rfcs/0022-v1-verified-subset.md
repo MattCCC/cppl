@@ -272,7 +272,7 @@ to need either bit-level reasoning or new kernel primitives, and either would
 enlarge the trusted computing base (`TRUST.md` TCB-CORE-001). They were added
 for 1.1.0 with neither: each is lowered exactly onto the primitives the kernel
 already had (`compiler/obligations/src/bits.cpp`), and the lowering's
-identities are proven over the model's integers in `formal/coq/Bits.v`,
+identities are proven over the model's integers in `formal/rocq/Bits.v`,
 outside the trusted base. What the automation proves about them is bounded;
 `STATUS.md` ("Shifts, bitwise operators") lists what stays unresolved.
 

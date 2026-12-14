@@ -22,7 +22,7 @@
 
 // The checker's own pieces, shared by its translation units and by nothing
 // else (SPEC.md MEM-016 to MEM-022). Each is a transcription of a definition
-// of formal/coq/ResourceCheck.v, named after it where the two differ.
+// of formal/rocq/ResourceCheck.v, named after it where the two differ.
 namespace cppl::resource::detail {
 
 template <typename T> using Checked = std::expected<T, std::string>;

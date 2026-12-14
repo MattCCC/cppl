@@ -1279,7 +1279,7 @@ resource/include/cppl/resource/terms.hpp        the @Z terms rules build, one
 resource/include/cppl/resource/check.hpp        the checker, and the rules
                                                 producers build against
 resource/src/check*.cpp                         rules, steps, summaries, driver
-formal/coq/Resource.v                           the same shapes in Coq
+formal/rocq/Resource.v                           the same shapes in Coq
 ```
 
 Producers -- the Clang bridge and obligations for sequential memory and
@@ -3000,7 +3000,7 @@ produce a `PROVEN`. An entry proven relative to the premises it lists is
 document into a private, bounded stream of constructors. It never submits
 proofs to the native checker. `tools/formal/replay_driver.ml` decodes that
 stream for `cppl-coq-checker`, which uses the definitions extracted from
-`formal/coq/EvidenceReplay.v`. Definition admission precedes any obligation.
+`formal/rocq/EvidenceReplay.v`. Definition admission precedes any obligation.
 The driver reports results in document order only after checking the whole
 input. The test interface additionally accepts batches and direct probes of
 term operations and certificates.

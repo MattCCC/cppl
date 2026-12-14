@@ -174,7 +174,7 @@ target_link_libraries(kernel_check_edges_test PRIVATE cppl_kernel)
 target_compile_definitions(kernel_check_edges_test PRIVATE
     CPPL_CHECK_EDGES="${CMAKE_CURRENT_SOURCE_DIR}/kernel/check_edges.tsv")
 
-# The float vectors of formal/coq/FloatExamples.v, and the evaluation against
+# The float vectors of formal/rocq/FloatExamples.v, and the evaluation against
 # the host's IEEE 754 hardware (RFC 0030).
 cppl_add_unit_test(kernel_float_edges_test kernel/float_edges_test.cpp)
 target_link_libraries(kernel_float_edges_test PRIVATE cppl_kernel)
@@ -206,7 +206,7 @@ cppl_add_unit_test(kernel_model_oracle_test kernel/model_oracle_test.cpp)
 target_link_libraries(kernel_model_oracle_test PRIVATE cppl_kernel cppl_kernel_testing)
 
 # The compositions proof statements elaborate to, accepted exactly when their
-# parts are (formal/coq/Derived.v), over the same generated derivations.
+# parts are (formal/rocq/Derived.v), over the same generated derivations.
 cppl_add_unit_test(kernel_derived_rules_test kernel/derived_rules_test.cpp)
 target_link_libraries(kernel_derived_rules_test PRIVATE cppl_kernel cppl_kernel_testing)
 
@@ -359,7 +359,7 @@ target_include_directories(unit_contracts_test PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/../compiler/automation/src)
 
 # Automation's compositions of kernel rules, built by the functions that build
-# them and put to the kernel (formal/coq/Derived.v).
+# them and put to the kernel (formal/rocq/Derived.v).
 cppl_add_unit_test(unit_automation_compositions_test unit/automation_compositions_test.cpp)
 target_link_libraries(unit_automation_compositions_test PRIVATE cppl_automation cppl_kernel_testing)
 

@@ -1,7 +1,7 @@
 # A proposition, evidence for it, and whether the checker accepts it. Read by
 # kernel_check_edges_test, which checks each with the kernel, and by
 # tools/formal/check.sh, which states each verdict as a Coq Example about the
-# model's checker (formal/coq/Checker.v with the normalizer of Normalize.v and
+# model's checker (formal/rocq/Checker.v with the normalizer of Normalize.v and
 # the arithmetic of Linear.v) proven by computation. The two agreeing on every
 # row is evidence that the model checks what the kernel checks: every rule, its
 # acceptances and its near misses (docs/KERNEL.md 17); neither side reads the
@@ -158,7 +158,7 @@ all z eq u1 LessEqual z z:0 Select z Less z v0 z:0 SubWrap z z:0 v0 v0 u1:1	alli
 ex z eq z v0 z:1267650600228229401496703205376	exi z z:1267650600228229401496703205376 eq z v0 z:1267650600228229401496703205376 refl	accept
 ex z eq z v0 z:1267650600228229401496703205376	exi z z:1267650600228229401496703205377 eq z v0 z:1267650600228229401496703205376 refl	refuse
 all z eq u1 LessEqual z z:0 v0 u1:1	ind z refl alli z impi eq u1 Less z v0 z:0 u1:1 impi eq u1 LessEqual z z:0 v0 u1:1 refl	refuse
-# @N as z at its nonnegative values (formal/coq/Domains.v): a - b at @N is
+# @N as z at its nonnegative values (formal/rocq/Domains.v): a - b at @N is
 # natural from b <= a and not without it, a sum of naturals is natural, @N(x)
 # of an unsigned machine value is natural and of a signed one is not shown so,
 # and an existential over @N is witnessed by a natural only.
@@ -169,7 +169,7 @@ all u8 eq u1 LessEqual z z:0 Convert z v0 u1:1	alli u8 lin 0 farkas 3 0:1 3:1 4:
 all i8 eq u1 LessEqual z z:0 Convert z v0 u1:1	alli i8 lin 0 farkas 3 0:1 3:1 4:1	refuse
 ex z and eq u1 LessEqual z z:0 v0 u1:1 eq z v0 z:3	exi z z:3 and eq u1 LessEqual z z:0 v0 u1:1 eq z v0 z:3 andi refl refl	accept
 ex z and eq u1 LessEqual z z:0 v0 u1:1 eq z v0 z:-3	exi z z:-3 and eq u1 LessEqual z z:0 v0 u1:1 eq z v0 z:-3 andi refl refl	refuse
-# Proof let (RFC 0024, formal/coq/Derived.v): `let h : P = ev; rest` is
+# Proof let (RFC 0024, formal/rocq/Derived.v): `let h : P = ev; rest` is
 # implication introduction over the rest eliminated at the evidence for P. A
 # universal fact established and used at an instance; the same shape for a
 # false goal, refused when the evidence does not prove P or names h itself; and
@@ -182,83 +182,83 @@ eq u32 u32:1 u32:7	impe imp all u32 eq u32 v0 u32:7 eq u32 u32:1 u32:7 impi all 
 all u32 imp eq u32 v0 u32:3 eq u32 AddWrap u32 v0 v0 u32:6	alli u32 impi eq u32 v0 u32:3 impe imp eq u32 AddWrap u32 v0 v0 AddWrap u32 u32:3 u32:3 eq u32 AddWrap u32 v0 v0 u32:6 impi eq u32 AddWrap u32 v0 v0 AddWrap u32 u32:3 u32:3 eqe u32 AddWrap u32 v0 v0 AddWrap u32 u32:3 u32:3 eq u32 v0 u32:6 hyp 0 refl eqe u32 v0 u32:3 eq u32 AddWrap u32 v0 v0 AddWrap u32 u32:3 u32:3 hyp 0 refl	accept
 all u32 imp eq u32 v0 u32:3 eq u32 AddWrap u32 v0 v0 u32:6	alli u32 impi eq u32 v0 u32:3 impe imp eq u32 AddWrap u32 v0 v0 AddWrap u32 u32:3 u32:3 eq u32 AddWrap u32 v0 v0 u32:6 impi eq u32 AddWrap u32 v0 v0 AddWrap u32 u32:3 u32:3 eqe u32 AddWrap u32 v0 v0 AddWrap u32 u32:3 u32:3 eq u32 v0 u32:6 hyp 1 refl eqe u32 v0 u32:3 eq u32 AddWrap u32 v0 v0 AddWrap u32 u32:3 u32:3 hyp 0 refl	refuse
 all u32 imp eq u32 v0 u32:3 eq u32 AddWrap u32 v0 v0 u32:6	alli u32 impi eq u32 v0 u32:3 impe imp eq u32 AddWrap u32 v0 v0 AddWrap u32 u32:3 u32:3 eq u32 AddWrap u32 v0 v0 u32:6 impi eq u32 AddWrap u32 v0 v0 AddWrap u32 u32:3 u32:3 eqe u32 AddWrap u32 v0 v0 AddWrap u32 u32:3 u32:3 eq u32 v0 u32:6 hyp 0 refl hyp 0	refuse
-# A case split (formal/coq/Derived.v, prove_cases): conditional elimination at
+# A case split (formal/rocq/Derived.v, prove_cases): conditional elimination at
 # a boolean discriminator, both arms 1, the goal shifted past the hole, each
 # case proving the goal with the discriminator's truth or falsity supposed;
 # refused with the cases' bodies traded and with the goal left unshifted.
 all u8 eq u8 Select u8 Equal u8 v0 u8:0 u8:0 v0 v0	alli u8 cond u1 Equal u8 v0 u8:0 u1:1 u1:1 eq u8 Select u8 Equal u8 v1 u8:0 u8:0 v1 v1 impi eq u8 v0 u8:0 eqe u8 v0 u8:0 eq u8 Select u8 Equal u8 v0 u8:0 u8:0 v0 v0 hyp 0 refl impi eq u1 Equal u8 v0 u8:0 u1:0 eqe u1 Equal u8 v0 u8:0 u1:0 eq u8 Select u8 v0 u8:0 v1 v1 hyp 0 refl	accept
 all u8 eq u8 Select u8 Equal u8 v0 u8:0 u8:0 v0 v0	alli u8 cond u1 Equal u8 v0 u8:0 u1:1 u1:1 eq u8 Select u8 Equal u8 v1 u8:0 u8:0 v1 v1 impi eq u8 v0 u8:0 eqe u1 Equal u8 v0 u8:0 u1:0 eq u8 Select u8 v0 u8:0 v1 v1 hyp 0 refl impi eq u1 Equal u8 v0 u8:0 u1:0 eqe u8 v0 u8:0 eq u8 Select u8 Equal u8 v0 u8:0 u8:0 v0 v0 hyp 0 refl	refuse
 all u8 eq u8 Select u8 Equal u8 v0 u8:0 u8:0 v0 v0	alli u8 cond u1 Equal u8 v0 u8:0 u1:1 u1:1 eq u8 Select u8 Equal u8 v0 u8:0 u8:0 v0 v0 impi eq u8 v0 u8:0 eqe u8 v0 u8:0 eq u8 Select u8 Equal u8 v0 u8:0 u8:0 v0 v0 hyp 0 refl impi eq u1 Equal u8 v0 u8:0 u1:0 eqe u1 Equal u8 v0 u8:0 u1:0 eq u8 Select u8 v0 u8:0 v1 v1 hyp 0 refl	refuse
-# A contradiction (formal/coq/Derived.v, prove_contradiction): the standing
+# A contradiction (formal/rocq/Derived.v, prove_contradiction): the standing
 # premises refuted into False by linear arithmetic, then falsity elimination,
 # which closes any goal, False among them; refused where the premises can hold.
 all z imp eq u1 LessEqual z z:0 v0 u1:1 imp eq u1 Less z v0 z:0 u1:1 eq z v0 z:7	alli z impi eq u1 LessEqual z z:0 v0 u1:1 impi eq u1 Less z v0 z:0 u1:1 falsee lin 2 eq u1 LessEqual z z:0 v0 u1:1 hyp 1 eq u1 Less z v0 z:0 u1:1 hyp 0 farkas 2 0:1 1:1	accept
 all z imp eq u1 LessEqual z z:0 v0 u1:1 imp eq u1 Less z v0 z:0 u1:1 false	alli z impi eq u1 LessEqual z z:0 v0 u1:1 impi eq u1 Less z v0 z:0 u1:1 falsee lin 2 eq u1 LessEqual z z:0 v0 u1:1 hyp 1 eq u1 Less z v0 z:0 u1:1 hyp 0 farkas 2 0:1 1:1	accept
 all z imp eq u1 LessEqual z z:0 v0 u1:1 imp eq u1 Less z v0 z:1 u1:1 eq z v0 z:7	alli z impi eq u1 LessEqual z z:0 v0 u1:1 impi eq u1 Less z v0 z:1 u1:1 falsee lin 2 eq u1 LessEqual z z:0 v0 u1:1 hyp 1 eq u1 Less z v0 z:1 u1:1 hyp 0 farkas 2 0:1 1:1	refuse
-# An application (formal/coq/Derived.v, apply): the evidence for a chain of
+# An application (formal/rocq/Derived.v, apply): the evidence for a chain of
 # premises eliminated at each in turn, outermost first; refused with the
 # premises' evidence traded.
 all u32 imp eq u32 v0 u32:1 imp eq u32 AddWrap u32 v0 v0 u32:2 eq u32 AddWrap u32 v0 u32:1 u32:2	alli u32 impi eq u32 v0 u32:1 impi eq u32 AddWrap u32 v0 v0 u32:2 impe imp eq u32 AddWrap u32 v0 v0 u32:2 eq u32 AddWrap u32 v0 u32:1 u32:2 impe imp eq u32 v0 u32:1 imp eq u32 AddWrap u32 v0 v0 u32:2 eq u32 AddWrap u32 v0 u32:1 u32:2 impi eq u32 v0 u32:1 impi eq u32 AddWrap u32 v0 v0 u32:2 eqe u32 v0 u32:1 eq u32 AddWrap u32 v0 u32:1 u32:2 hyp 1 refl hyp 1 hyp 0	accept
 all u32 imp eq u32 v0 u32:1 imp eq u32 AddWrap u32 v0 v0 u32:2 eq u32 AddWrap u32 v0 u32:1 u32:2	alli u32 impi eq u32 v0 u32:1 impi eq u32 AddWrap u32 v0 v0 u32:2 impe imp eq u32 AddWrap u32 v0 v0 u32:2 eq u32 AddWrap u32 v0 u32:1 u32:2 impe imp eq u32 v0 u32:1 imp eq u32 AddWrap u32 v0 v0 u32:2 eq u32 AddWrap u32 v0 u32:1 u32:2 impi eq u32 v0 u32:1 impi eq u32 AddWrap u32 v0 v0 u32:2 eqe u32 v0 u32:1 eq u32 AddWrap u32 v0 u32:1 u32:2 hyp 1 refl hyp 0 hyp 1	refuse
-# An instantiation (formal/coq/Derived.v, instantiate_evidence): universal
+# An instantiation (formal/rocq/Derived.v, instantiate_evidence): universal
 # elimination at each argument in turn, outermost first; refused with the
 # arguments traded.
 eq u32 SubWrap u32 AddWrap u32 u32:3 u32:4 u32:4 u32:3	alle all u32 eq u32 SubWrap u32 AddWrap u32 u32:3 v0 v0 u32:3 alle all u32 all u32 eq u32 SubWrap u32 AddWrap u32 v1 v0 v0 v1 alli u32 alli u32 refl u32:3 u32:4	accept
 eq u32 SubWrap u32 AddWrap u32 u32:3 u32:4 u32:4 u32:3	alle all u32 eq u32 SubWrap u32 AddWrap u32 u32:4 v0 v0 u32:4 alle all u32 all u32 eq u32 SubWrap u32 AddWrap u32 v1 v0 v0 v1 alli u32 alli u32 refl u32:4 u32:3	refuse
-# A definitional conversion (formal/coq/Derived.v, convert_equality): evidence
+# A definitional conversion (formal/rocq/Derived.v, convert_equality): evidence
 # for x = 3 offered for x + 0 = 1 + 2, the right side rewritten to the
 # evidence's at reflexivity, then the left; refused where a side's normal form
 # differs and where the kept side is not shifted past the hole.
 all u32 imp eq u32 v0 u32:3 eq u32 AddWrap u32 v0 u32:0 AddWrap u32 u32:1 u32:2	alli u32 impi eq u32 v0 u32:3 eqe u32 AddWrap u32 v0 u32:0 v0 eq u32 v0 AddWrap u32 u32:1 u32:2 refl eqe u32 AddWrap u32 u32:1 u32:2 u32:3 eq u32 v1 v0 refl hyp 0	accept
 all u32 imp eq u32 v0 u32:3 eq u32 AddWrap u32 v0 u32:1 AddWrap u32 u32:1 u32:2	alli u32 impi eq u32 v0 u32:3 eqe u32 AddWrap u32 v0 u32:1 v0 eq u32 v0 AddWrap u32 u32:1 u32:2 refl eqe u32 AddWrap u32 u32:1 u32:2 u32:3 eq u32 v1 v0 refl hyp 0	refuse
 all u32 imp eq u32 v0 u32:3 eq u32 AddWrap u32 v0 u32:0 AddWrap u32 u32:1 u32:2	alli u32 impi eq u32 v0 u32:3 eqe u32 AddWrap u32 v0 u32:0 v0 eq u32 v0 AddWrap u32 u32:1 u32:2 refl eqe u32 AddWrap u32 u32:1 u32:2 u32:3 eq u32 v0 v0 refl hyp 0	refuse
-# Symmetry (formal/coq/Derived.v, shaped_evidence): evidence for 3 = x
+# Symmetry (formal/rocq/Derived.v, shaped_evidence): evidence for 3 = x
 # rewritten into evidence for x = 3 at reflexivity, the kept side shifted past
 # the hole; refused with it left unshifted.
 all u32 imp eq u32 u32:3 v0 eq u32 v0 u32:3	alli u32 impi eq u32 u32:3 v0 eqe u32 u32:3 v0 eq u32 v1 v0 hyp 0 refl	accept
 all u32 imp eq u32 u32:3 v0 eq u32 v0 u32:3	alli u32 impi eq u32 u32:3 v0 eqe u32 u32:3 v0 eq u32 v0 v0 hyp 0 refl	refuse
-# Definitional evidence (formal/coq/Derived.v, definitional_evidence): the
+# Definitional evidence (formal/rocq/Derived.v, definitional_evidence): the
 # goal introduced, one side of each disjunction chosen and reflexivity at each
 # equality; refused where the side chosen is not definitional.
 all u32 and eq u32 AddWrap u32 v0 u32:0 v0 or eq u32 u32:1 u32:2 eq u32 MulWrap u32 v0 u32:1 v0	alli u32 andi refl ori refl right	accept
 all u32 and eq u32 AddWrap u32 v0 u32:0 v0 or eq u32 u32:1 u32:2 eq u32 MulWrap u32 v0 u32:1 v0	alli u32 andi refl ori refl left	refuse
-# Automation's case analysis on a boolean (formal/coq/Derived.v, cases_on):
+# Automation's case analysis on a boolean (formal/rocq/Derived.v, cases_on):
 # the split between one and zero, the motive ignoring the value; refused with
 # the cases' bodies traded.
 all u8 eq u8 Select u8 Equal u8 v0 u8:0 u8:0 v0 v0	alli u8 cond u1 Equal u8 v0 u8:0 u1:1 u1:0 eq u8 Select u8 Equal u8 v1 u8:0 u8:0 v1 v1 impi eq u8 v0 u8:0 eqe u8 v0 u8:0 eq u8 Select u8 Equal u8 v0 u8:0 u8:0 v0 v0 hyp 0 refl impi eq u1 Equal u8 v0 u8:0 u1:0 eqe u1 Equal u8 v0 u8:0 u1:0 eq u8 Select u8 v0 u8:0 v1 v1 hyp 0 refl	accept
 all u8 eq u8 Select u8 Equal u8 v0 u8:0 u8:0 v0 v0	alli u8 cond u1 Equal u8 v0 u8:0 u1:1 u1:0 eq u8 Select u8 Equal u8 v1 u8:0 u8:0 v1 v1 impi eq u8 v0 u8:0 eqe u1 Equal u8 v0 u8:0 u1:0 eq u8 Select u8 v0 u8:0 v1 v1 hyp 0 refl impi eq u1 Equal u8 v0 u8:0 u1:0 eqe u8 v0 u8:0 eq u8 Select u8 Equal u8 v0 u8:0 u8:0 v0 v0 hyp 0 refl	refuse
 # Automation's split on a selection a premise states something about
-# (formal/coq/Derived.v, by_premise_selection): conditional elimination under
+# (formal/rocq/Derived.v, by_premise_selection): conditional elimination under
 # the motive stated -> goal, the goal shifted past the hole, then implication
 # elimination at the premise; refused with the goal left unshifted and with
 # the cases' values traded.
 all u8 imp eq u8 Select u8 Less u8 v0 u8:5 u8:1 u8:2 u8:1 eq u8 AddWrap u8 v0 u8:0 v0	alli u8 impi eq u8 Select u8 Less u8 v0 u8:5 u8:1 u8:2 u8:1 impe imp eq u8 Select u8 Less u8 v0 u8:5 u8:1 u8:2 u8:1 eq u8 AddWrap u8 v0 u8:0 v0 cond u8 Less u8 v0 u8:5 u8:1 u8:2 imp eq u8 v0 u8:1 eq u8 AddWrap u8 v1 u8:0 v1 impi eq u1 Less u8 v0 u8:5 u1:1 impi eq u8 u8:1 u8:1 refl impi eq u1 Less u8 v0 u8:5 u1:0 impi eq u8 u8:2 u8:1 refl hyp 0	accept
 all u8 imp eq u8 Select u8 Less u8 v0 u8:5 u8:1 u8:2 u8:1 eq u8 AddWrap u8 v0 u8:0 v0	alli u8 impi eq u8 Select u8 Less u8 v0 u8:5 u8:1 u8:2 u8:1 impe imp eq u8 Select u8 Less u8 v0 u8:5 u8:1 u8:2 u8:1 eq u8 AddWrap u8 v0 u8:0 v0 cond u8 Less u8 v0 u8:5 u8:1 u8:2 imp eq u8 v0 u8:1 eq u8 AddWrap u8 v0 u8:0 v0 impi eq u1 Less u8 v0 u8:5 u1:1 impi eq u8 u8:1 u8:1 refl impi eq u1 Less u8 v0 u8:5 u1:0 impi eq u8 u8:2 u8:1 refl hyp 0	refuse
 all u8 imp eq u8 Select u8 Less u8 v0 u8:5 u8:1 u8:2 u8:1 eq u8 AddWrap u8 v0 u8:0 v0	alli u8 impi eq u8 Select u8 Less u8 v0 u8:5 u8:1 u8:2 u8:1 impe imp eq u8 Select u8 Less u8 v0 u8:5 u8:1 u8:2 u8:1 eq u8 AddWrap u8 v0 u8:0 v0 cond u8 Less u8 v0 u8:5 u8:1 u8:2 imp eq u8 v0 u8:1 eq u8 AddWrap u8 v1 u8:0 v1 impi eq u1 Less u8 v0 u8:5 u1:1 impi eq u8 u8:2 u8:1 refl impi eq u1 Less u8 v0 u8:5 u1:0 impi eq u8 u8:1 u8:1 refl hyp 0	refuse
-# A rewrite through the goal's context (formal/coq/Derived.v,
+# A rewrite through the goal's context (formal/rocq/Derived.v,
 # rewrite_context): the goal restated beneath the hole and the side rewritten
 # taken out of it; refused where the goal is not restated beneath the hole and
 # where the side is left in, so the rest does not hold at the other side.
 all u32 all u32 imp eq u32 v0 u32:3 eq u32 AddWrap u32 v0 v1 AddWrap u32 u32:3 v1	alli u32 alli u32 impi eq u32 v0 u32:3 eqe u32 v0 u32:3 eq u32 AddWrap u32 v0 v2 AddWrap u32 u32:3 v2 hyp 0 refl	accept
 all u32 all u32 imp eq u32 v0 u32:3 eq u32 AddWrap u32 v0 v1 AddWrap u32 u32:3 v1	alli u32 alli u32 impi eq u32 v0 u32:3 eqe u32 v0 u32:3 eq u32 AddWrap u32 v0 v0 AddWrap u32 u32:3 v0 hyp 0 refl	refuse
 all u32 all u32 imp eq u32 v0 u32:3 eq u32 AddWrap u32 v0 v1 AddWrap u32 u32:3 v1	alli u32 alli u32 impi eq u32 v0 u32:3 eqe u32 v0 u32:3 eq u32 AddWrap u32 v1 v2 AddWrap u32 u32:3 v2 hyp 0 refl	refuse
-# The same from the equality's right side (formal/coq/Derived.v,
+# The same from the equality's right side (formal/rocq/Derived.v,
 # rewrite_context_back): the context at that side, from the equality turned
 # around; refused with the turned equality's kept side left unshifted.
 all u32 imp eq u32 AddWrap u32 u32:3 u32:0 v0 eq u32 v0 u32:3	alli u32 impi eq u32 AddWrap u32 u32:3 u32:0 v0 eqe u32 v0 AddWrap u32 u32:3 u32:0 eq u32 v0 u32:3 eqe u32 AddWrap u32 u32:3 u32:0 v0 eq u32 v1 v0 hyp 0 refl refl	accept
 all u32 imp eq u32 AddWrap u32 u32:3 u32:0 v0 eq u32 v0 u32:3	alli u32 impi eq u32 AddWrap u32 u32:3 u32:0 v0 eqe u32 v0 AddWrap u32 u32:3 u32:0 eq u32 v0 u32:3 eqe u32 AddWrap u32 u32:3 u32:0 v0 eq u32 v0 v0 hyp 0 refl refl	refuse
-# A proof relative to trusted laws (formal/coq/Derived.v, lower_proofs): its
+# A proof relative to trusted laws (formal/rocq/Derived.v, lower_proofs): its
 # evidence closed over the laws, the first outermost, the last the newest
 # hypothesis; refused naming the other law and closed in the other order.
 imp all u32 eq u32 AddWrap u32 v0 u32:0 v0 imp all u32 eq u32 MulWrap u32 v0 u32:1 v0 eq u32 MulWrap u32 u32:5 u32:1 u32:5	impi all u32 eq u32 AddWrap u32 v0 u32:0 v0 impi all u32 eq u32 MulWrap u32 v0 u32:1 v0 alle all u32 eq u32 MulWrap u32 v0 u32:1 v0 hyp 0 u32:5	accept
 imp all u32 eq u32 AddWrap u32 v0 u32:0 v0 imp all u32 eq u32 MulWrap u32 v0 u32:1 v0 eq u32 MulWrap u32 u32:5 u32:1 u32:5	impi all u32 eq u32 AddWrap u32 v0 u32:0 v0 impi all u32 eq u32 MulWrap u32 v0 u32:1 v0 alle all u32 eq u32 MulWrap u32 v0 u32:1 v0 hyp 1 u32:5	refuse
 imp all u32 eq u32 AddWrap u32 v0 u32:0 v0 imp all u32 eq u32 MulWrap u32 v0 u32:1 v0 eq u32 MulWrap u32 u32:5 u32:1 u32:5	impi all u32 eq u32 MulWrap u32 v0 u32:1 v0 impi all u32 eq u32 AddWrap u32 v0 u32:0 v0 alle all u32 eq u32 MulWrap u32 v0 u32:1 v0 hyp 1 u32:5	refuse
-# A relative proof used where the same laws are supposed (formal/coq/Derived.v,
+# A relative proof used where the same laws are supposed (formal/rocq/Derived.v,
 # named_evidence): each law discharged at the hypothesis naming it, the first
 # outermost; refused with the hypotheses traded.
 imp all u32 eq u32 AddWrap u32 v0 u32:0 v0 imp all u32 eq u32 MulWrap u32 v0 u32:1 v0 eq u32 MulWrap u32 u32:5 u32:1 u32:5	impi all u32 eq u32 AddWrap u32 v0 u32:0 v0 impi all u32 eq u32 MulWrap u32 v0 u32:1 v0 impe imp all u32 eq u32 MulWrap u32 v0 u32:1 v0 eq u32 MulWrap u32 u32:5 u32:1 u32:5 impe imp all u32 eq u32 AddWrap u32 v0 u32:0 v0 imp all u32 eq u32 MulWrap u32 v0 u32:1 v0 eq u32 MulWrap u32 u32:5 u32:1 u32:5 impi all u32 eq u32 AddWrap u32 v0 u32:0 v0 impi all u32 eq u32 MulWrap u32 v0 u32:1 v0 alle all u32 eq u32 MulWrap u32 v0 u32:1 v0 hyp 0 u32:5 hyp 1 hyp 0	accept
 imp all u32 eq u32 AddWrap u32 v0 u32:0 v0 imp all u32 eq u32 MulWrap u32 v0 u32:1 v0 eq u32 MulWrap u32 u32:5 u32:1 u32:5	impi all u32 eq u32 AddWrap u32 v0 u32:0 v0 impi all u32 eq u32 MulWrap u32 v0 u32:1 v0 impe imp all u32 eq u32 MulWrap u32 v0 u32:1 v0 eq u32 MulWrap u32 u32:5 u32:1 u32:5 impe imp all u32 eq u32 AddWrap u32 v0 u32:0 v0 imp all u32 eq u32 MulWrap u32 v0 u32:1 v0 eq u32 MulWrap u32 u32:5 u32:1 u32:5 impi all u32 eq u32 AddWrap u32 v0 u32:0 v0 impi all u32 eq u32 MulWrap u32 v0 u32:1 v0 alle all u32 eq u32 MulWrap u32 v0 u32:1 v0 hyp 0 u32:5 hyp 0 hyp 1	refuse
-# An omitted case (formal/coq/Derived.v, discharge_path_claims): the
+# An omitted case (formal/rocq/Derived.v, discharge_path_claims): the
 # refutation closed over the path's binder and premises, then over a trusted
 # law, whatever the goal; refused with the law introduced inside the binder.
 imp all u32 eq u32 AddWrap u32 v0 u32:0 v0 all z imp eq u1 LessEqual z z:0 v0 u1:1 imp eq u1 Less z v0 z:0 u1:1 eq z v0 z:7	impi all u32 eq u32 AddWrap u32 v0 u32:0 v0 alli z impi eq u1 LessEqual z z:0 v0 u1:1 impi eq u1 Less z v0 z:0 u1:1 falsee lin 2 eq u1 LessEqual z z:0 v0 u1:1 hyp 1 eq u1 Less z v0 z:0 u1:1 hyp 0 farkas 2 0:1 1:1	accept

@@ -1,5 +1,5 @@
 (* Raw transport of the current production Checker class and its declarations. *)
-From Coq Require Import List String Bool Arith ZArith.
+From Stdlib Require Import List String Bool Arith ZArith.
 From CppL Require Import NativeCertificateSource NativeCertificateRunner
   NativeCertificateExecution Certificate NativeSystemTransport.
 Import ListNotations.

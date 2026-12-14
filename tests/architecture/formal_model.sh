@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # TRUST.md TCB-META-001, TCB-META-002
 #
-# The mechanized model (formal/coq, docs/KERNEL.md 17) states one version of the
+# The mechanized model (formal/rocq, docs/KERNEL.md 17) states one version of the
 # core. A change to the kernel's term formers, primitives, evidence formers or
 # float or integer lemma rows, or to the core version, has to change the model
 # too, or this fails: a model of another core proves nothing about this one.
@@ -11,7 +11,7 @@ set -euo pipefail
 
 ROOT="$1"
 KERNEL="$ROOT/kernel/include/cppl/kernel"
-MODEL="$ROOT/formal/coq"
+MODEL="$ROOT/formal/rocq"
 
 fail() {
     echo "$1" >&2

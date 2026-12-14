@@ -13,7 +13,7 @@ namespace cppl::resource {
 // other (MEM-021): another calculus may give the same certificate another
 // meaning.
 //
-// `formal/coq/Resource.v` states the calculus this version names, and
+// `formal/rocq/Resource.v` states the calculus this version names, and
 // tests/architecture/formal_model.sh requires the two to agree.
 inline constexpr std::string_view kResourceCalculusVersion = "cppl-resource-0.2.0";
 

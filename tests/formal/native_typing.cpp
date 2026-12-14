@@ -208,7 +208,7 @@ int main(int argc, char** argv) {
     const auto int_cases = test_native_dispatch();
     assert(captured_float.size() == float_cases && captured_integer.size() == int_cases);
     if (argc == 2) {
-        std::cout << "From Coq Require Import List Arith.\n"
+        std::cout << "From Stdlib Require Import List Arith.\n"
                      "From CppL Require Import NativeTypingValidation.\n"
                      "Import ListNotations.\nLocal Open Scope nat_scope.\n";
         write_rows("captured_float_rows",captured_float);

@@ -133,7 +133,7 @@ struct Revise {
 using GhostStep = std::variant<SplitRange, JoinRange, SplitPermission, JoinPermission, Forget, DropChunk, DropRelease,
                                DropGuarded, Revise>;
 
-// formal/coq/Resource.v states one constructor of `ghost` per alternative, and
+// formal/rocq/Resource.v states one constructor of `ghost` per alternative, and
 // tests/architecture/formal_model.sh holds the two counts equal.
 static_assert(std::variant_size_v<GhostStep> == 9);
 

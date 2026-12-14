@@ -181,7 +181,7 @@ there, and a value of `@Z` reaches a machine type only through a `convert`,
 which wraps (section 4).
 
 **Floating-point values** (RFC 0030). The values of `float(F)` are those
-`formal/coq/FloatOps.v` defines at the format: `+0` and `-0`, `+inf` and
+`formal/rocq/FloatOps.v` defines at the format: `+0` and `-0`, `+inf` and
 `-inf`, one NaN, and the nonzero finite values the format represents. A
 finite value is an integer multiple of the least subnormal, `2^emin`:
 
@@ -277,7 +277,7 @@ denotes:
 `top·hp + hp/2`: `0x7FC00000` for binary32 and `0x7FF8000000000000` for
 binary64. A non-canonical literal is malformed. Two canonical literals of one
 format denote the same value exactly when their encodings are equal
-(`decode_inj` in `formal/coq/FloatEncode.v`).
+(`decode_inj` in `formal/rocq/FloatEncode.v`).
 
 **Float primitives** (`FloatPrim`, `FloatOp`, RFC 0030). The annotation `T` is
 the operands' type `float(F)` for the arithmetic, the comparisons and the
@@ -521,7 +521,7 @@ opaque. `norm_op` is:
 float literals or, for `fof_int`, an integer literal, to its value: a float
 result is the literal of its encoding and a `u1` or integer result the integer
 literal. The value is computed on the encodings with integers below 2^128, by
-the algorithm `formal/coq/FloatKernel.v` states and proves equal to
+the algorithm `formal/rocq/FloatKernel.v` states and proves equal to
 `FloatOps.v`'s for every primitive (section 17), never by the host's
 floating-point arithmetic (`TRUST.md` TCB-CORE-008). Otherwise the operands of
 `fadd` and `fmul` are put in term order, and nothing else is rewritten. A float
@@ -728,21 +728,21 @@ Notes on the rules:
   Each row is a closed proposition: its variables are bound by `Forall` and its
   premises are implications, so a proof instantiates it with `forall_elim` and
   discharges its premises with `implies_elim`. Each row transcribes one theorem
-  of `formal/coq/FloatOps.v` or `formal/coq/FloatOrder.v`, and
-  `formal/coq/FloatFacts.v` proves every row
+  of `formal/rocq/FloatOps.v` or `formal/rocq/FloatOrder.v`, and
+  `formal/rocq/FloatFacts.v` proves every row
   true in every interpretation (`float_row_sound`). A row is added only with
   its proof, never because it is true of the reals.
 - **Integer facts (19).** As rule 18, from the integer lemma table below
   (RFC 0033): the row is stated by the kernel, never taken from the evidence,
   a `k` and `ts` with no row are refused, and the goal must be the row
-  exactly. `formal/coq/IntFacts.v` proves every row true in every
+  exactly. `formal/rocq/IntFacts.v` proves every row true in every
   interpretation (`int_row_sound`). A row is added only with its proof.
 - **Dispatch order.** Rules 2, 4, 6, 7, 8, 9, 11, 13, 14, 15, 16, 17, 18 and 19 are
   tried by the form of the evidence; rules 3, 5, 10, 12 and 1 by the form of the goal
   (`Forall`, `->`, `&&`, `||`, `Eq`). A goal of `False` or `Exists` reached with
   any other evidence is rejected.
 
-**The float lemma table** (`float_row` in `formal/coq/FloatFacts.v`). In the
+**The float lemma table** (`float_row` in `formal/rocq/FloatFacts.v`). In the
 rows, `T1(t)` is `Eq(u1, t, lit(u1, 1))` and `T0(t)` is
 `Eq(u1, t, lit(u1, 0))`; `op(a, b)` is `fprim(op, float(F), [a, b])` and
 `op(a)` is `fprim(op, float(F), [a])`; `∀1`, `∀2` and `∀3` are one, two and
@@ -816,7 +816,7 @@ opposite signs. Row 50 holds because the largest machine integer, below
 `2^64`, is far below the largest finite binary32 value; it is not stated at
 `@Z`, whose integers can be large enough to round to an infinity.
 
-**The integer lemma table** (`int_row` in `formal/coq/IntFacts.v`, RFC 0033).
+**The integer lemma table** (`int_row` in `formal/rocq/IntFacts.v`, RFC 0033).
 Every row is stated at `ts = [int(w, signed)]` for a machine width `w`, 1 to
 64, and at no other types; no `k` of 6 or more has a row (`int_rows` and
 `int_row_beyond` in `IntFacts.v`, `kIntRows` in
@@ -918,7 +918,7 @@ condition evaluates to the other literal.
 
 Every constraint is implied by the machine semantics of section 4 for the
 valuation it describes, so a system with no integer solution means no machine
-valuation makes the facts true and the goal false. `formal/coq/Linear.v`
+valuation makes the facts true and the goal false. `formal/rocq/Linear.v`
 proves this of a model of the translation (section 17).
 
 **Floats** (RFC 0030) never enter the translation. Rule 9 translates only
@@ -980,7 +980,7 @@ The compiler checks every obligation with the defaults.
 The float folds (section 9) add no limit: every integer they form is proven
 to stay below 2^128, for `fof_int` of any value the kernel holds
 (`kadd_width`, `kmul_width`, `kdiv_width`, `norm_width` and `shift_wrap` in
-`formal/coq/FloatKernel.v`).
+`formal/rocq/FloatKernel.v`).
 
 ---
 
@@ -1079,7 +1079,7 @@ generated derivations cover what the generator can build.
 
 ## 17. Mechanization plan
 
-The core is mechanized in part, in `formal/coq`. The configured proof
+The core is mechanized in part, in `formal/rocq`. The configured proof
 assistant is Rocq 9.3.0 (Stdlib 9.2.0), replacing Coq 8.18.0
 (`tools/formal/check.sh`, CTest `formal_kernel_model`, CI job *Formal model*).
 Earlier audit records apply to their original toolchain; a clean Rocq audit
@@ -1445,7 +1445,7 @@ computation.
 
 A fourth, `tests/kernel/float_edges.tsv`, ties the float evaluation of
 section 9 to the IEEE 754 model: 83 operations on encodings, with the vectors
-of `formal/coq/FloatExamples.v` among them. It has a row for every float
+of `formal/rocq/FloatExamples.v` among them. It has a row for every float
 primitive and for the canonicity of a literal: the ties of rounding, overflow
 at exactly half a spacing past the largest value, subnormal results and the
 signs they keep, the infinities, NaN and the signed zeros as operands,
@@ -1556,7 +1556,7 @@ M7 extends the mechanized core with models of the production kernel's
 execution. Its target is an implication from an actual successful native
 execution to acceptance by the existing mathematical checker, followed by
 its soundness theorem. It does not add another production checker or replace
-the M5/M6 replay architecture. The following modules are in `formal/coq/`;
+the M5/M6 replay architecture. The following modules are in `formal/rocq/`;
 their new proof scripts and source certificates are subject to the closure
 conditions in [STATUS.md](STATUS.md#native-kernel-refinement-m7).
 

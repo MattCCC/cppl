@@ -1,5 +1,5 @@
 (* Generated exact source slices. No C++ semantic translation. *)
-From Coq Require Import List String Bool.
+From Stdlib Require Import List String Bool.
 From CppL Require Import NativeBoxSource NativeLayoutSource NativeProofConstruction.
 Import ListNotations.
 Open Scope string_scope.

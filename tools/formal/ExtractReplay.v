@@ -1,14 +1,15 @@
 (* Extract the actual Coq checker, not a separately implemented one.
    The standard extraction mappings use Zarith for nat and Z; never native
    fixed-width OCaml integers for mathematical values or indices. *)
-From Coq Require Import Extraction ExtrOcamlBasic ExtrOcamlNativeString
+From Corelib Require Import Extraction.
+From Stdlib Require Import ExtrOcamlBasic ExtrOcamlNativeString
   ExtrOcamlNatBigInt ExtrOcamlZBigInt.
 From CppL Require Import EvidenceReplay ReplayNormalization.
 Extraction Language OCaml.
 (* Preserve the standard Zarith mapping. At modulus zero, Normalize.v uses
    the identity residue to hold exact @Z coefficients. The executable may
    refuse a coefficient outside the native magnitude, never truncate it. *)
-From Coq Require Import ZArith.
+From Stdlib Require Import ZArith.
 Extraction "replay_arithmetic.ml" Z.modulo Semantics.tin_rangeb.
 Extract Constant Z.modulo => "Replay_limits.modulo".
 Extract Constant Semantics.tin_rangeb => "Replay_limits.in_range".

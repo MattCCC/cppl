@@ -1,6 +1,6 @@
 (* Transport of the actual substitution.cpp and public header; no C++
    parsing decisions in shell. *)
-From Coq Require Import List String Bool Arith.
+From Stdlib Require Import List String Bool Arith.
 From CppL Require Import Syntax Typing NativeSubstitutionExecution NativeSubstitutionSource.
 Import ListNotations.
 Local Open Scope string_scope.

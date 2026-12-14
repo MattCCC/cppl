@@ -328,7 +328,7 @@ struct Terminate {};
 using Operation = std::variant<Assign, Branch, TestNull, Acquire, Begin, Read, ReadPointer, Write, End, Release,
                                Launder, Offset, Member, Copy, Null, Call, Assume, Return, Unwind, Terminate>;
 
-// formal/coq/Resource.v states one constructor of `operation` per alternative,
+// formal/rocq/Resource.v states one constructor of `operation` per alternative,
 // and tests/architecture/formal_model.sh holds the two counts equal.
 static_assert(std::variant_size_v<Operation> == 20);
 

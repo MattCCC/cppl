@@ -26,7 +26,7 @@ namespace k = kernel;
 using detail::Known;
 
 // The rows of the integer lemma table this search instantiates
-// (kernel/src/int_facts.cpp, formal/coq/IntFacts.v).
+// (kernel/src/int_facts.cpp, formal/rocq/IntFacts.v).
 constexpr std::uint32_t kProductUnlessLeast = 0;
 constexpr std::uint32_t kProductUnlessMinusOne = 1;
 constexpr std::uint32_t kTowardZeroNonnegative = 2;

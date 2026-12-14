@@ -1,4 +1,4 @@
-# formal/coq/FloatExamples.v, as bit patterns: an operation of the float
+# formal/rocq/FloatExamples.v, as bit patterns: an operation of the float
 # model (RFC 0030) on literals, and what it evaluates to. Read by
 # kernel_float_edges_test, which normalizes each row with the kernel.
 # Columns: name, operation, format, operand, second operand or the

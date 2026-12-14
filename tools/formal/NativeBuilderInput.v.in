@@ -1,5 +1,5 @@
 (* Generated raw source; the closed Coq grammar interprets the unit. *)
-From Coq Require Import List String Bool ZArith.
+From Stdlib Require Import List String Bool ZArith.
 From CppL Require Import NativeBuilderSource NativeBuilderGrammar
   NativeBuilderMachine NativeBuilderArithmetic Linear Certificate NativeBuilderRegistration.
 Import ListNotations.

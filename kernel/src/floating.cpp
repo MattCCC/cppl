@@ -9,7 +9,7 @@
 #include <optional>
 #include <utility>
 
-// A transcription of formal/coq/FloatEncode.v, FloatCell.v and FloatKernel.v
+// A transcription of formal/rocq/FloatEncode.v, FloatCell.v and FloatKernel.v
 // (RFC 0030, "The evaluation (fixed)"). Each function carries the name of the
 // Coq definition it follows; where Coq divides by a power of two this shifts,
 // and where it takes a residue modulo one this masks, which agree on the

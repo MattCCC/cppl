@@ -1,5 +1,5 @@
 // Automation's compositions of kernel rules, put to the kernel through the
-// functions that build them (formal/coq/Derived.v; docs/KERNEL.md 17).
+// functions that build them (formal/rocq/Derived.v; docs/KERNEL.md 17).
 //
 // Derived.v proves of the model's checker that each composition is accepted
 // exactly when its parts are; tests/kernel/derived_rules_test.cpp states the

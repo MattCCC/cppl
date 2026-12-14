@@ -2,7 +2,7 @@
 // translated by the kernel, give the system the row states, constraint for
 // constraint and disjunction for disjunction, in the kernel's order.
 // tools/formal/check.sh proves the same rows of the Coq model's translation
-// (formal/coq/Linear.v), so the two are checked against one table
+// (formal/rocq/Linear.v), so the two are checked against one table
 // (docs/KERNEL.md 17).
 //
 // A failing row names the system the kernel built, so a new row can be written

@@ -134,7 +134,7 @@ int main() try {
         require_refused(k::float_row,k::kFloatRows,{t});
         require_refused(k::float_row,std::numeric_limits<std::uint32_t>::max(),{t});
     }
-    std::cout << "From Coq Require Import ZArith List.\nFrom CppL Require Import Syntax NativeFactRows.\n"
+    std::cout << "From Stdlib Require Import ZArith List.\nFrom CppL Require Import Syntax NativeFactRows.\n"
                  "From CppL Require IntFacts FloatFacts.\nImport ListNotations.\n"
                  "Definition captured_int : fact_snapshot := [\n";
     bool first=true;

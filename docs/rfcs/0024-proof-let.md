@@ -80,7 +80,7 @@ ImplicationElimination(P -> G, ImplicationIntroduction(P, rest), evidence(P))
 ```
 
 closed over the introduced quantifiers. Both introduction and elimination are
-existing kernel rules (`KERNEL.md`), mechanized in `formal/coq`.
+existing kernel rules (`KERNEL.md`), mechanized in `formal/rocq`.
 
 ## Runtime semantics
 

@@ -14,7 +14,7 @@
 
 // The kernel's evaluation of a float primitive on literals (RFC 0030, "The
 // evaluation (fixed)"): a transcription, function by function and under the
-// same names, of formal/coq/FloatEncode.v, FloatCell.v and FloatKernel.v,
+// same names, of formal/rocq/FloatEncode.v, FloatCell.v and FloatKernel.v,
 // where each primitive is proven to give the encoding of the model's value
 // (`kadd_correct` ... `ktrunc_correct`). Every integer stays within 128 bits
 // by a proven bound (`kadd_width`, `kmul_width`, `kdiv_width`, `norm_width`),
@@ -101,10 +101,10 @@ namespace cppl::kernel {
                                                                        std::vector<Term> operands);
 
 // The number of rows of the float lemma table: every row is below it
-// (formal/coq/FloatFacts.v's `float_rows` and `float_row_beyond`).
+// (formal/rocq/FloatFacts.v's `float_rows` and `float_row_beyond`).
 inline constexpr std::uint32_t kFloatRows = 51;
 
-// Row `row` of the float lemma table at `types` (formal/coq/FloatFacts.v's
+// Row `row` of the float lemma table at `types` (formal/rocq/FloatFacts.v's
 // `float_row`), or nothing when no row has that number and those types.
 [[nodiscard]] std::optional<Proposition> float_row(std::uint32_t row, std::span<const Type> types);
 

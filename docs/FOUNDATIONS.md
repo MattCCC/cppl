@@ -3314,7 +3314,7 @@ flag or environment. The environment at a verified operation is a target
 assumption reported beside each claim that rests on a float (`SPEC.md`
 FLOAT-004, `TRUST.md` TCB-ARITH-009), and never a proposition of the calculus.
 
-The model is mechanized in `formal/coq` over Coq's integers alone, with no
+The model is mechanized in `formal/rocq` over Coq's integers alone, with no
 axiom: rounding is proven correct and unique, each operation's evaluation is
 proven to be the value its rounding relation states, and the kernel's integer
 evaluation is proven to give each primitive's encoding (`TRUST.md` 41).

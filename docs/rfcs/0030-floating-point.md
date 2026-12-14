@@ -5,14 +5,14 @@
 Accepted. Its rules are `SPEC.md` 30 (FLOAT-001 to FLOAT-004) as 1.1.0 froze
 them, and 1.2.0 implements them as `PARTIAL` (`STATUS.md`, "Floating point is
 `PARTIAL`"). The model this RFC rests on is written and checked:
-`formal/coq/FloatRound.v`, `formal/coq/FloatOps.v`, `formal/coq/FloatEncode.v`
-(the kernel's literal encoding), `formal/coq/FloatCell.v` and
-`formal/coq/FloatKernel.v` (the kernel's evaluation) and
-`formal/coq/FloatExamples.v`, whose main theorems `formal/coq/Audit.v` prints
+`formal/rocq/FloatRound.v`, `formal/rocq/FloatOps.v`, `formal/rocq/FloatEncode.v`
+(the kernel's literal encoding), `formal/rocq/FloatCell.v` and
+`formal/rocq/FloatKernel.v` (the kernel's evaluation) and
+`formal/rocq/FloatExamples.v`, whose main theorems `formal/rocq/Audit.v` prints
 and `tools/formal/check.sh` requires to be closed under the global context.
 The literal encoding, the evaluation, the term formers and the `float_fact`
 rule below are fixed, and the core is extended with them
-(`formal/coq/FloatFacts.v`, Implementation 3), so the kernel side can be
+(`formal/rocq/FloatFacts.v`, Implementation 3), so the kernel side can be
 built against them. Two questions are decided (see
 Decisions).
 The kernel implements the core (Implementation 4), and the bridge
@@ -96,7 +96,7 @@ The model has to be self-contained: the Coq model may use no external library
 
 ## The model
 
-All of it is in `formal/coq`, over `Z` and Coq's standard library only.
+All of it is in `formal/rocq`, over `Z` and Coq's standard library only.
 
 **Formats** (`FloatRound.v`). A format is a record of three integers: `prec`
 (significand bits), `emin` (the exponent of the least subnormal) and `gmax`
@@ -358,7 +358,7 @@ admitted (see Safety).
 #### The evaluation (fixed)
 
 The kernel folds a primitive on literals with integers of at most 128 bits,
-written in `formal/coq/FloatKernel.v` as functions on the encodings. Each is
+written in `formal/rocq/FloatKernel.v` as functions on the encodings. Each is
 proven to give the encoding of the model's value, so a C++ transcription
 needs only to follow it. Shifts, `log2` and comparisons below are on
 nonnegative integers. `log2(n)` is the index of the highest set bit
@@ -511,7 +511,7 @@ instantiates a row with `forall_elim` and discharges its premises with
 `implies_elim`. The checker computes `row(k, ts)` and refuses a `k` and `ts`
 with no row. Otherwise the row must equal the goal structurally.
 
-`formal/coq/FloatFacts.v` defines the table (`float_row`). It proves every
+`formal/rocq/FloatFacts.v` defines the table (`float_row`). It proves every
 row true in every interpretation, from the theorem of `FloatOps.v` or
 `FloatOrder.v` the row transcribes (`float_row_sound`, in the audit), so `check_sound` covers the
 rule. A row is added only with its proof, and never because it is "obviously
@@ -561,7 +561,7 @@ machine type with `w` at most the precision: 24 for binary32, 53 for binary64.
 Here `fof_int(t)` is `fprim(fof_int, float(F), [t])`.
 
 Rows 23 to 50, at `cppl-core-0.13.0`, are stated in `KERNEL.md` 11 and
-proven from `formal/coq/FloatOrder.v`. The bridge's obligations on
+proven from `formal/rocq/FloatOrder.v`. The bridge's obligations on
 operands that are not literals need them: a finite value is neither NaN
 nor infinite and one that is neither is finite (23 to 25), a value between
 finite bounds is finite (26), negation keeps the class and reverses `fle`
@@ -584,7 +584,7 @@ so truncating it back gives it again.
 Float terms never enter the translation. Rule 9 translates only equalities
 at an integer type, so a fact or a goal `Eq(float(F), a, b)` makes it refuse
 the whole step, as an equality at any other non-integer type does (`fact` and
-`refuted` in `formal/coq/Linear.v`). A `u1` term built by a float primitive,
+`refuted` in `formal/rocq/Linear.v`). A `u1` term built by a float primitive,
 such as `flt(x, y)`, is an opaque factor like any other `u1` term, with a value
 variable in `{0, 1}`. So linear arithmetic can combine Boolean facts about
 floats, never their values.

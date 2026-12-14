@@ -43,7 +43,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 cd "$work"
 cat > Smoke.v <<'PROOF'
-From Coq Require Import ZArith Lia Extraction ExtrOcamlZBigInt.
+From Stdlib Require Import ZArith Lia Extraction ExtrOcamlZBigInt.
 Open Scope Z_scope.
 Theorem smoke : forall a : Z, a + 0 = a.
 Proof. intros; lia. Qed.

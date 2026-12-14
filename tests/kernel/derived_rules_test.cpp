@@ -1,5 +1,5 @@
 // The derived rules proof statements elaborate to, put to the kernel itself
-// (formal/coq/Derived.v; docs/KERNEL.md 17).
+// (formal/rocq/Derived.v; docs/KERNEL.md 17).
 //
 // A proof statement adds no rule: the obligations generator composes the
 // kernel's own rules, and Derived.v proves of the model's checker that each

@@ -1,5 +1,5 @@
 // The integer lemma table (RFC 0033, KERNEL.md 11): a transcription, row by
-// row, of formal/coq/IntFacts.v's `int_row`. Each row is a closed proposition
+// row, of formal/rocq/IntFacts.v's `int_row`. Each row is a closed proposition
 // about a signed machine type's truncated quotient and the representability of
 // a product, proven true in every interpretation (`int_row_sound`), so the rule
 // adds no assumption. A row is added only with its proof (TRUST.md

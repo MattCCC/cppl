@@ -77,7 +77,7 @@ enum class PrimOp : std::uint8_t {
 // linear translation ever sees a float. The order is fixed: the formal model's
 // float primitives are listed in it (tests/architecture/formal_model.sh).
 //
-// Each denotes the model's total function (formal/coq/FloatOps.v) on values
+// Each denotes the model's total function (formal/rocq/FloatOps.v) on values
 // of the format: arithmetic rounds to nearest, ties to even, with the IEEE 754
 // special cases; the comparisons are C++'s, NaN unordered with everything; a
 // conversion to an integer truncates and wraps. The cases C++ leaves undefined
@@ -184,7 +184,7 @@ struct Element {
 };
 
 // `flit(F, b)`: the value of format F whose IEEE 754 interchange encoding is
-// `b` (RFC 0030, "The literal encoding"; formal/coq/FloatEncode.v). Well typed
+// `b` (RFC 0030, "The literal encoding"; formal/rocq/FloatEncode.v). Well typed
 // exactly when `b` is canonical: in the format's width, and a NaN only as the
 // one quiet NaN with no payload. Canonical encodings and values correspond one
 // to one (`decode_encode`), so two literals of a format are the same value

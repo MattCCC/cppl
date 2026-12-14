@@ -4239,7 +4239,7 @@ state the storage model of §12.10 and Annex E tracks, the judgment by which eac
 operation is checked, and the certificate an independent checker decides. It adds no source
 syntax and changes nothing outside the profile. The identifiers of the implementation's
 representation are in `resource/include/cppl/resource`, and the plain Coq statement of the
-calculus is `formal/coq/Resource.v`.
+calculus is `formal/rocq/Resource.v`.
 
 [MEM-008] The resource state extends the storage model of §12.10 and Annex E; it is not a
 second model. A region of VERIFIED-035 is one allocation: the storage of one complete object

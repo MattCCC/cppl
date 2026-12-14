@@ -14,7 +14,7 @@ done
 grep -q '^Extraction "cppl_checker.ml" replay_run' "$root/tools/formal/ExtractReplay.v"
 printf '%s\n' 'M5/M6 transport boundary verified'
 model=$(sed -n 's/^Definition replay_kernel_version : string := "\([^"]*\)"%string\.$/\1/p' \
-    "$root/formal/coq/EvidenceReplay.v")
+    "$root/formal/rocq/EvidenceReplay.v")
 if [[ -f "$root/kernel/include/cppl/kernel/version.hpp" ]]; then
     native=$(sed -n 's/.*kKernelVersion = "\([^"]*\)".*/\1/p' "$root/kernel/include/cppl/kernel/version.hpp")
     [[ -n "$model" && "$native" == "$model" ]] || { echo 'M5/M6 kernel version drift' >&2; exit 1; }

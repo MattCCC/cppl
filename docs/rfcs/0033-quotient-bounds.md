@@ -6,7 +6,7 @@ Accepted, implemented in C++L 1.2.0 at `cppl-kernel-0.14.0` and
 `cppl-core-0.14.0`. The kernel's rule 19, `int_fact`, concludes a row of a
 table of six closed propositions about a signed machine type's truncated
 quotient and the representability of a product (`KERNEL.md` 11), each proven
-true in every interpretation by `formal/coq/IntFacts.v` (`int_row_sound`) with
+true in every interpretation by `formal/rocq/IntFacts.v` (`int_row_sound`) with
 no axiom and no admitted proof. Automation instantiates the rows
 (`compiler/automation/src/quotients.cpp`) and takes cases on a value a table
 of implications is premised on (`compiler/automation/src/tables.cpp`); the
@@ -99,7 +99,7 @@ Unchanged.
 
 ## Safety
 
-Each row is a theorem of `formal/coq/IntFacts.v` about the model's
+Each row is a theorem of `formal/rocq/IntFacts.v` about the model's
 `Z.quot` and range test, proven for every machine width:
 
 - the quotient of a value of the type by a divisor other than zero is a value

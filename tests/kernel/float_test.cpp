@@ -205,7 +205,7 @@ CPPL_TEST(a_float_row_is_instantiated_inside_its_primitives) {
 
 namespace {
 
-// Rows 23 to 50 written again from formal/coq/FloatFacts.v, apart from the
+// Rows 23 to 50 written again from formal/rocq/FloatFacts.v, apart from the
 // kernel's transcription, so that a row the kernel states otherwise fails here.
 k::Term f1(k::FloatOp op, k::FloatFormat f, k::Term a) {
     return prim(op, k::Type::floating(f), {std::move(a)});

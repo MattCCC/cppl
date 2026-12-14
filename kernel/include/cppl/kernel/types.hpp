@@ -119,7 +119,7 @@ struct IndexedType {
 // other format is a core type (KERNEL.md 2).
 enum class FloatFormat : std::uint8_t { Binary32, Binary64 };
 
-// `float(F)`: the values of the format as `formal/coq/FloatOps.v` has them --
+// `float(F)`: the values of the format as `formal/rocq/FloatOps.v` has them --
 // two signed zeros, two signed infinities, one NaN with neither sign nor
 // payload, and the finite values. Never a real number, and distinct from every
 // integer type: a value reaches an integer type only through `ftrunc`, and an

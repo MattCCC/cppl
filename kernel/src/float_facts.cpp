@@ -1,5 +1,5 @@
 // The float lemma table (RFC 0030, KERNEL.md 11): a transcription, row by row,
-// of formal/coq/FloatFacts.v's `float_row`. Each row is a closed proposition
+// of formal/rocq/FloatFacts.v's `float_row`. Each row is a closed proposition
 // proven true in every interpretation from the FloatOps.v theorem it names
 // (`float_row_sound`), so the rule adds no assumption. A row is added only
 // with its proof (TRUST.md TCB-CORE-008).

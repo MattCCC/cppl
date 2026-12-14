@@ -178,7 +178,7 @@ docker run \
             coq-profile)
                 status=0
                 CPPL_COQ_CLEAN=1 CPPL_COQ_PROFILE=1 sh tools/formal/check.sh build/formal || status=$?
-                for file in build/formal/coq-timing.tsv build/formal/coq-command-timing.tsv build/formal/*.out build/formal/*.err; do
+                for file in build/formal/rocq-timing.tsv build/formal/rocq-command-timing.tsv build/formal/*.out build/formal/*.err; do
                     if [ -f "$file" ]; then cp "$file" /coq-profile/; fi
                 done
                 exit "$status" ;;

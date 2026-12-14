@@ -8,7 +8,7 @@ compiler extensions, not constructs of the C++ language Annex X enumerates, so
 the verified subset's construct rows do not change. No kernel primitive, rule or formal model is added: what a builtin
 stores and returns is stated with the core's wrapping operations and
 representability tests (`KERNEL.md` 5, RFC 0019), whose meaning
-`formal/coq` already proves.
+`formal/rocq` already proves.
 
 ## Summary
 

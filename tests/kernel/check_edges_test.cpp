@@ -1,6 +1,6 @@
 // Every row of check_edges.tsv: the kernel accepts or refuses the evidence for
 // the proposition exactly as the row states. tools/formal/check.sh proves the
-// same verdict of the Coq model's checker (formal/coq/Checker.v, with the
+// same verdict of the Coq model's checker (formal/rocq/Checker.v, with the
 // normalizer of Normalize.v and the arithmetic of Linear.v), so the two are
 // checked against one table of every rule's acceptances and near misses
 // (docs/KERNEL.md 17).

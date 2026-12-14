@@ -1,4 +1,4 @@
-// Every row of float_edges.tsv, the test vectors of formal/coq/FloatExamples.v
+// Every row of float_edges.tsv, the test vectors of formal/rocq/FloatExamples.v
 // as bit patterns: a float primitive applied to literals is well typed and
 // normalizes, in the kernel, to the literal the row states, and a literal is
 // well typed exactly when the row says it is canonical (RFC 0030).

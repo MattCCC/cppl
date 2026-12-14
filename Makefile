@@ -326,7 +326,7 @@ ci-formal-full:
 COQ_RUN = CPPL_COQ_JOBS="$(JOBS)" CPPL_COQ_BUILD_DIR="$(COQ_BUILD_DIR)" \
 	CPPL_COQ_PROFILE_DIR="$(COQ_PROFILE_DIR)" CPPL_COQ_CACHE_DIR="$(COQ_CACHE_DIR)" \
 	CPPL_COQ_DOCKER="$(COQ_DOCKER)" CPPL_COQ_KEEP_GOING="$(COQ_KEEP_GOING)" \
-	CPPL_FORMAL_CACHE="$(FORMAL_CACHE)" sh tools/formal/run-coq.sh
+	CPPL_FORMAL_CACHE="$(FORMAL_CACHE)" sh tools/formal/run-rocq.sh
 
 ## coq: Full incremental proof compilation and assumption audit
 coq:
@@ -346,7 +346,7 @@ coq-profile:
 
 ## coq-selftest: Validate the scheduler and proof cache
 coq-selftest:
-	bash tests/formal/coq_build_scheduler.sh
+	bash tests/formal/rocq_build_scheduler.sh
 
 # Stable legacy commands share the exact same targets, configuration and audit.
 rocq: coq
