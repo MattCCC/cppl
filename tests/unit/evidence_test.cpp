@@ -8,6 +8,7 @@
 // is read without complaint and then refused by kernel::check.
 
 #include "cppl/artifact/evidence.hpp"
+#include "cppl/kernel/box.hpp"
 #include "cppl/kernel/context.hpp"
 #include "cppl/kernel/integer_facts.hpp"
 #include "cppl/kernel/proof.hpp"

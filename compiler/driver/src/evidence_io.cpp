@@ -8,6 +8,7 @@
 #include "cppl/kernel/version.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/obligations/status.hpp"
+#include "cppl/vir/ids.hpp"
 
 #include <cstddef>
 #include <cstdlib>

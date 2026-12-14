@@ -9,11 +9,14 @@
 #include "cppl/resource/state.hpp"
 #include "cppl/resource/terms.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>

@@ -8,7 +8,6 @@
 #include "types.hpp"
 
 #include <clang-c/Index.h>
-#include <cstddef>
 #include <optional>
 #include <string>
 #include <utility>

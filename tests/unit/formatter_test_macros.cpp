@@ -5,7 +5,6 @@
 // it exactly as written. formatter_test.cpp lists the canonical rules under
 // test.
 
-#include "cppl/formatter/format.hpp"
 #include "cppl/testing/test.hpp"
 #include "formatter_test_support.hpp"
 

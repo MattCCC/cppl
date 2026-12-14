@@ -3,15 +3,18 @@
 
 #include "check_support.hpp"
 #include "cppl/kernel/proposition.hpp"
+#include "cppl/kernel/term.hpp"
 #include "cppl/resource/certificate.hpp"
 #include "cppl/resource/program.hpp"
 #include "cppl/resource/state.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace cppl::resource::detail {

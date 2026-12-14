@@ -18,7 +18,6 @@
 #include "cppl/artifact/evidence.hpp"
 #include "cppl/kernel/version.hpp"
 #include "cppl/resource/certificate.hpp"
-#include "cppl/resource/check.hpp"
 #include "cppl/resource/version.hpp"
 
 #include <cstddef>

@@ -9,7 +9,6 @@
 #include "evidence_names.hpp"
 #include "evidence_writer.hpp"
 
-#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>

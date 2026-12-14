@@ -1,7 +1,6 @@
 // Exercise the real driver publication boundary, not a second implementation.
 #include "../../compiler/driver/src/evidence_io.hpp"
 #include "cppl/kernel/check.hpp"
-#include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/term.hpp"
@@ -9,6 +8,7 @@
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/obligations/status.hpp"
 #include "cppl/testing/test.hpp"
+#include "cppl/vir/ids.hpp"
 
 #include <optional>
 #include <utility>

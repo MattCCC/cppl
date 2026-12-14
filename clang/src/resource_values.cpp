@@ -3,7 +3,6 @@
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
 #include "cppl/resource/program.hpp"
-#include "cppl/resource/state.hpp"
 #include "places.hpp"
 #include "resource_lowering.hpp"
 

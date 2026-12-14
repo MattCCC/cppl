@@ -1,6 +1,7 @@
 #include "access.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/location.hpp"
+#include "cppl/source/representation.hpp"
 #include "lowering.hpp"
 #include "places.hpp"
 #include "types.hpp"

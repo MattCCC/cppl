@@ -2,13 +2,13 @@
 
 #include "cppl/resource/models/configuration.hpp"
 
-#include <algorithm>
 #include <array>
 #include <expected>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace cppl::resource::models {
 

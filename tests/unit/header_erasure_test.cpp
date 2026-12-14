@@ -5,8 +5,10 @@
 
 #include "cppl/diagnostics/diagnostic.hpp"
 #include "cppl/erasure/header.hpp"
+#include "cppl/frontend/token.hpp"
 #include "cppl/testing/test.hpp"
 
+#include <cstddef>
 #include <optional>
 #include <string>
 #include <string_view>

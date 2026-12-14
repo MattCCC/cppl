@@ -15,6 +15,7 @@
 #include "cppl/resource/terms.hpp"
 #include "cppl/testing/test.hpp"
 
+#include <cstdint>
 #include <variant>
 #include <vector>
 

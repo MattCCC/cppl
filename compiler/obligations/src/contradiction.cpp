@@ -5,6 +5,7 @@
 #include "cppl/kernel/linear.hpp"
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
+#include "cppl/kernel/types.hpp"
 #include "cppl/refutation/refute.hpp"
 
 #include <expected>
