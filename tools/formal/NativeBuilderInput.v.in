@@ -354,7 +354,7 @@ Qed.
 Print Assumptions captured_configured_builder_exact.
 Print Assumptions captured_configured_builder_refines.
 
-From CppL Require Import NativeOrderedTable NativeOrderedTableSource NativeOrderedTableArithmetic.
+From CppL Require Import NativeContainers NativeOrderedTable NativeOrderedTableSource NativeOrderedTableArithmetic.
 @@ordered_table_source@@
 Example captured_ordered_table_recognized : recognize_ordered_table captured_ordered_table_source = true.
 Proof. vm_compute. reflexivity. Qed.
