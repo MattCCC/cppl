@@ -324,7 +324,7 @@ Proof.
   - cbn [infer_children] in E |- *.
     destruct (f t) as [T|] eqn:F; [|discriminate].
     destruct (infer_children f ts) as [Bs|] eqn:B; [|discriminate].
-    rewrite (H _ _ F), (IH _ B). exact E.
+    rewrite (H _ _ F), (IH _ eq_refl). exact E.
 Qed.
 
 Theorem infer_native_type_more_fuel : forall fuel sig locals t T,
@@ -341,6 +341,7 @@ Proof.
   assert (Eq : forall u U, teq (infer_native_type sig locals k u) U = true ->
       teq (infer_native_type sig locals (S k) u) U = true).
   { intros u U H. apply teq_true in H. rewrite (Child _ _ H). apply teq_some. }
+  remember (S k) as more in Child, Children, Eq |- *.
   destruct t as [i|w s v|d ts|o w s ts|D i u|D u x|F b|o U ts];
     cbn [infer_native_type] in E |- *.
   - exact E.
@@ -391,7 +392,7 @@ Proof.
   intros low high sig locals t T L B E. unfold infer_native_public in *.
   destruct (Z.of_nat low <? uint32_max)%Z; [|discriminate].
   apply Z.ltb_lt in B. rewrite B.
-  eapply infer_native_type_fuel_monotone; [lia|exact E].
+  eapply infer_native_type_fuel_monotone; [|exact E]. lia.
 Qed.
 
 Theorem infer_native_public_depth_failure : forall low high sig locals t,
