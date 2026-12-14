@@ -143,7 +143,7 @@ Print Assumptions captured_checker_dispatch_exact.
 Print Assumptions captured_checker_dispatch_safe.
 Print Assumptions captured_checker_dispatch_sound.
 
-From CppL Require Import NativeAllocatorBridge NativeFrameAllocation NativeDepthPublication NativeRecursiveLifetime NativeContainers.
+From CppL Require Import NativeAllocatorBridge NativeFrameAllocation NativeDepthPublication NativeLayoutInjectivity NativeRecursiveLifetime NativeContainers.
 Theorem captured_scoped_depth_safe : forall C L allowed local_abi assumption_abi budget h goal evidence P e retired,
   read_live_tree h goal = Some (prop_layout P) -> read_live_tree h evidence = Some (evid_layout e) ->
   execute_scoped_depth_source public_check_source validator_check_source checker_dispatch_source C L allowed
@@ -301,7 +301,9 @@ Theorem captured_contextual_trace_sound : forall (C C' : context) (M : model C')
 Proof.
   intros C C' M L allowed l h place budget heap goal evidence P e after copy retired s r rows cops hops i j Q rows' handles B W R C0 E T Read R' C1.
   unfold execute_acceptance_trace in T. rewrite captured_acceptance_handle_admitted in T. inversion T; subst handles.
-  eapply contextual_physical_acceptance_sound; eauto.
+  exact (contextual_physical_acceptance_sound public_check_source validator_check_source
+    checker_dispatch_source C C' M L allowed l h place budget heap goal evidence P e after copy
+    retired s r rows cops hops i j Q rows' B W R C0 E Read R' C1).
 Qed.
 Print Assumptions captured_context_revision_admitted.
 Print Assumptions captured_context_revision_mutations_refused.
