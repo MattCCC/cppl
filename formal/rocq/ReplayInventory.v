@@ -3,7 +3,7 @@
    This theorem accounts for each listed claim, not every possible source
    obligation. No proof is taken from the inventory. *)
 From Stdlib Require Import List String Bool Arith Lia ZArith.
-From CppL Require Import Syntax Semantics Checker Certificate EvidenceReplay ReplayExecution
+From CppL Require Import Syntax Semantics Linear Checker Certificate EvidenceReplay ReplayExecution
   NativeAcceptance NativeLayoutInjectivity NativeBoxSource NativeRecursiveValue NativeTermIdentity.
 Import ListNotations.
 Local Open Scope list_scope.
