@@ -44,7 +44,7 @@ inline constexpr std::uint64_t kMaxBitTermNodes = std::uint64_t{1} << 16U;
 // Why a shift (`shift`) or bitwise operation is not built when the operations
 // of its value would then state `nodes` nodes: nothing when that is within
 // kMaxBitTermNodes.
-[[nodiscard]] std::optional<std::string> oversized_bit_term(std::uint64_t nodes, bool shift);
+[[nodiscard]] std::optional<std::string> oversized_bit_term(std::uint64_t stated, bool shift);
 
 // The nodes of `term`, counted no further than `cap`.
 [[nodiscard]] std::uint64_t term_nodes(const kernel::Term& term, std::uint64_t cap);

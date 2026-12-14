@@ -25,6 +25,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <iostream>
+#include <ranges>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -94,15 +95,15 @@ k::ProofTerm premise_split(const k::IntType& type, const k::Term& condition, con
 // Evidence closed over the laws it rests on, the first outermost (lower_proofs
 // in compiler/obligations/src/generate.cpp; eimps in Derived.v).
 k::ProofTerm relative(const std::vector<k::Proposition>& laws, k::ProofTerm evidence) {
-    for (auto law = laws.rbegin(); law != laws.rend(); ++law) {
-        evidence = k::ProofTerm::implication_introduction(*law, std::move(evidence));
+    for (const auto& law : std::views::reverse(laws)) {
+        evidence = k::ProofTerm::implication_introduction(law, std::move(evidence));
     }
     return evidence;
 }
 
 k::Proposition relative_goal(const std::vector<k::Proposition>& laws, k::Proposition goal) {
-    for (auto law = laws.rbegin(); law != laws.rend(); ++law) {
-        goal = k::Proposition::implication(*law, std::move(goal));
+    for (const auto& law : std::views::reverse(laws)) {
+        goal = k::Proposition::implication(law, std::move(goal));
     }
     return goal;
 }

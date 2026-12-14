@@ -381,6 +381,7 @@ void collect_applied(const vir::Expr& clause, const Program& program, std::vecto
 void characterize(Program& program, const std::vector<std::size_t>& contracts,
                   const std::vector<const vir::Function*>& functions, const DefinitionMap& definitions) {
     std::vector<std::string> group;
+    group.reserve(functions.size());
     for (const vir::Function* function : functions) {
         group.push_back(function->symbol.usr);
     }

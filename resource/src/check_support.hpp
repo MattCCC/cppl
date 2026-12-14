@@ -166,7 +166,7 @@ struct SummaryIndex {
 // A node's rule (check_rules.cpp; calls, returns and unwinds in
 // check_call.cpp).
 [[nodiscard]] Checked<NodeDerivation> derive(const SummaryIndex& summaries, const kernel::Context& definitions,
-                                             const FunctionFacts& facts, std::uint32_t node, const NodeProof& proof);
+                                             const FunctionFacts& facts, std::uint32_t index, const NodeProof& proof);
 
 [[nodiscard]] Checked<NodeDerivation> derive_call(const SummaryIndex& summaries, const kernel::Context& definitions,
                                                   const FunctionFacts& facts, const Node& node, const NodeProof& proof);

@@ -56,6 +56,7 @@ std::expected<void, Failure> Conditions::run() {
         kernel::Proposition precondition = kernel::shift(plan_.preconditions[index], opened);
         if (index < plan_.precondition_applications.size()) {
             std::vector<kernel::Term> parameters;
+            parameters.reserve(plan_.parameters.size());
             for (std::size_t position = 0; position < plan_.parameters.size(); ++position) {
                 parameters.push_back(
                     kernel::Term::variable(kernel::parameter_reference(scope.binders.size(), position)));

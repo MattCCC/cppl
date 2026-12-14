@@ -759,6 +759,7 @@ void generate_contracts(const vir::Module& module, const DefinitionMap& pure_def
                     report(engine, *built.error().first, built.error().second, explain);
                 } else {
                     std::vector<std::size_t> indices;
+                    indices.reserve(members.size());
                     for (const vir::Function* member : members) {
                         indices.push_back(established.at(member->symbol.usr));
                     }

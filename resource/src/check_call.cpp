@@ -418,6 +418,7 @@ class CallRule {
 
     Checked<void> edges(std::initializer_list<EdgeKind> required) const {
         std::vector<EdgeKind> kinds;
+        kinds.reserve(node_.edges.size());
         for (const auto& edge : node_.edges) {
             kinds.push_back(edge.kind);
         }

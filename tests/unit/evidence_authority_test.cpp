@@ -45,7 +45,7 @@ struct Fixture {
         accepted.emplace_back(std::nullopt);
         return {*law.law, law.subject, law.id, law.range.begin, law.goal, true};
     }
-    void add_relative(o::TrustedPremise premise, bool written) {
+    void add_relative(const o::TrustedPremise& premise, bool written) {
         o::Obligation claim;
         claim.subject = "relative_claim";
         claim.origin = o::Origin::ProofProposition;

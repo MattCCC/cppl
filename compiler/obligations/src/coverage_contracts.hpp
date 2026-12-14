@@ -37,7 +37,7 @@ inline std::vector<PropositionCoverageError> contract_statement_coverage(const v
             errors.push_back({function.range.begin, "cannot restate contract declaration: " + result.error().reason});
             continue;
         }
-        const auto reject = [&](std::string field) {
+        const auto reject = [&](const std::string& field) {
             errors.push_back({function.range.begin, "contract " + plan.name + " differs from declaration: " + field});
         };
         if (plan.name != stated.name || plan.symbol != stated.symbol)

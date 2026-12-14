@@ -19,6 +19,7 @@
 #include <iterator>
 #include <limits>
 #include <optional>
+#include <ranges>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -112,8 +113,8 @@ class Lowering {
         if (!charge(scope.size()))
             return std::nullopt;
         P goal = std::move(ranged.tree);
-        for (auto i = scope.rbegin(); i != scope.rend(); ++i)
-            goal = P::for_all(i->type, std::move(goal));
+        for (auto& i : std::views::reverse(scope))
+            goal = P::for_all(i.type, std::move(goal));
         if (exhausted_)
             return std::nullopt;
         return goal;
@@ -223,7 +224,7 @@ class Lowering {
         }
         return result;
     }
-    std::optional<Specification> leaf(Formula truth, std::vector<Formula> conditions) {
+    std::optional<Specification> leaf(Formula truth, const std::vector<Formula>& conditions) {
         auto required = requirement(conditions);
         auto stated = requiring(required, truth);
         if (exhausted_)
@@ -692,7 +693,7 @@ class Lowering {
                      std::move(l->conditions)};
     }
 
-    std::optional<Specification> combine(Junction junction, Specification l, Specification r) {
+    std::optional<Specification> combine(Junction junction, const Specification& l, Specification r) {
         Maybe required;
         Formula truth{P::falsity(), 1};
         Formula stated{P::falsity(), 1};

@@ -141,11 +141,11 @@ class Auditor {
         errors_.push_back({at, std::move(message)});
     }
     kernel::Proposition closed(const State& state, kernel::Proposition goal) const {
-        for (auto i = state.events.rbegin(); i != state.events.rend(); ++i) {
-            if (const auto* type = std::get_if<kernel::Type>(&*i))
+        for (const auto& event : std::views::reverse(state.events)) {
+            if (const auto* type = std::get_if<kernel::Type>(&event))
                 goal = kernel::Proposition::for_all(*type, std::move(goal));
             else
-                goal = kernel::Proposition::implication(std::get<kernel::Proposition>(*i), std::move(goal));
+                goal = kernel::Proposition::implication(std::get<kernel::Proposition>(event), std::move(goal));
         }
         return contracts::quantify(plan_.parameters, std::move(goal));
     }
@@ -166,6 +166,7 @@ class Auditor {
     }
     std::vector<kernel::Term> parameter_values(const State& s) const {
         std::vector<kernel::Term> values;
+        values.reserve(plan_.parameters.size());
         for (std::size_t i = 0; i < plan_.parameters.size(); ++i)
             values.push_back(kernel::Term::variable(kernel::parameter_reference(s.binders.size(), i)));
         return values;
@@ -202,6 +203,7 @@ class Auditor {
         for (std::size_t index = 0; index < applications.applied.size(); ++index) {
             const auto& applied = applications.applied[index];
             std::vector<kernel::Term> arguments;
+            arguments.reserve(applied.arguments.size());
             for (const auto& argument : applied.arguments)
                 arguments.push_back(specialize_term(argument, values, applications.applied.size()));
             hold(applied.callee, std::move(arguments), first + index, s);
@@ -552,12 +554,12 @@ class Auditor {
             State before = s;
             // Remove only propositions from calls that need not execute
             // before this operation; preserve the order of every binder.
-            for (auto it = posts.rbegin(); it != posts.rend(); ++it) {
-                if (!sequenced_before(site, *it->first)) {
-                    if (it->second >= before.events.size() ||
-                        !std::holds_alternative<kernel::Proposition>(before.events[it->second]))
+            for (auto& post : std::views::reverse(posts)) {
+                if (!sequenced_before(site, *post.first)) {
+                    if (post.second >= before.events.size() ||
+                        !std::holds_alternative<kernel::Proposition>(before.events[post.second]))
                         return false;
-                    before.events.erase(before.events.begin() + static_cast<std::ptrdiff_t>(it->second));
+                    before.events.erase(before.events.begin() + static_cast<std::ptrdiff_t>(post.second));
                 }
             }
             auto p = definedness_condition(site, [&](const vir::Expr& e) { return lower(e, before); });
@@ -713,6 +715,7 @@ class Auditor {
         }
         if (loop.measures) {
             std::vector<const vir::Expr*> measures;
+            measures.reserve(loop.measures);
             for (std::size_t i = 0; i < loop.measures; ++i)
                 measures.push_back(&loop.operands[n + loop.invariants + i]);
             return descent(

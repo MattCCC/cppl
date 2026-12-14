@@ -39,6 +39,7 @@ std::string at(std::uint32_t node) {
 Checked<void> edges_are(const Node& node, std::uint32_t index, std::initializer_list<EdgeKind> required,
                         std::optional<EdgeKind> optional = std::nullopt) {
     std::vector<EdgeKind> kinds;
+    kinds.reserve(node.edges.size());
     for (const auto& edge : node.edges) {
         kinds.push_back(edge.kind);
     }

@@ -476,6 +476,7 @@ std::expected<void, Failure> Conditions::returned(const vir::Expr& expression, S
     const auto fresh = static_cast<std::uint32_t>(scope.binders.size() - plan_.parameters.size());
     ++returning_paths;
     std::vector<kernel::Term> values;
+    values.reserve(plan_.parameters.size());
     for (std::size_t index = 0; index < plan_.parameters.size(); ++index) {
         values.push_back(kernel::Term::variable(kernel::parameter_reference(scope.binders.size(), index)));
     }
