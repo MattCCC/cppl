@@ -112,7 +112,7 @@ Lemma destroy_fact_entries_live : forall entries h a,
 Proof.
   induction entries as [|[P t] xs IH]; intros h a; cbn [destroy_fact_entries fold_right map concat snd].
   - simpl. tauto.
-  - rewrite destroy_root_live, IH, in_app_iff. tauto.
+  - unfold destroy_fact_entries in IH. rewrite destroy_root_live, IH, in_app_iff. tauto.
 Qed.
 Lemma destroy_fact_entries_wf : forall entries h,
   recursive_heap_wf h -> recursive_heap_wf (destroy_fact_entries entries h).
