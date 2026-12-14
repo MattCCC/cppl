@@ -136,13 +136,13 @@ Lemma mutate_in_buffer_refines : forall A abi tag op (v t : allocated_vector A),
 Proof.
   intros A abi tag op v t W Valid Same E. unfold mutate_in_buffer in E.
   destruct (op (av_values v)) as [next []|u ex| |] eqn:Op; try discriminate.
-  pose proof (Same next Op) as S. pose proof (allocated_commit_values _ _ _ _ _ _ _ _ E) as V.
+  pose proof (Same next eq_refl) as S. pose proof (allocated_commit_values _ _ _ _ _ _ _ _ E) as V.
   pose proof (allocated_commit_same_owner _ _ _ _ _ _ _ _ S E) as O.
   split.
   - eapply allocated_commit_wf; [exact W|eapply Valid; [exact (proj1 W)|exact Op]| |exact E].
     unfold allocated_same_buffer in S. apply andb_true_iff in S as [Epoch Cap].
     apply Nat.eqb_eq in Epoch,Cap. intros [N|N]; contradiction.
-  - rewrite V. split; [exact Op|exact O].
+  - rewrite V. split; [reflexivity|exact O].
 Qed.
 Lemma pop_same_buffer : forall A (v : allocated_vector A) next,
   vector_pop (av_values v) = Returned next tt -> allocated_same_buffer v next = true.
@@ -356,7 +356,7 @@ Theorem allocated_retire_releases_all : forall A abi tag (v : allocated_vector A
   (forall i, cells (laid_heap (av_heap (allocated_retire v))) i = None) /\
   (forall i, laid_layout (av_heap (allocated_retire v)) i = None).
 Proof.
-  intros. eapply allocated_ownerless_empty; [now apply allocated_retire_wf|reflexivity].
+  intros A abi tag v W. eapply allocated_ownerless_empty; [exact (allocated_retire_wf A abi tag v W)|reflexivity].
 Qed.
 
 (* Query the unique live layout instead of scanning all historical tokens.
