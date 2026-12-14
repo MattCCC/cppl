@@ -44,7 +44,8 @@ add_library(cppl_clang STATIC
     src/formal.cpp
     src/formed_places.cpp
     src/ghost.cpp
-    src/handlers.cpp\n    src/intrinsics.cpp
+    src/handlers.cpp
+    src/intrinsics.cpp
     src/jumps.cpp
     src/library_functions.cpp
     src/loops.cpp
