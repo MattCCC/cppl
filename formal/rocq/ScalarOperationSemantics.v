@@ -19,7 +19,7 @@ Definition scalar_nonzero w s b := scalar_test ONe w s b (Lit w s 0).
 Definition scalar_division_range w a b := PImp
   (scalar_test OEq w true a (Lit w true (min_int w true)))
   (scalar_test ONe w true b (Lit w true (-1))).
-Definition scalar_obligations k w s a b : list prop := match k with
+Definition scalar_obligations k w (s : bool) a b : list prop := match k with
   | ScalarAdd => if s then [scalar_test AddFits w s a b] else []
   | ScalarSub => if s then [scalar_test SubFits w s a b] else []
   | ScalarMul => if s then [scalar_test MulFits w s a b] else []
@@ -28,16 +28,16 @@ Definition scalar_obligations k w s a b : list prop := match k with
   end.
 (* Independent partial semantics. Mathematical integers in the core are
    deliberately not identified here with a C++ machine type. *)
-Definition scalar_safe k w s a b : Prop := match k with
+Definition scalar_safe k w (s : bool) a b : Prop := match k with
   | ScalarAdd | ScalarSub | ScalarMul => if s then in_range w s (scalar_exact k a b) else True
   | ScalarQuot | ScalarRem => b <> 0 /\ (if s then a = min_int w true -> b <> -1 else True)
   end.
-Definition scalar_safe_b k w s a b : bool := match k with
+Definition scalar_safe_b k w (s : bool) a b : bool := match k with
   | ScalarAdd | ScalarSub | ScalarMul => if s then in_rangeb w s (scalar_exact k a b) else true
   | ScalarQuot | ScalarRem => negb (b =? 0) &&
       (if s then negb (a =? min_int w true) || negb (b =? -1) else true)
   end.
-Definition scalar_result k w s a b := match k with
+Definition scalar_result k w (s : bool) a b := match k with
   | ScalarAdd | ScalarSub | ScalarMul => if s then scalar_exact k a b else wrap w s (scalar_exact k a b)
   | ScalarQuot | ScalarRem => scalar_exact k a b end.
 Definition scalar_run k w s a b : option Z :=
@@ -122,7 +122,7 @@ Lemma scalar_unequal_meaning : forall rho w s a b x y,
   hs rho (scalar_test ONe w s a b) <-> x <> y.
 Proof.
   intros rho w s a b x y X Y. unfold scalar_test,pred.
-  cbn [strip_not holds eval map]. rewrite X,Y. cbn [prim_eval zv b2v].
+  cbn [strip_not negb holds eval map]. rewrite X,Y. cbn [prim_eval zv b2v].
   rewrite <- Z.eqb_neq. destruct (x =? y); split; intro H; try reflexivity; discriminate.
 Qed.
 Lemma scalar_nonzero_meaning : forall rho w s b y,
@@ -162,7 +162,7 @@ Proof.
     rewrite X,Y; cbn [prim_eval zv];
     try (rewrite twrap_machine by exact W; reflexivity);
     try (rewrite twrap_small; [reflexivity|apply tin_range_machine; assumption]).
-  all: destruct Safe as [NZ Range]; assert (B : (y =? 0) = false) by now apply Z.eqb_neq; rewrite B.
+  all: destruct Safe as [NZ Range]; assert (B : (y =? 0) = false) by (now apply Z.eqb_neq); rewrite B.
   - f_equal. apply quot_value; try assumption. destruct (Z.eq_dec x (min_int w true)); auto.
   - f_equal. apply twrap_small. apply tin_range_machine; [exact W|]. eapply scalar_unsigned_quot_range; eauto.
   - reflexivity.
@@ -177,7 +177,7 @@ Proof.
   pose proof (proj1 (scalar_obligations_meaning k rho w s a b x y W X Y) Guards) as Safe.
   exists (scalar_result k w s x y). assert (Run : scalar_run k w s x y = Some (scalar_result k w s x y)).
   { apply scalar_run_exact. auto. }
-  split; [exact Run|eapply scalar_lowered_value_exact; eauto].
+  split; [exact Run|exact (scalar_lowered_value_exact k rho w s a b x y _ W RX RY X Y Run)].
 Qed.
 End Meaning.
 

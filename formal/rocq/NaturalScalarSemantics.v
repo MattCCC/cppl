@@ -29,9 +29,9 @@ Definition natural_run k a b : option Z :=
 Theorem natural_safe_decision : forall k a b,
   natural_safe_b k a b = true <-> natural_safe k a b.
 Proof.
-  intros k a b. destruct k; cbn [natural_safe_b natural_safe math_scalar_defined];
+  intros k a b. destruct k; unfold natural_safe_b, natural_safe, math_scalar_defined; cbn beta iota;
     repeat rewrite andb_true_iff; repeat rewrite Z.leb_le;
-    try rewrite negb_true_iff; try rewrite Z.eqb_neq; tauto.
+    try rewrite negb_true_iff; try rewrite Z.eqb_neq; intuition congruence.
 Qed.
 Theorem natural_run_exact : forall k a b r,
   natural_run k a b = Some r <-> natural_safe k a b /\ r = scalar_exact k a b.
@@ -82,7 +82,7 @@ Theorem natural_own_obligations_exact : forall k rho a b x y,
    Forall (hs rho) (natural_own_obligations k a b)) <-> natural_safe k x y.
 Proof.
   intros k rho a b x y A B. rewrite (natural_membership_exact rho a x A), (natural_membership_exact rho b y B).
-  destruct k; cbn [natural_own_obligations natural_safe math_scalar_defined math_scalar_obligations];
+  destruct k; unfold natural_own_obligations, natural_safe, math_scalar_defined; cbn beta iota; try unfold math_scalar_obligations; cbn beta iota;
     try rewrite scalar_forall_nil;
     try (rewrite scalar_forall_cons, scalar_forall_nil, (@scalar_nonzero_meaning Abs I rho 0 true b y B));
     try (unfold natural_subtraction; rewrite scalar_forall_cons, scalar_forall_nil,
