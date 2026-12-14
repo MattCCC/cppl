@@ -309,7 +309,7 @@ Fixpoint compile_regions grammar src : option checker_code :=
     | None => None end end.
 Definition compile_checker_program src := compile_regions checker_grammar (normalize_checker_source src).
 Definition canonical_code : checker_code := map (fun '(r,ps) => (r,seq 0 (List.length ps))) checker_grammar.
-Definition render_checker_grammar grammar : list string := List.concat (map (fun '(_,ps) => List.concat ps) grammar).
+Definition render_checker_grammar (grammar : list (checker_region * list (list string))) : list string := List.concat (map (fun '(_,ps) => List.concat ps) grammar).
 Lemma compile_instructions_exact : forall ps i src code rest,
   compile_instructions ps i src = Some (code,rest) ->
   code = seq i (List.length ps) /\ src = List.concat ps ++ rest.
@@ -346,7 +346,7 @@ Qed.
 Lemma compile_regions_render : forall gs,
   compile_regions gs (render_checker_grammar gs) = Some (map (fun '(r,ps) => (r,seq 0 (List.length ps))) gs).
 Proof.
-  induction gs as [|[r ps] gs IH]; simpl; [reflexivity|].
+  induction gs as [|[r ps] gs IH]; unfold render_checker_grammar in *; cbn [map List.concat compile_regions]; [reflexivity|].
   rewrite compile_instructions_render, IH. reflexivity.
 Qed.
 Theorem checker_grammar_complete : forall src,
