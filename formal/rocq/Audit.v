@@ -2604,3 +2604,10 @@ Print Assumptions NativeFactStorage.fact_entry_live.
 Print Assumptions NativeFactStorage.fact_read_values_complete.
 Print Assumptions NativeFactStorage.fact_read_entries_sound.
 Print Assumptions NativeFactStorage.fact_read_dead_root_refused.
+
+(* Resource terms (RFC 0031, SPEC.md MEM-017, MEM-020): an owed comparison the
+   spelling settled holds, and an owed proposition gives the comparison. *)
+From CppL Require ResourceTerms.
+Print Assumptions ResourceTerms.owe_at_most_sound.
+Print Assumptions ResourceTerms.owe_below_sound.
+Print Assumptions ResourceTerms.owe_equal_sound.
