@@ -74,8 +74,8 @@ Proof. intros i s [E B]. split; [exact E|]. simpl. apply set_revision_bound; aut
 Lemma revision_commit_wf : forall i rows s, revision_wf s -> revision_wf (revision_commit i rows s).
 Proof.
   intros i rows s [E B]. split.
-  - simpl. eapply history_snoc_extends; eauto.
-  - simpl. rewrite app_length. simpl. apply set_revision_bound; [intros j; specialize (B j); lia|lia].
+  - cbn [revision_commit revision_rows]. eapply history_snoc_extends; exact E.
+  - simpl. rewrite length_app. simpl. apply set_revision_bound; [intros j; specialize (B j); lia|lia].
 Qed.
 Theorem revision_define_success : forall slot row tf vf s t,
   revision_define slot row tf vf s = Returned t true ->
