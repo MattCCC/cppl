@@ -812,6 +812,10 @@ cppl_add_script_test(negative_objective_cpp negative/objective_cpp.sh)
 # what C++ declares (RFC 0031 MSP-019, MSP-020, MSP-022, MSP-055).
 cppl_add_script_test(e2e_exceptional_flow e2e/exceptional_flow.sh)
 cppl_add_script_test(negative_exceptional_flow negative/exceptional_flow.sh)
+# Exception handlers: a `try` block's handlers entered with what was written
+# before the exception (SPEC.md Annex K.3; RFC 0031 MSP-020, MSP-022).
+cppl_add_script_test(e2e_exception_handlers e2e/exception_handlers.sh)
+cppl_add_script_test(negative_exception_handlers negative/exception_handlers.sh)
 # Interfaces proven in an Objective-C++ unit, bound to its language mode and
 # Objective-C semantics (RFC 0032 CLI-020).
 cppl_add_script_test(negative_objective_cpp_interfaces negative/objective_cpp_interfaces.sh)

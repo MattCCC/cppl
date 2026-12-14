@@ -718,11 +718,14 @@ struct Function {
     std::optional<std::size_t> destructed;
 
     // Each call this body makes while a local whose destructor it runs is
-    // alive, to a function not declared not to throw. An exception ending
+    // alive, or inside a `try` block, to a function not declared not to
+    // throw, that no exceptional continuation models. An exception ending
     // such a call would run that destructor as it leaves the local's scope,
     // where nothing shows the destructor's precondition holds or that the
-    // members it is handed hold values, so each callee must be shown not to
-    // throw (SPEC.md CLASS-005, TRUST.md TCB-EXCEPT-003).
+    // members it is handed hold values, or enter a handler from a state
+    // nothing lowered, so each callee must be shown not to throw (SPEC.md
+    // CLASS-005, Annex K.3, TRUST.md TCB-EXCEPT-003). `local` is empty where
+    // no such local is alive, and `try_line` is 0 outside a `try` block.
     struct ExposedCall {
         std::string callee_usr;
         std::string callee;
@@ -731,6 +734,7 @@ struct Function {
         // What runs there, where it is no call: a `throw`, a range-based
         // `for`, an object's construction. Empty for a call.
         std::string construct = {};
+        std::uint32_t try_line = 0;
     };
     std::vector<ExposedCall> exposed_calls;
 

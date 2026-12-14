@@ -586,7 +586,7 @@ struct BodyLowering {
                                      unsigned depth);
 
     // `throw` on the path (exceptions.cpp).
-    std::optional<Expr> lower_throw(CXCursor thrown, const Locals& locals);
+    std::optional<Expr> lower_throw(CXCursor thrown, const Continuation& next, const Locals& locals, unsigned depth);
 
     // A claim that a path cannot occur, and a case split on it (path_markers.cpp).
     [[nodiscard]] std::optional<std::string> contradiction_marker(CXCursor statement) const;
@@ -735,7 +735,7 @@ struct BodyLowering {
     std::optional<std::string> schedule_destruction(CXCursor declaration, CXCursor destructor, const std::string& name,
                                                     const Continuation& next);
     [[nodiscard]] std::optional<std::string> alive_destroyed(const Locals& locals) const;
-    void expose_calls(CXCursor statement, const Locals& locals);
+    void expose_calls(CXCursor statement, const Continuation& next, const Locals& locals);
     static constexpr std::string_view kThrowSite = "a 'throw'";
     void throwing_sites(CXCursor root, bool throws, bool closed, std::vector<Function::ExposedCall>& sites,
                         unsigned depth) const;
@@ -750,8 +750,9 @@ struct BodyLowering {
     std::optional<Expr> returning(Expr value, const Locals& locals, CXCursor at);
 
     // Unwinding (unwinding.cpp): a statement that may end by an exception
-    // while a local whose destructor this body runs is alive has a second
-    // continuation, the exception leaving it (SPEC.md Annex K.2). A watch
+    // while a local whose destructor this body runs is alive, or inside a
+    // `try` block, has a second continuation, the exception leaving it
+    // (SPEC.md Annex K.2, K.3). A watch
     // records which entries the statement writes on its way to `next`; it is
     // paused while what follows the statement is lowered.
     struct Watch {
@@ -776,10 +777,49 @@ struct BodyLowering {
     [[nodiscard]] std::vector<Function::ExposedCall> statement_throwing_sites(CXCursor statement) const;
     [[nodiscard]] std::vector<Function::ExposedCall> declarator_throwing_sites(CXCursor declaration) const;
     std::optional<Expr> lower_excepting(CXCursor at, const Continuation& next, const Locals& locals,
-                                        const std::vector<Function::ExposedCall>& sites,
+                                        const std::vector<Function::ExposedCall>& sites, unsigned depth,
                                         const std::function<std::optional<Expr>()>& normal);
-    std::optional<Expr> unwind(const Locals& locals, CXCursor at, const std::vector<Expr>& thrown);
     [[nodiscard]] std::vector<Function::ExposedCall> uncovered(std::vector<Function::ExposedCall> exposed) const;
+
+    // Handlers (handlers.cpp): an exception thrown where a `try` block is
+    // open goes to its handlers, each tried in turn, the first that catches
+    // it entered with the locals the block declared destroyed; one none of
+    // them catches leaves the `try` (SPEC.md Annex K.3). `type` is the
+    // exception object's, where a `throw` states it, and `value` its value,
+    // where the bridge models it; a handler being lowered is what a rethrow
+    // `throw;` in it rethrows.
+    struct Thrown {
+        std::optional<CXType> type;
+        std::vector<Expr> value;
+    };
+    struct TryFrame {
+        CXCursor statement = clang_getNullCursor();
+        const std::vector<CXCursor>* block = nullptr; // the statements of the `try` block
+        const Continuation* next = nullptr;           // what follows the `try` statement
+        std::vector<CXCursor> handlers;
+        std::size_t loops = 0; // the loops, switches and lambdas being lowered around it
+        std::size_t switches = 0;
+        std::size_t lambdas = 0;
+        unsigned entered = 0; // the routes into its handlers lowered so far
+    };
+    struct Handling {
+        const std::vector<CXCursor>* body = nullptr;
+        const Thrown* thrown = nullptr;
+    };
+    std::vector<TryFrame*> tries;
+    std::vector<Handling> handling;
+    [[nodiscard]] TryFrame* catching(const Continuation* from) const;
+    [[nodiscard]] const Thrown* rethrown(const Continuation* from) const;
+    [[nodiscard]] bool excepting(const Continuation& next, const Locals& locals) const;
+    std::optional<Expr> unwind(const Locals& locals, CXCursor at, const Continuation* from, const Thrown& thrown,
+                               unsigned depth);
+    std::optional<Expr> lower_try(CXCursor statement, const Continuation& next, const Locals& locals, unsigned depth);
+    std::optional<Expr> dispatch(TryFrame& frame, std::size_t handler, const Locals& locals, CXCursor at,
+                                 const Thrown& thrown, unsigned depth);
+    std::optional<Expr> enter_handler(TryFrame& frame, std::size_t handler, const Locals& locals, const Thrown& thrown,
+                                      unsigned depth);
+    [[nodiscard]] std::expected<std::optional<Type>, std::string> caught_parameter(CXCursor handler,
+                                                                                   CXCursor parameter) const;
 
     // Lambdas (closure_lowering.cpp): a closure local and its copies, a call
     // whose lambda's body is lowered where it stands, and a return, which
@@ -852,5 +892,8 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
 constexpr std::size_t kMaxReturnPaths = 128;
 
 std::string unmodeled_statement(const std::string& found);
+
+// The statement lists still open at `to`, the innermost first (destructions.cpp).
+std::vector<const std::vector<CXCursor>*> open_scopes(const Continuation* to);
 
 } // namespace cppl::clangbridge::detail

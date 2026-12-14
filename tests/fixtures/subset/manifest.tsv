@@ -100,8 +100,8 @@ CONSTRUCT-097	continue statement	verified	x097_continue_statement.cpp	error \[ke
 CONSTRUCT-098	return statement	verified	x098_return_statement.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-099	goto statement	verified	x099_goto_statement.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-100	label statement	verified	x100_label_statement.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
-CONSTRUCT-101	try block	refused	x101_try_block.cpp	only if/else, while and for loops, blocks, local declarations, assignments, and
-CONSTRUCT-102	catch handler	refused	x102_catch_handler.cpp	only if/else, while and for loops, blocks, local declarations, assignments, and
+CONSTRUCT-101	try block	verified	x101_try_block.cpp	error \[proof-failure\]: return path 'probe path [0-9]+' does not satisfy its contract
+CONSTRUCT-102	catch handler	verified	x102_catch_handler.cpp	error \[proof-failure\]: return path 'probe path [0-9]+' does not satisfy its contract
 CONSTRUCT-103	throw expression	verified	x103_throw_expression.cpp	error \[kernel-rejection\]: return path 'probe path [0-9]+' does not satisfy its contract
 CONSTRUCT-104	inline asm	refused	x104_inline_asm.cpp	only if/else, while and for loops, blocks, local declarations, assignments, and
 CONSTRUCT-105	local variable declaration	verified	x105_local_variable_declaration.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract

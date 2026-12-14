@@ -72,8 +72,6 @@ std::string statement_name(CXCursorKind kind) {
             return "a 'goto' statement";
         case CXCursor_LabelStmt:
             return "a label";
-        case CXCursor_CXXTryStmt:
-            return "a 'try' block (exception handlers are not modeled)";
         case CXCursor_CXXThrowExpr:
             return "a 'throw' that is not a statement of its own";
         case CXCursor_NullStmt:
@@ -214,23 +212,24 @@ std::optional<Expr> BodyLowering::lower_statements(const Continuation& from, con
 // of its own (RFC 0014 §17 step 6).
 std::optional<Expr> BodyLowering::lower_statement(CXCursor statement, const Continuation& next, const Locals& locals,
                                                   unsigned depth) {
-    if (!destructions.empty()) {
-        expose_calls(statement, locals);
+    if (!destructions.empty() || !tries.empty()) {
+        expose_calls(statement, next, locals);
     }
     std::vector<Local> enclosing;
     enclosing.swap(formed_derefs);
     const CXCursor outer = current_statement;
     current_statement = statement;
     // A statement that may end by an exception while a local whose
-    // destructor this body runs is alive has a continuation for that
-    // exception (unwinding.cpp). Lowered again after its nested effects, it
-    // is still inside the one it already has.
+    // destructor this body runs is alive, or inside a `try` block, has a
+    // continuation for that exception (unwinding.cpp, handlers.cpp). Lowered
+    // again after its nested effects, it is still inside the one it already
+    // has.
     std::vector<Function::ExposedCall> sites;
-    if (!destructions.empty() && clang_equalCursors(outer, statement) == 0 && alive_destroyed(locals).has_value()) {
+    if (clang_equalCursors(outer, statement) == 0 && excepting(next, locals)) {
         sites = statement_throwing_sites(statement);
     }
     std::optional<Expr> lowered = sites.empty() ? lower_statement_form(statement, next, locals, depth)
-                                                : lower_excepting(statement, next, locals, sites, [&] {
+                                                : lower_excepting(statement, next, locals, sites, depth, [&] {
                                                       return lower_statement_form(statement, next, locals, depth);
                                                   });
     current_statement = outer;
@@ -250,6 +249,11 @@ std::optional<Expr> BodyLowering::lower_statement_form(CXCursor statement, const
     if (kind == CXCursor_CompoundStmt) {
         const std::vector<CXCursor> nested = children_of(statement);
         return lower_statements(Continuation{&next, &nested, 0}, locals, depth + 1);
+    }
+    // A `try` statement: its block, then what follows it, and where an
+    // exception thrown in the block goes, its handlers (handlers.cpp).
+    if (kind == CXCursor_CXXTryStmt) {
+        return lower_try(statement, next, locals, depth);
     }
     // A parenthesized expression is the expression it holds (C++
     // [expr.prim.paren]). A comma fold, `((total += values), ...)`, is
@@ -277,11 +281,12 @@ std::optional<Expr> BodyLowering::lower_statement_form(CXCursor statement, const
         }
     }
     // `throw e;` ends the path (SPEC.md 33), running the destructor of each
-    // local alive as the exception leaves its scope (Annex K.2).
+    // local alive as the exception leaves its scope (Annex K.2), into a
+    // handler that catches it (K.3).
     if (clang_getCursorKind(strip_parens(statement)) == CXCursor_CXXThrowExpr) {
         Paused paused;
         observe(nullptr, locals, paused);
-        return lower_throw(strip_parens(statement), locals);
+        return lower_throw(strip_parens(statement), next, locals, depth);
     }
     // A checked arithmetic builtin whose result is discarded is the write it
     // makes, lowered above as the statement's side effect.

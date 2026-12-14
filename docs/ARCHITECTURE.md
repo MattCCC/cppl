@@ -1885,13 +1885,22 @@ VIR/obligation generation must model, where a verified claim depends on it:
 **[ARCH-EXCEPT-001]** An exception edge MUST NOT inherit normal-return
 postconditions.
 
-What this implementation builds (`SPEC.md` Annex K.2): the Clang bridge lowers
-a statement that may end by an exception while a local whose destructor the
-body runs is alive as an `ExceptionalEdge` with two continuations
-(`clang/src/unwinding.cpp`). The normal one is the statement as it completes;
-the exceptional one gives every entry the statement writes on its way to what
-follows it a version no fact describes, runs the destructor of each local
-alive there, the latest declared first, and ends at an `ExceptionalExit`. A
+What this implementation builds (`SPEC.md` Annex K.2, K.3): the Clang bridge
+lowers a statement that may end by an exception while a local whose destructor
+the body runs is alive, or inside a `try` block, as an `ExceptionalEdge` with
+two continuations (`clang/src/unwinding.cpp`). The normal one is the statement
+as it completes; the exceptional one gives every entry the statement writes on
+its way to what follows it a version no fact describes, then unwinds
+(`clang/src/handlers.cpp`): where a `try` block is open on the statement's
+chain of statement lists, the destructor of each local declared inside it
+runs, the latest declared first, and its handlers are tried in order, a
+handler whose type the exception's may or may not be being a choice of two
+routes on a value no fact describes; with none open, the destructor of each
+local alive runs and the path ends at an `ExceptionalExit`. A `throw` unwinds
+the same way from where it stands, and a rethrow from the handler around it,
+with the type and value caught. A handler's block is lowered as what follows
+the exception, then what follows the `try` statement, so each route into it is
+a path like any other and no join is formed. A
 declarator after the first of one declaration has an edge of its own, since
 the locals before it are alive. Elaboration drops the exceptional continuation
 only where every site is a call of a unit function the may-throw fixpoint
@@ -1902,8 +1911,9 @@ from one state, and which has no term, so a body holding one is never unfolded.
 The edge maps onto the resource program's node with one `Normal` and one
 `Exceptional` edge (`resource/include/cppl/resource/program.hpp`). A site the
 statement edge does not cover, such as one in a condition, stays refused by
-name. Handlers, `noexcept` bodies that throw, and constructors and
-function-try-blocks an exception may leave are not yet modeled (`STATUS.md`).
+name, as is one inside a `try` block. `noexcept` bodies that throw, and
+constructors and function-try-blocks an exception may leave, are not yet
+modeled (`STATUS.md`).
 
 ---
 

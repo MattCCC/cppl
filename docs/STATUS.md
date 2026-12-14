@@ -1255,8 +1255,21 @@ normal return only, while every returning path still owes it, a loop path that
 continues still owes the invariant, and evaluating a modeled thrown value owes
 its definedness obligations. A thrown object of a standard exception class
 built from a string literal needs no model of its constructor (`TRUST.md` §23).
-A caller continues only on its callee's normal return. Refused in a verified
-body: `try` and handlers (Annex K.3), a rethrow, a `throw` inside an
+A caller continues on its callee's normal return and, inside a `try` block, on
+each route into a handler. Handlers are modeled (Annex K.3, EXCEPTCONCUR-007 to
+EXCEPTCONCUR-009, `TRUST.md` TCB-EXCEPT-005): an exception thrown where a `try`
+block is open, by a `throw`, a rethrow in a handler or a statement that may end
+by one, destroys the locals the block declared and enters the first handler
+whose type catches it, with what was written before the exception; where the
+types decide neither way, as for a call's exception, the handler and those
+after it are each a route. A handler's parameter holds the thrown value where
+the handler names the type thrown, and a `return`, `break` or `continue` in a
+handler goes where it would outside the `try` statement. Refused in a verified
+body: a rethrow outside a handler, a class object caught by value, a handler's
+parameter read through a reference or of a type other than an unrefined
+integer or `bool`, inside a `try` block a call in a condition or an unsafe
+block that may throw and a `throw` in an unsafe block, more than 64 routes into
+the handlers of one `try` statement, a `throw` inside an
 expression, an exception object whose construction is not modeled, a body
 none of whose paths returns normally and that evaluates nothing owing an
 obligation, whose contract would be claimed with nothing proven of it, and a
@@ -1269,11 +1282,12 @@ its body returns normally", and the JSON report marks it `"vacuous": true`.
 It lists only a body that has no returning path at all. A body with a
 returning path that cannot be reached is not listed, because nothing proves
 that the path cannot be reached; a `contradiction` written on that path
-proves it, and the body is then listed. Annex X CONSTRUCT-103 is verified in the subset matrix. Driven by
-`e2e_exceptions`, `negative_exceptions` and `e2e_safety_subset`. Unwinding out of a verified body
-through the destructors of its locals is modeled (K.2, `e2e_exceptional_flow`). `PARTIAL` because
-handlers, unwinding into a verified continuation, and exception-freedom claims (EXCEPTCONCUR-002)
-are not modeled.
+proves it, and the body is then listed. Annex X CONSTRUCT-101 to CONSTRUCT-103 are verified in the
+subset matrix. Driven by `e2e_exceptions`, `negative_exceptions`, `e2e_exception_handlers`,
+`negative_exception_handlers` and `e2e_safety_subset`. Unwinding out of a verified body through the
+destructors of its locals is modeled (K.2, `e2e_exceptional_flow`). `PARTIAL` because
+function-try-blocks, an exception escaping a constructor, a handler in a function declared not to
+throw, and exception-freedom claims (EXCEPTCONCUR-002) are not modeled.
 
 ---
 
@@ -3198,13 +3212,12 @@ by a `double` are refused by name.
 The constructs a verified body may use are listed, one row for each construct
 of `SPEC.md` Annex X, in `tests/fixtures/subset/manifest.tsv`, and
 `e2e_safety_subset` checks every row on every run (RFC 0022). Of the 151
-constructs, 126 are verified: each has a fixture that is proven with nothing
+constructs, 128 are verified: each has a fixture that is proven with nothing
 unresolved and runs, and a refused twin, the same program with one thing
 changed, that shows the construct is modeled rather than passed over. The other
-25 are refused wherever a verified body uses them, each with the diagnostic its
+23 are refused wherever a verified body uses them, each with the diagnostic its
 row pins, and never written to an object: among them pointers
-other than parameters read under `readable`,
-`try` and `catch`, dynamic allocation,
+other than parameters read under `readable`, dynamic allocation,
 `typeid`, a `dynamic_cast` that tests a dynamic type, casts between class types
 other than a conversion to a reference to a base whose members the class holds
 and a downcast of an object known to be of the class cast to or of one deriving
@@ -5232,7 +5245,7 @@ in `KERNEL.md` against the version header without freezing its contents.
 
 | Frozen document | SHA-256 of its text, line endings as LF |
 | --- | --- |
-| `docs/SPEC.md` | `1314225890cded30e6a382115b7e6766804f7f90d0614ff0531debde1d13cbd1` |
+| `docs/SPEC.md` | `3fccd48acf26465073a41531627f3d638863fd6df8799bc07c1e05f948365f57` |
 | `docs/GRAMMAR.md` | `1ee8cc7f6842e37f371e519e4bcaa05c0e088db7a10ce56bbdd1a09659945f3e` |
 
 The release history and RFCs remain recorded in `CHANGELOG.md`. The M5/M6

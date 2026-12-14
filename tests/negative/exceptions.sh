@@ -69,12 +69,16 @@ refuse throws_overflowing_value \
 refuse throws_never_returns \
     "throws_never_returns.cpp:4:14: error [unsupported-semantics]: verified function 'failing' cannot be stated to the formal core: no path of this body returns normally"
 
+# SPEC: EXCEPTCONCUR-009
+# A handler that catches the exception runs, and what it returns owes the
+# postcondition (Annex K.3).
+refuse throws_in_try \
+    "throws_in_try.cpp:11:16: error [proof-failure]: return path 'checked path 1' does not satisfy its contract"
+
 # SPEC: INTERACT-033
 # What is not modeled is refused where it is written.
 refuse throws_rethrow \
     "throws_rethrow.cpp:4:14: $(body rethrown "a rethrow 'throw;' is not modeled")"
-refuse throws_in_try \
-    "throws_in_try.cpp:4:14: $(body checked "only if/else, while and for loops, blocks, local declarations, assignments, and return statements are modeled; found a 'try' block (exception handlers are not modeled)")"
 refuse throws_in_expression \
     "throws_in_expression.cpp:3:14: $(body checked "a 'throw' inside an expression is not modeled: a 'throw' is modeled as a statement of its own")"
 refuse throws_unmodeled_object \

@@ -153,7 +153,10 @@ namespace cppl::obligations {
 // exception, owing each precondition there (SPEC.md Annex K.2; TRUST.md
 // TCB-OBJ-012, TCB-EXCEPT-003): a contract version 12 proved may be refused,
 // and one it refused for a `throw` or a call made while such a local was alive
-// may be proven.
+// may be proven. It lowers a `try` statement's handlers, entered by each
+// exception their types may catch with what was written before it, so a
+// contract version 12 refused for a `try` block may be proven (SPEC.md Annex
+// K.3; TRUST.md TCB-EXCEPT-005).
 // In a specification's term, beneath `!` or compared as a value, `&&` and `||`
 // owe their second operand's definedness where the first selects it, where
 // version 12 owed it wherever the clause was stated, so a contract version 12

@@ -127,8 +127,9 @@ reject explicit_cast 'does not satisfy its contract' \
 # A switch is modeled (negative/switch_statements.sh): what it returns is checked.
 reject switch_statement 'does not satisfy its contract' \
     'verified unsigned f(unsigned x) ensures (result == 0u) { switch (x) { default: return x; } }'
-reject try_block "found a 'try' block" \
-    'verified unsigned f(unsigned x) ensures (result == x) { try { return x; } catch (...) { return x; } }'
+# A handler is modeled (negative/exception_handlers.sh): what it returns is checked.
+reject try_block 'does not satisfy its contract' \
+    'verified unsigned f(unsigned x) ensures (result == x) { try { if (x > 3u) throw 1; return x; } catch (...) { return x + 1u; } }'
 reject discarded_call 'not declared pure' \
     'unsigned h(unsigned x); verified unsigned f(unsigned x) ensures (result == x) { h(x); return x; }'
 # SPEC: TERMINATION-007

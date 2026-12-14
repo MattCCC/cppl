@@ -156,6 +156,29 @@ text and its status row in `docs/STATUS.md`.
   kernel change; the verification semantics stays `cppl-verification-13`
   (`e2e_exceptional_flow`, `negative_exceptional_flow`; `docs/TRUST.md`
   TCB-OBJ-012, TCB-EXCEPT-003).
+- Exception handlers (RFC 0031 workstream C1, MSP-020, MSP-022; `SPEC.md`
+  Annex K.3, EXCEPTCONCUR-007 to EXCEPTCONCUR-009): a `try` statement in a
+  verified body was refused by name. It is now lowered: an exception thrown
+  inside its block, by a `throw`, a rethrow or a statement that may end by
+  one, runs the destructor of each local the block declared and enters the
+  first handler whose type catches it, with what was written before the
+  exception, then what follows the `try` statement, owing what any path owes.
+  A handler naming the thrown type catches it, one of another arithmetic or
+  enumeration type is passed, and where the types decide neither way, as for
+  a call's exception, the handler and those after it are each a route. A
+  handler's integer or `bool` parameter holds the value thrown where it names
+  the thrown type; `break`, `continue` and `return` in a handler go where they
+  would outside the `try`; a rethrow `throw;` in a handler throws its
+  exception again. A class object caught by value, a handler's parameter read
+  through a reference or of another type, inside a `try` block a call in a
+  condition and a `throw` in an unsafe block, and more than 64 routes into one
+  statement's handlers are refused by name. A verified body with a `try`
+  statement, refused by 1.1.0, may now be proven, and Annex X's try-block and
+  catch-handler constructs are verified in the subset matrix. No kernel
+  change; the verification semantics stays `cppl-verification-13`
+  (`e2e_exception_handlers`, `negative_exception_handlers`,
+  `negative_exceptions`, `e2e_safety_subset`; `docs/TRUST.md`
+  TCB-EXCEPT-005).
 - Resource evidence contract of the memory safety profile (RFC 0031 workstream
   B; `SPEC.md` 32.7, MEM-008 to MEM-023): the resource state the storage model
   of `SPEC.md` 12.10 tracks, written out so an independent checker can check

@@ -7758,16 +7758,19 @@ proof bookkeeping (36, ABI-*).
 - Destructors run in the C++ specified order.
 - Their effects mutate the logical state of the exceptional continuation.
 - A destructor that ends lifetime invalidates all dependent facts.
+
 - [EXCEPTCONCUR-003] A statement of a verified body that may end by an exception has an
   exceptional continuation beside its normal one. It begins where the statement began, with
   every place the statement may have written before the exception holding a value no fact
   describes; nothing established only where the statement completes, a callee's postcondition
   included, holds there.
+
 - [EXCEPTCONCUR-004] On that continuation the destructor of each local alive where the exception
   is thrown runs, the latest constructed first ([except.ctor]), each a call owing the
   destructor's precondition at the values its object then holds; a local declared by an earlier
   declarator of the same declaration is alive while a later declarator is initialized. With no
   handler in the body, the exception then leaves the function, owing no postcondition.
+
 - [EXCEPTCONCUR-005] A call has an exceptional continuation unless its callee cannot leave it by
   an exception: the callee is declared non-throwing, so an exception reaching its end calls
   `std::terminate` (K.4), or a checked analysis of the unit's bodies shows the callee's every
@@ -7781,6 +7784,36 @@ proof bookkeeping (36, ABI-*).
 - A handler receives only facts common to exceptional paths that can select it, plus facts
   established by the exception-type match/binding.
 
+- [EXCEPTCONCUR-007] An exception thrown where a `try` block of a verified body is open, by a
+  `throw`, a rethrow or a statement's exceptional continuation (EXCEPTCONCUR-003), leaves every
+  block inside that `try` block, the destructor of each local those blocks declared running as
+  EXCEPTCONCUR-004 states, and goes to the handlers of the innermost such `try` statement in the
+  order they are written. An exception no handler catches leaves the `try` statement as if thrown
+  there. A site whose exception an implementation does not route to a handler by a statement's
+  exceptional continuation, such as a call in a condition, a `throw` in an unsafe block, or an
+  exception leaving the body of a lambda lowered where it is called, is refused by name inside a
+  `try` block, never taken not to throw.
+
+- [EXCEPTCONCUR-008] A handler catches an exception object whose type it names, by value or by
+  reference, ignoring cv-qualification, and `catch (...)` catches every one; a handler of an
+  arithmetic, enumeration, class or pointer type never catches an object of an arithmetic or
+  enumeration type it does not name ([except.handle]). Where the types decide neither way, as for
+  a base class, a pointer conversion or an exception whose type is not stated where it is thrown,
+  the handler and those after it are each reached, on routes chosen by a value no fact describes.
+  A handler's parameter that its block names holds the thrown value where the handler names the
+  type a `throw` states, and otherwise a value of its type no fact describes. A class object
+  caught by value, and a parameter its block names that is a reference or is not an integer or
+  `bool` free of refinement, are refused by name.
+
+- [EXCEPTCONCUR-009] A handler's block runs in the state the exception leaves (EXCEPTCONCUR-003),
+  with the locals of the `try` block destroyed, and then what follows the `try` statement; every
+  path through it owes what any path owes, so a return in it owes the postcondition, and a
+  `break` or `continue` in it belongs to a loop or switch around the `try` statement. A rethrow
+  `throw;` in a handler throws again the exception the innermost handler around it caught, of the
+  same type and value; outside every handler of the body it is refused by name. An implementation
+  may bound the routes into the handlers of one `try` statement, refusing by name a body that
+  exceeds the bound.
+
 ## K.4 `noexcept`
 
 - [EXCEPTCONCUR-002] The C++ exception specification controls runtime termination behavior and type properties.
@@ -7788,6 +7821,7 @@ proof bookkeeping (36, ABI-*).
   escapes.
 - If a semantic use requires exception freedom, that fact must be established separately
   from the ordinary postcondition.
+
 - [EXCEPTCONCUR-006] A declaration that a function does not throw states what its caller's
   continuation is, never what its body does: an exception reaching the end of a verified
   function so declared is refused by name or ends the program through `std::terminate` after

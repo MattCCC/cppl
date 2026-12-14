@@ -37,18 +37,18 @@
 // stands in the chain of what follows a point until control leaves it, so a
 // local is destroyed where control passes to a continuation whose chain no
 // longer holds its list. A local declared where its scope runs past the list,
-// an init-statement's or a condition's, is refused, and so is a `throw` while
-// one is alive: what the exception runs as it leaves is not modeled.
+// an init-statement's or a condition's, is refused. An exception leaving the
+// list runs the same destructors as it passes to a handler or out of the
+// function (unwinding.cpp, handlers.cpp).
 namespace cppl::clangbridge::detail {
 
 using bridge::children_of;
 using bridge::presumed_location;
 using bridge::take;
 
-namespace {
-
 // The statement lists still open at `to`: those its chain of what follows
-// passes through. A local declared in any other is out of scope there.
+// passes through, the innermost first. A local declared in any other is out
+// of scope there.
 std::vector<const std::vector<CXCursor>*> open_scopes(const Continuation* to) {
     std::vector<const std::vector<CXCursor>*> open;
     const Continuation* level = to;
@@ -72,6 +72,8 @@ std::vector<const std::vector<CXCursor>*> open_scopes(const Continuation* to) {
     }
     return open;
 }
+
+namespace {
 
 // Whether `function` is declared not to throw: `noexcept`, `noexcept(true)`
 // or `throw()`. A computed specification is taken to throw.
@@ -637,18 +639,24 @@ CXChildVisitResult BodyLowering::throwing_at(CXCursor cursor, bool throws, bool 
 }
 
 // Records each site `throwing_sites` finds in `statement` but a `throw`, while
-// a local whose destructor this body runs is alive: elaboration refuses any of
-// them not shown not to end by an exception, which would run that destructor
-// where nothing is shown of what it is handed (TRUST.md TCB-EXCEPT-003).
-void BodyLowering::expose_calls(CXCursor statement, const Locals& locals) {
+// a local whose destructor this body runs is alive or a `try` block is open:
+// elaboration refuses any of them not shown not to end by an exception, which
+// would run that destructor where nothing is shown of what it is handed, or
+// enter a handler from a state nothing lowered (TRUST.md TCB-EXCEPT-003). A
+// site lowered with an exceptional continuation is taken back (`uncovered`).
+void BodyLowering::expose_calls(CXCursor statement, const Continuation& next, const Locals& locals) {
     const std::optional<std::string> alive = alive_destroyed(locals);
-    if (!alive.has_value()) {
+    const TryFrame* tried = catching(&next);
+    if (!alive.has_value() && tried == nullptr) {
         return;
     }
     std::vector<Function::ExposedCall> found;
     throwing_sites(statement, false, false, found, 0);
     for (Function::ExposedCall& call : found) {
-        call.local = *alive;
+        call.local = alive.value_or(std::string());
+        if (tried != nullptr) {
+            call.try_line = presumed_location(clang_getCursorLocation(tried->statement)).line;
+        }
         const bool repeated = std::ranges::any_of(exposed_calls, [&](const Function::ExposedCall& known) {
             return known.callee_usr == call.callee_usr && known.callee == call.callee &&
                    known.construct == call.construct && known.location == call.location;

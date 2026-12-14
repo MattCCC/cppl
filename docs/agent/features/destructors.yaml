@@ -16,9 +16,10 @@ summary: >
   after a returned value is computed and in reverse declaration order; each
   destruction owes the precondition and reads each member. Virtual destructors,
   members and bases whose destruction runs code, locals whose lifetime does not
-  end with a block, temporaries, copies, explicit destructor calls and
-  destruction during unwinding are refused. The program erases with every
-  destructor unchanged.
+  end with a block, temporaries, copies and explicit destructor calls are
+  refused. An exception leaving a local's scope runs its destructor at what the
+  throwing statement may have written, before a handler or the function's
+  exit. The program erases with every destructor unchanged.
 
 normative_sources:
   spec:
@@ -69,6 +70,8 @@ implementation:
   clang:
     - clang/include/cppl/clang/ast.hpp
     - clang/src/destructions.cpp
+    - clang/src/unwinding.cpp
+    - clang/src/handlers.cpp
     - clang/src/declarations.cpp
     - clang/src/control.cpp
     - clang/src/loops.cpp
@@ -100,9 +103,15 @@ interactions:
 tests:
   positive:
     - tests/fixtures/destructors.cpp
+    - tests/fixtures/exceptional_unwinding.cpp
+    - tests/fixtures/exception_handlers.cpp
     - tests/fixtures/subset/x141_destructor.cpp
   negative:
     - tests/negative/destructors.sh
+    - tests/negative/exceptional_flow.sh
+    - tests/negative/exception_handlers.sh
+    - tests/fixtures/negative/exceptional_unwinding.cpp
+    - tests/fixtures/negative/exception_handlers.cpp
     - tests/fixtures/negative/destructor_exits.cpp
     - tests/fixtures/negative/destructor_indeterminate.cpp
     - tests/fixtures/negative/destructor_dispatched.cpp
@@ -117,6 +126,8 @@ tests:
     - tests/fixtures/negative/subset/x141_destructor.cpp
   end_to_end:
     - tests/e2e/destructors.sh
+    - tests/e2e/exceptional_flow.sh
+    - tests/e2e/exception_handlers.sh
     - tests/e2e/safety_subset.sh
 
 required_test_categories:
@@ -125,7 +136,8 @@ required_test_categories:
   - a postcondition reading a member outside `old(...)`, refused
   - a postcondition the destructor does not establish, refused
   - virtual destructors and members whose destruction runs code refused
-  - a throw while a local is alive and a call not shown not to throw then, refused
+  - a destruction an exception runs leaving the precondition unmet, refused
+  - a call in a condition not shown not to throw while a local is alive, refused
   - locals of an init-statement, static locals, temporaries, elements, members and explicit destructor calls refused
   - a destructor that may throw refused
   - erasure with destructors unchanged

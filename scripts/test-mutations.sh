@@ -501,11 +501,11 @@ constructor-self-reference	clang/src/constructions.cpp	        if (names(argumen
 destructor-run-at-scope-exit	clang/src/destructions.cpp	        if (std::ranges::contains(open, scheduled.scope)) {	        if (true) {	^negative_destructors$
 destructor-run-at-return	clang/src/destructions.cpp	    if (!alive_destroyed(locals).has_value()) {	    if (true) {	^negative_destructors$
 destructor-handed-members-site	clang/src/destructions.cpp	            checked->site = InitializedRead::Site::Destroyed;	            (void)checked;	^negative_destructors$
-destructor-throw-unwinds	clang/src/exceptions.cpp	    if (alive_destroyed(locals).has_value()) {	    if (false) {	^(negative_destructors|negative_exceptional_flow)$
+destructor-throw-unwinds	clang/src/exceptions.cpp	    if (alive_destroyed(locals).has_value() || catching(&next) != nullptr) {	    if (false) {	^(negative_destructors|negative_exceptional_flow|negative_exception_handlers)$
 destructor-exposed-call-recorded	clang/src/destructions.cpp	    if ((named && declared_non_throwing(callee)) || (!prefix.empty() && spelling.starts_with(prefix))) {	    if ((named || declared_non_throwing(callee)) || (!prefix.empty() && spelling.starts_with(prefix))) {	^negative_destructors$
 destructor-exposed-call-throwing	compiler/elaboration/src/throwing.cpp	    return !usr.empty() && !throwing.contains(usr) && std::ranges::any_of(functions, [&](const auto& candidate) {	    return !usr.empty() && (throwing.empty() || true) && std::ranges::any_of(functions, [&](const auto& candidate) {	^negative_destructors$
 unsafe-binding-named	clang/src/unsafe.cpp	            if (kind == CXCursor_VarDecl || kind == CXCursor_ParmDecl || decomposition_of(declaration).has_value()) {	            if (kind == CXCursor_VarDecl || kind == CXCursor_ParmDecl) {	^negative_unsafe_exits_adversarial$
-unsafe-throw-while-alive	clang/src/unsafe.cpp	            if (site.construct == kThrowSite) {	            if (site.construct == kThrowSite && false) {	^negative_unsafe_exits_adversarial$
+unsafe-throw-while-alive	clang/src/unsafe.cpp	            if (site.construct != kThrowSite) {	            if (site.construct != kThrowSite || true) {	^(negative_unsafe_exits_adversarial|negative_exception_handlers)$
 unsafe-throwing-recorded	clang/src/lowering.cpp	    function.unsafe_throwing = lowering.unsafe_throwing(unsafe_blocks, true);	    function.unsafe_throwing = {};	^negative_unsafe_exits_adversarial$
 unsafe-throwing-fixpoint	compiler/elaboration/src/throwing.cpp	                first_unshown_unsafe(function, functions, throwing) != nullptr) {	                false) {	^negative_unsafe_exits_adversarial$
 unsafe-throwing-constructor	compiler/elaboration/src/elaborate.cpp	                           ? first_unshown_unsafe(*function, request.unit.functions, throwing)	                           ? nullptr	^negative_unsafe_exits_adversarial$
@@ -518,10 +518,23 @@ library-throwing-constructor	compiler/elaboration/src/elaborate.cpp	            
 unwinding-statement-edge	clang/src/control.cpp	        sites = statement_throwing_sites(statement);	        sites = {};	^(e2e|negative)_exceptional_flow$
 unwinding-written-unknown	clang/src/unwinding.cpp	            (!every && !watch.written[index])) {	            (every || true)) {	^negative_exceptional_flow$
 unwinding-covered-sites	clang/src/unwinding.cpp	        return std::ranges::any_of(covered_sites,	        return true || std::ranges::any_of(covered_sites,	^negative_exceptional_flow$
-unwinding-later-declarator	clang/src/declarations.cpp	    if (index > 0 && !destructions.empty() && clang_equalCursors(excepting_declarator, declaration) == 0 &&	    if (false && index > 0 && !destructions.empty() && clang_equalCursors(excepting_declarator, declaration) == 0 &&	^negative_exceptional_flow$
+unwinding-later-declarator	clang/src/declarations.cpp	    if (index > 0 && clang_equalCursors(excepting_declarator, declaration) == 0 && excepting(next, locals)) {	    if (false && index > 0 && clang_equalCursors(excepting_declarator, declaration) == 0 && excepting(next, locals)) {	^(negative_exceptional_flow|negative_exception_handlers)$
 unwinding-prune-shown	compiler/elaboration/src/elaborate_expressions.cpp	        if (shown_ && std::ranges::all_of(edge->sites, [&](const clangbridge::ThrowingSite& site) {	        if (shown_ || std::ranges::all_of(edge->sites, [&](const clangbridge::ThrowingSite& site) {	^(negative_destructors|negative_exceptional_flow)$
 unwinding-collect-calls	compiler/obligations/src/walks.cpp	const auto* edge = std::get_if<vir::ExceptionalEdge>(&expression.node))	const auto* edge = std::get_if<vir::ExceptionalEdge>(&expression.node); edge && false)	^negative_objects_adversarial$
 unwinding-walk-exceptional	compiler/obligations/src/contracts_conditions.cpp	        return walk(edge->operands[1], std::move(scope), loops);	        return {};	^(negative_destructors|negative_exceptional_flow)$
+handlers-dispatch	clang/src/handlers.cpp	    if (frame != nullptr) {	    if (false) {	^negative_exception_handlers$
+handlers-leave-block	clang/src/handlers.cpp	        return leave_scopes(frame->next, locals, at,	        return leave_scopes(from, locals, at,	^negative_exception_handlers$
+handlers-match-same-type	clang/src/handlers.cpp	    if (clang_equalTypes(handler, object) != 0) {	    if (false) {	^negative_exception_handlers$
+handlers-match-other-scalar	clang/src/handlers.cpp	        return Match::No;	        return Match::Maybe;	^e2e_exception_handlers$
+handlers-parameter-bound	clang/src/handlers.cpp	    if (!thrown.value.empty() && matches(parts->parameter, thrown.type) == Match::Yes) {	    if (false) {	^e2e_exception_handlers$
+handlers-parameter-by-value	clang/src/handlers.cpp	    if (clang_getCanonicalType(written).kind == CXType_Record) {	    if (false) {	^negative_exception_handlers$
+handlers-parameter-read	clang/src/handlers.cpp	    if (!modeled) {	    if (!modeled && false) {	^negative_exception_handlers$
+handlers-exposed-in-try	clang/src/destructions.cpp	    const TryFrame* tried = catching(&next);	    const TryFrame* tried = (static_cast<void>(next), nullptr);	^negative_exception_handlers$
+handlers-edge-in-try	clang/src/handlers.cpp	    return (!destructions.empty() && alive_destroyed(locals).has_value()) || catching(&next) != nullptr;	    return static_cast<void>(next), !destructions.empty() && alive_destroyed(locals).has_value();	^e2e_exception_handlers$
+handlers-frames-outside	clang/src/handlers.cpp	    frames.resize(std::min(frames.size(), frame.loops));	    frames.resize(frames.size());	^e2e_exception_handlers$
+handlers-pause-watches	clang/src/handlers.cpp	        if (watch->active) {	        if (false) {	^e2e_exception_handlers$
+handlers-rethrow	clang/src/exceptions.cpp	        const Thrown* again = rethrown(&next);	        const Thrown* again = nullptr;	^e2e_exception_handlers$
+handlers-route-bound	clang/src/handlers.cpp	    if (++frame.entered > kMaxHandlerRoutes) {	    if (++frame.entered > kMaxHandlerRoutes * 4) {	^negative_exception_handlers$
 throwing-typeid	clang/src/destructions.cpp	    if (kind == CXCursor_CXXTypeidExpr) {	    if (false) {	^negative_unsafe_exits_adversarial$
 throwing-dispatch-overrides	clang/src/destructions.cpp	                sites.push_back(Function::ExposedCall{target, site->callee, std::string(), at});	                static_cast<void>(target);	^negative_unsafe_exits_adversarial$
 throwing-default-arguments	clang/src/destructions.cpp	                    throwing_sites(part, throws, closed, sites, depth + 1);	                    static_cast<void>(part);	^negative_unsafe_exits_adversarial$

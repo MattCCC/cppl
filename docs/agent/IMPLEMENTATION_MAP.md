@@ -880,7 +880,7 @@ Normative sources: `CONTRACT-012` (SPEC §11.10), `CLASS-005` (Annex F.7),
 | Component | Responsibility | Paths |
 | --- | --- | --- |
 | recognizer | Read `verified` before a destructor of the class it stands in, after any specifiers, with its clauses after the parameter list; refuse it on a qualified out-of-line definition. | `compiler/frontend/src/recognizer_state.hpp` (`try_verified`), `compiler/frontend/src/recognizer_scan.cpp`, `compiler/frontend/src/projection_declarations.cpp` |
-| bridge | Refuse a virtual destructor and one whose member or base destruction runs code (`member_standing`); schedule a local of a class whose destructor is verified where a statement of a block declares it (`scheduled_destructor`, `schedule_destruction`); at each block end, `return`, `break`, `continue` and forward `goto`, run the destructor of every local the transition leaves, latest declared first, after a returned value is bound (`open_scopes`, `leave_scopes`, `destroy_each`, `returning`); refuse a `throw` while one is alive and record each call made then (`expose_calls`). | `clang/src/destructions.cpp`, `clang/src/declarations.cpp`, `clang/src/control.cpp`, `clang/src/loops.cpp`, `clang/src/jumps.cpp`, `clang/src/selections.cpp`, `clang/src/signature.cpp`, `clang/src/types.cpp` (`DestructorModel`), `clang/src/bridge.cpp` |
+| bridge | Refuse a virtual destructor and one whose member or base destruction runs code (`member_standing`); schedule a local of a class whose destructor is verified where a statement of a block declares it (`scheduled_destructor`, `schedule_destruction`); at each block end, `return`, `break`, `continue` and forward `goto`, run the destructor of every local the transition leaves, latest declared first, after a returned value is bound (`open_scopes`, `leave_scopes`, `destroy_each`, `returning`); give a statement that may end by an exception while one is alive, or inside a `try` block, an exceptional continuation that runs the destructors the exception leaves and enters a handler or leaves the function, a `throw` likewise (`lower_excepting` in `clang/src/unwinding.cpp`, `unwind` in `clang/src/handlers.cpp`), and record each site no such continuation covers (`expose_calls`, `uncovered`). | `clang/src/destructions.cpp`, `clang/src/unwinding.cpp`, `clang/src/handlers.cpp`, `clang/src/declarations.cpp`, `clang/src/control.cpp`, `clang/src/loops.cpp`, `clang/src/jumps.cpp`, `clang/src/selections.cpp`, `clang/src/signature.cpp`, `clang/src/types.cpp` (`DestructorModel`), `clang/src/bridge.cpp` |
 | elaboration | Refuse a postcondition reading a member outside `old(...)`, a destructor that may throw, and a recorded call not shown not to end by an exception (`first_unshown_exposed`). | `compiler/elaboration/src/elaborate_contracts.cpp`, `compiler/elaboration/src/elaborate.cpp`, `compiler/elaboration/src/throwing.cpp` |
 | obligations | State a member a destruction reads without a value by where the object's lifetime ends (`Site::Destroyed`). | `compiler/obligations/src/definedness.cpp` |
 | kernel, erasure | Unchanged: a destructor erases to itself. | — |
@@ -893,8 +893,11 @@ the postcondition           reads a member only as old(...)
 a local's destruction       at its block's end and every jump leaving it,
                             latest declared first, after a returned value;
                             owes the precondition, reads each member
-virtual, member and base    destruction, unwinding, init-statement and static
-destruction                 locals, temporaries, elements, members and explicit
+unwinding                   each local the exception leaves, latest declared
+                            first, at what the throwing statement may have
+                            written; then a handler or the function's exit
+virtual, member and base    destruction, init-statement and static locals,
+destruction                 temporaries, elements, members and explicit
                             destructor calls are refused
 ```
 
@@ -905,11 +908,13 @@ tests/fixtures/destructors.cpp          every accepted exit
 tests/e2e/destructors.sh                counts, output, erasure in c++17/20/23
 tests/negative/destructors.sh           every refusal, tests/fixtures/negative/destructor_*.cpp
 tests/fixtures/subset/x141              Annex X row with its refused twin
+tests/e2e/exceptional_flow.sh           unwinding, tests/fixtures/exceptional_unwinding.cpp
+tests/e2e/exception_handlers.sh         handlers, tests/fixtures/exception_handlers.cpp
 ```
 
 Not built: virtual destructors, destructors of members and bases that run
-code, destruction during unwinding, of temporaries, static locals, elements and
-members, and by `delete`.
+code, destruction of temporaries, static locals, elements and members, and by
+`delete`.
 
 ---
 

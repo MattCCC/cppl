@@ -1,5 +1,5 @@
-// Handlers are not modeled, so a try block in a verified body is refused
-// (SPEC.md Annex K.3).
+// The handler runs where the exception its `try` block throws is caught, so
+// what it returns owes the postcondition (SPEC.md Annex K.3).
 
 verified int checked(int x)
     ensures (result >= 0)
@@ -8,7 +8,7 @@ verified int checked(int x)
         if (x < 0)
             throw 1;
     } catch (int) {
-        return 0;
+        return -1;
     }
     return x;
 }

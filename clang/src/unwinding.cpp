@@ -22,11 +22,11 @@
 // it. On the second, each entry the statement may have written before the
 // exception holds a version no fact describes, then the destructor of every
 // local alive there runs, the latest declared first, each owing its
-// precondition at the values its members then hold, and the exception leaves
-// the function. Nothing in the body catches it: a `try` is refused where it
-// is found. Which entries the statement may have written is read from its
-// normal continuation, every entry whose version it changes on any route to
-// what follows it; where no route was seen, every entry is written.
+// precondition at the values its members then hold, and the exception enters
+// a handler that catches it or leaves the function (handlers.cpp). Which
+// entries the statement may have written is read from its normal
+// continuation, every entry whose version it changes on any route to what
+// follows it; where no route was seen, every entry is written.
 namespace cppl::clangbridge::detail {
 
 using bridge::children_of;
@@ -132,24 +132,12 @@ std::vector<Function::ExposedCall> BodyLowering::declarator_throwing_sites(CXCur
     return std::move(scan.sites);
 }
 
-// The exception leaving the function from `at`, in the state `locals`: the
-// destructor of every local alive there, the latest declared first, then the
-// exit, which evaluates `thrown`.
-std::optional<Expr> BodyLowering::unwind(const Locals& locals, CXCursor at, const std::vector<Expr>& thrown) {
-    return leave_scopes(nullptr, locals, at, [&](const Locals&) -> std::optional<Expr> {
-        Expr ended;
-        ended.type = result_type;
-        ended.location = presumed_location(clang_getCursorLocation(at));
-        ended.node = ExceptionalExit{thrown};
-        return ended;
-    });
-}
-
 // What `normal_arm` lowers, the statement or declarator at `at` completing and
 // what follows it, together with the exception `sites` may end it by
-// (ExceptionalEdge). `next` is what follows the statement.
+// (ExceptionalEdge), of a type and a value no `throw` here states. `next` is
+// what follows the statement.
 std::optional<Expr> BodyLowering::lower_excepting(CXCursor at, const Continuation& next, const Locals& locals,
-                                                  const std::vector<Function::ExposedCall>& sites,
+                                                  const std::vector<Function::ExposedCall>& sites, unsigned depth,
                                                   const std::function<std::optional<Expr>()>& normal_arm) {
     Watch watch;
     watch.next = &next;
@@ -181,7 +169,7 @@ std::optional<Expr> BodyLowering::lower_excepting(CXCursor at, const Continuatio
         }
         written.push_back(index);
     }
-    std::optional<Expr> exceptional = unwind(state, at, {});
+    std::optional<Expr> exceptional = unwind(state, at, &next, Thrown{}, depth);
     if (!exceptional) {
         return std::nullopt;
     }

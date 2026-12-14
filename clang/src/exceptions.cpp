@@ -15,7 +15,7 @@
 #include <variant>
 #include <vector>
 
-// `throw` on a verified path (SPEC.md 33, EXCEPT-001, Annex K.1).
+// `throw` on a verified path (SPEC.md 33, EXCEPT-001, Annex K.1, K.3).
 namespace cppl::clangbridge::detail {
 
 using bridge::children_of;
@@ -90,13 +90,21 @@ bool standard_exception_from_literal(CXCursor operand) {
 // return only, so it is not owed here (SPEC.md 33); evaluating the thrown
 // value is, which is why a modeled value is kept as the operand. The value is
 // evaluated before the exception leaves the scope of any local, so where a
-// local whose destructor this body runs is alive it is bound first, and each
-// such destructor then runs as the exception leaves (Annex K.1, K.2).
-std::optional<Expr> BodyLowering::lower_throw(CXCursor thrown, const Locals& locals) {
+// local whose destructor this body runs is alive, or a `try` block is open,
+// it is bound first, and each such destructor then runs as the exception
+// leaves, into a handler that catches it (Annex K.1, K.2, K.3). A rethrow
+// `throw;` in a handler throws again the exception that handler caught.
+std::optional<Expr> BodyLowering::lower_throw(CXCursor thrown, const Continuation& next, const Locals& locals,
+                                              unsigned depth) {
     const std::vector<CXCursor> operand = expressions_of(thrown);
     if (operand.empty()) {
-        return reject("a rethrow 'throw;' is not modeled: outside a handler it terminates the program, and handlers "
-                      "are not modeled");
+        const Thrown* again = rethrown(&next);
+        if (again == nullptr) {
+            return reject("a rethrow 'throw;' is not modeled outside a handler: there it rethrows the exception a "
+                          "caller's handler is handling, or ends the program through std::terminate if none is");
+        }
+        const Thrown copy = *again;
+        return unwind(locals, thrown, &next, copy, depth);
     }
     if (operand.size() != 1) {
         return reject("the operand of this 'throw' could not be resolved");
@@ -109,16 +117,19 @@ std::optional<Expr> BodyLowering::lower_throw(CXCursor thrown, const Locals& loc
         }
         exit.operands.push_back(std::move(value));
     }
-    if (alive_destroyed(locals).has_value()) {
+    if (alive_destroyed(locals).has_value() || catching(&next) != nullptr) {
+        Thrown object;
+        object.type = clang_getCursorType(operand.front());
         if (exit.operands.empty()) {
-            return unwind(locals, thrown, {});
+            return unwind(locals, thrown, &next, object, depth);
         }
         const std::uint32_t version = next_version++;
         Expr read;
         read.type = exit.operands.front().type;
         read.location = exit.operands.front().location;
         read.node = PlaceRef{version, anonymous_place("the thrown value")};
-        std::optional<Expr> unwound = unwind(locals, thrown, {std::move(read)});
+        object.value.push_back(std::move(read));
+        std::optional<Expr> unwound = unwind(locals, thrown, &next, object, depth);
         if (!unwound) {
             return std::nullopt;
         }
