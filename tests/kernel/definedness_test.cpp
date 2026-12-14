@@ -369,8 +369,9 @@ CPPL_TEST(the_kernel_states_representability_as_bounds_on_the_unbounded_result) 
     CPPL_CHECK_EQ(negated->disjunctions.size(), std::size_t{1});
     // A product of two unknowns is not linear, so its representability is an
     // unknown boolean and bounds nothing.
-    const auto product =
-        k::arithmetic_system({}, {}, truth(prim(k::PrimOp::MulFits, kI32, {x, x})), {}, std::vector<k::Type>{});
+    const auto product_goal = truth(prim(k::PrimOp::MulFits, kI32, {x, x}));
+    CPPL_CHECK(!k::arithmetic_system({}, {}, product_goal, {}).has_value());
+    const auto product = k::arithmetic_system({}, {}, product_goal, {}, locals);
     CPPL_CHECK(product.has_value());
     CPPL_CHECK(product->disjunctions.empty());
 }
