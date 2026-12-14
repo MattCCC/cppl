@@ -6,7 +6,7 @@ From Stdlib Require Import List Bool Arith ZArith Lia.
 From CppL Require Import Syntax Semantics Checker Certificate Normalize Linear
   KernelFuel NativeBudget NativeNormalizerExecution NativePrimitiveExecution
   NativePolynomialBuilder NativeBooleanBuilder NativeSystemTransport NativeCertificateExecution
-  NativeCertificateRunner NativeExecution NativeCheckerFrames NativeAcceptance
+  NativeCertificateRunner NativeExecution NativeControlExecution NativeCheckerFrames NativeAcceptance
   NativeRecursiveValue NativeRecursiveLifetime NativeLayoutInjectivity NativeBoxSource NativeBuilderAdmission.
 Import ListNotations.
 Local Open Scope nat_scope.
@@ -206,21 +206,23 @@ Definition configured_chain_limits depth : configured_limits :=
      configured_certificate_fuel := 16;
      configured_proof_fuel := 16 |}.
 
+(* Call 2 unfolds through Call 1 and Call 0 to a literal at depth 3.
+   Native normalization refuses entry beyond the limit, even for a literal. *)
 Example configured_arithmetic_exact_depth :
-  configured_arithmetic chain_context (configured_chain_limits 2) (fun _ => true)
+  configured_arithmetic chain_context (configured_chain_limits 3) (fun _ => true)
     [] [chain_arithmetic_fact] PFalse chain_arithmetic_certificate = true.
 Proof. vm_compute. reflexivity. Qed.
 Example configured_arithmetic_refuses_short_depth :
-  configured_arithmetic chain_context (configured_chain_limits 1) (fun _ => true)
+  configured_arithmetic chain_context (configured_chain_limits 2) (fun _ => true)
     [] [chain_arithmetic_fact] PFalse chain_arithmetic_certificate = false.
 Proof. vm_compute. reflexivity. Qed.
 Example configured_public_exact_depth :
-  match configured_frame_check chain_context (configured_chain_limits 2)
+  match configured_frame_check chain_context (configured_chain_limits 3)
     (fun _ => true) exact_growth chain_arithmetic_goal chain_arithmetic_proof with
   | Some (Returned _ true) => true | _ => false end = true.
 Proof. vm_compute. reflexivity. Qed.
 Example configured_public_short_depth :
-  match configured_frame_check chain_context (configured_chain_limits 1)
+  match configured_frame_check chain_context (configured_chain_limits 2)
     (fun _ => true) exact_growth chain_arithmetic_goal chain_arithmetic_proof with
   | Some (Returned _ true) => true | _ => false end = false.
 Proof. vm_compute. reflexivity. Qed.
