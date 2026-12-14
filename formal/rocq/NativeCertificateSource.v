@@ -445,7 +445,7 @@ Proof.
   destruct (build G Fs P) as [sys|] eqn:B; [|discriminate E].
   destruct (execute_certificate_source src sys limits fuel k) as [t|] eqn:Ck;
     [|discriminate E].
-  destruct (R _ _ _ _ B) as [target [T Q]]. unfold lin_ok_at. rewrite T.
+  destruct (R _ _ _ _ B) as [target [T Q]]. unfold lin_ok_at, arithmetic_system. rewrite T.
   eapply execute_certificate_source_transport; [exact Q|exact Ck].
 Qed.
 Theorem source_control_refines_with_builder : forall src C n l m facts control_fuel
