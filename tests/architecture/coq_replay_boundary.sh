@@ -17,12 +17,15 @@ grep -Fq 'let context = try replay_execution_prepare' "$root/tools/formal/replay
 # Each direct compiler checking site must have an explicit accounting policy.
 # Artifact replay is tested independently; the first automation call is a
 # speculative candidate check, not an additional generated obligation.
+# The driver rechecks generated and standalone written proofs at publication.
+# Both checks cover claims already counted by the inventory.
 sites=$(cd "$root" && grep -R -nE --include='*.cpp' 'kernel::check[[:space:]]*\(' compiler |
     cut -d: -f1 | LC_ALL=C sort | uniq -c | awk '{print $1, $2}')
 expected=$(cat <<'SITES'
 1 compiler/artifact/src/evidence_recheck.cpp
 2 compiler/automation/src/composition.cpp
 2 compiler/automation/src/evidence.cpp
+2 compiler/driver/src/evidence_io.cpp
 1 compiler/obligations/src/generate.cpp
 1 compiler/obligations/src/generate_cases.cpp
 SITES
