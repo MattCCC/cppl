@@ -10,6 +10,17 @@
 #include "cppl/obligations/generate.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/testing/test.hpp"
+
+#if defined(__SANITIZE_THREAD__)
+#define CPPL_THREAD_SANITIZER 1
+#elif defined(__has_feature)
+#if __has_feature(thread_sanitizer)
+#define CPPL_THREAD_SANITIZER 1
+#endif
+#endif
+#ifndef CPPL_THREAD_SANITIZER
+#define CPPL_THREAD_SANITIZER 0
+#endif
 #include "cppl/vir/expr.hpp"
 #include "cppl/vir/module.hpp"
 #include "cppl/vir/place.hpp"
@@ -18,6 +29,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
@@ -421,7 +433,7 @@ k::Proposition nested_goal(int levels) {
     const auto bound = k::Proposition::equality(kUnsigned, k::Term::variable(k::VarIndex{0}), zero);
     k::Proposition goal = bound;
     for (int level = 0; level < levels; ++level) {
-        goal = k::Proposition::for_all(kUnsigned, k::Proposition::implication(bound, goal));
+        goal = k::Proposition::for_all(kUnsigned, k::Proposition::implication(bound, std::move(goal)));
     }
     return goal;
 }
@@ -445,10 +457,17 @@ CPPL_TEST(automatic_evidence_opens_a_deep_goal_without_a_frame_per_level) {
     const k::Context context;
     const auto shallow = nested_goal(100);
     CPPL_CHECK(k::check(context, shallow, o::automatic_evidence(shallow), {}).has_value());
-    const auto deep = nested_goal(3000);
-    const auto evidence = o::automatic_evidence(deep);
-    CPPL_CHECK(opened_levels(evidence) == 6000);
-    CPPL_CHECK(!k::check(context, deep, evidence, {}).has_value());
+    auto deep = std::make_unique<k::Proposition>(nested_goal(3000));
+    auto evidence = std::make_unique<k::ProofTerm>(o::automatic_evidence(*deep));
+    CPPL_CHECK(opened_levels(*evidence) == 6000);
+    CPPL_CHECK(!k::check(context, *deep, *evidence, {}).has_value());
+#if CPPL_THREAD_SANITIZER
+    // ThreadSanitizer follows at most 65536 nested calls, fewer than
+    // destroying a goal and its evidence this deep takes, a frame per level:
+    // under it both are left to the end of the process.
+    static_cast<void>(evidence.release());
+    static_cast<void>(deep.release());
+#endif
 }
 
 CPPL_TEST(call_composition_preserves_parameter_and_result_scope) {
