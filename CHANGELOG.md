@@ -659,6 +659,12 @@ text and its status row in `docs/STATUS.md`.
   declarations at column 0. A linkage specification's block now takes the
   layout of namespace scope, so the README's C-linkage example is canonical
   (`formatter_test`).
+- `cppl-format` laid out a declaration a macro leads, `EXPORT_API verified int
+  f(int v) ...`, as plain C++, since it reads the source before the
+  preprocessor expands the word that hides the declaration. It now reads such
+  a declaration with its macros blanked and lays it out as C++L where the file
+  defines each macro as something C++L reads past; where it cannot see that,
+  the declaration is left exactly as written (`formatter_test`).
 - A contract whose claims each needed cases on comparisons was proven claim
   by claim but not whole: the cases one claim of a conjunction took were
   charged to the claims after it, so a verdict stated beside other facts of a

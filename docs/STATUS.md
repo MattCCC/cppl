@@ -3518,7 +3518,8 @@ or `.c` unit is not read by C++L, and Clang refuses C++L in it; a unit read from
 standard input is passed to Clang unread; an interface proven in one language
 mode is refused in the other; a column in a diagnostic on a line whose macro
 expansion changes its length may be off; `cppl-format` refuses `.mm` files, and
-does not recognize C++L that follows an unexpanded macro; the editor
+leaves exactly as written C++L that follows an unexpanded macro the file does
+not define as something C++L reads past; the editor
 extensions do not send Objective-C++ documents to the language server by
 default, and its navigation, hover and completion read a document as C++, so
 they answer nothing of its Objective-C. RFC 0032 CLI-021 to CLI-023 apply once

@@ -10,6 +10,7 @@
 #include "cppl/source/location.hpp"
 
 #include <cstddef>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -130,5 +131,30 @@ std::vector<FormatEdit> format_expression_spans(std::string_view text, const std
                                                 const std::string& stem, std::vector<diagnostics::Diagnostic>& out);
 
 std::string apply_expression_edits(std::string_view text, source::ByteSpan span, const std::vector<FormatEdit>& edits);
+
+// The unit as the formatter lays it out: read as written, or, where a macro
+// leads a C++L declaration (`EXPORT_API verified int f(...)`), with the macro
+// blanked, as the compiler reads past it once it is expanded. Defined in
+// format_macros.cpp.
+struct LayoutReading {
+    std::unique_ptr<std::string> blanked; // the text `stream` reads, where it is not the request's own
+    frontend::TokenStream stream;
+    frontend::Syntax syntax;
+    // Each declaration led by macros the file defines as what C++L reads past:
+    // its keyword's first byte, and the declaration's own.
+    std::unordered_map<std::size_t, std::size_t> declaration_starts;
+    // Each declaration led by a macro whose expansion the formatter cannot
+    // see, from its line to its end, which is left exactly as written.
+    std::vector<source::ByteSpan> as_written;
+};
+
+LayoutReading read_for_layout(std::string_view text, std::string_view path);
+
+// The first byte of the declaration whose keyword starts at `keyword`: before
+// the macros leading it, where it has any.
+std::size_t declaration_start(const LayoutReading& reading, std::size_t keyword);
+
+// Whether an edit over `span` would change a declaration left as written.
+bool touches_as_written(const LayoutReading& reading, source::ByteSpan span);
 
 } // namespace cppl::formatter::detail

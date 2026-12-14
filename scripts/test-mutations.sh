@@ -1185,6 +1185,18 @@ format-directive-withheld	compiler/formatter/src/format.cpp	if (directive_spells
 format-directive-clause-words	compiler/formatter/src/format_clauses.cpp	{"verified", "law", "proof", "proves", "expects", "ensures", "decreases", "invariant"}) {	std::initializer_list<std::string_view>{}) {	^formatter_test$
 exponent-tables-arithmetic-first	compiler/automation/src/arithmetic.cpp	for (const bool searched : {false, true}) {	for (const bool searched : {true}) {	^e2e_exponent_tables$
 format-linkage-block-unindented	compiler/formatter/src/format_clauses.cpp	tokens[brace - 2].is_identifier("extern");	tokens[brace - 2].is_identifier("extern") && false;	^formatter_test$
+format-linkage-block-unindented	compiler/formatter/src/format_clauses.cpp	const bool counts = !opens_namespace_body(tokens, index) && !opens_linkage_block(tokens, index);	const bool counts = !opens_namespace_body(tokens, index);	^formatter_test$
+format-macro-blanked	compiler/formatter/src/format_macros.cpp	out[offset] = ' ';	static_cast<void>(out[offset]);	^formatter_test$
+format-macro-recognized-only	compiler/formatter/src/format_macros.cpp	return !recognized.contains(declaration.keyword);	return false;	^formatter_test$
+format-macro-specifiers-not-blanked	compiler/formatter/src/format_macros.cpp	if (!is_ordinary_specifier(before)) {	if (true) {	^formatter_test$
+format-macro-undefined-unseen	compiler/formatter/src/format_macros.cpp	return false; // undefined here, or defined in terms of itself	return true; // undefined here, or defined in terms of itself	^formatter_test$
+format-macro-replacement-probed	compiler/formatter/src/format_macros.cpp	return replacement.has_value() && replacement_read_past(*replacement);	return replacement.has_value();	^formatter_test$
+format-macro-braces-unseen	compiler/formatter/src/format_macros.cpp	if (token.is_punctuator("{") || token.is_punctuator("}")) {	if (false) {	^formatter_test$
+format-macro-function-like-unseen	compiler/formatter/src/format_macros.cpp	!declaration.function_like &&	true &&	^formatter_test$
+format-macro-template-header-kept	compiler/formatter/src/format_macros.cpp	led.header = tokens[*open - 1].span.offset;	static_cast<void>(open);	^formatter_test$
+format-macro-as-written-kept	compiler/formatter/src/format.cpp	return touches_as_written(reading, edit.span);	return false;	^formatter_test$
+format-macro-as-written-withheld	compiler/formatter/src/format.cpp	cppl_spans.insert(cppl_spans.end(), reading.as_written.begin(), reading.as_written.end());	static_cast<void>(0);	^formatter_test$
+format-macro-declaration-start	compiler/formatter/src/format.cpp	region.declaration_offset = declaration_start(reading, region.declaration_offset);	static_cast<void>(0);	^formatter_test$
 scope-found-renewed	compiler/automation/src/arithmetic.cpp	if (scope_.available == nullptr || scope_.stamp != stamp || scope_.binders != binders_.size()) {	if (scope_.available == nullptr) {	^(unit_arithmetic_test|e2e_exponent_tables)$
 conjunct-comparison-cases-given-back	compiler/automation/src/arithmetic.cpp	std::tie(boolean_budget_.splits, boolean_budget_.restated) = cases;	static_cast<void>(cases);	^e2e_allowance_verdicts$
 table-subject-bound	compiler/automation/src/tables.cpp	(!share_a_variable(mentioned, table->read) || (equation && equation->type.width > 1))) {	(true || (equation && equation->type.width > 1))) {	^e2e_trailing_zeros$

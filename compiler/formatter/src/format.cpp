@@ -26,6 +26,7 @@ using detail::ClauseRegion;
 using detail::collect_arm_regions;
 using detail::collect_proof_regions;
 using detail::collect_regions;
+using detail::declaration_start;
 using detail::directive_spells_cppl;
 using detail::format_expression_spans;
 using detail::format_ordinary_cpp_lines;
@@ -42,9 +43,11 @@ using detail::nested_block;
 using detail::predicate_text;
 using detail::PredicateText;
 using detail::ProofRegion;
+using detail::read_for_layout;
 using detail::spans_overlap;
 using detail::split_column;
 using detail::template_header_break;
+using detail::touches_as_written;
 using detail::widen_over_whitespace;
 
 namespace {
@@ -55,12 +58,17 @@ namespace {
 FormatResult format_ranges_once(const FormatRequest& request, const std::vector<source::ByteSpan>& ranges) {
     FormatResult result;
 
-    const frontend::TokenStream stream =
-        frontend::lex(request.text, request.virtual_path.empty() ? "buffer.cpp" : request.virtual_path);
-    diagnostics::Engine engine;
-    const frontend::Syntax syntax = frontend::recognize(stream, engine, frontend::RecognitionMode::Edit);
+    const detail::LayoutReading reading =
+        read_for_layout(request.text, request.virtual_path.empty() ? "buffer.cpp" : request.virtual_path);
+    const frontend::TokenStream& stream = reading.stream;
+    const frontend::Syntax& syntax = reading.syntax;
 
-    const std::vector<ClauseRegion> all_regions = collect_regions(stream, syntax);
+    std::vector<ClauseRegion> all_regions = collect_regions(stream, syntax);
+    // A template header breaks before the declaration's first byte, before
+    // any macro leading it.
+    for (ClauseRegion& region : all_regions) {
+        region.declaration_offset = declaration_start(reading, region.declaration_offset);
+    }
     const std::vector<ProofRegion> all_proof_regions = collect_proof_regions(stream, syntax);
     std::vector<ArmRegion> all_arm_regions;
     for (const frontend::ProofDeclaration& proof : syntax.proofs) {
@@ -317,6 +325,12 @@ FormatResult format_ranges_once(const FormatRequest& request, const std::vector<
         });
     });
 
+    // A declaration led by a macro whose expansion the formatter cannot see
+    // may not be C++L where it seems to be, or stand at another depth, so it
+    // is neither laid out as C++L nor reflowed as C++: every byte of it stays.
+    std::erase_if(edits, [&](const FormatEdit& edit) { return touches_as_written(reading, edit.span); });
+    cppl_spans.insert(cppl_spans.end(), reading.as_written.begin(), reading.as_written.end());
+
     std::vector<FormatEdit> ordinary_edits = format_ordinary_cpp_lines(
         request.text, line_ranges, cppl_spans, request.clang_format, style_config, stem, result.diagnostics);
     edits.insert(edits.end(), std::make_move_iterator(ordinary_edits.begin()),
@@ -411,10 +425,10 @@ bool completes_a_syntactic_unit(const std::string& trigger_character) {
 }
 
 FormatResult format_on_type(const FormatRequest& request, std::size_t position, const std::string& trigger_character) {
-    const frontend::TokenStream stream =
-        frontend::lex(request.text, request.virtual_path.empty() ? "buffer.cpp" : request.virtual_path);
-    diagnostics::Engine engine;
-    const frontend::Syntax syntax = frontend::recognize(stream, engine, frontend::RecognitionMode::Edit);
+    const detail::LayoutReading reading =
+        read_for_layout(request.text, request.virtual_path.empty() ? "buffer.cpp" : request.virtual_path);
+    const frontend::TokenStream& stream = reading.stream;
+    const frontend::Syntax& syntax = reading.syntax;
 
     const bool structural_trigger = completes_a_syntactic_unit(trigger_character);
     for (const ClauseRegion& region : collect_regions(stream, syntax)) {
