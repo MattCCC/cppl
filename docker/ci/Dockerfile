@@ -16,8 +16,17 @@
 # BuildKit evaluates only the selected target's dependencies. A versioned
 # upstream binary image supplies the already compiled Rocq/OCaml switch.
 ARG CPPL_FORMAL=0
+ARG TARGETARCH
 ARG CPPL_ROCQ_IMAGE=rocq/rocq-prover:9.3.0-ocaml-4.14.2-flambda
 FROM ${CPPL_ROCQ_IMAGE} AS rocq-export
+# Refuse a foreign-architecture binary source even if BuildKit pulled it
+# with only a warning. This stage is used by the AMD64 model only.
+ARG TARGETARCH
+RUN actual=$(dpkg --print-architecture) \
+    && if [ "$actual" != "$TARGETARCH" ]; then \
+        echo "Rocq binary image architecture $actual does not match $TARGETARCH" >&2; \
+        exit 1; \
+    fi
 COPY tools/formal/rocq-versions.sh tools/formal/export-rocq-toolchain.sh /tmp/cppl-rocq-install/
 RUN sh /tmp/cppl-rocq-install/export-rocq-toolchain.sh /tmp/cppl-rocq-export
 
@@ -43,7 +52,7 @@ RUN apt-get update \
 # Normal builds do not download Rocq. Proof-only builds use the common
 # Ubuntu tools plus the binary switch; full formal CI adds LLVM below.
 FROM ci-base AS ci-0
-FROM ci-base AS rocq-model
+FROM ci-base AS rocq-model-amd64
 COPY --from=rocq-export /tmp/cppl-rocq-export/ /
 ENV PATH="/opt/cppl-rocq/bin:${PATH}"
 COPY tools/formal/rocq-versions.sh tools/formal/check-rocq-toolchain.sh /tmp/cppl-rocq-install/
@@ -53,6 +62,29 @@ RUN apt-get update \
     && sh /tmp/cppl-rocq-install/check-rocq-toolchain.sh
 WORKDIR /workspace
 
+# The upstream pinned image currently supplies AMD64 only. Compile the exact
+# same version pins once on native ARM64; Docker retains this layer across
+# proof edits and both proof-only and full formal builds. Never copy x86 code
+# into an ARM image. The source installer runs the same extraction smoke.
+FROM ci-base AS rocq-model-arm64
+ARG TARGETARCH
+ARG CPPL_ROCQ_INSTALL_JOBS=8
+COPY tools/formal/rocq-versions.sh tools/formal/install-rocq.sh tools/formal/check-rocq-toolchain.sh /tmp/cppl-rocq-install/
+RUN test "$(dpkg --print-architecture)" = "$TARGETARCH" \
+    && apt-get update \
+    && apt-get install --no-install-recommends --yes opam m4 pkg-config libgmp-dev patch unzip \
+    && rm -rf /var/lib/apt/lists/* \
+    && OPAMROOTISOK=1 CPPL_ROCQ_ISOLATED=1 CPPL_ROCQ_INSTALL_JOBS="$CPPL_ROCQ_INSTALL_JOBS" \
+        sh /tmp/cppl-rocq-install/install-rocq.sh /opt/cppl-rocq \
+    && OPAMROOTISOK=1 OPAMROOT=/opt/cppl-rocq opam clean --yes \
+    && chmod a+rx /opt/cppl-rocq \
+    && chmod -R a+rX /opt/cppl-rocq/cppl-rocq
+ENV PATH="/opt/cppl-rocq/cppl-rocq/bin:${PATH}"
+WORKDIR /workspace
+
+# BuildKit selects one branch using the actual target architecture. The
+# other branch is not built or downloaded. All native tools share the base.
+FROM rocq-model-${TARGETARCH} AS rocq-model
 FROM rocq-model AS ci-1
 FROM ci-${CPPL_FORMAL} AS ci
 

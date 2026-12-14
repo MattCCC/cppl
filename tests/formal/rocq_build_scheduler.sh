@@ -219,6 +219,10 @@ export TEST_DOCKER_LOG="$work/docker.log"
 cat > "$work/docker-bin/docker" <<'MOCK'
 #!/bin/sh
 printf '%s\n' "$*" >> "$TEST_DOCKER_LOG"
+printf '%s %s\n' "${DOCKER_DEFAULT_PLATFORM:-unset}" "$1" >> "$TEST_DOCKER_LOG.platform"
+if [ "$*" = "info --format {{.Architecture}}" ]; then
+    printf '%s\n' "${TEST_DOCKER_ARCH:-x86_64}"
+fi
 exit 0
 MOCK
 chmod +x "$work/docker-bin/docker"
@@ -226,8 +230,29 @@ docker_frontend() {
     : > "$TEST_DOCKER_LOG"
     PATH="$work/docker-bin:$PATH" sh "$work/docker-fixture/tools/ci/linux.sh" "$@" >/dev/null
 }
-CPPL_FORMAL_CACHE='' docker_frontend gcc
+# Ordinary C++ CI retains caller selection. Formal CI chooses the daemon's
+# architecture, even when the host client differs, for builds and all runs.
+: > "$TEST_DOCKER_LOG.platform"
+DOCKER_DEFAULT_PLATFORM=linux/arm64 CPPL_FORMAL_CACHE='' docker_frontend gcc
 grep -q '^build .*--target ci .*CPPL_FORMAL=0' "$TEST_DOCKER_LOG"
+grep -qx 'linux/arm64 build' "$TEST_DOCKER_LOG.platform"
+for architecture in x86_64 aarch64 amd64 arm64; do
+    case "$architecture" in x86_64|amd64) expected=linux/amd64 ;; *) expected=linux/arm64 ;; esac
+    : > "$TEST_DOCKER_LOG.platform"
+    TEST_DOCKER_ARCH="$architecture" DOCKER_DEFAULT_PLATFORM='' CPPL_FORMAL_CACHE=1 docker_frontend coq-module 8 Leaf
+    grep -qx "$expected build" "$TEST_DOCKER_LOG.platform"
+    grep -qx "$expected run" "$TEST_DOCKER_LOG.platform"
+    if grep -E ' (build|run)$' "$TEST_DOCKER_LOG.platform" | grep -qv "^$expected "; then
+        echo "formal build/run used a non-native platform" >&2; exit 1
+    fi
+done
+reject env TEST_DOCKER_ARCH=aarch64 DOCKER_DEFAULT_PLATFORM=linux/amd64 PATH="$work/docker-bin:$PATH" \
+    sh "$work/docker-fixture/tools/ci/linux.sh" formal 16 34
+grep -q 'native platform linux/arm64' "$work/reject.log"
+reject env TEST_DOCKER_ARCH=unknown DOCKER_DEFAULT_PLATFORM='' PATH="$work/docker-bin:$PATH" \
+    sh "$work/docker-fixture/tools/ci/linux.sh" formal 16 34
+grep -q 'Unsupported native Rocq Docker architecture' "$work/reject.log"
+export TEST_DOCKER_ARCH=x86_64 DOCKER_DEFAULT_PLATFORM=''
 CPPL_FORMAL_CACHE='' docker_frontend formal 16 34
 grep -q '^build .*--target ci .*CPPL_FORMAL=1' "$TEST_DOCKER_LOG"
 if grep -q 'CPPL_COQ_CACHE_DIR=/coq-cache' "$TEST_DOCKER_LOG"; then echo "unexpected persistent cache mount" >&2; exit 1; fi

@@ -157,12 +157,21 @@ independent closure requirements.
 ## Rocq toolchain
 
 The formal toolchain is pinned to Rocq 9.3.0, Stdlib 9.2.0 (its own release
-series), and OCaml 4.14.2. Docker and hosted formal CI use the prebuilt
-`rocq/rocq-prover:9.3.0-ocaml-4.14.2-flambda` image as a binary source;
-no opam solver or source build runs in these paths. The export validates
-installed package versions and preserves the original switch prefix. The
-Ubuntu 24.04 destination checks proof compilation, assumption output,
+series), and OCaml 4.14.2. Docker formal CI detects the daemon's native
+architecture. AMD64 uses the prebuilt
+`rocq/rocq-prover:9.3.0-ocaml-4.14.2-flambda` binary source, without opam
+installation. Its export validates package versions and preserves the
+original switch prefix. ARM64 (including Apple Silicon) builds the same
+pinned toolchain natively once in a reusable Docker layer, using the
+existing source installer. Subsequent builds reuse that layer, including
+when only proofs change or the full CI target is selected. Removing the
+Docker build cache or changing installation inputs can require rebuilding
+it. No automatic AMD64 emulation or mixed-architecture export is allowed.
+Both Ubuntu 24.04 destinations require proof compilation, assumption output,
 extraction and native Zarith linking before the image is usable.
+An explicit conflicting `DOCKER_DEFAULT_PLATFORM` is rejected by the formal
+frontend; unset it to select the daemon's architecture. A manual Docker
+build also selects the corresponding `rocq-model` stage via `TARGETARCH`.
 Proof-only Docker targets use `rocq-model` without installing LLVM; the
 full native formal image retains the existing Ubuntu/LLVM toolchain.
 Normal native CI does not pull the Rocq image (BuildKit skips unused stages).
@@ -170,7 +179,9 @@ Subsequent builds reuse layers and the existing proof-object cache policy.
 The version pins live in `tools/formal/rocq-versions.sh`. The upstream image
 uses a version tag, not an immutable digest; record the image digest and
 actual toolchain for release evidence. `CPPL_ROCQ_IMAGE` is a Docker build
-argument for an explicitly reviewed image digest when building manually.
+argument for an explicitly reviewed AMD64 image digest when building manually.
+The ARM64 source stage defaults to eight installation jobs; a manual build
+can override `CPPL_ROCQ_INSTALL_JOBS` for its memory budget.
 
 For local work, use the Docker targets below, or create a dedicated opam
 root (install opam, a C compiler, make, m4, pkg-config, and GMP development
@@ -185,7 +196,8 @@ make rocq JOBS=16
 
 The installer uses a dedicated root and keeps opam sandboxing enabled for
 local installs (install the OS sandbox helper, e.g. bubblewrap on Linux).
-Docker and hosted CI no longer use the source installer. `make rocq`, `rocq-clean`, `rocq-module`,
+The native ARM64 Docker branch also uses the source installer; the hosted
+AMD64 job uses binaries. `make rocq`, `rocq-clean`, `rocq-module`,
 `rocq-profile`, and `rocq-selftest` are aliases of the existing `coq*` targets.
 Their `COQ_*` settings and replay executable names remain stable. The native
 compiler and scanner are `rocq compile` and `rocq dep`; `ROCQ` selects the

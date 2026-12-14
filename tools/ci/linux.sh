@@ -65,6 +65,20 @@ cache=0
 mount=/workspace/build/ci
 if [ "${preset}" = ci-formal ]; then
     formal=1
+    # Query the daemon rather than the client (Docker contexts may be remote).
+    # Use one native platform for the build and every container invocation.
+    architecture=$(docker info --format '{{.Architecture}}')
+    case "$architecture" in
+        x86_64|amd64) platform=linux/amd64 ;;
+        aarch64|arm64) platform=linux/arm64 ;;
+        *) echo "Unsupported native Rocq Docker architecture: $architecture" >&2; exit 2 ;;
+    esac
+    if [ -n "${DOCKER_DEFAULT_PLATFORM:-}" ] && [ "$DOCKER_DEFAULT_PLATFORM" != "$platform" ]; then
+        echo "Formal CI requires the daemon's native platform $platform; unset DOCKER_DEFAULT_PLATFORM to avoid emulation." >&2
+        exit 2
+    fi
+    export DOCKER_DEFAULT_PLATFORM="$platform"
+    printf 'Formal Docker platform: %s (native)\n' "$platform"
     image=cppl-ci-linux-formal
     case "$profile" in
         coq|coq-clean|coq-module|coq-profile)
