@@ -95,14 +95,14 @@ Definition execute_lookup src v id :=
   | Some p => run_lookup p v id (S (vector_size v)) 0
   | None => None end.
 
-Lemma lookup_borrow_in_bounds : forall v i r,
+Lemma lookup_borrow_in_bounds : forall (v : context_vector) i r,
   vector_borrow v i = Some r -> i < vector_size v.
 Proof.
   intros v i r E. unfold vector_borrow in E.
   destruct (nth_error (vector_entries v) i) as [[stamp row]|] eqn:N; [|discriminate].
   unfold vector_size. apply nth_error_Some. rewrite N. discriminate.
 Qed.
-Lemma lookup_borrow_reads : forall v i r,
+Lemma lookup_borrow_reads : forall (v : context_vector) i r,
   vector_borrow v i = Some r -> exists row, vector_read_reference r v = Returned v row.
 Proof.
   intros v i r B. unfold vector_borrow in B.
@@ -187,7 +187,7 @@ Qed.
 (* Connect the operational iterator to the reference list lookup. The rank
    of a matching entry is its first position; a miss has rank equal to the
    length of the range. No uniqueness or numeric ID ordering is needed. *)
-Lemma borrow_entry_value : forall v i r row,
+Lemma borrow_entry_value : forall (v : context_vector) i r row,
   vector_borrow v i = Some r -> vector_read_reference r v = Returned v row ->
   nth_error (vector_values v) i = Some row.
 Proof.
@@ -206,8 +206,8 @@ Proof.
 Qed.
 Lemma skipn_at_end : forall (A : Type) (xs : list A), skipn (List.length xs) xs = [].
 Proof. intros A xs; induction xs; simpl; auto. Qed.
-Lemma context_value_count : forall (v : context_vector), length (vector_values v) = vector_size v.
-Proof. intros v. unfold vector_values, vector_size. apply map_length. Qed.
+Lemma context_value_count : forall (v : context_vector), List.length (vector_values v) = vector_size v.
+Proof. intros v. unfold vector_values, vector_size. apply length_map. Qed.
 Lemma rank_from_matching : forall v id i row,
   nth_error (vector_values v) i = Some row -> Nat.eqb id (definition_id row) = true ->
   admission_rank (skipn i (vector_values v)) id = 0.
@@ -224,7 +224,7 @@ Proof.
 Qed.
 Lemma borrow_at_end : forall (v : context_vector), vector_borrow v (vector_size v) = None.
 Proof. intros v. unfold vector_borrow, vector_size.
-  assert (N : nth_error (vector_entries v) (length (vector_entries v)) = None)
+  assert (N : nth_error (vector_entries v) (List.length (vector_entries v)) = None)
     by (apply nth_error_None; lia). now rewrite N. Qed.
 
 Theorem native_lookup_trace_refines : forall v id i result,
