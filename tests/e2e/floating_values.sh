@@ -41,9 +41,9 @@ for standard in c++17 c++20 c++23; do
     grep -Eq '^Trusted solvers: +0$' "$run/report"
     grep -Eq '^Trusted external axioms: +0$' "$run/report"
     # The default environment is an assumption beside each claim, never a
-    # fact: only `identity`, which states nothing of a floating value, is
+    # fact. The two proof-only Laws and the integer contract of `identity` are
     # assumption-free, and every other claim says where it rests on it.
-    grep -Eq '^Assumption-free claims: +1$' "$run/report"
+    grep -Eq '^Assumption-free claims: +3$' "$run/report"
     grep -Eq '^Library-model-dependent claims: +0$' "$run/report"
     grep -Eq '^Floating-point-environment-dependent claims: +39$' "$run/report"
     [ "$(grep -cF -- "$environment, in its own contract or body" "$run/report")" = 38 ]
@@ -52,7 +52,7 @@ for standard in c++17 c++20 c++23; do
     ! grep -F 'contract of identity' "$run/report" | grep -q 'environment'
     grep -Eq '^    "floating_environment_dependent_claims": 39,$' "$run/report.json"
     [ "$(grep -c '^      "floating_environment": {$' "$run/report.json")" = 39 ]
-    [ "$(grep -c '^      "floating_environment": null,$' "$run/report.json")" = 1 ]
+    [ "$(grep -c '^      "floating_environment": null,$' "$run/report.json")" = 3 ]
     [ "$(grep -c '^        "through": "own_contract_or_body"$' "$run/report.json")" = 38 ]
     [ "$(grep -c '^        "through": "verified_call"$' "$run/report.json")" = 1 ]
     grep -q '^        "assumption": "default floating-point environment",$' "$run/report.json"
