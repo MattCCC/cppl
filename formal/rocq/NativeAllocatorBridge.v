@@ -39,7 +39,7 @@ Lemma allocation_fits_prefix : forall a n k,
   k <= n -> allocation_fits a n -> allocation_fits a k.
 Proof.
   intros a n k K [[L U] [D B]]. unfold allocation_fits.
-  rewrite allocation_bytes_exact in *. split; [split; lia|]. split; [lia|nia].
+  pose proof (Nat.mul_le_mono_r k n (abi_stride a) K). rewrite allocation_bytes_exact in *. split; [split; lia|]. split; [lia|nia].
 Qed.
 Lemma allocation_element_extent : forall a n i,
   abi_valid a -> allocation_fits a n -> i < n ->
@@ -160,7 +160,7 @@ Proof.
     inversion B; subst u. unfold owns, laid_allocate, allocate; simpl. now rewrite update_other. }
   unfold laid_destroy in E. unfold owns in Old. rewrite Old in E. inversion E; subst t.
   split; [now apply laid_drop_wf|]. split; [apply drop_slot_same|].
-  split; [rewrite drop_preserves_other_value; [exact Read|exact (proj1 U)|congruence]|].
+  cbn [laid_drop laid_heap]. split; [rewrite drop_preserves_other_value; [exact Read|exact (proj1 U)|congruence]|].
   split.
   - unfold laid_drop; simpl. rewrite Old, update_same. reflexivity.
   - unfold owns in *. cbn [laid_drop laid_heap]. rewrite drop_slot_other by congruence. exact New.
