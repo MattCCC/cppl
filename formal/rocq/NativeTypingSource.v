@@ -543,7 +543,7 @@ Proof.
   destruct (recognize_typing_source src) eqn:S; [|discriminate].
   split; [now apply (proj1 (recognize_typing_source_exact _))|].
   destruct (bounded_context_native_tables _ _ E) as [Sig [Body [_ WF]]].
-  repeat split; assumption.
+  exact (conj Sig (conj Body WF)).
 Qed.
 
 (* The same pinned unit also contains the recursive normalizer and definition substitution. *)
