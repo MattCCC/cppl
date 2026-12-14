@@ -89,7 +89,7 @@ Definition validator_source : list string := [
 Definition compile_validator src := lines_eqb src validator_source.
 Theorem compile_validator_exact : forall src,
   compile_validator src = true <-> src = validator_source.
-Proof. apply lines_eqb_exact. Qed.
+Proof. intro src. apply lines_eqb_exact. Qed.
 
 (* Given a validated native depth d and limit l, this is the number of
    allowed nodes along one descending path (inclusive of the root). Every
@@ -157,10 +157,10 @@ Proof.
     + apply frame_then_contract; apply frame_type_contract.
     + apply frame_then_contract; [apply frame_binder_type_contract|].
       eapply frame_contract_ext; [apply frame_with_local_contract, IH|].
-      intros L H. rewrite rev_app_distr. exact (fun E => E).
+      intros L H. cbn beta. rewrite rev_app_distr. exact (fun E => E).
     + apply frame_then_contract; [apply frame_binder_type_contract|].
       eapply frame_contract_ext; [apply frame_with_local_contract, IH|].
-      intros L H. rewrite rev_app_distr. exact (fun E => E).
+      intros L H. cbn beta. rewrite rev_app_distr. exact (fun E => E).
     + apply frame_then_contract; apply IH.
     + apply frame_then_contract; apply IH.
     + apply frame_then_contract; apply IH.
