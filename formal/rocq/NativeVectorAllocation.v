@@ -224,7 +224,7 @@ Proof.
     intros _. destruct N as [Size _]. pose proof (vector_push_values _ _ _ _ _ _ P) as Values.
     unfold vector_values in Values. apply (f_equal (@length A)) in Values.
     rewrite map_length, app_length, map_length in Values. simpl in Values. unfold vector_size in Size. lia.
-  - rewrite V. split; [eapply vector_push_values; exact P|exact P].
+  - rewrite V. split; [eapply vector_push_values; exact P|reflexivity].
 Qed.
 Theorem allocated_reserve_refines : forall A abi tag (v t : allocated_vector A) requested chosen base fresh f,
   vector_allocation_wf abi tag v -> allocated_reserve abi tag requested chosen base fresh f v = Returned t tt ->
@@ -239,11 +239,11 @@ Proof.
   split.
   - eapply allocated_commit_wf; [exact W|exact N| |exact E]. intros Change.
     unfold vector_reserve in P. destruct (requested <=? vector_capacity (av_values v)) eqn:B.
-    + inversion P; subst next. destruct Change; contradiction.
+    + inversion P; subst next. destruct Change; congruence.
     + apply Nat.leb_gt in B. destruct f; [discriminate|].
       destruct (requested <=? chosen) eqn:C; [|discriminate]. apply Nat.leb_le in C.
       inversion P; subst next. simpl. lia.
-  - rewrite V. split; [eapply reserve_preserves_value; exact P|exact P].
+  - rewrite V. split; [eapply reserve_preserves_value; exact P|reflexivity].
 Qed.
 Theorem allocated_push_atomic : forall A abi tag (v t : allocated_vector A) x chosen base fresh f ex,
   allocated_push abi tag x chosen base fresh f v = Raised t ex -> t = v.
@@ -275,7 +275,7 @@ Proof.
   destruct W as [_ [_ [Valid _]]]. specialize (Valid _ _ Layout).
   unfold layout_ok, allocation_layout in Valid. simpl in Valid. destruct Valid as [_ [_ [B Extent]]].
   split; [nia|]. rewrite Nat.add_mod by lia. rewrite Nat.mul_mod by lia. rewrite B,Multiple.
-  simpl. now rewrite Nat.mod_0_l by lia.
+  rewrite Nat.mul_0_r, Nat.mod_0_l by lia. apply Nat.mod_0_l. lia.
 Qed.
 
 Definition allocated_subscript {A} i : computation (allocated_vector A) A := fun v =>
