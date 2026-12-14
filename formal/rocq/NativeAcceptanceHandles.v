@@ -70,15 +70,16 @@ Proof. intros. simpl. now rewrite orb_true_r. Qed.
 Theorem acceptance_copy_preserves_source : forall source destination failed s,
   acceptance_step (HandleCopy source destination failed) s source = s source.
 Proof.
-  intros. simpl. destruct (Nat.eqb source destination) eqn:E; [reflexivity|].
-  destruct failed; [reflexivity|]. unfold set_acceptance_handle. now rewrite E.
+  intros. unfold acceptance_step, set_acceptance_handle.
+  destruct (Nat.eqb source destination) eqn:E, failed; try reflexivity.
+  cbn [orb]. now rewrite E.
 Qed.
 Theorem acceptance_copy_commit_exact : forall source destination s,
   acceptance_step (HandleCopy source destination false) s destination = s source.
 Proof.
   intros. simpl. destruct (Nat.eqb source destination) eqn:E.
   - apply Nat.eqb_eq in E. now subst destination.
-  - unfold set_acceptance_handle. now rewrite Nat.eqb_refl.
+  - cbn [orb]. unfold set_acceptance_handle. now rewrite Nat.eqb_refl.
 Qed.
 Theorem acceptance_move_invalidates : forall source destination s,
   source <> destination -> acceptance_step (HandleMove source destination) s source = None.
