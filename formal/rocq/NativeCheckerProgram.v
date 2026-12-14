@@ -5,7 +5,7 @@
    This is not a proof of the compiler, the allocator, or arbitrary C++ syntax. *)
 From Stdlib Require Import List Bool Arith ZArith.
 From CppL Require Import Syntax Semantics Typing Checker Certificate Linear Normalize
-  NativeControlExecution CheckedSubstitution FloatFacts IntFacts EvidenceArguments
+  NativeRuleControl NativeControlExecution CheckedSubstitution FloatFacts IntFacts EvidenceArguments
   NativeFrameProgram NativeCheckerGrammar.
 Import ListNotations.
 Local Open Scope nat_scope.

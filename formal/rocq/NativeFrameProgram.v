@@ -3,7 +3,7 @@
    No proof rule is duplicated in the resource-sensitive interpreter. *)
 From Stdlib Require Import List Bool Arith ZArith.
 From CppL Require Import Syntax Semantics Typing Checker Certificate Linear Normalize
-  NativeControlExecution CheckedSubstitution FloatFacts IntFacts EvidenceArguments.
+  NativeRuleControl NativeControlExecution CheckedSubstitution FloatFacts IntFacts EvidenceArguments.
 Import ListNotations.
 Local Open Scope nat_scope.
 
