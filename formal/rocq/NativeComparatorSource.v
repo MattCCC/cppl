@@ -100,7 +100,7 @@ Definition execute_compare_dispatch (a b : term) : option comparison :=
 Theorem execute_compare_dispatch_exact : forall a b,
   execute_compare_dispatch a b = Some (tcmp a b).
 Proof.
-  intros a b. destruct a,b; cbn [execute_compare_dispatch rank tcmp]; try reflexivity;
+  intros a b. destruct a,b; unfold execute_compare_dispatch; cbn [rank Nat.compare compare_next tcmp]; try reflexivity;
     repeat apply compare_next_exact;
     try apply execute_compare_lists_exact; try apply compare_single_exact; try apply compare_pair_exact;
     reflexivity.
@@ -124,7 +124,7 @@ Proof.
   destruct native_factor_order_strict_weak as [R [T E]]. split.
   - intro a. rewrite execute_factor_compare_exact. intro H. apply (R a). congruence.
   - split.
-    + intros a b c. rewrite !execute_factor_compare_exact. intros A B. f_equal. eapply T; congruence.
+    + intros a b c. rewrite !execute_factor_compare_exact. intros A B. f_equal. apply (T a b c); congruence.
     + intros a b c. rewrite !execute_factor_compare_exact. intros A B C D.
       pose proof (E a b c ltac:(congruence) ltac:(congruence) ltac:(congruence) ltac:(congruence)) as [L K].
       split; congruence.
