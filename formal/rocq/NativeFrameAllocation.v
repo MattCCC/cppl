@@ -82,7 +82,7 @@ Proof.
       cbn [byte_outcome] in Safe |- *; try exact Safe.
     destruct Safe as [L' H']. destruct (vector_pop (frame_locals after)) as [last []|last ex| |] eqn:R;
       try exact I.
-    + split; [cbn [frame_locals]; erewrite pop_capacity_unchanged; eauto|exact H'].
+    + split; [cbn [frame_locals]; rewrite (pop_capacity_unchanged _ _ _ R); exact L'|exact H'].
     + unfold vector_pop in R. destruct (vector_entries (frame_locals after)); discriminate.
   - apply vector_push_exception_unchanged in P. subst next. split; assumption.
 Qed.
@@ -99,7 +99,7 @@ Proof.
       cbn [byte_outcome] in Safe |- *; try exact Safe.
     destruct Safe as [L' H']. destruct (vector_pop (frame_assumptions after)) as [last []|last ex| |] eqn:R;
       try exact I.
-    + split; [exact L'|cbn [frame_assumptions]; erewrite pop_capacity_unchanged; eauto].
+    + split; [exact L'|cbn [frame_assumptions]; rewrite (pop_capacity_unchanged _ _ _ R); exact H'].
     + unfold vector_pop in R. destruct (vector_entries (frame_assumptions after)); discriminate.
   - apply vector_push_exception_unchanged in P. subst next. split; assumption.
 Qed.
@@ -107,8 +107,12 @@ Lemma bytes_hypothesis : forall l h m i P, byte_action l h (frame_hypothesis m i
 Proof.
   intros l h m i P s B. unfold frame_hypothesis.
   destruct (i <? vector_size (frame_assumptions s)) eqn:E; [|exact B].
-  apply Nat.ltb_lt in E. destruct (vector_lookup_defined _ _ _ E) as [[A n] R]. now rewrite R.
+  apply Nat.ltb_lt in E. destruct (vector_lookup_defined _ _ _ E) as [[A n] R]. rewrite R.
+  unfold hypothesis_outcome. destruct (checked_hypothesis m (vector_size (frame_locals s)) n A P); exact B.
 Qed.
+Lemma bytes_substitution : forall l h A (x : option A) f,
+  (forall a, byte_action l h (f a)) -> byte_action l h (frame_substitution x f).
+Proof. intros l h A [a|] f F; [apply F|intros s B; exact B]. Qed.
 Lemma bytes_motive : forall l h validate T P,
   (forall Q, byte_action l h (validate Q)) ->
   byte_action l h (frame_motive_with (abi_frame_policy l h) validate T P).
@@ -130,7 +134,7 @@ Variable arith_accept : list ty -> list prop -> prop -> certificate -> bool.
 Variables m facts : nat.
 Local Notation policy := (abi_frame_policy l h).
 Local Ltac solve_bytes IH V := repeat first
-  [apply bytes_then | apply bytes_option; intro | apply bytes_motive; [exact V]
+  [apply bytes_then | apply bytes_option; intro | apply bytes_substitution; intro | apply bytes_motive; [exact V]
   | apply bytes_local | apply bytes_assumption | apply bytes_facts; [exact V|intros; apply IH]
   | apply bytes_hypothesis | apply bytes_const | apply bytes_guard | apply V | apply IH].
 Theorem dispatch_bytes : forall validate rec,

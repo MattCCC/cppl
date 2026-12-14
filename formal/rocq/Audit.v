@@ -1808,6 +1808,7 @@ Print Assumptions NativeFrameAllocation.bytes_const.
 Print Assumptions NativeFrameAllocation.bytes_exhausted.
 Print Assumptions NativeFrameAllocation.bytes_then.
 Print Assumptions NativeFrameAllocation.bytes_option.
+Print Assumptions NativeFrameAllocation.bytes_substitution.
 Print Assumptions NativeFrameAllocation.bytes_local.
 Print Assumptions NativeFrameAllocation.bytes_assumption.
 Print Assumptions NativeFrameAllocation.bytes_hypothesis.
