@@ -26,7 +26,7 @@ Theorem recursive_conversion_step_refines : forall sig body G normal_fuel depth 
   conversion_step_refines sig body G normal_fuel (S k) (recursive_conversion_step sig G depth run).
 Proof.
   intros sig body G normal_fuel depth k run V a b i w s t out R E. unfold recursive_conversion_step in E.
-  cbn [Linear.define_conversion].
+  cbn [Linear.define_conversion]. fold (Linear.value sig body G normal_fuel).
   destruct (infer_native_public sig (rev G) depth t) as [T|] eqn:Typed; [|discriminate].
   apply infer_native_public_refines in Typed as [_ Typed].
   rewrite rev_involutive in Typed. rewrite Typed.
@@ -83,6 +83,7 @@ Theorem recursive_division_step_refines : forall sig body G normal_fuel k run va
 Proof.
   intros sig body G normal_fuel k run var V W a b w s t u out R E.
   unfold recursive_division_step in E. rewrite tree_mem_division_exact in E. cbn [Linear.define_division].
+  fold (Linear.value sig body G normal_fuel) (Linear.variable sig body G normal_fuel).
   set (qt := Prim OQuot w s [t;u]) in *. rewrite <- (bs_divs a b R).
   destruct (mem_div (sdivs a) w s qt) eqn:D.
   - inversion E; subst. exists b. auto.
