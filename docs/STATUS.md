@@ -5211,7 +5211,7 @@ in `KERNEL.md` against the version header without freezing its contents.
 
 | Frozen document | SHA-256 of its text, line endings as LF |
 | --- | --- |
-| `docs/SPEC.md` | `e4f708651b9a556bcde1a6922f4a7475023e01a3bbe98085e34ca4a1f0d4caf0` |
+| `docs/SPEC.md` | `70d90eb0f73b8927ebf87620663b522fb79f21024c686922f8452fb5fa6f1487` |
 | `docs/GRAMMAR.md` | `1ee8cc7f6842e37f371e519e4bcaa05c0e088db7a10ce56bbdd1a09659945f3e` |
 
 The release history and RFCs remain recorded in `CHANGELOG.md`. The M5/M6
