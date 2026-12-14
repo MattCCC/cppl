@@ -4578,8 +4578,8 @@ and what holds after it holds only if that execution is defined.
 dependency: unchecked execution, a trusted law, a manually asserted or
 externally supplied library model, or a contract another unit recorded whose
 implementation no binding shows to be the one linked. A trusted law admitting a
-memory proposition, and a verification interface imported, are refused wherever
-they are declared.
+memory proposition is refused wherever it is declared, and so is a verification
+interface written under a weaker policy (MEM-054).
 
 [MEM-040] A library function a definition reaches is one of three: (a) a checked
 implementation summary, bound to the implementation linked; (b) a manually
@@ -4709,6 +4709,34 @@ range-based `for`, objects of static or thread storage duration, a proof-only de
 body, `?:`, the comma operator, bitwise and shift operators, `sizeof`, and `&&` or `||` used as
 a value. A later revision of this section widens the list rule by rule; until it admits a form,
 the form's refusal stands.
+
+## 32.11 Memory safety records of verification interfaces
+
+Here is stated what a verification interface (Annex L.2) records of the memory
+safety profile, and how a compile under a profile judges an interface it
+imports by it. Binding each record to its implementation is Annex L.2.2's.
+
+[MEM-053] A verification interface written by a compile under a profile records
+the policy its unit was compiled under, the claim the compile decided, the
+scope of that claim, the version of the baseline it names, each runtime-bearing
+definition of the domain with its outcome and whether it is an entry point
+another unit may call, and each program-specific dependency beyond the baseline
+that the domain declares or a definition rests on. An interface written under
+the ordinary rules records none of it, and one recording the ordinary rules is
+refused. A reader refuses a record with a field unknown, missing, repeated or
+out of place, and one whose claim is stronger than its parts: stronger than
+the outcome of a definition, Checked over an entry point of a claim that is not
+closed, or, under memory-safe-strict, Unchecked or resting on unchecked code, a
+trusted law admitting a memory proposition or a manually asserted library model.
+
+[MEM-054] Under a profile, each verification interface a command imports is
+judged by the policy it records, one recording none having been written under
+the ordinary rules. One written under a policy weaker than the one that governs
+is refused by name, whatever else it records, and makes the claim Rejected: no
+artifact weakens the policy that governs (MEM-034). One written under the same
+policy or a stronger one is a declared dependency of the domain, which counts
+only where a definition rests on what it records (MEM-039, MEM-041). An
+interface whose policy cannot be read is refused.
 
 ---
 

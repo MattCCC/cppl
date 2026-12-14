@@ -22,6 +22,7 @@ summary: >
 normative_sources:
   spec:
     - "§32.9 Memory safety profile: policy, runtime domain and claim"
+    - "§32.11 Memory safety records of verification interfaces"
     - "§26 `unsafe`"
   trust:
     - "§37 Strict assurance policies"
@@ -46,6 +47,8 @@ rules:
   - MEM-044
   - MEM-045
   - MEM-046
+  - MEM-053
+  - MEM-054
   - UNSAFE-001
 
 depends_on:

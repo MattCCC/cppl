@@ -1483,9 +1483,9 @@ fail closed                   an identity not exactly the catalog's, or of
 
 Manifest: `features/memory-safety-profile.yaml`
 
-Normative sources: `MEM-034`–`MEM-046` (SPEC §32.9); RFC 0031 MSP-001 to
-MSP-005, MSP-025 to MSP-027, MSP-038 to MSP-044, MSP-052 to MSP-054; `TRUST.md`
-§37.1.
+Normative sources: `MEM-034`–`MEM-046` (SPEC §32.9), `MEM-053`, `MEM-054`
+(SPEC §32.11); RFC 0031 MSP-001 to MSP-005, MSP-025 to MSP-027, MSP-038 to
+MSP-044, MSP-052 to MSP-054; `TRUST.md` §37.1.
 
 ### Components
 
