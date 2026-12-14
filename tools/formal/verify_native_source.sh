@@ -41,10 +41,10 @@ COQC="$coqc" bash tools/formal/check.sh "$out" --native-inputs
     audit_input NativeFactRowsInput 6
     audit_input NativeStorageInput 4
     audit_input NativeLayoutInput 17
-    audit_input NativeBuilderInput 53
+    audit_input NativeBuilderInput 69
     audit_input NativeCertificateInput 9
     audit_input NativeSubstitutionInput 6
-    audit_input NativeCheckerFrameInput 46
+    audit_input NativeCheckerFrameInput 47
     audit_input NativeTypingRowsInput 2
     audit_input NativeTypingInput 16
 )

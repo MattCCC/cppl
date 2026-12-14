@@ -48,7 +48,7 @@ for bytes in 'a' 'a\r\n' '\377\n' '\000\n' '\t\n'; do
     reject native_ascii "$work/text"
 done
 # All generated Coq certificates must be deterministic and keep their audit count.
-for row in 'source 20' 'storage 4' 'layout 17' 'builder 58' 'certificate 9' 'substitution 6' 'frames 46' 'typing 16'; do
+for row in 'source 20' 'storage 4' 'layout 17' 'builder 69' 'certificate 9' 'substitution 6' 'frames 47' 'typing 16'; do
     read -r mode count <<< "$row"
     bash "$native_tools/capture_native_sources.sh" "$mode" "$source_root" "$work/first.v"
     bash "$native_tools/capture_native_sources.sh" "$mode" "$source_root" "$work/second.v"
