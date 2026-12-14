@@ -123,8 +123,8 @@ Proof.
   intros []; cbn [interpret_frame_call frame_call_spec].
   - apply frame_motive_contract.
   - apply frame_motive_contract.
-  - apply frame_with_local_contract, frame_under_contract.
-  - apply frame_with_assumption_contract, frame_under_contract.
+  - eapply frame_contract_ext; [apply frame_with_local_contract, frame_under_contract|intros; assumption].
+  - eapply frame_contract_ext; [apply frame_with_assumption_contract, frame_under_contract|intros; assumption].
   - apply frame_hypothesis_contract.
 Qed.
 Theorem execute_frame_fragment_contract : forall src c action,
