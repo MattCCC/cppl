@@ -94,7 +94,7 @@ Proof.
   destruct t as [i|w' s' v|d ts|o w' s' ts|D i u|D u x|F bits|o T ts];
     try solve [eapply literal_value_refines; [exact R|exact E]].
   cbn [native_atomic_value] in E. cbn [Linear.value].
-  assert (N : nf sig body (Var i) = Var i) by reflexivity.
+  assert (N : norm sig body max_depth (Var i) = Var i) by reflexivity.
   rewrite N, <- (bs_values a b R).
   destruct (find_value (svalues a) w s (Var i)) as [cached|] eqn:C.
   - inversion E; subst. exists b. split; [reflexivity|exact R].
