@@ -27,8 +27,11 @@ class CompileCommands {
     // includes, the language standard and library, the target, architecture
     // and system root, every machine option (`-m...`), and the `-f` switches
     // that define macros, change the language or change the data model or ABI
-    // a type has. Output, dependency and warning flags, and the input, are
-    // dropped. A database edited since it was read is read again.
+    // a type has, and the Objective-C ones that change how its Objective-C
+    // reads. Output, dependency and warning flags, and the input, are dropped.
+    // The options selecting the language its entry's own file is compiled in
+    // (`language_selection`) come last. A database edited since it was read is
+    // read again.
     [[nodiscard]] std::vector<std::string> flags_for(const std::string& path);
 
     // The verification interfaces the build imports into `path`'s unit, from
@@ -71,6 +74,16 @@ class CompileCommands {
 // how the text reads, with each path made absolute against `directory`.
 [[nodiscard]] std::vector<std::string> reading_flags(const std::vector<std::string>& arguments,
                                                      const std::filesystem::path& directory);
+
+// The options of `arguments` -- a compile command, compiler first -- that
+// select the language `file` is compiled in, as `cppl` reads them (RFC 0032
+// CLI-001, CLI-024): `-x` and its value, when one is in force where `file`
+// stands, else `-ObjC` or `-ObjC++`, given anywhere; or none, when its name
+// selects its language. `reading_flags` leaves them out, since a `-x` selects
+// the language only of the inputs after it, wherever it stands.
+[[nodiscard]] std::vector<std::string> language_selection(const std::vector<std::string>& arguments,
+                                                          const std::filesystem::path& directory,
+                                                          const std::filesystem::path& file);
 
 // The first option of `arguments` -- a compile command, compiler first -- that
 // can change which target the build compiles for, or the data model or ABI it

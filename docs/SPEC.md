@@ -4847,6 +4847,88 @@ Foreign pointer or buffer contracts that rely on trusted memory facts may use th
 built-in memory propositions of §12.10 in an explicit `trusted law`; that trust
 remains reportable and does not generate runtime checks.
 
+## 35.1 Objective-C++ units
+
+C++L compiles Objective-C++ units as experimental Objective-C++ compilation with
+checked C++ regions (RFC 0032). What is checked in such a unit is its C++L: its
+verified functions, laws and proof declarations, read and proven by the rules
+every other section gives C++ units. Its Objective-C is native code that no
+claim covers.
+
+[FFI-004] A translation unit Clang compiles as Objective-C++ is a C++L unit:
+one named `.mm` or `.M`, and one of any name that `-x objective-c++`,
+`-x objective-c++-header` or `-ObjC++` selects, as Clang selects its language.
+A unit that holds C++L and that Clang compiles as C or Objective-C, whatever its
+name, is refused, never compiled with its C++L read as anything else; one that
+holds none is compiled as Clang compiles it, and Objective-C's own `@` words in
+it are never taken for C++L.
+
+[FFI-005] Erasure of an Objective-C++ unit removes only its C++L: the unit is
+then the code Clang makes of the same source written without it, its Objective-C
+declarations, messages, literals, exceptions and runtime metadata included.
+
+[FFI-006] In an Objective-C++ unit, `@` before an Objective-C keyword or
+literal word is Objective-C's own syntax and never a C++L token, and a C++L
+declaration may begin after `@end` or after the head of an `@interface`,
+`@implementation` or `@protocol`. In a C++ unit `@` keeps the meaning §4 gives
+it, and a domain such as `@Z` means the same in both kinds of unit.
+
+[FFI-007] Checked code is C++. A verified function, its contract clauses,
+the lambdas and unsafe blocks in it, and every specialization of it MUST NOT
+contain an Objective-C construct: a message send, a block, `@try`, `@catch`,
+`@finally`, `@throw`, `@synchronized`, `@autoreleasepool`, `@selector`,
+`@protocol`, `@encode`, an Objective-C literal, a bridged cast or an
+availability check. Nor may any of them declare, name, pass or return a value
+whose type is, or holds through a pointer, reference, array, member, base or
+function type, an Objective-C object, class, selector or block, under ARC or
+not. Each is refused by name where it stands; none is read as a C++ call, value
+or path, or skipped.
+
+[FFI-008] A call of a verified function from an Objective-C method, or from
+any other code that is not checked, is an ordinary unverified caller's call
+(CONTRACT-006): no call precondition is claimed for it, no check is added for
+it, and the function's guarantee, which rests on its precondition, is not owed
+there.
+
+[FFI-009] What is established in an Objective-C++ unit is bound to its
+language mode, which is its C++ standard and every option of its compile job
+that sets Objective-C, block or exception semantics: the Objective-C runtime and
+its version, ARC and ARC exceptions, weak references, blocks and exceptions. A
+verification interface or trust report records that mode, and an interface
+recorded in another mode, a C++ unit's or an Objective-C++ unit's under other
+such options, is refused by name. A runtime the implementation does not
+identify is refused rather than given a default. One command binds what it
+proves to one language mode, so a command that emits or imports an interface,
+or emits a trust report, for units of both languages is refused. A C++ unit's
+language mode is recorded as before.
+
+[FFI-010] A trust report names each Objective-C++ unit it covers and states
+that only the unit's verified functions, laws and proof declarations are
+checked, and that its Objective-C and its other functions are native code no
+claim covers. A report never describes an Objective-C++ translation unit or
+program as verified.
+
+[FFI-011] A verified function with C language linkage, in a C++ or an
+Objective-C++ unit, keeps the unmangled symbol, binding, visibility, calling
+convention and parameter and result layout native compilation gives it, so C,
+Objective-C and any language with a C foreign-function interface call it
+without C++L. The linkage may be given by a linkage-specification block around
+the declaration or by a linkage specification of its own, `extern "C"` or
+`extern "C++"` before a declaration or definition, with ordinary specifiers and
+GNU or Microsoft attributes among them, written directly or through a macro.
+Its contract is checked at its definition; a foreign caller is an unchecked
+caller under FFI-008. A linkage specification, or a GNU or Microsoft
+attribute, before a law, a proof, a refinement type, a trusted law or a ghost
+declaration is refused by name: these are erased from the program and have no
+linkage, symbol or attributes.
+
+[FFI-012] Every tool that reads a unit decides its language as FFI-004 does,
+from the same options: the language server reads a document in the language
+its build compiles it in. A document its build compiles in a language C++L does
+not verify is not verified in the editor, its C++L is refused as the compiler
+refuses it, and none of it is checked as C++. An editor feature that cannot
+read Objective-C answers nothing of it and never rewrites it.
+
 ---
 
 # 36. Erasure

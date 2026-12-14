@@ -1251,7 +1251,7 @@ producers are not established by differential tests or a manifest.
 | libc++ interoperability                  | `SPECIFIED` |
 | Existing native library interoperability | `SPECIFIED` |
 | C interoperability                       | `SPECIFIED` |
-| Objective-C++ interoperability           | `SPECIFIED` |
+| Objective-C++ interoperability           | `PROTOTYPE` |
 | JNI interoperability                     | `SPECIFIED` |
 | N-API interoperability                   | `SPECIFIED` |
 | WASM target compatibility                | `SPECIFIED` |
@@ -3477,7 +3477,7 @@ compile of the unit recognized it.
 | Boundary                     | Status        |
 | ---------------------------- | ------------- |
 | C                            | `SPECIFIED`   |
-| Objective-C++                | `SPECIFIED`   |
+| Objective-C++                | `PROTOTYPE`   |
 | JNI                          | `SPECIFIED`   |
 | N-API                        | `SPECIFIED`   |
 | WASM imports/exports         | `SPECIFIED`   |
@@ -3487,6 +3487,43 @@ compile of the unit recognized it.
 | FFI contract checker         | `NOT STARTED` |
 
 Foreign code must not automatically count as verified.
+
+Objective-C++ is experimental Objective-C++ compilation with checked C++
+regions (RFC 0032; `SPEC.md` 35.1, FFI-004 to FFI-012), not Objective-C
+verification, and it makes no memory safety claim for any code. A unit named
+`.mm` or `.M`, or one that `-x objective-c++` or `-ObjC++` selects, is compiled
+by `cppl`: its verified functions, laws and proofs are checked as in a C++ unit
+and erased, and the unit is then the code Clang makes of it without its C++L,
+compared with native compilation at `-O0` and `-O2` in `c++17`, `c++20` and
+`c++23`, under ARC and without it. Checked code refuses every Objective-C
+construct and every Objective-C value by name. A unit compiled as C or
+Objective-C is refused for any C++L it holds, and is otherwise Clang's. A
+verified function with C linkage keeps its native symbol, visibility and
+layout for C, Objective-C and Swift callers, which are unchecked. Verification
+interfaces and trust reports are bound to the unit's language mode, its
+Objective-C runtime, ARC, blocks and exceptions included, and a trust report
+says of each Objective-C++ unit that only its C++L is checked. The language
+server reads a document in the language its build compiles it in.
+
+Linux runs the portable fixtures and, where the GNU Objective-C runtime is
+installed, the programs. Apple ABI and runtime compatibility is validated only
+in the macOS CI job: a Foundation program with ARC and without it, and a Swift
+program calling verified C++L through an Objective-C++ bridge `cppl` compiles,
+on macOS and on the iOS simulator, each compared with native compilation.
+Elsewhere those tests are reported as skipped, never as passed; a Linux run is
+no evidence of Apple ABI or runtime compatibility.
+
+Known limitations: contracts on Objective-C methods are not supported; a `.m`
+or `.c` unit is not read by C++L, and Clang refuses C++L in it; a unit read from
+standard input is passed to Clang unread; an interface proven in one language
+mode is refused in the other; a column in a diagnostic on a line whose macro
+expansion changes its length may be off; `cppl-format` refuses `.mm` files, and
+does not recognize C++L that follows an unexpanded macro; the editor
+extensions do not send Objective-C++ documents to the language server by
+default, and its navigation, hover and completion read a document as C++, so
+they answer nothing of its Objective-C. RFC 0032 CLI-021 to CLI-023 apply once
+the memory safety profile admits Objective-C++ units, and nothing is claimed
+for them yet.
 
 ---
 
@@ -5271,7 +5308,7 @@ in `KERNEL.md` against the version header without freezing its contents.
 
 | Frozen document | SHA-256 of its text, line endings as LF |
 | --- | --- |
-| `docs/SPEC.md` | `0303901e9f32fcc07bc906e8a2b3b725cc37ab79aae271492a62bff728b1538f` |
+| `docs/SPEC.md` | `01b5df8eb88367719c95ee426605798199dfb5747df7be72ae8189784c050c75` |
 | `docs/GRAMMAR.md` | `1ee8cc7f6842e37f371e519e4bcaa05c0e088db7a10ce56bbdd1a09659945f3e` |
 
 The release history and RFCs remain recorded in `CHANGELOG.md`. The M5/M6

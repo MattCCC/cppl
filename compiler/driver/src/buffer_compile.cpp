@@ -2,8 +2,10 @@
 
 #include "cppl/artifact/interface.hpp"
 #include "cppl/diagnostics/diagnostic.hpp"
+#include "cppl/driver/options.hpp"
 #include "cppl/driver/process.hpp"
 #include "cppl/driver/scratch.hpp"
+#include "cppl/frontend/syntax.hpp"
 #include "cppl/obligations/interface.hpp"
 #include "interface_io.hpp"
 #include "pipeline.hpp"
@@ -66,6 +68,34 @@ std::string naming_line(const std::string& path) {
     }
     directive += "\"\n";
     return directive;
+}
+
+// The document as `cppl` reads a unit of its name given the same arguments,
+// by the same options parse (RFC 0032 CLI-001, CLI-024): the language the `-x`
+// before it selects, else `-ObjC` or `-ObjC++`, else its name. A name `cppl`
+// reads as no source of its own, such as a `.c` or `.m` file's, is compiled in
+// the language Clang selects by it, which C++L does not verify; it is returned
+// as such, with no `type`.
+Input language_of(const BufferCompileRequest& request) {
+    std::vector<std::string> words{"cppl", describe(Command::Check)};
+    words.insert(words.end(), request.clang_arguments.begin(), request.clang_arguments.end());
+    words.push_back(request.virtual_path);
+    std::vector<const char*> argv;
+    argv.reserve(words.size());
+    for (const std::string& word : words) {
+        argv.push_back(word.c_str());
+    }
+    const Options options = parse(static_cast<int>(argv.size()), argv.data());
+    for (auto input = options.inputs.rbegin(); input != options.inputs.rend(); ++input) {
+        if (input->argument_index + 1 == options.arguments.size() && input->path == request.virtual_path) {
+            return *input;
+        }
+    }
+    Input other;
+    other.path = request.virtual_path;
+    other.language = Language::Unsupported;
+    other.type.clear();
+    return other;
 }
 
 } // namespace
@@ -157,16 +187,23 @@ BufferCompileOutcome compile_buffer(const BufferCompileRequest& request, diagnos
     // proves (SPEC.md ARITH-014). Its names are still resolved.
     const bool stop_after_elaboration = request.stop_after_elaboration || !request.unverifiable.empty();
 
+    // The language the build compiles the document in. A document compiled as
+    // C, Objective-C or another language C++L does not verify is verified in
+    // none: its C++L is refused as `cppl` refuses it, and nothing of it is
+    // checked as C++ (RFC 0032 CLI-001, CLI-024).
+    const Input input = language_of(request);
+    const bool verifiable = input.language != Language::Unsupported;
+
     // What other units proved, from the interfaces the build imports into this
     // one, read and checked as the CLI reads them. Only verification consults
     // them, so a compile that stops after elaboration reads none.
     obligations::Imports imports;
-    if (!request.import_interfaces.empty() && !stop_after_elaboration) {
+    if (!request.import_interfaces.empty() && !stop_after_elaboration && verifiable) {
         // The language mode is taken as the CLI takes it, so an interface
         // verified in another is refused here as it is there (SPEC.md
-        // TUBOUND-005).
+        // TUBOUND-005, RFC 0032 CLI-020).
         const std::expected<artifact::Configuration, std::string> configuration =
-            detail::compared_configuration(clang, request.clang_arguments);
+            detail::compared_configuration(clang, request.clang_arguments, input.language);
         if (configuration) {
             imports = detail::read_imports(request.import_interfaces, *configuration, engine);
         } else {
@@ -183,13 +220,25 @@ BufferCompileOutcome compile_buffer(const BufferCompileRequest& request, diagnos
     pipeline_request.stem = stem;
     pipeline_request.clang = clang;
     pipeline_request.clang_arguments = request.clang_arguments;
+    pipeline_request.language = input.language;
+    // A document named as a file `cppl` does not read may be Objective-C,
+    // whose `@` words are never C++L; in C, which has no `@` word, none is
+    // taken for C++L either.
+    pipeline_request.objective_c_words = input.type.empty() || reads_objective_c(input);
     pipeline_request.stop_after_elaboration = stop_after_elaboration;
     pipeline_request.imports = &imports;
+    if (!verifiable) {
+        pipeline_request.reject_if_cppl =
+            [&input](const frontend::Syntax&) -> std::optional<detail::PipelineRequest::Rejection> {
+            return detail::unsupported_language(input);
+        };
+    }
     // The LSP has no later "real compile" step of its own, unlike the CLI,
     // so a document with no C++L syntax at all still needs Clang's own
     // diagnostics to reach the editor (README.md: "Ordinary C++ remains
-    // ordinary C++").
-    pipeline_request.check_ordinary_cpp_with_clang = true;
+    // ordinary C++"). One its build compiles in another language is not C++'s
+    // to check.
+    pipeline_request.check_ordinary_cpp_with_clang = verifiable;
     // The LSP never asks for the runtime projection to be written anywhere
     // observable: it only wants diagnostics.
 

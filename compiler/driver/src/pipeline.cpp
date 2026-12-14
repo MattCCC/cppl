@@ -888,9 +888,13 @@ PipelineOutcome run_pipeline(const PipelineRequest& request, diagnostics::Engine
 }
 
 PipelineRequest::Rejection unsupported_language(const Input& input) {
+    const std::string compiled =
+        input.type.empty() ? "is named as a file C++L does not read, which Clang compiles in the language its "
+                             "name selects"
+                           : "is compiled as '" + input.type + "', selected by '" + input.selected_by +
+                                 "', a language C++L does not verify";
     return PipelineRequest::Rejection{
-        "'" + input.path + "' contains C++L constructs and is compiled as '" + input.type + "', selected by '" +
-            input.selected_by + "', a language C++L does not verify",
+        "'" + input.path + "' contains C++L constructs and " + compiled,
         "C++L verifies C++ and Objective-C++ units; select one of them for it, or remove its C++L constructs"};
 }
 

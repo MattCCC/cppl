@@ -343,3 +343,82 @@ CPPL_TEST(a_quoted_include_is_found_beside_the_document) {
         errors_of(scratch.path() / "main.cpp", "#include \"sibling.hpp\"\nint twice() { return sibling() * 2; }\n")
             .empty());
 }
+
+// RFC 0032 CLI-001, CLI-024: a document is read in the language its build
+// compiles it in, selected as `cppl` selects it, never as C++ when the build
+// compiles it otherwise.
+CPPL_TEST(the_language_a_build_selects_for_its_file_is_passed_on) {
+    // The `-x` in force where the file stands, in each spelling, and none
+    // once `-x none` ends it or when the one given follows it.
+    expect(language_selection({"clang++", "-x", "objective-c++", "-c", "a.cpp"}, "/work", "/work/a.cpp"),
+           {"-x", "objective-c++"}, __LINE__);
+    expect(language_selection({"clang++", "-xobjective-c", "-c", "src/a.mm"}, "/work", "/work/src/a.mm"),
+           {"-x", "objective-c"}, __LINE__);
+    expect(language_selection({"clang++", "--language=c", "-c", "a.cpp"}, "/work", "/work/a.cpp"), {"-x", "c"},
+           __LINE__);
+    expect(language_selection({"clang++", "-x", "c", "-x", "none", "-c", "a.cpp"}, "/work", "/work/a.cpp"), {},
+           __LINE__);
+    expect(language_selection({"clang++", "-c", "a.cpp", "-x", "c", "b.c"}, "/work", "/work/a.cpp"), {}, __LINE__);
+    // `-ObjC` and `-ObjC++` wherever they stand, `-ObjC` over `-ObjC++`, and
+    // only where no `-x` selects the language.
+    expect(language_selection({"clang++", "-c", "a.cpp", "-ObjC++"}, "/work", "/work/a.cpp"), {"-ObjC++"}, __LINE__);
+    expect(language_selection({"clang++", "-ObjC++", "-ObjC", "-c", "a.cpp"}, "/work", "/work/a.cpp"), {"-ObjC"},
+           __LINE__);
+    expect(language_selection({"clang++", "-x", "c++", "-ObjC", "-c", "a.cpp"}, "/work", "/work/a.cpp"), {"-x", "c++"},
+           __LINE__);
+    // Its name selects it.
+    expect(language_selection({"clang++", "-c", "a.mm"}, "/work", "/work/a.mm"), {}, __LINE__);
+}
+
+CPPL_TEST(the_objective_c_options_a_build_reads_its_text_with_are_passed_on) {
+    const std::vector<std::string> objective_c{"-fobjc-arc",
+                                               "-fno-objc-arc",
+                                               "-fobjc-weak",
+                                               "-fno-objc-weak",
+                                               "-fobjc-exceptions",
+                                               "-fno-objc-exceptions",
+                                               "-fobjc-arc-exceptions",
+                                               "-fno-objc-arc-exceptions",
+                                               "-fblocks",
+                                               "-fno-blocks",
+                                               "-fobjc-runtime=gnustep-2.0"};
+    std::vector<std::string> command{"clang++"};
+    command.insert(command.end(), objective_c.begin(), objective_c.end());
+    command.insert(command.end(), {"-c", "a.mm"});
+    expect(reading_flags(command, "/work"), objective_c, __LINE__);
+    CPPL_CHECK(!unpassed_option(command, "/work", "clang++").has_value());
+}
+
+CPPL_TEST(a_document_its_build_compiles_in_another_language_is_read_in_it) {
+    const cppl::driver::ScratchDirectory scratch;
+    const std::filesystem::path root = scratch.path() / "project";
+    const std::filesystem::path unit = root / "src" / "unit.cpp";
+    const auto compiled_with = [&root](const std::string& flags) {
+        write(root / "build" / "compile_commands.json", R"([{"directory":")" + (root / "build").string() +
+                                                            R"(","file":"../src/unit.cpp","command":"clang++ )" +
+                                                            flags + R"( -c ../src/unit.cpp"}])");
+    };
+    const std::string verified = "verified int one()\n    ensures (result == 1)\n{\n    return 1;\n}\n";
+    // Objective-C++, under a C++ name: its Objective-C is read as such.
+    const std::string objective_cpp = verified +
+                                      "\ntypedef struct objc_class* Class;\n\n"
+                                      "__attribute__((objc_root_class))\n@interface Unit {\n    Class isa;\n}\n"
+                                      "+ (int)one;\n@end\n\n@implementation Unit\n"
+                                      "+ (int)one {\n    return one();\n}\n@end\n";
+    for (const char* selection : {"-x objective-c++", "-ObjC++"}) {
+        compiled_with(std::string("-std=c++20 ") + selection);
+        CPPL_CHECK(errors_of(unit, objective_cpp).empty());
+    }
+    // Read as C++, that is not C++.
+    compiled_with("-std=c++20");
+    CPPL_CHECK(!errors_of(unit, objective_cpp).empty());
+
+    // C, under a C++ name: its C++L is refused as `cppl` refuses it.
+    compiled_with("-x c");
+    const std::vector<Diagnostic> refused = errors_of(unit, verified);
+    CPPL_CHECK_EQ(refused.size(), 1u);
+    if (refused.size() == 1) {
+        CPPL_CHECK(refused.front().message.find("is compiled as 'c', selected by '-x c', a language C++L does not "
+                                                "verify") != std::string::npos);
+    }
+}

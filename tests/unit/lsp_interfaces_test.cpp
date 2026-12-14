@@ -19,6 +19,7 @@
 #include <fstream>
 #include <ios>
 #include <iostream>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <utility>
@@ -268,4 +269,49 @@ CPPL_TEST(the_editor_verifies_for_the_target_its_build_compiles_for) {
     const Opened opaque = open_document(document, widened, "widened");
     CPPL_CHECK(has_error_coded(opaque, "cppl.unsupported", "is not verified in the editor: '-Xclang'"));
     CPPL_CHECK(!opaque.lens.starts_with("PROVEN"));
+}
+
+// RFC 0032 CLI-020, CLI-024: an Objective-C++ document is read as its build
+// compiles it, in Objective-C++, and verified against the contract of an
+// interface proven in Objective-C++, as `cppl` verifies it. An interface proven
+// in C++ is another language mode, which the editor refuses as `cppl` does.
+CPPL_TEST(an_objective_cpp_document_is_verified_in_the_language_mode_its_build_compiles_in) {
+    const cppl::driver::ScratchDirectory scratch;
+    const std::filesystem::path root = scratch.path() / "project";
+    const std::filesystem::path fixtures =
+        std::filesystem::path(CPPL_TEST_FIXTURES_DIR) / "objective_cpp" / "interfaces";
+    std::filesystem::create_directories(root / "build");
+    for (const char* name : {"twice.h", "twice.mm", "twice.cpp", "client.mm"}) {
+        std::filesystem::copy_file(fixtures / name, root / name);
+    }
+    std::ifstream stream(root / "client.mm", std::ios::binary);
+    const std::string client{std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>()};
+
+    for (const char* standard : {"c++17", "c++20", "c++23"}) {
+        for (const char* unit : {"twice.mm", "twice.cpp"}) {
+            const cppl::driver::ProcessResult built =
+                cppl::driver::run(CPPL_TEST_COMPILER, {std::string("-std=") + standard, "-c", (root / unit).string(),
+                                                       "-o", (root / "build" / (std::string(unit) + ".o")).string(),
+                                                       "--cppl-emit-interface=" +
+                                                           (root / "build" / (std::string(unit) + ".cppli")).string()});
+            CPPL_CHECK(built.started);
+            CPPL_CHECK_EQ(built.exit_code, 0);
+        }
+        const auto compiled_with = [&root, standard](const std::string& interface) {
+            write(root / "build" / "compile_commands.json", R"([{"directory":")" + (root / "build").string() +
+                                                                R"(","file":"../client.mm","command":"cppl -std=)" +
+                                                                standard + " --cppl-import-interface=" + interface +
+                                                                R"( -c ../client.mm -o client.o"}])");
+        };
+
+        compiled_with("twice.mm.cppli");
+        const Opened same = open_document(root / "client.mm", client, "quadruple");
+        CPPL_CHECK(!has_error(same));
+        CPPL_CHECK(same.lens.starts_with("PROVEN"));
+
+        compiled_with("twice.cpp.cppli");
+        const Opened across = open_document(root / "client.mm", client, "quadruple");
+        CPPL_CHECK(has_interface_error(across, "it was produced in another C++ language mode"));
+        CPPL_CHECK(!across.lens.starts_with("PROVEN"));
+    }
 }

@@ -1,5 +1,6 @@
 #include "cppl/lsp/compile_commands.hpp"
 
+#include "cppl/driver/options.hpp"
 #include "cppl/lsp/json.hpp"
 
 #include <algorithm>
@@ -37,7 +38,7 @@ constexpr auto kValueFlags = std::to_array<std::string_view>({"-D", "-U"});
 constexpr auto kJoinedFlags = std::to_array<std::string_view>(
     {"-std=", "--std=", "-stdlib=", "--target=", "--sysroot=", "--driver-mode=", "-fms-compatibility-version=",
      "-fpack-struct=", "-fclang-abi-compat=", "-fmacro-prefix-map=", "-ffile-prefix-map=", "-fconstexpr-depth=",
-     "-fconstexpr-steps=", "-ftemplate-depth=", "-fbracket-depth="});
+     "-fconstexpr-steps=", "-ftemplate-depth=", "-fbracket-depth=", "-fobjc-runtime="});
 
 // `-f` options the editor leaves out because they cannot change what the text
 // means: code generation, instrumentation, diagnostics and output. Any other
@@ -141,7 +142,17 @@ constexpr auto kSwitches = std::to_array<std::string_view>({"-pthread",
                                                             "-fsized-deallocation",
                                                             "-fno-sized-deallocation",
                                                             "-faligned-allocation",
-                                                            "-fno-aligned-allocation"});
+                                                            "-fno-aligned-allocation",
+                                                            "-fobjc-arc",
+                                                            "-fno-objc-arc",
+                                                            "-fobjc-weak",
+                                                            "-fno-objc-weak",
+                                                            "-fobjc-exceptions",
+                                                            "-fno-objc-exceptions",
+                                                            "-fobjc-arc-exceptions",
+                                                            "-fno-objc-arc-exceptions",
+                                                            "-fblocks",
+                                                            "-fno-blocks"});
 
 // Flags whose value is a separate argument that is dropped with them. Of those
 // that pass an option on to a stage, the ones that cannot change how the text
@@ -324,6 +335,42 @@ std::vector<std::string> reading_flags(const std::vector<std::string>& arguments
     return kept;
 }
 
+std::vector<std::string> language_selection(const std::vector<std::string>& arguments,
+                                            const std::filesystem::path& directory, const std::filesystem::path& file) {
+    std::vector<const char*> argv;
+    argv.reserve(arguments.size());
+    for (const std::string& argument : arguments) {
+        argv.push_back(argument.c_str());
+    }
+    const driver::Options options = driver::parse(static_cast<int>(argv.size()), argv.data());
+    for (std::size_t at = 0; at < options.positional.size(); ++at) {
+        if (std::filesystem::path(absolute(options.arguments[options.positional[at]], directory)) != file) {
+            continue;
+        }
+        if (!options.positional_type[at].empty()) {
+            return {"-x", options.positional_type[at]};
+        }
+        break;
+    }
+    // Given anywhere, each selects a language for every input no `-x` selects
+    // one for, `-ObjC` over `-ObjC++`, as in Clang.
+    bool objective_c = false;
+    bool objective_cpp = false;
+    for (std::size_t at = 0; at < options.arguments.size(); ++at) {
+        if (!options.option_value[at]) {
+            objective_c = objective_c || options.arguments[at] == "-ObjC";
+            objective_cpp = objective_cpp || options.arguments[at] == "-ObjC++";
+        }
+    }
+    if (objective_c) {
+        return {"-ObjC"};
+    }
+    if (objective_cpp) {
+        return {"-ObjC++"};
+    }
+    return {};
+}
+
 std::optional<std::string> unpassed_option(const std::vector<std::string>& arguments,
                                            const std::filesystem::path& directory, const std::string& driver) {
     constexpr std::string_view kDriver = "--cppl-clang=";
@@ -473,7 +520,13 @@ const CompileCommands::Entry* CompileCommands::entry_for(const std::string& path
 
 std::vector<std::string> CompileCommands::flags_for(const std::string& path) {
     const Entry* entry = entry_for(path);
-    return entry == nullptr ? std::vector<std::string>{} : reading_flags(entry->arguments, entry->directory);
+    if (entry == nullptr) {
+        return {};
+    }
+    std::vector<std::string> flags = reading_flags(entry->arguments, entry->directory);
+    const std::vector<std::string> selection = language_selection(entry->arguments, entry->directory, entry->file);
+    flags.insert(flags.end(), selection.begin(), selection.end());
+    return flags;
 }
 
 std::vector<std::string> CompileCommands::interfaces_for(const std::string& path) {

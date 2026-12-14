@@ -13,8 +13,10 @@
 #include "cppl/diagnostics/diagnostic.hpp"
 #include "cppl/driver/buffer_compile.hpp"
 #include "cppl/frontend/token.hpp"
+#include "cppl/obligations/status.hpp"
 #include "cppl/testing/test.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <fstream>
@@ -83,6 +85,38 @@ std::size_t count_category(const diagnostics::Engine& engine, diagnostics::Categ
 bool within(std::string_view part, const std::string& whole) {
     const std::less_equal<> before;
     return before(whole.data(), part.data()) && before(part.data() + part.size(), whole.data() + whole.size());
+}
+
+// `text` compiled as the document at `path`, with `arguments` as its flags.
+driver::BufferCompileOutcome compile_as(const std::string& path, const std::string& text, diagnostics::Engine& engine,
+                                        std::vector<std::string> arguments) {
+    driver::BufferCompileRequest request;
+    request.virtual_path = path;
+    request.text = text;
+    request.clang = CPPL_TEST_DEFAULT_CLANG;
+    request.clang_arguments = std::move(arguments);
+    return driver::compile_buffer(request, engine);
+}
+
+// Whether the compile verified something and proved every obligation of it.
+bool all_proven(const driver::BufferCompileOutcome& outcome) {
+    return outcome.verified && !outcome.obligations.empty() &&
+           std::ranges::all_of(outcome.obligations, [](const driver::ObligationRecord& record) {
+               return record.status == obligations::Status::Proven;
+           });
+}
+
+// The message of the one diagnostic reported, or every message when there is
+// not exactly one.
+std::string only_message(const diagnostics::Engine& engine) {
+    if (engine.diagnostics().size() == 1) {
+        return engine.diagnostics().front().message;
+    }
+    std::string all = std::to_string(engine.diagnostics().size()) + " diagnostics:";
+    for (const diagnostics::Diagnostic& diagnostic : engine.diagnostics()) {
+        all += " [" + diagnostic.message + "]";
+    }
+    return all;
 }
 
 } // namespace
@@ -440,4 +474,100 @@ CPPL_TEST(unknown_clang_executable_does_not_crash_and_produces_a_diagnostic) {
     const auto outcome = driver::compile_buffer(request, engine);
     CPPL_CHECK(!outcome.ok);
     CPPL_CHECK(engine.has_errors());
+}
+
+// --- a buffer is read in the language its build compiles it in ---------
+//
+// RFC 0032 CLI-024: the editor decides a document's language as `cppl` decides
+// a unit's, by the same options: the `-x` before it, else `-ObjC` or
+// `-ObjC++`, else its name. Nothing its build compiles in another language is
+// checked as C++.
+
+CPPL_TEST(an_objective_cpp_document_is_verified_as_objective_cpp) {
+    // Its Objective-C is Clang's, with nothing reported of it, and its
+    // verified function is proven as `cppl` proves it.
+    for (const char* standard : {"-std=c++17", "-std=c++20", "-std=c++23"}) {
+        diagnostics::Engine engine;
+        const auto outcome = compile_fixture("objective_cpp/verified.mm", engine, {}, standard);
+        CPPL_CHECK(outcome.ok);
+        CPPL_CHECK(outcome.has_cppl);
+        CPPL_CHECK(all_proven(outcome));
+        CPPL_CHECK_EQ(only_message(engine), std::string("0 diagnostics:"));
+    }
+}
+
+CPPL_TEST(a_document_its_options_select_objective_cpp_for_is_verified_as_objective_cpp) {
+    const std::string text = read_fixture("objective_cpp/verified.mm");
+    const std::string path = std::string(CPPL_TEST_FIXTURES_DIR) + "/objective_cpp/unit.cpp";
+    for (const std::vector<std::string>& selection :
+         {std::vector<std::string>{"-x", "objective-c++"}, std::vector<std::string>{"-ObjC++"}}) {
+        for (const char* standard : {"-std=c++17", "-std=c++20", "-std=c++23"}) {
+            std::vector<std::string> arguments = selection;
+            arguments.emplace_back(standard);
+            diagnostics::Engine engine;
+            const auto outcome = compile_as(path, text, engine, arguments);
+            CPPL_CHECK(outcome.has_cppl);
+            CPPL_CHECK(all_proven(outcome));
+            CPPL_CHECK_EQ(only_message(engine), std::string("0 diagnostics:"));
+        }
+    }
+}
+
+CPPL_TEST(cppl_in_a_document_compiled_as_c_or_objective_c_is_refused_and_not_verified) {
+    // `cppl` refuses such a unit for its C++L, by the same words. No C++
+    // standard applies to C or Objective-C, so none is given.
+    const std::string text = read_fixture("objective_cpp/language_neutral.cpp");
+    const std::string path = std::string(CPPL_TEST_FIXTURES_DIR) + "/objective_cpp/language_neutral.cpp";
+    const auto refused = [&text, &path](std::vector<std::string> arguments, const std::string& compiled) {
+        diagnostics::Engine engine;
+        const auto outcome = compile_as(path, text, engine, std::move(arguments));
+        CPPL_CHECK(outcome.ok);
+        CPPL_CHECK(!outcome.verified);
+        CPPL_CHECK(outcome.obligations.empty());
+        CPPL_CHECK_EQ(only_message(engine), "'" + path + "' contains C++L constructs and is compiled as " + compiled +
+                                                ", a language C++L does not verify");
+        CPPL_CHECK(has_category(engine, diagnostics::Category::UnsupportedSemantics));
+    };
+    refused({"-x", "c"}, "'c', selected by '-x c'");
+    refused({"-ObjC"}, "'objective-c', selected by '-ObjC'");
+    refused({"-ObjC++", "-ObjC"}, "'objective-c', selected by '-ObjC'");
+}
+
+CPPL_TEST(objective_c_in_a_document_compiled_as_objective_c_is_not_taken_for_cppl) {
+    const std::string text = read_fixture("objective_cpp/objective_c.mm");
+    const std::string path = std::string(CPPL_TEST_FIXTURES_DIR) + "/objective_cpp/objective_c.cpp";
+    for (const std::vector<std::string>& selection :
+         {std::vector<std::string>{"-x", "objective-c"}, std::vector<std::string>{"-ObjC"}}) {
+        diagnostics::Engine engine;
+        const auto outcome = compile_as(path, text, engine, selection);
+        CPPL_CHECK(outcome.ok);
+        CPPL_CHECK(!outcome.has_cppl);
+        CPPL_CHECK_EQ(only_message(engine), std::string("0 diagnostics:"));
+    }
+}
+
+CPPL_TEST(a_document_named_for_another_language_is_never_checked_as_cpp) {
+    // `cppl` reads no file named as C or Objective-C source, and leaves it to
+    // Clang. The editor checks none of it as C++, and says that the C++L in
+    // one is not verified.
+    {
+        // C, and not C++: C converts `void*` to any object pointer.
+        diagnostics::Engine engine;
+        const auto outcome = compile_as("/virtual/plain.c", "void* any = 0;\nint* typed = any;\n", engine, {});
+        CPPL_CHECK(outcome.ok);
+        CPPL_CHECK(!outcome.has_cppl);
+        CPPL_CHECK_EQ(only_message(engine), std::string("0 diagnostics:"));
+    }
+    {
+        const std::string path = std::string(CPPL_TEST_FIXTURES_DIR) + "/objective_cpp/named.m";
+        diagnostics::Engine engine;
+        const auto outcome = compile_as(
+            path, read_fixture("objective_cpp/objective_c.mm") + read_fixture("objective_cpp/language_neutral.cpp"),
+            engine, {});
+        CPPL_CHECK(outcome.ok);
+        CPPL_CHECK(!outcome.verified);
+        CPPL_CHECK_EQ(only_message(engine), "'" + path +
+                                                "' contains C++L constructs and is named as a file C++L does not read, "
+                                                "which Clang compiles in the language its name selects");
+    }
 }

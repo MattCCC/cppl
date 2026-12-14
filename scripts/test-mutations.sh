@@ -448,7 +448,7 @@ xtu-refusal-escapes-source	compiler/driver/src/interface_io.cpp	const std::strin
 xtu-refusal-escapes-unit	compiler/driver/src/interface_io.cpp	"rebuild '" + artifact::displayed(recorded->unit) +	"rebuild '" + recorded->unit +	^negative_cross_tu$
 xtu-refusal-escapes-conflict	compiler/driver/src/interface_io.cpp	artifact::displayed(entry.name)	entry.name	^negative_cross_tu$
 xtu-refusal-escapes-dependency	compiler/driver/src/interface_io.cpp	artifact::displayed(broken->symbol)	broken->symbol	^negative_cross_tu$
-lsp-interface-language-mode	compiler/driver/src/buffer_compile.cpp	detail::compared_configuration(clang, request.clang_arguments)	detail::compared_configuration(clang, std::vector<std::string>{})	^lsp_interfaces_test$
+lsp-interface-language-mode	compiler/driver/src/buffer_compile.cpp	detail::compared_configuration(clang, request.clang_arguments, input.language)	detail::compared_configuration(clang, std::vector<std::string>{}, input.language)	^lsp_interfaces_test$
 language-mode-joined	compiler/driver/src/options.cpp	standard = std::move(*joined);	(void)joined;	^negative_cross_tu$|^lsp_interfaces_test$
 language-mode-double-dash	compiler/driver/src/options.cpp	{std::string_view("-std="), std::string_view("--std=")}	{std::string_view("-std=")}	^negative_cross_tu$|^lsp_interfaces_test$
 language-mode-separate	compiler/driver/src/options.cpp	if (argument == "--std") {	if (false) {	^negative_cross_tu$|^lsp_interfaces_test$
@@ -1466,6 +1466,12 @@ bind-vague-instantiation	clang/src/bridge.cpp	clang_Cursor_isFunctionInlined(cur
 bind-explicit-specialization-bound	clang/src/bridge.cpp	clang_Cursor_isFunctionInlined(cursor) != 0 || (primary.has_value() && !explicit_specialization);	clang_Cursor_isFunctionInlined(cursor) != 0 || primary.has_value();	^(e2e|negative)_cross_tu$|^negative_link_binding_formats$
 archive-index-first	compiler/driver/src/archive.cpp	return first && stream.skip(length);	return (first || true) && stream.skip(length);	^unit_archive_test$
 archive-name-table-first	compiler/driver/src/archive.cpp	if (!first || !names.empty() || length > kMaxNameTableBytes) {	if (!names.empty() || length > kMaxNameTableBytes) {	^unit_archive_test$
+lsp-buffer-language-unread	compiler/driver/src/buffer_compile.cpp	pipeline_request.language = input.language;	pipeline_request.language = Language::Cpp;	^lsp_fixtures_test$
+lsp-buffer-interface-language-unread	compiler/driver/src/buffer_compile.cpp	detail::compared_configuration(clang, request.clang_arguments, input.language)	detail::compared_configuration(clang, request.clang_arguments)	^lsp_interfaces_test$
+lsp-other-language-checked-as-cpp	compiler/driver/src/buffer_compile.cpp	pipeline_request.check_ordinary_cpp_with_clang = verifiable;	pipeline_request.check_ordinary_cpp_with_clang = true;	^lsp_fixtures_test$
+lsp-other-language-verified	compiler/driver/src/buffer_compile.cpp	if (!verifiable) {	if (false) {	^lsp_fixtures_test$|^lsp_compile_commands_test$
+lsp-build-language-dropped	src/lsp/src/compile_commands.cpp	flags.insert(flags.end(), selection.begin(), selection.end());	static_cast<void>(selection);	^lsp_compile_commands_test$
+lsp-objective-c-runtime-dropped	src/lsp/src/compile_commands.cpp	"-fbracket-depth=", "-fobjc-runtime="});	"-fbracket-depth="});	^lsp_compile_commands_test$
 MUTATIONS
 )
 

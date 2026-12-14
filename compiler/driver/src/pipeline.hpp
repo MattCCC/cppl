@@ -221,7 +221,10 @@ struct PipelineOutcome {
 [[nodiscard]] PipelineOutcome run_pipeline(const PipelineRequest& request, diagnostics::Engine& engine);
 
 // The refusal of a unit that holds C++L and is compiled in a language C++L
-// does not verify (RFC 0032 CLI-001).
+// does not verify, as the CLI and the editor both report it (RFC 0032
+// CLI-001, CLI-024). An input with no `type` is a document named as a file
+// the CLI does not read, such as a `.c` or `.m` file, which the editor is
+// given all the same.
 [[nodiscard]] PipelineRequest::Rejection unsupported_language(const Input& input);
 
 } // namespace cppl::driver::detail
