@@ -14,12 +14,9 @@ namespace cppl::automation {
 // that arithmetic establishes, are first used to rewrite the goal. With
 // `decided_first`, a selection whose condition the premises decide is taken
 // cases on before any other, and the outermost where none is (decided_cases.hpp);
-// a premise's selection is taken cases on before an implication is tried, and
-// one on what a disjunction is about before its sides; only an implication
-// concluding what the goal relates is tried, its premise proven with no further
-// implication; distinct values of one machine term are taken cases on in
-// either association (disjunctions.hpp); and a goal taken cases on fails with
-// the case that failed.
+// only an implication concluding that two terms the goal names are equal is
+// tried; and distinct values of one machine term are taken cases on in either
+// association, each side tried by arithmetic alone (disjunctions.hpp).
 [[nodiscard]] std::optional<kernel::ProofTerm> arithmetic_evidence(const kernel::Context& context,
                                                                    const kernel::Proposition& goal, bool rewriting,
                                                                    bool decided_first);

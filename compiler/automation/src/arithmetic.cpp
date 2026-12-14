@@ -197,28 +197,16 @@ class Prover {
             return by_witness(*existential);
         }
         if (std::holds_alternative<k::Or>(goal.node)) {
-            // In the decided-first pass, a premise's selection on what the
-            // disjunction is about is taken cases on before its sides are
-            // tried, so that each side is tried once under each outcome.
-            if (decided_first_ && named_selection(goal)) {
-                return by_premise_selection(goal, true);
-            }
             if (auto chosen = by_disjunction(goal)) {
                 return chosen;
             }
             if (auto branch = by_conditional(goal)) {
                 return branch;
             }
-            if (cases_taken(goal)) {
-                return std::nullopt;
-            }
             return by_implied_or_selection(goal);
         }
         if (auto branch = by_conditional(goal)) {
             return branch;
-        }
-        if (cases_taken(goal)) {
-            return std::nullopt;
         }
         if (auto closed = rewriting_ ? rewrite_then_close(goal) : by_arithmetic(goal)) {
             return closed;
@@ -423,13 +411,6 @@ class Prover {
         return std::nullopt;
     }
 
-    // Whether, in the decided-first pass, `by_conditional` took cases on a
-    // selection in `goal`: each case had every premise the goal has, so the
-    // goal fails with the case that failed rather than being searched again.
-    bool cases_taken(const k::Proposition& goal) const {
-        return decided_first_ && outermost_selection(goal).has_value();
-    }
-
     // Evidence for a goal about a selection, by taking cases on its condition.
     // Each branch supposes the condition's own truth and states the goal with
     // that branch's value in place of the selection, which is what the kernel
@@ -437,8 +418,8 @@ class Prover {
     // alone is about the selection in its sides: `r == 0 || x > 0`, where `r`
     // is `x > 0 ? 1 : 0`, holds by one side in each case.
     std::optional<k::ProofTerm> by_conditional(const k::Proposition& goal) {
-        if (decided_first_) {
-            return decided_case_split(goal, boolean_search(), decided_);
+        if (auto decided = decided_first_ ? decided_case_split(goal, boolean_search(), decided_) : std::nullopt) {
+            return decided;
         }
         const auto selection = selection_in(goal, counting_);
         if (!selection || (selection->count ? ++splits_.counts > kMaxCountSplits : ++splits_.cases > kMaxCaseSplits)) {
@@ -480,12 +461,6 @@ class Prover {
     // What is tried once nothing else closed a goal: an implication in scope
     // whose premise is proven, then a case analysis on a premise's selection.
     std::optional<k::ProofTerm> by_implied_or_selection(const k::Proposition& goal) {
-        // In the decided-first pass a premise's selection is taken cases on
-        // first, so that an implication is tried once in each case rather
-        // than again under every split; its cases try everything after it.
-        if (decided_first_ && selection_premise()) {
-            return by_premise_selection(goal);
-        }
         if (auto implied = by_implied_premise(goal)) {
             return implied;
         }
@@ -525,9 +500,6 @@ class Prover {
     // A failed attempt gives back the case and selection splits it spent;
     // `kMaxImpliedPremises` bounds it.
     std::optional<k::ProofTerm> by_implied_premise(const k::Proposition& goal) {
-        if (decided_first_ && proving_premise_ > 0) {
-            return std::nullopt;
-        }
         const ScopeFound found = scope();
         const Scope& available = *found.available;
         const std::vector<k::ArithmeticFact>& known = *found.facts;
@@ -558,21 +530,15 @@ class Prover {
                 }
                 const Splits spent = splits_;
                 const std::size_t selections = selection_splits_;
-                const auto drawn = std::tuple{selection_splits_, witness_attempts_, boolean_budget_};
                 implying_.push_back(proposition);
                 if (searched) {
-                    ++proving_premise_;
                     premise = without_cases(boolean_budget_, [&] { return prove(*implication->premise); });
-                    --proving_premise_;
                 }
                 std::optional<k::ProofTerm> body;
                 if (premise) {
                     body = under_premise(*implication->conclusion, [&] { return prove(goal); });
                 }
                 implying_.pop_back();
-                if (decided_first_) {
-                    std::tie(selection_splits_, witness_attempts_, boolean_budget_) = drawn;
-                }
                 if (!premise || !body) {
                     splits_ = spent;
                     selection_splits_ = selections;
@@ -610,14 +576,7 @@ class Prover {
     // Attempted only where nothing else closed the goal, so a proof that needs
     // no such split is found exactly as before. A failed attempt gives back
     // the case splits its branches spent.
-    //
-    // With `naming`, only a selection whose condition mentions a variable the
-    // goal mentions is taken cases on.
-    std::optional<k::ProofTerm> by_premise_selection(const k::Proposition& goal, bool naming = false) {
-        std::set<std::uint32_t> named;
-        if (naming) {
-            variables_named(goal, named);
-        }
+    std::optional<k::ProofTerm> by_premise_selection(const k::Proposition& goal) {
         for (std::size_t index = premises_.size(); index > 0; --index) {
             if (premises_[index - 1].selected || premises_[index - 1].restated) {
                 continue;
@@ -627,9 +586,6 @@ class Prover {
             const auto* equality = std::get_if<k::Eq>(&premise.node);
             const auto selection = equality != nullptr ? first_selection(*equality) : std::nullopt;
             if (!selection) {
-                continue;
-            }
-            if (naming && !conditions_on(*selection, named)) {
                 continue;
             }
             auto stated = obligations::rewrite_context(premise, *selection);
@@ -653,9 +609,6 @@ class Prover {
             premises_[index - 1].selected = false;
             if (!when_true || !when_false) {
                 splits_ = spent;
-                if (decided_first_) {
-                    return std::nullopt;
-                }
                 continue;
             }
             auto cases = k::ProofTerm::conditional_elimination(
@@ -666,32 +619,6 @@ class Prover {
                 k::ProofTerm::hypothesis(k::HypothesisIndex{static_cast<std::uint32_t>(premises_.size() - index)}));
         }
         return std::nullopt;
-    }
-
-    // Whether a premise not being taken cases on states something about a
-    // selection whose condition mentions a variable `goal` mentions.
-    bool named_selection(const k::Proposition& goal) const {
-        std::set<std::uint32_t> named;
-        variables_named(goal, named);
-        return std::ranges::any_of(premises_, [&](const Premise& premise) {
-            if (premise.selected) {
-                return false;
-            }
-            const auto stated =
-                k::shift(premise.proposition, static_cast<std::uint32_t>(binders_.size() - premise.binders));
-            const auto* equality = std::get_if<k::Eq>(&stated.node);
-            const auto selection = equality != nullptr ? first_selection(*equality) : std::nullopt;
-            return selection && conditions_on(*selection, named);
-        });
-    }
-
-    // Whether a premise not being taken cases on states something about a
-    // selection.
-    bool selection_premise() const {
-        return std::ranges::any_of(premises_, [](const Premise& premise) {
-            const auto* equality = std::get_if<k::Eq>(&premise.proposition.node);
-            return !premise.selected && equality != nullptr && first_selection(*equality).has_value();
-        });
     }
 
     // Runs `body` with `premise` in scope, and wraps what it returns in the
@@ -925,9 +852,6 @@ class Prover {
     // How many searches the current goal is inside (`prove`).
     std::size_t searching_ = 0;
     std::vector<k::Proposition> implying_;
-    // Premises of implications being proven, which in the decided-first pass
-    // use no implication found this way themselves.
-    std::size_t proving_premise_ = 0;
     BooleanBudget boolean_budget_;
     FloatBudget float_budget_;
 };

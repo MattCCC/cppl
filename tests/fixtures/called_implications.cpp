@@ -50,7 +50,115 @@ verified bool holds(int tier, int shelf, int count)
     return count <= room(tier, shelf);
 }
 
+// `track` leaves eight of its lanes to the group the caller's choices reach
+// last, so that group is a disjunction of eight values, taken apart by cases
+// on each value in turn, each side tried by arithmetic alone.
+verified int track(int mode, int lane)
+    ensures ((lane < 1 || lane > 12 -> result == 0) && result >= 0 && result <= 32 &&
+             (lane == 1 || lane == 3 || lane == 4 || lane == 7 || lane == 8 || lane == 10 || lane == 11 || lane == 12 ->
+              result == 32) &&
+             (lane == 2 || lane == 5 || lane == 9 -> result == 28) && (lane == 6 && mode % 2 == 0 -> result == 25) &&
+             (lane == 6 && mode % 2 != 0 -> result == 24))
+{
+    switch (lane) {
+        case 2:
+        case 5:
+        case 9:
+            return 28;
+        case 6:
+            return mode % 2 == 0 ? 25 : 24;
+        case 1:
+        case 3:
+        case 4:
+        case 7:
+        case 8:
+        case 10:
+        case 11:
+        case 12:
+            return 32;
+        default:
+            return 0;
+    }
+}
+
+verified bool admits(int mode, int lane, int load)
+    ensures (result ==
+            (mode >= 1 && mode <= 99 && lane >= 1 && lane <= 12 && load >= 1 &&
+             load <= (lane == 6 ? (mode % 2 == 0 ? 25 : 24) : (lane == 2 || lane == 5 || lane == 9 ? 28 : 32))))
+{
+    if (mode < 1 || mode > 99) {
+        return false;
+    }
+    if (lane < 1 || lane > 12) {
+        return false;
+    }
+    if (load < 1) {
+        return false;
+    }
+    return load <= track(mode, lane);
+}
+
+// `width` states its groups both ways, and the group the caller's choices
+// reach last is seven lanes, one of the others four, and one lane depends on
+// a disjunction over the mode: only an implication concluding the value the
+// case names is tried, so the attempts on implications stay within their bound.
+verified bool marked(int mode)
+    ensures (result == ((mode % 3 == 0 && mode % 9 != 0) || mode % 27 == 0))
+{
+    return (mode % 3 == 0 && mode % 9 != 0) || (mode % 27 == 0);
+}
+
+verified int width(int mode, int lane)
+    ensures ((lane < 1 || lane > 12 -> result == 0) && result >= 0 && result <= 32 && (result != 0 -> result >= 24) &&
+             (result == 32 -> (lane == 1 || lane == 3 || lane == 4 || lane == 7 || lane == 8 || lane == 11 || lane == 12)) &&
+             (result == 28 -> (lane == 2 || lane == 5 || lane == 9 || lane == 10)) && (result == 25 -> lane == 6) &&
+             (result == 24 -> lane == 6 && !((mode % 3 == 0 && mode % 9 != 0) || mode % 27 == 0)) &&
+             (lane == 1 || lane == 3 || lane == 4 || lane == 7 || lane == 8 || lane == 11 || lane == 12 -> result == 32) &&
+             (lane == 2 || lane == 5 || lane == 9 || lane == 10 -> result == 28) &&
+             (lane == 6 && ((mode % 3 == 0 && mode % 9 != 0) || mode % 27 == 0) -> result == 25) &&
+             (lane == 6 && !((mode % 3 == 0 && mode % 9 != 0) || mode % 27 == 0) -> result == 24))
+{
+    switch (lane) {
+        case 1:
+        case 3:
+        case 4:
+        case 7:
+        case 8:
+        case 11:
+        case 12:
+            return 32;
+        case 2:
+        case 5:
+        case 9:
+        case 10:
+            return 28;
+        case 6:
+            return marked(mode) ? 25 : 24;
+        default:
+            return 0;
+    }
+}
+
+verified bool accepts(int mode, int lane, int load)
+    ensures (result == (mode >= 1 && mode <= 999 && lane >= 1 && lane <= 12 && load >= 1 &&
+                       load <= (lane == 6 ? (((mode % 3 == 0 && mode % 9 != 0) || mode % 27 == 0) ? 25 : 24)
+                                          : (lane == 2 || lane == 5 || lane == 9 || lane == 10 ? 28 : 32))))
+{
+    if (mode < 1 || mode > 999) {
+        return false;
+    }
+    if (lane < 1 || lane > 12) {
+        return false;
+    }
+    if (load < 1) {
+        return false;
+    }
+    return load <= width(mode, lane);
+}
+
 int main() {
-    std::printf("%d %d %d %d %d\n", holds(3, 3, 45), holds(4, 3, 45), holds(2, 7, 50), holds(2, 9, 21), holds(0, 1, 1));
+    std::printf("%d %d %d %d %d %d %d %d %d %d %d %d %d\n", holds(3, 3, 45), holds(4, 3, 45), holds(2, 7, 50),
+                holds(2, 9, 21), holds(0, 1, 1), admits(2, 6, 25), admits(3, 6, 25), admits(1, 12, 32),
+                admits(1, 5, 29), accepts(3, 6, 25), accepts(9, 6, 25), accepts(1, 12, 32), accepts(1, 5, 29));
     return 0;
 }

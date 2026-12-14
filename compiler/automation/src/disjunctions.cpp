@@ -32,14 +32,11 @@ class Disjunctions {
     std::optional<k::ProofTerm> by_disjunction(const k::Proposition& goal) {
         const auto& disjunction = std::get<k::Or>(goal.node);
         // In the decided-first pass, the sides of a disjunction the cases
-        // below reach are tried by arithmetic alone, each side that is itself
-        // a disjunction not at all: those cases prove each side in full.
+        // below reach are tried by arithmetic alone, which leaves a side that
+        // is itself a disjunction to them: those cases prove each side in full.
         const bool enumerated = directed_ && can_decide(goal, true);
         for (const bool right : {false, true}) {
             const k::Proposition& side = right ? *disjunction.right : *disjunction.left;
-            if (enumerated && std::holds_alternative<k::Or>(side.node)) {
-                continue;
-            }
             if (auto evidence = enumerated ? search_.arithmetic(side) : search_.prove(side)) {
                 return k::ProofTerm::disjunction_introduction(std::move(*evidence), right);
             }
@@ -144,15 +141,12 @@ class Disjunctions {
     // One side of an enumeration, or a further split of the sides that remain.
     // The domain was judged where the whole disjunction was in hand.
     // In the decided-first pass, as in `by_disjunction`, sides are tried by
-    // arithmetic alone and the sides that remain only by the split, so the
-    // search is linear in the sides.
+    // arithmetic alone, so the sides that remain are reached only by the split
+    // and the search is linear in the sides.
     std::optional<k::ProofTerm> by_side_or_cases(const k::Proposition& goal) {
         const auto& disjunction = std::get<k::Or>(goal.node);
         for (const bool right : {false, true}) {
             const k::Proposition& side = right ? *disjunction.right : *disjunction.left;
-            if (right && directed_ && std::holds_alternative<k::Or>(side.node)) {
-                continue;
-            }
             if (auto evidence = directed_ ? search_.arithmetic(side) : search_.prove(side)) {
                 return k::ProofTerm::disjunction_introduction(std::move(*evidence), right);
             }

@@ -120,11 +120,10 @@ namespace cppl::obligations {
 // unproven, it takes first each outermost selection the premises decide, so a
 // contract version 12 left unresolved past the bound on case splits may be
 // proven (SPEC.md PROOF-002). That pass takes the outermost selection where
-// none is decided, takes cases on a premise's selection before trying an
-// implication, tries only an implication concluding what the goal relates, and
-// takes cases on distinct values of one machine term in either association, so
-// a caller's contract version 12 left unresolved from a callee's implications
-// may be proven (SPEC.md CALL-001).
+// none is decided, tries only an implication concluding that two terms the
+// goal names are equal, and takes cases on distinct values of one machine term in
+// either association, so a caller's contract version 12 left unresolved from a
+// callee's implications may be proven (SPEC.md CALL-001).
 // Where its refutation search refutes nothing, it searches again pinning first
 // each wrap of a comparison the rows leave a single integer, so a claim version
 // 12 left unresolved at the bound on nodes may be proven (SPEC.md EQ-010).

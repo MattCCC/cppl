@@ -1160,21 +1160,13 @@ refutation-settled-lowest-rounded	compiler/refutation/src/refute.cpp	const Wide 
 decided-first-pass-runs	compiler/automation/src/evidence.cpp	if (decided_first && !concludes_with_selection(goal)) {	if (decided_first) {	^e2e_decided_selections$
 decided-first-taken-arm	compiler/automation/src/decided_cases.cpp	return split_on(selection, *motive, search, std::pair{excluded, std::move(*refuted)});	return split_on(selection, *motive, search, std::pair{!excluded, std::move(*refuted)});	^e2e_decided_selections$
 decided-first-arm-refuted	compiler/automation/src/decided_cases.cpp	auto contradiction = search.arithmetic(k::Proposition::falsity());	auto contradiction = std::optional<k::ProofTerm>{k::ProofTerm::reflexivity()};	^e2e_decided_selections$
-directed-implied-shallow	compiler/automation/src/arithmetic.cpp	if (decided_first_ && proving_premise_ > 0) {	if (false) {	^e2e_called_implications$
 directed-implied-bridging-only	compiler/automation/src/arithmetic.cpp	if (implication == nullptr || (decided_first_ && !bridges(proposition, goal)) ||	if (implication == nullptr ||	^e2e_called_implications$
 directed-implied-bridges-both-sides	compiler/automation/src/relevance.cpp	return equality != nullptr && named_by(goal, equality->lhs) && named_by(goal, equality->rhs);	return equality != nullptr && named_by(goal, equality->lhs);	^e2e_called_implications$
-directed-implied-budget-given-back	compiler/automation/src/arithmetic.cpp	std::tie(selection_splits_, witness_attempts_, boolean_budget_) = drawn;	static_cast<void>(drawn);	^e2e_called_implications$
-directed-premise-selection-first	compiler/automation/src/arithmetic.cpp	if (decided_first_ && named_selection(goal)) {	if (false) {	^e2e_called_implications$
-directed-premise-selection-named	compiler/automation/src/relevance.cpp	return std::ranges::any_of(conditioned, [&](std::uint32_t variable) { return named.contains(variable); });	return std::ranges::any_of(conditioned, [&](std::uint32_t) { return !named.empty(); });	^e2e_called_implications$
 directed-disjunction-reassociated	compiler/automation/src/disjunctions.cpp	return by_reassociation(*inner, *disjunction.right);	return std::nullopt;	^e2e_called_implications$
 directed-disjunction-sides-by-arithmetic	compiler/automation/src/disjunctions.cpp	const bool enumerated = directed_ && can_decide(goal, true);	const bool enumerated = false;	^e2e_called_implications$
-directed-remaining-sides-by-split	compiler/automation/src/disjunctions.cpp	if (right && directed_ && std::holds_alternative<k::Or>(side.node)) {	if (false) {	^e2e_called_implications$
 directed-remaining-side-by-arithmetic	compiler/automation/src/disjunctions.cpp	if (auto evidence = directed_ ? search_.arithmetic(side) : search_.prove(side)) {	if (auto evidence = search_.prove(side)) {	^e2e_called_implications$
 directed-values-decided	compiler/automation/src/disjunctions.cpp	if (!can_decide(goal, directed_)) {	if (!can_decide(goal)) {	^e2e_called_implications$
 decided-first-outermost-split	compiler/automation/src/decided_cases.cpp	const auto selection = outermost_selection(goal);	const std::optional<k::Term> selection;	^e2e_called_implications$
-directed-conditional-committed	compiler/automation/src/arithmetic.cpp	return decided_case_split(goal, boolean_search(), decided_);	if (auto decided = decided_case_split(goal, boolean_search(), decided_)) { return decided; }	^e2e_called_implications$
-directed-cases-taken	compiler/automation/src/arithmetic.cpp	return decided_first_ && outermost_selection(goal).has_value();	return decided_first_ && false && outermost_selection(goal).has_value();	^e2e_called_implications$
-directed-selection-premise-first	compiler/automation/src/arithmetic.cpp	if (decided_first_ && selection_premise()) {	if (false && selection_premise()) {	^e2e_called_implications$
 rounding-cut-floor	compiler/refutation/src/integer_rounding.cpp	const Wide bound = k::remainder(-row.constant, divisor) < 0 ? quotient - 1 : quotient;	const Wide bound = k::remainder(-row.constant, divisor) < 0 ? quotient : quotient + 1;	^unit_refutation_test$
 rounding-normalised-rows	compiler/refutation/src/integer_rounding.cpp	            if (divisor >= 2) {	            if (false) {	^e2e_integer_divisibility$
 rounding-unit-substitution	compiler/refutation/src/integer_rounding.cpp	if (row.coefficients[variable] == 1) {	if (false) {	^unit_refutation_test$
@@ -1537,15 +1529,13 @@ multiline_names=(forall-recursive-evidence implication-recursive-evidence
                  arithmetic-fact-evidence callee-body-linkage
                  call-precondition-gate conjunction-introduction-right
                  disjunction-right-case conjunction-elimination-evidence
-                 receiver-caller-storage post-state-after-returned-call
-                 directed-premise-selection-stops)
+                 receiver-caller-storage post-state-after-returned-call)
 
 multiline_file() {
     case "$1" in
         callee-body-linkage|call-precondition-gate) echo "compiler/automation/src/composition.cpp" ;;
         receiver-caller-storage) echo "clang/src/lowering.cpp" ;;
         post-state-after-returned-call) echo "compiler/obligations/src/contracts_conditions.cpp" ;;
-        directed-premise-selection-stops) echo "compiler/automation/src/arithmetic.cpp" ;;
         *) echo "kernel/src/check.cpp" ;;
     esac
 }
@@ -1555,7 +1545,6 @@ multiline_tests() {
         callee-body-linkage) echo '^unit_contracts_test$' ;;
         receiver-caller-storage) echo '^negative_verified_methods$' ;;
         post-state-after-returned-call) echo '^negative_verified_storage$' ;;
-        directed-premise-selection-stops) echo '^e2e_called_implications$' ;;
         call-precondition-gate) echo '^unit_contracts_test$|^negative_verified_calls$|^negative_verified_paths$' ;;
         *) echo '^kernel_' ;;
     esac
@@ -1581,10 +1570,6 @@ equivalent_justification() {
 
 multiline_before() {
     case "$1" in
-        directed-premise-selection-stops)
-            printf '%s' '                splits_ = spent;
-                if (decided_first_) {
-                    return std::nullopt;' ;;
         forall-recursive-evidence)
             printf '%s' '*elimination->evidence,
                                         limits, depth + 1);
@@ -1640,10 +1625,6 @@ multiline_before() {
 
 multiline_after() {
     case "$1" in
-        directed-premise-selection-stops)
-            printf '%s' '                splits_ = spent;
-                if (false) {
-                    return std::nullopt;' ;;
         conditional-false-arm)
             printf '%s' '(void)check_under(context, locals, assumptions, false_goal, *branch->false_case, limits, depth + 1); return {};' ;;
         call-precondition-gate)

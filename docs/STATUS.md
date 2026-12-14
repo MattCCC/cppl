@@ -3860,21 +3860,16 @@ premise deciding an outer bound is not reached only after every choice nested
 inside it has been split; where none is decided, the outermost selection is
 taken cases on whole. Its refutations and splits are bounded by
 `kMaxDecisions`, and a goal proven before is proven exactly as before
-(`compiler/automation/src/decided_cases.cpp`). That pass also takes cases on
-a premise's selection before trying an implication, and on one whose condition
-names a variable a disjunction names before trying the disjunction's sides;
-tries only an implication in scope concluding that two terms the goal names
-are equal, as a callee's `a == 1 || a == 4 -> result == 50` where the goal
-relates the result to 50; proves an implication's premise with no further
-implication, and gives each attempt back what it spent of the bounds on
-selections, witnesses and comparisons, so that the cases of one choice do not
-share them; and takes a disjunction of distinct values of one machine term
-apart by cases on each value in turn, in either association: `(a == 1 || a ==
-4) || a == 7` is proven as `a == 1 || (a == 4 || a == 7)` and the goal from it
-by disjunction elimination, each side tried by arithmetic alone before its case
-(`compiler/automation/src/disjunctions.cpp`). Each case of these analyses has
-every premise the goal has, so a goal the pass took cases on fails with the
-case that failed rather than being searched again (`e2e_called_implications`).
+(`compiler/automation/src/decided_cases.cpp`). That pass also tries only an
+implication in scope concluding that two terms the goal names are equal, as a
+callee's `a == 1 || a == 4 -> result == 50` where the goal relates the result
+to 50, so that none is tried in proving an implication's premise about `a` and
+the attempts on implications stay within their bound, and takes a disjunction of distinct values of one machine term apart by
+cases on each value in turn, in either association: `(a == 1 || a == 4) || a ==
+7` is proven as `a == 1 || (a == 4 || a == 7)` and the goal from it by
+disjunction elimination, each side tried by arithmetic alone before its case,
+so that the search is linear in the sides
+(`compiler/automation/src/disjunctions.cpp`, `e2e_called_implications`).
 
 Counterexample extraction (`SPEC.md` CEX-001, CEX-002) is a bounded search, not
 a model from a solver, and it is `PARTIAL`. For an obligation that is not

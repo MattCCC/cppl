@@ -119,29 +119,10 @@ bool named_by(const kernel::Proposition& goal, const kernel::Term& term) {
     return false;
 }
 
-void variables_named(const kernel::Proposition& goal, std::set<std::uint32_t>& found) {
-    if (const auto* equality = std::get_if<k::Eq>(&goal.node)) {
-        variables_of(equality->lhs, found);
-        variables_of(equality->rhs, found);
-    } else if (const auto* conjunction = std::get_if<k::And>(&goal.node)) {
-        variables_named(*conjunction->left, found);
-        variables_named(*conjunction->right, found);
-    } else if (const auto* disjunction = std::get_if<k::Or>(&goal.node)) {
-        variables_named(*disjunction->left, found);
-        variables_named(*disjunction->right, found);
-    }
-}
-
 bool bridges(const kernel::Proposition& proposition, const kernel::Proposition& goal) {
     const auto* implication = std::get_if<k::Implies>(&proposition.node);
     const auto* equality = implication != nullptr ? std::get_if<k::Eq>(&implication->conclusion->node) : nullptr;
     return equality != nullptr && named_by(goal, equality->lhs) && named_by(goal, equality->rhs);
-}
-
-bool conditions_on(const kernel::Term& selection, const std::set<std::uint32_t>& named) {
-    std::set<std::uint32_t> conditioned;
-    variables_of(std::get<k::Prim>(selection.node).arguments[0], conditioned);
-    return std::ranges::any_of(conditioned, [&](std::uint32_t variable) { return named.contains(variable); });
 }
 
 } // namespace cppl::automation

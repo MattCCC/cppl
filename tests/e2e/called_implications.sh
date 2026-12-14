@@ -16,12 +16,12 @@ proven() {
     local base="$run/proven.$standard"
     "$CPPL" "-std=$standard" "$FIXTURES/called_implications.cpp" -o "$base.program" \
         --cppl-trust-report "--cppl-emit-projection=$base.runtime.cpp" > "$base.report"
-    grep -Eq '^Function contracts proven: +2$' "$base.report"
+    grep -Eq '^Function contracts proven: +7$' "$base.report"
     grep -Eq '^Unresolved obligations: +0$' "$base.report"
     grep -Eq '^Trusted external axioms: +0$' "$base.report"
-    [ "$("$base.program")" = '1 0 1 0 0' ]
+    [ "$("$base.program")" = '1 0 1 0 0 1 0 1 0 1 0 1 0' ]
     "$CLANG" "-std=$standard" -x c++-cpp-output "$base.runtime.cpp" -o "$base.erased"
-    [ "$("$base.erased")" = '1 0 1 0 0' ]
+    [ "$("$base.erased")" = '1 0 1 0 0 1 0 1 0 1 0 1 0' ]
 }
 
 for standard in c++17 c++20 c++23; do
