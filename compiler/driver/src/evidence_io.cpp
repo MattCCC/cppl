@@ -32,6 +32,7 @@ artifact::EvidenceDocument no_evidence() {
 }
 
 bool replay_inventory_requested() {
+    // NOLINTNEXTLINE(concurrency-mt-unsafe): nothing in this program writes the environment.
     const char* value = std::getenv("CPPL_REPLAY_BUILD_INVENTORY");
     return value != nullptr && std::string_view(value) == "1";
 }
@@ -216,13 +217,14 @@ std::expected<artifact::EvidenceDocument, std::string> record_evidence(
             return std::unexpected("the evidence verdict differs from the generated proof authority");
         artifact::EvidenceObligation recorded;
         if (result.verdict.is_proven() && accepted[index].has_value()) {
-            if (authority->written && *authority->written != *accepted[index])
+            const kernel::ProofTerm& proof = accepted[index].value();
+            if (authority->written && *authority->written != proof)
                 return std::unexpected("the emitted proof differs from the written evidence");
             // Recheck the exact proof that will be serialized in the final
             // context. A verdict alone cannot authenticate a substituted proof.
             const auto checked =
-                kernel::check(program.context, obligations::relative_to(*authority->premises, expected.goal),
-                              *accepted[index], kernel::CoreLimits{});
+                kernel::check(program.context, obligations::relative_to(*authority->premises, expected.goal), proof,
+                              kernel::CoreLimits{});
             if (!checked || !checked->matches_context(program.context))
                 return std::unexpected("the emitted proof is not accepted in the final context");
             recorded.proof = accepted[index];

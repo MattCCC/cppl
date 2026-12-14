@@ -199,11 +199,12 @@ CPPL_TEST(moving_a_relative_verdict_cannot_launder_its_premises) {
     auto moved = std::move(verdict);
     CPPL_CHECK(moved.is_proven());
     CPPL_CHECK_EQ(moved.premises().size(), std::size_t{1});
-    CPPL_CHECK(!verdict.is_proven());
+    // A moved-from verdict is read on purpose: it must not claim a proof.
+    CPPL_CHECK(!verdict.is_proven()); // NOLINT(bugprone-use-after-move)
     verdict = std::move(moved);
     CPPL_CHECK(verdict.is_proven());
     CPPL_CHECK_EQ(verdict.premises().size(), std::size_t{1});
-    CPPL_CHECK(!moved.is_proven());
+    CPPL_CHECK(!moved.is_proven()); // NOLINT(bugprone-use-after-move)
     auto assigned = o::Verdict::unresolved("not checked");
     assigned = verdict;
     CPPL_CHECK(assigned.is_proven());

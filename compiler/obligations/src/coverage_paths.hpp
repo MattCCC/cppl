@@ -204,6 +204,8 @@ inline std::vector<PathCoverageError> partial_path_coverage(const vir::Module& m
                                                             const ContractVerification& contract,
                                                             const Program& program) {
     using namespace coverage_paths;
+    if (!function.returned_value)
+        return {};
     const coverage_values::Declarations declarations(module, function, contract, program);
     auto expected = derive(*function.returned_value, declarations);
     if (expected.error)

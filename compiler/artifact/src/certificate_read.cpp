@@ -18,7 +18,7 @@ namespace cppl::artifact {
 
 namespace detail {
 
-std::optional<resource::Certificate> CertificateReader::certificate() {
+std::optional<resource::Certificate> CertificateReader::resource_certificate() {
     if (!input_.starts_with("(") || !input_.substr(1).starts_with(kCertificateMagic)) {
         fail("not a C++L resource certificate");
         return std::nullopt;
@@ -140,7 +140,7 @@ std::expected<resource::Certificate, std::string> read_certificate(std::string_v
         return std::unexpected("the certificate is larger than " + std::to_string(kMaxCertificateBytes) + " bytes");
     }
     detail::CertificateReader reader(text);
-    std::optional<resource::Certificate> certificate = reader.certificate();
+    std::optional<resource::Certificate> certificate = reader.resource_certificate();
     if (!certificate) {
         return std::unexpected(reader.error().value_or("the certificate could not be read"));
     }

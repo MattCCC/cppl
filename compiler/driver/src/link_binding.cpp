@@ -151,7 +151,10 @@ std::optional<std::string> member_problem(const artifact::Entry& entry, const Ar
     }
     for (std::size_t other = 0; other < members.size(); ++other) {
         if (other != index && member_symbols[other].contains(entry.linkage)) {
-            std::string problem = name + " is bound to " + symbol + ", and its member '";
+            std::string problem = name;
+            problem += " is bound to ";
+            problem += symbol;
+            problem += ", and its member '";
             problem += artifact::displayed(members[other].name);
             problem += "' defines it too, so the link may take that one";
             return problem;

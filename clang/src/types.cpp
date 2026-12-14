@@ -38,6 +38,7 @@ using bridge::take;
 namespace {
 
 // How `wchar_t` is resolved for the parse converting types on this thread.
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables): set per parse, on its thread.
 thread_local std::optional<WideCharacter> wide_character;
 
 // Whether `float` and `double` are modeled for the parse converting types on

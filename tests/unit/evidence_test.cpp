@@ -225,7 +225,9 @@ CPPL_TEST(every_former_reads_back_as_written) {
             CPPL_CHECK(actual.premises[premise].proposition == expected.premises[premise].proposition);
         }
         CPPL_CHECK_EQ(actual.proof.has_value(), expected.proof.has_value());
-        CPPL_CHECK(!expected.proof.has_value() || *actual.proof == *expected.proof);
+        if (expected.proof.has_value() && actual.proof.has_value()) {
+            CPPL_CHECK(*actual.proof == *expected.proof);
+        }
     }
 }
 
@@ -527,7 +529,7 @@ CPPL_TEST(evidence_for_another_kernel_or_core_is_refused_whole) {
     artifact::EvidenceDocument kernel_mismatch = accepted();
     kernel_mismatch.kernel = "cppl-kernel-0.0.0";
     const artifact::Recheck refused = artifact::recheck(kernel_mismatch);
-    CPPL_CHECK(refused.refused.has_value() && refused.refused->find("kernel 'cppl-kernel-0.0.0'") != std::string::npos);
+    CPPL_CHECK(refused.refused.value_or(std::string{}).find("kernel 'cppl-kernel-0.0.0'") != std::string::npos);
     CPPL_CHECK(refused.obligations.empty());
     CPPL_CHECK(!refused.passed());
 

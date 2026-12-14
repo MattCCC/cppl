@@ -56,7 +56,8 @@ void count_rules(const k::ProofTerm& proof, std::array<bool, kRuleCount>& seen) 
             } else if constexpr (std::is_same_v<Node, k::ForallElimination> ||
                                  std::is_same_v<Node, k::ConjunctionElimination> ||
                                  std::is_same_v<Node, k::DisjunctionIntroduction> ||
-                                 std::is_same_v<Node, k::FalsityElimination>) {
+                                 std::is_same_v<Node, k::FalsityElimination> ||
+                                 std::is_same_v<Node, k::ExistentialIntroduction>) {
                 into(node.evidence);
             } else if constexpr (std::is_same_v<Node, k::ImplicationElimination>) {
                 into(node.evidence);
@@ -81,8 +82,6 @@ void count_rules(const k::ProofTerm& proof, std::array<bool, kRuleCount>& seen) 
             } else if constexpr (std::is_same_v<Node, k::UnsignedInduction>) {
                 into(node.base);
                 into(node.step);
-            } else if constexpr (std::is_same_v<Node, k::ExistentialIntroduction>) {
-                into(node.evidence);
             } else if constexpr (std::is_same_v<Node, k::ExistentialElimination>) {
                 into(node.evidence);
                 into(node.consequence);

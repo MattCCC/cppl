@@ -33,7 +33,7 @@ class CertificateReader final : public Reader {
   public:
     using Reader::Reader;
 
-    std::optional<resource::Certificate> certificate();
+    std::optional<resource::Certificate> resource_certificate();
 
   private:
     // A list of variables, generations or versions: `(tag number...)`.

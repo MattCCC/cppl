@@ -447,15 +447,23 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
                 " at line " + std::to_string(exposed->location.line);
             const std::string that = exposed->construct.empty() ? "that call" : "that";
             if (!exposed->local.empty()) {
-                rejection = what + " while local '" + exposed->local + "' is alive, and " + that +
-                            " is not shown not to end by an exception, which would run the destructor of '" +
-                            exposed->local + "' where nothing shows what it is handed (SPEC.md CLASS-005, TRUST.md " +
-                            "TCB-EXCEPT-003)";
+                rejection = what;
+                rejection += " while local '";
+                rejection += exposed->local;
+                rejection += "' is alive, and ";
+                rejection += that;
+                rejection += " is not shown not to end by an exception, which would run the destructor of '";
+                rejection += exposed->local;
+                rejection += "' where nothing shows what it is handed (SPEC.md CLASS-005, TRUST.md TCB-EXCEPT-003)";
             } else {
-                rejection = what + " inside the 'try' block at line " + std::to_string(exposed->try_line) + ", and " +
-                            that + " is not shown not to end by an exception, which would enter a handler from a " +
-                            "state only a statement's own exceptional continuation models (SPEC.md EXCEPTCONCUR-007, " +
-                            "TRUST.md TCB-EXCEPT-003)";
+                rejection = what;
+                rejection += " inside the 'try' block at line ";
+                rejection += std::to_string(exposed->try_line);
+                rejection += ", and ";
+                rejection += that;
+                rejection += " is not shown not to end by an exception, which would enter a handler from a state "
+                             "only a statement's own exceptional continuation models (SPEC.md EXCEPTCONCUR-007, "
+                             "TRUST.md TCB-EXCEPT-003)";
             }
         }
         // Each error in the body's ghost state stands where it was written,

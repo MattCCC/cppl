@@ -24,7 +24,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <cstdio>
+#include <iostream>
 #include <map>
 #include <optional>
 #include <string>
@@ -115,7 +115,7 @@ struct Producer {
         if (refusal.find(rule) != std::string::npos) {
             return true;
         }
-        std::fprintf(stderr, "     refused otherwise: %s\n", refusal.c_str());
+        std::cerr << "     refused otherwise: " << refusal << '\n';
         return false;
     }
 
@@ -308,7 +308,7 @@ bool refused_by(const resource::Verdict& verdict, std::string_view rule) {
     if (verdict.assurance == Assurance::Rejected && verdict.refusal.find(rule) != std::string::npos) {
         return true;
     }
-    std::fprintf(stderr, "     refused otherwise: %s\n", verdict.refusal.c_str());
+    std::cerr << "     refused otherwise: " << verdict.refusal << '\n';
     return false;
 }
 

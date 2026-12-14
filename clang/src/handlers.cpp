@@ -129,7 +129,7 @@ std::optional<HandlerParts> handler_parts(CXCursor handler) {
 }
 
 struct NameSearch {
-    CXCursor declaration;
+    CXCursor declaration = clang_getNullCursor();
     bool found = false;
 };
 
@@ -305,7 +305,12 @@ std::optional<Expr> BodyLowering::dispatch(TryFrame& frame, std::size_t index, c
         return unwind(locals, at, frame.next, thrown, depth + 1);
     }
     const CXCursor handler = frame.handlers[index];
-    const Match match = matches(handler_parts(handler)->parameter, thrown.type);
+    // Every handler a frame holds was read when the frame was built.
+    const std::optional<HandlerParts> parts = handler_parts(handler);
+    if (!parts.has_value()) {
+        return std::nullopt;
+    }
+    const Match match = matches(parts->parameter, thrown.type);
     if (match == Match::No) {
         return dispatch(frame, index + 1, locals, at, thrown, depth);
     }

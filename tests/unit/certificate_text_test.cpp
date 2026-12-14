@@ -31,8 +31,8 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <cstdio>
 #include <expected>
+#include <iostream>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -202,7 +202,7 @@ bool refused_with(std::string_view text, std::string_view expected) {
     if (!read.has_value() && read.error().find(expected) != std::string::npos) {
         return true;
     }
-    std::fprintf(stderr, "     read otherwise: %s\n", read ? "accepted" : read.error().c_str());
+    std::cerr << "     read otherwise: " << (read ? std::string("accepted") : read.error()) << '\n';
     return false;
 }
 
@@ -220,7 +220,7 @@ CPPL_TEST(EveryFormerIsReadBackToTheSameBytes) {
     const auto read = artifact::read_certificate(text);
     CPPL_CHECK(read.has_value());
     if (!read) {
-        std::fprintf(stderr, "     refused: %s\n", read.error().c_str());
+        std::cerr << "     refused: " << read.error() << '\n';
         return;
     }
     CPPL_CHECK(artifact::write_certificate(*read) == text);
@@ -271,7 +271,7 @@ CPPL_TEST(WhatTheWriterWouldNotWriteIsRefused) {
     for (std::size_t length = 0; length < text.size(); ++length) {
         if (artifact::read_certificate(std::string_view(text).substr(0, length)).has_value()) {
             CPPL_CHECK(false);
-            std::fprintf(stderr, "     a prefix of %zu bytes was accepted\n", length);
+            std::cerr << "     a prefix of " << length << " bytes was accepted\n";
             break;
         }
     }
@@ -423,7 +423,7 @@ bool refused_by(const resource::Verdict& verdict, std::string_view rule) {
     if (verdict.assurance == resource::Assurance::Rejected && verdict.refusal.find(rule) != std::string::npos) {
         return true;
     }
-    std::fprintf(stderr, "     refused otherwise: %s\n", verdict.refusal.c_str());
+    std::cerr << "     refused otherwise: " << verdict.refusal << '\n';
     return false;
 }
 

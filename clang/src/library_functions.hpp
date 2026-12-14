@@ -17,7 +17,7 @@ namespace cppl::clangbridge::detail {
 // translation unit's namespace `std`, never by a spelling (SPEC.md
 // STDMODEL-010).
 struct ClampCall {
-    std::array<CXCursor, 3> arguments{};
+    std::array<CXCursor, 3> arguments{clang_getNullCursor(), clang_getNullCursor(), clang_getNullCursor()};
     CXType type{CXType_Invalid, {nullptr, nullptr}};
 };
 

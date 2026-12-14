@@ -58,7 +58,15 @@ const std::string kDigest(64, 'a');
 constexpr std::uint32_t kVectorLeaves = 3;
 
 std::string spelled(Standard standard) {
-    return std::string(standard == Standard::Cxx17 ? "c++17" : standard == Standard::Cxx20 ? "c++20" : "c++23");
+    switch (standard) {
+        case Standard::Cxx17:
+            return "c++17";
+        case Standard::Cxx20:
+            return "c++20";
+        case Standard::Cxx23:
+            break;
+    }
+    return "c++23";
 }
 
 // The binding's configuration of a compile in `standard` against libstdc++ 16.
