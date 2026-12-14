@@ -5,7 +5,7 @@
    is not a measurement of sizeof(Type), an ABI probe, or a proof of libc++.
    No successful logical-only fallback is provided. *)
 From Stdlib Require Import List Bool Arith Lia ZArith.
-From CppL Require Import Syntax Semantics Checker Certificate KernelFuel NativeBudget
+From CppL Require Import Syntax Semantics Linear Checker Certificate KernelFuel NativeBudget
   NativeExecution NativeOwnedStorage NativeMemoryAccess NativeAllocatorBridge
   NativeVectorAllocation NativeAllocatedVectorLifetime NativeCheckerFrames
   NativeFrameAllocation NativeDepthChecker NativeConfiguredCheck NativePhysicalFrames
@@ -156,7 +156,7 @@ Theorem replay_fresh_finish_exact : forall P e raw,
 Proof.
   intros P e [[t [|]|t ex| |]|]; try reflexivity.
   unfold replay_fresh_finish, physical_scope_finish.
-  cbn [project_physical_outcome publish_acceptance publish_copy].
+  unfold publish_acceptance, project_physical_outcome, publish_copy.
   rewrite replay_goal_copy_total. reflexivity.
 Qed.
 Definition replay_physical_scope C L allowed P e : acceptance_result * option physical_frames :=
@@ -246,7 +246,7 @@ Lemma replay_no_live_empty : forall heap,
   (forall a, ~ In a (recursive_live heap)) -> recursive_live heap = [].
 Proof.
   intros heap H. destruct (recursive_live heap) as [|a xs] eqn:E; [reflexivity|].
-  exfalso. apply (H a). rewrite E. now left.
+  exfalso. apply (H a). now left.
 Qed.
 Theorem replay_release_inputs_empty : forall P e,
   recursive_live (replay_release_inputs P e (replay_input_heap P e)) = [].
