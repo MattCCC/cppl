@@ -67,7 +67,9 @@ if [ "${preset}" = ci-formal ]; then
     formal=1
     # Query the daemon rather than the client (Docker contexts may be remote).
     # Use one native platform for the build and every container invocation.
-    architecture=$(docker info --format '{{.Architecture}}')
+    # Podman's Docker-compatible CLI reports the engine under Host.
+    architecture=$(docker info --format '{{.Architecture}}' 2>/dev/null) ||
+        architecture=$(docker info --format '{{.Host.Arch}}')
     case "$architecture" in
         x86_64|amd64) platform=linux/amd64 ;;
         aarch64|arm64) platform=linux/arm64 ;;

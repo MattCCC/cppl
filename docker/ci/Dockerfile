@@ -17,7 +17,7 @@
 # upstream binary image supplies the already compiled Rocq/OCaml switch.
 ARG CPPL_FORMAL=0
 ARG TARGETARCH
-ARG CPPL_ROCQ_IMAGE=rocq/rocq-prover:9.3.0-ocaml-4.14.2-flambda
+ARG CPPL_ROCQ_IMAGE=docker.io/rocq/rocq-prover:9.3.0-ocaml-4.14.2-flambda
 FROM ${CPPL_ROCQ_IMAGE} AS rocq-export
 # Refuse a foreign-architecture binary source even if BuildKit pulled it
 # with only a warning. This stage is used by the AMD64 model only.
@@ -30,7 +30,7 @@ RUN actual=$(dpkg --print-architecture) \
 COPY tools/formal/rocq-versions.sh tools/formal/export-rocq-toolchain.sh /tmp/cppl-rocq-install/
 RUN sh /tmp/cppl-rocq-install/export-rocq-toolchain.sh /tmp/cppl-rocq-export
 
-FROM ubuntu:24.04 AS ci-base
+FROM docker.io/library/ubuntu:24.04 AS ci-base
 
 ENV DEBIAN_FRONTEND=noninteractive
 
