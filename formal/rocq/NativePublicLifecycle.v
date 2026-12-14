@@ -6,7 +6,7 @@
 From Stdlib Require Import List Bool Arith Lia ZArith.
 From CppL Require Import Syntax Semantics Checker Certificate Linear NativeExecution
   NativeBudget NativeContainers NativeCheckerFrames NativeConfiguredCheck NativeAcceptance
-  NativeRecursiveValue NativeRecursiveLifetime NativePublicSource NativeFrameSafety.
+  NativeLayoutInjectivity NativeRecursiveValue NativeRecursiveLifetime NativePublicSource NativeFrameSafety.
 Import ListNotations.
 Local Open Scope nat_scope.
 
