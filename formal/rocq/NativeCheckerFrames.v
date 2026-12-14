@@ -233,7 +233,7 @@ Section FrameExecution.
 Variable sig : nat -> option (list ty * ty).
 Variable typing_depth : nat.
 Variable normal : term -> option term.
-Variable arith_accept : list ty -> list prop -> certificate -> bool.
+Variable arith_accept : list ty -> list prop -> prop -> certificate -> bool.
 Variable m max_facts : nat.
 Variable pol : frame_policy.
 Definition frame_type t T := frame_guard (fun L _ => teq (infer_native_public sig L typing_depth t) T).
@@ -273,10 +273,10 @@ Proof.
   - apply frame_then_contract; apply frame_type_contract.
   - apply frame_then_contract; [apply frame_binder_type_contract|].
     eapply frame_contract_ext; [apply frame_with_local_contract, IH|].
-    intros L H. rewrite rev_app_distr. exact (fun E => E).
+    intros L H. cbn beta. rewrite rev_app_distr. exact (fun E => E).
   - apply frame_then_contract; [apply frame_binder_type_contract|].
     eapply frame_contract_ext; [apply frame_with_local_contract, IH|].
-    intros L H. rewrite rev_app_distr. exact (fun E => E).
+    intros L H. cbn beta. rewrite rev_app_distr. exact (fun E => E).
   - apply frame_then_contract; apply IH.
   - apply frame_then_contract; apply IH.
   - apply frame_then_contract; apply IH.
@@ -288,7 +288,7 @@ Lemma frame_motive_contract : forall fuel T P,
 Proof.
   intros fuel T P. unfold frame_motive. eapply frame_contract_ext.
   - apply frame_with_local_contract, frame_validate_contract.
-  - intros L H. rewrite rev_app_distr. exact (fun E => E).
+  - intros L H. cbn beta. rewrite rev_app_distr. exact (fun E => E).
 Qed.
 Definition frame_motive_with (validate : prop -> frame_action) T P :=
   frame_with_local pol T (validate P).
@@ -298,7 +298,7 @@ Lemma frame_motive_with_contract : forall validate,
 Proof.
   intros validate V T P. unfold frame_motive_with. eapply frame_contract_ext.
   - apply frame_with_local_contract, V.
-  - intros L H. rewrite rev_app_distr. exact (fun E => E).
+  - intros L H. cbn beta. rewrite rev_app_distr. exact (fun E => E).
 Qed.
 Fixpoint frame_facts_with (validate : prop -> frame_action)
     (rec : prop -> evid certificate -> frame_action) fs : frame_action :=
@@ -327,7 +327,7 @@ Lemma frame_reject_after_contract : forall f p q,
 Proof.
   intros f p q F. eapply frame_contract_ext.
   - apply frame_then_contract; [exact F|apply frame_const_contract].
-  - intros L H E. now rewrite andb_false_r in E.
+  - intros L H E. cbn beta in E. rewrite andb_false_r in E. discriminate.
 Qed.
 
 (* One rule-dispatch implementation, used by both the fuel-only legacy model
@@ -362,7 +362,8 @@ Local Ltac solve_dispatch IH V := repeat first
   [ solve [eapply frame_reject_after_contract; apply V]
   | apply frame_then_contract | apply frame_option_contract; intro | apply frame_substitution_contract; intro
   | apply frame_motive_with_contract; [exact V]
-  | apply frame_with_local_contract | apply frame_with_assumption_contract
+  | solve [eapply frame_contract_ext; [apply frame_with_local_contract, IH|intros; assumption]]
+  | solve [eapply frame_contract_ext; [apply frame_with_assumption_contract, IH|intros; assumption]]
   | apply frame_facts_with_contract; [exact V|intros; apply IH]
   | apply frame_hypothesis_contract | apply frame_const_contract
   | apply frame_type_contract | apply frame_guard_contract | apply V | apply IH ].
@@ -387,7 +388,7 @@ Proof.
   - eapply frame_contract_ext.
     + repeat first [apply frame_then_contract|apply frame_const_contract|apply frame_guard_contract|
         apply frame_facts_with_contract; [exact V|intros; apply IH]].
-    + intros L H E. repeat rewrite andb_true_iff in *. tauto.
+    + intros L H E. cbn beta in *. repeat rewrite andb_true_iff in *. tauto.
   - destruct P; solve_dispatch IH V.
   - destruct Q; solve_dispatch IH V.
   - destruct P; solve_dispatch IH V.
