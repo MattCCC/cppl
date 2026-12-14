@@ -29,13 +29,20 @@ bash tools/formal/capture_native_sources.sh typing "$root" "$out/NativeTypingInp
 COQC="$coqc" bash tools/formal/check.sh "$out" --native-inputs
 (
     cd "$out"
+    local_modules=0
+    local_closed=0
     audit_input() {
         local module=$1 required=$2 expected closed
         cat "$module.out" "$module.err" > "$module.audit"
-        cat "$module.audit"
         expected=$(grep -c '^Print Assumptions ' "$module.v")
         closed=$(grep -c '^Closed under the global context$' "$module.audit" || true)
-        [[ $expected == "$required" && $closed == "$expected" ]] || { echo "$module assumption audit failed" >&2; exit 1; }
+        if [[ $expected != "$required" || $closed != "$expected" ]]; then
+            echo "$module assumption audit failed ($closed/$expected closed; expected $required); see $out/$module.audit" >&2
+            sed -n '1,60p' "$module.audit" >&2
+            exit 1
+        fi
+        local_modules=$((local_modules + 1))
+        local_closed=$((local_closed + closed))
     }
     audit_input NativeSourceInput 20
     audit_input NativeFactRowsInput 6
@@ -47,6 +54,7 @@ COQC="$coqc" bash tools/formal/check.sh "$out" --native-inputs
     audit_input NativeCheckerFrameInput 47
     audit_input NativeTypingRowsInput 2
     audit_input NativeTypingInput 16
+    echo "Native Rocq assumption audit: $local_closed closed in $local_modules modules; details: $out/Native*Input.audit"
 )
 # Detect ordinary source drift during the run, without treating this as a
 # proof of filesystem integrity or an adversarial host threat model.

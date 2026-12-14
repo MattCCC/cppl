@@ -468,14 +468,17 @@ if [ "$mode" = --module ]; then
 fi
 
 cp Audit.out audit.txt
-cat audit.txt
+# Keep every Print Assumptions response for audit, but do not stream thousands
+# of identical success lines to the terminal.
 
 theorems=$(grep -c '^Print Assumptions' Audit.v)
 closed=$(grep -c '^Closed under the global context$' audit.txt || true)
 if [ "${closed}" != "${theorems}" ]; then
-    echo "error: ${theorems} theorems are audited and ${closed} rest on nothing but Coq's kernel" >&2
+    echo "error: ${theorems} theorems are audited and ${closed} rest on nothing but Coq's kernel; see $out/audit.txt" >&2
+    sed -n '1,60p' audit.txt >&2
     exit 1
 fi
+echo "Rocq assumption audit: ${closed}/${theorems} closed; details: $out/audit.txt"
 
 # No proof may be left unfinished, the edge tables' generated examples included.
 if grep -nE '\b(Admitted|admit|Axiom|Parameter|Conjecture)\b' "${root}"/formal/rocq/*.v NormalizeEdges.v \
