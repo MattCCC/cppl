@@ -157,12 +157,20 @@ independent closure requirements.
 ## Rocq toolchain
 
 The formal toolchain is pinned to Rocq 9.3.0, Stdlib 9.2.0 (its own release
-series), and OCaml 4.14.2. Docker and the hosted formal job install the same
-packages via `tools/formal/install-rocq.sh`; ordinary C++ builds do not need
-these tools. The first image build compiles the toolchain from opam sources.
-Subsequent builds reuse Docker layers. The version pins live in
-`tools/formal/rocq-versions.sh`. Transitive opam and OS packages are not
-fully locked; capture the actual environment for release evidence.
+series), and OCaml 4.14.2. Docker and hosted formal CI use the prebuilt
+`rocq/rocq-prover:9.3.0-ocaml-4.14.2-flambda` image as a binary source;
+no opam solver or source build runs in these paths. The export validates
+installed package versions and preserves the original switch prefix. The
+Ubuntu 24.04 destination checks proof compilation, assumption output,
+extraction and native Zarith linking before the image is usable.
+Proof-only Docker targets use `rocq-model` without installing LLVM; the
+full native formal image retains the existing Ubuntu/LLVM toolchain.
+Normal native CI does not pull the Rocq image (BuildKit skips unused stages).
+Subsequent builds reuse layers and the existing proof-object cache policy.
+The version pins live in `tools/formal/rocq-versions.sh`. The upstream image
+uses a version tag, not an immutable digest; record the image digest and
+actual toolchain for release evidence. `CPPL_ROCQ_IMAGE` is a Docker build
+argument for an explicitly reviewed image digest when building manually.
 
 For local work, use the Docker targets below, or create a dedicated opam
 root (install opam, a C compiler, make, m4, pkg-config, and GMP development
@@ -177,7 +185,7 @@ make rocq JOBS=16
 
 The installer uses a dedicated root and keeps opam sandboxing enabled for
 local installs (install the OS sandbox helper, e.g. bubblewrap on Linux).
-Only the isolated Docker and hosted CI builders disable opam sandboxing. `make rocq`, `rocq-clean`, `rocq-module`,
+Docker and hosted CI no longer use the source installer. `make rocq`, `rocq-clean`, `rocq-module`,
 `rocq-profile`, and `rocq-selftest` are aliases of the existing `coq*` targets.
 Their `COQ_*` settings and replay executable names remain stable. The native
 compiler and scanner are `rocq compile` and `rocq dep`; `ROCQ` selects the

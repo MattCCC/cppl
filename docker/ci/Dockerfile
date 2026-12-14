@@ -13,14 +13,15 @@
 # what gets compiled is decided by CMakePresets.json, which is mounted in at
 # run time. See tools/ci/linux.sh.
 
-FROM ubuntu:24.04
+# BuildKit evaluates only the selected target's dependencies. A versioned
+# upstream binary image supplies the already compiled Rocq/OCaml switch.
+ARG CPPL_FORMAL=0
+ARG CPPL_ROCQ_IMAGE=rocq/rocq-prover:9.3.0-ocaml-4.14.2-flambda
+FROM ${CPPL_ROCQ_IMAGE} AS rocq-export
+COPY tools/formal/rocq-versions.sh tools/formal/export-rocq-toolchain.sh /tmp/cppl-rocq-install/
+RUN sh /tmp/cppl-rocq-install/export-rocq-toolchain.sh /tmp/cppl-rocq-export
 
-# The GitHub runner is ubuntu-24.04, the platform a release claims (docs/STATUS.md,
-# "V1 closure: delivery"), which installs LLVM from apt.llvm.org.
-# The major version is pinned so that a local run does not silently test a
-# different compiler than CI; it is the same value as LibClang_PREFERRED_MAJOR
-# in cmake/FindLibClang.cmake.
-ARG LLVM_MAJOR=22
+FROM ubuntu:24.04 AS ci-base
 
 ENV DEBIAN_FRONTEND=noninteractive
 
@@ -39,6 +40,29 @@ RUN apt-get update \
         wget \
     && rm -rf /var/lib/apt/lists/*
 
+# Normal builds do not download Rocq. Proof-only builds use the common
+# Ubuntu tools plus the binary switch; full formal CI adds LLVM below.
+FROM ci-base AS ci-0
+FROM ci-base AS rocq-model
+COPY --from=rocq-export /tmp/cppl-rocq-export/ /
+ENV PATH="/opt/cppl-rocq/bin:${PATH}"
+COPY tools/formal/rocq-versions.sh tools/formal/check-rocq-toolchain.sh /tmp/cppl-rocq-install/
+RUN apt-get update \
+    && apt-get install --no-install-recommends --yes libgmp-dev \
+    && rm -rf /var/lib/apt/lists/* \
+    && sh /tmp/cppl-rocq-install/check-rocq-toolchain.sh
+WORKDIR /workspace
+
+FROM rocq-model AS ci-1
+FROM ci-${CPPL_FORMAL} AS ci
+
+# The GitHub runner is ubuntu-24.04, the platform a release claims (docs/STATUS.md,
+# "V1 closure: delivery"), which installs LLVM from apt.llvm.org.
+# The major version is pinned so that a local run does not silently test a
+# different compiler than CI; it is the same value as LibClang_PREFERRED_MAJOR
+# in cmake/FindLibClang.cmake.
+ARG LLVM_MAJOR=22
+
 # apt.llvm.org, exactly as .github/workflows/ci.yml installs it.
 RUN wget -q https://apt.llvm.org/llvm.sh \
     && chmod +x llvm.sh \
@@ -52,24 +76,6 @@ RUN wget -q https://apt.llvm.org/llvm.sh \
         "libc++abi-${LLVM_MAJOR}-dev" \
         "llvm-${LLVM_MAJOR}-dev" \
     && rm -rf /var/lib/apt/lists/* llvm.sh
-
-# The existing image can also serve formal verification without imposing its
-# extra toolchain on normal Linux CI builds. Install pinned Rocq, not Ubuntu Coq.
-ARG CPPL_FORMAL=0
-COPY tools/formal/rocq-versions.sh tools/formal/install-rocq.sh /tmp/cppl-rocq-install/
-RUN case "${CPPL_FORMAL}" in \
-      0) ;; \
-      1) apt-get update \
-         && apt-get install --no-install-recommends --yes \
-            opam m4 pkg-config libgmp-dev patch unzip \
-         && rm -rf /var/lib/apt/lists/* \
-         && OPAMROOTISOK=1 CPPL_ROCQ_ISOLATED=1 sh /tmp/cppl-rocq-install/install-rocq.sh /opt/cppl-rocq \
-         && OPAMROOTISOK=1 OPAMROOT=/opt/cppl-rocq opam clean --yes \
-         && chmod a+rx /opt/cppl-rocq \
-         && chmod -R a+rX /opt/cppl-rocq/cppl-rocq ;; \
-      *) exit 2 ;; \
-    esac
-ENV PATH="/opt/cppl-rocq/cppl-rocq/bin:${PATH}"
 
 # Read by the ci-linux-* presets. The environment supplies the path; no preset
 # and no CMake file contains it. Derived from the ARG so the version is stated

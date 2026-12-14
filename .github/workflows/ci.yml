@@ -268,17 +268,14 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install pinned Rocq toolchain
-        run: |
-          # The image's Microsoft apt source serves nothing installed here, and its outages fail apt-get update.
-          sudo find /etc/apt/sources.list.d -type f -exec grep -q packages.microsoft.com {} \; -delete
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends opam m4 pkg-config libgmp-dev patch unzip
-          CPPL_ROCQ_ISOLATED=1 sh tools/formal/install-rocq.sh "$RUNNER_TEMP/cppl-rocq"
-          echo "$RUNNER_TEMP/cppl-rocq/cppl-rocq/bin" >> "$GITHUB_PATH"
+      - name: Build precompiled Rocq environment
+        run: DOCKER_BUILDKIT=1 docker build --file docker/ci/Dockerfile --target rocq-model --tag cppl-ci-linux-rocq .
 
       - name: Check the kernel model
-        run: sh tools/formal/check.sh build/formal
+        run: |
+          docker run --rm --init --user "$(id -u):$(id -g)" \
+            --volume "$GITHUB_WORKSPACE:/workspace" --workdir /workspace \
+            cppl-ci-linux-rocq sh tools/formal/check.sh build/formal
 
   thread-sanitizer:
     name: ThreadSanitizer (${{ matrix.shard }}/4)

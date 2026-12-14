@@ -1,5 +1,5 @@
 #!/bin/sh
-# Shared bootstrap for isolated Linux CI and Docker. No system Coq is used.
+# Optional source installation for developers. Docker and hosted CI use binaries.
 # Usage: install-rocq.sh /absolute/path/to/dedicated/opam-root
 set -eu
 [ "$#" -eq 1 ] || { echo "usage: $0 OPAM_ROOT" >&2; exit 2; }
@@ -29,29 +29,5 @@ opam install --switch="$switch" --yes \
     ocamlfind zarith
 # Test the installed binaries without relying on the caller's opam environment.
 export PATH="$OPAMROOT/$switch/bin:$PATH"
-version=$(rocq -v)
-printf '%s\n' "$version" | tee "$OPAMROOT/cppl-rocq-version.txt"
-awk -v v="$CPPL_ROCQ_VERSION" '/Rocq/ { for (i=1;i<NF;i++) if ($i=="version" && $(i+1)==v) ok=1 } END { exit !ok }' "$OPAMROOT/cppl-rocq-version.txt"
-ocamlc -version
-ocamlfind query zarith
-# Exercise the exact legacy library namespace still used by the proof corpus,
-# the native CLI, full proof compilation and assumption output. Do not accept
-# a successful install if the imported modules or dependency scanner fail.
-work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
-trap 'exit 130' INT
-trap 'exit 143' TERM
-cd "$work"
-cat > Smoke.v <<'PROOF'
-From Stdlib Require Import ZArith Lia Extraction ExtrOcamlZBigInt.
-Open Scope Z_scope.
-Theorem smoke : forall a : Z, a + 0 = a.
-Proof. intros; lia. Qed.
-Print Assumptions smoke.
-PROOF
-rocq dep -Q . CppL Smoke.v > dependencies.txt 2> dependencies.err
-if [ -s dependencies.err ]; then cat dependencies.err >&2; exit 1; fi
-rocq compile -q -Q . CppL Smoke.v > audit.txt
-[ -s Smoke.vo ]
-grep -Fxq 'Closed under the global context' audit.txt
-printf 'Rocq %s / Stdlib %s installation smoke passed.\n' "$CPPL_ROCQ_VERSION" "$CPPL_ROCQ_STDLIB_VERSION"
+rocq -v > "$OPAMROOT/cppl-rocq-version.txt"
+sh "$here/check-rocq-toolchain.sh"

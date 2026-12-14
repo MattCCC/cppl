@@ -59,12 +59,18 @@ if ! docker info >/dev/null 2>&1; then
 fi
 
 image=cppl-ci-linux
+build_target=ci
 formal=0
 cache=0
 mount=/workspace/build/ci
 if [ "${preset}" = ci-formal ]; then
     formal=1
     image=cppl-ci-linux-formal
+    case "$profile" in
+        coq|coq-clean|coq-module|coq-profile)
+            image=cppl-ci-linux-rocq
+            build_target=rocq-model ;;
+    esac
     # The full run also writes build/mutations; isolate that from the host.
     mount=/workspace/build
     jobs="${2:-4}"
@@ -93,8 +99,9 @@ else
     set --
 fi
 
-docker build \
+DOCKER_BUILDKIT=1 docker build \
     --file docker/ci/Dockerfile \
+    --target "$build_target" \
     --build-arg "CPPL_FORMAL=${formal}" \
     --tag "${image}" \
     .
@@ -178,7 +185,7 @@ docker run \
             coq-profile)
                 status=0
                 CPPL_COQ_CLEAN=1 CPPL_COQ_PROFILE=1 sh tools/formal/check.sh build/formal || status=$?
-                for file in build/formal/rocq-timing.tsv build/formal/rocq-command-timing.tsv build/formal/*.out build/formal/*.err; do
+                for file in build/formal/coq-timing.tsv build/formal/coq-command-timing.tsv build/formal/*.out build/formal/*.err; do
                     if [ -f "$file" ]; then cp "$file" /coq-profile/; fi
                 done
                 exit "$status" ;;

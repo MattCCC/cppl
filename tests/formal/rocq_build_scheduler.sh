@@ -174,6 +174,43 @@ MOCK
     ROCQPATH="$work/external" build; expect_count compiled 4
     echo 'Rocq version, native dispatch and toolchain cache test double: PASS'
 )
+# Export only preinstalled packages, preserving absolute compiler paths and
+# refusing a missing or mismatched package before copying the switch.
+(
+    prefix="$work/upstream/.opam/pinned"
+    mkdir -p "$prefix/bin" "$prefix/lib" "$prefix/.opam-switch/build" "$work/export-bin"
+    export TEST_EXPORT_PREFIX="$prefix"
+    cat > "$prefix/bin/ocamlc" <<'MOCK'
+#!/bin/sh
+printf '%s\n' 4.14.2
+MOCK
+    cat > "$prefix/bin/rocq" <<'MOCK'
+#!/bin/sh
+exit 1
+MOCK
+    cat > "$work/export-bin/opam" <<'MOCK'
+#!/bin/sh
+case "$*" in
+    'var prefix') printf '%s\n' "$TEST_EXPORT_PREFIX" ;;
+    'list --installed --columns=name,version --color=never')
+        printf '%s\n' 'rocq-runtime 9.3.0' 'rocq-core 9.3.0' "rocq-stdlib ${TEST_EXPORT_STDLIB:-9.2.0}" ;;
+    *) exit 2 ;;
+esac
+MOCK
+    chmod +x "$prefix/bin/"* "$work/export-bin/opam"
+    printf 'precompiled library\n' > "$prefix/lib/library.vo"
+    printf 'unneeded source\n' > "$prefix/.opam-switch/build/source"
+    export PATH="$work/export-bin:$PATH"
+    export_script="$root/tools/formal/export-rocq-toolchain.sh"
+    reject env TEST_EXPORT_STDLIB=9.1.0 sh "$export_script" "$work/export-wrong"
+    sh "$export_script" "$work/export-correct"
+    [[ $(readlink "$work/export-correct/opt/cppl-rocq") == "$prefix" ]]
+    cmp "$prefix/lib/library.vo" "$work/export-correct$prefix/lib/library.vo"
+    [[ -d "$work/export-correct$prefix/.opam-switch" && ! -e "$work/export-correct$prefix/.opam-switch/build" ]]
+    mv "$prefix/.opam-switch" "$prefix/incomplete"
+    reject sh "$export_script" "$work/export-incomplete"
+    echo 'Prebuilt Rocq switch export test double: PASS'
+)
 # Exercise actual Docker frontend argument construction without a daemon.
 # No native or Coq compilation is claimed by this dispatch test.
 mkdir -p "$work/docker-fixture/tools/ci" "$work/docker-bin"
@@ -189,21 +226,28 @@ docker_frontend() {
     : > "$TEST_DOCKER_LOG"
     PATH="$work/docker-bin:$PATH" sh "$work/docker-fixture/tools/ci/linux.sh" "$@" >/dev/null
 }
+CPPL_FORMAL_CACHE='' docker_frontend gcc
+grep -q '^build .*--target ci .*CPPL_FORMAL=0' "$TEST_DOCKER_LOG"
 CPPL_FORMAL_CACHE='' docker_frontend formal 16 34
+grep -q '^build .*--target ci .*CPPL_FORMAL=1' "$TEST_DOCKER_LOG"
 if grep -q 'CPPL_COQ_CACHE_DIR=/coq-cache' "$TEST_DOCKER_LOG"; then echo "unexpected persistent cache mount" >&2; exit 1; fi
 grep -q 'CPPL_COQ_STRESS_SHARDS=34' "$TEST_DOCKER_LOG"
 CPPL_FORMAL_CACHE=1 docker_frontend formal-full 16 34
 grep -q 'CPPL_COQ_CACHE_DIR=/coq-cache' "$TEST_DOCKER_LOG"
 grep -q 'CPPL_FORMAL_ACTION=formal-full' "$TEST_DOCKER_LOG"
 CPPL_FORMAL_CACHE='' docker_frontend coq-module 8 Leaf
+grep -q '^build .*--target rocq-model .*--tag cppl-ci-linux-rocq' "$TEST_DOCKER_LOG"
 grep -q 'CPPL_COQ_MODULE=Leaf' "$TEST_DOCKER_LOG"
 grep -q 'CPPL_COQ_CACHE_DIR=/coq-cache' "$TEST_DOCKER_LOG"
 CPPL_FORMAL_CACHE=1 docker_frontend coq-clean 8
 if grep -q 'CPPL_COQ_CACHE_DIR=/coq-cache' "$TEST_DOCKER_LOG"; then echo "unexpected persistent cache mount" >&2; exit 1; fi
 CPPL_FORMAL_CACHE=1 docker_frontend coq-profile 8
+grep -q '^build .*--target rocq-model ' "$TEST_DOCKER_LOG"
+grep -q 'build/formal/coq-command-timing.tsv' "$TEST_DOCKER_LOG"
 grep -q ':/coq-profile' "$TEST_DOCKER_LOG"
 if grep -q 'CPPL_COQ_CACHE_DIR=/coq-cache' "$TEST_DOCKER_LOG"; then echo "unexpected persistent cache mount" >&2; exit 1; fi
 CPPL_FORMAL_CACHE=1 docker_frontend m7 8
+grep -q '^build .*--target ci .*CPPL_FORMAL=1' "$TEST_DOCKER_LOG"
 grep -q 'CPPL_FORMAL_ACTION=m7' "$TEST_DOCKER_LOG"
 echo 'Docker frontend dispatch test double: PASS'
 if [[ -n $real_rocq ]]; then
