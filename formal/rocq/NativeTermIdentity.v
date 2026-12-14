@@ -38,7 +38,7 @@ Proof.
 Qed.
 Theorem comparator_term_equal : forall a, term_equal_order a.
 Proof.
-  induction a as [i|w s z|d ts H|o w s ts H|D i u IH|D u IHu x IHx|F z|o T ts H]
+  induction a as [i|w s z|d ts H|o w s ts H|D i u IH|D u x IHu IHx|F z|o T ts H]
     using term_ind'; unfold term_equal_order in *;
     intros b E; destruct b as [j|w' s' z'|d' us|o' w' s' us|D' j u'|D' u' x'|F' z'|o' T' us];
     cbn [tcmp rank] in E; try discriminate.
@@ -98,7 +98,7 @@ Proof. vm_compute. discriminate. Qed.
 
 Lemma term_eqb_reflexive : forall t, term_eqb t t = true.
 Proof.
-  induction t as [i|w s v|d ts H|o w s ts H|D i t IHt|D t IHt1 u IHt2|Fl bits|fo Tf tsf H] using term_ind'; cbn [term_eqb];
+  induction t as [i|w s v|d ts H|o w s ts H|D i t IHt|D t u IHt1 IHt2|Fl bits|fo Tf tsf H] using term_ind'; cbn [term_eqb];
     rewrite ?Nat.eqb_refl, ?Bool.eqb_reflx, ?Z.eqb_refl, ?ty_eqb_refl;
     try reflexivity.
   - induction H; cbn; [reflexivity|now rewrite H, IHForall].
