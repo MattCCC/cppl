@@ -1428,12 +1428,12 @@ replay-trailing	tools/formal/replay_driver.ml	if !pos <> size then bad ();	();	^
 replay-public-input	tools/formal/replay_driver.ml	-> run_document, path	-> run, path	^formal_coq_wire_boundary$
 replay-negative-index	tools/formal/replay_driver.ml	if Big_int_Z.sign_big_int n < 0 then bad (); n	n	^formal_coq_wire_boundary$
 replay-integer-spelling	tools/formal/replay_driver.ml	if s.[start] = '0' &&	if false &&	^formal_coq_wire_boundary$
-replay-canonical-refusal	tools/cppl-coq-replay/main.cpp	return 3;	return 0;	^formal_coq_evidence_boundary$
+replay-canonical-refusal	tools/cppl-coq-replay/main.cpp	if (!evidence) {	if (!evidence) { return 0;	^formal_coq_evidence_boundary$
 replay-rejected-exit	tools/formal/replay_driver.ml	if !rejected then 1 else 0	if !rejected then 0 else 0	^formal_coq_known_rules$
 replay-report-count	tests/formal/compare-evidence.sh	if ($0 != summary) bad=1	if (0) bad=1	^formal_coq_adapter_protocol$
 replay-certificate-budget	formal/rocq/ReplayLimits.v	Nat.leb (certificate_nodes k) 16384	Nat.leb (certificate_nodes k) 16385	^formal_coq_resource_limits$
 replay-fact-budget	formal/rocq/EvidenceReplay.v	Definition replay_max_facts : nat := 256.	Definition replay_max_facts : nat := 257.	^formal_coq_resource_limits$
-replay-build-manifest	tools/formal/replay-build.sh	cmp -s "$work/manifest" "$bundle/manifest" || fail	true || fail	^formal_coq_closure_protocol$
+replay-build-manifest	tools/formal/replay-build.sh	cmp -s "$work/manifest" "$work/anchor" || fail	true || fail	^formal_coq_closure_protocol$
 replay-capture-accounting	tools/formal/check-capture.sh	(( observed == candidates+trusted+standalone+auxiliary && observed_trusted == trusted ))	(( 1 ))	^formal_coq_closure_protocol$
 replay-split-word	formal/rocq/ReplayLimits.v	Definition split_word (z : Z) := (- (2 ^ 63) <=? z) && (z <? 2 ^ 63).	Definition split_word (z : Z) := wide z.	^formal_coq_resource_limits$
 replay-certificate-depth	formal/rocq/ReplayLimits.v	Nat.leb (certificate_depth k) 512	Nat.leb (certificate_depth k) 513	^formal_coq_resource_limits$
