@@ -36,6 +36,9 @@ if [[ $mode == policy ]]; then
     mkdir -p "$record"
     cp "$work/first-unrepresentable.wire" "$record/batch-0.wire"
     cp "$work/first-unrepresentable.expected" "$record/batch-0.expected"
+    printf 'NATIVE PROVEN 0\n' > "$record/observations"
+    awk -v expected=1 -f "$(dirname "$0")/../../tools/formal/capture-inputs.awk" \
+        "$work/first-unrepresentable.wire" > "$record/inputs"
     printf '1 1 0 0 0 0 1\n' > "$record/complete"
     bash "$(dirname "$0")/../../tools/formal/check-capture.sh" "$work/private-capture" "$emitter" "$checker"
 fi
