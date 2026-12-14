@@ -26,6 +26,7 @@ Definition fmt_eqb (a b : fmt) : bool :=
 Lemma fmt_eqb_eq : forall a b, fmt_eqb a b = true <-> a = b.
 Proof. destruct a, b; simpl; split; congruence. Qed.
 
+#[warnings="-register-all"]
 Inductive ty : Type :=
 | TInt : nat -> bool -> ty            (* width, signed; width 0 signed is z *)
 | TValue : string -> list ty -> ty    (* identity, observation signature *)
@@ -140,6 +141,7 @@ Inductive fop : Type :=
 | IsNan | IsInf | IsFinite | Signbit
 | FOfInt | FTrunc | FConvert.
 
+#[warnings="-register-all"]
 Inductive term : Type :=
 | Var : nat -> term
 | Lit : nat -> bool -> Z -> term                   (* lit(int(w, s), v) *)

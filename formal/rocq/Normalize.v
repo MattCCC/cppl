@@ -217,7 +217,7 @@ Qed.
 (* Polynomials (Work and Polynomial in kernel/src/arithmetic.cpp): monomials   *)
 (* in factor order with nonzero coefficients modulo 2^w, and a constant. The   *)
 (* modulus m is 2^w for a machine type and 0 for z, where a residue modulo 0   *)
-(* is the integer itself (Zmod_0_r) and congruence is equality.                *)
+(* is the integer itself (Z.mod_0_r) and congruence is equality.                *)
 
 Definition mono : Type := (list term * Z)%type.
 Definition poly : Type := (list mono * Z)%type.
@@ -291,12 +291,12 @@ Proof. intros a a' H. rewrite <- !Z.sub_0_l. rewrite H. reflexivity. Qed.
 
 Lemma mod_mod' : forall a, a mod m mod m = a mod m.
 Proof.
-  intros a. destruct (Z.eq_dec m 0) as [->|N]; [rewrite !Zmod_0_r; reflexivity|].
+  intros a. destruct (Z.eq_dec m 0) as [->|N]; [rewrite !Z.mod_0_r; reflexivity|].
   apply Z.mod_mod. exact N.
 Qed.
 
 Lemma zero_mod' : 0 mod m = 0.
-Proof. destruct (Z.eq_dec m 0) as [->|N]; [apply Zmod_0_r|apply Z.mod_0_l; exact N]. Qed.
+Proof. destruct (Z.eq_dec m 0) as [->|N]; [apply Z.mod_0_r|apply Z.mod_0_l; exact N]. Qed.
 
 Lemma cong_mod : forall a, cong (a mod m) a.
 Proof. intros. constructor. apply mod_mod'. Qed.
@@ -801,7 +801,7 @@ Lemma trange_unique : forall w s x y, tin_range w s x -> tin_range w s y ->
   cong (tmod w) x y -> x = y.
 Proof.
   intros [|w] s x y Hx Hy C.
-  - destruct C as [C]. rewrite !Zmod_0_r in C. exact C.
+  - destruct C as [C]. rewrite !Z.mod_0_r in C. exact C.
   - apply (range_unique (S w) s); [lia|exact Hx|exact Hy|exact C].
 Qed.
 
@@ -831,9 +831,9 @@ Hypothesis call_body : forall d ps R b args,
   sig d = Some (ps, R) -> body d = Some b -> Forall2 (dom Abs I) ps args ->
   i_call Abs I d args = eval Abs I (rev args) b.
 
-Notation tyof := (type_of sig).
-Notation ev := (eval Abs I).
-Notation zval := (zv Abs).
+Abbreviation tyof := (type_of sig).
+Abbreviation ev := (eval Abs I).
+Abbreviation zval := (zv Abs).
 
 Lemma typed_dom : forall G rho t T, env_ok Abs I G rho -> tyof G t = Some T -> dom Abs I T (ev rho t).
 Proof. intros. eapply type_sound; eauto. Qed.
@@ -1202,7 +1202,7 @@ Proof.
   intros G rho w s a b Henv Hw Ha Hb.
   destruct (typed_int G rho a w s Henv Ha) as [Ea Ra]. destruct (typed_int G rho b w s Henv Hb) as [Eb Rb].
   assert (Keep : tyof G (Prim OLt w s [a; b]) = Some u1) by (apply cmp_typed; auto 10).
-  assert (False0 : zval (ev rho a) <? zval (ev rho b) = false ->
+  assert (False0 : (zval (ev rho a) <? zval (ev rho b)) = false ->
                    tyof G (Lit 1 false 0) = Some u1 /\ ev rho (Lit 1 false 0) = ev rho (Prim OLt w s [a; b])).
   { intros F. split; [reflexivity|]. cbn [eval map prim_eval]. rewrite F. reflexivity. }
   unfold less.

@@ -223,7 +223,7 @@ Proof.
   - eapply allocated_commit_wf; [exact W|exact N| |exact E].
     intros _. destruct N as [Size _]. pose proof (vector_push_values _ _ _ _ _ _ P) as Values.
     unfold vector_values in Values. apply (f_equal (@length A)) in Values.
-    rewrite map_length, app_length, map_length in Values. simpl in Values. unfold vector_size in Size. lia.
+    rewrite length_map, length_app, length_map in Values. simpl in Values. unfold vector_size in Size. lia.
   - rewrite V. split; [eapply vector_push_values; exact P|reflexivity].
 Qed.
 Theorem allocated_reserve_refines : forall A abi tag (v t : allocated_vector A) requested chosen base fresh f,
@@ -274,8 +274,8 @@ Proof.
   exists owner,token,base. split; [reflexivity|]. split; [exact Owner|]. split; [exact Layout|].
   destruct W as [_ [_ [Valid _]]]. specialize (Valid _ _ Layout).
   unfold layout_ok, allocation_layout in Valid. simpl in Valid. destruct Valid as [_ [_ [B Extent]]].
-  split; [nia|]. rewrite Nat.add_mod by lia. rewrite Nat.mul_mod by lia. rewrite B,Multiple.
-  rewrite Nat.mul_0_r, Nat.mod_0_l by lia. apply Nat.mod_0_l. lia.
+  split; [nia|]. rewrite Nat.Div0.add_mod. rewrite Nat.Div0.mul_mod. rewrite B,Multiple.
+  rewrite Nat.mul_0_r, Nat.Div0.mod_0_l. apply Nat.Div0.mod_0_l.
 Qed.
 
 Definition allocated_subscript {A} i : computation (allocated_vector A) A := fun v =>

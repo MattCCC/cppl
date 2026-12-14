@@ -132,7 +132,7 @@ Variable limit : nat.
 Variable normal : term -> option term.
 Variable arith_accept : list ty -> list prop -> prop -> certificate -> bool.
 Variables m facts : nat.
-Local Notation policy := (abi_frame_policy l h).
+Local Abbreviation policy := (abi_frame_policy l h).
 Local Ltac solve_bytes IH V := repeat first
   [apply bytes_then | apply bytes_option; intro | apply bytes_substitution; intro | apply bytes_motive; [exact V]
   | apply bytes_local | apply bytes_assumption | apply bytes_facts; [exact V|intros; apply IH]

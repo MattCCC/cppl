@@ -245,7 +245,7 @@ Theorem payload_pop_local_matches : forall p L H,
   exists q, payload_pop true p = Some q /\ payload_wf q /\ payload_matches q (removelast L) H.
 Proof.
   intros p L H W [ML MH] N. destruct (local_roots p) as [|r rest] eqn:R.
-  - exfalso. apply N. apply (f_equal (@length (option value_tree))) in ML. rewrite !map_length,rev_length in ML. destruct L; [reflexivity|simpl in ML; lia].
+  - exfalso. apply N. apply (f_equal (@length (option value_tree))) in ML. rewrite !length_map,length_rev in ML. destruct L; [reflexivity|simpl in ML; lia].
   - eexists. assert (E : payload_pop true p = Some (mkFramePayloads (destroy_root (payload_heap p) r) rest (assumption_roots p)))
       by (unfold payload_pop; now rewrite R).
     split; [exact E|]. split.
@@ -259,7 +259,7 @@ Theorem payload_pop_assumption_matches : forall p L H,
   exists q, payload_pop false p = Some q /\ payload_wf q /\ payload_matches q L (removelast H).
 Proof.
   intros p L H W [ML MH] N. destruct (assumption_roots p) as [|r rest] eqn:R.
-  - exfalso. apply N. apply (f_equal (@length (option value_tree))) in MH. rewrite !map_length,rev_length in MH. destruct H; [reflexivity|simpl in MH; lia].
+  - exfalso. apply N. apply (f_equal (@length (option value_tree))) in MH. rewrite !length_map,length_rev in MH. destruct H; [reflexivity|simpl in MH; lia].
   - eexists. assert (E : payload_pop false p = Some (mkFramePayloads (destroy_root (payload_heap p) r) (local_roots p) rest))
       by (unfold payload_pop; now rewrite R).
     split; [exact E|]. split.

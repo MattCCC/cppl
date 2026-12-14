@@ -121,11 +121,11 @@ Proof.
   - destruct Q; try discriminate E. expose_success. eapply NRAllE; eauto.
   - destruct (nth_error (rev H) i) as [[A n]|] eqn:N; cbn [success_then fst snd] in E; [|discriminate].
     expose_success. eapply NRHyp; [exact N| | |eassumption].
-    + rewrite rev_length. apply Nat.leb_le. assumption.
-    + rewrite rev_length. eassumption.
+    + rewrite length_rev. apply Nat.leb_le. assumption.
+    + rewrite length_rev. eassumption.
   - destruct P; try discriminate E. expose_success. eapply NRImpI; [eassumption|].
     match goal with X : execute_under fuel L (H++[(?A',length L)]) ?B e1 = true |- _ =>
-      pose proof (IH _ _ _ _ X) as R; rewrite rev_app_distr in R; cbn [rev app] in R; rewrite rev_length; exact R end.
+      pose proof (IH _ _ _ _ X) as R; rewrite rev_app_distr in R; cbn [rev app] in R; rewrite length_rev; exact R end.
   - destruct Q; try discriminate E. expose_success. eapply NRImpE; eauto.
   - expose_success. eapply NREqE; eauto.
   - destruct T; try discriminate E. expose_success. eapply NRCond; eauto.

@@ -61,8 +61,8 @@ Qed.
 Section NaturalMeaning.
 Variable Abs : Type.
 Variable I : interp Abs.
-Local Notation ev := (eval Abs I).
-Local Notation hs := (holds Abs I).
+Local Abbreviation ev := (eval Abs I).
+Local Abbreviation hs := (holds Abs I).
 Lemma natural_le_meaning : forall rho w s a b x y,
   ev rho a = VZ x -> ev rho b = VZ y -> hs rho (scalar_test OLe w s a b) <-> x <= y.
 Proof.

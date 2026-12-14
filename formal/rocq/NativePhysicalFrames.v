@@ -417,7 +417,7 @@ Variable limit : nat.
 Variable normal : term -> option term.
 Variable arith_accept : list ty -> list prop -> prop -> certificate -> bool.
 Variables m facts : nat.
-Local Notation policy := (abi_frame_policy l h).
+Local Abbreviation policy := (abi_frame_policy l h).
 Definition physical_type t T : physical_action := fun s =>
   if payload_locals_readable (physical_payloads s) (local_values (project_frames s)) then
     physical_guard (fun L _ => teq (infer_native_public sig L limit t) T) s

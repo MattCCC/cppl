@@ -156,7 +156,7 @@ Proof.
     - rewrite Nat.max_r in H by exact C. lia.
     - rewrite Nat.max_l in H by lia. lia. }
   destruct Both as [HL HR]. pose proof (IH l L HL) as SL. pose proof (IH r R HR) as SR.
-  cbn [tree_rows]. rewrite app_length. cbn [length]. change (2 * 2^n <= S (length (tree_rows l) + S (length (tree_rows r)))). lia.
+  cbn [tree_rows]. rewrite length_app. cbn [length]. change (2 * 2^n <= S (length (tree_rows l) + S (length (tree_rows r)))). lia.
 Qed.
 Theorem avl_height_bounded : forall A n (t : ordered_tree A),
   avl_balanced t -> S (length (tree_rows t)) < 2^n -> tree_height t < 2*n.

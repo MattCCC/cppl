@@ -32,7 +32,7 @@ Variable ops : frame_operations action.
 Variable normal : term -> option term.
 Variable arith_accept : list ty -> list prop -> prop -> certificate -> bool.
 Variables m max_facts : nat.
-Local Notation refuse := (guard_constant ops false).
+Local Abbreviation refuse := (guard_constant ops false).
 Local Infix ";;!" := (sequence_action ops) (at level 50, left associativity).
 
 (* The native region and its ordered primitive actions are separate from the

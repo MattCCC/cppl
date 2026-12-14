@@ -15,8 +15,8 @@ Definition replay_execution_degree : nat := 64.
 Definition replay_execution_steps : Z := 1048576%Z.
 Definition replay_execution_index : nat := Z.to_nat (2^32)%Z.
 Definition replay_execution_certificate_limits : certificate_limits :=
-  {| certificate_max_nodes := 16384; certificate_max_depth := replay_execution_depth;
-     certificate_size_max := 65536 |}.
+  {| certificate_max_nodes := Z.to_nat 16384%Z; certificate_max_depth := replay_execution_depth;
+     certificate_size_max := Z.to_nat 65536%Z |}.
 
 Definition replay_execution_configuration : configured_limits :=
   {| configured_depth := replay_execution_depth;

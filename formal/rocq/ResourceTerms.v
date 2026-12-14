@@ -91,9 +91,9 @@ Section Meaning.
 Variable Abs : Type.
 Variable I : interp Abs.
 
-Notation val := (val Abs).
-Notation eval := (eval Abs I).
-Notation holds := (holds Abs I).
+Abbreviation val := (val Abs).
+Abbreviation eval := (eval Abs I).
+Abbreviation holds := (holds Abs I).
 
 (* A term the checker typed at z evaluates to an integer: its value. *)
 Definition integral (rho : list val) (t : term) : Prop := exists z, eval rho t = VZ z.

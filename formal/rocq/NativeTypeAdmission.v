@@ -8,6 +8,7 @@ From CppL Require Import Syntax.
 Import ListNotations.
 Local Open Scope nat_scope.
 
+#[warnings="-register-all"]
 Inductive raw_type : Type :=
 | RawInt : nat -> nat -> raw_type
 | RawValue : string -> list raw_type -> raw_type

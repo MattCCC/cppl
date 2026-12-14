@@ -234,7 +234,7 @@ Proof.
   intros i. unfold shift_sg. simpl. destruct (Nat.ltb i (length G1)) eqn:E.
   - apply Nat.ltb_lt in E. simpl. rewrite !nth_error_app1 by lia. reflexivity.
   - apply Nat.ltb_ge in E. simpl.
-    rewrite !nth_error_app_ge by (rewrite ?app_length; lia).
+    rewrite !nth_error_app_ge by (rewrite ?length_app; lia).
     replace (i + length D - length G1 - length D)%nat with (i - length G1)%nat by lia.
     reflexivity.
 Qed.

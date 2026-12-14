@@ -209,8 +209,8 @@ Context {S A Op Test Expr : Type}.
 Variable action : Op -> computation S unit.
 Variable test : Test -> computation S bool.
 Variable expression : Expr -> computation S A.
-Local Notation eval := (@execute_statement S A Op Test Expr action test expression).
-Local Notation step := (@machine_step S A Op Test Expr action test expression).
+Local Abbreviation eval := (@execute_statement S A Op Test Expr action test expression).
+Local Abbreviation step := (@machine_step S A Op Test Expr action test expression).
 
 Lemma scope_some : forall (r : outcome S (control A)) op,
   scoped_result (Some r) (action op) = Some (close_scope (action op) r).

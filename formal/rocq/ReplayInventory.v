@@ -89,7 +89,7 @@ Theorem replay_with_inventory_complete : forall expected k c ds os results,
   forall i o, nth_error os i = Some o -> nth_error expected i = Some (inventory_of_obligation o).
 Proof.
   intros expected k c ds os results E. apply replay_with_inventory_exact in E as [M [R V]].
-  cbn [inventory_of_document] in M. subst expected. rewrite !map_length.
+  cbn [inventory_of_document] in M. subst expected. rewrite !length_map.
   split; [reflexivity|]. split; [eapply replay_execution_run_length; eauto|].
   intros i o N. now rewrite nth_error_map,N.
 Qed.

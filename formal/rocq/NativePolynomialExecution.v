@@ -53,14 +53,14 @@ Lemma coefficient_exact : forall m z r,
 Proof.
   intros m z r M E. unfold coefficient in E.
   destruct (m =? 0) eqn:B.
-  - apply Z.eqb_eq in B. subst m. rewrite Zmod_0_r. now apply math_coefficient_exact in E.
+  - apply Z.eqb_eq in B. subst m. rewrite Z.mod_0_r. now apply math_coefficient_exact in E.
   - destruct M as [M|M]; [subst; discriminate|]. inversion E; subst r. now apply machine_coefficient_exact.
 Qed.
 Lemma coefficient_add_exact : forall m a b r,
   coefficient_modulus m -> coefficient_add m a b = Some r -> r = (a+b) mod m.
 Proof.
   intros m a b r M E. unfold coefficient_add in E. destruct (m =? 0) eqn:B.
-  - apply Z.eqb_eq in B. subst. rewrite Zmod_0_r. now apply math_coefficient_exact in E.
+  - apply Z.eqb_eq in B. subst. rewrite Z.mod_0_r. now apply math_coefficient_exact in E.
   - destruct M as [M|M]; [subst; discriminate|]. inversion E; subst r.
     rewrite machine_coefficient_exact by exact M.
     destruct M as [M Q]. rewrite Zplus_mod.
@@ -71,7 +71,7 @@ Lemma coefficient_mul_exact : forall m a b r,
   coefficient_modulus m -> coefficient_mul m a b = Some r -> r = (a*b) mod m.
 Proof.
   intros m a b r M E. unfold coefficient_mul in E. destruct (m =? 0) eqn:B.
-  - apply Z.eqb_eq in B. subst. rewrite Zmod_0_r. now apply math_coefficient_exact in E.
+  - apply Z.eqb_eq in B. subst. rewrite Z.mod_0_r. now apply math_coefficient_exact in E.
   - destruct M as [M|M]; [subst; discriminate|]. inversion E; subst r.
     rewrite machine_coefficient_exact by exact M.
     rewrite Zmult_mod_idemp_l. now apply machine_coefficient_exact.
@@ -196,7 +196,7 @@ Lemma add_residue_right : forall a b,
   (a + b mod m) mod m = (a+b) mod m.
 Proof.
   intros a b. destruct Hm as [M|[M Q]].
-  - subst m. now rewrite !Zmod_0_r.
+  - subst m. now rewrite !Z.mod_0_r.
   - rewrite Zplus_mod, mod_mod'. symmetry. apply Zplus_mod.
 Qed.
 Theorem execute_psum_refines_at : forall into added scale r,

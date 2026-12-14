@@ -57,9 +57,9 @@ Definition integer_reference_rows : list typing_row :=
   map (fun key => (key,typing_result_code (int_case_result key))) integer_case_keys.
 Definition float_reference_rows : list typing_row :=
   map (fun key => (key,typing_result_code (float_case_result key))) float_case_keys.
-Example integer_case_count : List.length integer_case_keys = 7968.
+Example integer_case_count : N.of_nat (List.length integer_case_keys) = 7968%N.
 Proof. vm_compute. reflexivity. Qed.
-Example float_case_count : List.length float_case_keys = 11392.
+Example float_case_count : N.of_nat (List.length float_case_keys) = 11392%N.
 Proof. vm_compute. reflexivity. Qed.
 Theorem successful_integer_case_typed : forall key T,
   int_case_result key = Some T ->

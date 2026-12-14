@@ -274,5 +274,5 @@ Theorem span_slice_exact : forall sp offset count sub,
 Proof.
   intros sp offset count sub E. unfold span_slice in E.
   destruct (offset + count <=? length (span_elements sp)) eqn:B; [|discriminate]. apply Nat.leb_le in B.
-  inversion E; subst. simpl. rewrite firstn_length, skipn_length. lia.
+  inversion E; subst. simpl. rewrite length_firstn, length_skipn. lia.
 Qed.

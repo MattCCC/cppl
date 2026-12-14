@@ -76,7 +76,7 @@ Proof.
   apply bounded_allocate_success in A as [_ ->]. inversion E; subst t; clear E.
   split.
   - unfold fact_store_wf. cbn [fact_entries fact_capacity fact_heap]. split.
-    + rewrite app_length. simpl. lia.
+    + rewrite length_app. simpl. lia.
     + split.
       * rewrite allocated_tree_addresses. now apply append_fresh_heap_wf.
       * split.
@@ -228,7 +228,7 @@ Proof.
   intros P budget b v W Capacity Values Room.
   assert (Size : vector_size v = length (fact_entries b)).
   { unfold vector_values, fact_values in Values. apply (f_equal (@length prop)) in Values.
-    now rewrite !map_length in Values. }
+    now rewrite !length_map in Values. }
   assert (Spare : (vector_size v <? vector_capacity v) = true) by
     (apply Nat.ltb_lt; rewrite Size,Capacity; exact Room).
   pose proof (fact_push_defined P budget b Room) as Defined.

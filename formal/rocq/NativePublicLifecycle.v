@@ -20,8 +20,8 @@ Variable system_allowed : system -> bool.
 Variable policy : frame_policy.
 Variable P : prop.
 Variable e : evid certificate.
-Local Notation instruction := (public_instruction C L system_allowed policy P e).
-Local Notation execute := (public_execute C L system_allowed policy P e).
+Local Abbreviation instruction := (public_instruction C L system_allowed policy P e).
+Local Abbreviation execute := (public_execute C L system_allowed policy P e).
 
 (* Each constructor records an actual executed instruction. A rejection,
    exception, UB, termination or evaluator exhaustion stops the list. *)

@@ -1451,7 +1451,7 @@ replay-integer-spelling	tools/formal/replay_driver.ml	if s.[start] = '0' &&	if f
 replay-canonical-refusal	tools/cppl-coq-replay/main.cpp	if (!evidence) {	if (!evidence) { return 0;	^formal_coq_evidence_boundary$
 replay-rejected-exit	tools/formal/replay_driver.ml	if !rejected then 1 else 0	if !rejected then 0 else 0	^formal_coq_known_rules$
 replay-report-count	tests/formal/compare-evidence.sh	if ($0 != summary) bad=1	if (0) bad=1	^formal_coq_adapter_protocol$
-replay-certificate-budget	formal/rocq/ReplayLimits.v	Nat.leb (certificate_nodes k) 16384	Nat.leb (certificate_nodes k) 16385	^formal_coq_resource_limits$
+replay-certificate-budget	formal/rocq/ReplayLimits.v	Nat.leb (certificate_nodes k) (Z.to_nat 16384)	Nat.leb (certificate_nodes k) (Z.to_nat 16385)	^formal_coq_resource_limits$
 replay-fact-budget	formal/rocq/EvidenceReplay.v	Definition replay_max_facts : nat := 256.	Definition replay_max_facts : nat := 257.	^formal_coq_resource_limits$
 replay-build-manifest	tools/formal/replay-build.sh	cmp -s "$work/manifest" "$work/anchor" || fail	true || fail	^formal_coq_closure_protocol$
 replay-capture-accounting	tools/formal/check-capture.sh	(( observed == candidates+trusted+standalone+auxiliary && observed_trusted == trusted ))	(( 1 ))	^formal_coq_closure_protocol$
@@ -1467,7 +1467,7 @@ replay-evidence-depth	formal/rocq/ReplayLimits.v	Definition replay_evidence_budg
 replay-build-inventory	tools/cppl-coq-replay/build_binding.cpp	read_text(argv[7], artifact::kMaxEvidenceBytes) == artifact::replay_inventory(*evidence)	true	^formal_coq_build_replay$
 replay-execution-steps	formal/rocq/ReplayExecution.v	Definition replay_execution_steps : Z := 1048576%Z.	Definition replay_execution_steps : Z := 0%Z.	^formal_coq_resource_correspondence$
 replay-execution-degree	formal/rocq/ReplayExecution.v	Definition replay_execution_degree : nat := 64.	Definition replay_execution_degree : nat := 0.	^formal_coq_resource_correspondence$
-replay-execution-nodes	formal/rocq/ReplayExecution.v	certificate_max_nodes := 16384;	certificate_max_nodes := 16385;	^formal_coq_resource_limits$
+replay-execution-nodes	formal/rocq/ReplayExecution.v	certificate_max_nodes := Z.to_nat 16384%Z;	certificate_max_nodes := Z.to_nat 16385%Z;	^formal_coq_resource_limits$
 replay-execution-depth	formal/rocq/ReplayExecution.v	Definition replay_execution_depth : nat := 512.	Definition replay_execution_depth : nat := 513.	^formal_coq_resource_limits$
 replay-publication-inventory	compiler/driver/src/evidence_io.cpp	entry.goal = goal.goal;	entry.goal = kernel::Proposition::falsity();	^formal_coq_evidence$
 REPLAY

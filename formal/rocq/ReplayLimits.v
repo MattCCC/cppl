@@ -75,7 +75,7 @@ Fixpoint certificate_depth (k : certificate) : nat :=
       S (Nat.max (certificate_depth lo) (certificate_depth hi))
   end.
 Definition certificate_budget (k : certificate) : bool :=
-  Nat.leb (certificate_nodes k) 16384 && Nat.leb (certificate_depth k) 512.
+  Nat.leb (certificate_nodes k) (Z.to_nat 16384) && Nat.leb (certificate_depth k) 512.
 
 Definition bounded_certificate (s : system) (k : certificate) :=
   (certificate_budget k && certificate_fits s (constraints s) k) && check_certificate s k.

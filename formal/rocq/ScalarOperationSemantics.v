@@ -84,8 +84,8 @@ Proof. intros; split; [intros E; inversion E; auto|intros [H T]; now constructor
 Section Meaning.
 Variable Abs : Type.
 Variable I : interp Abs.
-Local Notation ev := (eval Abs I).
-Local Notation hs := (holds Abs I).
+Local Abbreviation ev := (eval Abs I).
+Local Abbreviation hs := (holds Abs I).
 Lemma scalar_add_fits_meaning : forall rho w s a b x y,
   ev rho a = VZ x -> ev rho b = VZ y ->
   hs rho (scalar_test AddFits w s a b) <-> tin_range w s (x+y).

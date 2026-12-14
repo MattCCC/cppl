@@ -55,8 +55,8 @@ Section Domains.
 Variable Abs : Type.
 Variable I : interp Abs.
 
-Notation ev := (eval Abs I).
-Notation zval := (zv Abs).
+Abbreviation ev := (eval Abs I).
+Abbreviation zval := (zv Abs).
 
 Lemma b2v_one : forall b, b2v Abs b = VZ 1 <-> b = true.
 Proof. intros []; cbn; split; intros H; try reflexivity; inversion H. Qed.
@@ -131,7 +131,7 @@ Hypothesis elem_ok : forall U k v X x,
 Hypothesis call_ok : forall d ps R args,
   sig d = Some (ps, R) -> Forall2 (dom Abs I) ps args -> dom Abs I R (i_call Abs I d args).
 
-Notation tyof := (type_of sig).
+Abbreviation tyof := (type_of sig).
 
 Lemma typed_value : forall G rho t w s, env_ok Abs I G rho -> tyof G t = Some (TInt w s) ->
   ev rho t = VZ (zval (ev rho t)) /\ tin_range w s (zval (ev rho t)).

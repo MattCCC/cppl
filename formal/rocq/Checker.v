@@ -38,6 +38,7 @@ Variable cert : Type.
 Variable lin_ok : list ty -> list prop -> prop -> cert -> bool.
 
 (* Evidence (KERNEL.md 10, kernel/include/cppl/kernel/proof.hpp). *)
+#[warnings="-register-all"]
 Inductive evid : Type :=
 | ERefl                                                          (* refl *)
 | EAllI : ty -> evid -> evid                                     (* forall_intro(T, e) *)

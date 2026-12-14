@@ -7,6 +7,7 @@ From CppL Require Import Syntax Typing CheckedSubstitution NativeSubstitutionExe
 Import ListNotations.
 Local Open Scope nat_scope.
 
+#[warnings="-register-all"]
 Inductive raw_term : Type :=
 | RawVar : nat -> raw_term
 | RawLit : nat -> bool -> Z -> raw_term

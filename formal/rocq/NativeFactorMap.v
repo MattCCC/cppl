@@ -210,7 +210,7 @@ Theorem factor_remove_view : forall m k,
   factor_view (factor_remove m k) = erase_factor_row k (factor_view m).
 Proof. intros. unfold factor_remove,map_remove,factor_view. cbn [map_nodes]. apply strip_erase. Qed.
 Lemma factor_count_view : forall m, factor_count m = length (factor_view m).
-Proof. intros. unfold factor_count,factor_view. now rewrite map_length. Qed.
+Proof. intros. unfold factor_count,factor_view. now rewrite length_map. Qed.
 Lemma factor_compare_self : forall k, factor_compare k k = Eq.
 Proof. intros. apply factor_compare_eq. reflexivity. Qed.
 Lemma put_factor_twice : forall xs k a b,

@@ -35,8 +35,8 @@ Qed.
 Section Meaning.
 Variable Abs : Type.
 Variable I : interp Abs.
-Local Notation ev := (eval Abs I).
-Local Notation hs := (holds Abs I).
+Local Abbreviation ev := (eval Abs I).
+Local Abbreviation hs := (holds Abs I).
 Theorem math_scalar_obligations_meaning : forall k rho b y,
   ev rho b = VZ y ->
   Forall (hs rho) (math_scalar_obligations k b) <-> math_scalar_defined k y.

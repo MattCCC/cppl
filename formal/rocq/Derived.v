@@ -238,7 +238,7 @@ Theorem chk_let_quantified : forall Ts G H P Q rest ev,
   chk sig nf cert lin_ok (rev Ts ++ G) H P ev &&
   chk sig nf cert lin_ok (rev Ts ++ G) ((P, (length Ts + length G)%nat) :: H) Q rest.
 Proof.
-  intros. rewrite chk_quantify, chk_let, app_length, rev_length. reflexivity.
+  intros. rewrite chk_quantify, chk_let, length_app, length_rev. reflexivity.
 Qed.
 
 (* At the top: the `let` is accepted exactly when its evidence proves P and
@@ -259,7 +259,7 @@ Theorem chk_assume : forall Ts G H A B rest,
   chk sig nf cert lin_ok G H (palls Ts (PImp A B)) (quantify Ts (EImpI cert A rest)) =
   chk sig nf cert lin_ok (rev Ts ++ G) ((A, (length Ts + length G)%nat) :: H) B rest.
 Proof.
-  intros. rewrite chk_quantify. cbn [chk]. rewrite prop_eqb_refl, app_length, rev_length. reflexivity.
+  intros. rewrite chk_quantify. cbn [chk]. rewrite prop_eqb_refl, length_app, length_rev. reflexivity.
 Qed.
 
 (* `rewrite e; rest` (transport in generate_proofs.cpp): the goal is the motive
@@ -967,7 +967,7 @@ Theorem descent_of_obligation : forall ws ns hs rho,
   holds Abs I rho (plex ws ns hs) ->
   descends (map (eval Abs I rho) ns) (map (eval Abs I rho) hs).
 Proof.
-  intros ws ns hs rho Ln Lh Hw D P. split; [rewrite !map_length, Ln, Lh; reflexivity|].
+  intros ws ns hs rho Ln Lh Hw D P. split; [rewrite !length_map, Ln, Lh; reflexivity|].
   split; [exact (unsigned_components ws _ Hw D)|]. exact (proj1 (holds_plex ws ns hs rho Ln Lh) P).
 Qed.
 

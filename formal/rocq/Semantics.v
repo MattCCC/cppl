@@ -325,7 +325,7 @@ Qed.
 
 Lemma length_firstn_le : forall (l : list val) c,
   (c <= length l)%nat -> length (firstn c l) = c.
-Proof. intros. rewrite firstn_length. lia. Qed.
+Proof. intros. rewrite length_firstn. lia. Qed.
 
 (* ------------------------------------------------------------------------ *)
 (* What shifting and substitution mean (KERNEL.md 8; M2 of 17).              *)

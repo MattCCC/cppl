@@ -247,11 +247,12 @@ Variable body : nat -> option term.
 Variable G : list ty.
 Variable normal_fuel : nat.
 
-Notation nfn := (norm sig body normal_fuel).
+Abbreviation nfn := (norm sig body normal_fuel).
 
 (* value, variable, define_conversion, define_division and truth. The fuel
    bounds the depth of their recursion, which the kernel bounds by its limits
    on terms. *)
+#[warnings="-non-full-mutual"]
 Fixpoint value (n : nat) (S : state) (t : term) (w : nat) (s : bool) {struct n} : option (state * expr) :=
   match n with
   | O => None
@@ -594,12 +595,12 @@ Variable G : list ty.
 Variable rho : list (val Abs).
 Hypothesis Henv : env_ok Abs I G rho.
 
-Notation tyof := (type_of sig G).
-Notation fv := (fvr Abs I rho).
+Abbreviation tyof := (type_of sig G).
+Abbreviation fv := (fvr Abs I rho).
 
 Section ConfigurableSound.
 Variable normal_fuel : nat.
-Notation nfn := (norm sig body normal_fuel).
+Abbreviation nfn := (norm sig body normal_fuel).
 
 Lemma typed_range : forall t w s, tyof t = Some (TInt w s) -> tin_range w s (fv t).
 Proof. intros t w s H. apply (typed_int sig Abs I proj_ok elem_ok call_ok G rho t w s Henv H). Qed.
@@ -638,7 +639,7 @@ Proof. intros. unfold build. rewrite fold_left_app. reflexivity. Qed.
 Lemma build_length : forall vs, length (build vs) = length vs.
 Proof.
   intros vs. induction vs as [|v vs IH] using rev_ind; [reflexivity|].
-  rewrite build_app, !app_length, IH. reflexivity.
+  rewrite build_app, !length_app, IH. reflexivity.
 Qed.
 
 Definition agrees (vs : list avar) (sg : nat -> Z) : Prop :=
@@ -646,16 +647,16 @@ Definition agrees (vs : list avar) (sg : nat -> Z) : Prop :=
 
 Lemma agrees_app : forall vs more sg, agrees (vs ++ more) sg -> agrees vs sg.
 Proof.
-  intros vs more sg H i L. rewrite H by (rewrite app_length; lia).
+  intros vs more sg H i L. rewrite H by (rewrite length_app; lia).
   induction more as [|v more IH] using rev_ind; [rewrite app_nil_r; reflexivity|].
-  rewrite app_assoc, build_app, app_nth1 by (rewrite build_length, app_length; lia).
-  apply IH. intros j Lj. rewrite (H j) by (rewrite !app_length in *; simpl in *; lia).
+  rewrite app_assoc, build_app, app_nth1 by (rewrite build_length, length_app; lia).
+  apply IH. intros j Lj. rewrite (H j) by (rewrite !length_app in *; simpl in *; lia).
   rewrite app_assoc, build_app, app_nth1 by (rewrite build_length; lia). reflexivity.
 Qed.
 
 Lemma agrees_last : forall vs v sg, agrees (vs ++ [v]) sg -> sg (length vs) = var_value (build vs) v.
 Proof.
-  intros vs v sg H. rewrite H by (rewrite app_length; simpl; lia).
+  intros vs v sg H. rewrite H by (rewrite length_app; simpl; lia).
   rewrite build_app, app_nth2 by (rewrite build_length; lia). rewrite build_length, Nat.sub_diag. reflexivity.
 Qed.
 
@@ -686,7 +687,7 @@ Lemma build_firstn : forall vs i j, (j < i)%nat -> (i <= length vs)%nat ->
 Proof.
   intros vs i j Lj Li. rewrite <- (firstn_skipn i vs) at 2.
   destruct (build_prefix (firstn i vs) (skipn i vs)) as [tail E]. rewrite E.
-  rewrite app_nth1; [reflexivity|]. rewrite build_length, firstn_length. lia.
+  rewrite app_nth1; [reflexivity|]. rewrite build_length, length_firstn. lia.
 Qed.
 
 (* ---- the invariant ---- *)
@@ -725,7 +726,7 @@ Lemma extends_agrees : forall S S' sg, extends S S' -> agrees (svars S') sg -> a
 Proof. intros S S' sg [more E] H. rewrite E in H. eapply agrees_app. exact H. Qed.
 
 Lemma extends_length : forall S S', extends S S' -> (length (svars S) <= length (svars S'))%nat.
-Proof. intros S S' [more E]. rewrite E, app_length. lia. Qed.
+Proof. intros S S' [more E]. rewrite E, length_app. lia. Qed.
 
 Lemma Good_empty : Good (mkS [] [] [] [] [] [] []).
 Proof.
@@ -813,7 +814,7 @@ Proof.
     + rewrite nth_error_app2 in N by exact L. destruct (i - length (svars S))%nat eqn:D; [|destruct n; discriminate].
       inversion N; subst. replace i with (length (svars S)) by lia. exact Hv.
   - intros w s u e Hin. destruct (H3 w s u e Hin) as [Hw [Hu [B He]]]. split; [exact Hw|split; [exact Hu|split]].
-    + eapply bounded_mono; [|exact B]. rewrite app_length. lia.
+    + eapply bounded_mono; [|exact B]. rewrite length_app. lia.
     + intros sg A. apply He. eapply agrees_app. exact A.
   - intros w s k i Hin. destruct (H4 w s k i Hin) as [x [N R]]. exists x. split; [|exact R].
     rewrite nth_error_app1; [exact N|]. apply nth_error_Some. congruence.
@@ -1109,7 +1110,7 @@ Proof.
   split; [|split; [|split]].
   - apply Good_bound; [exact G2|]. intros sg A. rewrite eval_evar, (V1 sg A). apply typed_range. exact Hk.
   - exists [mkV RValue w s k (enone 0)]. exact VS.
-  - rewrite VS, app_length. cbn. lia.
+  - rewrite VS, length_app. cbn. lia.
   - rewrite VS. exact V1.
 Qed.
 
@@ -1310,7 +1311,7 @@ Proof.
          { (* at z the sum is the value, exact *)
            injection E as <- <-. apply Fin; [exact G1|exact X1|exact B1|].
            intros sg A. specialize (C0 sg A). destruct C0 as [C0]. cbn [tmod] in C0.
-           rewrite !Zmod_0_r in C0. exact C0. }
+           rewrite !Z.mod_0_r in C0. exact C0. }
          assert (Hw' : int_ok (Datatypes.S w') = true).
          { destruct (int_ty_ok_cases _ _ Hw) as [H|[H _]]; [exact H|discriminate]. }
          set (w := Datatypes.S w') in *.
@@ -1328,7 +1329,7 @@ Proof.
          ++ apply (Good_bound _ _ w s); [exact Gv|]. intros sg A. rewrite (Ve sg A). apply typed_range. exact Hu.
          ++ eapply extends_trans; [exact X1|]. exists [v]. reflexivity.
          ++ unfold bounded. cbn [eplus eterms bound constrain with_cons with_var svars].
-            rewrite app_length. cbn [length]. apply Forall_app. split.
+            rewrite length_app. cbn [length]. apply Forall_app. split.
             ** eapply Forall_impl; [|exact B1]. intros [j cj]. cbn. lia.
             ** repeat constructor. cbn. lia.
          ++ exact Ve.

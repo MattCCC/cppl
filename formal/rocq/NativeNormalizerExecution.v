@@ -18,10 +18,10 @@ Proof.
   intros args i. unfold definition_index. destruct (i <? length args) eqn:E.
   - apply Nat.ltb_lt in E.
     assert (L : length args - S i < length args) by lia.
-    assert (R : i < length (rev args)) by (rewrite rev_length; exact E).
+    assert (R : i < length (rev args)) by (rewrite length_rev; exact E).
     rewrite (nth_error_nth' args (Var 0) L), (nth_error_nth' (rev args) (Var 0) R).
     f_equal. symmetry. now apply rev_nth.
-  - apply Nat.ltb_ge in E. symmetry. apply nth_error_None. now rewrite rev_length.
+  - apply Nat.ltb_ge in E. symmetry. apply nth_error_None. now rewrite length_rev.
 Qed.
 Lemma definition_index_refines : forall args i t,
   definition_index args i = Some t -> t = argsub args i.

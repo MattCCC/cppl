@@ -9,17 +9,17 @@ Local Open Scope nat_scope.
 
 Definition stack_view {A} (v : vector_state A) : list A := rev (vector_values v).
 Lemma vector_size_values : forall A (v : vector_state A), vector_size v = length (vector_values v).
-Proof. intros. unfold vector_size, vector_values. now rewrite map_length. Qed.
+Proof. intros. unfold vector_size, vector_values. now rewrite length_map. Qed.
 Lemma reverse_lookup : forall A (xs : list A) k,
   k < length xs -> nth_error (rev xs) k = nth_error xs (length xs - S k).
 Proof.
   intros A xs. induction xs as [|x xs IH]; intros k L; [simpl in L; lia|].
   simpl in L. change (nth_error (rev xs ++ [x]) k = nth_error (x::xs) (S (length xs)-S k)).
   destruct (Nat.eq_dec k (length xs)) as [E|N].
-  - subst k. rewrite nth_error_app2 by (rewrite rev_length; lia). rewrite rev_length.
+  - subst k. rewrite nth_error_app2 by (rewrite length_rev; lia). rewrite length_rev.
     replace (length xs-length xs) with 0 by lia.
     replace (S (length xs)-S (length xs)) with 0 by lia. reflexivity.
-  - assert (B : k < length xs) by lia. rewrite nth_error_app1 by (rewrite rev_length; lia).
+  - assert (B : k < length xs) by lia. rewrite nth_error_app1 by (rewrite length_rev; lia).
     rewrite IH by exact B. replace (S (length xs)-S k) with (S (length xs-S k)) by lia. reflexivity.
 Qed.
 Lemma vector_subscript_value : forall A (v w : vector_state A) i x,
@@ -80,7 +80,7 @@ Proof.
   exists P,n. split; [exact N|]. apply andb_true_iff in B as [B _]. apply Nat.leb_le in B.
   apply checked_pshift_refines in S.
   assert (Len : length (stack_view locals) = vector_size locals).
-  { unfold stack_view. rewrite rev_length. symmetry. apply vector_size_values. }
+  { unfold stack_view. rewrite length_rev. symmetry. apply vector_size_values. }
   rewrite Len. split; assumption.
 Qed.
 Corollary stack_hypothesis_chk : forall sig nf lin m locals H H' k P R,

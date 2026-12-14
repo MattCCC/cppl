@@ -335,7 +335,7 @@ Theorem replay_run_length : forall k c ds os results,
   List.length results = List.length os.
 Proof.
   intros k c ds os results H. apply replay_run_checked in H as [admitted [_ [_ R]]].
-  rewrite R, map_length. reflexivity.
+  rewrite R, length_map. reflexivity.
 Qed.
 
 Theorem replay_run_nth : forall k c ds os results i o,
@@ -414,7 +414,7 @@ Lemma replay_goal_entailment : forall ps P,
   holds Abs I [] (replay_goal ps P) <->
   (Forall (fun p => holds Abs I [] (snd p)) ps -> holds Abs I [] P).
 Proof.
-  induction ps as [|a rest IH]; intros P; simpl [replay_goal].
+  induction ps as [|a rest IH]; intros P; simpl.
   - split; intros H; [intro; exact H|apply H; constructor].
   - change ((holds Abs I [] (snd a) -> holds Abs I [] (replay_goal rest P)) <->
             (Forall (fun p => holds Abs I [] (snd p)) (a :: rest) -> holds Abs I [] P)).

@@ -116,7 +116,7 @@ Lemma vector_append_wf : forall A (v : vector_state A) x epoch capacity,
   vector_wf (vector_append v x epoch capacity).
 Proof.
   intros A v x epoch capacity [C [D L]] B. unfold vector_wf, vector_size in *. simpl.
-  rewrite app_length, map_app. simpl. split; [lia|]. split.
+  rewrite length_app, map_app. simpl. split; [lia|]. split.
   - apply nodup_concat.
     + exact D.
     + constructor; [simpl; tauto|constructor].
@@ -180,7 +180,7 @@ Proof.
   subst w. unfold vector_wf, vector_size in *. cbn [vector_with_entries vector_entries vector_capacity vector_next_stamp].
   destruct (removelast_prefix (nat * A) (vector_entries v)) as [tail Prefix].
   assert (Len : length (vector_entries v) = length (removelast (vector_entries v)) + length tail).
-  { rewrite Prefix at 1. apply app_length. }
+  { rewrite Prefix at 1. apply length_app. }
   split; [lia|]. split.
   - rewrite Prefix in D. rewrite map_app in D. eapply nodup_prefix; exact D.
   - rewrite Prefix in L. apply Forall_app in L as [L _]. exact L.

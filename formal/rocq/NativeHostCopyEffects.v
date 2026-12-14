@@ -66,7 +66,7 @@ Proof.
   pose proof (replace_payload_stamps A index changed (vector_entries v) next Change) as Stamps.
   repeat split; try reflexivity.
   - pose proof (f_equal (@length nat) Stamps) as Lengths.
-    now rewrite !map_length in Lengths.
+    now rewrite !length_map in Lengths.
   - exact Stamps.
 Qed.
 

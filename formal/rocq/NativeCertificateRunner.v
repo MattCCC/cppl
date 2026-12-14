@@ -183,7 +183,7 @@ Qed.
 Lemma initial_active_exact : forall sys, active_constraints (initial_certificate_state sys) = constraints sys.
 Proof.
   intros. unfold initial_certificate_state, active_constraints, vector_values. cbn.
-  apply map_snd_combine_equal_length. apply seq_length.
+  apply map_snd_combine_equal_length. apply length_seq.
 Qed.
 Definition run_refutes sys limits fuel cert := run_certificate sys limits fuel 0 (initial_certificate_state sys) cert.
 Theorem run_refutes_exact : forall sys limits fuel cert t,
