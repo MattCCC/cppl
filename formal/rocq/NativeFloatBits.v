@@ -60,7 +60,7 @@ Proof.
   rewrite (native_low_bits_correct (J / 2) 1 (half_fits J H) ltac:(lia)).
   change (2 ^ 1) with 2.
   assert (even_mod : forall n, Z.even n = (n mod 2 =? 0)).
-  { intro n. apply eq_true_iff_eq. rewrite Zeven_mod, <- Zeq_is_eq_bool, Z.eqb_eq. reflexivity. }
+  { exact Zeven_mod. }
   now rewrite !even_mod.
 Qed.
 

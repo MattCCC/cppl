@@ -1,7 +1,8 @@
 (* Ordered Context::define admission and signature extension. This closes the
    context invariant at the typed value level, not C++ heap correspondence. *)
-From Stdlib Require Import List Bool Arith Lia.
-From CppL Require Import Syntax Typing EvidenceReplay Linear.
+From Stdlib Require Import List Bool Arith Lia ZArith.
+From CppL Require Import Syntax Typing EvidenceReplay Linear NativeTypingExecution.
+From CppL Require NativeBudget.
 Import ListNotations.
 
 Definition signature_extension (old new : nat -> option (list ty * ty)) : Prop :=
@@ -174,13 +175,87 @@ Proof.
   rewrite (fresh_lookup_preserves ds key ps R b d _ Fresh L). exact E.
 Qed.
 
+(* Replay admission uses the bounded native typing judgment.  A successful
+   inference must survive extension of the signature at the same fuel, not
+   merely imply a successful unbounded logical type_of judgment. *)
+Lemma native_children_extension : forall old new : term -> option ty,
+  (forall t T, old t = Some T -> new t = Some T) ->
+  forall ts As, infer_children old ts = Some As -> infer_children new ts = Some As.
+Proof.
+  intros old new H ts. induction ts as [|t ts IH]; intros As E;
+    cbn [infer_children] in E |- *.
+  - exact E.
+  - destruct (old t) as [A|] eqn:D; [|discriminate E].
+    destruct (infer_children old ts) as [Bs|] eqn:B; [|discriminate E].
+    assert (infer_children new ts = Some Bs) as W by
+      (apply IH; first [reflexivity | assumption]).
+    rewrite (H _ _ D), W. exact E.
+Qed.
+
+Lemma native_infer_extension : forall fuel S S' locals t T,
+  signature_extension S S' -> infer_native_type S locals fuel t = Some T ->
+  infer_native_type S' locals fuel t = Some T.
+Proof.
+  induction fuel as [|k IH]; intros S S' locals t T X E; [discriminate E|].
+  assert (Children : forall ts As,
+      infer_children (infer_native_type S locals k) ts = Some As ->
+      infer_children (infer_native_type S' locals k) ts = Some As).
+  { eapply native_children_extension. intros u U H. eapply IH; eauto. }
+  assert (Teq : forall u U, teq (infer_native_type S locals k u) U = true ->
+      teq (infer_native_type S' locals k u) U = true).
+  { intros u U H. apply teq_true in H.
+    rewrite (IH S S' locals u U X H). apply teq_some. }
+  destruct t as [i|w s v|d ts|o w s ts|D i u|D u x|F b|o U ts];
+    cbn [infer_native_type] in E |- *.
+  - exact E.
+  - exact E.
+  - destruct (S d) as [[ps R]|] eqn:D; [|discriminate E].
+    rewrite (X d ps R D).
+    destruct (Nat.eqb (length ps) (length ts)); [|discriminate E].
+    destruct (infer_children (infer_native_type S locals k) ts) as [As|] eqn:A;
+      [|discriminate E].
+    rewrite (Children ts As A). exact E.
+  - destruct (native_integer_guard o w s (length ts)); [|discriminate E].
+    destruct (infer_children (infer_native_type S locals k) ts) as [As|] eqn:A;
+      [|discriminate E].
+    rewrite (Children ts As A). exact E.
+  - destruct D as [w s|id obs|U n|F]; try discriminate E.
+    destruct (native_type_supported (TValue id obs)); [|discriminate E].
+    destruct (nth_error obs i) as [A|]; [|discriminate E].
+    destruct (teq (infer_native_type S locals k u) (TValue id obs)) eqn:Q;
+      [|discriminate E].
+    rewrite (Teq _ _ Q). exact E.
+  - destruct D as [w s|id obs|U n|F]; try discriminate E.
+    destruct (native_type_supported (TIndexed U n)) eqn:OK;
+      cbn [andb] in E |- *; [|discriminate E].
+    destruct (teq (infer_native_type S locals k u) (TIndexed U n)) eqn:Q;
+      [|discriminate E].
+    rewrite (Teq _ _ Q).
+    destruct (infer_native_type S locals k x) as [A|] eqn:A0; [|discriminate E].
+    rewrite (IH S S' locals x A X A0). exact E.
+  - exact E.
+  - destruct (infer_children (infer_native_type S locals k) ts) as [As|] eqn:A;
+      [|discriminate E].
+    rewrite (Children ts As A). exact E.
+Qed.
+
+Lemma native_public_extension : forall S S' locals depth t T,
+  signature_extension S S' -> infer_native_public S locals depth t = Some T ->
+  infer_native_public S' locals depth t = Some T.
+Proof.
+  intros S S' locals depth t T X E. unfold infer_native_public in E |- *.
+  destruct (Z.ltb (Z.of_nat depth) NativeBudget.uint32_max); [|discriminate E].
+  eapply native_infer_extension; eauto.
+Qed.
+
 Lemma def_ok_extension : forall ds ds' row,
   signature_extension (replay_sig ds) (replay_sig ds') ->
   replay_def_ok ds row = true -> replay_def_ok ds' row = true.
 Proof.
   intros ds ds' [key ps R b] X E. cbn [replay_def_ok] in *.
   apply andb_true_iff in E as [T B]. apply andb_true_iff. split; [exact T|].
-  eapply teq_extension; eauto.
+  apply teq_true in B.
+  rewrite (native_public_extension _ _ _ _ _ _ X B). apply teq_some.
 Qed.
 
 Theorem fresh_admission_preserves_valid : forall ds key ps R b,
@@ -245,10 +320,15 @@ Proof.
   intros ds key ps R b next E. unfold context_define in E. cbn [definition_id] in E.
   destruct (replay_lookup ds key) eqn:L; [discriminate E|].
   destruct (replay_def_ok ds (ReplayDefinition key ps R b)) eqn:C; [|discriminate E].
-  cbn [replay_def_ok] in C. apply andb_true_iff in C as [C B].
-  apply andb_true_iff in C as [C T]. apply andb_true_iff in C as [_ P].
-  apply teq_true in B. inversion E; subst next.
-  repeat split; assumption || reflexivity.
+  cbn [replay_def_ok] in C. repeat rewrite andb_true_iff in C.
+  destruct C as [[[P T] Budget] B].
+  apply teq_true in B.
+  pose proof (infer_native_public_refines _ _ _ _ _ B) as [_ Typed].
+  inversion E; subst next.
+  repeat split; try assumption; try reflexivity.
+  - rewrite forallb_forall in P |- *. intros p M.
+    apply native_type_supported_sound. now apply P.
+  - now apply native_type_supported_sound.
 Qed.
 
 Lemma nodup_snoc : forall (A : Type) (xs : list A) (a : A),
@@ -432,6 +512,20 @@ Proof.
     pose proof (accepted_type_extension t G T S' S B L) as H. rewrite K in H. discriminate.
 Qed.
 
+Lemma native_public_signature_equal : forall t locals depth S S',
+  (forall d, S d = S' d) ->
+  infer_native_public S locals depth t = infer_native_public S' locals depth t.
+Proof.
+  intros t locals depth S S' E.
+  assert (F : signature_extension S S') by (intros d ps R H; rewrite <- E; exact H).
+  assert (B : signature_extension S' S) by (intros d ps R H; rewrite E; exact H).
+  destruct (infer_native_public S locals depth t) as [T|] eqn:K.
+  - symmetry. eapply native_public_extension; eauto.
+  - destruct (infer_native_public S' locals depth t) as [T|] eqn:L; [|reflexivity].
+    pose proof (native_public_extension S' S locals depth t T B L) as H.
+    rewrite K in H. discriminate H.
+Qed.
+
 Lemma replay_sig_reverse_unique : forall ds,
   NoDup (map definition_id ds) -> forall d, replay_sig (rev ds) d = replay_sig ds d.
 Proof.
@@ -442,7 +536,7 @@ Lemma replay_def_ok_reverse_unique : forall ds row,
   NoDup (map definition_id ds) -> replay_def_ok (rev ds) row = replay_def_ok ds row.
 Proof.
   intros ds [key ps R b] U. cbn [replay_def_ok].
-  rewrite (type_of_signature_equal b (rev ps) (replay_sig (rev ds)) (replay_sig ds)
+  rewrite (native_public_signature_equal b ps 512 (replay_sig (rev ds)) (replay_sig ds)
     (replay_sig_reverse_unique ds U)). reflexivity.
 Qed.
 

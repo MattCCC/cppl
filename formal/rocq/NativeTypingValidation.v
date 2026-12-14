@@ -63,16 +63,16 @@ Example float_case_count : List.length float_case_keys = 11392.
 Proof. vm_compute. reflexivity. Qed.
 Theorem successful_integer_case_typed : forall key T,
   int_case_result key = Some T ->
-  exists o w s args, let '(tag,ann,is) := key in
+  exists o w s args, let '(tag,ann,indices) := key in
     nth_error integer_tags tag = Some o /\ nth_error typing_universe ann = Some (TInt w s) /\
-    args = map (fun i => nth i typing_values (Var 999)) is /\
+    args = map (fun i => nth i typing_values (Var 999)) indices /\
     type_of (fun _ => None) (rev typing_locals) (Prim o w s args) = Some T.
 Proof.
-  intros [[tag ann] is] T E. cbn [int_case_result] in E.
+  intros [[tag ann] indices] T E. cbn [int_case_result] in E.
   destruct (nth_error integer_tags tag) as [o|] eqn:O; [|discriminate].
   destruct (nth_error typing_universe ann) as [[w s|id obs|U k|F]|] eqn:A; try discriminate.
   apply infer_native_public_refines in E as [_ E].
-  exists o,w,s,(map (fun i => nth i typing_values (Var 999)) is).
+  exists o,w,s,(map (fun i => nth i typing_values (Var 999)) indices).
   cbn beta iota. repeat split; assumption || reflexivity.
 Qed.
 Theorem captured_integer_key_coverage : forall rows,
