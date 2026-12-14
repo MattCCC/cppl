@@ -457,6 +457,20 @@ text and its status row in `docs/STATUS.md`.
   every step, the cuts included; no kernel change, and the verification
   semantics stays `cppl-verification-13` (`e2e_guarded_cases`,
   `negative_guarded_cases`; `docs/TRUST.md` TCB-PRODUCER-001).
+- Contract-characterized applications (`SPEC.md` SPECEXPR-006): a contract
+  clause could apply a `verified pure` function only where the formal core
+  unfolds its body, so one that runs a loop was refused. A clause may now
+  apply a verified pure function characterized by its contract: established
+  earlier in the unit, writing no parameter, stating no capability, calling
+  only definitions or characterized functions, never ending by an exception,
+  with its termination established and a postcondition naming `result`. The
+  application stands for the function's value at its arguments, of which only
+  the normal-return contract is known; applications and calls at equal
+  arguments denote one value, and the application owes the preconditions
+  where it is evaluated. A claim resting on one rests on that contract as a
+  call does. Any other application, and one inside a quantifier's body, is
+  refused with the reason. No kernel change (`e2e_characterized_applications`,
+  `negative_characterized_applications`).
 - Cases bounded by their last case (`SPEC.md` VERIFIED-008, LOOP-002): a loop
   invariant stating one case per count of trailing zeros, up to the nine an
   `int` can have, was not proven to keep the count at most nine, since only

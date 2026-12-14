@@ -312,6 +312,13 @@ may apply one. A pure function that is not verified applying one, a measure
 applying one and a proof instantiated at a term applying one are refused by
 name, and so is a validation of a refinement whose predicate applies one
 (`e2e_verified_pure_applications`, `negative_verified_pure_applications`).
+A clause may also apply a verified pure function whose body the core does not
+unfold, such as one running a loop, where its contract characterizes it
+(`SPEC.md` SPECEXPR-006): the application is a value of which only the
+normal-return contract is known, equal arguments give one value, and its
+preconditions are owed where it is evaluated; any other application, and one
+under a quantifier, is refused with the reason
+(`e2e_characterized_applications`, `negative_characterized_applications`).
 Quotient and
 remainder by a constant are exact in linear arithmetic; by an unknown divisor
 the remainder is bounded and the quotient is not. A product of unknowns is

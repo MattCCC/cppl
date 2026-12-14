@@ -166,6 +166,8 @@ namespace cppl::obligations {
 // premise is in scope, and takes cases where a goal bounds what the cases are
 // taken on, so a count kept within its cases only by refuting the last may be
 // proven where version 12 left it unresolved (SPEC.md VERIFIED-008, LOOP-002).
+// A contract clause may apply a verified pure function its contract
+// characterizes, which version 12 refused (SPEC.md SPECEXPR-006).
 inline constexpr std::string_view kVerificationSemanticsVersion = "cppl-verification-13";
 
 // A contract another translation unit proved, offered to this one by the
