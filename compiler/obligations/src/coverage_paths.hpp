@@ -85,54 +85,54 @@ inline Inventory derive(const vir::Expr& root, const coverage_values::Declaratio
         const auto evaluate = [&](const vir::Expr& value) {
             coverage_values::evaluated(value, declarations, calls, owe);
         };
-        if (const auto* node = std::get_if<vir::UnknownVersion>(&expr->node)) {
-            if (node->operands.size() != 1) malformed("invalid mutation continuation");
-            else descend(node->operands.front());
-        } else if (const auto* node = std::get_if<vir::ReturnState>(&expr->node)) {
-            if (node->operands.empty()) malformed("invalid return state");
-            else { evaluate(node->operands.front()); owe(Origin::ReturnPath, range); }
-        } else if (const auto* node = std::get_if<vir::PlaceVersion>(&expr->node)) {
-            if (node->operands.size() != 2) malformed("invalid local continuation");
+        if (const auto* unknown = std::get_if<vir::UnknownVersion>(&expr->node)) {
+            if (unknown->operands.size() != 1) malformed("invalid mutation continuation");
+            else descend(unknown->operands.front());
+        } else if (const auto* returned = std::get_if<vir::ReturnState>(&expr->node)) {
+            if (returned->operands.empty()) malformed("invalid return state");
+            else { evaluate(returned->operands.front()); owe(Origin::ReturnPath, range); }
+        } else if (const auto* place = std::get_if<vir::PlaceVersion>(&expr->node)) {
+            if (place->operands.size() != 2) malformed("invalid local continuation");
             else {
-                evaluate(node->operands[0]);
-                if (coverage_values::membership_required(node->declared))
-                    owe(Origin::RefinementIntroduction, node->operands[0].provenance.range);
-                descend(node->operands[1]);
+                evaluate(place->operands[0]);
+                if (coverage_values::membership_required(place->declared))
+                    owe(Origin::RefinementIntroduction, place->operands[0].provenance.range);
+                descend(place->operands[1]);
             }
-        } else if (const auto* node = std::get_if<vir::ElementBound>(&expr->node)) {
-            if (node->operands.size() != 2 || node->extent.size() != 1) malformed("invalid element bound");
+        } else if (const auto* bound = std::get_if<vir::ElementBound>(&expr->node)) {
+            if (bound->operands.size() != 2 || bound->extent.size() != 1) malformed("invalid element bound");
             else {
-                evaluate(node->operands[0]);
-                evaluate(node->extent.front());
-                const auto& index = node->operands[0].provenance.range;
+                evaluate(bound->operands[0]);
+                evaluate(bound->extent.front());
+                const auto& index = bound->operands[0].provenance.range;
                 owe(Origin::ElementBounds, index.begin.is_valid() ? index : range);
-                descend(node->operands[1]);
+                descend(bound->operands[1]);
             }
-        } else if (const auto* node = std::get_if<vir::Conditional>(&expr->node)) {
-            if (node->operands.size() != 3) malformed("invalid conditional");
-            else { evaluate(node->operands[0]); descend(node->operands[2]); descend(node->operands[1]); }
-        } else if (const auto* node = std::get_if<vir::Loop>(&expr->node)) {
-            const auto carried = node->heads.size();
-            const auto n = node->operands.size();
+        } else if (const auto* condition = std::get_if<vir::Conditional>(&expr->node)) {
+            if (condition->operands.size() != 3) malformed("invalid conditional");
+            else { evaluate(condition->operands[0]); descend(condition->operands[2]); descend(condition->operands[1]); }
+        } else if (const auto* loop_node = std::get_if<vir::Loop>(&expr->node)) {
+            const auto carried = loop_node->heads.size();
+            const auto n = loop_node->operands.size();
             // Subtract from the actual size before adding any indices.
-            if (carried > n || node->invariants > n - carried ||
-                node->measures >= n - carried - node->invariants ||
-                n - carried - node->invariants - node->measures != 1) {
+            if (carried > n || loop_node->invariants > n - carried ||
+                loop_node->measures >= n - carried - loop_node->invariants ||
+                n - carried - loop_node->invariants - loop_node->measures != 1) {
                 malformed("invalid loop layout");
             } else {
-                for (std::size_t i = 0; i < node->invariants; ++i)
-                    owe(Origin::LoopEntry, node->operands[carried + i].provenance.range);
-                scopes.push_back({node, scope});
-                pending.push_back({&node->operands.back(), scopes.size() - 1, std::move(calls)});
+                for (std::size_t i = 0; i < loop_node->invariants; ++i)
+                    owe(Origin::LoopEntry, loop_node->operands[carried + i].provenance.range);
+                scopes.push_back({loop_node, scope});
+                pending.push_back({&loop_node->operands.back(), scopes.size() - 1, std::move(calls)});
             }
-        } else if (const auto* node = std::get_if<vir::Iterate>(&expr->node)) {
+        } else if (const auto* iteration = std::get_if<vir::Iterate>(&expr->node)) {
             auto index = scope;
-            while (index && scopes[*index].loop->loop != node->loop)
+            while (index && scopes[*index].loop->loop != iteration->loop)
                 index = scopes[*index].parent;
             if (!index) malformed("iteration outside active loop");
             else {
                 const auto& loop = *scopes[*index].loop;
-                if (loop.heads.size() != node->operands.size()) malformed("invalid iteration arity");
+                if (loop.heads.size() != iteration->operands.size()) malformed("invalid iteration arity");
                 else {
                     for (std::size_t i = 0; i < loop.invariants; ++i)
                         owe(Origin::LoopPreservation, range);
@@ -140,28 +140,28 @@ inline Inventory derive(const vir::Expr& root, const coverage_values::Declaratio
                         owe(Origin::LoopDescent, loop.operands[loop.heads.size() + loop.invariants].provenance.range);
                 }
             }
-        } else if (const auto* node = std::get_if<vir::PathContradiction>(&expr->node)) {
-            owe(node->omitted ? Origin::OmittedCase : Origin::ImpossiblePath, range);
-        } else if (const auto* node = std::get_if<vir::CaseSplit>(&expr->node)) {
-            const auto n = node->operands.size();
-            if (n == 0 || node->discriminators > n - 1 ||
-                node->arms.size() != n - 1 - node->discriminators || node->arms.empty()) {
+        } else if (const auto* contradiction = std::get_if<vir::PathContradiction>(&expr->node)) {
+            owe(contradiction->omitted ? Origin::OmittedCase : Origin::ImpossiblePath, range);
+        } else if (const auto* split = std::get_if<vir::CaseSplit>(&expr->node)) {
+            const auto n = split->operands.size();
+            if (n == 0 || split->discriminators > n - 1 ||
+                split->arms.size() != n - 1 - split->discriminators || split->arms.empty()) {
                 malformed("invalid case arm layout");
             } else {
                 // Exactly one visit per arm, irrespective of lowering's
                 // discriminator order. Do not visit selector expressions.
-                for (std::size_t i = n; i > 1 + node->discriminators; --i)
-                    descend(node->operands[i - 1]);
+                for (std::size_t i = n; i > 1 + split->discriminators; --i)
+                    descend(split->operands[i - 1]);
             }
-        } else if (const auto* node = std::get_if<vir::ExceptionalEdge>(&expr->node)) {
-            if (node->operands.size() != 2) malformed("invalid exceptional edge");
-            else { descend(node->operands[1]); descend(node->operands[0]); }
-        } else if (const auto* node = std::get_if<vir::ExceptionalExit>(&expr->node)) {
+        } else if (const auto* edge = std::get_if<vir::ExceptionalEdge>(&expr->node)) {
+            if (edge->operands.size() != 2) malformed("invalid exceptional edge");
+            else { descend(edge->operands[1]); descend(edge->operands[0]); }
+        } else if (const auto* exit = std::get_if<vir::ExceptionalExit>(&expr->node)) {
             // The thrown expression is evaluated before the exception exists.
-            for (const auto& operand : node->operands) evaluate(operand);
-        } else if (const auto* node = std::get_if<vir::UnsafeRegion>(&expr->node)) {
-            if (node->operands.size() != 1) malformed("invalid unsafe continuation");
-            else descend(node->operands.front());
+            for (const auto& operand : exit->operands) evaluate(operand);
+        } else if (const auto* unsafe = std::get_if<vir::UnsafeRegion>(&expr->node)) {
+            if (unsafe->operands.size() != 1) malformed("invalid unsafe continuation");
+            else descend(unsafe->operands.front());
         } else {
             evaluate(*expr);
             owe(Origin::ReturnPath, range);
