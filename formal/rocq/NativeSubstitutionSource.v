@@ -51,6 +51,7 @@ Definition syntax_Preamble : list string := [
   "#include ""cppl/kernel/substitution.hpp""";
   "";
   "#include ""cppl/kernel/proposition.hpp""";
+  "#include ""cppl/kernel/term.hpp""";
   "#include ""cppl/kernel/term_rebuild.hpp""";
   "";
   "#include <cstdint>";
@@ -207,7 +208,8 @@ Definition syntax_ShiftFalse : list string := [
 
 Definition syntax_ShiftEx : list string := [
   "    if (const auto* existential = std::get_if<Exists>(&proposition.node)) {";
-  "        return Proposition::exists(existential->binder, shift(*existential->body, amount, checked_index_add(cutoff, 1)));";
+  "        return Proposition::exists(existential->binder,";
+  "                                   shift(*existential->body, amount, checked_index_add(cutoff, 1)));";
   "    }";
   ""
 ].
@@ -306,7 +308,8 @@ Definition syntax_PropInstEntry : list string := [
 
 Definition syntax_InstAll : list string := [
   "    if (const auto* quantified = std::get_if<Forall>(&body.node)) {";
-  "        return Proposition::for_all(quantified->binder, instantiate(*quantified->body, argument, checked_index_add(depth, 1)));";
+  "        return Proposition::for_all(quantified->binder,";
+  "                                    instantiate(*quantified->body, argument, checked_index_add(depth, 1)));";
   "    }";
   ""
 ].
@@ -344,7 +347,8 @@ Definition syntax_InstFalse : list string := [
 
 Definition syntax_InstEx : list string := [
   "    if (const auto* existential = std::get_if<Exists>(&body.node)) {";
-  "        return Proposition::exists(existential->binder, instantiate(*existential->body, argument, checked_index_add(depth, 1)));";
+  "        return Proposition::exists(existential->binder,";
+  "                                   instantiate(*existential->body, argument, checked_index_add(depth, 1)));";
   "    }";
   ""
 ].

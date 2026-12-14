@@ -1,7 +1,9 @@
 #include "cppl/kernel/linear.hpp"
 
 #include "cppl/kernel/arithmetic.hpp"
+#include "cppl/kernel/builder_fuel.hpp"
 #include "cppl/kernel/context.hpp"
+#include "cppl/kernel/ordered_table.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
@@ -11,9 +13,7 @@
 #include <cstdint>
 #include <expected>
 #include <limits>
-#include "cppl/kernel/ordered_table.hpp"
 #include <optional>
-#include "cppl/kernel/builder_fuel.hpp"
 #include <span>
 #include <string>
 #include <utility>
@@ -263,7 +263,8 @@ class Builder {
     // The machine value of `term` at `type`, as a linear expression.
     std::expected<Expression, CoreError> value(const Term& term, const IntType& type) {
         detail::BuilderFuel::Scope frame(fuel_);
-        if (!frame) return fail("arithmetic translation recursion limit exceeded");
+        if (!frame)
+            return fail("arithmetic translation recursion limit exceeded");
         auto normalized = normal(term);
         if (!normalized) {
             return std::unexpected(normalized.error());
@@ -367,7 +368,8 @@ class Builder {
     // The variable standing for a product of factors: its machine value.
     std::expected<std::uint32_t, CoreError> variable(const IntType& type, const std::vector<Term>& factors) {
         detail::BuilderFuel::Scope frame(fuel_);
-        if (!frame) return fail("arithmetic translation recursion limit exceeded");
+        if (!frame)
+            return fail("arithmetic translation recursion limit exceeded");
         TypedTerm key{type, render_factors(type, factors)};
         if (const auto found = variables_.find(key); found != variables_.end()) {
             return found->second;
@@ -541,7 +543,8 @@ class Builder {
     // fresh multiple of 2^width, which bounding `variable` by its type pins.
     std::expected<void, CoreError> define_conversion(std::uint32_t variable, const Prim& primitive) {
         detail::BuilderFuel::Scope frame(fuel_);
-        if (!frame) return fail("arithmetic translation recursion limit exceeded");
+        if (!frame)
+            return fail("arithmetic translation recursion limit exceeded");
         const IntType& target = primitive.type;
         auto source = type_of(context_, locals_, primitive.arguments[0], limits_);
         if (!source) {
@@ -615,7 +618,8 @@ class Builder {
     // too, whose remainder is the dividend. The quotient is left unknown.
     std::expected<void, CoreError> define_division(const Prim& primitive) {
         detail::BuilderFuel::Scope frame(fuel_);
-        if (!frame) return fail("arithmetic translation recursion limit exceeded");
+        if (!frame)
+            return fail("arithmetic translation recursion limit exceeded");
         const IntType& type = primitive.type;
         const Term quotient_term = Term::primitive(PrimOp::Quotient, type, primitive.arguments);
         if (!divisions_.try_emplace(TypedTerm{type, quotient_term}, true).second) {

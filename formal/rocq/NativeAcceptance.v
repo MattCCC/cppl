@@ -174,7 +174,7 @@ Definition acceptance_tail_source : list string := [
   "}"
 ].
 Definition acceptance_constructor_source : list string := [
-  "    explicit Acceptance(const Context& context, Proposition proposition) : proposition_(std::move(proposition)), revision_(context.revision_) {}"
+  "    explicit Acceptance(const Context& context, Proposition proposition)"
 ].
 Definition recognize_acceptance_tail src constructor :=
   lines_eqb src acceptance_tail_source && lines_eqb constructor acceptance_constructor_source.

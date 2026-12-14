@@ -12,23 +12,31 @@ class BuilderFuel {
     explicit BuilderFuel(std::uint32_t limit = max_depth) noexcept : remaining_(limit) {}
     BuilderFuel(const BuilderFuel&) = delete;
     BuilderFuel& operator=(const BuilderFuel&) = delete;
-    [[nodiscard]] std::uint32_t remaining() const noexcept { return remaining_; }
+    [[nodiscard]] std::uint32_t remaining() const noexcept {
+        return remaining_;
+    }
 
     class Scope {
       public:
         explicit Scope(BuilderFuel& fuel) noexcept : fuel_(fuel), entered_(fuel.remaining_ != 0) {
-            if (entered_) --fuel_.remaining_;
+            if (entered_)
+                --fuel_.remaining_;
         }
         ~Scope() noexcept {
-            if (entered_) ++fuel_.remaining_;
+            if (entered_)
+                ++fuel_.remaining_;
         }
         Scope(const Scope&) = delete;
         Scope& operator=(const Scope&) = delete;
-        [[nodiscard]] explicit operator bool() const noexcept { return entered_; }
+        [[nodiscard]] explicit operator bool() const noexcept {
+            return entered_;
+        }
+
       private:
         BuilderFuel& fuel_;
         bool entered_;
     };
+
   private:
     std::uint32_t remaining_;
 };

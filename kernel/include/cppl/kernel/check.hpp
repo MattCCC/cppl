@@ -64,7 +64,9 @@ class Acceptance {
     // Transfer the capability without a second deep copy. A moved-from
     // Acceptance is empty, not evidence for a moved-from proposition.
     Acceptance(Acceptance&& other) noexcept
-        : proposition_(std::move(other.proposition_)), revision_(std::move(other.revision_)), valid_(other.valid_) {
+        : proposition_(std::move(other.proposition_)),
+          revision_(std::move(other.revision_)),
+          valid_(other.valid_) {
         other.invalidate();
     }
     Acceptance& operator=(Acceptance&& other) noexcept {
@@ -77,19 +79,24 @@ class Acceptance {
         return *this;
     }
 
-    [[nodiscard]] bool has_proposition() const noexcept { return valid_; }
+    [[nodiscard]] bool has_proposition() const noexcept {
+        return valid_;
+    }
     // A proposition checked under one definition revision is not evidence
     // under another, even if its syntactic DefIds and goal are identical.
     [[nodiscard]] bool matches_context(const Context& context) const noexcept {
         return valid_ && revision_ == context.revision_;
     }
     [[nodiscard]] const Proposition& proposition() const {
-        if (!valid_) throw InvalidAcceptanceAccess{};
+        if (!valid_)
+            throw InvalidAcceptanceAccess{};
         return proposition_;
     }
 
   private:
-    explicit Acceptance(const Context& context, Proposition proposition) : proposition_(std::move(proposition)), revision_(context.revision_) {}
+    explicit Acceptance(const Context& context, Proposition proposition)
+        : proposition_(std::move(proposition)),
+          revision_(context.revision_) {}
 
     friend std::expected<Acceptance, Rejection> check(const Context&, const Proposition&, const ProofTerm&,
                                                       const CoreLimits&);

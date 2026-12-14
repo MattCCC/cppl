@@ -51,7 +51,7 @@ Definition typing_source_lines : list string := [
   "                    return fail(CoreErrorKind::MalformedLiteral,";
   "                                ""literal "" + describe(node.value) + "" is not representable in "" + describe(node.type));";
   "                }";
-  "                return std::move(type);";
+  "                return type;";
   "";
   "            } else if constexpr (std::is_same_v<Node, Call>) {";
   "                const Definition* definition = context.lookup(node.callee);";

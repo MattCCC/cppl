@@ -1003,7 +1003,7 @@ float-row-precision	kernel/src/float_facts.cpp	is_machine(n) && n.width <= preci
 float-row-integer	kernel/src/float_facts.cpp	row == 15 && is_supported(n)	row == 15 && (true || is_supported(n))	^kernel_float_test$
 float-row-count	kernel/include/cppl/kernel/floating.hpp	kFloatRows = 51;	kFloatRows = 50;	^kernel_float_test$
 float-row-mono-order	kernel/src/float_facts.cpp	implies(fle(f, var(2), var(1)), fle(f, std::move(a)	implies(fle(f, var(1), var(2)), fle(f, std::move(a)	^kernel_float_test$
-float-row-mono-premises	kernel/src/float_facts.cpp	premise = premises.rbegin(); premise != premises.rend();	premise = premises.rbegin(); false && premise != premises.rend();	^kernel_float_test$
+float-row-mono-premises	kernel/src/float_facts.cpp	body = implies(std::move(premise), std::move(body));	static_cast<void>(premise);	^kernel_float_test$
 float-row-mono-finite	kernel/src/float_facts.cpp	implies(fin(f, var(0)), std::move(body))	std::move(body)	^kernel_float_test$
 float-row-negation-keeps	kernel/src/float_facts.cpp	f1(predicate, f, f1(FloatOp::FNeg, f, var(0)))	f1(predicate, f, var(0))	^kernel_float_test$
 float-row-finite-not-nan	kernel/src/float_facts.cpp	implies(fin(f, var(0)), is0(f1(FloatOp::IsNan	implies(fin(f, var(0)), is1(f1(FloatOp::IsNan	^kernel_float_test$

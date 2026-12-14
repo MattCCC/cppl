@@ -1,5 +1,7 @@
+#include "cppl/kernel/box.hpp"
 #include "cppl/kernel/context.hpp"
 #include "cppl/kernel/linear.hpp"
+#include "cppl/kernel/ordered_table.hpp"
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/types.hpp"
 #include "linear_arithmetic.hpp"
@@ -8,7 +10,6 @@
 #include <cstdint>
 #include <expected>
 #include <limits>
-#include "cppl/kernel/ordered_table.hpp"
 #include <string>
 #include <utility>
 #include <variant>

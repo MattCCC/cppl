@@ -11,6 +11,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <utility>
 #include <variant>
@@ -91,8 +92,8 @@ std::uint16_t precision(FloatFormat f) {
 // premises and x <= y, a <= b.
 Proposition mono(FloatFormat f, std::vector<Proposition> premises, Term a, Term b) {
     Proposition body = implies(fle(f, var(2), var(1)), fle(f, std::move(a), std::move(b)));
-    for (auto premise = premises.rbegin(); premise != premises.rend(); ++premise) {
-        body = implies(std::move(*premise), std::move(body));
+    for (Proposition& premise : std::views::reverse(premises)) {
+        body = implies(std::move(premise), std::move(body));
     }
     return all3(f, implies(fin(f, var(2)), implies(fin(f, var(1)), implies(fin(f, var(0)), std::move(body)))));
 }

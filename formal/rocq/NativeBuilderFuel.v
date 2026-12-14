@@ -117,23 +117,31 @@ Definition builder_fuel_header : list string := [
   "    explicit BuilderFuel(std::uint32_t limit = max_depth) noexcept : remaining_(limit) {}";
   "    BuilderFuel(const BuilderFuel&) = delete;";
   "    BuilderFuel& operator=(const BuilderFuel&) = delete;";
-  "    [[nodiscard]] std::uint32_t remaining() const noexcept { return remaining_; }";
+  "    [[nodiscard]] std::uint32_t remaining() const noexcept {";
+  "        return remaining_;";
+  "    }";
   "";
   "    class Scope {";
   "      public:";
   "        explicit Scope(BuilderFuel& fuel) noexcept : fuel_(fuel), entered_(fuel.remaining_ != 0) {";
-  "            if (entered_) --fuel_.remaining_;";
+  "            if (entered_)";
+  "                --fuel_.remaining_;";
   "        }";
   "        ~Scope() noexcept {";
-  "            if (entered_) ++fuel_.remaining_;";
+  "            if (entered_)";
+  "                ++fuel_.remaining_;";
   "        }";
   "        Scope(const Scope&) = delete;";
   "        Scope& operator=(const Scope&) = delete;";
-  "        [[nodiscard]] explicit operator bool() const noexcept { return entered_; }";
+  "        [[nodiscard]] explicit operator bool() const noexcept {";
+  "            return entered_;";
+  "        }";
+  "";
   "      private:";
   "        BuilderFuel& fuel_;";
   "        bool entered_;";
   "    };";
+  "";
   "  private:";
   "    std::uint32_t remaining_;";
   "};";
@@ -144,16 +152,20 @@ Definition builder_fuel_header : list string := [
 Definition builder_fuel_prologues : list string := [
   "    std::expected<Expression, CoreError> value(const Term& term, const IntType& type) {";
   "        detail::BuilderFuel::Scope frame(fuel_);";
-  "        if (!frame) return fail(""arithmetic translation recursion limit exceeded"");";
+  "        if (!frame)";
+  "            return fail(""arithmetic translation recursion limit exceeded"");";
   "    std::expected<std::uint32_t, CoreError> variable(const IntType& type, const std::vector<Term>& factors) {";
   "        detail::BuilderFuel::Scope frame(fuel_);";
-  "        if (!frame) return fail(""arithmetic translation recursion limit exceeded"");";
+  "        if (!frame)";
+  "            return fail(""arithmetic translation recursion limit exceeded"");";
   "    std::expected<void, CoreError> define_conversion(std::uint32_t variable, const Prim& primitive) {";
   "        detail::BuilderFuel::Scope frame(fuel_);";
-  "        if (!frame) return fail(""arithmetic translation recursion limit exceeded"");";
+  "        if (!frame)";
+  "            return fail(""arithmetic translation recursion limit exceeded"");";
   "    std::expected<void, CoreError> define_division(const Prim& primitive) {";
   "        detail::BuilderFuel::Scope frame(fuel_);";
-  "        if (!frame) return fail(""arithmetic translation recursion limit exceeded"");"
+  "        if (!frame)";
+  "            return fail(""arithmetic translation recursion limit exceeded"");"
 ].
 
 Definition recognize_builder_fuel header prologues :=

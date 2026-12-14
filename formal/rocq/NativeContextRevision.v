@@ -313,7 +313,8 @@ Definition revision_context_source : list string := [
   "        return *this;";
   "    }";
   "    Context(Context&& other) noexcept";
-  "        : definitions_(std::move(other.definitions_)), revision_(std::move(other.revision_)) {";
+  "        : definitions_(std::move(other.definitions_)),";
+  "          revision_(std::move(other.revision_)) {";
   "        other.definitions_.clear();";
   "    }";
   "    Context& operator=(Context&& other) noexcept {";

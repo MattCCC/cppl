@@ -265,8 +265,7 @@ class Reader {
 
   private:
     std::expected<void, CoreError> spend(std::uint64_t amount) {
-        if (steps_ > limits_.max_normalization_steps ||
-            amount > limits_.max_normalization_steps - steps_) {
+        if (steps_ > limits_.max_normalization_steps || amount > limits_.max_normalization_steps - steps_) {
             return fail(CoreErrorKind::NormalizationBudgetExhausted, "normalization exceeded its step budget");
         }
         steps_ += amount;

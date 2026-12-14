@@ -2,6 +2,7 @@
 
 #include "cppl/kernel/arithmetic.hpp"
 #include "cppl/kernel/floating.hpp"
+#include "cppl/kernel/term.hpp"
 #include "cppl/kernel/term_rebuild.hpp"
 #include "cppl/kernel/types.hpp"
 
@@ -62,7 +63,7 @@ std::unexpected<CoreError> fail(CoreErrorKind kind, std::string detail) {
                     return fail(CoreErrorKind::MalformedLiteral,
                                 "literal " + describe(node.value) + " is not representable in " + describe(node.type));
                 }
-                return std::move(type);
+                return type;
 
             } else if constexpr (std::is_same_v<Node, Call>) {
                 const Definition* definition = context.lookup(node.callee);

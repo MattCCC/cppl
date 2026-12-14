@@ -1,7 +1,9 @@
 #include "cppl/kernel/check.hpp"
 
+#include "cppl/kernel/box.hpp"
 #include "cppl/kernel/context.hpp"
 #include "cppl/kernel/floating.hpp"
+#include "cppl/kernel/frame_buffer.hpp"
 #include "cppl/kernel/integer_facts.hpp"
 #include "cppl/kernel/linear.hpp"
 #include "cppl/kernel/proof.hpp"
@@ -19,7 +21,6 @@
 #include <type_traits>
 #include <utility>
 #include <variant>
-#include "cppl/kernel/frame_buffer.hpp"
 
 namespace cppl::kernel {
 
@@ -695,8 +696,7 @@ std::expected<Acceptance, Rejection> check(const Context& context, const Proposi
 // rather than silently changing the exceptional storage contract.
 namespace {
 template <class T>
-constexpr bool frame_relocation_contract =
-    std::is_nothrow_move_constructible_v<T> && std::is_nothrow_destructible_v<T>;
+constexpr bool frame_relocation_contract = std::is_nothrow_move_constructible_v<T> && std::is_nothrow_destructible_v<T>;
 
 static_assert(frame_relocation_contract<Type>);
 static_assert(frame_relocation_contract<Assumption>);
