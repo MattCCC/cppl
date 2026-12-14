@@ -6,6 +6,7 @@
 // library-summary vocabulary, but not Conditions, its scope or its emitter.
 // This is an executable consistency check, not a proof of VIR lowering.
 #include "aggregates.hpp"
+#include "characterized.hpp"
 #include "contracts_conditions.hpp"
 #include "coverage_paths.hpp"
 #include "cppl/kernel/substitution.hpp"
@@ -35,6 +36,15 @@ struct State {
     VersionBindings versions;
     OpaqueBindings opaque;
     std::vector<std::size_t> dependencies;
+    // A characterized function's value at given arguments the path holds: a
+    // call's result or an application's binder (SPEC.md SPECEXPR-006).
+    struct Held {
+        std::size_t callee;
+        std::vector<kernel::Term> arguments; // over the first `depth` binders
+        std::size_t binder;
+        std::size_t depth;
+    };
+    std::vector<Held> held;
     bool unsafe = false;
 
     void fresh(const kernel::Type& type) {
@@ -80,8 +90,14 @@ class Auditor {
             return {};
         State initial;
         initial.binders = plan_.parameters;
-        for (const auto& p : plan_.preconditions)
-            initial.suppose(p);
+        for (std::size_t index = 0; index < plan_.preconditions.size(); ++index) {
+            const auto opened = static_cast<std::uint32_t>(initial.binders.size() - plan_.parameters.size());
+            auto precondition = kernel::shift(plan_.preconditions[index], opened);
+            if (index < plan_.precondition_applications.size())
+                precondition = open(std::move(precondition), plan_.precondition_applications[index],
+                                    parameter_values(initial), initial);
+            initial.suppose(std::move(precondition));
+        }
         std::vector<Pending> pending{{&*function_.returned_value, std::move(initial), {}}};
         std::size_t steps = 0;
         while (!pending.empty() && errors_.empty()) {
@@ -147,6 +163,78 @@ class Auditor {
         }
         fail(range.begin, "no exact partial proposition or dependency closure for " + describe(origin));
         return false;
+    }
+    std::vector<kernel::Term> parameter_values(const State& s) const {
+        std::vector<kernel::Term> values;
+        for (std::size_t i = 0; i < plan_.parameters.size(); ++i)
+            values.push_back(kernel::Term::variable(kernel::parameter_reference(s.binders.size(), i)));
+        return values;
+    }
+    // A clause applying characterized functions is stated by a binder for each
+    // application and then its premises (SPEC.md SPECEXPR-006). Its
+    // applications become the path's binders and its premises its facts; a
+    // clause not so stated stays closed.
+    kernel::Proposition open(kernel::Proposition clause, const Applications& applications,
+                             const std::vector<kernel::Term>& values, State& s) const {
+        const kernel::Proposition* at = &clause;
+        for (const auto& applied : applications.applied) {
+            const auto* quantified = std::get_if<kernel::Forall>(&at->node);
+            if (quantified == nullptr || !(quantified->binder == applied.result))
+                return clause;
+            at = &*quantified->body;
+        }
+        for (std::size_t premise = 0; premise < applications.premises; ++premise) {
+            const auto* implication = std::get_if<kernel::Implies>(&at->node);
+            if (implication == nullptr)
+                return clause;
+            at = &*implication->conclusion;
+        }
+        const std::size_t first = s.binders.size();
+        for (const auto& applied : applications.applied) {
+            s.fresh(applied.result);
+            clause = kernel::Proposition{*std::get<kernel::Forall>(clause.node).body};
+        }
+        for (std::size_t premise = 0; premise < applications.premises; ++premise) {
+            const auto& implication = std::get<kernel::Implies>(clause.node);
+            s.suppose(*implication.premise);
+            clause = kernel::Proposition{*implication.conclusion};
+        }
+        for (std::size_t index = 0; index < applications.applied.size(); ++index) {
+            const auto& applied = applications.applied[index];
+            std::vector<kernel::Term> arguments;
+            for (const auto& argument : applied.arguments)
+                arguments.push_back(specialize_term(argument, values, applications.applied.size()));
+            hold(applied.callee, std::move(arguments), first + index, s);
+            s.depend(applied.callee);
+        }
+        return clause;
+    }
+    // A characterized function is pure: the value held here equals each held
+    // before at equal arguments.
+    void hold(std::size_t callee, std::vector<kernel::Term> arguments, std::size_t binder, State& s) const {
+        const auto& function = program_.contracts[callee];
+        const std::size_t depth = s.binders.size();
+        const auto variable = [depth](std::size_t position) {
+            return kernel::Term::variable(kernel::parameter_reference(depth, position));
+        };
+        for (const auto& held : s.held) {
+            if (held.callee != callee || held.arguments.size() != arguments.size())
+                continue;
+            auto equal = kernel::Proposition::equality(function.result, variable(binder), variable(held.binder));
+            std::optional<kernel::Proposition> same;
+            for (std::size_t position = 0; position < arguments.size(); ++position) {
+                const auto earlier =
+                    kernel::shift(held.arguments[position], static_cast<std::uint32_t>(depth - held.depth));
+                if (earlier == arguments[position])
+                    continue;
+                auto argument =
+                    kernel::Proposition::equality(function.parameters[position], arguments[position], earlier);
+                same = same ? kernel::Proposition::conjunction(std::move(*same), std::move(argument))
+                            : std::move(argument);
+            }
+            s.suppose(same ? kernel::Proposition::implication(std::move(*same), std::move(equal)) : std::move(equal));
+        }
+        s.held.push_back({callee, std::move(arguments), binder, depth});
     }
     std::expected<kernel::Term, Failure> lower(const vir::Expr& expr, const State& s, Guarded guarded = nullptr) const {
         return lower_value(expr, definitions_, s.binders.size(), &s.calls, &s.versions, &s.opaque, guarded);
@@ -361,7 +449,9 @@ class Auditor {
         s.fresh(result);
         auto value = kernel::Term::variable(kernel::VarIndex{0});
         if (contract)
-            s.suppose(contracts::postcondition_at(*contract, entry, args, value));
+            s.suppose(open(contracts::postcondition_at(*contract, entry, args, value),
+                           contract->postcondition_applications, contracts::state_values(*contract, entry, args, value),
+                           s));
         else if (post) {
             auto types = parameters;
             types.push_back(result);
@@ -422,16 +512,32 @@ class Auditor {
                 if (callee.parameters.size() != args.size() ||
                     !capability_extents(call, *site, s, *declared->second, callee, args))
                     return false;
-                for (const auto& pre : callee.preconditions)
-                    if (!claim(s, Origin::CallPrecondition, site->provenance.range,
-                               contracts::specialize(pre, callee.parameters, args)))
+                for (std::size_t index = 0; index < callee.preconditions.size(); ++index) {
+                    auto owed = contracts::specialize(callee.preconditions[index], callee.parameters, args);
+                    if (index < callee.precondition_applications.size() &&
+                        !callee.precondition_applications[index].applied.empty()) {
+                        State applying = s;
+                        owed = open(std::move(owed), callee.precondition_applications[index], args, applying);
+                        if (!claim(applying, Origin::CallPrecondition, site->provenance.range, std::move(owed)))
+                            return false;
+                        continue;
+                    }
+                    if (!claim(s, Origin::CallPrecondition, site->provenance.range, std::move(owed)))
                         return false;
+                }
                 if (std::ranges::find(plan_.recursion, found->second) != plan_.recursion.end() &&
                     !call_descent(s, *site, *declared->second, callee, args))
                     return false;
+                const std::size_t before = s.binders.size();
+                std::vector<kernel::Term> passed = args;
                 if (!bind_call(call, *site, s, callee.parameters, callee.result, args, callee.postcondition, &callee))
                     return false;
                 posts.emplace_back(site, s.events.size() - 1);
+                if (program_.characterization(call.callee.usr) != nullptr) {
+                    for (auto& argument : passed)
+                        argument = kernel::shift(argument, static_cast<std::uint32_t>(s.binders.size() - before));
+                    hold(found->second, std::move(passed), s.calls.at(site->id.value), s);
+                }
                 s.depend(found->second);
                 for (const auto& target : call.dispatch) {
                     const auto overriding = plans_.find(target.usr);
@@ -471,8 +577,11 @@ class Auditor {
         if (!value)
             return false;
         const auto fresh = static_cast<std::uint32_t>(s.binders.size() - plan_.parameters.size());
-        return claim(s, Origin::ReturnPath, expr.provenance.range,
-                     kernel::instantiate(kernel::shift(plan_.postcondition, fresh, 1), *value));
+        auto values = parameter_values(s);
+        values.push_back(*value);
+        auto owed = open(kernel::instantiate(kernel::shift(plan_.postcondition, fresh, 1), *value),
+                         plan_.postcondition_applications, values, s);
+        return claim(s, Origin::ReturnPath, expr.provenance.range, std::move(owed));
     }
     bool returned_state(const vir::Expr& expr, const vir::ReturnState& node, State& s) {
         if (node.operands.size() != plan_.parameters.size() + 1 || !evaluate(node.operands.front(), s))
@@ -488,8 +597,10 @@ class Auditor {
             arguments.push_back(std::move(*argument));
             entry.push_back(kernel::Term::variable(kernel::parameter_reference(s.binders.size(), i)));
         }
-        return claim(s, Origin::ReturnPath, expr.provenance.range,
-                     contracts::owed_at_return(plan_, entry, std::move(arguments), std::move(*value)));
+        auto owed = contracts::owed_at_return(plan_, entry, arguments, *value);
+        owed = open(std::move(owed), plan_.postcondition_applications,
+                    contracts::state_values(plan_, entry, std::move(arguments), std::move(*value)), s);
+        return claim(s, Origin::ReturnPath, expr.provenance.range, std::move(owed));
     }
     bool bound(const vir::Expr& expr, const vir::ElementBound& node, State& s) {
         if (node.operands.size() != 2 || node.extent.size() != 1 || !evaluate(node.operands[0], s))
