@@ -901,6 +901,10 @@ cppl_add_script_test(negative_specification_chains negative/specification_chains
 # its definedness where the first selects it (SPEC.md SPECEXPR-002, ARITH-010).
 cppl_add_script_test(e2e_term_short_circuits e2e/term_short_circuits.sh)
 cppl_add_script_test(negative_term_short_circuits negative/term_short_circuits.sh)
+# Verified pure functions that are no definition, applied in a contract clause
+# as the value their checked contract characterizes (SPEC.md SPECEXPR-006).
+cppl_add_script_test(e2e_characterized_applications e2e/characterized_applications.sh)
+cppl_add_script_test(negative_characterized_applications negative/characterized_applications.sh)
 cppl_add_script_test(e2e_sum_type_operations e2e/sum_type_operations.sh)
 cppl_add_script_test(negative_sum_type_operations negative/sum_type_operations.sh)
 # Products of unknowns bounded by lemmas the kernel checks (KERNEL.md 12).

@@ -109,6 +109,15 @@ std::expected<kernel::Proposition, Failure> lower_proposition(const vir::Expr& e
                                                               const DefinitionMap& definitions,
                                                               std::size_t parameter_count);
 
+// The same for a contract clause that applies characterized functions (SPEC.md
+// SPECEXPR-006): `calls` binds each application to its binder, which
+// `parameter_count` counts, and each application owes the precondition
+// `guarded` states of its function where it is evaluated.
+std::expected<kernel::Proposition, Failure> lower_applying(const vir::Expr& expression, const Program& program,
+                                                           const DefinitionMap& definitions,
+                                                           std::size_t parameter_count, const CallBindings& calls,
+                                                           const std::vector<GuardedDefinition>& guarded);
+
 std::optional<kernel::Proposition> quantify_over(const Program& program, const std::vector<vir::Parameter>& parameters,
                                                  kernel::Proposition body, std::string& unrepresented);
 

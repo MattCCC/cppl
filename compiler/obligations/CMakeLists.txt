@@ -13,8 +13,10 @@ add_library(cppl_obligations STATIC
     src/generate_proofs.cpp
     src/generate_propositions.cpp
     src/generate_terms.cpp
+    src/characterized.cpp
     src/contracts.cpp
     src/contracts_build.cpp
+    src/contracts_characterized.cpp
     src/contracts_conditions.cpp
     src/contracts_evaluation.cpp
     src/contracts_overrides.cpp

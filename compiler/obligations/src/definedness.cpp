@@ -834,9 +834,13 @@ std::vector<std::string> explain(const DefinednessSite& site) {
                         "': " + (site.applied != nullptr ? "'" + site.applied->statement + "'" : "it") +
                         " is not shown to hold of " +
                         (call != nullptr && call->arguments.size() == 1 ? "its argument" : "its arguments"),
-                    "a verified pure function's definition is unfolded only where its preconditions hold, so a "
-                    "specification that applies it owes them at its arguments, and nothing supposes them there "
-                    "(SPEC.md PURE-008, SPECEXPR-003)"};
+                    site.applied != nullptr && site.applied->characterized
+                        ? "a verified pure function's contract characterizes its value only where its "
+                          "preconditions hold, so a contract clause that applies it owes them at its arguments, "
+                          "and nothing supposes them there (SPEC.md SPECEXPR-006, PURE-008)"
+                        : "a verified pure function's definition is unfolded only where its preconditions hold, so "
+                          "a specification that applies it owes them at its arguments, and nothing supposes them "
+                          "there (SPEC.md PURE-008, SPECEXPR-003)"};
         }
         case Definedness::Initialization: {
             const auto* checked = std::get_if<vir::InitializedRead>(&operation.node);

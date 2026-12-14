@@ -1,6 +1,7 @@
 // Stating a function's contract: its obligations, the refinements its
 // parameters and result carry, and the calls each path makes.
 
+#include "characterized.hpp"
 #include "contracts_conditions.hpp"
 #include "cppl/diagnostics/diagnostic.hpp"
 #include "cppl/kernel/context.hpp"
@@ -146,21 +147,29 @@ kernel::Proposition at_state(const ContractVerification& contract, const kernel:
                              const std::vector<kernel::Term>& entry, std::vector<kernel::Term> arguments,
                              kernel::Term value) {
     std::vector<kernel::Type> binders;
-    std::vector<kernel::Term> values;
     if (contract.entry_values) {
         binders = contract.parameters;
-        values = entry;
     }
     binders.insert(binders.end(), contract.parameters.begin(), contract.parameters.end());
     binders.push_back(contract.result);
-    values.insert(values.end(), std::make_move_iterator(arguments.begin()), std::make_move_iterator(arguments.end()));
-    values.push_back(std::move(value));
-    return specialize(stated, binders, values);
+    return specialize(stated, binders,
+                      contracts::state_values(contract, entry, std::move(arguments), std::move(value)));
 }
 
 } // namespace
 
 namespace contracts {
+
+std::vector<kernel::Term> state_values(const ContractVerification& contract, const std::vector<kernel::Term>& entry,
+                                       std::vector<kernel::Term> arguments, kernel::Term value) {
+    std::vector<kernel::Term> values;
+    if (contract.entry_values) {
+        values = entry;
+    }
+    values.insert(values.end(), std::make_move_iterator(arguments.begin()), std::make_move_iterator(arguments.end()));
+    values.push_back(std::move(value));
+    return values;
+}
 
 kernel::Proposition postcondition_at(const ContractVerification& callee, const std::vector<kernel::Term>& entry,
                                      std::vector<kernel::Term> arguments, kernel::Term value) {
@@ -514,11 +523,15 @@ std::expected<void, Failure> state_contract(const vir::Function& function, const
         ensured = &*scoped;
     }
     const std::size_t scope = (plan.entry_values ? 2 * plan.parameters.size() : plan.parameters.size()) + 1;
-    auto post = lower_predicate(*ensured, program, pure_definitions, scope);
+    // A characterized application is stated by a binder of the clause, and
+    // what is conjoined to it below stands inside those binders (SPEC.md
+    // SPECEXPR-006).
+    auto post = lower_clause(*ensured, program, pure_definitions, scope);
     if (!post) {
         return std::unexpected(post.error());
     }
-    plan.postcondition = std::move(*post);
+    plan.postcondition = std::move(post->proposition);
+    plan.postcondition_applications = std::move(post->applications);
 
     // A refined result is part of what the function guarantees, so it is stated
     // with the postcondition and proven on every path that returns (SPEC.md
@@ -528,15 +541,16 @@ std::expected<void, Failure> state_contract(const vir::Function& function, const
         return std::unexpected(result_membership.error());
     }
     if (result_membership->has_value()) {
-        plan.postcondition = kernel::Proposition::conjunction(std::move(plan.postcondition), **result_membership);
+        plan.postcondition = conjoined(plan.postcondition, plan.postcondition_applications, **result_membership);
     }
 
     for (const auto& precondition : contract.preconditions) {
-        auto pre = lower_predicate(precondition, program, pure_definitions, plan.parameters.size());
+        auto pre = lower_clause(precondition, program, pure_definitions, plan.parameters.size());
         if (!pre) {
             return std::unexpected(pre.error());
         }
-        plan.preconditions.push_back(std::move(*pre));
+        plan.preconditions.push_back(std::move(pre->proposition));
+        plan.precondition_applications.push_back(std::move(pre->applications));
     }
 
     // A refined parameter is known to satisfy its predicate inside the body: the
@@ -554,6 +568,7 @@ std::expected<void, Failure> state_contract(const vir::Function& function, const
         }
         if (refined->has_value()) {
             plan.preconditions.push_back(**refined);
+            plan.precondition_applications.emplace_back();
         }
     }
     // A member of the implicit object whose type states a refinement of the
@@ -569,12 +584,13 @@ std::expected<void, Failure> state_contract(const vir::Function& function, const
                 return std::unexpected(entry.error());
             }
             plan.preconditions.push_back(std::move(*entry));
+            plan.precondition_applications.emplace_back();
         }
         auto left = object_membership(program, premise, plan.parameters.size(), plan.parameters.size() + 1);
         if (!left) {
             return std::unexpected(left.error());
         }
-        plan.postcondition = kernel::Proposition::conjunction(std::move(plan.postcondition), std::move(*left));
+        plan.postcondition = conjoined(plan.postcondition, plan.postcondition_applications, std::move(*left));
     }
     plan.owed_at_return = plan.postcondition;
     for (std::size_t index = 0; index < function.parameters.size(); ++index) {
@@ -586,7 +602,7 @@ std::expected<void, Failure> state_contract(const vir::Function& function, const
         if (!required)
             return std::unexpected(required.error());
         if (*required)
-            plan.postcondition = kernel::Proposition::conjunction(std::move(plan.postcondition), **required);
+            plan.postcondition = conjoined(plan.postcondition, plan.postcondition_applications, **required);
     }
     // A measure is a function of the parameters alone, defined for every
     // argument, and each component ranges over a well-founded domain (SPEC.md

@@ -260,3 +260,4 @@ twin	objective_cpp/c_linkage/exported.cpp	negative/twins/objective_cpp_c_linkage
 twin	objective_cpp/c_linkage/spelled.cpp	negative/twins/objective_cpp_c_linkage_spelled.cpp	error \[kernel-rejection\]: return path 'spelled_declared path [0-9]+' does not satisfy its contract	-	-
 twin	called_implications.cpp	negative/twins/called_implications.cpp	error \[kernel-rejection\]: return path 'holds path [0-9]+' does not satisfy its contract	-	-
 covered	trailing_zeros.cpp	negative/trailing_zeros_false_claims.cpp	negative/trailing_zeros.sh	-	-
+twin	characterized_applications.cpp	negative/twins/characterized_applications.cpp	error \[kernel-rejection\]: return path 'same_choice path [0-9]+' does not satisfy its contract	-	-

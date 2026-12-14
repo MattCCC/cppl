@@ -81,6 +81,10 @@ kernel::Proposition postcondition_at(const ContractVerification& callee, const s
                                      std::vector<kernel::Term> arguments, kernel::Term value);
 kernel::Proposition owed_at_return(const ContractVerification& function, const std::vector<kernel::Term>& entry,
                                    std::vector<kernel::Term> arguments, kernel::Term value);
+// The values `postcondition_at` and `owed_at_return` instantiate a
+// postcondition's binders at, outermost first.
+std::vector<kernel::Term> state_values(const ContractVerification& contract, const std::vector<kernel::Term>& entry,
+                                       std::vector<kernel::Term> arguments, kernel::Term value);
 
 kernel::Proposition close(const ContractVerification& function, const ReturnPath& path, std::size_t prefix,
                           std::size_t conditions, bool abstract, kernel::Proposition goal);
@@ -185,6 +189,17 @@ class Conditions {
         VersionBindings versions;
         OpaqueBindings opaque;
         std::vector<std::size_t> relied_on; // contracts whose postconditions are supposed
+        // The value of each characterized function at given arguments that the
+        // path holds, a call's result or an application's binder (SPEC.md
+        // SPECEXPR-006): the function is pure, so each is the value of every
+        // other at equal arguments.
+        struct Held {
+            std::size_t callee;                  // index into Program::contracts
+            std::vector<kernel::Term> arguments; // over the first `depth` binders
+            std::size_t binder;
+            std::size_t depth;
+        };
+        std::vector<Held> held;
         // The unsafe block this path passed through, if any: from there on it
         // holds none of its contract's capabilities (SPEC.md UNSAFE-003).
         std::optional<source::SourceLocation> unsafe;
@@ -288,6 +303,23 @@ class Conditions {
                                               const ContractVerification* callee = nullptr);
 
     std::expected<void, Failure> walk(const vir::Expr& expression, Scope scope, std::vector<Active>& loops);
+
+    // A contract clause that applies characterized functions (SPEC.md
+    // SPECEXPR-006), already instantiated at `values`, its binders' values on
+    // this path: binds a value for each application, supposes what the
+    // clause states of them before what it states, and that each is the value
+    // the path holds of its function at equal arguments, and returns what
+    // the clause states. The path relies on each function's contract from
+    // here, as a call to it does. A clause that applies none is returned as it
+    // is.
+    kernel::Proposition open(kernel::Proposition clause, const Applications& applications,
+                             const std::vector<kernel::Term>& values, Scope& scope) const;
+
+    // Records that the binder at `binder` is the value of the characterized
+    // function `callee` at `arguments`, stated over the scope's binders, and
+    // supposes it equal to each value the path already holds of that function
+    // at equal arguments.
+    void hold(std::size_t callee, std::vector<kernel::Term> arguments, std::size_t binder, Scope& scope) const;
 
     // The first unsafe block a subtree passes through, if any.
     static std::optional<source::SourceLocation> first_unsafe_region(const vir::Expr& expression);

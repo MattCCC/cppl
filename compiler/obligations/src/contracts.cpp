@@ -1,6 +1,7 @@
 #include "cppl/obligations/contracts.hpp"
 
 #include "aggregates.hpp"
+#include "characterized.hpp"
 #include "contracts_conditions.hpp"
 #include "cppl/artifact/interface.hpp"
 #include "cppl/diagnostics/diagnostic.hpp"
@@ -70,6 +71,18 @@ void report(diagnostics::Engine& engine, const Refusal& refusal) {
 // its first one does (SPEC.md TU-003). They are compared by meaning, as a
 // contract of another unit is, so renamed parameters and respelled clauses
 // agree, and a conflict is refused rather than one of them silently used.
+// Every contract `function` states: the first, then each restatement.
+std::vector<const vir::Contract*> statements_of(const vir::Function& function) {
+    std::vector<const vir::Contract*> stated;
+    if (function.contract.has_value()) {
+        stated.push_back(&*function.contract);
+    }
+    for (const vir::Contract& other : function.redeclared_contracts) {
+        stated.push_back(&other);
+    }
+    return stated;
+}
+
 bool restatements_agree(const vir::Function& function, const DefinitionMap& pure_definitions, const Program& program,
                         diagnostics::Engine& engine) {
     if (function.redeclared_contracts.empty() || !function.contract.has_value()) {
@@ -234,6 +247,10 @@ void generate_contracts(const vir::Module& module, const DefinitionMap& pure_def
         std::vector<std::string> abstract = {};             // the abstract functions they reach, each once
         bool dispatches = false;                            // whether a call is dispatched on a dynamic type
         std::optional<Failure> undispatched = std::nullopt; // an override such a call may run, unverified here
+        // The candidates for characterization its contract clauses apply,
+        // each once: their contracts are established first (SPEC.md
+        // SPECEXPR-006).
+        std::vector<std::string> applies = {};
     };
     std::vector<Candidate> candidates;
     // A verified function declared here and defined in another unit states a
@@ -245,12 +262,26 @@ void generate_contracts(const vir::Module& module, const DefinitionMap& pure_def
     // CLASS-016). It is never a candidate either.
     std::vector<const vir::Function*> abstracts;
     for (const auto& function : module.functions) {
-        if (!restatements_agree(function, pure_definitions, program, engine)) {
+        std::vector<std::string> applies;
+        if (function.contract.has_value()) {
+            for (const vir::Contract* stated : statements_of(function)) {
+                for (const vir::Expr& clause : stated->preconditions) {
+                    collect_applied(clause, program, applies);
+                }
+                collect_applied(stated->postcondition, program, applies);
+            }
+        }
+        // Restatements of a contract applying a candidate for
+        // characterization are compared once it is decided, before the
+        // contract is built (SPEC.md SPECEXPR-006).
+        const bool restated_later = !applies.empty() && function.returned_value.has_value();
+        if (!restated_later && !restatements_agree(function, pure_definitions, program, engine)) {
             continue; // refused, so no caller relies on either statement
         }
         if (function.contract.has_value() && function.returned_value.has_value()) {
             contracts.emplace(function.symbol.usr, &function);
             candidates.push_back({&function, &function.returned_value.value(), {}, {}, {}, false, false, std::nullopt});
+            candidates.back().applies = std::move(applies);
         } else if (function.contract.has_value() && function.defined_elsewhere) {
             contracts.emplace(function.symbol.usr, &function);
             externals.push_back(&function);
@@ -685,6 +716,8 @@ void generate_contracts(const vir::Module& module, const DefinitionMap& pure_def
                                                   established.contains(candidates[callee].function->symbol.usr);
                                        }) &&
                    std::ranges::all_of(candidates[member].external,
+                                       [&](const std::string& usr) { return established.contains(usr); }) &&
+                   std::ranges::all_of(candidates[member].applies,
                                        [&](const std::string& usr) { return established.contains(usr); });
         });
     };
@@ -696,6 +729,15 @@ void generate_contracts(const vir::Module& module, const DefinitionMap& pure_def
                 ++unit;
                 continue;
             }
+            // The restatements compared only now (SPEC.md SPECEXPR-006).
+            if (std::ranges::any_of(unit->members, [&](std::size_t member) {
+                    return !candidates[member].applies.empty() &&
+                           !restatements_agree(*candidates[member].function, pure_definitions, program, engine);
+                })) {
+                unit = pending.erase(unit);
+                progress = true;
+                continue;
+            }
             if (unit->recursive) {
                 std::vector<const vir::Function*> members;
                 for (const std::size_t member : unit->members) {
@@ -703,6 +745,12 @@ void generate_contracts(const vir::Module& module, const DefinitionMap& pure_def
                 }
                 if (auto built = build_group(members, contracts, pure_definitions, established, program); !built) {
                     report(engine, *built.error().first, built.error().second, explain);
+                } else {
+                    std::vector<std::size_t> indices;
+                    for (const vir::Function* member : members) {
+                        indices.push_back(established.at(member->symbol.usr));
+                    }
+                    characterize(program, indices, members, definitions);
                 }
                 unit = pending.erase(unit);
                 progress = true;
@@ -735,8 +783,12 @@ void generate_contracts(const vir::Module& module, const DefinitionMap& pure_def
             // it overrides by conditions of its own, and a call dispatched on
             // a dynamic type, which relies on every override it may run
             // (SPEC.md CONTRACT-014, CLASS-016).
-            const bool partial = candidate.library || candidate.validates || candidate.dispatches ||
-                                 function.dispatch.has_value() || requires_conditions(*candidate.returned_value) ||
+            // So does a contract applying a characterized function: each path
+            // relies on that function's contract, which only the conditions
+            // walk records (SPEC.md SPECEXPR-006).
+            const bool partial = !candidate.applies.empty() || candidate.library || candidate.validates ||
+                                 candidate.dispatches || function.dispatch.has_value() ||
+                                 requires_conditions(*candidate.returned_value) ||
                                  contains_aggregate(*candidate.returned_value) ||
                                  calls_in_condition(*candidate.returned_value, contracts) ||
                                  first_definedness_site(*candidate.returned_value).has_value() ||
@@ -763,6 +815,7 @@ void generate_contracts(const vir::Module& module, const DefinitionMap& pure_def
             if (plan) {
                 established.emplace(function.symbol.usr, program.contracts.size());
                 program.contracts.push_back(std::move(*plan));
+                characterize(program, {program.contracts.size() - 1}, {&function}, definitions);
             } else {
                 report(engine, function, plan.error(), explain);
             }
@@ -778,6 +831,13 @@ void generate_contracts(const vir::Module& module, const DefinitionMap& pure_def
             const Candidate& candidate = candidates[member];
             std::string reason = "a verified callee is not available";
             source::SourceLocation location = candidate.function->range.begin;
+            if (const auto applied = std::ranges::find_if(
+                    candidate.applies, [&](const std::string& usr) { return !established.contains(usr); });
+                applied != candidate.applies.end()) {
+                reason = "its contract applies '" + contracts.at(*applied)->qualified_name +
+                         "', whose contract is not established before this one is stated, so it is not "
+                         "characterized by it (SPEC.md SPECEXPR-006)";
+            }
             for (const vir::Expr* site : candidate.calls) {
                 const auto& call = std::get<vir::Call>(site->node);
                 if (!established.contains(call.callee.usr)) {

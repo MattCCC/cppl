@@ -430,6 +430,14 @@ Program generate(const vir::Module& module, const elaboration::Result& elaborate
     Program program;
     DefinitionMap definitions;
     std::map<std::string, Failure> deferred;
+    // A verified pure function whose body is not a definition only for its
+    // shape may be characterized by its contract once that is established
+    // (SPEC.md SPECEXPR-006).
+    for (const elaboration::FunctionRejection& rejected : elaborated.rejected_functions) {
+        if (rejected.shape) {
+            program.shaped.insert(rejected.symbol.usr);
+        }
+    }
 
     // Definitions are admitted in dependency order. The kernel only accepts a
     // definition whose callees are already present, which is what keeps the

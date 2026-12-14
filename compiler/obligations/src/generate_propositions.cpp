@@ -79,15 +79,24 @@ bool fits_proposition(const vir::Expr& expression, std::size_t copies, std::size
         expression.node);
 }
 
+// What a specification's terms may name beyond its binders and the total
+// definitions: the binder each characterized application stands for, which a
+// contract clause binds (SPEC.md SPECEXPR-006), and the functions whose
+// preconditions an application owes where it is evaluated (PURE-008).
+struct Reach {
+    const detail::CallBindings* calls = nullptr;
+    const std::vector<GuardedDefinition>* guarded = nullptr;
+};
+
 // Lowers the terms of a specification one at a time, each afresh, so reading a
 // subterm again for its definedness conditions draws on no budget the term
 // itself already spent. A specification owes the precondition of each guarded
 // definition it applies (SPEC.md PURE-008), so it may apply one.
 detail::TermLowerer specification_terms(const DefinitionMap& definitions, std::size_t parameter_count,
-                                        const Program& program) {
-    return [&definitions, parameter_count, &program](const vir::Expr& term) {
-        TermLowering lowering(definitions, parameter_count);
-        return lowering.specifying(program.guarded).lower(term);
+                                        const Reach& reach) {
+    return [&definitions, parameter_count, &reach](const vir::Expr& term) {
+        TermLowering lowering(definitions, parameter_count, reach.calls);
+        return lowering.specifying(*reach.guarded).lower(term);
     };
 }
 
@@ -170,14 +179,15 @@ using detail::Specification;
 
 // Lowers a proposition with its requirement beside it (`detail::combine`).
 std::expected<Specification, Failure> lowered(const vir::Expr& expression, const Program& program,
-                                              const DefinitionMap& definitions, std::size_t parameter_count) {
+                                              const DefinitionMap& definitions, std::size_t parameter_count,
+                                              const Reach& reach) {
     const source::SourceLocation& location = expression.provenance.range.begin;
     const auto joined = [&](Combination combination, const vir::Expr& left,
                             const vir::Expr& right) -> std::expected<Specification, Failure> {
-        auto first = lowered(left, program, definitions, parameter_count);
+        auto first = lowered(left, program, definitions, parameter_count, reach);
         if (!first)
             return first;
-        auto second = lowered(right, program, definitions, parameter_count);
+        auto second = lowered(right, program, definitions, parameter_count, reach);
         if (!second)
             return second;
         return detail::combine(combination, std::move(*first), std::move(*second), location);
@@ -188,7 +198,8 @@ std::expected<Specification, Failure> lowered(const vir::Expr& expression, const
     if (const auto* quantified = std::get_if<vir::Universal>(&expression.node)) {
         if (!expression.type.is_proposition() || quantified->binders.empty() || quantified->body.size() != 1)
             return fail("malformed universal proposition", location);
-        auto body = lowered(quantified->body[0], program, definitions, parameter_count + quantified->binders.size());
+        auto body =
+            lowered(quantified->body[0], program, definitions, parameter_count + quantified->binders.size(), reach);
         if (!body)
             return body;
         const auto quantify = [&](kernel::Proposition stated) -> std::expected<kernel::Proposition, Failure> {
@@ -232,7 +243,8 @@ std::expected<Specification, Failure> lowered(const vir::Expr& expression, const
     if (const auto* existential = std::get_if<vir::Existential>(&expression.node)) {
         if (!expression.type.is_proposition() || existential->binders.empty() || existential->body.size() != 1)
             return fail("malformed existential proposition", location);
-        auto body = lowered(existential->body[0], program, definitions, parameter_count + existential->binders.size());
+        auto body =
+            lowered(existential->body[0], program, definitions, parameter_count + existential->binders.size(), reach);
         if (!body)
             return body;
         const auto quantify = [&](kernel::Proposition stated) -> std::expected<kernel::Proposition, Failure> {
@@ -323,16 +335,16 @@ std::expected<Specification, Failure> lowered(const vir::Expr& expression, const
                             "it; state the equality at its base type",
                         location);
         }
-        TermLowering lowering(definitions, parameter_count);
-        lowering.specifying(program.guarded);
+        TermLowering lowering(definitions, parameter_count, reach.calls);
+        lowering.specifying(*reach.guarded);
         auto lhs = lowering.lower(equality->operands[0]);
         if (!lhs)
             return std::unexpected(lhs.error());
         auto rhs = lowering.lower(equality->operands[1]);
         if (!rhs)
             return std::unexpected(rhs.error());
-        auto required = detail::definedness_of(expression, specification_terms(definitions, parameter_count, program),
-                                               &program.guarded);
+        auto required =
+            detail::definedness_of(expression, specification_terms(definitions, parameter_count, reach), reach.guarded);
         if (!required)
             return std::unexpected(required.error());
         kernel::Proposition truth = kernel::Proposition::equality(*type, std::move(*lhs), std::move(*rhs));
@@ -346,8 +358,7 @@ std::expected<Specification, Failure> lowered(const vir::Expr& expression, const
     // alone, exactly as before.
     if (!expression.type.is_boolean())
         return fail("it does not state a comparison", location);
-    return detail::specification(expression, specification_terms(definitions, parameter_count, program),
-                                 &program.guarded);
+    return detail::specification(expression, specification_terms(definitions, parameter_count, reach), reach.guarded);
 }
 
 } // namespace
@@ -358,7 +369,22 @@ std::expected<kernel::Proposition, Failure> lower_proposition(const vir::Expr& e
     std::size_t expansion_budget = 16384;
     if (!fits_proposition(expression, 1, expansion_budget))
         return fail("logical proposition expansion exceeds the supported limit", expression.provenance.range.begin);
-    auto proposition = lowered(expression, program, definitions, parameter_count);
+    const Reach reach{nullptr, &program.guarded};
+    auto proposition = lowered(expression, program, definitions, parameter_count, reach);
+    if (!proposition)
+        return std::unexpected(proposition.error());
+    return std::move(proposition->stated);
+}
+
+std::expected<kernel::Proposition, Failure> lower_applying(const vir::Expr& expression, const Program& program,
+                                                           const DefinitionMap& definitions,
+                                                           std::size_t parameter_count, const CallBindings& calls,
+                                                           const std::vector<GuardedDefinition>& guarded) {
+    std::size_t expansion_budget = 16384;
+    if (!fits_proposition(expression, 1, expansion_budget))
+        return fail("logical proposition expansion exceeds the supported limit", expression.provenance.range.begin);
+    const Reach reach{&calls, &guarded};
+    auto proposition = lowered(expression, program, definitions, parameter_count, reach);
     if (!proposition)
         return std::unexpected(proposition.error());
     return std::move(proposition->stated);

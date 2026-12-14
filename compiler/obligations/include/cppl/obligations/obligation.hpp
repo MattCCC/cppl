@@ -12,7 +12,9 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -267,6 +269,18 @@ struct GuardedDefinition {
     kernel::Proposition precondition;
     // The preconditions as written, for a report.
     std::string statement;
+    // Set for a characterized function (SPEC.md SPECEXPR-006): `definition`
+    // names nothing, and only the precondition is used, owed where an
+    // application is evaluated. Nothing applies it as a definition.
+    bool characterized = false;
+};
+
+// A verified pure function whose body is not a definition the formal core
+// unfolds, which a contract clause may apply as the value its checked contract
+// characterizes (SPEC.md SPECEXPR-006).
+struct Characterization {
+    std::string function;     // USR
+    std::size_t contract = 0; // index into Program::contracts
 };
 
 struct Program {
@@ -277,6 +291,19 @@ struct Program {
     // of these refuses an application rather than owing nothing for it.
     std::vector<GuardedDefinition> guarded;
     [[nodiscard]] const GuardedDefinition* guarded_definition(std::string_view function) const;
+
+    // The verified pure functions whose bodies the formal core does not unfold
+    // only because each is not one return expression, by USR: the candidates
+    // for characterization (SPEC.md SPECEXPR-006).
+    std::set<std::string> shaped;
+    // Those characterized, in the order their contracts were established, and
+    // the precondition an application of each owes, for those stating one.
+    std::vector<Characterization> characterized;
+    std::vector<GuardedDefinition> characterized_preconditions;
+    // Why each other candidate is not characterized, by USR.
+    std::map<std::string, std::string> uncharacterized;
+    [[nodiscard]] const Characterization* characterization(std::string_view function) const;
+
     std::vector<TrustedMemoryAssumption> memory_assumptions;
     std::vector<WrittenProof> proofs;
     std::vector<ContractVerification> contracts;

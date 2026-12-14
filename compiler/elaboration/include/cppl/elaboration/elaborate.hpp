@@ -26,6 +26,11 @@ struct FunctionRejection {
     std::string name;
     std::string reason;
     source::SourceLocation location;
+    // Whether the function is verified and its body is not a definition only
+    // because it is not one return expression: what it calls is pure or
+    // verified, and it holds no unsafe block. Only such a function may be
+    // characterized by its contract (SPEC.md SPECEXPR-006).
+    bool shape = false;
 };
 
 // The states one `cases`/`decompose` subject was found to have, or the cases

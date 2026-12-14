@@ -40,6 +40,7 @@ using contracts::membership;
 using contracts::postcondition_at;
 using contracts::refinement_label;
 using contracts::specialize;
+using contracts::state_values;
 
 std::expected<void, Failure> Conditions::owe_capabilities(const vir::Call& call, const ContractVerification& callee,
                                                           const std::vector<kernel::Term>& arguments,
@@ -350,9 +351,20 @@ std::expected<void, Failure> Conditions::evaluate_calls(const vir::Expr& express
         if (auto owed = owe_capabilities(call, callee, arguments, scope, *site); !owed) {
             return owed;
         }
-        for (const auto& precondition : callee.preconditions) {
+        for (std::size_t index = 0; index < callee.preconditions.size(); ++index) {
+            kernel::Proposition owed = specialize(callee.preconditions[index], callee.parameters, arguments);
+            // One applying characterized functions is owed of the values the
+            // path holds of them (SPEC.md SPECEXPR-006).
+            if (index < callee.precondition_applications.size() &&
+                !callee.precondition_applications[index].applied.empty()) {
+                Scope applying = scope;
+                owed = open(std::move(owed), callee.precondition_applications[index], arguments, applying);
+                emit(applying, Origin::CallPrecondition, function_.qualified_name + " -> " + call.callee_name,
+                     site->provenance.range, std::move(owed));
+                continue;
+            }
             emit(scope, Origin::CallPrecondition, function_.qualified_name + " -> " + call.callee_name,
-                 site->provenance.range, specialize(precondition, callee.parameters, arguments));
+                 site->provenance.range, std::move(owed));
         }
         // A call within the recursion group supposes the callee's contract
         // as the induction hypothesis, which holds only at a smaller
@@ -362,6 +374,8 @@ std::expected<void, Failure> Conditions::evaluate_calls(const vir::Expr& express
                 return descent;
             }
         }
+        const std::size_t before = scope.binders.size();
+        std::vector<kernel::Term> passed = arguments;
         if (auto supposed = suppose_call(call, *site, callee.parameters, callee.result, std::move(arguments),
                                          callee.postcondition, scope, &callee);
             !supposed) {
@@ -369,6 +383,15 @@ std::expected<void, Failure> Conditions::evaluate_calls(const vir::Expr& express
         }
         // The callee's postcondition is the last event supposed.
         posts.push_back(Supposed{site, scope.events.size() - 1});
+        // A characterized function is pure, so its result here is its value
+        // at these arguments wherever a clause applies it (SPEC.md
+        // SPECEXPR-006).
+        if (program_.characterization(call.callee.usr) != nullptr) {
+            for (kernel::Term& argument : passed) {
+                argument = kernel::shift(argument, static_cast<std::uint32_t>(scope.binders.size() - before));
+            }
+            hold(found->second, std::move(passed), scope.calls.at(site->id.value), scope);
+        }
         if (std::ranges::find(scope.relied_on, found->second) == scope.relied_on.end()) {
             scope.relied_on.push_back(found->second);
         }
@@ -464,8 +487,12 @@ std::expected<void, Failure> Conditions::suppose_call(const vir::Call& call, con
     scope.binders.push_back(result);
     scope.events.emplace_back(result);
     if (callee != nullptr) {
-        scope.events.emplace_back(
-            postcondition_at(*callee, entry, arguments, kernel::Term::variable(kernel::VarIndex{0})));
+        // A postcondition applying characterized functions is supposed of the
+        // values the path holds of them (SPEC.md SPECEXPR-006).
+        const kernel::Term value = kernel::Term::variable(kernel::VarIndex{0});
+        scope.events.emplace_back(open(postcondition_at(*callee, entry, arguments, value),
+                                       callee->postcondition_applications,
+                                       state_values(*callee, entry, arguments, value), scope));
     } else if (postcondition.has_value()) {
         std::vector<kernel::Type> binders = parameters;
         binders.push_back(result);

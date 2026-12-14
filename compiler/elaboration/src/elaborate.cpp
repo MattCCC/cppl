@@ -590,7 +590,7 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
                 rejection.empty() ? "its body is not a single return expression, so the formal core does not "
                                     "unfold it; its contract is verified and may be called"
                                   : rejection,
-                function->location});
+                function->location, rejection.empty() && candidate.contract != nullptr});
         }
 
         if (candidate.contract != nullptr) {

@@ -99,6 +99,11 @@ const GuardedDefinition* Program::guarded_definition(std::string_view function) 
     return found == guarded.end() ? nullptr : &*found;
 }
 
+const Characterization* Program::characterization(std::string_view function) const {
+    const auto found = std::ranges::find(characterized, function, &Characterization::function);
+    return found == characterized.end() ? nullptr : &*found;
+}
+
 const LibrarySummary* Program::library_summary(std::string_view symbol) const {
     for (const LibrarySummary& candidate : library) {
         if (candidate.symbol == symbol) {

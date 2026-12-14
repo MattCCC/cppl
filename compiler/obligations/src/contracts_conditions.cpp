@@ -4,6 +4,7 @@
 #include "contracts_conditions.hpp"
 
 #include "cppl/kernel/proposition.hpp"
+#include "cppl/kernel/substitution.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
 #include "cppl/obligations/contracts.hpp"
@@ -40,6 +41,7 @@ using contracts::owed_at_return;
 using contracts::quantify;
 using contracts::refinement_label;
 using contracts::specialize;
+using contracts::state_values;
 
 std::expected<void, Failure> Conditions::run() {
     if (!function_.returned_value.has_value()) {
@@ -47,8 +49,20 @@ std::expected<void, Failure> Conditions::run() {
     }
     Scope scope;
     scope.binders = plan_.parameters;
-    for (const auto& precondition : plan_.preconditions) {
-        scope.events.emplace_back(precondition);
+    // A precondition applying characterized functions binds a value for each
+    // application (SPEC.md SPECEXPR-006), so each after it is moved past them.
+    for (std::size_t index = 0; index < plan_.preconditions.size(); ++index) {
+        const auto opened = static_cast<std::uint32_t>(scope.binders.size() - plan_.parameters.size());
+        kernel::Proposition precondition = kernel::shift(plan_.preconditions[index], opened);
+        if (index < plan_.precondition_applications.size()) {
+            std::vector<kernel::Term> parameters;
+            for (std::size_t position = 0; position < plan_.parameters.size(); ++position) {
+                parameters.push_back(
+                    kernel::Term::variable(kernel::parameter_reference(scope.binders.size(), position)));
+            }
+            precondition = open(std::move(precondition), plan_.precondition_applications[index], parameters, scope);
+        }
+        scope.events.emplace_back(std::move(precondition));
     }
     std::vector<Active> loops;
     return walk(*function_.returned_value, std::move(scope), loops);
@@ -173,8 +187,11 @@ std::expected<void, Failure> Conditions::walk(const vir::Expr& expression, Scope
             entry.push_back(kernel::Term::variable(kernel::parameter_reference(scope.binders.size(), index)));
         }
         ++returning_paths;
+        kernel::Proposition owed = owed_at_return(plan_, entry, arguments, *value);
+        owed = open(std::move(owed), plan_.postcondition_applications,
+                    state_values(plan_, entry, std::move(arguments), *value), scope);
         emit(scope, Origin::ReturnPath, function_.qualified_name + " path " + std::to_string(++paths_),
-             expression.provenance.range, owed_at_return(plan_, entry, std::move(arguments), *value));
+             expression.provenance.range, std::move(owed));
         return {};
     }
 

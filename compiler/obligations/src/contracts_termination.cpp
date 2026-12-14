@@ -475,8 +475,15 @@ std::expected<void, Failure> Conditions::returned(const vir::Expr& expression, S
     }
     const auto fresh = static_cast<std::uint32_t>(scope.binders.size() - plan_.parameters.size());
     ++returning_paths;
+    std::vector<kernel::Term> values;
+    for (std::size_t index = 0; index < plan_.parameters.size(); ++index) {
+        values.push_back(kernel::Term::variable(kernel::parameter_reference(scope.binders.size(), index)));
+    }
+    values.push_back(*value);
+    kernel::Proposition owed = kernel::instantiate(kernel::shift(plan_.postcondition, fresh, 1), *value);
+    owed = open(std::move(owed), plan_.postcondition_applications, values, scope);
     emit(scope, Origin::ReturnPath, function_.qualified_name + " path " + std::to_string(++paths_),
-         expression.provenance.range, kernel::instantiate(kernel::shift(plan_.postcondition, fresh, 1), *value));
+         expression.provenance.range, std::move(owed));
     return {};
 }
 

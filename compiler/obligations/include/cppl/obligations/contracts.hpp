@@ -102,6 +102,27 @@ struct LibrarySummary {
     std::optional<kernel::Proposition> postcondition;
 };
 
+// An application of a characterized function in a contract clause (SPEC.md
+// SPECEXPR-006), which the clause states by a binder of its own.
+struct Application {
+    std::size_t callee = 0; // index into Program::contracts
+    kernel::Type result;
+    // Over the clause's binders and then every application's binder, the
+    // first application's outermost.
+    std::vector<kernel::Term> arguments;
+};
+
+// The characterized applications a contract clause makes. A clause that makes
+// some is stated `forall r1 .. rk. H1 -> ... -> Hp -> S`: a binder for each
+// application, then `premises` facts of them -- what each function's contract
+// states of its value where its preconditions hold, and that applications at
+// equal arguments are equal -- before what the clause states of them. With
+// none, the clause is stated as written.
+struct Applications {
+    std::vector<Application> applied;
+    std::size_t premises = 0;
+};
+
 struct ContractVerification {
     vir::FunctionId function;
     std::string name;
@@ -141,6 +162,11 @@ struct ContractVerification {
     // with the refinement of any version that was not (SPEC.md REFINE-060 to
     // REFINE-062, CLASS-010).
     kernel::Proposition owed_at_return;
+    // The characterized applications each precondition makes, by its position
+    // among `preconditions`, and those `postcondition` and `owed_at_return`
+    // make, which are the stated postcondition's (SPEC.md SPECEXPR-006).
+    std::vector<Applications> precondition_applications;
+    Applications postcondition_applications;
     kernel::Type result;
     kernel::Term returned_value;
     kernel::Term named_value;

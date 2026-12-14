@@ -1847,6 +1847,26 @@ without granting unrestricted definitional unfolding.
 [SPECEXPR-004] An unverified function declaration, an unchecked `pure` claim or a function name
 by itself supplies no formal semantics.
 
+[SPECEXPR-006] A contract clause (`expects`, `ensures`) MAY apply a `verified pure` function
+whose body is not a definition the formal core unfolds, such as one that runs a loop,
+when that function is characterized by its contract. It is characterized when its
+contract is established in the same translation unit before the clause is stated; it
+writes no parameter, states no memory capability and passes through no unsafe block;
+it calls no library operation, no validation and no function dispatched on a dynamic
+type, and every function it calls is a definition or itself characterized; it cannot
+end by an exception; its termination is established, every loop it runs stating a
+measure and every recursion descending one (TERMINATION-006, TERMINATION-007); and its
+postcondition mentions `result`. An application of it denotes the function's value at
+its arguments, of which nothing is known but the normal-return contract: the clause is
+stated of every value the postcondition admits at those arguments where the
+preconditions hold, applications at equal arguments, and a call of the function at
+them on the path, denote one value, and nothing of the body is unfolded. The
+application owes the function's preconditions where it is evaluated, under the outcomes
+that select it, as an application of a guarded definition does (PURE-008). A claim
+whose contract applies one rests on that function's contract as a call to it does. An
+application of a function that is not characterized is refused with the reason, and so
+is one inside a quantifier's body.
+
 ## 14.4 Contextual formal operators
 
 Inside specification/proof grammar, `Eq`, `forall`, `exists`, `->`, `<->`, `&&`,

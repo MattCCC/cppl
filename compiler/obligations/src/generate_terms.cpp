@@ -401,8 +401,11 @@ std::expected<kernel::Term, Failure> TermLowering::lower(const vir::Expr& expr) 
         if (const auto definition = definitions_.find(call->callee.usr); definition != definitions_.end()) {
             callee = definition->second;
         } else if (guarded_ != nullptr) {
+            // A characterized function has no definition: only a binder a
+            // contract clause states it by stands for an application of it
+            // (SPEC.md SPECEXPR-006), bound above.
             const auto guarded = std::ranges::find(*guarded_, call->callee.usr, &GuardedDefinition::function);
-            if (guarded != guarded_->end()) {
+            if (guarded != guarded_->end() && !guarded->characterized) {
                 callee = guarded->definition;
             }
         }
