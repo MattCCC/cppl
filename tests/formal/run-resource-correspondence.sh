@@ -29,6 +29,15 @@ if [[ $mode == policy ]]; then
     status=0
     "$emitter" "$work/first-unrepresentable.evidence" > "$work/refused.wire" || status=$?
     [[ $status == 3 && ! -s $work/refused.wire ]]
+    # The same valid native judgment must be observed via private transport,
+    # while canonical publication still refuses it. Compare through the
+    # actual capture verifier, not just the standalone private endpoint.
+    record="$work/private-capture/record"
+    mkdir -p "$record"
+    cp "$work/first-unrepresentable.wire" "$record/batch-0.wire"
+    cp "$work/first-unrepresentable.expected" "$record/batch-0.expected"
+    printf '1 1 0 0 0 0 1\n' > "$record/complete"
+    bash "$(dirname "$0")/../../tools/formal/check-capture.sh" "$work/private-capture" "$emitter" "$checker"
 fi
 printf '%s native boundary observations, %s disagreements\n' "${#cases[@]}" "$failures"
 (( failures == 0 ))

@@ -6,6 +6,7 @@
 #include "cppl/kernel/version.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/obligations/status.hpp"
+#include "wire.hpp"
 
 #include <cstdlib>
 #include <filesystem>
@@ -115,11 +116,12 @@ void ReplayCapture::flush() {
     if (statuses_.empty())
         return;
     const auto text = artifact::write_evidence(document_);
-    // Split a large group, without dropping any claim or increasing the
-    // canonical reader's resource limits. A single oversized claim fails.
-    if (text.size() > artifact::kMaxEvidenceBytes || !artifact::read_evidence(text)) {
-        if (statuses_.size() == 1)
-            throw std::runtime_error("M5 capture exceeds canonical evidence limits");
+    // M5 observes native judgments, not just the subset representable in
+    // M6's public format. Keep the public parser's safety limits unchanged.
+    // Split a large group; for a single nonrepresentable claim use the
+    // existing private typed transport, never an omitted judgment.
+    const bool canonical = text.size() <= artifact::kMaxEvidenceBytes && artifact::read_evidence(text).has_value();
+    if (!canonical && statuses_.size() > 1) {
         auto entries = std::move(document_.obligations);
         auto statuses = std::move(statuses_);
         document_.obligations.clear();
@@ -136,7 +138,10 @@ void ReplayCapture::flush() {
     for (std::size_t i = 0; i < statuses_.size(); ++i)
         expected += artifact::replay_report_line(statuses_[i], i, document_.obligations[i]);
     expected += "COMPLETE " + std::to_string(statuses_.size()) + "\n";
-    write(base.string() + ".evidence", text);
+    if (canonical)
+        write(base.string() + ".evidence", text);
+    else
+        write(base.string() + ".wire", replay::document(document_));
     write(base.string() + ".expected", expected);
     document_.obligations.clear();
     statuses_.clear();

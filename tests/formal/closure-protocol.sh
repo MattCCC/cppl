@@ -59,6 +59,7 @@ MOCK
 cat > "$work/mock/checker" <<'MOCK'
 #!/usr/bin/env bash
 set -euo pipefail
+if [[ $# == 2 && $1 == --test-cases ]]; then shift; fi
 [[ $# == 1 ]]
 case "${CPPL_PROTOCOL_CORRUPT:-}" in
     relative) sed 's/^RELATIVE 0 "assumption"$/RELATIVE 0 "another"/' "$1" ;;
@@ -135,5 +136,15 @@ printf 'PROVEN 0\n' > "$record/batch-0.evidence"; refuse partial-verdict
 mv "$work/saved" "$record/batch-0.evidence"
 mkdir "$records/incomplete"; refuse incomplete-record; rmdir "$records/incomplete"
 touch "$record/extra"; refuse extra-artifact; rm "$record/extra"
+# Private deep observations use the same status contract and must never
+# coexist with a canonical batch or escape comparison.
+mv "$record/batch-0.evidence" "$record/batch-0.wire"
 "$check" "$records" "$emitter" "$checker" | grep -q '^M5 COMPLETE '
-printf '%s\n' 'M5/M6 closure protocol: build mutations, three verdict-stream refusals and ten capture refusals passed (mock processes only)'
+cp "$record/batch-0.wire" "$work/saved"
+printf 'PROVEN 0\n' > "$record/batch-0.wire"; refuse partial-private-verdict
+mv "$work/saved" "$record/batch-0.wire"
+cp "$record/batch-0.wire" "$record/batch-0.evidence"; refuse ambiguous-batch
+rm "$record/batch-0.evidence"
+mv "$record/batch-0.wire" "$record/batch-0.evidence"
+"$check" "$records" "$emitter" "$checker" | grep -q '^M5 COMPLETE '
+printf '%s\n' 'M5/M6 closure protocol: build mutations, three verdict-stream refusals and twelve capture refusals passed (mock processes only)'

@@ -5,7 +5,8 @@
    The transport is not an authority on proof acceptance. *)
 From Stdlib Require Import ZArith List Bool String.
 Import ListNotations.
-From CppL Require Import Syntax Semantics Typing Checker Normalize Certificate Linear ReplayLimits.
+From CppL Require Import Syntax Semantics Typing Checker Normalize Certificate Linear ReplayLimits
+  NativeTypingExecution CheckedSubstitution.
 
 Definition replay_kernel_version : string := "cppl-kernel-0.14.0"%string.
 
@@ -40,8 +41,8 @@ Definition replay_body ds id : option term :=
 Definition replay_def_ok (ds : list replay_definition) (d : replay_definition) : bool :=
   match d with
   | ReplayDefinition _ ps R b =>
-      forallb replay_type_budget ps && replay_type_budget R && replay_term_budget b &&
-      forallb ty_ok ps && ty_ok R && teq (type_of (replay_sig ds) (rev ps) b) R
+      forallb native_type_supported ps && native_type_supported R && replay_term_budget b &&
+      teq (infer_native_public (replay_sig ds) ps 512 b) R
   end.
 
 (* Checking against the prefix excludes forward references, cycles and self
@@ -63,7 +64,8 @@ Definition replay_goal (ps : list (string * prop)) (P : prop) : prop :=
   fold_right (fun p Q => PImp (snd p) Q) P ps.
 Definition replay_named (ps : list (string * prop)) : bool :=
   forallb (fun p => negb (String.eqb (fst p) EmptyString)) ps.
-Definition replay_facts_budget (Fs : list prop) : bool := Nat.leb (List.length Fs) 256.
+Definition replay_max_facts : nat := 256.
+Definition replay_facts_budget (Fs : list prop) : bool := Nat.leb (List.length Fs) replay_max_facts.
 
 Definition replay_linear ds G Fs P k : bool :=
   if replay_facts_budget Fs then
@@ -90,15 +92,16 @@ Definition replay_check ds P e : bool :=
 (* Reason about classification independently of the concrete recursion
    budgets. Unfolding the checker here expands the entire budget tree. *)
 Local Opaque replay_check.
-Definition replay_one ds (o : replay_obligation) : replay_status :=
+Definition replay_one_with (decide : prop -> evid certificate -> bool) (o : replay_obligation) : replay_status :=
   match o with
   | ReplayObligation _ ps P None =>
       match ps with [] => ReplayTrusted | _ => ReplayRejected end
   | ReplayObligation _ ps P (Some e) =>
-      if replay_named ps && replay_check ds (replay_goal ps P) e then
+      if replay_named ps && decide (replay_goal ps P) e then
         match ps with [] => ReplayProven | _ => ReplayRelative end
       else ReplayRejected
   end.
+Definition replay_one ds := replay_one_with (replay_check ds).
 Definition replay_prepare k c ds :=
   if String.eqb k replay_kernel_version && String.eqb c core_version
   then replay_admit [] ds else None.
@@ -186,7 +189,8 @@ Proof.
   destruct (replay_lookup ds id) as [[key ps' R' b]|] eqn:K; [|discriminate].
   apply replay_lookup_in in K. rewrite forallb_forall in H.
   specialize (H _ K). inversion E; subst.
-  unfold replay_def_ok in H. repeat rewrite andb_true_iff in H. tauto.
+  unfold replay_def_ok in H. repeat rewrite andb_true_iff in H.
+  apply native_type_supported_sound. tauto.
 Qed.
 
 Lemma replay_body_typed : forall ds,
@@ -199,7 +203,7 @@ Proof.
   apply replay_lookup_in in K. rewrite forallb_forall in H.
   specialize (H _ K). inversion S; inversion B; subst.
   unfold replay_def_ok in H. apply andb_true_iff in H as [_ H].
-  apply teq_true in H. exact H.
+  apply teq_true in H. exact (proj2 (infer_native_public_refines _ _ _ _ _ H)).
 Qed.
 
 Theorem replay_proven_exact : forall ds id ps P e,
@@ -503,9 +507,13 @@ Definition replay_terms_inputs (ds : list replay_definition) (G : list ty)
     (shift_t : term) (shift_p : prop) : option (list replay_definition) :=
   match replay_admit [] ds with
   | Some admitted =>
-      if replay_type_matches (type_of (replay_sig admitted) (rev G) t) T &&
-      term_eqb (inst a 0 t) inst_t && prop_eqb (pinst a 0 P) inst_p &&
-      term_eqb (shift 1 cutoff t) shift_t && prop_eqb (pshift 1 cutoff P) shift_p
+      let m := Z.to_nat (2^32)%Z in
+      if replay_type_matches (infer_native_public (replay_sig admitted) G 512 t) T &&
+         (match checked_inst m a 0 t, checked_pinst m a 0 P,
+                checked_shift m 1 cutoff t, checked_pshift m 1 cutoff P with
+          | Some it, Some ip, Some st, Some sp =>
+              term_eqb it inst_t && prop_eqb ip inst_p && term_eqb st shift_t && prop_eqb sp shift_p
+          | _, _, _, _ => false end)
       then Some admitted else None
   | None => None
   end.
@@ -541,7 +549,7 @@ Qed.
 (* These endpoints are only differential test observations, not proof
    judgments. In particular term order and builder execution must come from
    the shared model (M7), not be reimplemented by this transport. *)
-Definition replay_type_supported (T : ty) : bool := replay_type_budget T && ty_ok T.
+Definition replay_type_supported (T : ty) : bool := native_type_supported T.
 Definition replay_context_observe := replay_admit [].
 Definition replay_order_code (a b : term) : nat :=
   match tcmp a b with Lt => 0%nat | Eq => 1%nat | Gt => 2%nat end.

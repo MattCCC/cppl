@@ -11,7 +11,29 @@ for row in 'Type::node)> == 4' 'Term::node)> == 8' 'Proposition::node)> == 7' \
     'ArithmeticCertificate::node)> == 3' 'ProofTerm::node)> == 19'; do
     grep -Fq "$row" "$src/wire.cpp" || { echo "missing exhaustive AST guard: $row" >&2; exit 1; }
 done
-grep -q '^Extraction "cppl_checker.ml" replay_run' "$root/tools/formal/ExtractReplay.v"
+grep -q '^Extraction "cppl_checker.ml" replay_execution_run' "$root/tools/formal/ExtractReplay.v"
+grep -Fq 'try replay_execution_one admitted entry' "$root/tools/formal/replay_driver.ml"
+grep -Fq 'let context = try replay_execution_prepare' "$root/tools/formal/replay_driver.ml"
+# Each direct compiler checking site must have an explicit accounting policy.
+# Artifact replay is tested independently; the first automation call is a
+# speculative candidate check, not an additional generated obligation.
+sites=$(cd "$root" && grep -R -nE --include='*.cpp' 'kernel::check[[:space:]]*\(' compiler |
+    cut -d: -f1 | LC_ALL=C sort | uniq -c | awk '{print $1, $2}')
+expected=$(cat <<'SITES'
+1 compiler/artifact/src/evidence_recheck.cpp
+2 compiler/automation/src/composition.cpp
+2 compiler/automation/src/evidence.cpp
+1 compiler/obligations/src/generate.cpp
+1 compiler/obligations/src/generate_cases.cpp
+SITES
+)
+if [[ $sites != "$expected" ]]; then
+    printf 'Unreviewed native checking sites:\n%s\n' "$sites" >&2; exit 1
+fi
+grep -Fq 'replay_capture.candidate(' "$root/compiler/automation/src/evidence.cpp"
+grep -Fq 'replay_written_checks.push_back(' "$root/compiler/obligations/src/generate.cpp"
+grep -Fq 'observe_auxiliary_check(' "$root/compiler/obligations/src/generate_cases.cpp"
+grep -Fq 'observe_auxiliary_check(' "$root/compiler/automation/src/composition.cpp"
 printf '%s\n' 'M5/M6 transport boundary verified'
 model=$(sed -n 's/^Definition replay_kernel_version : string := "\([^"]*\)"%string\.$/\1/p' \
     "$root/formal/rocq/EvidenceReplay.v")

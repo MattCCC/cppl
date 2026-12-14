@@ -1,5 +1,5 @@
 (* Only the private transport is decoded here. The canonical cppl-evidence
-   reader is C++; all logical decisions are in the extracted Coq module.
+   reader is C++; all logical decisions are in the extracted Rocq module.
    No Obj.magic, Marshal, evaluation of supplied source, or native-width
    conversion of mathematical numbers. *)
 open Cppl_checker
@@ -184,14 +184,14 @@ let report output obligations = function
 let run_document output = function
   | Form [Atom "ReplayDocument"; k; c; ds; os] ->
       let obligations = list obligation os in
-      (* Map the extracted judgment in order as in replay_run, isolating a
-         resource refusal to the obligation that exhausted the budget. *)
-      let context = try replay_prepare (bytes k) (bytes c) (list definition ds)
+      (* Map the actual bounded execution judgment in order, as in
+         replay_execution_run. Isolate a coefficient refusal to its claim. *)
+      let context = try replay_execution_prepare (bytes k) (bytes c) (list definition ds)
                     with Replay_limits.Coefficient_out_of_range -> None in
       let results = match context with
         | None -> None
         | Some admitted -> Some (Stdlib.List.map (fun entry ->
-            try replay_one admitted entry
+            try replay_execution_one admitted entry
             with Replay_limits.Coefficient_out_of_range -> ReplayRejected) obligations)
       in report output obligations results
   | _ -> bad ()
@@ -233,17 +233,34 @@ let run_case output = function
         | _ -> bad () in
       let expected = optional decode_system wanted in
       let defs = list definition ds and locals = list ty g and facts = list prop fs and goal = prop p in
-      let actual = try replay_system_observe defs locals facts goal
+      let actual = try replay_execution_system_observe defs locals facts goal
                    with Replay_limits.Coefficient_out_of_range -> None in
       comparison output (match actual, expected with
         | None, None -> true
         | Some a, Some b -> replay_system_matches a b
         | _, _ -> false)
-  | Form [Atom (("CertificateCase" | "ExactCertificateCase") as tag); n; cs; ds; k] ->
+  | Form [Atom (("CertificateCase" | "PolicyCertificateCase" | "ExactCertificateCase") as tag); n; cs; ds; k] ->
       let nvars = nat n and constraints = list constraint_ cs
       and disjunctions = list (pair constraint_ constraint_) ds and proof = cert k in
-      comparison output (if tag = "CertificateCase" then replay_certificate nvars constraints disjunctions proof
-                         else check_certificate {nvars; constraints; disjunctions} proof)
+      comparison output (match tag with
+        | "CertificateCase" -> replay_execution_certificate_case nvars constraints disjunctions proof
+        | "PolicyCertificateCase" -> replay_certificate nvars constraints disjunctions proof
+        | _ -> check_certificate {nvars; constraints; disjunctions} proof)
+  | Form [Atom "TermBudgetCase"; t; wanted] ->
+      comparison output (replay_term_budget (term t) = bool wanted)
+  | Form [Atom "PropBudgetCase"; p; wanted] ->
+      comparison output (replay_prop_budget (prop p) = bool wanted)
+  | Form [Atom "ProofBudgetCase"; e; wanted] ->
+      comparison output (replay_evidence_budget (proof e) = bool wanted)
+  | Form [Atom "MagnitudeCase"; Atom mode; z; wanted] ->
+      let value = integer z and zero = integer (Atom "0") in
+      let refused = try
+        (match mode with
+        | "literal" -> ignore (Replay_limits.in_range zero true value)
+        | "coefficient" -> ignore (Replay_limits.modulo value zero)
+        | _ -> bad ()); false
+        with Replay_limits.Coefficient_out_of_range -> true in
+      comparison output (refused = bool wanted)
   | Form [Atom "TermCase"; ds; g; t; p; a; cutoff; typed; normal; it; ip; st; sp] ->
       let expected = optional term normal in
       let input = term t in

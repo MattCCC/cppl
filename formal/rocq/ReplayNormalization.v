@@ -1,5 +1,5 @@
-(* Differential observation at explicit CoreLimits. The judgment checker
-   remains independent of this executable observation. The private wire uses
+(* Differential observation at explicit CoreLimits. The production replay
+   adapter uses the same M7 normalization operation. The private wire uses
    the default limits; other callers can select the complete Reader budget. *)
 From Stdlib Require Import ZArith.
 From CppL Require Import EvidenceReplay NativeBudget NativePolynomialExecution

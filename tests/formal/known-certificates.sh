@@ -81,4 +81,9 @@ add absent REJECTED 0 "$empty" "$empty" "$f1"
 printf '))\n' >> "$wire"
 status=0; "$checker" --test-cases "$wire" > "$work/certificates.actual" || status=$?
 [[ $status == 1 ]]; diff -u "$expected" "$work/certificates.actual"
-[[ $count == 694 ]]; printf '%s\n' "$count known-answer certificate cases passed"
+# Keep the independent mathematical resource-policy tests as well as the
+# certificate runner that ELin actually uses. No second public checker.
+sed 's/(CertificateCase /(PolicyCertificateCase /g' "$wire" > "$work/policy-certificates.wire"
+status=0; "$checker" --test-cases "$work/policy-certificates.wire" > "$work/policy-certificates.actual" || status=$?
+[[ $status == 1 ]]; diff -u "$expected" "$work/policy-certificates.actual"
+[[ $count == 694 ]]; printf '%s\n' "$count known-answer certificate cases passed for each endpoint"

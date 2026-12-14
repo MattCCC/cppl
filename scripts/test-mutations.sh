@@ -1415,11 +1415,11 @@ replay_mutations=$(cat <<'REPLAY'
 replay-assumption	tools/formal/replay_driver.ml	ReplayTrusted -> "TRUSTED"	ReplayTrusted -> "PROVEN"	^formal_coq_known_rules$
 replay-relative	tools/formal/replay_driver.ml	ReplayRelative -> "RELATIVE"	ReplayRelative -> "PROVEN"	^formal_coq_known_rules$
 replay-premise-names	tools/formal/replay_driver.ml	" %S" name) premises	" %S" name) []	^formal_coq_known_rules$
-replay-obligation	tools/formal/replay_driver.ml	try replay_one admitted entry	try ReplayProven	^formal_coq_known_rules$
+replay-obligation	tools/formal/replay_driver.ml	try replay_execution_one admitted entry	try ReplayProven	^formal_coq_known_rules$
 replay-definitions	tools/formal/replay_driver.ml	(bytes c) (list definition ds)	(bytes c) []	^formal_coq_known_rules$
-replay-kernel-version	tools/formal/replay_driver.ml	replay_prepare (bytes k)	replay_prepare replay_kernel_version	^formal_coq_wire_boundary$
-replay-literal	tools/formal/replay_limits.ml	check_magnitude width x;	();	^formal_coq_known_rules$
-replay-coefficient	tools/formal/replay_limits.ml	check_magnitude modulus x;	();	^formal_coq_known_rules$
+replay-kernel-version	tools/formal/replay_driver.ml	replay_execution_prepare (bytes k)	replay_execution_prepare replay_kernel_version	^formal_coq_wire_boundary$
+replay-literal	tools/formal/replay_limits.ml	check_magnitude width x;	();	^formal_coq_resource_limits$
+replay-coefficient	tools/formal/replay_limits.ml	check_magnitude modulus x;	();	^formal_coq_resource_limits$
 replay-farkas-product	formal/rocq/ReplayLimits.v	wide (k * constant c) &&	true &&	^formal_coq_known_certificates$
 replay-farkas-sum	formal/rocq/ReplayLimits.v	bounded_form next &&	true &&	^formal_coq_known_certificates$
 replay-trailing	tools/formal/replay_driver.ml	if !pos <> size then bad ();	();	^formal_coq_wire_boundary$
@@ -1430,19 +1430,24 @@ replay-canonical-refusal	tools/cppl-coq-replay/main.cpp	return 3;	return 0;	^for
 replay-rejected-exit	tools/formal/replay_driver.ml	if !rejected then 1 else 0	if !rejected then 0 else 0	^formal_coq_known_rules$
 replay-report-count	tests/formal/compare-evidence.sh	if ($0 != summary) bad=1	if (0) bad=1	^formal_coq_adapter_protocol$
 replay-certificate-budget	formal/rocq/ReplayLimits.v	Nat.leb (certificate_nodes k) 16384	Nat.leb (certificate_nodes k) 16385	^formal_coq_resource_limits$
-replay-fact-budget	formal/rocq/EvidenceReplay.v	Nat.leb (List.length Fs) 256.	Nat.leb (List.length Fs) 257.	^formal_coq_resource_limits$
+replay-fact-budget	formal/rocq/EvidenceReplay.v	Definition replay_max_facts : nat := 256.	Definition replay_max_facts : nat := 257.	^formal_coq_resource_limits$
 replay-build-manifest	tools/formal/replay-build.sh	cmp -s "$work/manifest" "$bundle/manifest" || fail	true || fail	^formal_coq_closure_protocol$
 replay-capture-accounting	tools/formal/check-capture.sh	(( observed == candidates+trusted+standalone+auxiliary && observed_trusted == trusted ))	(( 1 ))	^formal_coq_closure_protocol$
 replay-split-word	formal/rocq/ReplayLimits.v	Definition split_word (z : Z) := (- (2 ^ 63) <=? z) && (z <? 2 ^ 63).	Definition split_word (z : Z) := wide z.	^formal_coq_resource_limits$
 replay-certificate-depth	formal/rocq/ReplayLimits.v	Nat.leb (certificate_depth k) 512	Nat.leb (certificate_depth k) 513	^formal_coq_resource_limits$
 replay-build-judgment-sequence	tools/formal/replay-build.sh	cmp -s "$work/expected" "$work/result" || fail	true || fail	^formal_coq_closure_protocol$
 replay-capture-trust-identity	tools/formal/check-capture.sh	! cmp -s "$base.expected" "$work/actual"	! true	^formal_coq_closure_protocol$
-replay-definition-structural	formal/rocq/EvidenceReplay.v	forallb replay_type_budget ps && replay_type_budget R && replay_term_budget b &&	true &&	^formal_coq_resource_policy$
+replay-definition-structural	formal/rocq/EvidenceReplay.v	forallb native_type_supported ps &&	true &&	^formal_coq_resource_policy$
 replay-polynomial-terms	formal/rocq/NativePolynomialExecution.v	Definition native_default_polynomial_terms : nat := 256%nat.	Definition native_default_polynomial_terms : nat := 257%nat.	^formal_coq_resource_correspondence$
-replay-term-depth	formal/rocq/ReplayLimits.v	Definition replay_term_budget := replay_term_shape 513.	Definition replay_term_budget := replay_term_shape 514.	^formal_coq_resource_policy$
-replay-proposition-depth	formal/rocq/ReplayLimits.v	Definition replay_prop_budget := replay_prop_shape 513.	Definition replay_prop_budget := replay_prop_shape 514.	^formal_coq_resource_policy$
-replay-evidence-depth	formal/rocq/ReplayLimits.v	Definition replay_evidence_budget := replay_evidence_shape 513.	Definition replay_evidence_budget := replay_evidence_shape 514.	^formal_coq_resource_policy$
+replay-term-depth	formal/rocq/ReplayLimits.v	Definition replay_term_budget := replay_term_shape 513.	Definition replay_term_budget := replay_term_shape 514.	^formal_coq_resource_limits$
+replay-proposition-depth	formal/rocq/ReplayLimits.v	Definition replay_prop_budget := replay_prop_shape 513.	Definition replay_prop_budget := replay_prop_shape 514.	^formal_coq_resource_limits$
+replay-evidence-depth	formal/rocq/ReplayLimits.v	Definition replay_evidence_budget := replay_evidence_shape 513.	Definition replay_evidence_budget := replay_evidence_shape 514.	^formal_coq_resource_limits$
 replay-build-inventory	tools/cppl-coq-replay/build_binding.cpp	read_text(argv[7], artifact::kMaxEvidenceBytes) == artifact::replay_inventory(*evidence)	true	^formal_coq_build_replay$
+replay-execution-steps	formal/rocq/ReplayExecution.v	Definition replay_execution_steps : Z := 1048576%Z.	Definition replay_execution_steps : Z := 0%Z.	^formal_coq_resource_correspondence$
+replay-execution-degree	formal/rocq/ReplayExecution.v	Definition replay_execution_degree : nat := 64.	Definition replay_execution_degree : nat := 0.	^formal_coq_resource_correspondence$
+replay-execution-nodes	formal/rocq/ReplayExecution.v	certificate_max_nodes := 16384;	certificate_max_nodes := 16385;	^formal_coq_resource_limits$
+replay-execution-depth	formal/rocq/ReplayExecution.v	Definition replay_execution_depth : nat := 512.	Definition replay_execution_depth : nat := 513.	^formal_coq_resource_limits$
+replay-publication-inventory	compiler/driver/src/evidence_io.cpp	entry.goal = goal.goal;	entry.goal = kernel::Proposition::falsity();	^formal_coq_evidence$
 REPLAY
 )
 

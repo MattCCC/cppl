@@ -3,6 +3,7 @@
 #include "cppl/analysis/analyze.hpp"
 #include "cppl/artifact/evidence.hpp"
 #include "cppl/artifact/interface.hpp"
+#include "cppl/artifact/replay_inventory.hpp"
 #include "cppl/automation/evidence.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/clang/bridge.hpp"
@@ -508,12 +509,12 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
     const std::vector<obligations::ObligationResult> results = automation::verify(
         program, engine, nullptr, request.emit.evidence.empty() ? nullptr : &accepted, request.search_cache);
     if (!request.emit.evidence.empty() && !engine.has_errors()) {
-        if (replay_inventory_requested()) {
-            if (auto expected = record_replay_inventory(program, results)) {
-                inventory = std::move(*expected);
-            } else {
-                report(engine, diagnostics::Category::Internal, "could not record the claim inventory: " + expected.error());
-            }
+        // Generate independently from the verified Program on every evidence
+        // publication, even when the caller does not request the sidecar.
+        if (auto expected = record_replay_inventory(program, results)) {
+            inventory = std::move(*expected);
+        } else {
+            report(engine, diagnostics::Category::Internal, "could not record the claim inventory: " + expected.error());
         }
         if (auto recorded = record_evidence(program, results, accepted)) {
             evidence = artifact::write_evidence(*recorded);
@@ -849,20 +850,27 @@ PipelineOutcome run_pipeline(const PipelineRequest& request, diagnostics::Engine
         return outcome;
     }
     const std::string text = evidence.value_or(artifact::write_evidence(no_evidence()));
-    if (auto decoded = artifact::read_evidence(text); !decoded) {
+    const auto decoded = artifact::read_evidence(text);
+    if (!decoded) {
         report(engine, diagnostics::Category::Internal, "the proof evidence is not representable: " + decoded.error());
         outcome.failed = true;
         return outcome;
     }
+    const auto expected = inventory.value_or(empty_replay_inventory());
+    if ((outcome.has_cppl && !inventory.has_value()) || artifact::replay_inventory(*decoded) != expected) {
+        report(engine, diagnostics::Category::Internal, "serialized evidence differs from the independent claim inventory");
+        outcome.failed = true;
+        return outcome;
+    }
     if (replay_inventory_requested()) {
-        if ((outcome.has_cppl && !inventory.has_value()) ||
-            !write_scratch_file(request.emit.evidence + ".inventory", inventory.value_or(empty_replay_inventory()))) {
+        if (!write_scratch_file(request.emit.evidence + ".inventory", expected)) {
             report(engine, diagnostics::Category::Internal, "could not write the independent claim inventory");
             outcome.failed = true;
             return outcome;
         }
     }
     if (!write_scratch_file(request.emit.evidence, text)) {
+        withdraw_evidence(request.emit.evidence);
         report(engine, diagnostics::Category::Internal,
                "could not write the proof evidence to '" + request.emit.evidence + "'");
         outcome.failed = true;

@@ -2244,9 +2244,17 @@ The reported premises and assumptions retain the distinctions of
 TCB-RECHECK-003. Replay adds no axiom and changes no native verdict.
 Whole-suite observation is a differential test, not a new verification
 judgment. It accounts for every obligation reaching `automation::verify` and
-rechecks retained law-instance proofs. Absence of a candidate supplies no
-mathematical judgment. The observation hook does not cover every call to the
-kernel; the coverage and exit criteria are recorded in `STATUS.md`.
+records the actual direct written, induction and composed-contract judgments.
+Absence of a candidate supplies no mathematical judgment. Speculative search
+is not an additional published claim. A private wire observation of a claim
+outside the canonical format's limits is not an M6 artifact.
+
+The extracted public replay uses `ReplayExecution.v`: only a successful
+normal return from the shared bounded execution model can report a proof.
+Its success refines the existing logical checking judgment; a modeled refusal
+is not a proof of the corresponding native C++ refusal. The model's allocation
+policy and limits do not establish C++ execution or memory safety. The coverage
+and exit criteria remain in `STATUS.md`.
 
 **Build-plan replay (TCB-RECHECK-004).** `tools/formal/replay-build.sh`
 provides a separate practical integrity boundary for a captured build.

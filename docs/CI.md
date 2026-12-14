@@ -414,7 +414,17 @@ inventory to the canonical evidence before accepting a bundle for replay.
 This is completeness relative to the generated program and the supplied build
 plan, not a proof of source-to-core completeness. The canonical format's
 existing resource limits are retained: an unrepresentable proof must cause
-requested evidence emission to fail, not disappear from the document.
+requested evidence emission to fail, not disappear from the document. The
+independent inventory is compared after canonical round-trip on every evidence
+publication, not just build-plan capture. A deep M5 observation may use the
+private typed wire; it is not a substitute for public canonical M6 evidence.
+
+Public proof replay now invokes the shared M7 bounded execution through
+`ReplayExecution.v`. The direct certificate and constraint-system differential
+probes use the same runner and builder as arithmetic proof steps. The separate
+resource-policy tests retain their known-answer cases; none can publish a proof.
+Boundary tests also exercise normalization budgets inside actual proof judgments.
+Use the Rocq toolchain and the existing extraction/audit entry points.
 
 ---
 

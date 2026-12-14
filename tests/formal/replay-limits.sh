@@ -19,6 +19,9 @@ check() {
         cat "$work/case.actual" "$work/case.err" >&2; exit 1
     fi
     count=$((count+1))
+    if [[ $value == '(CertificateCase '* ]]; then
+        check "${value/CertificateCase/PolicyCertificateCase}" "$expected" "$output"
+    fi
 }
 leaf='(FarkasSum (L (Pair 0 1)))'
 small=$leaf
@@ -80,4 +83,25 @@ check "(TermCase (L) (L) $v $p $a 0 None (Some $v) $v $ip $shifted $sp)" 1 $'REJ
 z='(TInt 0 true)'; huge='(Lit 0 true 170141183460469231731687303715884105728)'
 zp="(PEq $z $huge $huge)"
 check "(TermCase (L) (L $z) $huge $zp (Lit 0 true 0) 0 (Some $z) None $huge $zp $huge $zp)" 1 $'REJECTED\n'
+# Exercise policy guards independently of later execution guards so that a
+# mutant in either layer is observable, not hidden by a second refusal.
+t='(Lit 1 false 1)'; p='PFalse'; e='ERefl'
+for ((i=1;i<=513;++i)); do
+    t="(Prim ONot 1 false (L $t))"
+    p="(PAll (TInt 8 false) $p)"
+    e="(EAllI (TInt 8 false) $e)"
+    if (( i >= 511 )); then
+        wanted=true; if (( i > 512 )); then wanted=false; fi
+        check "(TermBudgetCase $t $wanted)" 0 $'MATCH\n'
+        check "(PropBudgetCase $p $wanted)" 0 $'MATCH\n'
+        check "(ProofBudgetCase $e $wanted)" 0 $'MATCH\n'
+    fi
+done
+# Exercise the extraction-only guard even when the represented execution
+# independently refuses the same input.
+for mode in literal coefficient; do
+    check "(MagnitudeCase $mode 170141183460469231731687303715884105727 false)" 0 $'MATCH\n'
+    check "(MagnitudeCase $mode 170141183460469231731687303715884105728 true)" 0 $'MATCH\n'
+    check "(MagnitudeCase $mode -170141183460469231731687303715884105728 true)" 0 $'MATCH\n'
+done
 printf '%s extracted replay resource-limit assertions passed\n' "$count"

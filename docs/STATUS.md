@@ -1154,8 +1154,12 @@ is not proven to implement the model.
 
 **Reference checker (M5):** `PARTIAL`, with the executable and test
 integration implemented. `tools/formal/build-replay.sh` audits the existing
-model and the 12 replay theorems, then extracts the checker into OCaml and
-links Zarith. The native kernel and proof calculus are unchanged by replay.
+model and the replay theorems in `ReplayAudit.v`, then extracts the checker
+into OCaml and links Zarith. `ReplayExecution.v` composes the existing M7
+normalizer, type admission, checker frames, arithmetic builder and certificate
+runner; its successful results refine the existing logical checker at the
+stated fuel. This is a modeled execution, not a proof of C++ source execution.
+The native kernel and proof calculus are unchanged by replay.
 The differential suite uses the existing generator and kernel fuzz corpora,
 canonical evidence fixtures, all proof rule and certificate constructors,
 lemma rows, boundary cases and replay mutations. Eight default stress shards
@@ -1166,19 +1170,24 @@ The opt-in observation build (`CPPL_BUILD_COQ_REPLAY`) additionally records
 final judgments in `automation::verify`, including rejected candidates,
 explicit assumptions and the count of obligations without a candidate.
 `tools/formal/replay-suite.sh` runs the ordinary suite with observation enabled
-and compares the recorded judgments with the reference checker. Standalone
-law-instance evidence retained in the program is checked again for capture.
-This is not a trace of every native checker invocation: direct kernel calls,
-refused proofs discarded during generation and speculative search calls are
-not generally observed by this hook. The M5 coverage review must account for
-all generated obligations with a submitted candidate in the suite, including
-paths outside the hook; separate generator and corpus tests are not evidence
-that an unobserved path ran. An obligation with no candidate is accounted for,
+and compares the recorded judgments with the reference checker. Direct written
+proof checks (including refused proofs), automatic induction and composed
+contract checks are recorded at their original context and verdict. The
+architecture gate inventories direct compiler checking sites. Speculative
+search is not a published obligation judgment; canonical artifact rechecking
+has its own differential tests. Private typed observation can retain a
+nonrepresentable canonical claim without publishing it as M6 evidence.
+The coverage review still requires a successful observed suite. An obligation
+with no candidate is accounted for,
 not claimed to be a rejected proof or an independently proven proposition.
 
 **Re-checkable evidence (M6):** `PARTIAL`, with single-unit and explicit
 build-plan replay implemented. The evidence recorder checks result count,
 identity, goal and trust classification against the generated obligations.
+Every requested evidence publication compares a separate generated claim
+inventory to the round-tripped canonical document. Manifest v2 additionally
+binds the inventory sidecar. Unrepresentable evidence still fails publication;
+private M5 transport does not change the public parser's stack and size limits.
 `tools/formal/replay-build.sh` captures the units named by a trusted ordered
 plan, emits evidence and existing verification interfaces alongside their
 objects, optionally links, and checks every listed proof with the extracted
@@ -1200,9 +1209,11 @@ capture and independently anchored verification tests must pass, including
 trust classification and omission, substitution, stale-input and failed-build
 cases. Review coverage of paths outside the observation hook and resolve any
 unexplained native/reference differences within the admitted input domain,
-including resource refusals. Native normalization step, polynomial size and
-monomial degree limits and term-order correspondence are not established by
-the new certificate and fact limits alone. Do not waive a disagreement by
+including resource refusals. The new execution adapter uses shared M7 resource
+operations, but successful refinement is not a proof of equivalent native
+refusals, resource cost or all intermediate allocations. Resolve any remaining
+observed differences rather than treating an exhaustion as a successful proof.
+Do not waive a disagreement by
 counting it as a pass. Repeat the gates on the integrated revision when the
 next mathematical correspondence changes land.
 

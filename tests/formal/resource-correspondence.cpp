@@ -87,10 +87,24 @@ a::EvidenceDocument document(const k::Context& context, const k::Proposition& p,
     d.obligations.push_back(std::move(o));
     return d;
 }
-void proof_case(Cases& c, const std::string& name, const k::Proposition& p, const k::ProofTerm& e) {
-    k::Context context;
+void proof_case_in(Cases& c, const std::string& name, const k::Context& context,
+                   const k::Proposition& p, const k::ProofTerm& e) {
     const bool accepted = k::check(context, p, e, k::CoreLimits{}).has_value();
     c.add(name, r::document(document(context, p, e)), accepted ? "PROVEN 0\nCOMPLETE 1\n" : "REJECTED 0\nCOMPLETE 1\n");
+}
+void proof_case(Cases& c, const std::string& name, const k::Proposition& p, const k::ProofTerm& e) {
+    proof_case_in(c, name, k::Context{}, p, e);
+}
+// Check the real ERefl judgment under binders, not only the normalizer probe.
+void closed_reflexivity(Cases& c, const std::string& name, const k::Context& context,
+                       const k::Type& type, const k::Term& t, unsigned binders) {
+    auto p = k::Proposition::equality(type, t, t);
+    auto e = k::ProofTerm::reflexivity();
+    for (unsigned i = 0; i < binders; ++i) {
+        p = k::Proposition::for_all(type, std::move(p));
+        e = k::ProofTerm::forall_introduction(type, std::move(e));
+    }
+    proof_case_in(c, name, context, p, e);
 }
 void type_case(Cases& c, const std::string& name, const k::Type& t, bool wanted) {
     const bool supported = k::is_supported(t);
@@ -168,6 +182,8 @@ void policy(Cases& c) {
             require(!last.empty() && depth > 1, "canonical reader refused shallow proof");
             write(c.dir / "last-representable.evidence", last);
             write(c.dir / "first-unrepresentable.evidence", bytes);
+            write(c.dir / "first-unrepresentable.wire", r::document(d));
+            write(c.dir / "first-unrepresentable.expected", "PROVEN 0\nCOMPLETE 1\n");
             crossed = true;
             break;
         }
@@ -229,6 +245,7 @@ void correspondence(Cases& c) {
         require(normal.has_value() && *normal == lit(k::kBoolean, wanted ? 1 : 0), "native Fits boundary changed");
         c.add(name, r::normalization_case(context, t, std::optional<k::Term>(*normal)));
         const auto p = k::Proposition::equality(k::Type::integer(1, k::Signedness::Unsigned), t, *normal);
+        proof_case(c, name + "-proof", p, k::ProofTerm::reflexivity());
         const auto a = lit(u8, 0);
         const std::optional<k::Type> typed{k::Type::integer(1, k::Signedness::Unsigned)};
         c.add(name + "-term", r::terms(context, {}, t, p, a, 0, typed, std::optional<k::Term>(*normal),
@@ -239,11 +256,13 @@ void correspondence(Cases& c) {
         for (unsigned i = 0; i < n; ++i) ts.push_back(variable(i));
         auto t = fold(k::PrimOp::AddWrap, u8, std::move(ts));
         normal_case(c, "polynomial-terms-" + std::to_string(n), context, t);
+        closed_reflexivity(c, "proof-polynomial-terms-" + std::to_string(n), context, U8, t, n);
         normal_case(c, "polynomial-before-cancellation-" + std::to_string(n), context, bin(k::PrimOp::SubWrap, u8, t, t));
     }
     for (const unsigned n : {63U, 64U, 65U}) {
         auto t = fold(k::PrimOp::MulWrap, u8, std::vector<k::Term>(n, variable(0)));
         normal_case(c, "monomial-degree-" + std::to_string(n), context, t);
+        closed_reflexivity(c, "proof-monomial-degree-" + std::to_string(n), context, U8, t, 1);
         normal_case(c, "monomial-before-zero-" + std::to_string(n), context, bin(k::PrimOp::MulWrap, u8, t, lit(u8, 0)));
     }
     // Tiny source, large unfolding cost; compare actual default budget
@@ -261,6 +280,7 @@ void correspondence(Cases& c) {
             refused = refused || !native.has_value();
             c.add("normalization-steps-" + std::to_string(i), r::normalization_case(expansion, term,
                 native ? std::optional<k::Term>(*native) : std::nullopt));
+            closed_reflexivity(c, "proof-normalization-steps-" + std::to_string(i), expansion, U8, term, 0);
             if (accepted && refused) break;
         }
     }
@@ -286,6 +306,7 @@ void correspondence(Cases& c) {
     {
         const auto t = bin(k::PrimOp::MulWrap, z, lit(z, max), lit(z, 2));
         require(!k::normalize(context, t, k::CoreLimits{}).has_value(), "native overflow must refuse normalization");
+        closed_reflexivity(c, "proof-z-product-overflow", context, Z, t, 0);
         const auto p = k::Proposition::equality(Z, t, t);
         const auto a = lit(u8, 0);
         c.add("z-product-overflow-term", r::terms(context, {}, t, p, a, 0, std::optional<k::Type>(Z), std::nullopt,

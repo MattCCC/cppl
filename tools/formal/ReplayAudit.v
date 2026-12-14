@@ -1,4 +1,4 @@
-From CppL Require Import EvidenceReplay ReplayLimits ReplayNormalization.
+From CppL Require Import EvidenceReplay ReplayLimits ReplayNormalization ReplayExecution.
 Print Assumptions replay_check_checked.
 Print Assumptions replay_normalization_refines.
 Print Assumptions replay_normalization_refines_at.
@@ -42,3 +42,14 @@ Print Assumptions replay_linear_system_bounded.
 Print Assumptions replay_list_matches_length.
 Print Assumptions replay_row_matches_coefficients.
 Print Assumptions replay_system_matches_shape.
+Print Assumptions replay_execution_context_exact.
+Print Assumptions replay_execution_prepare_exact.
+Print Assumptions replay_execution_normal_exact.
+Print Assumptions replay_execution_certificate_exact.
+Print Assumptions replay_execution_arithmetic_exact.
+Print Assumptions replay_execution_check_exact.
+Print Assumptions replay_execution_check_sound.
+Print Assumptions replay_execution_one_valid.
+Print Assumptions replay_execution_run_checked.
+Print Assumptions replay_execution_run_length.
+Print Assumptions replay_execution_run_valid.

@@ -28,9 +28,17 @@ for record in "${records[@]}"; do
     observed=0 observed_trusted=0
     for ((i=0;i<batches;i++)); do
         base="$record/batch-$i"
-        for path in "$base.evidence" "$base.expected"; do [[ -f $path && ! -L $path ]] || fail "missing batch: $base"; done
+        [[ -f $base.expected && ! -L $base.expected ]] || fail "missing expected batch: $base"
         status=0
-        "$root/tools/formal/replay.sh" "$base.evidence" "$emitter" "$checker" > "$work/actual" || status=$?
+        if [[ -f $base.evidence && ! -L $base.evidence && ! -e $base.wire && ! -L $base.wire ]]; then
+            "$root/tools/formal/replay.sh" "$base.evidence" "$emitter" "$checker" > "$work/actual" || status=$?
+        elif [[ -f $base.wire && ! -L $base.wire && ! -e $base.evidence && ! -L $base.evidence ]]; then
+            # Private observation only. The same document judgment runs;
+            # this never publishes a canonical M6 document or a build receipt.
+            "$checker" --test-cases "$base.wire" > "$work/actual" || status=$?
+        else
+            fail "missing or ambiguous batch: $base"
+        fi
         # Compare the full native report, including each premise in order.
         expected_exit=0
         if grep -q '^REJECTED ' "$base.expected"; then expected_exit=1; fi
