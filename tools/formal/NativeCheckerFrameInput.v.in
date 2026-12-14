@@ -1,8 +1,12 @@
 (* Actual reviewed check.cpp fragments; the source pin is checked by shell,
    the recognition and operational contract are checked in Coq. *)
-From Stdlib Require Import List String Bool Arith.
+From Stdlib Require Import List String Ascii Bool Arith ZArith.
 From CppL Require Import NativeCheckerFrameSource NativeCheckerFrames NativeBoxSource.
-From CppL Require Import NativeAcceptance.
+From CppL Require Import NativeAcceptance NativeAcceptanceHandles NativeContextRevision NativeBoundedContext Linear.
+From CppL Require Import NativePublicSource NativeConfiguredCheck NativeRecursiveValue.
+From CppL Require Import NativeValidatorSource NativeFrameSafety NativeExecution NativeDepthChecker.
+From CppL Require Import NativeCheckerGrammar NativeCheckerProgram NativeCheckerTrace NativeFrameBuffer.
+From CppL Require Import Syntax Semantics NativeBudget.
 Import ListNotations.
 Local Open Scope string_scope.
 @@frame_conditional_motive@@
@@ -11,6 +15,12 @@ Local Open Scope string_scope.
 @@frame_implication_body@@
 @@frame_hypothesis_read@@
 @@acceptance_tail@@
+@@public_check_source@@
+@@validator_check_source@@
+@@checker_dispatch_source@@
+@@frame_buffer_source@@
+@@acceptance_handle_source@@
+@@revision_context_source@@
 @@acceptance_constructor@@
 Example captured_conditional_motive : compile_frame_fragment frame_conditional_motive = Some ConditionalMotive.
 Proof. vm_compute. reflexivity. Qed.
@@ -68,3 +78,232 @@ Proof. apply acceptance_source_exact. exact captured_acceptance_source. Qed.
 Print Assumptions captured_acceptance_source.
 Print Assumptions captured_acceptance_mutations_refused.
 Print Assumptions captured_acceptance_fields.
+
+Example captured_public_program :
+  compile_public_source public_check_source = Some public_statements.
+Proof. vm_compute. reflexivity. Qed.
+Example captured_public_program_mutations :
+  forallb (fun i => match compile_public_source (corrupt_frame_line i public_check_source) with
+    | None => true | Some _ => false end) (seq 0 (List.length public_check_source)) = true.
+Proof. vm_compute. reflexivity. Qed.
+Theorem captured_public_execution : forall C L allowed policy budget h goal evidence P e,
+  execute_public_source public_check_source C L allowed policy budget h goal evidence P e =
+  PublicExecuted (configured_owned_check C L allowed policy budget h goal evidence P e).
+Proof.
+  intros. unfold execute_public_source. rewrite captured_public_program.
+  unfold configured_owned_check. destruct (configured_depth_admitted L); [|reflexivity].
+  destruct (live_matches h goal (prop_layout P) && live_matches h evidence (evid_layout e)); [|reflexivity].
+  now rewrite public_execute_configured.
+Qed.
+Print Assumptions captured_public_program.
+Print Assumptions captured_public_program_mutations.
+Print Assumptions captured_public_execution.
+
+Example captured_validator_compiles : compile_validator validator_check_source = true.
+Proof. vm_compute. reflexivity. Qed.
+Example captured_validator_mutations :
+  forallb (fun i => negb (compile_validator (corrupt_frame_line i validator_check_source)))
+    (seq 0 (List.length validator_check_source)) = true.
+Proof. vm_compute. reflexivity. Qed.
+Theorem captured_validator_extends_root : forall sig limit pol P s r,
+  frame_validate sig limit pol (S limit) P s = Some r ->
+  execute_validator sig limit pol validator_check_source 0 P s = Some r.
+Proof.
+  intros sig limit pol P s r E. unfold execute_validator. rewrite captured_validator_compiles.
+  unfold validator_at, validator_remaining. rewrite Nat.sub_0_r.
+  eapply validator_run_extends; exact E.
+Qed.
+Theorem captured_validator_safe : forall sig limit pol depth P s,
+  frame_policy_valid pol -> frames_wf s ->
+  execute_validator sig limit pol validator_check_source depth P s <> Some Undefined.
+Proof. intros. eapply execute_validator_no_undefined; eauto. Qed.
+Print Assumptions captured_validator_compiles.
+Print Assumptions captured_validator_mutations.
+Print Assumptions captured_validator_extends_root.
+Print Assumptions captured_validator_safe.
+
+Theorem captured_checker_dispatch : compile_checker_dispatch checker_dispatch_source = true.
+Proof. vm_compute. reflexivity. Qed.
+Theorem captured_checker_dispatch_exact :
+  normalize_checker_source checker_dispatch_source = render_checker_grammar checker_grammar.
+Proof. apply compile_checker_dispatch_exact. exact captured_checker_dispatch. Qed.
+Theorem captured_checker_dispatch_safe : forall C L allowed policy P e,
+  frame_policy_valid policy ->
+  execute_depth_source public_check_source validator_check_source checker_dispatch_source C L allowed policy P e <>
+    DepthExecuted (Some Undefined).
+Proof. intros. apply execute_depth_source_no_undefined; assumption. Qed.
+Theorem captured_checker_dispatch_sound : forall (C : context) (M : model C) L allowed policy P e after,
+  (0 <= configured_steps L <= uint64_max)%Z ->
+  execute_depth_source public_check_source validator_check_source checker_dispatch_source C L allowed policy P e =
+    DepthExecuted (Some (Returned after true)) ->
+  holds (m_carrier C M) (m_interp C M) [] P.
+Proof. intros. eapply execute_depth_source_sound; eauto. Qed.
+Print Assumptions captured_checker_dispatch.
+Print Assumptions captured_checker_dispatch_exact.
+Print Assumptions captured_checker_dispatch_safe.
+Print Assumptions captured_checker_dispatch_sound.
+
+From CppL Require Import NativeAllocatorBridge NativeFrameAllocation NativeDepthPublication NativeRecursiveLifetime NativeContainers.
+Theorem captured_scoped_depth_safe : forall C L allowed local_abi assumption_abi budget h goal evidence P e retired,
+  read_live_tree h goal = Some (prop_layout P) -> read_live_tree h evidence = Some (evid_layout e) ->
+  execute_scoped_depth_source public_check_source validator_check_source checker_dispatch_source C L allowed
+    (abi_frame_policy local_abi assumption_abi) budget h goal evidence P e <> ScopeExecuted (Some Undefined,retired).
+Proof. intros. apply scoped_depth_source_no_undefined; assumption. Qed.
+Theorem captured_scoped_depth_sound : forall (C : context) (M : model C) L allowed local_abi assumption_abi budget h goal evidence P e after copy retired accepted,
+  (0 <= configured_steps L <= uint64_max)%Z -> recursive_heap_wf h ->
+  execute_scoped_depth_source public_check_source validator_check_source checker_dispatch_source C L allowed
+    (abi_frame_policy local_abi assumption_abi) budget h goal evidence P e = ScopeExecuted (Some (Returned after (Some copy)),Some retired) ->
+  read_live_tree after copy = Some (prop_layout accepted) ->
+  accepted = P /\ holds (m_carrier C M) (m_interp C M) [] accepted.
+Proof. intros. eapply scoped_depth_source_sound; eauto. Qed.
+Print Assumptions captured_scoped_depth_safe.
+Print Assumptions captured_scoped_depth_sound.
+
+From CppL Require Import NativePhysicalFrames.
+Theorem captured_physical_checker_safe : forall C L allowed l h place budget heap goal evidence P e retired,
+  read_live_tree heap goal = Some (prop_layout P) -> read_live_tree heap evidence = Some (evid_layout e) ->
+  execute_physical_source public_check_source validator_check_source checker_dispatch_source C L allowed l h place budget heap goal evidence P e <>
+    PhysicalExecuted (Some Undefined,retired).
+Proof. intros. apply physical_source_no_undefined; assumption. Qed.
+Theorem captured_physical_checker_sound : forall (C : context) (M : model C) L allowed l h place budget heap goal evidence P e after copy retired accepted,
+  (0 <= configured_steps L <= uint64_max)%Z -> recursive_heap_wf heap ->
+  execute_physical_source public_check_source validator_check_source checker_dispatch_source C L allowed l h place budget heap goal evidence P e =
+    PhysicalExecuted (Some (Returned after (Some copy)),Some retired) ->
+  read_live_tree after copy = Some (prop_layout accepted) ->
+  accepted = P /\ holds (m_carrier C M) (m_interp C M) [] accepted.
+Proof. intros. eapply physical_source_sound; eauto. Qed.
+Print Assumptions captured_physical_checker_safe.
+Print Assumptions captured_physical_checker_sound.
+
+Print Assumptions NativePhysicalFrames.physical_source_execution_exact.
+Print Assumptions NativePhysicalFrames.physical_clear_locals_total.
+From CppL Require Import KernelFuel Certificate.
+Example captured_checker_full_program :
+  compile_checker_program checker_dispatch_source = Some canonical_code.
+Proof. vm_compute. reflexivity. Qed.
+Example captured_checker_every_line_mutation_refused :
+  forallb (fun i => negb (compile_checker_dispatch (corrupt_frame_line i checker_dispatch_source)))
+    (seq 0 (List.length checker_dispatch_source)) = true.
+Proof. vm_compute. reflexivity. Qed.
+Example captured_checker_truncation_and_append_refused :
+  compile_checker_dispatch (removelast checker_dispatch_source) = false /\
+  compile_checker_dispatch (List.app checker_dispatch_source ["return {};"]) = false.
+Proof. vm_compute. auto. Qed.
+Example captured_checker_comment_splice_refused :
+  compile_checker_dispatch ((String.append "// splice " (String.String (Ascii.ascii_of_nat 92) EmptyString))::checker_dispatch_source) = false /\
+  compile_checker_dispatch ("//??/"::checker_dispatch_source) = false.
+Proof. vm_compute. auto. Qed.
+(* Restore the old eager false-premise construction before the true proof.
+   This mutation preserves all the former top-level dispatch selectors. *)
+Definition eager_conditional_source :=
+  List.concat [firstn 57 checker_dispatch_source; firstn 2 (skipn 61 checker_dispatch_source);
+  firstn 4 (skipn 57 checker_dispatch_source); skipn 63 checker_dispatch_source].
+Example captured_checker_eager_conditional_refused :
+  compile_checker_dispatch eager_conditional_source = false.
+Proof. vm_compute. reflexivity. Qed.
+Theorem captured_checker_full_acceptance_refinement : forall (C : context) (M : model C)
+    L allowed l h place budget heap goal evidence P e after copy retired,
+  (0 <= configured_steps L <= uint64_max)%Z -> recursive_heap_wf heap ->
+  execute_physical_source public_check_source validator_check_source checker_dispatch_source C L allowed l h place budget heap goal evidence P e =
+    PhysicalExecuted (Some (Returned after (Some copy)),Some retired) ->
+  kernel_check_at_normal C (S (configured_depth L)) (configured_linear_fuel L)
+    check_certificate P e = true /\
+  recursive_heap_wf after /\ read_live_tree after copy = Some (prop_layout P) /\
+  read_live_tree after goal = Some (prop_layout P) /\ read_live_tree after evidence = Some (evid_layout e) /\
+  trees_disjoint goal copy /\ trees_disjoint evidence copy /\
+  holds (m_carrier C M) (m_interp C M) [] P /\
+  physical_fully_retired retired /\ physical_wf l h retired.
+Proof. intros. eapply physical_source_acceptance_refinement; eauto. Qed.
+Print Assumptions captured_checker_full_program.
+Print Assumptions captured_checker_every_line_mutation_refused.
+Print Assumptions captured_checker_truncation_and_append_refused.
+Print Assumptions captured_checker_comment_splice_refused.
+Print Assumptions captured_checker_eager_conditional_refused.
+Print Assumptions captured_checker_full_acceptance_refinement.
+
+Example captured_frame_buffer_admitted : compile_frame_buffer captured_frame_buffer_source = true.
+Proof. vm_compute. reflexivity. Qed.
+Example captured_frame_buffer_mutations_refused :
+  forallb (fun i => negb (compile_frame_buffer (corrupt_frame_line i captured_frame_buffer_source)))
+    (seq 0 (List.length captured_frame_buffer_source)) = true.
+Proof. vm_compute. reflexivity. Qed.
+Example captured_frame_buffer_truncation_refused :
+  compile_frame_buffer (removelast captured_frame_buffer_source) = false.
+Proof. vm_compute. reflexivity. Qed.
+Theorem captured_frame_buffer_push_refines : forall A (x : A) maximum allocation construction v,
+  execute_frame_buffer_push captured_frame_buffer_source x maximum allocation construction v =
+  Some (vector_push x (S (vector_size v)) (frame_buffer_push_failure v maximum allocation construction) v).
+Proof. intros. unfold execute_frame_buffer_push. rewrite captured_frame_buffer_admitted, frame_buffer_push_projection. reflexivity. Qed.
+Print Assumptions captured_frame_buffer_admitted.
+Print Assumptions captured_frame_buffer_mutations_refused.
+Print Assumptions captured_frame_buffer_truncation_refused.
+Print Assumptions captured_frame_buffer_push_refines.
+Theorem captured_frame_buffer_indexed_relocation : forall A (v : vector_state A) requested
+    (tail : list (relocation_slot (nat * A))),
+  execute_frame_buffer_relocation captured_frame_buffer_source v requested tail =
+    Some (repeat RelocationVacant (List.length (vector_entries v)),
+          List.app (map RelocationLive (vector_entries v)) tail).
+Proof.
+  intros. unfold execute_frame_buffer_relocation.
+  rewrite captured_frame_buffer_admitted. apply indexed_relocation_exact.
+Qed.
+Print Assumptions captured_frame_buffer_indexed_relocation.
+
+Example captured_acceptance_handle_admitted :
+  compile_acceptance_handles captured_acceptance_handle_source = true.
+Proof. vm_compute. reflexivity. Qed.
+Example captured_acceptance_handle_mutations_refused :
+  forallb (fun i => negb (compile_acceptance_handles (corrupt_frame_line i captured_acceptance_handle_source)))
+    (seq 0 (List.length captured_acceptance_handle_source)) = true.
+Proof. vm_compute. reflexivity. Qed.
+Example captured_acceptance_handle_truncation_and_append_refused :
+  compile_acceptance_handles (removelast captured_acceptance_handle_source) = false /\
+  compile_acceptance_handles (List.app captured_acceptance_handle_source ["// added line"]) = false.
+Proof. vm_compute. auto. Qed.
+Theorem captured_acceptance_handle_trace : forall ops (P : prop),
+  execute_acceptance_trace captured_acceptance_handle_source ops (singleton_acceptance_handle P) =
+  Some (acceptance_trace ops (singleton_acceptance_handle P)).
+Proof. intros. unfold execute_acceptance_trace. now rewrite captured_acceptance_handle_admitted. Qed.
+Theorem captured_acceptance_handle_trace_sound : forall (C : context) (M : model C)
+    L allowed l h place budget heap goal evidence P e after copy retired ops s i Q,
+  (0 <= configured_steps L <= uint64_max)%Z -> recursive_heap_wf heap ->
+  execute_physical_source public_check_source validator_check_source checker_dispatch_source C L allowed l h place budget heap goal evidence P e =
+    PhysicalExecuted (Some (Returned after (Some copy)),Some retired) ->
+  execute_acceptance_trace captured_acceptance_handle_source ops (singleton_acceptance_handle P) = Some s ->
+  s i = Some Q -> Q = P /\ holds (m_carrier C M) (m_interp C M) [] Q.
+Proof. intros. eapply physical_acceptance_handle_trace_sound; eauto. Qed.
+Print Assumptions captured_acceptance_handle_admitted.
+Print Assumptions captured_acceptance_handle_mutations_refused.
+Print Assumptions captured_acceptance_handle_truncation_and_append_refused.
+Print Assumptions captured_acceptance_handle_trace.
+Print Assumptions captured_acceptance_handle_trace_sound.
+
+Example captured_context_revision_admitted : recognize_revision_context captured_revision_context_source = true.
+Proof. vm_compute. reflexivity. Qed.
+Example captured_context_revision_mutations_refused :
+  forallb (fun i => negb (recognize_revision_context (corrupt_frame_line i captured_revision_context_source)))
+    (seq 0 (List.length captured_revision_context_source)) = true.
+Proof. vm_compute. reflexivity. Qed.
+Example captured_context_revision_truncation_and_append_refused :
+  recognize_revision_context (removelast captured_revision_context_source) = false /\
+  recognize_revision_context (List.app captured_revision_context_source ["// added line"]) = false.
+Proof. vm_compute. auto. Qed.
+Theorem captured_contextual_trace_sound : forall (C C' : context) (M : model C')
+    L allowed l h place budget heap goal evidence P e after copy retired s r rows cops hops i j Q rows' handles,
+  (0 <= configured_steps L <= uint64_max)%Z -> recursive_heap_wf heap ->
+  nth_error (revision_rows s) r = Some rows -> bounded_context rows = Some C ->
+  execute_physical_source public_check_source validator_check_source checker_dispatch_source C L allowed l h place budget heap goal evidence P e =
+    PhysicalExecuted (Some (Returned after (Some copy)),Some retired) ->
+  execute_acceptance_trace captured_acceptance_handle_source hops (singleton_acceptance_handle (r,P)) = Some handles ->
+  contextual_read (context_trace cops s) i handles j = Some Q ->
+  context_rows (context_trace cops s) i = Some rows' -> bounded_context rows' = Some C' ->
+  Q = P /\ holds (m_carrier C' M) (m_interp C' M) [] Q.
+Proof.
+  intros C C' M L allowed l h place budget heap goal evidence P e after copy retired s r rows cops hops i j Q rows' handles B W R C0 E T Read R' C1.
+  unfold execute_acceptance_trace in T. rewrite captured_acceptance_handle_admitted in T. inversion T; subst handles.
+  eapply contextual_physical_acceptance_sound; eauto.
+Qed.
+Print Assumptions captured_context_revision_admitted.
+Print Assumptions captured_context_revision_mutations_refused.
+Print Assumptions captured_context_revision_truncation_and_append_refused.
+Print Assumptions captured_contextual_trace_sound.

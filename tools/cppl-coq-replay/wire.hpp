@@ -18,6 +18,10 @@ namespace cppl::replay {
 inline constexpr std::size_t kMaxWireBytes = std::size_t{128} << 20U;
 // Serialization is not acceptance. It does not call Context::define or check.
 [[nodiscard]] std::string document(const artifact::EvidenceDocument& d);
+// Exact framing shared by the independent observation ledger and batch writer.
+// The context includes the opening (L of the obligations list, no claims.
+[[nodiscard]] std::string document_context(const artifact::EvidenceDocument& d);
+[[nodiscard]] std::string document_obligation(const artifact::EvidenceObligation& o);
 [[nodiscard]] std::string certificate(const kernel::ArithmeticSystem& system, const kernel::ArithmeticCertificate& c);
 [[nodiscard]] std::string terms(const kernel::Context& context, const std::vector<kernel::Type>& locals,
                                 const kernel::Term& input, const kernel::Proposition& proposition,

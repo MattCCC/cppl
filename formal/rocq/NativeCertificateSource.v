@@ -118,7 +118,7 @@ Definition syntax_initialize_sum : list string := [
   "        if (sum.multipliers.empty()) {";
   "            return std::unexpected(""a contradiction must combine at least one constraint"");";
   "        }";
-  "        std::map<std::uint32_t, Wide> coefficients;";
+  "        detail::OrderedTable<std::uint32_t, Wide> coefficients;";
   "        Wide constant = 0;"
 ].
 
@@ -172,9 +172,11 @@ Definition syntax_checker_fields : list string := [
 
 Definition syntax_refutes_entry : list string := [
   "std::expected<void, std::string> refutes(const ArithmeticSystem& system, const ArithmeticCertificate& certificate,";
-  "                                         const CoreLimits& limits) {";
+  "                                         const CoreLimits& limits) try {";
   "    Checker checker(system, limits);";
   "    return checker.check(certificate, 0);";
+  "} catch (const InvalidBoxAccess&) {";
+  "    return std::unexpected(""empty recursive certificate value"");";
   "}"
 ].
 

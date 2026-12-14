@@ -1,11 +1,15 @@
 (* Transport of the actual substitution.cpp and public header; no C++
    parsing decisions in shell. *)
 From Stdlib Require Import List String Bool Arith.
-From CppL Require Import Syntax Typing NativeSubstitutionExecution NativeSubstitutionSource.
+From CppL Require Import Syntax Typing NativeSubstitutionExecution NativeSubstitutionSource NativeFreshChildren.
 Import ListNotations.
 Local Open Scope string_scope.
 @@substitution_source@@
 @@substitution_header_source@@
+@@term_rebuild_source@@
+Example captured_rebuild_header : recognize_rebuild_source captured_term_rebuild_source = true.
+Proof. vm_compute. reflexivity. Qed.
+Print Assumptions captured_rebuild_header.
 Example captured_substitution_compiles :
   compile_substitution substitution_source substitution_header_source = Some substitution_program.
 Proof. vm_compute. reflexivity. Qed.
@@ -24,6 +28,11 @@ Example captured_substitution_header_mutations :
   forallb (fun i => substitution_refused substitution_source (corrupt_substitution_line i substitution_header_source))
     (seq 0 (List.length substitution_header_source)) = true.
 Proof. vm_compute. reflexivity. Qed.
+Example captured_rebuild_mutations_refused :
+  forallb (fun i => negb (recognize_rebuild_source (corrupt_substitution_line i captured_term_rebuild_source)))
+    (seq 0 (List.length captured_term_rebuild_source)) = true.
+Proof. vm_compute. reflexivity. Qed.
+Print Assumptions captured_rebuild_mutations_refused.
 Theorem captured_substitution_refines : forall call result,
   substitution_run sub_word_bound call result -> substitution_contract call result.
 Proof.

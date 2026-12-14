@@ -18,6 +18,7 @@
 #include "cppl/vir/module.hpp"
 #include "cppl/vir/place.hpp"
 #include "cppl/vir/types.hpp"
+#include "coverage.hpp"
 #include "definedness.hpp"
 #include "generate_detail.hpp"
 #include "lowering.hpp"
@@ -813,6 +814,7 @@ Program generate(const vir::Module& module, const elaboration::Result& elaborate
 
     lower_proofs(module, elaborated, definitions, program, engine, automation);
     discharge_path_claims(program, engine);
+    detail::report_obligation_coverage(module, program, definitions, engine);
     return program;
 }
 

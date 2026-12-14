@@ -16,6 +16,25 @@ native_pin "$root" kernel/src/proposition.cpp
     -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer \
     -I"$root/kernel/include" "$root/tests/formal/native_storage.cpp" -o "$work/native_storage"
 "$work/native_storage"
+"$cxx" -std=c++23 -O1 -g -Wall -Wextra -Werror \
+    -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer \
+    -I"$root/kernel/include" "$root/tests/formal/native_box_empty.cpp" -o "$work/native_box_empty"
+"$work/native_box_empty"
+native_pin "$root" kernel/include/cppl/kernel/frame_buffer.hpp
+"$cxx" -std=c++23 -O1 -g -Wall -Wextra -Werror \
+    -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer \
+    -I"$root/kernel/include" "$root/tests/formal/native_frame_buffer.cpp" -o "$work/native_frame_buffer"
+"$work/native_frame_buffer"
+native_pin "$root" kernel/include/cppl/kernel/ordered_table.hpp
+"$cxx" -std=c++23 -O1 -g -Wall -Wextra -Werror \
+    -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer \
+    -I"$root/kernel/include" "$root/tests/formal/native_ordered_table.cpp" -o "$work/native_ordered_table"
+"$work/native_ordered_table"
+native_pin "$root" kernel/include/cppl/kernel/builder_fuel.hpp
+"$cxx" -std=c++23 -O1 -g -Wall -Wextra -Werror \
+    -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer \
+    -I"$root/kernel/include" "$root/tests/formal/native_builder_fuel.cpp" -o "$work/native_builder_fuel"
+"$work/native_builder_fuel"
 # Exercise recursive owning fields and every allocation-failure prefix.
 "$cxx" -std=c++23 -O1 -g -Wall -Wextra -Werror \
     -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer \

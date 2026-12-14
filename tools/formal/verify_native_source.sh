@@ -41,12 +41,12 @@ COQC="$coqc" bash tools/formal/check.sh "$out" --native-inputs
     audit_input NativeFactRowsInput 6
     audit_input NativeStorageInput 4
     audit_input NativeLayoutInput 17
-    audit_input NativeBuilderInput 32
-    audit_input NativeCertificateInput 7
-    audit_input NativeSubstitutionInput 4
-    audit_input NativeCheckerFrameInput 10
+    audit_input NativeBuilderInput 53
+    audit_input NativeCertificateInput 9
+    audit_input NativeSubstitutionInput 6
+    audit_input NativeCheckerFrameInput 46
     audit_input NativeTypingRowsInput 2
-    audit_input NativeTypingInput 15
+    audit_input NativeTypingInput 16
 )
 # Detect ordinary source drift during the run, without treating this as a
 # proof of filesystem integrity or an adversarial host threat model.

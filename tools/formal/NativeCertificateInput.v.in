@@ -59,3 +59,14 @@ Print Assumptions captured_certificate_support_mutations.
 Print Assumptions captured_certificate_exact.
 Print Assumptions captured_certificate_count.
 Print Assumptions captured_certificate_transport.
+
+From CppL Require Import NativeOrderedTableSource.
+@@ordered_table_source@@
+Example captured_certificate_ordered_table_recognized : recognize_ordered_table captured_ordered_table_source = true.
+Proof. vm_compute. reflexivity. Qed.
+Example captured_certificate_ordered_table_mutations :
+  forallb (fun i => negb (recognize_ordered_table (certificate_corrupt_line i captured_ordered_table_source)))
+    (seq 0 (List.length captured_ordered_table_source)) = true.
+Proof. vm_compute. reflexivity. Qed.
+Print Assumptions captured_certificate_ordered_table_recognized.
+Print Assumptions captured_certificate_ordered_table_mutations.

@@ -15,16 +15,17 @@
 
 namespace cppl::obligations::detail {
 
-bool arithmetic_fact(const kernel::Context& context, const kernel::Proposition& proposition) {
+bool arithmetic_fact(const kernel::Context& context, const kernel::Proposition& proposition,
+                     std::span<const kernel::Type> locals) {
     if (!std::holds_alternative<kernel::Eq>(proposition.node)) {
         return false;
     }
     const kernel::Proposition only[] = {proposition};
-    return kernel::arithmetic_system(context, only, kernel::Proposition::falsity(), kernel::CoreLimits{}).has_value();
+    return kernel::arithmetic_system(context, only, kernel::Proposition::falsity(), kernel::CoreLimits{}, locals).has_value();
 }
 
 std::expected<kernel::ProofTerm, Unestablished> refute(const kernel::Context& context, kernel::ArithmeticFact named,
-                                                       std::span<const Standing> standing) {
+                                                       std::span<const Standing> standing, std::span<const kernel::Type> locals) {
     const kernel::CoreLimits limits{};
     std::vector<kernel::ArithmeticFact> facts;
     facts.push_back(std::move(named));
@@ -38,7 +39,7 @@ std::expected<kernel::ProofTerm, Unestablished> refute(const kernel::Context& co
                  kernel::ProofTerm::conjunction_elimination(proposition, std::move(term), true));
             return;
         }
-        if (arithmetic_fact(context, proposition)) {
+        if (arithmetic_fact(context, proposition, locals)) {
             facts.push_back(kernel::ArithmeticFact{proposition, kernel::Box<kernel::ProofTerm>{std::move(term)}});
         }
     };
@@ -51,7 +52,7 @@ std::expected<kernel::ProofTerm, Unestablished> refute(const kernel::Context& co
     for (const kernel::ArithmeticFact& fact : facts) {
         stated.push_back(fact.proposition);
     }
-    auto system = kernel::arithmetic_system(context, stated, kernel::Proposition::falsity(), limits);
+    auto system = kernel::arithmetic_system(context, stated, kernel::Proposition::falsity(), limits, locals);
     if (!system) {
         return std::unexpected(Unestablished{Unestablished::Kind::Unreadable,
                                              kernel::describe(system.error().kind) + ": " + system.error().detail});

@@ -149,9 +149,28 @@ Definition support_highest : list string := [
   "}"
 ].
 
+Definition support_typed_order : list string := [
+  "struct TypedTerm {";
+  "    IntType type;";
+  "    Term term;";
+  "};";
+  "";
+  "struct TypedTermOrder {";
+  "    bool operator()(const TypedTerm& lhs, const TypedTerm& rhs) const {";
+  "        if (lhs.type.width != rhs.type.width) {";
+  "            return lhs.type.width < rhs.type.width;";
+  "        }";
+  "        if (lhs.type.signedness != rhs.type.signedness) {";
+  "            return lhs.type.signedness < rhs.type.signedness;";
+  "        }";
+  "        return std::is_lt(compare(lhs.term, rhs.term));";
+  "    }";
+  "};"
+].
+
 Definition support_expression : list string := [
   "struct Expression {";
-  "    std::map<std::uint32_t, Wide> terms;";
+  "    detail::OrderedTable<std::uint32_t, Wide> terms;";
   "    Wide constant = 0;";
   "};"
 ].
@@ -159,13 +178,14 @@ Definition support_expression : list string := [
 Definition support_builder_members : list string := [
   "    std::span<const Type> locals_;";
   "    const CoreLimits& limits_;";
+  "    detail::BuilderFuel fuel_;";
   "    ArithmeticSystem system_;";
-  "    std::map<TypedTerm, std::uint32_t, TypedTermOrder> variables_;";
-  "    std::map<TypedTerm, Expression, TypedTermOrder> values_;";
+  "    detail::OrderedTable<TypedTerm, std::uint32_t, TypedTermOrder> variables_;";
+  "    detail::OrderedTable<TypedTerm, Expression, TypedTermOrder> values_;";
   "    // The quotients whose division identity is already stated, by their term.";
-  "    std::set<TypedTerm, TypedTermOrder> divisions_;";
+  "    detail::OrderedTable<TypedTerm, bool, TypedTermOrder> divisions_;";
   "    // The range a widening conversion's value is always in: its source type's.";
-  "    std::map<std::uint32_t, std::pair<Wide, Wide>> ranges_;";
+  "    detail::OrderedTable<std::uint32_t, std::pair<Wide, Wide>> ranges_;";
   "};"
 ].
 
@@ -241,6 +261,7 @@ Definition builder_support_phases : list (list string) := [
   support_modulus;
   support_lowest;
   support_highest;
+  support_typed_order;
   support_expression;
   support_builder_members;
   support_wide;

@@ -124,7 +124,7 @@ Definition literal_value_run (fuel : nat) (a : state) (t : term) (w : nat) (s : 
   | _,_ => None end.
 Theorem literal_value_refines : forall sig body G fuel a b t w s out e,
   builder_state_equiv a b -> literal_value_run fuel a t w s = Some (out,e) ->
-  exists next, Linear.value sig body G fuel b t w s = Some (next,e) /\ builder_state_equiv out next.
+  exists next, Linear.value sig body G max_depth fuel b t w s = Some (next,e) /\ builder_state_equiv out next.
 Proof.
   intros sig body G [|k] a b t w s out e R E; [discriminate|].
   destruct t as [i|w' s' v|d ts|o w' s' ts|D i u|D u x|F bits|o T ts]; try discriminate E.
@@ -153,7 +153,7 @@ Definition literal_eq_run (goal : bool) (fuel : nat) (a : state) (P : prop) : op
   | _ => None end.
 Theorem literal_eq_refines : forall sig body G goal fuel a b P out,
   builder_state_equiv a b -> literal_eq_run goal fuel a P = Some out ->
-  exists next, (if goal then Linear.refuted sig body G fuel b P else Linear.fact sig body G fuel b P) = Some next /\
+  exists next, (if goal then Linear.refuted sig body G max_depth fuel b P else Linear.fact sig body G max_depth fuel b P) = Some next /\
     builder_state_equiv out next.
 Proof.
   intros sig body G goal fuel a b P out R E.
@@ -179,13 +179,13 @@ Fixpoint literal_facts_run (fuel : nat) (a : state) (Fs : list prop) : option st
   end.
 Theorem literal_facts_refines : forall sig body G fuel Fs a b out,
   builder_state_equiv a b -> literal_facts_run fuel a Fs = Some out ->
-  exists next, Linear.facts sig body G fuel b Fs = Some next /\ builder_state_equiv out next.
+  exists next, Linear.facts sig body G max_depth fuel b Fs = Some next /\ builder_state_equiv out next.
 Proof.
   intros sig body G fuel Fs. induction Fs as [|F Fs IH]; intros a b out R E; cbn [literal_facts_run] in E.
   - inversion E; subst. exists b. split; [reflexivity|exact R].
   - destruct (literal_eq_run false fuel a F) as [a1|] eqn:A; [|discriminate].
     destruct (literal_eq_refines sig body G false fuel a b F a1 R A) as [b1 [B R1]].
-    change (Linear.fact sig body G fuel b F = Some b1) in B. destruct (IH a1 b1 out R1 E) as [next [N RN]].
+    change (Linear.fact sig body G max_depth fuel b F = Some b1) in B. destruct (IH a1 b1 out R1 E) as [next [N RN]].
     exists next. split; [cbn [Linear.facts]; now rewrite B|exact RN].
 Qed.
 Definition literal_builder (fuel : nat) : builder_procedure := fun _ Fs P =>
@@ -202,8 +202,8 @@ Proof.
   destruct (literal_facts_refines (c_sig C) (c_body C) G fuel Fs Linear.empty Linear.empty a
     (builder_state_refl _) A) as [b [B R]].
   destruct (literal_eq_refines (c_sig C) (c_body C) G true fuel a b P out R O) as [next [N RN]].
-  change (Linear.refuted (c_sig C) (c_body C) G fuel b P = Some next) in N. exists (builder_system next). split.
-  - unfold arithmetic_system. rewrite B,N. reflexivity.
+  change (Linear.refuted (c_sig C) (c_body C) G max_depth fuel b P = Some next) in N. exists (builder_system next). split.
+  - unfold arithmetic_system, arithmetic_system_at. rewrite B,N. reflexivity.
   - now apply builder_system_refines.
 Qed.
 Example literal_builder_refutes_constant_fact :

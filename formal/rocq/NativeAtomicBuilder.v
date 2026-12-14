@@ -57,7 +57,7 @@ Definition native_atomic_variable (fuel : nat) (a : state) w s i : option (state
   end.
 Theorem native_atomic_variable_refines : forall sig body G fuel a b w s i out j,
   builder_state_equiv a b -> native_atomic_variable fuel a w s i = Some (out,j) ->
-  exists next, Linear.variable sig body G fuel b w s [Var i] = Some (next,j) /\ builder_state_equiv out next.
+  exists next, Linear.variable sig body G max_depth fuel b w s [Var i] = Some (next,j) /\ builder_state_equiv out next.
 Proof.
   intros sig body G [|fuel] a b w s i out j R E; [discriminate|].
   cbn [native_atomic_variable] in E. cbn [Linear.variable rfactors rmul].
@@ -88,7 +88,7 @@ Definition native_atomic_value (fuel : nat) (a : state) (t : term) w s : option 
   end.
 Theorem native_atomic_value_refines : forall sig body G fuel a b t w s out e,
   builder_state_equiv a b -> native_atomic_value fuel a t w s = Some (out,e) ->
-  exists next, Linear.value sig body G fuel b t w s = Some (next,e) /\ builder_state_equiv out next.
+  exists next, Linear.value sig body G max_depth fuel b t w s = Some (next,e) /\ builder_state_equiv out next.
 Proof.
   intros sig body G [|fuel] a b t w s out e R E; [discriminate|].
   destruct t as [i|w' s' v|d ts|o w' s' ts|D i u|D u x|F bits|o T ts];
@@ -101,7 +101,7 @@ Proof.
   - destruct (native_atomic_variable fuel a w s i) as [[next j]|] eqn:V; [|discriminate].
     inversion E; subst out e.
     change (exists next0,
-      (match Linear.variable sig body G fuel b w s [Var i] with
+      (match Linear.variable sig body G max_depth fuel b w s [Var i] with
        | Some (a',j') => Some (with_value a' w s (Var i) (evar j'),evar j')
        | None => None end) = Some (next0,evar j) /\
       builder_state_equiv (with_value next w s (Var i) (evar j)) next0).
@@ -115,9 +115,9 @@ Qed.
    copying or weakening the fact-list proof. Boolean truth translation is
    intentionally not included in this stage. *)
 Definition value_procedure := nat -> state -> term -> nat -> bool -> option (state*expr).
-Definition value_corresponds sig body G (run : value_procedure) : Prop :=
+Definition value_corresponds sig body G normal_fuel (run : value_procedure) : Prop :=
   forall fuel a b t w s out e, builder_state_equiv a b -> run fuel a t w s = Some (out,e) ->
-  exists next, Linear.value sig body G fuel b t w s = Some (next,e) /\ builder_state_equiv out next.
+  exists next, Linear.value sig body G normal_fuel fuel b t w s = Some (next,e) /\ builder_state_equiv out next.
 Definition execute_eq (run : value_procedure) (goal : bool) fuel a (P : prop) : option state :=
   match P with
   | PFalse => if goal then Some a else None
@@ -128,13 +128,13 @@ Definition execute_eq (run : value_procedure) (goal : bool) fuel a (P : prop) : 
         | None => None end
       | None => None end
   | _ => None end.
-Theorem execute_eq_refines : forall sig body G run,
-  value_corresponds sig body G run -> forall goal fuel a b P out,
+Theorem execute_eq_refines : forall sig body G normal_fuel run,
+  value_corresponds sig body G normal_fuel run -> forall goal fuel a b P out,
   builder_state_equiv a b -> execute_eq run goal fuel a P = Some out ->
-  exists next, (if goal then Linear.refuted sig body G fuel b P else Linear.fact sig body G fuel b P) = Some next /\
+  exists next, (if goal then Linear.refuted sig body G normal_fuel fuel b P else Linear.fact sig body G normal_fuel fuel b P) = Some next /\
     builder_state_equiv out next.
 Proof.
-  intros sig body G run V goal fuel a b P out R E.
+  intros sig body G normal_fuel run V goal fuel a b P out R E.
   destruct P as [T l r|T Q|T Q|Q S|Q S|Q S|]; try discriminate E.
   - destruct T as [w s|id obs|U k|F]; try discriminate E.
     cbn [execute_eq] in E. destruct (Nat.eqb w 1 && negb s) eqn:B; [discriminate|].
@@ -154,16 +154,16 @@ Fixpoint execute_fact_list run fuel a Fs : option state :=
   | F::rest => match execute_eq run false fuel a F with
     | Some a1 => execute_fact_list run fuel a1 rest | None => None end
   end.
-Theorem execute_fact_list_refines : forall sig body G run,
-  value_corresponds sig body G run -> forall fuel Fs a b out,
+Theorem execute_fact_list_refines : forall sig body G normal_fuel run,
+  value_corresponds sig body G normal_fuel run -> forall fuel Fs a b out,
   builder_state_equiv a b -> execute_fact_list run fuel a Fs = Some out ->
-  exists next, Linear.facts sig body G fuel b Fs = Some next /\ builder_state_equiv out next.
+  exists next, Linear.facts sig body G normal_fuel fuel b Fs = Some next /\ builder_state_equiv out next.
 Proof.
-  intros sig body G run V fuel Fs. induction Fs as [|F Fs IH]; intros a b out R E; cbn [execute_fact_list] in E.
+  intros sig body G normal_fuel run V fuel Fs. induction Fs as [|F Fs IH]; intros a b out R E; cbn [execute_fact_list] in E.
   - inversion E; subst. exists b. split; [reflexivity|exact R].
   - destruct (execute_eq run false fuel a F) as [a1|] eqn:A; [|discriminate].
-    destruct (execute_eq_refines sig body G run V false fuel a b F a1 R A) as [b1 [B R1]].
-    change (Linear.fact sig body G fuel b F = Some b1) in B.
+    destruct (execute_eq_refines sig body G normal_fuel run V false fuel a b F a1 R A) as [b1 [B R1]].
+    change (Linear.fact sig body G normal_fuel fuel b F = Some b1) in B.
     destruct (IH a1 b1 out R1 E) as [next [N RN]].
     exists next. split; [cbn [Linear.facts]; now rewrite B|exact RN].
 Qed.
@@ -171,26 +171,26 @@ Definition execute_builder (run : value_procedure) (fuel : nat) : builder_proced
   match execute_fact_list run fuel Linear.empty Fs with
   | Some a => option_map builder_system (execute_eq run true fuel a P)
   | None => None end.
-Theorem execute_builder_correspondence : forall C run fuel,
-  (forall G, value_corresponds (c_sig C) (c_body C) G run) ->
-  builder_correspondence C fuel (execute_builder run fuel).
+Theorem execute_builder_correspondence : forall C normal_fuel run fuel,
+  (forall G, value_corresponds (c_sig C) (c_body C) G normal_fuel run) ->
+  builder_correspondence_at C normal_fuel fuel (execute_builder run fuel).
 Proof.
-  intros C run fuel V G Fs P sys E. unfold execute_builder in E.
+  intros C normal_fuel run fuel V G Fs P sys E. unfold execute_builder in E.
   destruct (execute_fact_list run fuel Linear.empty Fs) as [a|] eqn:A; [|discriminate].
   destruct (execute_eq run true fuel a P) as [out|] eqn:O; cbn [option_map] in E; [|discriminate].
   inversion E; subst sys.
-  destruct (execute_fact_list_refines (c_sig C) (c_body C) G run (V G) fuel Fs Linear.empty Linear.empty a
+  destruct (execute_fact_list_refines (c_sig C) (c_body C) G normal_fuel run (V G) fuel Fs Linear.empty Linear.empty a
     (builder_state_refl _) A) as [b [B R]].
-  destruct (execute_eq_refines (c_sig C) (c_body C) G run (V G) true fuel a b P out R O) as [next [N RN]].
-  change (Linear.refuted (c_sig C) (c_body C) G fuel b P = Some next) in N.
+  destruct (execute_eq_refines (c_sig C) (c_body C) G normal_fuel run (V G) true fuel a b P out R O) as [next [N RN]].
+  change (Linear.refuted (c_sig C) (c_body C) G normal_fuel fuel b P = Some next) in N.
   exists (builder_system next). split.
-  - unfold arithmetic_system. rewrite B,N. reflexivity.
+  - unfold arithmetic_system_at. rewrite B,N. reflexivity.
   - now apply builder_system_refines.
 Qed.
 Definition atomic_builder := execute_builder native_atomic_value.
 Theorem atomic_builder_correspondence : forall C fuel, builder_correspondence C fuel (atomic_builder fuel).
 Proof.
-  intros C fuel. unfold atomic_builder. apply execute_builder_correspondence.
+  intros C fuel. unfold atomic_builder, builder_correspondence. apply execute_builder_correspondence.
   intros G. unfold value_corresponds. intros. eapply native_atomic_value_refines; eauto.
 Qed.
 

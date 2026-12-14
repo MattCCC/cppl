@@ -57,9 +57,9 @@ void box_transitions() {
         assert(Payload::live == 3);
         const auto* transferred = b.operator->();
         k::Box<Payload> moved{std::move(b)};
-        assert(b.operator->() == nullptr && moved.operator->() == transferred);
+        assert(b.get_if() == nullptr && moved.operator->() == transferred);
         c = std::move(moved);
-        assert(moved.operator->() == nullptr && c.operator->() == transferred);
+        assert(moved.get_if() == nullptr && c.operator->() == transferred);
         assert(Payload::live == 2);
         auto& move_alias = c;
         c = std::move(move_alias);

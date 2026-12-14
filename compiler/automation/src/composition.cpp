@@ -447,6 +447,12 @@ std::expected<Evidence, std::string> Composition::propose(std::size_t obligation
 
 std::expected<void, std::string> Composition::accept(std::size_t obligation, const kernel::ProofTerm& proof,
                                                      const kernel::Acceptance& acceptance) {
+    if (!acceptance.has_proposition()) {
+        return std::unexpected("the kernel acceptance has no live proposition");
+    }
+    if (!acceptance.matches_context(program_.context)) {
+        return std::unexpected("the kernel acceptance belongs to another context revision");
+    }
     const obligations::Obligation& stated = program_.obligations[obligation];
     if (const auto condition = conditions_.find(obligation); condition != conditions_.end()) {
         // The written evidence of a runtime path claimed not to occur may rest

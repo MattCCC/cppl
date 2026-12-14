@@ -381,7 +381,8 @@ k::ArithmeticCertificate farkas(std::vector<std::pair<std::uint32_t, k::Wide>> m
 CPPL_TEST(the_kernel_states_the_arithmetic_system_itself) {
     const auto x = var(0);
     const std::vector<k::Proposition> facts{comparison(k::PrimOp::LessEqual, kU32, x, lit(kU32, 10))};
-    const auto system = k::arithmetic_system({}, facts, comparison(k::PrimOp::Less, kU32, x, lit(kU32, 20)), {});
+    const k::Type locals[]{k::Type{kU32}};
+    const auto system = k::arithmetic_system({}, facts, comparison(k::PrimOp::Less, kU32, x, lit(kU32, 20)), {}, locals);
     CPPL_CHECK(system.has_value());
     // x bounded below and above by u32, then x - 10 <= 0, then 20 - x <= 0.
     CPPL_CHECK_EQ(system->variables.size(), std::size_t{1});
@@ -490,7 +491,8 @@ CPPL_TEST(wrapping_is_part_of_the_system) {
     // system contains that witness. Given x < 10, it holds.
     const auto x = var(0);
     const auto successor = add(kU32, x, lit(kU32, 1));
-    const auto system = k::arithmetic_system({}, {}, comparison(k::PrimOp::Greater, kU32, successor, x), {});
+    const k::Type locals[]{k::Type{kU32}};
+    const auto system = k::arithmetic_system({}, {}, comparison(k::PrimOp::Greater, kU32, successor, x), {}, locals);
     CPPL_CHECK(system.has_value());
     // One value variable for x, one wrap variable for x + 1.
     CPPL_CHECK_EQ(system->variables.size(), std::size_t{2});

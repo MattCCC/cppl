@@ -7,7 +7,7 @@ From Stdlib Require Import List Bool Arith Lia.
 Import ListNotations.
 
 Inductive exception_kind : Type := AllocationFailure | CopyFailure
-  | SubstitutionFailure | BadVariantAccess | OtherException.
+  | SubstitutionFailure | BadVariantAccess | OtherException | InvalidBoxFailure.
 Inductive outcome (S A : Type) : Type :=
 | Returned : S -> A -> outcome S A
 | Raised : S -> exception_kind -> outcome S A

@@ -221,7 +221,7 @@ Definition admission_source_lines : list string := [
   "                                                     describe(definition.result));";
   "    }";
   "";
-  "    definitions_.push_back(std::move(definition));";
+  "    append_definition(std::move(definition));";
   "    return {};";
   "}";
   "";
@@ -570,8 +570,8 @@ Definition normalization_source_lines : list string := [
   "                return Term{node};";
   "";
   "            } else {";
-  "                Node replaced = node;";
-  "                replaced.arguments.clear();";
+  "                // Do not copy unvisited children outside the checked recursion.";
+  "                Node replaced = detail::empty_term_node(node);";
   "                replaced.arguments.reserve(node.arguments.size());";
   "                for (const Term& argument : node.arguments) {";
   "                    auto substituted = substitute(argument, arguments, limits, depth + 1);";

@@ -381,8 +381,15 @@ kernel::ProofTerm automatic_evidence(const kernel::Proposition& goal, bool prefe
     return shaped_evidence(goal, shaping, 0);
 }
 
-Verdict Verdict::proven(const kernel::Acceptance& acceptance, const Obligation& obligation,
+Verdict Verdict::proven(const kernel::Context& context, const kernel::Acceptance& acceptance,
+                        const Obligation& obligation,
                         std::vector<TrustedPremise> premises) {
+    if (!acceptance.has_proposition()) {
+        return {Status::Unresolved, "the kernel acceptance has no live proposition"};
+    }
+    if (!acceptance.matches_context(context)) {
+        return {Status::Unresolved, "the kernel acceptance belongs to another context revision"};
+    }
     // The acceptance must be for this obligation's goal, under exactly the
     // premises the verdict will name. Holding an acceptance for some other
     // proposition establishes nothing about this one, and one under premises

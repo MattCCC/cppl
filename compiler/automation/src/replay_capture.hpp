@@ -8,6 +8,7 @@
 
 #include <cstddef>
 #include <filesystem>
+#include <fstream>
 #include <string>
 #include <vector>
 
@@ -30,6 +31,12 @@ class ReplayCapture {
     std::filesystem::path directory_;
     artifact::EvidenceDocument document_;
     std::vector<std::string> statuses_;
+    std::string observations_;
+    std::ofstream inputs_;
+    std::string input_context_;
+    bool input_context_dirty_ = true;
+    std::string phase_ = "NATIVE";
+    std::size_t observation_index_ = 0;
     std::size_t observed_ = 0;
     std::size_t skipped_ = 0;
     std::size_t candidates_ = 0;

@@ -2,7 +2,7 @@
 
 #include "cppl/kernel/arithmetic.hpp"
 #include "cppl/kernel/floating.hpp"
-#include "cppl/kernel/term.hpp"
+#include "cppl/kernel/term_rebuild.hpp"
 #include "cppl/kernel/types.hpp"
 
 #include <cstddef>
@@ -223,8 +223,8 @@ std::unexpected<CoreError> fail(CoreErrorKind kind, std::string detail) {
                 return Term{node};
 
             } else {
-                Node replaced = node;
-                replaced.arguments.clear();
+                // Do not copy unvisited children outside the checked recursion.
+                Node replaced = detail::empty_term_node(node);
                 replaced.arguments.reserve(node.arguments.size());
                 for (const Term& argument : node.arguments) {
                     auto substituted = substitute(argument, arguments, limits, depth + 1);
@@ -424,7 +424,7 @@ std::expected<void, CoreError> Context::define(Definition definition) {
                                                      describe(definition.result));
     }
 
-    definitions_.push_back(std::move(definition));
+    append_definition(std::move(definition));
     return {};
 }
 

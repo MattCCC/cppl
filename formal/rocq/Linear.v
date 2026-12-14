@@ -245,8 +245,9 @@ Section Translation.
 Variable sig : nat -> option (list ty * ty).
 Variable body : nat -> option term.
 Variable G : list ty.
+Variable normal_fuel : nat.
 
-Notation nfn := (nf sig body).
+Notation nfn := (norm sig body normal_fuel).
 
 (* value, variable, define_conversion, define_division and truth. The fuel
    bounds the depth of their recursion, which the kernel bounds by its limits
@@ -461,7 +462,7 @@ Fixpoint facts (n : nat) (S : state) (Fs : list prop) : option state :=
 
 Definition empty : state := mkS [] [] [] [] [] [] [].
 
-Definition arithmetic_system (n : nat) (Fs : list prop) (P : prop) : option system :=
+Definition arithmetic_system_at (n : nat) (Fs : list prop) (P : prop) : option system :=
   match facts n empty Fs with
   | Some S1 =>
       match refuted n S1 P with
@@ -473,6 +474,10 @@ Definition arithmetic_system (n : nat) (Fs : list prop) (P : prop) : option syst
 
 End Translation.
 
+(* The historical default remains available; configurable checking uses the
+   same recursive translator with an independently selected normalizer fuel. *)
+Definition arithmetic_system sig body G := arithmetic_system_at sig body G max_depth.
+
 (* The depth of the translation's recursion: three levels per level of a term,
    whose depth the kernel bounds by max_term_depth. *)
 Definition max_linear_depth : nat := 4096.
@@ -483,6 +488,14 @@ Definition lin_ok_at (fuel : nat) (decide : system -> certificate -> bool)
     (sig : nat -> option (list ty * ty)) (body : nat -> option term)
     (G : list ty) (Fs : list prop) (P : prop) (k : certificate) : bool :=
   match arithmetic_system sig body G fuel Fs P with
+  | Some sys => decide sys k
+  | None => false
+  end.
+
+Definition lin_ok_at_normal (normal_fuel fuel : nat) (decide : system -> certificate -> bool)
+    (sig : nat -> option (list ty * ty)) (body : nat -> option term)
+    (G : list ty) (Fs : list prop) (P : prop) (k : certificate) : bool :=
+  match arithmetic_system_at sig body G normal_fuel fuel Fs P with
   | Some sys => decide sys k
   | None => false
   end.
@@ -583,7 +596,10 @@ Hypothesis Henv : env_ok Abs I G rho.
 
 Notation tyof := (type_of sig G).
 Notation fv := (fvr Abs I rho).
-Notation nfn := (nf sig body).
+
+Section ConfigurableSound.
+Variable normal_fuel : nat.
+Notation nfn := (norm sig body normal_fuel).
 
 Lemma typed_range : forall t w s, tyof t = Some (TInt w s) -> tin_range w s (fv t).
 Proof. intros t w s H. apply (typed_int sig Abs I proj_ok elem_ok call_ok G rho t w s Henv H). Qed.
@@ -594,13 +610,14 @@ Proof. intros t w s H. apply (typed_int sig Abs I proj_ok elem_ok call_ok G rho 
 Lemma nf_typed : forall t T, tyof t = Some T -> tyof (nfn t) = Some T.
 Proof.
   intros t T H. exact (proj1 (norm_sound sig sig_ok body body_typed Abs I proj_ok elem_ok call_ok call_body
-                                max_depth G rho t T Henv H)).
+                                normal_fuel G rho t T Henv H)).
 Qed.
 
 Lemma nf_val : forall t T, tyof t = Some T -> fv (nfn t) = fv t.
 Proof.
   intros t T H. unfold fvr.
-  rewrite (nf_sound sig sig_ok body body_typed Abs I proj_ok elem_ok call_ok call_body G rho t T Henv H).
+  rewrite (proj2 (norm_sound sig sig_ok body body_typed Abs I proj_ok elem_ok call_ok call_body
+                                normal_fuel G rho t T Henv H)).
   reflexivity.
 Qed.
 
@@ -1175,32 +1192,32 @@ Qed.
 (* ---- what each function keeps ---- *)
 
 Definition value_ok (n : nat) : Prop :=
-  forall S t w s S' e, Good S -> tyof t = Some (TInt w s) -> value sig body G n S t w s = Some (S', e) ->
+  forall S t w s S' e, Good S -> tyof t = Some (TInt w s) -> value sig body G normal_fuel n S t w s = Some (S', e) ->
     Good S' /\ extends S S' /\ bounded (length (svars S')) e /\
     forall sg, agrees (svars S') sg -> eval_e sg e = fv t.
 
 Definition variable_ok (n : nat) : Prop :=
   forall S w s fs S' i, Good S -> int_ty_ok w s = true -> Forall (fun f => tyof f = Some (TInt w s)) fs ->
-    variable sig body G n S w s fs = Some (S', i) ->
+    variable sig body G normal_fuel n S w s fs = Some (S', i) ->
     Good S' /\ extends S S' /\ (i < length (svars S'))%nat /\
     forall sg, agrees (svars S') sg -> sg i = fv (rfactors w s fs).
 
 Definition conv_ok (n : nat) : Prop :=
   forall S i w s a S', Good S -> int_ty_ok w s = true -> (i < length (svars S))%nat ->
     (forall sg, agrees (svars S) sg -> sg i = fv (Prim OConvert w s [a])) ->
-    define_conversion sig body G n S i w s a = Some S' -> Good S' /\ extends S S'.
+    define_conversion sig body G normal_fuel n S i w s a = Some S' -> Good S' /\ extends S S'.
 
 Definition div_ok (n : nat) : Prop :=
   forall S w s a b S', Good S -> tyof a = Some (TInt w s) -> tyof b = Some (TInt w s) ->
-    define_division sig body G n S w s a b = Some S' -> Good S' /\ extends S S'.
+    define_division sig body G normal_fuel n S w s a b = Some S' -> Good S' /\ extends S S'.
 
 Definition truth_ok (n : nat) : Prop :=
   forall S c (h : bool) S', Good S -> tyof c = Some u1 -> fv c = (if h then 1 else 0) ->
-    truth sig body G n S c h = Some S' -> Good S' /\ extends S S'.
+    truth sig body G normal_fuel n S c h = Some S' -> Good S' /\ extends S S'.
 
 Lemma each_var_sound : forall n w s, variable_ok n -> int_ty_ok w s = true ->
   forall ms S S' ts, Good S -> Forall (fun kc => Forall (fun f => tyof f = Some (TInt w s)) (fst kc)) ms ->
-  each_var (fun S fs => variable sig body G n S w s fs) w S ms = Some (S', ts) ->
+  each_var (fun S fs => variable sig body G normal_fuel n S w s fs) w S ms = Some (S', ts) ->
   Good S' /\ extends S S' /\ Forall (fun vc => (fst vc < length (svars S'))%nat) ts /\
   forall sg, agrees (svars S') sg -> cong (tmod w) (linear sg ts) (lval fv ms).
 Proof.
@@ -1208,8 +1225,8 @@ Proof.
   - injection E as <- <-. split; [exact HG|split; [apply extends_refl|split; [constructor|]]].
     intros sg _. unfold linear. cbn [fold_right lval]. reflexivity.
   - inversion Hms as [|? ? Hfs Hms']; subst. cbn [fst] in Hfs.
-    destruct (variable sig body G n S w s fs) as [[S1 i]|] eqn:Ev; [|discriminate].
-    destruct (each_var (fun S fs => variable sig body G n S w s fs) w S1 ms) as [[S2 ts']|] eqn:Ee; [|discriminate].
+    destruct (variable sig body G normal_fuel n S w s fs) as [[S1 i]|] eqn:Ev; [|discriminate].
+    destruct (each_var (fun S fs => variable sig body G normal_fuel n S w s fs) w S1 ms) as [[S2 ts']|] eqn:Ee; [|discriminate].
     injection E as <- <-.
     destruct (Hvar S w s fs S1 i HG Hw Hfs Ev) as [G1 [X1 [L1 V1]]].
     destruct (IH S1 S2 ts' G1 Hms' Ee) as [G2 [X2 [B2 V2]]].
@@ -1231,8 +1248,8 @@ Ltac zbool := repeat match goal with
   end.
 
 Ltac refold E :=
-  fold (value sig body G) (variable sig body G) (define_conversion sig body G) (define_division sig body G)
-       (truth sig body G) in E.
+  fold (value sig body G normal_fuel) (variable sig body G normal_fuel) (define_conversion sig body G normal_fuel) (define_division sig body G normal_fuel)
+       (truth sig body G normal_fuel) in E.
 
 Definition all_ok (n : nat) : Prop := value_ok n /\ variable_ok n /\ conv_ok n /\ div_ok n /\ truth_ok n.
 
@@ -1242,7 +1259,7 @@ Proof.
   intros S t w s S' e HG Ht E. cbn [value] in E. refold E.
   pose proof (int_typed_ok _ _ _ Ht) as Hw.
   pose proof (nf_typed _ _ Ht) as Hu. pose proof (nf_val _ _ Ht) as Eu.
-  revert Hu Eu E. generalize (nf sig body t) as u. intros u Hu Eu E.
+  revert Hu Eu E. generalize (norm sig body normal_fuel t) as u. intros u Hu Eu E.
   destruct (find_value (svalues S) w s u) as [e0|] eqn:Fv.
   + injection E as <- <-. pose proof HG as [_ [_ [H3 _]]].
     destruct (H3 _ _ _ _ (find_value_in _ _ _ _ _ Fv)) as [_ [_ [B Ev]]].
@@ -1274,7 +1291,7 @@ Proof.
          destruct ((k =? 1) && (snd p =? 0)) eqn:K; [|discriminate]. injection Es as <-.
          apply andb_true_iff in K as [K1 K2]. apply Z.eqb_eq in K1, K2.
          inversion Ap as [|? ? Hfs _]; subst. cbn [fst] in Hfs. cbn beta iota in E.
-         destruct (variable sig body G n S w s fs') as [[S1 i]|] eqn:Ex; [|discriminate].
+         destruct (variable sig body G normal_fuel n S w s fs') as [[S1 i]|] eqn:Ex; [|discriminate].
          injection E as <- <-.
          destruct (IHx _ _ _ _ _ _ HG Hw Hfs Ex) as [G1 [X1 [L1 V1]]].
          apply Fin; [exact G1|exact X1|repeat constructor; exact L1|].
@@ -1282,7 +1299,7 @@ Proof.
          rewrite rfactors_val. unfold pval. rewrite Ep, K2. cbn [lval fst snd]. apply eq_cong. lia.
       -- (* a sum *)
          cbn beta iota in E.
-         destruct (each_var (fun S fs => variable sig body G n S w s fs) w S (m :: ms)) as [[S1 ts]|] eqn:Ee;
+         destruct (each_var (fun S fs => variable sig body G normal_fuel n S w s fs) w S (m :: ms)) as [[S1 ts]|] eqn:Ee;
            [|discriminate].
          destruct (each_var_sound n w s IHx Hw _ _ _ _ HG Ap Ee) as [G1 [X1 [B1 V1]]].
          set (e0 := mkE ts (centered w (snd p))) in *.
@@ -1351,21 +1368,21 @@ Proof.
       destruct (Nat.eqb w' w && Bool.eqb s' s) eqn:Ews;
         [|injection E as <- <-; apply Fin; [exact G2|apply extends_refl]].
       apply andb_true_iff in Ews as [E1 E2]. apply Nat.eqb_eq in E1. apply Bool.eqb_prop in E2. subst w' s'.
-      destruct (define_conversion sig body G n S2 i0 w s a) as [S3|] eqn:Ec; [|discriminate].
+      destruct (define_conversion sig body G normal_fuel n S2 i0 w s a) as [S3|] eqn:Ec; [|discriminate].
       injection E as <- <-. destruct (IHc _ _ _ _ _ _ G2 Hw L2 V2 Ec) as [G3 X3]. apply Fin; assumption.
     * (* a quotient *)
       destruct (Nat.eqb w' w && Bool.eqb s' s) eqn:Ews;
         [|injection E as <- <-; apply Fin; [exact G2|apply extends_refl]].
       apply andb_true_iff in Ews as [E1 E2]. apply Nat.eqb_eq in E1. apply Bool.eqb_prop in E2. subst w' s'.
       destruct (prim2_typed _ _ _ _ _ _ Hk) as [_ [Ta Tb]].
-      destruct (define_division sig body G n S2 w s a b) as [S3|] eqn:Ed; [|discriminate].
+      destruct (define_division sig body G normal_fuel n S2 w s a b) as [S3|] eqn:Ed; [|discriminate].
       injection E as <- <-. destruct (IHd _ _ _ _ _ _ G2 Ta Tb Ed) as [G3 X3]. apply Fin; assumption.
     * (* a remainder *)
       destruct (Nat.eqb w' w && Bool.eqb s' s) eqn:Ews;
         [|injection E as <- <-; apply Fin; [exact G2|apply extends_refl]].
       apply andb_true_iff in Ews as [E1 E2]. apply Nat.eqb_eq in E1. apply Bool.eqb_prop in E2. subst w' s'.
       destruct (prim2_typed _ _ _ _ _ _ Hk) as [_ [Ta Tb]].
-      destruct (define_division sig body G n S2 w s a b) as [S3|] eqn:Ed; [|discriminate].
+      destruct (define_division sig body G normal_fuel n S2 w s a b) as [S3|] eqn:Ed; [|discriminate].
       injection E as <- <-. destruct (IHd _ _ _ _ _ _ G2 Ta Tb Ed) as [G3 X3]. apply Fin; assumption.
 Qed.
 
@@ -1374,7 +1391,7 @@ Proof.
   intros n [IHv [IHx [IHc [IHd IHt]]]].
   intros S i w s a S' HG Hw Li Hi E. cbn [define_conversion] in E. refold E.
   destruct (tyof a) as [[fw fs|id obs|U k|Ff]|] eqn:Ta; try discriminate.
-  destruct (value sig body G n S a fw fs) as [[S1 op]|] eqn:Ev; [|discriminate].
+  destruct (value sig body G normal_fuel n S a fw fs) as [[S1 op]|] eqn:Ev; [|discriminate].
   destruct (IHv _ _ _ _ _ _ HG Ta Ev) as [G1 [X1 [B1 V1]]].
   assert (Hc : forall sg, agrees (svars S1) sg -> sg i = twrap w s (fv a)).
   { intros sg A. rewrite (Hi sg (extends_agrees _ _ _ X1 A)). reflexivity. }
@@ -1439,12 +1456,12 @@ Proof.
   { injection E as <-. split; [exact HG|apply extends_refl]. }
   assert (Tq : tyof (Prim OQuot w s [a; b]) = Some (TInt w s)) by (apply div_typed; auto).
   assert (Tr : tyof (Prim ORem w s [a; b]) = Some (TInt w s)) by (apply div_typed; auto).
-  destruct (variable sig body G n (with_div S w s (Prim OQuot w s [a; b])) w s [Prim OQuot w s [a; b]])
+  destruct (variable sig body G normal_fuel n (with_div S w s (Prim OQuot w s [a; b])) w s [Prim OQuot w s [a; b]])
     as [[S1 q]|] eqn:Eq; [|discriminate].
   destruct (IHx _ _ _ _ _ _ (Good_div _ _ _ _ HG) Hw (Forall_cons _ Tq (Forall_nil _)) Eq) as [G1 [X1 [_ Vq]]].
-  destruct (variable sig body G n S1 w s [Prim ORem w s [a; b]]) as [[S2 r]|] eqn:Er; [|discriminate].
+  destruct (variable sig body G normal_fuel n S1 w s [Prim ORem w s [a; b]]) as [[S2 r]|] eqn:Er; [|discriminate].
   destruct (IHx _ _ _ _ _ _ G1 Hw (Forall_cons _ Tr (Forall_nil _)) Er) as [G2 [X2 [_ Vr]]].
-  destruct (value sig body G n S2 a w s) as [[S3 dv]|] eqn:Ea; [|discriminate].
+  destruct (value sig body G normal_fuel n S2 a w s) as [[S3 dv]|] eqn:Ea; [|discriminate].
   destruct (IHv _ _ _ _ _ _ G2 Ta Ea) as [G3 [X3 [_ V3]]].
   assert (X13 : extends S S3).
   { eapply extends_trans; [exact X1|]. eapply extends_trans; eauto. }
@@ -1455,9 +1472,9 @@ Proof.
   { intros sg A. split; [exact (V3 sg A)|split].
     - rewrite (Vq sg (extends_agrees _ _ _ X2 (extends_agrees _ _ _ X3 A))). reflexivity.
     - rewrite (Vr sg (extends_agrees _ _ _ X3 A)). reflexivity. }
-  assert (Unk : forall S5, unknown_divisor (value sig body G n S3 b w s) s dv (evar r) = Some S5 ->
+  assert (Unk : forall S5, unknown_divisor (value sig body G normal_fuel n S3 b w s) s dv (evar r) = Some S5 ->
                 Good S5 /\ extends S S5).
-  { intros S5 E5. destruct (value sig body G n S3 b w s) as [[S4 d]|] eqn:Eb; [|discriminate].
+  { intros S5 E5. destruct (value sig body G normal_fuel n S3 b w s) as [[S4 d]|] eqn:Eb; [|discriminate].
     destruct (IHv _ _ _ _ _ _ G3 Tb Eb) as [G4 [X4 [_ V4]]].
     destruct (unknown_sound S4 d s w dv r S5 a b G4 Ta Tb) as [G5 X5]; [|exact E5|].
     - intros sg A. destruct (Sem sg (extends_agrees _ _ _ X4 A)) as [D [_ R]]. auto.
@@ -1476,11 +1493,11 @@ Proof.
   intros n [IHv [IHx [IHc [IHd IHt]]]].
   intros S c h S' HG Tc Hc E. cbn [truth] in E. refold E.
   assert (FB : forall S0, Good S0 -> extends S S0 ->
-            match value sig body G n S0 c 1 false with
+            match value sig body G normal_fuel n S0 c 1 false with
             | Some (S1, e) => Some (equal S1 e (enone (if h then 1 else 0)))
             | None => None
             end = Some S' -> Good S' /\ extends S S').
-  { intros S0 G0 X0 E0. destruct (value sig body G n S0 c 1 false) as [[S1 e]|] eqn:Ev; [|discriminate].
+  { intros S0 G0 X0 E0. destruct (value sig body G normal_fuel n S0 c 1 false) as [[S1 e]|] eqn:Ev; [|discriminate].
     injection E0 as <-. destruct (IHv _ _ _ _ _ _ G0 Tc Ev) as [G1 [X1 [_ V1]]].
     split.
     - apply Good_equal; [exact G1|]. intros sg A. rewrite (V1 sg A), eval_enone. exact Hc.
@@ -1495,9 +1512,9 @@ Proof.
     all: try (apply (IHt S a (negb h) S' HG (not_typed _ _ _ _ Tc)); [|exact E];
               change (fv (Prim ONot w s [a])) with (1 - fv a) in Hc; destruct h; cbn [negb]; lia).
     all: destruct (prim2_typed _ _ _ _ _ _ Tc) as [Hw [Ta Tb]];
-      destruct (value sig body G n S a w s) as [[S1 l]|] eqn:Ea; [|discriminate];
+      destruct (value sig body G normal_fuel n S a w s) as [[S1 l]|] eqn:Ea; [|discriminate];
       destruct (IHv _ _ _ _ _ _ HG Ta Ea) as [G1 [X1 [_ Vl]]];
-      destruct (value sig body G n S1 b w s) as [[S2 r]|] eqn:Eb; [|discriminate];
+      destruct (value sig body G normal_fuel n S1 b w s) as [[S2 r]|] eqn:Eb; [|discriminate];
       destruct (IHv _ _ _ _ _ _ G1 Tb Eb) as [G2 [X2 [_ Vr]]];
       assert (X : extends S S2) by (eapply extends_trans; eauto);
       assert (Ev : forall sg, agrees (svars S2) sg -> eval_e sg l = fv a /\ eval_e sg r = fv b)
@@ -1546,7 +1563,7 @@ Qed.
 
 Lemma lit_fact : forall n S x y w' s' v S', truth_ok n -> Good S ->
   tyof x = Some u1 -> tyof y = Some u1 -> fv x = fv y -> nfn y = Lit w' s' v ->
-  truth sig body G n S (nfn x) (negb (v =? 0)) = Some S' -> Good S' /\ extends S S'.
+  truth sig body G normal_fuel n S (nfn x) (negb (v =? 0)) = Some S' -> Good S' /\ extends S S'.
 Proof.
   intros n S x y w' s' v S' Ht HG Tx Ty Exy Ny E.
   apply (Ht S (nfn x) (negb (v =? 0)) S' HG (nf_typed _ _ Tx)); [|exact E].
@@ -1558,7 +1575,7 @@ Qed.
 
 Lemma lit_refuted : forall n S x y w' s' v S', truth_ok n -> Good S ->
   tyof x = Some u1 -> tyof y = Some u1 -> fv x <> fv y -> nfn y = Lit w' s' v ->
-  truth sig body G n S (nfn x) (v =? 0) = Some S' -> Good S' /\ extends S S'.
+  truth sig body G normal_fuel n S (nfn x) (v =? 0) = Some S' -> Good S' /\ extends S S'.
 Proof.
   intros n S x y w' s' v S' Ht HG Tx Ty Exy Ny E.
   apply (Ht S (nfn x) (v =? 0) S' HG (nf_typed _ _ Tx)); [|exact E].
@@ -1570,7 +1587,7 @@ Proof.
 Qed.
 
 Lemma fact_sound : forall n S F S', value_ok n -> truth_ok n -> Good S -> valid sig G F = true ->
-  holds Abs I rho F -> fact sig body G n S F = Some S' -> Good S' /\ extends S S'.
+  holds Abs I rho F -> fact sig body G normal_fuel n S F = Some S' -> Good S' /\ extends S S'.
 Proof.
   intros n S F S' Hv Ht HG VF HF E.
   destruct F as [T a b|T Q|T Q|A B|A B|A B|]; try discriminate E.
@@ -1579,14 +1596,14 @@ Proof.
   cbn [holds] in HF.
   assert (Fab : fv a = fv b) by (unfold fvr; rewrite HF; reflexivity).
   assert (Gen : forall S0,
-            match value sig body G n S a w s with
+            match value sig body G normal_fuel n S a w s with
             | Some (S1, l) =>
-                match value sig body G n S1 b w s with Some (S2, r) => Some (equal S2 l r) | None => None end
+                match value sig body G normal_fuel n S1 b w s with Some (S2, r) => Some (equal S2 l r) | None => None end
             | None => None
             end = Some S0 -> Good S0 /\ extends S S0).
-  { intros S0 E0. destruct (value sig body G n S a w s) as [[S1 l]|] eqn:Ea; [|discriminate].
+  { intros S0 E0. destruct (value sig body G normal_fuel n S a w s) as [[S1 l]|] eqn:Ea; [|discriminate].
     destruct (Hv _ _ _ _ _ _ HG Va Ea) as [G1 [X1 [_ Vl]]].
-    destruct (value sig body G n S1 b w s) as [[S2 r]|] eqn:Eb; [|discriminate].
+    destruct (value sig body G normal_fuel n S1 b w s) as [[S2 r]|] eqn:Eb; [|discriminate].
     destruct (Hv _ _ _ _ _ _ G1 Vb Eb) as [G2 [X2 [_ Vr]]].
     injection E0 as <-. split.
     - apply Good_equal; [exact G2|]. intros sg A. rewrite (Vl sg (extends_agrees _ _ _ X2 A)), (Vr sg A). exact Fab.
@@ -1594,15 +1611,15 @@ Proof.
   unfold fact in E.
   destruct (Nat.eqb w 1 && negb s) eqn:U; [|exact (Gen _ E)].
   apply andb_true_iff in U as [U1 U2]. apply Nat.eqb_eq in U1. apply negb_true_iff in U2. subst w s.
-  destruct (nf sig body b) as [vi|w' s' v|dc ts|o w' s' ts|D j x|D x y|Fl bl|fo Tf tsf] eqn:Nb; cbn beta iota zeta in E.
+  destruct (norm sig body normal_fuel b) as [vi|w' s' v|dc ts|o w' s' ts|D j x|D x y|Fl bl|fo Tf tsf] eqn:Nb; cbn beta iota zeta in E.
   2: exact (lit_fact n S a b w' s' v S' Ht HG Va Vb Fab Nb E).
-  all: destruct (nf sig body a) as [vi'|w'' s'' v'|dc' ts'|o' w'' s'' ts'|D' j' x'|D' x' y'|Fl' bl'|fo' Tf' tsf'] eqn:Na;
+  all: destruct (norm sig body normal_fuel a) as [vi'|w'' s'' v'|dc' ts'|o' w'' s'' ts'|D' j' x'|D' x' y'|Fl' bl'|fo' Tf' tsf'] eqn:Na;
     cbn beta iota zeta in E; try (exact (Gen _ E)); rewrite <- Nb in E;
     exact (lit_fact n S b a w'' s'' v' S' Ht HG Vb Va (eq_sym Fab) Na E).
 Qed.
 
 Lemma refuted_sound : forall n S P S', value_ok n -> truth_ok n -> Good S -> valid sig G P = true ->
-  ~ holds Abs I rho P -> refuted sig body G n S P = Some S' -> Good S' /\ extends S S'.
+  ~ holds Abs I rho P -> refuted sig body G normal_fuel n S P = Some S' -> Good S' /\ extends S S'.
 Proof.
   intros n S P S' Hv Ht HG VP HP E.
   destruct P as [T a b|T Q|T Q|A B|A B|A B|]; try discriminate E.
@@ -1612,14 +1629,14 @@ Proof.
   assert (Fab : fv a <> fv b).
   { intros Eq. apply HP. cbn [holds]. rewrite (typed_vz _ _ _ Va), (typed_vz _ _ _ Vb), Eq. reflexivity. }
   assert (Gen : forall S0,
-            match value sig body G n S a w s with
+            match value sig body G normal_fuel n S a w s with
             | Some (S1, l) =>
-                match value sig body G n S1 b w s with Some (S2, r) => Some (differ S2 l r) | None => None end
+                match value sig body G normal_fuel n S1 b w s with Some (S2, r) => Some (differ S2 l r) | None => None end
             | None => None
             end = Some S0 -> Good S0 /\ extends S S0).
-  { intros S0 E0. destruct (value sig body G n S a w s) as [[S1 l]|] eqn:Ea; [|discriminate].
+  { intros S0 E0. destruct (value sig body G normal_fuel n S a w s) as [[S1 l]|] eqn:Ea; [|discriminate].
     destruct (Hv _ _ _ _ _ _ HG Va Ea) as [G1 [X1 [_ Vl]]].
-    destruct (value sig body G n S1 b w s) as [[S2 r]|] eqn:Eb; [|discriminate].
+    destruct (value sig body G normal_fuel n S1 b w s) as [[S2 r]|] eqn:Eb; [|discriminate].
     destruct (Hv _ _ _ _ _ _ G1 Vb Eb) as [G2 [X2 [_ Vr]]].
     injection E0 as <-. split.
     - apply Good_differ; [exact G2|]. intros sg A. rewrite (Vl sg (extends_agrees _ _ _ X2 A)), (Vr sg A). exact Fab.
@@ -1627,40 +1644,40 @@ Proof.
   unfold refuted in E.
   destruct (Nat.eqb w 1 && negb s) eqn:U; [|exact (Gen _ E)].
   apply andb_true_iff in U as [U1 U2]. apply Nat.eqb_eq in U1. apply negb_true_iff in U2. subst w s.
-  destruct (nf sig body b) as [vi|w' s' v|dc ts|o w' s' ts|D j x|D x y|Fl bl|fo Tf tsf] eqn:Nb; cbn beta iota zeta in E.
+  destruct (norm sig body normal_fuel b) as [vi|w' s' v|dc ts|o w' s' ts|D j x|D x y|Fl bl|fo Tf tsf] eqn:Nb; cbn beta iota zeta in E.
   2: exact (lit_refuted n S a b w' s' v S' Ht HG Va Vb Fab Nb E).
-  all: destruct (nf sig body a) as [vi'|w'' s'' v'|dc' ts'|o' w'' s'' ts'|D' j' x'|D' x' y'|Fl' bl'|fo' Tf' tsf'] eqn:Na;
+  all: destruct (norm sig body normal_fuel a) as [vi'|w'' s'' v'|dc' ts'|o' w'' s'' ts'|D' j' x'|D' x' y'|Fl' bl'|fo' Tf' tsf'] eqn:Na;
     cbn beta iota zeta in E; try (exact (Gen _ E)); rewrite <- Nb in E;
     exact (lit_refuted n S b a w'' s'' v' S' Ht HG Vb Va (not_eq_sym Fab) Na E).
 Qed.
 
 Lemma facts_sound : forall n Fs S S', value_ok n -> truth_ok n -> Good S ->
   Forall (fun F => valid sig G F = true) Fs -> Forall (holds Abs I rho) Fs ->
-  facts sig body G n S Fs = Some S' -> Good S'.
+  facts sig body G normal_fuel n S Fs = Some S' -> Good S'.
 Proof.
   intros n Fs. induction Fs as [|F Fs IH]; intros S S' Hv Ht HG VF HF E; cbn [facts] in E.
   - injection E as <-. exact HG.
   - inversion VF as [|? ? VF1 VFs]; inversion HF as [|? ? HF1 HFs]; subst.
-    destruct (fact sig body G n S F) as [S1|] eqn:E1; [|discriminate].
+    destruct (fact sig body G normal_fuel n S F) as [S1|] eqn:E1; [|discriminate].
     destruct (fact_sound n S F S1 Hv Ht HG VF1 HF1 E1) as [G1 _].
     exact (IH S1 S' Hv Ht G1 VFs HFs E).
 Qed.
 
 (* M3: an accepted certificate means the facts entail the goal. This is
    Checker.v's lin_sound, for lin_ok. *)
-Theorem lin_sound_model_at : forall (fuel : nat) (decide : system -> certificate -> bool),
+Theorem lin_sound_model_at_normal : forall (fuel : nat) (decide : system -> certificate -> bool),
   (forall s k, decide s k = true -> forall sg,
     Forall (sat sg) (constraints s) ->
     (forall m0 m1, In (m0,m1) (disjunctions s) -> sat sg m0 \/ sat sg m1) -> False) ->
-  forall Fs P k, lin_ok_at fuel decide sig body G Fs P k = true ->
+  forall Fs P k, lin_ok_at_normal normal_fuel fuel decide sig body G Fs P k = true ->
   Forall (fun F => valid sig G F = true) Fs -> valid sig G P = true ->
   Forall (holds Abs I rho) Fs -> holds Abs I rho P.
 Proof.
-  intros fuel decide decide_sound Fs P k E VF VP HF. unfold lin_ok_at, arithmetic_system in E.
+  intros fuel decide decide_sound Fs P k E VF VP HF. unfold lin_ok_at_normal, arithmetic_system_at in E.
   destruct (translation_sound fuel) as [Hv [_ [_ [_ Ht]]]].
-  destruct (facts sig body G fuel empty Fs) as [S1|] eqn:E1; [|discriminate].
+  destruct (facts sig body G normal_fuel fuel empty Fs) as [S1|] eqn:E1; [|discriminate].
   pose proof (facts_sound _ _ _ _ Hv Ht Good_empty VF HF E1) as G1.
-  destruct (refuted sig body G fuel S1 P) as [S2|] eqn:E2; [|discriminate].
+  destruct (refuted sig body G normal_fuel fuel S1 P) as [S2|] eqn:E2; [|discriminate].
   cbn beta iota in E.
   assert (Dec : holds Abs I rho P \/ ~ holds Abs I rho P).
   { destruct P as [T a b|T Q|T Q|A B|A B|A B|]; try discriminate E2.
@@ -1674,6 +1691,20 @@ Proof.
   destruct (refuted_sound _ _ _ _ Hv Ht G1 VP Hn E2) as [[H1 _] _].
   destruct (H1 _ (agrees_build _)) as [C [D _]].
   exact (decide_sound _ _ E _ C D).
+Qed.
+
+End ConfigurableSound.
+
+Theorem lin_sound_model_at : forall (fuel : nat) (decide : system -> certificate -> bool),
+  (forall s k, decide s k = true -> forall sg,
+    Forall (sat sg) (constraints s) ->
+    (forall m0 m1, In (m0,m1) (disjunctions s) -> sat sg m0 \/ sat sg m1) -> False) ->
+  forall Fs P k, lin_ok_at fuel decide sig body G Fs P k = true ->
+  Forall (fun F => valid sig G F = true) Fs -> valid sig G P = true ->
+  Forall (holds Abs I rho) Fs -> holds Abs I rho P.
+Proof.
+  intros fuel decide decide_sound Fs P k E VF VP HF.
+  exact (lin_sound_model_at_normal max_depth fuel decide decide_sound Fs P k E VF VP HF).
 Qed.
 
 Theorem lin_sound_model_with : forall (decide : system -> certificate -> bool),

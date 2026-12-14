@@ -59,10 +59,43 @@ CPPL_TEST(a_kernel_acceptance_for_this_goal_yields_proven) {
         context, goal, ProofTerm::forall_introduction(signed32(), ProofTerm::reflexivity()), CoreLimits{});
     CPPL_CHECK(accepted.has_value());
 
-    const cppl::obligations::Verdict verdict = cppl::obligations::Verdict::proven(*accepted, obligation_for(goal));
+    const cppl::obligations::Verdict verdict = cppl::obligations::Verdict::proven(context, *accepted, obligation_for(goal));
 
     CPPL_CHECK(verdict.is_proven());
     CPPL_CHECK(verdict.status() == cppl::obligations::Status::Proven);
+}
+
+CPPL_TEST(a_moved_from_acceptance_cannot_publish_proven) {
+    const cppl::kernel::Context context;
+    const Proposition goal = reflexive_goal();
+    auto accepted = cppl::kernel::check(
+        context, goal, ProofTerm::forall_introduction(signed32(), ProofTerm::reflexivity()), CoreLimits{});
+    CPPL_CHECK(accepted.has_value());
+    auto live = std::move(*accepted);
+    CPPL_CHECK(!accepted->has_proposition());
+    CPPL_CHECK(live.has_proposition());
+    CPPL_CHECK(!cppl::obligations::Verdict::proven(context, *accepted, obligation_for(goal)).is_proven());
+    CPPL_CHECK(cppl::obligations::Verdict::proven(context, live, obligation_for(goal)).is_proven());
+}
+
+CPPL_TEST(an_acceptance_cannot_cross_definition_revisions) {
+    cppl::kernel::Context good, bad;
+    const auto f = cppl::kernel::DefId{7};
+    CPPL_CHECK(good.define({f, "f", {}, signed32(), Term::literal(kSigned32, 0)}).has_value());
+    CPPL_CHECK(bad.define({f, "f", {}, signed32(), Term::literal(kSigned32, 1)}).has_value());
+    const auto goal = Proposition::equality(signed32(), Term::call(f, {}), Term::literal(kSigned32, 0));
+    const auto accepted = cppl::kernel::check(good, goal, ProofTerm::reflexivity(), CoreLimits{});
+    CPPL_CHECK(accepted.has_value());
+    CPPL_CHECK(!cppl::kernel::check(bad, goal, ProofTerm::reflexivity(), CoreLimits{}).has_value());
+    CPPL_CHECK(cppl::obligations::Verdict::proven(good, *accepted, obligation_for(goal)).is_proven());
+    CPPL_CHECK(!cppl::obligations::Verdict::proven(bad, *accepted, obligation_for(goal)).is_proven());
+    auto copy = good;
+    CPPL_CHECK(cppl::obligations::Verdict::proven(copy, *accepted, obligation_for(goal)).is_proven());
+    CPPL_CHECK(copy.define({cppl::kernel::DefId{8}, "g", {}, signed32(), Term::literal(kSigned32, 0)}).has_value());
+    CPPL_CHECK(!cppl::obligations::Verdict::proven(copy, *accepted, obligation_for(goal)).is_proven());
+    const auto fresh = cppl::kernel::check(copy, goal, ProofTerm::reflexivity(), CoreLimits{});
+    CPPL_CHECK(fresh.has_value());
+    CPPL_CHECK(cppl::obligations::Verdict::proven(copy, *fresh, obligation_for(goal)).is_proven());
 }
 
 CPPL_TEST(an_acceptance_for_another_goal_does_not_prove_this_one) {
@@ -75,7 +108,7 @@ CPPL_TEST(an_acceptance_for_another_goal_does_not_prove_this_one) {
     const Proposition other =
         Proposition::equality(signed32(), Term::literal(kSigned32, 1), Term::literal(kSigned32, 2));
 
-    const cppl::obligations::Verdict verdict = cppl::obligations::Verdict::proven(*accepted, obligation_for(other));
+    const cppl::obligations::Verdict verdict = cppl::obligations::Verdict::proven(context, *accepted, obligation_for(other));
 
     CPPL_CHECK(!verdict.is_proven());
     CPPL_CHECK(verdict.status() == cppl::obligations::Status::Unresolved);
@@ -112,7 +145,7 @@ CPPL_TEST(an_acceptance_under_trusted_premises_proves_the_goal_relative_to_them)
     const auto accepted = accepted_relative_to(assumed);
     CPPL_CHECK(accepted.has_value());
 
-    const auto verdict = cppl::obligations::Verdict::proven(*accepted, obligation_for(reflexive_goal()), {assumed});
+    const auto verdict = cppl::obligations::Verdict::proven(cppl::kernel::Context{}, *accepted, obligation_for(reflexive_goal()), {assumed});
 
     CPPL_CHECK(verdict.is_proven());
     CPPL_CHECK_EQ(verdict.premises().size(), std::size_t{1});
@@ -125,7 +158,7 @@ CPPL_TEST(an_acceptance_under_premises_is_not_proof_of_the_goal_outright) {
     const auto accepted = accepted_relative_to(premise(0, 1));
     CPPL_CHECK(accepted.has_value());
 
-    const auto verdict = cppl::obligations::Verdict::proven(*accepted, obligation_for(reflexive_goal()));
+    const auto verdict = cppl::obligations::Verdict::proven(cppl::kernel::Context{}, *accepted, obligation_for(reflexive_goal()));
 
     CPPL_CHECK(!verdict.is_proven());
     CPPL_CHECK(verdict.premises().empty());
@@ -136,7 +169,7 @@ CPPL_TEST(an_acceptance_under_one_premise_does_not_name_another) {
     CPPL_CHECK(accepted.has_value());
 
     const auto verdict =
-        cppl::obligations::Verdict::proven(*accepted, obligation_for(reflexive_goal()), {premise(1, 2)});
+        cppl::obligations::Verdict::proven(cppl::kernel::Context{}, *accepted, obligation_for(reflexive_goal()), {premise(1, 2)});
 
     CPPL_CHECK(!verdict.is_proven());
 }
@@ -148,9 +181,29 @@ CPPL_TEST(an_outright_acceptance_does_not_become_relative_to_a_premise) {
     CPPL_CHECK(accepted.has_value());
 
     const auto verdict =
-        cppl::obligations::Verdict::proven(*accepted, obligation_for(reflexive_goal()), {premise(0, 1)});
+        cppl::obligations::Verdict::proven(context, *accepted, obligation_for(reflexive_goal()), {premise(0, 1)});
 
     CPPL_CHECK(!verdict.is_proven());
+}
+
+CPPL_TEST(moving_a_relative_verdict_cannot_launder_its_premises) {
+    namespace o = cppl::obligations;
+    const auto assumed = premise(0, 1);
+    const auto accepted = accepted_relative_to(assumed);
+    CPPL_CHECK(accepted.has_value());
+    auto verdict = o::Verdict::proven(cppl::kernel::Context{}, *accepted, obligation_for(reflexive_goal()), {assumed});
+    auto moved = std::move(verdict);
+    CPPL_CHECK(moved.is_proven());
+    CPPL_CHECK_EQ(moved.premises().size(), std::size_t{1});
+    CPPL_CHECK(!verdict.is_proven());
+    verdict = std::move(moved);
+    CPPL_CHECK(verdict.is_proven());
+    CPPL_CHECK_EQ(verdict.premises().size(), std::size_t{1});
+    CPPL_CHECK(!moved.is_proven());
+    auto assigned = o::Verdict::unresolved("not checked");
+    assigned = verdict;
+    CPPL_CHECK(assigned.is_proven());
+    CPPL_CHECK_EQ(assigned.premises().size(), std::size_t{1});
 }
 
 CPPL_TEST(an_unresolved_verdict_carries_its_reason) {

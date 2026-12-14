@@ -246,7 +246,7 @@ std::vector<obligations::ObligationResult> verify(const obligations::Program& pr
             replay_capture.candidate(obligation, premises, evidence->proof, checked.has_value());
 #endif
             if (checked.has_value()) {
-                verdict = obligations::Verdict::proven(*checked, obligation, premises);
+                verdict = obligations::Verdict::proven(program.context, *checked, obligation, premises);
                 if (composition.owns(index)) {
                     auto recorded = composition.accept(index, evidence->proof, *checked);
                     if (!recorded) {

@@ -73,8 +73,9 @@ struct ArithmeticSystem {
 // less a fresh multiple of 2^width, or equal to it where the conversion widens.
 // A quotient and remainder by a constant satisfy the division identity with the
 // remainder's range and sign; a remainder by an unknown divisor is bounded by
-// it. `locals` types the binders the terms stand under, outermost first, which
-// is what a conversion's operand type is read from.
+// it. `locals` lists the binders outermost first. All operands must type-check
+// against the declared equality type under these binders before translation;
+// free variables, invalid literals and unsupported types are refused.
 [[nodiscard]] std::expected<ArithmeticSystem, CoreError> arithmetic_system(const Context& context,
                                                                            std::span<const Proposition> facts,
                                                                            const Proposition& goal,

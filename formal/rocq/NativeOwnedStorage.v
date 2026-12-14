@@ -400,9 +400,9 @@ Proof.
   symmetry in B. apply R in B. subst y. exists x. auto.
 Qed.
 
-(* operator* and get return references, not copies of T. An address can be
-   borrowed while the cell is live; any later access must re-establish that
-   lifetime. operator-> instead returns a nullable pointer. *)
+(* Raw reference acquisition returns addresses, not copies of T. Any later
+   access must re-establish lifetime. The checked Box wrapper in NativeBoxSource
+   guards live empty slots; the raw nullable pointer operation models get_if. *)
 Definition reference_to {A} i : computation (memory A) nat := fun s =>
   match slots s i with
   | Some (Some a) => match cells s a with Some _ => Returned s a | None => Undefined end

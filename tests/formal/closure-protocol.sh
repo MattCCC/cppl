@@ -53,14 +53,48 @@ if [[ $1 == --describe-build-unit ]]; then
     awk '/^PROVEN /{p++} /^RELATIVE /{r++} /^TRUSTED /{t++} /^COMPLETE /{n=$2} END{print "COUNTS",n+0,p+0,r+0,t+0; print "SOURCES 1"}' "$2"
     cat "$2"
 else
-    [[ $# == 1 ]]; cat "$1"
+    bound=0
+    if [[ $# == 3 && $1 == --with-inventory ]]; then
+        cmp -s "$2" "$3"; bound=1; shift 2
+    fi
+    [[ $# == 1 ]]
+    bytes=$(od -An -v -tx1 "$1" | tr -d ' \n')
+    doc="(ReplayDocument x$bytes x (L) (L"
+    count=$(awk '/^COMPLETE /{print $2}' "$1")
+    for ((i=0;i<count;i++)); do doc+=" (ReplayObligation x$(printf '%02x' "$i") (L) PFalse None)"; done
+    doc+='))'
+    if (( bound )); then printf '(ReplayInventoryDocument %s\n%s\n)\n' "$doc" "$doc"
+    else printf '%s\n' "$doc"; fi
 fi
 MOCK
 cat > "$work/mock/checker" <<'MOCK'
 #!/usr/bin/env bash
 set -euo pipefail
 if [[ $# == 2 && $1 == --test-cases ]]; then shift; fi
+bound=0
+if [[ $# == 2 && $1 == --inventory ]]; then bound=1; shift; fi
 [[ $# == 1 ]]
+# Framed transport contains the fake report as a hex token. This is only
+# a fixture codec, not the extracted checker or its typed wire parser.
+if (( bound )); then
+    { IFS= read -r first; IFS= read -r actual; IFS= read -r close; ! IFS= read -r extra; } < "$1" || exit 2
+    [[ $first == '(ReplayInventoryDocument '* && $close == ')' ]] || exit 2
+    [[ ${first#'(ReplayInventoryDocument '} == "$actual" ]] || { echo REFUSED; exit 1; }
+    doc=$actual
+elif grep -q '^(' "$1"; then
+    IFS= read -r doc < "$1"
+    [[ $doc == '(ReplayDocument '* ]] || exit 2
+else
+    doc=''
+fi
+if [[ -n $doc ]]; then
+    bytes=${doc#'(ReplayDocument x'}; bytes=${bytes%% *}
+    [[ $bytes =~ ^([0-9a-f]{2})+$ ]] || exit 2
+    report=$(mktemp)
+    trap 'rm -f "$report"' EXIT
+    printf '%b' "$(printf '%s' "$bytes" | sed 's/../\\x&/g')" > "$report"
+    set -- "$report"
+fi
 case "${CPPL_PROTOCOL_CORRUPT:-}" in
     relative) sed 's/^RELATIVE 0 "assumption"$/RELATIVE 0 "another"/' "$1" ;;
     trusted) sed 's/^TRUSTED 1 "assumption"$/TRUSTED 1 "another"/' "$1" ;;
@@ -108,8 +142,11 @@ unset CPPL_PROTOCOL_TOOL_MARKER
 records="$work/records"; mkdir -p "$records/call"
 record="$records/call"; check="$root/tools/formal/check-capture.sh"
 printf '4 2 1 1 0 0 1\n' > "$record/complete"
+printf 'NATIVE PROVEN 0\nNATIVE REJECTED 1\nNATIVE TRUSTED 2 "assumption"\nNATIVE SKIPPED 3 "skipped"\n' > "$record/observations"
 printf 'PROVEN 0\nREJECTED 1\nTRUSTED 2 "assumption"\nCOMPLETE 3\n' > "$record/batch-0.evidence"
 printf 'PROVEN 0\nREJECTED 1\nTRUSTED 2 "assumption"\nCOMPLETE 3\n' > "$record/batch-0.expected"
+"$emitter" "$record/batch-0.evidence" > "$work/fixture.wire"
+awk -v expected=3 -f "$root/tools/formal/capture-inputs.awk" "$work/fixture.wire" > "$record/inputs"
 "$check" "$records" "$emitter" "$checker" > "$work/ok"
 grep -qx 'M5 COMPLETE calls=1 obligations=4 checked=2 trusted=1 no_candidate=1 written_checks=0 auxiliary_checks=0' "$work/ok"
 refuse() {
@@ -128,6 +165,17 @@ printf '4 2 1 0 0 0 1\n' > "$record/complete"; refuse wrong-accounting
 printf '4 2 1 1 0 0 2\n' > "$record/complete"; refuse missing-batch
 printf '4 2 1 1 0 0 1\nextra\n' > "$record/complete"; refuse trailing-completion
 mv "$work/saved" "$record/complete"
+cp "$record/observations" "$work/ledger.saved"
+sed 's/NATIVE REJECTED 1/NATIVE PROVEN 1/' "$work/ledger.saved" > "$record/observations"
+refuse ledger-verdict
+sed 's/NATIVE REJECTED 1/WRITTEN REJECTED 1/' "$work/ledger.saved" > "$record/observations"
+refuse ledger-phase
+sed 's/NATIVE SKIPPED 3/NATIVE SKIPPED 2/' "$work/ledger.saved" > "$record/observations"
+refuse ledger-ordinal
+sed 's/"assumption"/"different"/' "$work/ledger.saved" > "$record/observations"
+refuse ledger-premise-identity
+rm "$record/observations"; refuse missing-ledger
+mv "$work/ledger.saved" "$record/observations"
 cp "$record/batch-0.evidence" "$work/saved"
 printf 'PROVEN 0\nPROVEN 1\nTRUSTED 2 "assumption"\nCOMPLETE 3\n' > "$record/batch-0.evidence"; refuse disagreement
 printf 'PROVEN 0\nREJECTED 1\nTRUSTED 2\nCOMPLETE 3\n' > "$record/batch-0.evidence"; refuse missing-trust-name
@@ -138,13 +186,31 @@ mkdir "$records/incomplete"; refuse incomplete-record; rmdir "$records/incomplet
 touch "$record/extra"; refuse extra-artifact; rm "$record/extra"
 # Private deep observations use the same status contract and must never
 # coexist with a canonical batch or escape comparison.
-mv "$record/batch-0.evidence" "$record/batch-0.wire"
+mv "$record/batch-0.evidence" "$work/original.evidence"
+cp "$work/fixture.wire" "$record/batch-0.wire"
 "$check" "$records" "$emitter" "$checker" | grep -q '^M5 COMPLETE '
 cp "$record/batch-0.wire" "$work/saved"
 printf 'PROVEN 0\n' > "$record/batch-0.wire"; refuse partial-private-verdict
 mv "$work/saved" "$record/batch-0.wire"
+# The mock checker ignores row identities: these all retain the same verdicts.
+sed 's/ReplayObligation x00 /ReplayObligation xff /' "$work/fixture.wire" > "$record/batch-0.wire"
+refuse equal-verdict-identity-substitution
+sed 's/ReplayObligation x00 (L) PFalse None/ReplayObligation x00 (L) PFalse (Some ERefl)/' "$work/fixture.wire" > "$record/batch-0.wire"
+refuse equal-verdict-evidence-substitution
+sed 's/ReplayObligation x00 (L) PFalse None/ReplayObligation x00 (L) (PAll (TInt 8 false) PFalse) None/' "$work/fixture.wire" > "$record/batch-0.wire"
+refuse equal-verdict-goal-substitution
+sed 's/ReplayObligation x00 (L)/ReplayObligation x00 (L (Pair x01 PFalse))/' "$work/fixture.wire" > "$record/batch-0.wire"
+refuse equal-verdict-premise-substitution
+sed 's/ReplayObligation x00 /ReplayObligation xff /;s/ReplayObligation x01 /ReplayObligation x00 /;s/ReplayObligation xff /ReplayObligation x01 /' "$work/fixture.wire" > "$record/batch-0.wire"
+refuse equal-verdict-reordering
+sed 's/ x (L) (L/ x01 (L) (L/' "$work/fixture.wire" > "$record/batch-0.wire"
+refuse equal-verdict-context-substitution
+cp "$work/fixture.wire" "$record/batch-0.wire"
+cp "$record/inputs" "$work/inputs.saved"
+rm "$record/inputs"; refuse missing-input-ledger
+mv "$work/inputs.saved" "$record/inputs"
 cp "$record/batch-0.wire" "$record/batch-0.evidence"; refuse ambiguous-batch
-rm "$record/batch-0.evidence"
-mv "$record/batch-0.wire" "$record/batch-0.evidence"
+rm "$record/batch-0.evidence" "$record/batch-0.wire"
+mv "$work/original.evidence" "$record/batch-0.evidence"
 "$check" "$records" "$emitter" "$checker" | grep -q '^M5 COMPLETE '
-printf '%s\n' 'M5/M6 closure protocol: build mutations, three verdict-stream refusals and twelve capture refusals passed (mock processes only)'
+printf '%s\n' 'M5/M6 closure protocol: build mutations, verdict-stream and exact input-ledger refusals passed (mock processes only)'

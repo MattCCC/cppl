@@ -11,9 +11,9 @@
 #include <cstdint>
 #include <expected>
 #include <limits>
-#include <map>
+#include "cppl/kernel/ordered_table.hpp"
 #include <optional>
-#include <set>
+#include "cppl/kernel/builder_fuel.hpp"
 #include <span>
 #include <string>
 #include <utility>
@@ -96,7 +96,7 @@ struct TypedTermOrder {
 
 // A linear expression over the system's variables.
 struct Expression {
-    std::map<std::uint32_t, Wide> terms;
+    detail::OrderedTable<std::uint32_t, Wide> terms;
     Wide constant = 0;
 };
 
@@ -262,6 +262,8 @@ class Builder {
 
     // The machine value of `term` at `type`, as a linear expression.
     std::expected<Expression, CoreError> value(const Term& term, const IntType& type) {
+        detail::BuilderFuel::Scope frame(fuel_);
+        if (!frame) return fail("arithmetic translation recursion limit exceeded");
         auto normalized = normal(term);
         if (!normalized) {
             return std::unexpected(normalized.error());
@@ -364,6 +366,8 @@ class Builder {
 
     // The variable standing for a product of factors: its machine value.
     std::expected<std::uint32_t, CoreError> variable(const IntType& type, const std::vector<Term>& factors) {
+        detail::BuilderFuel::Scope frame(fuel_);
+        if (!frame) return fail("arithmetic translation recursion limit exceeded");
         TypedTerm key{type, render_factors(type, factors)};
         if (const auto found = variables_.find(key); found != variables_.end()) {
             return found->second;
@@ -536,6 +540,8 @@ class Builder {
     // type is one of the target, the two are equal; otherwise they differ by a
     // fresh multiple of 2^width, which bounding `variable` by its type pins.
     std::expected<void, CoreError> define_conversion(std::uint32_t variable, const Prim& primitive) {
+        detail::BuilderFuel::Scope frame(fuel_);
+        if (!frame) return fail("arithmetic translation recursion limit exceeded");
         const IntType& target = primitive.type;
         auto source = type_of(context_, locals_, primitive.arguments[0], limits_);
         if (!source) {
@@ -608,9 +614,11 @@ class Builder {
     // unsigned type never above the dividend. Each holds for a zero divisor
     // too, whose remainder is the dividend. The quotient is left unknown.
     std::expected<void, CoreError> define_division(const Prim& primitive) {
+        detail::BuilderFuel::Scope frame(fuel_);
+        if (!frame) return fail("arithmetic translation recursion limit exceeded");
         const IntType& type = primitive.type;
         const Term quotient_term = Term::primitive(PrimOp::Quotient, type, primitive.arguments);
-        if (!divisions_.insert(TypedTerm{type, quotient_term}).second) {
+        if (!divisions_.try_emplace(TypedTerm{type, quotient_term}, true).second) {
             return {};
         }
         auto quotient = variable(type, {quotient_term});
@@ -852,22 +860,61 @@ class Builder {
     const Context& context_;
     std::span<const Type> locals_;
     const CoreLimits& limits_;
+    detail::BuilderFuel fuel_;
     ArithmeticSystem system_;
-    std::map<TypedTerm, std::uint32_t, TypedTermOrder> variables_;
-    std::map<TypedTerm, Expression, TypedTermOrder> values_;
+    detail::OrderedTable<TypedTerm, std::uint32_t, TypedTermOrder> variables_;
+    detail::OrderedTable<TypedTerm, Expression, TypedTermOrder> values_;
     // The quotients whose division identity is already stated, by their term.
-    std::set<TypedTerm, TypedTermOrder> divisions_;
+    detail::OrderedTable<TypedTerm, bool, TypedTermOrder> divisions_;
     // The range a widening conversion's value is always in: its source type's.
-    std::map<std::uint32_t, std::pair<Wide, Wide>> ranges_;
+    detail::OrderedTable<std::uint32_t, std::pair<Wide, Wide>> ranges_;
 };
+
+// The public Builder boundary is also used by proof producers. Do not rely
+// on a previous call to the proof checker to establish the typing contract.
+std::expected<void, CoreError> admit_arithmetic_equality(const Context& context, std::span<const Type> locals,
+                                                         const Proposition& proposition, const CoreLimits& limits) {
+    const auto* equality = std::get_if<Eq>(&proposition.node);
+    if (equality == nullptr || !equality->type.is_integer() || !is_supported(equality->type.integer_type())) {
+        return fail("linear arithmetic requires a supported integer equality");
+    }
+    auto lhs = type_of(context, locals, equality->lhs, limits);
+    if (!lhs) {
+        return std::unexpected(lhs.error());
+    }
+    if (!(*lhs == equality->type)) {
+        return fail("the left arithmetic operand has the wrong type");
+    }
+    auto rhs = type_of(context, locals, equality->rhs, limits);
+    if (!rhs) {
+        return std::unexpected(rhs.error());
+    }
+    if (!(*rhs == equality->type)) {
+        return fail("the right arithmetic operand has the wrong type");
+    }
+    return {};
+}
 
 } // namespace
 
 std::expected<ArithmeticSystem, CoreError> arithmetic_system(const Context& context, std::span<const Proposition> facts,
                                                              const Proposition& goal, const CoreLimits& limits,
-                                                             std::span<const Type> locals) {
+                                                             std::span<const Type> locals) try {
     if (facts.size() > limits.max_arithmetic_facts) {
         return fail("an arithmetic step uses more than " + std::to_string(limits.max_arithmetic_facts) + " facts");
+    }
+    if (limits.max_term_depth == std::numeric_limits<std::uint32_t>::max()) {
+        return fail("depth limit leaves no room for a checked successor");
+    }
+    for (const Proposition& fact : facts) {
+        if (auto admitted = admit_arithmetic_equality(context, locals, fact, limits); !admitted) {
+            return std::unexpected(admitted.error());
+        }
+    }
+    if (!std::holds_alternative<Falsity>(goal.node)) {
+        if (auto admitted = admit_arithmetic_equality(context, locals, goal, limits); !admitted) {
+            return std::unexpected(admitted.error());
+        }
     }
     Builder builder(context, locals, limits);
     for (const Proposition& fact : facts) {
@@ -879,6 +926,8 @@ std::expected<ArithmeticSystem, CoreError> arithmetic_system(const Context& cont
         return std::unexpected(negated.error());
     }
     return builder.take();
+} catch (const std::bad_variant_access&) {
+    return fail("invalid variant in arithmetic input");
 }
 
 } // namespace cppl::kernel

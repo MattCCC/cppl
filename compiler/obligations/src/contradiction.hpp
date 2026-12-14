@@ -47,7 +47,8 @@ struct Standing {
 };
 
 // Whether `proposition` can stand as a fact in a linear-arithmetic step.
-[[nodiscard]] bool arithmetic_fact(const kernel::Context& context, const kernel::Proposition& proposition);
+[[nodiscard]] bool arithmetic_fact(const kernel::Context& context, const kernel::Proposition& proposition,
+                                   std::span<const kernel::Type> locals);
 
 // Evidence of `False` from `named`, the evidence a claim names, and the premises
 // `standing` where it is made, innermost first.
@@ -65,6 +66,7 @@ struct Standing {
 // find a contradiction, never make one appear.
 [[nodiscard]] std::expected<kernel::ProofTerm, Unestablished> refute(const kernel::Context& context,
                                                                      kernel::ArithmeticFact named,
-                                                                     std::span<const Standing> standing);
+                                                                     std::span<const Standing> standing,
+                                                                     std::span<const kernel::Type> locals);
 
 } // namespace cppl::obligations::detail

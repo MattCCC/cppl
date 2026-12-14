@@ -163,3 +163,262 @@ Print Assumptions captured_allocation_2_universal.
 Print Assumptions captured_allocation_3_compiles.
 Print Assumptions captured_allocation_3_mutations.
 Print Assumptions captured_allocation_3_universal.
+
+(* The arithmetic helper fragments occupy consecutive three-line productions
+   after support_fail. Reuse the same captured bytes, not a second fixture. *)
+From CppL Require Import NativeCheckedBuiltin NativeExecution NativeArithmeticCertificate.
+Definition captured_wide_add := firstn 3 (skipn 3 captured_builder_support).
+Definition captured_wide_multiply := firstn 3 (skipn 6 captured_builder_support).
+Definition captured_wide_subtract := firstn 3 (skipn 9 captured_builder_support).
+Example captured_wide_helpers_compile :
+  compile_builtin captured_wide_add = Some WideAdd /\
+  compile_builtin captured_wide_multiply = Some WideMultiply /\
+  compile_builtin captured_wide_subtract = Some WideSubtract.
+Proof. vm_compute. repeat split; reflexivity. Qed.
+Theorem captured_wide_add_refines : forall a b old,
+  exists x ok, execute_builtin_source captured_wide_add a b old = Some (Returned x ok) /\
+    wide_representable x /\ discard_overflow (x,ok) = checked_wide (a+b)%Z.
+Proof. intros. eapply (builtin_source_returns _ WideAdd); apply (proj1 captured_wide_helpers_compile). Qed.
+Theorem captured_wide_multiply_refines : forall a b old,
+  exists x ok, execute_builtin_source captured_wide_multiply a b old = Some (Returned x ok) /\
+    wide_representable x /\ discard_overflow (x,ok) = checked_wide (a*b)%Z.
+Proof. intros. eapply (builtin_source_returns _ WideMultiply); apply (proj1 (proj2 captured_wide_helpers_compile)). Qed.
+Theorem captured_wide_subtract_refines : forall a b old,
+  exists x ok, execute_builtin_source captured_wide_subtract a b old = Some (Returned x ok) /\
+    wide_representable x /\ discard_overflow (x,ok) = checked_wide (a-b)%Z.
+Proof. intros. eapply (builtin_source_returns _ WideSubtract); apply (proj2 (proj2 captured_wide_helpers_compile)). Qed.
+Print Assumptions captured_wide_helpers_compile.
+Print Assumptions captured_wide_add_refines.
+Print Assumptions captured_wide_multiply_refines.
+Print Assumptions captured_wide_subtract_refines.
+
+From CppL Require Import NativePolynomialSource NativePolynomialReader Syntax Normalize NativeBudget.
+@@polynomial_reader_source@@
+@@polynomial_finish_source@@
+@@polynomial_entry_source@@
+Example captured_polynomial_compiles :
+  compile_polynomial_source captured_polynomial_reader captured_polynomial_finish captured_polynomial_entry = true.
+Proof. vm_compute. reflexivity. Qed.
+Theorem captured_polynomial_exact :
+  captured_polynomial_reader = polynomial_reader_source /\
+  captured_polynomial_finish = polynomial_finish_source /\ captured_polynomial_entry = polynomial_entry_source.
+Proof. apply compile_polynomial_source_exact, captured_polynomial_compiles. Qed.
+Theorem captured_polynomial_reader_refines : forall w s depth degree terms limit t p used,
+  (0 <= limit <= uint64_max)%Z ->
+  execute_polynomial_source captured_polynomial_reader captured_polynomial_finish captured_polynomial_entry
+    w s depth degree terms limit t = PolynomialReturned p used ->
+  p = read w s t /\ (0 <= used <= limit)%Z.
+Proof.
+  intros. apply polynomial_source_refines in H0; [tauto|assumption].
+Qed.
+Example captured_polynomial_mutations :
+  forallb (fun i => negb (compile_polynomial_source (corrupt_line i captured_polynomial_reader)
+    captured_polynomial_finish captured_polynomial_entry)) (seq 0 (List.length captured_polynomial_reader)) = true /\
+  forallb (fun i => negb (compile_polynomial_source captured_polynomial_reader
+    (corrupt_line i captured_polynomial_finish) captured_polynomial_entry)) (seq 0 (List.length captured_polynomial_finish)) = true /\
+  forallb (fun i => negb (compile_polynomial_source captured_polynomial_reader
+    captured_polynomial_finish (corrupt_line i captured_polynomial_entry))) (seq 0 (List.length captured_polynomial_entry)) = true.
+Proof. vm_compute. repeat split; reflexivity. Qed.
+Print Assumptions captured_polynomial_compiles.
+Print Assumptions captured_polynomial_exact.
+Print Assumptions captured_polynomial_reader_refines.
+Print Assumptions captured_polynomial_mutations.
+
+From CppL Require Import NativePolynomialMapLifetime NativeExecution.
+Theorem captured_polynomial_map_defined : forall modulus max_terms k c failure m,
+  execute_accumulate_map_source captured_polynomial_reader captured_polynomial_finish captured_polynomial_entry
+    modulus max_terms k c failure m <> Some Undefined.
+Proof. intros; apply accumulate_map_source_defined. Qed.
+Theorem captured_polynomial_map_executes : forall modulus max_terms k c failure m,
+  execute_accumulate_map_source captured_polynomial_reader captured_polynomial_finish captured_polynomial_entry
+    modulus max_terms k c failure m = Some (accumulate_node modulus max_terms k c failure m).
+Proof. intros. unfold execute_accumulate_map_source. now rewrite captured_polynomial_compiles. Qed.
+Print Assumptions captured_polynomial_map_defined.
+Print Assumptions captured_polynomial_map_executes.
+
+From CppL Require Import NativeFactorMap NativePolynomialExecution.
+Theorem captured_polynomial_executable_insert : forall modulus cap k c xs ys,
+  coefficient_modulus modulus ->
+  execute_ins_at modulus cap k c xs = Some ys ->
+  compile_polynomial_source captured_polynomial_reader captured_polynomial_finish captured_polynomial_entry = true /\
+  ys = ins modulus k c xs /\ (List.length ys <= cap)%nat.
+Proof.
+  intros modulus cap k c xs ys M E. split; [exact captured_polynomial_compiles|].
+  eapply execute_ins_at_refines; eauto.
+Qed.
+Print Assumptions captured_polynomial_executable_insert.
+Theorem captured_polynomial_result_ordered : forall w s depth degree terms limit t p used,
+  execute_polynomial_source captured_polynomial_reader captured_polynomial_finish captured_polynomial_entry
+    w s depth degree terms limit t = PolynomialReturned p used ->
+  factor_sorted (fst p) /\ NoDup (map fst (fst p)).
+Proof.
+  intros w s depth degree terms limit t p used E. unfold execute_polynomial_source in E.
+  rewrite captured_polynomial_compiles in E. destruct (int_ty_ok w s); [|discriminate].
+  destruct (Z.of_nat depth <? uint32_max)%Z; [|discriminate].
+  destruct (read_run_at w s limit degree terms (S depth) 0%Z t) as [[q z]|] eqn:R; [|discriminate].
+  inversion E; subst q z. assert (W : factor_sorted (fst p)) by (eapply reader_read_sorted_at; exact R).
+  split; [exact W|now apply factor_sorted_keys_unique].
+Qed.
+Print Assumptions captured_polynomial_result_ordered.
+
+From CppL Require Import NativeComparatorSource NativeTermOrder.
+@@comparator_helpers_source@@
+@@comparator_dispatch_source@@
+@@comparator_describe_source@@
+Example captured_comparator_compiles :
+  compile_comparator_source captured_comparator_helpers captured_comparator_dispatch captured_comparator_describe = true.
+Proof. vm_compute. reflexivity. Qed.
+Theorem captured_comparator_dispatch_exact : forall a b,
+  execute_comparator_source captured_comparator_helpers captured_comparator_dispatch captured_comparator_describe a b = Some (tcmp a b).
+Proof. intros. unfold execute_comparator_source. rewrite captured_comparator_compiles. apply execute_compare_dispatch_exact. Qed.
+Theorem captured_comparator_factor_exact : forall a b,
+  execute_factor_source captured_comparator_helpers captured_comparator_dispatch captured_comparator_describe a b = Some (native_factor_order a b).
+Proof. intros. apply factor_source_exact, captured_comparator_compiles. Qed.
+Theorem captured_comparator_strict_weak :
+  (forall a, execute_factor_source captured_comparator_helpers captured_comparator_dispatch captured_comparator_describe a a <> Some Lt) /\
+  (forall a b c,
+    execute_factor_source captured_comparator_helpers captured_comparator_dispatch captured_comparator_describe a b = Some Lt ->
+    execute_factor_source captured_comparator_helpers captured_comparator_dispatch captured_comparator_describe b c = Some Lt ->
+    execute_factor_source captured_comparator_helpers captured_comparator_dispatch captured_comparator_describe a c = Some Lt) /\
+  (forall a b c,
+    execute_factor_source captured_comparator_helpers captured_comparator_dispatch captured_comparator_describe a b <> Some Lt ->
+    execute_factor_source captured_comparator_helpers captured_comparator_dispatch captured_comparator_describe b a <> Some Lt ->
+    execute_factor_source captured_comparator_helpers captured_comparator_dispatch captured_comparator_describe b c <> Some Lt ->
+    execute_factor_source captured_comparator_helpers captured_comparator_dispatch captured_comparator_describe c b <> Some Lt ->
+    execute_factor_source captured_comparator_helpers captured_comparator_dispatch captured_comparator_describe a c <> Some Lt /\
+    execute_factor_source captured_comparator_helpers captured_comparator_dispatch captured_comparator_describe c a <> Some Lt).
+Proof. apply factor_source_strict_weak, captured_comparator_compiles. Qed.
+Definition corrupt_comparator_line i (src : list string) : list string :=
+  firstn i src ++ ("invalid source line"%string :: skipn (S i) src).
+Example captured_comparator_mutations_refused :
+  forallb (fun i => negb (compile_comparator_source (corrupt_comparator_line i captured_comparator_helpers)
+      captured_comparator_dispatch captured_comparator_describe)) (seq 0 (List.length captured_comparator_helpers)) = true /\
+  forallb (fun i => negb (compile_comparator_source captured_comparator_helpers
+      (corrupt_comparator_line i captured_comparator_dispatch) captured_comparator_describe)) (seq 0 (List.length captured_comparator_dispatch)) = true /\
+  forallb (fun i => negb (compile_comparator_source captured_comparator_helpers captured_comparator_dispatch
+      (corrupt_comparator_line i captured_comparator_describe))) (seq 0 (List.length captured_comparator_describe)) = true.
+Proof. vm_compute. repeat split; reflexivity. Qed.
+Print Assumptions captured_comparator_compiles.
+Print Assumptions captured_comparator_dispatch_exact.
+Print Assumptions captured_comparator_factor_exact.
+Print Assumptions captured_comparator_strict_weak.
+Print Assumptions captured_comparator_mutations_refused.
+
+Theorem captured_comparator_structural_equality : forall a b,
+  execute_comparator_source captured_comparator_helpers captured_comparator_dispatch captured_comparator_describe a b = Some Eq <-> a=b.
+Proof. intros. apply comparator_source_equal_exact, captured_comparator_compiles. Qed.
+Theorem captured_factor_structural_equality : forall a b,
+  execute_factor_source captured_comparator_helpers captured_comparator_dispatch captured_comparator_describe a b = Some Eq <-> a=b.
+Proof. intros. apply factor_source_equal_exact, captured_comparator_compiles. Qed.
+Print Assumptions captured_comparator_structural_equality.
+Print Assumptions captured_factor_structural_equality.
+
+From CppL Require Import NativeBuilderAdmission NativeSystemTransport NativeConfiguredCheck NativeBooleanBuilder Typing.
+@@builder_entry_source@@
+Example captured_builder_entry_recognized :
+  recognize_builder_entry captured_builder_entry_source = true.
+Proof. vm_compute. reflexivity. Qed.
+Example captured_builder_entry_mutations :
+  forallb (fun i => negb (recognize_builder_entry (corrupt_line i captured_builder_entry_source)))
+    (seq 0 (List.length captured_builder_entry_source)) = true.
+Proof. vm_compute. reflexivity. Qed.
+Theorem captured_builder_entry_refines : forall C depth cap normal_fuel fuel build G Fs P s,
+  builder_correspondence_at C normal_fuel fuel build ->
+  execute_builder_entry captured_builder_entry_source C depth cap build G Fs P = Some s ->
+  Forall (fun F => Typing.valid (c_sig C) G F = true) Fs /\ Typing.valid (c_sig C) G P = true /\
+  exists t, arithmetic_system_at (c_sig C) (c_body C) G normal_fuel fuel Fs P = Some t /\ system_equiv s t.
+Proof. intros. exact (proj2 (@execute_builder_entry_refines _ _ _ _ _ _ _ _ _ _ _ H H0)). Qed.
+Print Assumptions captured_builder_entry_recognized.
+Print Assumptions captured_builder_entry_mutations.
+Print Assumptions captured_builder_entry_refines.
+Theorem captured_configured_builder_exact : forall C L G Fs P,
+  execute_builder_entry captured_builder_entry_source C (configured_depth L) (configured_facts L)
+    (boolean_builder_with_terms C (configured_depth L) (configured_degree L) (configured_steps L)
+      (configured_terms L) (configured_linear_fuel L)) G Fs P = configured_build C L G Fs P.
+Proof.
+  intros. unfold execute_builder_entry, configured_build. now rewrite captured_builder_entry_recognized.
+Qed.
+Theorem captured_configured_builder_refines : forall C L G Fs P s,
+  (0 <= configured_steps L <= uint64_max)%Z ->
+  execute_builder_entry captured_builder_entry_source C (configured_depth L) (configured_facts L)
+    (boolean_builder_with_terms C (configured_depth L) (configured_degree L) (configured_steps L)
+      (configured_terms L) (configured_linear_fuel L)) G Fs P = Some s ->
+  Forall (fun F => Typing.valid (c_sig C) G F = true) Fs /\ Typing.valid (c_sig C) G P = true /\
+  exists t, arithmetic_system_at (c_sig C) (c_body C) G (S (configured_depth L))
+    (configured_linear_fuel L) Fs P = Some t /\ system_equiv s t.
+Proof.
+  intros C L G Fs P s B E. rewrite captured_configured_builder_exact in E.
+  destruct (configured_build_valid C L G Fs P s E) as [F V]. split; [exact F|]. split; [exact V|].
+  exact (configured_build_refines C L B G Fs P s E).
+Qed.
+Print Assumptions captured_configured_builder_exact.
+Print Assumptions captured_configured_builder_refines.
+
+From CppL Require Import NativeOrderedTable NativeOrderedTableSource NativeOrderedTableArithmetic.
+@@ordered_table_source@@
+Example captured_ordered_table_recognized : recognize_ordered_table captured_ordered_table_source = true.
+Proof. vm_compute. reflexivity. Qed.
+Example captured_ordered_table_mutations :
+  forallb (fun i => negb (recognize_ordered_table (corrupt_line i captured_ordered_table_source)))
+    (seq 0 (List.length captured_ordered_table_source)) = true.
+Proof. vm_compute. reflexivity. Qed.
+Theorem captured_ordered_table_exact : captured_ordered_table_source = ordered_table_source.
+Proof. apply ordered_table_source_exact. exact captured_ordered_table_recognized. Qed.
+Theorem captured_ordered_table_lookup : forall V k (t : ordered_tree (nat*V)) r,
+  @table_ordered nat V Nat.compare t -> execute_table_find captured_ordered_table_source k t = Some r ->
+  r = @ordered_find nat Nat.compare V k (tree_rows t).
+Proof. intros. eapply source_table_find_refines; eauto. Qed.
+Theorem captured_ordered_table_subtraction : forall rows t,
+  coefficient_ordered t -> option_map tree_rows (coefficient_subtract_rows t rows) =
+  run_rows subtract_step rows (tree_rows t).
+Proof. apply coefficient_subtract_loop_exact. Qed.
+Print Assumptions captured_ordered_table_recognized.
+Print Assumptions captured_ordered_table_mutations.
+Print Assumptions captured_ordered_table_exact.
+Print Assumptions captured_ordered_table_lookup.
+Print Assumptions captured_ordered_table_subtraction.
+
+From CppL Require Import NativeOrderedBalance NativeOrderedCursor NativeOrderedSearch NativeTypedTables.
+Definition captured_typed_order := firstn 16 (skipn 21 captured_builder_support).
+Example captured_typed_order_exact : captured_typed_order = support_typed_order.
+Proof. vm_compute. reflexivity. Qed.
+Theorem captured_ordered_table_insert_complete : forall V k v (t u : ordered_tree (nat*V)) flag,
+  @table_ordered nat V Nat.compare t -> avl_balanced t ->
+  execute_table_insert captured_ordered_table_source k v t = Some (u,flag) ->
+  @table_ordered nat V Nat.compare u /\ avl_balanced u /\ height_gap t u 1 /\
+  flag = negb (@has_value V (@tree_find nat V Nat.compare k t)).
+Proof. intros. eapply source_table_insert_complete; eauto. Qed.
+Theorem captured_ordered_table_iteration : forall A (t : ordered_tree A),
+  execute_table_iteration captured_ordered_table_source t = Some (tree_rows t).
+Proof. intros. unfold execute_table_iteration. rewrite captured_ordered_table_recognized, cursor_walk_all. reflexivity. Qed.
+Print Assumptions captured_typed_order_exact.
+Print Assumptions captured_ordered_table_insert_complete.
+Print Assumptions captured_ordered_table_iteration.
+
+From CppL Require Import NativeBuilderFuel NativeBuilderTableLookup.
+@@builder_fuel_header@@
+@@builder_fuel_prologues@@
+Example captured_builder_fuel_recognized :
+  recognize_builder_fuel captured_builder_fuel_header captured_builder_fuel_prologues = true.
+Proof. vm_compute. reflexivity. Qed.
+Example captured_builder_fuel_header_mutations :
+  forallb (fun i => negb (recognize_builder_fuel (corrupt_line i captured_builder_fuel_header)
+    captured_builder_fuel_prologues)) (seq 0 (List.length captured_builder_fuel_header)) = true.
+Proof. vm_compute. reflexivity. Qed.
+Example captured_builder_fuel_prologue_mutations :
+  forallb (fun i => negb (recognize_builder_fuel captured_builder_fuel_header
+    (corrupt_line i captured_builder_fuel_prologues))) (seq 0 (List.length captured_builder_fuel_prologues)) = true.
+Proof. vm_compute. reflexivity. Qed.
+Theorem captured_builder_fuel_exact :
+  captured_builder_fuel_header = builder_fuel_header /\
+  captured_builder_fuel_prologues = builder_fuel_prologues /\ builder_native_fuel = max_linear_depth.
+Proof. destruct (builder_fuel_source_exact _ _ captured_builder_fuel_recognized) as [H P].
+  split; [exact H|]. split; [exact P|apply builder_native_fuel_exact]. Qed.
+Theorem captured_builder_fuel_restoration : forall p n,
+  snd (execute_call_program p n) = n.
+Proof. apply execute_call_restores. Qed.
+Print Assumptions captured_builder_fuel_recognized.
+Print Assumptions captured_builder_fuel_header_mutations.
+Print Assumptions captured_builder_fuel_prologue_mutations.
+Print Assumptions captured_builder_fuel_exact.
+Print Assumptions captured_builder_fuel_restoration.

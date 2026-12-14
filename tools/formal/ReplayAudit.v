@@ -53,3 +53,53 @@ Print Assumptions replay_execution_one_valid.
 Print Assumptions replay_execution_run_checked.
 Print Assumptions replay_execution_run_length.
 Print Assumptions replay_execution_run_valid.
+Print Assumptions replay_execution_run_iff.
+Print Assumptions replay_execution_run_nth.
+Print Assumptions replay_execution_run_no_extra_result.
+Print Assumptions replay_execution_trusted_exact.
+Print Assumptions replay_execution_unnamed_rejected.
+Print Assumptions replay_execution_missing_proof_relative_rejected.
+From CppL Require Import ReplayInventory.
+Print Assumptions replay_bound_inventory_exact.
+Print Assumptions replay_bound_inventory_context_refusal.
+Print Assumptions replay_bound_inventory_claim_refusal.
+Print Assumptions replay_bound_inventory_valid.
+Print Assumptions replay_bound_inventory_no_rejected.
+Print Assumptions replay_bound_inventory_length.
+Print Assumptions replay_execution_build_fact_budget.
+Print Assumptions replay_execution_arithmetic_fact_budget.
+From CppL Require NativeFactorMap NativePolynomialExecution.
+Print Assumptions NativeFactorMap.factor_mutate_defined.
+Print Assumptions NativeFactorMap.factor_mutate_projects.
+Print Assumptions NativeFactorMap.factor_finish_matches_ins.
+Print Assumptions NativeFactorMap.factor_execute_rows_sorted.
+Print Assumptions NativePolynomialExecution.execute_ins_at_refines.
+Print Assumptions NativePolynomialExecution.execute_accumulate_sorted_at.
+From CppL Require NativeTermOrder NativeComparatorSource.
+Print Assumptions NativeTermOrder.term_order_code_exact.
+Print Assumptions NativeTermOrder.degree_order_strict_weak.
+Print Assumptions NativeFactorMap.native_factor_order_strict_weak.
+Print Assumptions NativeFactorMap.factor_order_agrees_exact.
+Print Assumptions NativeFactorMap.factor_sorted_search_guard.
+Print Assumptions NativeComparatorSource.execute_compare_dispatch_exact.
+Print Assumptions NativeComparatorSource.compare_index_no_bad_subscript.
+Print Assumptions NativeComparatorSource.factor_source_strict_weak.
+From CppL Require NativeTypeSpelling NativeTermIdentity.
+Print Assumptions NativeTypeSpelling.type_order_key_injective.
+Print Assumptions NativeTermIdentity.term_compare_equal_exact.
+Print Assumptions NativeTermIdentity.degree_compare_equal_exact.
+Print Assumptions NativeTermIdentity.term_eqb_exact.
+Print Assumptions NativeTermIdentity.prop_eqb_exact.
+Print Assumptions NativeTermIdentity.type_eqb_exact.
+Print Assumptions NativeFactorMap.factor_compare_native_exact.
+Print Assumptions NativeFactorMap.factor_order_guard_always.
+Print Assumptions NativeFactorMap.factor_native_map_write_wf.
+Print Assumptions NativeFactorMap.factor_native_map_erase_wf.
+Print Assumptions NativeFactorMap.factor_import_native_wf.
+Print Assumptions NativeFactorMap.factor_execute_rows_sorted_no_order_refusal.
+
+From CppL Require NativeReplayStorage.
+Print Assumptions NativeReplayStorage.replay_release_interval_exact.
+Print Assumptions NativeReplayStorage.replay_scope_refusal_heap.
+Print Assumptions NativeReplayStorage.replay_scope_caller_clean.
+Print Assumptions NativeReplayStorage.replay_decision_releases_caller.

@@ -1,9 +1,13 @@
 (* Independent capture of the pinned native typing and context source. *)
 From Stdlib Require Import List String Bool Arith.
-From CppL Require Import NativeTypingSource NativeTypingExecution NativeBoundedContext.
+From CppL Require Import NativeTypingSource NativeTypingExecution NativeBoundedContext NativeFreshChildren.
 Import ListNotations.
 Local Open Scope string_scope.
 @@typing_source@@
+@@term_rebuild_source@@
+Example captured_normalization_rebuild_header : recognize_rebuild_source captured_term_rebuild_source = true.
+Proof. vm_compute. reflexivity. Qed.
+Print Assumptions captured_normalization_rebuild_header.
 @@admission_source@@
 @@float_type_source@@
 @@term_dispatch_source@@

@@ -48,7 +48,7 @@ for bytes in 'a' 'a\r\n' '\377\n' '\000\n' '\t\n'; do
     reject native_ascii "$work/text"
 done
 # All generated Coq certificates must be deterministic and keep their audit count.
-for row in 'source 20' 'storage 4' 'layout 17' 'builder 32' 'certificate 7' 'substitution 4' 'frames 10' 'typing 15'; do
+for row in 'source 20' 'storage 4' 'layout 17' 'builder 58' 'certificate 9' 'substitution 6' 'frames 46' 'typing 16'; do
     read -r mode count <<< "$row"
     bash "$native_tools/capture_native_sources.sh" "$mode" "$source_root" "$work/first.v"
     bash "$native_tools/capture_native_sources.sh" "$mode" "$source_root" "$work/second.v"
@@ -68,11 +68,11 @@ for row in 'source 20' 'storage 4' 'layout 17' 'builder 32' 'certificate 7' 'sub
         source) paths=(kernel/src/types.cpp kernel/include/cppl/kernel/types.hpp) ;;
         storage) paths=(kernel/include/cppl/kernel/box.hpp kernel/src/proposition.cpp) ;;
         layout) paths=(kernel/include/cppl/kernel/{types,term,proposition,proof}.hpp kernel/src/proof.cpp) ;;
-        builder) paths=(kernel/src/{linear.cpp,linear_arithmetic.hpp,types.cpp} kernel/include/cppl/kernel/{types,linear}.hpp) ;;
-        certificate) paths=(kernel/src/{certificate.cpp,linear.cpp,linear_arithmetic.hpp} kernel/include/cppl/kernel/{types,proof,context,linear}.hpp) ;;
-        substitution) paths=(kernel/src/substitution.cpp kernel/include/cppl/kernel/{substitution,term,proposition,types,box}.hpp) ;;
-        frames) paths=(kernel/src/check.cpp kernel/include/cppl/kernel/{check,context,proof,proposition,types,term,box,substitution}.hpp) ;;
-        typing) paths=(kernel/src/{context,float_terms,term}.cpp kernel/include/cppl/kernel/{context,term,types,floating}.hpp) ;;
+        builder) paths=(kernel/src/{linear.cpp,linear_arithmetic.hpp,types.cpp,arithmetic.cpp,context.cpp,float_terms.cpp,term.cpp} kernel/include/cppl/kernel/{types,term,linear,context,floating,term_rebuild,ordered_table,builder_fuel}.hpp) ;;
+        certificate) paths=(kernel/src/{certificate.cpp,linear.cpp,linear_arithmetic.hpp} kernel/include/cppl/kernel/{types,proof,context,linear,ordered_table,builder_fuel}.hpp) ;;
+        substitution) paths=(kernel/src/substitution.cpp kernel/include/cppl/kernel/{substitution,term,proposition,types,box,term_rebuild}.hpp) ;;
+        frames) paths=(kernel/src/check.cpp kernel/include/cppl/kernel/{check,context,proof,proposition,types,term,box,substitution,frame_buffer}.hpp) ;;
+        typing) paths=(kernel/src/{context,float_terms,term}.cpp kernel/include/cppl/kernel/{context,term,types,floating,term_rebuild}.hpp) ;;
     esac
     for path in "${paths[@]}"; do
         mkdir -p "$work/copy/$(dirname "$path")"

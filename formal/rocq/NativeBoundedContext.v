@@ -270,7 +270,7 @@ Theorem admitted_owned_check_refines : forall pending depth degree limit l m fac
   (0 <= limit <= uint64_max)%Z -> recursive_heap_wf h ->
   admitted_owned_check pending depth degree limit l m facts pol fuel budget h goal evidence P e = Some (Returned after (Some copy)) ->
   exists C, bounded_context pending = Some C /\
-    kernel_check_at C (S depth) l check_certificate P e = true /\
+    kernel_check_at_normal C (S depth) l check_certificate P e = true /\
     read_live_tree after copy = Some (prop_layout P).
 Proof.
   intros pending depth degree limit l m facts pol fuel budget h goal evidence P e after copy L W E.

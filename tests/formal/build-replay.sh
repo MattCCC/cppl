@@ -35,6 +35,25 @@ grep -q '^PROVEN ' "$work/result"
 grep -q '^RELATIVE ' "$work/result"
 grep -q '^TRUSTED ' "$work/result"
 grep -q '^COMPLETE 0$' "$work/result"
+
+# Exercise the independently extracted comparison, including the mandatory
+# envelope and a different canonical claim list with otherwise valid proofs.
+"$emitter" --with-inventory "$bundle/units/first/evidence.inventory" \
+    "$bundle/units/first/evidence" > "$work/first.wire"
+"$checker" --inventory "$work/first.wire" > "$work/first.reference"
+grep -q '^PROVEN ' "$work/first.reference"
+if "$checker" "$work/first.wire" > "$work/bad.out" 2> "$work/bad.err"; then exit 1; fi
+[[ ! -s $work/bad.out ]]
+"$emitter" "$bundle/units/first/evidence" > "$work/first.actual"
+"$emitter" "$bundle/units/plain/evidence" > "$work/plain.wire"
+{ printf '(ReplayInventoryDocument '; cat "$work/first.actual" "$work/plain.wire"; printf ')\n'; } \
+    > "$work/mismatch.wire"
+status=0
+"$checker" --inventory "$work/mismatch.wire" > "$work/bad.out" || status=$?
+[[ $status == 1 ]]
+grep -qx 'REFUSED' "$work/bad.out"
+if "$checker" --inventory "$work/first.actual" > "$work/bad.out" 2> "$work/bad.err"; then exit 1; fi
+[[ ! -s $work/bad.out ]]
 # Compare a substituted but valid canonical document against the original
 # inventory before the manifest is consulted. Both tools must reject it.
 for substitute in plain second; do

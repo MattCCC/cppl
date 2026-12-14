@@ -14,6 +14,12 @@ records=("$capture"/*)
 work=$(mktemp -d "${TMPDIR:-/tmp}/cppl-capture-check.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
 trap 'exit 1' HUP INT TERM
+# Bound temporary output before a child writes it, including private cases.
+bounded_output() (
+    current=$(ulimit -f)
+    if [[ $current == unlimited || $current -gt 131072 ]]; then ulimit -f 131072; fi
+    exec "$@"
+)
 calls=0 total=0 checked=0 assumed=0 no_candidate=0 instances=0 auxiliary_total=0
 for record in "${records[@]}"; do
     [[ -d $record && ! -L $record && -f $record/complete && ! -L $record/complete ]] || fail "incomplete verification: $record"
@@ -24,21 +30,48 @@ for record in "${records[@]}"; do
     done
     printf '%s %s %s %s %s %s %s\n' "$all" "$candidates" "$trusted" "$skipped" "$standalone" "$auxiliary" "$batches" | cmp -s - "$record/complete" || fail 'noncanonical completion'
     (( all == candidates + trusted + skipped )) || fail 'unaccounted obligations'
-    files=("$record"/*); (( ${#files[@]} == 2*batches+1 )) || fail 'missing or extra batch artifact'
+    files=("$record"/*); (( ${#files[@]} == 2*batches+3 )) || fail 'missing or extra batch artifact'
+    [[ -f $record/observations && ! -L $record/observations ]] || fail 'missing observation ledger'
+    if [[ -s $record/observations ]]; then
+        [[ $(tail -c 1 "$record/observations" | wc -l) -eq 1 ]] || fail 'noncanonical observation ledger'
+    fi
+    awk -v all="$all" -v candidates="$candidates" -v trusted="$trusted" -v skipped="$skipped" \
+        -v standalone="$standalone" -v auxiliary="$auxiliary" \
+        -f "$root/tools/formal/capture-observations.awk" "$record/observations" > "$work/ledger" || fail 'invalid observation ledger'
+    : > "$work/flattened"
+    [[ -f $record/inputs && ! -L $record/inputs ]] || fail 'missing input ledger'
+    if [[ -s $record/inputs ]]; then
+        [[ $(tail -c 1 "$record/inputs" | wc -l) -eq 1 ]] || fail 'noncanonical input ledger'
+    fi
+    : > "$work/wires"
     observed=0 observed_trusted=0
     for ((i=0;i<batches;i++)); do
         base="$record/batch-$i"
         [[ -f $base.expected && ! -L $base.expected ]] || fail "missing expected batch: $base"
         status=0
+        mode=()
         if [[ -f $base.evidence && ! -L $base.evidence && ! -e $base.wire && ! -L $base.wire ]]; then
-            "$root/tools/formal/replay.sh" "$base.evidence" "$emitter" "$checker" > "$work/actual" || status=$?
+            bounded_output "$emitter" "$base.evidence" > "$work/wire" || fail "cannot emit batch: $base"
         elif [[ -f $base.wire && ! -L $base.wire && ! -e $base.evidence && ! -L $base.evidence ]]; then
-            # Private observation only. The same document judgment runs;
-            # this never publishes a canonical M6 document or a build receipt.
-            "$checker" --test-cases "$base.wire" > "$work/actual" || status=$?
+            # Private observation only. Use its original typed wire, not a
+            # second serialization or a public evidence admission fallback.
+            [[ $(wc -c < "$base.wire") -le 134217728 ]] || fail 'oversized private wire'
+            cp "$base.wire" "$work/wire"
+            mode=(--test-cases)
         else
             fail "missing or ambiguous batch: $base"
         fi
+        [[ $(wc -c < "$work/wire") -le 134217728 && $(tail -c 1 "$work/wire" | wc -l) -eq 1 ]] || fail 'invalid batch wire'
+        # Snapshot exactly what the independent checker will consume. Detect
+        # ordinary mutation while checking; the host remains trusted.
+        cp "$work/wire" "$work/before-wire"
+        bounded_output "$checker" "${mode[@]}" "$work/wire" > "$work/actual" || status=$?
+        cmp -s "$work/wire" "$work/before-wire" || fail 'batch wire changed during replay'
+        [[ $status == 0 || $status == 1 ]] || fail 'checker execution failed'
+        [[ $(wc -c < "$work/actual") -le 134217728 && $(tail -c 1 "$work/actual" | wc -l) -eq 1 ]] || fail 'invalid batch report'
+        awk -v status="$status" -v bound=0 -f "$root/tools/formal/replay-report-check.awk" \
+            "$work/wire" "$work/actual" || fail 'invalid batch report protocol'
+        cat "$work/wire" >> "$work/wires"
         # Compare the full native report, including each premise in order.
         expected_exit=0
         if grep -q '^REJECTED ' "$base.expected"; then expected_exit=1; fi
@@ -54,10 +87,16 @@ for record in "${records[@]}"; do
             { bad=1 }
             END { if (bad || !complete) exit 1; print n+0 }
         ' "$base.expected") || fail 'bad captured native status protocol'
+        # Preserve status and quoted premise identities, stripping only the batch-local index.
+        awk '/^(PROVEN|REJECTED|RELATIVE|TRUSTED) / { sub(/ [0-9]+/, "", $0); print }' "$work/actual" >> "$work/flattened"
         observed=$((observed+count))
         count=$(grep -c '^TRUSTED ' "$base.expected" || true)
         observed_trusted=$((observed_trusted+count))
     done
+    cmp -s "$work/ledger" "$work/flattened" || fail "observation ledger differs from replay: $record"
+    awk -v expected="$((candidates+trusted+standalone+auxiliary))" \
+        -f "$root/tools/formal/capture-inputs.awk" "$work/wires" > "$work/actual-inputs" || fail 'invalid input framing'
+    cmp -s "$record/inputs" "$work/actual-inputs" || fail "input ledger differs from replay: $record"
     (( observed == candidates+trusted+standalone+auxiliary && observed_trusted == trusted )) || fail "capture count mismatch: $record"
     calls=$((calls+1)); total=$((total+all)); checked=$((checked+candidates))
     assumed=$((assumed+trusted)); no_candidate=$((no_candidate+skipped)); instances=$((instances+standalone)); auxiliary_total=$((auxiliary_total+auxiliary))

@@ -16,9 +16,10 @@
 #include <limits>
 #include <optional>
 #include <string>
+#include <type_traits>
 #include <utility>
 #include <variant>
-#include <vector>
+#include "cppl/kernel/frame_buffer.hpp"
 
 namespace cppl::kernel {
 
@@ -42,7 +43,7 @@ struct Assumption {
 // A goal is checked only after it is known to be a well-formed proposition:
 // both sides of every equality must type-check at the stated type under the
 // binders that enclose them.
-[[nodiscard]] std::expected<void, Rejection> validate_proposition(const Context& context, std::vector<Type>& locals,
+[[nodiscard]] std::expected<void, Rejection> validate_proposition(const Context& context, FrameBuffer<Type>& locals,
                                                                   const Proposition& proposition,
                                                                   const CoreLimits& limits, std::uint32_t depth) {
     if (depth > limits.max_term_depth) {
@@ -117,8 +118,8 @@ struct Assumption {
     return {};
 }
 
-[[nodiscard]] std::expected<void, Rejection> check_under(const Context& context, std::vector<Type>& locals,
-                                                         std::vector<Assumption>& assumptions,
+[[nodiscard]] std::expected<void, Rejection> check_under(const Context& context, FrameBuffer<Type>& locals,
+                                                         FrameBuffer<Assumption>& assumptions,
                                                          const Proposition& proposition, const ProofTerm& proof,
                                                          const CoreLimits& limits, std::uint32_t depth) {
     if (depth > limits.max_term_depth) {
@@ -174,12 +175,12 @@ struct Assumption {
         }
         const auto true_goal = Proposition::implication(predicate(branch->condition, true),
                                                         instantiate(*branch->motive, branch->when_true));
-        const auto false_goal = Proposition::implication(predicate(branch->condition, false),
-                                                         instantiate(*branch->motive, branch->when_false));
         if (auto checked = check_under(context, locals, assumptions, true_goal, *branch->true_case, limits, depth + 1);
             !checked) {
             return checked;
         }
+        const auto false_goal = Proposition::implication(predicate(branch->condition, false),
+                                                         instantiate(*branch->motive, branch->when_false));
         return check_under(context, locals, assumptions, false_goal, *branch->false_case, limits, depth + 1);
     }
 
@@ -197,7 +198,7 @@ struct Assumption {
         if (arithmetic->facts.size() > limits.max_arithmetic_facts) {
             return reject(RejectionKind::MalformedProofTerm, "an arithmetic step uses more facts than the core allows");
         }
-        std::vector<Proposition> facts;
+        FrameBuffer<Proposition> facts;
         facts.reserve(arithmetic->facts.size());
         for (const ArithmeticFact& fact : arithmetic->facts) {
             if (auto well_formed = validate_proposition(context, locals, fact.proposition, limits, depth + 1);
@@ -668,7 +669,7 @@ std::expected<Acceptance, Rejection> check(const Context& context, const Proposi
     if (limits.max_term_depth == std::numeric_limits<std::uint32_t>::max()) {
         return reject(RejectionKind::CoreFailure, "depth limit leaves no room for a checked successor");
     }
-    std::vector<Type> locals;
+    FrameBuffer<Type> locals;
 
     if (auto well_formed = validate_proposition(context, locals, proposition, limits, 0); !well_formed) {
         return std::unexpected(well_formed.error());
@@ -677,14 +678,35 @@ std::expected<Acceptance, Rejection> check(const Context& context, const Proposi
     // Nothing is assumed to begin with. Every premise a proof uses has to have
     // been introduced by the proof itself.
     locals.clear();
-    std::vector<Assumption> assumptions;
+    FrameBuffer<Assumption> assumptions;
     if (auto checked = check_under(context, locals, assumptions, proposition, proof, limits, 0); !checked) {
         return std::unexpected(checked.error());
     }
 
-    return Acceptance{proposition};
+    return Acceptance{context, proposition};
 } catch (const SubstitutionOverflow&) {
     return reject(RejectionKind::MalformedProofTerm, "substitution index or binder depth overflows");
+} catch (const InvalidBoxAccess&) {
+    return reject(RejectionKind::MalformedProofTerm, "empty recursive kernel value");
 }
+
+// The frame lifetime model relies on relocation of existing entries having
+// a nonthrowing move and destruction. Refuse an incompatible native build
+// rather than silently changing the exceptional storage contract.
+namespace {
+template <class T>
+constexpr bool frame_relocation_contract =
+    std::is_nothrow_move_constructible_v<T> && std::is_nothrow_destructible_v<T>;
+
+static_assert(frame_relocation_contract<Type>);
+static_assert(frame_relocation_contract<Assumption>);
+static_assert(frame_relocation_contract<Proposition>);
+static_assert(frame_relocation_contract<Term>);
+static_assert(frame_relocation_contract<ProofTerm>);
+static_assert(frame_relocation_contract<ArithmeticCertificate>);
+static_assert(frame_relocation_contract<ArithmeticFact>);
+static_assert(frame_relocation_contract<Definition>);
+static_assert(frame_relocation_contract<LinearConstraint>);
+} // namespace
 
 } // namespace cppl::kernel

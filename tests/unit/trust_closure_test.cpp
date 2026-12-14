@@ -79,7 +79,7 @@ struct Builder {
         const auto accepted =
             k::check(program.context, o::relative_to(premises, obligation.goal), evidence, k::CoreLimits{});
         CPPL_CHECK(accepted.has_value());
-        auto verdict = o::Verdict::proven(*accepted, obligation, std::move(premises));
+        auto verdict = o::Verdict::proven(program.context, *accepted, obligation, std::move(premises));
         CPPL_CHECK(verdict.is_proven());
         program.obligations.push_back(obligation);
         results.push_back(o::ObligationResult{obligation, std::move(verdict), "test"});

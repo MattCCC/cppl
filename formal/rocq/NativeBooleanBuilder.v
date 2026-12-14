@@ -1,12 +1,12 @@
 (* Boolean truth paths for the represented Builder, including native-order
-   comparison rows, literal contradictions and nested Not. The normalization
-   depth here is chosen to match Linear's existing fixed nf fuel. It is not a
-   proof that arbitrary native CoreLimits yield that same normal form. *)
+   comparison rows, literal contradictions and nested Not. Configurable
+   execution shares the caller's normalization depth with Linear. This is
+   still a refinement of represented values, not actual C++ execution. *)
 From Stdlib Require Import ZArith List Bool Lia.
 From CppL Require Import Syntax Semantics Normalize Linear Certificate
   NativeBuilderArithmetic NativeBuilderMachine NativeBuilderRows NativeAtomicBuilder
   NativeSystemTransport NativeArithmeticCertificate NativeNormalizerExecution
-  NativePrimitiveExecution NativePolynomialBuilder NativeRecursiveBuilder NativeFitsBuilder NativeBudget NativeControlExecution KernelFuel.
+  NativePrimitiveExecution NativePolynomialExecution NativePolynomialBuilder NativeRecursiveBuilder NativeFitsBuilder NativeBudget NativeControlExecution KernelFuel.
 Import ListNotations.
 Local Open Scope Z_scope.
 
@@ -36,14 +36,14 @@ Definition boolean_fallback (run : value_procedure) fuel a cond holds : option s
   match run fuel a cond 1%nat false with
   | Some (next,e) => native_equal_rows next e (enone (if holds then 1 else 0))
   | None => None end.
-Lemma boolean_fallback_refines : forall sig body G run,
-  value_corresponds sig body G run -> forall fuel a b cond holds out,
+Lemma boolean_fallback_refines : forall sig body G normal_fuel run,
+  value_corresponds sig body G normal_fuel run -> forall fuel a b cond holds out,
   builder_state_equiv a b -> boolean_fallback run fuel a cond holds = Some out ->
-  exists next, (match Linear.value sig body G fuel b cond 1%nat false with
+  exists next, (match Linear.value sig body G normal_fuel fuel b cond 1%nat false with
     | Some (s,e) => Some (Linear.equal s e (enone (if holds then 1 else 0)))
     | None => None end) = Some next /\ builder_state_equiv out next.
 Proof.
-  intros sig body G run V fuel a b cond holds out R E. unfold boolean_fallback in E.
+  intros sig body G normal_fuel run V fuel a b cond holds out R E. unfold boolean_fallback in E.
   destruct (run fuel a cond 1%nat false) as [[s e]|] eqn:C; [|discriminate].
   destruct (V _ _ _ _ _ _ _ _ R C) as [s' [C' R']]. rewrite C'.
   exists (Linear.equal s' e (enone (if holds then 1 else 0))).
@@ -61,21 +61,21 @@ Definition fits_truth_run (run : value_procedure) fuel a cond o w s l r holds : 
       | None => None end
     | None => None end
   | None => None end.
-Lemma fits_truth_run_refines : forall sig body G run,
-  value_corresponds sig body G run -> forall fuel a b cond o w s l r holds out,
+Lemma fits_truth_run_refines : forall sig body G normal_fuel run,
+  value_corresponds sig body G normal_fuel run -> forall fuel a b cond o w s l r holds out,
   builder_state_equiv a b -> fits_truth_run run fuel a cond o w s l r holds = Some out ->
-  exists next, (match Linear.value sig body G fuel b l w s with
+  exists next, (match Linear.value sig body G normal_fuel fuel b l w s with
     | None => None
-    | Some (b1,le) => match Linear.value sig body G fuel b1 r w s with
+    | Some (b1,le) => match Linear.value sig body G normal_fuel fuel b1 r w s with
       | None => None
       | Some (b2,re) => match Linear.exact o le re with
         | Some e => Some (if holds then bound b2 e w s else outside b2 e w s)
         | None => if product_fits b2 le re w s then Some (if holds then b2 else constrain b2 (enone 0) 1)
-          else match Linear.value sig body G fuel b2 cond 1%nat false with
+          else match Linear.value sig body G normal_fuel fuel b2 cond 1%nat false with
             | Some (b3,e) => Some (Linear.equal b3 e (enone (if holds then 1 else 0)))
             | None => None end end end end) = Some next /\ builder_state_equiv out next.
 Proof.
-  intros sig body G run V fuel a b cond o w s l r holds out R E. unfold fits_truth_run in E.
+  intros sig body G normal_fuel run V fuel a b cond o w s l r holds out R E. unfold fits_truth_run in E.
   destruct (run fuel a l w s) as [[a1 le]|] eqn:A; [|discriminate].
   destruct (run fuel a1 r w s) as [[a2 re]|] eqn:B; [|discriminate].
   destruct (V _ _ _ _ _ _ _ _ R A) as [b1 [A' R1]].
@@ -112,12 +112,12 @@ Fixpoint truth_run (run : value_procedure) (fuel : nat) (a : state) (cond : term
       else if is_fits o then fits_truth_run run k a cond o w s l r holds else boolean_fallback run k a cond holds
     | _ => boolean_fallback run k a cond holds end
   end.
-Theorem truth_run_refines : forall sig body G run,
-  value_corresponds sig body G run -> forall fuel a b cond holds out,
+Theorem truth_run_refines : forall sig body G normal_fuel run,
+  value_corresponds sig body G normal_fuel run -> forall fuel a b cond holds out,
   builder_state_equiv a b -> truth_run run fuel a cond holds = Some out ->
-  exists next, Linear.truth sig body G fuel b cond holds = Some next /\ builder_state_equiv out next.
+  exists next, Linear.truth sig body G normal_fuel fuel b cond holds = Some next /\ builder_state_equiv out next.
 Proof.
-  intros sig body G run V fuel. induction fuel as [|k IH]; intros a b cond holds out R E; [discriminate|].
+  intros sig body G normal_fuel run V fuel. induction fuel as [|k IH]; intros a b cond holds out R E; [discriminate|].
   destruct cond as [i|w s v|d ts|o w s ts|D i t|D t x|F bits|o T ts];
     cbn [truth_run Linear.truth] in *;
     try solve [eapply boolean_fallback_refines; [exact V|exact R|exact E]].
@@ -146,9 +146,9 @@ Qed.
 
 (* Both Boolean sides are evaluated before deciding which literal branch to
    take. A refusal of either normalizer is not a Boolean value. *)
-Definition boolean_eq_run (C : context) degree limit (run : value_procedure) (goal : bool) fuel a l r : option state :=
-  match builder_normal C degree limit l with
-  | Some ln => match builder_normal C degree limit r with
+Definition boolean_eq_run_with_terms (C : context) depth degree limit max_terms (run : value_procedure) (goal : bool) fuel a l r : option state :=
+  match builder_normal_configured C depth degree limit max_terms l with
+  | Some ln => match builder_normal_configured C depth degree limit max_terms r with
     | Some rn => match rn with
       | Lit _ _ v => truth_run run fuel a ln (if goal then v =? 0 else negb (v =? 0))
       | _ => match ln with
@@ -160,25 +160,25 @@ Definition boolean_eq_run (C : context) degree limit (run : value_procedure) (go
           | None => None end end end
     | None => None end
   | None => None end.
-Definition extended_eq_run C degree limit (run : value_procedure) goal fuel a (P : prop) : option state :=
+Definition extended_eq_run_with_terms C depth degree limit max_terms (run : value_procedure) goal fuel a (P : prop) : option state :=
   match P with
-  | PEq (TInt w s) l r => if Nat.eqb w 1 && negb s then boolean_eq_run C degree limit run goal fuel a l r
+  | PEq (TInt w s) l r => if Nat.eqb w 1 && negb s then boolean_eq_run_with_terms C depth degree limit max_terms run goal fuel a l r
       else execute_eq run goal fuel a P
   | _ => execute_eq run goal fuel a P end.
 
 (* General value/equality continuation; case analysis of the normalized
    literal on the right precedes that of the left, as in Linear.fact. *)
-Lemma boolean_eq_run_refines : forall C degree limit G run goal fuel a b l r out,
-  0 <= limit <= uint64_max -> value_corresponds (c_sig C) (c_body C) G run -> builder_state_equiv a b ->
-  boolean_eq_run C degree limit run goal fuel a l r = Some out ->
-  exists next, (if goal then Linear.refuted (c_sig C) (c_body C) G fuel b (PEq (TInt 1 false) l r)
-    else Linear.fact (c_sig C) (c_body C) G fuel b (PEq (TInt 1 false) l r)) = Some next /\ builder_state_equiv out next.
+Lemma boolean_eq_run_with_terms_refines : forall C depth degree limit max_terms G run goal fuel a b l r out,
+  0 <= limit <= uint64_max -> value_corresponds (c_sig C) (c_body C) G (S depth) run -> builder_state_equiv a b ->
+  boolean_eq_run_with_terms C depth degree limit max_terms run goal fuel a l r = Some out ->
+  exists next, (if goal then Linear.refuted (c_sig C) (c_body C) G (S depth) fuel b (PEq (TInt 1 false) l r)
+    else Linear.fact (c_sig C) (c_body C) G (S depth) fuel b (PEq (TInt 1 false) l r)) = Some next /\ builder_state_equiv out next.
 Proof.
-  intros C degree limit G run goal fuel a b l r out L V R E.
-  unfold boolean_eq_run in E.
-  destruct (builder_normal C degree limit l) as [ln|] eqn:NL; [|discriminate].
-  destruct (builder_normal C degree limit r) as [rn|] eqn:NR; [|discriminate].
-  apply builder_normal_exact in NL,NR; try exact L.
+  intros C depth degree limit max_terms G run goal fuel a b l r out L V R E.
+  unfold boolean_eq_run_with_terms in E.
+  destruct (builder_normal_configured C depth degree limit max_terms l) as [ln|] eqn:NL; [|discriminate].
+  destruct (builder_normal_configured C depth degree limit max_terms r) as [rn|] eqn:NR; [|discriminate].
+  apply builder_normal_configured_exact in NL,NR; try exact L.
   destruct goal; cbn [Linear.refuted Linear.fact Nat.eqb negb andb]; rewrite <- NL, <- NR;
     destruct rn; try (eapply truth_run_refines; [exact V|exact R|exact E]);
     destruct ln; try (eapply truth_run_refines; [exact V|exact R|exact E]);
@@ -191,76 +191,105 @@ Proof.
         rewrite A',B'; eexists; split; [reflexivity|eauto using native_equal_rows_refines,native_differ_rows_refines]
     end.
 Qed.
-Theorem extended_eq_refines : forall C degree limit G run goal fuel a b P out,
-  0 <= limit <= uint64_max -> value_corresponds (c_sig C) (c_body C) G run -> builder_state_equiv a b -> extended_eq_run C degree limit run goal fuel a P = Some out ->
-  exists next, (if goal then Linear.refuted (c_sig C) (c_body C) G fuel b P
-    else Linear.fact (c_sig C) (c_body C) G fuel b P) = Some next /\ builder_state_equiv out next.
+Theorem extended_eq_with_terms_refines : forall C depth degree limit max_terms G run goal fuel a b P out,
+  0 <= limit <= uint64_max -> value_corresponds (c_sig C) (c_body C) G (S depth) run -> builder_state_equiv a b -> extended_eq_run_with_terms C depth degree limit max_terms run goal fuel a P = Some out ->
+  exists next, (if goal then Linear.refuted (c_sig C) (c_body C) G (S depth) fuel b P
+    else Linear.fact (c_sig C) (c_body C) G (S depth) fuel b P) = Some next /\ builder_state_equiv out next.
 Proof.
-  intros C degree limit G run goal fuel a b P out L V R E.
+  intros C depth degree limit max_terms G run goal fuel a b P out L V R E.
   destruct P as [T l r|T Q|T Q|Q S|Q S|Q S|];
     try solve [eapply execute_eq_refines; [exact V|exact R|exact E]].
   destruct T as [w s|id obs|U k|F];
     try solve [eapply execute_eq_refines; [exact V|exact R|exact E]].
-  cbn [extended_eq_run] in E. destruct (Nat.eqb w 1 && negb s) eqn:B.
+  cbn [extended_eq_run_with_terms] in E. destruct (Nat.eqb w 1 && negb s) eqn:B.
   - apply andb_true_iff in B as [W Sg]. apply Nat.eqb_eq in W. apply negb_true_iff in Sg. subst w s.
-    eapply boolean_eq_run_refines; eauto.
+    eapply boolean_eq_run_with_terms_refines; eauto.
   - eapply execute_eq_refines; [exact V|exact R|exact E].
 Qed.
-Fixpoint extended_facts_run C degree limit (run : value_procedure) fuel a Fs : option state :=
+Fixpoint extended_facts_run_with_terms C depth degree limit max_terms (run : value_procedure) fuel a Fs : option state :=
   match Fs with
   | [] => Some a
-  | F::rest => match extended_eq_run C degree limit run false fuel a F with
-    | Some a1 => extended_facts_run C degree limit run fuel a1 rest | None => None end
+  | F::rest => match extended_eq_run_with_terms C depth degree limit max_terms run false fuel a F with
+    | Some a1 => extended_facts_run_with_terms C depth degree limit max_terms run fuel a1 rest | None => None end
   end.
-Lemma extended_facts_refines : forall C degree limit G run fuel Fs a b out,
-  0 <= limit <= uint64_max -> value_corresponds (c_sig C) (c_body C) G run -> builder_state_equiv a b -> extended_facts_run C degree limit run fuel a Fs = Some out ->
-  exists next, Linear.facts (c_sig C) (c_body C) G fuel b Fs = Some next /\ builder_state_equiv out next.
+Lemma extended_facts_with_terms_refines : forall C depth degree limit max_terms G run fuel Fs a b out,
+  0 <= limit <= uint64_max -> value_corresponds (c_sig C) (c_body C) G (S depth) run -> builder_state_equiv a b -> extended_facts_run_with_terms C depth degree limit max_terms run fuel a Fs = Some out ->
+  exists next, Linear.facts (c_sig C) (c_body C) G (S depth) fuel b Fs = Some next /\ builder_state_equiv out next.
 Proof.
-  intros C degree limit G run fuel Fs. induction Fs as [|F Fs IH]; intros a b out L V R E; cbn [extended_facts_run] in E.
+  intros C depth degree limit max_terms G run fuel Fs. induction Fs as [|F Fs IH]; intros a b out L V R E; cbn [extended_facts_run_with_terms] in E.
   - inversion E; subst. exists b. auto.
-  - destruct (extended_eq_run C degree limit run false fuel a F) as [a1|] eqn:A; [|discriminate].
-    destruct (extended_eq_refines C degree limit G run false fuel a b F a1 L V R A) as [b1 [B R1]].
-    change (Linear.fact (c_sig C) (c_body C) G fuel b F = Some b1) in B.
+  - destruct (extended_eq_run_with_terms C depth degree limit max_terms run false fuel a F) as [a1|] eqn:A; [|discriminate].
+    destruct (extended_eq_with_terms_refines C depth degree limit max_terms G run false fuel a b F a1 L V R A) as [b1 [B R1]].
+    change (Linear.fact (c_sig C) (c_body C) G (S depth) fuel b F = Some b1) in B.
     destruct (IH a1 b1 out L V R1 E) as [next [N RN]].
     exists next. split; [cbn [Linear.facts]; now rewrite B|exact RN].
 Qed.
-Definition boolean_builder C degree limit fuel : builder_procedure := fun G Fs P =>
-  let run := recursive_value_run C degree limit G in
-  match extended_facts_run C degree limit run fuel Linear.empty Fs with
-  | Some a => option_map builder_system (extended_eq_run C degree limit run true fuel a P)
+Definition boolean_builder_with_terms C depth degree limit max_terms fuel : builder_procedure := fun G Fs P =>
+  let run := recursive_value_run_with_terms C depth degree limit max_terms G in
+  match extended_facts_run_with_terms C depth degree limit max_terms run fuel Linear.empty Fs with
+  | Some a => option_map builder_system (extended_eq_run_with_terms C depth degree limit max_terms run true fuel a P)
   | None => None end.
-Theorem boolean_builder_correspondence : forall C degree limit fuel,
-  0 <= limit <= uint64_max -> builder_correspondence C fuel (boolean_builder C degree limit fuel).
+Theorem boolean_builder_with_terms_correspondence : forall C depth degree limit max_terms fuel,
+  0 <= limit <= uint64_max -> builder_correspondence_at C (S depth) fuel (boolean_builder_with_terms C depth degree limit max_terms fuel).
 Proof.
-  intros C degree limit fuel L G Fs P sys E. unfold boolean_builder in E. cbn beta zeta in E.
-  set (run := recursive_value_run C degree limit G) in *.
-  pose proof (recursive_value_corresponds C degree limit G L) as V.
-  change (value_corresponds (c_sig C) (c_body C) G run) in V.
-  destruct (extended_facts_run C degree limit run fuel Linear.empty Fs) as [a|] eqn:A; [|discriminate].
-  destruct (extended_eq_run C degree limit run true fuel a P) as [out|] eqn:O; cbn [option_map] in E; [|discriminate].
+  intros C depth degree limit max_terms fuel L G Fs P sys E. unfold boolean_builder_with_terms in E. cbn beta zeta in E.
+  set (run := recursive_value_run_with_terms C depth degree limit max_terms G) in *.
+  pose proof (recursive_value_with_terms_corresponds C depth degree limit max_terms G L) as V.
+  change (value_corresponds (c_sig C) (c_body C) G (S depth) run) in V.
+  destruct (extended_facts_run_with_terms C depth degree limit max_terms run fuel Linear.empty Fs) as [a|] eqn:A; [|discriminate].
+  destruct (extended_eq_run_with_terms C depth degree limit max_terms run true fuel a P) as [out|] eqn:O; cbn [option_map] in E; [|discriminate].
   inversion E; subst sys.
-  destruct (extended_facts_refines C degree limit G run fuel Fs Linear.empty Linear.empty a L V (builder_state_refl _) A) as [b [B R]].
-  destruct (extended_eq_refines C degree limit G run true fuel a b P out L V R O) as [next [N RN]].
-  change (Linear.refuted (c_sig C) (c_body C) G fuel b P = Some next) in N.
-  exists (builder_system next). split; [unfold arithmetic_system; rewrite B,N; reflexivity|now apply builder_system_refines].
+  destruct (extended_facts_with_terms_refines C depth degree limit max_terms G run fuel Fs Linear.empty Linear.empty a L V (builder_state_refl _) A) as [b [B R]].
+  destruct (extended_eq_with_terms_refines C depth degree limit max_terms G run true fuel a b P out L V R O) as [next [N RN]].
+  change (Linear.refuted (c_sig C) (c_body C) G (S depth) fuel b P = Some next) in N.
+  exists (builder_system next). split; [unfold arithmetic_system_at; rewrite B,N; reflexivity|now apply builder_system_refines].
 Qed.
+
+Definition boolean_eq_run C degree limit :=
+  boolean_eq_run_with_terms C (Nat.pred max_depth) degree limit native_default_polynomial_terms.
+Definition boolean_eq_run_refines C degree limit :=
+  boolean_eq_run_with_terms_refines C (Nat.pred max_depth) degree limit native_default_polynomial_terms.
+Definition extended_eq_run C degree limit :=
+  extended_eq_run_with_terms C (Nat.pred max_depth) degree limit native_default_polynomial_terms.
+Definition extended_eq_refines C degree limit :=
+  extended_eq_with_terms_refines C (Nat.pred max_depth) degree limit native_default_polynomial_terms.
+Definition extended_facts_run C degree limit :=
+  extended_facts_run_with_terms C (Nat.pred max_depth) degree limit native_default_polynomial_terms.
+Definition extended_facts_refines C degree limit :=
+  extended_facts_with_terms_refines C (Nat.pred max_depth) degree limit native_default_polynomial_terms.
+Definition boolean_builder C degree limit :=
+  boolean_builder_with_terms C (Nat.pred max_depth) degree limit native_default_polynomial_terms.
+Definition boolean_builder_correspondence C degree limit :=
+  boolean_builder_with_terms_correspondence C (Nat.pred max_depth) degree limit native_default_polynomial_terms.
+
+Definition boolean_builder_at_depth C depth degree limit :=
+  boolean_builder_with_terms C depth degree limit native_default_polynomial_terms.
+Theorem boolean_builder_at_depth_correspondence : forall C depth degree limit fuel,
+  0 <= limit <= uint64_max -> builder_correspondence_at C (S depth) fuel
+    (boolean_builder_at_depth C depth degree limit fuel).
+Proof.
+  intros C depth degree limit fuel L. unfold boolean_builder_at_depth.
+  exact (@boolean_builder_with_terms_correspondence C depth degree limit native_default_polynomial_terms fuel L).
+Qed.
+
 Definition boolean_kernel (C : context) depth degree limit l m facts fuel P e : bool :=
   execute_public (c_sig C)
     (normalize_public (c_sig C) (c_body C) (extended_integer_leaf depth degree limit) extended_float_leaf limit depth)
-    (transported_arithmetic (boolean_builder C degree limit l)) m facts fuel P e.
+    (transported_arithmetic (boolean_builder_at_depth C depth degree limit l)) m facts fuel P e.
 Theorem boolean_kernel_refines : forall C depth degree limit l m facts fuel P e,
   0 <= limit <= uint64_max -> boolean_kernel C depth degree limit l m facts fuel P e = true ->
-  kernel_check_at C (S depth) l check_certificate P e = true.
+  kernel_check_at_normal C (S depth) l check_certificate P e = true.
 Proof.
   intros C depth degree limit l m facts fuel P e L E. unfold boolean_kernel in E.
-  eapply normalized_control_refines; [exact L|now apply extended_primitive_contract|now apply boolean_builder_correspondence|exact E].
+  unfold kernel_check_at_normal.
+  eapply normalized_control_refines_at; [exact L|now apply extended_primitive_contract|now apply boolean_builder_at_depth_correspondence|exact E].
 Qed.
 Theorem boolean_kernel_sound : forall (C : context) (M : model C) depth degree limit l m facts fuel P e,
   0 <= limit <= uint64_max -> boolean_kernel C depth degree limit l m facts fuel P e = true ->
   holds (m_carrier C M) (m_interp C M) [] P.
 Proof.
   intros C M depth degree limit l m facts fuel P e L E.
-  eapply kernel_check_at_sound; [exact check_certificate_sound|]. eapply boolean_kernel_refines; eauto.
+  eapply kernel_check_at_normal_sound; [exact check_certificate_sound|]. eapply boolean_kernel_refines; eauto.
 Qed.
 
 Definition bool_fact (t : term) := PEq (TInt 1 false) t (Lit 1 false 1).

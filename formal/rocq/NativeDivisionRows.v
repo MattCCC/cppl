@@ -5,7 +5,7 @@
 From Stdlib Require Import ZArith List Bool Lia.
 From CppL Require Import Syntax Semantics Linear Certificate NativeBuilderRows
   NativeBuilderMachine NativeBuilderArithmetic NativeAtomicBuilder NativeFitsBuilder
-  NativeBuilderRegistration NativePolynomialBuilder NativeArithmeticCertificate.
+  NativeBuilderRegistration NativePolynomialBuilder NativeArithmeticCertificate NativeBuilderTableLookup.
 Import ListNotations.
 Local Open Scope Z_scope.
 
@@ -178,7 +178,7 @@ Qed.
    or a fresh wrap variable and the two equality constraints. *)
 Definition conversion_rows_run a i w s fw fs t operand : option state :=
   let exact := fun st => native_equal_rows st (evar i) operand in
-  let ranged := match find_range (sranges a) i with Some _ => None | None =>
+  let ranged := match tree_find_range (sranges a) i with Some _ => None | None =>
     exact (with_range a i (min_int fw fs,max_int fw fs)) end in
   let wrapped := match native_append_variable a (mkV RWrap w s (Prim OConvert w s [t]) operand) with
     | Some (a1,j) => let reduced := eplus operand j (-modulus w) in
@@ -207,7 +207,7 @@ Theorem conversion_rows_refines : forall a b i w s fw fs t operand out,
   builder_state_equiv out (conversion_rows_reference b i w s fw fs t operand).
 Proof.
   intros a b i w s fw fs t operand out R E.
-  unfold conversion_rows_run in E; unfold conversion_rows_reference.
+  unfold conversion_rows_run in E; rewrite tree_find_range_exact in E; unfold conversion_rows_reference.
   destruct fw as [|fw], w as [|w]; cbn beta iota zeta in *;
     try (destruct ((min_int (S w) s <=? min_int (S fw) fs) && (max_int (S fw) fs <=? max_int (S w) s)));
     try solve [eapply native_equal_rows_refines; [exact R|exact E]];

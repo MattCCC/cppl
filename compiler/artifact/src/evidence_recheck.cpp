@@ -68,6 +68,8 @@ Recheck recheck(const EvidenceDocument& document) {
             kernel::check(context, proposition, *obligation.proof, kernel::CoreLimits{});
         if (!accepted.has_value()) {
             checked.detail = accepted.error().detail;
+        } else if (!accepted->matches_context(context)) {
+            checked.detail = "the kernel acceptance belongs to another context revision";
         } else if (!(accepted->proposition() == proposition)) {
             checked.detail = "the kernel accepted a different proposition than the obligation states";
         } else {

@@ -7,7 +7,7 @@ From CppL Require Import Syntax Semantics Typing Checker Normalize Linear Certif
   EvidenceReplay ReplayLimits NativeBudget NativePolynomialExecution
   NativeNormalizerExecution NativePrimitiveExecution NativeBooleanBuilder
   NativeSystemTransport NativeCertificateExecution NativeCertificateRunner
-  NativeExecution NativeCheckerFrames NativeControlExecution KernelFuel.
+  NativeExecution NativeCheckerFrames NativeControlExecution NativeConfiguredCheck NativeDepthChecker NativeReplayStorage KernelFuel.
 Import ListNotations.
 
 Definition replay_execution_depth : nat := 512.
@@ -17,6 +17,18 @@ Definition replay_execution_index : nat := Z.to_nat (2^32)%Z.
 Definition replay_execution_certificate_limits : certificate_limits :=
   {| certificate_max_nodes := 16384; certificate_max_depth := replay_execution_depth;
      certificate_size_max := 65536 |}.
+
+Definition replay_execution_configuration : configured_limits :=
+  {| configured_depth := replay_execution_depth;
+     configured_degree := replay_execution_degree;
+     configured_terms := native_default_polynomial_terms;
+     configured_steps := replay_execution_steps;
+     configured_linear_fuel := max_linear_depth;
+     configured_index := replay_execution_index;
+     configured_facts := replay_max_facts;
+     configured_certificates := replay_execution_certificate_limits;
+     configured_certificate_fuel := S replay_execution_depth;
+     configured_proof_fuel := S replay_execution_depth |}.
 
 Lemma replay_execution_steps_fit : (0 <= replay_execution_steps <= uint64_max)%Z.
 Proof. vm_compute. split; reflexivity || discriminate. Qed.
@@ -59,62 +71,42 @@ Proof.
 Qed.
 
 Definition replay_execution_normal (C : context) :=
-  normalize_public (c_sig C) (c_body C)
-    (extended_integer_leaf_at replay_execution_depth replay_execution_degree
-      replay_execution_steps native_default_polynomial_terms)
-    extended_float_leaf replay_execution_steps replay_execution_depth.
+  configured_normal C replay_execution_configuration.
 
+Local Opaque normalize_public Normalize.norm.
 Theorem replay_execution_normal_exact : forall C t r,
   replay_execution_normal C t = Some r ->
   r = norm (c_sig C) (c_body C) (S replay_execution_depth) t.
 Proof.
-  intros C t r E. unfold replay_execution_normal in E.
-  eapply normalize_public_refines;
-    [exact replay_execution_steps_fit|apply extended_primitive_contract_at;
-     exact replay_execution_steps_fit|exact E].
+  intros C t r E.
+  exact (@configured_normal_exact C replay_execution_configuration t r replay_execution_steps_fit E).
 Qed.
+Local Transparent normalize_public Normalize.norm.
 
-Definition replay_execution_build (C : context) G Fs P :=
-  if replay_facts_budget Fs then
-    boolean_builder C replay_execution_degree replay_execution_steps max_linear_depth G Fs P
-  else None.
+Definition replay_execution_build (C : context) :=
+  configured_build C replay_execution_configuration.
 
 Definition replay_execution_certificate (s : system) (k : certificate) : bool :=
-  replay_system_budget s &&
-  match run_refutes s replay_execution_certificate_limits (S replay_execution_depth) k with
-  | Some _ => true
-  | None => false
-  end.
+  configured_certificate replay_execution_configuration replay_system_budget s k.
 
 Theorem replay_execution_certificate_exact : forall s k,
   replay_execution_certificate s k = true -> check_certificate s k = true.
 Proof.
-  intros s k E. unfold replay_execution_certificate in E.
+  intros s k E. unfold replay_execution_certificate, configured_certificate in E.
   apply andb_true_iff in E as [_ E].
-  destruct (run_refutes s replay_execution_certificate_limits (S replay_execution_depth) k)
-    as [out|] eqn:R; [|discriminate].
-  eapply run_refutes_exact. exact R.
+  eapply certificate_runner_accept_exact; exact E.
 Qed.
 
-Definition replay_execution_arithmetic C G Fs P k :=
-  match replay_execution_build C G Fs P with
-  | Some s => replay_execution_certificate s k
-  | None => false
-  end.
+Definition replay_execution_arithmetic C :=
+  configured_arithmetic C replay_execution_configuration replay_system_budget.
 
 Theorem replay_execution_arithmetic_exact : forall C G Fs P k,
   replay_execution_arithmetic C G Fs P k = true ->
-  lin_ok_at max_linear_depth check_certificate (c_sig C) (c_body C) G Fs P k = true.
+  lin_ok_at_normal (S replay_execution_depth) max_linear_depth check_certificate (c_sig C) (c_body C) G Fs P k = true.
 Proof.
-  intros C G Fs P k E. unfold replay_execution_arithmetic, replay_execution_build in E.
-  destruct (replay_facts_budget Fs); [|discriminate].
-  destruct (boolean_builder C replay_execution_degree replay_execution_steps max_linear_depth G Fs P)
-    as [s|] eqn:B; [|discriminate].
-  pose proof (boolean_builder_correspondence C replay_execution_degree replay_execution_steps
-    max_linear_depth replay_execution_steps_fit) as R.
-  unfold builder_correspondence in R.
-  destruct (R G Fs P s B) as [t [T Q]]. unfold lin_ok_at. rewrite T.
-  eapply certificate_transport; [exact Q|now apply replay_execution_certificate_exact in E].
+  intros C G Fs P k E.
+  exact (@configured_arithmetic_exact C replay_execution_configuration replay_system_budget
+    G Fs P k replay_execution_steps_fit E).
 Qed.
 
 (* A normal return with true is the only success. Exhaustion, exceptions,
@@ -125,33 +117,22 @@ Definition replay_execution_return (o : option (outcome checker_stacks bool)) : 
 
 Definition replay_execution_check (C : context) (P : prop) (e : evid certificate) : bool :=
   replay_prop_budget P && replay_evidence_budget e &&
-  replay_execution_return
-    (frame_public (c_sig C) replay_execution_depth (replay_execution_normal C)
-       (replay_execution_arithmetic C) replay_execution_index replay_max_facts exact_growth
-       (S replay_execution_depth) P e).
+  replay_physical_decide C replay_execution_configuration replay_system_budget P e.
 
 Theorem replay_execution_check_exact : forall C P e,
   replay_execution_check C P e = true ->
-  kernel_check_at C (S replay_execution_depth) max_linear_depth check_certificate P e = true.
+  kernel_check_at_normal C (S replay_execution_depth) max_linear_depth check_certificate P e = true.
 Proof.
   intros C P e E. unfold replay_execution_check in E.
-  apply andb_true_iff in E as [_ E]. unfold replay_execution_return in E.
-  destruct (frame_public (c_sig C) replay_execution_depth (replay_execution_normal C)
-    (replay_execution_arithmetic C) replay_execution_index replay_max_facts exact_growth
-    (S replay_execution_depth) P e) as [o|] eqn:F; [|discriminate].
-  destruct o as [after b|after ex| | ]; try discriminate.
-  destruct b; [|discriminate].
-  apply frame_public_refines in F as [R _]. unfold kernel_check_at.
-  eapply execute_public_refines_with_normal; [| |exact R].
-  - intros t r H. symmetry. eapply replay_execution_normal_exact; exact H.
-  - intros G Fs Q k H. eapply replay_execution_arithmetic_exact; exact H.
+  apply andb_true_iff in E as [_ E].
+  exact (@replay_physical_decide_exact C replay_execution_configuration replay_system_budget P e replay_execution_steps_fit E).
 Qed.
 
 Theorem replay_execution_check_sound : forall (C : context) (M : model C) P e,
   replay_execution_check C P e = true -> holds (m_carrier C M) (m_interp C M) [] P.
 Proof.
   intros C M P e E. apply replay_execution_check_exact in E.
-  eapply kernel_check_at_sound; [exact check_certificate_sound|exact E].
+  eapply kernel_check_at_normal_sound; [exact check_certificate_sound|exact E].
 Qed.
 
 Definition replay_execution_one (C : context) := replay_one_with (replay_execution_check C).
@@ -217,3 +198,97 @@ Definition replay_execution_system_observe ds G Fs P : option system :=
 
 Definition replay_execution_certificate_case variables cs ds k :=
   replay_execution_certificate {| nvars := variables; constraints := cs; disjunctions := ds |} k.
+
+(* Completeness of the extracted adapter's result list, not of a compiler's
+   independent obligation inventory. Every input position has one verdict. *)
+Theorem replay_execution_run_iff : forall k c ds os results,
+  replay_execution_run (ReplayDocument k c ds os) = Some results <->
+  exists C, replay_execution_prepare k c ds = Some C /\
+    results = map (replay_execution_one C) os.
+Proof.
+  intros k c ds os results. split; [apply replay_execution_run_checked|].
+  intros [C [A ->]]. cbn [replay_execution_run]. now rewrite A.
+Qed.
+
+Theorem replay_execution_run_nth : forall k c ds os results i o,
+  replay_execution_run (ReplayDocument k c ds os) = Some results ->
+  nth_error os i = Some o ->
+  exists C, replay_execution_prepare k c ds = Some C /\
+    nth_error results i = Some (replay_execution_one C o).
+Proof.
+  intros k c ds os results i o E N.
+  apply replay_execution_run_checked in E as [C [A ->]].
+  exists C. split; [exact A|]. now rewrite nth_error_map, N.
+Qed.
+
+Theorem replay_execution_run_no_extra_result : forall k c ds os results i,
+  replay_execution_run (ReplayDocument k c ds os) = Some results ->
+  nth_error os i = None -> nth_error results i = None.
+Proof.
+  intros k c ds os results i E N.
+  apply replay_execution_run_checked in E as [C [_ ->]].
+  now rewrite nth_error_map, N.
+Qed.
+
+Theorem replay_execution_trusted_exact : forall C id ps P e,
+  replay_execution_one C (ReplayObligation id ps P e) = ReplayTrusted <->
+  ps = [] /\ e = None.
+Proof.
+  intros C id ps P [e|]; destruct ps as [|p ps].
+  - unfold replay_execution_one, replay_one_with.
+    destruct (replay_named [] && replay_execution_check C (replay_goal [] P) e);
+      split; [discriminate|intros [_ H]; discriminate H].
+  - unfold replay_execution_one, replay_one_with.
+    destruct (replay_named (p::ps) && replay_execution_check C (replay_goal (p::ps) P) e);
+      split; [discriminate|intros [H _]; discriminate H].
+  - split; [intros _; split; reflexivity|intros _; reflexivity].
+  - split; [discriminate|intros [H _]; discriminate H].
+Qed.
+
+Theorem replay_execution_unnamed_rejected : forall C id ps P e,
+  replay_named ps = false ->
+  replay_execution_one C (ReplayObligation id ps P (Some e)) = ReplayRejected.
+Proof.
+  intros C id ps P e N. unfold replay_execution_one, replay_one_with.
+  now rewrite N.
+Qed.
+
+Theorem replay_execution_missing_proof_relative_rejected : forall C id p ps P,
+  replay_execution_one C (ReplayObligation id (p::ps) P None) = ReplayRejected.
+Proof. reflexivity. Qed.
+
+(* The shared configured builder retains exactly the replay fact-count
+   policy. Keep an explicit regression theorem when changing either limit. *)
+Theorem replay_execution_build_fact_budget : forall C G Fs P,
+  replay_facts_budget Fs = false -> replay_execution_build C G Fs P = None.
+Proof.
+  intros C G Fs P E. unfold replay_execution_build, configured_build, NativeBuilderAdmission.admitted_builder, replay_execution_configuration.
+  unfold replay_facts_budget in E. cbn [configured_facts]. now rewrite E.
+Qed.
+Theorem replay_execution_arithmetic_fact_budget : forall C G Fs P k,
+  replay_facts_budget Fs = false -> replay_execution_arithmetic C G Fs P k = false.
+Proof.
+  intros C G Fs P k E. unfold replay_execution_arithmetic, configured_arithmetic.
+  change (match replay_execution_build C G Fs P with
+    | Some s => configured_certificate replay_execution_configuration replay_system_budget s k
+    | None => false end = false).
+  now rewrite replay_execution_build_fact_budget by exact E.
+Qed.
+
+(* The executable uses the physical result as its only proof decision.
+   No successful fallback through the abstract frame checker is possible. *)
+Local Transparent replay_execution_check.
+Theorem replay_execution_physical_checked : forall C P e,
+  replay_execution_check C P e = true <->
+  replay_prop_budget P = true /\ replay_evidence_budget e = true /\
+  replay_physical_decide C replay_execution_configuration replay_system_budget P e = true.
+Proof. intros. unfold replay_execution_check. repeat rewrite andb_true_iff. tauto. Qed.
+Theorem replay_execution_publication_checked : forall C P e,
+  replay_execution_check C P e = true ->
+  exists after copy retired,
+    replay_physical_scope C replay_execution_configuration replay_system_budget P e =
+      (Some (Returned after (Some copy)),Some retired) /\ replay_retired_cleanb retired = true.
+Proof.
+  intros C P e E. apply replay_execution_physical_checked in E as [_ [_ E]].
+  now apply replay_physical_decide_publication in E.
+Qed.

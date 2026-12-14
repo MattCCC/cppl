@@ -8,7 +8,7 @@
 #include <cstdint>
 #include <expected>
 #include <limits>
-#include <map>
+#include "cppl/kernel/ordered_table.hpp"
 #include <string>
 #include <utility>
 #include <variant>
@@ -99,7 +99,7 @@ class Checker {
         if (sum.multipliers.empty()) {
             return std::unexpected("a contradiction must combine at least one constraint");
         }
-        std::map<std::uint32_t, Wide> coefficients;
+        detail::OrderedTable<std::uint32_t, Wide> coefficients;
         Wide constant = 0;
         for (std::size_t index = 0; index < sum.multipliers.size(); ++index) {
             const auto& [position, multiplier] = sum.multipliers[index];
@@ -141,9 +141,11 @@ class Checker {
 } // namespace
 
 std::expected<void, std::string> refutes(const ArithmeticSystem& system, const ArithmeticCertificate& certificate,
-                                         const CoreLimits& limits) {
+                                         const CoreLimits& limits) try {
     Checker checker(system, limits);
     return checker.check(certificate, 0);
+} catch (const InvalidBoxAccess&) {
+    return std::unexpected("empty recursive certificate value");
 }
 
 } // namespace cppl::kernel

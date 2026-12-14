@@ -51,7 +51,7 @@ Definition syntax_Preamble : list string := [
   "#include ""cppl/kernel/substitution.hpp""";
   "";
   "#include ""cppl/kernel/proposition.hpp""";
-  "#include ""cppl/kernel/term.hpp""";
+  "#include ""cppl/kernel/term_rebuild.hpp""";
   "";
   "#include <cstdint>";
   "#include <limits>";
@@ -121,9 +121,10 @@ Definition syntax_ShiftPrim : list string := [
 
 Definition syntax_ShiftProj : list string := [
   "    if (const auto* projection = std::get_if<Projection>(&term.node)) {";
-  "        Projection result = *projection;";
-  "        for (auto& child : result.arguments)";
-  "            child = shift(child, amount, cutoff);";
+  "        auto result = detail::empty_term_node(*projection);";
+  "        result.arguments.reserve(projection->arguments.size());";
+  "        for (const auto& child : projection->arguments)";
+  "            result.arguments.push_back(shift(child, amount, cutoff));";
   "        return Term{std::move(result)};";
   "    }";
   ""
@@ -131,9 +132,10 @@ Definition syntax_ShiftProj : list string := [
 
 Definition syntax_ShiftElem : list string := [
   "    if (const auto* element = std::get_if<Element>(&term.node)) {";
-  "        Element result = *element;";
-  "        for (auto& child : result.arguments)";
-  "            child = shift(child, amount, cutoff);";
+  "        auto result = detail::empty_term_node(*element);";
+  "        result.arguments.reserve(element->arguments.size());";
+  "        for (const auto& child : element->arguments)";
+  "            result.arguments.push_back(shift(child, amount, cutoff));";
   "        return Term{std::move(result)};";
   "    }";
   ""
@@ -141,9 +143,10 @@ Definition syntax_ShiftElem : list string := [
 
 Definition syntax_ShiftFloatPrim : list string := [
   "    if (const auto* primitive = std::get_if<FloatPrim>(&term.node)) {";
-  "        FloatPrim result = *primitive;";
-  "        for (auto& child : result.arguments)";
-  "            child = shift(child, amount, cutoff);";
+  "        auto result = detail::empty_term_node(*primitive);";
+  "        result.arguments.reserve(primitive->arguments.size());";
+  "        for (const auto& child : primitive->arguments)";
+  "            result.arguments.push_back(shift(child, amount, cutoff));";
   "        return Term{std::move(result)};";
   "    }";
   ""
@@ -260,9 +263,10 @@ Definition syntax_InstPrim : list string := [
 
 Definition syntax_InstProj : list string := [
   "    if (const auto* projection = std::get_if<Projection>(&body.node)) {";
-  "        Projection result = *projection;";
-  "        for (auto& child : result.arguments)";
-  "            child = instantiate(child, argument, depth);";
+  "        auto result = detail::empty_term_node(*projection);";
+  "        result.arguments.reserve(projection->arguments.size());";
+  "        for (const auto& child : projection->arguments)";
+  "            result.arguments.push_back(instantiate(child, argument, depth));";
   "        return Term{std::move(result)};";
   "    }";
   ""
@@ -270,9 +274,10 @@ Definition syntax_InstProj : list string := [
 
 Definition syntax_InstElem : list string := [
   "    if (const auto* element = std::get_if<Element>(&body.node)) {";
-  "        Element result = *element;";
-  "        for (auto& child : result.arguments)";
-  "            child = instantiate(child, argument, depth);";
+  "        auto result = detail::empty_term_node(*element);";
+  "        result.arguments.reserve(element->arguments.size());";
+  "        for (const auto& child : element->arguments)";
+  "            result.arguments.push_back(instantiate(child, argument, depth));";
   "        return Term{std::move(result)};";
   "    }";
   ""
@@ -280,9 +285,10 @@ Definition syntax_InstElem : list string := [
 
 Definition syntax_InstFloatPrim : list string := [
   "    if (const auto* primitive = std::get_if<FloatPrim>(&body.node)) {";
-  "        FloatPrim result = *primitive;";
-  "        for (auto& child : result.arguments)";
-  "            child = instantiate(child, argument, depth);";
+  "        auto result = detail::empty_term_node(*primitive);";
+  "        result.arguments.reserve(primitive->arguments.size());";
+  "        for (const auto& child : primitive->arguments)";
+  "            result.arguments.push_back(instantiate(child, argument, depth));";
   "        return Term{std::move(result)};";
   "    }";
   ""

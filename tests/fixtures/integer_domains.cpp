@@ -39,6 +39,17 @@ law natural_halves()
 law natural_of_nonnegative()
     proves (forall (@Z z) { z >= 0 -> @N(z) + 1 > 0 });
 
+// Regression for independent @N lowering: membership inside the quantifier,
+// an existential witness, and a subtraction guarded by its range premise.
+law natural_parameter_range(@N n)
+    proves (@Z(n) >= 0);
+
+law natural_subtract_cancels(@N n, @N m)
+    proves (m <= n -> n - m + m == n);
+
+law natural_witness()
+    proves (exists (@N n) { n + 1 == 4 });
+
 proof sum_commutes_by_computation(@Z x, @Z y)
     proves (x + y == y + x)
 {

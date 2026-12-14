@@ -36,7 +36,33 @@ std::string describe(Status status);
 // acceptance for the goal under any other premises establishes nothing.
 class Verdict {
   public:
-    [[nodiscard]] static Verdict proven(const kernel::Acceptance& acceptance, const Obligation& obligation,
+    Verdict(const Verdict&) = default;
+    Verdict& operator=(const Verdict& other) {
+        if (this != &other) {
+            Verdict replacement(other);
+            *this = std::move(replacement);
+        }
+        return *this;
+    }
+    // A moved-from relative verdict must not remain PROVEN with fewer premises.
+    Verdict(Verdict&& other) noexcept
+        : status_(std::exchange(other.status_, Status::Unresolved)),
+          reason_(std::move(other.reason_)), premises_(std::move(other.premises_)) {
+        other.reason_.clear();
+        other.premises_.clear();
+    }
+    Verdict& operator=(Verdict&& other) noexcept {
+        if (this != &other) {
+            status_ = std::exchange(other.status_, Status::Unresolved);
+            reason_ = std::move(other.reason_);
+            premises_ = std::move(other.premises_);
+            other.reason_.clear();
+            other.premises_.clear();
+        }
+        return *this;
+    }
+    [[nodiscard]] static Verdict proven(const kernel::Context& context, const kernel::Acceptance& acceptance,
+                                        const Obligation& obligation,
                                         std::vector<TrustedPremise> premises = {});
 
     // An assumption the author stated explicitly (SPEC.md 27). This is not a

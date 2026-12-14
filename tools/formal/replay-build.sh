@@ -71,6 +71,141 @@ unit_args() {
         esac
     done
 }
+
+# Detect persistent changes to the explicit inputs across the complete
+# capture/replay transaction, not just across one compiler invocation.
+# This is not a filesystem sandbox or protection against a hostile writer
+# which changes and restores bytes between observations.
+snapshot_inputs() {
+    local id tool digest args_digest source_digest
+    for tool in "$compiler" "$emitter" "$checker" "$root/tools/formal/replay-build.sh" \
+        "$root/tools/formal/replay.sh" "$root/tools/formal/replay-report-check.awk"; do
+        digest=$(hash "$tool")
+        printf 'tool %s\n' "$digest"
+    done
+    regular "$plan/units.list"
+    digest=$(hash "$plan/units.list")
+    printf 'units %s\n' "$digest"
+    for id in "${units[@]}"; do
+        unit_args "$id"
+        args_digest=$(hash "$plan/$id.args"); source_digest=$(hash "$source_path")
+        printf 'unit %s %s %s\n' "$id" "$args_digest" "$source_digest"
+    done
+    if [[ -e $plan/link.args || -L $plan/link.args ]]; then
+        regular "$plan/link.args"; size_at_most "$plan/link.args" 1048576
+        digest=$(hash "$plan/link.args")
+        printf 'link %s\n' "$digest"
+    else
+        printf 'link none\n'
+    fi
+}
+protocol_hash() (
+    local file digest
+    for file in replay-build.sh replay.sh replay-report-check.awk; do
+        regular "$root/tools/formal/$file"
+        digest=$(hash "$root/tools/formal/$file") || fail "cannot hash replay protocol: $file"
+        printf '%s %s\n' "$file" "$digest"
+    done > "$work/protocol.hashes"
+    hash "$work/protocol.hashes"
+)
+check_inputs() {
+    snapshot_inputs > "$work/inputs.current"
+    cmp -s "$work/inputs.initial" "$work/inputs.current" || fail 'plan, source or tool changed during transaction'
+}
+
+# Seal each translation unit immediately after its own compile. Later
+# compilers and the linker must not replace an earlier unit before the
+# first full-bundle snapshot. All five artifacts are part of the seal.
+unit_snapshot() (
+    local id=$1 target="$bundle/units/$1" file digest prefix="unit $1"
+    local entries=()
+    shopt -s nullglob dotglob
+    [[ -d $bundle/units && ! -L $bundle/units ]] || fail 'missing unit directory'
+    [[ -d $target && ! -L $target ]] || fail "missing unit: $id"
+    entries=("$target"/*); (( ${#entries[@]} == 5 )) || fail "unexpected files in unit $id"
+    for file in args evidence interface object.o evidence.inventory; do
+        regular "$target/$file"
+        digest=$(hash "$target/$file") || fail "cannot hash unit artifact: $id/$file"
+        prefix+=" $digest"
+    done
+    cmp -s "$plan/$id.args" "$target/args" || fail "arguments differ: $id"
+    printf '%s\n' "$prefix"
+)
+check_compiled_units() {
+    local id
+    for id in "${compiled[@]+${compiled[@]}}"; do
+        unit_snapshot "$id" > "$work/seal.current"
+        cmp -s "$work/seal.$id" "$work/seal.current" || fail "compiled unit changed: $id"
+    done
+}
+seal_compiled_unit() {
+    local id=$1 target="$bundle/units/$1" current
+    unit_args "$id"
+    unit_snapshot "$id" > "$work/seal.$id"
+    # Bind the original source/dependency metadata before any later compiler
+    # or linker call. The same binding must be reproduced at final replay.
+    current=$("$emitter" --describe-build-unit "$target/evidence" "$target/interface" "$target/object.o" "$source_path" "$compiler" "$target/evidence.inventory") || fail "invalid initial binding: $id"
+    printf '%s\n' "$current" > "$work/compiled-binding.$id"
+    unit_snapshot "$id" > "$work/seal.current"
+    cmp -s "$work/seal.$id" "$work/seal.current" || fail "compiled unit changed: $id"
+}
+
+# Reject unplanned root artifacts as well as unplanned units/files. In
+# verify mode authenticate all unit and link bytes before invoking the
+# emitter or checker, including the final unit of a multi-unit bundle.
+snapshot_bundle() (
+    local id target file entry row actual=0 expected=1 prefix digest args_digest object_digest
+    shopt -s nullglob dotglob
+    [[ -d $bundle/units && ! -L $bundle/units ]] || fail 'missing unit directory'
+    if [[ -e $plan/link.args || -L $plan/link.args ]]; then expected=$((expected+2)); fi
+    if [[ $mode == verify ]]; then expected=$((expected+1)); fi
+    entries=("$bundle"/*)
+    (( ${#entries[@]} == expected )) || fail 'unexpected files in bundle root'
+    for entry in "$bundle/units"/*; do
+        [[ -d $entry && ! -L $entry ]] || fail 'unexpected unit artifact'
+        actual=$((actual+1))
+    done
+    (( actual == ${#units[@]} )) || fail 'missing or extra translation unit'
+    for id in "${units[@]}"; do
+        prefix=$(unit_snapshot "$id") || fail "cannot snapshot unit: $id"
+        if [[ $mode == capture ]]; then
+            printf '%s\n' "$prefix" | cmp -s - "$work/seal.$id" || fail "compiled unit changed: $id"
+        fi
+        if [[ $mode == verify ]]; then
+            row=$(awk -v id="$id" '$1=="unit" && $2==id {n++; print} END {if(n!=1) exit 1}' "$work/anchor") || fail "unit missing or duplicated in trusted manifest: $id"
+            [[ $row == "$prefix "* ]] || fail "artifact bytes differ: $id"
+        fi
+        printf '%s\n' "$prefix"
+    done
+    if [[ -e $plan/link.args || -L $plan/link.args ]]; then
+        regular "$bundle/link.args"; regular "$bundle/program"
+        cmp -s "$plan/link.args" "$bundle/link.args" || fail 'link arguments differ'
+        args_digest=$(hash "$bundle/link.args"); object_digest=$(hash "$bundle/program")
+        row="link $args_digest $object_digest"
+    else
+        [[ ! -e $bundle/link.args && ! -L $bundle/link.args && ! -e $bundle/program && ! -L $bundle/program ]] || fail 'unexpected link artifacts'
+        row='link none'
+    fi
+    if [[ $mode == verify ]]; then
+        regular "$bundle/manifest"
+        cmp -s "$work/anchor" "$bundle/manifest" || fail 'manifest changed during replay'
+        [[ $(grep '^link ' "$work/anchor") == "$row" ]] || fail 'link artifact bytes differ'
+    fi
+    printf '%s\n' "$row"
+)
+
+# The interface records transitive dependencies as well as the primary source.
+# Revalidate every unit after all proof checks, including dependencies of units
+# checked earlier. Persistent source drift must not seal a transaction.
+revalidate_bundle_bindings() {
+    local id target current
+    for id in "${units[@]}"; do
+        unit_args "$id"
+        target="$bundle/units/$id"
+        current=$("$emitter" --describe-build-unit "$target/evidence" "$target/interface" "$target/object.o" "$source_path" "$compiler" "$target/evidence.inventory") || fail "binding changed during transaction: $id"
+        printf '%s\n' "$current" | cmp -s - "$work/binding.$id" || fail "binding changed during transaction: $id"
+    done
+}
 # Translate only the explicit cppl-import-unit:<ID> marker; never expand a shell string.
 # For a multi-unit plan, imports may only name previously captured units.
 compile_unit() {
@@ -141,12 +276,15 @@ check_result() {
 manifest() {
     local id target meta counts sources tail compiler_hash emitter_hash checker_hash plan_hash args_hash evidence_hash interface_hash object_hash inventory_hash
     compiler_hash=$(hash "$compiler"); emitter_hash=$(hash "$emitter"); checker_hash=$(hash "$checker"); plan_hash=$(hash "$plan/units.list")
-    printf 'CPPL-BUILD-REPLAY 2\ncompiler %s\nemitter %s\nchecker %s\nplan %s\nunits %s\n' \
+    printf 'CPPL-BUILD-REPLAY 3\ncompiler %s\nemitter %s\nchecker %s\nplan %s\nunits %s\n' \
         "$compiler_hash" "$emitter_hash" "$checker_hash" "$plan_hash" "${#units[@]}"
     printf '%s\0' "$plan" > "$work/plan-path"
     local cwd_hash
     cwd_hash=$(hash "$work/plan-path")
     printf 'plan-directory %s\n' "$cwd_hash"
+    local protocol
+    protocol=$(protocol_hash) || fail 'cannot identify replay protocol'
+    printf 'protocol %s\n' "$protocol"
     [[ -d $bundle/units && ! -L $bundle/units ]] || fail 'missing unit directory'
     local actual=0 entry
     # Include hidden entries: no unplanned unit may be smuggled in.
@@ -168,10 +306,14 @@ manifest() {
         inventory_hash=$(hash "$target/evidence.inventory")
         if [[ $mode == verify ]]; then
             local anchored_row
-            anchored_row=$(grep -F "unit $id " "$bundle/manifest") || fail "unit absent from trusted manifest: $id"
+            anchored_row=$(awk -v id="$id" '$1=="unit" && $2==id {n++; print} END {if(n!=1) exit 1}' "$work/anchor") || fail "unit missing or duplicated in trusted manifest: $id"
             [[ $anchored_row == "unit $id $args_hash $evidence_hash $interface_hash $object_hash $inventory_hash "* ]] || fail "artifact bytes differ: $id"
         fi
         meta=$("$emitter" --describe-build-unit "$target/evidence" "$target/interface" "$target/object.o" "$source_path" "$compiler" "$target/evidence.inventory") || fail "invalid binding: $id"
+        printf '%s\n' "$meta" > "$work/binding.$id"
+        if [[ $mode == capture ]]; then
+            cmp -s "$work/compiled-binding.$id" "$work/binding.$id" || fail "initial binding changed: $id"
+        fi
         counts=${meta%%$'\n'*}; tail=${meta#*$'\n'}
         sources=${tail%%$'\n'*}
         [[ $tail == *$'\n'* ]] || fail 'missing expected judgment stream'
@@ -179,7 +321,7 @@ manifest() {
         [[ $counts =~ ^COUNTS\ [0-9]+\ [0-9]+\ [0-9]+\ [0-9]+$ && $sources =~ ^SOURCES\ [0-9]+$ ]] || fail "malformed binding metadata: $id"
         printf 'unit %s %s %s %s %s %s %s %s\n' "$id" "$args_hash" "$evidence_hash" \
             "$interface_hash" "$object_hash" "$inventory_hash" "$counts" "$sources"
-        "$root/tools/formal/replay.sh" "$target/evidence" "$emitter" "$checker" > "$work/result" || fail "reference replay failed: $id"
+        "$root/tools/formal/replay.sh" "$target/evidence" "$emitter" "$checker" "$target/evidence.inventory" > "$work/result" || fail "reference replay failed: $id"
         check_result "${counts#COUNTS }" "$work/result"
         cmp -s "$work/expected" "$work/result" || fail "reference judgment sequence or premise identity differs: $id"
         # Preserve evidence trust classification in the human-readable report.
@@ -203,6 +345,7 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/cppl-build-replay.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
 trap 'exit 2' HUP INT TERM
 : > "$work/report"
+snapshot_inputs > "$work/inputs.initial"
 if [[ $mode == capture ]]; then
     [[ ! -e $bundle && ! -L $bundle ]] || fail 'capture requires a new bundle directory'
     mkdir "$bundle"
@@ -211,9 +354,23 @@ if [[ $mode == capture ]]; then
     compiled=()
     # All arguments run from the explicit plan directory, not the invocation cwd.
     cd "$plan"
-    for unit in "${units[@]}"; do compile_unit "$unit"; done
+    for unit in "${units[@]}"; do
+        compile_unit "$unit"
+        seal_compiled_unit "$unit"
+    done
+    check_compiled_units
+    check_inputs
     if [[ -e $plan/link.args || -L $plan/link.args ]]; then link_build; fi
-    manifest > "$bundle/manifest.pending"
+    check_compiled_units
+    check_inputs
+    snapshot_bundle > "$work/bundle.initial"
+    manifest > "$work/manifest"
+    revalidate_bundle_bindings
+    check_inputs
+    snapshot_bundle > "$work/bundle.current"
+    cmp -s "$work/bundle.initial" "$work/bundle.current" || fail 'artifact changed during capture'
+    [[ ! -e $bundle/manifest.pending && ! -L $bundle/manifest.pending && ! -e $bundle/manifest && ! -L $bundle/manifest ]] || fail 'unexpected manifest publication path'
+    (set -o noclobber; cat "$work/manifest" > "$bundle/manifest.pending") || fail 'cannot stage manifest'
     mv "$bundle/manifest.pending" "$bundle/manifest"
     receipt=$(hash "$bundle/manifest")
     cat "$work/report" >&2
@@ -222,16 +379,28 @@ else
     [[ -d $bundle && ! -L $bundle ]] || fail 'missing bundle directory'
     bundle=$(cd "$bundle" && pwd -P)
     regular "$bundle/manifest"; size_at_most "$bundle/manifest" 4194304
-    [[ $7 =~ ^[0-9a-f]{64}$ && $(hash "$bundle/manifest") == "$7" ]] || fail 'manifest does not match trusted digest'
+    cp "$bundle/manifest" "$work/anchor"
+    [[ $7 =~ ^[0-9a-f]{64}$ && $(hash "$work/anchor") == "$7" ]] || fail 'manifest does not match trusted digest'
     # Authenticate tools against the trusted receipt before running them.
     compiler_hash=$(hash "$compiler"); emitter_hash=$(hash "$emitter"); checker_hash=$(hash "$checker")
-    [[ $(sed -n '1p' "$bundle/manifest") == 'CPPL-BUILD-REPLAY 2' &&
-       $(sed -n '2p' "$bundle/manifest") == "compiler $compiler_hash" &&
-       $(sed -n '3p' "$bundle/manifest") == "emitter $emitter_hash" &&
-       $(sed -n '4p' "$bundle/manifest") == "checker $checker_hash" ]] || fail 'tool identity differs'
+    [[ $(sed -n '1p' "$work/anchor") == 'CPPL-BUILD-REPLAY 3' &&
+       $(sed -n '2p' "$work/anchor") == "compiler $compiler_hash" &&
+       $(sed -n '3p' "$work/anchor") == "emitter $emitter_hash" &&
+       $(sed -n '4p' "$work/anchor") == "checker $checker_hash" ]] || fail 'tool identity differs'
+    [[ $(sed -n '5p' "$work/anchor") == "plan $(hash "$plan/units.list")" &&
+       $(sed -n '6p' "$work/anchor") == "units ${#units[@]}" ]] || fail 'plan identity differs'
+    printf '%s\0' "$plan" > "$work/plan-path"
+    [[ $(sed -n '7p' "$work/anchor") == "plan-directory $(hash "$work/plan-path")" ]] || fail 'plan directory differs'
+    protocol=$(protocol_hash) || fail 'cannot identify replay protocol'
+    [[ $(sed -n '8p' "$work/anchor") == "protocol $protocol" ]] || fail 'replay protocol identity differs'
     cd "$plan"
+    snapshot_bundle > "$work/bundle.initial"
     manifest > "$work/manifest"
-    cmp -s "$work/manifest" "$bundle/manifest" || fail 'manifest, plan or artifact bytes differ'
+    revalidate_bundle_bindings
+    check_inputs
+    snapshot_bundle > "$work/bundle.current"
+    cmp -s "$work/bundle.initial" "$work/bundle.current" || fail 'artifact changed during replay'
+    cmp -s "$work/manifest" "$work/anchor" || fail 'manifest, plan or artifact bytes differ'
     cat "$work/report"
     printf 'BUILD-REPLAY COMPLETE %s\n' "${#units[@]}"
 fi

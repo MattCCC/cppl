@@ -6,22 +6,22 @@ From Stdlib Require Import ZArith List Bool Lia.
 From CppL Require Import Syntax Semantics Typing Normalize Linear Certificate
   NativeBuilderArithmetic NativeBuilderMachine NativeBuilderRows NativeAtomicBuilder
   NativeBuilderRegistration NativeSystemTransport NativeArithmeticCertificate
-  NativeNormalizerExecution NativePrimitiveExecution NativePolynomialReader NativeBudget KernelFuel NativeMapOrder.
+  NativeNormalizerExecution NativePrimitiveExecution NativePolynomialReader NativePolynomialExecution NativeBudget KernelFuel NativeMapOrder NativeBuilderTableLookup.
 Import ListNotations.
 Local Open Scope Z_scope.
 
 Definition variable_step := state -> nat -> bool -> list term -> option (state*nat).
-Definition variable_step_refines sig body G fuel (run : variable_step) : Prop :=
+Definition variable_step_refines sig body G normal_fuel fuel (run : variable_step) : Prop :=
   forall a b w s fs out j, builder_state_equiv a b -> run a w s fs = Some (out,j) ->
-  exists next, Linear.variable sig body G fuel b w s fs = Some (next,j) /\ builder_state_equiv out next.
+  exists next, Linear.variable sig body G normal_fuel fuel b w s fs = Some (next,j) /\ builder_state_equiv out next.
 Definition conversion_step := state -> nat -> nat -> bool -> term -> option state.
 Definition division_step := state -> nat -> bool -> term -> term -> option state.
-Definition conversion_step_refines sig body G k (run : conversion_step) : Prop :=
+Definition conversion_step_refines sig body G normal_fuel k (run : conversion_step) : Prop :=
   forall a b i w s t out, builder_state_equiv a b -> run a i w s t = Some out ->
-  exists next, Linear.define_conversion sig body G k b i w s t = Some next /\ builder_state_equiv out next.
-Definition division_step_refines sig body G k (run : division_step) : Prop :=
+  exists next, Linear.define_conversion sig body G normal_fuel k b i w s t = Some next /\ builder_state_equiv out next.
+Definition division_step_refines sig body G normal_fuel k (run : division_step) : Prop :=
   forall a b w s t u out, builder_state_equiv a b -> run a w s t u = Some out ->
-  exists next, Linear.define_division sig body G k b w s t u = Some next /\ builder_state_equiv out next.
+  exists next, Linear.define_division sig body G normal_fuel k b w s t u = Some next /\ builder_state_equiv out next.
 
 Definition factor_definition_step (convert : conversion_step) (divide : division_step)
     (a : state) i w s (fs : list term) (t : term) : option state :=
@@ -31,20 +31,20 @@ Definition factor_definition_step (convert : conversion_step) (divide : division
   | [_],Prim o w' s' [u;v] =>
       if is_division o && Nat.eqb w' w && Bool.eqb s' s then divide a w s u v else Some a
   | _,_ => Some a end.
-Definition factor_definition_reference sig body G k b i w s (fs : list term) t : option state :=
+Definition factor_definition_reference sig body G normal_fuel k b i w s (fs : list term) t : option state :=
   match fs,t with
   | [_],Prim OConvert w' s' [u] =>
-      if Nat.eqb w' w && Bool.eqb s' s then Linear.define_conversion sig body G k b i w s u else Some b
+      if Nat.eqb w' w && Bool.eqb s' s then Linear.define_conversion sig body G normal_fuel k b i w s u else Some b
   | [_],Prim o w' s' [u;v] =>
-      if is_division o && Nat.eqb w' w && Bool.eqb s' s then Linear.define_division sig body G k b w s u v else Some b
+      if is_division o && Nat.eqb w' w && Bool.eqb s' s then Linear.define_division sig body G normal_fuel k b w s u v else Some b
   | _,_ => Some b end.
-Lemma factor_definition_refines : forall sig body G k convert divide,
-  conversion_step_refines sig body G k convert -> division_step_refines sig body G k divide ->
+Lemma factor_definition_refines : forall sig body G normal_fuel k convert divide,
+  conversion_step_refines sig body G normal_fuel k convert -> division_step_refines sig body G normal_fuel k divide ->
   forall a b i w s fs t out, builder_state_equiv a b ->
   factor_definition_step convert divide a i w s fs t = Some out ->
-  exists next, factor_definition_reference sig body G k b i w s fs t = Some next /\ builder_state_equiv out next.
+  exists next, factor_definition_reference sig body G normal_fuel k b i w s fs t = Some next /\ builder_state_equiv out next.
 Proof.
-  intros sig body G k convert divide C D a b i w s fs t out R E.
+  intros sig body G normal_fuel k convert divide C D a b i w s fs t out R E.
   destruct fs as [|x [|y fs]];
     try solve [inversion E; subst; exists b; auto].
   destruct t as [j|w' s' v|d ts|o w' s' ts|T j u|T u v|F bits|o T ts];
@@ -58,20 +58,20 @@ Proof.
 Qed.
 Definition recursive_variable_step (convert : conversion_step) (divide : division_step) : variable_step :=
   fun a w s fs => let t := rfactors w s fs in
-    match find_var (svarmap a) w s t with
+    match tree_find_variable (svarmap a) w s t with
     | Some j => Some (a,j)
     | None => match native_register_value a w s t with
       | Some (a1,j) => match native_bound_rows a1 (evar j) w s with
         | Some a2 => option_map (fun out => (out,j)) (factor_definition_step convert divide a2 j w s fs t)
         | None => None end
       | None => None end end.
-Theorem recursive_variable_step_refines : forall sig body G k convert divide,
-  conversion_step_refines sig body G k convert -> division_step_refines sig body G k divide ->
-  variable_step_refines sig body G (S k) (recursive_variable_step convert divide).
+Theorem recursive_variable_step_refines : forall sig body G normal_fuel k convert divide,
+  conversion_step_refines sig body G normal_fuel k convert -> division_step_refines sig body G normal_fuel k divide ->
+  variable_step_refines sig body G normal_fuel (S k) (recursive_variable_step convert divide).
 Proof.
-  intros sig body G k convert divide C D a b w s fs out j R E.
-  unfold recursive_variable_step in E. cbn [Linear.variable].
-  fold (Linear.define_conversion sig body G) (Linear.define_division sig body G).
+  intros sig body G normal_fuel k convert divide C D a b w s fs out j R E.
+  unfold recursive_variable_step in E. rewrite tree_find_variable_exact in E. cbn [Linear.variable].
+  fold (Linear.define_conversion sig body G normal_fuel) (Linear.define_division sig body G normal_fuel).
   set (t := rfactors w s fs) in *. rewrite <- (bs_map a b R).
   destruct (find_var (svarmap a) w s t) as [i|] eqn:K.
   - inversion E; subst. exists b. auto.
@@ -86,7 +86,7 @@ Proof.
     assert (R2 : builder_state_equiv a2 b2).
     { unfold b2. eapply native_bound_rows_refines; [|exact B].
       apply builder_state_registration. now apply builder_state_variables. }
-    destruct (factor_definition_refines sig body G k convert divide C D a2 b2 idx w s fs t v R2 F) as [next [N RN]].
+    destruct (factor_definition_refines sig body G normal_fuel k convert divide C D a2 b2 idx w s fs t v R2 F) as [next [N RN]].
     exists next. split; [|exact RN].
     (* The match in Linear.variable is the same dispatch; it wraps only a
        successful recursive definition in the returned index. *)
@@ -110,11 +110,11 @@ Definition factor_variable_run (fuel : nat) : variable_step :=
   | O => fun _ _ _ _ => None
   | S _ => recursive_variable_step (fun _ _ _ _ _ => None) (fun _ _ _ _ _ => None)
   end.
-Theorem factor_variable_refines : forall sig body G fuel a b w s fs out j,
+Theorem factor_variable_refines : forall sig body G normal_fuel fuel a b w s fs out j,
   builder_state_equiv a b -> factor_variable_run fuel a w s fs = Some (out,j) ->
-  exists next, Linear.variable sig body G fuel b w s fs = Some (next,j) /\ builder_state_equiv out next.
+  exists next, Linear.variable sig body G normal_fuel fuel b w s fs = Some (next,j) /\ builder_state_equiv out next.
 Proof.
-  intros sig body G [|k] a b w s fs out j R E; [discriminate|].
+  intros sig body G normal_fuel [|k] a b w s fs out j R E; [discriminate|].
   eapply recursive_variable_step_refines; [| |exact R|exact E];
     first [unfold conversion_step_refines | unfold division_step_refines]; intros; discriminate.
 Qed.
@@ -129,13 +129,13 @@ Fixpoint monomial_rows_with (run : variable_step) w s a (ms : list mono) : optio
         | None => None end
       | None => None end
     | None => None end end.
-Theorem monomial_rows_with_refines : forall sig body G fuel run w s ms a b out rows,
-  variable_step_refines sig body G fuel run ->
+Theorem monomial_rows_with_refines : forall sig body G normal_fuel fuel run w s ms a b out rows,
+  variable_step_refines sig body G normal_fuel fuel run ->
   builder_state_equiv a b -> monomial_rows_with run w s a ms = Some (out,rows) ->
-  exists next, each_var (fun st fs => Linear.variable sig body G fuel st w s fs) w b ms = Some (next,rows) /\
+  exists next, each_var (fun st fs => Linear.variable sig body G normal_fuel fuel st w s fs) w b ms = Some (next,rows) /\
     builder_state_equiv out next.
 Proof.
-  intros sig body G fuel run w s ms a b out rows V. revert a b out rows.
+  intros sig body G normal_fuel fuel run w s ms a b out rows V. revert a b out rows.
   induction ms as [|[fs c] ms IH]; intros a b out rows R E; cbn [monomial_rows_with each_var] in *.
   - inversion E; subst. exists b. auto.
   - destruct (run a w s fs) as [[a1 i]|] eqn:A; [|discriminate].
@@ -148,12 +148,12 @@ Proof.
 Qed.
 
 Definition monomial_rows_run fuel := monomial_rows_with (factor_variable_run fuel).
-Theorem monomial_rows_refines : forall sig body G fuel w s ms a b out rows,
+Theorem monomial_rows_refines : forall sig body G normal_fuel fuel w s ms a b out rows,
   builder_state_equiv a b -> monomial_rows_run fuel w s a ms = Some (out,rows) ->
-  exists next, each_var (fun st fs => Linear.variable sig body G fuel st w s fs) w b ms = Some (next,rows) /\
+  exists next, each_var (fun st fs => Linear.variable sig body G normal_fuel fuel st w s fs) w b ms = Some (next,rows) /\
     builder_state_equiv out next.
 Proof.
-  intros sig body G fuel w s ms a b out rows R E.
+  intros sig body G normal_fuel fuel w s ms a b out rows R E.
   eapply monomial_rows_with_refines; [unfold variable_step_refines; intros; eapply factor_variable_refines; eauto|exact R|exact E].
 Qed.
 
@@ -200,9 +200,46 @@ Proof.
     cbn beta iota. rewrite <- (bs_vars a b R). subst result.
     eexists. split; [reflexivity|exact RC].
 Qed.
-Definition builder_normal (C : context) degree limit : term -> option term :=
+(* A single normalization depth and polynomial cap are shared by the Reader,
+   the public checker, and the Builder. The reference fuel is S depth. *)
+Definition builder_normal_configured (C : context) depth degree limit max_terms : term -> option term :=
   normalize_public (c_sig C) (c_body C)
-    (extended_integer_leaf (Nat.pred max_depth) degree limit) extended_float_leaf limit (Nat.pred max_depth).
+    (extended_integer_leaf_at depth degree limit max_terms) extended_float_leaf limit depth.
+Definition builder_normal_with_terms C degree limit max_terms :=
+  builder_normal_configured C (Nat.pred max_depth) degree limit max_terms.
+
+Local Opaque normalize_public Normalize.norm.
+Lemma builder_normal_configured_exact : forall C depth degree limit max_terms t u,
+  0 <= limit <= uint64_max -> builder_normal_configured C depth degree limit max_terms t = Some u ->
+  u = norm (c_sig C) (c_body C) (S depth) t.
+Proof.
+  intros C depth degree limit max_terms t u L E. unfold builder_normal_configured in E.
+  exact (@normalize_public_refines (c_sig C) (c_body C)
+    (extended_integer_leaf_at depth degree limit max_terms) extended_float_leaf
+    limit depth t u L (extended_primitive_contract_at depth degree limit max_terms L) E).
+Qed.
+Lemma builder_normal_with_terms_at : forall C degree limit max_terms t u depth,
+  (0 < depth)%nat -> 0 <= limit <= uint64_max ->
+  normalize_public (c_sig C) (c_body C)
+    (extended_integer_leaf_at (Nat.pred depth) degree limit max_terms) extended_float_leaf limit
+    (Nat.pred depth) t = Some u ->
+  u = norm (c_sig C) (c_body C) depth t.
+Proof.
+  intros C degree limit max_terms t u [|depth] D L E; [inversion D|].
+  cbn [Nat.pred] in E.
+  exact (@builder_normal_configured_exact C depth degree limit max_terms t u L E).
+Qed.
+Lemma builder_normal_with_terms_exact : forall C degree limit max_terms t u,
+  0 <= limit <= uint64_max -> builder_normal_with_terms C degree limit max_terms t = Some u ->
+  u = nf (c_sig C) (c_body C) t.
+Proof.
+  intros C degree limit max_terms t u L E. unfold builder_normal_with_terms, builder_normal_configured in E. unfold nf.
+  exact (@builder_normal_with_terms_at C degree limit max_terms t u max_depth
+    ltac:(unfold max_depth; lia) L E).
+Qed.
+
+Definition builder_normal C degree limit :=
+  builder_normal_with_terms C degree limit native_default_polynomial_terms.
 Lemma builder_normal_at : forall C degree limit t u depth,
   (0 < depth)%nat -> 0 <= limit <= uint64_max ->
   normalize_public (c_sig C) (c_body C)
@@ -210,24 +247,24 @@ Lemma builder_normal_at : forall C degree limit t u depth,
     (Nat.pred depth) t = Some u ->
   u = norm (c_sig C) (c_body C) depth t.
 Proof.
-  intros C degree limit t u [|depth] D L E; [inversion D|].
-  cbn [Nat.pred] in E.
-  eapply normalize_public_refines; [exact L|now apply extended_primitive_contract|exact E].
+  intros C degree limit t u depth D L E.
+  exact (@builder_normal_with_terms_at C degree limit native_default_polynomial_terms t u depth D L E).
 Qed.
 Lemma builder_normal_exact : forall C degree limit t u,
   0 <= limit <= uint64_max -> builder_normal C degree limit t = Some u ->
   u = nf (c_sig C) (c_body C) t.
 Proof.
-  intros C degree limit t u. unfold builder_normal, nf.
-  exact (builder_normal_at C degree limit t u max_depth ltac:(unfold max_depth; lia)).
+  intros C degree limit t u L E.
+  exact (@builder_normal_with_terms_exact C degree limit native_default_polynomial_terms t u L E).
 Qed.
+Local Transparent normalize_public Normalize.norm.
 
-Definition polynomial_value_step (C : context) degree limit (run : variable_step) a t w s : option (state*expr) :=
+Definition polynomial_value_step_with_terms (C : context) depth degree limit max_terms (run : variable_step) a t w s : option (state*expr) :=
     if int_ty_ok w s then
-      match builder_normal C degree limit t with
-      | Some u => match find_value (svalues a) w s u with
+      match builder_normal_configured C depth degree limit max_terms t with
+      | Some u => match tree_find_expression (svalues a) w s u with
         | Some e => Some (a,e)
-        | None => match read_run w s limit degree max_depth 0 u with
+        | None => match read_run_at w s limit degree max_terms (S depth) 0 u with
           | Some (p,_) => match fst p with
             | [] => match checked_wide (twrap w s (snd p)) with
               | Some z => cache_expression a w s u (enone z)
@@ -244,22 +281,22 @@ Definition polynomial_value_step (C : context) degree limit (run : variable_step
           | None => None end end
       | None => None end
     else None.
-Theorem polynomial_value_step_refines : forall C degree limit G k run,
-  0 <= limit <= uint64_max -> variable_step_refines (c_sig C) (c_body C) G k run ->
-  forall a b t w s out e, builder_state_equiv a b -> polynomial_value_step C degree limit run a t w s = Some (out,e) ->
-  exists next, Linear.value (c_sig C) (c_body C) G (S k) b t w s = Some (next,e) /\ builder_state_equiv out next.
+Theorem polynomial_value_step_with_terms_refines : forall C depth degree limit max_terms G k run,
+  0 <= limit <= uint64_max -> variable_step_refines (c_sig C) (c_body C) G (S depth) k run ->
+  forall a b t w s out e, builder_state_equiv a b -> polynomial_value_step_with_terms C depth degree limit max_terms run a t w s = Some (out,e) ->
+  exists next, Linear.value (c_sig C) (c_body C) G (S depth) (S k) b t w s = Some (next,e) /\ builder_state_equiv out next.
 Proof.
-  intros C degree limit G k run L V a b t w s out e R E.
-  unfold polynomial_value_step in E. destruct (int_ty_ok w s) eqn:T; [|discriminate].
-  destruct (builder_normal C degree limit t) as [u|] eqn:N; [|discriminate].
-  pose proof (builder_normal_exact _ _ _ _ _ L N) as NF.
-  cbn [Linear.value]. fold (Linear.variable (c_sig C) (c_body C) G).
+  intros C depth degree limit max_terms G k run L V a b t w s out e R E.
+  unfold polynomial_value_step_with_terms in E. rewrite tree_find_expression_exact in E. destruct (int_ty_ok w s) eqn:T; [|discriminate].
+  destruct (builder_normal_configured C depth degree limit max_terms t) as [u|] eqn:N; [|discriminate].
+  pose proof (builder_normal_configured_exact _ _ _ _ _ _ _ L N) as NF.
+  cbn [Linear.value]. fold (Linear.variable (c_sig C) (c_body C) G (S depth)).
   rewrite <- NF, <- (bs_values a b R).
   destruct (find_value (svalues a) w s u) as [cached|] eqn:C0.
   - inversion E; subst. exists b. auto.
-  - destruct (read_run w s limit degree max_depth 0 u) as [[p used]|] eqn:P; [|discriminate].
+  - destruct (read_run_at w s limit degree max_terms (S depth) 0 u) as [[p used]|] eqn:P; [|discriminate].
     pose proof (admitted_coefficient_modulus w s T) as M.
-    destruct (reader_read_refines w s limit degree M L max_depth 0 u p used ltac:(lia) P) as [PE _].
+    destruct (reader_read_refines_at w s limit degree max_terms M L (S depth) 0 u p used ltac:(lia) P) as [PE _].
     rewrite <- PE. destruct p as [ms c]. cbn [fst snd] in E |- *.
     destruct ms as [|row ms].
     + destruct (checked_wide (twrap w s c)) as [z|] eqn:Z0; [|discriminate].
@@ -274,23 +311,32 @@ Proof.
       * destruct (monomial_rows_with run w s a (row::ms)) as [[a1 rows]|] eqn:A; [|discriminate].
         destruct (checked_wide (centered w c)) as [z|] eqn:Z0; [|discriminate].
         apply checked_wide_exact in Z0 as [Z0 _]. subst z.
-        destruct (monomial_rows_with_refines (c_sig C) (c_body C) G k run _ _ _ _ _ _ _ V R A) as [b1 [B R1]].
+        destruct (monomial_rows_with_refines (c_sig C) (c_body C) G (S depth) k run _ _ _ _ _ _ _ V R A) as [b1 [B R1]].
         rewrite B. eapply wrap_expression_refines; eauto.
 Qed.
-Definition polynomial_value_run (C : context) degree limit : value_procedure :=
+Definition polynomial_value_run_with_terms (C : context) depth degree limit max_terms : value_procedure :=
   fun fuel a t w s => match fuel with
   | O => None
-  | S k => polynomial_value_step C degree limit (factor_variable_run k) a t w s end.
-Theorem polynomial_value_corresponds : forall C degree limit G,
-  0 <= limit <= uint64_max -> value_corresponds (c_sig C) (c_body C) G (polynomial_value_run C degree limit).
+  | S k => polynomial_value_step_with_terms C depth degree limit max_terms (factor_variable_run k) a t w s end.
+Theorem polynomial_value_with_terms_corresponds : forall C depth degree limit max_terms G,
+  0 <= limit <= uint64_max -> value_corresponds (c_sig C) (c_body C) G (S depth) (polynomial_value_run_with_terms C depth degree limit max_terms).
 Proof.
-  intros C degree limit G L [|k] a b t w s out e R E; [discriminate|].
-  eapply polynomial_value_step_refines; [exact L| |exact R|exact E].
+  intros C depth degree limit max_terms G L [|k] a b t w s out e R E; [discriminate|].
+  eapply polynomial_value_step_with_terms_refines; [exact L| |exact R|exact E].
   unfold variable_step_refines. intros. eapply factor_variable_refines; eauto.
 Qed.
+(* Default entry points retain their previous types and computational behavior. *)
+Definition polynomial_value_step C degree limit :=
+  polynomial_value_step_with_terms C (Nat.pred max_depth) degree limit native_default_polynomial_terms.
+Definition polynomial_value_step_refines C degree limit :=
+  polynomial_value_step_with_terms_refines C (Nat.pred max_depth) degree limit native_default_polynomial_terms.
+Definition polynomial_value_run C degree limit :=
+  polynomial_value_run_with_terms C (Nat.pred max_depth) degree limit native_default_polynomial_terms.
+Definition polynomial_value_corresponds C degree limit :=
+  polynomial_value_with_terms_corresponds C (Nat.pred max_depth) degree limit native_default_polynomial_terms.
 Definition normalized_value := polynomial_value_run.
 Theorem normalized_value_corresponds : forall C degree limit G,
-  0 <= limit <= uint64_max -> value_corresponds (c_sig C) (c_body C) G (normalized_value C degree limit).
+  0 <= limit <= uint64_max -> value_corresponds (c_sig C) (c_body C) G max_depth (normalized_value C degree limit).
 Proof. exact polynomial_value_corresponds. Qed.
 
 Arguments polynomial_value_run _ _%nat_scope _%Z_scope _%nat_scope _ _ _%nat_scope _.
@@ -344,3 +390,15 @@ Proof.
   - apply canonical_rows_map_exact. now apply distinct_keys_exact.
   - apply canonical_expression_equiv.
 Qed.
+
+Example polynomial_configured_cap_one_refuses_two_terms :
+  polynomial_value_run_with_terms chain_context (Nat.pred max_depth) 8 100 1 3 Linear.empty
+    (Prim AddWrap 0 true [Var 0;Var 1]) 0 true = None.
+Proof. vm_compute. reflexivity. Qed.
+Example polynomial_configured_cap_two_accepts_two_terms :
+  match polynomial_value_run_with_terms chain_context (Nat.pred max_depth) 8 100 2 3 Linear.empty
+    (Prim AddWrap 0 true [Var 0;Var 1]) 0 true with
+  | Some (out,e) => length (svars out) = 2%nat /\ scons out = [] /\
+                    eterms e = [(0%nat,1);(1%nat,1)]
+  | None => False end.
+Proof. vm_compute. repeat split; reflexivity. Qed.

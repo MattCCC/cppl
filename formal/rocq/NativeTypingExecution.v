@@ -311,3 +311,96 @@ Example native_typing_rejects_all_unknown_byte_tags :
   forallb (fun tag => match float_result_tag tag (TFloat Binary32) [] with
     | None => true | Some _ => false end) (seq 16 240) = true.
 Proof. vm_compute. reflexivity. Qed.
+
+(* Increasing the depth allowance cannot change a successful typing result.
+   This is a property of the executable bounded inference, not just of the
+   unbounded logical typing relation. *)
+Lemma infer_children_preserves_success : forall (f g : term -> option ty),
+  (forall t T, f t = Some T -> g t = Some T) ->
+  forall ts As, infer_children f ts = Some As -> infer_children g ts = Some As.
+Proof.
+  intros f g H ts. induction ts as [|t ts IH]; intros As E.
+  - exact E.
+  - cbn [infer_children] in E |- *.
+    destruct (f t) as [T|] eqn:F; [|discriminate].
+    destruct (infer_children f ts) as [Bs|] eqn:B; [|discriminate].
+    rewrite (H _ _ F), (IH _ B). exact E.
+Qed.
+
+Theorem infer_native_type_more_fuel : forall fuel sig locals t T,
+  infer_native_type sig locals fuel t = Some T ->
+  infer_native_type sig locals (S fuel) t = Some T.
+Proof.
+  induction fuel as [|k IH]; intros sig locals t T E; [discriminate|].
+  assert (Child : forall u U, infer_native_type sig locals k u = Some U ->
+      infer_native_type sig locals (S k) u = Some U) by (intros; eapply IH; eauto).
+  assert (Children : forall ts As,
+      infer_children (infer_native_type sig locals k) ts = Some As ->
+      infer_children (infer_native_type sig locals (S k)) ts = Some As).
+  { eapply infer_children_preserves_success. exact Child. }
+  assert (Eq : forall u U, teq (infer_native_type sig locals k u) U = true ->
+      teq (infer_native_type sig locals (S k) u) U = true).
+  { intros u U H. apply teq_true in H. rewrite (Child _ _ H). apply teq_some. }
+  destruct t as [i|w s v|d ts|o w s ts|D i u|D u x|F b|o U ts];
+    cbn [infer_native_type] in E |- *.
+  - exact E.
+  - exact E.
+  - destruct (sig d) as [[ps R]|]; [|discriminate].
+    destruct (length ps =? length ts); [|discriminate].
+    destruct (infer_children (infer_native_type sig locals k) ts) as [As|] eqn:A;
+      [|discriminate].
+    rewrite (Children _ _ A). exact E.
+  - destruct (native_integer_guard o w s (length ts)); [|discriminate].
+    destruct (infer_children (infer_native_type sig locals k) ts) as [As|] eqn:A;
+      [|discriminate].
+    rewrite (Children _ _ A). exact E.
+  - destruct D as [w s|id obs|U n|F]; try discriminate.
+    destruct (native_type_supported (TValue id obs)); [|discriminate].
+    destruct (nth_error obs i); [|discriminate].
+    destruct (teq (infer_native_type sig locals k u) (TValue id obs)) eqn:Q;
+      [|discriminate].
+    rewrite (Eq _ _ Q). exact E.
+  - destruct D as [w s|id obs|U n|F]; try discriminate.
+    destruct (native_type_supported (TIndexed U n)) eqn:B; cbn [andb] in E |- *;
+      [|discriminate].
+    destruct (teq (infer_native_type sig locals k u) (TIndexed U n)) eqn:Q;
+      [|discriminate].
+    rewrite (Eq _ _ Q). cbn [andb].
+    destruct (infer_native_type sig locals k x) as [A|] eqn:X; [|discriminate].
+    rewrite (Child _ _ X). exact E.
+  - exact E.
+  - destruct (infer_children (infer_native_type sig locals k) ts) as [As|] eqn:A;
+      [|discriminate].
+    rewrite (Children _ _ A). exact E.
+Qed.
+
+Theorem infer_native_type_fuel_monotone : forall low high sig locals t T,
+  low <= high -> infer_native_type sig locals low t = Some T ->
+  infer_native_type sig locals high t = Some T.
+Proof.
+  intros low high sig locals t T L E. induction L.
+  - exact E.
+  - now apply infer_native_type_more_fuel.
+Qed.
+
+Theorem infer_native_public_depth_monotone : forall low high sig locals t T,
+  low <= high -> (Z.of_nat high < uint32_max)%Z ->
+  infer_native_public sig locals low t = Some T ->
+  infer_native_public sig locals high t = Some T.
+Proof.
+  intros low high sig locals t T L B E. unfold infer_native_public in *.
+  destruct (Z.of_nat low <? uint32_max)%Z; [|discriminate].
+  apply Z.ltb_lt in B. rewrite B.
+  eapply infer_native_type_fuel_monotone; [lia|exact E].
+Qed.
+
+Theorem infer_native_public_depth_failure : forall low high sig locals t,
+  low <= high -> (Z.of_nat high < uint32_max)%Z ->
+  infer_native_public sig locals high t = None ->
+  infer_native_public sig locals low t = None.
+Proof.
+  intros low high sig locals t L B E.
+  destruct (infer_native_public sig locals low t) as [T|] eqn:A; [|reflexivity].
+  pose proof (infer_native_public_depth_monotone low high sig locals t T L B A) as H.
+  congruence.
+Qed.

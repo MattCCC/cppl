@@ -9,6 +9,7 @@ From CppL Require Import Syntax Semantics Typing Checker Certificate Linear Norm
   CheckedSubstitution NativeRuleControl NativeControlExecution NativeNormalizerExecution
   NativePrimitiveExecution NativeBooleanBuilder NativeSystemTransport NativeBudget KernelFuel NativeTypingExecution.
 From CppL Require Import EvidenceArguments.
+From CppL Require Import NativeFrameProgram.
 Import ListNotations.
 Local Open Scope nat_scope.
 
@@ -176,14 +177,36 @@ Theorem assumption_body_exception_not_popped : forall pol A body s next after e,
   frame_with_assumption pol A body s = Some (Raised after e).
 Proof. intros. unfold frame_with_assumption. now rewrite H,H0. Qed.
 
+(* The distance guard rejects normally. Only a failed checked shift of an
+   otherwise addressable hypothesis throws SubstitutionOverflow. Both frame
+   representations use this one operation, keeping the caller state intact. *)
+Definition checked_hypothesis m count n (A P : prop) : option bool :=
+  if (n <=? count) && (count-n <? m) then
+    option_map (fun R => prop_eqb R P) (checked_pshift m (count-n) 0 A)
+  else Some false.
+Lemma checked_hypothesis_return : forall m count n A P b,
+  checked_hypothesis m count n A P = Some b ->
+  b = ((n <=? count) && (count-n <? m) &&
+    success_then (checked_pshift m (count-n) 0 A) (fun R => prop_eqb R P)).
+Proof.
+  intros m count n A P b E. unfold checked_hypothesis in E.
+  destruct ((n <=? count) && (count-n <? m)); cbn [andb] in *;
+    [destruct (checked_pshift m (count-n) 0 A); cbn [option_map success_then] in *|]; congruence.
+Qed.
+Definition hypothesis_outcome {S} m count n A P (s : S) : outcome S bool :=
+  match checked_hypothesis m count n A P with
+  | Some b => Returned s b
+  | None => Raised s SubstitutionFailure end.
+Lemma hypothesis_outcome_failure : forall S m count n A P (s : S),
+  checked_hypothesis m count n A P = None ->
+  hypothesis_outcome m count n A P s = Raised s SubstitutionFailure.
+Proof. intros. unfold hypothesis_outcome. now rewrite H. Qed.
+
 Definition frame_hypothesis (m i : nat) (P : prop) : frame_action := fun s =>
   (* Native check_under rejects a missing hypothesis before subscripting. *)
   if i <? vector_size (frame_assumptions s) then
     match stack_lookup i (frame_assumptions s) with
-    | Returned _ (A,n) =>
-        let d := vector_size (frame_locals s) - n in
-        Some (Returned s ((n <=? vector_size (frame_locals s)) && (d <? m) &&
-          success_then (checked_pshift m d 0 A) (fun R => prop_eqb R P)))
+    | Returned _ (A,n) => Some (hypothesis_outcome m (vector_size (frame_locals s)) n A P s)
     | Raised after e => Some (Raised (mkStacks (frame_locals s) after) e)
     | Undefined => Some Undefined | Terminated => Some Terminated end
   else Some (Returned s false).
@@ -196,10 +219,13 @@ Proof.
   intros m i P s t b W E. unfold frame_hypothesis in E.
   destruct (i <? vector_size (frame_assumptions s)) eqn:Guard.
   - destruct (stack_lookup i (frame_assumptions s)) as [after [A n]|after ex| |] eqn:Lookup; try discriminate E.
-    inversion E; subst. split; [exact W|]. split; [split; reflexivity|].
+    unfold hypothesis_outcome in E.
+    destruct (checked_hypothesis m (vector_size (frame_locals s)) n A P) as [decision|] eqn:D; [|discriminate].
+    inversion E; subst t b. split; [exact W|]. split; [split; reflexivity|].
     apply stack_lookup_refines in Lookup as [_ N]. unfold stack_view in N.
     unfold assumption_values, local_values. rewrite N. cbn [success_then fst snd].
-    now rewrite <- vector_size_values.
+    rewrite <- vector_size_values. pose proof (checked_hypothesis_return _ _ _ _ _ _ D) as B.
+    now rewrite <- B.
   - inversion E; subst. split; [exact W|]. split; [split; reflexivity|discriminate].
 Qed.
 
@@ -207,7 +233,7 @@ Section FrameExecution.
 Variable sig : nat -> option (list ty * ty).
 Variable typing_depth : nat.
 Variable normal : term -> option term.
-Variable arith_accept : list ty -> list prop -> prop -> certificate -> bool.
+Variable arith_accept : list ty -> list prop -> certificate -> bool.
 Variable m max_facts : nat.
 Variable pol : frame_policy.
 Definition frame_type t T := frame_guard (fun L _ => teq (infer_native_public sig L typing_depth t) T).
@@ -264,113 +290,121 @@ Proof.
   - apply frame_with_local_contract, frame_validate_contract.
   - intros L H. rewrite rev_app_distr. exact (fun E => E).
 Qed.
-Fixpoint frame_facts (fuel : nat) (rec : prop -> evid certificate -> frame_action) fs : frame_action :=
+Definition frame_motive_with (validate : prop -> frame_action) T P :=
+  frame_with_local pol T (validate P).
+Lemma frame_motive_with_contract : forall validate,
+  (forall P, frame_contract (validate P) (fun L _ => valid sig (rev L) P)) ->
+  forall T P, frame_contract (frame_motive_with validate T P) (fun L _ => valid sig (T::rev L) P).
+Proof.
+  intros validate V T P. unfold frame_motive_with. eapply frame_contract_ext.
+  - apply frame_with_local_contract, V.
+  - intros L H. rewrite rev_app_distr. exact (fun E => E).
+Qed.
+Fixpoint frame_facts_with (validate : prop -> frame_action)
+    (rec : prop -> evid certificate -> frame_action) fs : frame_action :=
   match fs with
   | [] => frame_const true
-  | (P,e)::rest => frame_validate fuel P ;; frame_const (is_eq P) ;; rec P e ;; frame_facts fuel rec rest
+  | (P,e)::rest => validate P ;; frame_const (is_eq P) ;; rec P e ;; frame_facts_with validate rec rest
   end.
+Lemma frame_facts_with_contract : forall validate rec spec,
+  (forall P, frame_contract (validate P) (fun L _ => valid sig (rev L) P)) ->
+  (forall P e, frame_contract (rec P e) (fun L H => spec L H P e)) ->
+  forall fs, frame_contract (frame_facts_with validate rec fs) (fun L H =>
+    execute_facts sig (spec L H) (rev L) fs).
+Proof.
+  intros validate rec spec V R fs. induction fs as [|[P e] fs IH]; cbn [frame_facts_with execute_facts].
+  - apply frame_const_contract.
+  - apply frame_then_contract; [apply frame_then_contract; [apply frame_then_contract; [apply V|apply frame_const_contract]|apply R]|exact IH].
+Qed.
+Definition frame_facts fuel := frame_facts_with (frame_validate fuel).
 Lemma frame_facts_contract : forall fuel rec spec,
   (forall P e, frame_contract (rec P e) (fun L H => spec L H P e)) ->
   forall fs, frame_contract (frame_facts fuel rec fs) (fun L H =>
     execute_facts sig (spec L H) (rev L) fs).
+Proof. intros. unfold frame_facts. apply frame_facts_with_contract; [apply frame_validate_contract|assumption]. Qed.
+Lemma frame_reject_after_contract : forall f p q,
+  frame_contract f p -> frame_contract (f ;; frame_const false) q.
 Proof.
-  intros fuel rec spec R fs. induction fs as [|[P e] fs IH]; cbn [frame_facts execute_facts].
-  - apply frame_const_contract.
-  - apply frame_then_contract; [apply frame_then_contract; [apply frame_then_contract; [apply frame_validate_contract|apply frame_const_contract]|apply R]|exact IH].
+  intros f p q F. eapply frame_contract_ext.
+  - apply frame_then_contract; [exact F|apply frame_const_contract].
+  - intros L H E. now rewrite andb_false_r in E.
 Qed.
 
-(* Same rule projection as NativeControlExecution, but child calls operate on
-   the live post-state of the preceding operation. In particular sibling
-   checks see restored binder/hypothesis values, not the pre-call vector
-   allocation epoch. Motive validation actually pushes and pops the binder. *)
+(* One rule-dispatch implementation, used by both the fuel-only legacy model
+   and the explicit native-depth execution. The caller supplies recursion and
+   proposition validation. For malformed elimination evidence, C++ validates
+   the restated proposition before inspecting its constructor; that order is
+   observable if validation allocates or throws. *)
+Definition frame_substitution {A} (x : option A) (f : A -> frame_action) : frame_action :=
+  match x with Some a => f a | None => fun s => Some (Raised s SubstitutionFailure) end.
+Lemma frame_substitution_contract : forall A (x : option A) f p,
+  (forall a, frame_contract (f a) (p a)) ->
+  frame_contract (frame_substitution x f) (fun L H => success_then x (fun a => p a L H)).
+Proof.
+  intros A [a|] f p F; cbn [frame_substitution success_then]; [apply F|].
+  unfold frame_contract. intros; discriminate.
+Qed.
+Definition logical_frame_ops : frame_operations frame_action :=
+  @mkFrameOperations frame_action frame_const frame_guard frame_type
+    (@frame_option) (@frame_substitution) (frame_hypothesis m) (frame_with_local pol) (frame_with_assumption pol)
+    frame_motive_with (fun validate rec fs after => frame_then (frame_facts_with validate rec fs) (after (map fst fs))) frame_then.
+Definition frame_dispatch (validate : prop -> frame_action)
+    (rec : prop -> evid certificate -> frame_action) (P : prop) (e : evid certificate) : frame_action :=
+  @dispatch_rules frame_action logical_frame_ops normal arith_accept m max_facts validate rec P e.
+
 Fixpoint frame_under (fuel : nat) (P : prop) (e : evid certificate) {struct fuel} : frame_action :=
   match fuel with
   | O => frame_exhausted
-  | S k =>
-    let rec := frame_under k in
-    match e with
-    | ERefl => match P with PEq _ a b =>
-        frame_option (normal a) (fun x => frame_option (normal b) (fun y => frame_const (term_eqb x y)))
-        | _ => frame_const false end
-    | EAllI T e1 => match P with PAll T' Q => frame_const (ty_eqb T T') ;; frame_with_local pol T' (rec Q e1)
-        | _ => frame_const false end
-    | EAllE Q e1 t => match Q with PAll T B =>
-        frame_validate k Q ;; rec Q e1 ;; frame_type t T ;;
-        frame_option (checked_pinst m t 0 B) (fun R => frame_const (prop_eqb R P))
-        | _ => frame_const false end
-    | EHyp i => frame_hypothesis m i P
-    | EImpI A e1 => match P with PImp A' B => frame_const (prop_eqb A A') ;;
-        frame_with_assumption pol A' (rec B e1) | _ => frame_const false end
-    | EImpE Q e1 e2 => match Q with PImp A B =>
-        frame_validate k Q ;; rec Q e1 ;; rec A e2 ;; frame_const (prop_eqb B P) | _ => frame_const false end
-    | EEqE T a b M e1 e2 => frame_validate k (PEq T a b) ;; rec (PEq T a b) e1 ;; frame_motive k T M ;;
-        frame_option (checked_pinst m b 0 M) (fun R => rec R e2) ;;
-        frame_option (checked_pinst m a 0 M) (fun R => frame_const (prop_eqb R P))
-    | ECond T c t f M e1 e2 => match T with TInt w s =>
-        let selected := Prim OSelect w s [c;t;f] in
-        frame_type selected T ;; frame_motive k T M ;;
-        frame_option (checked_pinst m selected 0 M) (fun R => frame_const (prop_eqb R P)) ;;
-        frame_option (checked_pinst m t 0 M) (fun R => rec (PImp (pred c true) R) e1) ;;
-        frame_option (checked_pinst m f 0 M) (fun R => rec (PImp (pred c false) R) e2)
-        | _ => frame_const false end
-    | ELin fs cert => frame_const (is_eq_or_false P) ;; frame_const (length fs <=? max_facts) ;;
-        frame_facts k rec fs ;; frame_guard (fun L _ => arith_accept (rev L) (map fst fs) P cert)
-    | EAndI e1 e2 => match P with PAnd A B => rec A e1 ;; rec B e2 | _ => frame_const false end
-    | EAndE Q e1 side => match Q with PAnd A B => frame_validate k Q ;; rec Q e1 ;;
-        frame_const (prop_eqb (if side then B else A) P) | _ => frame_const false end
-    | EOrI e1 side => match P with POr A B => rec (if side then B else A) e1 | _ => frame_const false end
-    | EOrE Q e0 e1 e2 => match Q with POr A B =>
-        frame_validate k Q ;; rec Q e0 ;; rec (PImp A P) e1 ;; rec (PImp B P) e2 | _ => frame_const false end
-    | EFalseE e1 => rec PFalse e1
-    | EInd T e1 e2 => match P with PAll (TInt w false) B =>
-        frame_const (ty_eqb T (TInt w false)) ;;
-        frame_option (checked_ind_base m w B) (fun R => rec R e1) ;;
-        frame_option (checked_ind_step m w B) (fun R => rec R e2) | _ => frame_const false end
-    | EExI T t B e1 => frame_validate k (PEx T B) ;; frame_const (prop_eqb (PEx T B) P) ;; frame_type t T ;;
-        frame_option (checked_pinst m t 0 B) (fun R => rec R e1)
-    | EExE Q e1 e2 => match Q with PEx T B => frame_validate k Q ;; rec Q e1 ;;
-        frame_option (checked_pshift m 1 0 P) (fun R => rec (PAll T (PImp B R)) e2)
-        | _ => frame_const false end
-    | EFloat row ts => frame_option (float_row row ts) (fun R => frame_const (prop_eqb R P))
-    | EInt row ts => frame_option (int_row row ts) (fun R => frame_const (prop_eqb R P))
-    end
+  | S k => frame_dispatch (frame_validate k) (frame_under k) P e
   end.
 
-(* Use only compositional contracts; no assumption about recursive success
-   except the structurally smaller fuel's induction hypothesis. *)
-Local Ltac solve_frame IH := repeat first
-  [ apply frame_then_contract | apply frame_option_contract; intro
+Local Ltac solve_dispatch IH V := repeat first
+  [ solve [eapply frame_reject_after_contract; apply V]
+  | apply frame_then_contract | apply frame_option_contract; intro | apply frame_substitution_contract; intro
+  | apply frame_motive_with_contract; [exact V]
   | apply frame_with_local_contract | apply frame_with_assumption_contract
-  | apply frame_motive_contract | apply frame_validate_contract | apply frame_facts_contract; intros
+  | apply frame_facts_with_contract; [exact V|intros; apply IH]
   | apply frame_hypothesis_contract | apply frame_const_contract
-  | apply frame_type_contract | apply frame_guard_contract | apply frame_exhausted_contract | apply IH ].
+  | apply frame_type_contract | apply frame_guard_contract | apply V | apply IH ].
+Theorem frame_dispatch_contract : forall k validate rec,
+  (forall P, frame_contract (validate P) (fun L _ => valid sig (rev L) P)) ->
+  (forall P e, frame_contract (rec P e) (fun L H => execute_under sig normal arith_accept m max_facts k L H P e)) ->
+  forall P e, frame_contract (frame_dispatch validate rec P e)
+    (fun L H => execute_under sig normal arith_accept m max_facts (S k) L H P e).
+Proof.
+  intros k validate rec V IH P e.
+  destruct e as [|T e1|Q e1 t|i|A e1|Q e1 e2|T a b M e1 e2|T c t f M e1 e2|fs cert|
+                 e1 e2|Q e1 side|e1 side|Q e0 e1 e2|e1|T e1 e2|T t B e1|Q e1 e2|row ts|row ts];
+    cbn [frame_dispatch dispatch_rules logical_frame_ops guard_constant guard_predicate guard_type guard_option guard_substitution guard_hypothesis scope_local scope_assumption scope_motive scope_facts sequence_action execute_under].
+  - destruct P; solve_dispatch IH V.
+  - destruct P; solve_dispatch IH V.
+  - destruct Q; solve_dispatch IH V.
+  - solve_dispatch IH V.
+  - destruct P; solve_dispatch IH V.
+  - destruct Q; solve_dispatch IH V.
+  - solve_dispatch IH V.
+  - destruct T; solve_dispatch IH V.
+  - eapply frame_contract_ext.
+    + repeat first [apply frame_then_contract|apply frame_const_contract|apply frame_guard_contract|
+        apply frame_facts_with_contract; [exact V|intros; apply IH]].
+    + intros L H E. repeat rewrite andb_true_iff in *. tauto.
+  - destruct P; solve_dispatch IH V.
+  - destruct Q; solve_dispatch IH V.
+  - destruct P; solve_dispatch IH V.
+  - destruct Q; solve_dispatch IH V.
+  - solve_dispatch IH V.
+  - destruct P as [U a b|U Q|U Q|A B|A B|A B|]; try (solve [solve_dispatch IH V]).
+    destruct U as [w s|id obs|U n|F]; try (solve [solve_dispatch IH V]). destruct s; solve_dispatch IH V.
+  - solve_dispatch IH V.
+  - destruct Q; solve_dispatch IH V.
+  - solve_dispatch IH V.
+  - solve_dispatch IH V.
+Qed.
 Theorem frame_under_contract : forall fuel P e,
   frame_contract (frame_under fuel P e) (fun L H => execute_under sig normal arith_accept m max_facts fuel L H P e).
 Proof.
   induction fuel as [|k IH]; intros P e; [apply frame_exhausted_contract|].
-  destruct e as [|T e1|Q e1 t|i|A e1|Q e1 e2|T a b M e1 e2|T c t f M e1 e2|fs cert|
-                 e1 e2|Q e1 side|e1 side|Q e0 e1 e2|e1|T e1 e2|T t B e1|Q e1 e2|row ts|row ts];
-    cbn [frame_under execute_under].
-  - destruct P; solve_frame IH.
-  - destruct P; solve_frame IH.
-  - destruct Q; solve_frame IH.
-  - solve_frame IH.
-  - destruct P; solve_frame IH.
-  - destruct Q; solve_frame IH.
-  - solve_frame IH.
-  - destruct T; solve_frame IH.
-  - solve_frame IH.
-  - destruct P; solve_frame IH.
-  - destruct Q; solve_frame IH.
-  - destruct P; solve_frame IH.
-  - destruct Q; solve_frame IH.
-  - solve_frame IH.
-  - destruct P as [U a b|U Q|U Q|A B|A B|A B|]; try (solve [solve_frame IH]).
-    destruct U as [w s|id obs|U n|F]; try (solve [solve_frame IH]). destruct s; solve_frame IH.
-  - solve_frame IH.
-  - destruct Q; solve_frame IH.
-  - solve_frame IH.
-  - solve_frame IH.
+  cbn [frame_under]. apply frame_dispatch_contract; [apply frame_validate_contract|exact IH].
 Qed.
 Definition frame_public fuel P e : option (outcome checker_stacks bool) :=
   (frame_validate fuel P ;; frame_under fuel P e) empty_frames.
@@ -393,10 +427,10 @@ End FrameExecution.
 Definition framed_kernel (C : context) depth degree limit l m facts pol fuel P e :=
   frame_public (c_sig C) depth
     (normalize_public (c_sig C) (c_body C) (extended_integer_leaf depth degree limit) extended_float_leaf limit depth)
-    (transported_arithmetic (boolean_builder C degree limit l)) m facts pol fuel P e.
+    (transported_arithmetic (boolean_builder_at_depth C depth degree limit l)) m facts pol fuel P e.
 Theorem framed_kernel_refines : forall C depth degree limit l m facts pol fuel P e after,
   (0 <= limit <= uint64_max)%Z -> framed_kernel C depth degree limit l m facts pol fuel P e = Some (Returned after true) ->
-  kernel_check_at C (S depth) l check_certificate P e = true /\ frames_wf after /\
+  kernel_check_at_normal C (S depth) l check_certificate P e = true /\ frames_wf after /\
   local_values after = [] /\ assumption_values after = [].
 Proof.
   intros C depth degree limit l m facts pol fuel P e after L E. unfold framed_kernel in E.
@@ -482,7 +516,7 @@ Definition framed_kernel_at_depth (C : context) depth degree limit l m facts pol
   else Some (Returned empty_frames false).
 Theorem framed_kernel_at_depth_refines : forall C depth degree limit l m facts pol P e after,
   (0 <= limit <= uint64_max)%Z -> framed_kernel_at_depth C depth degree limit l m facts pol P e = Some (Returned after true) ->
-  (Z.of_nat depth < uint32_max)%Z /\ kernel_check_at C (S depth) l check_certificate P e = true.
+  (Z.of_nat depth < uint32_max)%Z /\ kernel_check_at_normal C (S depth) l check_certificate P e = true.
 Proof.
   intros C depth degree limit l m facts pol P e after L E. unfold framed_kernel_at_depth in E.
   destruct (Z.of_nat depth <? uint32_max)%Z eqn:B; [|discriminate]. split.

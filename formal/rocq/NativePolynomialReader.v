@@ -6,7 +6,7 @@
    their connection to actual C++ objects and instructions remains open. *)
 From Stdlib Require Import ZArith List Bool Lia.
 From CppL Require Import Syntax Semantics Typing Normalize NativeBudget
-  NativePolynomialExecution NativeNormalizerExecution.
+  NativePolynomialExecution NativeNormalizerExecution NativeFactorMap.
 Import ListNotations.
 Local Open Scope Z_scope.
 
@@ -137,6 +137,49 @@ Proof.
     + destruct (execute_psum_at m max_terms l r (m-1)) as [v|] eqn:V; cbn [option_map] in E; [|discriminate].
       pose proof (execute_psum_refines_at m max_terms M l r (m-1) v V) as P. inversion E; subst. split; [reflexivity|lia].
     + destruct (reader_product_refines l r last q u ltac:(lia) E) as [V J]. subst l r. split; [exact V|lia].
+Qed.
+
+Lemma reader_pair_sorted : forall lm p z rm q u,
+  factor_sorted (fst p) -> pair_run lm (p,z) rm = Some (q,u) -> factor_sorted (fst q).
+Proof.
+  intros lm p z rm q u W E. unfold pair_run in E.
+  destruct (spend limit z 1) as [next|]; [|discriminate].
+  destruct (Nat.leb (length (fst lm) + length (fst rm))%nat degree); [|discriminate].
+  destruct (execute_pair_at m max_terms p lm rm) as [r|] eqn:R; cbn [option_map] in E; [|discriminate].
+  inversion E; subst q. eapply execute_pair_sorted_at; eauto.
+Qed.
+Theorem reader_product_sorted : forall l r z q u,
+  product_run l r z = Some (q,u) -> factor_sorted (fst q).
+Proof.
+  intros l r z q u E. unfold product_run in E.
+  change (factor_sorted (fst (fst (q,u)))) .
+  eapply (checked_fold_preserves mono (poly*Z)%type _ (fun st => factor_sorted (fst (fst st))));
+    [|apply factor_sorted_empty|exact E].
+  intros st lm final W F.
+  eapply (checked_fold_preserves mono (poly*Z)%type _ (fun st => factor_sorted (fst (fst st))));
+    [|exact W|exact F].
+  intros [p used] rm [next last] H R. eapply reader_pair_sorted; eauto.
+Qed.
+Theorem reader_read_sorted_at : forall fuel z t q u,
+  read_run_at fuel z t = Some (q,u) -> factor_sorted (fst q).
+Proof.
+  induction fuel as [|k IH]; intros z t q u E; cbn [read_run_at] in E; [discriminate|].
+  destruct (spend limit z 1) as [next|] eqn:N; [|discriminate].
+  destruct t as [i|w' s' v|d ts|o w' s' ts|D i t|D t x|F bits|o T ts];
+    try solve [inversion E; subst; apply factor_sorted_single].
+  - destruct (same_int w s w' s') eqn:S; [|inversion E; subst; apply factor_sorted_single].
+    destruct (coefficient m v); cbn [option_map] in E; [inversion E; subst; apply factor_sorted_empty|discriminate].
+  - destruct ts as [|a [|b [|c ts]]]; try solve [inversion E; subst; apply factor_sorted_single].
+    destruct (is_arith o && same_int w s w' s') eqn:S; [|inversion E; subst; apply factor_sorted_single].
+    destruct (read_run_at k next a) as [[l after]|] eqn:A; [|discriminate].
+    destruct (read_run_at k after b) as [[r last]|] eqn:R; [|discriminate].
+    pose proof (IH next a l after A) as W.
+    apply andb_true_iff in S as [Op _]. destruct o; cbn [is_arith] in Op; try discriminate.
+    + destruct (execute_psum_at m max_terms l r 1) as [v|] eqn:V; cbn [option_map] in E; [|discriminate].
+      inversion E; subst q. eapply execute_psum_sorted_at; eauto.
+    + destruct (execute_psum_at m max_terms l r (m-1)) as [v|] eqn:V; cbn [option_map] in E; [|discriminate].
+      inversion E; subst q. eapply execute_psum_sorted_at; eauto.
+    + eapply reader_product_sorted; exact E.
 Qed.
 End Reader.
 

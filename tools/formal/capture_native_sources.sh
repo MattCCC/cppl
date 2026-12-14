@@ -35,19 +35,19 @@ case $mode in
         pin kernel/src/proof.cpp
         template=NativeLayoutInput.v.in ;;
     substitution)
-        for path in kernel/src/substitution.cpp kernel/include/cppl/kernel/{substitution,term,proposition,types,box}.hpp; do pin "$path"; done
+        for path in kernel/src/substitution.cpp kernel/include/cppl/kernel/{substitution,term,proposition,types,box,term_rebuild}.hpp; do pin "$path"; done
         template=NativeSubstitutionInput.v.in ;;
     frames)
-        for path in kernel/src/check.cpp kernel/include/cppl/kernel/{check,context,proof,proposition,types,term,box,substitution}.hpp; do pin "$path"; done
+        for path in kernel/src/check.cpp kernel/include/cppl/kernel/{check,context,proof,proposition,types,term,box,substitution,frame_buffer}.hpp; do pin "$path"; done
         template=NativeCheckerFrameInput.v.in ;;
     typing)
-        for path in kernel/src/{context,float_terms,term}.cpp kernel/include/cppl/kernel/{context,term,types,floating}.hpp; do pin "$path"; done
+        for path in kernel/src/{context,float_terms,term}.cpp kernel/include/cppl/kernel/{context,term,types,floating,term_rebuild}.hpp; do pin "$path"; done
         template=NativeTypingInput.v.in ;;
     certificate)
-        for path in kernel/src/{certificate.cpp,linear.cpp,linear_arithmetic.hpp} kernel/include/cppl/kernel/{types,proof,context,linear}.hpp; do pin "$path"; done
+        for path in kernel/src/{certificate.cpp,linear.cpp,linear_arithmetic.hpp} kernel/include/cppl/kernel/{types,proof,context,linear,ordered_table,builder_fuel}.hpp; do pin "$path"; done
         template=NativeCertificateInput.v.in ;;
     builder|probe)
-        for path in kernel/src/{linear.cpp,linear_arithmetic.hpp,types.cpp} kernel/include/cppl/kernel/types.hpp kernel/include/cppl/kernel/linear.hpp; do pin "$path"; done
+        for path in kernel/src/{linear.cpp,linear_arithmetic.hpp,types.cpp,arithmetic.cpp,context.cpp,float_terms.cpp,term.cpp} kernel/include/cppl/kernel/{types,term,linear,context,floating,term_rebuild,ordered_table,builder_fuel}.hpp; do pin "$path"; done
         template=NativeBuilderInput.v.in ;;
     *) native_error "unknown mode: $mode"; exit 2 ;;
 esac
@@ -75,12 +75,25 @@ else
             @@premise_file@@) whole premise_file kernel/src/proof.cpp ;;
             @@substitution_source@@) whole substitution_source kernel/src/substitution.cpp ;;
             @@substitution_header_source@@) whole substitution_header_source kernel/include/cppl/kernel/substitution.hpp ;;
-            @@frame_conditional_motive@@) fragment frame_conditional_motive kernel/src/check.cpp 166 171 ;;
-            @@frame_equality_motive@@) fragment frame_equality_motive kernel/src/check.cpp 394 400 ;;
-            @@frame_universal_body@@) fragment frame_universal_body kernel/src/check.cpp 548 553 ;;
-            @@frame_implication_body@@) fragment frame_implication_body kernel/src/check.cpp 569 574 ;;
-            @@frame_hypothesis_read@@) fragment frame_hypothesis_read kernel/src/check.cpp 420 440 ;;
-            @@acceptance_tail@@) fragment acceptance_tail kernel/src/check.cpp 684 688 ;;
+            @@term_rebuild_source@@) whole captured_term_rebuild_source kernel/include/cppl/kernel/term_rebuild.hpp ;;
+            @@frame_conditional_motive@@) fragment frame_conditional_motive kernel/src/check.cpp 167 172 ;;
+            @@frame_equality_motive@@) fragment frame_equality_motive kernel/src/check.cpp 395 401 ;;
+            @@frame_universal_body@@) fragment frame_universal_body kernel/src/check.cpp 549 554 ;;
+            @@frame_implication_body@@) fragment frame_implication_body kernel/src/check.cpp 570 575 ;;
+            @@frame_hypothesis_read@@) fragment frame_hypothesis_read kernel/src/check.cpp 421 441 ;;
+            @@acceptance_tail@@) fragment acceptance_tail kernel/src/check.cpp 685 691 ;;
+            @@public_check_source@@) fragment public_check_source kernel/src/check.cpp 666 691 ;;
+            @@validator_check_source@@) fragment validator_check_source kernel/src/check.cpp 45 119 ;;
+            @@checker_dispatch_source@@) fragment checker_dispatch_source kernel/src/check.cpp 120 647 ;;
+            @@frame_buffer_source@@) whole captured_frame_buffer_source kernel/include/cppl/kernel/frame_buffer.hpp ;;
+            @@acceptance_handle_source@@) whole captured_acceptance_handle_source kernel/include/cppl/kernel/check.hpp ;;
+            @@revision_context_source@@) whole captured_revision_context_source kernel/include/cppl/kernel/context.hpp ;;
+            @@polynomial_reader_source@@) fragment captured_polynomial_reader kernel/src/arithmetic.cpp 157 309 ;;
+            @@polynomial_finish_source@@) fragment captured_polynomial_finish kernel/src/arithmetic.cpp 310 318 ;;
+            @@polynomial_entry_source@@) fragment captured_polynomial_entry kernel/src/arithmetic.cpp 503 515 ;;
+            @@comparator_helpers_source@@) fragment captured_comparator_helpers kernel/src/arithmetic.cpp 122 148 ;;
+            @@comparator_dispatch_source@@) fragment captured_comparator_dispatch kernel/src/arithmetic.cpp 423 487 ;;
+            @@comparator_describe_source@@) fragment captured_comparator_describe kernel/src/types.cpp 149 205 ;;
             @@acceptance_constructor@@)
                 grep -F "    explicit Acceptance(" "$root/kernel/include/cppl/kernel/check.hpp" > "$work/fragment"
                 [[ $(wc -l < "$work/fragment") -eq 1 ]]
@@ -92,7 +105,7 @@ else
             @@normalization_source@@) fragment captured_normalization kernel/src/context.cpp 203 329 ;;
             @@normalization_entry@@) fragment captured_normalization_entry kernel/src/context.cpp 447 455 ;;
             @@captured_certificate_class@@) fragment captured_certificate_class kernel/src/certificate.cpp 24 139 ;;
-            @@captured_certificate_entry@@) fragment captured_certificate_entry kernel/src/certificate.cpp 142 147 ;;
+            @@captured_certificate_entry@@) fragment captured_certificate_entry kernel/src/certificate.cpp 142 149 ;;
             @@captured_certificate_support@@)
                 {
                     slice kernel/src/linear.cpp 26 33
@@ -102,18 +115,28 @@ else
                     slice kernel/include/cppl/kernel/linear.hpp 20 54
                 } > "$work/support"
                 native_coq_list captured_certificate_support "$work/support" ;;
-            @@captured_builder_scaled@@) fragment captured_builder_scaled kernel/src/linear.cpp 731 747 ;;
-            @@captured_builder_subtract@@) fragment captured_builder_subtract kernel/src/linear.cpp 820 836 ;;
-            @@captured_builder_finish@@) fragment captured_builder_finish kernel/src/linear.cpp 837 850 ;;
-            @@captured_builder_linear@@) fragment captured_builder_linear kernel/src/linear.cpp 808 815 ;;
-            @@captured_builder_static_range@@) fragment captured_builder_static_range kernel/src/linear.cpp 477 510 ;;
-            @@captured_allocation_0@@) fragment captured_allocation_0 kernel/src/linear.cpp 311 315 ;;
-            @@captured_allocation_1@@) fragment captured_allocation_1 kernel/src/linear.cpp 370 374 ;;
-            @@captured_allocation_2@@) fragment captured_allocation_2 kernel/src/linear.cpp 564 568 ;;
-            @@captured_allocation_3@@) fragment captured_allocation_3 kernel/src/linear.cpp 584 588 ;;
+            @@builder_entry_source@@) fragment captured_builder_entry_source kernel/src/linear.cpp 872 933 ;;
+            @@ordered_table_source@@) whole captured_ordered_table_source kernel/include/cppl/kernel/ordered_table.hpp ;;
+            @@captured_builder_scaled@@) fragment captured_builder_scaled kernel/src/linear.cpp 739 755 ;;
+            @@captured_builder_subtract@@) fragment captured_builder_subtract kernel/src/linear.cpp 828 844 ;;
+            @@captured_builder_finish@@) fragment captured_builder_finish kernel/src/linear.cpp 845 858 ;;
+            @@captured_builder_linear@@) fragment captured_builder_linear kernel/src/linear.cpp 816 823 ;;
+            @@captured_builder_static_range@@) fragment captured_builder_static_range kernel/src/linear.cpp 481 514 ;;
+            @@captured_allocation_0@@) fragment captured_allocation_0 kernel/src/linear.cpp 313 317 ;;
+            @@captured_allocation_1@@) fragment captured_allocation_1 kernel/src/linear.cpp 374 378 ;;
+            @@captured_allocation_2@@) fragment captured_allocation_2 kernel/src/linear.cpp 570 574 ;;
+            @@captured_allocation_3@@) fragment captured_allocation_3 kernel/src/linear.cpp 590 594 ;;
+            @@builder_fuel_header@@) whole captured_builder_fuel_header kernel/include/cppl/kernel/builder_fuel.hpp ;;
+            @@builder_fuel_prologues@@)
+                {
+                    for bounds in '263 266' '367 370' '541 544' '615 618'; do
+                        read -r a b <<< "$bounds"; slice kernel/src/linear.cpp "$a" "$b"
+                    done
+                } > "$work/fuel-prologues"
+                native_coq_list captured_builder_fuel_prologues "$work/fuel-prologues" ;;
             @@captured_builder_support@@)
                 {
-                    for bounds in '41 44' '26 29' '30 33' '47 50' '56 59' '60 63' '64 67' '97 101' '852 862'; do
+                    for bounds in '41 44' '26 29' '30 33' '47 50' '56 59' '60 63' '64 67' '79 95' '97 101' '860 871'; do
                         read -r a b <<< "$bounds"; slice kernel/src/linear.cpp "$a" "$b"
                     done
                     slice kernel/include/cppl/kernel/types.hpp 21 23

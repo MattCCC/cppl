@@ -316,7 +316,7 @@ inline std::optional<kernel::ProofTerm> prove_contradiction(Body& body, const vi
                "it establishes " + kernel::describe(instantiated->proposition));
         return std::nullopt;
     }
-    if (!arithmetic_fact(body.context, instantiated->proposition)) {
+    if (!arithmetic_fact(body.context, instantiated->proposition, body.binders)) {
         report(engine, diagnostics::Category::ProofFailure, step.location,
                "'" + name +
                    "' establishes an equality linear arithmetic cannot state, so it cannot state a "
@@ -338,7 +338,8 @@ inline std::optional<kernel::ProofTerm> prove_contradiction(Body& body, const vi
 
     std::expected<kernel::ProofTerm, Unestablished> absurd = detail::refute(
         body.context,
-        kernel::ArithmeticFact{established, kernel::Box<kernel::ProofTerm>{std::move(instantiated->term)}}, standing);
+        kernel::ArithmeticFact{established, kernel::Box<kernel::ProofTerm>{std::move(instantiated->term)}}, standing,
+        body.binders);
     if (!absurd.has_value()) {
         if (absurd.error().kind == Unestablished::Kind::Unreadable) {
             report(engine, diagnostics::Category::ProofFailure, step.location,

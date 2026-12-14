@@ -332,6 +332,12 @@ verified bool below_one(double y)
     return y < 1.0;
 }
 
+law audit_float_order(double x, double y)
+    proves ((x < y) -> (y > x));
+
+law audit_float_constants()
+    proves ((6.0 / 2.0 == 3.0) && (1.0 + 2.0 == 3.0));
+
 int main() {
     std::printf("%d %d %.1f %d %d %.2f %.2f\n", tenths_double(), tenths_float(), past_precision(), zeros_equal(),
                 zeros_ordered(), halved(), updated());

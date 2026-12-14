@@ -346,8 +346,9 @@ CPPL_TEST(false_is_refuted_from_the_facts_alone) {
     cppl::kernel::Context ctx;
     const auto fact = Proposition::equality(u32(), var0(), zero32());
     const Proposition facts[] = {fact};
-    const auto with_goal = cppl::kernel::arithmetic_system(ctx, facts, fact, CoreLimits{});
-    const auto alone = cppl::kernel::arithmetic_system(ctx, facts, Proposition::falsity(), CoreLimits{});
+    const Type locals[]{u32()};
+    const auto with_goal = cppl::kernel::arithmetic_system(ctx, facts, fact, CoreLimits{}, locals);
+    const auto alone = cppl::kernel::arithmetic_system(ctx, facts, Proposition::falsity(), CoreLimits{}, locals);
     CPPL_CHECK(with_goal.has_value());
     CPPL_CHECK(alone.has_value());
     // The negated goal `x != 0` is the one disjunction; `False` adds none.

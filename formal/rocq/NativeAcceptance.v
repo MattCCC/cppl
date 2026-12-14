@@ -51,6 +51,7 @@ Definition publish_acceptance budget goal h
   | Some (Returned _ true) => Some (publish_copy budget goal h)
   | Some (Returned _ false) => Some (Returned h None)
   | Some (Raised _ SubstitutionFailure) => Some (Returned h None)
+  | Some (Raised _ InvalidBoxFailure) => Some (Returned h None)
   | Some (Raised _ ex) => Some (Raised h ex)
   | Some Undefined => Some Undefined
   | Some Terminated => Some Terminated
@@ -76,6 +77,9 @@ Theorem publication_reject_no_copy : forall budget goal h frames,
 Proof. reflexivity. Qed.
 Theorem publication_substitution_caught : forall budget goal h frames,
   publish_acceptance budget goal h (Some (Raised frames SubstitutionFailure)) = Some (Returned h None).
+Proof. reflexivity. Qed.
+Theorem publication_empty_box_caught : forall budget goal h frames,
+  publish_acceptance budget goal h (Some (Raised frames InvalidBoxFailure)) = Some (Returned h None).
 Proof. reflexivity. Qed.
 Theorem publication_exhaustion_not_rejection : forall budget goal h,
   publish_acceptance budget goal h None = None.
@@ -126,7 +130,7 @@ Qed.
 Theorem owned_kernel_refines : forall C depth degree limit l m facts pol fuel budget h goal evidence P e after copy,
   (0 <= limit <= uint64_max)%Z -> recursive_heap_wf h ->
   owned_kernel_check C depth degree limit l m facts pol fuel budget h goal evidence P e = Some (Returned after (Some copy)) ->
-  kernel_check_at C (S depth) l check_certificate P e = true /\
+  kernel_check_at_normal C (S depth) l check_certificate P e = true /\
   recursive_heap_wf after /\ read_live_tree after copy = Some (prop_layout P) /\
   read_live_tree after goal = Some (prop_layout P) /\
   read_live_tree after evidence = Some (evid_layout e) /\
@@ -162,13 +166,15 @@ Qed.
 (* Exact public tail: source recognition is not a compiler theorem. *)
 Local Open Scope string_scope.
 Definition acceptance_tail_source : list string := [
-  "    return Acceptance{proposition};";
+  "    return Acceptance{context, proposition};";
   "} catch (const SubstitutionOverflow&) {";
   "    return reject(RejectionKind::MalformedProofTerm, ""substitution index or binder depth overflows"");";
+  "} catch (const InvalidBoxAccess&) {";
+  "    return reject(RejectionKind::MalformedProofTerm, ""empty recursive kernel value"");";
   "}"
 ].
 Definition acceptance_constructor_source : list string := [
-  "    explicit Acceptance(Proposition proposition) : proposition_(std::move(proposition)) {}"
+  "    explicit Acceptance(const Context& context, Proposition proposition) : proposition_(std::move(proposition)), revision_(context.revision_) {}"
 ].
 Definition recognize_acceptance_tail src constructor :=
   lines_eqb src acceptance_tail_source && lines_eqb constructor acceptance_constructor_source.

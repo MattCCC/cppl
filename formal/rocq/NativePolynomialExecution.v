@@ -1,9 +1,9 @@
 (* Bounded coefficient operations and forward Reader loops. These are
    success refinements of Normalize's existing polynomial functions.
-   Map ordering, native machine evaluation and source translation still
+   Stamped map execution is shared; native C++ execution and source translation still
    require their own correspondence proofs. *)
 From Stdlib Require Import ZArith List Bool Lia.
-From CppL Require Import Syntax Normalize NativeFloatBits.
+From CppL Require Import Syntax Normalize NativeFloatBits NativeFactorMap.
 Import ListNotations.
 Open Scope Z_scope.
 
@@ -95,28 +95,36 @@ Section ReaderExecution.
 Variable m : Z.
 Variable max_terms : nat.
 Hypothesis Hm : coefficient_modulus m.
-Fixpoint execute_ins (k : list term) (c : Z) (l : list mono) : option (list mono) :=
-  match l with
-  | [] => Some [(k,c)]
-  | (key,old)::rest =>
-      if flist_eqb k key then
-        match coefficient_add m old c with
-        | Some r => Some (if r =? 0 then rest else (key,r)::rest)
-        | None => None end
-      else if flt k key then Some ((k,c)::l)
-      else option_map (cons (key,old)) (execute_ins k c rest)
-  end.
+
+(* The incoming coefficient has already passed coefficient/ring arithmetic.
+   Check this domain at the public boundary too. All nonconstant updates now
+   use the stamped map's emplace/read/write/erase sequence. Inconsistent
+   order, overflowing arithmetic and oversized intermediate maps refuse. *)
+Definition execute_ins_at (cap : nat) (k : list term) (c : Z) (l : list mono) : option (list mono) :=
+  if (c mod m =? c) && negb (c =? 0) then
+    factor_execute_rows (coefficient_add m) cap k c l
+  else None.
+Definition execute_ins k c l := execute_ins_at (S (length l)) k c l.
+Lemma execute_ins_at_refines : forall cap k c l r,
+  execute_ins_at cap k c l = Some r -> r = ins m k c l /\ (length r <= cap)%nat.
+Proof.
+  intros cap k c l r E. unfold execute_ins_at in E.
+  destruct ((c mod m =? c) && negb (c =? 0)) eqn:B; [|discriminate].
+  apply andb_true_iff in B as [C N]. apply Z.eqb_eq in C.
+  apply negb_true_iff in N. apply Z.eqb_neq in N.
+  destruct (factor_execute_rows_projects _ _ _ _ _ _ E) as [G [_ [v [V [R Bound]]]]].
+  apply coefficient_add_exact in V; [|exact Hm]. subst v.
+  split; [rewrite R; now apply factor_finish_matches_ins|exact Bound].
+Qed.
 Lemma execute_ins_refines : forall k c l r,
   execute_ins k c l = Some r -> r = ins m k c l.
+Proof. intros k c l r E. unfold execute_ins in E. now apply execute_ins_at_refines in E as [R _]. Qed.
+Lemma execute_ins_at_sorted : forall cap k c l r,
+  factor_sorted l -> execute_ins_at cap k c l = Some r -> factor_sorted r /\ NoDup (map fst r).
 Proof.
-  intros k c l. induction l as [|[key old] rest IH]; intros r E; cbn [execute_ins ins] in *.
-  - congruence.
-  - destruct (flist_eqb k key).
-    + destruct (coefficient_add m old c) as [v|] eqn:V; [|discriminate].
-      apply coefficient_add_exact in V; [|exact Hm]. subst v. congruence.
-    + destruct (flt k key); [congruence|].
-      destruct (execute_ins k c rest) as [v|] eqn:V; cbn [option_map] in E; [|discriminate].
-      specialize (IH v ltac:(first [exact V | reflexivity])). inversion E; subst. reflexivity.
+  intros cap k c l r S E. unfold execute_ins_at in E.
+  destruct ((c mod m =? c) && negb (c =? 0)); [|discriminate].
+  eapply factor_execute_rows_sorted; eauto.
 Qed.
 Definition execute_accumulate_at (p : poly) (k : list term) (raw : Z) : option poly :=
   match coefficient m raw with
@@ -126,9 +134,7 @@ Definition execute_accumulate_at (p : poly) (k : list term) (raw : Z) : option p
       | [] => option_map (fun v => (fst p,v)) (coefficient_add m (snd p) c)
       (* Reader checks the configured limit after each map update. A later
          cancellation cannot recover from an earlier oversized map. *)
-      | _ => match execute_ins k c (fst p) with
-             | Some l => if Nat.leb (length l) max_terms then Some (l,snd p) else None
-             | None => None end
+      | _ => option_map (fun l => (l,snd p)) (execute_ins_at max_terms k c (fst p))
       end
   end.
 Lemma execute_accumulate_refines_at : forall p k c r,
@@ -140,9 +146,18 @@ Proof.
   destruct (c mod m =? 0); [congruence|]. destruct k as [|t ts].
   - destruct (coefficient_add m (snd p) (c mod m)) as [u|] eqn:U; cbn [option_map] in E; [|discriminate].
     apply coefficient_add_exact in U; [|exact Hm]. subst u. congruence.
-  - destruct (execute_ins (t::ts) (c mod m) (fst p)) as [l|] eqn:L; cbn [option_map] in E; [|discriminate].
-    destruct (Nat.leb (length l) max_terms); [|discriminate].
-    apply execute_ins_refines in L. subst l. congruence.
+  - destruct (execute_ins_at max_terms (t::ts) (c mod m) (fst p)) as [l|] eqn:L; cbn [option_map] in E; [|discriminate].
+    apply execute_ins_at_refines in L as [R _]. subst l. congruence.
+Qed.
+Theorem execute_accumulate_sorted_at : forall p k c r,
+  factor_sorted (fst p) -> execute_accumulate_at p k c = Some r -> factor_sorted (fst r).
+Proof.
+  intros p k c r S E. unfold execute_accumulate_at in E.
+  destruct (coefficient m c) as [v|]; [|discriminate].
+  destruct (v =? 0); [inversion E; subst; exact S|]. destruct k as [|t ts].
+  - destruct (coefficient_add m (snd p) v); inversion E; subst; exact S.
+  - destruct (execute_ins_at max_terms (t::ts) v (fst p)) as [l|] eqn:L; [|discriminate].
+    inversion E; subst r. cbn [fst]. pose proof (execute_ins_at_sorted _ _ _ _ _ S L) as [Sorted _]. exact Sorted.
 Qed.
 Lemma accumulated_residue : forall p k c,
   accumulate m p k (c mod m) = accumulate m p k c.
@@ -217,6 +232,54 @@ Proof.
   intros l r p E. unfold execute_pprod_at in E. unfold pprod.
   eapply checked_fold_refines; [|exact E]. intros acc lm v V.
   eapply checked_fold_refines; [|exact V]. intros a rm b B. eapply execute_pair_refines_at; exact B.
+Qed.
+
+(* Propagate the map invariant across both nested products and sums. A
+   successfully read polynomial cannot acquire a duplicate factor key. *)
+Lemma checked_fold_preserves : forall (A B : Type) (step : B -> A -> option B) (I : B -> Prop),
+  (forall p x q, I p -> step p x = Some q -> I q) ->
+  forall xs p q, I p -> checked_fold step xs p = Some q -> I q.
+Proof.
+  intros A B step I Step xs. induction xs as [|x xs IH]; intros p q W E; cbn [checked_fold] in E.
+  - inversion E; subst; exact W.
+  - destruct (step p x) as [next|] eqn:N; [|discriminate].
+    eapply IH; [eapply Step; eauto|exact E].
+Qed.
+Lemma execute_scaled_sorted_at : forall p kc scale r,
+  factor_sorted (fst p) -> execute_scaled_at p kc scale = Some r -> factor_sorted (fst r).
+Proof.
+  intros p kc scale r W E. unfold execute_scaled_at in E.
+  destruct (coefficient_mul m (snd kc) scale); [|discriminate].
+  eapply execute_accumulate_sorted_at; eauto.
+Qed.
+Lemma execute_pair_sorted_at : forall p lm rm r,
+  factor_sorted (fst p) -> execute_pair_at p lm rm = Some r -> factor_sorted (fst r).
+Proof.
+  intros p lm rm r W E. unfold execute_pair_at in E.
+  destruct (coefficient_mul m (snd lm) (snd rm)); [|discriminate].
+  eapply execute_accumulate_sorted_at; eauto.
+Qed.
+Theorem execute_psum_sorted_at : forall into added scale r,
+  factor_sorted (fst into) -> execute_psum_at into added scale = Some r -> factor_sorted (fst r).
+Proof.
+  intros into added scale r W E. unfold execute_psum_at in E.
+  destruct (checked_fold _ _ _) as [p|] eqn:F; [|discriminate].
+  assert (S : factor_sorted (fst p)).
+  { eapply (checked_fold_preserves mono poly _ (fun x => factor_sorted (fst x)));
+      [intros; eapply execute_scaled_sorted_at; eauto|exact W|exact F]. }
+  destruct (coefficient_mul m (snd added) scale) as [v|]; [|discriminate].
+  destruct (coefficient_add m (snd p) v); cbn [option_map] in E; [|discriminate].
+  inversion E; subst r. exact S.
+Qed.
+Theorem execute_pprod_sorted_at : forall l r p,
+  execute_pprod_at l r = Some p -> factor_sorted (fst p).
+Proof.
+  intros l r p E. unfold execute_pprod_at in E.
+  eapply (checked_fold_preserves mono poly _ (fun x => factor_sorted (fst x)));
+    [|apply factor_sorted_empty|exact E].
+  intros acc lm next W F.
+  eapply (checked_fold_preserves mono poly _ (fun x => factor_sorted (fst x)));
+    [intros; eapply execute_pair_sorted_at; eauto|exact W|exact F].
 Qed.
 End ReaderExecution.
 

@@ -1,7 +1,7 @@
 #include "cppl/kernel/substitution.hpp"
 
 #include "cppl/kernel/proposition.hpp"
-#include "cppl/kernel/term.hpp"
+#include "cppl/kernel/term_rebuild.hpp"
 
 #include <cstdint>
 #include <limits>
@@ -53,23 +53,26 @@ Term shift(const Term& term, std::uint32_t amount, std::uint32_t cutoff) {
     }
 
     if (const auto* projection = std::get_if<Projection>(&term.node)) {
-        Projection result = *projection;
-        for (auto& child : result.arguments)
-            child = shift(child, amount, cutoff);
+        auto result = detail::empty_term_node(*projection);
+        result.arguments.reserve(projection->arguments.size());
+        for (const auto& child : projection->arguments)
+            result.arguments.push_back(shift(child, amount, cutoff));
         return Term{std::move(result)};
     }
 
     if (const auto* element = std::get_if<Element>(&term.node)) {
-        Element result = *element;
-        for (auto& child : result.arguments)
-            child = shift(child, amount, cutoff);
+        auto result = detail::empty_term_node(*element);
+        result.arguments.reserve(element->arguments.size());
+        for (const auto& child : element->arguments)
+            result.arguments.push_back(shift(child, amount, cutoff));
         return Term{std::move(result)};
     }
 
     if (const auto* primitive = std::get_if<FloatPrim>(&term.node)) {
-        FloatPrim result = *primitive;
-        for (auto& child : result.arguments)
-            child = shift(child, amount, cutoff);
+        auto result = detail::empty_term_node(*primitive);
+        result.arguments.reserve(primitive->arguments.size());
+        for (const auto& child : primitive->arguments)
+            result.arguments.push_back(shift(child, amount, cutoff));
         return Term{std::move(result)};
     }
 
@@ -144,23 +147,26 @@ Term instantiate(const Term& body, const Term& argument, std::uint32_t depth) {
     }
 
     if (const auto* projection = std::get_if<Projection>(&body.node)) {
-        Projection result = *projection;
-        for (auto& child : result.arguments)
-            child = instantiate(child, argument, depth);
+        auto result = detail::empty_term_node(*projection);
+        result.arguments.reserve(projection->arguments.size());
+        for (const auto& child : projection->arguments)
+            result.arguments.push_back(instantiate(child, argument, depth));
         return Term{std::move(result)};
     }
 
     if (const auto* element = std::get_if<Element>(&body.node)) {
-        Element result = *element;
-        for (auto& child : result.arguments)
-            child = instantiate(child, argument, depth);
+        auto result = detail::empty_term_node(*element);
+        result.arguments.reserve(element->arguments.size());
+        for (const auto& child : element->arguments)
+            result.arguments.push_back(instantiate(child, argument, depth));
         return Term{std::move(result)};
     }
 
     if (const auto* primitive = std::get_if<FloatPrim>(&body.node)) {
-        FloatPrim result = *primitive;
-        for (auto& child : result.arguments)
-            child = instantiate(child, argument, depth);
+        auto result = detail::empty_term_node(*primitive);
+        result.arguments.reserve(primitive->arguments.size());
+        for (const auto& child : primitive->arguments)
+            result.arguments.push_back(instantiate(child, argument, depth));
         return Term{std::move(result)};
     }
 

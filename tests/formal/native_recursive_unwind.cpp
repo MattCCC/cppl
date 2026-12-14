@@ -258,11 +258,11 @@ int main() {
         {
             FaultScope faults(0);
             k::Box<k::Term> moved{std::move(from)};
-            assert(from.operator->() == nullptr);
+            assert(from.get_if() == nullptr);
             assert(moved.operator->() == before);
             assert(live_blocks == before_move);
             from = std::move(moved);
-            assert(moved.operator->() == nullptr);
+            assert(moved.get_if() == nullptr);
             assert(from.operator->() == before);
         }
         assert(live_blocks == before_move);

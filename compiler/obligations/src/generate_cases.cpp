@@ -548,13 +548,6 @@ void discharge_path_claims(Program& program, diagnostics::Engine& engine) {
                    "it establishes " + kernel::describe(named));
             continue;
         }
-        if (!arithmetic_fact(program.context, named)) {
-            refuse("'" + claim.evidence +
-                       "' establishes an equality linear arithmetic cannot state, so it cannot state a contradiction",
-                   "it establishes " + kernel::describe(named));
-            continue;
-        }
-
         // The goal's introductions, outermost first, and the premises they put
         // in scope, each with the number of binders standing where it is.
         struct Introduction {
@@ -563,10 +556,12 @@ void discharge_path_claims(Program& program, diagnostics::Engine& engine) {
             std::size_t binders = 0;
         };
         std::vector<Introduction> introductions;
+        std::vector<kernel::Type> local_types;
         std::size_t binders = 0;
         const kernel::Proposition* current = &obligation.goal;
         while (true) {
             if (const auto* quantified = std::get_if<kernel::Forall>(&current->node)) {
+                local_types.push_back(quantified->binder);
                 introductions.push_back(Introduction{nullptr, &quantified->binder, binders++});
                 current = &*quantified->body;
             } else if (const auto* implication = std::get_if<kernel::Implies>(&current->node)) {
@@ -575,6 +570,12 @@ void discharge_path_claims(Program& program, diagnostics::Engine& engine) {
             } else {
                 break;
             }
+        }
+        if (!arithmetic_fact(program.context, named, local_types)) {
+            refuse("'" + claim.evidence +
+                       "' establishes an equality linear arithmetic cannot state, so it cannot state a contradiction",
+                   "it establishes " + kernel::describe(named));
+            continue;
         }
 
         // Every fact of the path, innermost first, restated beneath all the
@@ -591,7 +592,8 @@ void discharge_path_claims(Program& program, diagnostics::Engine& engine) {
         }
 
         std::expected<kernel::ProofTerm, Unestablished> absurd = detail::refute(
-            program.context, kernel::ArithmeticFact{named, kernel::Box<kernel::ProofTerm>{std::move(term)}}, standing);
+            program.context, kernel::ArithmeticFact{named, kernel::Box<kernel::ProofTerm>{std::move(term)}}, standing,
+            local_types);
         if (!absurd.has_value()) {
             refuse(omission ? "omitted " + obligation.subject + " is not shown to be impossible"
                             : "runtime path '" + obligation.subject + "' is not shown to be unreachable",

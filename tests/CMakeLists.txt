@@ -1170,6 +1170,23 @@ set_tests_properties(architecture_formal_model PROPERTIES
     LABELS "architecture;script"
     TIMEOUT ${CPPL_TEST_TIMEOUT})
 
+add_test(NAME formal_replay_build_snapshot
+         COMMAND bash "${CPPL_BOUNDED}" bash
+                 "${CMAKE_CURRENT_SOURCE_DIR}/formal/replay_build_snapshot.sh")
+set_tests_properties(formal_replay_build_snapshot PROPERTIES
+    LABELS "formal;script"
+    TIMEOUT ${CPPL_TEST_TIMEOUT})
+
+cppl_add_unit_test(unit_evidence_authority_test unit/evidence_authority_test.cpp)
+target_link_libraries(unit_evidence_authority_test PRIVATE cppl_driver)
+
+add_test(NAME formal_capture_ledgers
+         COMMAND bash "${CPPL_BOUNDED}" bash
+                 "${CMAKE_CURRENT_SOURCE_DIR}/formal/capture_ledgers.sh")
+set_tests_properties(formal_capture_ledgers PROPERTIES
+    LABELS "formal;script"
+    TIMEOUT ${CPPL_TEST_TIMEOUT})
+
 # The model itself, compiled by Rocq, with every theorem resting on no axiom.
 # CI's Formal model job installs Rocq and runs the same script.
 find_program(CPPL_ROCQ_EXECUTABLE NAMES rocq)

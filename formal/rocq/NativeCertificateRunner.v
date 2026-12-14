@@ -237,3 +237,33 @@ Example runner_requires_both_branches :
     disjunctions := [({| terms := []; constant := 1%Z |}, {| terms := []; constant := 0%Z |})] |}
     runner_limits 2 runner_cases = None.
 Proof. vm_compute. reflexivity. Qed.
+
+(* One successful-return adapter for all callers, including extracted replay.
+   None includes resource exhaustion; it must never become acceptance. *)
+Definition certificate_runner_accept sys limits fuel cert : bool :=
+  match run_refutes sys limits fuel cert with
+  | Some _ => true | None => false end.
+
+Theorem certificate_runner_accept_iff : forall sys limits fuel cert,
+  certificate_runner_accept sys limits fuel cert = true <->
+  exists out, run_refutes sys limits fuel cert = Some out.
+Proof.
+  intros sys limits fuel cert. unfold certificate_runner_accept.
+  destruct (run_refutes sys limits fuel cert) as [out|] eqn:E.
+  - split; [intros _; exists out; reflexivity|intros _; reflexivity].
+  - split; [discriminate|intros [out H]; discriminate H].
+Qed.
+Theorem certificate_runner_accept_exact : forall sys limits fuel cert,
+  certificate_runner_accept sys limits fuel cert = true ->
+  check_certificate sys cert = true.
+Proof.
+  intros sys limits fuel cert E.
+  apply certificate_runner_accept_iff in E as [out E].
+  exact (run_refutes_exact sys limits fuel cert out E).
+Qed.
+Example certificate_adapter_accepts_both_branches :
+  certificate_runner_accept runner_system runner_limits 2 runner_cases = true.
+Proof. vm_compute. reflexivity. Qed.
+Example certificate_adapter_refuses_exhaustion :
+  certificate_runner_accept runner_system runner_limits 0 runner_cases = false.
+Proof. vm_compute. reflexivity. Qed.

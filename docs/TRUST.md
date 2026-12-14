@@ -307,6 +307,38 @@ reachable undefined behavior; exceptions, termination, normal rejection and
 model fuel exhaustion are distinct outcomes. It must not assume the very
 native-to-model correspondence it is meant to establish.
 
+An accepted proposition must remain exactly a checked proposition after
+publication. Copy assignment of an Acceptance is transactional, including
+when a recursive payload allocation throws; move transfers the whole
+capability and leaves the source invalid. An invalid handle cannot yield a
+proposition, a proven verdict, or a composed contract. The native move and
+commit requirements are checked by type traits; the represented handle-trace
+invariant is not a proof of the linked C++ object implementation.
+
+A syntactically identical proposition can denote a different claim in a
+context with different definitions. Acceptance therefore binds the exact
+committed context revision; verdict and contract composition must compare
+that revision as well as the proposition. Empty contexts share the empty
+revision. Context copies share their original revision; every successfully
+admitted definition creates a new revision. A failed admission or copy leaves
+the destination unchanged. Independently reconstructed nonempty contexts and
+extended contexts must recheck the evidence, even where an extension would
+preserve its meaning. Tokens are local lifetime identities, never serialized
+or used as semantic artifact identities. Artifact recheck also checks the
+revision before publishing a status. Verdict copies commit only after the
+whole premise list is copied; moving a Verdict invalidates its source instead
+of leaving a proven status without premises. Concurrent mutation of one Context
+and arbitrary native mutation through casts are outside the admitted API domain.
+The represented trace invariant does
+not establish actual shared-pointer or allocator execution correspondence.
+
+M6 publication derives the ordered trusted premises from the generated
+program, not from the verdict. Every premise must name a unique explicit
+trusted declaration and match its full identity, location, name and
+proposition. The exact proof to be serialized is rechecked in the final
+context; explicit written evidence cannot be substituted. These checks do
+not establish source-to-obligation semantic refinement.
+
 The native-source manifest binds the reviewed source identities. The
 restricted syntax and execution relations in the Coq model interpret
 selected scalar, lookup, division and Builder statements. Other admitted

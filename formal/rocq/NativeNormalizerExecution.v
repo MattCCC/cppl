@@ -43,12 +43,75 @@ Fixpoint substitution_depth (fuel : nat) (t : term) : bool :=
       | Elem _ u x => substitution_depth k u && substitution_depth k x
       end
   end.
-Definition definition_substitute fuel args t :=
+(* Unlike the old pre-pass followed by checked_tsubst, execute the depth
+   guard and rebuild in one traversal. A refused head does not visit the tail. *)
+Fixpoint substitute_children (step : term -> option term) (xs : list term)
+    : option (list term) :=
+  match xs with
+  | [] => Some []
+  | x :: rest => match step x with
+    | None => None
+    | Some u => match substitute_children step rest with
+      | Some us => Some (u :: us) | None => None end end
+  end.
+Lemma substitute_children_exact : forall step xs,
+  substitute_children step xs = collect (map step xs).
+Proof.
+  intros step xs. induction xs as [|x xs IH]; cbn [substitute_children map collect];
+    [reflexivity|]. destruct (step x); cbn [lift2]; rewrite ?IH; destruct (collect (map step xs)); reflexivity.
+Qed.
+Fixpoint definition_substitute (fuel : nat) (args : list term) (t : term) : option term :=
+  match fuel with
+  | O => None
+  | S k => match t with
+    | Var i => definition_index args i
+    | Lit _ _ _ | FLit _ _ => Some t
+    | Call d ts => lift1 (Call d) (substitute_children (definition_substitute k args) ts)
+    | Prim o w s ts => lift1 (Prim o w s) (substitute_children (definition_substitute k args) ts)
+    | Proj D i u => lift1 (Proj D i) (definition_substitute k args u)
+    | Elem D u x => match definition_substitute k args u with
+      | Some v => lift1 (Elem D v) (definition_substitute k args x) | None => None end
+    | FPrim o T ts => lift1 (FPrim o T) (substitute_children (definition_substitute k args) ts)
+    end
+  end.
+Lemma guarded_substitution_collect : forall (guard : term -> bool) (step : term -> option term) xs,
+  collect (map (fun x : term => if guard x then step x else None) xs) =
+  if forallb guard xs then collect (map step xs) else None.
+Proof.
+  intros guard step xs.
+  induction xs as [|x xs IH]; cbn [map collect forallb]; [reflexivity|].
+  rewrite IH. destruct (guard x), (forallb guard xs), (step x), (collect (map step xs)); reflexivity.
+Qed.
+(* Preserve the former decision for every represented input, including a
+   refused depth or out-of-scope variable, not just successful examples. *)
+Theorem definition_substitute_exact : forall fuel args t,
+  definition_substitute fuel args t =
   if substitution_depth fuel t then checked_tsubst (definition_index args) t else None.
+Proof.
+  induction fuel as [|k IH]; intros args t; [reflexivity|].
+  assert (Rows : forall xs,
+    map (definition_substitute k args) xs =
+      map (fun x => if substitution_depth k x then checked_tsubst (definition_index args) x else None) xs).
+  { induction xs as [|x xs Tail]; cbn [map]; [reflexivity|]. now rewrite IH, Tail. }
+  destruct t as [i|w s v|d ts|o w s ts|D i u|D u x|F b|o T ts];
+    cbn [definition_substitute substitution_depth checked_tsubst].
+  - reflexivity.
+  - reflexivity.
+  - rewrite substitute_children_exact, Rows, guarded_substitution_collect.
+    destruct (forallb (substitution_depth k) ts); reflexivity.
+  - rewrite substitute_children_exact, Rows, guarded_substitution_collect.
+    destruct (forallb (substitution_depth k) ts); reflexivity.
+  - rewrite IH. destruct (substitution_depth k u); reflexivity.
+  - rewrite !IH. destruct (substitution_depth k u), (substitution_depth k x),
+      (checked_tsubst (definition_index args) u), (checked_tsubst (definition_index args) x); reflexivity.
+  - reflexivity.
+  - rewrite substitute_children_exact, Rows, guarded_substitution_collect.
+    destruct (forallb (substitution_depth k) ts); reflexivity.
+Qed.
 Theorem definition_substitute_refines : forall fuel args t u,
   definition_substitute fuel args t = Some u -> u = tsubst (argsub args) t.
 Proof.
-  intros fuel args t u E. unfold definition_substitute in E.
+  intros fuel args t u E. rewrite definition_substitute_exact in E.
   destruct (substitution_depth fuel t); [|discriminate].
   eapply checked_tsubst_refines; [|exact E]. intros i x H. now apply definition_index_refines in H.
 Qed.
@@ -271,6 +334,18 @@ Proof. reflexivity. Qed.
    branches and nested arithmetic-fact evidence, without assuming totality
    or equating the fallback value of total_normal on a failed operation. *)
 From CppL Require Import Checker Certificate Linear KernelFuel NativeControlExecution NativeSystemTransport Semantics.
+Theorem normalized_control_refines_at : forall (C : context) ip fp limit depth arithmetic_fuel l m facts fuel build P e,
+  (0 <= limit <= uint64_max)%Z -> primitive_contract ip fp limit ->
+  builder_correspondence_at C arithmetic_fuel l build ->
+  execute_public (c_sig C) (normalize_public (c_sig C) (c_body C) ip fp limit depth)
+    (transported_arithmetic build) m facts fuel P e = true ->
+  kernel_check_with_fuels C (S depth) arithmetic_fuel l check_certificate P e = true.
+Proof.
+  intros C ip fp limit depth arithmetic_fuel l m facts fuel build P e L K B E.
+  unfold kernel_check_with_fuels. eapply execute_public_refines_with_normal; [| |exact E].
+  - intros t r R. symmetry. eapply normalize_public_refines; eauto.
+  - intros G Fs Q cert A. eapply transported_arithmetic_refines_at; eauto.
+Qed.
 Theorem normalized_control_refines : forall (C : context) ip fp limit depth l m facts fuel build P e,
   (0 <= limit <= uint64_max)%Z -> primitive_contract ip fp limit ->
   builder_correspondence C l build ->
@@ -279,9 +354,7 @@ Theorem normalized_control_refines : forall (C : context) ip fp limit depth l m 
   kernel_check_at C (S depth) l check_certificate P e = true.
 Proof.
   intros C ip fp limit depth l m facts fuel build P e L K B E.
-  unfold kernel_check_at. eapply execute_public_refines_with_normal; [| |exact E].
-  - intros t r R. symmetry. eapply normalize_public_refines; eauto.
-  - intros G Fs Q cert A. eapply transported_arithmetic_refines; eauto.
+  exact (@normalized_control_refines_at C ip fp limit depth max_depth l m facts fuel build P e L K B E).
 Qed.
 Theorem normalized_control_sound : forall (C : context) (M : model C) ip fp limit depth l m facts fuel build P e,
   (0 <= limit <= uint64_max)%Z -> primitive_contract ip fp limit ->

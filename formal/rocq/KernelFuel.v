@@ -11,6 +11,41 @@ Definition kernel_check_at (C : context) (normal_fuel linear_fuel : nat)
   check (c_sig C) (norm (c_sig C) (c_body C) normal_fuel) certificate
     (lin_ok_at linear_fuel decide (c_sig C) (c_body C)).
 
+(* One reference for both public reflexivity and arithmetic translation.
+   The two normalization fuels are exposed here so historical callers keep
+   their existing semantics; the configured native model uses one depth. *)
+Definition kernel_check_with_fuels (C : context)
+    (normal_fuel arithmetic_fuel linear_fuel : nat)
+    (decide : system -> certificate -> bool) : prop -> evid certificate -> bool :=
+  check (c_sig C) (norm (c_sig C) (c_body C) normal_fuel) certificate
+    (lin_ok_at_normal arithmetic_fuel linear_fuel decide (c_sig C) (c_body C)).
+
+Definition kernel_check_at_normal C normal_fuel linear_fuel :=
+  kernel_check_with_fuels C normal_fuel normal_fuel linear_fuel.
+
+Theorem kernel_check_with_fuels_sound : forall (C : context) (M : model C)
+    normal_fuel arithmetic_fuel linear_fuel (decide : system -> certificate -> bool),
+  (forall s k, decide s k = true -> forall sg,
+    Forall (sat sg) (constraints s) ->
+    (forall m0 m1, In (m0,m1) (disjunctions s) -> sat sg m0 \/ sat sg m1) -> False) ->
+  forall P e, kernel_check_with_fuels C normal_fuel arithmetic_fuel linear_fuel decide P e = true ->
+  holds (m_carrier C M) (m_interp C M) [] P.
+Proof.
+  intros [sig body sig_ok body_typed] [Abs I proj_ok elem_ok call_ok call_body]
+    normal_fuel arithmetic_fuel linear_fuel decide decide_sound P e E.
+  unfold kernel_check_with_fuels in E. cbn [c_sig c_body m_carrier m_interp] in *.
+  apply (check_sound sig sig_ok (norm sig body normal_fuel) certificate
+    (lin_ok_at_normal arithmetic_fuel linear_fuel decide sig body) Abs I proj_ok elem_ok call_ok)
+    with (e := e); [| |exact E].
+  - intros G rho t T Henv Ht.
+    assert (S : type_of sig G (norm sig body normal_fuel t) = Some T /\
+      eval Abs I rho (norm sig body normal_fuel t) = eval Abs I rho t).
+    { eapply norm_sound; eauto. }
+    exact (proj2 S).
+  - intros G Fs Q k rho Ek VF VQ Henv HF.
+    eapply lin_sound_model_at_normal with (G := G) (rho := rho); eauto.
+Qed.
+
 Theorem kernel_check_at_sound : forall (C : context) (M : model C)
     normal_fuel linear_fuel (decide : system -> certificate -> bool),
   (forall s k, decide s k = true -> forall sg,
@@ -19,19 +54,35 @@ Theorem kernel_check_at_sound : forall (C : context) (M : model C)
   forall P e, kernel_check_at C normal_fuel linear_fuel decide P e = true ->
   holds (m_carrier C M) (m_interp C M) [] P.
 Proof.
-  intros [sig body sig_ok body_typed] [Abs I proj_ok elem_ok call_ok call_body]
-    normal_fuel linear_fuel decide decide_sound P e E.
-  unfold kernel_check_at in E. cbn [c_sig c_body m_carrier m_interp] in *.
-  apply (check_sound sig sig_ok (norm sig body normal_fuel) certificate
-    (lin_ok_at linear_fuel decide sig body) Abs I proj_ok elem_ok call_ok)
-    with (e := e); [| |exact E].
-  - intros G rho t T Henv Ht.
-    assert (S : type_of sig G (norm sig body normal_fuel t) = Some T /\
-      eval Abs I rho (norm sig body normal_fuel t) = eval Abs I rho t).
-    { eapply norm_sound; eauto. }
-    exact (proj2 S).
-  - intros G Fs Q k rho Ek VF VQ Henv HF.
-    eapply lin_sound_model_at with (G := G) (rho := rho); eauto.
+  intros C M n l decide D P e E.
+  exact (@kernel_check_with_fuels_sound C M n max_depth l decide D P e E).
+Qed.
+
+Theorem kernel_check_at_normal_sound : forall (C : context) (M : model C)
+    normal_fuel linear_fuel (decide : system -> certificate -> bool),
+  (forall s k, decide s k = true -> forall sg,
+    Forall (sat sg) (constraints s) ->
+    (forall m0 m1, In (m0,m1) (disjunctions s) -> sat sg m0 \/ sat sg m1) -> False) ->
+  forall P e, kernel_check_at_normal C normal_fuel linear_fuel decide P e = true ->
+  holds (m_carrier C M) (m_interp C M) [] P.
+Proof.
+  intros C M n l decide D P e E.
+  exact (@kernel_check_with_fuels_sound C M n n l decide D P e E).
+Qed.
+
+Theorem kernel_check_at_normal_default : forall C l decide P e,
+  kernel_check_at_normal C max_depth l decide P e =
+    kernel_check_at C max_depth l decide P e.
+Proof. reflexivity. Qed.
+
+Corollary kernel_check_at_normal_consistent : forall (C : context) (M : model C) n l e,
+  kernel_check_at_normal C n l check_certificate PFalse e = false.
+Proof.
+  intros C M n l e.
+  destruct (kernel_check_at_normal C n l check_certificate PFalse e) eqn:E;
+    [|reflexivity].
+  exfalso. exact (@kernel_check_at_normal_sound C M n l check_certificate
+    check_certificate_sound PFalse e E).
 Qed.
 
 Corollary kernel_check_at_consistent : forall (C : context) (M : model C) n l e,
@@ -166,4 +217,29 @@ Proof. vm_compute. reflexivity. Qed.
 
 Example chain_configured_bounded_checker_accepts :
   kernel_check_at chain_context 513 max_linear_depth native_check_certificate chain_goal ERefl = true.
+Proof. vm_compute. reflexivity. Qed.
+
+(* The contradiction is a ground equality only once the final definition is
+   unfolded. The certificate uses the second equality row (constant 1).
+   With one unit less normalization fuel that row is instead a variable's
+   upper bound, so the very same certificate must be refused. *)
+Definition chain_arithmetic_fact := PEq chain_ty (Call 2 []) (Lit 8 true 1%Z).
+Definition chain_arithmetic_certificate := FarkasSum [(1%nat,1%Z)].
+Example arithmetic_short_normalization_refuses :
+  lin_ok_at_normal 2 16 check_certificate chain_sig chain_body []
+    [chain_arithmetic_fact] PFalse chain_arithmetic_certificate = false.
+Proof. vm_compute. reflexivity. Qed.
+Example arithmetic_exact_normalization_accepts :
+  lin_ok_at_normal 3 16 check_certificate chain_sig chain_body []
+    [chain_arithmetic_fact] PFalse chain_arithmetic_certificate = true.
+Proof. vm_compute. reflexivity. Qed.
+
+(* Exercise the same configurable arithmetic leaf through the public ELin
+   rule, not just the translator in isolation. *)
+Definition chain_arithmetic_goal := PImp chain_arithmetic_fact PFalse.
+Definition chain_arithmetic_proof : evid certificate :=
+  EImpI chain_arithmetic_fact (ELin [(chain_arithmetic_fact, EHyp 0)] chain_arithmetic_certificate).
+Example arithmetic_public_normalization_accepts :
+  kernel_check_at_normal chain_context 3 16 check_certificate
+    chain_arithmetic_goal chain_arithmetic_proof = true.
 Proof. vm_compute. reflexivity. Qed.

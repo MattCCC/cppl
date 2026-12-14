@@ -4,7 +4,7 @@
 From Corelib Require Import Extraction.
 From Stdlib Require Import ExtrOcamlBasic ExtrOcamlNativeString
   ExtrOcamlNatBigInt ExtrOcamlZBigInt.
-From CppL Require Import EvidenceReplay ReplayNormalization ReplayExecution ReplayLimits.
+From CppL Require Import EvidenceReplay ReplayNormalization ReplayExecution ReplayLimits ReplayInventory.
 Extraction Language OCaml.
 (* Preserve the standard Zarith mapping. At modulus zero, Normalize.v uses
    the identity residue to hold exact @Z coefficients. The executable may
@@ -17,4 +17,5 @@ Extraction "cppl_checker.ml" replay_execution_run replay_execution_prepare repla
   replay_execution_certificate_case replay_execution_system_observe replay_constraint
   replay_terms_inputs replay_normalization Certificate.check_certificate Syntax.term_eqb
   replay_type_supported replay_context_observe replay_order_code replay_system_matches
-  replay_certificate replay_term_budget replay_prop_budget replay_evidence_budget.
+  replay_certificate replay_term_budget replay_prop_budget replay_evidence_budget
+  replay_bound_inventory.

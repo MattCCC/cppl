@@ -6,8 +6,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <memory>
 #include <span>
 #include <string>
+#include <type_traits>
+#include <utility>
 #include <vector>
 
 namespace cppl::kernel {
@@ -53,8 +56,32 @@ struct Definition {
 // acyclic by construction. That is what makes normalization terminate: this
 // core admits no recursion, and divergence therefore cannot manufacture
 // evidence (SPEC.md 22, AGENTS.md 9).
+class Acceptance;
+
 class Context {
   public:
+    Context() = default;
+    Context(const Context&) = default;
+    Context& operator=(const Context& other) {
+        if (this != &other) {
+            Context replacement(other);
+            *this = std::move(replacement);
+        }
+        return *this;
+    }
+    Context(Context&& other) noexcept
+        : definitions_(std::move(other.definitions_)), revision_(std::move(other.revision_)) {
+        other.definitions_.clear();
+    }
+    Context& operator=(Context&& other) noexcept {
+        if (this != &other) {
+            definitions_ = std::move(other.definitions_);
+            revision_ = std::move(other.revision_);
+            other.definitions_.clear();
+        }
+        return *this;
+    }
+
     // Admits a definition after checking it is well formed and well typed.
     // A malformed definition is rejected; nothing is added.
     [[nodiscard]] std::expected<void, CoreError> define(Definition definition);
@@ -70,7 +97,26 @@ class Context {
     }
 
   private:
+    // One opaque lifetime identity per committed nonempty revision. The empty
+    // context has no definitions and uses the null identity. A capability keeps
+    // the token alive even after its originating Context is destroyed.
+    // Tokens are never serialized and never depend on a Context object's address.
+    struct RevisionTag {};
+    using Revision = std::shared_ptr<const RevisionTag>;
+    friend class Acceptance;
+
+    void append_definition(Definition&& definition) {
+        // Allocate first; a failed token allocation or vector growth must
+        // preserve both the old definitions and the old revision.
+        auto next = std::make_shared<const RevisionTag>();
+        definitions_.push_back(std::move(definition));
+        revision_ = std::move(next);
+    }
+    static_assert(std::is_nothrow_move_constructible_v<Definition>);
+    static_assert(std::is_nothrow_destructible_v<Definition>);
+    static_assert(std::is_nothrow_move_assignable_v<std::vector<Definition>>);
     std::vector<Definition> definitions_;
+    Revision revision_;
 };
 
 // Structural limits applied to untrusted formal input.

@@ -46,7 +46,17 @@ std::string signedness(kernel::Signedness s) {
     }
     throw std::runtime_error("unknown signedness");
 }
+// Enforce the wire limit before extending any accumulating list or document.
+// Subtraction after the first check cannot underflow. The final bound below
+// remains a separate check on the whole serialized record.
+void append_wire(std::string& out, std::string_view piece) {
+    if (out.size() > kMaxWireBytes || piece.size() > kMaxWireBytes - out.size())
+        throw std::runtime_error("replay wire exceeds its byte limit");
+    out.append(piece);
+}
 std::string bytes(std::string_view input) {
+    if (input.size() > (kMaxWireBytes - 1) / 2)
+        throw std::runtime_error("replay byte string exceeds its wire limit");
     constexpr std::string_view hex = "0123456789abcdef";
     std::string out = "x";
     out.reserve(1 + 2 * input.size());
@@ -59,9 +69,12 @@ std::string bytes(std::string_view input) {
 }
 template <class R, class F> std::string array(const R& values, F make) {
     std::string out = "(L";
-    for (const auto& value : values)
-        out += " " + make(value);
-    return out + ")";
+    for (const auto& value : values) {
+        append_wire(out, " ");
+        append_wire(out, make(value));
+    }
+    append_wire(out, ")");
+    return out;
 }
 std::string type(const kernel::Type& t);
 std::string type(const kernel::IntType& t) {
@@ -329,23 +342,52 @@ void bound(const std::string& data) {
 }
 } // namespace
 
-std::string document(const artifact::EvidenceDocument& d) {
-    std::string out = "(ReplayDocument " + bytes(d.kernel) + " " + bytes(d.core) + " (L";
+std::string document_context(const artifact::EvidenceDocument& d) {
+    std::string out = "(ReplayDocument ";
+    append_wire(out, bytes(d.kernel));
+    append_wire(out, " ");
+    append_wire(out, bytes(d.core));
+    append_wire(out, " (L");
     for (const auto& def : d.definitions) {
-        out += " " + definition(def);
-        bound(out);
+        append_wire(out, " ");
+        append_wire(out, definition(def));
     }
-    out += ") (L";
+    append_wire(out, ") (L");
+    return out;
+}
+
+std::string document_obligation(const artifact::EvidenceObligation& o) {
+    std::string out = "(ReplayObligation ";
+    append_wire(out, bytes(o.id));
+    append_wire(out, " ");
+    append_wire(out, array(o.premises, [](const artifact::EvidencePremise& p) {
+        std::string premise = "(Pair ";
+        append_wire(premise, bytes(p.name));
+        append_wire(premise, " ");
+        append_wire(premise, prop(p.proposition));
+        append_wire(premise, ")");
+        return premise;
+    }));
+    append_wire(out, " ");
+    append_wire(out, prop(o.goal));
+    if (o.proof) {
+        append_wire(out, " (Some ");
+        append_wire(out, proof(*o.proof));
+        append_wire(out, ")");
+    } else {
+        append_wire(out, " None");
+    }
+    append_wire(out, ")");
+    return out;
+}
+
+std::string document(const artifact::EvidenceDocument& d) {
+    std::string out = document_context(d);
     for (const auto& o : d.obligations) {
-        out += " (ReplayObligation " + bytes(o.id) + " " +
-               array(o.premises,
-                     [](const artifact::EvidencePremise& p) {
-                         return "(Pair " + bytes(p.name) + " " + prop(p.proposition) + ")";
-                     }) +
-               " " + prop(o.goal) + " " + (o.proof ? "(Some " + proof(*o.proof) + ")" : "None") + ")";
-        bound(out);
+        append_wire(out, " ");
+        append_wire(out, document_obligation(o));
     }
-    out += "))\n";
+    append_wire(out, "))\n");
     bound(out);
     return out;
 }

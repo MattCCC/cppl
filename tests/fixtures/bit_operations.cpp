@@ -99,6 +99,17 @@ verified unsigned toggled(unsigned x, unsigned y)
     return x ^ y;
 }
 
+// These declarations force the independent scalar lowering pass to audit
+// canonical bit terms, including masked runs and a mixed-type shift count.
+law audit_mask_runs(unsigned x)
+    proves ((x & 0x55u) == (x & 0x55u));
+
+law audit_unknown_bits(unsigned x, unsigned y)
+    proves ((x | y) == (x | y) && (x ^ y) == (x ^ y));
+
+law audit_shift_count(unsigned x, int n)
+    proves ((n >= 0 && n < 32) -> (x << n) == (x << n));
+
 // ---- compound assignment -----------------------------------------------------
 
 // SPEC: EXPR-018, ARITH-013

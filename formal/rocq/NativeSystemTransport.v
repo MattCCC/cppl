@@ -157,17 +157,25 @@ From CppL Require Import Syntax Checker Linear Normalize KernelFuel NativeContro
 Definition builder_procedure := list ty -> list prop -> prop -> option system.
 Definition transported_arithmetic (build : builder_procedure) G Fs P k : bool :=
   match build G Fs P with Some s => native_check_certificate s k | None => false end.
-Definition builder_correspondence (C : context) fuel (build : builder_procedure) : Prop :=
+Definition builder_correspondence_at (C : context) normal_fuel fuel (build : builder_procedure) : Prop :=
   forall G Fs P s, build G Fs P = Some s ->
-  exists t, arithmetic_system (c_sig C) (c_body C) G fuel Fs P = Some t /\ system_equiv s t.
+  exists t, arithmetic_system_at (c_sig C) (c_body C) G normal_fuel fuel Fs P = Some t /\ system_equiv s t.
+Definition builder_correspondence C fuel := builder_correspondence_at C max_depth fuel.
+Theorem transported_arithmetic_refines_at : forall C n l build G Fs P k,
+  builder_correspondence_at C n l build -> transported_arithmetic build G Fs P k = true ->
+  lin_ok_at_normal n l check_certificate (c_sig C) (c_body C) G Fs P k = true.
+Proof.
+  intros C n l build G Fs P k R E. unfold transported_arithmetic in E.
+  destruct (build G Fs P) as [s|] eqn:B; [|discriminate].
+  destruct (R _ _ _ _ B) as [t [T Q]]. unfold lin_ok_at_normal. rewrite T.
+  eapply bounded_certificate_transport; eauto.
+Qed.
 Theorem transported_arithmetic_refines : forall C l build G Fs P k,
   builder_correspondence C l build -> transported_arithmetic build G Fs P k = true ->
   lin_ok_at l check_certificate (c_sig C) (c_body C) G Fs P k = true.
 Proof.
-  intros C l build G Fs P k R E. unfold transported_arithmetic in E.
-  destruct (build G Fs P) as [s|] eqn:B; [|discriminate].
-  destruct (R _ _ _ _ B) as [t [T Q]]. unfold lin_ok_at. rewrite T.
-  eapply bounded_certificate_transport; eauto.
+  intros C l build G Fs P k R E.
+  exact (@transported_arithmetic_refines_at C max_depth l build G Fs P k R E).
 Qed.
 Theorem transported_control_refines : forall C n l m facts fuel build P e,
   builder_correspondence C l build ->

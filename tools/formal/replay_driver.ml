@@ -196,6 +196,21 @@ let run_document output = function
       in report output obligations results
   | _ -> bad ()
 
+let decode_document = function
+  | Form [Atom "ReplayDocument"; k; c; ds; os] ->
+      ReplayDocument (bytes k, bytes c, list definition ds, list obligation os)
+  | _ -> bad ()
+
+let run_inventory output = function
+  | Form [Atom "ReplayInventoryDocument"; expected; actual] ->
+      let claims = decode_document expected in
+      let evidence = decode_document actual in
+      let ReplayDocument (_, _, _, obligations) = evidence in
+      let results = try replay_bound_inventory claims evidence
+        with Replay_limits.Coefficient_out_of_range -> None in
+      report output obligations results
+  | _ -> bad ()
+
 (* Test inputs do not denote theorems. Never report a match as PROVEN. *)
 let comparison output ok =
   Stdlib.Buffer.add_string output (if ok then "MATCH\n" else "REJECTED\n");
@@ -292,7 +307,8 @@ let () =
   let check, path, depth_limit = match Stdlib.Sys.argv with
     | [|_; path|] -> run_document, path, max_depth
     | [|_; "--test-cases"; path|] -> run, path, 2048
-    | _ -> prerr_endline "usage: cppl-coq-checker [--test-cases] <replay.wire>"; exit 2
+    | [|_; "--inventory"; path|] -> run_inventory, path, max_depth + 1
+    | _ -> prerr_endline "usage: cppl-coq-checker [--test-cases | --inventory] <replay.wire>"; exit 2
   in
   (* Do not publish a prefix of verdicts if a later case is malformed or fails. *)
   let output = Stdlib.Buffer.create 4096 in

@@ -9,7 +9,7 @@
    successful executions are transported here. *)
 From Stdlib Require Import ZArith List Bool Lia.
 From CppL Require Import Semantics Certificate Linear NativeArithmeticCertificate
-  NativeLinearSafety NativeBuilderArithmetic NativeMapOrder.
+  NativeLinearSafety NativeBuilderArithmetic NativeMapOrder NativeBuilderTableLookup.
 Import ListNotations.
 Local Open Scope Z_scope.
 
@@ -171,7 +171,7 @@ Definition native_range_lookup (s : state) (v : nat) : option interval :=
       match arole known with
       | RWrap => None
       | RValue =>
-          match find_range (sranges s) v with
+          match tree_find_range (sranges s) v with
           | Some r => Some r
           | None =>
               match aw known with
@@ -185,7 +185,7 @@ Lemma native_range_lookup_refines : forall s v known,
   nth_error (svars s) v = Some known -> arole known = RValue ->
   native_range_lookup s v = var_range s v known.
 Proof.
-  intros s v known N R. unfold native_range_lookup, var_range. now rewrite N,R.
+  intros s v known N R. unfold native_range_lookup, var_range. now rewrite N,R,tree_find_range_exact.
 Qed.
 Definition range_step (ranges : nat -> option interval) (acc : interval)
     (row : nat * Z) : option interval :=
@@ -357,6 +357,7 @@ Proof.
     cbn [range_terms]. unfold native_range_lookup in R.
     destruct (nth_error (svars s) v) as [known|] eqn:N; [|discriminate].
     destruct (arole known) eqn:Role; [|discriminate].
+    rewrite tree_find_range_exact in R.
     change (var_range s v known = Some (vl,vh)) in R.
     rewrite R. cbn [fst snd]. rewrite <- L, <- H. now apply IH.
 Qed.
