@@ -26,7 +26,7 @@ Proof.
   - intros ->. rewrite typed_compare_code. apply order_code_cmp_self.
 Qed.
 Theorem typed_compare_reverse : forall a b, typed_compare a b = Gt -> typed_compare b a = Lt.
-Proof. intros a b E. rewrite !typed_compare_code in *. rewrite order_code_cmp_reverse in E. destruct (order_code_cmp (typed_code b) (typed_code a)); congruence. Qed.
+Proof. intros a b E. rewrite !typed_compare_code in *. rewrite order_code_cmp_reverse in E. destruct (order_code_cmp (typed_code b) (typed_code a)); cbn [CompOpp] in E; congruence. Qed.
 Theorem typed_compare_trans : forall a b c, typed_compare a b = Lt -> typed_compare b c = Lt -> typed_compare a c = Lt.
 Proof. intros. rewrite !typed_compare_code in *. eapply order_code_cmp_trans; eauto. Qed.
 Lemma typed_key_test : forall w s t w' s' t',

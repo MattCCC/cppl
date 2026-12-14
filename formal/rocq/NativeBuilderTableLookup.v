@@ -39,7 +39,7 @@ Proof.
   intros t k v q O.
   assert (W : @table_ordered K V cmp (@tree_write K V cmp k v t))
     by (eapply tree_write_ordered; eauto).
-  rewrite (@tree_find_rows K V cmp cmp_eq cmp_reverse cmp_trans q _ W).
+  rewrite (@tree_find_rows K V cmp cmp_eq cmp_trans q _ W).
   rewrite (@tree_write_rows K V cmp cmp_eq cmp_reverse cmp_trans k v t O).
   destruct (cmp q k) eqn:C.
   - apply cmp_eq in C. subst q. eapply ordered_find_put_same; exact cmp_eq.
@@ -72,10 +72,16 @@ Definition tree_find_variable (rows : list (nat*bool*term*nat)) w s t := typed_r
 Definition tree_find_expression (rows : list (nat*bool*term*expr)) w s t := typed_rows_find rows w s t.
 Theorem tree_find_variable_exact : forall rows w s t,
   tree_find_variable rows w s t = find_var rows w s t.
-Proof. intros. unfold tree_find_variable. rewrite typed_rows_find_exact, typed_list_lookup. reflexivity. Qed.
+Proof. intros. unfold tree_find_variable. rewrite typed_rows_find_exact, typed_list_lookup.
+  induction rows as [|[[[width sign] key] value] rows IH]; [reflexivity|].
+  simpl. destruct (key_eqb w s t width sign key); [reflexivity|exact IH].
+Qed.
 Theorem tree_find_expression_exact : forall rows w s t,
   tree_find_expression rows w s t = find_value rows w s t.
-Proof. intros. unfold tree_find_expression. rewrite typed_rows_find_exact, typed_list_lookup. reflexivity. Qed.
+Proof. intros. unfold tree_find_expression. rewrite typed_rows_find_exact, typed_list_lookup.
+  induction rows as [|[[[width sign] key] value] rows IH]; [reflexivity|].
+  simpl. destruct (key_eqb w s t width sign key); [reflexivity|exact IH].
+Qed.
 Definition division_rows (rows : list typed_key) : list (nat*bool*term*bool) :=
   map (fun '(w,s,t) => (w,s,t,true)) rows.
 Definition tree_mem_division rows w s t :=

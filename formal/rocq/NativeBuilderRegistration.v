@@ -153,7 +153,7 @@ Theorem register_variable_table_exact : forall s t w sign term s' t' i,
 Proof.
   intros s t w sign term s' t' i [O Lookup] E. unfold register_variable_table in E.
   destruct (native_register_value s w sign term) as [[next j]|] eqn:R; [|discriminate].
-  inversion E; subst s' t' i; clear E. split; [|split; [exact R|]].
+  inversion E; subst s' t' i; clear E. split; [|split; [reflexivity|]].
   - split; [apply typed_insert_ordered; exact O|]. intros w' sign' t'.
     unfold native_register_value in R. destruct (find_var (svarmap s) w sign term) as [old|] eqn:F.
     + inversion R; subst next j. pose proof (Lookup w sign term) as Hit. rewrite F in Hit.
@@ -224,7 +224,7 @@ Qed.
    Good. Recover a singleton range from that theorem instead of assuming
    the separate range_valid premise of the operational fragment. *)
 From CppL Require Import Semantics Typing Certificate NativeBuilderArithmetic
-  NativeBuilderMachine NativeBuilderSource.
+  NativeBuilderTableLookup NativeBuilderMachine NativeBuilderSource.
 Section RangeMetadata.
 Variable sig : nat -> option (list ty * ty).
 Hypothesis sig_ok : forall d ps R, sig d = Some (ps,R) -> ty_ok R = true.
@@ -250,6 +250,7 @@ Proof.
   unfold native_range_lookup in E.
   destruct (nth_error (svars s) v) as [known|] eqn:N; [|discriminate].
   destruct (arole known) eqn:R; [|discriminate].
+  rewrite tree_find_range_exact in E.
   change (var_range s v known = Some (lo,hi)) in E.
   assert (Range : range_terms s [(v,1%Z)] 0 0 = Some (lo,hi)).
   { cbn [range_terms]. rewrite N,R,E. cbn [fst snd].
