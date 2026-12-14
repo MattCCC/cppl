@@ -104,12 +104,12 @@ Proof.
   - apply tree_probe_success in P as [H _]. symmetry in H.
     pose proof (insert_flag_exact k v t) as Flag. rewrite H in Flag.
     pose proof (@insert_hit_unchanged K V cmp k v t Flag) as Same.
-    inversion E; subst u flag. destruct (@tree_insert K V cmp k v t) eqn:I; try rewrite I in Flag,Same; cbn [fst snd] in *; congruence.
-  - destruct f; [discriminate|]. destruct (@tree_insert K V cmp k v t); congruence.
+    inversion E; subst u flag. destruct (@tree_insert K V cmp k v t) eqn:I; try rewrite I in Flag,Same; f_equal; [exact Same|exact Flag].
+  - destruct f; [discriminate|]. destruct (@tree_insert K V cmp k v t); inversion E; reflexivity.
 Qed.
 Theorem checked_remove_exact : forall k budget (t u : search_tree) flag,
   checked_remove k budget t = Returned u flag -> @tree_remove K V cmp k t = (u,flag).
-Proof. intros. unfold checked_remove in H. destruct (tree_probe k t budget) as [[v rest]|]; [|discriminate]. destruct (@tree_remove K V cmp k t); congruence. Qed.
+Proof. intros. unfold checked_remove in H. destruct (tree_probe k t budget) as [[v rest]|]; [|discriminate]. destruct (@tree_remove K V cmp k t); inversion H; reflexivity. Qed.
 Theorem checked_insert_atomic : forall k v budget f (t u : search_tree) ex,
   checked_insert k v budget f t = Raised u ex -> u=t.
 Proof.

@@ -61,7 +61,7 @@ Theorem tree_insert_avl : forall k v (t : ordered_tree (K*V)),
   height_gap t (fst (@tree_insert K V cmp k v t)) 1.
 Proof.
   intros k v t. induction t as [|l IHl [q u] r IHr]; intro W.
-  - cbn [tree_insert fst avl_balanced height_gap tree_height]. repeat split; try exact I; lia.
+  - cbn [tree_insert fst avl_balanced]. unfold height_gap. cbn [tree_height Nat.max]. repeat split; try exact I; lia.
   - destruct W as [L [R G]]. cbn [tree_insert]. destruct (cmp k q).
     + cbn [fst]. split; [exact (conj L (conj R G))|apply height_gap_self].
     + pose proof (IHl L) as H. destruct (@tree_insert K V cmp k v l) as [l' added] eqn:E.
@@ -123,7 +123,7 @@ Theorem tree_write_avl : forall k v (t : ordered_tree (K*V)),
   avl_balanced t -> avl_balanced (@tree_write K V cmp k v t) /\ height_gap t (@tree_write K V cmp k v t) 1.
 Proof.
   intros k v t. induction t as [|l IHl [q u] r IHr]; intro W.
-  - cbn [tree_write avl_balanced height_gap tree_height]. repeat split; try exact I; lia.
+  - cbn [tree_write avl_balanced]. unfold height_gap. cbn [tree_height Nat.max]. repeat split; try exact I; lia.
   - destruct W as [L [R G]]. cbn [tree_write]. destruct (cmp k q).
     + split; [exact (conj L (conj R G))|unfold height_gap; cbn [tree_height]; lia].
     + destruct (IHl L) as [B D].
