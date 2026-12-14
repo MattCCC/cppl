@@ -1,12 +1,17 @@
 #include "cppl/artifact/certificate.hpp"
 #include "cppl/artifact/evidence.hpp"
+#include "cppl/resource/certificate.hpp"
 #include "cppl/resource/check.hpp"
+#include "cppl/resource/models/summaries.hpp"
+#include "cppl/resource/program.hpp"
 #include "cppl/source/digest.hpp"
 
 #include <cstddef>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace cppl::artifact {
 
@@ -47,6 +52,26 @@ resource::Evidence certificate_evidence(std::string_view text, const EvidenceDoc
         evidence.obligations.push_back(std::move(entry));
     }
     return evidence;
+}
+
+std::vector<resource::Summary> library_catalog(const resource::Certificate& certificate) {
+    std::vector<resource::models::SpecializationKey> keys;
+    for (const resource::Summary& imported : certificate.imports) {
+        if (imported.origin != resource::SummaryOrigin::Asserted) {
+            continue;
+        }
+        if (std::optional<resource::models::SpecializationKey> key =
+                resource::models::parse_key(imported.implementation);
+            key.has_value()) {
+            keys.push_back(std::move(*key));
+        }
+    }
+    return resource::models::library_summaries(certificate.binding.configuration, keys);
+}
+
+resource::Verdict check_certificate(const resource::Certificate& certificate, std::string_view text,
+                                    const EvidenceDocument& document, const Recheck& rechecked) {
+    return resource::check(certificate, certificate_evidence(text, document, rechecked), library_catalog(certificate));
 }
 
 } // namespace cppl::artifact

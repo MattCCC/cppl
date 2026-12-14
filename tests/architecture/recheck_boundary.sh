@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # The rechecker trusts the kernel and the independent resource checker, and
 # nothing else of the compiler (TRUST.md "Independent rechecking", 15.1). What
-# it includes and what it links are the kernel, the resource checker, the
-# evidence and certificate formats and the digest that binds one to the other:
+# it includes and what it links are the kernel, the resource checker and its
+# reviewed library models, the evidence and certificate formats and the digest
+# that binds one to the other:
 # never the front end, the Clang bridge, elaboration, obligations or automation
 # that produced what it checks.
 set -euo pipefail
@@ -19,7 +20,7 @@ sources=("$ROOT"/tools/cppl-recheck/*.cpp
     "$ROOT"/compiler/artifact/src/evidence_*.hpp
     "$ROOT"/compiler/artifact/src/certificate_*.cpp
     "$ROOT"/compiler/artifact/src/certificate_*.hpp)
-allowed='cppl/kernel/[a-z_]+\.hpp|cppl/resource/[a-z_]+\.hpp|cppl/artifact/(evidence|certificate)\.hpp'
+allowed='cppl/kernel/[a-z_]+\.hpp|cppl/resource/(models/)?[a-z_]+\.hpp|cppl/artifact/(evidence|certificate)\.hpp'
 allowed+='|cppl/source/digest\.hpp|(evidence|certificate)_(names|reader|writer)\.hpp'
 foreign=$(grep -hoE '#include[[:space:]]+"[^"]+"' "${sources[@]}" | grep -vE "\"($allowed)\"" || true)
 if [ -n "$foreign" ]; then

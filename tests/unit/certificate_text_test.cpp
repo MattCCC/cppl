@@ -18,12 +18,16 @@
 #include "cppl/kernel/version.hpp"
 #include "cppl/resource/certificate.hpp"
 #include "cppl/resource/check.hpp"
+#include "cppl/resource/models/catalog.hpp"
+#include "cppl/resource/models/configuration.hpp"
+#include "cppl/resource/models/summaries.hpp"
 #include "cppl/resource/program.hpp"
 #include "cppl/resource/state.hpp"
 #include "cppl/resource/terms.hpp"
 #include "cppl/resource/version.hpp"
 #include "cppl/testing/test.hpp"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -40,6 +44,7 @@ namespace {
 namespace artifact = cppl::artifact;
 namespace kernel = cppl::kernel;
 namespace resource = cppl::resource;
+namespace models = cppl::resource::models;
 
 using resource::EdgeKind;
 using resource::ObjectState;
@@ -372,7 +377,8 @@ Produced produce(bool assumed) {
 }
 
 // The verdict cppl-recheck reaches: evidence and certificate each written,
-// read back and the evidence rechecked by the kernel.
+// read back and the evidence rechecked by the kernel, against the reviewed
+// library models of the configuration the certificate names.
 resource::Verdict recheck(const Produced& produced, std::string_view bound_to = {}) {
     const std::string text = artifact::write_evidence(produced.document);
     resource::Certificate certificate = produced.certificate;
@@ -383,7 +389,33 @@ resource::Verdict recheck(const Produced& produced, std::string_view bound_to = 
         return resource::Verdict{resource::Assurance::Rejected, {}, "not read back"};
     }
     const artifact::Recheck rechecked = artifact::recheck(*evidence);
-    return resource::check(*read, artifact::certificate_evidence(text, *evidence, rechecked));
+    return artifact::check_certificate(*read, text, *evidence, rechecked);
+}
+
+// A certificate of one function that returns at once, and so owes nothing.
+Produced owing_nothing() {
+    Produced made = produce(false);
+    made.document.obligations.clear();
+    resource::FunctionCertificate& returns = made.certificate.functions[0];
+    returns.program.contract.logical_parameters.clear();
+    returns.program.logical.clear();
+    returns.program.nodes = {resource::Node{resource::Return{}, {}}};
+    returns.nodes = {resource::NodeProof{}};
+    returns.edges.clear();
+    return made;
+}
+
+// `size()` of a vector of scalars under `standard` and libstdc++ 16: the key a
+// producer reads from Clang at the call.
+models::SpecializationKey vector_size(models::Standard standard) {
+    models::SpecializationKey made;
+    made.configuration = models::Configuration{standard, models::LibraryFamily::Libstdcxx, 16};
+    made.specialization.family = models::Family::Vector;
+    made.specialization.scalar_element = true;
+    made.operation = models::Operation::Size;
+    made.object_leaves = 3;
+    made.symbol = "c:@N@std@S@vector@F@size#";
+    return made;
 }
 
 bool refused_by(const resource::Verdict& verdict, std::string_view rule) {
@@ -422,14 +454,8 @@ CPPL_TEST(EvidenceThatIsAnothersRefusedOrAssumedDischargesNothing) {
     Produced other_kernel = produced;
     other_kernel.document.kernel = "another kernel";
     CPPL_CHECK(recheck(other_kernel).assurance == resource::Assurance::Rejected);
-    Produced owes_nothing = other_kernel;
-    owes_nothing.document.obligations.clear();
-    resource::FunctionCertificate& returns = owes_nothing.certificate.functions[0];
-    returns.program.contract.logical_parameters.clear();
-    returns.program.logical.clear();
-    returns.program.nodes = {resource::Node{resource::Return{}, {}}};
-    returns.nodes = {resource::NodeProof{}};
-    returns.edges.clear();
+    Produced owes_nothing = owing_nothing();
+    owes_nothing.document.kernel = other_kernel.document.kernel;
     CPPL_CHECK(refused_by(recheck(owes_nothing), "MEM-021"));
     owes_nothing.document.kernel = produced.document.kernel;
     CPPL_CHECK(recheck(owes_nothing).assurance == resource::Assurance::Checked);
@@ -443,6 +469,50 @@ CPPL_TEST(EvidenceThatIsAnothersRefusedOrAssumedDischargesNothing) {
     Produced forged = produced;
     forged.document.obligations[0].proof = kernel::ProofTerm::reflexivity();
     CPPL_CHECK(refused_by(recheck(forged), "MEM-020"));
+}
+
+// SPEC: MEM-019
+CPPL_TEST(AnAssertedModelIsTheReviewedCatalogsUnderTheBindingsConfiguration) {
+    constexpr auto standards =
+        std::to_array<models::Standard>({models::Standard::Cxx17, models::Standard::Cxx20, models::Standard::Cxx23});
+    for (const models::Standard standard : standards) {
+        const models::SpecializationKey key = vector_size(standard);
+        const auto model = models::summary(key);
+        CPPL_CHECK(model.has_value());
+        if (!model) {
+            continue;
+        }
+        Produced produced = owing_nothing();
+        produced.certificate.binding.configuration =
+            models::configuration_component(key.configuration) + ";target=x86_64-linux";
+        produced.certificate.imports = {*model};
+        CPPL_CHECK(artifact::library_catalog(produced.certificate).size() == 1);
+        CPPL_CHECK(recheck(produced).assurance == resource::Assurance::Checked);
+
+        // Under another standard's configuration it is no reviewed model.
+        Produced other = produced;
+        other.certificate.binding.configuration = models::configuration_component(
+            vector_size(standard == models::Standard::Cxx17 ? models::Standard::Cxx20 : models::Standard::Cxx17)
+                .configuration);
+        CPPL_CHECK(artifact::library_catalog(other.certificate).empty());
+        CPPL_CHECK(refused_by(recheck(other), "MEM-019"));
+
+        // Nor is the model stated otherwise than reviewed: the key it names
+        // finds the reviewed one, which it is not.
+        Produced stronger = produced;
+        stronger.certificate.imports[0].normal.facts.push_back(kernel::Proposition::falsity());
+        CPPL_CHECK(artifact::library_catalog(stronger.certificate).size() == 1);
+        CPPL_CHECK(refused_by(recheck(stronger), "MEM-019"));
+
+        // An import checked elsewhere, and an asserted one naming no model,
+        // take nothing from the catalog.
+        Produced imported = produced;
+        imported.certificate.imports[0].origin = resource::SummaryOrigin::Imported;
+        CPPL_CHECK(artifact::library_catalog(imported.certificate).empty());
+        Produced unnamed = produced;
+        unnamed.certificate.imports[0].implementation = "sha256:4";
+        CPPL_CHECK(artifact::library_catalog(unnamed.certificate).empty());
+    }
 }
 
 } // namespace

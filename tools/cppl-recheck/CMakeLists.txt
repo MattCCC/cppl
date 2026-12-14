@@ -1,7 +1,9 @@
 # cppl-recheck: checks a compilation's proof evidence again with the kernel
-# alone (TRUST.md "Independent rechecking"). It links the kernel and the
-# evidence format and nothing else of the compiler; the dependency boundary
-# test holds it to that.
+# alone (TRUST.md "Independent rechecking"), and resource certificates with the
+# independent resource checker (TRUST.md 15.1). It links the kernel, the
+# resource checker and its library models, and the evidence and certificate
+# formats, and nothing else of the compiler; the dependency boundary test holds
+# it to that.
 add_executable(cppl-recheck
     main.cpp
 )

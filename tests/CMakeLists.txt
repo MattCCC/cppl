@@ -226,7 +226,7 @@ target_link_libraries(unit_evidence_test PRIVATE cppl_artifact)
 # The resource certificate's text, and its check against the evidence it binds
 # as cppl-recheck checks it (SPEC.md MEM-021, TRUST.md 15.1).
 cppl_add_unit_test(unit_certificate_text_test unit/certificate_text_test.cpp)
-target_link_libraries(unit_certificate_text_test PRIVATE cppl_artifact cppl_resource)
+target_link_libraries(unit_certificate_text_test PRIVATE cppl_artifact cppl_resource cppl_resource_models)
 
 cppl_add_unit_test(unit_resource_state_test unit/resource_state_test.cpp)
 target_link_libraries(unit_resource_state_test PRIVATE cppl_resource)

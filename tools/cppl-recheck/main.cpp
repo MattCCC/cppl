@@ -11,9 +11,8 @@
 // memory safety profile, bound to that evidence, to the independent resource
 // checker, which links the kernel and nothing else (TRUST.md 15.1, RFC 0031
 // MSP-048). The checker decides the certificate against the evidence as the
-// kernel found it, and against no library catalog, so a certificate resting
-// on an asserted library model is refused until the reviewed catalog is
-// passed here.
+// kernel found it, and against the reviewed library models for the
+// configuration the certificate names (resource/models).
 
 #include "cppl/artifact/certificate.hpp"
 #include "cppl/artifact/evidence.hpp"
@@ -107,8 +106,9 @@ std::string_view assumption_name(cppl::resource::Assumption::Kind kind) {
 }
 
 // Puts the certificate at `path` to the resource checker against the evidence
-// `text` holds, as the kernel found it. Reports the verdict and every
-// assumption it rests on; true unless it is rejected.
+// `text` holds, as the kernel found it, and the reviewed library models its
+// binding names. Reports the verdict and every assumption it rests on; true
+// unless it is rejected.
 bool check_resources(const char* path, std::string_view text, const cppl::artifact::EvidenceDocument& document,
                      const cppl::artifact::Recheck& rechecked) {
     const std::expected<std::string, std::string> bytes = read_bounded(path, cppl::artifact::kMaxCertificateBytes);
@@ -122,8 +122,7 @@ bool check_resources(const char* path, std::string_view text, const cppl::artifa
                   << "' is not a resource certificate this rechecker reads: " << shown(certificate.error()) << "\n";
         return false;
     }
-    const cppl::resource::Evidence evidence = cppl::artifact::certificate_evidence(text, document, rechecked);
-    const cppl::resource::Verdict verdict = cppl::resource::check(*certificate, evidence);
+    const cppl::resource::Verdict verdict = cppl::artifact::check_certificate(*certificate, text, document, rechecked);
     for (const cppl::resource::Assumption& assumption : verdict.assumptions) {
         std::cout << "ASSUMES " << assumption_name(assumption.kind) << " '" << shown(assumption.name)
                   << "' in function '" << shown(assumption.function) << "'\n";

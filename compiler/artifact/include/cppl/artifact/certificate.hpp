@@ -3,12 +3,14 @@
 #include "cppl/artifact/evidence.hpp"
 #include "cppl/resource/certificate.hpp"
 #include "cppl/resource/check.hpp"
+#include "cppl/resource/program.hpp"
 
 #include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace cppl::artifact {
 
@@ -58,5 +60,20 @@ inline constexpr std::size_t kMaxCertificateBytes = kMaxEvidenceBytes;
 // it is refused. The result points into `rechecked`, which must outlive it.
 [[nodiscard]] resource::Evidence certificate_evidence(std::string_view text, const EvidenceDocument& document,
                                                       const Recheck& rechecked);
+
+// The reviewed library models a certificate may rest on (TRUST.md
+// TCB-RES-004): for each asserted import whose implementation identity names a
+// model of the catalog (`cppl-model:`), the summary resource/models states for
+// it under the configuration the certificate's binding names. An identity that
+// names no model, or a model of another configuration, gives no entry, and the
+// checker refuses an asserted model import with none.
+[[nodiscard]] std::vector<resource::Summary> library_catalog(const resource::Certificate& certificate);
+
+// The verdict cppl-recheck reports: the resource checker's on `certificate`,
+// against the evidence `text` holds as the kernel rechecked it
+// (certificate_evidence) and the reviewed library models its binding names
+// (library_catalog).
+[[nodiscard]] resource::Verdict check_certificate(const resource::Certificate& certificate, std::string_view text,
+                                                  const EvidenceDocument& document, const Recheck& rechecked);
 
 } // namespace cppl::artifact

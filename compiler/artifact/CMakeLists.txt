@@ -10,16 +10,17 @@
 #     rechecking");
 #   - resource certificates of the memory safety profile: what a producer
 #     claims of a function's memory, which cppl-recheck puts to the independent
-#     resource checker against the evidence it binds (SPEC.md MEM-021; TRUST.md
+#     resource checker against the evidence it binds and the reviewed library
+#     models its binding's configuration names (SPEC.md MEM-021; TRUST.md
 #     15.1);
 #   - proof-search cache entries: evidence an earlier search found for one
 #     goal, keyed by everything its answer depends on, which the kernel checks
 #     again before it is used (TRUST.md 32.4).
 #
-# A leaf above `source`, the kernel and the resource calculus: it knows the
-# formats and nothing about what a contract means or how a proof was found, so
-# each reader can be fuzzed without the rest of the compiler, and neither the
-# kernel nor the resource checker depends on it.
+# A leaf above `source`, the kernel, the resource calculus and its library
+# models: it knows the formats and nothing about what a contract means or how
+# a proof was found, so each reader can be fuzzed without the rest of the
+# compiler, and neither the kernel nor the resource checker depends on it.
 add_library(cppl_artifact STATIC
     src/certificate_evidence.cpp
     src/certificate_read.cpp
@@ -41,7 +42,7 @@ target_include_directories(cppl_artifact PUBLIC
 
 target_link_libraries(cppl_artifact
     PUBLIC cppl_kernel cppl_resource cppl_source
-    PRIVATE cppl_project_options)
+    PRIVATE cppl_resource_models cppl_project_options)
 
 add_library(cppl::artifact ALIAS cppl_artifact)
 

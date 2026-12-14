@@ -183,9 +183,10 @@ text and its status row in `docs/STATUS.md`.
   evidence format's own writer and reader), and `cppl-recheck <evidence>
   --resource <certificate>` checks it against the evidence it binds, by the
   SHA-256 of its bytes, as the kernel rechecked it, reporting CHECKED,
-  CONDITIONAL with every assumption, or REJECTED with the rule. Not yet proven
-  sound in Coq, no library catalog is passed by `cppl-recheck` yet, and nothing
-  the compiler accepts rests on it (`STATUS.md`, "Memory model status"). `SPEC.md` MEM-009 now
+  CONDITIONAL with every assumption, or REJECTED with the rule. It compares an
+  asserted library model with the reviewed one of the configuration the
+  certificate's binding names. Not yet proven sound in Coq, and nothing the
+  compiler accepts rests on it (`STATUS.md`, "Memory model status"). `SPEC.md` MEM-009 now
   counts a base or `[[no_unique_address]]` member by its own leaves, none for
   an empty one, and refuses a class with a virtual base by name.
 - Resource specification intrinsics and resource contracts of the memory
