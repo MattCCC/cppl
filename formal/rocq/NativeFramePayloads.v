@@ -45,7 +45,7 @@ Proof.
   intros a b W. apply (payload_nodup_right b a).
   eapply Permutation_NoDup; [apply Permutation_app_comm|exact W].
 Qed.
-Lemma payload_root_partition : forall roots root,
+Lemma payload_root_partition : forall (roots : list owned_tree) root,
   In root roots -> exists before after, roots = before ++ root :: after.
 Proof. intros. now apply in_split in H. Qed.
 Lemma root_tokens_member : forall roots root a,
@@ -127,7 +127,7 @@ Proof.
   destruct (bounded_allocate (recursive_next (payload_heap p)) budget v) eqn:C;
     [destruct local; discriminate|]. inversion E; subst q ex.
   split; [reflexivity|]. split; [reflexivity|]. split.
-  - now apply bounded_allocate_failure.
+  - exact (proj1 (bounded_allocate_failure _ _ _) C).
   - now apply release_partial_copy.
 Qed.
 Lemma payload_push_defined : forall local v budget p,
