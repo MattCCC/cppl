@@ -4,6 +4,9 @@
 From Stdlib Require Import List Bool Arith ZArith Lia Sorting.Sorted.
 From CppL Require Import Syntax Normalize NativeExecution NativeContainers NativeTermOrder NativeTermIdentity.
 Import ListNotations.
+Local Arguments map_nodes {K V} _.
+Local Arguments map_identity {K V} _.
+Local Arguments map_next_stamp {K V} _.
 Local Open Scope Z_scope.
 
 Lemma factor_term_eqb_refl : forall t, term_eqb t t = true.
@@ -161,7 +164,7 @@ Lemma stamp_rows_below : forall xs first,
   Forall (fun n => (fst (snd n) < first + length xs)%nat) (stamp_factor_rows first xs).
 Proof.
   induction xs as [|[k v] xs IH]; intros first; simpl; [constructor|].
-  constructor; [lia|]. eapply Forall_impl; [|apply IH]. intros [q [stamp z]] H. simpl in *. lia.
+  constructor; [cbn; lia|]. eapply Forall_impl; [|apply IH]. intros [q [stamp z]] H. simpl in *. lia.
 Qed.
 Lemma factor_import_stamps : forall id xs,
   Forall (fun n => (fst (snd n) < map_next_stamp (factor_import id xs))%nat)
@@ -201,7 +204,7 @@ Theorem factor_write_view : forall m k v,
   factor_view (factor_write m k v) = put_factor_row k v (factor_view m).
 Proof.
   intros. unfold factor_write,map_write,factor_view.
-  destruct (find_factor_node k (map_nodes m)) as [[stamp old]|]; cbn [map_nodes]; apply strip_put.
+  destruct (@ordered_find (list term) factor_compare (nat*Z)%type k (map_nodes m)) as [[stamp old]|]; cbn [map_nodes]; apply strip_put.
 Qed.
 Theorem factor_remove_view : forall m k,
   factor_view (factor_remove m k) = erase_factor_row k (factor_view m).
@@ -214,7 +217,7 @@ Lemma put_factor_twice : forall xs k a b,
   put_factor_row k b (put_factor_row k a xs) = put_factor_row k b xs.
 Proof.
   induction xs as [|[q x] xs IH]; intros k a b;
-    cbn [put_factor_row ordered_put].
+    unfold put_factor_row; cbn [ordered_put].
   - now rewrite factor_compare_self.
   - destruct (factor_compare k q) eqn:C; cbn [ordered_put].
     + now rewrite factor_compare_self.
@@ -224,7 +227,7 @@ Qed.
 Lemma erase_factor_put : forall xs k v,
   erase_factor_row k (put_factor_row k v xs) = erase_factor_row k xs.
 Proof.
-  induction xs as [|[q x] xs IH]; intros k v; cbn [erase_factor_row put_factor_row ordered_erase ordered_put].
+  induction xs as [|[q x] xs IH]; intros k v; unfold erase_factor_row, put_factor_row; cbn [ordered_erase ordered_put].
   - now rewrite factor_compare_self.
   - destruct (factor_compare k q) eqn:C; cbn [ordered_erase].
     + now rewrite factor_compare_self.
@@ -248,7 +251,7 @@ Lemma factor_emplace_view : forall m k f n inserted,
   factor_view n = factor_view m \/ factor_view n = put_factor_row k 0 (factor_view m).
 Proof.
   intros m k f n inserted E. unfold factor_emplace,map_try_emplace in E.
-  destruct (find_factor_node k (map_nodes m)); [inversion E; left; reflexivity|].
+  destruct (@ordered_find (list term) factor_compare (nat*Z)%type k (map_nodes m)); [inversion E; left; reflexivity|].
   destruct f; [discriminate|]. inversion E; subst n. right. apply factor_write_view.
 Qed.
 Lemma factor_commit_view : forall max_terms m k v n status,
@@ -574,7 +577,7 @@ Theorem factor_execute_rows_projects : forall combine max_terms k c xs ys,
 Proof.
   intros combine max_terms k c xs ys E. unfold factor_execute_rows in E.
   destruct (factor_search_guard k xs) eqn:G; [|discriminate].
-  split; [exact G|]. split; [apply factor_order_guard_always|].
+  split; [reflexivity|]. split; [apply factor_order_guard_always|].
   destruct (factor_mutate combine max_terms k c None (factor_import 0%nat xs)) as [n status|n ex| |] eqn:M; try discriminate.
   destruct status; try discriminate. inversion E; subst ys.
   destruct (factor_mutate_projects _ _ _ _ _ _ _ M) as [next [V [R Bound]]].
