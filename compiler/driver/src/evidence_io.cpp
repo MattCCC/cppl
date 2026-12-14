@@ -43,21 +43,22 @@ std::string empty_replay_inventory() {
 // names or their propositions. A relative verdict is not a source of claims.
 static bool same_premises(const std::vector<obligations::TrustedPremise>& a,
                           const std::vector<obligations::TrustedPremise>& b) {
-    if (a.size() != b.size()) return false;
+    if (a.size() != b.size())
+        return false;
     for (std::size_t i = 0; i < a.size(); ++i) {
-        if (a[i].law != b[i].law || a[i].name != b[i].name ||
-            a[i].identity != b[i].identity || a[i].location != b[i].location ||
-            a[i].proposition != b[i].proposition || a[i].direct != b[i].direct)
+        if (a[i].law != b[i].law || a[i].name != b[i].name || a[i].identity != b[i].identity ||
+            a[i].location != b[i].location || a[i].proposition != b[i].proposition || a[i].direct != b[i].direct)
             return false;
     }
     return true;
 }
 
-static bool same_uses(const std::vector<obligations::ProofUse>& a,
-                      const std::vector<obligations::ProofUse>& b) {
-    if (a.size() != b.size()) return false;
+static bool same_uses(const std::vector<obligations::ProofUse>& a, const std::vector<obligations::ProofUse>& b) {
+    if (a.size() != b.size())
+        return false;
     for (std::size_t i = 0; i < a.size(); ++i) {
-        if (a[i].name != b[i].name || a[i].location != b[i].location) return false;
+        if (a[i].name != b[i].name || a[i].location != b[i].location)
+            return false;
     }
     return true;
 }
@@ -70,25 +71,31 @@ class TrustedDeclarations {
   public:
     explicit TrustedDeclarations(const obligations::Program& program) {
         for (const auto& obligation : program.obligations) {
-            if (!obligation.trusted) continue;
+            if (!obligation.trusted)
+                continue;
             if (obligation.origin != obligations::Origin::LawProposition || !obligation.law ||
                 !laws_.emplace(*obligation.law, &obligation).second)
                 valid_ = false;
         }
     }
-    [[nodiscard]] bool valid() const noexcept { return valid_; }
+    [[nodiscard]] bool valid() const noexcept {
+        return valid_;
+    }
     [[nodiscard]] bool admits(const std::vector<obligations::TrustedPremise>& premises) const {
-        if (!valid_) return false;
+        if (!valid_)
+            return false;
         for (const auto& premise : premises) {
             const auto found = laws_.find(premise.law);
-            if (found == laws_.end()) return false;
+            if (found == laws_.end())
+                return false;
             const auto& law = *found->second;
-            if (premise.name != law.subject || premise.identity != law.id ||
-                premise.location != law.range.begin || premise.proposition != law.goal)
+            if (premise.name != law.subject || premise.identity != law.id || premise.location != law.range.begin ||
+                premise.proposition != law.goal)
                 return false;
         }
         return true;
     }
+
   private:
     std::map<vir::LawId, const obligations::Obligation*> laws_;
     bool valid_ = true;
@@ -102,8 +109,8 @@ struct ClaimAuthority {
     const std::vector<obligations::TrustedPremise>* premises = nullptr;
 };
 
-static std::expected<ClaimAuthority, std::string> claim_authority(
-    const obligations::Program& program, const obligations::Obligation& goal) {
+static std::expected<ClaimAuthority, std::string> claim_authority(const obligations::Program& program,
+                                                                  const obligations::Obligation& goal) {
     static const std::vector<obligations::TrustedPremise> none;
     const auto* written = program.proof_for(goal);
     if (goal.trusted) {
@@ -113,8 +120,10 @@ static std::expected<ClaimAuthority, std::string> claim_authority(
     }
     if (goal.refusal || (!written && program.proof_refused(goal)))
         return std::unexpected("a refused written proof cannot be published");
-    if (goal.evidence) return ClaimAuthority{&*goal.evidence, &goal.assumptions};
-    if (written) return ClaimAuthority{&written->term, &written->assumptions};
+    if (goal.evidence)
+        return ClaimAuthority{&*goal.evidence, &goal.assumptions};
+    if (written)
+        return ClaimAuthority{&written->term, &written->assumptions};
     if (!goal.assumptions.empty() || goal.origin == obligations::Origin::ImpossiblePath ||
         goal.origin == obligations::Origin::OmittedCase)
         return std::unexpected("obligation requires written evidence");
@@ -124,11 +133,10 @@ static std::expected<ClaimAuthority, std::string> claim_authority(
 // Display IDs are truncated; never use them to authenticate the association
 // between an obligation and the verification result produced for it.
 static bool same_generated_obligation(const obligations::Obligation& a, const obligations::Obligation& b) {
-    return a.id == b.id && a.goal == b.goal && a.origin == b.origin &&
-           a.subject == b.subject && a.range == b.range && a.law == b.law &&
-           a.proof == b.proof && a.trusted == b.trusted && a.evidence == b.evidence &&
-           same_premises(a.assumptions, b.assumptions) && same_uses(a.uses, b.uses) &&
-           a.refusal == b.refusal && a.explanation == b.explanation && a.binder_names == b.binder_names;
+    return a.id == b.id && a.goal == b.goal && a.origin == b.origin && a.subject == b.subject && a.range == b.range &&
+           a.law == b.law && a.proof == b.proof && a.trusted == b.trusted && a.evidence == b.evidence &&
+           same_premises(a.assumptions, b.assumptions) && same_uses(a.uses, b.uses) && a.refusal == b.refusal &&
+           a.explanation == b.explanation && a.binder_names == b.binder_names;
 }
 
 std::expected<std::string, std::string> record_replay_inventory(
@@ -136,15 +144,16 @@ std::expected<std::string, std::string> record_replay_inventory(
     if (program.obligations.size() != results.size())
         return std::unexpected("the inventory does not match the generated obligation count");
     const TrustedDeclarations declarations(program);
-    if (!declarations.valid()) return std::unexpected("ambiguous trusted law declarations");
+    if (!declarations.valid())
+        return std::unexpected("ambiguous trusted law declarations");
     auto context = no_evidence();
     context.definitions = program.context.definitions();
     artifact::ReplayInventory inventory(context);
     for (std::size_t i = 0; i < program.obligations.size(); ++i) {
         const auto& goal = program.obligations[i];
         const auto& result = results[i];
-        if (!same_generated_obligation(goal, result.obligation) ||
-            goal.trusted != result.verdict.is_trusted() || (!goal.trusted && !result.verdict.is_proven()))
+        if (!same_generated_obligation(goal, result.obligation) || goal.trusted != result.verdict.is_trusted() ||
+            (!goal.trusted && !result.verdict.is_proven()))
             return std::unexpected("the inventory encountered an unresolved or substituted obligation");
         auto authority = claim_authority(program, goal);
         if (!authority || !declarations.admits(*authority->premises) ||
@@ -187,7 +196,8 @@ std::expected<artifact::EvidenceDocument, std::string> record_evidence(
         return std::unexpected(std::string("the accepted evidence does not match the verified obligations"));
     }
     const TrustedDeclarations declarations(program);
-    if (!declarations.valid()) return std::unexpected("ambiguous trusted law declarations");
+    if (!declarations.valid())
+        return std::unexpected("ambiguous trusted law declarations");
     artifact::EvidenceDocument document = no_evidence();
     document.definitions = program.context.definitions();
     document.obligations.reserve(results.size());
@@ -195,8 +205,7 @@ std::expected<artifact::EvidenceDocument, std::string> record_evidence(
         const obligations::ObligationResult& result = results[index];
         const obligations::Obligation& obligation = result.obligation;
         const auto& expected = program.obligations[index];
-        if (!same_generated_obligation(obligation, expected) ||
-            result.verdict.is_trusted() != expected.trusted ||
+        if (!same_generated_obligation(obligation, expected) || result.verdict.is_trusted() != expected.trusted ||
             (result.verdict.is_trusted() && accepted[index].has_value())) {
             return std::unexpected(std::string("the evidence result does not match the generated obligation"));
         }
@@ -210,8 +219,9 @@ std::expected<artifact::EvidenceDocument, std::string> record_evidence(
                 return std::unexpected("the emitted proof differs from the written evidence");
             // Recheck the exact proof that will be serialized in the final
             // context. A verdict alone cannot authenticate a substituted proof.
-            const auto checked = kernel::check(program.context,
-                obligations::relative_to(*authority->premises, expected.goal), *accepted[index], kernel::CoreLimits{});
+            const auto checked =
+                kernel::check(program.context, obligations::relative_to(*authority->premises, expected.goal),
+                              *accepted[index], kernel::CoreLimits{});
             if (!checked || !checked->matches_context(program.context))
                 return std::unexpected("the emitted proof is not accepted in the final context");
             recorded.proof = accepted[index];
@@ -252,8 +262,8 @@ std::expected<artifact::EvidenceDocument, std::string> record_evidence(
         for (const obligations::TrustedPremise& premise : written.assumptions) {
             recorded.premises.push_back(artifact::EvidencePremise{premise.name, premise.proposition});
         }
-        const auto checked = kernel::check(program.context,
-            obligations::relative_to(written.assumptions, written.goal), written.term, kernel::CoreLimits{});
+        const auto checked = kernel::check(program.context, obligations::relative_to(written.assumptions, written.goal),
+                                           written.term, kernel::CoreLimits{});
         if (!checked || !checked->matches_context(program.context))
             return std::unexpected("the emitted written proof is not accepted in the final context");
         recorded.proof = written.term;

@@ -387,8 +387,7 @@ kernel::ProofTerm automatic_evidence(const kernel::Proposition& goal, bool prefe
 }
 
 Verdict Verdict::proven(const kernel::Context& context, const kernel::Acceptance& acceptance,
-                        const Obligation& obligation,
-                        std::vector<TrustedPremise> premises) {
+                        const Obligation& obligation, std::vector<TrustedPremise> premises) {
     if (!acceptance.has_proposition()) {
         return {Status::Unresolved, "the kernel acceptance has no live proposition"};
     }

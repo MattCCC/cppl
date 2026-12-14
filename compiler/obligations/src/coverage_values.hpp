@@ -57,31 +57,49 @@ inline std::size_t own_definedness(const vir::Expr& expression) {
     if (const auto* f = std::get_if<vir::Floating>(&expression.node)) {
         using Op = vir::Floating::Op;
         switch (f->op) {
-        case Op::Div: return 2;
-        case Op::Add: case Op::Sub: case Op::Mul: case Op::Neg: case Op::Truncate: return 1;
-        case Op::Convert: {
-            const auto* to = std::get_if<vir::FloatType>(&expression.type.node);
-            const auto* from = f->operands.size() == 1
-                ? std::get_if<vir::FloatType>(&f->operands.front().type.node) : nullptr;
-            return !to || !from || to->width < from->width ? 1 : 0;
-        }
-        case Op::Literal: case Op::Equal: case Op::NotEqual: case Op::Less:
-        case Op::LessEqual: case Op::Greater: case Op::GreaterEqual: case Op::FromInteger:
-            return 0;
+            case Op::Div:
+                return 2;
+            case Op::Add:
+            case Op::Sub:
+            case Op::Mul:
+            case Op::Neg:
+            case Op::Truncate:
+                return 1;
+            case Op::Convert: {
+                const auto* to = std::get_if<vir::FloatType>(&expression.type.node);
+                const auto* from =
+                    f->operands.size() == 1 ? std::get_if<vir::FloatType>(&f->operands.front().type.node) : nullptr;
+                return !to || !from || to->width < from->width ? 1 : 0;
+            }
+            case Op::Literal:
+            case Op::Equal:
+            case Op::NotEqual:
+            case Op::Less:
+            case Op::LessEqual:
+            case Op::Greater:
+            case Op::GreaterEqual:
+            case Op::FromInteger:
+                return 0;
         }
     }
     if (const auto* binary = std::get_if<vir::Binary>(&expression.node)) {
         const bool sign = signed_machine(expression.type);
         switch (binary->op) {
-        case vir::BinaryOp::Add: case vir::BinaryOp::Mul: return sign ? 1 : 0;
-        case vir::BinaryOp::Sub: return static_cast<std::size_t>(sign || natural(expression.type));
-        case vir::BinaryOp::Div: case vir::BinaryOp::Rem:
-            return expression.type.is_integer() ? (sign ? 2 : 1) : 0;
-        case vir::BinaryOp::ShiftLeft: case vir::BinaryOp::ShiftRight:
-            if (!expression.type.is_integer()) return 0;
-            return 1 + (sign && !binary->every_operand
-                ? (binary->op == vir::BinaryOp::ShiftLeft ? 2 : 1) : 0);
-        default: return 0;
+            case vir::BinaryOp::Add:
+            case vir::BinaryOp::Mul:
+                return sign ? 1 : 0;
+            case vir::BinaryOp::Sub:
+                return static_cast<std::size_t>(sign || natural(expression.type));
+            case vir::BinaryOp::Div:
+            case vir::BinaryOp::Rem:
+                return expression.type.is_integer() ? (sign ? 2 : 1) : 0;
+            case vir::BinaryOp::ShiftLeft:
+            case vir::BinaryOp::ShiftRight:
+                if (!expression.type.is_integer())
+                    return 0;
+                return 1 + (sign && !binary->every_operand ? (binary->op == vir::BinaryOp::ShiftLeft ? 2 : 1) : 0);
+            default:
+                return 0;
         }
     }
     if (std::holds_alternative<vir::Minus>(expression.node))
@@ -107,9 +125,11 @@ inline bool membership_required(const vir::Type& root) {
             return true;
         if (type->is_value()) {
             const auto domain = core_type(*type);
-            if (!domain || !domain->is_value()) continue;
+            if (!domain || !domain->is_value())
+                continue;
             for (const auto& member : std::get<vir::ValueType>(type->node).projections)
-                if (core_type(member)) pending.push_back(&member);
+                if (core_type(member))
+                    pending.push_back(&member);
         }
     }
     return false;
@@ -118,44 +138,54 @@ inline bool membership_required(const vir::Type& root) {
 // Reconstruct the number of stated logical preconditions from the VIR
 // declaration rather than count whatever the contract lowerer produced.
 inline std::size_t declared_preconditions(const vir::Function& function) {
-    if (!function.contract) return 0;
+    if (!function.contract)
+        return 0;
     std::size_t result = function.contract->preconditions.size();
     for (std::size_t i = function.constructed.value_or(0); i < function.parameters.size(); ++i)
         result += membership_required(function.parameters[i].type) ? 1 : 0;
-    if (!function.constructed) result += function.object_premises.size();
+    if (!function.constructed)
+        result += function.object_premises.size();
     return result;
 }
 
-template <class Owe>
-void definedness(const vir::Expr& root, const Owe& owe) {
+template <class Owe> void definedness(const vir::Expr& root, const Owe& owe) {
     std::vector<const vir::Expr*> pending{&root};
     while (!pending.empty()) {
         const auto* expression = pending.back();
         pending.pop_back();
         const auto visit = [&](const auto& children) {
-            for (const auto& child : children) pending.push_back(&child);
+            for (const auto& child : children)
+                pending.push_back(&child);
         };
         if (const auto* conditional = std::get_if<vir::Conditional>(&expression->node)) {
-            if (conditional->operands.size() == 3) visit(conditional->operands);
+            if (conditional->operands.size() == 3)
+                visit(conditional->operands);
             continue;
         }
         if (const auto* bounded = std::get_if<vir::ElementBound>(&expression->node)) {
-            if (bounded->operands.size() == 2) pending.push_back(&bounded->operands[1]);
+            if (bounded->operands.size() == 2)
+                pending.push_back(&bounded->operands[1]);
             continue;
         }
-        std::visit([&](const auto& node) {
-            using Node = std::decay_t<decltype(node)>;
-            if constexpr (std::is_same_v<Node, vir::Call>) {
-                visit(node.arguments);
-            } else if constexpr (std::is_same_v<Node, vir::Binary> || std::is_same_v<Node, vir::Negation> ||
-                                 std::is_same_v<Node, vir::Minus> || std::is_same_v<Node, vir::Conversion> ||
-                                 std::is_same_v<Node, vir::Projection> || std::is_same_v<Node, vir::Element> ||
-                                 std::is_same_v<Node, vir::FormalEquality> || std::is_same_v<Node, vir::Aggregate> ||
-                                 std::is_same_v<Node, vir::InitializedRead> || std::is_same_v<Node, vir::Floating>) {
-                if constexpr (requires { node.operands; }) visit(node.operands);
-                else if constexpr (requires { node.arguments; }) visit(node.arguments);
-            }
-        }, expression->node);
+        std::visit(
+            [&](const auto& node) {
+                using Node = std::decay_t<decltype(node)>;
+                if constexpr (std::is_same_v<Node, vir::Call>) {
+                    visit(node.arguments);
+                } else if constexpr (std::is_same_v<Node, vir::Binary> || std::is_same_v<Node, vir::Negation> ||
+                                     std::is_same_v<Node, vir::Minus> || std::is_same_v<Node, vir::Conversion> ||
+                                     std::is_same_v<Node, vir::Projection> || std::is_same_v<Node, vir::Element> ||
+                                     std::is_same_v<Node, vir::FormalEquality> ||
+                                     std::is_same_v<Node, vir::Aggregate> ||
+                                     std::is_same_v<Node, vir::InitializedRead> ||
+                                     std::is_same_v<Node, vir::Floating>) {
+                    if constexpr (requires { node.operands; })
+                        visit(node.operands);
+                    else if constexpr (requires { node.arguments; })
+                        visit(node.arguments);
+                }
+            },
+            expression->node);
         for (std::size_t n = own_definedness(*expression); n != 0; --n)
             owe(Origin::DefinedBehavior, expression->provenance.range);
     }
@@ -168,11 +198,14 @@ struct Declarations {
     std::map<std::string, const vir::Function*> functions;
     std::map<std::string, std::size_t> contracts;
 
-    Declarations(const vir::Module& module, const vir::Function& caller_,
-                 const ContractVerification& contract_, const Program& program_)
-        : caller(caller_), contract(contract_), program(program_) {
+    Declarations(const vir::Module& module, const vir::Function& caller_, const ContractVerification& contract_,
+                 const Program& program_)
+        : caller(caller_),
+          contract(contract_),
+          program(program_) {
         for (const auto& function : module.functions)
-            if (function.contract) functions.emplace(function.symbol.usr, &function);
+            if (function.contract)
+                functions.emplace(function.symbol.usr, &function);
         for (std::size_t i = 0; i < program.contracts.size(); ++i)
             contracts.emplace(program.contracts[i].symbol, i);
     }
@@ -181,25 +214,35 @@ struct Declarations {
 // A capability itself is contextual, not a kernel obligation. Its extent
 // comparison is one kernel obligation when either count is explicit or the
 // argument is a data pointer whose extent is the container's length.
-inline std::size_t capability_counts(const vir::Function& caller, const vir::Function& callee,
-                                     const vir::Call& call) {
-    if (!callee.contract || !caller.contract) return 0;
+inline std::size_t capability_counts(const vir::Function& caller, const vir::Function& callee, const vir::Call& call) {
+    if (!callee.contract || !caller.contract)
+        return 0;
     std::size_t count = 0;
     for (const auto& required : callee.contract->capabilities) {
-        if (required.place.root.id >= call.arguments.size()) continue; // malformed call is refused elsewhere
-        if (!required.extent.empty()) { ++count; continue; }
+        if (required.place.root.id >= call.arguments.size())
+            continue; // malformed call is refused elsewhere
+        if (!required.extent.empty()) {
+            ++count;
+            continue;
+        }
         const auto& actual = call.arguments[required.place.root.id];
         if (const auto* handed = std::get_if<vir::Call>(&actual.node);
             handed && handed->library && handed->arguments.size() == 1) {
-            if (handed->library->operation == source::LibraryOperation::DataOf) { ++count; continue; }
-            if (handed->library->operation == source::LibraryOperation::ViewOf) continue;
+            if (handed->library->operation == source::LibraryOperation::DataOf) {
+                ++count;
+                continue;
+            }
+            if (handed->library->operation == source::LibraryOperation::ViewOf)
+                continue;
         }
         const auto* passed = std::get_if<vir::ParameterRef>(&actual.node);
-        if (!passed) continue;
+        if (!passed)
+            continue;
         for (const auto& held : caller.contract->capabilities) {
             if (held.kind == required.kind && held.place.root.kind == vir::PlaceRoot::Kind::Parameter &&
                 held.place.root.id == passed->parameter && (!held.nullable || required.nullable)) {
-                if (!held.extent.empty()) ++count;
+                if (!held.extent.empty())
+                    ++count;
                 break; // the declared capability order is significant
             }
         }
@@ -215,7 +258,10 @@ using CallSet = std::set<std::uint32_t>;
 // at branches, so a call result bound before a split is never owed twice.
 template <class Owe>
 void calls(const vir::Expr& root, const Declarations& declarations, CallSet& seen, const Owe& owe) {
-    struct Pending { const vir::Expr* expr; bool emit; };
+    struct Pending {
+        const vir::Expr* expr;
+        bool emit;
+    };
     std::vector<Pending> pending{{&root, false}};
     while (!pending.empty()) {
         const auto [expression, emit] = pending.back();
@@ -230,7 +276,8 @@ void calls(const vir::Expr& root, const Declarations& declarations, CallSet& see
             const auto known = declarations.contracts.find(call->callee.usr);
             const auto declared = declarations.functions.find(call->callee.usr);
             const bool checked = call->validation || call->library || known != declarations.contracts.end();
-            if (!checked || !seen.insert(expression->id.value).second) continue;
+            if (!checked || !seen.insert(expression->id.value).second)
+                continue;
             std::size_t preconditions = 0;
             if (call->validation) {
                 // The runtime test has no logical precondition.
@@ -243,48 +290,58 @@ void calls(const vir::Expr& root, const Declarations& declarations, CallSet& see
                 // for how many preconditions that declaration states.
                 if (declared != declarations.functions.end())
                     preconditions = declared_preconditions(*declared->second) +
-                        capability_counts(declarations.caller, *declared->second, *call);
+                                    capability_counts(declarations.caller, *declared->second, *call);
                 else
                     preconditions = declarations.program.contracts[known->second].preconditions.size();
                 if (known != declarations.contracts.end() &&
-                    std::ranges::find(declarations.contract.recursion, known->second) != declarations.contract.recursion.end())
+                    std::ranges::find(declarations.contract.recursion, known->second) !=
+                        declarations.contract.recursion.end())
                     owe(Origin::CallDescent, expression->provenance.range);
             }
             for (; preconditions > 0; --preconditions)
                 owe(Origin::CallPrecondition, expression->provenance.range);
             for (const auto& effect : call->effects)
-                if (membership_required(effect.declared)) owe(Origin::RefinementIntroduction, expression->provenance.range);
+                if (membership_required(effect.declared))
+                    owe(Origin::RefinementIntroduction, expression->provenance.range);
             continue;
         }
         const auto visit = [&](const auto& children) {
             for (auto child = children.rbegin(); child != children.rend(); ++child)
                 pending.push_back({&*child, false});
         };
-        std::visit([&](const auto& node) {
-            using Node = std::decay_t<decltype(node)>;
-            if constexpr (std::is_same_v<Node, vir::Projection>) {
-                const vir::Expr* subject = node.operands.empty() ? nullptr : &node.operands.front();
-                while (subject && std::holds_alternative<vir::Projection>(subject->node)) {
-                    const auto& inner = std::get<vir::Projection>(subject->node).operands;
-                    subject = inner.empty() ? nullptr : &inner.front();
+        std::visit(
+            [&](const auto& node) {
+                using Node = std::decay_t<decltype(node)>;
+                if constexpr (std::is_same_v<Node, vir::Projection>) {
+                    const vir::Expr* subject = node.operands.empty() ? nullptr : &node.operands.front();
+                    while (subject && std::holds_alternative<vir::Projection>(subject->node)) {
+                        const auto& inner = std::get<vir::Projection>(subject->node).operands;
+                        subject = inner.empty() ? nullptr : &inner.front();
+                    }
+                    const auto* read = subject ? std::get_if<vir::Call>(&subject->node) : nullptr;
+                    if (read && read->library)
+                        pending.push_back({subject, false});
+                } else if constexpr (std::is_same_v<Node, vir::ElementBound>) {
+                    visit(node.operands);
+                    visit(node.extent);
+                } else if constexpr (std::is_same_v<Node, vir::ReturnState> ||
+                                     std::is_same_v<Node, vir::UnknownVersion> ||
+                                     std::is_same_v<Node, vir::PlaceVersion> || std::is_same_v<Node, vir::Binary> ||
+                                     std::is_same_v<Node, vir::Negation> || std::is_same_v<Node, vir::Minus> ||
+                                     std::is_same_v<Node, vir::Conversion> || std::is_same_v<Node, vir::Floating> ||
+                                     std::is_same_v<Node, vir::Aggregate> ||
+                                     std::is_same_v<Node, vir::InitializedRead> ||
+                                     std::is_same_v<Node, vir::Conditional> || std::is_same_v<Node, vir::Loop> ||
+                                     std::is_same_v<Node, vir::Iterate> || std::is_same_v<Node, vir::ExceptionalEdge> ||
+                                     std::is_same_v<Node, vir::ExceptionalExit> ||
+                                     std::is_same_v<Node, vir::CaseSplit> || std::is_same_v<Node, vir::UnsafeRegion>) {
+                    if constexpr (requires { node.operands; })
+                        visit(node.operands);
+                    else if constexpr (requires { node.arguments; })
+                        visit(node.arguments);
                 }
-                const auto* read = subject ? std::get_if<vir::Call>(&subject->node) : nullptr;
-                if (read && read->library) pending.push_back({subject, false});
-            } else if constexpr (std::is_same_v<Node, vir::ElementBound>) {
-                visit(node.operands); visit(node.extent);
-            } else if constexpr (std::is_same_v<Node, vir::ReturnState> || std::is_same_v<Node, vir::UnknownVersion> ||
-                                 std::is_same_v<Node, vir::PlaceVersion> || std::is_same_v<Node, vir::Binary> ||
-                                 std::is_same_v<Node, vir::Negation> || std::is_same_v<Node, vir::Minus> ||
-                                 std::is_same_v<Node, vir::Conversion> || std::is_same_v<Node, vir::Floating> ||
-                                 std::is_same_v<Node, vir::Aggregate> || std::is_same_v<Node, vir::InitializedRead> ||
-                                 std::is_same_v<Node, vir::Conditional> || std::is_same_v<Node, vir::Loop> ||
-                                 std::is_same_v<Node, vir::Iterate> || std::is_same_v<Node, vir::ExceptionalEdge> ||
-                                 std::is_same_v<Node, vir::ExceptionalExit> || std::is_same_v<Node, vir::CaseSplit> ||
-                                 std::is_same_v<Node, vir::UnsafeRegion>) {
-                if constexpr (requires { node.operands; }) visit(node.operands);
-                else if constexpr (requires { node.arguments; }) visit(node.arguments);
-            }
-        }, expression->node);
+            },
+            expression->node);
     }
 }
 

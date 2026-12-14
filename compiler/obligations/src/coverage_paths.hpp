@@ -3,10 +3,10 @@
 // Independent structural derivation of the mandatory path obligations of a
 // partial contract. No calls to Conditions or obligation emission. Value
 // operations are enumerated by the separate coverage_values traversal.
+#include "coverage_values.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/vir/expr.hpp"
 #include "cppl/vir/module.hpp"
-#include "coverage_values.hpp"
 
 #include <cstddef>
 #include <map>
@@ -34,20 +34,20 @@ inline source::SourceLocation location(const Key& k) {
 }
 inline bool structural(Origin origin) {
     switch (origin) {
-    case Origin::ReturnPath:
-    case Origin::LoopEntry:
-    case Origin::LoopPreservation:
-    case Origin::LoopDescent:
-    case Origin::ElementBounds:
-    case Origin::ImpossiblePath:
-    case Origin::OmittedCase:
-    case Origin::DefinedBehavior:
-    case Origin::RefinementIntroduction:
-    case Origin::CallPrecondition:
-    case Origin::CallDescent:
-        return true;
-    default:
-        return false;
+        case Origin::ReturnPath:
+        case Origin::LoopEntry:
+        case Origin::LoopPreservation:
+        case Origin::LoopDescent:
+        case Origin::ElementBounds:
+        case Origin::ImpossiblePath:
+        case Origin::OmittedCase:
+        case Origin::DefinedBehavior:
+        case Origin::RefinementIntroduction:
+        case Origin::CallPrecondition:
+        case Origin::CallDescent:
+            return true;
+        default:
+            return false;
     }
 }
 
@@ -81,18 +81,27 @@ inline Inventory derive(const vir::Expr& root, const coverage_values::Declaratio
         const auto malformed = [&](std::string reason) {
             out.error = PathCoverageError{range.begin, std::move(reason)};
         };
-        const auto descend = [&](const vir::Expr& child) { pending.push_back({&child, scope, calls}); };
+        const auto descend = [&](const vir::Expr& child) {
+            pending.push_back({&child, scope, calls});
+        };
         const auto evaluate = [&](const vir::Expr& value) {
             coverage_values::evaluated(value, declarations, calls, owe);
         };
         if (const auto* unknown = std::get_if<vir::UnknownVersion>(&expr->node)) {
-            if (unknown->operands.size() != 1) malformed("invalid mutation continuation");
-            else descend(unknown->operands.front());
+            if (unknown->operands.size() != 1)
+                malformed("invalid mutation continuation");
+            else
+                descend(unknown->operands.front());
         } else if (const auto* returned = std::get_if<vir::ReturnState>(&expr->node)) {
-            if (returned->operands.empty()) malformed("invalid return state");
-            else { evaluate(returned->operands.front()); owe(Origin::ReturnPath, range); }
+            if (returned->operands.empty())
+                malformed("invalid return state");
+            else {
+                evaluate(returned->operands.front());
+                owe(Origin::ReturnPath, range);
+            }
         } else if (const auto* place = std::get_if<vir::PlaceVersion>(&expr->node)) {
-            if (place->operands.size() != 2) malformed("invalid local continuation");
+            if (place->operands.size() != 2)
+                malformed("invalid local continuation");
             else {
                 evaluate(place->operands[0]);
                 if (coverage_values::membership_required(place->declared))
@@ -100,7 +109,8 @@ inline Inventory derive(const vir::Expr& root, const coverage_values::Declaratio
                 descend(place->operands[1]);
             }
         } else if (const auto* bound = std::get_if<vir::ElementBound>(&expr->node)) {
-            if (bound->operands.size() != 2 || bound->extent.size() != 1) malformed("invalid element bound");
+            if (bound->operands.size() != 2 || bound->extent.size() != 1)
+                malformed("invalid element bound");
             else {
                 evaluate(bound->operands[0]);
                 evaluate(bound->extent.front());
@@ -109,8 +119,13 @@ inline Inventory derive(const vir::Expr& root, const coverage_values::Declaratio
                 descend(bound->operands[1]);
             }
         } else if (const auto* condition = std::get_if<vir::Conditional>(&expr->node)) {
-            if (condition->operands.size() != 3) malformed("invalid conditional");
-            else { evaluate(condition->operands[0]); descend(condition->operands[2]); descend(condition->operands[1]); }
+            if (condition->operands.size() != 3)
+                malformed("invalid conditional");
+            else {
+                evaluate(condition->operands[0]);
+                descend(condition->operands[2]);
+                descend(condition->operands[1]);
+            }
         } else if (const auto* loop_node = std::get_if<vir::Loop>(&expr->node)) {
             const auto carried = loop_node->heads.size();
             const auto n = loop_node->operands.size();
@@ -129,10 +144,12 @@ inline Inventory derive(const vir::Expr& root, const coverage_values::Declaratio
             auto index = scope;
             while (index && scopes[*index].loop->loop != iteration->loop)
                 index = scopes[*index].parent;
-            if (!index) malformed("iteration outside active loop");
+            if (!index)
+                malformed("iteration outside active loop");
             else {
                 const auto& loop = *scopes[*index].loop;
-                if (loop.heads.size() != iteration->operands.size()) malformed("invalid iteration arity");
+                if (loop.heads.size() != iteration->operands.size())
+                    malformed("invalid iteration arity");
                 else {
                     for (std::size_t i = 0; i < loop.invariants; ++i)
                         owe(Origin::LoopPreservation, range);
@@ -144,8 +161,8 @@ inline Inventory derive(const vir::Expr& root, const coverage_values::Declaratio
             owe(contradiction->omitted ? Origin::OmittedCase : Origin::ImpossiblePath, range);
         } else if (const auto* split = std::get_if<vir::CaseSplit>(&expr->node)) {
             const auto n = split->operands.size();
-            if (n == 0 || split->discriminators > n - 1 ||
-                split->arms.size() != n - 1 - split->discriminators || split->arms.empty()) {
+            if (n == 0 || split->discriminators > n - 1 || split->arms.size() != n - 1 - split->discriminators ||
+                split->arms.empty()) {
                 malformed("invalid case arm layout");
             } else {
                 // Exactly one visit per arm, irrespective of lowering's
@@ -154,19 +171,27 @@ inline Inventory derive(const vir::Expr& root, const coverage_values::Declaratio
                     descend(split->operands[i - 1]);
             }
         } else if (const auto* edge = std::get_if<vir::ExceptionalEdge>(&expr->node)) {
-            if (edge->operands.size() != 2) malformed("invalid exceptional edge");
-            else { descend(edge->operands[1]); descend(edge->operands[0]); }
+            if (edge->operands.size() != 2)
+                malformed("invalid exceptional edge");
+            else {
+                descend(edge->operands[1]);
+                descend(edge->operands[0]);
+            }
         } else if (const auto* exit = std::get_if<vir::ExceptionalExit>(&expr->node)) {
             // The thrown expression is evaluated before the exception exists.
-            for (const auto& operand : exit->operands) evaluate(operand);
+            for (const auto& operand : exit->operands)
+                evaluate(operand);
         } else if (const auto* unsafe = std::get_if<vir::UnsafeRegion>(&expr->node)) {
-            if (unsafe->operands.size() != 1) malformed("invalid unsafe continuation");
-            else descend(unsafe->operands.front());
+            if (unsafe->operands.size() != 1)
+                malformed("invalid unsafe continuation");
+            else
+                descend(unsafe->operands.front());
         } else {
             evaluate(*expr);
             owe(Origin::ReturnPath, range);
         }
-        if (out.error) break;
+        if (out.error)
+            break;
     }
     return out;
 }
@@ -175,21 +200,23 @@ inline Inventory derive(const vir::Expr& root, const coverage_values::Declaratio
 // Multiset comparison rather than a set of source locations: two distinct
 // visits may have exactly the same range, including implicit source ranges.
 // A duplicate reference cannot be used to satisfy two expected claims.
-inline std::vector<PathCoverageError> partial_path_coverage(const vir::Module& module,
-                                                             const vir::Function& function,
-                                                             const ContractVerification& contract,
-                                                             const Program& program) {
+inline std::vector<PathCoverageError> partial_path_coverage(const vir::Module& module, const vir::Function& function,
+                                                            const ContractVerification& contract,
+                                                            const Program& program) {
     using namespace coverage_paths;
     const coverage_values::Declarations declarations(module, function, contract, program);
     auto expected = derive(*function.returned_value, declarations);
-    if (expected.error) return {*expected.error};
+    if (expected.error)
+        return {*expected.error};
     std::map<Key, std::size_t> actual;
     std::map<std::size_t, bool> seen;
     std::vector<PathCoverageError> errors;
     for (const auto& condition : contract.conditions) {
-        if (condition.obligation >= program.obligations.size()) continue; // outer accounting reports this
+        if (condition.obligation >= program.obligations.size())
+            continue; // outer accounting reports this
         const auto& obligation = program.obligations[condition.obligation];
-        if (!structural(obligation.origin)) continue;
+        if (!structural(obligation.origin))
+            continue;
         if (!seen.emplace(condition.obligation, true).second) {
             errors.push_back({obligation.range.begin, "duplicate structural condition reference"});
             continue;
@@ -200,12 +227,12 @@ inline std::vector<PathCoverageError> partial_path_coverage(const vir::Module& m
         const auto found = actual[k];
         if (n != found)
             errors.push_back({location(k), "expected " + std::to_string(n) + " " + describe(std::get<0>(k)) +
-                " path obligations, found " + std::to_string(found)});
+                                               " path obligations, found " + std::to_string(found)});
         actual.erase(k);
     }
     for (const auto& [k, n] : actual)
-        errors.push_back({location(k), "unexpected structural path obligations: " + describe(std::get<0>(k)) +
-            " (" + std::to_string(n) + ")"});
+        errors.push_back({location(k), "unexpected structural path obligations: " + describe(std::get<0>(k)) + " (" +
+                                           std::to_string(n) + ")"});
     return errors;
 }
 } // namespace cppl::obligations::detail

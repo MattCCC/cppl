@@ -47,7 +47,8 @@ class Verdict {
     // A moved-from relative verdict must not remain PROVEN with fewer premises.
     Verdict(Verdict&& other) noexcept
         : status_(std::exchange(other.status_, Status::Unresolved)),
-          reason_(std::move(other.reason_)), premises_(std::move(other.premises_)) {
+          reason_(std::move(other.reason_)),
+          premises_(std::move(other.premises_)) {
         other.reason_.clear();
         other.premises_.clear();
     }
@@ -62,8 +63,7 @@ class Verdict {
         return *this;
     }
     [[nodiscard]] static Verdict proven(const kernel::Context& context, const kernel::Acceptance& acceptance,
-                                        const Obligation& obligation,
-                                        std::vector<TrustedPremise> premises = {});
+                                        const Obligation& obligation, std::vector<TrustedPremise> premises = {});
 
     // An assumption the author stated explicitly (SPEC.md 27). This is not a
     // weaker kind of proof: nothing was proved, and the trust report names every

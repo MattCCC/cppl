@@ -1,8 +1,8 @@
 #include "build_binding.hpp"
 
 #include "cppl/artifact/evidence.hpp"
-#include "cppl/artifact/replay_inventory.hpp"
 #include "cppl/artifact/interface.hpp"
+#include "cppl/artifact/replay_inventory.hpp"
 #include "cppl/artifact/replay_report.hpp"
 #include "cppl/source/digest.hpp"
 
@@ -39,7 +39,8 @@ std::string read_text(const fs::path& path, std::size_t limit) {
     std::string text(static_cast<std::size_t>(size), '\0');
     in.read(text.data(), static_cast<std::streamsize>(text.size()));
     require(in.gcount() == static_cast<std::streamsize>(text.size()) && !in.bad() &&
-            in.peek() == std::ifstream::traits_type::eof(), "artifact changed while reading");
+                in.peek() == std::ifstream::traits_type::eof(),
+            "artifact changed while reading");
     return text;
 }
 
@@ -65,7 +66,8 @@ source::Digest digest_file(const fs::path& path) {
 
 int describe_build_unit(int argc, char** argv) {
     if (argc != 8) {
-        std::cerr << "usage: cppl-coq-replay --describe-build-unit <evidence> <interface> <object> <source> <compiler> <inventory>\n";
+        std::cerr << "usage: cppl-coq-replay --describe-build-unit <evidence> <interface> <object> <source> <compiler> "
+                     "<inventory>\n";
         return 2;
     }
     try {

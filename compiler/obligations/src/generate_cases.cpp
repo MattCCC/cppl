@@ -303,8 +303,8 @@ std::optional<kernel::ProofTerm> automatic_case(const Body& body, const kernel::
     if (body.automation != nullptr && *body.automation) {
         candidate = (*body.automation)(body.context, closed);
     }
-    const bool accepted = candidate.has_value() &&
-        kernel::check(body.context, closed, *candidate, kernel::CoreLimits{}).has_value();
+    const bool accepted =
+        candidate.has_value() && kernel::check(body.context, closed, *candidate, kernel::CoreLimits{}).has_value();
 #ifdef CPPL_CAPTURE_REPLAY
     if (candidate)
         observe_auxiliary_check(body.program, "automatic induction " + label, body.context, closed, *candidate,

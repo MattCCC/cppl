@@ -56,8 +56,12 @@ struct Cases {
         write(base.string() + ".expected", expected);
     }
 };
-k::Term variable(std::uint32_t i) { return k::Term::variable(k::VarIndex{i}); }
-k::Term lit(k::IntType T, k::Wide n) { return k::Term::literal(T, n); }
+k::Term variable(std::uint32_t i) {
+    return k::Term::variable(k::VarIndex{i});
+}
+k::Term lit(k::IntType T, k::Wide n) {
+    return k::Term::literal(T, n);
+}
 k::Term bin(k::PrimOp op, k::IntType T, k::Term x, k::Term y) {
     return k::Term::primitive(op, T, {std::move(x), std::move(y)});
 }
@@ -66,8 +70,10 @@ k::Term fold(k::PrimOp op, k::IntType T, std::vector<k::Term> terms) {
     while (terms.size() > 1) {
         std::vector<k::Term> next;
         for (std::size_t i = 0; i < terms.size(); i += 2) {
-            if (i + 1 == terms.size()) next.push_back(std::move(terms[i]));
-            else next.push_back(bin(op, T, std::move(terms[i]), std::move(terms[i + 1])));
+            if (i + 1 == terms.size())
+                next.push_back(std::move(terms[i]));
+            else
+                next.push_back(bin(op, T, std::move(terms[i]), std::move(terms[i + 1])));
         }
         terms = std::move(next);
     }
@@ -88,8 +94,8 @@ a::EvidenceDocument document(const k::Context& context, const k::Proposition& p,
     d.obligations.push_back(std::move(o));
     return d;
 }
-void proof_case_in(Cases& c, const std::string& name, const k::Context& context,
-                   const k::Proposition& p, const k::ProofTerm& e) {
+void proof_case_in(Cases& c, const std::string& name, const k::Context& context, const k::Proposition& p,
+                   const k::ProofTerm& e) {
     const bool accepted = k::check(context, p, e, k::CoreLimits{}).has_value();
     c.add(name, r::document(document(context, p, e)), accepted ? "PROVEN 0\nCOMPLETE 1\n" : "REJECTED 0\nCOMPLETE 1\n");
 }
@@ -97,8 +103,8 @@ void proof_case(Cases& c, const std::string& name, const k::Proposition& p, cons
     proof_case_in(c, name, k::Context{}, p, e);
 }
 // Check the real ERefl judgment under binders, not only the normalizer probe.
-void closed_reflexivity(Cases& c, const std::string& name, const k::Context& context,
-                       const k::Type& type, const k::Term& t, unsigned binders) {
+void closed_reflexivity(Cases& c, const std::string& name, const k::Context& context, const k::Type& type,
+                        const k::Term& t, unsigned binders) {
     auto p = k::Proposition::equality(type, t, t);
     auto e = k::ProofTerm::reflexivity();
     for (unsigned i = 0; i < binders; ++i) {
@@ -129,7 +135,8 @@ void policy(Cases& c) {
         type_case(c, "observations-" + std::to_string(n), k::Type::value("T", std::vector<k::Type>(n, U8)), n <= 256);
     for (const unsigned n : {63U, 64U, 65U}) {
         auto t = U8;
-        for (unsigned i = 0; i < n; ++i) t = k::Type::indexed(std::move(t), 1);
+        for (unsigned i = 0; i < n; ++i)
+            t = k::Type::indexed(std::move(t), 1);
         type_case(c, "type-depth-" + std::to_string(n), t, n <= 64);
     }
     for (const unsigned n : {4095U, 4096U, 4097U}) {
@@ -152,20 +159,20 @@ void policy(Cases& c) {
             e = k::ProofTerm::forall_introduction(U8, std::move(e));
         }
         proof_case(c, "proposition-and-proof-depth-" + std::to_string(n), p, e);
-        proof_case(c, "proposition-depth-alone-" + std::to_string(n),
-            k::Proposition::implication(p, p),
-            k::ProofTerm::implication_introduction(p, k::ProofTerm::hypothesis(k::HypothesisIndex{0})));
+        proof_case(c, "proposition-depth-alone-" + std::to_string(n), k::Proposition::implication(p, p),
+                   k::ProofTerm::implication_introduction(p, k::ProofTerm::hypothesis(k::HypothesisIndex{0})));
         auto false_proof = k::ProofTerm::hypothesis(k::HypothesisIndex{0});
         for (unsigned i = 1; i < n; ++i)
             false_proof = k::ProofTerm::falsity_elimination(std::move(false_proof));
         proof_case(c, "proof-depth-alone-" + std::to_string(n),
-            k::Proposition::implication(k::Proposition::falsity(), k::Proposition::falsity()),
-            k::ProofTerm::implication_introduction(k::Proposition::falsity(), std::move(false_proof)));
+                   k::Proposition::implication(k::Proposition::falsity(), k::Proposition::falsity()),
+                   k::ProofTerm::implication_introduction(k::Proposition::falsity(), std::move(false_proof)));
         auto t = lit(k::kBoolean, 1);
         for (unsigned i = 0; i < n; ++i)
             t = k::Term::primitive(k::PrimOp::Not, k::kBoolean, {std::move(t)});
         proof_case(c, "term-depth-" + std::to_string(n),
-                   k::Proposition::equality(k::Type::integer(1, k::Signedness::Unsigned), t, t), k::ProofTerm::reflexivity());
+                   k::Proposition::equality(k::Type::integer(1, k::Signedness::Unsigned), t, t),
+                   k::ProofTerm::reflexivity());
     }
     // The canonical format has its own lower depth cap. Find the exact
     // transition using the real reader; never assume that AST and wire depth
@@ -227,7 +234,8 @@ void system_case(Cases& c, const std::string& name, const std::vector<k::Type>& 
                  const std::vector<k::Proposition>& facts, const k::Proposition& goal) {
     k::Context context;
     const auto native = k::arithmetic_system(context, facts, goal, k::CoreLimits{}, locals);
-    c.add(name, r::system_case(context, locals, facts, goal, native ? std::optional<k::ArithmeticSystem>(*native) : std::nullopt));
+    c.add(name, r::system_case(context, locals, facts, goal,
+                               native ? std::optional<k::ArithmeticSystem>(*native) : std::nullopt));
 }
 void correspondence(Cases& c) {
     k::Context context;
@@ -235,12 +243,14 @@ void correspondence(Cases& c) {
     // result, not a refusal to normalize. Check both differential entry paths.
     const k::IntType u64{64, k::Signedness::Unsigned};
     const k::Wide maximum = (k::Wide{1} << 64) - 1;
-    struct FitsCase { std::string name; k::Wide rhs; bool wanted; };
-    for (const auto& [name, rhs, wanted] :
-         std::vector<FitsCase>{
-             {"wide-product-overflow", maximum, false},
-             {"wide-product-fits", 1, true},
-             {"wide-product-not-fits", 2, false}}) {
+    struct FitsCase {
+        std::string name;
+        k::Wide rhs;
+        bool wanted;
+    };
+    for (const auto& [name, rhs, wanted] : std::vector<FitsCase>{{"wide-product-overflow", maximum, false},
+                                                                 {"wide-product-fits", 1, true},
+                                                                 {"wide-product-not-fits", 2, false}}) {
         const auto t = bin(k::PrimOp::MulFits, u64, lit(u64, maximum), lit(u64, rhs));
         const auto normal = k::normalize(context, t, k::CoreLimits{});
         require(normal.has_value() && *normal == lit(k::kBoolean, wanted ? 1 : 0), "native Fits boundary changed");
@@ -249,22 +259,26 @@ void correspondence(Cases& c) {
         proof_case(c, name + "-proof", p, k::ProofTerm::reflexivity());
         const auto a = lit(u8, 0);
         const std::optional<k::Type> typed{k::Type::integer(1, k::Signedness::Unsigned)};
-        c.add(name + "-term", r::terms(context, {}, t, p, a, 0, typed, std::optional<k::Term>(*normal),
-              k::instantiate(t, a), k::instantiate(p, a), k::shift(t, 1, 0), k::shift(p, 1, 0)));
+        c.add(name + "-term",
+              r::terms(context, {}, t, p, a, 0, typed, std::optional<k::Term>(*normal), k::instantiate(t, a),
+                       k::instantiate(p, a), k::shift(t, 1, 0), k::shift(p, 1, 0)));
     }
     for (const unsigned n : {255U, 256U, 257U}) {
         std::vector<k::Term> ts;
-        for (unsigned i = 0; i < n; ++i) ts.push_back(variable(i));
+        for (unsigned i = 0; i < n; ++i)
+            ts.push_back(variable(i));
         auto t = fold(k::PrimOp::AddWrap, u8, std::move(ts));
         normal_case(c, "polynomial-terms-" + std::to_string(n), context, t);
         closed_reflexivity(c, "proof-polynomial-terms-" + std::to_string(n), context, U8, t, n);
-        normal_case(c, "polynomial-before-cancellation-" + std::to_string(n), context, bin(k::PrimOp::SubWrap, u8, t, t));
+        normal_case(c, "polynomial-before-cancellation-" + std::to_string(n), context,
+                    bin(k::PrimOp::SubWrap, u8, t, t));
     }
     for (const unsigned n : {63U, 64U, 65U}) {
         auto t = fold(k::PrimOp::MulWrap, u8, std::vector<k::Term>(n, variable(0)));
         normal_case(c, "monomial-degree-" + std::to_string(n), context, t);
         closed_reflexivity(c, "proof-monomial-degree-" + std::to_string(n), context, U8, t, 1);
-        normal_case(c, "monomial-before-zero-" + std::to_string(n), context, bin(k::PrimOp::MulWrap, u8, t, lit(u8, 0)));
+        normal_case(c, "monomial-before-zero-" + std::to_string(n), context,
+                    bin(k::PrimOp::MulWrap, u8, t, lit(u8, 0)));
     }
     // Tiny source, large unfolding cost; compare actual default budget
     // outcomes. The step-count schedule is owned by the shared M7 model.
@@ -273,16 +287,18 @@ void correspondence(Cases& c) {
     for (std::uint32_t i = 0; i <= 19; ++i) {
         const auto previous = k::Term::call(k::DefId{i == 0 ? 0 : i - 1}, {});
         auto body = i == 0 ? lit(u8, 1) : bin(k::PrimOp::AddWrap, u8, previous, previous);
-        require(expansion.define({k::DefId{i}, "expand", {}, U8, std::move(body)}).has_value(), "invalid unfolding fixture");
+        require(expansion.define({k::DefId{i}, "expand", {}, U8, std::move(body)}).has_value(),
+                "invalid unfolding fixture");
         if (i >= 16) {
             const auto term = k::Term::call(k::DefId{i}, {});
             const auto native = k::normalize(expansion, term, k::CoreLimits{});
             accepted = accepted || native.has_value();
             refused = refused || !native.has_value();
-            c.add("normalization-steps-" + std::to_string(i), r::normalization_case(expansion, term,
-                native ? std::optional<k::Term>(*native) : std::nullopt));
+            c.add("normalization-steps-" + std::to_string(i),
+                  r::normalization_case(expansion, term, native ? std::optional<k::Term>(*native) : std::nullopt));
             closed_reflexivity(c, "proof-normalization-steps-" + std::to_string(i), expansion, U8, term, 0);
-            if (accepted && refused) break;
+            if (accepted && refused)
+                break;
         }
     }
     require(accepted && refused, "native unfolding budget boundary not exercised");
@@ -291,10 +307,12 @@ void correspondence(Cases& c) {
     const auto projB = k::Term::project(k::Type::value("B", {U8}), 0, variable(0));
     const auto elemA = k::Term::element(k::Type::indexed(U8, 2), variable(0), lit(u8, 0));
     const auto elemB = k::Term::element(k::Type::indexed(U8, 3), variable(0), lit(u8, 0));
-    const auto f32 = k::Term::float_primitive(k::FloatOp::FOfInt, k::Type::floating(k::FloatFormat::Binary32), {variable(0)});
-    const auto f64 = k::Term::float_primitive(k::FloatOp::FOfInt, k::Type::floating(k::FloatFormat::Binary64), {variable(0)});
-    const std::vector<k::Term> terms{variable(0), variable(1), lit(s8, 0), lit(u8, 0), lit(u8, 1), projA, projB,
-                                     elemA, elemB, f32, f64};
+    const auto f32 =
+        k::Term::float_primitive(k::FloatOp::FOfInt, k::Type::floating(k::FloatFormat::Binary32), {variable(0)});
+    const auto f64 =
+        k::Term::float_primitive(k::FloatOp::FOfInt, k::Type::floating(k::FloatFormat::Binary64), {variable(0)});
+    const std::vector<k::Term> terms{variable(0), variable(1), lit(s8, 0), lit(u8, 0), lit(u8, 1), projA,
+                                     projB,       elemA,       elemB,      f32,        f64};
     for (std::size_t i = 0; i < terms.size(); ++i)
         for (std::size_t j = 0; j < terms.size(); ++j)
             order_case(c, "order-" + std::to_string(i) + "-" + std::to_string(j), terms[i], terms[j]);
@@ -303,37 +321,45 @@ void correspondence(Cases& c) {
     const auto x = variable(0);
     normal_case(c, "z-product-overflow", context, bin(k::PrimOp::MulWrap, z, lit(z, max), lit(z, 2)));
     normal_case(c, "z-overflow-before-cancellation", context,
-        bin(k::PrimOp::SubWrap, z, bin(k::PrimOp::AddWrap, z, lit(z, max), lit(z, 1)), lit(z, 1)));
+                bin(k::PrimOp::SubWrap, z, bin(k::PrimOp::AddWrap, z, lit(z, max), lit(z, 1)), lit(z, 1)));
     {
         const auto t = bin(k::PrimOp::MulWrap, z, lit(z, max), lit(z, 2));
         require(!k::normalize(context, t, k::CoreLimits{}).has_value(), "native overflow must refuse normalization");
         closed_reflexivity(c, "proof-z-product-overflow", context, Z, t, 0);
         const auto p = k::Proposition::equality(Z, t, t);
         const auto a = lit(u8, 0);
-        c.add("z-product-overflow-term", r::terms(context, {}, t, p, a, 0, std::optional<k::Type>(Z), std::nullopt,
-              k::instantiate(t, a), k::instantiate(p, a), k::shift(t, 1, 0), k::shift(p, 1, 0)));
+        c.add("z-product-overflow-term",
+              r::terms(context, {}, t, p, a, 0, std::optional<k::Type>(Z), std::nullopt, k::instantiate(t, a),
+                       k::instantiate(p, a), k::shift(t, 1, 0), k::shift(p, 1, 0)));
     }
     const auto lhs = bin(k::PrimOp::MulWrap, z, lit(z, max), x);
     const auto rhs = bin(k::PrimOp::MulWrap, z, lit(z, -max), x);
-    system_case(c, "builder-overflow-coefficients", {Z}, {k::Proposition::equality(Z, lhs, rhs)}, k::Proposition::falsity());
-    system_case(c, "builder-overflow-constants", {}, {k::Proposition::equality(Z, lit(z, max), lit(z, -max))}, k::Proposition::falsity());
+    system_case(c, "builder-overflow-coefficients", {Z}, {k::Proposition::equality(Z, lhs, rhs)},
+                k::Proposition::falsity());
+    system_case(c, "builder-overflow-constants", {}, {k::Proposition::equality(Z, lit(z, max), lit(z, -max))},
+                k::Proposition::falsity());
     system_case(c, "builder-order-and-rows", {U8, U8}, {k::Proposition::equality(U8, variable(0), lit(u8, 1))},
-        k::Proposition::equality(U8, bin(k::PrimOp::AddWrap, u8, variable(0), variable(1)), variable(1)));
+                k::Proposition::equality(U8, bin(k::PrimOp::AddWrap, u8, variable(0), variable(1)), variable(1)));
     for (const unsigned n : {255U, 256U, 257U})
         system_case(c, "builder-facts-" + std::to_string(n), {U8},
-            std::vector<k::Proposition>(n, k::Proposition::equality(U8, variable(0), lit(u8, 1))), k::Proposition::falsity());
+                    std::vector<k::Proposition>(n, k::Proposition::equality(U8, variable(0), lit(u8, 1))),
+                    k::Proposition::falsity());
 }
 } // namespace
 
 int main(int argc, char** argv) {
-    if (argc != 3) return 2;
+    if (argc != 3)
+        return 2;
     try {
         Cases cases{fs::path(argv[2])};
         fs::create_directories(cases.dir);
         const std::string_view mode(argv[1]);
-        if (mode == "policy") policy(cases);
-        else if (mode == "correspondence") correspondence(cases);
-        else return 2;
+        if (mode == "policy")
+            policy(cases);
+        else if (mode == "correspondence")
+            correspondence(cases);
+        else
+            return 2;
         require(cases.count > 0, "no native cases generated");
         std::cout << cases.count << " native boundary observations\n";
         return 0;

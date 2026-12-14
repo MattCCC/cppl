@@ -5,14 +5,14 @@
 // the semantic coverage passes share existing lowering and restate goals.
 // The separate partial-path pass derives counts from VIR, including value
 // operations. This is not a source-to-VIR or proposition-equivalence theorem.
+#include "coverage_contracts.hpp"
+#include "coverage_partial.hpp"
+#include "coverage_paths.hpp"
+#include "coverage_propositions.hpp"
+#include "coverage_total.hpp"
 #include "cppl/diagnostics/diagnostic.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/vir/module.hpp"
-#include "coverage_paths.hpp"
-#include "coverage_contracts.hpp"
-#include "coverage_partial.hpp"
-#include "coverage_propositions.hpp"
-#include "coverage_total.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -32,8 +32,7 @@ struct CoverageError {
 // Check the declarations independently of the routines which append the
 // generated claims. Match by resolved ID, then by the original metadata.
 // Repeated textual names are not used to resolve law or proof identities.
-[[nodiscard]] inline std::vector<CoverageError> obligation_coverage(const vir::Module& module,
-                                                                    const Program& program) {
+[[nodiscard]] inline std::vector<CoverageError> obligation_coverage(const vir::Module& module, const Program& program) {
     std::vector<CoverageError> errors;
     const auto fail = [&errors](const source::SourceLocation& location, std::string message) {
         errors.push_back({location, std::move(message)});
@@ -91,20 +90,21 @@ struct CoverageError {
             ++proof_counts[found->first];
             const auto& proof = *found->second;
             if (obligation.subject != proof.name || obligation.trusted || obligation.range != proof.range) {
-                fail(obligation.range.begin, "direct proof obligation metadata differs from its VIR declaration: " + proof.name);
+                fail(obligation.range.begin,
+                     "direct proof obligation metadata differs from its VIR declaration: " + proof.name);
             }
         }
     }
     for (const auto& [id, law] : expected_laws) {
         if (law_counts[id] != 1) {
             fail(law->range.begin, "expected exactly one obligation for law '" + law->name + "', found " +
-                std::to_string(law_counts[id]));
+                                       std::to_string(law_counts[id]));
         }
     }
     for (const auto& [id, proof] : expected_proofs) {
         if (!proof->law && proof_counts[id] != 1) {
             fail(proof->range.begin, "expected exactly one direct obligation for proof '" + proof->name + "', found " +
-                std::to_string(proof_counts[id]));
+                                         std::to_string(proof_counts[id]));
         }
     }
 
@@ -127,7 +127,7 @@ struct CoverageError {
     for (const auto& [id, proof] : expected_proofs) {
         if (lowered_counts[id] != 1) {
             fail(proof->range.begin, "expected exactly one lowered evidence record for proof '" + proof->name +
-                "', found " + std::to_string(lowered_counts[id]));
+                                         "', found " + std::to_string(lowered_counts[id]));
         }
     }
     // Memory assumptions have no kernel proposition, but must be accounted
@@ -150,8 +150,8 @@ struct CoverageError {
     }
     for (std::size_t i = 0; i < memory_seen.size(); ++i) {
         if (!memory_seen[i]) {
-            fail(program.memory_assumptions[i].location, "unaccounted trusted memory assumption: " +
-                program.memory_assumptions[i].name);
+            fail(program.memory_assumptions[i].location,
+                 "unaccounted trusted memory assumption: " + program.memory_assumptions[i].name);
         }
     }
 
@@ -161,7 +161,8 @@ struct CoverageError {
     // sharing a generated obligation between different owners is not.
     std::map<std::uint32_t, const vir::Function*> declarations;
     for (const auto& function : module.functions)
-        if (function.contract) declarations.emplace(function.id.value, &function);
+        if (function.contract)
+            declarations.emplace(function.id.value, &function);
     std::map<std::uint32_t, std::size_t> body_counts;
     std::map<std::string, std::size_t> contract_symbols;
     std::vector<std::optional<std::size_t>> owners(program.obligations.size());
@@ -172,9 +173,8 @@ struct CoverageError {
             return;
         }
         const auto& obligation = program.obligations[obligation_index];
-        if ((expected_origin && obligation.origin != *expected_origin) ||
-            obligation.origin == Origin::LawProposition || obligation.origin == Origin::ProofProposition ||
-            obligation.trusted) {
+        if ((expected_origin && obligation.origin != *expected_origin) || obligation.origin == Origin::LawProposition ||
+            obligation.origin == Origin::ProofProposition || obligation.trusted) {
             fail(obligation.range.begin, "contract refers to an obligation with an incompatible origin or trust class");
         }
         auto& owner = owners[obligation_index];
@@ -187,8 +187,8 @@ struct CoverageError {
     for (std::size_t i = 0; i < program.contracts.size(); ++i) {
         const auto& contract = program.contracts[i];
         const auto found = expected_bodies.find(contract.function.value);
-        const source::SourceLocation location = found == expected_bodies.end() ? source::SourceLocation{} :
-            found->second->range.begin;
+        const source::SourceLocation location =
+            found == expected_bodies.end() ? source::SourceLocation{} : found->second->range.begin;
         if (const auto declared = declarations.find(contract.function.value); declared != declarations.end()) {
             if (coverage_values::declared_preconditions(*declared->second) != contract.preconditions.size())
                 fail(declared->second->range.begin, "contract omits or adds logical preconditions: " + contract.name);
@@ -250,7 +250,7 @@ struct CoverageError {
     for (const auto& [id, function] : expected_bodies) {
         if (body_counts[id] != 1) {
             fail(function->range.begin, "expected exactly one local contract for verified body '" +
-                function->qualified_name + "', found " + std::to_string(body_counts[id]));
+                                            function->qualified_name + "', found " + std::to_string(body_counts[id]));
         }
     }
     for (std::size_t i = 0; i < program.obligations.size(); ++i) {

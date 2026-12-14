@@ -1,5 +1,6 @@
 // Exercise the exact production header, including the live moved-from state.
 #include "cppl/kernel/box.hpp"
+
 #include <cassert>
 #include <memory>
 #include <utility>
@@ -9,13 +10,18 @@ namespace {
 struct Payload {
     int n;
     // Arrow must not use a payload-defined overloaded address operator.
-    const Payload* operator&() const { return nullptr; }
+    const Payload* operator&() const {
+        return nullptr;
+    }
     friend bool operator==(const Payload&, const Payload&) = default;
 };
 template <class F> void refuses(F&& f) {
     bool caught = false;
-    try { std::forward<F>(f)(); }
-    catch (const k::InvalidBoxAccess&) { caught = true; }
+    try {
+        std::forward<F>(f)();
+    } catch (const k::InvalidBoxAccess&) {
+        caught = true;
+    }
     assert(caught);
 }
 } // namespace
@@ -28,7 +34,10 @@ int main() {
     refuses([&] { (void)*a; });
     refuses([&] { (void)a.get(); });
     refuses([&] { (void)a->n; });
-    refuses([&] { k::Box<Payload> copy{a}; (void)copy; });
+    refuses([&] {
+        k::Box<Payload> copy{a};
+        (void)copy;
+    });
     refuses([&] { b = a; });
     assert(b.get_if() == address && b->n == 42 && !a.get_if());
     refuses([&] { (void)(a == b); });

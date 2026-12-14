@@ -3,14 +3,14 @@
 
 #include <array>
 #include <cassert>
-#include <cstdlib>
 #include <cstdint>
+#include <cstdlib>
 #include <iostream>
 #include <memory>
 #include <new>
 #include <span>
-#include <utility>
 #include <type_traits>
+#include <utility>
 
 namespace k = cppl::kernel;
 namespace {
@@ -18,29 +18,50 @@ std::size_t blocks = 0, remaining = 0;
 bool fault = false;
 void* allocate(std::size_t n) {
     if (fault) {
-        if (remaining == 0) throw std::bad_alloc{};
+        if (remaining == 0)
+            throw std::bad_alloc{};
         --remaining;
     }
     void* p = std::malloc(n == 0 ? 1 : n);
-    if (!p) throw std::bad_alloc{};
+    if (!p)
+        throw std::bad_alloc{};
     ++blocks;
     return p;
 }
 void release(void* p) noexcept {
-    if (p) { assert(blocks > 0); --blocks; std::free(p); }
+    if (p) {
+        assert(blocks > 0);
+        --blocks;
+        std::free(p);
+    }
 }
 struct Fail {
-    explicit Fail(std::size_t n) { assert(!fault); remaining = n; fault = true; }
-    ~Fail() { fault = false; }
+    explicit Fail(std::size_t n) {
+        assert(!fault);
+        remaining = n;
+        fault = true;
+    }
+    ~Fail() {
+        fault = false;
+    }
 };
 struct Payload {
     static inline std::size_t live = 0, moves = 0;
     int id;
     std::unique_ptr<int> child;
-    explicit Payload(int n) : id(n), child(std::make_unique<int>(n)) { ++live; }
-    Payload(const Payload& x) : id(x.id), child(std::make_unique<int>(*x.child)) { ++live; }
-    Payload(Payload&& x) noexcept : id(x.id), child(std::move(x.child)) { ++live; ++moves; }
-    ~Payload() noexcept { --live; }
+    explicit Payload(int n) : id(n), child(std::make_unique<int>(n)) {
+        ++live;
+    }
+    Payload(const Payload& x) : id(x.id), child(std::make_unique<int>(*x.child)) {
+        ++live;
+    }
+    Payload(Payload&& x) noexcept : id(x.id), child(std::move(x.child)) {
+        ++live;
+        ++moves;
+    }
+    ~Payload() noexcept {
+        --live;
+    }
 };
 void verify(std::span<const Payload> xs, std::size_t n) {
     assert(xs.size() == n);
@@ -51,7 +72,11 @@ void verify(std::span<const Payload> xs, std::size_t n) {
 // allocation-failure schedule of the operation being observed.
 struct OrderedPayload {
     enum class Event { Copy, Move, DestroyMoved, DestroyLive };
-    struct Entry { Event event; int id; std::uintptr_t source, destination; };
+    struct Entry {
+        Event event;
+        int id;
+        std::uintptr_t source, destination;
+    };
     static inline std::array<Entry, 2048> events{};
     static inline std::size_t count = 0;
     int id;
@@ -64,12 +89,17 @@ struct OrderedPayload {
     }
     explicit OrderedPayload(int n) : id(n) {}
     OrderedPayload(const OrderedPayload& other) : id(other.id) {
-        assert(!other.moved); note(Event::Copy, id, &other, this);
+        assert(!other.moved);
+        note(Event::Copy, id, &other, this);
     }
     OrderedPayload(OrderedPayload&& other) noexcept : id(other.id) {
-        assert(!other.moved); other.moved = true; note(Event::Move, id, &other, this);
+        assert(!other.moved);
+        other.moved = true;
+        note(Event::Move, id, &other, this);
     }
-    ~OrderedPayload() noexcept { note(moved ? Event::DestroyMoved : Event::DestroyLive, id, this); }
+    ~OrderedPayload() noexcept {
+        note(moved ? Event::DestroyMoved : Event::DestroyLive, id, this);
+    }
     static void check(std::size_t index, Event event, int id) {
         assert(index < count && events[index].event == event && events[index].id == id);
     }
@@ -80,7 +110,9 @@ void relocation_order() {
     k::FrameBuffer<P> buffer;
     buffer.reserve(3);
     const P a(0), b(1), c(2), d(3);
-    buffer.push_back(a); buffer.push_back(b); buffer.push_back(c);
+    buffer.push_back(a);
+    buffer.push_back(b);
+    buffer.push_back(c);
     P::count = 0;
     buffer.push_back(d); // new tail before source prefix moves
     assert(P::count == 7);
@@ -101,9 +133,11 @@ void relocation_order() {
         P::check(static_cast<std::size_t>(i + 4), E::DestroyMoved, 3 - i);
     }
     P::count = 0;
-    buffer.pop_back(); buffer.clear();
+    buffer.pop_back();
+    buffer.clear();
     assert(P::count == 4);
-    for (int i = 0; i < 4; ++i) P::check(static_cast<std::size_t>(i), E::DestroyLive, 3 - i);
+    for (int i = 0; i < 4; ++i)
+        P::check(static_cast<std::size_t>(i), E::DestroyLive, 3 - i);
 }
 // Check the index-level trace of the two loops on the actual C++ object
 // addresses, including a preconstructed self-aliasing append tail. The
@@ -122,8 +156,10 @@ std::size_t indexed_relocation_traces() {
             const P external(0);
             const auto old = reinterpret_cast<std::uintptr_t>(buffer.data());
             P::count = 0;
-            if (append) buffer.push_back(n ? buffer[0] : external);
-            else buffer.reserve(n + 3);
+            if (append)
+                buffer.push_back(n ? buffer[0] : external);
+            else
+                buffer.reserve(n + 3);
             const auto fresh = reinterpret_cast<std::uintptr_t>(buffer.data());
             const std::size_t first = append ? 1 : 0;
             assert(buffer.size() == n + first && fresh != old);
@@ -163,10 +199,8 @@ std::size_t indexed_relocation_traces() {
 // std::move(buffer[i]) is const T&& and selects the copying overload; for
 // move-only T it is ill-formed. No mutable self-alias enters the native
 // relocation path through the supported public interface.
-static_assert(std::is_same_v<decltype(std::declval<k::FrameBuffer<OrderedPayload>&>()[0]),
-                             const OrderedPayload&>);
-static_assert(std::is_same_v<decltype(std::declval<k::FrameBuffer<OrderedPayload>&>().data()),
-                             const OrderedPayload*>);
+static_assert(std::is_same_v<decltype(std::declval<k::FrameBuffer<OrderedPayload>&>()[0]), const OrderedPayload&>);
+static_assert(std::is_same_v<decltype(std::declval<k::FrameBuffer<OrderedPayload>&>().data()), const OrderedPayload*>);
 static_assert(std::is_convertible_v<k::FrameBuffer<OrderedPayload>&, std::span<const OrderedPayload>>);
 static_assert(!std::is_convertible_v<k::FrameBuffer<OrderedPayload>&, std::span<OrderedPayload>>);
 
@@ -184,8 +218,12 @@ std::size_t alias_constructor_rollback() {
         const auto count = blocks;
         const auto live = Payload::live;
         bool caught = false;
-        try { Fail fail(1); buffer.push_back(buffer[0]); }
-        catch (const std::bad_alloc&) { caught = true; }
+        try {
+            Fail fail(1);
+            buffer.push_back(buffer[0]);
+        } catch (const std::bad_alloc&) {
+            caught = true;
+        }
         assert(caught && blocks == count && buffer.data() == original);
         assert(buffer.size() == n && buffer.capacity() == n);
         assert(Payload::moves == moves && Payload::live == live);
@@ -210,8 +248,12 @@ std::size_t readonly_alias_regressions() {
         P::count = 0;
         // Failed allocation precedes any copy or relocation of the old source.
         bool caught = false;
-        try { Fail fail(0); buffer.push_back(std::move(buffer[0])); }
-        catch (const std::bad_alloc&) { caught = true; }
+        try {
+            Fail fail(0);
+            buffer.push_back(std::move(buffer[0]));
+        } catch (const std::bad_alloc&) {
+            caught = true;
+        }
         assert(caught && buffer.data() == original && buffer[0].id == 0);
         assert(buffer.size() == n && P::count == 0);
         ++checked;
@@ -240,7 +282,9 @@ struct alignas(128) AlignedPayload {
     int value;
     explicit AlignedPayload(int x) noexcept : value(x) {}
     AlignedPayload(const AlignedPayload&) = delete;
-    AlignedPayload(AlignedPayload&& x) noexcept : value(x.value) { x.value = -1; }
+    AlignedPayload(AlignedPayload&& x) noexcept : value(x.value) {
+        x.value = -1;
+    }
     ~AlignedPayload() noexcept = default;
 };
 std::size_t aligned_storage_regressions() {
@@ -281,20 +325,35 @@ std::size_t mutating_const_copy_boundary() {
     const auto* old = buffer.data();
     const auto allocated = blocks;
     bool caught = false;
-    try { buffer.push_back(buffer[0]); }
-    catch (const std::bad_alloc&) { caught = true; }
+    try {
+        buffer.push_back(buffer[0]);
+    } catch (const std::bad_alloc&) {
+        caught = true;
+    }
     assert(caught && blocks == allocated && buffer.data() == old);
     assert(buffer.size() == 1 && buffer.capacity() == 1);
     assert(buffer[0].id == 17 && buffer[0].changes == 1);
     return 1;
 }
 } // namespace
-void* operator new(std::size_t n) { return allocate(n); }
-void* operator new[](std::size_t n) { return allocate(n); }
-void operator delete(void* p) noexcept { release(p); }
-void operator delete[](void* p) noexcept { release(p); }
-void operator delete(void* p, std::size_t) noexcept { release(p); }
-void operator delete[](void* p, std::size_t) noexcept { release(p); }
+void* operator new(std::size_t n) {
+    return allocate(n);
+}
+void* operator new[](std::size_t n) {
+    return allocate(n);
+}
+void operator delete(void* p) noexcept {
+    release(p);
+}
+void operator delete[](void* p) noexcept {
+    release(p);
+}
+void operator delete(void* p, std::size_t) noexcept {
+    release(p);
+}
+void operator delete[](void* p, std::size_t) noexcept {
+    release(p);
+}
 
 int main() {
     relocation_order();
@@ -317,8 +376,12 @@ int main() {
             // allocation. Both failures must retain all old identities.
             for (std::size_t budget = 0; budget < 2; ++budget) {
                 bool caught = false;
-                try { Fail fail(budget); buffer.push_back(source); }
-                catch (const std::bad_alloc&) { caught = true; }
+                try {
+                    Fail fail(budget);
+                    buffer.push_back(source);
+                } catch (const std::bad_alloc&) {
+                    caught = true;
+                }
                 assert(caught && blocks == baseline && buffer.data() == old);
                 assert(buffer.capacity() == i && Payload::moves == moves);
                 verify(buffer, i);
@@ -339,13 +402,29 @@ int main() {
         verify(buffer, 128);
         const auto* retained = buffer.data();
         const auto baseline = blocks;
-        { bool caught = false; try { Fail fail(0); buffer.push_back(buffer[0]); }
-          catch (const std::bad_alloc&) { caught = true; }
-          assert(caught && blocks == baseline && buffer.data() == retained); ++rejected; }
+        {
+            bool caught = false;
+            try {
+                Fail fail(0);
+                buffer.push_back(buffer[0]);
+            } catch (const std::bad_alloc&) {
+                caught = true;
+            }
+            assert(caught && blocks == baseline && buffer.data() == retained);
+            ++rejected;
+        }
         verify(buffer, 128);
-        { bool caught = false; try { Fail fail(0); buffer.reserve(256); }
-          catch (const std::bad_alloc&) { caught = true; }
-          assert(caught && blocks == baseline && buffer.data() == retained); ++rejected; }
+        {
+            bool caught = false;
+            try {
+                Fail fail(0);
+                buffer.reserve(256);
+            } catch (const std::bad_alloc&) {
+                caught = true;
+            }
+            assert(caught && blocks == baseline && buffer.data() == retained);
+            ++rejected;
+        }
         buffer.reserve(256);
         verify(buffer, 128);
         assert(buffer.capacity() == 256 && buffer[0].child.get() == child);
@@ -355,24 +434,42 @@ int main() {
         buffer.clear();
         assert(buffer.size() == 0 && buffer.data() == reserved && Payload::live == 0);
         bool caught = false;
-        try { buffer.pop_back(); } catch (const k::InvalidFrameAccess&) { caught = true; }
-        assert(caught); ++rejected;
+        try {
+            buffer.pop_back();
+        } catch (const k::InvalidFrameAccess&) {
+            caught = true;
+        }
+        assert(caught);
+        ++rejected;
         caught = false;
-        try { (void)buffer[0]; } catch (const k::InvalidFrameAccess&) { caught = true; }
-        assert(caught); ++rejected;
+        try {
+            (void)buffer[0];
+        } catch (const k::InvalidFrameAccess&) {
+            caught = true;
+        }
+        assert(caught);
+        ++rejected;
         caught = false;
-        try { buffer.reserve(k::FrameBuffer<Payload>::max_size() + 1); }
-        catch (const std::bad_array_new_length&) { caught = true; }
-        assert(caught && buffer.data() == reserved && buffer.capacity() == 256); ++rejected;
+        try {
+            buffer.reserve(k::FrameBuffer<Payload>::max_size() + 1);
+        } catch (const std::bad_array_new_length&) {
+            caught = true;
+        }
+        assert(caught && buffer.data() == reserved && buffer.capacity() == 256);
+        ++rejected;
         buffer.push_back(Payload(0));
         verify(buffer, 1);
     }
     assert(blocks == initial && Payload::live == 0);
     // Over-aligned allocation uses the standard allocator's aligned path.
-    struct alignas(128) Aligned { int value; };
+    struct alignas(128) Aligned {
+        int value;
+    };
     k::FrameBuffer<Aligned> aligned;
     aligned.push_back(Aligned{42});
     assert(aligned[0].value == 42);
-    std::cout << "FrameBuffer: " << rejected << " refusals; " << alias_checks << " read-only alias, " << aligned_checks << " aligned-storage; " << rollback_checks << " alias-rollback; " << mutating_copy_checks << " mutable-copy-boundary; " << indexed
+    std::cout << "FrameBuffer: " << rejected << " refusals; " << alias_checks << " read-only alias, " << aligned_checks
+              << " aligned-storage; " << rollback_checks << " alias-rollback; " << mutating_copy_checks
+              << " mutable-copy-boundary; " << indexed
               << " indexed lifetime events; exact growth, aliasing, lifetime and span checks passed\n";
 }

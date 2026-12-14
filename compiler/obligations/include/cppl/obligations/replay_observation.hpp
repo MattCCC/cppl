@@ -12,13 +12,12 @@
 
 namespace cppl::obligations {
 
-inline void observe_auxiliary_check(const Program& program, std::string_view origin,
-                                    const kernel::Context& context, const kernel::Proposition& goal,
-                                    const kernel::ProofTerm& proof, const source::SourceLocation& location,
-                                    bool accepted) {
+inline void observe_auxiliary_check(const Program& program, std::string_view origin, const kernel::Context& context,
+                                    const kernel::Proposition& goal, const kernel::ProofTerm& proof,
+                                    const source::SourceLocation& location, bool accepted) {
     if (std::getenv("CPPL_REPLAY_CAPTURE_DIR") != nullptr)
-        program.replay_auxiliary_checks.push_back({context.definitions(), std::string(origin), goal, proof,
-                                                   location, accepted});
+        program.replay_auxiliary_checks.push_back(
+            {context.definitions(), std::string(origin), goal, proof, location, accepted});
 }
 
 } // namespace cppl::obligations

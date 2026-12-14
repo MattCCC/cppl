@@ -35,6 +35,6 @@ inline constexpr std::size_t kMaxWireBytes = std::size_t{128} << 20U;
 [[nodiscard]] std::string normalization_case(const kernel::Context& context, const kernel::Term& input,
                                              const std::optional<kernel::Term>& normal);
 [[nodiscard]] std::string system_case(const kernel::Context& context, const std::vector<kernel::Type>& locals,
-                                     const std::vector<kernel::Proposition>& facts, const kernel::Proposition& goal,
-                                     const std::optional<kernel::ArithmeticSystem>& expected);
+                                      const std::vector<kernel::Proposition>& facts, const kernel::Proposition& goal,
+                                      const std::optional<kernel::ArithmeticSystem>& expected);
 } // namespace cppl::replay

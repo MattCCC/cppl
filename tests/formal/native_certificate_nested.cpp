@@ -1,6 +1,7 @@
 // Actual production refutes regression: shared node budget, active-row stack,
 // branch rejection and signed widening at both int64 endpoints.
 #include "cppl/kernel/linear.hpp"
+
 #include <cassert>
 #include <cstdint>
 #include <iostream>

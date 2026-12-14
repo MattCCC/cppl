@@ -1,6 +1,7 @@
 // Exercise the real Context::define and type_of implementations, including
 // both binder order and refusal paths. Not a proof of native correspondence.
 #include "cppl/kernel/context.hpp"
+
 #include <cassert>
 #include <cstdint>
 #include <limits>
@@ -92,8 +93,8 @@ int main() {
     assert(boundary.define({DefId{3}, "later admitted", {}, I, Term::call(DefId{1}, {})}));
     assert(boundary.define({DefId{2}, "now admitted", {}, I, Term::call(DefId{3}, {})}));
     const auto& rows = boundary.definitions();
-    assert(rows.size() == 4 && rows[0].id.value == 400 && rows[1].id.value == 1 &&
-           rows[2].id.value == 3 && rows[3].id.value == 2);
+    assert(rows.size() == 4 && rows[0].id.value == 400 && rows[1].id.value == 1 && rows[2].id.value == 3 &&
+           rows[3].id.value == 2);
     // Invalid unused types may not enter the signature table.
     const auto invalid = boundary.define({DefId{8}, "empty nominal", {Type::value("")}, I, zero});
     assert(!invalid && invalid.error().kind == CoreErrorKind::MalformedType);

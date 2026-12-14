@@ -2,15 +2,16 @@
 // used by NativeOwnedStorage and NativeContainers. Not an implementation
 // refinement proof; exercise successful and exceptional execution paths.
 #include "cppl/kernel/box.hpp"
-#include <cassert>
+
 #include <algorithm>
 #include <array>
-#include <cstdint>
-#include <iostream>
-#include <span>
+#include <cassert>
 #include <cstddef>
+#include <cstdint>
 #include <expected>
+#include <iostream>
 #include <map>
+#include <span>
 #include <stdexcept>
 #include <utility>
 #include <variant>
@@ -22,13 +23,20 @@ struct Payload {
     static inline int live = 0;
     static inline bool fail_copy = false;
     int value;
-    explicit Payload(int n) : value(n) { ++live; }
-    Payload(const Payload& other) : value(other.value) {
-        if (fail_copy) throw std::runtime_error("copy failed");
+    explicit Payload(int n) : value(n) {
         ++live;
     }
-    Payload(Payload&& other) noexcept : value(other.value) { ++live; }
-    ~Payload() noexcept { --live; }
+    Payload(const Payload& other) : value(other.value) {
+        if (fail_copy)
+            throw std::runtime_error("copy failed");
+        ++live;
+    }
+    Payload(Payload&& other) noexcept : value(other.value) {
+        ++live;
+    }
+    ~Payload() noexcept {
+        --live;
+    }
     friend bool operator==(const Payload&, const Payload&) = default;
 };
 void box_transitions() {
@@ -42,10 +50,17 @@ void box_transitions() {
         assert(Payload::live == 2);
         k::Box<Payload> c{Payload{7}};
         Payload::fail_copy = true;
-        try { c = a; assert(false); } catch (const std::runtime_error&) {}
+        try {
+            c = a;
+            assert(false);
+        } catch (const std::runtime_error&) {
+        }
         assert(c->value == 7 && a->value == 42 && Payload::live == 3);
-        try { k::Box<Payload> rejected{a}; assert(false); }
-        catch (const std::runtime_error&) {}
+        try {
+            k::Box<Payload> rejected{a};
+            assert(false);
+        } catch (const std::runtime_error&) {
+        }
         assert(Payload::live == 3);
         const auto* old = a.operator->();
         const auto& alias = a;
@@ -72,7 +87,8 @@ void box_transitions() {
             k::Box<Payload> scoped{Payload{99}};
             assert(Payload::live == 4);
             throw std::runtime_error("scope exit");
-        } catch (const std::runtime_error&) {}
+        } catch (const std::runtime_error&) {
+        }
         assert(Payload::live == 3);
     }
     assert(Payload::live == 0);
@@ -94,8 +110,11 @@ void vector_transitions() {
     v.emplace_back(Payload{3});
     assert(v[1]->value == 3);
     Payload::fail_copy = true;
-    try { v.push_back(v.front()); assert(false); }
-    catch (const std::runtime_error&) {}
+    try {
+        v.push_back(v.front());
+        assert(false);
+    } catch (const std::runtime_error&) {
+    }
     assert(v.size() == 2 && v[0]->value == 1 && v[1]->value == 3);
     Payload::fail_copy = false;
     v.clear();
@@ -137,7 +156,8 @@ std::size_t map_order_transitions() {
         }
         assert(rows.size() == expected.size());
         std::vector<Row> emitted;
-        for (const auto& [key, value] : rows) emitted.emplace_back(key, value);
+        for (const auto& [key, value] : rows)
+            emitted.emplace_back(key, value);
         assert(std::equal(emitted.begin(), emitted.end(), expected.begin(), expected.end()));
         auto held = rows.find(6);
         assert(held != rows.end());
@@ -192,8 +212,11 @@ void discriminated_results() {
     std::variant<int, long> v{std::in_place_index<0>, 7};
     assert(v.index() == 0 && *std::get_if<int>(&v) == 7);
     assert(std::get_if<long>(&v) == nullptr);
-    try { (void)std::get<long>(v); assert(false); }
-    catch (const std::bad_variant_access&) {}
+    try {
+        (void)std::get<long>(v);
+        assert(false);
+    } catch (const std::bad_variant_access&) {
+    }
     v.emplace<1>(8L);
     assert(v.index() == 1 && *std::get_if<long>(&v) == 8);
     std::expected<int, int> value{42};

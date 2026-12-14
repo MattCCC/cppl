@@ -1,5 +1,6 @@
 // A native/Coq fixed-fuel regression, not a source refinement proof.
 #include "cppl/kernel/check.hpp"
+
 #include <cassert>
 #include <cstdint>
 

@@ -24,8 +24,7 @@ struct Fixture {
     std::vector<o::ObligationResult> results;
     std::vector<std::optional<k::ProofTerm>> accepted;
 
-    void add(o::Obligation obligation, k::ProofTerm proof,
-             std::vector<o::TrustedPremise> premises = {}) {
+    void add(o::Obligation obligation, k::ProofTerm proof, std::vector<o::TrustedPremise> premises = {}) {
         auto checked = k::check(program.context, o::relative_to(premises, obligation.goal), proof, {});
         CPPL_CHECK(checked.has_value());
         auto verdict = o::Verdict::proven(program.context, *checked, obligation, std::move(premises));
@@ -52,8 +51,11 @@ struct Fixture {
         claim.origin = o::Origin::ProofProposition;
         claim.goal = k::Proposition::falsity();
         auto term = k::ProofTerm::implication_introduction(premise.proposition,
-            k::ProofTerm::hypothesis(k::HypothesisIndex{0}));
-        if (written) { claim.evidence = term; claim.assumptions = {premise}; }
+                                                           k::ProofTerm::hypothesis(k::HypothesisIndex{0}));
+        if (written) {
+            claim.evidence = term;
+            claim.assumptions = {premise};
+        }
         add(std::move(claim), std::move(term), {premise});
     }
     void require_both(bool allowed) const {
@@ -67,7 +69,8 @@ Fixture outright() {
     o::Obligation goal;
     goal.subject = "reflexive";
     const k::IntType integer{32, k::Signedness::Signed};
-    goal.goal = k::Proposition::equality(k::Type::integer(32, k::Signedness::Signed), k::Term::literal(integer, 1), k::Term::literal(integer, 1));
+    goal.goal = k::Proposition::equality(k::Type::integer(32, k::Signedness::Signed), k::Term::literal(integer, 1),
+                                         k::Term::literal(integer, 1));
     f.add(std::move(goal), k::ProofTerm::reflexivity());
     return f;
 }
@@ -124,9 +127,9 @@ CPPL_TEST(publication_preserves_the_written_proof_authority) {
     // This proof also proves the same proposition, but was not the written
     // evidence. Publication cannot substitute it merely because it checks.
     const auto& goal = f.program.obligations[0].goal;
-    auto alternative = k::ProofTerm::implication_elimination(k::Proposition::implication(goal, goal),
-        k::ProofTerm::implication_introduction(goal, k::ProofTerm::hypothesis(k::HypothesisIndex{0})),
-        proof);
+    auto alternative = k::ProofTerm::implication_elimination(
+        k::Proposition::implication(goal, goal),
+        k::ProofTerm::implication_introduction(goal, k::ProofTerm::hypothesis(k::HypothesisIndex{0})), proof);
     CPPL_CHECK(k::check(f.program.context, goal, alternative, {}).has_value());
     f.accepted[0] = std::move(alternative);
     CPPL_CHECK(!d::record_evidence(f.program, f.results, f.accepted));

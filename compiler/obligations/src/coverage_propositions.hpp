@@ -6,10 +6,10 @@
 // the authority for its conclusion, premise and binder order. Consequently
 // a goal substitution that preserves the source range/count is refused too.
 // This is an executable consistency check, not a proof of lowering itself.
-#include "generate_detail.hpp"
 #include "coverage_scalar_lowering.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/vir/module.hpp"
+#include "generate_detail.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -26,8 +26,9 @@ struct PropositionCoverageError {
     std::string message;
 };
 
-inline std::vector<PropositionCoverageError> declaration_proposition_coverage(
-    const vir::Module& module, const Program& program, const DefinitionMap& definitions) {
+inline std::vector<PropositionCoverageError> declaration_proposition_coverage(const vir::Module& module,
+                                                                              const Program& program,
+                                                                              const DefinitionMap& definitions) {
     std::vector<PropositionCoverageError> errors;
     const auto fail = [&](const source::SourceLocation& location, std::string message) {
         errors.push_back({location, std::move(message)});
@@ -45,8 +46,8 @@ inline std::vector<PropositionCoverageError> declaration_proposition_coverage(
         }
     }
     const auto restate = [&](const vir::Expr& expression, const std::optional<vir::Expr>& premise,
-                             const std::vector<vir::Parameter>& parameters,
-                             const Obligation& actual, const std::string& name) {
+                             const std::vector<vir::Parameter>& parameters, const Obligation& actual,
+                             const std::string& name) {
         auto conclusion = generation::lower_proposition(expression, program, definitions, parameters.size());
         if (!conclusion) {
             fail(actual.range.begin, "cannot independently restate '" + name + "': " + conclusion.error().reason);
@@ -55,7 +56,8 @@ inline std::vector<PropositionCoverageError> declaration_proposition_coverage(
         if (premise) {
             auto assumed = generation::lower_proposition(*premise, program, definitions, parameters.size());
             if (!assumed) {
-                fail(actual.range.begin, "cannot independently restate premise of '" + name + "': " + assumed.error().reason);
+                fail(actual.range.begin,
+                     "cannot independently restate premise of '" + name + "': " + assumed.error().reason);
                 return;
             }
             *conclusion = kernel::Proposition::implication(std::move(*assumed), std::move(*conclusion));
@@ -70,7 +72,8 @@ inline std::vector<PropositionCoverageError> declaration_proposition_coverage(
             fail(actual.range.begin, "generated proposition differs from declaration '" + name + "'");
         if (auto independent = coverage_scalar::Lowering{}.declaration(expression, premise, parameters);
             independent && !(*independent == actual.goal))
-            fail(actual.range.begin, "independent scalar specification lowering differs from declaration '" + name + "'");
+            fail(actual.range.begin,
+                 "independent scalar specification lowering differs from declaration '" + name + "'");
         if (actual.binder_names.size() != parameters.size()) {
             fail(actual.range.begin, "generated binder count differs from declaration '" + name + "'");
         } else {
@@ -85,7 +88,8 @@ inline std::vector<PropositionCoverageError> declaration_proposition_coverage(
             restate(law.proposition, law.premise, law.parameters, *found->second, law.name);
     }
     for (const auto& proof : module.proofs) {
-        if (proof.law) continue;
+        if (proof.law)
+            continue;
         const auto found = proofs.find(proof.id.value);
         if (found != proofs.end())
             restate(proof.proposition, std::nullopt, proof.parameters, *found->second, proof.name);

@@ -35,8 +35,8 @@ int main(int argc, char** argv) {
     if (argc >= 2 && std::string_view(argv[1]) == "--describe-build-unit")
         return cppl::replay::describe_build_unit(argc, argv);
     const bool with_inventory = argc == 4 && std::string_view(argv[1]) == "--with-inventory";
-    if (!with_inventory && (argc != 2 || std::string_view(argv[1]).empty() ||
-                            std::string_view(argv[1]).starts_with("-"))) {
+    if (!with_inventory &&
+        (argc != 2 || std::string_view(argv[1]).empty() || std::string_view(argv[1]).starts_with("-"))) {
         std::cerr << "usage: cppl-coq-replay <canonical.evidence> | --with-inventory <inventory> <evidence>\n";
         return 2;
     }

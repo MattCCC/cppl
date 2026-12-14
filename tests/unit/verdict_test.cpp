@@ -59,7 +59,8 @@ CPPL_TEST(a_kernel_acceptance_for_this_goal_yields_proven) {
         context, goal, ProofTerm::forall_introduction(signed32(), ProofTerm::reflexivity()), CoreLimits{});
     CPPL_CHECK(accepted.has_value());
 
-    const cppl::obligations::Verdict verdict = cppl::obligations::Verdict::proven(context, *accepted, obligation_for(goal));
+    const cppl::obligations::Verdict verdict =
+        cppl::obligations::Verdict::proven(context, *accepted, obligation_for(goal));
 
     CPPL_CHECK(verdict.is_proven());
     CPPL_CHECK(verdict.status() == cppl::obligations::Status::Proven);
@@ -108,7 +109,8 @@ CPPL_TEST(an_acceptance_for_another_goal_does_not_prove_this_one) {
     const Proposition other =
         Proposition::equality(signed32(), Term::literal(kSigned32, 1), Term::literal(kSigned32, 2));
 
-    const cppl::obligations::Verdict verdict = cppl::obligations::Verdict::proven(context, *accepted, obligation_for(other));
+    const cppl::obligations::Verdict verdict =
+        cppl::obligations::Verdict::proven(context, *accepted, obligation_for(other));
 
     CPPL_CHECK(!verdict.is_proven());
     CPPL_CHECK(verdict.status() == cppl::obligations::Status::Unresolved);
@@ -145,7 +147,8 @@ CPPL_TEST(an_acceptance_under_trusted_premises_proves_the_goal_relative_to_them)
     const auto accepted = accepted_relative_to(assumed);
     CPPL_CHECK(accepted.has_value());
 
-    const auto verdict = cppl::obligations::Verdict::proven(cppl::kernel::Context{}, *accepted, obligation_for(reflexive_goal()), {assumed});
+    const auto verdict = cppl::obligations::Verdict::proven(cppl::kernel::Context{}, *accepted,
+                                                            obligation_for(reflexive_goal()), {assumed});
 
     CPPL_CHECK(verdict.is_proven());
     CPPL_CHECK_EQ(verdict.premises().size(), std::size_t{1});
@@ -158,7 +161,8 @@ CPPL_TEST(an_acceptance_under_premises_is_not_proof_of_the_goal_outright) {
     const auto accepted = accepted_relative_to(premise(0, 1));
     CPPL_CHECK(accepted.has_value());
 
-    const auto verdict = cppl::obligations::Verdict::proven(cppl::kernel::Context{}, *accepted, obligation_for(reflexive_goal()));
+    const auto verdict =
+        cppl::obligations::Verdict::proven(cppl::kernel::Context{}, *accepted, obligation_for(reflexive_goal()));
 
     CPPL_CHECK(!verdict.is_proven());
     CPPL_CHECK(verdict.premises().empty());
@@ -168,8 +172,8 @@ CPPL_TEST(an_acceptance_under_one_premise_does_not_name_another) {
     const auto accepted = accepted_relative_to(premise(0, 1));
     CPPL_CHECK(accepted.has_value());
 
-    const auto verdict =
-        cppl::obligations::Verdict::proven(cppl::kernel::Context{}, *accepted, obligation_for(reflexive_goal()), {premise(1, 2)});
+    const auto verdict = cppl::obligations::Verdict::proven(cppl::kernel::Context{}, *accepted,
+                                                            obligation_for(reflexive_goal()), {premise(1, 2)});
 
     CPPL_CHECK(!verdict.is_proven());
 }

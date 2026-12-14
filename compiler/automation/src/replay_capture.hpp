@@ -16,8 +16,7 @@ namespace cppl::automation::detail {
 class ReplayCapture {
   public:
     explicit ReplayCapture(const obligations::Program& program);
-    void candidate(const obligations::Obligation& obligation,
-                   const std::vector<obligations::TrustedPremise>& premises,
+    void candidate(const obligations::Obligation& obligation, const std::vector<obligations::TrustedPremise>& premises,
                    const kernel::ProofTerm& proof, bool accepted);
     void trusted(const obligations::Obligation& obligation);
     void no_candidate(const obligations::Obligation& obligation);

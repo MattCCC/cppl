@@ -4,8 +4,9 @@
 #include "cppl/kernel/floating.hpp"
 #include "cppl/kernel/linear.hpp"
 #include "cppl/kernel/term.hpp"
-#include <cassert>
+
 #include <array>
+#include <cassert>
 #include <cstdint>
 #include <limits>
 
@@ -17,8 +18,7 @@ int main() {
     const auto type = IntType{8, Signedness::Signed};
     const auto literal = Term::literal(type, 1);
     const auto sum = Term::primitive(PrimOp::AddWrap, type, {literal, literal});
-    const auto select = Term::primitive(PrimOp::Select, type,
-        {Term::literal(kBoolean, 1), literal, literal});
+    const auto select = Term::primitive(PrimOp::Select, type, {Term::literal(kBoolean, 1), literal, literal});
     limits.max_normalization_steps = 0;
     assert(normalize(context, literal, limits));
     const auto refused = normalize(context, select, limits);
@@ -27,8 +27,7 @@ int main() {
     limits.max_normalization_steps = 1;
     const auto exact = normalize(context, select, limits);
     assert(exact && *exact == literal);
-    const auto nested = Term::primitive(PrimOp::Select, type,
-        {Term::literal(kBoolean, 1), select, literal});
+    const auto nested = Term::primitive(PrimOp::Select, type, {Term::literal(kBoolean, 1), select, literal});
     assert(!normalize(context, nested, limits));
     limits.max_normalization_steps = std::numeric_limits<std::uint64_t>::max();
     const auto normal = normalize(context, sum, limits);
@@ -38,8 +37,8 @@ int main() {
     assert(!normalize(context, sum, limits));
     limits.max_normalization_steps = 4;
     assert(normalize(context, sum, limits) == Term::literal(type, 2));
-    const auto product = Term::primitive(PrimOp::MulWrap, type,
-        {Term::variable(VarIndex{0}), Term::variable(VarIndex{1})});
+    const auto product =
+        Term::primitive(PrimOp::MulWrap, type, {Term::variable(VarIndex{0}), Term::variable(VarIndex{1})});
     assert(!normalize(context, product, limits));
     limits.max_normalization_steps = 5;
     limits.max_monomial_degree = 1;
@@ -75,12 +74,11 @@ int main() {
     CoreLimits primitive_limits;
     primitive_limits.max_normalization_steps = 3;
     const auto variable = Term::variable(VarIndex{0});
-    const auto quotient = Term::primitive(PrimOp::Quotient, type,
-        {variable, Term::literal(type, -1)});
+    const auto quotient = Term::primitive(PrimOp::Quotient, type, {variable, Term::literal(type, -1)});
     assert(!normalize(context, quotient, primitive_limits));
     primitive_limits.max_normalization_steps = 4;
     assert(normalize(context, quotient, primitive_limits) ==
-        Term::primitive(PrimOp::SubWrap, type, {Term::literal(type, 0), variable}));
+           Term::primitive(PrimOp::SubWrap, type, {Term::literal(type, 0), variable}));
 
     // IEEE literal dispatch, including a finite cell calculation and the
     // special division-by-zero case. Neither uses the polynomial reader.
@@ -90,17 +88,16 @@ int main() {
     const auto zero = Term::float_literal(f32, 0);
     primitive_limits.max_normalization_steps = 1;
     assert(normalize(context, Term::float_primitive(FloatOp::FAdd, ftype, {one, one}), primitive_limits) ==
-        Term::float_literal(f32, 0x40000000U));
+           Term::float_literal(f32, 0x40000000U));
     assert(normalize(context, Term::float_primitive(FloatOp::FDiv, ftype, {one, zero}), primitive_limits) ==
-        Term::float_literal(f32, 0x7f800000U));
+           Term::float_literal(f32, 0x7f800000U));
 
     // Actual Builder: reuse the same value slot across two facts, preserving
     // the row positions used by the Farkas certificate.
     CoreLimits builder_limits;
     const std::array<Type, 1> locals{I};
-    const std::array<Proposition, 2> equal_facts{
-        Proposition::equality(I, variable, Term::literal(type, 0)),
-        Proposition::equality(I, variable, Term::literal(type, 1))};
+    const std::array<Proposition, 2> equal_facts{Proposition::equality(I, variable, Term::literal(type, 0)),
+                                                 Proposition::equality(I, variable, Term::literal(type, 1))};
     const auto system = arithmetic_system(context, equal_facts, Proposition::falsity(), builder_limits, locals);
     assert(system && system->variables.size() == 1 && system->constraints.size() == 6);
     const ArithmeticCertificate certificate{FarkasSum{{{2, 1}, {5, 1}}}};
@@ -112,10 +109,10 @@ int main() {
     const auto less = Term::primitive(PrimOp::Less, type, {variable, literal});
     const auto ge = Term::primitive(PrimOp::GreaterEqual, type, {variable, literal});
     const auto yes = Term::literal(kBoolean, 1);
-    const std::array<Proposition, 2> comparison_facts{
-        Proposition::equality(boolean_type, less, yes),
-        Proposition::equality(boolean_type, ge, yes)};
-    const auto comparisons = arithmetic_system(context, comparison_facts, Proposition::falsity(), builder_limits, locals);
+    const std::array<Proposition, 2> comparison_facts{Proposition::equality(boolean_type, less, yes),
+                                                      Proposition::equality(boolean_type, ge, yes)};
+    const auto comparisons =
+        arithmetic_system(context, comparison_facts, Proposition::falsity(), builder_limits, locals);
     assert(comparisons && comparisons->variables.size() == 1 && comparisons->constraints.size() == 4);
     const ArithmeticCertificate comparison_certificate{FarkasSum{{{2, 1}, {3, 1}}}};
     assert(refutes(*comparisons, comparison_certificate, builder_limits));
@@ -135,8 +132,7 @@ int main() {
     // the machine conversion as an integer equality.
     const std::array<Type, 1> wide_locals{Type::integer(16, Signedness::Signed)};
     const auto narrowed_term = Term::primitive(PrimOp::Convert, type, {variable});
-    const std::array<Proposition, 1> narrow_facts{
-        Proposition::equality(I, narrowed_term, Term::literal(type, 0))};
+    const std::array<Proposition, 1> narrow_facts{Proposition::equality(I, narrowed_term, Term::literal(type, 0))};
     const auto narrowed = arithmetic_system(context, narrow_facts, Proposition::falsity(), builder_limits, wide_locals);
     assert(narrowed && narrowed->variables.size() == 3 && narrowed->constraints.size() == 8);
     assert(narrowed->variables[2].role == VariableRole::Wrap);
@@ -146,9 +142,8 @@ int main() {
     // remainder bound, together with the two facts, already contradict.
     const auto three = Term::literal(type, 3);
     const auto divided = Term::primitive(PrimOp::Quotient, type, {variable, three});
-    const std::array<Proposition, 2> division_facts{
-        Proposition::equality(I, divided, Term::literal(type, 0)),
-        Proposition::equality(I, variable, Term::literal(type, 4))};
+    const std::array<Proposition, 2> division_facts{Proposition::equality(I, divided, Term::literal(type, 0)),
+                                                    Proposition::equality(I, variable, Term::literal(type, 4))};
     const auto division = arithmetic_system(context, division_facts, Proposition::falsity(), builder_limits, locals);
     assert(division && division->variables.size() == 3 && division->constraints.size() == 14);
     assert(division->disjunctions.size() == 2);
@@ -167,7 +162,8 @@ int main() {
     const std::array<Type, 2> two_locals{I, I};
     const auto unknown = Term::primitive(PrimOp::Remainder, type, {variable, Term::variable(VarIndex{1})});
     const std::array<Proposition, 1> unknown_facts{Proposition::equality(I, unknown, literal)};
-    const auto unknown_system = arithmetic_system(context, unknown_facts, Proposition::falsity(), builder_limits, two_locals);
+    const auto unknown_system =
+        arithmetic_system(context, unknown_facts, Proposition::falsity(), builder_limits, two_locals);
     assert(unknown_system && unknown_system->variables.size() == 4 && unknown_system->constraints.size() == 10);
     assert(unknown_system->disjunctions.size() == 4);
 
@@ -181,12 +177,11 @@ int main() {
         Proposition::equality(Ztype, z_var1, Term::literal(kMathInteger, 0)),
         Proposition::equality(Ztype, z_sum, Term::literal(kMathInteger, 1)),
         Proposition::equality(Ztype, z_var0, Term::literal(kMathInteger, 0))};
-    const auto reversed_registration = arithmetic_system(context, reversed_registration_facts,
-        Proposition::falsity(), builder_limits, z_locals);
+    const auto reversed_registration =
+        arithmetic_system(context, reversed_registration_facts, Proposition::falsity(), builder_limits, z_locals);
     assert(reversed_registration && reversed_registration->variables.size() == 2 &&
            reversed_registration->constraints.size() == 6);
-    assert(reversed_registration->variables[0].term == z_var1 &&
-           reversed_registration->variables[1].term == z_var0);
+    assert(reversed_registration->variables[0].term == z_var1 && reversed_registration->variables[1].term == z_var0);
     const LinearConstraint sum_row{{{0, 1}, {1, 1}}, -1};
     assert(reversed_registration->constraints[2] == sum_row);
     const ArithmeticCertificate registration_certificate{FarkasSum{{{0, 1}, {3, 1}, {4, 1}}}};
@@ -198,30 +193,33 @@ int main() {
     const auto outer_atom = Proposition::equality(I, variable, variable);
     const auto outer_var = Term::variable(VarIndex{1});
     const auto lifted_atom = Proposition::equality(I, outer_var, outer_var);
-    const auto lifted_goal = Proposition::for_all(I, Proposition::implication(outer_atom,
-        Proposition::for_all(I, Proposition::conjunction(lifted_atom, outer_atom))));
-    const auto lifted_proof = ProofTerm::forall_introduction(I,
-        ProofTerm::implication_introduction(outer_atom, ProofTerm::forall_introduction(I,
-            ProofTerm::conjunction_introduction(ProofTerm::hypothesis(HypothesisIndex{0}),
-                                                ProofTerm::reflexivity()))));
+    const auto lifted_goal = Proposition::for_all(
+        I, Proposition::implication(outer_atom,
+                                    Proposition::for_all(I, Proposition::conjunction(lifted_atom, outer_atom))));
+    const auto lifted_proof = ProofTerm::forall_introduction(
+        I, ProofTerm::implication_introduction(
+               outer_atom, ProofTerm::forall_introduction(
+                               I, ProofTerm::conjunction_introduction(ProofTerm::hypothesis(HypothesisIndex{0}),
+                                                                      ProofTerm::reflexivity()))));
     CoreLimits frame_limits;
     assert(check(context, lifted_goal, lifted_proof, frame_limits));
-    const auto wrong_lift = ProofTerm::forall_introduction(I,
-        ProofTerm::implication_introduction(outer_atom, ProofTerm::forall_introduction(I,
-            ProofTerm::conjunction_introduction(ProofTerm::hypothesis(HypothesisIndex{0}),
-                                                ProofTerm::hypothesis(HypothesisIndex{0})))));
+    const auto wrong_lift = ProofTerm::forall_introduction(
+        I, ProofTerm::implication_introduction(
+               outer_atom, ProofTerm::forall_introduction(
+                               I, ProofTerm::conjunction_introduction(ProofTerm::hypothesis(HypothesisIndex{0}),
+                                                                      ProofTerm::hypothesis(HypothesisIndex{0})))));
     assert(!check(context, lifted_goal, wrong_lift, frame_limits));
 
-    const auto sibling_goal = Proposition::for_all(I,
-        Proposition::conjunction(Proposition::implication(outer_atom, outer_atom), outer_atom));
-    const auto sibling_proof = ProofTerm::forall_introduction(I,
-        ProofTerm::conjunction_introduction(
-            ProofTerm::implication_introduction(outer_atom, ProofTerm::hypothesis(HypothesisIndex{0})),
-            ProofTerm::reflexivity()));
-    const auto leaked_hypothesis = ProofTerm::forall_introduction(I,
-        ProofTerm::conjunction_introduction(
-            ProofTerm::implication_introduction(outer_atom, ProofTerm::hypothesis(HypothesisIndex{0})),
-            ProofTerm::hypothesis(HypothesisIndex{0})));
+    const auto sibling_goal =
+        Proposition::for_all(I, Proposition::conjunction(Proposition::implication(outer_atom, outer_atom), outer_atom));
+    const auto sibling_proof = ProofTerm::forall_introduction(
+        I, ProofTerm::conjunction_introduction(
+               ProofTerm::implication_introduction(outer_atom, ProofTerm::hypothesis(HypothesisIndex{0})),
+               ProofTerm::reflexivity()));
+    const auto leaked_hypothesis = ProofTerm::forall_introduction(
+        I, ProofTerm::conjunction_introduction(
+               ProofTerm::implication_introduction(outer_atom, ProofTerm::hypothesis(HypothesisIndex{0})),
+               ProofTerm::hypothesis(HypothesisIndex{0})));
     assert(check(context, sibling_goal, sibling_proof, frame_limits));
     const auto leaked = check(context, sibling_goal, leaked_hypothesis, frame_limits);
     assert(!leaked && leaked.error().kind == RejectionKind::MalformedProofTerm);
@@ -233,14 +231,14 @@ int main() {
     const auto other_literal = Term::literal(other_int, 7);
     const auto other_goal = Proposition::equality(other_type, other_literal, other_literal);
     const auto other_motive = Proposition::equality(other_type, variable, variable);
-    const auto transport_goal = Proposition::for_all(I, Proposition::implication(outer_atom,
-        Proposition::conjunction(other_goal, outer_atom)));
-    const auto transport_proof = ProofTerm::forall_introduction(I,
-        ProofTerm::implication_introduction(outer_atom,
-            ProofTerm::conjunction_introduction(
-                ProofTerm::equality_elimination(other_type, other_literal, other_literal, other_motive,
-                    ProofTerm::reflexivity(), ProofTerm::reflexivity()),
-                ProofTerm::hypothesis(HypothesisIndex{0}))));
+    const auto transport_goal =
+        Proposition::for_all(I, Proposition::implication(outer_atom, Proposition::conjunction(other_goal, outer_atom)));
+    const auto transport_proof = ProofTerm::forall_introduction(
+        I, ProofTerm::implication_introduction(
+               outer_atom, ProofTerm::conjunction_introduction(
+                               ProofTerm::equality_elimination(other_type, other_literal, other_literal, other_motive,
+                                                               ProofTerm::reflexivity(), ProofTerm::reflexivity()),
+                               ProofTerm::hypothesis(HypothesisIndex{0}))));
     assert(check(context, transport_goal, transport_proof, frame_limits));
     // Public Acceptance owns the exact goal. Destroy or overwrite the input
     // after check returns and require the retained payload to be unchanged.

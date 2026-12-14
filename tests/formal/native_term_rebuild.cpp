@@ -22,21 +22,33 @@ std::size_t remaining = 0;
 bool fault = false;
 void* allocate(std::size_t n) {
     if (fault) {
-        if (remaining == 0) throw std::bad_alloc{};
+        if (remaining == 0)
+            throw std::bad_alloc{};
         --remaining;
     }
     void* p = std::malloc(n == 0 ? 1 : n);
-    if (!p) throw std::bad_alloc{};
+    if (!p)
+        throw std::bad_alloc{};
     ++live;
     ++allocations;
     return p;
 }
 void release(void* p) noexcept {
-    if (p) { assert(live != 0); --live; std::free(p); }
+    if (p) {
+        assert(live != 0);
+        --live;
+        std::free(p);
+    }
 }
 struct FailureScope {
-    explicit FailureScope(std::size_t n) { assert(!fault); remaining = n; fault = true; }
-    ~FailureScope() { fault = false; }
+    explicit FailureScope(std::size_t n) {
+        assert(!fault);
+        remaining = n;
+        fault = true;
+    }
+    ~FailureScope() {
+        fault = false;
+    }
     FailureScope(const FailureScope&) = delete;
     FailureScope& operator=(const FailureScope&) = delete;
 };
@@ -48,22 +60,32 @@ k::Term chain(unsigned tag, unsigned depth, std::uint32_t index) {
         std::vector<k::Term> children;
         children.reserve(tag == 3 ? 2 : 1);
         children.push_back(std::move(t));
-        if (tag == 3) children.push_back(k::Term::literal(boolean, 0));
+        if (tag == 3)
+            children.push_back(k::Term::literal(boolean, 0));
         switch (tag) {
-            case 0: t = k::Term::call(k::DefId{17}, std::move(children)); break;
-            case 1: t = k::Term::primitive(k::PrimOp::Not, boolean, std::move(children)); break;
-            case 2: t = k::Term{k::Projection{k::Type{boolean}, i, std::move(children)}}; break;
-            case 3: t = k::Term{k::Element{k::Type{boolean}, std::move(children)}}; break;
-            default: t = k::Term::float_primitive(k::FloatOp::FNeg,
-                k::Type::floating(k::FloatFormat::Binary64), std::move(children)); break;
+            case 0:
+                t = k::Term::call(k::DefId{17}, std::move(children));
+                break;
+            case 1:
+                t = k::Term::primitive(k::PrimOp::Not, boolean, std::move(children));
+                break;
+            case 2:
+                t = k::Term{k::Projection{k::Type{boolean}, i, std::move(children)}};
+                break;
+            case 3:
+                t = k::Term{k::Element{k::Type{boolean}, std::move(children)}};
+                break;
+            default:
+                t = k::Term::float_primitive(k::FloatOp::FNeg, k::Type::floating(k::FloatFormat::Binary64),
+                                             std::move(children));
+                break;
         }
     }
     return t;
 }
 
 template <class Run>
-std::size_t every_failure(const k::Term& input, const k::Term& original,
-                          const k::Term& expected, Run run) {
+std::size_t every_failure(const k::Term& input, const k::Term& original, const k::Term& expected, Run run) {
     const auto baseline = live;
     const auto before = allocations;
     {
@@ -111,12 +133,24 @@ void normalization() {
     assert(context.lookup(k::DefId{7})->body == body);
 }
 } // namespace
-void* operator new(std::size_t n) { return allocate(n); }
-void* operator new[](std::size_t n) { return allocate(n); }
-void operator delete(void* p) noexcept { release(p); }
-void operator delete[](void* p) noexcept { release(p); }
-void operator delete(void* p, std::size_t) noexcept { release(p); }
-void operator delete[](void* p, std::size_t) noexcept { release(p); }
+void* operator new(std::size_t n) {
+    return allocate(n);
+}
+void* operator new[](std::size_t n) {
+    return allocate(n);
+}
+void operator delete(void* p) noexcept {
+    release(p);
+}
+void operator delete[](void* p) noexcept {
+    release(p);
+}
+void operator delete(void* p, std::size_t) noexcept {
+    release(p);
+}
+void operator delete[](void* p, std::size_t) noexcept {
+    release(p);
+}
 
 int main() {
     std::size_t tested = 0;

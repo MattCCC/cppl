@@ -17,45 +17,71 @@ std::size_t remaining = 0;
 bool fault = false;
 void* allocate(std::size_t size) {
     if (fault) {
-        if (remaining == 0) throw std::bad_alloc{};
+        if (remaining == 0)
+            throw std::bad_alloc{};
         --remaining;
     }
     void* p = std::malloc(size == 0 ? 1 : size);
-    if (!p) throw std::bad_alloc{};
+    if (!p)
+        throw std::bad_alloc{};
     ++live;
     return p;
 }
 void release(void* p) noexcept {
-    if (p) { assert(live != 0); --live; std::free(p); }
+    if (p) {
+        assert(live != 0);
+        --live;
+        std::free(p);
+    }
 }
 struct FailureScope {
-    explicit FailureScope(std::size_t n) { assert(!fault); remaining = n; fault = true; }
-    ~FailureScope() { fault = false; }
+    explicit FailureScope(std::size_t n) {
+        assert(!fault);
+        remaining = n;
+        fault = true;
+    }
+    ~FailureScope() {
+        fault = false;
+    }
     FailureScope(const FailureScope&) = delete;
     FailureScope& operator=(const FailureScope&) = delete;
 };
 } // namespace
-void* operator new(std::size_t size) { return allocate(size); }
-void* operator new[](std::size_t size) { return allocate(size); }
-void operator delete(void* p) noexcept { release(p); }
-void operator delete[](void* p) noexcept { release(p); }
-void operator delete(void* p, std::size_t) noexcept { release(p); }
-void operator delete[](void* p, std::size_t) noexcept { release(p); }
+void* operator new(std::size_t size) {
+    return allocate(size);
+}
+void* operator new[](std::size_t size) {
+    return allocate(size);
+}
+void operator delete(void* p) noexcept {
+    release(p);
+}
+void operator delete[](void* p) noexcept {
+    release(p);
+}
+void operator delete(void* p, std::size_t) noexcept {
+    release(p);
+}
+void operator delete[](void* p, std::size_t) noexcept {
+    release(p);
+}
 
 namespace {
 void require_empty(const k::Acceptance& a) {
     assert(!a.has_proposition());
     bool refused = false;
-    try { (void)a.proposition(); }
-    catch (const k::InvalidAcceptanceAccess&) { refused = true; }
+    try {
+        (void)a.proposition();
+    } catch (const k::InvalidAcceptanceAccess&) {
+        refused = true;
+    }
     assert(refused);
 }
 
 // Exercise direct assignment and the enclosing expected's assignment. The
 // successful copy can have a different allocation count; only a failed copy
 // must preserve the allocation count and the original capability exactly.
-template <class T, class Get>
-std::size_t assignment_prefixes(const T& source, const T& original, Get get) {
+template <class T, class Get> std::size_t assignment_prefixes(const T& source, const T& original, Get get) {
     const auto initial = live;
     std::size_t failures = 0;
     bool finished = false;
@@ -73,10 +99,14 @@ std::size_t assignment_prefixes(const T& source, const T& original, Get get) {
                 assert(get(target).proposition() == get(original).proposition());
                 assert(live == baseline);
             }
-            if (succeeded) assert(get(target).proposition() == get(source).proposition());
+            if (succeeded)
+                assert(get(target).proposition() == get(source).proposition());
         }
         assert(live == initial);
-        if (succeeded) { finished = true; break; }
+        if (succeeded) {
+            finished = true;
+            break;
+        }
         ++failures;
     }
     assert(finished && failures > 0);
@@ -87,10 +117,12 @@ void exercise(const k::CheckResult& left, const k::CheckResult& right) {
     const auto& a = left->proposition();
     const auto& b = right->proposition();
     assert(a != b);
-    const auto failures = assignment_prefixes(*right, *left,
-        [](const k::Acceptance& value) -> const k::Acceptance& { return value; });
-    const auto wrapped = assignment_prefixes(right, left,
-        [](const k::CheckResult& value) -> const k::Acceptance& { assert(value); return *value; });
+    const auto failures =
+        assignment_prefixes(*right, *left, [](const k::Acceptance& value) -> const k::Acceptance& { return value; });
+    const auto wrapped = assignment_prefixes(right, left, [](const k::CheckResult& value) -> const k::Acceptance& {
+        assert(value);
+        return *value;
+    });
     auto source = *left;
     auto destination = *right;
     const auto initial = live;
@@ -131,8 +163,8 @@ void exercise(const k::CheckResult& left, const k::CheckResult& right) {
         assert(moved_result.has_value());
         require_empty(*moved_result);
     }
-    std::cout << "acceptance copy failure prefixes: " << failures << " direct, "
-              << wrapped << " expected; moved-from and self-assignment checks passed\n";
+    std::cout << "acceptance copy failure prefixes: " << failures << " direct, " << wrapped
+              << " expected; moved-from and self-assignment checks passed\n";
 }
 } // namespace
 

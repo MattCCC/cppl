@@ -1,6 +1,7 @@
 // Exercise the real divide/remainder source across both magnitude branches.
 // This host-side oracle uses builtin division only on representable pairs.
 #include "cppl/kernel/types.hpp"
+
 #include <array>
 #include <cassert>
 #include <cstdint>
@@ -28,21 +29,40 @@ Wide next_value() {
 }
 std::uint64_t checked = 0;
 void check_pair(Wide n, Wide d) {
-    if (d == 0 || (n == minimum && d == -1)) return;
+    if (d == 0 || (n == minimum && d == -1))
+        return;
     assert(divide(n, d) == n / d);
     assert(remainder(n, d) == n % d);
     ++checked;
 }
-}
+} // namespace
 int main() {
     constexpr Wide p64 = Wide{1} << 64;
-    constexpr std::array<Wide, 21> edges{
-        minimum, minimum+1, -(Wide{1} << 126), -p64-1, -p64, -p64+1,
-        -3, -2, -1, 0, 1, 2, 3, p64-1, p64, p64+1,
-        (Wide{1} << 126)-1, Wide{1} << 126, (Wide{1} << 126)+1, maximum-1, maximum
-    };
-    for (Wide n : edges) for (Wide d : edges) check_pair(n, d);
-    for (unsigned i=0; i<50000; ++i) {
+    constexpr std::array<Wide, 21> edges{minimum,
+                                         minimum + 1,
+                                         -(Wide{1} << 126),
+                                         -p64 - 1,
+                                         -p64,
+                                         -p64 + 1,
+                                         -3,
+                                         -2,
+                                         -1,
+                                         0,
+                                         1,
+                                         2,
+                                         3,
+                                         p64 - 1,
+                                         p64,
+                                         p64 + 1,
+                                         (Wide{1} << 126) - 1,
+                                         Wide{1} << 126,
+                                         (Wide{1} << 126) + 1,
+                                         maximum - 1,
+                                         maximum};
+    for (Wide n : edges)
+        for (Wide d : edges)
+            check_pair(n, d);
+    for (unsigned i = 0; i < 50000; ++i) {
         const Wide n = next_value();
         const Wide d = next_value();
         check_pair(n, d);

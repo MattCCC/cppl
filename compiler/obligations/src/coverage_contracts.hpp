@@ -16,8 +16,9 @@
 
 namespace cppl::obligations::detail {
 
-inline std::vector<PropositionCoverageError> contract_statement_coverage(
-    const vir::Module& module, const Program& program, const DefinitionMap& definitions) {
+inline std::vector<PropositionCoverageError> contract_statement_coverage(const vir::Module& module,
+                                                                         const Program& program,
+                                                                         const DefinitionMap& definitions) {
     std::vector<PropositionCoverageError> errors;
     std::map<std::uint32_t, const vir::Function*> functions;
     for (const auto& function : module.functions) {
@@ -39,12 +40,18 @@ inline std::vector<PropositionCoverageError> contract_statement_coverage(
         const auto reject = [&](std::string field) {
             errors.push_back({function.range.begin, "contract " + plan.name + " differs from declaration: " + field});
         };
-        if (plan.name != stated.name || plan.symbol != stated.symbol) reject("resolved identity");
-        if (plan.parameters != stated.parameters || plan.result != stated.result) reject("signature");
-        if (plan.entry_values != stated.entry_values) reject("entry-value scope");
-        if (plan.preconditions != stated.preconditions) reject("preconditions");
-        if (!(plan.postcondition == stated.postcondition)) reject("postcondition");
-        if (!(plan.owed_at_return == stated.owed_at_return)) reject("normal return condition");
+        if (plan.name != stated.name || plan.symbol != stated.symbol)
+            reject("resolved identity");
+        if (plan.parameters != stated.parameters || plan.result != stated.result)
+            reject("signature");
+        if (plan.entry_values != stated.entry_values)
+            reject("entry-value scope");
+        if (plan.preconditions != stated.preconditions)
+            reject("preconditions");
+        if (!(plan.postcondition == stated.postcondition))
+            reject("postcondition");
+        if (!(plan.owed_at_return == stated.owed_at_return))
+            reject("normal return condition");
         if (plan.library_models != stated.library_models || plan.floating != stated.floating)
             reject("library or floating environment");
     }

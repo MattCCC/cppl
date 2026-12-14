@@ -500,7 +500,8 @@ std::expected<void, std::string> Composition::accept(std::size_t obligation, con
         const auto checked = kernel::check(program_.context, function.theorem, exported, {});
 #ifdef CPPL_CAPTURE_REPLAY
         obligations::observe_auxiliary_check(program_, "callee contract linkage", program_.context, function.theorem,
-                                             exported, program_.obligations[obligation].range.begin, checked.has_value());
+                                             exported, program_.obligations[obligation].range.begin,
+                                             checked.has_value());
 #endif
         if (!checked) {
             return std::unexpected("callee contract linkage failed: " + checked.error().detail);

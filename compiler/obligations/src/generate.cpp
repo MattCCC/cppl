@@ -1,5 +1,6 @@
 #include "cppl/obligations/generate.hpp"
 
+#include "coverage.hpp"
 #include "cppl/diagnostics/diagnostic.hpp"
 #include "cppl/elaboration/elaborate.hpp"
 #include "cppl/kernel/check.hpp"
@@ -18,7 +19,6 @@
 #include "cppl/vir/module.hpp"
 #include "cppl/vir/place.hpp"
 #include "cppl/vir/types.hpp"
-#include "coverage.hpp"
 #include "definedness.hpp"
 #include "generate_detail.hpp"
 #include "lowering.hpp"

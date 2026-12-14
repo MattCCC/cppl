@@ -1,6 +1,7 @@
 // Context identity is part of a proof capability, not a diagnostic name or
 // a hash of the goal. Exercise the real check() and Context::define() paths.
 #include "cppl/kernel/check.hpp"
+
 #include <cassert>
 #include <cstdlib>
 #include <iostream>
@@ -14,20 +15,32 @@ std::size_t budget = 0;
 bool fault = false;
 void* allocate(std::size_t n) {
     if (fault) {
-        if (budget == 0) throw std::bad_alloc{};
+        if (budget == 0)
+            throw std::bad_alloc{};
         --budget;
     }
     void* p = std::malloc(n == 0 ? 1 : n);
-    if (!p) throw std::bad_alloc{};
+    if (!p)
+        throw std::bad_alloc{};
     ++live;
     return p;
 }
 void release(void* p) noexcept {
-    if (p) { assert(live != 0); --live; std::free(p); }
+    if (p) {
+        assert(live != 0);
+        --live;
+        std::free(p);
+    }
 }
 struct FailureScope {
-    explicit FailureScope(std::size_t n) { assert(!fault); budget = n; fault = true; }
-    ~FailureScope() { fault = false; }
+    explicit FailureScope(std::size_t n) {
+        assert(!fault);
+        budget = n;
+        fault = true;
+    }
+    ~FailureScope() {
+        fault = false;
+    }
     FailureScope(const FailureScope&) = delete;
     FailureScope& operator=(const FailureScope&) = delete;
 };
@@ -39,12 +52,24 @@ k::Proposition goal() {
     return k::Proposition::equality(k::Type{I}, k::Term::call(k::DefId{7}, {}), k::Term::literal(I, 0));
 }
 } // namespace
-void* operator new(std::size_t n) { return allocate(n); }
-void* operator new[](std::size_t n) { return allocate(n); }
-void operator delete(void* p) noexcept { release(p); }
-void operator delete[](void* p) noexcept { release(p); }
-void operator delete(void* p, std::size_t) noexcept { release(p); }
-void operator delete[](void* p, std::size_t) noexcept { release(p); }
+void* operator new(std::size_t n) {
+    return allocate(n);
+}
+void* operator new[](std::size_t n) {
+    return allocate(n);
+}
+void operator delete(void* p) noexcept {
+    release(p);
+}
+void operator delete[](void* p) noexcept {
+    release(p);
+}
+void operator delete(void* p, std::size_t) noexcept {
+    release(p);
+}
+void operator delete[](void* p, std::size_t) noexcept {
+    release(p);
+}
 
 int main() {
     const auto initial = live;
@@ -109,16 +134,22 @@ int main() {
         }
         assert(committed && define_failures >= 2);
         // Context copy assignment is a transaction on rows and revision.
-        auto bad_token = k::check(bad,
-            k::Proposition::equality(k::Type{I}, k::Term::call(k::DefId{7}, {}), k::Term::literal(I, 1)), proof, {});
+        auto bad_token =
+            k::check(bad, k::Proposition::equality(k::Type{I}, k::Term::call(k::DefId{7}, {}), k::Term::literal(I, 1)),
+                     proof, {});
         assert(bad_token);
         committed = false;
         for (std::size_t n = 0; n < 4096; ++n) {
             k::Context trial = good;
             const auto baseline = live;
             bool success = false;
-            try { FailureScope scope(n); trial = bad; success = true; }
-            catch (const std::bad_alloc&) { assert(!fault); }
+            try {
+                FailureScope scope(n);
+                trial = bad;
+                success = true;
+            } catch (const std::bad_alloc&) {
+                assert(!fault);
+            }
             if (success) {
                 assert(!accepted->matches_context(trial) && bad_token->matches_context(trial));
                 assert(!k::check(trial, P, proof, {}));

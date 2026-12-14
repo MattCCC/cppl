@@ -15,20 +15,31 @@ const Type binary64 = Type::floating(FloatFormat::Binary64);
 const Type record = Type::value("T", {boolean});
 const Type array = Type::indexed(boolean, 4);
 
-Term v(std::uint32_t i) { return Term::variable(VarIndex{i}); }
-Proposition eq(Term a, Term b) { return Proposition::equality(boolean, a, b); }
+Term v(std::uint32_t i) {
+    return Term::variable(VarIndex{i});
+}
+Proposition eq(Term a, Term b) {
+    return Proposition::equality(boolean, a, b);
+}
 
 template <class F> void refuses(F run) {
     bool caught = false;
-    try { run(); } catch (const SubstitutionOverflow&) { caught = true; }
+    try {
+        run();
+    } catch (const SubstitutionOverflow&) {
+        caught = true;
+    }
     assert(caught);
 }
 
 // Every term alternative; no well-formedness assumption is used by this test.
 std::vector<Term> terms(std::uint32_t i) {
-    return {v(i), Term::literal(kBoolean, 1), Term::call(DefId{7}, {v(i)}),
+    return {v(i),
+            Term::literal(kBoolean, 1),
+            Term::call(DefId{7}, {v(i)}),
             Term::primitive(PrimOp::Not, kBoolean, {v(i)}),
-            Term::project(record, 0, v(i)), Term::element(array, v(i), v(i)),
+            Term::project(record, 0, v(i)),
+            Term::element(array, v(i), v(i)),
             Term::float_literal(FloatFormat::Binary64, 0),
             Term::float_primitive(FloatOp::FNeg, binary64, {v(i)})};
 }
@@ -36,22 +47,26 @@ std::vector<Term> terms(std::uint32_t i) {
 std::vector<Proposition> propositions(std::uint32_t i) {
     const auto p = eq(v(i), v(i));
     const auto b = eq(v(i + 1), v(0));
-    return {p, Proposition::for_all(boolean, b), Proposition::exists(boolean, b),
-            Proposition::implication(p, p), Proposition::conjunction(p, p),
-            Proposition::disjunction(p, p), Proposition::falsity()};
+    return {p,
+            Proposition::for_all(boolean, b),
+            Proposition::exists(boolean, b),
+            Proposition::implication(p, p),
+            Proposition::conjunction(p, p),
+            Proposition::disjunction(p, p),
+            Proposition::falsity()};
 }
 } // namespace
 
 int main() {
     assert(shift(v(high), 0) == v(high));
-    assert(shift(v(high-1), 1) == v(high));
+    assert(shift(v(high - 1), 1) == v(high));
     assert(shift(v(0), high) == v(high));
-    assert(shift(v(high-1), 1, high) == v(high-1));
+    assert(shift(v(high - 1), 1, high) == v(high - 1));
     refuses([] { (void)shift(v(high), 1); });
     refuses([] { (void)shift(v(1), high); });
     assert(instantiate(v(high), v(0), high) == v(high));
-    assert(instantiate(v(high), v(0), high-1) == v(high-1));
-    assert(instantiate(v(high-1), v(0), high) == v(high-1));
+    assert(instantiate(v(high), v(0), high - 1) == v(high - 1));
+    assert(instantiate(v(high - 1), v(0), high) == v(high - 1));
     refuses([] { (void)instantiate(v(1), v(high), 1); });
     refuses([] { (void)shift(Proposition::for_all(boolean, Proposition::falsity()), 1, high); });
     refuses([] { (void)shift(Proposition::exists(boolean, Proposition::falsity()), 1, high); });
@@ -76,8 +91,7 @@ int main() {
     }
     // Capture avoidance: the inner binder stays #0; the witness is lifted.
     const auto nested = Proposition::for_all(boolean, Proposition::exists(boolean, eq(v(2), v(0))));
-    assert(instantiate(nested, v(4)) ==
-           Proposition::for_all(boolean, Proposition::exists(boolean, eq(v(6), v(0)))));
+    assert(instantiate(nested, v(4)) == Proposition::for_all(boolean, Proposition::exists(boolean, eq(v(6), v(0)))));
     refuses([&] { (void)instantiate(nested, v(high)); });
     // Deep copies have distinct storage, and mutation of a copy cannot change the original.
     auto copy = nested;

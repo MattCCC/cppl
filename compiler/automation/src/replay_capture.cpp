@@ -102,8 +102,8 @@ void ReplayCapture::add(artifact::EvidenceObligation entry, std::string status) 
 }
 
 void ReplayCapture::candidate(const obligations::Obligation& obligation,
-                              const std::vector<obligations::TrustedPremise>& premises,
-                              const kernel::ProofTerm& proof, bool accepted) {
+                              const std::vector<obligations::TrustedPremise>& premises, const kernel::ProofTerm& proof,
+                              bool accepted) {
     if (directory_.empty())
         return;
     mark(obligation);
@@ -127,7 +127,7 @@ void ReplayCapture::no_candidate(const obligations::Obligation& obligation) {
         return;
     mark(obligation);
     observations_ += phase_ + " SKIPPED " + std::to_string(observation_index_++) + " " +
-        artifact::replay_quote(obligation.id.text()) + "\n";
+                     artifact::replay_quote(obligation.id.text()) + "\n";
     ++skipped_;
 }
 
@@ -219,9 +219,9 @@ void ReplayCapture::finish() {
     if (!inputs_)
         throw std::runtime_error("M5 capture cannot close input ledger");
     write(directory_ / "observations", observations_);
-    write(directory_ / "complete", std::to_string(program_.obligations.size()) + " " +
-          std::to_string(candidates_) + " " + std::to_string(trusted_) + " " + std::to_string(skipped_) + " " +
-          std::to_string(written_checks_) + " " + std::to_string(auxiliary_checks_) + " " +
-          std::to_string(batches_) + "\n");
+    write(directory_ / "complete", std::to_string(program_.obligations.size()) + " " + std::to_string(candidates_) +
+                                       " " + std::to_string(trusted_) + " " + std::to_string(skipped_) + " " +
+                                       std::to_string(written_checks_) + " " + std::to_string(auxiliary_checks_) + " " +
+                                       std::to_string(batches_) + "\n");
 }
 } // namespace cppl::automation::detail

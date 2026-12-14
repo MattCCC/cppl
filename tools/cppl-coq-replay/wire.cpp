@@ -361,13 +361,13 @@ std::string document_obligation(const artifact::EvidenceObligation& o) {
     append_wire(out, bytes(o.id));
     append_wire(out, " ");
     append_wire(out, array(o.premises, [](const artifact::EvidencePremise& p) {
-        std::string premise = "(Pair ";
-        append_wire(premise, bytes(p.name));
-        append_wire(premise, " ");
-        append_wire(premise, prop(p.proposition));
-        append_wire(premise, ")");
-        return premise;
-    }));
+                    std::string premise = "(Pair ";
+                    append_wire(premise, bytes(p.name));
+                    append_wire(premise, " ");
+                    append_wire(premise, prop(p.proposition));
+                    append_wire(premise, ")");
+                    return premise;
+                }));
     append_wire(out, " ");
     append_wire(out, prop(o.goal));
     if (o.proof) {
@@ -438,14 +438,15 @@ std::string system_case(const kernel::Context& context, const std::vector<kernel
                         const std::optional<kernel::ArithmeticSystem>& expected) {
     std::string result = "None";
     if (expected) {
-        result = "(Some (System " + nat(expected->variables.size()) + " " + array(expected->constraints, constraint) +
-                 " " + array(expected->disjunctions, [](const auto& pair) {
-                     return "(Pair " + constraint(pair[0]) + " " + constraint(pair[1]) + ")";
-                 }) + "))";
+        result =
+            "(Some (System " + nat(expected->variables.size()) + " " + array(expected->constraints, constraint) + " " +
+            array(expected->disjunctions,
+                  [](const auto& pair) { return "(Pair " + constraint(pair[0]) + " " + constraint(pair[1]) + ")"; }) +
+            "))";
     }
     std::string out = "(SystemCase " + array(context.definitions(), definition) + " " +
-                      array(locals, [](const kernel::Type& t) { return type(t); }) + " " +
-                      array(facts, prop) + " " + prop(goal) + " " + result + ")\n";
+                      array(locals, [](const kernel::Type& t) { return type(t); }) + " " + array(facts, prop) + " " +
+                      prop(goal) + " " + result + ")\n";
     bound(out);
     return out;
 }

@@ -17,21 +17,36 @@ const Type boolean{kBoolean};
 const Type record = Type::value("T", {boolean});
 const Type array = Type::indexed(boolean, 4);
 const Type fp = Type::floating(FloatFormat::Binary64);
-Term v(std::uint32_t i) { return Term::variable(VarIndex{i}); }
-Term call(std::vector<Term> args) { return Term::call(DefId{7}, std::move(args)); }
+Term v(std::uint32_t i) {
+    return Term::variable(VarIndex{i});
+}
+Term call(std::vector<Term> args) {
+    return Term::call(DefId{7}, std::move(args));
+}
 Term wrap(unsigned tag, const std::vector<Term>& args) {
     switch (tag) {
-        case 0: return call(args);
-        case 1: return Term::primitive(PrimOp::Not, kBoolean, args);
-        case 2: return Term{Projection{record, 0, args}};
-        case 3: return Term{Element{array, args}};
-        default: return Term::float_primitive(FloatOp::FNeg, fp, args);
+        case 0:
+            return call(args);
+        case 1:
+            return Term::primitive(PrimOp::Not, kBoolean, args);
+        case 2:
+            return Term{Projection{record, 0, args}};
+        case 3:
+            return Term{Element{array, args}};
+        default:
+            return Term::float_primitive(FloatOp::FNeg, fp, args);
     }
 }
-Proposition eq(Term a, Term b) { return Proposition::equality(boolean, std::move(a), std::move(b)); }
+Proposition eq(Term a, Term b) {
+    return Proposition::equality(boolean, std::move(a), std::move(b));
+}
 template <class F> void refuses(F run) {
     bool caught = false;
-    try { run(); } catch (const SubstitutionOverflow&) { caught = true; }
+    try {
+        run();
+    } catch (const SubstitutionOverflow&) {
+        caught = true;
+    }
     assert(caught);
 }
 } // namespace
@@ -73,9 +88,9 @@ int main() {
     }
     // Both quantifier forms increase depth; the lifted witness stays free.
     for (std::uint32_t depth = 0; depth < 65; ++depth) {
-        auto input = eq(v(depth), v(depth+1));
-        auto expected_shift = eq(v(depth+3), v(depth+4));
-        auto expected_inst = eq(v(11+depth), v(depth));
+        auto input = eq(v(depth), v(depth + 1));
+        auto expected_shift = eq(v(depth + 3), v(depth + 4));
+        auto expected_inst = eq(v(11 + depth), v(depth));
         for (std::uint32_t i = 0; i < depth; ++i) {
             if (i % 2 == 0) {
                 input = Proposition::for_all(boolean, input);

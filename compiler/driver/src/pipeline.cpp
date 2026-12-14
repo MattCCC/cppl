@@ -517,7 +517,8 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
         if (auto expected = record_replay_inventory(program, results)) {
             inventory = std::move(*expected);
         } else {
-            report(engine, diagnostics::Category::Internal, "could not record the claim inventory: " + expected.error());
+            report(engine, diagnostics::Category::Internal,
+                   "could not record the claim inventory: " + expected.error());
         }
         if (auto recorded = record_evidence(program, results, accepted)) {
             evidence = artifact::write_evidence(*recorded);
@@ -867,7 +868,8 @@ PipelineOutcome run_pipeline(const PipelineRequest& request, diagnostics::Engine
     }
     const auto expected = inventory.value_or(empty_replay_inventory());
     if ((outcome.has_cppl && !inventory.has_value()) || artifact::replay_inventory(*decoded) != expected) {
-        report(engine, diagnostics::Category::Internal, "serialized evidence differs from the independent claim inventory");
+        report(engine, diagnostics::Category::Internal,
+               "serialized evidence differs from the independent claim inventory");
         outcome.failed = true;
         return outcome;
     }
