@@ -67,6 +67,8 @@ twin	integer_domains.cpp	negative/twins/integer_domains.cpp	error \[proof-failur
 twin	link_binding/bounded.cpp	negative/twins/link_binding_bounded.cpp	error \[kernel-rejection\]: return path 'halve path [0-9]+' does not satisfy its contract	-	-
 twin	link_binding/relay.cpp	negative/twins/link_binding_relay.cpp	error \[kernel-rejection\]: return path 'relay path [0-9]+' does not satisfy its contract	link_binding/bounded.cpp	-
 twin	link_binding/client.cpp	negative/twins/link_binding_client.cpp	error \[kernel-rejection\]: return path 'relayed_half path [0-9]+' does not satisfy its contract	link_binding/bounded.cpp,link_binding/relay.cpp	-
+twin	link_binding/instances.cpp	negative/twins/link_binding_instances.cpp	error \[proof-failure\]: verified function 'within_two' does not satisfy its contract	-	-
+twin	link_binding/replaceable.cpp	negative/twins/link_binding_replaceable.cpp	error \[proof-failure\]: verified function 'fallback' does not satisfy its contract	-	-
 twin	logical_composition.cpp	negative/twins/logical_composition.cpp	error \[kernel-rejection\]: law 'resolved_equivalence' is not proven	-	-
 twin	member_storage.cpp	negative/twins/member_storage.cpp	error \[kernel-rejection\]: return path 'reset_then_read path [0-9]+' does not satisfy its contract	-	-
 twin	provenance_matrix.cpp	negative/twins/provenance_matrix.cpp	error \[proof-failure\]: verified function 'trusted_source' does not satisfy its contract	-	-
