@@ -61,6 +61,7 @@ fi
 image=cppl-ci-linux
 build_target=ci
 formal=0
+snapshot=0
 cache=0
 mount=/workspace/build/ci
 if [ "${preset}" = ci-formal ]; then
@@ -68,8 +69,10 @@ if [ "${preset}" = ci-formal ]; then
     # Query the daemon rather than the client (Docker contexts may be remote).
     # Use one native platform for the build and every container invocation.
     # Podman's Docker-compatible CLI reports the engine under Host.
-    architecture=$(docker info --format '{{.Architecture}}' 2>/dev/null) ||
+    if ! architecture=$(docker info --format '{{.Architecture}}' 2>/dev/null); then
         architecture=$(docker info --format '{{.Host.Arch}}')
+        snapshot=1
+    fi
     case "$architecture" in
         x86_64|amd64) platform=linux/amd64 ;;
         aarch64|arm64) platform=linux/arm64 ;;
@@ -140,7 +143,7 @@ volume="cppl-ci-linux-build-$(id -u)-$$"
 if [ "$cache" = 1 ]; then
     checkout_key=$(printf '%s' "$root" | git hash-object --stdin)
     cache_volume="cppl-ci-rocq-cache-$(id -u)-${checkout_key}"
-    docker volume create "$cache_volume" >/dev/null
+    docker volume inspect "$cache_volume" >/dev/null 2>&1 || docker volume create "$cache_volume" >/dev/null
     docker run --rm --user 0:0 --volume "$cache_volume:/coq-cache" "$image" \
         chown "$(id -u):$(id -g)" /coq-cache
     set -- "$@" --volume "$cache_volume:/coq-cache" --env CPPL_COQ_CACHE_DIR=/coq-cache
@@ -162,6 +165,8 @@ fi
 docker volume create "${volume}" >/dev/null
 cleanup() {
     status=$?
+    if [ -n "${files:-}" ]; then rm -f "$files"; fi
+    if [ -n "${archive:-}" ]; then rm -f "$archive"; fi
     if [ "${formal}" = 1 ] && [ "${status}" -ne 0 ]; then
         printf 'Formal CI failed; build/log volume retained: %s\n' "${volume}" >&2
         printf 'Inspect: docker run --rm -it -v %s:/build %s bash\n' "${volume}" "${image}" >&2
@@ -171,6 +176,8 @@ cleanup() {
     fi
     exit "${status}"
 }
+files=
+archive=
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
@@ -182,12 +189,27 @@ docker run \
     "${image}" \
     chown "$(id -u):$(id -g)" /build
 
+if [ "$snapshot" = 1 ]; then
+    # Rootless Podman cannot read a private checkout under SELinux. Copy
+    # the working sources into the disposable volume without relabelling
+    # the checkout or changing its ownership. Keep ignored builds out.
+    mkdir -p build
+    files=$(mktemp build/ci-files.XXXXXXXX)
+    archive=$(mktemp build/ci-source.XXXXXXXX)
+    git ls-files -z --cached --others --exclude-standard > "$files"
+    tar -cf "$archive" --no-recursion --null -T "$files"
+    docker run --rm --interactive --user "$(id -u):$(id -g)" \
+        --volume "${volume}:/workspace:U" --workdir /workspace "$image" tar -xf - < "$archive"
+    rm -f "$files" "$archive"
+    set -- --volume "${volume}:/workspace" "$@"
+else
+    set -- --volume "${root}:/workspace" --volume "${volume}:${mount}" "$@"
+fi
+
 docker run \
     --rm \
     --init \
     --user "$(id -u):$(id -g)" \
-    --volume "${root}:/workspace" \
-    --volume "${volume}:${mount}" \
     --env "CPPL_CI_PRESET=${preset}" \
     "$@" \
     --workdir /workspace \
