@@ -42,9 +42,18 @@ check() {
     fi
     count=$((count+1))
 }
-set_mock emitter 'typed-wire' 0
+stage_wire() {
+    local wire='(ReplayDocument x x (L) (L' i
+    for ((i=0; i<$1; ++i)); do
+        wire+=" (ReplayObligation x$(printf '%02x' "$i") (L) PFalse None)"
+    done
+    set_mock emitter "$wire))"$'\n' 0
+}
+stage_wire 1
 set_mock native "$prove" 0; set_mock checker $'PROVEN 0\nCOMPLETE 1\n' 0; check 0
+stage_wire 0
 set_mock native "$summary0"$'\n' 0; set_mock checker $'COMPLETE 0\n' 0; check 0
+stage_wire 4
 set_mock native "$mixed" 1; set_mock checker "$mixedref" 1; check 1
 # Every disagreement remains fatal even when both processes exit identically.
 for mismatch in $'RELATIVE 0\nRELATIVE 1\nTRUSTED 2\nREJECTED 3\nCOMPLETE 4\n' \
@@ -68,7 +77,7 @@ set_mock native '' 1; set_mock emitter '' 3; check 1
 # Missing or failed converter/checker never falls back to native acceptance.
 set_mock native "$prove" 0
 for failure in 1 2 4 126 127 137; do set_mock emitter '' "$failure"; check 70; done
-set_mock emitter 'typed-wire' 0
+stage_wire 1
 set_mock checker '' 2; check 70
 set_mock checker $'PROVEN 0\n' 2; check 70
 saved=$CPPL_REFERENCE_CHECKER; export CPPL_REFERENCE_CHECKER="$work/not-installed"; check 70
