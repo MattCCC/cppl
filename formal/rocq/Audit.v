@@ -1432,6 +1432,11 @@ Print Assumptions NativeCheckerFrames.frame_accepts_term_at_exact_depth.
 (* M7 bounded context admission, dependency order and vector commit. *)
 From CppL Require NativeBoundedContext.
 Print Assumptions NativeBoundedContext.supported_parameters_sound.
+Print Assumptions NativeBoundedContext.decoded_replay_budget.
+Print Assumptions NativeBoundedContext.decoded_replay_check.
+Print Assumptions NativeBoundedContext.supported_native_decode.
+Print Assumptions NativeBoundedContext.supported_replay_budget.
+Print Assumptions NativeBoundedContext.inferred_replay_shape.
 Print Assumptions NativeBoundedContext.bounded_define_refines.
 Print Assumptions NativeBoundedContext.bounded_define_previous_only.
 Print Assumptions NativeBoundedContext.bounded_admit_refines.

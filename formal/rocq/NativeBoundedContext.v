@@ -6,7 +6,7 @@
    by this normal-return evaluator. *)
 From Stdlib Require Import List Bool Arith Lia ZArith Wf_nat.
 From CppL Require Import Syntax Semantics Typing Checker Certificate Linear Normalize
-  EvidenceReplay NativeContextAdmission NativeTypingExecution NativeBudget
+  EvidenceReplay ReplayLimits NativeTypeAdmission NativeContextAdmission NativeTypingExecution NativeBudget
   KernelFuel NativeAcceptance NativeExecution NativeContainers NativeRecursiveLifetime NativeRecursiveValue
   NativeBoxSource NativeLayoutInjectivity.
 From Stdlib Require String.
@@ -39,6 +39,91 @@ Proof.
   intros ps H. apply forallb_forall. intros T I.
   apply native_type_supported_sound. rewrite forallb_forall in H. now apply H.
 Qed.
+(* A successful native decode pays for the same depth and node count
+   checked during replay. Derive the bound from the traversal itself. *)
+Lemma decoded_replay_budget : forall depth n raw T k,
+  decode_native_type depth n raw = Some (T,k) ->
+  replay_type_shape depth T = true /\ k + replay_type_nodes depth T = n.
+Proof.
+  induction depth as [|depth IH]; intros [|n] raw T k E; try discriminate.
+  destruct raw as [w s|name xs|extent es|f|]; cbn [decode_native_type] in E.
+  - destruct s as [|[|s]]; cbn [decode_int_type pack_type] in E; try discriminate;
+      destruct (int_ty_ok w _); inversion E; subst; cbn [replay_type_shape replay_type_nodes]; split; auto; lia.
+  - destruct ((0 <? String.length name) && (String.length name <=? 4096) &&
+      (length xs <=? 256)) eqn:B; [|discriminate].
+    destruct (decode_type_vector (decode_native_type depth) n xs) as [[ts j]|] eqn:V; [|discriminate].
+    inversion E; subst T j; clear E.
+    assert (C : length ts = length xs /\ forallb (replay_type_shape depth) ts = true /\
+      k + fold_right (fun U acc => replay_type_nodes depth U + acc) 0 ts = n).
+    { clear B. revert ts n k V. induction xs as [|x xs Tail]; intros ts n k V; cbn [decode_type_vector] in V.
+      - inversion V; subst. simpl. repeat split; lia.
+      - destruct (decode_native_type depth n x) as [[U m]|] eqn:D; [|discriminate].
+        destruct (decode_type_vector (decode_native_type depth) m xs) as [[us p]|] eqn:F; [|discriminate].
+        inversion V; subst ts p. destruct (IH _ _ _ _ D) as [S N].
+        destruct (Tail _ _ _ F) as [L [A M]]. cbn [length forallb fold_right]. rewrite S,A,L. repeat split; lia. }
+    destruct C as [L [A N]]. cbn [replay_type_shape replay_type_nodes]. rewrite L,B,A. split; [reflexivity|lia].
+  - destruct es as [|x [|y ys]]; try discriminate.
+    destruct (0 <? extent)%Z; [|discriminate].
+    destruct (decode_native_type depth n x) as [[U j]|] eqn:D; [|discriminate].
+    inversion E; subst. destruct (IH _ _ _ _ D) as [S N].
+    cbn [replay_type_shape replay_type_nodes]. split; [exact S|lia].
+  - destruct f as [|[|f]]; inversion E; subst; cbn [replay_type_shape replay_type_nodes]; split; auto; lia.
+  - discriminate.
+Qed.
+
+Lemma decoded_replay_check : forall depth n raw T,
+  (exists k, decode_native_type depth n raw = Some (T,k)) ->
+  replay_type_shape depth T && (replay_type_nodes depth T <=? n) = true.
+Proof.
+  intros depth n raw T [k D]. destruct (decoded_replay_budget _ _ _ _ _ D) as [S N].
+  apply andb_true_iff. split; [exact S|]. apply Nat.leb_le. lia.
+Qed.
+
+Lemma supported_native_decode : forall T, native_type_supported T = true ->
+  admit_native_type (encode_native_type T) = Some T.
+Proof.
+  intros T. unfold native_type_supported. generalize (admit_native_type (encode_native_type T)).
+  intros [U|] E; [apply ty_eqb_eq in E; now subst U|discriminate].
+Qed.
+
+(* Do not expand the fixed 65-level traversal during conversion. *)
+Local Opaque replay_type_shape replay_type_nodes decode_native_type.
+Lemma supported_replay_budget : forall T, native_type_supported T = true -> replay_type_budget T = true.
+Proof.
+  intros T H. unfold replay_type_budget.
+  exact (decoded_replay_check 65 4096 _ T
+    (admitted_native_type_result _ T (supported_native_decode T H))).
+Qed.
+
+Lemma inferred_replay_shape : forall fuel sig locals t T,
+  infer_native_type sig locals fuel t = Some T -> replay_term_shape fuel t = true.
+Proof.
+  induction fuel as [|k IH]; intros sig locals t T E; [discriminate|].
+  assert (Children : forall ts As, infer_children (infer_native_type sig locals k) ts = Some As ->
+      forallb (replay_term_shape k) ts = true).
+  { induction ts as [|u us Tail]; intros As C; [reflexivity|]. cbn [infer_children] in C.
+    destruct (infer_native_type sig locals k u) as [U|] eqn:D; [|discriminate].
+    destruct (infer_children (infer_native_type sig locals k) us) as [rest|] eqn:F; [|discriminate].
+    cbn [forallb]. rewrite (IH _ _ _ _ D). apply Tail with rest. reflexivity. }
+  destruct t as [i|w s v|d ts|o w s ts|D i u|D u x|F b|o U ts];
+    cbn [infer_native_type replay_term_shape] in *; try reflexivity.
+  - destruct (sig d) as [[ps R]|]; [|discriminate].
+    destruct (length ps =? length ts); [|discriminate].
+    destruct (infer_children _ ts) eqn:C; [eapply Children; exact C|discriminate].
+  - destruct (native_integer_guard o w s (length ts)); [|discriminate].
+    destruct (infer_children _ ts) eqn:C; [eapply Children; exact C|discriminate].
+  - destruct D; try discriminate. destruct (native_type_supported _) eqn:S; [|discriminate].
+    destruct (nth_error _ i); [|discriminate]. destruct (teq _ _) eqn:Q; [|discriminate].
+    apply teq_true in Q. rewrite (supported_replay_budget _ S). eapply IH; exact Q.
+  - destruct D; try discriminate. destruct (native_type_supported _ && teq _ _) eqn:B; [|discriminate].
+    apply andb_true_iff in B as [S Q]. apply teq_true in Q.
+    destruct (infer_native_type sig locals k x) eqn:X; [|discriminate].
+    rewrite (supported_replay_budget _ S), (IH _ _ _ _ Q), (IH _ _ _ _ X). reflexivity.
+  - destruct (infer_children _ ts) eqn:C; [|discriminate].
+    destruct (native_type_supported U) eqn:S; [|discriminate].
+    rewrite (supported_replay_budget _ S). eapply Children; exact C.
+Qed.
+
 Theorem bounded_define_refines : forall ds row next,
   bounded_define ds row = Some next -> context_define ds row = Some next.
 Proof.
@@ -51,10 +136,11 @@ Proof.
     [|discriminate].
   destruct (ty_eqb T R) eqn:Q; [|discriminate].
   apply ty_eqb_eq in Q. subst T.
-  apply infer_native_public_refines in B as [_ B].
-  cbn [context_define definition_id]. rewrite L. cbn [replay_def_ok].
-  rewrite (supported_parameters_sound _ PS), (native_type_supported_sound _ RT), B, teq_some.
-  exact E.
+  assert (Shape : replay_term_budget b = true).
+  { unfold infer_native_public in B. destruct (Z.of_nat definition_typing_depth <? uint32_max)%Z;
+      [eapply inferred_replay_shape; exact B|discriminate]. }
+  unfold context_define. cbn [definition_id]. rewrite L. unfold replay_def_ok.
+  unfold definition_typing_depth in B. rewrite PS, RT, Shape, B, teq_some. exact E.
 Qed.
 Theorem bounded_define_previous_only : forall ds key ps R b next callee,
   bounded_define ds (ReplayDefinition key ps R b) = Some next ->
@@ -217,7 +303,7 @@ Corollary bounded_admit_well_founded : forall pending ds,
   bounded_admit [] pending = Some ds -> well_founded (direct_dependency ds).
 Proof.
   intros pending ds E. apply ordered_dependencies_well_founded.
-  eapply bounded_admit_ordered; [intros row H; inversion H|exact E].
+  apply (bounded_admit_ordered pending [] ds); [intros row H; inversion H|exact E].
 Qed.
 
 (* Derive the logical context from admitted rows, not from externally
@@ -450,7 +536,7 @@ Proof.
   change (bounded_admit [] pending = Some (vector_values w)) in B.
   pose proof (bounded_admit_exact_order _ _ _ B) as A. cbn in A.
   split; [exact W|]. split; [exact A|]. split.
-  - eapply bounded_admit_unique; [constructor|exact B].
+  - apply (bounded_admit_unique pending [] _); [constructor|exact B].
   - eapply bounded_admit_well_founded; eauto.
 Qed.
 Example vector_context_failed_growth_keeps_empty :
@@ -496,7 +582,7 @@ Theorem vector_admitted_owned_check_refines : forall identity policy pending dep
   (0 <= limit <= uint64_max)%Z -> recursive_heap_wf h ->
   vector_admitted_owned_check identity policy pending depth degree limit l m facts pol fuel budget h goal evidence P e = Some (Returned after (Some copy)) ->
   exists C, bounded_context pending = Some C /\
-    kernel_check_at C (S depth) l check_certificate P e = true /\
+    kernel_check_at_normal C (S depth) l check_certificate P e = true /\
     (forall d, c_sig C d = replay_sig pending d) /\
     (forall d, c_body C d = replay_body pending d) /\
     well_founded (direct_dependency pending) /\ read_live_tree after copy = Some (prop_layout P).
@@ -506,7 +592,7 @@ Proof.
   rewrite (vector_admitted_owned_check_agrees identity policy pending depth degree limit l m facts pol fuel budget h goal evidence P e v V) in E.
   destruct (admitted_owned_check_refines pending depth degree limit l m facts pol fuel budget h goal evidence P e after copy L W E) as [C [D [K R]]].
   destruct (bounded_context_native_tables _ _ D) as [Sig [Body [_ WF]]].
-  exists C. repeat split; assumption.
+  exists C. exact (conj D (conj K (conj Sig (conj Body (conj WF R))))).
 Qed.
 Theorem vector_admitted_owned_check_sound : forall identity policy pending C (M : model C) depth degree limit l m facts pol fuel budget h goal evidence P e after copy,
   bounded_context pending = Some C -> (0 <= limit <= uint64_max)%Z -> recursive_heap_wf h ->
