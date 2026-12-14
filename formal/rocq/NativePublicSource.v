@@ -102,7 +102,7 @@ Fixpoint public_parse_body (fuel : nat) (src : list string) : option (list publi
           | None => None end
       end
   end.
-Definition public_render_body (ss : list public_stmt) := concat (map public_stmt_lines ss) ++ public_handler.
+Definition public_render_body (ss : list public_stmt) := List.concat (map public_stmt_lines ss) ++ public_handler.
 Lemma public_parse_body_exact : forall fuel src ss,
   public_parse_body fuel src = Some ss -> src = public_render_body ss.
 Proof.
@@ -194,8 +194,8 @@ Proof.
   unfold configured_frame_check, public_statements.
   cbn [public_execute public_instruction frame_then frame_const frame_guard].
   destruct (configured_depth_admitted L) eqn:D; [|reflexivity].
-  cbn [public_declare_locals local_values empty_frames frame_locals vector_values vector_empty vector_entries].
-  unfold frame_public, frame_then.
+  assert (Init : public_declare_locals empty_frames = Some (Returned empty_frames true)) by reflexivity.
+  unfold frame_public, frame_then. rewrite Init.
   destruct (frame_validate (c_sig C) (configured_depth L) policy (configured_frame_fuel L) P empty_frames)
     as [[after [|]|after ex| |]|] eqn:V; try reflexivity.
   pose proof (frame_validate_contract (c_sig C) (configured_depth L) policy (configured_frame_fuel L) P
@@ -231,10 +231,7 @@ Theorem public_source_execution_exact : forall src C L system_allowed policy bud
 Proof.
   intros src C L system_allowed policy budget h goal evidence P e result E.
   unfold execute_public_source in E. destruct (compile_public_source src) as [ss|] eqn:S; [|discriminate].
-  apply compile_public_source_exact in S as [Q _]. subst ss. inversion E; subst result.
-  unfold configured_owned_check. destruct (configured_depth_admitted L); [|reflexivity].
-  destruct (live_matches h goal (prop_layout P) && live_matches h evidence (evid_layout e)); [|reflexivity].
-  now rewrite public_execute_configured.
+  apply compile_public_source_exact in S as [Q _]. subst ss. rewrite public_execute_configured in E. injection E as <-. reflexivity.
 Qed.
 Theorem public_source_acceptance_refines : forall src C L system_allowed policy budget h goal evidence P e after copy,
   (0 <= configured_steps L <= uint64_max)%Z -> recursive_heap_wf h ->
