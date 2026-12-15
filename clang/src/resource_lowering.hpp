@@ -34,6 +34,12 @@ namespace cppl::clangbridge::detail {
                                                                                      std::string_view symbol,
                                                                                      std::string_view prefix);
 
+// For an exact erased runtime unit, independently refuse constructs whose
+// definedness/implicit effects are not covered by the standalone resource
+// slice, then use the same resource lowering. No contract is assumed here.
+[[nodiscard]] std::expected<ResourceProgram, ResourceRefusal> lower_certifiable_resource_program(
+    CXCursor definition, std::string_view symbol);
+
 class ResourceLowering {
   public:
     ResourceLowering(std::string_view symbol, std::string_view prefix);

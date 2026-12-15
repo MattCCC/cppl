@@ -71,6 +71,7 @@ add_library(cppl_clang STATIC
     src/refined_objects.cpp
     src/refinements.cpp
     src/refused_casts.cpp
+    src/resource_admission.cpp
     src/resource_lowering.cpp
     src/resource_places.cpp
     src/resource_values.cpp

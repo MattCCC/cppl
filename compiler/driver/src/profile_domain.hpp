@@ -12,19 +12,19 @@
 #include "cppl/driver/trust_report.hpp"
 
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace cppl::driver::detail {
 
 // Adds the runtime-bearing definitions of one compiled unit to `domain`:
-// `analyzed` is the program Clang compiles for it, its runtime program or its
-// preprocessed text, and `unsafe` the unsafe boundaries its C++L declares.
-// Nothing is covered yet, so each definition is refused by name unless it is
-// a declared unsafe boundary. A unit the scan cannot analyze is excluded. The
-// configuration the library models are bound to in the unit is read and
-// recorded, or why none is (SPEC.md STDOBL-063).
+// `analyzed` is its runtime program or preprocessed text, and `unsafe` the
+// unsafe boundaries its C++L declares. A nonempty runtime digest binds the
+// exact erased file the driver will compile; only then can the standalone
+// resource gate establish coverage. A unit the scan cannot analyze is excluded.
+// The library model configuration is recorded independently (STDOBL-063).
 void scan_unit(const Options& options, const Input& input, const std::string& analyzed,
-               const std::vector<UnsafeBoundary>& unsafe, Domain& domain);
+               const std::vector<UnsafeBoundary>& unsafe, Domain& domain, std::string_view runtime_digest = {});
 
 // Adds what the units declare or import that a claim may rest on (MSP-025,
 // MSP-043), and what the command adds that the domain cannot account for:

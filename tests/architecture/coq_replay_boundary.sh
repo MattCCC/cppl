@@ -18,7 +18,10 @@ grep -Fq 'let context = try replay_execution_prepare' "$root/tools/formal/replay
 # Artifact replay is tested independently; the first automation call is a
 # speculative candidate check, not an additional generated obligation.
 # The driver rechecks generated and standalone written proofs at publication.
-# Both checks cover claims already counted by the inventory.
+# Both checks cover claims already counted by the inventory. The check in
+# arithmetic.cpp only filters an induction candidate that evidence.cpp then
+# checks, and resource_gate.cpp writes what it checked to the evidence
+# evidence_recheck.cpp checks again.
 sites=$(cd "$root" && grep -R -nE --include='*.cpp' 'kernel::check[[:space:]]*\(' compiler |
     cut -d: -f1 | LC_ALL=C sort | uniq -c | awk '{print $1, $2}')
 expected=$(cat <<'SITES'
@@ -27,6 +30,7 @@ expected=$(cat <<'SITES'
 2 compiler/automation/src/composition.cpp
 2 compiler/automation/src/evidence.cpp
 2 compiler/driver/src/evidence_io.cpp
+1 compiler/driver/src/resource_gate.cpp
 1 compiler/obligations/src/generate_cases.cpp
 1 compiler/obligations/src/generate_written_proofs.cpp
 SITES

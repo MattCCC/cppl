@@ -758,6 +758,7 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
     }
 
     outcome.runtime_path = runtime_path.string();
+    outcome.runtime_digest = source::hash_bytes(erased.runtime).to_hex();
     return outcome;
 }
 

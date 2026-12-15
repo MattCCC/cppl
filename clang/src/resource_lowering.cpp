@@ -347,7 +347,10 @@ std::expected<ResourceProgram, ResourceRefusal> ResourceLowering::lower(CXCursor
     if (Done lowered = lower_statement(*body, 0); !lowered) {
         return std::unexpected(lowered.error());
     }
-    if (reachable() && returns_value_) {
+    const bool main = clang_getCursorKind(clang_getCursorSemanticParent(definition)) == CXCursor_TranslationUnit &&
+                      take(clang_getCursorSpelling(definition)) == "main" &&
+                      clang_getCanonicalType(result).kind == CXType_Int;
+    if (reachable() && returns_value_ && !main) {
         return std::unexpected(resource_refusal(*body, std::string(kControl),
                                                 "control may reach the end of a function returning a value"));
     }
@@ -355,7 +358,12 @@ std::expected<ResourceProgram, ResourceRefusal> ResourceLowering::lower(CXCursor
         if (Done left = leave_scopes(0, *body); !left) {
             return std::unexpected(left.error());
         }
-        emit(resource::Return{}, *body);
+        // C++ [basic.start.main]: reaching the end of main is return 0.
+        std::vector<kernel::Term> returned;
+        if (main) {
+            returned.push_back(kernel::Term::literal(result_type_, 0));
+        }
+        emit(resource::Return{std::move(returned), {}}, *body);
         open_.clear();
     }
     if (program_.nodes.size() > resource::kMaxNodes || program_.logical.size() > resource::kMaxVariables) {
@@ -592,8 +600,8 @@ ResourceLowering::Done ResourceLowering::lower_if(CXCursor statement, unsigned d
         ++inside;
     }
     const std::size_t branches = parts.size() - inside;
-    const bool at_head = stands_at(start_of(parts[0]), head->file, head->first) ||
-                         (inside == 1 && within_fold(start_of(parts[0]), *head));
+    const bool at_head = !parts.empty() && (stands_at(start_of(parts[0]), head->file, head->first) ||
+                                            (inside == 1 && within_fold(start_of(parts[0]), *head)));
     if (inside == 0 || (branches != 1 && branches != 2) || !at_head) {
         return std::unexpected(resource_refusal(statement, std::string(kCorrespondence),
                                                 "the parts of this 'if' statement could not be resolved"));

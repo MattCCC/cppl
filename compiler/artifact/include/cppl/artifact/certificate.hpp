@@ -69,10 +69,14 @@ inline constexpr std::size_t kMaxCertificateBytes = kMaxEvidenceBytes;
 // checker refuses an asserted model import with none.
 [[nodiscard]] std::vector<resource::Summary> library_catalog(const resource::Certificate& certificate);
 
-// The verdict cppl-recheck reports: the resource checker's on `certificate`,
-// against the evidence `text` holds as the kernel rechecked it
-// (certificate_evidence) and the reviewed library models its binding names
-// (library_catalog).
+// Independently decode and replay the exact logical evidence bytes the
+// certificate binds, then run the resource checker with the reviewed catalog.
+// A separately supplied document or recheck result cannot authenticate these
+// bytes. The two-argument entry point is used by compilation as well as replay.
+[[nodiscard]] resource::Verdict check_certificate(const resource::Certificate& certificate, std::string_view text);
+
+// Compatibility for callers that already decoded evidence for reporting.
+// The resource judgment still comes from replay of `text` itself.
 [[nodiscard]] resource::Verdict check_certificate(const resource::Certificate& certificate, std::string_view text,
                                                   const EvidenceDocument& document, const Recheck& rechecked);
 

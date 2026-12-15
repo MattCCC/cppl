@@ -11,6 +11,7 @@
 #include "cppl/resource/models/summaries.hpp"
 #include "cppl/source/location.hpp"
 #include "profile_artifacts.hpp"
+#include "resource_gate.hpp"
 #include "target.hpp"
 
 #include <algorithm>
@@ -206,7 +207,7 @@ LibraryModels library_models(const Options& options, const Input& input) {
 } // namespace
 
 void scan_unit(const Options& options, const Input& input, const std::string& analyzed,
-               const std::vector<UnsafeBoundary>& unsafe, Domain& domain) {
+               const std::vector<UnsafeBoundary>& unsafe, Domain& domain, std::string_view runtime_digest) {
     // What the driver compiles with and libclang does not read is outside the
     // analysis, and an option it adds outside the closure: the environment
     // variable by which the driver edits its arguments, and its configuration
@@ -256,6 +257,10 @@ void scan_unit(const Options& options, const Input& input, const std::string& an
     request.path = analyzed;
     request.language = preprocessed_type(input.language);
     request.arguments = analysis_arguments(base_arguments(options), *target);
+    // Ordinary input may be preprocessed again by the native driver. It must
+    // not inherit a certificate about this snapshot. Objective-C++ has its
+    // own runtime semantics and is outside this initial certificate slice.
+    request.certify_runtime = !runtime_digest.empty() && input.language == Language::Cpp;
     for (const UnsafeBoundary& boundary : unsafe) {
         (boundary.function.empty() ? request.unsafe_blocks : request.unsafe_functions).push_back(boundary.location);
     }
@@ -274,6 +279,18 @@ void scan_unit(const Options& options, const Input& input, const std::string& an
             false});
         return;
     }
+    if (scanned->target != target->effective) {
+        domain.exclusions.push_back(Exclusion{
+            "'" + input.path + "'", "the runtime-domain target differs from the native compile target", {}, false});
+        return;
+    }
+    if (request.certify_runtime && scanned->runtime_digest != runtime_digest) {
+        domain.exclusions.push_back(Exclusion{
+            "'" + input.path + "'", "the runtime-domain scan did not read the checked erased bytes", {}, false});
+        return;
+    }
+    const std::string configuration =
+        target->effective + ";" + target->language.identity() + ";" + std::string(describe(domain.policy));
     for (const clangbridge::RuntimeDefinition& found : scanned->definitions) {
         Definition definition;
         definition.kind = convert(found.kind);
@@ -284,6 +301,20 @@ void scan_unit(const Options& options, const Input& input, const std::string& an
         definition.reason = found.reason;
         definition.external = found.external;
         definition.main = found.main;
+        if (request.certify_runtime && !found.unsafe && found.unsafe_blocks.empty() && found.resource_program &&
+            found.kind == clangbridge::RuntimeDefinitionKind::Function && !found.symbol.empty()) {
+            // A successful lowering is not evidence. Coverage is assigned
+            // only after independent logical and resource replay, for the
+            // exact runtime bytes and the resolved definition's identity.
+            const auto checked =
+                certify_runtime_function(*found.resource_program, runtime_digest, configuration, found.location);
+            if (checked && found.resource_program->program.contract.symbol == found.symbol) {
+                definition.coverage = Coverage::Checked;
+                definition.reason.clear();
+            } else {
+                definition.reason = checked ? "the resource program names another definition" : checked.error();
+            }
+        }
         // An unsafe block within a function declared unsafe is part of its
         // region, not a boundary of its own.
         if (!found.unsafe) {
