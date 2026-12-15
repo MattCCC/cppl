@@ -18,8 +18,9 @@ summary: >
   postcondition and relies on every override's contract, and is admitted only
   where the unit sees every override: the function or its class is final, or
   the class has internal linkage, and no class template may override it.
-  Virtual functions that may write their object, capabilities and measures on
-  them, and recursion closed by dispatch are refused. The program erases with
+  An override may write only what its base may and states a measure at most the
+  base's, and recursion closed by dispatch descends against the function named.
+  Memory capabilities on virtual functions are refused. The program erases with
   its virtual tables unchanged.
 
 normative_sources:
@@ -49,6 +50,7 @@ rules:
   - CLASS-016
   - CLASS-017
   - CLASS-018
+  - CLASS-021
   - CONTRACT-014
   - CONTRACT-015
   - TERMINATION-006
@@ -149,8 +151,9 @@ required_test_categories:
   - a qualified call accepted, and one naming a pure virtual function refused
   - a call through a pointer with and without readable
   - an override with unsafe code refused at the dispatched call
-  - virtual functions that may write their object, mutable members, capabilities and measures refused
-  - recursion closed by a dispatched call refused
+  - an override writing a place its base may not, and capabilities, refused
+  - an override without a measure, or with a larger one, than its base's refused
+  - recursion closed by a dispatched call refused unless every override descends
   - erasure with virtual tables, symbols and code unchanged
 
 completion_requires:

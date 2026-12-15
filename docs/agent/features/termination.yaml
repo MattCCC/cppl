@@ -9,10 +9,9 @@ feature: termination
 
 summary: >
   `decreases (...)` on a loop or a verified function asks that it terminate. A
-  measure is an unsigned value or a lexicographic list of them. Every path that
+  measure is an unsigned value, a value of @N or a lexicographic list of them. Every path that
   continues a loop, and every call within a recursion group, owes a strictly
-  smaller measure, compared component by component in the machine's
-  non-wrapping order. Functions that reach one another form a recursion group:
+  smaller measure, compared component by component as exact integers. Functions that reach one another form a recursion group:
   every member states a measure of one length, each supposes the others'
   contracts as the induction hypothesis, and the group is established whole or
   not at all. A contract is total when every loop and callee it depends on
@@ -50,6 +49,7 @@ rules:
   - TERMINATION-005
   - TERMINATION-006
   - TERMINATION-007
+  - TERMINATION-008
   - CORRECT-001
   - CORRECT-002
   - CORRECT-003

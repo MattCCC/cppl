@@ -11,14 +11,15 @@ summary: >
   A verified constructor is verified against its contract: its precondition
   over its parameters, its postcondition over the object it constructs. Its
   members are initialized in the order C++ runs them, mem-initializers in
-  declaration order, then constant default member initializers, then the body,
+  declaration order, then default member initializers, then the body,
   each starting indeterminate, and a refined member owes its predicate where it
   is initialized. What it initializes is its summary: it owes each such member
   assigned at every return, and its postcondition reads no other, nor any
   member under `old(...)`, since none holds a value on entry. A
   construction in a verified body owes the precondition, supposes the
   postcondition and leaves every member outside the summary indeterminate.
-  Delegating and inherited constructors, bases and members that construct,
+  A delegation and the construction of a nonvirtual, nonpolymorphic base are
+  calls on the matching places. Inherited constructors, members that construct,
   copies and moves, exceptions that may escape and virtual calls on the object
   under construction are refused. The program erases with every constructor
   unchanged.
@@ -47,6 +48,7 @@ rules:
   - CONTRACT-011
   - CLASS-004
   - CLASS-015
+  - CLASS-019
   - REFINEOBL-007
   - DEFINEDBEHAVIOR-010
   - STORAGE-004
@@ -156,7 +158,8 @@ required_test_categories:
   - a caller reading a member the constructor leaves indeterminate, refused
   - a caller not establishing the precondition, refused
   - a precondition reading a member, refused
-  - delegating, inherited and base construction refused
+  - what the target of a delegation does not guarantee, refused
+  - inherited construction, and a base constructor that states no contract, refused
   - members whose class constructs and untracked members refused
   - copy and move constructors refused
   - a throw, a throwing callee and a function-try-block refused
@@ -166,5 +169,5 @@ required_test_categories:
 completion_requires:
   - every construction of a verified constructor is verified in C++ initialization order
   - no member is supposed initialized that the constructor was not checked to initialize
-  - delegating, inherited and base construction are modeled before they are admitted
+  - inherited construction is modeled before it is admitted
   - exceptions escaping a constructor are modeled before one may throw

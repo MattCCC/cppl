@@ -16,8 +16,9 @@ summary: >
   the four outcomes, aggregated so no part is promoted; open entry points;
   strict refusal of every program-specific dependency; the versioned baseline;
   and the report. A definition is covered only where the resource checker
-  accepts it (resource-calculus), so until it exists every runtime-bearing
-  definition is refused by name (STATUS.md "Memory model status").
+  accepts its certificate without an assumption (resource-calculus). The compile
+  produces one for a standalone scalar slice, and every other definition is
+  refused by name (STATUS.md "Memory model status").
 
 normative_sources:
   spec:

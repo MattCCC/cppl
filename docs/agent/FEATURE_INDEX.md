@@ -32,9 +32,9 @@ section numbers move and rule IDs do not.
 | Entry values `old(e)` | `CONTRACT-009`, `CONTRACT-011`, `CONTRACT-012`, `VERIFIED-031`, `JUDGMENT-006`, `WORD-001`, `WORD-007` | §11.4, §12.9, Annex A.3, F.4 | §13 | Hoare logic | §13, §36.3 |
 | `verified` | `VERIFIED-*` | §12 | §8 | Weakest preconditions | §6, §27 |
 | Verified member functions | `CLASS-008`–`CLASS-015`, `CONTRACT-005`, `CONTRACT-008`–`CONTRACT-010`, `CONTRACT-014` | §11.9, Annex F.5.1, F.10 | §8 | Storage, capabilities and framing | §21, §21.1 |
-| Virtual functions and dispatched calls | `CLASS-006`, `CLASS-016`–`CLASS-018`, `CONTRACT-014`, `CONTRACT-015`, `TUBOUND-001` | §11.11, Annex F.10, L.1 | §8 | Storage, capabilities and framing | §21.1 |
-| Constructors and construction | `CONTRACT-011`, `CLASS-004`, `CLASS-015`, `REFINEOBL-007`, `DEFINEDBEHAVIOR-010`, `COVERAGE-055` | §11.10, Annex F.6, I.9, N.55 | §38 | Storage, capabilities and framing | §21 |
-| Destructors and scope-exit destruction | `CONTRACT-012`, `CLASS-005`, `CLASS-015`, `CLASS-016`, `STMT-008`, `DEFINEDBEHAVIOR-010`, `DEFINEDBEHAVIOR-026`, `COVERAGE-056` | §11.10, Annex C.10, F.7, N.56, T.26 | §38 | Storage, capabilities and framing | §21, §23 |
+| Virtual functions and dispatched calls | `CLASS-006`, `CLASS-016`–`CLASS-018`, `CLASS-021`, `CONTRACT-014`, `CONTRACT-015`, `TUBOUND-001` | §11.11, Annex F.10, L.1 | §8 | Storage, capabilities and framing | §21.1 |
+| Constructors and construction | `CONTRACT-011`, `CLASS-004`, `CLASS-015`, `CLASS-019`, `REFINEOBL-007`, `DEFINEDBEHAVIOR-010`, `COVERAGE-055` | §11.10, Annex F.6, I.9, N.55 | §38 | Storage, capabilities and framing | §21 |
+| Destructors and scope-exit destruction | `CONTRACT-012`, `CLASS-005`, `CLASS-015`, `CLASS-016`, `CLASS-020`, `STMT-008`, `DEFINEDBEHAVIOR-010`, `DEFINEDBEHAVIOR-026`, `COVERAGE-056` | §11.10, Annex C.10, F.7, N.56, T.26 | §38 | Storage, capabilities and framing | §21, §23 |
 | Derived-to-base conversion, multiple and virtual inheritance, downcasts | `CLASS-015`, `CONSTRUCT-148`–`CONSTRUCT-151`, `CONSTRUCT-065`, `CONSTRUCT-074`, `DEFINEDBEHAVIOR-017`, `EXPR-025`, `COVERAGE-053` | Annex F.5.1, N.53, T.17, X.65, X.74, X.148–X.151 | — | Storage, capabilities and framing | §21 |
 | `pure` and verified pure definitions | `PURE-*`, `SPECEXPR-003`, `ARITH-010`, `ARITH-011` | §13, §14.3, §29.6 | §9 | Termination and consistency | §13 |
 | Specification expressions | `SPECEXPR-*`, `ADMISSIBLE-*` | §14, Annex U | §6 | — | — |
@@ -54,6 +54,7 @@ section numbers move and rule IDs do not.
 | Dependent/indexed types | `DEP-*` | §18 | §16 | Dependent type theory | — |
 | Reasoning over C++ types | `CXXTYPE-*` | §19 | §17, §20 | — | — |
 | Mathematical integers `@Z`, `@N` | `CXXTYPE-004`–`CXXTYPE-008`, `CXXTYPE-011`–`CXXTYPE-014`, `WORD-004` | §19.1 | — | Machine integer domains | §5.1 |
+| Mathematical collections `@Seq`, `@Set`, `@Map` | `CXXTYPE-005`, `CXXTYPE-006`, `CXXTYPE-015`, `CXXTYPE-016` | §19.1 | — | Abstract nominal values | §5.1 |
 
 ## Execution semantics
 

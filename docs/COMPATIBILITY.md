@@ -390,8 +390,9 @@ A verified member function keeps every C++ property of the member function it
 is: its class's layout, its signature, its qualifiers, its overloading and its
 calling convention are what Clang gives them, and its contract leaves no trace
 in the program (`SPEC.md` CLASS-013). Which member function a call runs, and
-whether it dispatches virtually, is Clang's answer; C++L refuses to verify a
-virtual one rather than choose a body itself (CLASS-014).
+whether it dispatches virtually, is Clang's answer; C++L never chooses a body of a
+virtual one itself, and verifies the call from the contract every override is checked
+against (CLASS-016).
 
 ---
 

@@ -128,7 +128,7 @@ CXX=g++-14 bash tools/formal/verify_checked_substitution.sh
 ```
 
 The source gate runs the host gate and `tools/formal/check.sh`, compiles
-and audits generated source, storage, layout, Builder, certificate,
+and audits generated source, storage, layout, induction, Builder, certificate,
 substitution, frame, typing and fact-row modules, and checks deterministic
 recapture. Generated files belong under the build directory (default
 `build/formal-native-source`, overridable by `CPPL_NATIVE_SOURCE_DIR`).
@@ -140,10 +140,17 @@ The native capture uses Bash, Git, awk/sed, the project's hash tools and C++;
 Gallina owns the restricted grammar and interpretation. Source transport
 checks malformed bytes, exact escaping, missing/extra sources, symlinks,
 per-file drift and test-only access changes. The fact-row snapshot contains
-1,266 configurations; the typing snapshot contains 19,360 ordered key and
-result records. The generated Coq checks compare the complete snapshots
-against independent model enumerations, including refusals. A native
-success count or byte-identical snapshot alone is not that proof.
+1,266 configurations; the typing snapshot contains 23,280 ordered key and
+result records, 3,920 of them element observations over keyed and indexed
+domains. The generated Coq checks compare the complete snapshots against
+independent model enumerations, including refusals. A native success count or
+byte-identical snapshot alone is not that proof.
+
+The certification of the scalar fragment is separate from this gate.
+`tools/formal/cppl-rocq` certifies the recorded observation of one unit
+([REFINEMENT.md](../tools/formal/REFINEMENT.md)); it says nothing about the
+native kernel, and no result of it closes M7. `make ci-formal` runs its
+regression test, `formal_coq_refinement`.
 
 For checkpoint review retain the tested commit and dirty-state record,
 compiler/Coq versions, full host test logs, Coq module and generated
@@ -236,7 +243,7 @@ machines short of memory. Direct calls to `check.sh` honor `CPPL_COQ_JOBS`
 (or `CPPL_FORMAL_JOBS`), with a default of at most eight processes.
 
 `ci-m7` runs the existing full native-source fragment gate, including native
-ASan/UBSan regressions, deterministic capture, all ten generated-input proof
+ASan/UBSan regressions, deterministic capture, all eleven generated-input proof
 modules and their original exact assumption-count checks. It is not a claim
 of complete M7 refinement and does not replace M5/M6 replay or mutation CI.
 The generated-input proofs are scheduled in the same dependency graph as the
