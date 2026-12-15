@@ -838,6 +838,8 @@ struct Function {
     // empty and nothing is lowered.
     std::optional<ResourceProgram> resource_program;
     std::optional<ResourceRefusal> resource_refusal;
+    // Exact available ABI observations for a non-vague external definition.
+    std::optional<std::vector<std::string>> abi_snapshot = std::nullopt;
 };
 
 enum class Severity : std::uint8_t {
@@ -883,6 +885,8 @@ struct TranslationUnit {
     // The target triple Clang resolved the unit for: the one whose integer
     // widths, layout and ABI every type above has. Empty when Clang did not say.
     std::string target;
+    // Set on the ABI-only path, from the main file libclang actually parsed.
+    std::string abi_runtime_digest = {};
 
     [[nodiscard]] const Function* find_by_usr(std::string_view usr) const;
     [[nodiscard]] const Function* find_by_name(std::string_view name) const;

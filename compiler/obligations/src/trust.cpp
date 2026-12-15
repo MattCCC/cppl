@@ -98,29 +98,54 @@ std::string describe(ClaimKind kind) {
 TrustClosure close_trust(const Program& program, const std::vector<ObligationResult>& results) {
     TrustClosure closure;
     closure.memory_assumptions = program.memory_assumptions;
+    std::set<std::tuple<std::string, std::uint32_t, std::uint32_t, std::string>> memory_declarations;
+    for (const auto& assumption : closure.memory_assumptions) {
+        if (assumption.name.empty() || assumption.statement.empty() ||
+            !memory_declarations
+                 .emplace(assumption.location.file, assumption.location.line, assumption.location.column,
+                          assumption.name)
+                 .second) {
+            closure.faults.emplace_back("ambiguous or malformed trusted memory declaration");
+        }
+        if (std::ranges::any_of(program.obligations, [&](const Obligation& obligation) {
+                return obligation.trusted && obligation.id == assumption.identity;
+            })) {
+            closure.faults.emplace_back("a memory assumption collides with a logical trusted declaration");
+        }
+    }
 
     if (results.size() != program.obligations.size()) {
         closure.faults.emplace_back("the verification results do not correspond to the obligations");
         return closure;
     }
 
-    std::set<vir::LawId> declared;
+    std::map<vir::LawId, const Obligation*> declared;
     for (const Obligation& obligation : program.obligations) {
-        if (obligation.trusted && obligation.law.has_value()) {
-            declared.insert(*obligation.law);
-            closure.assumptions.push_back(TrustedPremise{*obligation.law, obligation.subject, obligation.id,
-                                                         obligation.range.begin, obligation.goal});
+        if (!obligation.trusted) {
+            continue;
         }
+        if (!obligation.law || obligation.origin != Origin::LawProposition ||
+            !declared.emplace(*obligation.law, &obligation).second) {
+            closure.faults.emplace_back("ambiguous or malformed trusted law declaration");
+            continue;
+        }
+        closure.assumptions.push_back(TrustedPremise{*obligation.law, obligation.subject, obligation.id,
+                                                     obligation.range.begin, obligation.goal});
     }
     std::ranges::sort(closure.assumptions, {}, &TrustedPremise::law);
 
-    // A premise must name an explicit assumption of this unit. Anything else
-    // would be reported as trust it is not, or hide what it really is.
+    // A resolved law ID alone does not establish the declaration's identity.
+    // Reject substituted statements, locations and identities even in reports
+    // that are not accompanied by an evidence file.
     const auto admitted = [&](const std::string& claim, const std::vector<TrustedPremise>& premises) {
+        std::set<vir::LawId> seen;
         for (const TrustedPremise& premise : premises) {
-            if (!declared.contains(premise.law)) {
-                closure.faults.push_back(claim + " rests on '" + premise.name +
-                                         "', which is not a trusted law of this translation unit");
+            const auto found = declared.find(premise.law);
+            if (found == declared.end() || !seen.insert(premise.law).second || premise.name != found->second->subject ||
+                premise.identity != found->second->id || premise.location != found->second->range.begin ||
+                premise.proposition != found->second->goal) {
+                closure.faults.push_back(claim + " rests on an absent, duplicate or substituted trusted law '" +
+                                         premise.name + "'");
             }
         }
     };
@@ -130,6 +155,11 @@ TrustClosure close_trust(const Program& program, const std::vector<ObligationRes
     std::map<std::size_t, std::size_t> owner;
     std::map<std::uint32_t, std::size_t> contract_of;
     const auto own = [&](std::size_t obligation, std::size_t contract) {
+        if (obligation >= program.obligations.size()) {
+            closure.faults.push_back("the contract of '" + program.contracts[contract].name +
+                                     "' names an obligation that does not exist");
+            return;
+        }
         const auto [entry, added] = owner.emplace(obligation, contract);
         if (!added && entry->second != contract) {
             closure.faults.push_back("obligation " + program.obligations[obligation].id.text() +
@@ -201,10 +231,18 @@ TrustClosure close_trust(const Program& program, const std::vector<ObligationRes
     std::vector<std::vector<ClaimUse>> contract_uses(program.contracts.size());
     for (std::size_t index = 0; index < results.size(); ++index) {
         const ObligationResult& result = results[index];
+        const Obligation& obligation = program.obligations[index];
+        const auto& reported = result.obligation;
+        if (reported.id != obligation.id || reported.origin != obligation.origin || reported.goal != obligation.goal ||
+            reported.range != obligation.range || reported.subject != obligation.subject ||
+            reported.law != obligation.law || reported.proof != obligation.proof ||
+            reported.trusted != obligation.trusted || result.verdict.is_trusted() != obligation.trusted) {
+            closure.faults.emplace_back("verification result substituted the generated obligation");
+            continue;
+        }
         if (!result.verdict.is_proven()) {
             continue;
         }
-        const Obligation& obligation = program.obligations[index];
         const std::vector<TrustedPremise>& premises = result.verdict.premises();
         const std::optional<ClaimKind> kind = claim_of(obligation.origin);
         const std::string claim = describe(obligation.origin) + " '" + obligation.subject + "'";
@@ -266,6 +304,57 @@ TrustClosure close_trust(const Program& program, const std::vector<ObligationRes
                 } else if (unknown[index].empty()) {
                     unknown[index] = "a function outside this translation unit";
                 }
+            }
+        }
+    }
+    // Independently close the availability of the call graph. An imported
+    // contract is an explicit dependency, not a local proof. An abstract
+    // contract is available only through the conditions generated for it.
+    // Local recursive groups are allowed by the same greatest-fixed-point
+    // construction as their contract verification, never by assuming an
+    // unresolved member is proven.
+    const auto proven_obligation = [&](std::size_t index) {
+        return index < results.size() && results[index].verdict.is_proven();
+    };
+    const auto all_conditions = [&](const ContractVerification& contract) {
+        return std::ranges::all_of(contract.conditions, [&](const VerificationCondition& condition) {
+            return proven_obligation(condition.obligation);
+        });
+    };
+    std::vector<bool> available(program.contracts.size(), false);
+    for (std::size_t i = 0; i < available.size(); ++i) {
+        const auto& contract = program.contracts[i];
+        if (contract.imported) {
+            available[i] = true;
+        } else if (contract.partial || contract.abstract) {
+            available[i] = (contract.abstract || !contract.conditions.empty()) && all_conditions(contract);
+        } else {
+            available[i] =
+                proven_obligation(contract.obligation) &&
+                std::ranges::all_of(contract.paths, [&](const ReturnPath& path) {
+                    return proven_obligation(path.obligation) &&
+                           std::ranges::all_of(path.calls, [&](const CallVerification& call) {
+                               return std::ranges::all_of(call.preconditions, [&](const CallPrecondition& pre) {
+                                   return proven_obligation(pre.obligation);
+                               });
+                           });
+                });
+        }
+        if (!unknown[i].empty())
+            available[i] = false;
+    }
+    for (bool changed = true; changed;) {
+        changed = false;
+        for (std::size_t i = 0; i < available.size(); ++i) {
+            if (!available[i])
+                continue;
+            const auto& contract = program.contracts[i];
+            const auto unavailable = [&](std::size_t callee) {
+                return callee >= available.size() || !available[callee];
+            };
+            if (std::ranges::any_of(callees[i], unavailable) || std::ranges::any_of(contract.recursion, unavailable)) {
+                available[i] = false;
+                changed = true;
             }
         }
     }
@@ -457,6 +546,20 @@ TrustClosure close_trust(const Program& program, const std::vector<ObligationRes
     };
 
     for (const auto& [claim, contract] : path_claims) {
+        // A path's proof may have used a callee's postcondition. Its closure
+        // must therefore include the same transitive laws as the body, while
+        // keeping a law directly named by the path marked as direct.
+        Premises reached;
+        for (const auto& premise : closure.claims[claim].premises) {
+            join(reached, premise, premise.direct);
+        }
+        for (const auto& [law, premise] : contracts[contract]) {
+            join(reached, premise, false);
+        }
+        closure.claims[claim].premises = ordered(std::move(reached));
+        if (!available[contract]) {
+            closure.faults.emplace_back("a runtime path claim belongs to a contract with an unresolved dependency");
+        }
         closure.claims[claim].unsafe = listed(regions[contract]);
         closure.claims[claim].imported = imported_list(through[contract]);
         closure.claims[claim].library = listed_models(models[contract]);
@@ -505,11 +608,12 @@ TrustClosure close_trust(const Program& program, const std::vector<ObligationRes
         if (!proven) {
             continue;
         }
-        // A contract proven while calling a function whose contract is not
-        // here would rest on assumptions no one can list.
-        if (!unknown[index].empty()) {
-            closure.faults.push_back("the contract of '" + contract.name + "' is proven through a call to '" +
-                                     unknown[index] + "', whose trusted laws cannot be known");
+        // The entire reachable graph, not just this body's direct conditions,
+        // must have a checked local judgment or an explicitly imported one.
+        if (!available[index]) {
+            closure.faults.push_back("the contract of '" + contract.name +
+                                     "' has an unresolved or unknown transitive dependency" +
+                                     (unknown[index].empty() ? std::string{} : ": " + unknown[index]));
             continue;
         }
         closure.claims.push_back(ClaimClosure{

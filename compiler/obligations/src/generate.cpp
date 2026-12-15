@@ -13,6 +13,7 @@
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/source/digest.hpp"
 #include "cppl/source/location.hpp"
+#include "cppl/source/representation.hpp"
 #include "cppl/vir/capability.hpp"
 #include "cppl/vir/expr.hpp"
 #include "cppl/vir/ids.hpp"
@@ -20,6 +21,7 @@
 #include "cppl/vir/place.hpp"
 #include "cppl/vir/types.hpp"
 #include "definedness.hpp"
+#include "exact_counts.hpp"
 #include "generate_detail.hpp"
 #include "lowering.hpp"
 #include "walks.hpp"
@@ -512,19 +514,247 @@ Program generate(const vir::Module& module, const elaboration::Result& elaborate
     // (TCB-TRUST-006).
     for (const vir::MemoryAssumption& assumption : module.memory_assumptions) {
         source::Hasher hasher;
-        hasher.update_field("trusted-memory-proposition-v1");
+        hasher.update_field("trusted-memory-proposition-v11-report-only");
         hasher.update_field(assumption.name);
+        // Bind the report to the checked context as well as the written
+        // statement. A changed definition used by a premise must not retain
+        // the earlier assumption identity. This is report metadata, never a
+        // new premise in the logical kernel.
+        const auto context_identity =
+            identify(program.context, "trusted-memory-context", kernel::Proposition::falsity());
+        hasher.update_field(context_identity.digest.to_short_hex(64));
+        hasher.update_field(assumption.range.begin.file);
+        hasher.update_field(std::to_string(assumption.range.begin.line));
+        hasher.update_field(std::to_string(assumption.range.begin.column));
+        hasher.update_field(std::to_string(assumption.parameters.size()));
+        std::size_t type_budget = 8192;
+        const auto hash_type = [&](const auto& recurse, const vir::Type& type, unsigned depth = 0) -> bool {
+            if (depth > 32 || type_budget == 0)
+                return false;
+            --type_budget;
+            hasher.update_field(std::to_string(type.node.index()));
+            hasher.update_field(vir::describe(type));
+            hasher.update_field(type.representation.identity);
+            hasher.update_field(std::to_string(static_cast<unsigned>(type.representation.kind)));
+            hasher.update_field(type.representation.rejection);
+            hasher.update_field(std::to_string(type.representation.components.size()));
+            for (const auto& component : type.representation.components) {
+                hasher.update_field(component.name);
+                hasher.update_field(component.accessible ? "accessible" : "inaccessible");
+            }
+            hasher.update_field(std::to_string(type.refinements.size()));
+            for (const auto& refinement : type.refinements) {
+                hasher.update_field(refinement.identity);
+                hasher.update_field(refinement.name);
+                hasher.update_field(std::to_string(refinement.arguments.size()));
+                for (const auto& index : refinement.arguments)
+                    hasher.update_field(index.text());
+            }
+            hasher.update_field(std::to_string(type.representation.enumerators.size()));
+            for (const auto& e : type.representation.enumerators) {
+                hasher.update_field(e.name);
+                hasher.update_field(std::to_string(e.value));
+            }
+            if (const auto* product = std::get_if<vir::ValueType>(&type.node)) {
+                hasher.update_field(std::to_string(product->projections.size()));
+                for (const auto& component : product->projections)
+                    if (!recurse(recurse, component, depth + 1))
+                        return false;
+            }
+            return true;
+        };
+        bool types_resolved = true;
         for (const vir::Parameter& parameter : assumption.parameters) {
-            hasher.update_field(vir::describe(parameter.type));
+            if (!hash_type(hash_type, parameter.type)) {
+                types_resolved = false;
+                break;
+            }
+            hasher.update_field(std::to_string(static_cast<unsigned>(parameter.passing)));
         }
+        if (!types_resolved) {
+            report(engine, diagnostics::Category::UnsupportedSemantics, assumption.range.begin,
+                   "trusted memory law '" + assumption.name + "' exceeds the representation metadata limit");
+            continue;
+        }
+        // Even a count-free unconditional capability has a typed domain.
+        // Validate that telescope and bind its complete membership semantics
+        // to the report. Never use the resulting proposition as a premise.
+        std::string unrepresented_domain;
+        auto closed_domain = quantify_over(
+            program, assumption.parameters,
+            kernel::Proposition::implication(kernel::Proposition::falsity(), kernel::Proposition::falsity()),
+            unrepresented_domain);
+        if (!closed_domain) {
+            report(engine, diagnostics::Category::UnsupportedSemantics, assumption.range.begin,
+                   "trusted memory law '" + assumption.name + "' has an unrepresented domain: " + unrepresented_domain);
+            continue;
+        }
+        hasher.update_field(identify(program.context, "trusted-memory-domain", *closed_domain).digest.to_hex());
+        hasher.update_field(assumption.premise.has_value() ? "premise" : "unconditional");
         hasher.update_field(assumption.premise.has_value() ? vir::describe(*assumption.premise) : std::string{});
+        std::optional<kernel::Proposition> premise;
+        std::vector<Obligation> extent_obligations;
+        if (assumption.premise) {
+            auto resolved =
+                detail::lower_predicate(*assumption.premise, program, definitions, assumption.parameters.size());
+            if (!resolved) {
+                report(engine, diagnostics::Category::UnsupportedSemantics, assumption.range.begin,
+                       "trusted memory law '" + assumption.name +
+                           "' has a premise that cannot be stated: " + resolved.error().reason);
+                continue;
+            }
+            std::string unrepresented;
+            auto closed = quantify_over(program, assumption.parameters, *resolved, unrepresented);
+            if (!closed) {
+                report(engine, diagnostics::Category::UnsupportedSemantics, assumption.range.begin,
+                       "trusted memory law '" + assumption.name +
+                           "' has an unrepresented premise telescope: " + unrepresented);
+                continue;
+            }
+            hasher.update_field(identify(program.context, "trusted-memory-premise", *closed).digest.to_hex());
+            premise = std::move(*resolved);
+            auto required = detail::generation::lower_proposition_requirements(
+                *assumption.premise, program, definitions, assumption.parameters.size());
+            if (!required) {
+                report(engine, diagnostics::Category::UnsupportedSemantics, assumption.range.begin,
+                       "trusted memory law '" + assumption.name +
+                           "' has unresolved premise definedness: " + required.error().reason);
+                continue;
+            }
+            if (*required) {
+                auto total = quantify_over(program, assumption.parameters, std::move(**required), unrepresented);
+                if (!total) {
+                    report(engine, diagnostics::Category::UnsupportedSemantics, assumption.range.begin,
+                           "trusted memory law '" + assumption.name +
+                               "' has an unrepresented premise requirement: " + unrepresented);
+                    continue;
+                }
+                Obligation premise_goal;
+                premise_goal.origin = Origin::DefinedBehavior;
+                premise_goal.subject = "trusted memory law " + assumption.name + " premise definedness";
+                premise_goal.range = assumption.premise->provenance.range;
+                premise_goal.goal = std::move(*total);
+                premise_goal.id = identify(program.context, premise_goal.subject, premise_goal.goal);
+                for (const auto& parameter : assumption.parameters)
+                    premise_goal.binder_names.push_back(parameter.name);
+                hasher.update_field(premise_goal.id.digest.to_hex());
+                extent_obligations.push_back(std::move(premise_goal));
+            }
+        }
+        if (assumption.capabilities.empty() || std::ranges::any_of(assumption.capabilities, [&](const auto& cap) {
+                return cap.origin != vir::CapabilityOrigin::TrustedLaw || cap.trusted_law != assumption.name ||
+                       cap.place.root.kind != vir::PlaceRoot::Kind::Parameter ||
+                       cap.place.root.id >= assumption.parameters.size() || cap.nullable ||
+                       cap.place.root.version != 0 || !cap.place.path.empty() || cap.extent.size() > 1 ||
+                       (assumption.parameters[cap.place.root.id].type.representation.kind !=
+                            source::RepresentationKind::Pointer &&
+                        assumption.parameters[cap.place.root.id].type.representation.kind !=
+                            source::RepresentationKind::Span);
+            })) {
+            report(engine, diagnostics::Category::UnsupportedSemantics, assumption.range.begin,
+                   "trusted memory law '" + assumption.name + "' has malformed capability metadata");
+            continue;
+        }
+        hasher.update_field(std::to_string(assumption.capabilities.size()));
         std::string statement;
+        bool resolved_extents = true;
+        std::size_t extent_number = 0;
         for (const vir::Capability& capability : assumption.capabilities) {
             hasher.update_field(vir::describe(capability.kind));
+            hasher.update_field(capability.nullable ? "nullable" : "nonnull");
+            hasher.update_field(capability.location.file);
+            hasher.update_field(std::to_string(capability.location.line));
+            hasher.update_field(std::to_string(capability.location.column));
+            hasher.update_field(std::to_string(static_cast<unsigned>(capability.place.root.kind)));
             hasher.update_field(std::to_string(capability.place.root.id));
-            hasher.update_field(capability.extent.empty() ? std::string{} : vir::describe(capability.extent.front()));
+            hasher.update_field(std::to_string(capability.place.root.version));
+            hasher.update_field(std::to_string(capability.place.path.size()));
+            for (const auto& step : capability.place.path) {
+                hasher.update_field(std::to_string(static_cast<unsigned>(step.kind)));
+                hasher.update_field(std::to_string(step.index));
+                hasher.update_field(std::to_string(step.symbol));
+            }
+            hasher.update_field(std::to_string(capability.extent.size()));
+            for (const auto& extent : capability.extent) {
+                if (!hash_type(hash_type, extent.type)) {
+                    resolved_extents = false;
+                    break;
+                }
+                hasher.update_field(vir::describe(extent));
+                const auto type = detail::core_type(extent.type);
+                const auto lower_extent = [&](const vir::Expr& expression) {
+                    return detail::lower_value(expression, definitions, assumption.parameters.size(), nullptr, nullptr,
+                                               nullptr, &program.guarded);
+                };
+                auto lowered = lower_extent(extent);
+                auto defined = detail::definedness_of(extent, lower_extent, &program.guarded, &program);
+                if (!type || !type->is_integer() || !lowered || !defined) {
+                    resolved_extents = false;
+                    break;
+                }
+                auto member = detail::contracts::membership(program, extent.type, *lowered);
+                if (!member) {
+                    resolved_extents = false;
+                    break;
+                }
+                hasher.update_field("resolved-core-term");
+                std::string identity_failure;
+                auto identity_goal =
+                    quantify_over(program, assumption.parameters,
+                                  kernel::Proposition::equality(*type, *lowered, *lowered), identity_failure);
+                if (!identity_goal) {
+                    resolved_extents = false;
+                    break;
+                }
+                hasher.update_field(
+                    identify(program.context, "trusted-memory-extent-term", *identity_goal).digest.to_hex());
+                hasher.update_field(kernel::describe(*lowered));
+                hasher.update_field(*defined ? kernel::describe(**defined) : "total-extent-expression");
+                // Trust admits the memory proposition, not the definedness
+                // of a C++ arithmetic expression used to describe its range.
+                // Check the count in ordinary value logic with no trusted
+                // memory assumption in the proof context.
+                auto valid = detail::exact_counts::nonnegative(
+                    detail::exact_counts::value(type->integer_type(), std::move(*lowered)));
+                if (*member)
+                    valid = kernel::Proposition::conjunction(std::move(**member), std::move(valid));
+                if (*defined)
+                    valid = kernel::Proposition::conjunction(std::move(**defined), std::move(valid));
+                if (premise)
+                    valid = kernel::Proposition::implication(*premise, std::move(valid));
+                std::string unrepresented;
+                auto closed = quantify_over(program, assumption.parameters, std::move(valid), unrepresented);
+                if (!closed) {
+                    resolved_extents = false;
+                    break;
+                }
+                Obligation extent_goal;
+                extent_goal.origin = Origin::DefinedBehavior;
+                extent_goal.subject =
+                    "trusted memory law " + assumption.name + " extent " + std::to_string(++extent_number);
+                extent_goal.range = extent.provenance.range;
+                extent_goal.goal = std::move(*closed);
+                extent_goal.id = identify(program.context, extent_goal.subject, extent_goal.goal);
+                for (const auto& parameter : assumption.parameters)
+                    extent_goal.binder_names.push_back(parameter.name);
+                hasher.update_field(extent_goal.id.digest.to_short_hex(64));
+                extent_obligations.push_back(std::move(extent_goal));
+            }
             statement += (statement.empty() ? "" : " && ") + vir::describe(capability);
         }
+        if (!resolved_extents) {
+            report(engine, diagnostics::Category::UnsupportedSemantics, assumption.range.begin,
+                   "trusted memory law '" + assumption.name + "' has an extent that cannot be represented");
+            continue;
+        }
+        if (assumption.premise.has_value()) {
+            statement.insert(0, "(" + vir::describe(*assumption.premise) + ") -> (");
+            statement += ")";
+        }
+        // Publish these obligations only once every capability in the law is
+        // resolved. A partial law cannot leave a misleading proof inventory.
+        for (auto& extent_goal : extent_obligations)
+            program.obligations.push_back(std::move(extent_goal));
         program.memory_assumptions.push_back(TrustedMemoryAssumption{assumption.name, ObligationId{hasher.finish()},
                                                                      assumption.range.begin, std::move(statement)});
     }

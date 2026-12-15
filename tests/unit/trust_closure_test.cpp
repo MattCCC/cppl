@@ -507,7 +507,7 @@ CPPL_TEST(a_premise_that_is_not_a_trusted_law_of_the_unit_is_a_fault) {
     stranger.name = "stranger";
     unit.proven(o::Origin::LawProposition, "derived", {stranger});
 
-    CPPL_CHECK(faulted(unit.close(), "'stranger', which is not a trusted law"));
+    CPPL_CHECK(faulted(unit.close(), "rests on an absent, duplicate or substituted trusted law 'stranger'"));
 }
 
 CPPL_TEST(a_dependency_that_belongs_to_no_claim_is_a_fault) {
@@ -523,7 +523,7 @@ CPPL_TEST(a_contract_proven_through_a_call_to_an_unknown_function_is_a_fault) {
     const auto statement = unit.proven(o::Origin::FunctionContract, "f40");
     unit.total_contract(40, statement, {41});
 
-    CPPL_CHECK(faulted(unit.close(), "through a call to 'f41'"));
+    CPPL_CHECK(faulted(unit.close(), "has an unresolved or unknown transitive dependency: f41"));
 }
 
 CPPL_TEST(an_obligation_claimed_by_two_contracts_is_a_fault) {
