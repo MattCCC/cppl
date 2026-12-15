@@ -1,9 +1,9 @@
 #pragma once
 
-#include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/types.hpp"
+#include "refuter.hpp"
 
 #include <optional>
 #include <span>
@@ -29,7 +29,7 @@ namespace cppl::automation {
 //
 // Everything returned is a proposal: the kernel checks each lemma when it is
 // built and the whole evidence when it is used, and nothing here is believed.
-[[nodiscard]] std::optional<kernel::ProofTerm> nonlinear_evidence(const kernel::Context& context,
+[[nodiscard]] std::optional<kernel::ProofTerm> nonlinear_evidence(Refuter& refuter,
                                                                   std::span<const kernel::Type> binders,
                                                                   std::span<const kernel::ArithmeticFact> facts,
                                                                   const kernel::Proposition& goal);

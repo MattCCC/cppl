@@ -7,8 +7,8 @@
 #include "cppl/kernel/substitution.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
-#include "cppl/refutation/refute.hpp"
 #include "nonlinear_detail.hpp"
+#include "refuter.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -83,17 +83,6 @@ void drawn_on(const k::ArithmeticCertificate& certificate, std::size_t stated, s
     }
 }
 
-std::optional<k::ArithmeticCertificate> refuted(const k::Context& context, std::span<const k::Type> binders,
-                                                std::span<const k::Proposition> facts, const k::Proposition& goal,
-                                                k::ArithmeticSystem& system) {
-    auto built = k::arithmetic_system(context, facts, goal, k::CoreLimits{}, binders);
-    if (!built) {
-        return std::nullopt;
-    }
-    system = std::move(*built);
-    return refutation::refute(system);
-}
-
 } // namespace
 
 // The facts a step is given are kept only where its certificate draws on
@@ -102,8 +91,8 @@ std::optional<k::ArithmeticCertificate> refuted(const k::Context& context, std::
 // step. Which constraints a fact states is read from the system of the facts
 // before it, which the translation states first and in order; the narrower
 // step is searched again, and the wider one kept if that fails.
-std::optional<k::ProofTerm> linear(const k::Context& context, std::span<const k::Type> binders,
-                                   std::span<const Known> facts, const k::Proposition& goal) {
+std::optional<k::ProofTerm> linear(Refuter& refuter, std::span<const k::Type> binders, std::span<const Known> facts,
+                                   const k::Proposition& goal) {
     std::vector<const Known*> offered;
     std::vector<k::Proposition> propositions;
     for (const Known& fact : facts) {
@@ -117,19 +106,22 @@ std::optional<k::ProofTerm> linear(const k::Context& context, std::span<const k:
     if (offered.size() > k::CoreLimits{}.max_arithmetic_facts) {
         return std::nullopt;
     }
-    k::ArithmeticSystem system;
-    auto certificate = refuted(context, binders, propositions, goal, system);
+    auto certificate = refuter.refute(binders, propositions, goal);
     if (!certificate) {
         return std::nullopt;
     }
-    std::vector<bool> constraints(system.constraints.size(), false);
-    std::vector<bool> disjunctions(system.disjunctions.size(), false);
-    drawn_on(*certificate, system.constraints.size(), constraints, disjunctions);
+    const auto system = k::arithmetic_system(refuter.context(), propositions, goal, k::CoreLimits{}, binders);
+    if (!system) {
+        return std::nullopt;
+    }
+    std::vector<bool> constraints(system->constraints.size(), false);
+    std::vector<bool> disjunctions(system->disjunctions.size(), false);
+    drawn_on(*certificate, system->constraints.size(), constraints, disjunctions);
     std::vector<std::size_t> needed;
     std::size_t constraint_end = 0;
     std::size_t disjunction_end = 0;
     for (std::size_t index = 0; index < propositions.size(); ++index) {
-        const auto prefix = k::arithmetic_system(context, std::span{propositions}.first(index + 1),
+        const auto prefix = k::arithmetic_system(refuter.context(), std::span{propositions}.first(index + 1),
                                                  k::Proposition::falsity(), k::CoreLimits{}, binders);
         if (!prefix) {
             needed.clear();
@@ -151,8 +143,7 @@ std::optional<k::ProofTerm> linear(const k::Context& context, std::span<const k:
         for (const std::size_t index : needed) {
             narrowed.push_back(propositions[index]);
         }
-        k::ArithmeticSystem smaller;
-        if (auto fewer = refuted(context, binders, narrowed, goal, smaller)) {
+        if (auto fewer = refuter.refute(binders, narrowed, goal)) {
             std::vector<k::ArithmeticFact> used;
             used.reserve(needed.size());
             for (const std::size_t index : needed) {
@@ -170,14 +161,14 @@ std::optional<k::ProofTerm> linear(const k::Context& context, std::span<const k:
     return k::ProofTerm::linear_arithmetic(std::move(used), std::move(*certificate));
 }
 
-std::optional<k::ProofTerm> establish(const k::Context& context, std::span<const k::Type> binders,
-                                      std::span<const Known> facts, const k::Proposition& goal) {
+std::optional<k::ProofTerm> establish(Refuter& refuter, std::span<const k::Type> binders, std::span<const Known> facts,
+                                      const k::Proposition& goal) {
     if (const auto* conjunction = std::get_if<k::And>(&goal.node)) {
-        auto left = establish(context, binders, facts, *conjunction->left);
+        auto left = establish(refuter, binders, facts, *conjunction->left);
         if (!left) {
             return std::nullopt;
         }
-        auto right = establish(context, binders, facts, *conjunction->right);
+        auto right = establish(refuter, binders, facts, *conjunction->right);
         if (!right) {
             return std::nullopt;
         }
@@ -187,10 +178,10 @@ std::optional<k::ProofTerm> establish(const k::Context& context, std::span<const
     if (stated != facts.end()) {
         return stated->evidence;
     }
-    return linear(context, binders, facts, goal);
+    return linear(refuter, binders, facts, goal);
 }
 
-std::optional<Known> apply(const k::Context& context, std::span<const k::Type> binders, std::span<const Known> facts,
+std::optional<Known> apply(Refuter& refuter, std::span<const k::Type> binders, std::span<const Known> facts,
                            const k::Proposition& statement, k::ProofTerm proof, std::span<const k::Term> arguments) {
     k::Proposition current = statement;
     std::size_t next = 0;
@@ -204,7 +195,10 @@ std::optional<Known> apply(const k::Context& context, std::span<const k::Type> b
             ++next;
             current = std::move(body);
         } else if (const auto* implication = std::get_if<k::Implies>(&current.node)) {
-            auto premise = linear(context, binders, facts, *implication->premise);
+            // Exact previously derived facts (including integer-table rows)
+            // and conjunctions are valid evidence too. Do not demand that a
+            // linear solver reconstruct a lemma conclusion already in scope.
+            auto premise = establish(refuter, binders, facts, *implication->premise);
             if (!premise) {
                 return std::nullopt;
             }
@@ -251,7 +245,7 @@ namespace {
 // restates it, and its hypothesis index counts outwards from the innermost.
 class Frame {
   public:
-    explicit Frame(const k::Context& context) : context_(context) {}
+    explicit Frame(Refuter& refuter) : refuter_(refuter) {}
 
     void bind(const k::IntType& type) {
         binders_.push_back(k::Type{type});
@@ -284,12 +278,12 @@ class Frame {
     [[nodiscard]] std::span<const k::Type> binders() const {
         return binders_;
     }
-    [[nodiscard]] const k::Context& context() const {
-        return context_;
+    [[nodiscard]] Refuter& refuter() const {
+        return refuter_;
     }
 
   private:
-    const k::Context& context_;
+    Refuter& refuter_;
     std::vector<k::Type> binders_;
     std::vector<std::pair<k::Proposition, std::size_t>> premises_;
 };
@@ -382,7 +376,7 @@ std::optional<k::ProofTerm> monotone_step(const Frame& frame, const Monotone& le
     const k::IntType count = counter(type);
     const std::vector<Known> known = frame.known();
     const auto& hypothesis = std::get<k::Implies>(previous.node);
-    auto counted_within = linear(frame.context(), frame.binders(), known, *hypothesis.premise);
+    auto counted_within = linear(frame.refuter(), frame.binders(), known, *hypothesis.premise);
     if (!counted_within) {
         return std::nullopt;
     }
@@ -390,7 +384,7 @@ std::optional<k::ProofTerm> monotone_step(const Frame& frame, const Monotone& le
     split(*hypothesis.conclusion,
           k::ProofTerm::implication_elimination(previous, frame.hypothesis(4), std::move(*counted_within)), facts);
     if (is_unsigned(type)) {
-        return establish(frame.context(), frame.binders(), facts, goal);
+        return establish(frame.refuter(), frame.binders(), facts, goal);
     }
     const k::Term next = counted(type, k::Term::primitive(k::PrimOp::AddWrap, count, {variable(0), literal(count, 1)}));
     const k::Term successor =
@@ -400,11 +394,11 @@ std::optional<k::ProofTerm> monotone_step(const Frame& frame, const Monotone& le
         return std::nullopt;
     }
     auto equal =
-        linear(frame.context(), frame.binders(), known, k::Proposition::equality(k::Type{type}, next, successor));
+        linear(frame.refuter(), frame.binders(), known, k::Proposition::equality(k::Type{type}, next, successor));
     if (!equal) {
         return std::nullopt;
     }
-    auto rewritten = establish(frame.context(), frame.binders(), facts, k::instantiate(motive, successor));
+    auto rewritten = establish(frame.refuter(), frame.binders(), facts, k::instantiate(motive, successor));
     if (!rewritten) {
         return std::nullopt;
     }
@@ -412,8 +406,7 @@ std::optional<k::ProofTerm> monotone_step(const Frame& frame, const Monotone& le
                                               std::move(*rewritten));
 }
 
-std::optional<k::ProofTerm> monotone_proof(const k::Context& context, const Monotone& lemma,
-                                           const k::Proposition& statement) {
+std::optional<k::ProofTerm> monotone_proof(Refuter& refuter, const Monotone& lemma, const k::Proposition& statement) {
     const k::IntType count = counter(lemma.type);
     const auto& outer = std::get<k::Forall>(statement.node);
     const auto& middle = std::get<k::Forall>(outer.body->node);
@@ -422,7 +415,7 @@ std::optional<k::ProofTerm> monotone_proof(const k::Context& context, const Mono
     const auto& third = std::get<k::Implies>(second.conclusion->node);
     const k::Proposition& motive = *std::get<k::Forall>(third.conclusion->node).body;
 
-    Frame frame(context);
+    Frame frame(refuter);
     frame.bind(lemma.type);
     frame.bind(lemma.type);
     frame.suppose(*first.premise);
@@ -510,7 +503,7 @@ std::optional<Known> monotone_at(const Frame& frame, const Monotone& lemma, cons
     const std::vector<Known> known = frame.known();
     const k::Term n = is_unsigned(type) ? factor : converted(count, factor);
     const k::Term arguments[] = {z, y, n};
-    auto used = apply(frame.context(), frame.binders(), known, statement, frame.hypothesis(position), arguments);
+    auto used = apply(frame.refuter(), frame.binders(), known, statement, frame.hypothesis(position), arguments);
     if (!used || is_unsigned(type)) {
         return used;
     }
@@ -519,7 +512,7 @@ std::optional<Known> monotone_at(const Frame& frame, const Monotone& lemma, cons
     if (!(k::instantiate(motive, back) == used->proposition)) {
         return std::nullopt;
     }
-    auto equal = linear(frame.context(), frame.binders(), known, k::Proposition::equality(k::Type{type}, factor, back));
+    auto equal = linear(frame.refuter(), frame.binders(), known, k::Proposition::equality(k::Type{type}, factor, back));
     if (!equal) {
         return std::nullopt;
     }
@@ -577,8 +570,8 @@ const Lemma* Lemmas::monotone(const Monotone& lemma) {
     std::optional<Lemma> built;
     if (admissible(lemma)) {
         k::Proposition statement = monotone_statement(lemma);
-        auto proof = monotone_proof(context_, lemma, statement);
-        if (proof && k::check(context_, statement, *proof, k::CoreLimits{})) {
+        auto proof = monotone_proof(refuter_, lemma, statement);
+        if (proof && k::check(refuter_.context(), statement, *proof, k::CoreLimits{})) {
             built = Lemma{std::move(statement), std::move(*proof)};
         }
     }
@@ -601,7 +594,7 @@ const Lemma* Lemmas::rectangle(const Rectangle& lemma) {
         const k::IntType& type = lemma.type;
         k::Proposition statement = rectangle_statement(lemma, *ends);
         const Peeled peeled = peel(statement, 2);
-        Frame frame(context_);
+        Frame frame(refuter_);
         frame.bind(type);
         frame.bind(type);
         for (const auto& premise : peeled.premises) {
@@ -622,7 +615,7 @@ const Lemma* Lemmas::rectangle(const Rectangle& lemma) {
         }
         std::optional<k::ProofTerm> body;
         if (complete) {
-            body = establish(context_, frame.binders(), facts, peeled.conclusion);
+            body = establish(refuter_, frame.binders(), facts, peeled.conclusion);
         }
         frame.discharge();
         if (body) {
@@ -630,7 +623,7 @@ const Lemma* Lemmas::rectangle(const Rectangle& lemma) {
                 implication(monotonicity->statement, peeled.conclusion),
                 k::ProofTerm::implication_introduction(monotonicity->statement, std::move(*body)), monotonicity->proof);
             k::ProofTerm proof = introduce(frame, peeled, type, 2, std::move(cut));
-            if (k::check(context_, statement, proof, k::CoreLimits{})) {
+            if (k::check(refuter_.context(), statement, proof, k::CoreLimits{})) {
                 built = Lemma{std::move(statement), std::move(proof)};
             }
         }
@@ -663,7 +656,7 @@ const Lemma* Lemmas::square(const k::IntType& type, Wide low, Wide high) {
                                 conjunction(at_most(type, literal(type, 0), product),
                                             at_most(type, product, literal(type, std::max(low * low, high * high)))))));
             const Peeled peeled = peel(statement, 1);
-            Frame frame(context_);
+            Frame frame(refuter_);
             frame.bind(type);
             for (const auto& premise : peeled.premises) {
                 frame.suppose(premise);
@@ -674,11 +667,11 @@ const Lemma* Lemmas::square(const k::IntType& type, Wide low, Wide high) {
                 frame.suppose(decided);
                 std::vector<Known> facts = frame.known();
                 const k::Term arguments[] = {u, u};
-                auto at = apply(context_, frame.binders(), facts, range.statement, range.proof, arguments);
+                auto at = apply(refuter_, frame.binders(), facts, range.statement, range.proof, arguments);
                 std::optional<k::ProofTerm> body;
                 if (at) {
                     split(at->proposition, std::move(at->evidence), facts);
-                    body = establish(context_, frame.binders(), facts, peeled.conclusion);
+                    body = establish(refuter_, frame.binders(), facts, peeled.conclusion);
                 }
                 frame.discharge();
                 if (!body) {
@@ -693,7 +686,7 @@ const Lemma* Lemmas::square(const k::IntType& type, Wide low, Wide high) {
                     k::Type{k::kBoolean}, sign, literal(k::kBoolean, 1), literal(k::kBoolean, 0),
                     k::shift(peeled.conclusion, 1), std::move(*below), std::move(*above));
                 k::ProofTerm proof = introduce(frame, peeled, type, 1, std::move(cases));
-                if (k::check(context_, statement, proof, k::CoreLimits{})) {
+                if (k::check(refuter_.context(), statement, proof, k::CoreLimits{})) {
                     built = Lemma{std::move(statement), std::move(proof)};
                 }
             }
@@ -731,7 +724,7 @@ const Lemma* Lemmas::ordered(const Monotone& lemma) {
                                                                         at_most(type, times(type, f, g),
                                                                                 times(type, f, h))))))))));
         const Peeled peeled = peel(statement, 3);
-        Frame frame(context_);
+        Frame frame(refuter_);
         frame.bind(type);
         frame.bind(type);
         frame.bind(type);
@@ -744,7 +737,7 @@ const Lemma* Lemmas::ordered(const Monotone& lemma) {
         std::optional<k::ProofTerm> body;
         if (at) {
             split(at->proposition, std::move(at->evidence), facts);
-            body = establish(context_, frame.binders(), facts, peeled.conclusion);
+            body = establish(refuter_, frame.binders(), facts, peeled.conclusion);
         }
         frame.discharge();
         if (body) {
@@ -752,7 +745,7 @@ const Lemma* Lemmas::ordered(const Monotone& lemma) {
                 implication(monotonicity->statement, peeled.conclusion),
                 k::ProofTerm::implication_introduction(monotonicity->statement, std::move(*body)), monotonicity->proof);
             k::ProofTerm proof = introduce(frame, peeled, type, 3, std::move(cut));
-            if (k::check(context_, statement, proof, k::CoreLimits{})) {
+            if (k::check(refuter_.context(), statement, proof, k::CoreLimits{})) {
                 built = Lemma{std::move(statement), std::move(proof)};
             }
         }

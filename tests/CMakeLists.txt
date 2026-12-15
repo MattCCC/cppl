@@ -429,6 +429,13 @@ target_link_libraries(unit_arithmetic_test PRIVATE cppl_automation)
 cppl_add_unit_test(unit_refutation_test unit/refutation_test.cpp)
 target_link_libraries(unit_refutation_test PRIVATE cppl_refutation)
 
+# The answers one goal's search keeps, and the values it finds a goal to fail
+# at, read from the automation's own header.
+cppl_add_unit_test(unit_refuter_test unit/refuter_test.cpp)
+target_link_libraries(unit_refuter_test PRIVATE cppl_automation)
+target_include_directories(unit_refuter_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../compiler/automation/src)
+
 cppl_add_unit_test(unit_nonlinear_arithmetic_test unit/nonlinear_arithmetic_test.cpp)
 target_link_libraries(unit_nonlinear_arithmetic_test PRIVATE cppl_automation)
 target_include_directories(unit_nonlinear_arithmetic_test PRIVATE

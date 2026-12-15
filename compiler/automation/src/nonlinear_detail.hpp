@@ -1,12 +1,11 @@
 #pragma once
 
-#include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
+#include "refuter.hpp"
 
-#include <cstddef>
 #include <cstdint>
 #include <map>
 #include <optional>
@@ -42,14 +41,12 @@ void split(const kernel::Proposition& proposition, kernel::ProofTerm evidence, s
 // Evidence for `goal`, an equality of integers or `False`, by one linear
 // arithmetic step over the equalities among `facts`, whose certificate the
 // untrusted refutation search proposes.
-[[nodiscard]] std::optional<kernel::ProofTerm> linear(const kernel::Context& context,
-                                                      std::span<const kernel::Type> binders,
+[[nodiscard]] std::optional<kernel::ProofTerm> linear(Refuter& refuter, std::span<const kernel::Type> binders,
                                                       std::span<const Known> facts, const kernel::Proposition& goal);
 
 // Evidence for a conjunction of equalities, each side the evidence of a fact
 // stating exactly it or a linear step over `facts`.
-[[nodiscard]] std::optional<kernel::ProofTerm> establish(const kernel::Context& context,
-                                                         std::span<const kernel::Type> binders,
+[[nodiscard]] std::optional<kernel::ProofTerm> establish(Refuter& refuter, std::span<const kernel::Type> binders,
                                                          std::span<const Known> facts, const kernel::Proposition& goal);
 
 // A closed proposition together with evidence the kernel has accepted for it.
@@ -62,7 +59,7 @@ struct Lemma {
 // used at `arguments`: each quantifier is eliminated at the next argument and
 // each premise established by a linear step over `facts`, until a conclusion
 // that is neither is reached. Nothing where a premise is not established.
-[[nodiscard]] std::optional<Known> apply(const kernel::Context& context, std::span<const kernel::Type> binders,
+[[nodiscard]] std::optional<Known> apply(Refuter& refuter, std::span<const kernel::Type> binders,
                                          std::span<const Known> facts, const kernel::Proposition& statement,
                                          kernel::ProofTerm proof, std::span<const kernel::Term> arguments);
 
@@ -117,6 +114,39 @@ struct Rectangle {
 // `lhs * rhs`, or nothing where it leaves the core's 128-bit integers.
 [[nodiscard]] std::optional<kernel::Wide> product(kernel::Wide lhs, kernel::Wide rhs);
 
+// An overflowed intermediate of interval propagation is *not* an arithmetic
+// fact. It is an unavailable hint; the proof search falls back to type bounds
+// and the kernel validates every bound it subsequently uses.
+[[nodiscard]] inline std::optional<kernel::Wide> negated_bound(kernel::Wide value) noexcept {
+    kernel::Wide result = 0;
+    if (__builtin_sub_overflow(kernel::Wide{0}, value, &result)) {
+        return std::nullopt;
+    }
+    return result;
+}
+
+// For coefficient*x <= rest, calculate floor(rest/coefficient) when the
+// coefficient is positive, or ceil(rest/coefficient) when it is negative.
+// This helper never divides by zero, negates Wide::min or overflows a bound.
+// A missing bound is a refusal to guess, not a fact asserted about x.
+[[nodiscard]] inline std::optional<kernel::Wide> constraint_bound(kernel::Wide rest,
+                                                                  kernel::Wide coefficient) noexcept {
+    if (coefficient == 0) {
+        return std::nullopt;
+    }
+    const auto magnitude = coefficient < 0 ? negated_bound(coefficient) : std::optional<kernel::Wide>{coefficient};
+    if (!magnitude) {
+        return std::nullopt;
+    }
+    kernel::Wide quotient = kernel::divide(rest, *magnitude);
+    if (rest < 0 && kernel::remainder(rest, *magnitude) != 0) {
+        // Since the remainder is nonzero, a quotient of Wide::min is
+        // impossible with a strictly positive divisor.
+        --quotient;
+    }
+    return coefficient > 0 ? std::optional<kernel::Wide>{quotient} : negated_bound(quotient);
+}
+
 // The least and greatest products of the ends of two ranges, where every one
 // of them fits the core's integers.
 [[nodiscard]] std::optional<std::pair<kernel::Wide, kernel::Wide>> corners(const Rectangle& rectangle);
@@ -126,7 +156,7 @@ struct Rectangle {
 // constants admit a product its type cannot hold, is never offered.
 class Lemmas {
   public:
-    explicit Lemmas(const kernel::Context& context) : context_(context) {}
+    explicit Lemmas(Refuter& refuter) : refuter_(refuter) {}
 
     [[nodiscard]] const Lemma* monotone(const Monotone& lemma);
     [[nodiscard]] const Lemma* rectangle(const Rectangle& lemma);
@@ -140,7 +170,7 @@ class Lemmas {
     [[nodiscard]] const Lemma* ordered(const Monotone& lemma);
 
   private:
-    const kernel::Context& context_;
+    Refuter& refuter_;
     std::map<Monotone, std::optional<Lemma>> monotone_;
     std::map<Rectangle, std::optional<Lemma>> rectangles_;
     std::map<Rectangle, std::optional<Lemma>> squares_;

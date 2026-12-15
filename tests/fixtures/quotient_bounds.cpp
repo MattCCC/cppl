@@ -69,9 +69,12 @@ verified pure std::int64_t round_half_away(std::int64_t value, std::int64_t divi
 // remainder's magnitude, which a selection on its sign states: only where that
 // magnitude reaches the divisor is the divisor shown to be at least 2, so the
 // selection is taken apart for the step from zero, after the contract's
-// implications have been tried and given back what they spent.
+// implications have been tried and given back what they spent. The quantified
+// premise has no truth value to compute, so none of them is seen to fail before
+// it is searched.
 verified pure std::int64_t round_half_away_by_magnitude(std::int64_t value, std::int64_t divisor)
-    expects (divisor > 0 && divisor <= INT64_MAX_VALUE / 2)
+    expects (divisor > 0 && divisor <= INT64_MAX_VALUE / 2 &&
+            forall (std::int64_t other) { other <= INT64_MAX_VALUE })
     ensures ((2 * (value % divisor) < divisor && 2 * (value % divisor) > -divisor -> result == value / divisor) &&
             (value >= 0 && 2 * (value % divisor) >= divisor -> result == value / divisor + 1) &&
             (value < 0 && 2 * (value % divisor) <= -divisor -> result == value / divisor - 1))

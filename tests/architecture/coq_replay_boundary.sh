@@ -23,6 +23,7 @@ sites=$(cd "$root" && grep -R -nE --include='*.cpp' 'kernel::check[[:space:]]*\(
     cut -d: -f1 | LC_ALL=C sort | uniq -c | awk '{print $1, $2}')
 expected=$(cat <<'SITES'
 1 compiler/artifact/src/evidence_recheck.cpp
+1 compiler/automation/src/arithmetic.cpp
 2 compiler/automation/src/composition.cpp
 2 compiler/automation/src/evidence.cpp
 2 compiler/driver/src/evidence_io.cpp

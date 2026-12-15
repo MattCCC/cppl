@@ -45,11 +45,11 @@ law wrong(unsigned x) proves (exists (unsigned y) { Eq<unsigned>(y + 1u, y) });
 CPP
 grep -q 'status UNRESOLVED' "$run/no_witness.log"
 
-# True, since three is invertible modulo 2^32, but its witness is `x` times
-# that inverse, which is no literal or term in scope: the search does not find
-# it, and not finding it proves nothing either way.
+# True, since the Gray code `y ^ (y >> 1)` is a bijection, but its witness is no
+# literal or term in scope: the search does not find it, and not finding it
+# proves nothing either way.
 reject unprovable 'law .hidden. is not proven' <<'CPP'
-law hidden(unsigned x) proves (exists (unsigned y) { Eq<unsigned>(y * 3u, x) });
+law hidden(unsigned x) proves (exists (unsigned y) { Eq<unsigned>(y ^ (y >> 1u), x) });
 CPP
 grep -q 'status UNRESOLVED' "$run/unprovable.log"
 

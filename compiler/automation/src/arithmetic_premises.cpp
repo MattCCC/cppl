@@ -1,0 +1,501 @@
+#include "arithmetic_prover.hpp"
+#include "cppl/kernel/box.hpp"
+#include "cppl/kernel/proof.hpp"
+#include "cppl/kernel/proposition.hpp"
+#include "cppl/kernel/substitution.hpp"
+#include "cppl/kernel/term.hpp"
+#include "cppl/kernel/types.hpp"
+#include "cppl/obligations/obligation.hpp"
+#include "decided_cases.hpp"
+#include "premise_matching.hpp"
+#include "scope.hpp"
+#include "selections.hpp"
+#include "witnesses.hpp"
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <utility>
+#include <variant>
+#include <vector>
+
+namespace cppl::automation::detail {
+
+namespace {
+
+// Whether `scope[index]` was reached through an implication. A side of a
+// written conjunction is not: its premise is already taken apart where it is.
+bool through_implication(const Scope& scope, std::size_t index) {
+    for (; scope[index].from != InScope::kStated; index = scope[index].from) {
+        if (scope[index].premise != InScope::kStated) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Whether `proposition`, or a side of it as a conjunction, is a disjunction.
+bool states_disjunction(const k::Proposition& proposition) {
+    const auto* conjunction = std::get_if<k::And>(&proposition.node);
+    return conjunction != nullptr ? states_disjunction(*conjunction->left) || states_disjunction(*conjunction->right)
+                                  : std::holds_alternative<k::Or>(proposition.node);
+}
+
+} // namespace
+
+// A structured conclusion of an implication can be eliminated exactly
+// like a written premise. Expose it by a checked cut so the ordinary
+// existential/case mechanisms need no second notion of scope.
+std::optional<k::ProofTerm> Prover::by_derived_structure(const k::Proposition& goal) {
+    if (quantified_open_ >= 2 || quantified_attempts_ >= 32)
+        return std::nullopt;
+    const ScopeFound found = scope();
+    const auto direct = premises_in_scope();
+    for (std::size_t i = 0; i < found.available->size(); ++i) {
+        if (quantified_attempts_ >= 32)
+            break;
+        const auto& entry = (*found.available)[i];
+        const auto& proposition = entry.proposition;
+        if (!through_implication(*found.available, i) || std::ranges::contains(direct, proposition) ||
+            (!std::holds_alternative<k::Exists>(proposition.node) && !std::holds_alternative<k::Or>(proposition.node)))
+            continue;
+        auto evidence = bounded_evidence_of(*found.available, i);
+        if (!evidence)
+            continue;
+        ++quantified_attempts_;
+        ++quantified_open_;
+        auto body = under_premise(proposition, [&] { return prove(goal); }, true);
+        --quantified_open_;
+        if (body)
+            return k::ProofTerm::implication_elimination(k::Proposition::implication(proposition, goal),
+                                                         std::move(*body), std::move(*evidence));
+    }
+    return std::nullopt;
+}
+
+// Instantiate a quantified premise with terms already named by the goal
+// or in scope. This is especially important for an induction hypothesis
+// of the form forall index. P(predecessor, index), and for universally
+// quantified refinements. Every candidate argument is type-checked by
+// witness_candidates; the proof contains the forall elimination itself.
+// The global per-search bound also applies beneath implication/case splits.
+std::optional<k::ProofTerm> Prover::by_quantified_premise(const k::Proposition& goal) {
+    constexpr std::size_t max_attempts = 32;
+    constexpr std::size_t max_open = 2;
+    if (quantified_attempts_ >= max_attempts || quantified_open_ >= max_open || premises_.empty()) {
+        return std::nullopt;
+    }
+    const ScopeFound found = scope();
+    const Scope& available = *found.available;
+    const auto stated = premises_in_scope();
+    // An instance that states the goal itself is looked for first and gives
+    // its attempts back, so cuts on the sides before it do not use them up.
+    for (const bool exact : {true, false}) {
+        const auto spent = quantified_attempts_;
+        for (std::size_t i = 0; i < available.size() && quantified_attempts_ < max_attempts; ++i) {
+            const auto& proposition = available[i].proposition;
+            if (!std::holds_alternative<k::Forall>(proposition.node)) {
+                continue;
+            }
+            auto evidence = bounded_evidence_of(available, i);
+            if (!evidence)
+                continue;
+            if (auto proof = specialize(goal, proposition, *evidence, stated, 0, exact))
+                return proof;
+        }
+        if (exact)
+            quantified_attempts_ = spent;
+    }
+    return std::nullopt;
+}
+
+std::optional<k::ProofTerm> Prover::specialize(const k::Proposition& goal, const k::Proposition& proposition,
+                                               const k::ProofTerm& evidence, const std::vector<k::Proposition>& stated,
+                                               unsigned depth, bool exact) {
+    constexpr unsigned max_depth = 12;
+    constexpr std::size_t max_attempts = 32;
+    if (proposition == goal) {
+        return evidence;
+    }
+    if (depth >= max_depth || quantified_attempts_ >= max_attempts) {
+        return std::nullopt;
+    }
+    if (const auto* universal = std::get_if<k::Forall>(&proposition.node)) {
+        // Reuse the existing typed witness candidate collector. The
+        // artificial existential is never submitted as a proposition or
+        // introduced as a premise; it only describes the requested type
+        // and the goal's free terms under one additional binder.
+        const k::Exists candidates{universal->binder, k::Box<k::Proposition>{k::shift(goal, 1)}};
+        auto arguments = premise_matching::candidates(context_, binders_, proposition, goal, stated);
+        for (auto& fallback : witness_candidates(context_, binders_, candidates, stated)) {
+            if (!std::ranges::contains(arguments, fallback))
+                arguments.push_back(std::move(fallback));
+        }
+        for (const auto& argument : arguments) {
+            if (quantified_attempts_ >= max_attempts) {
+                break;
+            }
+            ++quantified_attempts_;
+            if (!can_instantiate(*universal->body, argument))
+                continue;
+            const auto instance = k::instantiate(*universal->body, argument);
+            const auto used = k::ProofTerm::forall_elimination(proposition, evidence, argument);
+            if (auto proof = specialize(goal, instance, used, stated, depth + 1, exact)) {
+                return proof;
+            }
+        }
+        return std::nullopt;
+    }
+    if (const auto* conjunction = std::get_if<k::And>(&proposition.node)) {
+        for (const bool right : {false, true}) {
+            const auto& side = right ? *conjunction->right : *conjunction->left;
+            auto used = k::ProofTerm::conjunction_elimination(proposition, evidence, right);
+            if (auto proof = specialize(goal, side, used, stated, depth + 1, exact)) {
+                return proof;
+            }
+        }
+    } else if (const auto* implication = std::get_if<k::Implies>(&proposition.node)) {
+        auto premise = by_assumption(*implication->premise);
+        if (!premise) {
+            premise = by_arithmetic_alone(*implication->premise, *facts());
+        }
+        // Refinement and collection guards are often conjunctions or
+        // quantified propositions, not linear arithmetic leaves. Prove
+        // the entire guard with the ordinary scoped search. Limit nested
+        // specialization and charge it against the same global budget.
+        if (!premise && !exact && quantified_open_ < 2 && quantified_attempts_ < max_attempts) {
+            ++quantified_open_;
+            ++quantified_attempts_;
+            premise = prove(*implication->premise);
+            --quantified_open_;
+        }
+        if (premise) {
+            auto used = k::ProofTerm::implication_elimination(proposition, evidence, std::move(*premise));
+            if (auto proof = specialize(goal, *implication->conclusion, used, stated, depth + 1, exact)) {
+                return proof;
+            }
+        }
+    }
+    if (std::holds_alternative<k::Falsity>(proposition.node)) {
+        return k::ProofTerm::falsity_elimination(evidence);
+    }
+    // An instantiated existential may expose the finite-support witness;
+    // a disjunction may establish a domain case. They are as legitimate
+    // as an equality, but are admitted only through the same checked cut.
+    const bool useful = std::holds_alternative<k::Eq>(proposition.node) ||
+                        std::holds_alternative<k::Exists>(proposition.node) ||
+                        std::holds_alternative<k::Or>(proposition.node);
+    if (exact || !useful || quantified_open_ >= 2 || quantified_attempts_ >= max_attempts ||
+        by_assumption(proposition)) {
+        return std::nullopt;
+    }
+    ++quantified_attempts_;
+    // A useful instance may not be the whole goal. Introduce it by a cut
+    // and prove the remaining goal under that precise proposition. The
+    // hypothesis is scoped only to the cut; it is not added to the
+    // context's trusted definitions or to future independent searches.
+    ++quantified_open_;
+    auto body = under_premise(proposition, [&] { return prove(goal); });
+    --quantified_open_;
+    if (body) {
+        return k::ProofTerm::implication_elimination(k::Proposition::implication(proposition, goal), std::move(*body),
+                                                     evidence);
+    }
+    return std::nullopt;
+}
+
+// Sign-sensitive bounds for signed multiplication need not be expressible
+// by a single narrowed machine type. Split on a factor's sign only when
+// neither outcome is already established. Both cases are checked using
+// ordinary conditional elimination, never by assuming a sign globally.
+std::optional<k::ProofTerm> Prover::by_product_sign(const k::Proposition& goal) {
+    constexpr std::size_t max_splits = 6;
+    constexpr std::size_t max_open = 2;
+    if (product_splits_ >= max_splits || product_open_ >= max_open) {
+        return std::nullopt;
+    }
+    const auto* equality = std::get_if<k::Eq>(&goal.node);
+    if (equality == nullptr || equality->type != k::Type{k::kBoolean}) {
+        return std::nullopt;
+    }
+    const auto* product = std::get_if<k::Prim>(&equality->lhs.node);
+    const auto* expected = std::get_if<k::Literal>(&equality->rhs.node);
+    if (product == nullptr || expected == nullptr || expected->value != 1 || product->op != k::PrimOp::MulFits ||
+        product->arguments.size() != 2 || !k::is_machine(product->type) ||
+        product->type.signedness != k::Signedness::Signed) {
+        return std::nullopt;
+    }
+    for (const auto& factor : product->arguments) {
+        if (product_splits_ >= max_splits) {
+            break;
+        }
+        if (std::holds_alternative<k::Literal>(factor.node)) {
+            continue;
+        }
+        const auto zero = k::Term::literal(product->type, 0);
+        const auto condition = k::Term::primitive(k::PrimOp::LessEqual, product->type, {zero, factor});
+        const auto positive = k::predicate(condition, true);
+        const auto negative = k::predicate(condition, false);
+        if (by_assumption(positive) || by_assumption(negative) || by_arithmetic(positive) || by_arithmetic(negative)) {
+            continue;
+        }
+        ++product_splits_;
+        ++product_open_;
+        auto when_positive = under_premise(positive, [&] { return prove(goal); });
+        auto when_negative = when_positive ? under_premise(negative, [&] { return prove(goal); }) : std::nullopt;
+        --product_open_;
+        if (when_positive && when_negative) {
+            return k::ProofTerm::conditional_elimination(
+                k::Type{k::kBoolean}, condition, k::Term::literal(k::kBoolean, 1), k::Term::literal(k::kBoolean, 0),
+                k::shift(goal, 1), std::move(*when_positive), std::move(*when_negative));
+        }
+    }
+    return std::nullopt;
+}
+
+// What is in scope that arithmetic reads: its equality leaves.
+std::shared_ptr<const std::vector<k::ArithmeticFact>> Prover::facts() const {
+    return scope().facts;
+}
+
+// `in_scope` and its equality leaves for the premises now in scope, found
+// once while they and the binders stay as they are. Premises are pushed
+// and popped as a stack, so the stamp of the last one names all of them.
+const ScopeFound& Prover::scope() const {
+    const std::uint64_t stamp = premises_.empty() ? 0 : premises_.back().stamp;
+    if (scope_.available == nullptr || scope_.stamp != stamp || scope_.binders != binders_.size()) {
+        auto available = std::make_shared<const Scope>(in_scope());
+        scope_ = ScopeFound{stamp, binders_.size(), available,
+                            std::make_shared<const std::vector<k::ArithmeticFact>>(facts_of(*available))};
+    }
+    return scope_;
+}
+
+// The premises in scope, restated at the leaf, each with its hypothesis,
+// and the conclusion of every implication among them whose premise is
+// available exactly as stated (scope.hpp): a postcondition relating a
+// Boolean result to a proposition, with the path's fact about that result
+// (SPEC.md RUNTIMECHECK-006, RUNTIMECHECK-011).
+Scope Prover::in_scope() const {
+    return scope_of(premises_in_scope());
+}
+
+// A fact in scope that a goal about to be split into its conjuncts would
+// otherwise reach in each of them through `kRestatedEliminations` or more
+// eliminations, each copying what it eliminates from. Restated as a premise
+// by a cut, it is reached by its hypothesis instead, and the chain is in the
+// proof once. The kernel checks the cut like any other step.
+std::optional<k::ArithmeticFact> Prover::restating() const {
+    const auto known = facts();
+    for (const auto& fact : *known) {
+        if (eliminations(*fact.evidence) >= kRestatedEliminations) {
+            return fact;
+        }
+    }
+    return std::nullopt;
+}
+
+// The disjunctions a premise states, itself or as a side of a conjunction,
+// each with the evidence conjunction elimination reaches it by: a
+// postcondition `r <= a && r <= b && (r == a || r == b)` is supposed whole,
+// and its disjunction is still a case analysis to take.
+void Prover::disjunctions_of(const k::Proposition& proposition, k::ProofTerm evidence,
+                             std::vector<std::pair<k::Proposition, k::ProofTerm>>& found) {
+    if (std::holds_alternative<k::Or>(proposition.node)) {
+        found.emplace_back(proposition, std::move(evidence));
+    } else if (const auto* conjunction = std::get_if<k::And>(&proposition.node)) {
+        disjunctions_of(*conjunction->left, k::ProofTerm::conjunction_elimination(proposition, evidence, false), found);
+        disjunctions_of(*conjunction->right,
+                        k::ProofTerm::conjunction_elimination(proposition, std::move(evidence), true), found);
+    }
+}
+
+// Evidence for `goal` by taking cases on a disjunction a premise in scope
+// states. The goal is established under each side separately; nothing
+// here learns which side holds, and the kernel checks each case against
+// its own side.
+std::optional<k::ProofTerm> Prover::by_premise_cases(const k::Proposition& goal) {
+    for (std::size_t index = premises_.size(); index > 0; --index) {
+        if (!states_disjunction(premises_[index - 1].proposition)) {
+            continue;
+        }
+        const auto shifted = k::shift(premises_[index - 1].proposition,
+                                      static_cast<std::uint32_t>(binders_.size() - premises_[index - 1].binders));
+        std::vector<std::pair<k::Proposition, k::ProofTerm>> found;
+        disjunctions_of(
+            shifted, k::ProofTerm::hypothesis(k::HypothesisIndex{static_cast<std::uint32_t>(premises_.size() - index)}),
+            found);
+        for (std::size_t position = 0; position < found.size(); ++position) {
+            if (std::ranges::contains(premises_[index - 1].opened, position)) {
+                continue;
+            }
+            if (++splits_.cases > kMaxCaseSplits) {
+                return std::nullopt;
+            }
+            const auto& disjunction = std::get<k::Or>(found[position].first.node);
+            // The disjunction is used up by this analysis. Its premise's
+            // hypothesis stays in place, so the indices of the premises
+            // around it do not move, but the search does not open it again.
+            premises_[index - 1].opened.push_back(position);
+            auto left = under_premise(*disjunction.left, [&] { return prove(goal); });
+            std::optional<k::ProofTerm> right;
+            if (left) {
+                right = under_premise(*disjunction.right, [&] { return prove(goal); });
+            }
+            premises_[index - 1].opened.pop_back();
+            if (!left || !right) {
+                continue;
+            }
+            return k::ProofTerm::disjunction_elimination(found[position].first, found[position].second,
+                                                         std::move(*left), std::move(*right));
+        }
+    }
+    return std::nullopt;
+}
+
+// A witness is scoped by the kernel's existential elimination. Search
+// alternative premises after a failed opening, but bound the total number
+// of attempts and the number of simultaneously open witnesses.
+std::optional<std::optional<k::ProofTerm>> Prover::by_premise_witness(const k::Proposition& goal) {
+    constexpr std::size_t max_attempts = 32;
+    constexpr std::size_t max_open = 8;
+    if (existential_open_ >= max_open || existential_attempts_ >= max_attempts) {
+        return std::nullopt;
+    }
+    for (std::size_t index = premises_.size(); index > 0; --index) {
+        if (!states_existential(premises_[index - 1].proposition)) {
+            continue;
+        }
+        const auto shifted = k::shift(premises_[index - 1].proposition,
+                                      static_cast<std::uint32_t>(binders_.size() - premises_[index - 1].binders));
+        std::vector<std::pair<k::Proposition, k::ProofTerm>> found;
+        existentials_of(
+            shifted, k::ProofTerm::hypothesis(k::HypothesisIndex{static_cast<std::uint32_t>(premises_.size() - index)}),
+            found);
+        for (std::size_t position = 0; position < found.size(); ++position) {
+            if (std::ranges::contains(premises_[index - 1].witnessed, position)) {
+                continue;
+            }
+            if (existential_attempts_ >= max_attempts)
+                return std::nullopt;
+            ++existential_attempts_;
+            ++existential_open_;
+            const auto& existential = std::get<k::Exists>(found[position].first.node);
+            premises_[index - 1].witnessed.push_back(position);
+            binders_.push_back(existential.binder);
+            const auto spent = splits_;
+            auto inner = under_premise(*existential.body, [&] { return prove(k::shift(goal, 1)); });
+            binders_.pop_back();
+            premises_[index - 1].witnessed.pop_back();
+            --existential_open_;
+            if (!inner) {
+                splits_ = spent;
+                continue;
+            }
+            return k::ProofTerm::existential_elimination(
+                found[position].first, found[position].second,
+                k::ProofTerm::forall_introduction(existential.binder, std::move(*inner)));
+        }
+    }
+    return std::nullopt;
+}
+
+// Use the canonical scope closure, including checked implication
+// elimination, for quantified, existential and disjunctive facts too.
+std::optional<k::ProofTerm> Prover::by_assumption(const k::Proposition& goal) const {
+    const auto available = scope().available;
+    if (auto direct = proof_in_scope(*available, goal))
+        return direct;
+    if (auto contradiction = proof_in_scope(*available, k::Proposition::falsity()))
+        return k::ProofTerm::falsity_elimination(std::move(*contradiction));
+    return std::nullopt;
+}
+
+// The premises in scope, each stated under the binders opened since.
+std::vector<k::Proposition> Prover::premises_in_scope() const {
+    std::vector<k::Proposition> stated;
+    stated.reserve(premises_.size());
+    for (const Premise& premise : premises_) {
+        stated.push_back(k::shift(premise.proposition, static_cast<std::uint32_t>(binders_.size() - premise.binders)));
+    }
+    return stated;
+}
+
+// Evidence for an existential goal by a concrete witness (SPEC.md
+// EXISTS-003): each candidate is tried by proving the goal's body at it,
+// and the first that is proven is introduced with that evidence, which the
+// kernel checks whole. A witness is never assumed, and finding none proves
+// nothing.
+std::optional<k::ProofTerm> Prover::by_witness(const k::Exists& existential) {
+    const std::vector<k::Proposition> stated = premises_in_scope();
+    for (const k::Term& witness : witness_candidates(context_, binders_, existential, stated)) {
+        if (++witness_attempts_ > kMaxWitnessAttempts) {
+            return std::nullopt;
+        }
+        if (!can_instantiate(*existential.body, witness))
+            continue;
+        const k::Proposition instance = k::instantiate(*existential.body, witness);
+        const Splits spent = splits_;
+        auto proof = by_assumption(instance);
+        if (!proof) {
+            proof = prove(instance);
+        }
+        if (proof) {
+            return k::ProofTerm::existential_introduction(existential.binder, witness, *existential.body,
+                                                          std::move(*proof));
+        }
+        splits_ = spent;
+    }
+    return std::nullopt;
+}
+
+// Evidence for a goal about a selection, by taking cases on its condition.
+// Each branch supposes the condition's own truth and states the goal with
+// that branch's value in place of the selection, which is what the kernel
+// derives from the motive itself. A disjunction no side of which holds
+// alone is about the selection in its sides: `r == 0 || x > 0`, where `r`
+// is `x > 0 ? 1 : 0`, holds by one side in each case.
+std::optional<k::ProofTerm> Prover::by_conditional(const k::Proposition& goal) {
+    if (auto decided = decided_first_ ? decided_case_split(goal, boolean_search(), decided_) : std::nullopt) {
+        return decided;
+    }
+    const auto selection = selection_in(goal, counting_);
+    if (!selection || (selection->count ? ++splits_.counts > kMaxCountSplits : ++splits_.cases > kMaxCaseSplits)) {
+        return std::nullopt;
+    }
+    const auto& branch = std::get<k::Prim>(selection->term.node);
+    auto motive = obligations::rewrite_context(goal, selection->term);
+    if (!motive) {
+        return std::nullopt;
+    }
+    const auto arm = [&](bool taken) {
+        if (selection->count) {
+            counting_.push_back(*selection->count);
+        }
+        // A case the premises already exclude closes by their refutation.
+        auto proof = under_premise(k::predicate(branch.arguments[0], taken), [&] {
+            auto excluded = by_arithmetic(k::Proposition::falsity());
+            return excluded ? std::optional{k::ProofTerm::falsity_elimination(std::move(*excluded))}
+                            : prove(k::instantiate(*motive, branch.arguments[taken ? 1 : 2]));
+        });
+        if (selection->count) {
+            counting_.pop_back();
+        }
+        return proof;
+    };
+    auto when_true = arm(true);
+    if (!when_true) {
+        return std::nullopt;
+    }
+    auto when_false = arm(false);
+    if (!when_false) {
+        return std::nullopt;
+    }
+    return k::ProofTerm::conditional_elimination(k::Type{branch.type}, branch.arguments[0], branch.arguments[1],
+                                                 branch.arguments[2], *motive, std::move(*when_true),
+                                                 std::move(*when_false));
+}
+
+} // namespace cppl::automation::detail

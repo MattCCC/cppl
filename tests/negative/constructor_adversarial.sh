@@ -59,8 +59,7 @@ refuse() {
 # A mem-initializer reads a member whose default member initializer runs after
 # it.
 refuse later_default \
-    "an operation in verified function 'S::S' is not shown to have defined behavior: read of a member before it is initialized: 'this->b' is not shown to have been assigned on every path that reaches this read" \
-    "return path 'S::S path 1' does not satisfy its contract" <<'CPP'
+    "an operation in verified function 'S::S' is not shown to have defined behavior: read of a member before it is initialized: 'this->b' is not shown to have been assigned on every path that reaches this read" <<'CPP'
 struct S {
     unsigned a;
     unsigned b = 5u;
@@ -628,8 +627,7 @@ CPP
 
 # The body writes `b` through a reference, which the summary does not count.
 refuse caller_reference_write \
-    "an operation in verified function 'probe' is not shown to have defined behavior: read of a member its constructor left uninitialized: 's.b' is not shown to have been assigned on every path that reaches this read" \
-    "return path 'probe path 1' does not satisfy its contract" <<'CPP'
+    "an operation in verified function 'probe' is not shown to have defined behavior: read of a member its constructor left uninitialized: 's.b' is not shown to have been assigned on every path that reaches this read" <<'CPP'
 struct S {
     unsigned a;
     unsigned b;

@@ -155,7 +155,7 @@ witness() {
 }
 witness '(exists_intro (int 32 u) (lit 32 u 1)' "$run/witness.evidence"
 rejects "$run/witness.evidence" \
-    "^REJECTED obligation [0-9a-f]+: law proposition 'doubled_zero' .*: the arithmetic certificate does not refute the negation of Eq<u32>\(add_wrap:u32\(1:u32, 1:u32\), 0:u32\)"
+    "^REJECTED obligation [0-9a-f]+: law proposition 'doubled_zero' .*: reflexivity requires definitionally equal terms, but add_wrap\(1, 1\) reduces to 2 while 0 reduces to 0"
 grep -q " 1 rejected of " "$run/witness.evidence.out" || fail "more than the changed witness was rejected"
 witness '(exists_intro (int 32 u) (lit 32 u 2147483648)' "$run/wrapping.evidence"
 "$RECHECK" "$run/wrapping.evidence" > "$run/wrapping.evidence.out" ||

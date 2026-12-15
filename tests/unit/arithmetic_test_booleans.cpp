@@ -117,6 +117,37 @@ CPPL_TEST(comparison_converted_to_an_integer_is_its_value) {
                                                        equal(kU32, add(kU32, widened, lit(kU32, 7)), lit(kU32, 8))))));
 }
 
+// `b ^= x` on two booleans: the exclusive or of their values at the promoted
+// type, `b + x - 2 * (b & x)` with the common bit a product of remainders,
+// converted back as whether it is not 0.
+k::Term exclusive(const k::Term& left, const k::Term& right) {
+    const auto bit = [](const k::Term& boolean) {
+        return binary(k::PrimOp::Remainder, kI32, promoted(boolean), lit(kI32, 2));
+    };
+    return compare(k::PrimOp::NotEqual, kI32,
+                   sub(kI32, add(kI32, promoted(left), promoted(right)),
+                       mul(kI32, lit(kI32, 2), mul(kI32, bit(left), bit(right)))),
+                   lit(kI32, 0));
+}
+
+CPPL_TEST(an_operator_on_two_booleans_is_settled_by_their_values) {
+    const k::Term differ = compare(k::PrimOp::NotEqual, kI32, promoted(var(1)), promoted(var(0)));
+    CPPL_CHECK(proven(quantify({type(k::kBoolean), type(k::kBoolean)}, result_is(exclusive(var(1), var(0)), differ))));
+}
+
+CPPL_TEST(an_operator_on_two_comparisons_is_settled_by_their_outcomes) {
+    const k::Term below = compare(k::PrimOp::Less, kI32, var(1), var(0));
+    const k::Term positive = compare(k::PrimOp::Greater, kI32, var(0), lit(kI32, 0));
+    const k::Term differ = compare(k::PrimOp::NotEqual, kI32, promoted(below), promoted(positive));
+    CPPL_CHECK(proven(quantify({type(kI32), type(kI32)}, result_is(exclusive(below, positive), differ))));
+}
+
+CPPL_TEST(an_operator_on_two_booleans_is_no_other_operator) {
+    const k::Term either = select(k::kBoolean, var(1), lit(k::kBoolean, 1), var(0));
+    CPPL_CHECK(not_accepted_from_automation(
+        quantify({type(k::kBoolean), type(k::kBoolean)}, result_is(exclusive(var(1), var(0)), either))));
+}
+
 CPPL_TEST(comparison_converted_to_an_integer_is_no_other_value) {
     const k::Term positive = compare(k::PrimOp::Greater, kU32, var(0), lit(kU32, 0));
     const k::Term widened = k::Term::primitive(k::PrimOp::Convert, kU32, {positive});

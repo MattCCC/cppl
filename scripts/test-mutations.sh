@@ -645,10 +645,10 @@ term-short-circuit-second-unowed	compiler/obligations/src/definedness.cpp	collec
 specification-definedness	compiler/obligations/src/specification_connectives.cpp	return kernel::Proposition::conjunction(std::move(**defined), std::move(stated));	return stated;	^negative_signed_arithmetic$
 term-logical-value-arms	compiler/obligations/src/generate_terms.cpp	{*lhs, both ? *rhs : fixed, both ? fixed : *rhs});	{*lhs, both ? fixed : *rhs, both ? *rhs : fixed});	^(e2e_conditions|negative_conditions)$
 invariant-connective-kind	compiler/obligations/src/specification_connectives.cpp	combination = binary->op == vir::BinaryOp::And ? Combination::Conjunction : Combination::Disjunction;	combination = binary->op != vir::BinaryOp::And ? Combination::Conjunction : Combination::Disjunction;	^(e2e_conditions|negative_conditions|e2e_disjunction)$
-premise-disjunction-in-conjunction	compiler/automation/src/arithmetic.cpp	} else if (const auto* conjunction = std::get_if<k::And>(&proposition.node)) {	} else if (const auto* conjunction = static_cast<const k::And*>(nullptr)) {	^e2e_conditions$
+premise-disjunction-in-conjunction	compiler/automation/src/arithmetic_premises.cpp	} else if (const auto* conjunction = std::get_if<k::And>(&proposition.node)) {	} else if (const auto* conjunction = static_cast<const k::And*>(nullptr)) {	^e2e_conditions$
 first-order-split-offered	compiler/automation/src/decidable_sides.cpp	return decided_by_order(sides) || decided_by_enumeration(sides) || decided_by_first_order(sides);	return decided_by_order(sides) || decided_by_enumeration(sides);	^e2e_conditions$
 first-order-split-only-orders	compiler/automation/src/decidable_sides.cpp	return decided_by_order(sides) || decided_by_enumeration(sides) || decided_by_first_order(sides);	return decided_by_order(sides) || decided_by_enumeration(sides) || decide(*sides.front()).has_value();	^(e2e_disjunction|negative_conditions)$
-selection-in-disjunctive-goal	compiler/automation/src/selections.cpp	return found ? found : selection_in(*disjunction->right, counting);	return std::nullopt;	^e2e_conditions$
+selection-in-disjunctive-goal	compiler/automation/src/selections.cpp	return found ? found : selection_in(*disjunction->right, counting);	return std::nullopt;	^unit_arithmetic_test$
 premise-selection-split	compiler/automation/src/arithmetic.cpp	if (premises_[index - 1].selected || premises_[index - 1].restated) {	if (true) {	^e2e_conditions$
 implied-premise-proven	compiler/automation/src/arithmetic.cpp	premise = without_cases(boolean_budget_, [&] { return prove(*implication->premise); });	premise = std::nullopt;	^e2e_conditions$
 selection-route-reads-condition	compiler/obligations/src/contracts_routes.cpp	self(choice->operands[0], true, self);	self(choice->operands[0], inside, self);	^e2e_conditions$
@@ -939,7 +939,7 @@ operator-call-static-refused	clang/src/call_objects.cpp	if (clang_getCursorKind(
 law-proposition-effect-refused	compiler/elaboration/src/elaborate.cpp	if (function != nullptr && function->written_effect.has_value()) {	if (false) {	^negative_specification_admissibility$
 proof-proposition-effect-refused	clang/src/formal.cpp	if (std::optional<std::string> effect = specification_effect(child)) {	if (std::optional<std::string> effect = std::optional<std::string>{}) {	^negative_specification_admissibility$
 proof-proposition-effect-named	compiler/elaboration/src/elaborate_contracts.cpp	if (function != nullptr && function->written_effect.has_value()) {	if (false) {	^negative_specification_admissibility$
-nonlinear-hook	compiler/automation/src/arithmetic.cpp	if (auto products = rewriting_ ? std::nullopt : nonlinear_evidence(context_, binders_, *facts(), goal)) {	if (auto products = std::optional<k::ProofTerm>{}) {	^(e2e_nonlinear_arithmetic|unit_nonlinear_arithmetic_test)$
+nonlinear-hook	compiler/automation/src/arithmetic.cpp	if (auto products = rewriting_ ? std::nullopt : nonlinear_evidence(refuter_, binders_, *facts(), goal)) {	if (auto products = std::optional<k::ProofTerm>{}) {	^(e2e_nonlinear_arithmetic|unit_nonlinear_arithmetic_test)$
 nonlinear-square-split	compiler/automation/src/nonlinear.cpp	if (u == v && first->low < 0 && first->high > 0) {	if (false) {	^(e2e_nonlinear_arithmetic|unit_nonlinear_arithmetic_test)$
 nonlinear-defined	compiler/automation/src/nonlinear.cpp	return leaf.defined(goal);	return std::nullopt;	^(e2e_nonlinear_arithmetic|unit_nonlinear_arithmetic_test)$
 nonlinear-ordering	compiler/automation/src/nonlinear.cpp	leaf.order(products);	static_cast<void>(products);	^e2e_nonlinear_arithmetic$
@@ -947,7 +947,7 @@ nonlinear-degree	compiler/automation/src/nonlinear.cpp	constexpr std::size_t kMa
 boolean-case-split-hook	compiler/automation/src/arithmetic.cpp	auto split = boolean_case_split(goal, search, boolean_budget_);	std::optional<k::ProofTerm> split = std::nullopt;	^(e2e_bool_call_conditions|unit_arithmetic_test|negative_integer_domains_adversarial)$
 boolean-case-restated	compiler/automation/src/boolean_cases.cpp	if (auto restated = by_restated_premise(goal, search, budget, available)) {	if (auto restated = false ? by_restated_premise(goal, search, budget, available) : std::nullopt) {	^(e2e_bool_call_conditions|unit_arithmetic_test)$
 boolean-case-restated-value	compiler/automation/src/boolean_cases.cpp	const k::Term value = k::Term::literal(k::kBoolean, *holds ? 1 : 0);	const k::Term value = k::Term::literal(k::kBoolean, *holds ? 0 : 1);	^(e2e_bool_call_conditions|unit_arithmetic_test)$
-boolean-case-premised	compiler/automation/src/boolean_cases.cpp	if (std::optional<k::Term> premised = premised_comparison(entry.first)) {	if (std::optional<k::Term> premised = false ? premised_comparison(entry.first) : std::nullopt) {	^(e2e_bool_call_conditions|unit_arithmetic_test|negative_integer_domains_adversarial)$
+boolean-case-premised	compiler/automation/src/boolean_cases.cpp	if (std::optional<k::Term> premised = premised_comparison(entry.proposition)) {	if (std::optional<k::Term> premised = false ? premised_comparison(entry.proposition) : std::nullopt) {	^(e2e_bool_call_conditions|unit_arithmetic_test|negative_integer_domains_adversarial)$
 boolean-case-restated-goal	compiler/automation/src/boolean_cases.cpp	if (auto restated = by_restated_goal(goal, search, budget, available)) {	if (auto restated = false ? by_restated_goal(goal, search, budget, available) : std::nullopt) {	^(e2e_bool_integers|unit_arithmetic_test)$
 boolean-case-restated-goal-value	compiler/automation/src/boolean_cases.cpp	const k::Term outcome = k::Term::literal(k::kBoolean, *holds ? 1 : 0);	const k::Term outcome = k::Term::literal(k::kBoolean, *holds ? 0 : 1);	^(e2e_bool_integers|unit_arithmetic_test)$
 braced-cast-beneath-temporary	clang/src/aggregate_values.cpp	            const CXCursor list = strip_parens(child);	            const CXCursor list = child;	^e2e_destructors$
@@ -1049,15 +1049,15 @@ int-row-toward-fits	kernel/src/int_facts.cpp	implies(std::move(toward), implies(
 int-row-antitone-positive	kernel/src/int_facts.cpp	implies(is1(p2(PrimOp::Less, t, zero, var(1))),	implies(is1(p2(PrimOp::LessEqual, t, zero, var(1))),	^kernel_int_facts_test$
 int-row-antitone-sign	kernel/src/int_facts.cpp	return antitone(t, is1(p2(PrimOp::LessEqual, t, zero, var(2))),	return antitone(t, is1(p2(PrimOp::LessEqual, t, var(2), zero)),	^kernel_int_facts_test$
 int-row-antitone-order	kernel/src/int_facts.cpp	zero, var(2))), p2(PrimOp::Quotient, t, var(2), var(0)),	zero, var(2))), p2(PrimOp::Quotient, t, var(2), var(1)),	^kernel_int_facts_test$
-quotient-hook	compiler/automation/src/arithmetic.cpp	if (auto quotients = rewriting_ ? std::nullopt : quotient_evidence(context_, binders_, *facts(), goal)) {	if (auto quotients = std::optional<k::ProofTerm>{}) {	^e2e_quotient_bounds$
-quotient-halved	compiler/automation/src/quotients.cpp	search.halved(quotient);	static_cast<void>(quotient);	^e2e_quotient_bounds$
+quotient-hook	compiler/automation/src/arithmetic.cpp	if (auto quotients = rewriting_ ? std::nullopt : quotient_evidence(refuter_, binders_, *facts(), goal)) {	if (auto quotients = std::optional<k::ProofTerm>{}) {	^e2e_quotient_bounds$
+quotient-halved	compiler/automation/src/quotients.cpp	for (const int value : {1, 2, 3, 4, 8, 16, 32, 64}) {	for (const int value : {1, 3, 4, 8, 16, 32, 64}) {	^e2e_quotient_bounds$
 quotient-toward-zero-first	compiler/automation/src/quotients.cpp	search.toward_zero(quotient, operands.second);	static_cast<void>(operands);	^e2e_quotient_bounds$
 quotient-toward-zero-second	compiler/automation/src/quotients.cpp	search.toward_zero(quotient, operands.first);	static_cast<void>(operands);	^e2e_quotient_bounds$
 table-hook	compiler/automation/src/boolean_cases.cpp	return table_case_split(goal, search, budget);	return std::nullopt;	^e2e_quotient_bounds$
-table-relevant	compiler/automation/src/tables.cpp	if (!share_a_variable(mentioned, table->stated) &&	if (false && !share_a_variable(mentioned, table->stated) &&	^e2e_quotient_bounds$
-table-sides	compiler/automation/src/tables.cpp	under_sides(search, goal, std::move(conjunctions), [&] { return Chain(*table, goal, search).from(0); });	under_sides(search, goal, {}, [&] { return Chain(*table, goal, search).from(0); });	^e2e_quotient_bounds$
-facts-cite-hypothesis	compiler/automation/src/scope.cpp	} else if (eliminations_of(scope, index) < eliminations_of(scope, *known)) {	} else if (eliminations_of(scope, index) < eliminations_of(scope, *known) && false) {	^e2e_quotient_bounds$
-offer-sides-taken-apart	compiler/automation/src/boolean_cases.cpp	if (conjunction != nullptr && !taken_apart) {	if (conjunction != nullptr && (true || !taken_apart)) {	^unit_table_cases_test$
+table-relevant	compiler/automation/src/tables.cpp	if (!share_a_variable(mentioned, table->stated) &&	if (false && !share_a_variable(mentioned, table->stated) &&	^unit_table_cases_test$
+table-sides	compiler/automation/src/tables.cpp	under_sides(search, goal, std::move(conjunctions), [&] { return Chain(*table, goal, search).from(0); });	under_sides(search, goal, {}, [&] { return Chain(*table, goal, search).from(0); });	^unit_table_cases_test$
+facts-cite-hypothesis	compiler/automation/src/scope.cpp	} else if (costs[index] < costs[*known]) {	} else if (false && costs[index] < costs[*known]) {	^e2e_quotient_bounds$
+offer-sides-taken-apart	compiler/automation/src/boolean_cases.cpp	conjunction != nullptr && !taken_apart) {	conjunction != nullptr && (true || !taken_apart)) {	^unit_table_cases_test$
 implied-selection-splits-given-back	compiler/automation/src/arithmetic.cpp	selection_splits_ = selections;	static_cast<void>(selections);	^e2e_quotient_bounds$
 float-literal-canonical	kernel/src/float_terms.cpp	if (!floating::canonicalb(literal.format, literal.bits)) {	if (false && !floating::canonicalb(literal.format, literal.bits)) {	^kernel_float
 float-operand-canonical	kernel/src/float_terms.cpp	if (literal->format != format || !floating::canonicalb(format, literal->bits)) {	if (false && (literal->format != format || !floating::canonicalb(format, literal->bits))) {	^kernel_float
@@ -1145,18 +1145,22 @@ unscoped-enumeration-cast-elaborated	compiler/elaboration/src/elaborate_expressi
 unscoped-enumeration-cast-owed	compiler/obligations/src/definedness.cpp	site(Definedness::Enumeration);	(void)0;	^(negative_unscoped_enumerations|negative_enum_casts)$
 unscoped-enumeration-only-zero-refused	clang/src/enumerations.cpp	if (unfixed_values(clang_getCursorDefinition(declaration), underlying.is_signed).only_zero) {	if (false) {	^negative_unscoped_enumerations$
 unscoped-enumeration-bit-field-holds	clang/src/bit_fields.cpp	width > declared.width && enumeration.kind == CXType_Enum &&	false && enumeration.kind == CXType_Enum &&	^e2e_unscoped_enumerations$
-bit-bounds-hook	compiler/automation/src/nonlinear.cpp	if (auto bits = bitwise_evidence(context, binders, facts, goal)) {	if (auto bits = std::optional<k::ProofTerm>{}) {	^(e2e_bit_bounds|unit_bit_bounds_test)$
+bit-bounds-hook	compiler/automation/src/nonlinear.cpp	if (auto bits = bitwise_evidence(refuter, binders, facts, goal)) {	if (auto bits = std::optional<k::ProofTerm>{}) {	^(e2e_bit_bounds|unit_bit_bounds_test)$
 bit-bounds-sum-fits	compiler/automation/src/bit_bounds.cpp	known.push_back(std::move(*fitted));	static_cast<void>(fitted);	^(e2e_bit_bounds|unit_bit_bounds_test)$
 bit-bounds-merge-weight	compiler/automation/src/bit_bounds.cpp	return plus(type_, lower, detail::times(type_, literal(power(length)), upper));	return plus(type_, lower, detail::times(type_, literal(power(length) / 2), upper));	^(e2e_bit_bounds|unit_bit_bounds_test)$
 bit-bounds-capacity	compiler/automation/src/bit_bounds.cpp	return literal(power(length) - 1);	return literal(power(length) - 2);	^(e2e_bit_bounds|unit_bit_bounds_test)$
-shift-count-split-bound	compiler/automation/src/arithmetic.cpp	constexpr std::size_t kMaxCountSplits = 128;	constexpr std::size_t kMaxCountSplits = 16;	^e2e_bit_bounds$
+shift-count-split-bound	compiler/automation/src/arithmetic_prover.hpp	constexpr std::size_t kMaxCountSplits = 128;	constexpr std::size_t kMaxCountSplits = 16;	^e2e_bit_bounds$
 shift-count-root	compiler/automation/src/selections.cpp	if (counting && counts_root(term, *counting)) {	if (counting && false && counts_root(term, *counting)) {	^e2e_bit_bounds$
-shift-count-excluded-case	compiler/automation/src/arithmetic.cpp	auto excluded = by_arithmetic(k::Proposition::falsity());	std::optional<k::ProofTerm> excluded;	^e2e_bit_bounds$
+shift-count-excluded-case	compiler/automation/src/arithmetic_premises.cpp	auto excluded = by_arithmetic(k::Proposition::falsity());	std::optional<k::ProofTerm> excluded;	^unit_arithmetic_test$
 refutation-equality-substituted	compiler/refutation/src/refute.cpp	substituting ? substitution(rows, gone) : std::optional<Substitution>{};	(false && substituting) ? substitution(rows, gone) : std::optional<Substitution>{};	^(unit_refutation_test|e2e_linear_equalities)$
 refutation-abandoned-falls-back	compiler/refutation/src/refute.cpp	if (abandoned) {	if (false) {	^unit_refutation_test$
-refutation-settled-fallback	compiler/refutation/src/refute.cpp	return settled.settle();	return std::optional<kernel::ArithmeticCertificate>{};	^e2e_settled_refutation$
-refutation-settled-wrap-fixed	compiler/refutation/src/refute.cpp	if (interval.lowest && interval.highest && *interval.lowest == *interval.highest) {	if (false) {	^e2e_settled_refutation$
-refutation-settled-lowest-rounded	compiler/refutation/src/refute.cpp	const Wide lowest = -floor_divide(-least, -own);	const Wide lowest = -floor_divide(least, -own);	^e2e_settled_refutation$
+refutation-settled-fallback	compiler/refutation/src/refute.cpp	return {settled.settle(), std::nullopt};	return {};	^unit_refutation_test$
+refutation-settled-wrap-fixed	compiler/refutation/src/refute.cpp	if (interval.lowest && interval.highest && *interval.lowest == *interval.highest) {	if (false) {	^unit_refutation_test$
+refutation-settled-lowest-rounded	compiler/refutation/src/refute.cpp	const Wide lowest = -floor_divide(-least, -own);	const Wide lowest = -floor_divide(least, -own);	^unit_refutation_test$
+refuter-fails-under-true-premises	compiler/automation/src/refuter.cpp	std::ranges::all_of(facts, [&](const k::Proposition& fact) { return truth(valuation, fact) == true; });	std::ranges::all_of(facts, [&](const k::Proposition& fact) { return truth(valuation, fact) != false; });	^unit_refuter_test$
+refuter-answers-by-fact	compiler/automation/src/refuter.cpp	question.push_back(numbered(fact));	static_cast<void>(numbered(fact));	^unit_refuter_test$
+refutation-solution-checked	compiler/refutation/src/assignment.cpp	if (!holds(state)) {	if (false) {	^unit_refutation_test$
+boolean-values-settle	compiler/automation/src/arithmetic.cpp	if (auto settled = by_boolean_values(goal)) {	if (auto settled = std::optional<k::ProofTerm>{}) {	^(e2e_bool_integers|unit_arithmetic_test)$
 decided-first-pass-runs	compiler/automation/src/evidence.cpp	if (decided_first && !concludes_with_selection(goal)) {	if (decided_first) {	^e2e_decided_selections$
 decided-first-taken-arm	compiler/automation/src/decided_cases.cpp	return split_on(selection, *motive, search, std::pair{excluded, std::move(*refuted)});	return split_on(selection, *motive, search, std::pair{!excluded, std::move(*refuted)});	^e2e_decided_selections$
 decided-first-arm-refuted	compiler/automation/src/decided_cases.cpp	auto contradiction = search.arithmetic(k::Proposition::falsity());	auto contradiction = std::optional<k::ProofTerm>{k::ProofTerm::reflexivity()};	^e2e_decided_selections$
@@ -1175,7 +1179,6 @@ rounding-used-cuts	compiler/refutation/src/refute.cpp	if ((*multipliers)[standin
 directive-spliced-lines	compiler/frontend/src/lexer.cpp	while (!is_marker && cursor < text_.size() && cursor > offset_ &&	while (false && cursor < text_.size() && cursor > offset_ &&	^unit_lexer_test$|^formatter_test$
 format-directive-withheld	compiler/formatter/src/format.cpp	if (directive_spells_cppl(request.text.substr(directive.span.offset, directive.span.length))) {	if (false) {	^formatter_test$
 format-directive-clause-words	compiler/formatter/src/format_clauses.cpp	{"verified", "law", "proof", "proves", "expects", "ensures", "decreases", "invariant"}) {	std::initializer_list<std::string_view>{}) {	^formatter_test$
-exponent-tables-arithmetic-first	compiler/automation/src/arithmetic.cpp	for (const bool searched : {false, true}) {	for (const bool searched : {true}) {	^e2e_exponent_tables$
 format-linkage-block-unindented	compiler/formatter/src/format_clauses.cpp	tokens[brace - 2].is_identifier("extern");	tokens[brace - 2].is_identifier("extern") && false;	^formatter_test$
 format-linkage-block-counted	compiler/formatter/src/format_clauses.cpp	const bool counts = !opens_namespace_body(tokens, index) && !opens_linkage_block(tokens, index);	const bool counts = !opens_namespace_body(tokens, index);	^formatter_test$
 format-macro-blanked	compiler/formatter/src/format_macros.cpp	out[offset] = ' ';	static_cast<void>(out[offset]);	^formatter_test$
@@ -1189,12 +1192,12 @@ format-macro-template-header-kept	compiler/formatter/src/format_macros.cpp	led.h
 format-macro-as-written-kept	compiler/formatter/src/format.cpp	return touches_as_written(reading, edit.span);	return false;	^formatter_test$
 format-macro-as-written-withheld	compiler/formatter/src/format.cpp	cppl_spans.insert(cppl_spans.end(), reading.as_written.begin(), reading.as_written.end());	static_cast<void>(0);	^formatter_test$
 format-macro-declaration-start	compiler/formatter/src/format.cpp	region.declaration_offset = declaration_start(reading, region.declaration_offset);	static_cast<void>(0);	^formatter_test$
-scope-found-renewed	compiler/automation/src/arithmetic.cpp	if (scope_.available == nullptr || scope_.stamp != stamp || scope_.binders != binders_.size()) {	if (scope_.available == nullptr) {	^(unit_arithmetic_test|e2e_exponent_tables)$
+scope-found-renewed	compiler/automation/src/arithmetic_premises.cpp	if (scope_.available == nullptr || scope_.stamp != stamp || scope_.binders != binders_.size()) {	if (scope_.available == nullptr) {	^(unit_arithmetic_test|e2e_exponent_tables)$
 conjunct-comparison-cases-given-back	compiler/automation/src/arithmetic.cpp	std::tie(boolean_budget_.splits, boolean_budget_.restated) = cases;	static_cast<void>(cases);	^e2e_allowance_verdicts$
 table-subject-bound	compiler/automation/src/tables.cpp	(!share_a_variable(mentioned, table->read) || (equation && equation->type.width > 1))) {	(true || (equation && equation->type.width > 1))) {	^e2e_trailing_zeros$
-table-literal-goal	compiler/automation/src/tables.cpp	(!share_a_variable(mentioned, table->read) || (equation && equation->type.width > 1))) {	(!share_a_variable(mentioned, table->read) || (false && equation && equation->type.width > 1))) {	^e2e_(trailing_zeros|exponent_tables|quotient_bounds)$
-table-concluded-found	compiler/automation/src/tables.cpp	offer_sides(conclusion, std::move(evidence), available);	(void)evidence;	^e2e_trailing_zeros$
-table-concluded-supposed	compiler/automation/src/tables.cpp	const Available available = in_scope(search);	const Available available{};	^e2e_trailing_zeros$
+table-literal-goal	compiler/automation/src/tables.cpp	(!share_a_variable(mentioned, table->read) || (equation && equation->type.width > 1))) {	(!share_a_variable(mentioned, table->read) || (false && equation && equation->type.width > 1))) {	^unit_table_cases_test$
+table-concluded-found	compiler/automation/src/tables.cpp	offer_sides(InScope{std::move(conclusion), 0, index, false, proven}, available);	static_cast<void>(proven);	^e2e_trailing_zeros$
+table-concluded-supposed	compiler/automation/src/tables.cpp	const Scope available = in_scope(search);	const Scope available{};	^e2e_trailing_zeros$
 table-concluded-cases	compiler/automation/src/tables.cpp	return states_a_case(*conjunction->left, table) || states_a_case(*conjunction->right, table);	return conjunction == nullptr;	^e2e_trailing_zeros$
 rounding-substituted-rows-offered	compiler/refutation/src/integer_rounding.cpp	changed.push_back(next.size());	static_cast<void>(next.size());	^unit_refutation_test$
 refutation-strongest-row-kept	compiler/refutation/src/refute.cpp	} else if (rows[index].constant > rows[kept[first[index]]].constant) {	} else if (false) {	^unit_refutation_test$
@@ -1263,7 +1266,7 @@ float-bridge-claim-through-call	compiler/obligations/src/trust.cpp	if (callee !=
 float-bridge-assumption-free	compiler/driver/src/trust_report.cpp	           !obligations::rests_on_floating_environment(claim);	           true;	^e2e_floating_values$
 float-bridge-interface-export	compiler/obligations/src/interface.cpp	        if (claim.floating_environment.has_value()) {	        if (false && claim.floating_environment.has_value()) {	^e2e_floating_values$
 float-bridge-environment-not-library	compiler/obligations/src/trust.cpp	{ return !(model == environment); });	{ return !(model == environment) || true; });	^e2e_floating_values$
-float-bridge-row-prover	compiler/automation/src/arithmetic.cpp	return float_row_evidence(current, float_search(), float_budget_);	return std::optional<k::ProofTerm>{};	^e2e_floating_values$
+float-bridge-row-prover	compiler/automation/src/arithmetic_rewriting.cpp	return float_row_evidence(current, float_search(), float_budget_);	return std::optional<k::ProofTerm>{};	^e2e_floating_values$
 float-bridge-row-closed-premise	compiler/automation/src/float_rows.cpp	k::check(*search_.context, premise, k::ProofTerm::reflexivity(), k::CoreLimits{}).has_value()) {	true) {	^e2e_floating_values$|^negative_floating_values$
 float-bridge-greater-order	compiler/obligations/src/float_terms.cpp	return comparison(kernel::FloatOp::FLt, true);	return comparison(kernel::FloatOp::FLt, false);	^e2e_floating_values$|^negative_floating_values$
 float-bridge-not-equal	compiler/obligations/src/float_terms.cpp	return kernel::Term::primitive(kernel::PrimOp::Not, kernel::kBoolean, {std::move(*equal)});	return std::move(*equal);	^e2e_floating_values$|^negative_floating_values$
@@ -1276,8 +1279,8 @@ float-bridge-literal-sign	clang/src/floating.cpp	bits ^= std::uint64_t{1} << (ty
 float-bridge-literal-range	clang/src/floating.cpp	if (((value >> 52U) & 0x7FFU) == 0x7FFU) {	if (false && ((value >> 52U) & 0x7FFU) == 0x7FFU) {	^negative_floating_values$
 float-bridge-call-in-operation	compiler/obligations/src/walks.cpp	} else if (const auto* floating = std::get_if<vir::Floating>(&expression.node)) {	} else if (const auto* floating = std::get_if<vir::Floating>(&expression.node); false && floating != nullptr) {	^e2e_floating_values$|^negative_floating_values$
 float-bridge-rewrite-inside	compiler/obligations/src/generate_evidence.cpp	    if (const auto* floating = std::get_if<kernel::FloatPrim>(&term.node)) {	    if (const auto* floating = std::get_if<kernel::FloatPrim>(&term.node); false && floating != nullptr) {	^e2e_floating_values$
-float-bridge-bounds-decisions	compiler/automation/src/arithmetic.cpp	FloatDecisions floats = float_decisions(goal, float_search());	FloatDecisions floats;	^e2e_floating_values$
-float-bridge-bounds-cases	compiler/automation/src/arithmetic.cpp	return float_cases(goal, floats.cases, float_search(), float_budget_);	return std::optional<k::ProofTerm>{};	^e2e_floating_values$
+float-bridge-bounds-decisions	compiler/automation/src/arithmetic_rewriting.cpp	FloatDecisions floats = float_decisions(goal, float_search());	FloatDecisions floats;	^e2e_floating_values$
+float-bridge-bounds-cases	compiler/automation/src/arithmetic_rewriting.cpp	return float_cases(goal, floats.cases, float_search(), float_budget_);	return std::optional<k::ProofTerm>{};	^e2e_floating_values$
 float-bridge-bounds-sum	compiler/automation/src/float_bounds.cpp	return sum(term, operands[0], operands[1], type);	return std::nullopt;	^e2e_floating_values$
 float-bridge-bounds-difference	compiler/automation/src/float_bounds.cpp	return difference(term, operands[0], operands[1], type);	return std::nullopt;	^e2e_floating_values$
 float-bridge-bounds-product	compiler/automation/src/float_bounds.cpp	return product(term, operands[0], operands[1], type);	return std::nullopt;	^e2e_floating_values$

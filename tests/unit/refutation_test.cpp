@@ -14,9 +14,11 @@
 #include "cppl/refutation/refute.hpp"
 #include "cppl/testing/test.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
+#include <limits>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -100,6 +102,47 @@ CPPL_TEST(a_system_with_a_solution_gets_no_certificate) {
     CPPL_CHECK(!refuted(scaled(0)));
 }
 
+// Whether `values` satisfy every constraint of `system`.
+bool satisfies(const k::ArithmeticSystem& system, const std::vector<Wide>& values) {
+    return std::ranges::all_of(system.constraints, [&](const k::LinearConstraint& constraint) {
+        Wide sum = constraint.constant;
+        for (const auto& [variable, coefficient] : constraint.terms) {
+            sum += coefficient * values[variable];
+        }
+        return sum <= 0;
+    });
+}
+
+// x + y = 7 and x >= y + 2 within 0 and 10: a solution reported is one.
+CPPL_TEST(a_solution_found_satisfies_the_system) {
+    auto system = over(2);
+    bounded(system, 10);
+    equal(system, {1, 1}, -7);
+    system.constraints.push_back(row({-1, 1}, 2));
+    const auto outcome = cppl::refutation::examine(system);
+    CPPL_CHECK(!outcome.certificate);
+    const std::vector<Wide> found = outcome.solution.value_or(std::vector<Wide>{});
+    CPPL_CHECK(found.size() == 2);
+    CPPL_CHECK(satisfies(system, found));
+}
+
+CPPL_TEST(a_refuted_system_has_no_solution) {
+    const auto outcome = cppl::refutation::examine(scaled(1));
+    CPPL_CHECK(outcome.certificate.has_value());
+    CPPL_CHECK(!outcome.solution);
+}
+
+// The bounds of the core's integers are no bounds the search negates.
+CPPL_TEST(a_row_at_the_least_core_integer_is_read_without_overflow) {
+    auto system = over(1);
+    system.constraints.push_back(row({1}, std::numeric_limits<Wide>::min()));
+    system.constraints.push_back(row({std::numeric_limits<Wide>::min()}, 1));
+    const auto outcome = cppl::refutation::examine(system);
+    if (outcome.solution) {
+        CPPL_CHECK(satisfies(system, *outcome.solution));
+    }
+}
+
 // An equality whose substitution leaves the core's integers: x0's
 // coefficients, coprime and just past 2^64, are multiplied together past
 // 2^127 when the equality is substituted for x0 in the row beside it. The
@@ -113,6 +156,20 @@ CPPL_TEST(a_substitution_past_the_core_integers_falls_back_to_every_pair) {
     system.constraints.push_back(row({0, 0, 0, 1}, 0));
     system.constraints.push_back(row({0, 0, 0, -1}, 1));
     CPPL_CHECK(refuted(system));
+}
+
+// x = 2^60, y is x or x + 1, and a row that only y = x + 1 satisfies but whose
+// products leave the core's integers. No values are reported for it: what the
+// search cannot compute it does not call satisfied.
+CPPL_TEST(a_row_past_the_core_integers_is_not_called_satisfied) {
+    const Wide far = Wide{1} << 60;
+    const Wide steep = Wide{1} << 100;
+    auto system = over(2);
+    equal(system, {1, 0}, -far);
+    system.constraints.push_back(row({0, -1}, far));
+    system.constraints.push_back(row({0, 1}, -far - 1));
+    system.constraints.push_back(row({steep, -steep}, 1));
+    CPPL_CHECK(!cppl::refutation::examine(system).solution);
 }
 
 // y = 400·q + 0 and y = m·p + r with r between 1 and m - 1, as the kernel
@@ -138,6 +195,36 @@ CPPL_TEST(a_multiple_of_400_leaves_no_remainder_by_a_divisor_of_400) {
 CPPL_TEST(a_multiple_of_400_by_another_modulus_gets_no_certificate) {
     CPPL_CHECK(!refuted(multiple_of_400_by(32)));
     CPPL_CHECK(!refuted(multiple_of_400_by(3)));
+}
+
+// x between 0 and 199, and its difference from a label, x - 65536w, a signed
+// 16-bit value that is none of 0 to 199, but `allowed` where that is one of
+// them. The rows leave the multiple w only 0, which no disjunction says: split
+// on in the order stated, each is refuted only once w is known.
+k::ArithmeticSystem differs_from_every_label(Wide allowed) {
+    constexpr Wide kLabels = 200;
+    constexpr Wide kModulus = 65536;
+    auto system = over(2);
+    system.variables[1].role = k::VariableRole::Wrap;
+    system.variables[1].lowest = 1; // no known range
+    system.constraints.push_back(row({-1, 0}, 0));
+    system.constraints.push_back(row({1, 0}, 1 - kLabels));
+    system.constraints.push_back(row({1, -kModulus}, 1 - (kModulus / 2)));
+    system.constraints.push_back(row({-1, kModulus}, -(kModulus / 2)));
+    for (Wide label = kLabels - 1; label >= 0; --label) {
+        if (label != allowed) {
+            system.disjunctions.push_back({row({1, -kModulus}, 1 - label), row({-1, kModulus}, 1 + label)});
+        }
+    }
+    return system;
+}
+
+CPPL_TEST(a_wrap_the_rows_fix_is_known_before_many_disequalities_are_split_on) {
+    CPPL_CHECK(refuted(differs_from_every_label(-1)));
+}
+
+CPPL_TEST(a_label_left_out_of_the_disequalities_leaves_a_solution) {
+    CPPL_CHECK(!refuted(differs_from_every_label(100)));
 }
 
 } // namespace

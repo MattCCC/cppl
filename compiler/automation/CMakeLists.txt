@@ -5,6 +5,8 @@
 # here, behind the same boundary (ARCHITECTURE.md 54).
 add_library(cppl_automation STATIC
     src/arithmetic.cpp
+    src/arithmetic_rewriting.cpp
+    src/arithmetic_premises.cpp
     src/boolean_cases.cpp
     src/selections.cpp
     src/decided_cases.cpp
@@ -18,6 +20,7 @@ add_library(cppl_automation STATIC
     src/quotients.cpp
     src/tables.cpp
     src/composition.cpp
+    src/refuter.cpp
     src/relevance.cpp
     src/disjunctions.cpp
     src/scope.cpp
