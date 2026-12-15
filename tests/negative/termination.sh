@@ -86,7 +86,7 @@ refuse termination_group_member_false \
 # SPEC: TERMINATION-005
 # A signed measure has no least element.
 refuse termination_signed_measure \
-    "termination_signed_measure.cpp:6:5: error [unsupported-semantics]: verified function 'count' cannot be stated to the formal core: a function measure must range over a well-founded domain, so its type must be unsigned"
+    "termination_signed_measure.cpp:6:5: error [unsupported-semantics]: verified function 'count' cannot be stated to the formal core: a function measure must range over a well-founded domain (@N or an unsigned machine integer)"
 
 # SPEC: TERMINATION-006, CORRECT-004
 # A function that asks to terminate runs no loop without a measure, calls no

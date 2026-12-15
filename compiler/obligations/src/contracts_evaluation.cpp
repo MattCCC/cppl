@@ -18,6 +18,7 @@
 #include "cppl/vir/place.hpp"
 #include "cppl/vir/types.hpp"
 #include "definedness.hpp"
+#include "exact_counts.hpp"
 #include "lowering.hpp"
 #include "walks.hpp"
 
@@ -59,7 +60,9 @@ std::expected<void, Failure> Conditions::owe_capabilities(const vir::Call& call,
     for (const vir::Capability& required : stated->capabilities) {
         const std::uint32_t position = required.place.root.id;
         if (required.place.root.kind != vir::PlaceRoot::Kind::Parameter || position >= call.arguments.size() ||
-            arguments.size() != call.arguments.size()) {
+            arguments.size() != call.arguments.size() || !required.place.path.empty() ||
+            required.place.root.version != 0 || required.extent.size() > 1 ||
+            required.origin != vir::CapabilityOrigin::Contract) {
             return fail("the memory capability '" + vir::describe(required) + "' of '" + call.callee_name +
                             "' does not name one of its parameters",
                         location);
@@ -101,6 +104,18 @@ std::expected<void, Failure> Conditions::owe_capabilities(const vir::Call& call,
                    actual.type.representation.kind == source::RepresentationKind::Span) {
             certified = true;
         }
+        // A certified view must still establish its actual extent. Merely
+        // certifying generation/aliasing does not prove that its range is
+        // nonempty or large enough for the callee's requested count.
+        if (actual.type.representation.kind == source::RepresentationKind::Span && !region) {
+            const auto domain = core_type(actual.type);
+            auto lowered = lower(actual, scope);
+            if (!domain || !domain->is_value() || !lowered ||
+                std::get<kernel::ValueType>(domain->node).projections.empty() ||
+                !std::get<kernel::ValueType>(domain->node).projections.front().is_integer())
+                return fail("the actual span extent is not represented", location);
+            region = kernel::Term::project(*domain, 0, std::move(*lowered));
+        }
         if (passed == nullptr && !certified) {
             return fail("calling '" + call.callee_name + "' requires '" + kind + "' of the pointer passed for '" +
                             required.place.spelling + "', and only a pointer parameter of '" +
@@ -123,7 +138,9 @@ std::expected<void, Failure> Conditions::owe_capabilities(const vir::Call& call,
             const auto found = std::ranges::find_if(held, [&](const vir::Capability& candidate) {
                 return candidate.kind == required.kind &&
                        candidate.place.root.kind == vir::PlaceRoot::Kind::Parameter &&
-                       candidate.place.root.id == passed->parameter && (!candidate.nullable || required.nullable);
+                       candidate.place.root.id == passed->parameter && (!candidate.nullable || required.nullable) &&
+                       candidate.place.root.version == 0 && candidate.place.path.empty() &&
+                       candidate.extent.size() <= 1 && candidate.origin == vir::CapabilityOrigin::Contract;
             });
             if (found == held.end()) {
                 const bool nullable = std::ranges::any_of(held, [&](const vir::Capability& candidate) {
@@ -140,77 +157,88 @@ std::expected<void, Failure> Conditions::owe_capabilities(const vir::Call& call,
             }
             holding = &*found;
         }
-        const bool held_sized = holding != nullptr && !holding->extent.empty();
-        if (required.extent.empty() && !held_sized && !region.has_value()) {
+        // A span's capability with no count covers the view's own elements,
+        // none for an empty one, and the argument is that same view.
+        if (required.extent.empty() && actual.type.representation.kind == source::RepresentationKind::Span)
             continue;
+        const auto subject = function_.qualified_name + " -> " + call.callee_name;
+        const auto owe = [&](kernel::Proposition goal) {
+            emit(scope, Origin::CallPrecondition, subject, site.provenance.range, std::move(goal));
+        };
+        const auto instantiate_callee = [&](kernel::Proposition goal) {
+            return specialize(std::move(goal), callee.parameters, arguments);
+        };
+        const auto in_callee = [&](const vir::Expr& term) {
+            return lower_value(term, definitions_, callee.parameters.size(), nullptr, nullptr, nullptr,
+                               &program_.guarded);
+        };
+        kernel::Term needed = kernel::Term::literal(kernel::kMathInteger, 1);
+        if (!required.extent.empty()) {
+            const auto& count = required.extent.front();
+            const auto type = core_type(count.type);
+            if (!type || !type->is_integer())
+                return fail("a required extent is not an integer", location);
+            auto lowered = in_callee(count);
+            auto defined = owed_definedness(count, in_callee, &program_.guarded, &program_);
+            if (!lowered || !defined)
+                return std::unexpected(!lowered ? lowered.error() : defined.error());
+            auto member = membership(program_, count.type, *lowered);
+            if (!member)
+                return std::unexpected(member.error());
+            if (*defined)
+                owe(instantiate_callee(std::move(**defined)));
+            if (*member)
+                owe(instantiate_callee(std::move(**member)));
+            needed = exact_counts::value(type->integer_type(), std::move(*lowered));
         }
-        const vir::Expr* owed_count = required.extent.empty() ? nullptr : &required.extent.front();
-        const vir::Expr* held_count = held_sized ? &holding->extent.front() : nullptr;
-        std::optional<kernel::Type> type = owed_count != nullptr   ? core_type(owed_count->type)
-                                           : held_count != nullptr ? core_type(held_count->type)
-                                                                   : std::nullopt;
-        if (!type.has_value() && region.has_value()) {
-            const std::optional<kernel::Type> domain =
-                core_type(std::get<vir::Call>(actual.node).arguments.front().type);
-            if (domain.has_value() && domain->is_value() &&
-                !std::get<kernel::ValueType>(domain->node).projections.empty()) {
-                type = std::get<kernel::ValueType>(domain->node).projections.front();
+        // `needed` is in the callee's telescope. Move each available bound
+        // beneath it before specializing with the actual caller arguments.
+        const auto require_bound = [&](const kernel::Term& available) {
+            auto comparison = exact_counts::at_most(
+                needed, kernel::shift(available, static_cast<std::uint32_t>(callee.parameters.size())));
+            owe(instantiate_callee(std::move(comparison)));
+        };
+        // A span held with no count holds as many elements as its length, which
+        // the region below states.
+        if (holding != nullptr && (!holding->extent.empty() || !region)) {
+            kernel::Term available = kernel::Term::literal(kernel::kMathInteger, 1);
+            if (!holding->extent.empty()) {
+                const auto& count = holding->extent.front();
+                const auto type = core_type(count.type);
+                if (!type || !type->is_integer())
+                    return fail("a held extent is not an integer", location);
+                const auto in_caller = [&](const vir::Expr& term) {
+                    return specification_term(term, scope);
+                };
+                auto lowered = in_caller(count);
+                auto defined = owed_definedness(count, in_caller, &program_.guarded, &program_);
+                if (!lowered || !defined)
+                    return std::unexpected(!lowered ? lowered.error() : defined.error());
+                auto member = membership(program_, count.type, *lowered);
+                if (!member)
+                    return std::unexpected(member.error());
+                if (*defined)
+                    owe(std::move(**defined));
+                if (*member)
+                    owe(std::move(**member));
+                available = exact_counts::value(type->integer_type(), std::move(*lowered));
             }
+            require_bound(available);
         }
-        if (!type || !type->is_integer()) {
-            return fail("the element count of '" + owed + "' is not an integer the formal core represents", location);
-        }
-        if (owed_count != nullptr && held_count != nullptr && core_type(held_count->type) != type) {
-            return fail("calling '" + call.callee_name + "' compares an element count of type '" +
-                            vir::describe(owed_count->type) + "' against one of type '" +
-                            vir::describe(held_count->type) + "', and the conversion between them is not modeled",
-                        location);
-        }
-        const kernel::IntType integer = type->integer_type();
-        // The callee's count is stated over its own parameters and one more
-        // binder standing for the caller's, then instantiated at the call's
-        // arguments and at that count, so neither side is read in the
-        // other's scope.
-        kernel::Term needed = kernel::Term::literal(integer, 1);
-        if (owed_count != nullptr) {
-            auto lowered = lower_value(*owed_count, definitions_, callee.parameters.size() + 1);
-            if (!lowered) {
-                return std::unexpected(lowered.error());
-            }
-            needed = std::move(*lowered);
-        }
-        kernel::Term available = kernel::Term::literal(integer, 1);
-        if (held_count != nullptr) {
-            auto lowered = lower(*held_count, scope);
-            if (!lowered) {
-                return std::unexpected(lowered.error());
-            }
-            available = std::move(*lowered);
-        } else if (region.has_value()) {
-            // A data pointer designates the container's elements: as many
-            // as it has, at the type its length is stated at.
+        if (region) {
             const auto* length = std::get_if<kernel::Projection>(&region->node);
-            if (length == nullptr || !length->domain.is_value() ||
-                std::get<kernel::ValueType>(length->domain.node).projections.front() != kernel::Type{integer}) {
-                return fail("calling '" + call.callee_name +
-                                "' compares an element count against a container "
-                                "length of another type, and the conversion "
-                                "between them is not modeled",
-                            location);
-            }
-            available = std::move(*region);
+            if (!length || !length->domain.is_value())
+                return fail("an actual region has no length", location);
+            const auto& projections = std::get<kernel::ValueType>(length->domain.node).projections;
+            if (projections.empty() || !projections.front().is_integer())
+                return fail("an actual region has no integer length", location);
+            const kernel::IntType integer = projections.front().integer_type();
+            require_bound(exact_counts::value(integer, std::move(*region)));
+        } else if (certified && holding == nullptr) {
+            // Do not turn a storage certificate without a resolved extent
+            // into a certificate for even one element of a possibly empty view.
+            return fail("the certified storage has no resolved extent", location);
         }
-        std::vector<kernel::Type> binders = callee.parameters;
-        binders.emplace_back(integer);
-        std::vector<kernel::Term> instantiated = arguments;
-        instantiated.push_back(std::move(available));
-        emit(scope, Origin::CallPrecondition, function_.qualified_name + " -> " + call.callee_name,
-             site.provenance.range,
-             specialize(kernel::predicate(
-                            kernel::Term::primitive(kernel::PrimOp::LessEqual, integer,
-                                                    {std::move(needed), kernel::Term::variable(kernel::VarIndex{0})}),
-                            true),
-                        binders, instantiated));
     }
     return {};
 }

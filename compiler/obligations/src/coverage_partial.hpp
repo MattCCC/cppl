@@ -24,6 +24,7 @@
 #include "cppl/vir/place.hpp"
 #include "cppl/vir/types.hpp"
 #include "definedness.hpp"
+#include "exact_counts.hpp"
 #include "lowering.hpp"
 #include "walks.hpp"
 
@@ -110,6 +111,15 @@ class Auditor {
                 precondition = open(std::move(precondition), plan_.precondition_applications[index],
                                     parameter_values(initial), initial);
             initial.suppose(std::move(precondition));
+        }
+        if (function_.contract) {
+            for (const auto& capability : function_.contract->capabilities) {
+                if (!capability.extent.empty() && !check_entry(initial, capability.extent.front(), true))
+                    return {{capability.location, "cannot reconstruct entry extent"}};
+            }
+            for (const auto& measure : function_.contract->measures)
+                if (!check_entry(initial, measure, false))
+                    return {{measure.provenance.range.begin, "cannot reconstruct entry measure"}};
         }
         std::vector<Pending> pending{{&*function_.returned_value, std::move(initial), {}}};
         std::size_t steps = 0;
@@ -265,6 +275,22 @@ class Auditor {
                    })
             .has_value();
     }
+    bool check_entry(const State& s, const vir::Expr& expr, bool extent) {
+        const auto at = [&](const vir::Expr& e) {
+            return lower(e, s, &program_.guarded);
+        };
+        auto type = core_type(expr.type);
+        auto value = at(expr);
+        auto defined = owed_definedness(expr, at, &program_.guarded, &program_);
+        const auto& range = expr.provenance.range;
+        if (!type || !type->is_integer() || !value || !defined ||
+            (*defined && !claim(s, Origin::DefinedBehavior, range, std::move(**defined))) ||
+            !membership(s, expr.type, *value, range))
+            return false;
+        return !extent ||
+               claim(s, Origin::CallPrecondition, range,
+                     exact_counts::nonnegative(exact_counts::value(type->integer_type(), std::move(*value))));
+    }
     bool membership(const State& state, const vir::Type& type, const kernel::Term& value,
                     const source::SourceRange& range) {
         auto p = contracts::membership(program_, type, value);
@@ -318,6 +344,17 @@ class Auditor {
             } else if (std::holds_alternative<vir::PlaceRef>(actual.node) &&
                        actual.type.representation.kind == source::RepresentationKind::Span)
                 certified = true;
+            if (!extent && actual.type.representation.kind == source::RepresentationKind::Span) {
+                auto domain = core_type(actual.type);
+                auto value = lower(actual, state);
+                if (!domain || !domain->is_value() || !value)
+                    return false;
+                const auto& fields = std::get<kernel::ValueType>(domain->node).projections;
+                if (fields.empty())
+                    return false;
+                extent_type = fields.front();
+                extent = kernel::Term::project(*domain, 0, std::move(*value));
+            }
             if (state.unsafe || (!passed && !certified))
                 return false;
             const vir::Capability* held = nullptr;
@@ -333,44 +370,51 @@ class Auditor {
                 if (!held)
                     return false;
             }
-            const auto* needed_expr = required.extent.empty() ? nullptr : &required.extent.front();
-            const auto* held_expr = !held || held->extent.empty() ? nullptr : &held->extent.front();
-            if (!needed_expr && !held_expr && !extent)
+            // A span's capability with no count covers the view's own elements.
+            if (required.extent.empty() && actual.type.representation.kind == source::RepresentationKind::Span)
                 continue;
-            auto type = needed_expr ? core_type(needed_expr->type)
-                        : held_expr ? core_type(held_expr->type)
-                                    : extent_type;
-            if (!type || !type->is_integer() || (held_expr && core_type(held_expr->type) != type))
+            if ((!held && !extent) || required.extent.size() > 1 || (held && held->extent.size() > 1))
                 return false;
-            const auto integer = type->integer_type();
-            auto needed = kernel::Term::literal(integer, 1);
-            auto available = kernel::Term::literal(integer, 1);
-            if (needed_expr) {
-                auto value = lower_value(*needed_expr, definitions_, contract.parameters.size() + 1);
-                if (!value)
+            const auto owe = [&](kernel::Proposition goal, bool callee_scope) {
+                if (callee_scope)
+                    goal = contracts::specialize(std::move(goal), contract.parameters, args);
+                return claim(state, Origin::CallPrecondition, site.provenance.range, std::move(goal));
+            };
+            const auto count = [&](const vir::Capability& cap, bool callee_scope) -> std::optional<kernel::Term> {
+                if (cap.extent.empty())
+                    return kernel::Term::literal(kernel::kMathInteger, 1);
+                const auto& expr = cap.extent.front();
+                const auto type = core_type(expr.type);
+                const auto at = [&](const vir::Expr& e) {
+                    if (callee_scope)
+                        return lower_value(e, definitions_, contract.parameters.size(), nullptr, nullptr, nullptr,
+                                           &program_.guarded);
+                    return lower(e, state, &program_.guarded);
+                };
+                auto value = at(expr);
+                auto defined = owed_definedness(expr, at, &program_.guarded, &program_);
+                if (!type || !type->is_integer() || !value || !defined ||
+                    (*defined && !owe(std::move(**defined), callee_scope)))
+                    return std::nullopt;
+                auto member = contracts::membership(program_, expr.type, *value);
+                if (!member || (*member && !owe(std::move(**member), callee_scope)))
+                    return std::nullopt;
+                return exact_counts::value(type->integer_type(), std::move(*value));
+            };
+            const auto needed = count(required, true);
+            if (!needed)
+                return false;
+            const auto enough = [&](const kernel::Term& bound) {
+                const auto depth = static_cast<std::uint32_t>(contract.parameters.size());
+                return owe(exact_counts::at_most(*needed, kernel::shift(bound, depth)), true);
+            };
+            if (held && (!held->extent.empty() || !extent)) {
+                const auto available = count(*held, false);
+                if (!available || !enough(*available))
                     return false;
-                needed = std::move(*value);
             }
-            if (held_expr) {
-                auto value = lower(*held_expr, state);
-                if (!value)
-                    return false;
-                available = std::move(*value);
-            } else if (extent) {
-                if (extent_type != type)
-                    return false;
-                available = std::move(*extent);
-            }
-            auto parameters = contract.parameters;
-            parameters.emplace_back(integer);
-            auto arguments = args;
-            arguments.push_back(std::move(available));
-            auto inequality = kernel::predicate(
-                kernel::Term::primitive(kernel::PrimOp::LessEqual, integer,
-                                        {std::move(needed), kernel::Term::variable(kernel::VarIndex{0})}),
-                true);
-            if (!claim(state, Origin::CallPrecondition, site.provenance.range,
-                       contracts::specialize(std::move(inequality), parameters, arguments)))
+            if (extent && (!extent_type || !extent_type->is_integer() ||
+                           !enough(exact_counts::value(extent_type->integer_type(), std::move(*extent)))))
                 return false;
         }
         return true;
@@ -393,17 +437,32 @@ class Auditor {
             auto b = contracts::measure_domain(*after[i], "measure");
             auto old = at_before(*before[i]);
             auto now = at_after(*after[i]);
-            auto defined_after = definedness_of(*after[i], at_after);
-            auto defined_before = definedness_of(*before[i], at_before);
-            if (!a || !b || *a != *b || !old || !now || !defined_after || !defined_before)
+            auto defined_after = definedness_of(*after[i], at_after, &program_.guarded, &program_);
+            auto defined_before = definedness_of(*before[i], at_before, &program_.guarded, &program_);
+            if (!a || !b || !old || !now || !defined_after || !defined_before)
                 return false;
             if (*defined_after)
                 defined.push_back(std::move(**defined_after));
             if (*defined_before)
                 defined.push_back(kernel::shift(**defined_before, binders));
-            next.push_back(std::move(*now));
-            here.push_back(kernel::shift(*old, binders));
-            types.push_back(*a);
+            const auto earlier = kernel::shift(*old, binders);
+            auto after_member = contracts::membership(program_, after[i]->type, *now);
+            auto before_member = contracts::membership(program_, before[i]->type, earlier);
+            if (!after_member || !before_member)
+                return false;
+            if (*after_member)
+                defined.push_back(std::move(**after_member));
+            if (*before_member)
+                defined.push_back(std::move(**before_member));
+            if (kernel::is_unbounded(*b))
+                defined.push_back(exact_counts::nonnegative(*now));
+            if (kernel::is_unbounded(*a))
+                defined.push_back(exact_counts::nonnegative(earlier));
+            // Measures of two domains are compared as the integers they are.
+            const bool same = *a == *b;
+            next.push_back(same ? std::move(*now) : exact_counts::value(*b, std::move(*now)));
+            here.push_back(same ? earlier : exact_counts::value(*a, earlier));
+            types.push_back(same ? *a : kernel::kMathInteger);
         }
         auto comparison =
             contracts::defined_and(std::move(defined), contracts::lexicographically_below(next, here, types));
@@ -421,8 +480,11 @@ class Auditor {
             after.push_back(&measure);
         return descent(
             state, site.provenance.range, Origin::CallDescent, before, after,
-            [&](const vir::Expr& e) { return lower(e, state); },
-            [&](const vir::Expr& e) { return lower_value(e, definitions_, contract.parameters.size()); },
+            [&](const vir::Expr& e) { return lower(e, state, &program_.guarded); },
+            [&](const vir::Expr& e) {
+                return lower_value(e, definitions_, contract.parameters.size(), nullptr, nullptr, nullptr,
+                                   &program_.guarded);
+            },
             contract.parameters, args);
     }
 
@@ -622,21 +684,15 @@ class Auditor {
             return false;
         auto index = lower(node.operands[0], s);
         auto type = core_type(node.operands[0].type);
-        if (!index || !type || !type->is_integer() || core_type(node.extent.front().type) != type ||
+        const auto extent_type = core_type(node.extent.front().type);
+        if (!index || !type || !type->is_integer() || !extent_type || !extent_type->is_integer() ||
             !evaluate(node.extent.front(), s))
             return false;
         auto extent = lower(node.extent.front(), s);
         if (!extent)
             return false;
-        const auto integer = type->integer_type();
-        auto goal = kernel::predicate(
-            kernel::Term::primitive(kernel::PrimOp::Less, integer, {*index, std::move(*extent)}), true);
-        if (integer.signedness == kernel::Signedness::Signed)
-            goal = kernel::Proposition::conjunction(
-                kernel::predicate(kernel::Term::primitive(kernel::PrimOp::LessEqual, integer,
-                                                          {kernel::Term::literal(integer, 0), *index}),
-                                  true),
-                std::move(goal));
+        auto goal = exact_counts::inside(exact_counts::value(type->integer_type(), std::move(*index)),
+                                         exact_counts::value(extent_type->integer_type(), std::move(*extent)));
         const auto& range = node.operands[0].provenance.range;
         return claim(s, Origin::ElementBounds, range.begin.is_valid() ? range : expr.provenance.range, std::move(goal));
     }

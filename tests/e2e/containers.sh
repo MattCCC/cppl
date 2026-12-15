@@ -45,9 +45,10 @@ main_program() {
     expect '^Defined operations proven: +1$'
     expect '^Unresolved obligations: +0$'
     # Bounds passed on, the data pointer's count, the preconditions of the
-    # capability callees, and `at <= in.size()` where the parser calls
-    # `skip_digits`.
-    expect '^Call preconditions proven: +5$'
+    # capability callees, the one object a capability with no count covers, that
+    # a stated count is no negative number, and `at <= in.size()` where the
+    # parser calls `skip_digits`.
+    expect '^Call preconditions proven: +7$'
     # SPEC: STDMODEL-018
     # Every contract but the pointer-only `zero_prefix` rests on a library model,
     # and none of those is assumption-free.
@@ -76,7 +77,7 @@ main_program() {
 crossings() {
     "$CPPL" -std=c++20 "$FIXTURES/container_crossings.cpp" -o "$run/crossings" --cppl-trust-report \
         > "$run/crossings.report"
-    for line in 'Function contracts proven: +10' 'Unresolved obligations: +0' 'Call preconditions proven: +3'; do
+    for line in 'Function contracts proven: +10' 'Unresolved obligations: +0' 'Call preconditions proven: +6'; do
         if ! grep -Eq "^$line\$" "$run/crossings.report"; then
             echo "container_crossings.cpp does not report '$line'" >&2
             cat "$run/crossings.report" >&2

@@ -77,6 +77,22 @@ inline Inventory derive(const vir::Expr& root, const coverage_values::Declaratio
     const auto owe = [&](Origin origin, const source::SourceRange& range) {
         ++out.counts[key(origin, range)];
     };
+    if (declarations.caller.contract) {
+        const auto entry = [&](const vir::Expr& expr) {
+            if (coverage_values::has_definedness(expr, declarations))
+                owe(Origin::DefinedBehavior, expr.provenance.range);
+            if (coverage_values::membership_required(expr.type))
+                owe(Origin::RefinementIntroduction, expr.provenance.range);
+        };
+        for (const auto& capability : declarations.caller.contract->capabilities) {
+            if (capability.extent.empty())
+                continue;
+            entry(capability.extent.front());
+            owe(Origin::CallPrecondition, capability.extent.front().provenance.range);
+        }
+        for (const auto& measure : declarations.caller.contract->measures)
+            entry(measure);
+    }
     while (!pending.empty()) {
         auto [expr, scope, calls] = std::move(pending.back());
         pending.pop_back();

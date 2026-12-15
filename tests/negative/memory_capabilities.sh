@@ -62,6 +62,10 @@ refuse memory_capability_other_pointer \
 # SPEC: VERIFIED-038
 # The region a callee is handed may not be larger than the one the caller holds.
 refuse memory_capability_region_exceeded "call-site precondition for 'caller -> fill' is not proven"
+refuse memory_capability_constant_extent "call-site precondition for 'caller -> fill' is not proven"
+grep -qF "call-site precondition for 'caller_of_constant -> third' is not proven" \
+    "$run/memory_capability_constant_extent.log" ||
+    { cat "$run/memory_capability_constant_extent.log" >&2; exit 1; }
 refuse memory_capability_empty_region "call-site precondition for 'caller -> touch' is not proven"
 
 # SPEC: VERIFIED-038

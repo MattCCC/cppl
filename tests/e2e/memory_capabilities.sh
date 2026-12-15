@@ -24,11 +24,12 @@ expect() {
     fi
 }
 
-expect '^Function contracts proven: +8$'
+expect '^Function contracts proven: +12$'
 expect '^Unresolved obligations: +0$'
 # `m <= m`, `m - 1u <= m` and `1u <= m`: one obligation for each sized
-# capability passed on, and none where both sides state one object.
-expect '^Call preconditions proven: +3$'
+# capability passed on, one for each passed on as one object, and one for each
+# stated count, which is no negative number.
+expect '^Call preconditions proven: +16$'
 
 output=$("$run/program")
 if [ "$output" != "7 5" ]; then
