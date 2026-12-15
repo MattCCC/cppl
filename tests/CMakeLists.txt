@@ -940,7 +940,7 @@ cppl_add_script_test(e2e_bit_operations_adversarial e2e/bit_operations_adversari
 cppl_add_script_test(negative_bit_operations_adversarial negative/bit_operations_adversarial.sh)
 cppl_add_script_test(negative_bit_term_bound negative/bit_term_bound.sh)
 if(CPPL_ENABLE_ASAN OR CPPL_ENABLE_UBSAN OR CPPL_ENABLE_TSAN)
-    set_property(TEST negative_bit_term_bound APPEND PROPERTY ENVIRONMENT "CPPL_TEST_COMPILE_SECONDS=180")
+    set_property(TEST negative_bit_term_bound APPEND PROPERTY ENVIRONMENT "CPPL_TEST_COMPILE_SECONDS=600")
 endif()
 # Bounds of `&`, `|`, `^` of two unknowns and of shifts by an unknown count,
 # from lemmas the kernel checks (KERNEL.md 12).
