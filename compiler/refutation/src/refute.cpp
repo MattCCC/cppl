@@ -98,6 +98,9 @@ void reduce(Row& row) {
 // their common divisor, the least that cancels it. None where a value leaves
 // the core's integers.
 std::optional<Row> combined(const Row& upper, const Row& lower, std::size_t variable) {
+    if (lower.coefficients[variable] == std::numeric_limits<Wide>::min()) {
+        return std::nullopt;
+    }
     const Wide common = gcd(upper.coefficients[variable], lower.coefficients[variable]);
     const Wide a = k::divide(upper.coefficients[variable], common);
     const Wide b = k::divide(-lower.coefficients[variable], common);
