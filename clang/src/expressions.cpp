@@ -794,8 +794,8 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
                                           "a mutating call requires a sequenced statement, initializer or assignment");
         }
         for (int index = 0; index < clang_Cursor_getNumArguments(referenced); ++index) {
-            if (source::may_write(passing_of(
-                    clang_getCursorType(clang_Cursor_getArgument(referenced, static_cast<unsigned>(index))))) &&
+            if (source::may_write(
+                    passing_at(referenced, clang_Cursor_getArgument(referenced, static_cast<unsigned>(index)))) &&
                 !sequenced_call)
                 return unsupported_expression(
                     cursor, "a mutating call requires a sequenced statement, initializer or assignment");

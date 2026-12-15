@@ -1,6 +1,7 @@
 #include "access.hpp"
 #include "aggregate_values.hpp"
 #include "call_objects.hpp"
+#include "closures.hpp"
 #include "cppl/source/storage.hpp"
 #include "default_arguments.hpp"
 #include "nested_effects.hpp"
@@ -8,6 +9,7 @@
 #include "signature.hpp"
 #include "unsafe.hpp"
 
+#include <algorithm>
 #include <clang-c/CXSourceLocation.h>
 #include <clang-c/Index.h>
 #include <optional>
@@ -66,6 +68,73 @@ Effect effect_of(CXCursor cursor) {
     return Effect::None;
 }
 
+namespace {
+
+// Whether evaluating `cursor` writes nothing its function is handed: it holds
+// no write, and every function it calls writes nothing it is handed either.
+// `seen` holds the functions being asked about, each of whose writes would be
+// found in its own body.
+bool evaluation_only_reads(CXCursor cursor, std::vector<CXCursor>& seen, unsigned depth);
+
+// Whether `function`, defined in this unit as one return statement, writes
+// nothing it is handed, which its body shows and its parameter types, holding
+// a `mutable` member, do not. A virtual function may run an override instead.
+bool definition_only_reads(CXCursor function, std::vector<CXCursor>& seen, unsigned depth) {
+    const CXCursor definition = clang_getCursorDefinition(function);
+    if (clang_Cursor_isNull(definition) != 0 || clang_CXXMethod_isVirtual(function) != 0) {
+        return false;
+    }
+    const CXCursor identity = clang_getCanonicalCursor(function);
+    if (std::ranges::any_of(seen, [&](CXCursor known) { return clang_equalCursors(known, identity) != 0; })) {
+        return true;
+    }
+    seen.push_back(identity);
+    const std::vector<CXCursor> statements = bridge::children_of(body_of(definition));
+    return statements.size() == 1 && clang_getCursorKind(statements.front()) == CXCursor_ReturnStmt &&
+           evaluation_only_reads(statements.front(), seen, depth + 1);
+}
+
+bool evaluation_only_reads(CXCursor cursor, std::vector<CXCursor>& seen, unsigned depth) {
+    const CXCursorKind kind = clang_getCursorKind(cursor);
+    if (depth > kMaxExpressionDepth || effect_of(cursor) != Effect::None || kind == CXCursor_LambdaExpr ||
+        kind == CXCursor_CXXNewExpr || kind == CXCursor_CXXDeleteExpr || kind == CXCursor_CXXThrowExpr ||
+        kind == CXCursor_StmtExpr) {
+        return false;
+    }
+    if (kind == CXCursor_CallExpr) {
+        const CXCursor callee = clang_getCursorReferenced(cursor);
+        const CXCursorKind called = clang_getCursorKind(callee);
+        if ((called != CXCursor_FunctionDecl && called != CXCursor_CXXMethod) ||
+            (has_implicit_object(callee) && may_write_object(callee))) {
+            return false;
+        }
+        for (const CXCursor parameter : parameters_of(callee)) {
+            const CXType declared = clang_getCursorType(parameter);
+            if (may_write_through(declared) &&
+                (!reads_by_const_reference(declared) || !definition_only_reads(callee, seen, depth + 1))) {
+                return false;
+            }
+        }
+    }
+    return std::ranges::all_of(bridge::children_of(cursor),
+                               [&](CXCursor child) { return evaluation_only_reads(child, seen, depth + 1); });
+}
+
+} // namespace
+
+// How a call of `callee` passes `parameter`: as its type says, save that a
+// `const` reference to an object with a `mutable` member is only read by a
+// function whose definition writes nothing.
+source::ParameterPassing passing_at(CXCursor callee, CXCursor parameter) {
+    const CXType declared = clang_getCursorType(parameter);
+    const source::ParameterPassing passing = passing_of(declared);
+    std::vector<CXCursor> seen;
+    if (source::may_write(passing) && reads_by_const_reference(declared) && definition_only_reads(callee, seen, 0)) {
+        return source::ParameterPassing::ConstReference;
+    }
+    return passing;
+}
+
 // A parameter bound by mutable reference is written where the call returns
 // (SPEC.md VERIFIED-030, CLASS-011); one that designates storage by value, a
 // pointer to non-const or a span of non-const elements, may be written through
@@ -82,9 +151,9 @@ std::optional<CallWrites> writes_of(CXCursor call, UnsafeEffects* unsafe) {
     const std::vector<CXCursor> parameters = parameters_of(*callee);
     for (unsigned index = 0; index < parameters.size(); ++index) {
         const CXType declared = clang_getCursorType(parameters[index]);
-        if (source::may_write(passing_of(declared))) {
+        if (source::may_write(passing_at(*callee, parameters[index]))) {
             writes.arguments.push_back(call_argument(call, *callee, index));
-        } else if (may_write_through(declared)) {
+        } else if (!source::aliases_storage(passing_of(declared)) && may_write_through(declared)) {
             writes.opaque = true;
         }
     }

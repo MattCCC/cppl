@@ -160,6 +160,7 @@ covered	structural_cases.cpp	negative/cases_on_product.cpp	negative/case_provide
 covered	trust_closure.cpp	negative/memory_law_untrusted.cpp	negative/trusted_dependencies.sh	-	-
 covered	untracked_members.cpp	negative/member_numbering_gap.cpp	negative/verified_storage.sh	-	-
 covered	verified_methods.cpp	negative/methods_call_through_alias_member.cpp	negative/verified_methods.sh	-	-
+covered	const_access_paths.cpp	negative/const_access_paths.cpp	negative/const_access_paths.sh	-	-
 covered	termination.cpp	negative/termination_false_base_case.cpp	negative/termination.sh	-	-
 covered	unsafe_boundary.cpp	negative/unsafe_false_postcondition.cpp	negative/unsafe_boundary.sh	-	-
 covered	unsafe_exits.cpp	negative/unsafe_exit_claims.cpp	negative/unsafe_boundary.sh	-	-

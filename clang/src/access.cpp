@@ -1,5 +1,6 @@
 #include "access.hpp"
 
+#include "call_objects.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/source/representation.hpp"
@@ -152,14 +153,106 @@ CXType reference_value_type(CXType written) {
     return CXType{CXType_Invalid, {nullptr, nullptr}};
 }
 
+namespace {
+
+// Whether an object of `type` holds, at any depth, a `mutable` member: a member
+// of its class or of a base, of a member or an element of class type, or of
+// what a library class holds, which its type arguments name. A pointer or a
+// reference member designates other storage and holds none. A class this unit
+// does not define, or one nested deeper than is followed, may hold one.
+bool holds_mutable(CXType type, std::vector<CXCursor>& seen, unsigned depth) {
+    if (depth > kMaxExpressionDepth) {
+        return true;
+    }
+    type = clang_getCanonicalType(type);
+    if (const CXType element = clang_getArrayElementType(type); element.kind != CXType_Invalid) {
+        return holds_mutable(element, seen, depth + 1);
+    }
+    if (type.kind != CXType_Record) {
+        return false;
+    }
+    const CXCursor declaration = clang_getCanonicalCursor(clang_getTypeDeclaration(type));
+    if (std::ranges::any_of(seen, [&](CXCursor known) { return clang_equalCursors(known, declaration) != 0; })) {
+        return false;
+    }
+    seen.push_back(declaration);
+    if (declared_in_std(declaration)) {
+        for (int index = 0; index < clang_Type_getNumTemplateArguments(type); ++index) {
+            if (holds_mutable(clang_Type_getTemplateArgumentAsType(type, static_cast<unsigned>(index)), seen,
+                              depth + 1)) {
+                return true;
+            }
+        }
+        return false;
+    }
+    if (clang_Cursor_isNull(clang_getCursorDefinition(declaration)) != 0) {
+        return true;
+    }
+    struct Walk {
+        std::vector<CXCursor>* seen;
+        unsigned depth;
+        bool found;
+    } walk{&seen, depth, false};
+    clang_visitCXXBaseClasses(
+        type,
+        [](CXCursor base, CXClientData data) {
+            auto& state = *static_cast<Walk*>(data);
+            state.found = holds_mutable(clang_getCursorType(base), *state.seen, state.depth + 1);
+            return state.found ? CXVisit_Break : CXVisit_Continue;
+        },
+        &walk);
+    if (!walk.found) {
+        clang_Type_visitFields(
+            type,
+            [](CXCursor field, CXClientData data) {
+                auto& state = *static_cast<Walk*>(data);
+                state.found = clang_CXXField_isMutable(field) != 0 ||
+                              holds_mutable(clang_getCursorType(field), *state.seen, state.depth + 1);
+                return state.found ? CXVisit_Break : CXVisit_Continue;
+            },
+            &walk);
+    }
+    return walk.found;
+}
+
+} // namespace
+
+// Whether an access path of type `designated` may write the object it reaches:
+// one not `const` may, and a `const` one may write a `mutable` member of it (C++
+// [dcl.stc], SPEC.md CLASS-009). `const` alone is no evidence that storage is
+// only read.
+bool grants_write(CXType designated) {
+    std::vector<CXCursor> seen;
+    return clang_isConstQualifiedType(clang_getCanonicalType(designated)) == 0 || holds_mutable(designated, seen, 0);
+}
+
+// Whether the non-static member function `method` may write the object it is
+// called on, whatever else it writes (SPEC.md CLASS-009).
+bool may_write_object(CXCursor method) {
+    if (clang_CXXMethod_isConst(method) == 0) {
+        return true;
+    }
+    std::vector<CXCursor> seen;
+    return holds_mutable(clang_getCursorType(enclosing_record(method)), seen, 0);
+}
+
 source::ParameterPassing passing_of(CXType written) {
     const auto canonical = clang_getCanonicalType(written);
     if (canonical.kind != CXType_LValueReference && canonical.kind != CXType_RValueReference)
         return source::ParameterPassing::Value;
-    if (clang_isConstQualifiedType(clang_getPointeeType(canonical)))
+    // A `const` reference to an object with a `mutable` member may write that
+    // member, so it is no reference that only reads (SPEC.md CLASS-009).
+    if (!grants_write(clang_getPointeeType(canonical)))
         return source::ParameterPassing::ConstReference;
     return canonical.kind == CXType_RValueReference ? source::ParameterPassing::RvalueReference
                                                     : source::ParameterPassing::MutableReference;
+}
+
+// Whether a parameter of type `written` is a reference to a `const` type.
+bool reads_by_const_reference(CXType written) {
+    const auto canonical = clang_getCanonicalType(written);
+    return (canonical.kind == CXType_LValueReference || canonical.kind == CXType_RValueReference) &&
+           clang_isConstQualifiedType(clang_getPointeeType(canonical)) != 0;
 }
 
 // Whether passing this parameter lets the callee write storage the caller can
@@ -167,20 +260,21 @@ source::ParameterPassing passing_of(CXType written) {
 // `Value` and the parameter's own version is unaffected -- but the callee may
 // write through it, and the caller's facts about the pointee do not survive
 // that (SPEC.md 12.10 VERIFIED-040, VERIFIED-041). A pointer to const is
-// excluded: writing through it is not something the callee may do.
+// excluded where the pointee holds no `mutable` member: writing through it is
+// then not something the callee may do.
 bool may_write_through(CXType written) {
     if (source::may_write(passing_of(written))) {
         return true;
     }
     const auto canonical = clang_getCanonicalType(written);
     if (canonical.kind == CXType_Pointer) {
-        return clang_isConstQualifiedType(clang_getPointeeType(canonical)) == 0U;
+        return grants_write(clang_getPointeeType(canonical));
     }
     // A span of non-const elements designates storage the callee may write,
     // as a pointer to non-const does, and nothing keeps that storage apart
     // from what the caller reads by another name (STDMODEL-017).
     return convert_type(canonical).representation.kind == source::RepresentationKind::Span &&
-           clang_isConstQualifiedType(clang_Type_getTemplateArgumentAsType(canonical, 0)) == 0U;
+           grants_write(clang_Type_getTemplateArgumentAsType(canonical, 0));
 }
 
 // Whether a parameter passed by value designates caller storage, whatever the
