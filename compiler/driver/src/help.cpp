@@ -1,0 +1,109 @@
+#include "help.hpp"
+
+#include "cppl/driver/options.hpp"
+
+#include <string_view>
+
+namespace cppl::driver::detail {
+
+namespace {
+
+constexpr std::string_view kOverview =
+    R"(Usage: cppl [command] [options] <file>...
+
+The C++L compiler: C++ with contracts, laws and proofs checked at compile time.
+It takes the arguments clang++ takes, and those below.
+
+Commands:
+  build      Verify and compile. The default when no command is given.
+  check      Verify, and write nothing.
+  prove      Verify, and report how each obligation ended.
+  explain    Verify, and take apart each obligation that is not proven.
+
+Options:
+  -h, --help                          Print this help, or a command's after its name.
+  --version                           Print the version of Clang.
+  --cppl-version                      Print the version of C++L and what its results are bound to.
+  --cppl-clang=<path>                 Use this Clang driver.
+  --cppl-trust-report                 Print what the results rest on.
+  --cppl-profile=<name>               Hold the command to a memory safety profile:
+                                      memory-safe or memory-safe-strict.
+  --cppl-import-interface=<file>      Read another unit's verification interface.
+  --cppl-proof-cache=<directory>      Keep found proofs here, and check them again when reused.
+  --cppl-proof-cache-stats=<file>     Write how the proof cache was used.
+
+Options that write a file beside the compile:
+  --cppl-emit-interface=<file>        Verification interface, for units that call this one.
+  --cppl-emit-trust-report=<file>     Trust report as JSON.
+  --cppl-emit-evidence=<file>         Proof evidence, for cppl-recheck.
+  --cppl-emit-projection=<file>       The C++ handed to Clang for analysis.
+  --cppl-emit-erased-header=<file>    A shared header without its C++L, compiling nothing.
+
+Clang's options are listed by 'cppl --help-hidden'.
+
+Examples:
+  cppl -std=c++20 main.cpp -o main
+  cppl check -std=c++20 main.cpp
+)";
+
+constexpr std::string_view kCheck =
+    R"(Usage: cppl check [options] <file>...
+
+Verifies every translation unit given and writes nothing. Takes the options of
+the build: those that name an output are dropped, and those of C++L that write
+a file are refused. Exits 0 only when everything is verified.
+
+Options:
+  -h, --help    Print this help. 'cppl --help' lists the other options.
+
+Example:
+  cppl check -std=c++20 main.cpp
+)";
+
+constexpr std::string_view kProve =
+    R"(Usage: cppl prove [options] <file>...
+
+Verifies like 'cppl check', and prints one line for each obligation with its
+status and what it rests on, then a count. Exits 0 only when everything is
+verified.
+
+Options:
+  -h, --help    Print this help. 'cppl --help' lists the other options.
+
+Example:
+  cppl prove -std=c++20 main.cpp
+)";
+
+constexpr std::string_view kExplain =
+    R"(Usage: cppl explain [options] <file>...
+
+Verifies like 'cppl check', and takes apart each obligation that is not proven:
+its variables, hypotheses and goal, why the kernel refused it, and a
+counterexample when one was found. Exits 0 only when everything is verified.
+
+Options:
+  --cppl-obligation=<id>    Explain only this obligation, proven or not. Its
+                            diagnostic names the id.
+  -h, --help                Print this help. 'cppl --help' lists the other options.
+
+Example:
+  cppl explain -std=c++20 main.cpp
+)";
+
+} // namespace
+
+std::string_view help_text(Command command) {
+    switch (command) {
+        case Command::Check:
+            return kCheck;
+        case Command::Prove:
+            return kProve;
+        case Command::Explain:
+            return kExplain;
+        case Command::Build:
+            break;
+    }
+    return kOverview;
+}
+
+} // namespace cppl::driver::detail

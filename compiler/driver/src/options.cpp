@@ -225,12 +225,11 @@ std::optional<std::string> joined_standard(std::string_view argument) {
 }
 
 // Commands that do not produce a compilation C++L could verify.
-constexpr std::array<std::string_view, 12> kPassthroughOptions = {"-E",
+constexpr std::array<std::string_view, 11> kPassthroughOptions = {"-E",
                                                                   "-M",
                                                                   "-MM",
                                                                   "--version",
                                                                   "-v",
-                                                                  "--help",
                                                                   "-###",
                                                                   "-dumpversion",
                                                                   "-dumpmachine",
@@ -567,10 +566,19 @@ Options parse(int argc, const char* const* argv) {
             continue;
         }
 
+        if (argument == "--help" || argument == "-h") {
+            options.help = true;
+            continue;
+        }
+
         if (argument.starts_with("-")) {
             values_left = separate_values(argument);
             if (std::ranges::find(kPassthroughOptions, argument) != kPassthroughOptions.end()) {
                 options.passthrough = true;
+            }
+            // A version is asked of the compiler, whichever command asks it.
+            if (argument == "--version") {
+                options.command = Command::Build;
             }
             if (argument == "-x" || argument == "--language") {
                 options.explicit_language = true;

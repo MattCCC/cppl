@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# Every installed tool answers `--help`, `-h` and `--version` on standard output
+# and exits 0 (docs/DEVELOPER_GUIDE.md 18.4, docs/INSTALL.md).
+set -euo pipefail
+
+CPPL="$1"
+CPPL_FORMAT="$2"
+CPPL_LSP="$3"
+CPPL_RECHECK="$4"
+VERSION="$5"
+WORK="$6"
+
+mkdir -p "$WORK"
+run=$(mktemp -d "$WORK/cli-help.XXXXXX")
+cd "$run"
+
+fail() {
+    echo "$1" >&2
+    exit 1
+}
+
+# answers <first line> <command...>: prints that line first, and no error.
+answers() {
+    local first="$1" line
+    shift
+    "$@" < /dev/null > out 2> err || fail "'$*' failed: $(cat err)"
+    [ ! -s err ] || fail "'$*' wrote to standard error: $(cat err)"
+    IFS= read -r line < out || fail "'$*' printed nothing"
+    # shellcheck disable=SC2053 # the expected line is a pattern
+    [[ "$line" == $first ]] || fail "'$*' began with '$line', not '$first'"
+}
+
+for flag in --help -h; do
+    answers "Usage: cppl \[command\]*" "$CPPL" "$flag"
+    answers "Usage: cppl \[command\]*" "$CPPL" build "$flag"
+    for command in check prove explain; do
+        answers "Usage: cppl $command *" "$CPPL" "$command" "$flag"
+    done
+    answers "Usage: cppl-format *" "$CPPL_FORMAT" "$flag"
+    answers "Usage: cppl-lsp *" "$CPPL_LSP" "$flag"
+    answers "usage: cppl-recheck *" "$CPPL_RECHECK" "$flag"
+done
+
+# Help wins wherever it stands, and nothing is compiled.
+printf 'int main() {}\n' > main.cpp
+answers "Usage: cppl check *" "$CPPL" check -std=c++20 main.cpp --help
+answers "Usage: cppl \[command\]*" "$CPPL" main.cpp -o main --help
+[ ! -e main ] || fail "'--help' compiled the program"
+
+# `--version` is Clang's, which build systems read; C++L's is `--cppl-version`.
+"$CPPL" --cppl-version > release || fail "'--cppl-version' failed"
+grep -qE "^C\+\+L compiler: +$VERSION\$" release || fail "'--cppl-version' does not name $VERSION"
+answers "*clang version *" "$CPPL" --version
+answers "*clang version *" "$CPPL" check --version
+answers "cppl-format $VERSION" "$CPPL_FORMAT" --version
+answers "cppl-lsp $VERSION" "$CPPL_LSP" --version
+answers "cppl-recheck $VERSION (cppl-kernel-*" "$CPPL_RECHECK" --version
+
+# Clang's own options stay listed.
+"$CPPL" --help-hidden > hidden 2> err || fail "'--help-hidden' failed: $(cat err)"
+grep -q -- "-fsyntax-only" hidden || fail "'--help-hidden' does not list Clang's options"
+
+# Every option of C++L's the driver reads is in its help.
+"$CPPL" --help > overview
+"$CPPL" explain --help >> overview
+for option in trust-report version clang profile import-interface proof-cache proof-cache-stats obligation \
+    emit-interface emit-trust-report emit-evidence emit-projection emit-erased-header; do
+    grep -qE -- "--cppl-$option( |=)" overview || fail "the help does not name '--cppl-$option'"
+done
+
+# A wrong command line still fails, and says where help is.
+status=0
+"$CPPL_FORMAT" --no-such-option > out 2> err || status=$?
+[ "$status" = 2 ] || fail "an unknown option of cppl-format exited $status, not 2"
+grep -qxF "Try 'cppl-format --help'." err || fail "cppl-format does not point to its help"
+
+echo "every tool answers --help, -h and --version"

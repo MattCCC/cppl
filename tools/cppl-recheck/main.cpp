@@ -34,6 +34,22 @@ namespace {
 constexpr int kRejected = 1;
 constexpr int kUsage = 2;
 
+constexpr std::string_view kHelp =
+    R"(usage: cppl-recheck <evidence file> [--resource <certificate file>]
+
+Checks again, with the kernel alone, every proof a compilation wrote with
+'cppl --cppl-emit-evidence=<file>'.
+
+Options:
+  --resource <file>    Also check a resource certificate bound to that evidence,
+                       with the independent resource checker.
+  -h, --help           Print this help.
+  --version            Print the version, with the kernel's.
+
+Exits 0 only when every proof is accepted and no certificate is rejected, 1 when
+one is rejected, and 2 when the command line or the file cannot be read.
+)";
+
 // A string from the document, safe to print: a byte outside printable ASCII
 // is shown as `\xHH`, so the document cannot write control sequences to a
 // terminal.
@@ -140,14 +156,22 @@ bool check_resources(const char* path, std::string_view text, const cppl::artifa
 } // namespace
 
 int main(int argc, char** argv) {
+    for (int index = 1; index < argc; ++index) {
+        const std::string_view argument = argv[index];
+        if (argument == "-h" || argument == "--help") {
+            std::cout << kHelp;
+            return 0;
+        }
+        if (argument == "--version") {
+            std::cout << "cppl-recheck " CPPL_VERSION " (" << cppl::kernel::kKernelVersion << ", "
+                      << cppl::resource::kResourceCalculusVersion << ")\n";
+            return 0;
+        }
+    }
     const bool resource = argc == 4 && std::string_view(argv[2]) == "--resource";
     if ((argc != 2 && !resource) || std::string_view(argv[1]).empty() || std::string_view(argv[1]).starts_with("-") ||
         (resource && (std::string_view(argv[3]).empty() || std::string_view(argv[3]).starts_with("-")))) {
-        std::cerr << "usage: cppl-recheck <evidence file> [--resource <certificate file>]\n"
-                     "  checks again, with the kernel alone, every proof a compilation wrote with\n"
-                     "  'cppl --cppl-emit-evidence=<file>'; exits 0 only when the kernel accepts all of them.\n"
-                     "  With --resource, also checks a resource certificate bound to that evidence with\n"
-                     "  the independent resource checker, and exits 0 only when it is not rejected\n";
+        std::cerr << kHelp;
         return kUsage;
     }
     const char* path = argv[1];

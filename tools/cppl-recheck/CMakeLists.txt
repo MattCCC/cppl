@@ -15,3 +15,5 @@ target_link_libraries(cppl-recheck PRIVATE
 )
 
 target_compile_features(cppl-recheck PRIVATE cxx_std_20)
+
+target_compile_definitions(cppl-recheck PRIVATE CPPL_VERSION="${PROJECT_VERSION}")

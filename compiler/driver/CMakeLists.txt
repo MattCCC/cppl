@@ -14,6 +14,7 @@ add_library(cppl_driver STATIC
     src/explain.cpp
     src/floating_target.cpp
     src/header_erasure.cpp
+    src/help.cpp
     src/interface_io.cpp
     src/library_binding.cpp
     src/link_binding.cpp

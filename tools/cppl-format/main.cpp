@@ -7,15 +7,35 @@
 #include <optional>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace {
+
+constexpr std::string_view kHelp =
+    R"(Usage: cppl-format [options] <file>...
+
+Formats C++L source in its one canonical style, and writes the result to
+standard output.
+
+Options:
+  -i, --in-place           Rewrite the files instead.
+  --check                  Write nothing. Exit 1 if a file is not formatted.
+  --clang-format=<path>    Use this clang-format for the C++ between.
+  -h, --help               Print this help.
+  --version                Print the version.
+
+Exits 0 on success, 1 if a file could not be formatted or --check found one that
+is not, and 2 if the command line is wrong.
+)";
 
 struct CommandLine {
     std::vector<std::string> files;
     bool in_place = false;
     bool check = false;
     std::string clang_format;
+    bool help = false;
+    bool version = false;
     bool errors = false;
 };
 
@@ -25,6 +45,10 @@ CommandLine parse_arguments(int argc, char** argv) {
         const std::string argument = argv[i];
         if (argument == "-i" || argument == "--in-place") {
             result.in_place = true;
+        } else if (argument == "-h" || argument == "--help") {
+            result.help = true;
+        } else if (argument == "--version") {
+            result.version = true;
         } else if (argument == "--check") {
             result.check = true;
         } else if (argument.starts_with("--clang-format=")) {
@@ -35,6 +59,9 @@ CommandLine parse_arguments(int argc, char** argv) {
         } else {
             result.files.push_back(argument);
         }
+    }
+    if (result.help || result.version) {
+        return result;
     }
     if (result.in_place && result.check) {
         std::cerr << "cppl-format: --in-place and --check are mutually exclusive\n";
@@ -79,7 +106,16 @@ std::string apply_edits(std::string text, std::vector<cppl::formatter::FormatEdi
 // (tools/cppl-lsp/README.md, tools/cppl-format/README.md).
 int format_files(int argc, char** argv) {
     const CommandLine command_line = parse_arguments(argc, argv);
+    if (command_line.help) {
+        std::cout << kHelp;
+        return 0;
+    }
+    if (command_line.version) {
+        std::cout << "cppl-format " CPPL_VERSION "\n";
+        return 0;
+    }
     if (command_line.errors) {
+        std::cerr << "Try 'cppl-format --help'.\n";
         return 2;
     }
 
