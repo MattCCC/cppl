@@ -1636,6 +1636,10 @@ are live, initialized, within the relevant object/array bounds, provenance and
 alignment are valid, and the access is permitted. `readable(p)` abbreviates one
 object.
 
+A capability without a count covers what its subject designates: a pointer's
+`readable(p)` covers one element, and a span's `readable(s)` covers the view's own
+elements, none for an empty one (STDMODEL-016). The same holds for `writable`.
+
 `writable(p, n)` means that the corresponding range may be written by the modeled
 operation with valid lifetime, provenance, bounds, alignment and access rights.
 It does not by itself assert the previous stored values. `writable(p)` abbreviates
@@ -1657,7 +1661,11 @@ proves neither `readable` nor `writable`.
 the write to be permitted by `writable(p)` and all C++ lifetime/type rules; after
 a successful write, facts about the new stored value are established from the
 write itself. Array subscripting and pointer arithmetic additionally require the
-bounds/provenance obligations imposed by C++ including one-past rules.
+bounds/provenance obligations imposed by C++ including one-past rules. An access
+without a subscript, `*p` or `p->m`, under a capability that states a count `n`
+designates element 0 and owes `0 < n`. Every access owes the bound of the
+capability it needs, also where an earlier access, under another capability,
+already reached the same place.
 
 [VERIFIED-046] A precondition MAY state the one-object capability of a pointer parameter `p`
 where `p` is not null, written `p == nullptr || writable(p)` or
@@ -1710,6 +1718,16 @@ invent a capability or preserve a stale fact.
 [VERIFIED-044] A `trusted law` may explicitly admit a memory proposition such as `readable(...)`
 or `writable(...)`; doing so creates a normal trust dependency under §27. The
 predicate remains proof-only and does not perform a runtime memory check.
+
+[VERIFIED-047] The index and the extent of a bounds obligation, and the counts of a held and of a
+required capability, are compared as exact mathematical integers: `0 <= i` and
+`i < extent` for a subscript, `0 <= required` and `required <= available` for a
+capability passed to a call. No usual arithmetic conversion is applied for the
+comparison, so operands of different widths or signedness compare by value. A
+count stated in a contract or in a `trusted law` MUST be proven defined, a value
+of its declared type and nonnegative, in the entry state of the contract or under
+the premises of the law, whether or not the body uses the capability. Such a
+comparison establishes a bound and never a capability.
 
 ---
 
@@ -2056,6 +2074,12 @@ P1 -> P2 -> ... -> G
 then `apply` replaces the current goal with the ordered subgoals `P1`, `P2`, ... .
 Every generated subgoal requires evidence. If the evidence has no conclusion
 matching the current goal, `apply` is rejected.
+
+[PROOF-016] Evidence applied to arguments owes that each argument is defined. A statement that
+uses the conclusion of named evidence, such as `rewrite`, `contradiction`, `let` or
+the omission of an impossible case, MUST establish every premise that stands before
+that conclusion, the membership premise of a refined parameter included, in the
+scope of the use. The conclusion is not available while one of them is unproven.
 
 ### 15.6.4 `assume`
 
@@ -2714,7 +2738,8 @@ refinement identity as required by the formal type system.
 
 Indices used as compile-time type arguments must have the stability and C++
 template-argument properties required by §18. Proof-only indices may be erased
-when they have no runtime role.
+when they have no runtime role. An index that is not a constant is a symbolic index
+(DEP-006).
 
 ## 17.8 Runtime representation and erasure
 
@@ -2778,6 +2803,34 @@ runtime calling convention merely because the formal type carries an index.
 [DEP-005] An index that exists only for proof has no runtime storage, lifetime, address,
 layout or ABI position. Erasure removes it unless the same source value also has
 an independent ordinary C++ runtime role.
+
+## 18.4 Symbolic indices
+
+[DEP-006] A symbolic index is an index expression over values the formal context fixes. An
+application with a symbolic index may be written as:
+
+- the type of a quantifier binder, over the binders before it;
+- the type of a parameter of a Law or of a proof, over the parameters before it;
+- the type argument of `Eq`;
+- the type of a parameter of a verified non-member function, over the by-value
+  parameters before it that the body cannot modify, when the parameter is itself
+  by value and `const`;
+- the trailing result type of a verified non-member function, over such parameters.
+
+The index expression is resolved in the scope that stands before the binder it
+types, so a binder is never in scope in its own index. It MUST be proven defined in
+that scope. It converts to the type of the index binder only where the conversion
+preserves every value of the source type or the index is a constant the type
+represents; any other conversion is written explicitly. The family an application
+names is the declaration Clang resolves, never one of equal spelling.
+
+[DEP-007] A binder of type `R<e>` ranges over the values `x` of the runtime carrier of `R` for
+which the predicate of `R` holds at `x` and `e`: a universal binder supposes that
+membership, as the premise of an implication, and an existential binder owes it, as a
+conjunct. An equality at `R<e>` owes the membership of both operands. The runtime type
+of every use is the ordinary alias of REFINE-016; a symbolic index changes neither the
+alias nor the calling convention, and a family whose carrier depends on a symbolic
+index is refused.
 
 ---
 
@@ -2852,7 +2905,29 @@ negative value is not a valid `@N` literal.
 `contains(set, value)` is the core membership proposition. For `@Map<K,V>`,
 `contains(map, key)` states key membership and `at(map, key)` requires that
 membership and yields the mapped value. These names have their proof-intrinsic
-meaning only when their arguments select these mathematical domains.
+meaning only when their arguments select these mathematical domains. The value and the
+key given to `contains` and `at` MUST be proven values of the declared verification
+type, and the value `at` yields is one.
+
+[CXXTYPE-015] A value of `@Seq<T>`, `@Set<T>` or `@Map<K, V>` is finite: `size(s)` is nonnegative,
+and the elements of a set and the keys of a map are drawn from some finite sequence of
+values of the declared type. Every element of a sequence within its length, every
+element of a set, every key of a map and every value at a present key is a value of its
+declared verification type, refinements and nested domains included. Nothing is stated
+of `at` outside the length of a sequence or at an absent key of a map.
+
+[CXXTYPE-016] Equality of two values of one collection domain is extensional. Two sequences are
+equal when their lengths are equal and their elements are equal at every index within
+the length; two sets when they contain the same values; two maps when they contain the
+same keys and yield equal values at each of them. Equality of elements, keys and values
+that are themselves collections, or records, arrays or sums with collections in them, is
+the same relation, and a sum compares only the alternative that is active. `contains` and
+`at` yield equal results for equal arguments. A type with collections in it for which no
+such relation is defined MUST be refused in an equality, never compared otherwise.
+
+No relation between a mathematical collection and a runtime container, such as
+`std::vector`, follows from their types. Such a relation is stated and proven like any
+other proposition.
 
 There is no implicit conversion between a machine integer and `@N`/`@Z`.
 Specification-only casts use explicit functional type conversion syntax:
@@ -3268,6 +3343,16 @@ an equivalent formally checked ranking derived from them.
 Recursive proof declarations and any compile-time proof computation are subject
 to the same no-divergence principle even when no runtime code exists.
 
+[TERMINATION-008] A measure is read twice for each descent: at the source point, which is the entry
+state of the function for a recursive call and the loop head for an iteration, and at
+the call or at the next head. At each reading every component MUST be proven defined and
+a value of its declared verification type, which for `@N` includes that it is
+nonnegative. The components at one position of the two tuples are compared as exact
+mathematical integers, whatever their domains, widths or signedness. Two tuples of
+different lengths, and an empty tuple, establish no descent. The measure of a function
+owes definedness and membership at entry whether or not the function recurses; the
+measure of a loop owes nothing on a path that does not reach another iteration.
+
 ## 22.5 Well-founded domains
 
 `@N` with `<` and finite unsigned machine domains with their natural non-wrapping
@@ -3403,6 +3488,16 @@ functions or aliases is loop-carried state. At a generic loop head, facts about 
 carried value are available only when established by the invariant, stable
 external facts or other sound loop reasoning. The verifier MUST NOT reuse a
 pre-loop version as though it were unchanged.
+
+[LOOP-008] A carried value whose declared verification type restricts its values, such as a
+refinement or a mathematical domain, owes membership in that type on entry and on every
+path that continues to another iteration. The membership is then available at the
+generic loop head without being written in the invariant. It is an obligation of its own,
+and a carried value whose membership is not proven is refused.
+
+[LOOP-009] An invariant is a value proposition: conditions, formal equality, quantifiers,
+implication, equivalence, conjunction, disjunction and negation in any nesting. A memory
+capability is not one, and is stated in the contract.
 
 Writes, aliases and call effects inside loops follow §12.10.
 
@@ -4043,10 +4138,13 @@ the least value divided by -1, an unrepresentable conversion), the types
 involved, and the rule it rests on.
 
 [ARITH-013] A compound assignment `x op= e`, and an increment or decrement, of a
-modeled integer local is the assignment `x = x op e` (or `x op 1`) where C++
-computes it at the local's own type. Where the local's type is promoted, or `e`
-has a wider type, the computation is at a type the update does not show, and the
-update MUST be rejected until that computation is modeled.
+modeled integer or `bool` place is the assignment `x = x op e` (or `x op 1`) with `x`
+evaluated once. Where the type of the place is promoted, or `e` has another type,
+the operation is computed at the type C++ selects for `x op e` on the target, a shift
+at the promoted type of `x` alone, and the result is converted back to the type of the
+place. The definedness of the operation is owed at the computation type and the
+definedness of the conversion at the type of the place. An implementation that cannot
+establish the computation type MUST reject the update, never assume one.
 
 ## 29.7 The target a claim is about
 
@@ -7090,6 +7188,15 @@ Unsupported receiver forms fail closed.
 - Refined members must satisfy their predicates when their initialization completes and
   after every later mutation.
 
+[CLASS-019] A delegating constructor is verified from the contract of the constructor it
+delegates to, and a base initializer that names a constructor from the contract of that
+constructor. Each is a call: it owes the precondition of the constructor called, supposes
+its postcondition, and establishes as initialized exactly the members that constructor
+initializes on every normal return. A member it leaves uninitialized is owed by the calling
+constructor (CLASS-004). A target that is not verified, or whose effects are not known, is
+refused. Arguments are evaluated before any member of the object is initialized, so an
+argument that reads the object under construction is refused.
+
 ## F.7 Destructors
 
 - [CLASS-005] A destructor verifies runtime operations performed while the relevant subobjects are
@@ -7099,6 +7206,20 @@ Unsupported receiver forms fail closed.
 - Base/member destruction order is ordinary C++.
 - Throwing behavior follows C++ destructor/exception rules, including termination where
   applicable.
+
+[CLASS-020] The destruction of an object runs, in order, the body of its destructor, the
+destructors of its members in reverse declaration order, the destructors of its direct
+nonvirtual bases in reverse declaration order and, for the complete object only, the
+destructors of its virtual bases, each once, in reverse order of their initialization. The
+elements of an array are destroyed from the last to the first. Each destructor with
+effects is a call in that order: it owes its precondition in the state the earlier ones
+left, and no later step may read storage an earlier one ended the lifetime of. The contract
+of a verified destructor describes the state after its members and bases are destroyed as
+well. A subobject whose destruction cannot be modeled, or whose destructor has effects and
+is not verified, refuses the destruction of the whole object. Whether a parameter is
+destroyed when its function returns or at the end of the calling expression is left to the
+implementation, so a parameter passed by value whose destruction may run a destructor the
+program provides is refused, whether or not the body names it.
 
 ## F.8 Copy/move special members
 
@@ -7167,6 +7288,19 @@ write its object, one whose contract states a memory capability, one that states
 `decreases` -- and `pure` on a virtual function, and MUST refuse recursion closed by a call
 dispatched on a dynamic type, since no measure is compared across the overrides such a call
 may run (TERMINATION-007).
+
+[CLASS-021] An implementation that compares effects requires that every place of the receiver an
+override may write is, through the embedding of the base subobject, a place the overridden
+function may write. An override may narrow the effects of the function it overrides and
+never widen them; a write to a member the base does not have widens them. An implementation
+that compares termination requires an override of a function that states `decreases` to
+state a measure with the same number of components that is at most the overridden measure
+under the base precondition, and the requirement to terminate passes to every direct and
+transitive override. A recursive call dispatched on a dynamic type is then admitted when
+every override it may run states such a measure, and owes strict descent against the measure
+of the function the call names. The contract of a pure virtual function without a definition
+is a specification: its measure is owed defined and within its domain under its own
+precondition, and it is never itself reported as terminating.
 
 ## F.11 Multiple inheritance and virtual bases
 
@@ -7743,7 +7877,8 @@ result is a span.
 
 [STDMODEL-016] A span parameter states a region of caller storage and nothing about its
 validity. Reading one of its elements requires `readable(s)`, and writing one `writable(s)`,
-in the function's `expects` clause; neither takes a count, since the span states its extent.
+in the function's `expects` clause; neither takes a count, since the span states its extent:
+the capability covers the view's own elements, none for an empty one.
 Such a capability may be conjoined with ordinary predicates in one `expects` clause: the
 capability is owed and supposed on the capability channel (12.10), the predicates are
 preconditions, and together they mean the conjunction. A capability conjoined with a predicate
@@ -11729,7 +11864,12 @@ not as arbitrary proof evidence.
 
 [DECLCOVER-021] Runtime/source domain: C++/implementation annotation. C++L preserves runtime/semantic
 meaning of supported attributes and must not infer extra proof facts from unknown
-attributes.
+attributes. An attribute by which the C++ compiler assumes a fact about a function
+that no obligation states -- that it does not return, what it reads or writes, what
+its pointers are -- leaves the program undefined, or computing another value, where
+the fact does not hold. An implementation that does not prove the fact MUST refuse
+the attribute on a verified function, on any of its declarations, and one that runs
+code no statement shows, such as `cleanup`, in a verified body.
 
 - Ordinary C++ parsing, lookup, type rules, access and linkage remain authoritative.
 - Verification metadata must attach to the same semantic entity C++ identifies.

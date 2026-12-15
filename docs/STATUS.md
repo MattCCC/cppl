@@ -5304,8 +5304,8 @@ in `KERNEL.md` against the version header without freezing its contents.
 
 | Frozen document | SHA-256 of its text, line endings as LF |
 | --- | --- |
-| `docs/SPEC.md` | `01b5df8eb88367719c95ee426605798199dfb5747df7be72ae8189784c050c75` |
-| `docs/GRAMMAR.md` | `1ee8cc7f6842e37f371e519e4bcaa05c0e088db7a10ce56bbdd1a09659945f3e` |
+| `docs/SPEC.md` | `65bf1d2fd610b10b51de18df1cb28a5229bfff76ceccf1ea5f3c2c7ba4c6cbb8` |
+| `docs/GRAMMAR.md` | `d6cb31a55923fbfb34d7669f369d5c105e970dc7c271d01643eb31d1d99975f4` |
 
 The release history and RFCs remain recorded in `CHANGELOG.md`. The M5/M6
 mechanization record and M7 native refinement extend the kernel documentation
