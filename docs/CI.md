@@ -447,8 +447,8 @@ name the same one.
 | `ci-linux-clang` | Build & test / Linux Clang | Linux, or Docker |
 | `ci-macos-llvm` | Build & test / macOS LLVM | macOS |
 | `ci-windows-clang-cl` | Build & test / Windows Clang-CL | Windows |
-| `ci-asan` | AddressSanitizer | Linux, macOS |
-| `ci-ubsan` | UndefinedBehaviorSanitizer | Linux, macOS |
+| `ci-asan-ubsan` | AddressSanitizer and UndefinedBehaviorSanitizer | Linux, macOS |
+| `ci-asan`, `ci-ubsan` | none; each sanitizer alone | Linux, macOS |
 | `ci-tsan` | ThreadSanitizer (nightly, four shards) | Linux |
 | `ci-fuzz` | Fuzzing | Linux, macOS (LLVM, not AppleClang) |
 
@@ -456,6 +456,10 @@ A sanitizer finding fails the run. ASan stops at its first report by default;
 UBSan would print its report and let the program carry on, so a test that hit
 undefined behavior would still pass, and it is built with
 `-fno-sanitize-recover=undefined` to stop the same way.
+
+The two instrument different things and run together, so one build and one run of
+the suite checks for both. `asan-ubsan` is the local preset, `make asan-ubsan`.
+`asan` and `ubsan` each enable one, to tell a finding or a cost apart.
 
 The sanitizer presets build at `-O1` with assertions, debug information and frame
 pointers kept and tail calls left as calls, the configuration the sanitizers'

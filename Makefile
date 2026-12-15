@@ -64,6 +64,7 @@ endif
 	lint-changed \
 	asan \
 	ubsan \
+	asan-ubsan \
 	tsan \
 	ci \
 	ci-full \
@@ -88,6 +89,7 @@ endif
 	ci-quality \
 	ci-asan \
 	ci-ubsan \
+	ci-asan-ubsan \
 	ci-fuzz \
 	release \
 	install \
@@ -122,6 +124,7 @@ help:
 		'  ci-quality        The Quality job, on Linux (through Docker elsewhere)' \
 		'  ci-asan           AddressSanitizer CI profile, natively' \
 		'  ci-ubsan          UndefinedBehaviorSanitizer CI profile, natively' \
+		'  ci-asan-ubsan     Both in one run, as GitHub runs them, natively' \
 		'  ci-fuzz           Fuzzing CI profile (libFuzzer, ASan, UBSan), natively' \
 		'  ci-checks         Host-path, preset-layout, frozen-document and file-length checks (no build)' \
 		'  ci-clean          Remove every CI build tree' \
@@ -148,6 +151,7 @@ help:
 		'Sanitizers:' \
 		'  asan              Build and test with AddressSanitizer' \
 		'  ubsan             Build and test with UndefinedBehaviorSanitizer' \
+		'  asan-ubsan        Build and test with both in one run' \
 		'  tsan              Build and run the threaded tests with ThreadSanitizer' \
 		'  test PRESET=asan-o0   The same without optimization (also ubsan-o0, tsan-o0)' \
 		'' \
@@ -288,6 +292,10 @@ asan:
 ubsan:
 	$(MAKE) test PRESET=ubsan
 
+## asan-ubsan: Run both in one configuration
+asan-ubsan:
+	$(MAKE) test PRESET=asan-ubsan
+
 ## tsan: Build and run the tests labelled threads with ThreadSanitizer
 tsan:
 	$(MAKE) test PRESET=tsan TEST_LABEL=threads
@@ -393,6 +401,10 @@ ci-asan:
 ## ci-ubsan: UndefinedBehaviorSanitizer CI profile, natively
 ci-ubsan:
 	./tools/ci/native.sh ci-ubsan
+
+## ci-asan-ubsan: AddressSanitizer and UndefinedBehaviorSanitizer CI profile, natively
+ci-asan-ubsan:
+	./tools/ci/native.sh ci-asan-ubsan
 
 ## ci-fuzz: Fuzzing CI profile (libFuzzer, ASan, UBSan), natively
 ci-fuzz:

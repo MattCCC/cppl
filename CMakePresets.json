@@ -114,6 +114,28 @@
       }
     },
     {
+      "name": "asan-ubsan",
+      "displayName": "AddressSanitizer and UndefinedBehaviorSanitizer",
+      "description": "Optimized (-O1) debug build with both sanitizers enabled, so one run of the suite checks for both.",
+      "inherits": [
+        "sanitizer-build",
+        "base"
+      ],
+      "binaryDir": "${sourceDir}/build/asan-ubsan",
+      "condition": {
+        "type": "notEquals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Windows"
+      },
+      "cacheVariables": {
+        "CPPL_BUILD_TESTS": "ON",
+        "CPPL_WARNINGS_AS_ERRORS": "ON",
+        "CPPL_ENABLE_ASAN": "ON",
+        "CPPL_ENABLE_UBSAN": "ON",
+        "CPPL_ENABLE_TSAN": "OFF"
+      }
+    },
+    {
       "name": "tsan",
       "displayName": "ThreadSanitizer",
       "description": "Optimized (-O1) debug build with ThreadSanitizer enabled.",
@@ -259,7 +281,7 @@
     {
       "name": "ci-asan",
       "displayName": "CI / AddressSanitizer",
-      "description": "AddressSanitizer configuration. Mirrors the GitHub 'AddressSanitizer' job.",
+      "description": "AddressSanitizer configuration. The GitHub job runs ci-asan-ubsan; this one tells the two apart.",
       "inherits": [
         "sanitizer-build",
         "ci-llvm-root",
@@ -281,7 +303,7 @@
     {
       "name": "ci-ubsan",
       "displayName": "CI / UndefinedBehaviorSanitizer",
-      "description": "UndefinedBehaviorSanitizer configuration. Mirrors the GitHub 'UndefinedBehaviorSanitizer' job.",
+      "description": "UndefinedBehaviorSanitizer configuration. The GitHub job runs ci-asan-ubsan; this one tells the two apart.",
       "inherits": [
         "sanitizer-build",
         "ci-llvm-root",
@@ -296,6 +318,28 @@
       "cacheVariables": {
         "CPPL_ENABLE_HARDENING": "OFF",
         "CPPL_ENABLE_ASAN": "OFF",
+        "CPPL_ENABLE_UBSAN": "ON",
+        "CPPL_ENABLE_TSAN": "OFF"
+      }
+    },
+    {
+      "name": "ci-asan-ubsan",
+      "displayName": "CI / AddressSanitizer and UndefinedBehaviorSanitizer",
+      "description": "Both sanitizers in one build. Mirrors the GitHub 'AddressSanitizer and UndefinedBehaviorSanitizer' job.",
+      "inherits": [
+        "sanitizer-build",
+        "ci-llvm-root",
+        "ci-base"
+      ],
+      "binaryDir": "${sourceDir}/build/ci/asan-ubsan",
+      "condition": {
+        "type": "notEquals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Windows"
+      },
+      "cacheVariables": {
+        "CPPL_ENABLE_HARDENING": "OFF",
+        "CPPL_ENABLE_ASAN": "ON",
         "CPPL_ENABLE_UBSAN": "ON",
         "CPPL_ENABLE_TSAN": "OFF"
       }
@@ -371,6 +415,10 @@
       "configurePreset": "ubsan-o0"
     },
     {
+      "name": "asan-ubsan",
+      "configurePreset": "asan-ubsan"
+    },
+    {
       "name": "tsan",
       "configurePreset": "tsan"
     },
@@ -409,6 +457,10 @@
     {
       "name": "ci-ubsan",
       "configurePreset": "ci-ubsan"
+    },
+    {
+      "name": "ci-asan-ubsan",
+      "configurePreset": "ci-asan-ubsan"
     },
     {
       "name": "ci-tsan",
@@ -471,6 +523,11 @@
     {
       "name": "ubsan-o0",
       "configurePreset": "ubsan-o0",
+      "inherits": "test-base"
+    },
+    {
+      "name": "asan-ubsan",
+      "configurePreset": "asan-ubsan",
       "inherits": "test-base"
     },
     {
@@ -538,6 +595,11 @@
       "name": "ci-ubsan",
       "configurePreset": "ci-ubsan",
       "inherits": "ci-test-base"
+    },
+    {
+      "name": "ci-asan-ubsan",
+      "configurePreset": "ci-asan-ubsan",
+      "inherits": "ci-asan"
     },
     {
       "name": "ci-tsan",
@@ -640,6 +702,24 @@
         {
           "type": "test",
           "name": "ubsan"
+        }
+      ]
+    },
+    {
+      "name": "asan-ubsan",
+      "displayName": "AddressSanitizer and UndefinedBehaviorSanitizer workflow",
+      "steps": [
+        {
+          "type": "configure",
+          "name": "asan-ubsan"
+        },
+        {
+          "type": "build",
+          "name": "asan-ubsan"
+        },
+        {
+          "type": "test",
+          "name": "asan-ubsan"
         }
       ]
     },

@@ -43,7 +43,7 @@ For hostile input: empty, one byte, truncated, maximum and one over, zero, negat
 
 - Warnings: `-Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wsign-conversion`, errors in every preset but `ci-linux-gcc`.
 - Lint: `make lint-changed`, `make lint`, and `make ci-quality` for Linux headers. `.clang-tidy` enforces the analyzer, `bugprone` (with `exception-escape`), `cert`, `concurrency` and the ownership, lifetime, bounds, initialization and vararg `cppcoreguidelines` checks; every finding is an error, and its header says what stays off and why.
-- ASan, UBSan: `make asan`, `make ubsan`; CI `ci-asan` and `ci-ubsan` on every run. Every finding aborts.
+- ASan and UBSan in one run: `make asan-ubsan`; CI `ci-asan-ubsan` on every run. Every finding aborts.
 - TSan: `make tsan` on Linux, `tools/ci/linux.sh tsan` elsewhere; CI nightly.
 - Fuzzing: `tests/fuzz`; `make ci-fuzz` or `tools/ci/linux.sh fuzz`; CI on every run; every build replays each corpus (`docs/CI.md`, "Fuzzing").
 - Hardening: `cmake/Hardening.cmake`, on in `release`, `dev` and the `ci-*` build presets; `architecture_hardening` reads the linked binaries (`docs/CI.md`, "Hardening").

@@ -170,18 +170,7 @@ jobs:
         run: ctest --preset ${{ matrix.preset }}
 
   sanitizers:
-    name: ${{ matrix.name }}
-
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: AddressSanitizer
-            preset: ci-asan
-
-          - name: UndefinedBehaviorSanitizer
-            preset: ci-ubsan
-
+    name: AddressSanitizer and UndefinedBehaviorSanitizer
     runs-on: ubuntu-24.04
     # Projected from local runs, a hosted runner being about twice as slow:
     # under AddressSanitizer, three tests at a time, the suite takes about 60
@@ -189,7 +178,7 @@ jobs:
     timeout-minutes: 120
 
     env:
-      CPPL_CI_PRESET: ${{ matrix.preset }}
+      CPPL_CI_PRESET: ci-asan-ubsan
 
     steps:
       - name: Checkout
@@ -212,13 +201,13 @@ jobs:
           echo "LLVM_ROOT=/usr/lib/llvm-${CPPL_LLVM_MAJOR}" >> "$GITHUB_ENV"
 
       - name: Configure
-        run: cmake --preset ${{ matrix.preset }}
+        run: cmake --preset ci-asan-ubsan
 
       - name: Build
-        run: cmake --build --preset ${{ matrix.preset }}
+        run: cmake --build --preset ci-asan-ubsan
 
       - name: Test
-        run: ctest --preset ${{ matrix.preset }}
+        run: ctest --preset ci-asan-ubsan
 
   fuzz:
     name: Fuzzing

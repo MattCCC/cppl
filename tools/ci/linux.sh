@@ -30,11 +30,12 @@ case "${profile}" in
     quality) preset=ci-quality ;;
     asan)    preset=ci-asan ;;
     ubsan)   preset=ci-ubsan ;;
+    asan-ubsan) preset=ci-asan-ubsan ;;
     tsan)    preset=ci-tsan ;;
     fuzz)    preset=ci-fuzz ;;
     formal|formal-full|coq|coq-clean|coq-module|coq-profile|m7) preset=ci-formal ;;
     "")
-        echo "usage: tools/ci/linux.sh <gcc|clang|quality|asan|ubsan|tsan|fuzz|formal|formal-full|coq|coq-clean|coq-module|coq-profile|m7> [jobs] [stress-shards|module]" >&2
+        echo "usage: tools/ci/linux.sh <gcc|clang|quality|asan|ubsan|asan-ubsan|tsan|fuzz|formal|formal-full|coq|coq-clean|coq-module|coq-profile|m7> [jobs] [stress-shards|module]" >&2
         exit 2
         ;;
     *)

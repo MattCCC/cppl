@@ -150,8 +150,8 @@ named command, job or document shows it. The mechanics of each command are in
 
 **Regression and adversarial tests**
 
-- [ ] The whole suite passes under `make test`, `make asan`, `make ubsan` and `make tsan`
-  (hosted jobs `Build & test`, the sanitizer jobs and `ThreadSanitizer`).
+- [ ] The whole suite passes under `make test`, `make asan-ubsan` and `make tsan`
+  (hosted jobs `Build & test`, the sanitizer job and `ThreadSanitizer`).
 - [ ] Every fuzz target passes for its set time and replays its corpus (`make ci-fuzz`;
   hosted job `Fuzzing`).
 - [ ] The mutation suite kills every entry or classifies it equivalent under
