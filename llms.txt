@@ -1,0 +1,30 @@
+# C++L - Provable C++ for the AI Era
+
+> C++L extends supported C++ with compile-time Laws, contracts, proofs and refinements. Proof-only information is erased before ordinary native compilation. Verification is explicit, not a guarantee about all C++ code.
+
+Read these files from the same release or source commit as the compiler. This index is a navigation aid, not a specification. Do not infer implemented features from planned syntax. The current kernel and source-to-proof correspondence have documented trust and maturity limits.
+
+## Start here
+
+- [Developer guide](docs/DEVELOPER_GUIDE.md): Canonical source syntax, examples, diagnostics and build recipes.
+- [Implementation status](docs/STATUS.md): Actual implemented coverage and release limitations.
+- [Installation](docs/INSTALL.md): Supported toolchains and installation.
+- [Compatibility](docs/COMPATIBILITY.md): Supported C++ modes and platform constraints.
+- [Trust model](docs/TRUST.md): Proof status, trust closure and correspondence boundaries.
+
+## Normative references
+
+- [Language specification](docs/SPEC.md): Source semantics and obligations.
+- [Grammar](docs/GRAMMAR.md): Concrete parsing forms.
+- [Foundations](docs/FOUNDATIONS.md): Formal calculus and interpretation.
+
+## AI-assisted development
+
+- [Developer skills](skills/README.md): Workflows for writing, proving, migrating, reviewing and building application code.
+- [AI toolkit](ai/README.md): Reproducible context, examples and a starter application.
+- [Agent evaluation](skills/EVALS.md): Evaluation protocol for AI-assisted coding.
+
+## Optional
+
+- [Kernel reference](docs/KERNEL.md): Implemented core and checker semantics.
+- [Project overview](README.md): Motivation and architecture overview.
