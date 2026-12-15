@@ -82,32 +82,25 @@ std::optional<std::size_t> BodyLowering::resolve_storage(CXCursor cursor, Locals
         !access->symbolic_indices.empty()) {
         selected_index = build_expression(access->symbolic_indices.back(), signature, state, 0);
     }
-    if (auto existing = find_deref(state, root, version, access->path, selected_index ? &*selected_index : nullptr);
-        existing.has_value()) {
-        // A place formed earlier is reached again only under the capability
-        // this access needs, still held here (SPEC.md VERIFIED-038): a write
-        // needs `writable` even where a read formed the place, a read needs
-        // `readable` even where a write formed it, and no capability
-        // survives an unsafe block (VERIFIED-043). The capability names the
-        // pointer by its callable position (SPEC.md CLASS-008).
-        const bool held = at != parameters.end() &&
-                          granted(signature.position(static_cast<std::size_t>(at - parameters.begin())), required);
-        if (!held) {
-            rejection = capability_refusal(take(clang_getCursorSpelling(declaration)), required);
-            return std::nullopt;
-        }
-        return existing;
-    }
-    if (at == parameters.end()) {
+    const auto existing = find_deref(state, root, version, access->path, selected_index ? &*selected_index : nullptr);
+    if (at == parameters.end() && !existing) {
         rejection = "dereferencing '" + take(clang_getCursorSpelling(declaration)) +
                     "' requires a memory capability, and only a pointer parameter named by an expects clause "
                     "can carry one";
         return std::nullopt;
     }
-    // A capability names the pointer by its callable position, which is
-    // past a member function's implicit object (SPEC.md CLASS-008).
-    const auto index = signature.position(static_cast<std::size_t>(at - parameters.begin()));
-    if (!granted(index, required)) {
+    // A place formed earlier is reached again only under the capability this
+    // access needs, still held here, and within the extent that capability
+    // states (SPEC.md VERIFIED-038): a write needs `writable` even where a read
+    // formed the place, a read needs `readable` even where a write formed it,
+    // and no capability survives an unsafe block (VERIFIED-043). A capability
+    // names the pointer by its callable position, which is past a member
+    // function's implicit object (SPEC.md CLASS-008).
+    const StatedCapability* stated =
+        at == parameters.end()
+            ? nullptr
+            : granted_capability(signature.position(static_cast<std::size_t>(at - parameters.begin())), required);
+    if (stated == nullptr) {
         rejection = capability_refusal(take(clang_getCursorSpelling(declaration)), required);
         return std::nullopt;
     }
@@ -124,18 +117,42 @@ std::optional<std::size_t> BodyLowering::resolve_storage(CXCursor cursor, Locals
     const bool subscripted = std::ranges::any_of(access->path, [](const PlaceStep& step) {
         return step.kind == PlaceStep::Kind::Element || step.kind == PlaceStep::Kind::SymbolicElement;
     });
-    const StatedCapability* stated = granted_capability(index, required);
-    std::vector<Expr> element_extent;
+    if (subscripted && stated->extent.empty()) {
+        rejection = "subscripting '" + take(clang_getCursorSpelling(declaration)) + "' requires '" +
+                    (required == Capability::Kind::Writable ? "writable(" : "readable(") +
+                    take(clang_getCursorSpelling(declaration)) +
+                    ", n)' to state the extent its index must lie within; the one-object form bounds no "
+                    "element";
+        return std::nullopt;
+    }
+    // A subscript through a capability owes `index < n` against the extent the
+    // contract stated, whether the index is a term or a constant: nothing about
+    // a literal makes it within the extent. The index is lowered here, so it
+    // denotes the versions current at the access. An access without a subscript
+    // reaches the first object, and owes `0 < n`.
+    std::optional<Expr> selected;
     if (subscripted) {
-        if (stated == nullptr || stated->extent.empty()) {
-            rejection = "subscripting '" + take(clang_getCursorSpelling(declaration)) + "' requires '" +
-                        (required == Capability::Kind::Writable ? "writable(" : "readable(") +
-                        take(clang_getCursorSpelling(declaration)) +
-                        ", n)' to state the extent its index must lie within; the one-object form bounds no "
-                        "element";
-            return std::nullopt;
+        const PlaceStep& last = access->path.back();
+        if (last.kind == PlaceStep::Kind::SymbolicElement) {
+            if (!selected_index) {
+                rejection = "this subscript has no index expression to bound";
+                return std::nullopt;
+            }
+            selected = std::move(selected_index);
+        } else {
+            selected.emplace();
+            selected->type = stated->extent.front().type;
+            selected->location = stated->extent.front().location;
+            selected->node = IntLiteral{static_cast<std::int64_t>(last.index)};
         }
-        element_extent = stated->extent;
+    }
+    if (existing) {
+        // The statement that formed the place owed its bound against its extent.
+        const std::vector<Expr>& owed = state[*existing].extent;
+        if (owed.empty() || stated->extent.empty() || !same_term(owed.front(), stated->extent.front())) {
+            owe_extent(*stated, std::move(selected));
+        }
+        return existing;
     }
     // The pointee type is what the pointer points to, with its sugar kept
     // so a refinement named on the pointee is still known.
@@ -188,30 +205,12 @@ std::optional<std::size_t> BodyLowering::resolve_storage(CXCursor cursor, Locals
     entry.pointer = root;
     entry.pointer_version = version;
     entry.spelling = "*" + take(clang_getCursorSpelling(declaration));
-    // A subscript through a capability owes `index < n` against the extent
-    // the contract stated, whether the index is a term or a constant. The
-    // index is lowered here, where the place is formed, so it denotes the
-    // versions current at the access.
-    if (subscripted) {
-        const PlaceStep& last = access->path.back();
-        Expr selected;
-        if (last.kind == PlaceStep::Kind::SymbolicElement) {
-            if (!selected_index) {
-                rejection = "this subscript has no index expression to bound";
-                return std::nullopt;
-            }
-            selected = std::move(*selected_index);
-        } else {
-            // A constant index states the same obligation: `a[999]` owes
-            // `999 < n` exactly as `a[i]` owes `i < n`. Nothing about a
-            // literal makes it within the extent.
-            selected.type = element_extent.front().type;
-            selected.location = element_extent.front().location;
-            selected.node = IntLiteral{static_cast<std::int64_t>(last.index)};
-        }
+    if (selected) {
         entry.symbolic = true;
-        entry.index_value.push_back(std::move(selected));
-        entry.extent = std::move(element_extent);
+        entry.index_value.push_back(std::move(*selected));
+        entry.extent = stated->extent;
+    } else {
+        owe_extent(*stated);
     }
     state.push_back(std::move(entry));
     return state.size() - 1;
@@ -505,9 +504,13 @@ std::optional<bool> BodyLowering::form_pointee_receiver(CXCursor call, Locals& s
     // the callee has no place of it to read: a virtual call reads what its
     // dispatch selects by, and C++ defines a member call only on a live
     // object (SPEC.md CLASS-011, CLASS-016).
-    if (receiver->leaves.empty() && !granted(position, Capability::Kind::Readable)) {
-        rejection = capability_refusal(pointer, Capability::Kind::Readable);
-        return std::nullopt;
+    if (receiver->leaves.empty()) {
+        const StatedCapability* stated = granted_capability(position, Capability::Kind::Readable);
+        if (stated == nullptr) {
+            rejection = capability_refusal(pointer, Capability::Kind::Readable);
+            return std::nullopt;
+        }
+        owe_extent(*stated);
     }
     for (const ReceiverLeaf& leaf : receiver->leaves) {
         std::vector<Capability::Kind> required{Capability::Kind::Readable};
@@ -515,10 +518,12 @@ std::optional<bool> BodyLowering::form_pointee_receiver(CXCursor call, Locals& s
             required.push_back(Capability::Kind::Writable);
         }
         for (const Capability::Kind kind : required) {
-            if (!granted(position, kind)) {
+            const StatedCapability* stated = granted_capability(position, kind);
+            if (stated == nullptr) {
                 rejection = capability_refusal(pointer, kind);
                 return std::nullopt;
             }
+            owe_extent(*stated);
         }
         std::vector<PlaceStep> path = object->path;
         path.insert(path.end(), leaf.path.begin(), leaf.path.end());

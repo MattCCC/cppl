@@ -97,13 +97,17 @@ bool BodyLowering::confined_element(const Local& entry) const {
 // the statement was lowered, outermost first so each version is bound
 // before anything reads it.
 Expr BodyLowering::bind_formed_derefs(Expr body, CXCursor at) {
+    // A bound owed of an earlier place may read what this statement binds.
+    std::ranges::stable_partition(formed_derefs, [](const Local& entry) { return !entry.bound_only; });
     for (const Local& entry : std::ranges::reverse_view(formed_derefs)) {
-        Locals one{entry};
-        body = unknown(one, 0, std::move(body), at, confined_element(entry));
+        if (!entry.bound_only) {
+            Locals one{entry};
+            body = unknown(one, 0, std::move(body), at, confined_element(entry));
+        }
         // A symbolic element owes `index < extent` where it was formed. The
         // bound wraps the binding, so the obligation stands whether or not
         // the element's value is ever used.
-        if (entry.symbolic && !entry.index_value.empty() && !entry.extent.empty()) {
+        if ((entry.symbolic || entry.bound_only) && !entry.index_value.empty() && !entry.extent.empty()) {
             Expr bound;
             bound.type = body.type;
             bound.location = entry.index_value.front().location.is_valid()
@@ -115,6 +119,29 @@ Expr BodyLowering::bind_formed_derefs(Expr body, CXCursor at) {
     }
     formed_derefs.clear();
     return body;
+}
+
+void BodyLowering::owe_extent(const StatedCapability& stated, std::optional<Expr> index) {
+    if (stated.extent.empty()) {
+        return;
+    }
+    if (!index) {
+        index.emplace();
+        index->type = stated.extent.front().type;
+        index->location = stated.extent.front().location;
+        index->node = IntLiteral{0};
+    }
+    if (std::ranges::any_of(formed_derefs, [&](const Local& owed) {
+            return owed.bound_only && same_term(owed.index_value.front(), *index) &&
+                   same_term(owed.extent.front(), stated.extent.front());
+        })) {
+        return;
+    }
+    Local bound;
+    bound.bound_only = true;
+    bound.index_value.push_back(std::move(*index));
+    bound.extent = stated.extent;
+    formed_derefs.push_back(std::move(bound));
 }
 
 // Whether the contract grants `kind` on the pointee of the pointer held in

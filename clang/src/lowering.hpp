@@ -461,6 +461,9 @@ struct BodyLowering {
     // (lowering.cpp).
     [[nodiscard]] bool confined_element(const Local& entry) const;
     Expr bind_formed_derefs(Expr body, CXCursor at);
+    // Records that this statement owes `index < extent`, where `index` is the
+    // first object when none is given and `stated` states an extent.
+    void owe_extent(const StatedCapability& stated, std::optional<Expr> index = std::nullopt);
     [[nodiscard]] const StatedCapability* granted_capability(std::uint32_t parameter, Capability::Kind kind) const;
     [[nodiscard]] bool granted(std::uint32_t parameter, Capability::Kind kind) const;
     // The callable position of the pointer parameter `condition` compares with
