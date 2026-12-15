@@ -129,3 +129,5 @@ if(CPPL_BUILD_COQ_REPLAY)
             TIMEOUT ${CPPL_TEST_TIMEOUT})
     endforeach()
 endif()
+
+cppl_claim_test_memory()

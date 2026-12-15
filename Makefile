@@ -20,13 +20,6 @@ BUILD_DIR ?= build/$(PRESET)
 # RUN_SERIAL or RESOURCE_LOCK and each script allocates its own `mktemp -d` work
 # directory, so they do not share state. `JOBS=1` restores serial execution.
 JOBS ?= $(shell getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)
-# Under ThreadSanitizer one compile of the largest fixtures takes up to 9 GB, so
-# as many of its tests run at once as the free memory holds. TEST_JOBS=n
-# overrides it.
-ifeq ($(PRESET),tsan)
-TEST_JOBS ?= $(shell awk '/^MemAvailable:/ { n = int($$2 / 9437184); print (n < 1 ? 1 : n) }' /proc/meminfo 2>/dev/null || echo 1)
-endif
-TEST_JOBS ?= $(JOBS)
 VERBOSE ?= 0
 FORMAL_SHARDS ?= 8
 # Coq development and optional local Docker proof cache. The normal formal CI
@@ -107,7 +100,7 @@ help:
 		'C++L development commands' \
 		'' \
 		'Usage:' \
-		'  make <target> [PRESET=name] [JOBS=n] [TEST_JOBS=n] [VERBOSE=1]' \
+		'  make <target> [PRESET=name] [JOBS=n] [VERBOSE=1]' \
 		'' \
 		'Core:' \
 		'  configure         Configure the selected CMake preset' \
@@ -207,21 +200,24 @@ test: build
 	$(BOUNDED) $(CTEST) --test-dir $(BUILD_DIR) \
 		--output-on-failure \
 		$(if $(TEST_LABEL),-L $(TEST_LABEL),) \
-		$(if $(TEST_JOBS),--parallel $(TEST_JOBS),)
+		--resource-spec-file $(BUILD_DIR)/test-resources.json \
+		$(if $(JOBS),--parallel $(JOBS),)
 
 ## test-unit: Run unit tests
 test-unit: build
 	$(BOUNDED) $(CTEST) --test-dir $(BUILD_DIR) \
 		--output-on-failure \
 		-L unit \
-		$(if $(TEST_JOBS),--parallel $(TEST_JOBS),)
+		--resource-spec-file $(BUILD_DIR)/test-resources.json \
+		$(if $(JOBS),--parallel $(JOBS),)
 
 ## test-integration: Run integration tests
 test-integration: build
 	$(BOUNDED) $(CTEST) --test-dir $(BUILD_DIR) \
 		--output-on-failure \
 		-L integration \
-		$(if $(TEST_JOBS),--parallel $(TEST_JOBS),)
+		--resource-spec-file $(BUILD_DIR)/test-resources.json \
+		$(if $(JOBS),--parallel $(JOBS),)
 
 ## test-mutations: Disable one soundness check at a time and confirm a test fails
 #

@@ -103,6 +103,27 @@ if(NOT DEFINED CPPL_TEST_JOBS)
     endif()
 endif()
 
+# CTest resource allocation (ctest --resource-spec-file): under ThreadSanitizer
+# each test claims the 9 GB one compile of the largest fixtures may take, of the
+# memory the spec file offers, and ctest runs as many at once as it holds. The
+# spec offers three quarters of the machine's memory and leaves the rest to the
+# system; -DCPPL_TEST_MEMORY_GB=<n> sets it.
+cmake_host_system_information(RESULT cppl_physical_mib QUERY TOTAL_PHYSICAL_MEMORY)
+math(EXPR cppl_test_memory_default "${cppl_physical_mib} * 3 / 4 / 1024")
+set(CPPL_TEST_MEMORY_GB "${cppl_test_memory_default}" CACHE STRING "GB of memory the tests may use at once")
+file(WRITE "${CMAKE_BINARY_DIR}/test-resources.json"
+    "{\"version\": {\"major\": 1, \"minor\": 0}, \"local\": [{\"memory\": [{\"id\": \"0\", \"slots\": ${CPPL_TEST_MEMORY_GB}}]}]}\n")
+
+# cppl_claim_test_memory(): every test of the calling directory claims its memory.
+function(cppl_claim_test_memory)
+    if(CPPL_ENABLE_TSAN)
+        get_property(tests DIRECTORY PROPERTY TESTS)
+        foreach(test IN LISTS tests)
+            set_property(TEST ${test} PROPERTY RESOURCE_GROUPS "memory:9")
+        endforeach()
+    endif()
+endfunction()
+
 # cppl_test_cases(<test> <script>): the test runs CPPL_TEST_JOBS cases at once
 # if its script runs cases side by side.
 function(cppl_test_cases name script)
@@ -1359,3 +1380,5 @@ if(CPPL_NODE_EXECUTABLE)
 endif()
 
 add_subdirectory(formal)
+
+cppl_claim_test_memory()
