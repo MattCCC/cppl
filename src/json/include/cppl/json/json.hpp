@@ -1,15 +1,14 @@
 #pragma once
 
-// A minimal JSON value type, parser and serializer, scoped to exactly what
-// JSON-RPC 2.0 framing over stdio needs (tools/cppl-lsp/main.cpp).
+// A minimal JSON value type, parser and serializer, for the tools that speak
+// JSON-RPC over stdio (tools/cppl-lsp) or read the documents the compiler writes.
 //
 // This is deliberately not a general-purpose JSON library: it is a small,
 // self-contained transport-layer utility, entirely outside the proof kernel
 // and the C++L semantic pipeline (AGENTS.md 28). Reusing an external JSON
 // library was considered; this repository has no existing JSON dependency
 // and pulling one in via network fetch at configure time is avoided here so
-// the build stays reproducible without a network dependency. The transport
-// grammar LSP needs -- objects, arrays, strings, numbers, booleans, null --
+// the build stays reproducible without a network dependency. The grammar
 // is small enough that a compact hand-written implementation is easier to
 // audit than a large third-party dependency would be to vet.
 
@@ -23,7 +22,7 @@
 #include <utility>
 #include <vector>
 
-namespace cppl::lsp::json {
+namespace cppl::json {
 
 class Value;
 
@@ -38,9 +37,8 @@ enum class Type : std::uint8_t {
 
 // Thrown by parse() on malformed input, and by the narrowing accessors
 // (as_string(), etc.) when the value is not of the requested type. The
-// server never lets this escape past request handling: malformed input is
-// logged and the request/notification is dropped rather than crashing the
-// process (tools/cppl-lsp/README.md would call this "fail closed").
+// caller refuses the input: the language server logs it and drops the message
+// rather than crash.
 class Error : public std::runtime_error {
   public:
     explicit Error(const std::string& message) : std::runtime_error(message) {}
@@ -191,4 +189,4 @@ class Value {
 // the caller (the transport loop) always catches this.
 [[nodiscard]] Value parse(std::string_view text);
 
-} // namespace cppl::lsp::json
+} // namespace cppl::json

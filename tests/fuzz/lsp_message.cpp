@@ -6,7 +6,7 @@
 // allocated ahead of the bytes that arrive (the target runs with a malloc
 // limit far below what a Content-Length can state).
 
-#include "cppl/lsp/json.hpp"
+#include "cppl/json/json.hpp"
 #include "cppl/lsp/transport.hpp"
 #include "cppl/testing/fuzz.hpp"
 
@@ -27,7 +27,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
         std::optional<std::string> body;
         try {
             body = cppl::lsp::read_message(input);
-        } catch (const cppl::lsp::json::Error&) {
+        } catch (const cppl::json::Error&) {
             return 0;
         }
         if (!body.has_value()) {

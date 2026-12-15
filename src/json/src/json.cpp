@@ -1,4 +1,4 @@
-#include "cppl/lsp/json.hpp"
+#include "cppl/json/json.hpp"
 
 #include <array>
 #include <cctype>
@@ -12,7 +12,7 @@
 #include <system_error>
 #include <utility>
 
-namespace cppl::lsp::json {
+namespace cppl::json {
 
 namespace {
 
@@ -407,4 +407,4 @@ Value parse(std::string_view text) {
     return parser.parse_document();
 }
 
-} // namespace cppl::lsp::json
+} // namespace cppl::json

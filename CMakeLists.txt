@@ -483,6 +483,7 @@ add_subdirectory(tools/cppl-format)
 add_subdirectory(tools/cppl-recheck)
 add_subdirectory(tools/cppl-coq-replay)
 add_subdirectory(tools/cppl-spec-rules)
+add_subdirectory(src/json)
 add_subdirectory(src/lsp)
 
 # CpplFormatting depends on the cppl-format target above, so it is included

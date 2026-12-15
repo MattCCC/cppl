@@ -1,7 +1,7 @@
 // Requests that present a document: folding ranges, inlay hints, selection
 // ranges, code lenses and semantic tokens.
 
-#include "cppl/lsp/json.hpp"
+#include "cppl/json/json.hpp"
 #include "cppl/lsp/protocol.hpp"
 #include "cppl/lsp/server.hpp"
 #include "transport_dispatcher.hpp"

@@ -6,7 +6,6 @@ add_library(cppl_lsp STATIC
     src/document_structure.cpp
     src/editor_view.cpp
     src/hover.cpp
-    src/json.cpp
     src/linter.cpp
     src/position.cpp
     src/projected_file.cpp
@@ -30,7 +29,6 @@ add_library(cppl_lsp STATIC
     include/cppl/lsp/document.hpp
     include/cppl/lsp/editor_view.hpp
     include/cppl/lsp/hover.hpp
-    include/cppl/lsp/json.hpp
     include/cppl/lsp/linter.hpp
     include/cppl/lsp/position.hpp
     include/cppl/lsp/projected_file.hpp
@@ -57,6 +55,7 @@ target_link_libraries(cppl_lsp PUBLIC
     cppl_source
     cppl_driver
     cppl_formatter
+    cppl_json
 )
 
 target_link_libraries(cppl_lsp PRIVATE cppl_project_options)

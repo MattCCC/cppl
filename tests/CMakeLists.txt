@@ -391,7 +391,7 @@ target_link_libraries(unit_trust_closure_test PRIVATE cppl_kernel cppl_obligatio
 # The JSON trust report, read back by the language server's independent JSON
 # reader.
 cppl_add_unit_test(unit_trust_report_test unit/trust_report_test.cpp)
-target_link_libraries(unit_trust_report_test PRIVATE cppl_driver cppl_lsp)
+target_link_libraries(unit_trust_report_test PRIVATE cppl_driver cppl_json)
 
 cppl_add_unit_test(unit_dependencies_test unit/dependencies_test.cpp)
 target_link_libraries(unit_dependencies_test PRIVATE cppl_driver)
@@ -513,8 +513,8 @@ target_compile_definitions(lsp_server_test PRIVATE
 cppl_add_unit_test(lsp_uri_test unit/lsp_uri_test.cpp)
 target_link_libraries(lsp_uri_test PRIVATE cppl_lsp)
 
-cppl_add_unit_test(lsp_json_test unit/lsp_json_test.cpp)
-target_link_libraries(lsp_json_test PRIVATE cppl_lsp)
+cppl_add_unit_test(json_test unit/json_test.cpp)
+target_link_libraries(json_test PRIVATE cppl_json)
 
 cppl_add_unit_test(lsp_transport_test unit/lsp_transport_test.cpp)
 target_link_libraries(lsp_transport_test PRIVATE cppl_lsp)

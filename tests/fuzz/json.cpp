@@ -3,7 +3,8 @@
 // Properties: malformed input is refused with json::Error and nothing else,
 // and what the server writes back reads as what it wrote.
 
-#include "cppl/lsp/json.hpp"
+#include "cppl/json/json.hpp"
+
 #include "cppl/testing/fuzz.hpp"
 
 #include <cstddef>
@@ -12,7 +13,7 @@
 
 extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size) {
     using cppl::testing::fuzz::require;
-    namespace json = cppl::lsp::json;
+    namespace json = cppl::json;
 
     json::Value value;
     try {

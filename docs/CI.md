@@ -750,7 +750,7 @@ report":
 | Target | Reads | Properties |
 | --- | --- | --- |
 | `lsp_message` | the language server's standard input | only `json::Error` refuses a stream; no allocation above 16 MiB, whatever a header states |
-| `lsp_json` | every JSON-RPC body | only `json::Error` refuses a body; what `dump` writes parses back to itself |
+| `json` | every JSON-RPC body | only `json::Error` refuses a body; what `dump` writes parses back to itself |
 | `lsp_uri` | the `file://` URI of each document | a path holds no NUL; a path's URI converts back to the path |
 | `frontend` | any source text: lex, recognize, project, erase | tokens tile the input; projection is deterministic and only blanks characters; erasure only deletes and keeps lines |
 | `interface` | every verification interface a unit imports, as written and with its checksum recomputed | a refusal says why; only canonical text is accepted, so what was read is what the writer produces for it, and it reads back the same |
@@ -784,7 +784,7 @@ fix the cause, and add the input to `tests/fuzz/corpus/<name>/` as
 compiler. What a search finds otherwise stays under `build/`.
 
 For a longer run than CI's, call a target directly, for example
-`build/ci/fuzz/bin/fuzz_lsp_json -max_total_time=600 -max_len=65536 <empty dir> tests/fuzz/corpus/lsp_json`.
+`build/ci/fuzz/bin/fuzz_json -max_total_time=600 -max_len=65536 <empty dir> tests/fuzz/corpus/json`.
 A new target is a `<name>.cpp` defining `LLVMFuzzerTestOneInput` that states
 its properties with `cppl::testing::fuzz::require`, seeds in
 `corpus/<name>/`, and one `cppl_add_fuzz_target` line.

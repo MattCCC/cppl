@@ -1,7 +1,7 @@
 // Requests that help write code: completion, hover, signature help,
 // formatting and code actions.
 
-#include "cppl/lsp/json.hpp"
+#include "cppl/json/json.hpp"
 #include "cppl/lsp/protocol.hpp"
 #include "cppl/lsp/server.hpp"
 #include "transport_dispatcher.hpp"

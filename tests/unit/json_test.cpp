@@ -1,12 +1,12 @@
 // The minimal JSON value/parser/serializer used for JSON-RPC framing.
 
-#include "cppl/lsp/json.hpp"
+#include "cppl/json/json.hpp"
 #include "cppl/testing/test.hpp"
 
 #include <cstddef>
 #include <string>
 
-using namespace cppl::lsp::json;
+using namespace cppl::json;
 
 CPPL_TEST(parse_object_with_members) {
     Value value = parse(R"({"jsonrpc":"2.0","id":1,"method":"initialize"})");
