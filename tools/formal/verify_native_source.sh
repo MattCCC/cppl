@@ -7,7 +7,14 @@ cd "$root"
 out=${CPPL_NATIVE_SOURCE_DIR:-"$root/build/formal-native-source"}
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
-mkdir "$out/.native-source-lock" 2>/dev/null || { echo "native source gate already running: $out" >&2; exit 1; }
+if ! mkdir "$out/.native-source-lock" 2>/dev/null; then
+    if [ -d "$out/.native-source-lock" ]; then
+        echo "native source gate already running: $out" >&2
+    else
+        echo "native source gate cannot write its lock in $out; set CPPL_NATIVE_SOURCE_DIR to a writable directory" >&2
+    fi
+    exit 1
+fi
 trap 'rmdir "$out/.native-source-lock"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
