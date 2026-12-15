@@ -9,6 +9,7 @@
 #include "characterized.hpp"
 #include "contracts_conditions.hpp"
 #include "coverage_paths.hpp"
+#include "coverage_values.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/substitution.hpp"
 #include "cppl/kernel/term.hpp"

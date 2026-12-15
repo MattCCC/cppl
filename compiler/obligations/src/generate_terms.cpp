@@ -5,6 +5,7 @@
 #include "cppl/kernel/types.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/source/location.hpp"
+#include "cppl/source/math_domain.hpp"
 #include "cppl/source/representation.hpp"
 #include "cppl/vir/expr.hpp"
 #include "cppl/vir/ids.hpp"
@@ -332,12 +333,23 @@ std::expected<kernel::Term, Failure> TermLowering::lower(const vir::Expr& expr) 
     if (const auto* element = std::get_if<vir::Element>(&expr.node)) {
         if (element->operands.size() != 2)
             return fail("malformed element observation", location);
-        auto domain = lower_indexed_type(element->operands[0].type);
+        const bool lookup =
+            source::math_domain(element->operands[0].type.representation.identity) == source::MathDomain::Lookup;
+        auto domain = lookup ? lower_type(element->operands[0].type) : lower_indexed_type(element->operands[0].type);
         if (!domain)
-            return fail("this subscript's array has no modeled indexed structure", location);
-        const auto& observed = std::get<kernel::IndexedType>(domain->node).element.front();
-        if (!type || !(observed == *type))
-            return fail("element result disagrees with its element type", location);
+            return fail("this observation has no modeled indexed or keyed structure", location);
+        if (lookup) {
+            const auto* signature = std::get_if<kernel::ValueType>(&domain->node);
+            const auto key = lower_type(element->operands[1].type);
+            if (signature == nullptr || signature->identity != source::kMathLookup ||
+                signature->projections.size() != 2 || !key || *key != signature->projections[0] || !type ||
+                *type != signature->projections[1])
+                return fail("mathematical lookup disagrees with its key/value signature", location);
+        } else {
+            const auto& observed = std::get<kernel::IndexedType>(domain->node).element.front();
+            if (!type || !(observed == *type))
+                return fail("element result disagrees with its element type", location);
+        }
         auto subject = lower(element->operands[0]);
         if (!subject)
             return subject;

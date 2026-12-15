@@ -8,11 +8,13 @@
 // lowering builds for each site.
 #include "cppl/obligations/contracts.hpp"
 #include "cppl/obligations/obligation.hpp"
+#include "cppl/source/math_domain.hpp"
 #include "cppl/source/representation.hpp"
 #include "cppl/vir/expr.hpp"
 #include "cppl/vir/module.hpp"
 #include "cppl/vir/types.hpp"
 #include "lowering.hpp"
+#include "math_collections.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -124,6 +126,19 @@ inline bool membership_required(const vir::Type& root) {
         pending.pop_back();
         if (natural(*type) || !type->refinements.empty())
             return true;
+        if (source::is_math_collection(type->representation.identity)) {
+            const auto shape = math_collections::shape(*type);
+            if (!shape || shape->family == source::MathDomain::Sequence)
+                return true;
+            const auto* signature = math_collections::signature((*shape->channels)[shape->slot]);
+            if (!signature || !math_collections::finite_key_domain((*signature)[0]) ||
+                math_collections::has_observational_equality((*signature)[0]))
+                return true;
+            pending.push_back(&(*signature)[0]);
+            if (shape->family == source::MathDomain::Map)
+                pending.push_back(&(*signature)[1]);
+            continue;
+        }
         if (type->is_value()) {
             const auto domain = core_type(*type);
             if (!domain || !domain->is_value())

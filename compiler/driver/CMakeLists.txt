@@ -22,6 +22,7 @@ add_library(cppl_driver STATIC
     src/native_files.cpp
     src/options.cpp
     src/pipeline.cpp
+    src/pipeline_diagnostics.cpp
     src/process.cpp
     src/profile_artifacts.cpp
     src/profile_domain.cpp

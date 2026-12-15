@@ -76,12 +76,15 @@ integers-sum-exact	kernel/src/linear.cpp	} else if (is_unbounded(type)) {	} else
 integers-unbounded	kernel/src/linear.cpp	if (!is_machine(type)) {	if (false) {	^kernel_
 integers-conversion-out-wraps	kernel/src/linear.cpp	if (is_unbounded(from)) {	if (false && is_unbounded(from)) {	^kernel_
 domains-runtime-refused	compiler/frontend/src/domains.cpp	if (proof_only != projection.proof_only.begin() && std::prev(proof_only)->end() > offset) {	if (proof_only != projection.proof_only.begin() && std::prev(proof_only)->end() > 0) {	^(e2e|negative)_integer_domains$
-domains-natural-membership	compiler/obligations/src/contracts_build.cpp	if (type.is_domain() && !type.integer_type().is_signed) {	if (false) {	^(e2e|negative)_integer_domains$
+natural-induction-binder	kernel/src/proof.cpp	strip_natural_guard(*all->body, index + 1)	strip_natural_guard(*all->body, index)	^kernel_induction_test$
+natural-induction-guard	kernel/src/proof.cpp	return strip_natural_guard(body, 0);	return strip_natural_guard(body, 0).value_or(body);	^kernel_induction_test$
+lookup-exact-key	kernel/src/context.cpp	if (*index != lookup->projections[0])	if (false && *index != lookup->projections[0])	^kernel_value_model_test$
+domains-natural-membership	compiler/obligations/src/contracts_membership.cpp	if (type.is_domain() && !type.integer_type().is_signed) {	if (false) {	^(e2e|negative)_integer_domains$
 domains-natural-subtraction	compiler/obligations/src/definedness.cpp	if (binary->op == vir::BinaryOp::Sub && is_natural(expression.type)) {	if (false) {	^(e2e|negative)_integer_domains$
 domains-natural-conversion	compiler/obligations/src/definedness.cpp	if (conversion->operands.size() == 1 && is_natural(expression.type) &&	if (false &&	^(e2e|negative)_integer_domains$
 domains-natural-literal	clang/src/domains.cpp	if (natural && value < 0) {	if (false) {	^(e2e|negative)_integer_domains$
 domains-exact-arithmetic	compiler/obligations/src/definedness.cpp	return type.is_integer() && type.integer_type().is_signed && !type.is_domain();	return type.is_integer() && type.integer_type().is_signed;	^(e2e|negative)_integer_domains$
-domains-no-implicit-conversion	clang/src/domains.cpp	return unsupported_expression(argument, std::string(kNoImplicitConversion));	operands.push_back(build_expression(argument, signature, locals, depth + 1)); (void)kNoImplicitConversion;	^(e2e|negative)_integer_domains$
+domains-no-implicit-conversion	clang/src/domains.cpp	} else if (const std::optional<std::int64_t> value = literal_value(argument)) {	} else if (!literal_value(argument)) { operands.push_back(build_expression(argument, signature, locals, depth + 1)); } else if (const std::optional<std::int64_t> value = literal_value(argument)) {	^(e2e|negative)_integer_domains$
 spend-dependency-proven	compiler/automation/src/composition.cpp	dependency.has_value() && !proven_.contains(*dependency)	false && (dependency.has_value() && !proven_.contains(*dependency))	^unit_contracts_test$
 erasure-span-blank	compiler/erasure/src/erase.cpp	spans_erased = false; // proof-only text left in the program	(void)spans_erased;	^unit_projection_test$
 erasure-lowering-canonical	compiler/erasure/src/erase.cpp	runtime.substr(runtime_offset, lowering.expected.size()) != lowering.expected	false && (runtime.substr(runtime_offset, lowering.expected.size()) != lowering.expected)	^unit_projection_test$
@@ -131,11 +134,11 @@ trusted-dependency-discharged-at-its-hypothesis	compiler/obligations/src/generat
 omitted-case-closed-over-its-binders	compiler/obligations/src/generate_cases.cpp	: kernel::ProofTerm::forall_introduction(*introduced.binder, std::move(evidence));	: std::move(evidence);	^(e2e_omitted_case|e2e_trust_closure)$
 lexicographic-earlier-falls-strictly	compiler/obligations/src/contracts_termination.cpp	compare(kernel::PrimOp::Less, index),	compare(kernel::PrimOp::LessEqual, index),	^negative_termination$
 lexicographic-last-falls-strictly	compiler/obligations/src/contracts_termination.cpp	kernel::Proposition below = compare(kernel::PrimOp::Less, index);	kernel::Proposition below = compare(kernel::PrimOp::LessEqual, index);	^negative_termination$
-bridge-refusal-category	compiler/driver/src/pipeline.cpp	return diagnostics::Category::UnsupportedSemantics;	return diagnostics::Category::CppSemantic;	^(negative_diagnostic_categories|negative_proof_instantiation|lsp_server_test)$
+bridge-refusal-category	compiler/driver/src/pipeline_diagnostics.cpp	return diagnostics::Category::UnsupportedSemantics;	return diagnostics::Category::CppSemantic;	^(negative_diagnostic_categories|negative_proof_instantiation|lsp_server_test)$
 partial-contract-warned	compiler/driver/src/pipeline.cpp	warn_partial_contracts(program, elaborated.module, outcome.counters.closure, engine);	(void)&warn_partial_contracts;	^(e2e_partial_correctness|e2e_erasure_directives|lsp_server_test)$
-partial-warning-only-partial	compiler/driver/src/pipeline.cpp	if (claim.kind != obligations::ClaimKind::Contract || claim.total) {	if (claim.kind != obligations::ClaimKind::Contract) {	^e2e_partial_correctness$
+partial-warning-only-partial	compiler/driver/src/pipeline_diagnostics.cpp	if (claim.kind != obligations::ClaimKind::Contract || claim.total) {	if (claim.kind != obligations::ClaimKind::Contract) {	^e2e_partial_correctness$
 partial-callees-recorded	compiler/obligations/src/contracts_termination.cpp	if (callee != index && !total[callee]) {	if (false && callee != index && !total[callee]) {	^(e2e_partial_correctness|e2e_cross_tu)$
-partial-warning-not-for-refused	compiler/driver/src/pipeline.cpp	!function->contract->measures.empty()) {	false) {	^e2e_partial_correctness$
+partial-warning-not-for-refused	compiler/driver/src/pipeline_diagnostics.cpp	!function->contract->measures.empty()) {	false) {	^e2e_partial_correctness$
 init-statement-detected	clang/src/statements.cpp	} else if (spelled == ";" && nesting == 1) {	} else if (false) {	^(negative_verified_paths|negative_switch_statements|e2e_if_statements)$
 if-init-runs	clang/src/control.cpp	prefix.push_back(parts[0]);	(void)0;	^(e2e_if_statements|negative_if_statements)$
 if-condition-variable-declared	clang/src/control.cpp	prefix.push_back(parts[condition]);	(void)0;	^e2e_if_statements$
@@ -650,7 +653,7 @@ throw-value-evaluated	compiler/obligations/src/contracts_conditions.cpp	for (con
 throw-nothing-proven	compiler/obligations/src/contracts_build.cpp	if (generated.obligations.empty()) {	if (false && generated.obligations.empty()) {	^negative_exceptions$
 shift-mode-cxx20-threshold	compiler/elaboration/src/elaborate_expressions.cpp	constexpr std::uint32_t kCxx20 = 202002;	constexpr std::uint32_t kCxx20 = 201703;	^(negative_bit_operations_adversarial|negative_feature_interactions)$
 shift-cxx20-floored	compiler/obligations/src/bits.cpp	if (left || !every_operand || type.signedness != kernel::Signedness::Signed) {	if (left || every_operand || type.signedness != kernel::Signedness::Signed) {	^(unit_bit_operations_test|e2e_shift_modes|negative_bit_operations_adversarial)$
-existential-equality-definedness	compiler/obligations/src/generate_propositions.cpp	return Specification{detail::requiring(*required, truth), std::move(*required), std::move(truth)};	return Specification{truth, std::move(*required), std::move(truth)};	^negative_feature_interactions$
+existential-equality-definedness	compiler/obligations/src/generate_propositions.cpp	return Specification{detail::requiring(*required, *truth), std::move(*required), std::move(*truth)};	return Specification{*truth, std::move(*required), std::move(*truth)};	^negative_feature_interactions$
 existential-condition-definedness	compiler/obligations/src/specification_connectives.cpp	return Specification{requiring(*required, truth), std::move(*required), std::move(truth)};	return Specification{truth, std::move(*required), std::move(truth)};	^negative_feature_interactions$
 disjunct-left-definedness	compiler/obligations/src/specification_connectives.cpp	auto required = conjoined(left.required, selected(kernel::Proposition::disjunction));	auto required = conjoined(left.required, selected(kernel::Proposition::disjunction)); left.required.reset();	^negative_specification_disjunct_definedness$
 premise-definedness	compiler/obligations/src/specification_connectives.cpp	case Combination::Implication: {	case Combination::Implication: { left.required.reset();	^negative_specification_disjunct_definedness$
@@ -717,7 +720,7 @@ refined-binder-membership	compiler/obligations/src/generate_propositions.cpp	aut
 refined-parameter-membership	compiler/obligations/src/generate_propositions.cpp	auto ranged = suppose_membership(program, types, std::move(body), {}, &unstated);	auto ranged = ((void)program, std::expected<kernel::Proposition, Failure>(std::move(body)));	^negative_quantified_propositions$|^unit_quantified_propositions_test$
 forall-binder-refinement-kept	clang/src/formal.cpp	binder_type.refinements = std::move(*refined);	(void)refined;	^negative_quantified_propositions$|^e2e_refined_quantifiers$
 equality-operand-refinement-kept	clang/src/formal.cpp	equality.operand_type.refinements = std::move(*refined);	(void)refined;	^negative_quantified_propositions$
-formal-equality-refinement-refused	compiler/obligations/src/generate_propositions.cpp	if (carries_refinement(equality->operand_type)) {	if (false && carries_refinement(equality->operand_type)) {	^negative_quantified_propositions$|^unit_quantified_propositions_test$
+formal-equality-refinement-owed	compiler/obligations/src/definedness.cpp	equality != nullptr && math_collections::requires_membership(equality->operand_type)	false && equality != nullptr && math_collections::requires_membership(equality->operand_type)	^negative_quantified_propositions$|^unit_quantified_propositions_test$
 entry-values-post-state-shifted	compiler/obligations/src/entry_values.cpp	parameter->parameter += static_cast<std::uint32_t>(parameters_);	(void)parameters_;	^(e2e|negative)_entry_values$
 entry-values-read-at-entry	compiler/obligations/src/entry_values.cpp	if (scoped_ && (!entry || parameter->parameter >= parameters_)) {	if (scoped_) {	^(e2e|negative)_entry_values$
 entry-values-result-refused	compiler/obligations/src/entry_values.cpp	if (entry && parameter->parameter == parameters_) {	if (false) {	^(e2e|negative)_entry_values$
@@ -731,7 +734,9 @@ entry-values-written-for-clang	compiler/frontend/src/entry_values.cpp	probe.repl
 entry-values-marker-reserved	compiler/frontend/src/domains.cpp	if (first.is_punctuator("$") && name.text == "ol") {	if (false) {	^(e2e|negative)_entry_values$
 entry-values-nested-refused	clang/src/entry_values.cpp	if (kind == CXCursor_CallExpr && is_snapshot(clang_getCursorReferenced(cursor))) {	if (false) {	^(e2e|negative)_entry_values$
 entry-values-static-storage-refused	clang/src/entry_values.cpp	if (clang_getCursorKind(named) == CXCursor_VarDecl &&	if (false && clang_getCursorKind(named) == CXCursor_VarDecl &&	^(e2e|negative)_entry_values$
-entry-values-marker-instantiates-nothing	clang/src/proof_instantiation.cpp	if (entry_marker(declaration)) {	if (false && entry_marker(declaration)) {	^(e2e|negative)_entry_values$
+entry-values-marker-instantiates-nothing	clang/src/proof_instantiation.cpp	if (entry_marker(declaration) || 	if ((false && entry_marker(declaration)) || 	^(e2e|negative)_entry_values$
+mathematical-observation-instantiates-nothing	clang/src/proof_instantiation.cpp	|| mathematical_namespace(declaration)) {	|| (false && mathematical_namespace(declaration))) {	^e2e_integer_domains$
+mathematical-observation-not-a-candidate	clang/src/proof_instantiation.cpp	&& !mathematical_namespace(cursor)) {	&& (true || !mathematical_namespace(cursor))) {	^e2e_integer_domains$
 entry-values-marker-not-a-candidate	clang/src/proof_instantiation.cpp	!self.generated_name(name) && !entry_marker(cursor)	!self.generated_name(name) && (true || !entry_marker(cursor))	^(e2e|negative)_entry_values$
 void-postcondition-result-position	compiler/elaboration/src/elaborate_contracts.cpp	++parameter->parameter;	(void)parameter;	^negative_quantified_propositions$
 analysis-target-compared	compiler/driver/src/pipeline.cpp	if (analyzed->unit.target != target->effective) {	if (false) {	^negative_analysis_target$
@@ -1098,7 +1103,6 @@ float-shift-primitive	kernel/src/substitution.cpp	if (const auto* primitive = st
 float-instantiate-primitive	kernel/src/substitution.cpp	if (const auto* primitive = std::get_if<FloatPrim>(&body.node)) {	if (const auto* primitive = std::get_if<FloatPrim>(&body.node); false && primitive != nullptr) {	^kernel_float
 pure-guard-owed	compiler/obligations/src/definedness.cpp	sites.push_back(DefinednessSite{&expression, Definedness::Precondition, guards, &*applied});	(void)applied;	^negative_verified_pure_applications$
 pure-guard-selected	compiler/obligations/src/definedness.cpp	auto condition = applied(site, lower);	auto condition = applied(site, lower); if (condition) { return condition; }	^e2e_verified_pure_applications$
-pure-guard-invariant	compiler/obligations/src/specification_connectives.cpp	auto lowered = specification(condition, lower, guarded);	auto lowered = specification(condition, lower, ((void)guarded, nullptr));	^negative_verified_pure_applications$
 bool-update-increment-refused	clang/src/writes.cpp	(boolean ? operands.size() != 2 : !integral(target.type))	(!boolean && !integral(target.type))	^negative_bool_integers$
 bool-update-converted-back	clang/src/writes.cpp	value = boolean ? boolean_conversion(std::move(value), std::move(storage), statement)	value = false ? boolean_conversion(std::move(value), std::move(storage), statement)	^(e2e|negative)_bool_integers$
 narrow-increment-computed-at-int	clang/src/writes.cpp	compute_at(signature.int_width, true);	(void)compute_at;	^negative_bit_operations_adversarial$

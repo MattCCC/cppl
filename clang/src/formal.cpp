@@ -4,6 +4,7 @@
 #include "cppl/source/location.hpp"
 #include "cppl/source/projection.hpp"
 #include "cppl/source/representation.hpp"
+#include "domains.hpp"
 #include "expressions.hpp"
 #include "intrinsics.hpp"
 #include "places.hpp"
@@ -85,6 +86,8 @@ std::expected<Expr, std::string> build_formal(CXCursor cursor, const source::Pro
         // the refinement it is written as, which obligation construction must
         // see to refuse an equality between values of a refinement type.
         FormalEquality equality{convert_type(first, 0, ReferenceModel::Referent, &signature.refinements), {}};
+        if (auto collection = collection_type(clang_getCursorType(formals[0]), 0, &signature.refinements))
+            equality.operand_type = std::move(*collection);
         auto refined =
             refinements_of(formals[0], clang_getPointeeType(clang_getCursorType(formals[0])), signature.refinements);
         if (!refined)
@@ -132,6 +135,8 @@ std::expected<Expr, std::string> build_formal(CXCursor cursor, const source::Pro
         std::vector<Type> quantified;
         for (const auto binder : binders) {
             Type binder_type = convert_type(clang_getCursorType(binder));
+            if (auto collection = collection_type(clang_getCursorType(binder), 0, &signature.refinements))
+                binder_type = std::move(*collection);
             auto refined = refinements_of(binder, clang_getCursorType(binder), signature.refinements);
             if (!refined)
                 return std::unexpected(word + " binder '" + take(clang_getCursorSpelling(binder)) + "' has " +

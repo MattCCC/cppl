@@ -32,7 +32,7 @@ namespace cppl::frontend::detail::projector {
 
 namespace {
 
-constexpr auto kSpecifiedDomains = std::to_array<std::string_view>({"Seq", "Set", "Map"});
+constexpr auto kDomains = std::to_array<std::string_view>({"Z", "N", "Seq", "Set", "Map"});
 
 bool adjacent(const Token& first, const Token& second) {
     return first.span.end() == second.span.offset;
@@ -40,7 +40,8 @@ bool adjacent(const Token& first, const Token& second) {
 
 // The domain `@` and the identifier after it write, when they write one.
 bool is_domain(const Token& at, const Token& name) {
-    return at.is_punctuator("@") && adjacent(at, name) && (name.is_identifier("Z") || name.is_identifier("N"));
+    return at.is_punctuator("@") && adjacent(at, name) && name.is(TokenKind::Identifier) &&
+           std::ranges::contains(kDomains, name.text);
 }
 
 void refuse(std::vector<diagnostics::Diagnostic>& diagnostics, diagnostics::Category category,
@@ -67,9 +68,8 @@ bool written_domains(const TokenStream& stream, std::vector<diagnostics::Diagnos
         if (!adjacent(first, name) || !name.is(TokenKind::Identifier)) {
             continue;
         }
-        // `$Z` and `$N` are what the analysis text names the domains, so a
-        // program that wrote them would name the domains in C++.
-        if (first.is_punctuator("$") && (name.text == "Z" || name.text == "N")) {
+        // The analysis-only domain names cannot be supplied by the program.
+        if (first.is_punctuator("$") && (std::ranges::contains(kDomains, name.text) || name.text == "math")) {
             refuse(diagnostics, diagnostics::Category::CpplSyntax, stream.location_of(first),
                    "'$" + std::string(name.text) + "' is how C++L writes @" + std::string(name.text) +
                        " for Clang, so a program cannot name it",
@@ -90,11 +90,6 @@ bool written_domains(const TokenStream& stream, std::vector<diagnostics::Diagnos
         }
         if (is_domain(first, name)) {
             written = true;
-        } else if (std::ranges::contains(kSpecifiedDomains, name.text)) {
-            refuse(diagnostics, diagnostics::Category::UnsupportedSemantics, stream.location_of(first),
-                   "'@" + std::string(name.text) +
-                       "' is a mathematical domain this implementation does not provide yet: only @Z and @N are "
-                       "(SPEC.md 19.1)");
         } else {
             refuse(diagnostics, diagnostics::Category::CpplSyntax, stream.location_of(first),
                    "'@" + std::string(name.text) +
@@ -109,7 +104,7 @@ bool written_domains(const TokenStream& stream, std::vector<diagnostics::Diagnos
 
 std::string domain_prelude() {
     // Every declaration on one line, so the text that follows keeps its line.
-    std::string prelude = "enum class $Z : long long {}; enum class $N : long long {};";
+    std::string prelude = "namespace $math { enum class $Z : long long {}; enum class $N : long long {};";
     for (const std::string_view domain : {"$Z", "$N"}) {
         const std::string type(domain);
         const auto declare = [&](std::string_view result, std::string_view op) {
@@ -126,6 +121,25 @@ std::string domain_prelude() {
         }
     }
     prelude += " $Z operator-($Z);";
+    // These are analysis-only type and overload-resolution witnesses. No body,
+    // runtime storage, construction, or collection library is introduced.
+    // The bridge reads the resolved declaration and emits a logical operation.
+    prelude += " template<class T> struct $Seq {};"
+               " template<class K> struct $Set {};"
+               " template<class K, class V> struct $Map {};"
+               " template<class T> $N size(const $Seq<T>&);"
+               " template<class T> T at(const $Seq<T>&, $N);"
+               " template<class T> T at(const $Seq<T>&, long long);"
+               " template<class K> bool contains(const $Set<K>&, const K&);"
+               " template<class K, class V> bool contains(const $Map<K,V>&, const K&);"
+               " template<class K, class V> V at(const $Map<K,V>&, const K&);"
+               " bool contains(const $Set<$N>&, long long);"
+               " bool contains(const $Set<$Z>&, long long);"
+               " template<class V> bool contains(const $Map<$N,V>&, long long);"
+               " template<class V> bool contains(const $Map<$Z,V>&, long long);"
+               " template<class V> V at(const $Map<$N,V>&, long long);"
+               " template<class V> V at(const $Map<$Z,V>&, long long); }"
+               " using $math::$Z; using $math::$N; using $math::$Seq; using $math::$Set; using $math::$Map;";
     return prelude;
 }
 

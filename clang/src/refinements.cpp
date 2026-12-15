@@ -2,15 +2,19 @@
 
 #include "cppl/clang/ast.hpp"
 #include "cppl/clang/bridge.hpp"
+#include "cppl/source/refinement_index.hpp"
+#include "domains.hpp"
 #include "places.hpp"
+#include "refinement_indices.hpp"
 #include "types.hpp"
 
 #include <algorithm>
+#include <clang-c/CXFile.h>
 #include <clang-c/CXSourceLocation.h>
 #include <clang-c/Index.h>
 #include <cstddef>
-#include <cstdint>
 #include <expected>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -25,8 +29,246 @@ using bridge::take;
 
 namespace {
 
-std::vector<std::int64_t> refinement_arguments(CXCursor declared) {
-    std::vector<std::int64_t> arguments;
+using IndexBindings = refinement_indices::Bindings;
+
+CXCursor owning_alias_template(CXCursor alias) {
+    const auto identity = clang_getCanonicalCursor(alias);
+    const auto owns = [&](CXCursor candidate) {
+        if (clang_getCursorKind(candidate) != CXCursor_TypeAliasTemplateDecl)
+            return false;
+        return std::ranges::any_of(children_of(candidate), [&](CXCursor child) {
+            return clang_getCursorKind(child) == CXCursor_TypeAliasDecl &&
+                   clang_equalCursors(clang_getCanonicalCursor(child), identity) != 0;
+        });
+    };
+    CXCursor found = clang_getNullCursor();
+    const CXCursor parents[] = {clang_getCursorLexicalParent(alias), clang_getCursorSemanticParent(alias)};
+    for (const auto parent : parents) {
+        if (clang_Cursor_isNull(parent))
+            continue;
+        if (owns(parent))
+            return parent;
+        for (const auto candidate : children_of(parent)) {
+            if (!owns(candidate))
+                continue;
+            if (!clang_Cursor_isNull(found) && !clang_equalCursors(found, candidate))
+                return clang_getNullCursor();
+            found = candidate;
+        }
+        if (clang_equalCursors(parents[0], parents[1]))
+            break;
+    }
+    return found;
+}
+
+IndexBindings index_bindings(CXCursor alias_template, const std::vector<source::RefinementIndex>& arguments) {
+    IndexBindings bindings;
+    if (clang_getCursorKind(alias_template) != CXCursor_TypeAliasTemplateDecl)
+        return bindings;
+    for (const auto child : children_of(alias_template)) {
+        const auto kind = clang_getCursorKind(child);
+        if (kind == CXCursor_TemplateTypeParameter || kind == CXCursor_TemplateTemplateParameter)
+            return {}; // no inferred position in a mixed type/value list
+        if (kind != CXCursor_NonTypeTemplateParameter)
+            continue;
+        if (bindings.size() >= arguments.size())
+            return {};
+        const auto parameter = refinement_indices::type(child);
+        if (!parameter || !refinement_indices::fits(*parameter, refinement_indices::exact(arguments[bindings.size()])))
+            return {};
+        bindings.emplace_back(clang_getCanonicalCursor(child), arguments[bindings.size()]);
+    }
+    if (bindings.size() != arguments.size())
+        return {};
+    return bindings;
+}
+
+struct IndexTokens {
+    struct Token {
+        unsigned begin;
+        unsigned end;
+        std::string spelling;
+    };
+    CXFile file = nullptr;
+    std::vector<Token> tokens;
+};
+
+std::optional<IndexTokens> index_tokens(CXCursor owner) {
+    const auto unit = clang_Cursor_getTranslationUnit(owner);
+    CXToken* tokens = nullptr;
+    unsigned count = 0;
+    clang_tokenize(unit, clang_getCursorExtent(owner), &tokens, &count);
+    struct Cleanup {
+        CXTranslationUnit unit;
+        CXToken* tokens;
+        unsigned count;
+        ~Cleanup() {
+            clang_disposeTokens(unit, tokens, count);
+        }
+    } cleanup{unit, tokens, count};
+    if (count == 0 || count > 16384)
+        return std::nullopt;
+    IndexTokens result;
+    clang_getFileLocation(clang_getCursorLocation(owner), &result.file, nullptr, nullptr, nullptr);
+    if (result.file == nullptr)
+        return std::nullopt;
+    for (unsigned i = 0; i < count; ++i) {
+        CXFile first = nullptr, last = nullptr;
+        unsigned begin = 0, end = 0;
+        const auto extent = clang_getTokenExtent(unit, tokens[i]);
+        clang_getFileLocation(clang_getRangeStart(extent), &first, nullptr, nullptr, &begin);
+        clang_getFileLocation(clang_getRangeEnd(extent), &last, nullptr, nullptr, &end);
+        if (!first || !last || !clang_File_isEqual(first, result.file) || !clang_File_isEqual(last, result.file) ||
+            end <= begin || (!result.tokens.empty() && result.tokens.back().end > begin))
+            return std::nullopt;
+        result.tokens.push_back({begin, end, take(clang_getTokenSpelling(unit, tokens[i]))});
+    }
+    return result;
+}
+
+std::optional<std::pair<unsigned, unsigned>> index_extent(CXCursor cursor, CXFile file) {
+    CXFile first = nullptr, last = nullptr;
+    unsigned begin = 0, end = 0;
+    const auto range = clang_getCursorExtent(cursor);
+    clang_getFileLocation(clang_getRangeStart(range), &first, nullptr, nullptr, &begin);
+    clang_getFileLocation(clang_getRangeEnd(range), &last, nullptr, nullptr, &end);
+    if (!first || !last || !file || !clang_File_isEqual(first, file) || !clang_File_isEqual(last, file) || end <= begin)
+        return std::nullopt;
+    return std::pair{begin, end};
+}
+
+// A default belongs to the target declaration, not to the source site using
+// it. Read its one expression after '=' and bind earlier parameters by their
+// canonical declarations. A missing cursor is a refusal, never an index of 0.
+std::optional<source::RefinementIndex> default_index(CXCursor parameter, const IndexBindings& bindings) {
+    const auto tokens = index_tokens(parameter);
+    if (!tokens)
+        return std::nullopt;
+    const auto equals = std::ranges::find(tokens->tokens, std::string("="), &IndexTokens::Token::spelling);
+    if (equals == tokens->tokens.end() || equals + 1 == tokens->tokens.end())
+        return std::nullopt;
+    std::optional<CXCursor> expression;
+    for (const auto child : children_of(parameter)) {
+        if (!clang_isExpression(clang_getCursorKind(child)))
+            continue;
+        const auto range = index_extent(child, tokens->file);
+        if (!range || range->first != (equals + 1)->begin || range->second != tokens->tokens.back().end)
+            continue;
+        if (expression)
+            return std::nullopt;
+        expression = child;
+    }
+    return expression ? refinement_indices::evaluate(*expression, bindings) : std::nullopt;
+}
+
+struct ExactIndexApplication {
+    bool resolved_reference = false;
+    std::optional<std::vector<source::RefinementIndex>> arguments;
+};
+
+ExactIndexApplication exact_index_application(CXCursor owner, CXCursor alias_template, const IndexBindings& outer) {
+    if (clang_getCursorKind(alias_template) != CXCursor_TypeAliasTemplateDecl)
+        return {};
+    const auto identity = clang_getCanonicalCursor(alias_template);
+    std::optional<CXCursor> reference;
+    const auto children = children_of(owner);
+    for (const auto child : children) {
+        if (clang_getCursorKind(child) != CXCursor_TemplateRef)
+            continue;
+        const auto named = clang_getCanonicalCursor(clang_getCursorReferenced(child));
+        if (!clang_equalCursors(named, identity))
+            continue;
+        if (reference)
+            return {true, std::nullopt}; // indistinguishable applications, not a guessed position
+        reference = child;
+    }
+    if (!reference)
+        return {};
+    const auto tokens = index_tokens(owner);
+    if (!tokens)
+        return {true, std::nullopt};
+    CXFile file = nullptr;
+    unsigned offset = 0;
+    clang_getFileLocation(clang_getCursorLocation(*reference), &file, nullptr, nullptr, &offset);
+    if (!file || !clang_File_isEqual(file, tokens->file))
+        return {true, std::nullopt};
+    const auto& written = tokens->tokens;
+    const auto named = std::ranges::find(written, offset, &IndexTokens::Token::begin);
+    if (named == written.end() || named + 1 == written.end() || (named + 1)->spelling != "<")
+        return {true, std::nullopt};
+    std::vector<CXCursor> parameters;
+    for (const auto child : children_of(alias_template)) {
+        const auto kind = clang_getCursorKind(child);
+        if (kind == CXCursor_TemplateTypeParameter || kind == CXCursor_TemplateTemplateParameter)
+            return {}; // existing mixed template path remains conservative
+        if (kind == CXCursor_NonTypeTemplateParameter)
+            parameters.push_back(child);
+    }
+    if (parameters.empty() || parameters.size() > 64)
+        return {true, std::nullopt};
+    auto token = named + 2;
+    const auto closing = [](const auto& t) {
+        return t.spelling == ">" || t.spelling == ">>";
+    };
+    std::vector<source::RefinementIndex> arguments;
+    while (token != written.end() && !closing(*token)) {
+        if (arguments.size() >= parameters.size())
+            return {true, std::nullopt};
+        std::optional<CXCursor> expression;
+        unsigned end = 0;
+        for (const auto child : children) {
+            if (!clang_isExpression(clang_getCursorKind(child)))
+                continue;
+            const auto range = index_extent(child, tokens->file);
+            if (!range || range->first != token->begin)
+                continue;
+            if (expression)
+                return {true, std::nullopt};
+            expression = child;
+            end = range->second;
+        }
+        if (!expression)
+            return {true, std::nullopt};
+        const auto value = refinement_indices::evaluate(*expression, outer);
+        const auto type = refinement_indices::type(parameters[arguments.size()]);
+        if (!value || !type || !refinement_indices::fits(*type, refinement_indices::exact(*value)))
+            return {true, std::nullopt};
+        arguments.push_back(*value);
+        // Consume the exact resolved expression extent, including nested
+        // template arguments, casts, relational/shift operators and commas.
+        // Only a separator outside that expression may end the argument.
+        while (token != written.end() && token->begin < end)
+            ++token;
+        if (token == written.end() || token == written.begin() || (token - 1)->end != end)
+            return {true, std::nullopt};
+        if (closing(*token))
+            break;
+        if (token->spelling != ",")
+            return {true, std::nullopt};
+        ++token;
+        if (token == written.end() || closing(*token))
+            return {true, std::nullopt};
+    }
+    if (token == written.end() || !closing(*token))
+        return {true, std::nullopt};
+    // The complete explicit list has been accounted for. Only now may an
+    // omitted trailing argument use a declared default.
+    IndexBindings local;
+    for (std::size_t i = 0; i < parameters.size(); ++i) {
+        if (i == arguments.size()) {
+            auto value = default_index(parameters[i], local);
+            const auto type = refinement_indices::type(parameters[i]);
+            if (!value || !type || !refinement_indices::fits(*type, refinement_indices::exact(*value)))
+                return {true, std::nullopt};
+            arguments.push_back(*value);
+        }
+        local.emplace_back(clang_getCanonicalCursor(parameters[i]), arguments[i]);
+    }
+    return {true, std::move(arguments)};
+}
+
+std::vector<source::RefinementIndex> refinement_arguments(CXCursor declared, const IndexBindings& bindings = {}) {
+    std::vector<source::RefinementIndex> arguments;
     const CXCursor initializer = clang_Cursor_getVarDeclInitializer(declared);
     // In a member, variable or parameter, index arguments are written in the
     // type, before the declared name; a member's default initializer, like a
@@ -50,14 +292,29 @@ std::vector<std::int64_t> refinement_arguments(CXCursor declared) {
             continue;
         if (clang_isDeclaration(kind) || clang_isStatement(kind))
             break;
+        if (auto forwarded = refinement_indices::evaluate(child, bindings)) {
+            arguments.push_back(*forwarded);
+            continue;
+        }
+        // The independent Clang fallback is only for a nondependent
+        // application. Never bypass a failed binding-aware evaluation.
+        if (!bindings.empty())
+            break;
         if (CXEvalResult evaluated = clang_Cursor_Evaluate(child)) {
             const bool integral = clang_EvalResult_getKind(evaluated) == CXEval_Int;
-            const auto value = integral ? clang_EvalResult_getAsLongLong(evaluated) : 0;
-            clang_EvalResult_dispose(evaluated);
-            if (integral) {
-                arguments.push_back(static_cast<std::int64_t>(value));
+            const auto size = clang_Type_getSizeOf(clang_getCanonicalType(clang_getCursorType(child)));
+            // libclang's integer evaluation accessors are 64-bit. Never let
+            // an unsupported wider argument be truncated into a valid index.
+            if (integral && size > 0 && size <= 8) {
+                const auto value =
+                    clang_EvalResult_isUnsignedInt(evaluated) != 0
+                        ? source::RefinementIndex::from_unsigned(clang_EvalResult_getAsUnsigned(evaluated))
+                        : source::RefinementIndex{clang_EvalResult_getAsLongLong(evaluated)};
+                clang_EvalResult_dispose(evaluated);
+                arguments.push_back(value);
                 continue;
             }
+            clang_EvalResult_dispose(evaluated);
         }
         break;
     }
@@ -88,16 +345,31 @@ std::expected<std::vector<Refinement>, RefinementFailure> refinements_of(
     if (known.empty())
         return found;
     auto arguments = refinement_arguments(declared);
+    CXCursor argument_owner = declared;
+    IndexBindings outer_bindings;
     std::vector<CXCursor> visited;
     for (unsigned step = 0; step < kMaxExpressionDepth; ++step) {
         CXCursor declaration = clang_getTypeDeclaration(written);
+        CXCursor alias_template = clang_getNullCursor();
         if (clang_getCursorKind(declaration) == CXCursor_TypeAliasTemplateDecl) {
+            alias_template = declaration;
             const auto children = children_of(declaration);
             const auto alias = std::ranges::find_if(
                 children, [](CXCursor child) { return clang_getCursorKind(child) == CXCursor_TypeAliasDecl; });
             if (alias == children.end())
                 return fail(Category::Elaboration, "refinement alias template has no resolved alias declaration");
             declaration = *alias;
+        } else if (clang_getCursorKind(declaration) == CXCursor_TypeAliasDecl) {
+            alias_template = owning_alias_template(declaration);
+        }
+        if (!clang_Cursor_isNull(alias_template)) {
+            auto exact = exact_index_application(argument_owner, alias_template, outer_bindings);
+            if (exact.resolved_reference) {
+                if (!exact.arguments)
+                    return fail(Category::Elaboration,
+                                "an indexed type application has incomplete or ambiguous argument metadata");
+                arguments = std::move(*exact.arguments);
+            }
         }
         const CXCursorKind kind = clang_getCursorKind(declaration);
         if (kind != CXCursor_TypeAliasDecl && kind != CXCursor_TypedefDecl && kind != CXCursor_TypeAliasTemplateDecl) {
@@ -109,10 +381,15 @@ std::expected<std::vector<Refinement>, RefinementFailure> refinements_of(
             // parameter spells its canonical type and is followed as it.
             const bool unnamed = clang_Cursor_isNull(declaration) != 0 || kind == CXCursor_NoDeclFound ||
                                  kind == CXCursor_TemplateTypeParameter;
-            if (written.kind == CXType_Unexposed && unnamed &&
-                take(clang_getTypeSpelling(written)) != take(clang_getTypeSpelling(clang_getCanonicalType(written)))) {
+            // `@N` and `@Z` are reached by a using-declaration, which libclang
+            // does not follow either; no program can give another type that name.
+            const CXType canonical = clang_getCanonicalType(written);
+            const std::string spelling = take(clang_getTypeSpelling(written));
+            const bool domain = mathematical_domain(canonical).has_value() && (spelling == "$N" || spelling == "$Z");
+            if (written.kind == CXType_Unexposed && unnamed && !domain &&
+                spelling != take(clang_getTypeSpelling(canonical))) {
                 return fail(Category::UnsupportedSemantics,
-                            "a type written as '" + take(clang_getTypeSpelling(written)) +
+                            "a type written as '" + spelling +
                                 "', which may name a refinement through a spelling this implementation does not "
                                 "follow; write the refinement or its base type directly");
             }
@@ -125,8 +402,29 @@ std::expected<std::vector<Refinement>, RefinementFailure> refinements_of(
         // spelling and presumed #line locations cannot identify a refinement.
         const auto entry = std::ranges::find(known, physical_offset(declaration), &Selection::Refinement::alias_offset);
         if (entry != known.end()) {
-            if (entry->index_count != arguments.size())
-                return fail(Category::Elaboration, "refinement '" + entry->name + "' has unresolved index arguments");
+            if (entry->index_count != 0) {
+                // The projected parameter text can contain commas within a
+                // C++ type-id. Only Clang's resolved parameter declarations
+                // establish the actual number and types of stable indices.
+                if (clang_Cursor_isNull(alias_template))
+                    return fail(Category::Elaboration, "refinement '" + entry->name + "' lost its template identity");
+                std::size_t arity = 0;
+                for (const auto parameter : children_of(alias_template)) {
+                    const auto parameter_kind = clang_getCursorKind(parameter);
+                    if (parameter_kind == CXCursor_TemplateTypeParameter ||
+                        parameter_kind == CXCursor_TemplateTemplateParameter)
+                        return fail(Category::UnsupportedSemantics, "a refinement index must be a value parameter");
+                    if (parameter_kind == CXCursor_NonTypeTemplateParameter)
+                        ++arity;
+                }
+                const auto resolved = index_bindings(alias_template, arguments);
+                if (arity == 0 || arguments.size() != arity || resolved.size() != arity)
+                    return fail(Category::Elaboration,
+                                "refinement '" + entry->name + "' has unresolved or ill-typed index arguments");
+            } else if (!arguments.empty() || !clang_Cursor_isNull(alias_template)) {
+                return fail(Category::Elaboration,
+                            "unindexed refinement '" + entry->name + "' has unexpected template arguments");
+            }
             found.push_back(Refinement{entry->name, arguments, entry->probe});
         }
         const CXType underlying = clang_getTypedefDeclUnderlyingType(declaration);
@@ -137,9 +435,14 @@ std::expected<std::vector<Refinement>, RefinementFailure> refinements_of(
             return found;
         }
         written = underlying;
-        // An ordinary alias may name an indexed refinement. Read that alias's
-        // resolved application, not the initializer or a previous alias's indices.
-        arguments = refinement_arguments(declaration);
+        // Read a fresh application of the inner alias. For a dependent alias
+        // template, substitute only its actual bound parameter declarations;
+        // names, spelling and argument position in another template are not
+        // evidence of identity. Constant expressions still use Clang's evaluator.
+        auto bindings = index_bindings(alias_template, arguments);
+        arguments = refinement_arguments(declaration, bindings);
+        argument_owner = declaration;
+        outer_bindings = std::move(bindings);
     }
     return fail(Category::UnsupportedSemantics, "refinement alias chain exceeds the analysis limit");
 }

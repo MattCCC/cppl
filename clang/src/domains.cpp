@@ -21,8 +21,11 @@
 
 #include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
+#include "cppl/clang/bridge.hpp"
+#include "cppl/source/math_domain.hpp"
 #include "expressions.hpp"
 #include "places.hpp"
+#include "refinements.hpp"
 #include "signature.hpp"
 #include "types.hpp"
 
@@ -35,6 +38,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace cppl::clangbridge::detail {
@@ -164,7 +168,7 @@ std::optional<Expr> operator_call(CXCursor cursor, const Signature& signature, c
             natural = domain;
         }
     }
-    if (!natural.has_value()) {
+    if (!natural.has_value() || !mathematical_namespace(referenced)) {
         return std::nullopt;
     }
     const std::string name = take(clang_getCursorSpelling(referenced));
@@ -208,6 +212,118 @@ std::optional<Expr> operator_call(CXCursor cursor, const Signature& signature, c
     return expression;
 }
 
+// A lookup channel stores its key and result signature as type metadata. It
+// is not a C++ object and no source construct may project those metadata fields.
+Type lookup_type(Type key, Type result) {
+    Type type;
+    type.kind = TypeKind::Value;
+    type.spelling = "mathematical lookup";
+    type.representation.identity = std::string(source::kMathLookup);
+    type.representation.name = type.spelling;
+    type.projections = {std::move(key), std::move(result)};
+    return type;
+}
+
+Type boolean_type() {
+    Type type;
+    type.kind = TypeKind::Bool;
+    type.spelling = "bool";
+    return type;
+}
+
+Expr observe(Expr subject, std::uint32_t slot, CXCursor at) {
+    if (slot >= subject.type.projections.size())
+        return unsupported_expression(at, "malformed mathematical collection signature");
+    Expr result;
+    result.type = subject.type.projections[slot];
+    result.location = presumed_location(clang_getCursorLocation(at));
+    result.node = Projection{slot, {std::move(subject)}};
+    return result;
+}
+
+bool collection_copy_constructor(CXCursor cursor) {
+    const CXCursor declaration = clang_getCursorReferenced(cursor);
+    if (clang_getCursorKind(declaration) != CXCursor_Constructor ||
+        (!clang_CXXConstructor_isCopyConstructor(declaration) &&
+         !clang_CXXConstructor_isMoveConstructor(declaration)) ||
+        clang_Cursor_getNumArguments(cursor) != 1)
+        return false;
+    const auto type = collection_type(clang_getCursorType(cursor), 0, nullptr);
+    const auto from = collection_type(clang_getCursorType(clang_Cursor_getArgument(cursor, 0)), 0, nullptr);
+    return type && from && type->kind == TypeKind::Value && from->kind == TypeKind::Value &&
+           type->representation == from->representation;
+}
+
+// Crossing a key's refinement is a proof obligation, not a C++ conversion.
+// This compares the erased type recursively while retaining @N/@Z identity.
+bool same_math_base_type(const Type& left, const Type& right, unsigned depth = 0) {
+    if (depth > 32 || !same_modeled_value(left, right) || left.bit_width != right.bit_width ||
+        left.projections.size() != right.projections.size())
+        return false;
+    for (std::size_t i = 0; i < left.projections.size(); ++i)
+        if (!same_math_base_type(left.projections[i], right.projections[i], depth + 1))
+            return false;
+    return true;
+}
+
+std::optional<Expr> collection_call(CXCursor cursor, const Signature& signature, const Locals& locals, unsigned depth) {
+    const int count = clang_Cursor_getNumArguments(cursor);
+    if (count < 1)
+        return std::nullopt;
+    const CXCursor first = clang_Cursor_getArgument(cursor, 0);
+    const auto nominal = collection_type(clang_getCursorType(first), 0, nullptr);
+    if (!nominal)
+        return std::nullopt;
+    if (nominal->kind == TypeKind::Unsupported)
+        return unsupported_expression(cursor, "the mathematical collection has an unresolved type argument");
+    const CXCursor declaration = clang_getCursorReferenced(cursor);
+    if (clang_Cursor_isNull(declaration) != 0 || clang_getCursorKind(declaration) != CXCursor_FunctionDecl ||
+        !mathematical_namespace(declaration))
+        return std::nullopt;
+    const std::string name = take(clang_getCursorSpelling(declaration));
+    Expr subject = build_expression(first, signature, locals, depth + 1);
+    if (std::holds_alternative<Unsupported>(subject.node))
+        return subject;
+    const auto family = source::math_domain(subject.type.representation.identity);
+    if (family == source::MathDomain::Sequence && name == "size" && count == 1)
+        return observe(std::move(subject), 0, cursor);
+    if (count != 2 || (name != "contains" && name != "at"))
+        return unsupported_expression(cursor, "this is not a mathematical collection intrinsic (CXXTYPE-006)");
+    std::uint32_t slot = 0;
+    if (family == source::MathDomain::Sequence && name == "at")
+        slot = 1;
+    else if (family == source::MathDomain::Set && name == "contains")
+        slot = 0;
+    else if (family == source::MathDomain::Map)
+        slot = name == "at" ? 1 : 0;
+    else
+        return unsupported_expression(cursor, "the collection has no such proof intrinsic (CXXTYPE-006)");
+    Expr table = observe(std::move(subject), slot, cursor);
+    if (source::math_domain(table.type.representation.identity) != source::MathDomain::Lookup ||
+        table.type.projections.size() != 2)
+        return unsupported_expression(cursor, "malformed mathematical lookup signature");
+    const Type key_type = table.type.projections[0];
+    const CXCursor argument = clang_Cursor_getArgument(cursor, 1);
+    Expr key;
+    if (key_type.width == 0 && key_type.kind == TypeKind::Int && !domain_of_cursor_type(argument)) {
+        if (const auto literal = literal_value(argument))
+            key = literal_expression(argument, *literal, !key_type.is_signed);
+        else
+            return unsupported_expression(argument, std::string(kNoImplicitConversion));
+    } else {
+        key = build_expression(argument, signature, locals, depth + 1);
+    }
+    if (std::holds_alternative<Unsupported>(key.node))
+        return key;
+    if (!same_math_base_type(key_type, key.type))
+        return unsupported_expression(argument, "the lookup key does not have the mathematical collection's key type");
+    Expr result;
+    result.type = table.type.projections[1];
+    result.location = presumed_location(clang_getCursorLocation(cursor));
+    result.node = Element{{std::move(table), std::move(key)}};
+    return result;
+}
+
 // `@Z(x)` and `@N(x)`: the exact value of a modeled integer, or of the other
 // domain's value, at the domain written. A literal is that value directly.
 Expr conversion_into(CXCursor cursor, CXCursor operand, bool natural, const Signature& signature, const Locals& locals,
@@ -234,12 +350,156 @@ Expr conversion_into(CXCursor cursor, CXCursor operand, bool natural, const Sign
 
 } // namespace
 
+bool mathematical_namespace(CXCursor cursor) {
+    const CXCursor parent = clang_getCursorSemanticParent(cursor);
+    return clang_getCursorKind(parent) == CXCursor_Namespace && take(clang_getCursorSpelling(parent)) == "$math" &&
+           clang_getCursorKind(clang_getCursorSemanticParent(parent)) == CXCursor_TranslationUnit;
+}
+
+bool same_math_value_type(const Type& left, const Type& right) {
+    if (!same_modeled_value(left, right) || left.refinements != right.refinements ||
+        left.bit_width != right.bit_width || left.projections.size() != right.projections.size())
+        return false;
+    for (std::size_t i = 0; i < left.projections.size(); ++i)
+        if (!same_math_value_type(left.projections[i], right.projections[i]))
+            return false;
+    return true;
+}
+
+bool mathematical_intrinsic_call(CXCursor cursor) {
+    if (clang_getCursorKind(cursor) != CXCursor_CallExpr)
+        return false;
+    if (collection_copy_constructor(cursor))
+        return true;
+    const CXCursor declaration = clang_getCursorReferenced(cursor);
+    if (clang_getCursorKind(declaration) != CXCursor_FunctionDecl || !mathematical_namespace(declaration))
+        return false;
+    const std::string name = take(clang_getCursorSpelling(declaration));
+    if (name == "size" || name == "contains" || name == "at")
+        return true;
+    for (const DomainOperator& op : kOperators)
+        if (name == op.spelling)
+            return true;
+    return false;
+}
+
+std::optional<Type> collection_type(CXType written, unsigned depth, const std::vector<Selection::Refinement>* known) {
+    CXType canonical = clang_getCanonicalType(written);
+    if (canonical.kind == CXType_LValueReference || canonical.kind == CXType_RValueReference)
+        canonical = clang_getCanonicalType(clang_getPointeeType(canonical));
+    if (canonical.kind != CXType_Record)
+        return std::nullopt;
+    const CXCursor declaration = clang_getTypeDeclaration(canonical);
+    CXCursor primary = clang_getSpecializedCursorTemplate(declaration);
+    if (clang_Cursor_isNull(primary) != 0)
+        primary = declaration;
+    if (!mathematical_namespace(primary))
+        return std::nullopt;
+    const std::string name = take(clang_getCursorSpelling(primary));
+    const auto family = name == "$Seq"   ? source::MathDomain::Sequence
+                        : name == "$Set" ? source::MathDomain::Set
+                        : name == "$Map" ? source::MathDomain::Map
+                                         : source::MathDomain::None;
+    if (family == source::MathDomain::None)
+        return std::nullopt;
+    const auto refused = [&](std::string reason) {
+        Type result;
+        result.spelling = take(clang_getTypeSpelling(written));
+        result.representation.rejection = std::move(reason);
+        return result;
+    };
+    const int count = family == source::MathDomain::Map ? 2 : 1;
+    if (depth >= 32 || clang_Type_getNumTemplateArguments(canonical) != count)
+        return refused("mathematical collection type arguments are unresolved or too deep");
+    // Follow the written alias before inspecting its arguments. The canonical
+    // specialization alone may have discarded a verification-level alias.
+    CXType spelling = written;
+    for (unsigned step = 0; step < 32; ++step) {
+        if (spelling.kind == CXType_LValueReference || spelling.kind == CXType_RValueReference) {
+            spelling = clang_getPointeeType(spelling);
+            continue;
+        }
+        // The number of arguments is not enough: an ordinary alias template
+        // can reorder, repeat or transform its arguments. Only the resolved
+        // collection template itself supplies the actual channel telescope.
+        CXCursor written_decl = clang_getTypeDeclaration(spelling);
+        CXCursor written_primary = clang_getSpecializedCursorTemplate(written_decl);
+        if (clang_Cursor_isNull(written_primary) != 0)
+            written_primary = written_decl;
+        if (clang_Type_getNumTemplateArguments(spelling) == count &&
+            clang_equalCursors(clang_getCanonicalCursor(written_primary), clang_getCanonicalCursor(primary)) != 0)
+            break;
+        if (spelling.kind == CXType_Elaborated) {
+            spelling = clang_Type_getNamedType(spelling);
+            continue;
+        }
+        const CXType next = clang_getTypedefDeclUnderlyingType(clang_getTypeDeclaration(spelling));
+        if (next.kind == CXType_Invalid)
+            break;
+        spelling = next;
+    }
+    CXCursor written_decl = clang_getTypeDeclaration(spelling);
+    CXCursor written_primary = clang_getSpecializedCursorTemplate(written_decl);
+    if (clang_Cursor_isNull(written_primary) != 0)
+        written_primary = written_decl;
+    const bool resolved_telescope =
+        clang_Type_getNumTemplateArguments(spelling) == count &&
+        clang_equalCursors(clang_getCanonicalCursor(written_primary), clang_getCanonicalCursor(primary)) != 0;
+    if (!resolved_telescope) {
+        if (known != nullptr && !known->empty())
+            return refused("the collection's written type arguments cannot be inspected for refinements");
+        spelling = canonical;
+    }
+    std::vector<Type> arguments;
+    for (int i = 0; i < count; ++i) {
+        CXType argument = clang_Type_getTemplateArgumentAsType(spelling, static_cast<unsigned>(i));
+        if (argument.kind == CXType_Invalid) {
+            if (known != nullptr && !known->empty())
+                return refused("a collection type argument lost its written refinement identity");
+            argument = clang_Type_getTemplateArgumentAsType(canonical, static_cast<unsigned>(i));
+        }
+        Type resolved = convert_type(argument, depth + 1, ReferenceModel::Opaque, known);
+        if (resolved.kind == TypeKind::Unsupported || resolved.kind == TypeKind::Void ||
+            resolved.kind == TypeKind::Proposition || !resolved.representation.rejection.empty())
+            return refused("the collection contains a type with no formal value model");
+        if (known != nullptr) {
+            auto refined = refinements_of(clang_getNullCursor(), argument, *known);
+            if (!refined)
+                return refused("the collection's refinement argument cannot be resolved: " + refined.error().message);
+            // A non-indexed alias is recoverable from its physical declaration.
+            // An indexed alias whose argument was canonicalized away must fail
+            // in refinements_of, not silently lose its predicate.
+            resolved.refinements = std::move(*refined);
+        }
+        arguments.push_back(std::move(resolved));
+    }
+    const std::string usr = take(clang_getCursorUSR(declaration));
+    if (usr.empty())
+        return refused("the mathematical collection specialization has no resolved identity");
+    Type result;
+    result.kind = TypeKind::Value;
+    result.spelling = take(clang_getTypeSpelling(canonical));
+    result.representation.name = result.spelling;
+    if (family == source::MathDomain::Sequence) {
+        result.representation.identity = std::string(source::kMathSequence) + usr;
+        result.projections = {domain_type(true), lookup_type(domain_type(true), std::move(arguments[0]))};
+    } else if (family == source::MathDomain::Set) {
+        result.representation.identity = std::string(source::kMathSet) + usr;
+        result.projections = {lookup_type(std::move(arguments[0]), boolean_type())};
+    } else {
+        result.representation.identity = std::string(source::kMathMap) + usr;
+        result.projections = {lookup_type(arguments[0], boolean_type()),
+                              lookup_type(std::move(arguments[0]), std::move(arguments[1]))};
+    }
+    return result;
+}
+
 std::optional<bool> mathematical_domain(CXType canonical) {
     if (canonical.kind != CXType_Enum) {
         return std::nullopt;
     }
     const CXCursor declaration = clang_getTypeDeclaration(canonical);
-    if (clang_getCursorKind(clang_getCursorSemanticParent(declaration)) != CXCursor_TranslationUnit) {
+    if (!mathematical_namespace(declaration)) {
         return std::nullopt;
     }
     const std::string name = take(clang_getCursorSpelling(declaration));
@@ -256,6 +516,20 @@ std::optional<Expr> domain_expression(CXCursor cursor, const Signature& signatur
                                       unsigned depth) {
     const CXCursorKind kind = clang_getCursorKind(cursor);
     if (kind == CXCursor_CallExpr) {
+        if (collection_copy_constructor(cursor)) {
+            auto target = collection_type(clang_getCursorType(cursor), 0, &signature.refinements);
+            Expr source = build_expression(clang_Cursor_getArgument(cursor, 0), signature, locals, depth + 1);
+            if (std::holds_alternative<Unsupported>(source.node))
+                return source;
+            if (!target || target->kind != TypeKind::Value || !same_math_value_type(source.type, *target))
+                return unsupported_expression(cursor,
+                                              "a mathematical collection copy must preserve its exact formal type");
+            // No constructor, runtime object or new logical inhabitant is
+            // produced. Clang's synthetic copy is the same proof-only value.
+            return source;
+        }
+        if (auto observed = collection_call(cursor, signature, locals, depth))
+            return observed;
         return operator_call(cursor, signature, locals, depth);
     }
     if (kind != CXCursor_CXXStaticCastExpr && kind != CXCursor_CStyleCastExpr &&
@@ -298,7 +572,7 @@ bool initializer_is_checked(CXCursor variable) {
     if (clang_Cursor_isNull(declaration) != 0) {
         declaration = variable;
     }
-    const CXTranslationUnit unit = clang_Cursor_getTranslationUnit(declaration);
+    CXTranslationUnit unit = clang_Cursor_getTranslationUnit(declaration);
     CXToken* tokens = nullptr;
     unsigned count = 0;
     clang_tokenize(unit, clang_getCursorExtent(declaration), &tokens, &count);

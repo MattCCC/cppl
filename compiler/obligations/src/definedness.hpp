@@ -81,6 +81,12 @@ enum class Definedness : std::uint8_t {
     // is searched for these; a body's read owes it where the path makes it,
     // as the summary of the read states.
     PayloadState,
+    // An observation of a proof-only mathematical collection. Sequence
+    // indexing owes a natural in-range index; map lookup owes membership.
+    CollectionAccess,
+    // Formal equality at a restricted verification type requires both values
+    // to inhabit that type; the core equality itself remains at the base.
+    FormalMembership,
 };
 
 // One operation an expression evaluates whose behavior is defined only under a
@@ -126,7 +132,8 @@ using TermLowerer = std::function<std::expected<kernel::Term, Failure>(const vir
 
 // The condition a site owes, supposing each of its guards: `g1 -> ... -> c`.
 [[nodiscard]] std::expected<kernel::Proposition, Failure> definedness_condition(const DefinednessSite& site,
-                                                                                const TermLowerer& lower);
+                                                                                const TermLowerer& lower,
+                                                                                const Program* program = nullptr);
 
 // What a failed obligation for the site says: the operation, the condition
 // and the types, then the rule it rests on.
@@ -134,16 +141,24 @@ using TermLowerer = std::function<std::expected<kernel::Term, Failure>(const vir
 
 // The conjunction of the conditions of every operation `expression` would
 // evaluate, or nothing when it evaluates none (SPEC.md ARITH-010).
-[[nodiscard]] std::expected<std::optional<kernel::Proposition>, Failure> definedness_of(const vir::Expr& expression,
-                                                                                        const TermLowerer& lower,
-                                                                                        Guarded guarded = nullptr);
+[[nodiscard]] std::expected<std::optional<kernel::Proposition>, Failure> definedness_of(
+    const vir::Expr& expression, const TermLowerer& lower, Guarded guarded = nullptr, const Program* program = nullptr);
+
+// What the operations `expression` evaluates owe where the condition is an
+// obligation of its own rather than part of what a specification states: as
+// `definedness_of` gives it, and where constants decide every condition, those
+// conditions all the same. So such an obligation exists exactly where an
+// operation owes a condition, which the coverage audit counts from the
+// expression alone.
+[[nodiscard]] std::expected<std::optional<kernel::Proposition>, Failure> owed_definedness(
+    const vir::Expr& expression, const TermLowerer& lower, Guarded guarded = nullptr, const Program* program = nullptr);
 
 // What a C++ condition in a specification states: that every operation it
 // would evaluate is defined, and that it is true. A condition with no such
 // operation states exactly its truth, as it always has (SPEC.md ARITH-010).
 [[nodiscard]] std::expected<kernel::Proposition, Failure> specified(const vir::Expr& condition,
-                                                                    const TermLowerer& lower,
-                                                                    Guarded guarded = nullptr);
+                                                                    const TermLowerer& lower, Guarded guarded = nullptr,
+                                                                    const Program* program = nullptr);
 
 // The conjunction of two requirements, either of which may be nothing.
 [[nodiscard]] std::optional<kernel::Proposition> conjoined(std::optional<kernel::Proposition> left,
@@ -189,12 +204,13 @@ inline constexpr std::uint64_t kMaxSpecificationNodes = std::uint64_t{1} << 20U;
 
 // `specified`, with its requirement beside it.
 [[nodiscard]] std::expected<Specification, Failure> specification(const vir::Expr& condition, const TermLowerer& lower,
-                                                                  Guarded guarded = nullptr);
+                                                                  Guarded guarded = nullptr,
+                                                                  const Program* program = nullptr);
 
 // The same, for a proposition already lowered from `expression`.
 [[nodiscard]] std::expected<kernel::Proposition, Failure> specified(const vir::Expr& expression,
                                                                     kernel::Proposition stated,
-                                                                    const TermLowerer& lower,
-                                                                    Guarded guarded = nullptr);
+                                                                    const TermLowerer& lower, Guarded guarded = nullptr,
+                                                                    const Program* program = nullptr);
 
 } // namespace cppl::obligations::detail

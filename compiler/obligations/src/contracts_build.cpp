@@ -76,66 +76,6 @@ kernel::Proposition specialize(kernel::Proposition proposition, const std::vecto
     return proposition;
 }
 
-std::expected<std::optional<kernel::Proposition>, Failure> membership(const Program& program, const vir::Type& type,
-                                                                      const kernel::Term& value) {
-    std::optional<kernel::Proposition> required;
-    const auto conjoin = [&required](kernel::Proposition next) {
-        required = required.has_value() ? kernel::Proposition::conjunction(std::move(*required), std::move(next))
-                                        : std::move(next);
-    };
-    // `@N` is the core's integers at their nonnegative values (SPEC.md CXXTYPE-012),
-    // so a value of it is one of them that is at least 0.
-    if (type.is_domain() && !type.integer_type().is_signed) {
-        conjoin(kernel::predicate(kernel::Term::primitive(kernel::PrimOp::LessEqual, kernel::kMathInteger,
-                                                          {kernel::Term::literal(kernel::kMathInteger, 0), value}),
-                                  true));
-    }
-    if (type.is_value()) {
-        const auto& projections = std::get<vir::ValueType>(type.node).projections;
-        for (std::size_t index = 0; index < projections.size(); ++index) {
-            const std::optional<kernel::Type> domain = core_type(type);
-            const std::optional<kernel::Type> component = core_type(projections[index]);
-            if (!domain || !domain->is_value() || !component) {
-                continue;
-            }
-            auto inner = membership(program, projections[index],
-                                    kernel::Term::project(*domain, static_cast<std::uint32_t>(index), value));
-            if (!inner) {
-                return inner;
-            }
-            if (inner->has_value()) {
-                conjoin(std::move(**inner));
-            }
-        }
-    }
-    for (const vir::Refinement& refinement : type.refinements) {
-        const RefinementPredicate* stated =
-            program.refinement(refinement.identity.empty() ? refinement.name : refinement.identity);
-        if (stated == nullptr || stated->parameters.empty()) {
-            return std::unexpected(Failure{"refinement '" + refinement.name + "' has no resolved predicate", {}, {}});
-        }
-        // Indices first, then the value: the order the predicate binds them in.
-        if (refinement.arguments.size() + 1 != stated->parameters.size()) {
-            return std::unexpected(
-                Failure{"refinement '" + refinement.name + "' has unresolved or mismatched indices", {}, {}});
-        }
-        std::vector<kernel::Term> arguments;
-        arguments.reserve(stated->parameters.size());
-        for (std::size_t index = 0; index < refinement.arguments.size(); ++index) {
-            if (!stated->parameters[index].is_integer() ||
-                !kernel::is_representable(stated->parameters[index].integer_type(), refinement.arguments[index])) {
-                return std::unexpected(
-                    Failure{"refinement '" + refinement.name + "' has an invalid index value", {}, {}});
-            }
-            arguments.push_back(
-                kernel::Term::literal(stated->parameters[index].integer_type(), refinement.arguments[index]));
-        }
-        arguments.push_back(value);
-        conjoin(specialize(stated->predicate, stated->parameters, arguments));
-    }
-    return required;
-}
-
 } // namespace contracts
 
 namespace {

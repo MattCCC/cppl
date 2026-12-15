@@ -377,9 +377,13 @@ reject refined_formal_equality <<'CPP'
 type Small = unsigned where (self < 10u);
 proof eq_small() proves (Eq<Small>(20u, 20u)) { refl; }
 CPP
-reject refined_formal_equality_of_a_parameter <<'CPP'
+reject refined_formal_equality_of_an_unrestricted_parameter <<'CPP'
 type Small = unsigned where (self < 10u);
-law eq_self(Small s) proves (Eq<Small>(s, s));
+law eq_self(unsigned s) proves (Eq<Small>(s, s));
+CPP
+reject refined_equality_in_false_disjunct <<'CPP'
+type Small = unsigned where (self < 10u);
+law wrong() proves (Eq<Small>(20u, 20u) || true);
 CPP
 
 # A void function's postcondition names no `result`, so a quantifier's binder
@@ -411,8 +415,8 @@ grep -q "leaves a goal open" "$run/refined_binder_membership_left_open.log"
 grep -q "'near' does not prove what proof 'near' claims" "$run/refined_binder_membership_not_established.log"
 grep -q "kernel-rejection" "$run/refined_binder_membership_false_literal.log"
 grep -q "'small' does not prove what proof 'tiny_outside' claims" "$run/refined_binder_nested_refinement.log"
-for name in refined_formal_equality refined_formal_equality_of_a_parameter; do
-    grep -q "formal equality at 'Small' equates values of a refinement type" "$run/$name.log"
+for name in refined_formal_equality refined_formal_equality_of_an_unrestricted_parameter refined_equality_in_false_disjunct; do
+    grep -qE 'kernel-rejection|proof-failure' "$run/$name.log"
 done
 grep -q "return path 'ignore path 1' does not satisfy its contract" "$run/void_result_binder.log"
 grep -q "return path 'bump path 1' does not satisfy its contract" "$run/void_result_binder_through_reference.log"

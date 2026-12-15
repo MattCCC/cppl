@@ -2,6 +2,7 @@
 
 #include "cppl/clang/ast.hpp"
 #include "cppl/clang/bridge.hpp"
+#include "domains.hpp"
 #include "places.hpp"
 #include "refinements.hpp"
 #include "types.hpp"
@@ -339,13 +340,18 @@ std::optional<std::string> refinement_use(CXCursor declaration, const Selection&
     return std::nullopt;
 }
 
+static bool charges_arguments(CXCursor named_template) {
+    return in_namespace_std(named_template) || mathematical_namespace(named_template);
+}
+
 // A refinement written as a template argument of a template outside the
 // standard library, among the references `cursor` holds directly: a
 // declaration whose type names such a template, or a reference to a
 // specialization of such a function template. The instantiation holds the
 // refinement as its base type, so nothing there charges the predicate while
 // the refinement is still written (SPEC.md STDMODEL-020). A standard template
-// with a refined argument is governed by the sequence model or refused by it.
+// with a refined argument is governed by the sequence model or refused by it, and a mathematical collection keeps the
+// refinement in its element type, whose membership is charged (CXXTYPE-006).
 std::optional<RefinedTemplateArgument> refined_template_argument(CXCursor cursor, const Selection& selection,
                                                                  unsigned depth) {
     if (selection.refinements.empty() || depth > kMaxExpressionDepth) {
@@ -373,7 +379,7 @@ std::optional<RefinedTemplateArgument> refined_template_argument(CXCursor cursor
     const CXCursor referenced = clang_getCursorReferenced(cursor);
     if (clang_isExpression(clang_getCursorKind(cursor)) != 0 && clang_Cursor_isNull(referenced) == 0) {
         const CXCursor primary = clang_getSpecializedCursorTemplate(referenced);
-        if (clang_Cursor_isNull(primary) == 0 && !in_namespace_std(primary)) {
+        if (clang_Cursor_isNull(primary) == 0 && !charges_arguments(primary)) {
             user_template = qualified_name_of(primary);
             if (auto by_default = defaulted(primary)) {
                 return by_default;
@@ -388,7 +394,7 @@ std::optional<RefinedTemplateArgument> refined_template_argument(CXCursor cursor
         const CXCursorKind kind = clang_getCursorKind(child);
         if (kind == CXCursor_TemplateRef) {
             const CXCursor named = clang_getCursorReferenced(child);
-            if (!user_template.has_value() && !in_namespace_std(named)) {
+            if (!user_template.has_value() && !charges_arguments(named)) {
                 user_template = qualified_name_of(named);
                 if (auto by_default = defaulted(named)) {
                     return by_default;

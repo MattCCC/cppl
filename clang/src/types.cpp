@@ -541,6 +541,10 @@ Type convert_type(CXType type, unsigned depth, ReferenceModel references,
         }
         case CXType_ConstantArray:
         case CXType_Record: {
+            if (canonical.kind == CXType_Record) {
+                if (auto collection = collection_type(type, depth, known))
+                    return std::move(*collection);
+            }
             using K = source::RepresentationKind;
             const bool array = canonical.kind == CXType_ConstantArray;
             const CXCursor declaration = clang_getTypeDeclaration(canonical);

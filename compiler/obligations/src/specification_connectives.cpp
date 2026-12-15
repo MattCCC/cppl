@@ -1,5 +1,6 @@
 #include "bits.hpp"
 #include "cppl/kernel/proposition.hpp"
+#include "cppl/obligations/obligation.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/vir/expr.hpp"
 #include "cppl/vir/types.hpp"
@@ -174,7 +175,7 @@ std::expected<Specification, Failure> combine(Combination combination, Specifica
 }
 
 std::expected<Specification, Failure> specification(const vir::Expr& condition, const TermLowerer& lower,
-                                                    Guarded guarded) {
+                                                    Guarded guarded, const Program* program) {
     // `A && B` and `A || B` in a specification state the conjunction and the
     // disjunction of what their operands state (SPEC.md 7.6, 7.8, EXPR-016),
     // and a loop invariant's implication, equivalence, conjunction or
@@ -217,18 +218,18 @@ std::expected<Specification, Failure> specification(const vir::Expr& condition, 
         if (!term) {
             return std::unexpected(term.error());
         }
-        auto required = definedness_of(condition, lower, guarded);
+        auto required = definedness_of(condition, lower, guarded, program);
         if (!required) {
             return std::unexpected(required.error());
         }
         kernel::Proposition truth = kernel::predicate(*term, true);
         return Specification{requiring(*required, truth), std::move(*required), std::move(truth)};
     }
-    auto first = specification(*left, lower, guarded);
+    auto first = specification(*left, lower, guarded, program);
     if (!first) {
         return first;
     }
-    auto second = specification(*right, lower, guarded);
+    auto second = specification(*right, lower, guarded, program);
     if (!second) {
         return second;
     }
@@ -236,8 +237,8 @@ std::expected<Specification, Failure> specification(const vir::Expr& condition, 
 }
 
 std::expected<kernel::Proposition, Failure> specified(const vir::Expr& condition, const TermLowerer& lower,
-                                                      Guarded guarded) {
-    auto lowered = specification(condition, lower, guarded);
+                                                      Guarded guarded, const Program* program) {
+    auto lowered = specification(condition, lower, guarded, program);
     if (!lowered) {
         return std::unexpected(lowered.error());
     }
@@ -245,8 +246,9 @@ std::expected<kernel::Proposition, Failure> specified(const vir::Expr& condition
 }
 
 std::expected<kernel::Proposition, Failure> specified(const vir::Expr& expression, kernel::Proposition stated,
-                                                      const TermLowerer& lower, Guarded guarded) {
-    auto defined = definedness_of(expression, lower, guarded);
+                                                      const TermLowerer& lower, Guarded guarded,
+                                                      const Program* program) {
+    auto defined = definedness_of(expression, lower, guarded, program);
     if (!defined) {
         return std::unexpected(defined.error());
     }

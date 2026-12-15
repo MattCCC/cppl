@@ -113,15 +113,21 @@ refuse domain_magnitude_bound \
     "normalization budget exhausted: an integer of @Z leaves the magnitude 2^127 - 1 the core holds"
 
 # SPEC: CXXTYPE-005, WORD-004
-# The domain spellings are closed; @Seq, @Set and @Map are specified and not
-# provided yet; and the names the analysis text gives @Z and @N are not a
-# program's to declare.
+# The domain spellings are closed. Collection constructors must be applied to
+# their type arguments; a bare @Seq does not denote a mathematical type.
 refuse domain_sequence_unimplemented \
-    "domain_sequence_unimplemented.cpp:4:21: error [unsupported-semantics]: '@Seq' is a mathematical domain this implementation does not provide yet: only @Z and @N are (SPEC.md 19.1)"
+    "error [cpp-semantic]"
 refuse domain_unknown_spelling \
     "domain_unknown_spelling.cpp:4:21: error [cppl-syntax]: '@Q' is not a C++L mathematical domain: the domains are @N, @Z, @Seq, @Set and @Map (SPEC.md CXXTYPE-005)"
 refuse domain_reserved_name \
     "domain_reserved_name.cpp:3:5: error [cppl-syntax]: '\$Z' is how C++L writes @Z for Clang, so a program cannot name it" \
     "domain_reserved_name.cpp:9:12: error [cppl-syntax]: '\$Z' is how C++L writes @Z for Clang, so a program cannot name it"
 
-echo 'every use of @Z and @N past its boundary is refused, for the reason it is'
+# CXXTYPE-006: observing the same undefined lookup twice is not a proof.
+refuse domain_sequence_unchecked_at "not proven"
+refuse domain_map_unchecked_at "not proven"
+refuse domain_collection_runtime "has no runtime representation"
+refuse domain_refined_key "law 'bad' is not proven"
+refuse domain_refined_value "law 'bad' is not proven"
+
+echo 'every use of a mathematical domain past its boundary is refused'

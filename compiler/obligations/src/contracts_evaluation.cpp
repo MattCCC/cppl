@@ -255,8 +255,8 @@ std::expected<void, Failure> Conditions::owe_definedness(const vir::Expr& expres
         for (const std::size_t event : std::views::reverse(unsequenced)) {
             before.events.erase(before.events.begin() + static_cast<std::ptrdiff_t>(event));
         }
-        auto condition =
-            definedness_condition(site, [this, &before](const vir::Expr& term) { return lower(term, before); });
+        auto condition = definedness_condition(
+            site, [this, &before](const vir::Expr& term) { return lower(term, before); }, &program_);
         if (!condition) {
             return std::unexpected(condition.error());
         }
