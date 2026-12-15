@@ -41,7 +41,7 @@ if ! grep -q 'cppl::resource::check(' <<< "$symbols"; then
     exit 1
 fi
 others=$(grep -E 'cppl::' <<< "$symbols" |
-    grep -vE 'cppl::(kernel|resource|artifact)::|cppl::source::(Digest::|Hasher::|hash_bytes\(|\(anonymous namespace\)::kRoundConstants)' ||
+    grep -vE 'cppl::(kernel|resource|artifact)::|cppl::source::(Digest::|Hasher::|hash_bytes\(|\(anonymous namespace\)::(kRoundConstants|rotate_right\())' ||
     true)
 if [ -n "$others" ]; then
     echo "the rechecker links C++L components other than the kernel, the resource checker and the formats:" >&2

@@ -21,9 +21,11 @@ mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/bit-term-bound.XXXXXX")
 
 # 3 GiB of address space and 30 s of CPU: far more than a refusal needs, and far
-# less than the unbounded term took. An instrumented build reserves its shadow
-# memory up front and cannot start under an address-space cap, and some hosts
-# refuse to set one; there the CPU cap alone bounds each compile.
+# less than the unbounded term took. A sanitizer build is given the time its
+# instrumentation costs. AddressSanitizer reserves its shadow memory up front
+# and cannot start under an address-space cap, and some hosts refuse to set one;
+# there the CPU cap alone bounds each compile.
+cpu_seconds="${CPPL_TEST_COMPILE_SECONDS:-30}"
 memory_kib=3145728
 if ! (ulimit -v "$memory_kib" && "$CPPL" --cppl-version > /dev/null 2>&1); then
     memory_kib=
@@ -34,7 +36,7 @@ capped() {
         if [ -n "$memory_kib" ]; then
             ulimit -v "$memory_kib"
         fi
-        ulimit -t 30 2> /dev/null || true
+        ulimit -t "$cpu_seconds" 2> /dev/null || true
         exec "$@"
     )
 }

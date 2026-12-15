@@ -50,7 +50,7 @@ without its includers' help and directly include what it uses. `lint-changed`
 therefore analyzes a changed header directly. The policy is in `AGENTS.md` §36.
 
 Every test runs under `tests/support/bounded.sh`, locally and on every runner:
-no file a test writes may grow past 256 MiB and no process it starts may use
+no file a test writes may grow past 1 GiB and no process it starts may use
 more than 3600 CPU seconds. A runaway writer is stopped with `SIGXFSZ` and a
 spinning process with `SIGXCPU`, so a test that goes wrong fails rather than
 filling the disk, and a process left behind by an interrupted run does not keep

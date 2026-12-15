@@ -11,8 +11,9 @@
 # kept.
 set -euo pipefail
 
-# 256 MiB per file, in bash's 1024-byte units. No test writes anything close.
-readonly max_file_kib=262144
+# 1 GiB per file, in bash's 1024-byte units. The largest file a test writes is
+# the installed compiler, about 500 MB in a debug build with a sanitizer.
+readonly max_file_kib=1048576
 # Far past what any one process a test starts takes, under a sanitizer too, so
 # only a runaway reaches it. A test's own bound is CTest's timeout.
 readonly max_cpu_seconds=3600
