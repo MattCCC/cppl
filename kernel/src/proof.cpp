@@ -6,7 +6,9 @@
 #include "cppl/kernel/types.hpp"
 
 #include <cstddef>
+#include <cstdint>
 #include <limits>
+#include <optional>
 #include <string>
 #include <utility>
 #include <variant>

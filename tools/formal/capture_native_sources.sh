@@ -76,11 +76,11 @@ else
             @@layout_props@@) whole layout_props kernel/include/cppl/kernel/proposition.hpp ;;
             @@layout_proofs@@) whole layout_proofs kernel/include/cppl/kernel/proof.hpp ;;
             @@premise_file@@) whole premise_file kernel/src/proof.cpp ;;
-            @@induction_guard_fragment@@) fragment captured_guard kernel/src/proof.cpp 94 97 ;;
-            @@induction_strip_fragment@@) fragment captured_strip kernel/src/proof.cpp 100 119 ;;
-            @@induction_motive_fragment@@) fragment captured_motive kernel/src/proof.cpp 121 128 ;;
-            @@induction_base_fragment@@) fragment captured_base kernel/src/proof.cpp 129 132 ;;
-            @@induction_step_fragment@@) fragment captured_step kernel/src/proof.cpp 141 152 ;;
+            @@induction_guard_fragment@@) fragment captured_guard kernel/src/proof.cpp 96 99 ;;
+            @@induction_strip_fragment@@) fragment captured_strip kernel/src/proof.cpp 102 121 ;;
+            @@induction_motive_fragment@@) fragment captured_motive kernel/src/proof.cpp 123 130 ;;
+            @@induction_base_fragment@@) fragment captured_base kernel/src/proof.cpp 131 134 ;;
+            @@induction_step_fragment@@) fragment captured_step kernel/src/proof.cpp 143 154 ;;
             @@substitution_source@@) whole substitution_source kernel/src/substitution.cpp ;;
             @@substitution_header_source@@) whole substitution_header_source kernel/include/cppl/kernel/substitution.hpp ;;
             @@term_rebuild_source@@) whole captured_term_rebuild_source kernel/include/cppl/kernel/term_rebuild.hpp ;;

@@ -9,6 +9,7 @@
 #include "kernel_generator_detail.hpp"
 
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <utility>
 #include <variant>
