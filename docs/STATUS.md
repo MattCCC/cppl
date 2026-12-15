@@ -1,6 +1,6 @@
 # C++L Status
 
-**Project status:** C++L 1.2.0, extending V1 (1.0.0): gates G1 to G17 are met; G18 is met when the release workflow attests the archive of the signed tag (see [V1 closure](#v1-closure))  
+**Project status:** C++L 1.2.0, "Production-Ready Mathematical Foundation", is in development and extends V1 (1.0.0); its release criteria are open ([ROADMAP.md](ROADMAP.md#120---production-ready-mathematical-foundation), [record](#120-release-criteria)). The gates of V1 are recorded under [V1 closure](#v1-closure)  
 **Stability:** The language specification and grammar are frozen at 1.2.0; the kernel remains under active development\
 **Production ready:** No: the maintainer's review of the kernel and further testing of proofs come first (README, "Status"); V1 claims only the verified subset of RFC 0022 on Linux x86_64  
 **Language specification frozen:** Yes, at C++L 1.2.0  
@@ -111,7 +111,10 @@ refusal of it on a `bool` names the spelling of an implication. A loop invariant
 states a condition, or an implication, an equivalence, a conjunction or a
 disjunction of them (`invariant (i <= n && (found -> i < n))`), each lowered as a
 contract clause's connective is (`e2e_conditions`, `negative_conditions`).
-Quantifiers and formal equality in loop invariants, and formal forms nested
+Quantifiers and formal equality in a loop invariant (`SPEC.md` LOOP-009) are
+`PROTOTYPE`: entry, head and preservation state the same proposition at the
+versions current there (`fixtures/scoped_formal_invariants.cpp`). A memory
+capability in an invariant, and formal forms nested
 inside an ordinary C++ expression are refused. See `SPEC.md` 8, 8.1-8.2 and 9. `forall` and
 `->` lower onto the quantifier and implication the kernel already had, and added no
 kernel rule.
@@ -138,10 +141,23 @@ and `exact h(n)` or `contradiction h(10u)` at a term not shown to be a member is
 refused. The predicate is stated by the membership a refined function parameter
 already uses, so a refinement of a refinement and an indexed refinement range
 over every predicate that applies. `Eq<R>(a, b)` at a refinement type, or at a
-type with a refined component, is refused: its operands are not shown to be
-values of `R`. A claim in a verified body, `contradiction p(x);`, naming a proof
-over a refined parameter is refused, because nothing there establishes the
-membership the instantiation owes: a completeness limit, which fails closed.
+type with a refined component, owes that both operands are values of `R`
+(`SPEC.md` DEP-007). `rewrite`, `let`, `contradiction`, an omitted case and a
+claim in a verified body, `contradiction p(x);`, may name evidence over a
+refined parameter: each premise before the conclusion, the membership included,
+is proven in the scope of the use, and the arguments are proven defined
+(`SPEC.md` PROOF-016). Where a premise is not proven the statement is refused.
+Both are `PROTOTYPE` (`fixtures/refined_evidence_consumers.cpp`,
+`negative_quantified_propositions`).
+A parameter of a Law or proof, and a `const` by-value parameter or the trailing result
+type of a verified non-member function, template specializations included, may be
+refined by an index over the parameters before it: the body supposes the membership of
+each parameter, a caller owes it for the arguments it passes, and the index is proven
+defined (`SPEC.md` DEP-002, DEP-006). In a verified function the index reads only
+`const` by-value parameters. Refused: such a signature on a member function, with a
+default argument, over families of equal spelling, and an index naming a global that a
+later parameter hides. This is `PROTOTYPE` (`e2e_dependent_signatures`,
+`negative_dependent_signatures`).
 Until this was so, a binder ranged over the whole base type, so a quantified
 premise was stronger than written and a trusted law over a refined parameter
 was assumed of every base value; both proved false claims (`TRUST.md` 36.3).
@@ -417,11 +433,14 @@ fresh value of which only the invariants and the condition are known. Every
 invariant is proven on entry, before the body first runs for a `do` loop, and
 at the end of every iteration path, including `continue` and the `for` step;
 what follows the loop, and any `break`, is verified from what those paths
-suppose. Calls in the condition and body prove their preconditions where the
-loop makes them. A measure is an unsigned value or a lexicographic list of
-them, and every path that continues to another iteration owes a strictly
-smaller one, compared component by component in the machine's non-wrapping
-order (`SPEC.md` 22.3, 22.5, LOOP-006). A `while` or `for` condition that
+suppose. A carried value of a refinement, of `@N` or of a collection type owes
+its membership on entry and on every continuing path, and has it at the head
+(`SPEC.md` LOOP-008). Calls in the condition and body prove their preconditions
+where the loop makes them. A measure is an unsigned machine value, a value of
+`@N` or a lexicographic list of them, and every path that continues to another
+iteration owes a strictly smaller one, compared component by component by exact
+value, each component defined and in its domain at both readings (`SPEC.md`
+22.3, 22.5, LOOP-006, TERMINATION-008). A `while` or `for` condition that
 declares a variable (`while (unsigned v = n--)`) declares it anew at each
 iteration's head, as a local is declared, its initializer's effects included,
 and the condition tests it there, so the iteration sees it and the head that
@@ -558,7 +577,10 @@ of one length, every call within the group owes a callee measure strictly
 smaller than the caller's, and each member's conditions suppose the others'
 contracts as the induction hypothesis those descents justify. The group is
 established only when every member's conditions and descents are proven, and a
-recursive function without a measure is refused (TERMINATION-007). A function
+recursive function without a measure is refused (TERMINATION-007). A measure, and the
+count of a capability, may divide, shift or apply a verified pure function that states
+a precondition, and owes that each is defined (TERMINATION-008;
+`e2e_termination_definedness`, `negative_termination_definedness`). A function
 template's measure is refused, since nothing yet forces it at each
 specialization.
 
@@ -702,6 +724,10 @@ members. A `std::optional`, `std::variant` or `std::expected` local or
 parameter is one place: a construction, an assignment, `emplace` or `reset()`
 gives it a new version, so a split after a write reads the state the write
 established and nothing known of the payload before it (`e2e_sum_type_operations`).
+An operation that replaces or ends a payload -- an assignment, `emplace`, `reset()`,
+`swap` -- is refused where destroying a payload the type may hold runs a destructor the
+program provides, since that destructor's precondition and effects are not modeled
+there (`SPEC.md` CLASS-020, `negative_sum_type_operations`).
 Verified code cannot reassign a pointer local, so a split over one reads a value
 that does not change within the body. A split's binders are declared once for the
 statement as written, so in a function template whose specializations bind
@@ -726,10 +752,10 @@ with C++L syntax, a name beginning with `__cppl_`, the prefix of every
 declaration C++L generates, is refused, since the body lowering reads a
 declaration so named as generated.
 
-This slice implements induction over unsigned machine integers only (see
-[Case analysis and induction status](#case-analysis-and-induction-status)). It
-does **not** implement induction over signed integers, structures, pointer
-structures or the `@` domains, structural recursion without a measure, solvers,
+Induction is implemented over unsigned machine integers and over `@N` (see
+[Case analysis and induction status](#case-analysis-and-induction-status)). The
+implementation does **not** provide induction over signed integers, structures,
+pointer structures or collections, structural recursion without a measure, solvers,
 proof caching, or a general model of C++ memory: what exists is the storage model of places, versions and capabilities
 (`SPEC.md` 12.10) and the storage generations of the standard container subset
 (RFC 0020), described below. The rest remains `SPECIFIED`. `trusted law` and `unsafe` are
@@ -773,7 +799,15 @@ IMPLEMENTED
 
 # Current milestone
 
-The current milestone brings the verified fragment to the shape of parser and
+The current milestone is the release 1.2.0, "Production-Ready Mathematical
+Foundation". [ROADMAP.md](ROADMAP.md#120---production-ready-mathematical-foundation)
+states its scope and criteria, and [the record below](#120-release-criteria) the
+state of each group of them. It completes the formal core over the subset the
+earlier milestones verify: collections with extensional equality, induction and
+measures over `@N`, symbolic refinement indices, propositions as invariants, and the
+contracts of construction, destruction and dispatch with effects.
+
+The milestone before it brought the verified fragment to the shape of parser and
 accounting code built from several translation units, as four `PROTOTYPE` or
 `PARTIAL` slices that compose: contracts cross translation units through
 verification interfaces (RFC 0017), non-virtual member functions are verified
@@ -857,6 +891,7 @@ The project should not claim broad language implementation before the proof sema
 | disjunction                   | `PROTOTYPE`   |
 | existential quantification    | `PROTOTYPE`   |
 | dependent types               | `PROTOTYPE`   |
+| symbolic refinement indices   | `PROTOTYPE`   |
 | refinement types              | `PROTOTYPE`   |
 | algebraic data types          | `NOT PLANNED` |
 | runtime pattern matching      | `NOT PLANNED` |
@@ -946,7 +981,7 @@ refusal, edge-table, generated-derivation and mutation tests.
 | Mechanized core calculus             | `PARTIAL`     |
 | Meta-theory / soundness proofs       | `PARTIAL`     |
 
-The kernel implements seventeen rules:
+The kernel implements nineteen rules:
 
 ```text
 1. Reflexivity
@@ -963,13 +998,23 @@ The kernel implements seventeen rules:
 12. Disjunction introduction (left or right)
 13. Disjunction elimination (a case for each side)
 14. Falsity elimination (any goal, from evidence for False)
-15. Unsigned induction (a universal over an unsigned machine integer type,
-    from P(0) and the step below the type's maximum, both stated by the kernel)
+15. Induction (a universal over an unsigned machine integer type, from P(0) and
+    the step below the type's maximum, or over `@Z` under the exact guard
+    `0 <= n` of its binder, from P(0) and the step at nonnegative values; the
+    kernel recovers the motive and states both premises)
 16. Existential introduction (a witness of the binder's type, and evidence for
     the body at it)
 17. Existential elimination (evidence for the existential, and for the goal
     from any value satisfying its body, stated by the kernel)
+18. Floating-point facts (a row of the float lemma table)
+19. Integer facts (a row of the integer lemma table)
 ```
+
+The guarded form of rule 15 and the observation at a key (RFC 0036,
+core/kernel 0.15.0 to 0.17.0) are `PROTOTYPE`. Type families are no kernel type:
+an indexed refinement, its symbolic indices included, reaches the kernel as the
+predicate of its instance, which is why "Dependent application of type families"
+stays `NOT STARTED`.
 
 `KERNEL.md` states each rule with its side conditions exactly, and how far they
 are mechanized. The two mechanization rows are `PARTIAL`: a Coq model of the
@@ -995,8 +1040,8 @@ rule (`TRUST.md` TCB-CORE-017): evidence for it comes from a hypothesis, from an
 elimination, or from linear arithmetic refuting its facts with no goal taking
 part (core/kernel 0.8.0). The kernel's terms are variables,
 machine-integer literals, applications of admitted definitions, observations of
-an abstract value (at a constant position, or at an index that is itself a
-term), and primitives: wrapping addition, subtraction and multiplication, the
+an abstract value (at a constant position, at an index that is itself a
+term, or at a key of the type a lookup names), and primitives: wrapping addition, subtraction and multiplication, the
 six comparisons, boolean negation and selection, and those of RFC 0019:
 representability of an exact sum, difference or product, truncating quotient
 and remainder, and integer conversion. It admits no recursion, which
@@ -1147,17 +1192,25 @@ This table records the mathematical theory as written down in `FOUNDATIONS.md`,
 `Inductive reasoning` here are the formal accounts, and the implemented
 capabilities of the same names are under Refinement status and Case analysis
 and induction status. The four exact-calculus rows are `SPECIFIED` for the core
-the kernel implements, `cppl-core-0.14.0`: `KERNEL.md` states its types, terms,
+the kernel implements, `cppl-core-0.17.0`: `KERNEL.md` states its types, terms,
 typing, substitution and shifting, normalization, rules, arithmetic translation
-and certificate checking exactly, `@Z` among the types. The parts of
-`FOUNDATIONS.md` that core does not implement, such as the `@Seq`, `@Set` and
-`@Map` domains, are stated mathematically but not as exact rules. The mechanized soundness model
+and certificate checking exactly, `@Z` among the types. The `@Seq`, `@Set` and
+`@Map` domains are no types of that core: their values are opaque, and the
+obligation generator states their finiteness, membership and equality as
+propositions over observations (RFC 0036). The mechanized soundness model
 is `PARTIAL`: the checking judgment, normalization, the arithmetic translation
 and certificate checking are mechanized, at the machine integer types and at
 `@Z`, and the checker is proven sound with no premise about normalization or
 arithmetic (`KERNEL.md` 17); `@N`'s membership and obligations and the
 conversions into and out of `@Z` are proven to mean what they state; the C++ kernel
 is not proven to implement the model.
+
+`formal/rocq` also contains models of the layers around the kernel and, in
+`Compilation*.v`, a checker that certifies the recorded observation of one unit
+in an admitted scalar fragment (`KERNEL.md` 17, `TRUST.md` 41,
+`tools/formal/REFINEMENT.md`). Both are `PROTOTYPE`. They are theorems about the
+models: neither shows that the C++ compiler, its erasure or the machine code
+implements the modeled semantics.
 
 **Reference checker (M5):** `PARTIAL`, with the executable and test
 integration implemented. `tools/formal/build-replay.sh` audits the existing
@@ -1486,6 +1539,13 @@ A function's header declaration and its definition may both be marked
 `verified` and state its contract, as a definition whose body states loop
 clauses must be; the two must state the same contract, compared by meaning, or
 the function is refused (`SPEC.md` TU-003).
+
+An attribute by which Clang assumes a fact nothing proves is refused on every
+declaration of a verified function and on a closure a verified body calls:
+`noreturn`, `const`, `pure`, `nonnull`, `returns_nonnull`, `malloc`,
+`assume_aligned`, `alloc_align` and `alloc_size`. `cleanup` on a local of a verified
+body is refused too (`SPEC.md` DECLCOVER-021, `negative_verified_functions`). An
+attribute that asserts nothing, such as `nodiscard` or `noinline`, is kept.
 
 A call relying on a default argument of a verified or pure function is
 verified with the default evaluated where the call stands, exactly as if the
@@ -1984,7 +2044,10 @@ members and elements of member arrays are places projected from it; this
 implementation lowers them to reference parameters before the written ones, so
 a member function is the same verified callable a function is and no part of
 the verifier is specific to it. A `const` member function binds the places
-`const` except through a `mutable` member; a ref-qualifier constrains only which
+`const` except through a `mutable` member, and a `const` reference, pointer or
+implicit object whose object holds one at any depth, in a base, a member or an
+element, is taken to write it (`SPEC.md` CLASS-009, `e2e_const_access_paths`,
+`negative_const_access_paths`); a ref-qualifier constrains only which
 objects the call may be made on, so `std::move(o).f()` is a call on `o`. The
 places relate to every other access path by the common alias model, with no
 type-based argument: a write to a member keeps a sibling scalar member's facts,
@@ -2068,11 +2131,19 @@ a dispatched call is refused unless the function or its class is `final` or the
 class has internal linkage, and refused when a class template may override it in
 a specialization, when an override is not verified, or when one has unsafe code
 that may write its object; a call naming its target by qualification is the
-statically bound call it is. A virtual function that may write its object, or
-whose object has a `mutable` member, or whose contract states a measure or a
-memory capability is refused, and so is recursion a dispatched call closes,
-since what overrides write, the storage they require and their measures are not
-compared (CONTRACT-015, CLASS-018). `fixtures/virtual_functions.cpp` and
+statically bound call it is. A virtual function may write its object and have
+`mutable` members: each override may write only what the function it overrides
+may, place by place, so a write to a member the base does not have is refused. It
+may state a measure, a pure virtual one included; each override then states one
+with as many components that is at most the base's, the requirement to terminate
+passes to every transitive override, and recursion a dispatched call closes is
+verified when each override in the cycle has a measure, descending against the one
+of the function named; an override that states none is refused (CONTRACT-015,
+CLASS-021, TERMINATION-007; `e2e_termination_definedness`). An override that writes a
+base member the overridden body never writes, though it may, is accepted, and a caller
+supposes nothing of that member. Effects and
+measures across overrides are `PROTOTYPE`. A memory capability in the contract of
+a virtual function and `pure` on one stay refused (CLASS-018). `fixtures/virtual_functions.cpp` and
 `negative_virtual_functions` pin each accepted form and each refusal, and
 `fixtures/equivalence/virtual_functions.cpp` pins that the program keeps its
 virtual tables, symbols and code.
@@ -2085,8 +2156,9 @@ outside its class is verified against the contract its declaration in the
 class states, and `verified` on the out-of-line definition is refused as on any
 member function's (CONTRACT-005). Its members are initialized in the order C++ runs
 them, whatever order the mem-initializers are written in: each data member in
-declaration order from its mem-initializer, else from a default member
-initializer that is a constant of its type, else not at all; then the body. A
+declaration order from its mem-initializer, else from its default member
+initializer, which is a constant of its type or, for a scalar member of the class
+itself, an expression over the members before it, else not at all; then the body. A
 member of class or array type a braced list initializes, `m{a, b}`, takes each
 of its members from the list as a local of its type does, one the list leaves
 out from its default member initializer, else the zero of its type.
@@ -2103,11 +2175,24 @@ is a call whose implicit object is `t`: the caller owes the precondition and
 supposes the postcondition, each member of the summary is assigned afterwards,
 and every other one holds an indeterminate value a read owes a write before. A
 constructor defined in another unit initializes nothing a caller may suppose.
-Refused by name: delegating and inherited constructors; a class whose base
-declares a constructor or has data members; a member whose class declares a
-constructor, a member of pointer or other untracked type, a default member
-initializer that is not a constant, and a mem-initializer of a class or array
-member other than a braced list of its members, such as a copy; a parameter that is not an integer or `bool` taken by value; copy
+
+A constructor may delegate to a verified constructor of its class, and may
+initialize a direct base that is nonvirtual and not polymorphic by a braced list,
+by value-initialization or by a verified constructor of the base, each defined in
+the unit (`SPEC.md` CLASS-019). The constructor called is a call on the matching
+places of the object; what it leaves uninitialized the caller still owes. The
+arguments are scalar expressions without side effects over the constructor's own
+parameters, without reading the object, and at most 32 constructors delegate in a
+chain. A default argument such a call relies on is evaluated as if written there, where
+it is such an expression itself; one that calls a function, reads a global or has an
+effect is refused (`negative_constructors`). This is `PROTOTYPE`.
+
+Refused by name: inherited constructors; a base that is virtual or polymorphic,
+and one whose provided constructor no mem-initializer names; a delegation to a
+constructor that is not verified or not defined in the unit, and one beside other
+mem-initializers; a member whose class provides a
+constructor, a member of pointer or other untracked type, and a mem-initializer of a class or array
+member that copies it; a parameter that is not an integer or `bool` taken by value; copy
 and move constructors; a function-try-block, a `throw` or `try` in the
 constructor, and a call to a function that may end by an exception, since an
 exception escaping a constructor is not modeled (CLASS-004, EXCEPT-001); a
@@ -2135,13 +2220,24 @@ no temporary (C++ [dcl.init]); before C++17 the second copies a temporary that
 is then destroyed, and stays refused. Each destruction is a call: it owes the
 destructor's precondition at the values the object's members hold there, hands
 it each member as a read, so a member left indeterminate until then owes an
-assignment (DEFINEDBEHAVIOR-010), and supposes its postcondition. Refused by
-name: a virtual destructor, and one whose class has a member or base whose
-destruction runs code of the program's (CLASS-016); a destructor that may throw
+assignment (DEFINEDBEHAVIOR-010), and supposes its postcondition.
+
+Members, array elements and bases whose verified destructors run code are destroyed
+with the object, in C++ order: the object's own destructor, its members from the
+last declared, its nonvirtual bases from the last declared and, for the complete
+object, each virtual base once (`SPEC.md` CLASS-020). Each is a call that owes its
+precondition, and a destructor's contract describes the state after its own members
+and bases are destroyed. The object is refused whole where one step cannot be
+modeled: a destructor that is virtual, deleted, not verified or whose unsafe code
+may write, the destruction of a library class, a union or a template specialization
+that has effects, more than 256 elements of an array, and a provided destructor of
+an intermediate base of a class with virtual bases. This is `PROTOTYPE`.
+
+Refused by
+name: a virtual destructor (CLASS-015); a destructor that may throw
 or calls a function not declared not to throw, since it is declared not to
 throw (DEFINEDBEHAVIOR-026); a local of such a class declared by an
-init-statement or a condition, of static storage, an element of an array or a
-member of another object, a temporary, a copy, a parameter taken by value or
+init-statement or a condition, of static storage, a temporary, a copy, a parameter taken by value or
 by reference, and an explicit destructor call; and a site that may end a
 statement's condition by an exception while such a local is alive, or a
 `throw` or such a site in an unsafe block then (EXCEPT-001, `TRUST.md`
@@ -2161,16 +2257,18 @@ verified stays refused (CLASS-015). `fixtures/destructors.cpp`
 (`e2e_destructors`, in every supported standard) and `negative_destructors` pin
 each accepted form and each refusal.
 
-A class whose bases each hold only data and declare no constructor,
-destructor or virtual function, none of them a base subobject of it twice,
-with no virtual function of its own and no two members, its bases' included,
+A class whose bases each hold only data, none of them a base subobject of it twice,
+with no two members, its bases' included,
 of one name, holds every base's members as its own: each virtual base's once
 and first, in the order the most-derived class initializes them, then each
 other base's in the order Clang lays the bases out, checked against the
 offsets Clang reports, then its own; so does each base of a base. A member of
 a base is the same declaration, one component, wherever it is reached
 (`SPEC.md` CLASS-015, CONSTRUCT-148, CONSTRUCT-150, CONSTRUCT-151,
-COVERAGE-053, COVERAGE-054). A base member is read and written through a
+COVERAGE-053, COVERAGE-054). The members of the nonvirtual bases of a polymorphic
+class are held the same way, matched by declaration, and a base's member function
+may be called on a derived object, on the places of its base subobject, unqualified
+from a member function included; both are `PROTOTYPE`. A base member is read and written through a
 derived object, in a body and in a contract, by the derived class's member
 functions and constructors too, whose implicit object holds the base's members
 as places of its own; a derived object converts to a reference to any of its
@@ -2187,11 +2285,11 @@ it is modeled where the object it converts, beneath its conversions to bases,
 is of the class cast to or of one deriving from it, whose dynamic type then is
 too, and designates that object or its subobject of that class; a
 `dynamic_cast` to a reference to a base is the conversion to the base
-(CONSTRUCT-065, CONSTRUCT-149). Refused by name: a base that constructs,
-destroys or dispatches, one that is a base subobject twice, virtually and
-otherwise included, two members of one name, a base initialized without its
-own braces, a base mem-initializer, a pointer to a base and a pointer cast, a
-copy of a base, a base's member function called on the derived object, a
+(CONSTRUCT-065, CONSTRUCT-149). Refused by name: a polymorphic class with a
+virtual base, a base that is a template specialization, one that is a base subobject twice, virtually and
+otherwise included, two members of one name, an aggregate's base initialized without its
+own braces, a pointer to a base and a pointer cast, a
+copy of a base, a
 derived object handed as its base to a call that may write it, through a
 mutable reference to the base, by unsafe code or through another argument the
 alias model does not keep apart from it, since the callee's contract describes
@@ -2201,8 +2299,7 @@ or `this` that is of the base's class, one of a pointer, and one of a
 most-derived object of the base, whose behavior is undefined, refused wherever
 it is written --; every `dynamic_cast` that tests a dynamic type, of a pointer,
 of an object whose dynamic type is not known or is known and not the class cast
-to, which throws, and of an object of a polymorphic class, whose bases are not
-decomposed; and `typeid`, whose `std::type_info` is not modeled.
+to, which throws; and `typeid`, whose `std::type_info` is not modeled.
 `fixtures/base_conversion.cpp`, `fixtures/multiple_inheritance.cpp` and
 `fixtures/downcasts.cpp` (`e2e_base_conversion`, `e2e_multiple_inheritance`,
 `e2e_downcasts`, in every supported standard) and `negative_base_conversion`,
@@ -2373,12 +2470,14 @@ after a write to `p` are different places. Forming one requires a capability,
 which the contract states as `readable(p)` or `writable(p, n)` and nothing else
 supplies: `p != nullptr` establishes neither, and a failed capability is a
 diagnostic rather than a silent assumption (`SPEC.md` 12.10 VERIFIED-037,
-VERIFIED-043). A pointer computed by arithmetic or returned by a call names no
+VERIFIED-043). Under a capability with a count `n`, `*p` and `p->m` owe `0 < n` as
+`p[i]` owes `i < n`. A pointer computed by arithmetic or returned by a call names no
 place this implementation can identify and stays refused. Reading requires
 `readable` and writing requires `writable`; neither entails the other. Each
 access owes its own: a place a read formed is written again only under
 `writable`, one a write formed is read again only under `readable`, and after an
-unsafe block no place formed before it is reached again at all.
+unsafe block no place formed before it is reached again at all. Where the two state
+different counts, the later access owes the bound of its own.
 
 A verified call owes the capabilities its callee's contract states, as it owes
 the callee's precondition (`SPEC.md` VERIFIED-013, VERIFIED-043, `TRUST.md`
@@ -2490,13 +2589,15 @@ that term, and the bound is proved the same way an array's is. The capability
 and the bound stay on their separate channels: the capability permits reaching
 the region, and the arithmetic decides which element was named.
 
-The one-object form states no extent at all, so it bounds no element and a
-subscript under it fails closed. An unstated extent is not an unbounded one.
-An index and a capability's extent of different integer types are refused
-rather than converted. The conversion is modeled (RFC 0019), and a container
-subscript states its bound on the index converted to the size type
-(`SPEC.md` STDMODEL-012), but a pointer subscript does not state it yet, and its
-diagnostic still says the conversion is not modeled.
+The one-object form of a pointer states no extent at all, so it bounds no element and a
+subscript under it fails closed. An unstated extent is not an unbounded one. The form
+of a span without a count covers the span's own elements, none for an empty one.
+An index and an extent of different integer types, and a held and a required count,
+are compared as exact integers, nonnegative and below (`SPEC.md` VERIFIED-047), so no
+conversion changes a bound. A container subscript still states its bound on the index
+converted to the size type (`SPEC.md` STDMODEL-012). A count stated in a contract owes
+that it is defined, of its type and nonnegative on entry, whether the body uses it or not.
+The comparison across types and the obligation of the count are `PROTOTYPE`.
 
 The obligation is generated wherever the index is a term, and the extent comes
 from the array's resolved type rather than from whichever of its elements an
@@ -2599,8 +2700,9 @@ RFC 0005).
 | `induction` with explicit arms / short form | `PARTIAL`     |
 | Machine-integer induction principles        | `PARTIAL`     |
 | Pointer-structure induction (premised)      | `SPECIFIED`   |
+| Mathematical-natural induction              | `PROTOTYPE`   |
 | Mathematical integers `@Z` and `@N`         | `IMPLEMENTED` |
-| `@Seq` `@Set` `@Map` domains                | `SPECIFIED`   |
+| `@Seq` `@Set` `@Map` domains                | `PARTIAL`     |
 | Machine-to-domain conversions               | `IMPLEMENTED` |
 | Domain-to-machine conversions               | `NOT PLANNED` |
 | Domain spellings protected from macros      | `NOT STARTED` |
@@ -2618,10 +2720,18 @@ refused twin (`e2e_induction`, `negative_induction`). With written arms it is
 accepted exactly when the zero arm proves the base and the successor arm the
 successor's case with those two supposed, and it is sound (`chk_induction`,
 `induction_sound` in `formal/rocq/Derived.v`, `KERNEL.md` 17); it erases whole
-(`fixtures/equivalence/induction.cpp`). A signed integer, an enumeration, a
-refinement, a pointer and a class have no principle and are refused (INDUCT-004),
-and induction over pointer structures and the `@` domains is not started, so
-both rows stay `PARTIAL`.
+(`fixtures/equivalence/induction.cpp`). A signed integer, an unguarded `@Z`, an
+enumeration, a refinement, a pointer and a class have no principle and are refused
+(INDUCT-004), and the specification defines none over pointer structures and
+collections.
+
+Induction over a parameter or binder of `@N` (INDUCT-001, RFC 0036) is `PROTOTYPE`
+(implemented, awaiting exhaustive validation; core/kernel 0.15.0 and 0.17.0). Both
+forms are accepted. The kernel finds the nonnegative guard of the selected binder,
+under later binders and premises too, recovers the claim from it and states `P(0)`
+and the step at a nonnegative `n`, with no upper bound since the addition is exact.
+Automation tries induction over unsigned and natural quantifiers where nothing else
+proves a goal; the kernel checks both cases as it checks written ones.
 
 The mathematical integers `@Z` and `@N` (RFC 0026, `SPEC.md` 19.1, CXXTYPE-004
 to CXXTYPE-008 and CXXTYPE-011 to CXXTYPE-014) are written in Law and proof
@@ -2633,14 +2743,30 @@ type of width 0 (core/kernel 0.11.0, `KERNEL.md` 3), with no new rule; `@N` is
 nonnegative result. `@Z(x)` and `@N(x)` convert every modeled integer exactly;
 nothing converts a domain back, and a machine operand of a domain operation
 other than an integer literal is refused. A domain where the program runs, any
-other `@` spelling, `@Seq`, `@Set`, `@Map` and a program's `$Z` or `$N` are
+other `@` spelling and a program's `$Z`, `$N`, `$Seq`, `$Set`, `$Map` or `$math` are
 refused, and both domains erase completely (`e2e_integer_domains`,
 `negative_integer_domains`, a refused twin, `kernel_integer_domain_test`). The
 kernel represents integers of magnitude at most `2^127 - 1` and rejects a proof
-that needs more (CXXTYPE-014). Not provided: induction and termination
-measures over `@N`, and protection of the domain spellings from macros named
-`Z` or `N` (CXXTYPE-008), since C++L reads the program after preprocessing: such
+that needs more (CXXTYPE-014). Not provided: protection of the domain spellings from macros named
+`Z`, `N`, `Seq`, `Set` or `Map` (CXXTYPE-008), since C++L reads the program after preprocessing: such
 a macro turns `@Z` into another `@` spelling, which is refused, or into `@N`.
+
+The collections `@Seq<T>`, `@Set<T>` and `@Map<K, V>` (RFC 0036, `SPEC.md`
+CXXTYPE-005, CXXTYPE-006, CXXTYPE-015, CXXTYPE-016) are `PARTIAL`. In place: their
+use wherever the integer domains are used; `size`, `at` and `contains`, recognized by
+the declaration Clang resolves; the bound owed by `at` on a sequence, the key
+membership owed by `at` on a map and the validity owed of every key; element, key and
+value types that are refinements, mathematical domains or collections themselves;
+finiteness and the membership of every element, key and value as part of what a binder
+supposes; and extensional equality, through records, arrays, pairs, tuples and the
+active alternative of a sum. The propositions are expanded to a depth of 32 and a size of 4096 at
+most, and a type beyond either bound, or with no defined equality, is refused
+(`fixtures/mathematical_collections.cpp`,
+`fixtures/refinement_collection_membership.cpp`, the negative fixtures `domain_*`).
+Not in place: a proof that the generated propositions describe a concrete finite
+collection, the protection from macros above, and any operation that builds or
+changes a collection, for which `SPEC.md` defines no syntax. Evidence of equality of two collections is
+evidence about their observations, and `rewrite` does not replace one by the other.
 
 ---
 
@@ -2659,7 +2785,7 @@ a macro turns `@Z` into another `@` spelling, which is refused, or into `@N`.
 Proof-producing nontermination must never be accepted as proof evidence. The
 checker is the one described for loops and verified functions above: every
 continuing loop path and every call within a recursion group owes a strictly
-smaller unsigned measure, lexicographically for a list, as an obligation the
+smaller measure, unsigned or of `@N`, lexicographically for a list, as an obligation the
 kernel decides; recursion needs a measure in every function of it; and a
 contract is total only when every loop and callee it depends on terminates.
 Where a descent is not proven, the diagnostic names the measure before and
@@ -2680,6 +2806,11 @@ conditions proven are the induction's step, rest on reading the obligation
 layer. Nontermination is isolated because a function with a loop or recursion
 is never a core definition, so the kernel unfolds nothing that could diverge.
 Structural recursion without a written measure is not inferred.
+
+Measures over `@N`, the comparison of components of different types by exact value
+and the membership owed at both readings (`SPEC.md` TERMINATION-008), and measures
+of virtual functions (CLASS-021) are `PROTOTYPE`; the rows above judge unsigned
+measures of loops and statically bound functions. A measure of `@Z` is refused.
 
 ---
 
@@ -2914,7 +3045,7 @@ name, and so is one that only an ordinary call could be: an ordinary call in
 a contract under the profile is not checked yet, so the diagnostic says to
 qualify it (`negative_resource_intrinsics`). Not yet met, and so not claimed: call-site satisfaction and every
 verdict resting on an intrinsic, which wait on the compile producing a
-certificate for it and running the resource checker on it (MSP-055).
+certificate for a function with a contract (MSP-055).
 
 The memory safety profile's policy, runtime domain, closure and claim (RFC 0031
 workstream A; `SPEC.md` 32.9, MEM-034 to MEM-046; MSP-001 to MSP-005, MSP-025
@@ -2931,11 +3062,14 @@ instrumentation options, response files and link-only commands; the report
 section and JSON member with the versioned baseline; and an unchanged ordinary
 build. Not yet met, and so not claimed:
 
-- No runtime-bearing definition is covered. Every one is refused by name as not
-  modeled (MSP-002, MSP-003), so a claim is Checked only for a domain with none,
-  until the compile runs the resource checker (MSP-048) on certificates and the
-  producers of modeled programs, library models and exceptional control flow switch on their
-  coverage.
+- Coverage of a definition outside the standalone slice. The compile certifies a
+  free function over by-value scalars with automatic scalar storage, references and
+  pointers to its own locals, straight-line code and branches, up to 512 nodes, with
+  no callee, contract, loop, exception or dynamic storage: it proves the obligations,
+  writes and reads the certificate, and counts the function as covered only where the
+  resource checker accepts it without an assumption (`compiler/driver/src/resource_gate.cpp`,
+  MSP-048). This part is `PROTOTYPE`. Every other definition is refused by name as not modeled (MSP-002,
+  MSP-003).
 - Library model categories (MSP-053) are decided by the policy, but nothing yet
   classifies a call as (a), (b) or (c).
 - Invalidation after unchecked execution (MSP-054) is recorded as a dependency
@@ -2944,8 +3078,8 @@ build. Not yet met, and so not claimed:
 - The verification interface records the policy, claim, scope, baseline,
   definitions and dependencies of a profile compile (MEM-053), and an
   imported interface written under a weaker policy is refused (MEM-054). No
-  definition is yet traced to the imported records it rests on, since none is
-  covered; under `memory-safe-strict` a definition resting on one stays
+  definition is yet traced to the imported records it rests on, since a covered
+  one makes no call; under `memory-safe-strict` a definition resting on one stays
   refused until a validated link binds it.
 - A configuration file the driver reads, a forced include, a precompiled
   header or a module, a unit compiled as another language and a header
@@ -3009,11 +3143,11 @@ and the resource checker accepts every memory-defined body of that subset as
 `Checked` with no evidence obligation; it refuses a read of an object with no
 value, a local released as if deleted, released twice, read after its end or
 left unreleased (`unit_resource_certificate_test`, in C++17, C++20 and C++23).
-Nothing in the compile produces or checks a certificate yet, so no definition
-is covered by one (MEM-037 still refuses every one). Not yet met, and so not
+The compile covers the functions of the standalone slice above by such a
+certificate (MEM-037). Not yet met, and so not
 claimed: pointer parameters and every pointer use MEM-055 refuses, dynamic storage, calls, classes,
-construction, destruction, RAII and moves, exceptional edges, the producer's
-place in the compile with its evidence obligations proven by the kernel, and
+construction, destruction, RAII and moves, exceptional edges, loops in the compile's
+own certificates, and
 every verdict (MSP-055).
 
 The exact formal memory calculus is not yet frozen.
@@ -3036,7 +3170,7 @@ The exact formal memory calculus is not yet frozen.
 | Checked arithmetic builtins      | `PROTOTYPE`   |
 | Wrapping arithmetic              | `SPECIFIED`   |
 | Saturating arithmetic            | `SPECIFIED`   |
-| Big integer proof domain         | `SPECIFIED`   |
+| Big integer proof domain         | `IMPLEMENTED` |
 | Bitvector solver integration     | `NOT STARTED` |
 | Overflow diagnostics             | `PROTOTYPE`   |
 | Floating point (binary32/64)     | `PARTIAL`     |
@@ -3049,9 +3183,18 @@ defines only under a condition owing it where it is evaluated (RFC 0019).
 Signed arithmetic and division are `PARTIAL` because a product of unknowns is
 decided only where their types bound it or the path bounds each factor by
 constants, and a quotient by an unknown divisor is left unknown; conversions
-are `PARTIAL` because a compound assignment of a promoted type, whose
-computation type libclang does not expose (ARITH-013), is refused, a narrow
-bit-field's increment, decrement or compound assignment among them. A bit-field promotes by its width as Clang records
+are `PARTIAL` because an update of a promoted type is verified only where its
+computation type is established (ARITH-013): a compound assignment of a `bool`,
+`char`, `signed char`, `unsigned char`, `short` or `unsigned short` whose right
+operand, after promotion, is an `int` or an `unsigned int`, and `++` and `--` on each
+of them but `bool`, at the width of `int` the Clang driver reports for the target
+(`PROTOTYPE`). The update is computed at the promoted type and converted back, each
+operation and the conversion owing its condition (`e2e_bit_operations`,
+`e2e_bool_integers`, `negative_bit_operations_adversarial`). Every other promotion, of
+`char8_t`, `char16_t`, `char32_t`, `wchar_t` or an enumeration, a `long` right operand
+and the update of a narrow bit-field are refused, since libclang does not expose the
+computation type. `|=`, `&=` and `^=` on two unconstrained `bool` values are modeled
+but automation does not find their proof. A bit-field promotes by its width as Clang records
 (`negative_signed_arithmetic`). An integer cast to an enumeration whose
 underlying type is fixed, scoped or written `: T`, is the integral conversion to
 that type, owing that a signed one holds the value (`e2e_enum_casts`,
@@ -3749,7 +3892,8 @@ search refutes nothing, it searches again pinning first each wrap that the rows
 naming it alone, and each row's bound given theirs, leave a single integer; the
 rows refute every other value, so a pin adds no case. A system refuted before
 is refuted exactly as before, and the kernel checks each certificate
-(`e2e_settled_refutation`; `compiler/refutation/src/refute.cpp`).
+(`unit_refutation_test`, `e2e_settled_refutation`;
+`compiler/refutation/src/refute.cpp`).
 
 The search also rounds over the integers
 (`compiler/refutation/src/integer_rounding.cpp`). A row whose unknowns'
@@ -4477,6 +4621,22 @@ See [TRUST.md](./TRUST.md).
 
 See [SECURITY.md](../SECURITY.md).
 
+Eight soundness defects found while 1.2.0 was developed are in the released 1.1.0,
+which accepts a program it should refuse. Each is fixed in the development tree, with
+refused twins in the named test; none is in the kernel. `CHANGELOG.md`, "Fixes",
+describes each, and 1.1.0 itself is not corrected.
+
+| Construct 1.1.0 accepts | Regression |
+| --- | --- |
+| A write to a `mutable` member through a `const` access path, which the caller takes for no write | `negative_const_access_paths` |
+| `*p` or `p->m` under `readable(p, n)` or `writable(p, n)` where `n` may be 0 | `negative_memory_capabilities` |
+| A second access to an element through another capability, whose own count is not owed | `negative_memory_capabilities` |
+| Replacing a `std::variant` payload whose destructor the program provides | `negative_sum_type_operations` |
+| A parameter passed by value whose destructor the program provides, when the body never reads it | `negative_struct_values` |
+| `noreturn`, `const`, `pure` and the other asserting attributes on a verified function, and `cleanup` in its body | `negative_verified_functions` |
+| A destructor skipped among several locals of one declaration when a later one throws | `negative_exceptional_flow` |
+| A standard-library operation that may throw, taken to be one that never does | `negative_exceptional_flow` |
+
 The fuzzing rows are `PROTOTYPE`: each is a libFuzzer target that CI's Fuzzing
 job searches under AddressSanitizer and UndefinedBehaviorSanitizer and that
 every build replays over its corpus (`tests/fuzz`, `docs/CI.md`, "Fuzzing").
@@ -4535,9 +4695,13 @@ which has not been run here.
 
 Until implementation reaches the appropriate status, C++L does **not** claim:
 
-- production readiness: not before the maintainer's review of the kernel
-  (README, "Status"), and never outside the V1 scope (the verified subset of
-  RFC 0022, on Linux x86_64)
+- production readiness: not before the release criteria of 1.2.0 hold
+  ([ROADMAP.md](ROADMAP.md#120---production-ready-mathematical-foundation)) and the
+  maintainer's review of the kernel is done (README, "Status"), and never outside
+  the admitted subset on the tested platform
+- memory safety of a program: the profile is incomplete and its goal is 1.3.0
+- that the native kernel, the compiler or the machine code refines a mechanized
+  model: the Rocq results are about the models they name (M7, `TRUST.md` 5.5, 41)
 - verified C++ compatibility
 - a completed proof kernel
 - a completed dependent type checker
@@ -4545,9 +4709,8 @@ Until implementation reaches the appropriate status, C++L does **not** claim:
 - completed refinement solving
 - sound C++ pointer verification
 - sound concurrency verification
-- complete verified machine arithmetic (the subset of RFC 0019 is
-  implemented; shifts, bitwise operators and several conversions are not, see
-  [Machine arithmetic status](#machine-arithmetic-status))
+- complete verified machine arithmetic (see
+  [Machine arithmetic status](#machine-arithmetic-status) for what is refused)
 - verified standard-library implementations (the container models are trusted
   summaries, `TRUST.md` 28.1)
 - completed proof erasure
@@ -4686,6 +4849,27 @@ A `1.0.0` release should mean that the project's declared V1 guarantees are impl
 
 ---
 
+# 1.2.0 release criteria
+
+[ROADMAP.md](ROADMAP.md#120---production-ready-mathematical-foundation) states the
+criteria and what decides each. None is recorded as met: no evidence for a release
+candidate of 1.2.0 exists yet. This table says where the work stands.
+
+| Group | State |
+| --- | --- |
+| Production readiness | Open. No release candidate has been chosen. |
+| Semantic completeness of the core | Implemented as `PROTOTYPE` or `PARTIAL` in the sections above; validation is open. |
+| M5 and M6 | `PARTIAL`; their [closure record](#mathematical-foundation-status) is open. |
+| M7 | `PARTIAL`; the universal native refinement is open ([record](#native-kernel-refinement-m7)). |
+| Mechanical verification in Rocq | `PARTIAL`. The soundness of the calculus, its normalizer, arithmetic and replay, models of the surrounding layers and the certification of the scalar fragment are stated and audited as theorems about models. The audit of the current sources is open. |
+| Regression and adversarial tests | Open for the new features: full suite, sanitizers, fuzzing and mutation entries. |
+| Compatibility, ABI, interoperability | Erased declarations are compared with the analysed ones for each exported verified function (`TRUST.md` 30.1, `PROTOTYPE`); the record for the release is open. |
+| Performance | Open. No measurement is defined. |
+| Diagnostics, reproducible release | Implemented as in earlier releases; the record for the release is open. |
+| Validation on real projects | Open. No record exists. |
+
+---
+
 # V1 target
 
 C++L V1 should provide a coherent end-to-end implementation of:
@@ -4741,8 +4925,8 @@ or semantics not yet frozen. A gate is met only when its status is
 **V1 is met at 1.0.0 except for one step only the signed tag performs.** G1 to
 G17 are met. G18 is met by the release candidate's build, test and install on
 the one platform the release claims, and its attestation is produced only by
-`release.yml` from the pushed, signed tag `v1.0.0`; until that run succeeds no
-1.0.0 archive is published, and nothing here claims one is.
+`release.yml` from the pushed, signed tag; until that run succeeds no
+archive is published, and nothing here claims one is.
 
 | Gate | What it covers | Status | Met |
 | --- | --- | --- | --- |
@@ -4765,26 +4949,14 @@ the one platform the release claims, and its attestation is produced only by
 | G17 | Stability of the specification and the proof system | `IMPLEMENTED` | yes |
 | G18 | Delivery: platforms, ABI and release | `IMPLEMENTED` | when `release.yml` attests the `v1.0.0` archive |
 
-Post-V1 by decision, each refused wherever it would be used, so none can
-silently count as verified:
+Outside V1 and still refused wherever they would be used, so none can silently
+count as verified: induction over collections and pointer structures, kernel type
+families and the constructs RFC 0022 lists as refused.
 
-- proof `let`;
-- the proof-only `@Seq`, `@Set` and `@Map` domains;
-- induction over them and over pointer structures;
-- kernel type families;
-- shifts and bitwise operators;
-- the constructs RFC 0022 lists as refused;
-- a serialized proof-term format and evidence identity in the trust report.
-
-None of these is in the V1 release criteria. Each would enlarge the kernel or
-the trusted computing base, and a later RFC adds it with its kernel change and
-mutation-tested rules.
-
-Added since 1.0.0, each with its own status row: proof `let` (RFC 0024, no
-kernel change), shifts and bitwise operators (lowered exactly onto the
-existing ring, quotient and remainder primitives, no kernel change) and the
-mathematical integers `@Z` and `@N` and conversions into them (RFC 0026, the
-integer type of width 0 in core/kernel 0.11.0, no new rule).
+Added since 1.0.0, each with its own status row: proof `let` (RFC 0024), shifts
+and bitwise operators, the mathematical integers (RFC 0026), a serialized
+proof-term format, and the mathematical collections and induction over `@N`
+(RFC 0036). V1's gates do not judge them.
 
 ## V1 closure: syntax (G1)
 
@@ -4875,8 +5047,8 @@ and the `transport-result` and `substitution-capture` mutation entries.
 
 `IMPLEMENTED` over unsigned machine integers, which is the V1 scope (RFC 0022).
 It covers the short form and explicit arms. It is checked by the kernel's
-induction rule, with the range premise in the successor arm (INDUCT-001 to
-INDUCT-005). Every other subject is refused.
+induction rule, with the range premise in the successor arm (INDUCT-002 to
+INDUCT-005). Induction over `@N` came after V1 and has its own row.
 
 Evidence: `kernel_induction_test`, `e2e_induction` and `negative_induction`.
 
@@ -5114,7 +5286,7 @@ point rests on (RFC 0030; `SPEC.md` 30, COVERAGE-012). It uses
   finite operand under the sign premises that make it so (`fadd_monotone_r`
   to `fdiv_monotone_r_neg`), and a converted integer below the overflow
   threshold is finite (`of_int_finite`).
-- The model's core, at `cppl-core-0.14.0`, has the float sort: the type
+- The model's core has the float sort: the type
   `float(F)`, the literal `flit`, sixteen float primitives and the rule
   `float_fact`. `Normalize.v` folds a float primitive on literals with
   `FloatKernel.v`'s evaluation and orders the operands of `fadd` and `fmul`
@@ -5124,8 +5296,8 @@ point rests on (RFC 0030; `SPEC.md` 30, COVERAGE-012). It uses
   are proven of the extended core.
 
 Its 88 audited theorems are among those `tools/formal/check.sh` requires to
-be closed. The C++ kernel implements `cppl-core-0.14.0`, float sort
-and integer lemma table included, and `tests/architecture/formal_model.sh`
+be closed. The C++ kernel has the float sort
+and the integer lemma table as well, and `tests/architecture/formal_model.sh`
 checks that its formers, primitives, float primitives, float and integer lemma
 rows and evidence formers are the model's. The bridge lowers `float` and `double` onto the float sort where the
 target is established, so claims of programs rest on it.
@@ -5150,9 +5322,13 @@ and builds the extracted executable from that audited model.
 
 `PARTIAL` - implementation checkpoint; not a verified native kernel. The
 M7 models, source fragments, native regressions and audit entries are
-present. The candidate proof scripts have not yet been mechanically checked
-as a whole, and the full native-to-model execution correspondence remains
-open. M5/M6 and the original G13 guarantee retain their independent scope.
+present. The full native-to-model execution correspondence is open, and the
+theorem from native acceptance to the model holds only under a simulation it takes
+as a premise. The source inventory `native-source.blobs` matches the kernel of core
+0.17.0: the guarded natural induction and the keyed observations it added are
+modeled, and the native source gate checks their captured fragments (`CI.md`,
+native kernel refinement checks).
+M5/M6 and the original G13 guarantee retain their independent scope.
 
 | Area | Checkpoint evidence / remaining obligation |
 | --- | --- |
@@ -5166,7 +5342,7 @@ open. M5/M6 and the original G13 guarantee retain their independent scope.
 | Storage and ordering | All 41 payload alternatives, comparator/cache models, logical lifetimes and partial-copy cleanup; compiler/STL/allocator representation correspondence is open. |
 | Restricted source execution | Independent loop semantics for lookup and wide division, scalar and Builder fragments, plus full checker-body grammar and instruction traces. Compound instruction semantics still rely on represented primitives. The universal claim for actual C++ execution is open. |
 | Context admission | Bounded typing, dependency rank, vector commit and single-source signature/body tables; native context realization remains open. |
-| Mechanical validation | Coq compilation, complete assumption audit, full host kernel build, generated source/fact/typing certificates and full formal CI remain to be run on the actual checkout. |
+| Mechanical validation | Open for the release commit: compilation of all modules, the complete assumption audit, the full host kernel build, the generated source, fact and typing certificates and the full formal CI. |
 
 Authoring evidence for the checkpoint based on `dev` at
 `48ddae372c541bb81f3e4124782ed33519fefb42` includes isolated native builds
@@ -5183,7 +5359,7 @@ verified source excerpts and reconstructed declarations; unused normalizer
 sections were discarded in the isolated typing/lookup builds. The native
 typing snapshots were byte-identical across optimized and sanitizer builds.
 The 480 unknown-float normalization checks still require the complete kernel
-build. The full host and Coq gates did not run in the authoring environment.
+build.
 
 The complete implementation scope is in `KERNEL.md` section 17.1. For closure,
 require the actual-checkout evidence specified in
@@ -5294,9 +5470,10 @@ existential quantification (RFC 0023) moves them to `cppl-kernel-0.10.0`
 and `cppl-core-0.10.0`, the mathematical integers `@Z` (RFC 0026) to
 `cppl-kernel-0.11.0` and `cppl-core-0.11.0`, floating point (RFC 0030) to
 `cppl-kernel-0.12.0` and `cppl-core-0.12.0`, and its float lemma rows 23 to 50
-to `cppl-kernel-0.13.0` and `cppl-core-0.13.0`, which 1.1.0 froze, and the
-integer lemma table (RFC 0033) to `cppl-kernel-0.14.0` and `cppl-core-0.14.0`,
-which 1.2.0 introduced.
+to `cppl-kernel-0.13.0` and `cppl-core-0.13.0`, which 1.1.0 froze. 1.2.0 moves
+them by the integer lemma table (RFC 0033) to 0.14.0, and by guarded natural
+induction and the keyed observation (RFC 0036) to `cppl-kernel-0.17.0` and
+`cppl-core-0.17.0`.
 `ci_frozendocuments` (`cmake/ci/CheckFrozenDocuments.cmake`) still checks
 the frozen language and grammar digests below; a change to those digests
 needs an RFC and a new version. It checks the kernel and core version names
@@ -5348,7 +5525,7 @@ What has been built and tested, and nothing else, is supported (`INSTALL.md`).
 
 ### Profiles on the release candidate
 
-The release candidate is `e2611d7`. Each run started from a clean clone of it,
+The release candidate of 1.0.0 was `e2611d7`. Each run started from a clean clone of it,
 in its own build tree.
 
 | Profile | Where | Result |

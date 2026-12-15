@@ -421,18 +421,19 @@ Not built: an unsafe member function, which is refused rather than recognized.
 Manifest: `features/mathematical-integers.yaml`
 
 Normative sources: `CXXTYPE-004` to `CXXTYPE-008`, `CXXTYPE-011` to
-`CXXTYPE-014` (SPEC §19.1), `WORD-004`; KERNEL §3; RFC 0026; `TRUST.md` §5.1.
+`CXXTYPE-016` (SPEC §19.1), `INDUCT-001` (§21), `WORD-004`; KERNEL §3, §5, §11;
+RFC 0026, RFC 0036; `TRUST.md` §5.1.
 
 ### Components
 
 | Component | Responsibility | Paths |
 | --- | --- | --- |
-| kernel | Admit `int(0, signed)` as `@Z`: literals within `2^127 - 1`, no representability predicate, exact folds rejecting past the bound, no least or greatest value, unbounded variables in linear translation. | `kernel/src/types.cpp`, `kernel/src/arithmetic.cpp`, `kernel/src/context.cpp`, `kernel/src/linear.cpp` |
-| projection | Refuse every other `@` spelling and a program's `$Z` and `$N`; spell each domain `$Z` or `$N` in the analysis text and declare them before the first token; refuse a domain in text the program run keeps. | `compiler/frontend/src/domains.cpp`, `compiler/frontend/src/projection.cpp` |
+| kernel | Admit `int(0, signed)` as `@Z`: literals within `2^127 - 1`, no representability predicate, exact folds rejecting past the bound, no least or greatest value, unbounded variables in linear translation; recover the claim from the guard `0 <= n` of an induction's own binder, and type an observation at a key. | `kernel/src/types.cpp`, `kernel/src/arithmetic.cpp`, `kernel/src/context.cpp`, `kernel/src/linear.cpp`, `kernel/src/check.cpp`, `kernel/src/proposition.cpp` |
+| projection | Refuse every other `@` spelling and a program's `$Z`, `$N`, `$Seq`, `$Set`, `$Map` and `$math`; spell each domain by its `$` name in the analysis text and declare them, with `size`, `at` and `contains`, before the first token; refuse a domain in text the program run keeps. | `compiler/frontend/src/domains.cpp`, `compiler/frontend/src/projection.cpp` |
 | recognizer | Read `ghost @Z name = value;` as a ghost declaration. | `compiler/frontend/src/recognizer_statements.cpp` |
 | driver | Treat a unit that writes a domain token as C++L. | `compiler/driver/src/pipeline.cpp` |
 | bridge | Read `$Z` and `$N` as the integer type of width 0; read each declared operator as the exact operation, a literal operand at the domain; read `@Z(x)` and `@N(x)` as conversions; refuse any other machine operand, cast into a domain or cast out of one. | `clang/src/domains.cpp`, `clang/src/types.cpp`, `clang/src/expressions.cpp`, `clang/src/ghost.cpp` |
-| obligations | Lower both domains to `int(0, signed)`; owe no machine condition at width 0; owe `b <= a` for `@N` subtraction and `0 <= x` for `@N(x)`; suppose `0 <= n` of an `@N` binder or parameter. | `compiler/obligations/src/generate_terms.cpp`, `compiler/obligations/src/definedness.cpp`, `compiler/obligations/src/contracts_build.cpp` |
+| obligations | Lower both domains to `int(0, signed)`; owe no machine condition at width 0; owe `b <= a` for `@N` subtraction and `0 <= x` for `@N(x)`; suppose `0 <= n` of an `@N` binder or parameter. Read a collection through observations, suppose and owe its finiteness and the membership of its elements, keys and values, owe the bound or key of `at`, and state equality extensionally. | `compiler/obligations/src/generate_terms.cpp`, `compiler/obligations/src/definedness.cpp`, `compiler/obligations/src/contracts_membership.cpp`, `compiler/obligations/src/generate_propositions.cpp`, `compiler/obligations/src/math_collections.hpp` |
 | automation | Never decide a goal over `@Z` by enumerating values. | `compiler/automation/src/arithmetic.cpp` |
 
 ### Required behavior
@@ -443,9 +444,16 @@ Normative sources: `CXXTYPE-004` to `CXXTYPE-008`, `CXXTYPE-011` to
                          supposed where bound
 @Z(x), @N(x)             exact; @N(x) owes 0 <= x
 a machine operand        only an integer literal; anything else is refused
+induction over @N        P(0) and the step at n >= 0, without an upper bound
+a collection             finite, each element, key and value in its domain;
+                         equal where every observation is equal
+at(s, i), at(m, k)       owes i < size(s), or contains(m, k)
 a domain at run time     refused where it is written
 the kernel's integers    within 2^127 - 1; a proof past it is refused
 ```
+
+Not built: protection of the domain spellings from macros (CXXTYPE-008), and a
+proof that the generated propositions describe concrete finite collections.
 
 ---
 
@@ -498,7 +506,7 @@ Not built: ghost state of class, pointer or array type, which is refused.
 
 Manifest: `features/termination.yaml`
 
-Normative sources: `TERMINATION-001`–`TERMINATION-007` (SPEC §22),
+Normative sources: `TERMINATION-001`–`TERMINATION-008` (SPEC §22),
 `CORRECT-001`–`CORRECT-006` (SPEC §23), `LOOP-001`, `LOOP-003`, `LOOP-006`,
 `LOOP-007` (SPEC §24); GRAMMAR §25–§27; `TRUST.md` §12.1.
 
@@ -517,7 +525,8 @@ Normative sources: `TERMINATION-001`–`TERMINATION-007` (SPEC §22),
 ### Required behavior
 
 ```text
-a continuing loop path     owes a strictly smaller measure, lexicographically
+a continuing loop path     owes a strictly smaller measure, lexicographically,
+                           unsigned or of @N, compared as exact integers
 a call within a recursion  owes the callee's measure at its arguments below
 group                      the caller's at its entry values
 a recursive function       states a measure, of the group's length
@@ -639,6 +648,7 @@ TCB-BIND-005); RFC 0032 CLI-030.
 | --- | --- | --- |
 | artifact | Format version 4: the unit-level `library`, `object` and `relies` lines and each entry's `linkage`, `object` and optional `unexported`, written canonically and read strictly; an entry bound to an object the interface does not name refused, and one marked unexported outside a library's interface; the native symbol in the record identity, and the object and the mark not. | `compiler/artifact/src/interface_binding.cpp`, `compiler/artifact/src/interface.cpp` |
 | bridge, elaboration | The native symbol Clang gives a function with external linkage (`Function::linkage_name`), carried to VIR; whether the function has vague linkage, inline or an instantiation of a template, told from an explicit specialization by where it reports itself declared (`Function::vague_linkage`). | `clang/src/bridge.cpp`, `clang/include/cppl/clang/ast.hpp`, `compiler/elaboration/src/elaborate.cpp`, `vir/include/cppl/vir/module.hpp` |
+| bridge | Refuse an attribute that asserts of a verified function a fact Clang compiles it by and nothing proves (`noreturn`, `const`, `pure`, `nonnull`, `returns_nonnull`, `malloc`, `assume_aligned`, `alloc_align`, `alloc_size`), in every spelling, on any redeclaration, a parameter or the call operator of a closure its body calls, and `cleanup` on a variable of its body (`asserting_attribute_refusals`). | `clang/src/asserting_attributes.cpp` |
 | obligations | A record bound to another symbol than the one a call here links to refused at import (BIND-003), and a record its library does not export refused for a call (BIND-002). | `compiler/obligations/src/contracts.cpp` (`import_contract`) |
 | native files | What kind of native file an input is, from its first bytes; what it defines and how, read by the recorded llvm-nm (`CPPL_DEFAULT_LLVM_NM`) twice, the second time with `--no-weak`, and parsed strictly; an archive's members read, digested and copied out by the implementation itself (`read_archive`), GNU, BSD and COFF, with each index only ahead of the members. | `compiler/driver/src/native_files.cpp`, `compiler/driver/src/archive.cpp`, `compiler/driver/include/cppl/driver/archive.hpp` |
 | driver | The object a compile writes (`object_written`); the records a unit's claims rest on (`relied_records`); binding the interface to the object after it is written (`bind_to_object`), without the records of functions of vague linkage (`pipeline.cpp`); validating a link before it runs (`validate_link`), an archive member by member (`read_members`, `member_problem`), and its report; the library a link builds (`library_written`), its units checked before it is linked (`library_units`), bound after (`bind_library`) and removed when it cannot be, and its report (`run_bound_link`); the conditional reliance of a compile, in text and JSON. | `compiler/driver/src/link_binding.cpp`, `compiler/driver/src/library_binding.cpp`, `compiler/driver/src/pipeline.cpp`, `compiler/driver/src/driver.cpp`, `compiler/driver/src/trust_report.cpp` |
@@ -683,6 +693,7 @@ tests/negative/link_binding.sh            every refusal, with the intact link ac
 tests/negative/link_binding_formats.sh    ELF, Mach-O and COFF objects bound and validated on any host
 tests/e2e/library_binding.sh              ELF archives and shared libraries built, bound and linked
 tests/negative/library_binding.sh         every library refusal, with the intact build and link accepted
+tests/negative/verified_functions.sh      asserting attributes refused (fixtures/negative/asserting_attributes.cpp)
 tests/negative/interface_fields.sh        the binding fields edited and resealed
 tests/unit/interface_test.cpp             the binding lines read strictly
 tests/unit/archive_test.cpp               GNU, BSD and COFF archives read, and malformed ones refused
@@ -779,19 +790,19 @@ cast; each is refused.
 
 Manifest: `features/virtual-functions.yaml`
 
-Normative sources: `CLASS-006`, `CLASS-016`–`CLASS-018` (SPEC Annex F.10),
+Normative sources: `CLASS-006`, `CLASS-016`–`CLASS-018`, `CLASS-021` (SPEC Annex F.10),
 `CONTRACT-014`, `CONTRACT-015` (SPEC §11.11), `TUBOUND-001` (Annex L.1),
 `TERMINATION-007`; `TRUST.md` §21.1 (TCB-VIRTUAL-004, TCB-DISPATCH-001–
-TCB-DISPATCH-003); RFC 0025.
+TCB-DISPATCH-004); RFC 0025.
 
 ### Components
 
 | Component | Responsibility | Paths |
 | --- | --- | --- |
 | recognizer | Read `verified` after `virtual` and before a pure-specifier, like any member function's. | `compiler/frontend/src/recognizer_functions.cpp` (`try_verified`, `refused_member`) |
-| bridge | Index every virtual member function of the unit with what it overrides (`DispatchIndex`); record each function's dispatch, abstract or not (`Function::dispatch`), and the unit's overrides (`TranslationUnit::overrides`); admit a dynamic call only in a closed world and name its targets (`dispatch_of`, `open_dispatch`, `templated_override`); refuse a virtual function that may write its object (`member_standing`). | `clang/src/dispatch.cpp`, `clang/src/bridge.cpp`, `clang/src/signature.cpp`, `clang/src/expressions.cpp`, `clang/src/call_objects.cpp` |
-| elaboration | Carry dispatch into VIR; refuse an unverified override where declared, `pure` and `decreases` and capabilities on a virtual function, and a body calling an unverified target. | `compiler/elaboration/src/elaborate.cpp`, `compiler/elaboration/src/elaborate_contracts.cpp` |
-| obligations | Build the two substitution obligations of each override (`check_overrides`), an abstract function's contract (`build_abstract`); rely on every dispatch target (`contracts_evaluation.cpp`); refuse recursion closed by dispatch. | `compiler/obligations/src/contracts_overrides.cpp`, `compiler/obligations/src/contracts.cpp`, `compiler/obligations/src/contracts_evaluation.cpp` |
+| bridge | Index every virtual member function of the unit with what it overrides (`DispatchIndex`); record each function's dispatch, abstract or not (`Function::dispatch`), and the unit's overrides (`TranslationUnit::overrides`); admit a dynamic call only in a closed world and name its targets (`dispatch_of`, `open_dispatch`, `templated_override`). | `clang/src/dispatch.cpp`, `clang/src/bridge.cpp`, `clang/src/signature.cpp`, `clang/src/expressions.cpp`, `clang/src/call_objects.cpp` |
+| elaboration | Carry dispatch into VIR; refuse an unverified override where declared, `pure` and capabilities on a virtual function, and a body calling an unverified target. | `compiler/elaboration/src/elaborate.cpp`, `compiler/elaboration/src/elaborate_contracts.cpp` |
+| obligations | Build the two substitution obligations of each override (`check_overrides`), refuse one that may write a place the overridden function may not, compare their measures, an abstract function's contract (`build_abstract`); rely on every dispatch target (`contracts_evaluation.cpp`); put every override a dispatched call may reach in its recursion group. | `compiler/obligations/src/contracts_overrides.cpp`, `compiler/obligations/src/contracts.cpp`, `compiler/obligations/src/contracts_evaluation.cpp` |
 | automation | Establish an abstract function with no conditions; explain a failed substitution. | `compiler/automation/src/composition.cpp`, `compiler/automation/src/evidence.cpp` |
 | kernel, erasure | Unchanged. | — |
 
@@ -807,8 +818,12 @@ a dispatched call           owes P_static, supposes Q_static, relies on every
 an open class               (external linkage, not final) refuses the call
 a class template            that may override refuses the call
 a qualified call            runs the function it names
-writes, capabilities,       on a virtual function are refused, and so is
-measures                    recursion closed by dispatch
+writes                      an override writes only what the base may, place
+                            by place
+measures                    an override states one of the base's length, at
+                            most the base's; recursion closed by dispatch
+                            descends against the function named
+capabilities                on a virtual function are refused
 the program                 erases with virtual tables and symbols unchanged
 ```
 
@@ -822,9 +837,9 @@ tests/fixtures/equivalence/virtual_functions.cpp   assembly and symbols against 
 tests/fixtures/subset/x059, x146, x147             Annex X rows with their refused twins
 ```
 
-Not built: virtual functions that write their object, capabilities and
-measures on them, effect comparison (CONTRACT-015), open hierarchies across
-units, bases with data members, virtual and multiple inheritance.
+Not built: memory capabilities and `pure` on virtual functions, virtual
+destructors, open hierarchies across units, and polymorphic classes with a
+virtual base.
 
 ---
 
@@ -833,7 +848,7 @@ units, bases with data members, virtual and multiple inheritance.
 Manifest: `features/constructors.yaml`
 
 Normative sources: `CONTRACT-011` (SPEC §11.10), `CLASS-004` (Annex F.6),
-`CLASS-015`, `REFINEOBL-007` (Annex I.9), `DEFINEDBEHAVIOR-010`,
+`CLASS-015`, `CLASS-019`, `REFINEOBL-007` (Annex I.9), `DEFINEDBEHAVIOR-010`,
 `STORAGE-004`, `COVERAGE-006`, `COVERAGE-055`, `EXCEPT-001`; `TRUST.md` §21
 (TCB-OBJ-001–TCB-OBJ-003, TCB-OBJ-011); RFC 0027.
 
@@ -861,7 +876,9 @@ the precondition            reads only parameters
 the postcondition           reads only members of the summary
 a construction              owes the precondition, supposes the postcondition,
                             and leaves members outside the summary indeterminate
-delegating, inherited,      constructing bases and members, copies and moves,
+a delegation, a base's      is a call on the matching places: owes the
+constructor                 precondition, supposes the postcondition
+inherited constructors,     constructing members, copies and moves,
 exceptions, virtual calls   on the object under construction are refused
 ```
 
@@ -875,8 +892,8 @@ tests/fixtures/equivalence/constructors.cpp   assembly and symbols against a han
 tests/fixtures/subset/x062, x140              Annex X rows with their refused twins
 ```
 
-Not built: delegating and inherited constructors, bases that
-construct or hold data, members whose class constructs, copy and move
+Not built: inherited constructors, virtual and polymorphic bases,
+members whose class constructs, copy and move
 constructors, exceptions escaping a constructor, construction of a temporary,
 an array element or a member in place, and the summary of a constructor
 defined in another unit.
@@ -888,7 +905,7 @@ defined in another unit.
 Manifest: `features/destructors.yaml`
 
 Normative sources: `CONTRACT-012` (SPEC §11.10), `CLASS-005` (Annex F.7),
-`CLASS-015`, `CLASS-016`, `STMT-008` (Annex C.10), `DEFINEDBEHAVIOR-010`,
+`CLASS-015`, `CLASS-016`, `CLASS-020`, `STMT-008` (Annex C.10), `DEFINEDBEHAVIOR-010`,
 `DEFINEDBEHAVIOR-026` (Annex T.26), `COVERAGE-056` (Annex N.56), `EXCEPT-001`;
 `TRUST.md` §21 (TCB-OBJ-004, TCB-OBJ-012), §23 (TCB-EXCEPT-003); RFC 0028.
 
@@ -897,7 +914,7 @@ Normative sources: `CONTRACT-012` (SPEC §11.10), `CLASS-005` (Annex F.7),
 | Component | Responsibility | Paths |
 | --- | --- | --- |
 | recognizer | Read `verified` before a destructor of the class it stands in, after any specifiers, with its clauses after the parameter list; refuse it on a qualified out-of-line definition. | `compiler/frontend/src/recognizer_state.hpp` (`try_verified`), `compiler/frontend/src/recognizer_scan.cpp`, `compiler/frontend/src/projection_declarations.cpp` |
-| bridge | Refuse a virtual destructor and one whose member or base destruction runs code (`member_standing`); schedule a local of a class whose destructor is verified where a statement of a block declares it (`scheduled_destructor`, `schedule_destruction`); at each block end, `return`, `break`, `continue` and forward `goto`, run the destructor of every local the transition leaves, latest declared first, after a returned value is bound (`open_scopes`, `leave_scopes`, `destroy_each`, `returning`); give a statement that may end by an exception while one is alive, or inside a `try` block, an exceptional continuation that runs the destructors the exception leaves and enters a handler or leaves the function, a `throw` likewise (`lower_excepting` in `clang/src/unwinding.cpp`, `unwind` in `clang/src/handlers.cpp`), and record each site no such continuation covers (`expose_calls`, `uncovered`). | `clang/src/destructions.cpp`, `clang/src/unwinding.cpp`, `clang/src/handlers.cpp`, `clang/src/declarations.cpp`, `clang/src/control.cpp`, `clang/src/loops.cpp`, `clang/src/jumps.cpp`, `clang/src/selections.cpp`, `clang/src/signature.cpp`, `clang/src/types.cpp` (`DestructorModel`), `clang/src/bridge.cpp` |
+| bridge | Refuse a virtual destructor (`member_standing`); plan the destruction of members, array elements and bases after the object's own, in C++ order, and refuse the object whole where a step is not modeled; schedule a local of a class whose destructor is verified where a statement of a block declares it (`scheduled_destructor`, `schedule_destruction`); refuse a parameter passed by value whose destruction may run a destructor the program provides (`destroys_program_object`, `extract_body`); at each block end, `return`, `break`, `continue` and forward `goto`, run the destructor of every local the transition leaves, latest declared first, after a returned value is bound (`open_scopes`, `leave_scopes`, `destroy_each`, `returning`); give a statement that may end by an exception while one is alive, or inside a `try` block, an exceptional continuation that runs the destructors the exception leaves and enters a handler or leaves the function, a `throw` likewise (`lower_excepting` in `clang/src/unwinding.cpp`, `unwind` in `clang/src/handlers.cpp`), and record each site no such continuation covers (`expose_calls`, `uncovered`). | `clang/src/destructions.cpp`, `clang/src/unwinding.cpp`, `clang/src/handlers.cpp`, `clang/src/declarations.cpp`, `clang/src/control.cpp`, `clang/src/loops.cpp`, `clang/src/jumps.cpp`, `clang/src/selections.cpp`, `clang/src/signature.cpp`, `clang/src/types.cpp` (`DestructorModel`), `clang/src/lowering.cpp`, `clang/src/bridge.cpp` |
 | elaboration | Refuse a postcondition reading a member outside `old(...)`, a destructor that may throw, and a recorded call not shown not to end by an exception (`first_unshown_exposed`). | `compiler/elaboration/src/elaborate_contracts.cpp`, `compiler/elaboration/src/elaborate.cpp`, `compiler/elaboration/src/throwing.cpp` |
 | obligations | State a member a destruction reads without a value by where the object's lifetime ends (`Site::Destroyed`). | `compiler/obligations/src/definedness.cpp` |
 | kernel, erasure | Unchanged: a destructor erases to itself. | — |
@@ -913,9 +930,11 @@ a local's destruction       at its block's end and every jump leaving it,
 unwinding                   each local the exception leaves, latest declared
                             first, at what the throwing statement may have
                             written; then a handler or the function's exit
-virtual, member and base    destruction, init-statement and static locals,
-destruction                 temporaries, elements, members and explicit
-                            destructor calls are refused
+members, elements, bases    destroyed after the body, in C++ order, each a
+                            call that owes its precondition
+virtual destruction,        init-statement and static locals, temporaries,
+                            by-value parameters and explicit destructor calls
+                            are refused
 ```
 
 ### Existing surface
@@ -924,14 +943,14 @@ destruction                 temporaries, elements, members and explicit
 tests/fixtures/destructors.cpp          every accepted exit
 tests/e2e/destructors.sh                counts, output, erasure in c++17/20/23
 tests/negative/destructors.sh           every refusal, tests/fixtures/negative/destructor_*.cpp
+tests/negative/struct_values.sh          by-value parameters refused, with accepted twins
 tests/fixtures/subset/x141              Annex X row with its refused twin
 tests/e2e/exceptional_flow.sh           unwinding, tests/fixtures/exceptional_unwinding.cpp
 tests/e2e/exception_handlers.sh         handlers, tests/fixtures/exception_handlers.cpp
 ```
 
-Not built: virtual destructors, destructors of members and bases that run
-code, destruction of temporaries, static locals, elements and members, and by
-`delete`.
+Not built: virtual destructors, destruction of temporaries, by-value parameters
+and static locals, and by `delete`.
 
 ---
 
@@ -948,7 +967,7 @@ Normative sources: `CLASS-015` (Annex F.5.1), `CONSTRUCT-148`–`CONSTRUCT-151`
 
 | Component | Responsibility | Paths |
 | --- | --- | --- |
-| bridge | Decide whether a class decomposes, or why it does not (`base_decomposition`, `decomposed_bases`): every base holds only data, the class declares no virtual function, no base is a subobject twice, and no two members, its bases' included, share a name; list its members as one list, each virtual base's first in initialization order, then each other base's in the order Clang lays them out, then its own, checked against the offsets Clang reports (`decomposed_fields`, `record_fields`); refuse a class that does not decompose where it is converted (`convert_type`); find a base member's position in a derived class's list by its declaration (`base_positions`) and renumber an access through it (`field_index_of`, `enclosing_object_class`, `finish_receiver`); assemble the base's value from a derived object's components at those positions at a conversion to a reference to the base, implicit, written or a `dynamic_cast` (`base_upcast`, `upcast_value`, `class_cast_value`, `implicit_upcast_value`); model a downcast only where the object beneath its upcasts is of the class cast to or derives from it, and refuse every other downcast, dynamic_cast and typeid by name (`downcast_origin`, `most_derived_object`, `unknown_dynamic_type`, `dynamic_cast_refusal`); initialize a derived aggregate's bases from their own braced elements, value-initializing a base left out, and value-initialize a class `T{}` or `T()` initializes without a constructor (`collect_leaves`, `implicitly_value_initializes`, `value_initialized`); take a derived class's members as its receiver's places (`base_storage`); hand a base to a call by reference only where the call may write none of the derived object (`handed_upcast`, `evaluate`). | `clang/src/base_subobjects.cpp`, `clang/src/places.hpp`, `clang/src/types.cpp`, `clang/src/access.cpp`, `clang/src/signature.cpp`, `clang/src/expressions.cpp`, `clang/src/base_upcasts.cpp`, `clang/src/refused_casts.cpp`, `clang/src/calls.cpp`, `clang/src/declarations.cpp`, `clang/src/value_initialization.cpp`, `clang/src/aggregate_values.cpp` |
+| bridge | Decide whether a class decomposes, or why it does not (`base_decomposition`, `decomposed_bases`): every base holds only data, a polymorphic class has no virtual base, no base is a subobject twice, and no two members, its bases' included, share a name; list its members as one list, each virtual base's first in initialization order, then each other base's in the order Clang lays them out, then its own, checked against the offsets Clang reports (`decomposed_fields`, `record_fields`); refuse a class that does not decompose where it is converted (`convert_type`); find a base member's position in a derived class's list by its declaration (`base_positions`) and renumber an access through it (`field_index_of`, `enclosing_object_class`, `finish_receiver`); assemble the base's value from a derived object's components at those positions at a conversion to a reference to the base, implicit, written or a `dynamic_cast` (`base_upcast`, `upcast_value`, `class_cast_value`, `implicit_upcast_value`); model a downcast only where the object beneath its upcasts is of the class cast to or derives from it, and refuse every other downcast, dynamic_cast and typeid by name (`downcast_origin`, `most_derived_object`, `unknown_dynamic_type`, `dynamic_cast_refusal`); initialize a derived aggregate's bases from their own braced elements, value-initializing a base left out, and value-initialize a class `T{}` or `T()` initializes without a constructor (`collect_leaves`, `implicitly_value_initializes`, `value_initialized`); take a derived class's members as its receiver's places (`base_storage`); hand a base to a call by reference only where the call may write none of the derived object (`handed_upcast`, `evaluate`). | `clang/src/base_subobjects.cpp`, `clang/src/places.hpp`, `clang/src/types.cpp`, `clang/src/access.cpp`, `clang/src/signature.cpp`, `clang/src/expressions.cpp`, `clang/src/base_upcasts.cpp`, `clang/src/refused_casts.cpp`, `clang/src/calls.cpp`, `clang/src/declarations.cpp`, `clang/src/value_initialization.cpp`, `clang/src/aggregate_values.cpp` |
 | kernel, erasure | Unchanged. | — |
 
 ### Required behavior
@@ -971,10 +990,10 @@ an aggregate initializer     gives each base its own braced element, and
 T{} and T()                  value-initialize a class without a constructor
 a base handed by reference   read at the value it had; refused where the call
                              may write it or a write of the call may reach it
-other bases, pointer         a repeated base, a polymorphic or constructing
-upcasts and downcasts,       base, a class with a virtual function and bases,
-copies of a base, base       base mem-initializers and typeid are refused
-member calls
+a base member call           runs on the places of the base subobject
+other bases, pointer         a repeated base, a polymorphic class with a
+upcasts and downcasts,       virtual base and typeid are refused
+copies of a base
 ```
 
 ### Existing surface
@@ -993,9 +1012,9 @@ tests/negative/downcasts.sh             wrong claims and refusals, downcasts_*.c
 tests/fixtures/subset/x148..x151        Annex X rows with their refused twins
 ```
 
-Not built: polymorphic and constructing bases (so a `dynamic_cast` that tests
-a dynamic type and `typeid`), a repeated base, pointer upcasts and downcasts,
-base mem-initializers, base member calls on a derived object, copies of a base,
+Not built: a `dynamic_cast` that tests a dynamic type, `typeid`, a polymorphic
+class with a virtual base, a repeated base, pointer upcasts and downcasts,
+copies of a base,
 and a base handed to a call that may write it.
 
 ---

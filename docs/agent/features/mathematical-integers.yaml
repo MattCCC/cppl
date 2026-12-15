@@ -14,7 +14,10 @@ summary: >
   integer exactly; nothing converts a domain back. The kernel gives `@Z` the
   integer type of width 0; `@N` is `@Z` with its nonnegativity owed where a
   value is formed and supposed where one is bound. A domain where the program
-  runs is refused, and both erase completely.
+  runs is refused, and both erase completely. `@Seq`, `@Set` and `@Map` are
+  read by `size`, `at` and `contains` as observations of an opaque value, with
+  finiteness, membership and extensional equality stated as propositions, and
+  `@N` has induction.
 
 normative_sources:
   spec:
@@ -22,8 +25,10 @@ normative_sources:
     - "§19.1 Proof-only mathematical domains"
   kernel:
     - "§3 Integer types"
+    - "§11 The rules"
   rfc:
     - "docs/rfcs/0026-mathematical-integers.md"
+    - "docs/rfcs/0036-guarded-induction-and-keyed-observations.md"
   trust:
     - "§5.1 Proof checker"
 
@@ -34,12 +39,16 @@ rule_families:
 rules:
   - CXXTYPE-004
   - CXXTYPE-005
+  - CXXTYPE-006
   - CXXTYPE-007
   - CXXTYPE-008
   - CXXTYPE-011
   - CXXTYPE-012
   - CXXTYPE-013
   - CXXTYPE-014
+  - CXXTYPE-015
+  - CXXTYPE-016
+  - INDUCT-001
   - WORD-004
 
 depends_on:
@@ -70,7 +79,9 @@ implementation:
   obligations:
     - compiler/obligations/src/generate_terms.cpp
     - compiler/obligations/src/definedness.cpp
-    - compiler/obligations/src/contracts_build.cpp
+    - compiler/obligations/src/contracts_membership.cpp
+    - compiler/obligations/src/generate_propositions.cpp
+    - compiler/obligations/src/math_collections.hpp
   automation:
     - compiler/automation/src/arithmetic.cpp
 
@@ -85,6 +96,8 @@ tests:
   positive:
     - tests/fixtures/integer_domains.cpp
     - tests/fixtures/equivalence/integer_domains.cpp
+    - tests/fixtures/mathematical_collections.cpp
+    - tests/fixtures/refinement_collection_membership.cpp
   negative:
     - tests/negative/integer_domains.sh
     - tests/fixtures/negative/twins/integer_domains.cpp
@@ -103,10 +116,16 @@ tests:
     - tests/fixtures/negative/domain_truncating_quotient.cpp
     - tests/fixtures/negative/domain_magnitude_bound.cpp
     - tests/fixtures/negative/domain_sequence_unimplemented.cpp
+    - tests/fixtures/negative/domain_sequence_unchecked_at.cpp
+    - tests/fixtures/negative/domain_map_unchecked_at.cpp
+    - tests/fixtures/negative/domain_collection_runtime.cpp
+    - tests/fixtures/negative/domain_refined_key.cpp
+    - tests/fixtures/negative/domain_refined_value.cpp
     - tests/fixtures/negative/domain_unknown_spelling.cpp
     - tests/fixtures/negative/domain_reserved_name.cpp
   unit:
     - tests/kernel/integer_domain_test.cpp
+    - tests/kernel/induction_test.cpp
     - tests/kernel/model_oracle_test.cpp
     - tests/unit/evidence_test.cpp
     - tests/unit/projection_test_erasure.cpp
@@ -118,5 +137,8 @@ required_test_categories:
   - exact integer arithmetic proves what no machine width does
   - machine values related to integers only through @Z(x) and @N(x)
   - nonnegativity of @N owed where formed and supposed where bound
+  - natural induction, with a missing or misplaced guard refused
+  - the bound or key of at owed, and a refined element, key or value outside its type refused
+  - collections equal exactly where their observations are
   - no runtime representation, and complete erasure
   - the kernel's bound on integer magnitude rejects, never wraps

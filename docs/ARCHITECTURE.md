@@ -1328,6 +1328,14 @@ live objects through the checker's own rules (`derive_node`, `derive_edge`,
 `arrive`); it belongs to the compiler, outside `resource/`, so the checker
 stays free of its producers, and nothing it builds is trusted.
 
+`compiler/driver/src/resource_gate.cpp` runs both within a compile under a
+profile. It takes a function the bridge lowered from the erased runtime unit
+under the standalone restrictions (`STATUS.md`, "Memory model status"), proves
+its logical obligations, writes the certificate, reads it back and puts it to
+`resource::check`. The function is covered (25.2) only where that check accepts
+without an assumption. The judgment holds for that compile and that unit; it is
+neither exported nor used for a call from another unit.
+
 ## 25.2 Memory safety profile: policy, domain and claim (RFC 0031)
 
 `--cppl-profile=` selects the profile in the driver, which hands it on as
@@ -1843,12 +1851,16 @@ recognizer   a `decreases` clause on a loop or a verified function, split into
              its lexicographic components (measure_components)
 projection   a loop's components become measure declarations at the head of
              its body; a function's become probe functions of its parameters
-bridge       measures read in the loop head's scope; `do` loops decide at each
+bridge       measures read in the loop head's scope, each an unsigned value or
+             one of `@N`; `do` loops decide at each
              iteration's end, a `for` without a condition only by leaving it
 elaboration  vir::Loop measures, vir::Contract::measures; a template's measure
              is refused
 obligations  every continuing loop path owes a lexicographic descent
-             (LoopDescent); functions that reach one another are one recursion
+             (LoopDescent), each component compared as an exact integer and
+             defined and in its domain at both readings; functions that reach
+             one another, through every override a dispatched call may reach,
+             are one recursion
              group, stated and reserved first, whose every internal call owes a
              descent (CallDescent) and supposes the callee's contract as the
              induction hypothesis; totality is the greatest fixed point over
@@ -1938,6 +1950,14 @@ recursive semantic validity required by its type as an entry premise; local
 construction inside verified code must prove that validity rather than relying
 on declaration spelling alone.
 
+A constructor and a destructor are verified callables over the places of the object
+(43). A delegation, a base's constructor and the destruction of a member, array
+element or base are planned by the bridge as calls on the matching places, in the
+order C++ runs them (`clang/src/constructors.cpp`, `destructions.cpp`,
+`base_subobjects.cpp`), and go through the one call composition. A step the plan
+cannot state refuses the whole construction or destruction (`SPEC.md` CLASS-019,
+CLASS-020).
+
 ---
 
 # 43. Inheritance and virtual dispatch
@@ -1985,8 +2005,10 @@ bridge       the receiver: the class's scalar places by `field_index_of`
              each place the callee may write or that may be one it writes;
              validity of refined places received by reference is kept by
              version (`valid_versions`) and charged at a return only where no
-             route charged it; virtual, volatile, class-template and
-             union/base-class members refused
+             route charged it; a base's member function receives the places of
+             the base subobject; what an override writes and its measure are
+             compared with the overridden function's (`contracts_overrides.cpp`);
+             volatile, class-template and union members refused
 elaboration  a refused member function reported by name; otherwise unchanged
 obligations  a return owes the stated postcondition; the validity of places
              received by reference is what callers suppose, not what a return
@@ -2190,6 +2212,23 @@ They do not acquire storage, lifetime, ABI or allocator semantics.
 
 Bridges from runtime structures to mathematical abstractions require explicit
 formal correspondence defined by `SPEC.md`/library models.
+
+The realized flow of the domains:
+
+```text
+projection   a domain becomes a declaration of the analysis namespace `$math`,
+             absent from the runtime program; `$` names a program spells are
+             refused
+bridge       recognizes the domains, `size`, `at` and `contains` by the
+             declaration Clang resolves, never by text
+obligations  `@Z` is the kernel's integer type of width 0 and `@N` the same type
+             with its membership; a collection is a nominal value read through
+             observations (math_collections.hpp); contracts_membership.cpp
+             states finiteness and the membership of elements, keys and values
+kernel       no collection type: a lookup by key is the keyed form of `elem`
+             (`KERNEL.md` 5), and extensional equality is an ordinary
+             proposition over observations
+```
 
 ---
 
@@ -2706,6 +2745,11 @@ Validation covers, as applicable:
 **[ARCH-ERASE-004]** Erasure validation failure is an internal/correspondence
 failure, never a successful verification result.
 
+After erasure the driver has Clang analyse the runtime program and compares, for
+each exported verified function, its linkage name and the observed ABI of its
+declaration with those of the analysed program (`TRUST.md` 30.1). A difference
+fails the compile before native code generation.
+
 ---
 
 # 63. Cross-translation-unit metadata
@@ -3021,6 +3065,17 @@ elaboration, obligation generation or automation
 (`tests/architecture/recheck_boundary.sh`). The format is exhaustive over the
 kernel's terms, types, propositions, proof terms and certificates: a former
 the kernel gains fails to compile until the format writes and reads it.
+
+A compile applies the same strictness to itself before it reports a claim as
+proven. It records its evidence, has the kernel check the recorded document again
+as a rechecker would, rebuilds the expected ordered inventory of claims
+from the generated obligations and compares the two, and it requires a trust closure for every
+claim counted as proven. A difference is an internal failure of the compile.
+
+With `CPPL_CAPTURE_REFINEMENT` set, a compile that emits evidence also writes
+`<evidence>.refinement.wire`, the observation of the unit that the Rocq certifier of
+the scalar fragment reads ([REFINEMENT.md](../tools/formal/REFINEMENT.md)). It
+changes no verdict and is an input of no other step.
 
 **[ARCH-EVIDENCE-001]** Evidence is written only for what the kernel accepted,
 and only by a compile that verified. A compile that fails leaves no evidence at

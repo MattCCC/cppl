@@ -14,8 +14,9 @@ summary: >
   local of its class is destroyed where its lifetime ends, at the end of its
   block and at every return, break, continue and forward goto that leaves it,
   after a returned value is computed and in reverse declaration order; each
-  destruction owes the precondition and reads each member. Virtual destructors,
-  members and bases whose destruction runs code, locals whose lifetime does not
+  destruction owes the precondition and reads each member. Members, array
+  elements and bases are destroyed after the body, in C++ order, each as such a
+  call. Virtual destructors, locals whose lifetime does not
   end with a block, temporaries, copies and explicit destructor calls are
   refused. An exception leaving a local's scope runs its destructor at what the
   throwing statement may have written, before a handler or the function's
@@ -49,6 +50,7 @@ rules:
   - CLASS-005
   - CLASS-015
   - CLASS-016
+  - CLASS-020
   - STMT-008
   - DEFINEDBEHAVIOR-010
   - DEFINEDBEHAVIOR-026
@@ -135,10 +137,11 @@ required_test_categories:
   - a member left indeterminate until its object's end, refused
   - a postcondition reading a member outside `old(...)`, refused
   - a postcondition the destructor does not establish, refused
-  - virtual destructors and members whose destruction runs code refused
+  - virtual destructors refused
+  - the destruction of a member, an element and a base leaving its precondition unmet, refused
   - a destruction an exception runs leaving the precondition unmet, refused
   - a call in a condition not shown not to throw while a local is alive, refused
-  - locals of an init-statement, static locals, temporaries, elements, members and explicit destructor calls refused
+  - locals of an init-statement, static locals, temporaries and explicit destructor calls refused
   - a destructor that may throw refused
   - erasure with destructors unchanged
 

@@ -765,6 +765,24 @@ law map_identity(@Map<int, int> xs)
     proves (Eq<@Map<int, int>>(xs, xs));
 ```
 
+`size`, `at` and `contains` read a collection. `at` owes its bound on a sequence and
+the presence of the key on a map:
+
+```cpp
+law sequence_read_is_reflexive(@Seq<int> s, @N i)
+    expects (i < size(s))
+    proves (at(s, i) == at(s, i));
+
+law nested_key(@Map<@Seq<int>, int> m, @Seq<int> k)
+    expects (contains(m, k))
+    proves (at(m, k) == at(m, k));
+```
+
+Two collections are equal when their observations are: the same length and elements,
+the same members, or the same keys with the same values. No operation builds or
+changes a collection, and none is related to a container such as `std::vector` by its
+type; state such a relation as a proposition (`SPEC.md` CXXTYPE-016).
+
 There is no implicit conversion from an unbounded mathematical result to a
 machine result. Signed overflow and invalid memory operations remain proof
 obligations, even when an idealized mathematical identity would hold.
@@ -1196,6 +1214,12 @@ The index is in scope in the predicate; `self` is the base value. Index metadata
 has no runtime representation. A dependent application such as `Index<N>` follows
 ordinary C++ template substitution; the refined base declaration must be visible
 at instantiation.
+
+An index may also be a value known only as a name: a binder of a quantifier, a
+parameter of a Law or proof, or a `const` parameter of a verified function taken by
+value, which a trailing result type may name as well. Both the parameter the index names
+and the parameter it types are `const`: `const unsigned n, const Index<n> i`. The checker then uses the
+predicate with that value in place of the index (`SPEC.md` DEP-006, DEP-007).
 
 There is one declaration/application spelling, not a second C++ template system.
 
@@ -1959,6 +1983,19 @@ proof unsigned_identity(unsigned n)
 }
 ```
 
+A parameter of `@N` uses the same two arms. Its successor is exact, so the arm has no
+range premise, only the hypothesis:
+
+```cpp
+proof natural_commutes(@N n, @N m)
+    proves (@Z(n) + @Z(m) == @Z(m) + @Z(n))
+{
+    induction n;
+}
+```
+
+A signed integer and `@Z` have no least value and are refused.
+
 `pred` binds the predecessor value.
 
 `assume ih : P;` names the hypothesis supplied by the induction principle. It
@@ -2010,11 +2047,15 @@ verified unsigned count(unsigned n)
 
 This establishes partial correctness.
 
+An invariant may be any proposition about values, a `forall`, an `exists` or an
+`Eq<T>(a, b)` included (`SPEC.md` LOOP-009). A memory capability is not one: state it in
+the function's contract.
+
 Adding `decreases (n - i)` requests termination as well: the measure belongs to a
 well-founded domain and strictly decreases on every continuing iteration.
 
-An unsigned bound is finite, ordered by the machine's own non-wrapping `<`; a
-signed measure has no least element and is refused.
+A measure is an unsigned value or a value of `@N`. Both are ordered by their exact
+value; a signed measure and one of `@Z` have no least element and are refused.
 
 <!-- cppl-example: verify -->
 
@@ -2428,9 +2469,9 @@ rests on, each kind apart:
   "string_encoding": "percent",
   "build": {
     "compiler": "1.2.0",
-    "verification_semantics": "cppl-verification-12",
-    "kernel": "cppl-kernel-0.14.0",
-    "formal_core": "cppl-core-0.14.0",
+    "verification_semantics": "cppl-verification-13",
+    "kernel": "cppl-kernel-0.17.0",
+    "formal_core": "cppl-core-0.17.0",
     "target": "x86_64-unknown-linux-gnu",
     ...
   },
@@ -2992,6 +3033,9 @@ A few things to know:
   `flags.count = 9u` is refused where nothing bounds it. Increment and
   compound assignment of a bit-field compute in its promoted type and are
   refused; write `flags.count = flags.count + 1u` instead.
+- A compound assignment of a `char` or `short` type computes in the promoted type and
+  converts back, and it is admitted where the right operand is an `int` or an
+  `unsigned int`. `++` and `--` on these types are refused; write the assignment out.
 - The obligation belongs to each evaluation: in a loop it is owed on every
   iteration, under the invariant; in a template it is owed per
   specialization, so `a + b` owes representability for `int` and nothing for
@@ -4111,13 +4155,15 @@ that callers were allowed to establish from the base interface.
 If the verifier cannot establish override compatibility, the override is
 rejected.
 
-This implementation does not check override compatibility yet, so it refuses
-`verified` on every virtual function -- one declared `virtual`, `override` or
-`final`, and one that overrides a virtual function without saying so -- and it
-refuses a call to a virtual function from a verified body, whether the call
-dispatches or names one function by qualification (`SPEC.md` CLASS-014). A
-non-virtual member function of a class that also has virtual ones is verified
-as usual.
+Every override of a verified virtual function must be verified too, and its contract
+is checked against the one it overrides (`SPEC.md` CLASS-014). An override
+may write only what the overridden function may write, so a write to a member the base
+does not have is refused. Where the base states `decreases`, each override states a
+measure with as many components that is at most the base's (CLASS-021).
+
+A memory capability in the contract of a virtual function, `pure` on one, and a
+virtual destructor are refused. `STATUS.md`, "Function contracts status", lists every
+restriction.
 
 ### 16.2. Constructors and destructors are lifetime boundaries
 
@@ -4153,10 +4199,33 @@ subobject lifetime and any effects performed by destructors.
 
 C++L must never reason about an object as still live after its lifetime has ended.
 
-This implementation does not model construction or destruction, so `verified`
-on a constructor or a destructor is refused where it is written (`SPEC.md`
-CLASS-015). Construct an object in a verified body with an aggregate
-initializer, or in ordinary C++, and verify the member functions that run on it.
+A verified constructor may delegate to another verified constructor of its class and
+may initialize a base by a braced list or a verified constructor (`SPEC.md`
+CLASS-019):
+
+```cpp
+struct Span {
+    unsigned length;
+    unsigned used;
+
+    verified Span(unsigned n)
+        ensures (length == n && used == 0u)
+        : length(n), used(0u)
+    {
+    }
+
+    verified Span()
+        ensures (length == 1u && used == 0u)
+        : Span(1u)
+    {
+    }
+};
+```
+
+Members, array elements and bases with verified destructors are destroyed after the
+body of the object's destructor, in C++ order, and each owes its precondition there
+(CLASS-020). Copy, move and inherited constructors, and virtual destructors, are
+refused. `STATUS.md`, "Function contracts status", lists every restriction.
 
 ## 17. Formatting and editor fixes
 
@@ -5756,9 +5825,7 @@ verified / expects / ensures
     = C++L
 ```
 
-The grammar admits this declaration. This implementation refuses it, since it
-does not yet check that every override honours the base contract (`SPEC.md`
-CLASS-014).
+Each override is checked against the base contract (`SPEC.md` CLASS-014, 16.1).
 
 ### C++L-specific vocabulary
 

@@ -165,7 +165,8 @@ compiler does what `STATUS.md` records as implemented, with the trust boundary
   on it. Nothing is trusted silently.
 - **What it does not claim.** A release does not claim:
   - that C++ outside the verified subset (RFC 0022) is verified;
-  - that the kernel's rules are mechanically proven sound: the Coq model proves
+  - that the native kernel or the compiler is mechanically proven correct: the
+    Rocq model proves
     a model of the checking judgment, with its normalization and arithmetic,
     sound (`KERNEL.md` 17), but the C++ kernel is not proven to implement it;
   - an ABI guarantee beyond Clang's own;
@@ -177,7 +178,9 @@ compiler does what `STATUS.md` records as implemented, with the trust boundary
     An explicit `validate<R>(e)` at the boundary is how unverified input enters
     a refinement checked.
 
-  1.0.0 is V1 (`STATUS.md`, "V1 closure"), and 1.1.0 and 1.2.0 extend it. Its
+  1.0.0 is V1 (`STATUS.md`, "V1 closure"), and 1.1.0 and 1.2.0 extend it. 1.2.0 is
+  in development; its criteria are in
+  [ROADMAP.md](ROADMAP.md#120---production-ready-mathematical-foundation). Its
   language specification and grammar are frozen at 1.2.0 (`SPEC.md`,
   `GRAMMAR.md`), and a later change to either needs an RFC and a new version.
   The kernel remains under active development; semantic changes follow the
