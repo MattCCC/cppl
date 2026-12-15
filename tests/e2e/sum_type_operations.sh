@@ -48,7 +48,7 @@ for standard in c++17 c++20 c++23; do
     "$CPPL" "-std=$standard" "$FIXTURES/sum_type_operations.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
     # SPEC: STDMODEL-003, STDMODEL-004
-    expect '^Function contracts proven: +12$'
+    expect '^Function contracts proven: +13$'
     expect '^Call preconditions proven: +[1-9][0-9]*$'
     expect '^Unresolved obligations: +0$'
     expect '^Trusted solvers: +0$'

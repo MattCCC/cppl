@@ -220,6 +220,18 @@ bool copied_payloads(const Type& type, CXType written) {
     return true;
 }
 
+// The first payload type of `type`, the C++ type `written`, whose destruction
+// may run a destructor the program provides, which replacing the payload held
+// would run (SPEC.md CLASS-020).
+std::optional<std::string> destroyed_payload(const Type& type, CXType written) {
+    for (std::size_t position = 1; position < type.projections.size(); ++position) {
+        if (destroys_program_object(payload_type(written, static_cast<std::uint32_t>(position)))) {
+            return type.projections[position].spelling;
+        }
+    }
+    return std::nullopt;
+}
+
 // A construction or write of `call`'s value holding `value` as payload
 // `projection`: the summary stating that state and that payload (TRUST.md
 // TCB-LIB-014).
@@ -459,6 +471,14 @@ Expr sum_value(const SumCall& call, CXCursor cursor, const Signature& signature,
     }
     if (signature.clause) {
         return unsupported_expression(cursor, "a value of " + model + " is constructed only in a body");
+    }
+    if (!call.constructor) {
+        if (const std::optional<std::string> destroyed = destroyed_payload(call.type, call.written)) {
+            return unsupported_expression(cursor, "'" + qualified + "' destroys the payload held, and destroying '" +
+                                                      *destroyed +
+                                                      "' runs a destructor whose effects are not modeled there "
+                                                      "(SPEC.md CLASS-020)");
+        }
     }
     const auto emplaced = [&](std::uint32_t projection, const std::optional<CXCursor>& argument) -> Expr {
         if (projection >= call.type.projections.size()) {
