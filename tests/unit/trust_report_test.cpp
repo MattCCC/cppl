@@ -10,10 +10,10 @@
 #include "cppl/artifact/interface.hpp"
 #include "cppl/driver/scratch.hpp"
 #include "cppl/driver/trust_report.hpp"
+#include "cppl/json/json.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
-#include "cppl/lsp/json.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/obligations/trust.hpp"
 #include "cppl/source/digest.hpp"
@@ -37,7 +37,7 @@
 namespace {
 
 namespace d = cppl::driver;
-namespace j = cppl::lsp::json;
+namespace j = cppl::json;
 namespace k = cppl::kernel;
 namespace o = cppl::obligations;
 

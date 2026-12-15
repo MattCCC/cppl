@@ -1,6 +1,6 @@
 #include "cppl/lsp/transport.hpp"
 
-#include "cppl/lsp/json.hpp"
+#include "cppl/json/json.hpp"
 #include "cppl/lsp/server.hpp"
 #include "cppl/lsp/workspace_index.hpp"
 #include "transport_dispatcher.hpp"

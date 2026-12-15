@@ -97,7 +97,7 @@ function(cppl_add_fuzz_target name)
         TIMEOUT ${CPPL_FUZZ_TIMEOUT})
 endfunction()
 
-cppl_add_fuzz_target(lsp_json LIBRARIES cppl_lsp MAX_LEN 65536)
+cppl_add_fuzz_target(json LIBRARIES cppl_json MAX_LEN 65536)
 cppl_add_fuzz_target(lsp_message LIBRARIES cppl_lsp MAX_LEN 65536 MALLOC_LIMIT_MB 16)
 cppl_add_fuzz_target(lsp_uri LIBRARIES cppl_lsp)
 cppl_add_fuzz_target(frontend LIBRARIES cppl_frontend cppl_erasure cppl_diagnostics MAX_LEN 16384)

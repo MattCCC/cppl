@@ -3,7 +3,7 @@
 // writes may cost more memory than it actually sends, or be read as a length
 // it did not state (tests/fuzz/lsp_message.cpp searches for more).
 
-#include "cppl/lsp/json.hpp"
+#include "cppl/json/json.hpp"
 #include "cppl/lsp/transport.hpp"
 #include "cppl/testing/test.hpp"
 
@@ -21,7 +21,7 @@ std::optional<std::string> read(const std::string& stream, bool& refused) {
     refused = false;
     try {
         return read_message(input);
-    } catch (const json::Error&) {
+    } catch (const cppl::json::Error&) {
         refused = true;
         return std::nullopt;
     }

@@ -1,7 +1,7 @@
 #include "cppl/lsp/compile_commands.hpp"
 
 #include "cppl/driver/options.hpp"
-#include "cppl/lsp/json.hpp"
+#include "cppl/json/json.hpp"
 
 #include <algorithm>
 #include <array>

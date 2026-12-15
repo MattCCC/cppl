@@ -2,7 +2,7 @@
 // synchronization, and the diagnostics it publishes.
 
 #include "cppl/clang/editor.hpp"
-#include "cppl/lsp/json.hpp"
+#include "cppl/json/json.hpp"
 #include "cppl/lsp/protocol.hpp"
 #include "cppl/lsp/semantic_tokens.hpp"
 #include "cppl/lsp/server.hpp"

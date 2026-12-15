@@ -63,6 +63,8 @@ set(CPPL_NON_SEMANTIC_COMPONENTS
     compiler/erasure
     # Source layout only.
     compiler/formatter
+    # JSON values, for the tools that speak it; no verdict depends on it.
+    src/json
     # The editor server; it never writes or reads an interface.
     src/lsp
     # Command-line tools (the formatter, the language server and the rule

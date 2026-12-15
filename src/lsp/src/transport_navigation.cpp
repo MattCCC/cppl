@@ -2,7 +2,7 @@
 // symbols and renames.
 
 #include "cppl/clang/editor.hpp"
-#include "cppl/lsp/json.hpp"
+#include "cppl/json/json.hpp"
 #include "cppl/lsp/protocol.hpp"
 #include "cppl/lsp/server.hpp"
 #include "cppl/lsp/workspace_index.hpp"
