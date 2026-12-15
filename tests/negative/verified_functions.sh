@@ -194,4 +194,37 @@ test "$status" -ne 0
 test ! -e "$run/after_subscript.o"
 grep -q "it calls a function that is not declared pure" "$run/after_subscript.err"
 
+# SPEC: DECLCOVER-021
+# An attribute Clang compiles a function by as if a fact held asserts what no
+# obligation states, on any redeclaration and in every spelling; the accepted
+# twins are in fixtures/verified_functions.cpp.
+for standard in c++17 c++20; do
+    status=0
+    "$CPPL" "-std=$standard" -c "$FIXTURES/asserting_attributes.cpp" -o "$run/attributes.o" \
+        > "$run/attributes.out" 2> "$run/attributes.err" || status=$?
+    test "$status" -ne 0
+    test ! -e "$run/attributes.o"
+    while IFS='|' read -r at attribute subject; do
+        if ! grep -qF "asserting_attributes.cpp:$at: error [unsupported-semantics]: attribute '$attribute' on $subject asserts a fact the compiler assumes and nothing proves" \
+            "$run/attributes.err"; then
+            echo "attribute '$attribute' on $subject was not refused in $standard" >&2
+            cat "$run/attributes.err" >&2
+            exit 1
+        fi
+    done <<'ATTRIBUTES'
+7:23|noreturn|verified function 'declared'
+15:32|noreturn|verified function 'from_macro'
+21:45|noreturn|verified function 'gnu_noreturn'
+28:7|noreturn|verified function 'typed'
+36:34|const|verified function 'constant'
+46:19|pure|verified function 'local_pure'
+52:19|nonnull|verified function 'parameter'
+59:25|noreturn|verified function 'generic'
+68:37|pure|verified function 'Cell::read'
+80:28|const|the closure called here
+ATTRIBUTES
+    grep -qF "asserting_attributes.cpp:96:38: error [unsupported-semantics]: attribute 'cleanup' calls a function where the variable's scope ends, which is not modeled" \
+        "$run/attributes.err"
+done
+
 echo 'false contracts and unsupported verified bodies fail closed'
