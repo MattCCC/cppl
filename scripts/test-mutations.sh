@@ -268,6 +268,7 @@ capability-reuse-bound	clang/src/formed_places.cpp	if (owed.empty() || stated->e
 capability-receiver-bound	clang/src/formed_places.cpp	granted_capability(position, kind);	granted_capability(position, kind); if (stated != nullptr) { continue; }	^negative_memory_capabilities$
 capability-empty-receiver-bound	clang/src/formed_places.cpp	if (receiver->leaves.empty()) {	if (false && receiver->leaves.empty()) {	^negative_memory_capabilities$
 base-list-destroyed-base	clang/src/declarations.cpp	convert_type(base, 0, ReferenceModel::Opaque, refinements, DestructorModel::Scoped);	convert_type(base, 0, ReferenceModel::Opaque, refinements);	^negative_constructor_adversarial$
+sum-payload-destroyed	clang/src/sum_types.cpp	if (destroys_program_object(payload_type(	if (false && destroys_program_object(payload_type(	^negative_sum_type_operations$
 parameter-destroyed	clang/src/lowering.cpp	if (clang_getArrayElementType(passed).kind == CXType_Invalid && destroys_program_object(passed)) {	if (false && clang_getArrayElementType(passed).kind == CXType_Invalid && destroys_program_object(passed)) {	^negative_struct_values$
 destroyed-library-payload	clang/src/types.cpp	if (destroys_program_object(clang_Type_getTemplateArgumentAsType(type, static_cast<unsigned>(at)),	if (false && destroys_program_object(clang_Type_getTemplateArgumentAsType(type, static_cast<unsigned>(at)),	^negative_struct_values$
 destroyed-sequence-elements	clang/src/types.cpp	return sequence_refusal(type, declaration, kind).has_value();	return false;	^negative_struct_values$

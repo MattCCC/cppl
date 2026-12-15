@@ -113,4 +113,18 @@ refuse sum_unmodeled_forms \
     "verified function 'paired' has a body this implementation cannot state as a value: 'std::optional::operator*' reads a payload of type 'Pair', which is not modeled: only a scalar, or a struct whose members are all such payloads, is" \
     "the alternative 'std::variant::emplace' constructs is not one alternative of 'std::variant<int, int>'"
 
+# SPEC: STDMODEL-003, STDMODEL-004, CLASS-020
+# Replacing the payload held destroys it, and a destructor the program provides
+# has effects the summary does not state.
+destroys() {
+    echo "'$1' destroys the payload held, and destroying '$2' runs a destructor whose effects are not modeled there"
+}
+refuse sum_payload_destroyed \
+    "verified function 'reset' has a body this implementation cannot state as a value: $(destroys std::optional::reset Guard)" \
+    "verified function 'emptied' has a body this implementation cannot state as a value: $(destroys 'std::optional::operator=' Pair)" \
+    "verified function 'assigned' has a body this implementation cannot state as a value: $(destroys 'std::optional::operator=' Guard)" \
+    "verified function 'swapped' has a body this implementation cannot state as a value: $(destroys std::optional::swap Guard)" \
+    "verified function 'switched' has a body this implementation cannot state as a value: $(destroys 'std::variant::operator=' Guard)" \
+    "verified function 'emplaced' has a body this implementation cannot state as a value: $(destroys std::variant::emplace Guard)"
+
 echo 'std::optional, std::variant and std::expected operations refused past their boundaries'

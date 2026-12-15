@@ -12,6 +12,7 @@
 // run time: the program keeps every operation exactly as written.
 #include <optional>
 #include <variant>
+#include <vector>
 
 // SPEC: STDMODEL-003
 // A payload established by construction is the one read back.
@@ -147,7 +148,25 @@ verified int first_alternative()
     return std::get<0>(v);
 }
 
+// SPEC: STDMODEL-003, CLASS-020
+// Destroying a payload that runs no destructor of the program's changes
+// nothing else. Twin of `negative/sum_payload_destroyed.cpp`.
+struct Level {
+    unsigned held;
+    unsigned spare;
+};
+
+verified unsigned emptied(std::optional<Level>& level, std::optional<std::vector<unsigned>>& row, unsigned x)
+    ensures (result == x)
+{
+    level.reset();
+    row = std::nullopt;
+    return x;
+}
+
 int main() {
+    std::optional<Level> level = Level{1u, 2u};
+    std::optional<std::vector<unsigned>> row = std::vector<unsigned>{1u};
     std::optional<int> held = 4;
     int failures = 0;
     failures += engaged(3) == 3 ? 0 : 1;
@@ -161,5 +180,6 @@ int main() {
     failures += switched_index(1) == 1ull ? 0 : 1;
     failures += by_type(10) == 10 ? 0 : 1;
     failures += first_alternative() == 0 ? 0 : 1;
+    failures += emptied(level, row, 7u) == 7u && !level.has_value() && !row.has_value() ? 0 : 1;
     return failures;
 }
