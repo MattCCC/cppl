@@ -3,10 +3,14 @@
 ## Status
 
 Accepted, implemented for constructors of classes whose members are tracked
-scalars, arrays and classes of them, with no base that constructs or holds
-data. Delegating and inherited constructors, members whose class constructs,
-copy and move constructors and exceptions escaping a constructor remain
-refused (`SPEC.md` CLASS-015). Destructors are RFC 0028.
+scalars, arrays and classes of them, and whose direct bases are nonvirtual and
+not polymorphic. Delegation to another constructor of the class and initialization
+of a base by a constructor are implemented for verified constructors defined in the
+translation unit (`SPEC.md` CLASS-019; "Delegation and base construction" below).
+Inherited constructors, members whose class provides a constructor, copy and move
+constructors, construction of virtual or polymorphic bases and exceptions escaping a
+constructor remain refused (`SPEC.md` CLASS-015). Destructors are RFC 0028. The
+maturity is `docs/STATUS.md`, "Verified constructors".
 
 ## Summary
 
@@ -48,7 +52,7 @@ naturally established there.
 
 ## Non-goals
 
-- Delegating, inherited and base construction.
+- Inherited construction, and construction of virtual or polymorphic bases.
 - Members whose class declares a constructor, and copy and move constructors.
 - Exceptions escaping a constructor.
 - Destructors and the end of an object's lifetime.
@@ -98,6 +102,30 @@ entering at values nothing states, and takes each back at a fresh version of
 which the postcondition is supposed. A place of the summary is assigned; any
 other place has a flag false. A constructor with no definition in the unit has
 an empty summary.
+
+### Delegation and base construction
+
+A delegating constructor and a base initializer that names a constructor are calls
+(`SPEC.md` CLASS-019). The constructor called is verified and defined in the
+translation unit. Its places are matched to the places of the object under
+construction by their declarations. The caller owes its precondition, supposes its
+postcondition and takes as initialized exactly the places the called constructor's
+summary guarantees; a place it leaves is owed by the caller or keeps a false flag. An
+argument is a scalar expression over the constructor's own parameters, without side
+effects or a read of the object under construction. A default argument is admitted where
+it is such an expression. A chain of
+delegation has at most 32 steps.
+
+A direct base that is nonvirtual and not polymorphic is initialized before the
+members, in declaration order. Its initializer is a braced list for an aggregate, the
+value initialization `B()` or `B{}` of a class without a provided constructor, or such
+a call. A base whose class provides a constructor is named in the mem-initializer
+list; the implicit call of a provided default constructor is refused.
+
+A default member initializer that is not a constant is evaluated where C++ evaluates
+it, for a scalar member of the class itself, with the members initialized before it
+available. A constructor defaulted on its first declaration initializes member by
+member.
 
 ## Runtime semantics
 
@@ -173,5 +201,5 @@ unverified function.
 
 ## Unresolved questions
 
-How a constructor's summary crosses a translation-unit boundary, and how
-delegating construction composes two summaries.
+How a constructor's summary crosses a translation-unit boundary, and how virtual
+and polymorphic bases are constructed.

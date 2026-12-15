@@ -4,9 +4,11 @@
 > [RFC 0015](0015-canonical-language-surface.md) and the
 > [normative grammar](../GRAMMAR.md). Semantic rationale remains applicable.
 
-Status: accepted design decision. Its case-analysis half is implemented, over
-generic decomposition providers; its induction and proof-only-domain halves are
-not. Normative rules are SPEC.md 19–21 and GRAMMAR.md 5.7–5.9, 18 and 20. It
+Status: accepted design decision. Case analysis is implemented over generic
+decomposition providers (RFC 0013), induction over unsigned machine integers
+(RFC 0022) and over `@N` (RFC 0036), and the proof-only domains by RFC 0026 and
+RFC 0036; STATUS.md states how far each has come. Normative rules are SPEC.md
+19–21 and GRAMMAR.md 5.7–5.9, 18 and 20. It
 supersedes the earlier `data` declarations and `match` expressions, which were
 specified but never implemented.
 

@@ -2,10 +2,13 @@
 
 ## Status
 
-Accepted, implemented for virtual functions that do not write their object, in
-a world closed at the translation unit. Overrides that may write their object,
-memory capabilities and measures on virtual functions, and recursion closed by
-a dispatched call remain refused (`SPEC.md` CLASS-018).
+Accepted, implemented in a world closed at the translation unit. Virtual functions
+that may write their object, measures on virtual functions and recursion closed by a
+dispatched call were left out at first and are implemented by comparing effects and
+measures (`SPEC.md` CLASS-021; "Effects and termination" below). A memory capability
+in the contract of a virtual function, `pure` on one and virtual destructors remain
+refused (`SPEC.md` CLASS-018, CLASS-015). The maturity is `docs/STATUS.md`,
+"Virtual function contracts".
 
 ## Summary
 
@@ -43,11 +46,7 @@ fragment entirely.
 
 ## Non-goals
 
-- Comparing effects (CONTRACT-015): a virtual function that may write its
-  object stays refused, and so does one whose contract states a memory
-  capability.
-- Termination across overrides: `decreases` on a virtual function and
-  recursion closed by a dispatched call stay refused (TERMINATION-007).
+- Memory capabilities in the contract of a virtual function.
 - Open class hierarchies across translation units (TUBOUND-001).
 - Bases with data members, virtual bases and multiple inheritance (CLASS-015).
 
@@ -108,6 +107,30 @@ nor lists it. A dispatched call relies on the callee's contract and on each
 override's, so totality and the trust closure follow all of them; a target
 not established in the unit refuses the caller.
 
+### Effects and termination
+
+The members an override may write are compared with those the overridden function
+may write, place by place, through the embedding of the base subobject into the
+derived object. An override may write fewer and never more; a write to a member the
+base does not have is one more. Written parameters are compared by position, and
+their reference and constness modes agree.
+
+A measure may be stated on a virtual function, pure virtual ones included. It owes
+definedness and membership in its domain under the function's own precondition. An
+override of such a function states a measure with the same number of components and
+owes, under the base's precondition,
+
+```text
+measure_O(params) <= measure_B(sigma params)
+```
+
+in the lexicographic order of exact integers. The requirement passes to every direct
+and transitive override. A recursive call dispatched on a dynamic type is admitted
+when each override in the cycle states a measure, and owes strict descent against the
+measure of the function it names. Since every override's measure is at most that one,
+the call descends whichever override runs. The contract of a pure virtual function
+without a definition is a specification and is never reported as terminating.
+
 ## Runtime semantics
 
 Unchanged: the call dispatches through the virtual table as C++ says.
@@ -135,9 +158,10 @@ local ones included; a call through a class of external linkage that is not
 final; a call a template specialization may reach; a qualified call to a pure
 virtual function; a call that may run an override with unsafe code that may
 write its object (`TRUST.md` TCB-UNSAFE-004); a call through a pointer without
-`readable`; a non-const virtual function, one whose object has a `mutable`
-member, one stating `decreases` or a memory capability; recursion closed by a
-dispatched call.
+`readable`; an override that may write a place the overridden function may not; a
+virtual function whose contract states a memory capability; an override without the
+measure its base requires, or with one not shown to be at most the base's; recursion
+closed by a dispatched call some override of which has no measure.
 
 ## Trust impact
 
