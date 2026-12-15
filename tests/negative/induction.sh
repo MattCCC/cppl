@@ -104,10 +104,10 @@ refuse induction_hypothesis_outside_step \
     "error [elaboration]: no proof or assumed premise named 'hypothesis' is in scope here"
 
 # SPEC: INDUCT-004
-# Only an unsigned machine integer has a principle: not a signed integer, an
-# enumeration, a refinement, a pointer or a class, whatever is claimed of it.
+# Machine induction requires an unsigned integer. The separate natural
+# principle requires an explicit @N binder.
 refuse induction_signed_subject "error [proof-failure]: induction over 'x' has no principle"
-reject enumeration_subject "induction over 'm' has no principle: its type 'Mode' is not an unsigned integer type" <<'CPP'
+reject enumeration_subject "induction over 'm' has no principle: its type 'Mode' is not @N or an unsigned machine integer type" <<'CPP'
 enum class Mode : unsigned { idle = 0u, busy = 1u };
 proof p(Mode m) proves (add(0u, 1u) == 1u) {
     induction m;

@@ -4,6 +4,7 @@
 #include "call_objects.hpp"
 #include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
+#include "cppl/source/math_domain.hpp"
 #include "default_arguments.hpp"
 #include "domains.hpp"
 #include "expressions.hpp"
@@ -34,14 +35,17 @@ using bridge::take;
 
 namespace {
 
-// Ghost state is an integer or a Boolean value. A class, pointer, reference or
-// array could construct, destroy or alias runtime objects, and a volatile read
-// is itself an effect (SPEC.md GHOST-001).
+// Ghost state is a scalar or a proof-only mathematical collection. The
+// generated analysis-only collection declarations are not runtime classes.
+// Ordinary classes, pointers, references and arrays remain refused.
 bool ghost_scalar(CXType type) {
     const CXType canonical = clang_getCanonicalType(type);
-    if (clang_isVolatileQualifiedType(canonical) != 0) {
+    if (clang_isVolatileQualifiedType(canonical) != 0 || canonical.kind == CXType_LValueReference ||
+        canonical.kind == CXType_RValueReference) {
         return false;
     }
+    if (const auto collection = collection_type(type, 0, nullptr))
+        return collection->kind == TypeKind::Value;
     switch (canonical.kind) {
         case CXType_Bool:
         case CXType_Char_U:
@@ -188,7 +192,7 @@ void GhostScan::admit(CXCursor declaration) {
     const CXType type = clang_getCursorType(declaration);
     if (!ghost_scalar(type)) {
         error("ghost '" + name + "' has type '" + take(clang_getTypeSpelling(type)) +
-                  "'; ghost state is an integer or a Boolean value",
+                  "'; ghost state is an integer or a Boolean value, or a modeled mathematical collection",
               "a class, a pointer, a reference or an array could construct, destroy or alias runtime objects, "
               "and a volatile object is read by an effect (SPEC.md GHOST-001, GHOST-002)",
               declaration);
@@ -214,7 +218,7 @@ void GhostScan::collect_calls(CXCursor cursor, const std::string& ghost, unsigne
     if (depth > kMaxExpressionDepth) {
         return;
     }
-    if (clang_getCursorKind(cursor) == CXCursor_CallExpr) {
+    if (clang_getCursorKind(cursor) == CXCursor_CallExpr && !mathematical_intrinsic_call(cursor)) {
         const CXCursor callee = clang_getCursorReferenced(cursor);
         calls.push_back(Function::GhostCall{
             clang_Cursor_isNull(callee) != 0 ? std::string{} : take(clang_getCursorUSR(callee)),
@@ -306,7 +310,8 @@ std::optional<Expr> BodyLowering::lower_ghost_declaration(const std::vector<CXCu
     }
     const CXType written = clang_getCursorType(declaration);
     Type type = convert_type(written, 0, ReferenceModel::Opaque, refinements);
-    if (type.kind != TypeKind::Int && type.kind != TypeKind::Bool) {
+    const bool collection = type.kind == TypeKind::Value && source::is_math_collection(type.representation.identity);
+    if (type.kind != TypeKind::Int && type.kind != TypeKind::Bool && !collection) {
         return reject("ghost '" + name + "' has type '" + type.spelling + "', which is not modeled");
     }
     if (refinements != nullptr) {
@@ -323,7 +328,8 @@ std::optional<Expr> BodyLowering::lower_ghost_declaration(const std::vector<CXCu
         initializer = elements[0];
     }
     Expr value = build_expression(initializer, signature, locals, 0);
-    if (!std::holds_alternative<Unsupported>(value.node) && !same_modeled_value(type, value.type)) {
+    if (!std::holds_alternative<Unsupported>(value.node) &&
+        (!same_modeled_value(type, value.type) || (collection && !same_math_value_type(type, value.type)))) {
         return reject("initializing ghost '" + name + "' of type '" + type.spelling + "' from '" + value.type.spelling +
                       "' is a conversion that is not modeled");
     }

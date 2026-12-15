@@ -1,6 +1,7 @@
 // Lowering VIR propositions into core propositions, with the memberships
 // their refined quantified variables carry.
 
+#include "contracts_conditions.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
@@ -12,9 +13,11 @@
 #include "definedness.hpp"
 #include "generate_detail.hpp"
 #include "lowering.hpp"
+#include "math_collections.hpp"
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <expected>
 #include <optional>
 #include <ranges>
@@ -153,19 +156,6 @@ std::expected<kernel::Proposition, Failure> state_membership(const Program& prog
             body = kernel::Proposition::conjunction(**member, std::move(body));
     }
     return body;
-}
-
-// Whether a value of `type` must satisfy a refinement: the type's own, or a
-// component's at any depth (SPEC.md 17.6). A type nested past the bound is
-// counted as one, so nothing deeper goes unasked.
-bool carries_refinement(const vir::Type& type, unsigned depth = 0) {
-    if (type.is_refined() || depth > 32)
-        return true;
-    if (!type.is_value())
-        return false;
-    return std::ranges::any_of(std::get<vir::ValueType>(type.node).projections, [depth](const vir::Type& component) {
-        return carries_refinement(component, depth + 1);
-    });
 }
 
 } // namespace
@@ -322,19 +312,10 @@ std::expected<Specification, Failure> lowered(const vir::Expr& expression, const
             !(equality->operands[1].type == equality->operand_type)) {
             return fail("malformed formal equality", location);
         }
-        // `Eq<R>(a, b)` equates two values of `R`. Its operands are values of
-        // the base type, and nothing here shows them members of `R`, so the
-        // equality would hold of values outside the type it names (SPEC.md
-        // FORALL-001, REFINE-003). It is refused rather than stated at the base
-        // type.
-        if (carries_refinement(equality->operand_type)) {
-            const vir::Type& named = equality->operand_type;
-            return fail("formal equality at '" +
-                            (named.is_refined() ? named.refinements.front().name : vir::spelled(named)) +
-                            "' equates values of a refinement type, and its operands are not shown to be values of "
-                            "it; state the equality at its base type",
-                        location);
-        }
+        // The core equality is at the erased base type. The definedness walk
+        // separately owes both memberships at the exact verification type
+        // written in Eq<R>; neither the premise nor an enclosing connective
+        // may use the equality without those requirements.
         TermLowering lowering(definitions, parameter_count, reach.calls);
         lowering.specifying(*reach.guarded);
         auto lhs = lowering.lower(equality->operands[0]);
@@ -343,12 +324,14 @@ std::expected<Specification, Failure> lowered(const vir::Expr& expression, const
         auto rhs = lowering.lower(equality->operands[1]);
         if (!rhs)
             return std::unexpected(rhs.error());
-        auto required =
-            detail::definedness_of(expression, specification_terms(definitions, parameter_count, reach), reach.guarded);
+        auto required = detail::definedness_of(expression, specification_terms(definitions, parameter_count, reach),
+                                               reach.guarded, &program);
         if (!required)
             return std::unexpected(required.error());
-        kernel::Proposition truth = kernel::Proposition::equality(*type, std::move(*lhs), std::move(*rhs));
-        return Specification{detail::requiring(*required, truth), std::move(*required), std::move(truth)};
+        auto truth = math_collections::equivalent(equality->operand_type, *lhs, *rhs);
+        if (!truth)
+            return std::unexpected(truth.error());
+        return Specification{detail::requiring(*required, *truth), std::move(*required), std::move(*truth)};
     }
 
     // A C++ condition states that it evaluates to true, and that every
@@ -358,7 +341,8 @@ std::expected<Specification, Failure> lowered(const vir::Expr& expression, const
     // alone, exactly as before.
     if (!expression.type.is_boolean())
         return fail("it does not state a comparison", location);
-    return detail::specification(expression, specification_terms(definitions, parameter_count, reach), reach.guarded);
+    return detail::specification(expression, specification_terms(definitions, parameter_count, reach), reach.guarded,
+                                 &program);
 }
 
 } // namespace

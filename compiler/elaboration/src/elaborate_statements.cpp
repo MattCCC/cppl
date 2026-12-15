@@ -568,10 +568,10 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
                     type.is_refined()) {
                     report(engine, diagnostics::Category::ProofFailure, statement.location,
                            "induction over '" + statement.reference + "' has no principle: its type '" +
-                               vir::spelled(type) + "' is not an unsigned integer type",
-                           "C++L defines induction over the unsigned machine integers, from zero by successor below "
-                           "the type's maximum; signed integers, enumerations, refinements, pointers and classes "
-                           "acquire no principle from their type (SPEC.md INDUCT-003, INDUCT-004)");
+                               vir::spelled(type) + "' is not @N or an unsigned machine integer type",
+                           "C++L defines induction over mathematical naturals and unsigned machine integers. "
+                           "Signed machine integers, @Z, enumerations, refinements, pointers and classes "
+                           "acquire no principle from their type (SPEC.md INDUCT-001 through INDUCT-004)");
                     return std::nullopt;
                 }
 
@@ -585,7 +585,8 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
                     record.location = statement.location;
                     record.subject = statement.reference;
                     record.representation = vir::spelled(type);
-                    record.provider = "the unsigned induction principle";
+                    record.provider = type.is_domain() ? "the mathematical natural induction principle"
+                                                       : "the unsigned machine induction principle";
                     record.induction = true;
                     record.states.push_back({"zero", {}, false});
                     record.states.push_back({"successor", {"pred"}, false});
@@ -608,9 +609,9 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
                     const bool zero = arm.spelling == "zero";
                     if (!zero && arm.spelling != "successor") {
                         report(engine, diagnostics::Category::ProofFailure, arm.location,
-                               "induction over an unsigned integer has the cases 'zero' and 'successor(pred)', and '" +
+                               "induction over this domain has the cases 'zero' and 'successor(pred)', and '" +
                                    arm.spelling + "' is not one",
-                               "there is no wildcard arm (SPEC.md INDUCT-003)");
+                               "there is no wildcard arm (SPEC.md INDUCT-001, INDUCT-003)");
                         return std::nullopt;
                     }
                     if (zero ? has_zero : has_successor) {

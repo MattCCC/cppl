@@ -535,14 +535,18 @@ CPPL_TEST(a_binder_of_an_unstated_refinement_is_refused) {
     }
 }
 
-// `Eq<Small>(a, b)` equates values of Small whose operands are not shown to be
-// any, so it is refused.
-CPPL_TEST(a_formal_equality_at_a_refinement_type_is_refused) {
+// `Eq<Small>(a, b)` equates values of Small, so the proposition states that
+// both operands are such values beside their equality, and fails where one is
+// not shown to be.
+CPPL_TEST(a_formal_equality_at_a_refinement_type_states_membership) {
     cppl::diagnostics::Engine engine;
     v::Expr goal;
     goal.type = v::Type::proposition();
     goal.node = v::FormalEquality{small(), {value(0), value(0)}};
     const auto program = refined(integer, std::move(goal), engine);
-    CPPL_CHECK(engine.has_errors());
-    CPPL_CHECK(program.obligations.empty());
+    CPPL_CHECK(!engine.has_errors());
+    const auto& parameter = std::get<k::Forall>(program.obligations.at(0).goal.node);
+    CPPL_CHECK(std::holds_alternative<k::And>(parameter.body->node));
+    const auto checked = cppl::automation::verify(program, engine);
+    CPPL_CHECK(!checked.at(0).verdict.is_proven());
 }

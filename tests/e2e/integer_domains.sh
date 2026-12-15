@@ -32,5 +32,32 @@ for standard in c++17 c++20 c++23; do
     "$CLANG" "-std=$standard" -x c++-cpp-output -pedantic-errors -Werror \
         "$run/runtime.cpp" -o "$run/erased"
     "$run/erased"
+    "$CPPL" "-std=$standard" "$FIXTURES/mathematical_collections.cpp" -o "$run/collections" \
+        --cppl-trust-report "--cppl-emit-projection=$run/collections.cpp" > "$run/collections.report"
+    grep -Eq '^Laws proven: +5$' "$run/collections.report"
+    grep -Eq '^Proof declarations proven: +1$' "$run/collections.report"
+    grep -Eq '^Unresolved obligations: +0$' "$run/collections.report"
+    grep -Eq '^Trusted external axioms: +0$' "$run/collections.report"
+    "$run/collections"
+    if grep -v '^# [0-9]' "$run/collections.cpp" | grep -Eq '@|\$math|\$Seq|\$Set|\$Map'; then
+        echo 'a mathematical collection survived erasure' >&2
+        exit 1
+    fi
+    "$CLANG" "-std=$standard" -x c++-cpp-output -pedantic-errors -Werror \
+        "$run/collections.cpp" -o "$run/collections.erased"
+    "$run/collections.erased"
+    "$CPPL" "-std=$standard" "$FIXTURES/refinement_collection_membership.cpp" -o "$run/membership" \
+        --cppl-trust-report "--cppl-emit-projection=$run/membership.cpp" > "$run/membership.report"
+    grep -Eq '^Laws proven: +6$' "$run/membership.report"
+    grep -Eq '^Unresolved obligations: +0$' "$run/membership.report"
+    grep -Eq '^Trusted external axioms: +0$' "$run/membership.report"
+    "$run/membership"
+    if grep -v '^# [0-9]' "$run/membership.cpp" | grep -Eq '@|\$math|\$Seq|\$Set|\$Map'; then
+        echo 'a refinement collection survived erasure' >&2
+        exit 1
+    fi
+    "$CLANG" "-std=$standard" -x c++-cpp-output -pedantic-errors -Werror \
+        "$run/membership.cpp" -o "$run/membership.erased"
+    "$run/membership.erased"
 done
-echo 'exact integer reasoning verified with no runtime representation'
+echo 'exact integer and collection reasoning verified with no runtime representation'

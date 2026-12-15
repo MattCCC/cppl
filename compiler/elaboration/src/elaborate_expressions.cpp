@@ -3,6 +3,7 @@
 
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/location.hpp"
+#include "cppl/source/math_domain.hpp"
 #include "cppl/vir/expr.hpp"
 #include "cppl/vir/ids.hpp"
 #include "cppl/vir/place.hpp"
@@ -217,6 +218,30 @@ std::optional<vir::Expr> ExpressionElaborator::convert(const clangbridge::Expr& 
         result.node = vir::Projection{projection->index, {std::move(*operand)}};
         return result;
     }
+    if (const auto* element = std::get_if<clangbridge::Element>(&expr.node)) {
+        if (element->operands.size() != 2) {
+            failure_ = Failure{"malformed indexed observation", expr.location};
+            return std::nullopt;
+        }
+        auto subject = convert(element->operands[0]);
+        auto key = convert(element->operands[1]);
+        if (!subject || !key)
+            return std::nullopt;
+        // A value's array is its components in the core, which no index term
+        // observes; only a mathematical collection's lookup is keyed.
+        if (source::math_domain(subject->type.representation.identity) != source::MathDomain::Lookup) {
+            failure_ = Failure{"this expression form has no formal meaning in this implementation", expr.location};
+            return std::nullopt;
+        }
+        const auto* metadata = std::get_if<vir::ValueType>(&subject->type.node);
+        if (metadata == nullptr || metadata->projections.size() != 2 || metadata->projections[0] != key->type ||
+            metadata->projections[1] != *type) {
+            failure_ = Failure{"lookup does not match its resolved key and value types", expr.location};
+            return std::nullopt;
+        }
+        result.node = vir::Element{{std::move(*subject), std::move(*key)}};
+        return result;
+    }
     // A struct value assembled from its members keeps one operand per component
     // of its type, in order (TRUST.md TCB-AGGREGATE-001).
     if (const auto* aggregate = std::get_if<clangbridge::Aggregate>(&expr.node)) {
@@ -244,10 +269,10 @@ std::optional<vir::Expr> ExpressionElaborator::convert(const clangbridge::Expr& 
         Converted converted;
         for (const auto& binder : quantified.binders) {
             auto binder_type = convert_type(binder);
-            // Quantification ranges over a modeled domain of values. A
-            // structural value is a decomposition subject, not such a
-            // domain: nothing states what its inhabitants are.
-            if (!binder_type || binder_type->is_proposition() || binder_type->is_value()) {
+            // The mathematical collections are first-class proof domains.
+            // Other structural values retain their existing restrictions.
+            if (!binder_type || binder_type->is_proposition() ||
+                (binder_type->is_value() && !source::is_math_collection(binder_type->representation.identity))) {
                 failure_ = Failure{"quantifier binder type '" + binder.spelling + "' is not modeled", expr.location};
                 return false;
             }

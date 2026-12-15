@@ -1,5 +1,6 @@
 #include "cppl/obligations/generate.hpp"
 
+#include "contracts_conditions.hpp"
 #include "coverage.hpp"
 #include "cppl/diagnostics/diagnostic.hpp"
 #include "cppl/elaboration/elaborate.hpp"
@@ -684,6 +685,34 @@ Program generate(const vir::Module& module, const elaboration::Result& elaborate
             continue;
         }
         stated.predicate = std::move(*predicate);
+        stated.verification_carrier = refinement.base;
+        // The indices and carrier have their own verification types. Build
+        // their exact membership from earlier resolved declarations. No
+        // self-reference or not-yet-defined family can become a premise.
+        for (std::size_t i = 0; i < refinement.indices.size(); ++i) {
+            const auto term = kernel::Term::variable(kernel::parameter_reference(stated.parameters.size(), i));
+            auto required = detail::contracts::membership(program, refinement.indices[i].type, term);
+            if (!required) {
+                report(engine, diagnostics::Category::UnsupportedSemantics, refinement.range.begin,
+                       "refinement type '" + refinement.name +
+                           "' has an unresolved index domain: " + required.error().reason);
+                modeled = false;
+                break;
+            }
+            stated.index_requirements = detail::conjoined(std::move(stated.index_requirements), std::move(*required));
+        }
+        if (!modeled)
+            continue;
+        auto carrier =
+            detail::contracts::membership(program, refinement.base, kernel::Term::variable(kernel::VarIndex{0}));
+        if (!carrier) {
+            report(engine, diagnostics::Category::UnsupportedSemantics, refinement.range.begin,
+                   "refinement type '" + refinement.name +
+                       "' has an unresolved carrier domain: " + carrier.error().reason);
+            continue;
+        }
+        if (*carrier)
+            stated.predicate = kernel::Proposition::conjunction(std::move(**carrier), std::move(stated.predicate));
         // A validation runs the predicate on whatever value it is given, so an
         // operation C++ defines only under a condition on its operands would
         // make the test itself undefined for some value (SPEC.md

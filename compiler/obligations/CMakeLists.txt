@@ -16,6 +16,7 @@ add_library(cppl_obligations STATIC
     src/characterized.cpp
     src/contracts.cpp
     src/contracts_build.cpp
+    src/contracts_membership.cpp
     src/contracts_characterized.cpp
     src/contracts_conditions.cpp
     src/contracts_evaluation.cpp
@@ -28,6 +29,7 @@ add_library(cppl_obligations STATIC
     src/float_terms.cpp
     src/interface.cpp
     src/definedness.cpp
+    src/definedness_diagnostics.cpp
     src/specification_connectives.cpp
     src/library.cpp
     src/resource_call.cpp

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "cppl/source/refinement_index.hpp"
 #include "cppl/source/representation.hpp"
 
 #include <cstdint>
@@ -49,7 +50,7 @@ struct PropositionType {
 // distinct here too.
 struct Refinement {
     std::string name;
-    std::vector<std::int64_t> arguments;
+    std::vector<source::RefinementIndex> arguments;
     std::string identity = {};
 
     friend bool operator==(const Refinement&, const Refinement&) = default;

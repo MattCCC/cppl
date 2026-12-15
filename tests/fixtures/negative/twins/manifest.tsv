@@ -264,3 +264,5 @@ twin	objective_cpp/c_linkage/spelled.cpp	negative/twins/objective_cpp_c_linkage_
 twin	called_implications.cpp	negative/twins/called_implications.cpp	error \[kernel-rejection\]: return path 'holds path [0-9]+' does not satisfy its contract	-	-
 covered	trailing_zeros.cpp	negative/trailing_zeros_false_claims.cpp	negative/trailing_zeros.sh	-	-
 twin	characterized_applications.cpp	negative/twins/characterized_applications.cpp	error \[kernel-rejection\]: return path 'same_choice path [0-9]+' does not satisfy its contract	-	-
+twin	mathematical_collections.cpp	negative/twins/mathematical_collections.cpp	error \[kernel-rejection\]: law 'sequence_read_is_reflexive' is not proven	-	-
+twin	refinement_collection_membership.cpp	negative/twins/refinement_collection_membership.cpp	error \[kernel-rejection\]: law 'valid_mapped_value' is not proven	-	-

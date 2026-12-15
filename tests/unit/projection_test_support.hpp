@@ -15,6 +15,7 @@
 #include <ios>
 #include <sstream>
 #include <string>
+#include <string_view>
 
 namespace projection_test_detail {
 
@@ -48,8 +49,8 @@ inline const std::string kUnit = "# 1 \"main.cpp\"\n"
                                  "int main() { return identity(0); }\n";
 
 // Whether a run of the analysis text spells what was written, where it was
-// written: byte for byte, except that a mathematical domain `@Z` or `@N` is
-// spelled `$Z` or `$N` there, and a postcondition's `old` is spelled `$ol`,
+// written: byte for byte, except that a mathematical domain such as `@Z` is
+// spelled `$Z` there, and a postcondition's `old` is spelled `$ol`,
 // which Clang reads as the declarations the projector gives them (SPEC.md
 // 19.1, 11.4). Each keeps its length, so no offset moves.
 inline bool spells_as_written(const std::string& analysis, std::size_t at, const std::string& text, std::size_t from,
@@ -68,8 +69,10 @@ inline bool spells_as_written(const std::string& analysis, std::size_t at, const
             index += 2;
             continue;
         }
-        const char next = from + index + 1 < text.size() ? text[from + index + 1] : '\0';
-        if (kept != '$' || written != '@' || (next != 'Z' && next != 'N')) {
+        const std::string_view after = std::string_view(text).substr(from + index + 1);
+        const bool domain = after.starts_with("Z") || after.starts_with("N") || after.starts_with("Seq") ||
+                            after.starts_with("Set") || after.starts_with("Map");
+        if (kept != '$' || written != '@' || !domain) {
             return false;
         }
     }

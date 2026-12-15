@@ -389,14 +389,22 @@ std::optional<kernel::ProofTerm> prove_induction(Body& body, const vir::ProofSte
                "the goal is " + kernel::describe(goal));
         return std::nullopt;
     }
-    if (!subject->is_integer() || subject->integer_type().signedness != kernel::Signedness::Unsigned) {
+    const bool natural = induction.type.is_domain() && !induction.type.integer_type().is_signed;
+    const auto motive =
+        subject->is_integer() && (natural || subject->integer_type().signedness == kernel::Signedness::Unsigned)
+            ? kernel::induction_motive(subject->integer_type(), *quantified->body)
+            : std::nullopt;
+    if (!motive) {
         report(engine, diagnostics::Category::ProofFailure, step.location,
-               "induction over '" + induction.subject + "' has no principle for " + kernel::describe(*subject));
+               "induction over '" + induction.subject + "' has no supported principle for this goal",
+               natural ? "the natural quantifier must be guarded by its own nonnegative membership; "
+                         "other universal binders and implication premises may enclose that guard"
+                       : kernel::describe(*subject));
         return std::nullopt;
     }
     const kernel::IntType& type = subject->integer_type();
-    const kernel::Proposition base = kernel::induction_base(type, *quantified->body);
-    const kernel::Proposition successor = kernel::induction_step(type, *quantified->body);
+    const kernel::Proposition base = kernel::induction_base(type, *motive);
+    const kernel::Proposition successor = kernel::induction_step(type, *motive);
 
     Body scoped = body;
     scoped.depth += binders.size();

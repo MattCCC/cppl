@@ -2,6 +2,7 @@
 
 #include "cppl/clang/resource_program.hpp"
 #include "cppl/source/location.hpp"
+#include "cppl/source/refinement_index.hpp"
 #include "cppl/source/representation.hpp"
 #include "cppl/source/storage.hpp"
 
@@ -40,7 +41,7 @@ enum class TypeKind : std::uint8_t {
 // name the author wrote is recorded here beside the canonical facts.
 struct Refinement {
     std::string name;
-    std::vector<std::int64_t> arguments;
+    std::vector<source::RefinementIndex> arguments;
     std::string identity = {};
 
     friend bool operator==(const Refinement&, const Refinement&) = default;

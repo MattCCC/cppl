@@ -9,6 +9,7 @@
 #include "cppl/source/digest.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/vir/ids.hpp"
+#include "cppl/vir/types.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -239,6 +240,13 @@ struct RefinementPredicate {
     // at run time, or nothing when it can: its predicate must have defined
     // behavior on every value of the base type (SPEC.md RUNTIMECHECK-020).
     std::optional<std::string> unvalidatable = std::nullopt;
+    // Index membership is required at family application, independently of
+    // whether its value predicate describes an empty range.
+    std::optional<kernel::Proposition> index_requirements = std::nullopt;
+    // The full verification carrier (including nested mathematical domains)
+    // is needed by dependent formal equality. The kernel type alone erases
+    // the observation policy and cannot reconstruct it.
+    std::optional<vir::Type> verification_carrier = std::nullopt;
 };
 
 // A trusted law whose conclusion is a memory proposition (SPEC.md TRUSTED-003).
