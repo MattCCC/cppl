@@ -17,6 +17,7 @@
 #include "cppl/source/location.hpp"
 #include "explain.hpp"
 #include "header_erasure.hpp"
+#include "help.hpp"
 #include "interface_io.hpp"
 #include "library_binding.hpp"
 #include "link_binding.hpp"
@@ -262,6 +263,11 @@ void print_diagnostics(const diagnostics::Engine& engine, const Options& options
 
 int run_driver(int argc, const char* const* argv) {
     Options options = parse(argc, argv);
+
+    if (options.help) {
+        std::cout << detail::help_text(options.command);
+        return 0;
+    }
 
     if (!options.errors.empty()) {
         for (const std::string& error : options.errors) {

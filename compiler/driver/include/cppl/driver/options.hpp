@@ -135,6 +135,7 @@ struct Options {
     // changes (MSP-004).
     Policy profile = Policy::Ordinary;
     std::vector<Policy> profile_requests;
+    bool help = false;              // print the help of `command`, and stop
     bool version = false;           // print what verification results are bound to, and stop
     bool passthrough = false;       // the command does not compile anything
     bool explicit_language = false; // -x was given, in any spelling

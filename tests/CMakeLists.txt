@@ -731,6 +731,16 @@ cppl_add_script_test(e2e_invalid_law e2e/invalid_law.sh)
 # `cppl build`, `check`, `prove` and `explain`, and the counterexamples a
 # refused claim's diagnostics name (SPEC.md CEX-001, CEX-002).
 cppl_add_script_test(e2e_cli_commands e2e/cli_commands.sh)
+# `--help`, `-h` and `--version` of every installed tool.
+add_test(NAME e2e_cli_help
+         COMMAND bash "${CPPL_BOUNDED}" bash "${CPPL_SCRATCH}" "${CPPL_TEST_WORK}/e2e_cli_help"
+                 bash "${CMAKE_CURRENT_SOURCE_DIR}/e2e/cli_help.sh"
+                 $<TARGET_FILE:cppl> $<TARGET_FILE:cppl-format> $<TARGET_FILE:cppl-lsp> $<TARGET_FILE:cppl-recheck>
+                 "${PROJECT_VERSION}" "${CPPL_TEST_WORK}/e2e_cli_help")
+cppl_test_tier(e2e_cli_help cli_help_tier)
+set_tests_properties(e2e_cli_help PROPERTIES
+    LABELS "${cli_help_tier};script"
+    TIMEOUT ${CPPL_TEST_TIMEOUT})
 cppl_add_script_test(e2e_counterexamples e2e/counterexamples.sh)
 cppl_add_script_test(negative_counterexamples negative/counterexamples.sh)
 cppl_add_script_test(e2e_written_proof e2e/written_proof.sh)
