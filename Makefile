@@ -49,6 +49,7 @@ endif
 	build \
 	rebuild \
 	test \
+	test-failed \
 	test-unit \
 	test-integration \
 	check \
@@ -106,7 +107,8 @@ help:
 		'  configure         Configure the selected CMake preset' \
 		'  build             Build the selected preset' \
 		'  rebuild           Clean and rebuild the selected preset' \
-		'  test              Run the full test suite' \
+		'  test              Run the full test suite, or TESTS=regex / TEST_LABEL=label' \
+		'  test-failed       Rerun only the tests that failed in the last run' \
 		'  check             Fast local verification (incremental)' \
 		'  check-full        As check, with whole-repository static analysis' \
 		'' \
@@ -160,6 +162,8 @@ help:
 		'Examples:' \
 		'  make build' \
 		'  make test JOBS=12' \
+		'  make test TESTS=lsp_' \
+		'  make test-failed' \
 		'  make build PRESET=release' \
 		'  make check' \
 		'  make ci' \
@@ -195,11 +199,20 @@ rebuild: clean build
 # the log it keeps of their output is capped as well (tests/support/bounded.sh).
 BOUNDED := bash tests/support/bounded.sh
 
-## test: Build and run all tests
+## test: Build and run all tests, or those TESTS (a ctest -R regex) or TEST_LABEL selects
 test: build
 	$(BOUNDED) $(CTEST) --test-dir $(BUILD_DIR) \
 		--output-on-failure \
 		$(if $(TEST_LABEL),-L $(TEST_LABEL),) \
+		$(if $(TESTS),-R '$(TESTS)',) \
+		--resource-spec-file $(CURDIR)/$(BUILD_DIR)/test-resources.json \
+		$(if $(JOBS),--parallel $(JOBS),)
+
+## test-failed: Build and rerun only the tests that failed in the last run
+test-failed: build
+	$(BOUNDED) $(CTEST) --test-dir $(BUILD_DIR) \
+		--output-on-failure \
+		--rerun-failed \
 		--resource-spec-file $(CURDIR)/$(BUILD_DIR)/test-resources.json \
 		$(if $(JOBS),--parallel $(JOBS),)
 
