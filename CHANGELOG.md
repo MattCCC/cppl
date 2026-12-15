@@ -4,15 +4,24 @@ All notable changes to C++L are recorded here. A release's guarantees are
 stated in [`docs/INSTALL.md`](docs/INSTALL.md), "What a release claims", and its
 evidence in [`docs/STATUS.md`](docs/STATUS.md), "V1 closure".
 
-## Unreleased
+## 1.2.0 (unreleased)
 
-This section and the section "1.2.0" below ship together in 1.2.0,
-"Production-Ready Mathematical Foundation", which has not been released
+"Production-Ready Mathematical Foundation", in development
 ([`docs/ROADMAP.md`](docs/ROADMAP.md#120---production-ready-mathematical-foundation)).
-Full memory safety (RFC 0031) moves from 1.2.0 to 1.3.0. Where the two sections
-differ, this one is current: the kernel and formal core are 0.17.0.
+It extends 1.1.0's verified subset and its proof system, and amends the language
+specification and the kernel calculus by the RFCs and slices below, each naming the
+normative text it changes; the freeze statements of the specification, the grammar and
+the kernel calculus move to 1.2.0 (`docs/STATUS.md`, "V1 closure: stability"). The
+kernel is `cppl-kernel-0.17.0`, the formal core `cppl-core-0.17.0` and the verification
+semantics `cppl-verification-13`: an interface an earlier build wrote is refused, not
+read, and a proof-cache entry it wrote is not reused.
 
-### Formal core and language
+Full memory safety (RFC 0031) is 1.3.0. The concurrency model, a `dynamic_cast` that
+tests a dynamic type, `typeid`, `long double`, `<cmath>` and `<cfenv>` stay refused by
+name. 1.2.0 is ready for evaluation and for proofs alongside existing tests, not yet as
+the only assurance for production code (`README.md`, "Status").
+
+### Language and proof system
 
 - Mathematical collections `@Seq<T>`, `@Set<T>` and `@Map<K, V>` with `size`,
   `at` and `contains`, finiteness, membership of their elements and extensional
@@ -41,144 +50,6 @@ differ, this one is current: the kernel and formal core are 0.17.0.
   A delegating or base call may rely on a default argument that is a pure value.
 
 Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
-
-### Fixes
-
-Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses them.
-
-- Soundness: a parameter passed by value whose destructor the program provides was
-  accepted when the body never read it, with nothing owed for that destructor. It is
-  refused (`SPEC.md` CLASS-020; `negative_struct_values`).
-- Soundness: a `const` access path was taken to write nothing. A function writing a
-  `mutable` member through a `const` reference left the caller's fact about it standing:
-  a caller proven to return 1 returned 9. A `const` reference, pointer or implicit
-  object whose object holds a `mutable` member at any depth is now one that may write it
-  (`SPEC.md` CLASS-009; `e2e_const_access_paths`, `negative_const_access_paths`).
-- Soundness: `*p` and `p->m` under `readable(p, n)` or `writable(p, n)` owed nothing of
-  `n`, so an access was proven where the count is 0. They owe `0 < n` (VERIFIED-038;
-  `negative_memory_capabilities`).
-- Soundness: an element one capability had reached was reached again under another
-  without owing the bound of that one, so `p[i]` was written under `writable(p, m)`
-  with only `i < n` known from `readable(p, n)` (VERIFIED-038;
-  `negative_memory_capabilities`).
-- Soundness: replacing the payload of a `std::variant` ran a destructor the program
-  provides, with nothing owed and none of its effects stated. An operation of a
-  `std::optional`, `std::variant` or `std::expected` that may destroy such a payload is
-  refused (CLASS-020; `negative_sum_type_operations`).
-- Soundness: attributes Clang compiles a function by were accepted on verified
-  functions with nothing proving them. With `[[gnu::pure]]` on a function that writes
-  its argument, a caller proven to return 2 printed 1. `noreturn`, `const`, `pure`,
-  `nonnull`, `returns_nonnull`, `malloc`, `assume_aligned`, `alloc_align` and
-  `alloc_size` are refused, and so is `cleanup` on a local (DECLCOVER-021;
-  `negative_verified_functions`).
-
-### Checks of each compile
-
-- A compile rechecks its own recorded evidence, compares it with a separately
-  generated inventory of claims, and requires a trust closure for each
-  proven claim, whether or not evidence is emitted (`docs/ARCHITECTURE.md` 68.1).
-- The ABI of each exported verified declaration is compared between the analysed and
-  the erased program (`docs/TRUST.md` 30.1).
-- The proof search asks each arithmetic question once for a goal, and ends where it
-  finds values at which the premises hold and the goal fails, so a claim that is false
-  is refused sooner. It proves goals on an operator over two `bool` values or
-  comparisons, such as `x |= y`, by each of their values (`e2e_bool_integers`,
-  `unit_refuter_test`).
-- Under a memory safety profile, the compile certifies functions of a standalone scalar
-  slice with the resource checker. Every other definition stays refused as not modeled.
-
-### Certification of a scalar fragment in Rocq
-
-- `CPPL_CAPTURE_REFINEMENT` records the observation of a unit beside its evidence, and
-  `tools/formal/cppl-rocq` certifies it for an admitted scalar fragment
-  ([`tools/formal/REFINEMENT.md`](tools/formal/REFINEMENT.md)). The result is about the
-  modeled semantics of that fragment, not about the native compiler.
-
-### Formal kernel refinement (M7 checkpoint)
-
-- Extend the existing Coq kernel model with bounded native execution,
-  checked integer and floating-point operations, substitution, normalization,
-  typing, context admission, linear translation, certificate execution,
-  checker frames, recursive storage lifetimes and Acceptance publication.
-- Add restricted source grammars, source inventory checks, captured native
-  fact/typing rows and native regression gates. The universal C++ execution
-  correspondence and complete mechanical audit remain open (see
-  `docs/STATUS.md`, native kernel refinement).
-- Harden production kernel arithmetic and accounting: check substitution
-  and depth successors, hypothesis-distance narrowing, normalization and
-  certificate budgets, Builder variable-index casts and signed Wide
-  subtraction/negation; reject unknown floating primitive tags. Resource
-  boundary failures may now conservatively refuse. This checkpoint itself
-  introduces no proof former.
-- Keep the kernel and its reference documentation open to implementation
-  changes; preserve semantic version identity and review requirements.
-  The release freeze of `SPEC.md` and `GRAMMAR.md` is unchanged.
-- New kernel sources for the checkpoint: `ordered_table.hpp` (the owning AVL
-  tree behind the five Builder tables and the certificate coefficient
-  accumulator), `frame_buffer.hpp` (the checker's locals, assumptions and
-  arithmetic facts), `builder_fuel.hpp` (the shared 4096 active-call budget of
-  the recursive Builder entries), `term_rebuild.hpp` (single-pass definition
-  substitution) and `src/certificate.cpp`; about forty native regressions
-  under `tests/formal` (`STATUS.md`, native kernel refinement).
-
-### Reference checker and re-checkable evidence (M5, M6)
-
-- The Rocq checker is extracted to OCaml and linked with Zarith
-  (`tools/formal/build-replay.sh`, `ReplayAudit.v`, `ReplayExecution.v`).
-  `cppl-coq-replay` translates canonical evidence for it and
-  `cppl-coq-checker` runs it; neither feeds a verdict back into the compiler
-  or its proof cache (`CPPL_BUILD_COQ_REPLAY`, `DEVELOPER_GUIDE.md` 19.10).
-- An opt-in observation build records the final judgment of every candidate
-  in `automation::verify` and counts obligations without one, and
-  `tools/formal/replay-suite.sh` compares the ordinary suite's judgments with
-  the reference checker's (`compiler/automation/src/replay_capture.cpp`).
-- Evidence publication compares a separately generated claim inventory with
-  the round-tripped canonical document, and manifest v2 binds that inventory.
-  `tools/formal/replay-build.sh` captures and verifies an explicit, trusted
-  build plan: evidence, interfaces, objects and an optional link, with the
-  manifest anchored by an independently retained SHA-256.
-- The obligations layer gains an independent structural coverage pass over
-  the input VIR and the completed contract graph
-  (`compiler/obligations/src/coverage*.hpp`); it checks no proof.
-- M5 and M6 stay `PARTIAL` until their closure gates are recorded
-  (`STATUS.md`, mechanized soundness model; `CI.md`, reference checker tests).
-
-### Rocq toolchain
-
-- The model moves from `formal/coq` to `formal/rocq`, and the configured proof
-  assistant is Rocq 9.3.0 with Stdlib 9.2.0 and OCaml 4.14.2, pinned in
-  `tools/formal/rocq-versions.sh` (`KERNEL.md` 17). Earlier audit records
-  apply to Coq 8.18.0; a clean Rocq audit is required after the migration.
-- `make rocq` builds the model incrementally from its dependency graph
-  (`tools/formal/rocq-build.sh`), and formal CI runs under Docker or Podman
-  from an isolated source snapshot with a reused proof volume (`CI.md`).
-
-### Website
-
-- `website/` holds the static C++L website: a documentation browser, the
-  language handbook, interactive lessons and search, built with Node.js 26
-  and no runtime dependencies (`website/README.md`). It is not part of the
-  compiler build.
-
-## 1.2.0
-
-Extends 1.1.0's verified subset and its proof system. It amends the language
-specification and the kernel calculus by the RFCs and slices below, each
-naming the normative text it changes; the grammar is the text 1.1.0 froze,
-amended only by the specification-intrinsic review RFC 0031 allows, and
-the freeze statements of all three move to 1.2.0 (`docs/STATUS.md`, "V1
-closure: stability"). Kernel `cppl-kernel-0.14.0` and formal core
-`cppl-core-0.14.0`, which add rule 19, the integer lemma table (RFC 0033), and
-verification semantics `cppl-verification-13`: an interface an earlier build wrote is refused, not
-read, and a proof-cache entry it wrote is not reused. The concurrency model,
-a `dynamic_cast` that tests a dynamic type, `typeid`, `long double`,
-`<cmath>` and `<cfenv>` stay refused by name. It is ready for evaluation and
-for proofs alongside existing tests, not yet as the only assurance for
-production code (`README.md`, "Status"). Each entry names its normative
-text and its status row in `docs/STATUS.md`.
-
-### Language and proof system
-
 - Memory safety profile: activation, policy, runtime domain and claim (RFC
   0031 workstream A; `SPEC.md` 32.9, MEM-034 to MEM-046; MSP-001 to MSP-005,
   MSP-025 to MSP-027, MSP-038 to MSP-044, MSP-052 to MSP-054). `cppl --cppl-profile=memory-safe` and
@@ -425,8 +296,7 @@ text and its status row in `docs/STATUS.md`.
   of a conjunction in scope is supposed on its own and cited by that
   hypothesis, which keeps the evidence of the 19-row power-of-ten table at
   6.4 MB rather than 41.7 MB, past what `cppl-recheck` reads. The kernel
-  checks every step. Kernel `cppl-kernel-0.14.0`, formal core
-  `cppl-core-0.14.0`; `docs/TRUST.md` TCB-META-001, TCB-META-002; STATUS
+  checks every step. `docs/TRUST.md` TCB-META-001, TCB-META-002; STATUS
   "Machine arithmetic status" (`e2e_quotient_bounds`,
   `negative_quotient_bounds`, `kernel_int_facts_test`, `unit_table_cases_test`,
   `e2e_proof_evidence`).
@@ -691,6 +561,33 @@ text and its status row in `docs/STATUS.md`.
 
 ### Fixes
 
+Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses them.
+
+- Soundness: a parameter passed by value whose destructor the program provides was
+  accepted when the body never read it, with nothing owed for that destructor. It is
+  refused (`SPEC.md` CLASS-020; `negative_struct_values`).
+- Soundness: a `const` access path was taken to write nothing. A function writing a
+  `mutable` member through a `const` reference left the caller's fact about it standing:
+  a caller proven to return 1 returned 9. A `const` reference, pointer or implicit
+  object whose object holds a `mutable` member at any depth is now one that may write it
+  (`SPEC.md` CLASS-009; `e2e_const_access_paths`, `negative_const_access_paths`).
+- Soundness: `*p` and `p->m` under `readable(p, n)` or `writable(p, n)` owed nothing of
+  `n`, so an access was proven where the count is 0. They owe `0 < n` (VERIFIED-038;
+  `negative_memory_capabilities`).
+- Soundness: an element one capability had reached was reached again under another
+  without owing the bound of that one, so `p[i]` was written under `writable(p, m)`
+  with only `i < n` known from `readable(p, n)` (VERIFIED-038;
+  `negative_memory_capabilities`).
+- Soundness: replacing the payload of a `std::variant` ran a destructor the program
+  provides, with nothing owed and none of its effects stated. An operation of a
+  `std::optional`, `std::variant` or `std::expected` that may destroy such a payload is
+  refused (CLASS-020; `negative_sum_type_operations`).
+- Soundness: attributes Clang compiles a function by were accepted on verified
+  functions with nothing proving them. With `[[gnu::pure]]` on a function that writes
+  its argument, a caller proven to return 2 printed 1. `noreturn`, `const`, `pure`,
+  `nonnull`, `returns_nonnull`, `malloc`, `assume_aligned`, `alloc_align` and
+  `alloc_size` are refused, and so is `cleanup` on a local (DECLCOVER-021;
+  `negative_verified_functions`).
 - Soundness: a destructor's precondition that fails was reported proven. In
   a declaration of several locals, the refusal of a call that may end by an
   exception while a local with a verified destructor is alive looked only at
@@ -789,8 +686,28 @@ text and its status row in `docs/STATUS.md`.
   (`e2e_term_short_circuits`, `negative_term_short_circuits`; `docs/TRUST.md`
   section 18).
 
+### Checks of each compile
+
+- A compile rechecks its own recorded evidence, compares it with a separately
+  generated inventory of claims, and requires a trust closure for each
+  proven claim, whether or not evidence is emitted (`docs/ARCHITECTURE.md` 68.1).
+- The ABI of each exported verified declaration is compared between the analysed and
+  the erased program (`docs/TRUST.md` 30.1).
+- The proof search asks each arithmetic question once for a goal, and ends where it
+  finds values at which the premises hold and the goal fails, so a claim that is false
+  is refused sooner. It proves goals on an operator over two `bool` values or
+  comparisons, such as `x |= y`, by each of their values (`e2e_bool_integers`,
+  `unit_refuter_test`).
+- Under a memory safety profile, the compile certifies functions of a standalone scalar
+  slice with the resource checker. Every other definition stays refused as not modeled.
+
 ### Tools
 
+- `cppl`, `cppl-format`, `cppl-lsp` and `cppl-recheck` answer `--help`, `-h` and
+  `--version`. `cppl --help` describes C++L's commands and options, and Clang's are
+  listed by `cppl --help-hidden` (`DEVELOPER_GUIDE.md` 18.4; `e2e_cli_help`).
+- Agent skills for writing applications in C++L (`skills/`), and a toolkit with checked
+  examples, a documentation bundle and a starter project (`ai/`, `llms.txt`).
 - Erased headers for native consumers (RFC 0032 CLI-032; `SPEC.md` 44.1,
   TU-005 to TU-010): a header shared between C++L and C, Objective-C, C++ or
   Objective-C++ code compiled without C++L could only be used by that code if
@@ -846,6 +763,79 @@ text and its status row in `docs/STATUS.md`.
   (`e2e_link_binding`, `negative_link_binding`, `negative_link_binding_formats`,
   `e2e_library_binding`, `negative_library_binding`, `unit_archive_test`;
   `docs/TRUST.md` 31.2, TCB-BIND-001 to TCB-BIND-005).
+
+### Certification of a scalar fragment in Rocq
+
+- `CPPL_CAPTURE_REFINEMENT` records the observation of a unit beside its evidence, and
+  `tools/formal/cppl-rocq` certifies it for an admitted scalar fragment
+  ([`tools/formal/REFINEMENT.md`](tools/formal/REFINEMENT.md)). The result is about the
+  modeled semantics of that fragment, not about the native compiler.
+
+### Formal kernel refinement (M7 checkpoint)
+
+- Extend the existing Coq kernel model with bounded native execution,
+  checked integer and floating-point operations, substitution, normalization,
+  typing, context admission, linear translation, certificate execution,
+  checker frames, recursive storage lifetimes and Acceptance publication.
+- Add restricted source grammars, source inventory checks, captured native
+  fact/typing rows and native regression gates. The universal C++ execution
+  correspondence and complete mechanical audit remain open (see
+  `docs/STATUS.md`, native kernel refinement).
+- Harden production kernel arithmetic and accounting: check substitution
+  and depth successors, hypothesis-distance narrowing, normalization and
+  certificate budgets, Builder variable-index casts and signed Wide
+  subtraction/negation; reject unknown floating primitive tags. Resource
+  boundary failures may now conservatively refuse. This checkpoint itself
+  introduces no proof former.
+- Keep the kernel and its reference documentation open to implementation
+  changes; preserve semantic version identity and review requirements.
+  The release freeze of `SPEC.md` and `GRAMMAR.md` is unchanged.
+- New kernel sources for the checkpoint: `ordered_table.hpp` (the owning AVL
+  tree behind the five Builder tables and the certificate coefficient
+  accumulator), `frame_buffer.hpp` (the checker's locals, assumptions and
+  arithmetic facts), `builder_fuel.hpp` (the shared 4096 active-call budget of
+  the recursive Builder entries), `term_rebuild.hpp` (single-pass definition
+  substitution) and `src/certificate.cpp`; about forty native regressions
+  under `tests/formal` (`STATUS.md`, native kernel refinement).
+
+### Reference checker and re-checkable evidence (M5, M6)
+
+- The Rocq checker is extracted to OCaml and linked with Zarith
+  (`tools/formal/build-replay.sh`, `ReplayAudit.v`, `ReplayExecution.v`).
+  `cppl-coq-replay` translates canonical evidence for it and
+  `cppl-coq-checker` runs it; neither feeds a verdict back into the compiler
+  or its proof cache (`CPPL_BUILD_COQ_REPLAY`, `DEVELOPER_GUIDE.md` 19.10).
+- An opt-in observation build records the final judgment of every candidate
+  in `automation::verify` and counts obligations without one, and
+  `tools/formal/replay-suite.sh` compares the ordinary suite's judgments with
+  the reference checker's (`compiler/automation/src/replay_capture.cpp`).
+- Evidence publication compares a separately generated claim inventory with
+  the round-tripped canonical document, and manifest v2 binds that inventory.
+  `tools/formal/replay-build.sh` captures and verifies an explicit, trusted
+  build plan: evidence, interfaces, objects and an optional link, with the
+  manifest anchored by an independently retained SHA-256.
+- The obligations layer gains an independent structural coverage pass over
+  the input VIR and the completed contract graph
+  (`compiler/obligations/src/coverage*.hpp`); it checks no proof.
+- M5 and M6 stay `PARTIAL` until their closure gates are recorded
+  (`STATUS.md`, mechanized soundness model; `CI.md`, reference checker tests).
+
+### Rocq toolchain
+
+- The model moves from `formal/coq` to `formal/rocq`, and the configured proof
+  assistant is Rocq 9.3.0 with Stdlib 9.2.0 and OCaml 4.14.2, pinned in
+  `tools/formal/rocq-versions.sh` (`KERNEL.md` 17). Earlier audit records
+  apply to Coq 8.18.0; a clean Rocq audit is required after the migration.
+- `make rocq` builds the model incrementally from its dependency graph
+  (`tools/formal/rocq-build.sh`), and formal CI runs under Docker or Podman
+  from an isolated source snapshot with a reused proof volume (`CI.md`).
+
+### Website
+
+- `website/` holds the static C++L website: a documentation browser, the
+  language handbook, interactive lessons and search, built with Node.js 26
+  and no runtime dependencies (`website/README.md`). It is not part of the
+  compiler build.
 
 ## 1.1.0
 
