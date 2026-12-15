@@ -6,9 +6,11 @@ Accepted. Implemented as described in `docs/STATUS.md` ("mathematical
 integers"). Normative text: `docs/SPEC.md` §19.1, WORD-004, CXXTYPE-004 to
 CXXTYPE-008 and CXXTYPE-011 to CXXTYPE-014; the calculus: `docs/KERNEL.md`
 sections 2, 3, 5, 9, 12 and 14; trust impact: `docs/TRUST.md` (TCB-CORE-001,
-TCB-CORE-004, TCB-CORE-006). The formal core becomes `cppl-core-0.11.0` and the
-kernel `cppl-kernel-0.11.0`. The Coq model of `formal/rocq` mechanizes the same
-type separately. `@Seq`, `@Set` and `@Map` stay specified and refused.
+TCB-CORE-004, TCB-CORE-006). The formal core became `cppl-core-0.11.0` and the
+kernel `cppl-kernel-0.11.0`. The Rocq model of `formal/rocq` mechanizes the same
+type separately. This RFC left `@N` induction, `@N` termination measures and
+`@Seq`, `@Set` and `@Map` out; [RFC 0036](0036-guarded-induction-and-keyed-observations.md)
+adds them.
 
 ## Summary
 

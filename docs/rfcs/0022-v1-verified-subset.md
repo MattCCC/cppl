@@ -40,12 +40,14 @@ The three decisions:
 2. **Induction.** V1 implements induction over unsigned machine integers
    (INDUCT-002, INDUCT-003) and nothing else. Signed integers are ill-formed
    subjects by `SPEC.md` 21.2; `@N` belongs to the proof-only domains, which V1
-   does not implement.
+   does not implement. RFC 0036 has since added induction over `@N`.
 3. **Dependent and indexed relationships.** V1 provides them through indexed
    refinements, contracts and propositions that depend on parameters, and
    indexed observation (RFC 0016). The kernel has no type families: an indexed
    refinement is applied by Clang's template substitution before the kernel
-   sees it.
+   sees it. Symbolic indices (DEP-006) were added later, without a kernel change:
+   the obligation generator specializes the predicate of the family. In a verified
+   function's signature an index reads only `const` by-value parameters.
 
 ## Motivation
 
@@ -265,7 +267,9 @@ What it still refuses, and why that conforms:
 | `wchar_t` where the analysis is not given the width the Clang driver reports | refused where named | its promotion is not modeled (ARITH-008 forbids deriving it anew) |
 | a bit-field wider than its type, refined, of a union or with a default member initializer | refused where named | DECLCOVER-011: none is modeled |
 | an increment, decrement or compound assignment of a narrow bit-field | refused | ARITH-013: computed in its promoted type, which is not exposed |
-| compound assignment and increment of a promoted type | refused   | ARITH-013 requires the refusal |
+| compound assignment of a `bool`, a `char`, `signed char`, `unsigned char` or a short type whose right operand is an `int` or `unsigned int` | verified | computed at the promoted type and converted back (ARITH-013) |
+| increment and decrement of those types but `bool` | verified | computed at `int` or `unsigned int`, at the width the Clang driver reports (ARITH-013) |
+| any other update of a promoted type | refused | ARITH-013: the computation type is not established |
 
 Shifts and bitwise operators were left out of V1 because verifying them seemed
 to need either bit-level reasoning or new kernel primitives, and either would
@@ -286,11 +290,11 @@ that no step relies on wraparound (INDUCT-003). Every other subject is refused:
 - a signed integer, by 21.2, which makes such an induction ill-formed;
 - an enumeration, a refinement, a pointer, a record or a character type, by
   INDUCT-004, since the specification defines no principle for them;
-- `@N`, because V1 does not implement the proof-only domains of `SPEC.md` 19.1
-  at all ("Big integer proof domain" is `SPECIFIED` in `STATUS.md`).
+- `@N`, because V1 does not implement the proof-only domains of `SPEC.md` 19.1.
+  RFC 0026 and RFC 0036 added `@N` and its induction after V1.
 
-Structural induction over pointer structures, recursive objects or `@` domains
-is not in V1.
+Structural induction over pointer structures, recursive objects or `@`
+collections is not provided.
 
 ## Dependent and indexed relationships
 
@@ -306,9 +310,9 @@ propositions (DEP-001, DEP-003). V1 provides:
   obligation (RFC 0016).
 
 The kernel implements no type families ("Dependent application of type
-families" is `NOT STARTED`): an indexed refinement reaches the kernel already
-applied, as the predicate of its instance. Proof-only indices over `@` domains
-(DEP-005) come with the domains, after V1.
+families" in `STATUS.md`): an indexed refinement reaches the kernel already
+applied, as the predicate of its instance. Symbolic indices (DEP-006, DEP-007)
+came after V1 and reach the kernel the same way.
 
 ## Runtime semantics
 

@@ -2,11 +2,13 @@
 
 ## Status
 
-Accepted, implemented for a chain of single, non-virtual bases holding only
-data. Multiple and virtual bases, polymorphic bases and bases that construct
-or destroy, pointer upcasts, copies of a base, a base's member function called
-on a derived object, the member functions and constructors of a class whose
-base holds data, and a base handed to a call that may write it remain refused
+Accepted. This RFC covers a chain of single, non-virtual bases holding only
+data. Later work, described in `docs/STATUS.md` ("Verified base conversion"),
+models the members of multiple, virtual and nonvirtual polymorphic bases by the
+declaration of each member rather than by position, and admits member functions
+of and on such classes; constructors and destructors of bases are RFC 0027 and
+RFC 0028. A polymorphic class with a virtual base, a repeated base, an ambiguous
+member name and a base that is a template specialization remain refused
 (`SPEC.md` CLASS-015).
 
 ## Summary

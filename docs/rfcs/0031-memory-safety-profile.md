@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Author:** Matt Czapliński
-- **Target version:** C++L 1.2.0, for the entire normative scope. What a release claims is set by the evidence and acceptance gates it has passed (MSP-055, section 12): every operation not yet supported is refused by name, and every requirement not yet met is tracked in `STATUS.md`.
+- **Target version:** C++L 1.3.0, for the entire normative scope. C++L 1.2.0 contains the parts that are implemented and claims nothing beyond the coverage its reports state. What a release claims is set by the evidence and acceptance gates it has passed (MSP-055, section 12): every operation not yet supported is refused by name, and every requirement not yet met is tracked in `STATUS.md`.
 - **RFC number:** 0031
 - **Affected documents:** `SPEC.md`, `TRUST.md`, `FOUNDATIONS.md`, `GRAMMAR.md` (specification-intrinsic review only), `COMPATIBILITY.md`, `ARCHITECTURE.md`, `DESIGN.md`, `STATUS.md`
 - **Related work:** RFC 0014 (storage), RFC 0016 and RFC 0020 (related memory/bounds work), RFC 0017 (cross-translation-unit verification), RFC 0022 (V1 verified subset), RFC 0032 (interoperability, CLI-030 and CLI-031), RFC 0035 (capabilities of a pointer that may be null)
@@ -493,7 +493,7 @@ Compiler/build-level activation only (Option A) is selected, with `memory-safe` 
 
 The exact driver integration, permission representation, inference heuristics, certificate encoding, diagnostic identifiers and practical compilation-performance thresholds remain implementation choices subject to the normative requirements. Library model representation may vary but its trust classification may not. Existing contextual and contract grammar rules MUST be reconciled through the repository's RFC/versioning process before normative specification edits; unsupported conflicts MUST NOT be resolved by silently changing ordinary C++ meaning.
 
-This RFC is accepted, and implementation of its entire normative scope targets C++L 1.2.0. What a release claims is set by the evidence and acceptance gates it has passed, not by a version assigned in advance (MSP-055, section 12). Every operation not yet supported is refused by name, and every requirement not yet met is listed in `STATUS.md`. Existing specified semantics are implemented rather than duplicated. Acceptance of the design does not establish implementation conformance.
+This RFC is accepted, and implementation of its entire normative scope targets C++L 1.3.0. What a release claims is set by the evidence and acceptance gates it has passed, not by a version assigned in advance (MSP-055, section 12). Every operation not yet supported is refused by name, and every requirement not yet met is listed in `STATUS.md`. Existing specified semantics are implemented rather than duplicated. Acceptance of the design does not establish implementation conformance.
 
 ## 16. References
 
