@@ -208,9 +208,10 @@ CPPL_TEST(a_build_option_the_editor_cannot_pass_on_makes_the_document_unverified
     CPPL_CHECK(refused({"cppl", "-fplugin=evil.so", "-c", "a.cpp"}, "'-fplugin=evil.so'"));
     // One about code generation, instrumentation or diagnostics alone, or one
     // passed on, stands in the way of nothing.
-    CPPL_CHECK(!unpassed_option({"cppl", "-fPIC", "-fno-omit-frame-pointer", "-fsanitize=address",
-                                 "-fdiagnostics-color=always", "-ffunction-sections", "-fstack-protector-strong",
-                                 "-fvisibility=hidden", "-fno-exceptions", "-ffile-prefix-map=/a=b", "-c", "a.cpp"},
+    CPPL_CHECK(!unpassed_option({"cppl", "-fPIC", "-fno-omit-frame-pointer", "-fno-optimize-sibling-calls",
+                                 "-fsanitize=address", "-fdiagnostics-color=always", "-ffunction-sections",
+                                 "-fstack-protector-strong", "-fvisibility=hidden", "-fno-exceptions",
+                                 "-ffile-prefix-map=/a=b", "-c", "a.cpp"},
                                 "/work/build", driver)
                     .has_value());
     // A driver of another name may select another target by its name alone.
