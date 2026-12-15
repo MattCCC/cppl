@@ -123,9 +123,7 @@ struct Applications {
     std::size_t premises = 0;
 };
 
-// Fields stay beside the ones they document; there is one per contract.
-struct ContractVerification { // NOLINT(clang-analyzer-optin.performance.Padding)
-    vir::FunctionId function;
+struct ContractVerification {
     std::string name;
     // The function's resolved identity, Clang's USR, which separates overloads,
     // qualifiers and template specializations (SPEC.md TUBOUND-004).
@@ -149,13 +147,6 @@ struct ContractVerification { // NOLINT(clang-analyzer-optin.performance.Padding
     // refined result's membership, and the declared validity of each refined
     // place the function receives by reference.
     kernel::Proposition postcondition;
-    // Whether `postcondition` and `owed_at_return` are stated over the entry
-    // values as well: set where the postcondition writes `old(...)` and the
-    // function may write a parameter, so that an entry value may differ from
-    // the value the call leaves. Instantiate either only through
-    // `contracts::postcondition_at` or `contracts::owed_at_return`, which supply
-    // the entry values exactly when this is set.
-    bool entry_values = false;
     // Same scope. What each normal return is charged: the stated postcondition
     // and the refined result's membership. The validity of a place received by
     // reference is not charged again at a return: every version the place takes
@@ -217,8 +208,18 @@ struct ContractVerification { // NOLINT(clang-analyzer-optin.performance.Padding
     // an explicit validation is a runtime validation site (RUNTIMECHECK-010).
     std::vector<ValidationSite> validations;
 
+    vir::FunctionId function;
+
     // The fields below are byte-aligned, and stand together so the record
     // carries little padding.
+
+    // Whether `postcondition` and `owed_at_return` are stated over the entry
+    // values as well: set where the postcondition writes `old(...)` and the
+    // function may write a parameter, so that an entry value may differ from
+    // the value the call leaves. Instantiate either only through
+    // `contracts::postcondition_at` or `contracts::owed_at_return`, which supply
+    // the entry values exactly when this is set.
+    bool entry_values = false;
 
     // Whether the function's contract or body states anything of a floating
     // value, so that the claim holds only in the default floating-point

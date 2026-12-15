@@ -191,11 +191,13 @@ class CallRule {
           summary_(summary) {}
 
     Checked<NodeDerivation> run() {
-        if (auto good = shape(); !good) {
+        if (!proof_.instantiation) {
+            return fail("no instantiation");
+        }
+        const Instantiation& with = *proof_.instantiation;
+        if (auto good = shape(with); !good) {
             return std::unexpected(std::move(good.error()));
         }
-        // NOLINTNEXTLINE(bugprone-unchecked-optional-access): shape() refuses a proof without one.
-        const Instantiation& with = *proof_.instantiation;
         const ResourceState& input = proof_.input.resources;
         const auto& context = proof_.input.context;
 
@@ -298,11 +300,7 @@ class CallRule {
         return {};
     }
 
-    Checked<void> shape() const {
-        if (!proof_.instantiation) {
-            return fail("no instantiation");
-        }
-        const Instantiation& with = *proof_.instantiation;
+    Checked<void> shape(const Instantiation& with) const {
         const Summary& summary = summary_;
         if (call_.logical.size() != summary.logical_parameters.size() ||
             with.logical.size() != summary.ghost_parameters.size() ||
@@ -327,7 +325,7 @@ class CallRule {
         if (auto good = places(with); !good) {
             return good;
         }
-        if (auto good = results(); !good) {
+        if (auto good = results(with); !good) {
             return good;
         }
         if (summary.exceptional) {
@@ -380,7 +378,7 @@ class CallRule {
         return {};
     }
 
-    Checked<void> results() const {
+    Checked<void> results(const Instantiation& with) const {
         const auto count = static_cast<std::uint32_t>(function_.logical.size());
         for (std::size_t index = 0; index < call_.logical_results.size(); ++index) {
             const LogicalVar result = call_.logical_results[index];
@@ -394,13 +392,11 @@ class CallRule {
             const auto used = [&](const kernel::Term& term) {
                 return mentions(term, saved.value);
             };
-            const bool mentioned =
-                state_mentions(proof_.input.resources, saved) ||
-                std::any_of(proof_.input.context.begin(), proof_.input.context.end(),
-                            [&](const auto& member) { return mentions(member, saved.value); }) ||
-                std::any_of(call_.logical.begin(), call_.logical.end(), used) ||
-                // NOLINTNEXTLINE(bugprone-unchecked-optional-access): shape() refuses a proof without one.
-                std::any_of(proof_.instantiation->logical.begin(), proof_.instantiation->logical.end(), used);
+            const bool mentioned = state_mentions(proof_.input.resources, saved) ||
+                                   std::any_of(proof_.input.context.begin(), proof_.input.context.end(),
+                                               [&](const auto& member) { return mentions(member, saved.value); }) ||
+                                   std::any_of(call_.logical.begin(), call_.logical.end(), used) ||
+                                   std::any_of(with.logical.begin(), with.logical.end(), used);
             if (mentioned) {
                 return fail("saves a result's old value in a variable already mentioned");
             }

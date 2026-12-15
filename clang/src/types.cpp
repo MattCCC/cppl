@@ -38,8 +38,10 @@ using bridge::take;
 namespace {
 
 // How `wchar_t` is resolved for the parse converting types on this thread.
-// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables): set per parse, on its thread.
-thread_local std::optional<WideCharacter> wide_character;
+std::optional<WideCharacter>& wide_character() {
+    thread_local std::optional<WideCharacter> current;
+    return current;
+}
 
 // Whether `float` and `double` are modeled for the parse converting types on
 // this thread: the target and the options the driver compiles with make them
@@ -714,11 +716,11 @@ Type convert_type(CXType type, unsigned depth, ReferenceModel references,
         // Whether `wchar_t` is signed is the target's, and only the driver
         // says it; the analysis must give it the width the driver does.
         case CXType_WChar:
-            if (wide_character.has_value() && integer_width(clang_Type_getSizeOf(canonical)) != 0 &&
-                integer_width(clang_Type_getSizeOf(canonical)) == wide_character->width) {
+            if (wide_character().has_value() && integer_width(clang_Type_getSizeOf(canonical)) != 0 &&
+                integer_width(clang_Type_getSizeOf(canonical)) == wide_character()->width) {
                 converted.kind = TypeKind::Int;
-                converted.is_signed = wide_character->is_signed;
-                converted.width = wide_character->width;
+                converted.is_signed = wide_character()->is_signed;
+                converted.width = wide_character()->width;
             }
             break;
 
@@ -735,10 +737,10 @@ Type convert_type(CXType type, unsigned depth, ReferenceModel references,
 }
 
 WideCharacterScope::WideCharacterScope(const std::optional<WideCharacter>& wide)
-    : previous_(std::exchange(wide_character, wide)) {}
+    : previous_(std::exchange(wide_character(), wide)) {}
 
 WideCharacterScope::~WideCharacterScope() {
-    wide_character = previous_;
+    wide_character() = previous_;
 }
 
 FloatingTargetScope::FloatingTargetScope(FloatingTarget target)

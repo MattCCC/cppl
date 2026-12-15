@@ -200,10 +200,13 @@ class Rule {
         return chunk;
     }
 
+    // The state with the chunk taken() names erased; it is called only once
+    // taken() has found that chunk.
     ResourceState without_taken() const {
         ResourceState state = state_;
-        // NOLINTNEXTLINE(bugprone-unchecked-optional-access): taken() refused a proof without one.
-        erase_at(state.chunks, *proof_.chunk);
+        if (proof_.chunk && *proof_.chunk < state.chunks.size()) {
+            erase_at(state.chunks, *proof_.chunk);
+        }
         return state;
     }
 
