@@ -22,6 +22,7 @@ add_library(cppl_clang STATIC
     src/collect.cpp
     src/constructions.cpp
     src/destructions.cpp
+    src/throwing_sites.cpp
     src/constructors.cpp
     src/control.cpp
     src/conversions.cpp
