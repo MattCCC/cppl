@@ -2,13 +2,14 @@
 # Derived-to-base conversions that must be refused (SPEC.md CLASS-015,
 # CONSTRUCT-148).
 #
-# A base is modeled as members of its derived class only where it holds only
-# data, is a base subobject of a class declaring no virtual function once, and
-# shares no member name with the class's other members. Each program here
-# derives otherwise, or uses a derived object in a way that model does not
-# follow: a pointer to the base, a copy of the base, a base initialized without
-# braces of its own, a base's member function called on the derived object, a
-# base its callee may write and a base a write of the same call may reach.
+# A base is modeled as members of its derived class only where it is a base
+# subobject of the class once, provides no copy constructor, and shares no
+# member name with the class's other members. Each program here derives
+# otherwise, uses a derived object in a way that model does not follow -- a
+# pointer to the base, a copy of the base, a base initialized without braces of
+# its own, a base's member function called through a pointer, a base its callee
+# may write and a base a write of the same call may reach -- or claims a base's
+# member where the derived class's own is meant.
 # Each must fail for its own reason, stated where it was written, and none may
 # be described as proven. The accepted halves are `fixtures/base_conversion.cpp`
 # and `fixtures/multiple_inheritance.cpp`, driven by `e2e/base_conversion.sh`
@@ -58,28 +59,32 @@ undecomposed="is not decomposed: its base subobject is not modeled"
 
 # SPEC: CLASS-015, CONSTRUCT-150
 # A shadowing member, two bases sharing a member name, a base that is a base
-# subobject twice and a base that is polymorphic or constructs are not bases
-# whose members the derived class holds as its own.
+# subobject twice and a base providing a copy constructor are not bases whose
+# members the derived class holds as its own. Those of a polymorphic base and of
+# a base that constructs are, and a false claim about one is refused.
 refuse base_conversion_bases \
-    "base_conversion_bases.cpp:14:19: error [unsupported-semantics]: verified function 'shadowed' $body: 'const Shadow' $undecomposed: its member 'tag' has the name of a member of its base, so the name selects no one member (SPEC.md CLASS-015)" \
-    "base_conversion_bases.cpp:28:19: error [unsupported-semantics]: verified function 'both' $body: 'const Both' $undecomposed: its member 'tag' has the name of a member of another of its bases, so the name selects no one member (SPEC.md CLASS-015)" \
-    "base_conversion_bases.cpp:42:19: error [unsupported-semantics]: verified function 'twice' $body: 'const Twice' $undecomposed: its base 'Plain' is a base subobject of it more than once, so a member of it names no one member (SPEC.md CLASS-015)" \
-    "base_conversion_bases.cpp:60:19: error [unsupported-semantics]: verified function 'dynamic' $body: 'const FromDynamic' $undecomposed: its base 'Dynamic' declares a constructor, a destructor, a member template or a virtual function, which creating, destroying or dispatching on the object may run (SPEC.md CLASS-015)" \
-    "base_conversion_bases.cpp:76:19: error [unsupported-semantics]: verified function 'built' $body: 'const FromBuilt' $undecomposed: its base 'Built' declares a constructor, a destructor, a member template or a virtual function, which creating, destroying or dispatching on the object may run (SPEC.md CLASS-015)"
+    "base_conversion_bases.cpp:17:19: error [unsupported-semantics]: verified function 'shadowed' $body: 'const Shadow' $undecomposed: its member 'tag' has the name of a member of its base, so the name selects no one member (SPEC.md CLASS-015)" \
+    "base_conversion_bases.cpp:31:19: error [unsupported-semantics]: verified function 'both' $body: 'const Both' $undecomposed: its member 'tag' has the name of a member of another of its bases, so the name selects no one member (SPEC.md CLASS-015)" \
+    "base_conversion_bases.cpp:45:19: error [unsupported-semantics]: verified function 'twice' $body: 'const Twice' $undecomposed: its base 'Plain' is a base subobject of it more than once, so a member of it names no one member (SPEC.md CLASS-015)" \
+    "base_conversion_bases.cpp:66:5: error [kernel-rejection]: return path 'dynamic path 1' does not satisfy its contract" \
+    "base_conversion_bases.cpp:82:5: error [kernel-rejection]: return path 'built path 1' does not satisfy its contract" \
+    "base_conversion_bases.cpp:95:19: error [unsupported-semantics]: verified function 'copied' $body: 'const FromCopied' $undecomposed: its base 'Copied' declares a constructor, destructor or member template whose lifetime or instantiation semantics are not modeled through a base (SPEC.md CLASS-015)"
 
 # SPEC: CLASS-015, CONSTRUCT-148
 # A pointer to the base, a copy of it, a base initialized without braces of its
-# own, a base's member function, a base a callee may write, through a mutable
-# reference or by unsafe code, and a base a write of the same call may reach
-# are refused: the callee's contract describes the base at the value the call
-# leaves, which no place states. A member function of the derived class reads
-# the base's members as its object's own, and is verified.
+# own, a base's member function called through a pointer, a base a callee may
+# write, through a mutable reference or by unsafe code, and a base a write of
+# the same call may reach are refused: the callee's contract describes the base
+# at the value the call leaves, which no place states. A member function of the
+# derived class, and one of the base called on a named object, read the base's
+# members as the object's own, so a false claim about one is refused.
 refuse base_conversion_uses \
-    "base_conversion_uses.cpp:36:19: error [unsupported-semantics]: verified function 'through_pointer' $body: local 'pointer' has type 'const Plain *', which is not modeled" \
-    "base_conversion_uses.cpp:44:19: error [unsupported-semantics]: verified function 'pointer_cast' $body: an explicit conversion from 'const Plain *' to 'const Plain *' is not modeled" \
-    "base_conversion_uses.cpp:50:19: error [unsupported-semantics]: verified function 'value_cast' $body: an explicit conversion from 'Plain' to 'Plain' is not modeled" \
-    "base_conversion_uses.cpp:56:19: error [unsupported-semantics]: verified function 'elided' $body: local 'extended' of type 'Extended' initializes its base 'Plain' without braces of its own, and an initializer that leaves out a base's braces is not modeled" \
-    "base_conversion_uses.cpp:63:19: error [unsupported-semantics]: verified function 'base_call' $body: this call converts its object to a base class, and a base subobject is not modeled (SPEC.md CLASS-015)" \
-    "base_conversion_uses.cpp:69:19: error [unsupported-semantics]: verified function 'written' $body: 'set_tag' may write the derived object handed to it as its base 'Plain', and the post-state of a base subobject is not modeled (SPEC.md CLASS-015)" \
-    "base_conversion_uses.cpp:83:19: error [unsupported-semantics]: verified function 'aliased' $body: 'read_after' reads 'extended' as its base 'Plain', and a write the call makes may reach it; the post-state of a base subobject is not modeled (SPEC.md CLASS-015)" \
-    "base_conversion_uses.cpp:99:19: error [unsupported-semantics]: verified function 'unsafe_read' $body: 'overwritten' may write the derived object handed to it as its base 'Plain', and the post-state of a base subobject is not modeled (SPEC.md CLASS-015)"
+    "base_conversion_uses.cpp:38:19: error [unsupported-semantics]: verified function 'through_pointer' $body: local 'pointer' has type 'const Plain *', which is not modeled" \
+    "base_conversion_uses.cpp:46:19: error [unsupported-semantics]: verified function 'pointer_cast' $body: an explicit conversion from 'const Plain *' to 'const Plain *' is not modeled" \
+    "base_conversion_uses.cpp:52:19: error [unsupported-semantics]: verified function 'value_cast' $body: an explicit conversion from 'Plain' to 'Plain' is not modeled" \
+    "base_conversion_uses.cpp:58:19: error [unsupported-semantics]: verified function 'elided' $body: local 'extended' of type 'Extended' initializes its base 'Plain' without braces of its own, and an initializer that leaves out a base's braces is not modeled" \
+    "base_conversion_uses.cpp:68:5: error [kernel-rejection]: return path 'base_call path 1' does not satisfy its contract" \
+    "base_conversion_uses.cpp:71:19: error [unsupported-semantics]: verified function 'written' $body: 'set_tag' may write the derived object handed to it as its base 'Plain', and the post-state of a base subobject is not modeled (SPEC.md CLASS-015)" \
+    "base_conversion_uses.cpp:85:19: error [unsupported-semantics]: verified function 'aliased' $body: 'read_after' reads 'extended' as its base 'Plain', and a write the call makes may reach it; the post-state of a base subobject is not modeled (SPEC.md CLASS-015)" \
+    "base_conversion_uses.cpp:101:19: error [unsupported-semantics]: verified function 'unsafe_read' $body: 'overwritten' may write the derived object handed to it as its base 'Plain', and the post-state of a base subobject is not modeled (SPEC.md CLASS-015)" \
+    "base_conversion_uses.cpp:108:19: error [unsupported-semantics]: verified function 'pointer_call' $body: this call converts its object to a base class, whose place in the object is not modeled: the object is reached through a pointer, whose capability is stated for its own type only (SPEC.md CLASS-015)"

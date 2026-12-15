@@ -139,6 +139,10 @@ struct Local {
     // A place of a local whose destructor has run on this path, where its
     // lifetime ended: no destructor runs on it again (SPEC.md CLASS-005).
     bool destroyed = false;
+    // Complete-object lifetime token, independent of receiver leaves. Like
+    // an initialization flag, it is invisible to ordinary name and alias
+    // resolution. Established only on successful complete initialization.
+    bool lifetime_anchor = false;
 
     // The entry `initialization` names: not storage, so no name finds it and
     // no write but one to its local reaches it.

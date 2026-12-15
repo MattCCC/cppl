@@ -70,7 +70,8 @@ namespace {
 // parameters its leaves are, or nothing where one of them is not a leaf.
 std::optional<Expr> assembled_member(const Receiver& receiver, const Type& type, const std::vector<PlaceStep>& path,
                                      const source::SourceLocation& location) {
-    if (!aggregates::structural(type) || path.size() >= kMaxPlaceDepth) {
+    if (!aggregates::structural(type) || path.size() >= kMaxPlaceDepth ||
+        type.representation.components.size() != type.projections.size()) {
         return std::nullopt;
     }
     const bool array = type.representation.kind != source::RepresentationKind::Record;
@@ -107,24 +108,34 @@ std::optional<Expr> assembled_member(const Receiver& receiver, const Type& type,
 
 // Each member at or below `path` whose type states a refinement of the whole,
 // the outermost of each nest: membership of it states its members' too.
-void collect_premises(const Receiver& receiver, const Type& type, const std::vector<PlaceStep>& path,
-                      const source::SourceLocation& location, std::vector<Expr>& premises) {
-    if (type.kind != TypeKind::Value || path.size() >= kMaxPlaceDepth) {
-        return;
+std::expected<void, std::string> collect_premises(const Receiver& receiver, const Type& type,
+                                                  const std::vector<PlaceStep>& path,
+                                                  const source::SourceLocation& location, std::vector<Expr>& premises) {
+    if (type.kind != TypeKind::Value)
+        return {};
+    if (path.size() >= kMaxPlaceDepth) {
+        if (refines_an_object(type))
+            return std::unexpected("a receiver member's refinement exceeds the tracked place depth");
+        return {};
     }
     if (!path.empty() && !type.refinements.empty()) {
-        if (std::optional<Expr> assembled = assembled_member(receiver, type, path, location)) {
-            premises.push_back(std::move(*assembled));
-        }
-        return;
+        auto assembled = assembled_member(receiver, type, path, location);
+        if (!assembled)
+            return std::unexpected("the receiver member of type '" + type.spelling +
+                                   "' has no complete modeled value for its refinement");
+        premises.push_back(std::move(*assembled));
+        return {};
     }
     const bool array = !path.empty() && type.representation.kind != source::RepresentationKind::Record;
     for (std::size_t member = 0; member < type.projections.size(); ++member) {
         std::vector<PlaceStep> reached = path;
         reached.push_back(
             PlaceStep{array ? PlaceStep::Kind::Element : PlaceStep::Kind::Field, static_cast<std::uint32_t>(member)});
-        collect_premises(receiver, type.projections[member], reached, location, premises);
+        if (auto collected = collect_premises(receiver, type.projections[member], reached, location, premises);
+            !collected)
+            return collected;
     }
+    return {};
 }
 
 // The refinement a type is written as, or its own spelling where it has none.
@@ -153,7 +164,10 @@ std::expected<std::vector<Expr>, std::string> receiver_premises(const Receiver& 
         return std::unexpected(std::move(object.error()));
     }
     std::vector<Expr> premises;
-    collect_premises(receiver, *object, {}, presumed_location(clang_getCursorLocation(at)), premises);
+    if (auto collected =
+            collect_premises(receiver, *object, {}, presumed_location(clang_getCursorLocation(at)), premises);
+        !collected)
+        return std::unexpected(collected.error());
     return premises;
 }
 
@@ -179,7 +193,8 @@ void BodyLowering::register_refined_object(CXCursor declaration, Type type) {
 // Each object, or member of one at some depth, whose type states a refinement
 // and which a leaf at a version not yet owed lies inside: the object as a
 // whole, a member that is a refined record, each once.
-std::vector<BodyLowering::ObjectLevel> BodyLowering::unowed_objects(const Locals& locals) const {
+std::expected<std::vector<BodyLowering::ObjectLevel>, std::string> BodyLowering::unowed_objects(
+    const Locals& locals) const {
     std::vector<ObjectLevel> levels;
     if (refined_objects.empty()) {
         return levels;
@@ -203,8 +218,10 @@ std::vector<BodyLowering::ObjectLevel> BodyLowering::unowed_objects(const Locals
             if (!level->refinements.empty() && !listed) {
                 levels.push_back(ObjectLevel{entry.declaration, prefix, *level});
             }
-            if (level->kind != TypeKind::Value || step.index >= level->projections.size()) {
-                break;
+            if (level->kind != TypeKind::Value || step.kind == PlaceStep::Kind::SymbolicElement ||
+                step.index >= level->projections.size()) {
+                return std::unexpected("a written leaf of a refined object has no exact projection path: '" +
+                                       entry.spelling + "'");
             }
             level = &level->projections[step.index];
             prefix.push_back(step);
@@ -219,7 +236,10 @@ std::vector<BodyLowering::ObjectLevel> BodyLowering::unowed_objects(const Locals
 // crossing, as a declaration's is. An object this body cannot state whole there
 // is refused rather than left owing nothing.
 std::optional<Expr> BodyLowering::owing_objects(const Locals& locals, CXCursor at, const Branch& rest) {
-    const std::vector<ObjectLevel> levels = unowed_objects(locals);
+    auto gathered = unowed_objects(locals);
+    if (!gathered)
+        return reject(gathered.error());
+    const auto& levels = *gathered;
     if (levels.empty()) {
         return rest(locals);
     }
@@ -264,11 +284,18 @@ std::optional<std::string> BodyLowering::default_initialized_member(const Constr
         }
         const std::optional<std::size_t> leaf = signature.receiver->leaf_at(entry.path);
         const bool initialized = leaf.has_value() && std::ranges::any_of(plan.steps, [&](const ConstructionStep& step) {
+                                     if (step.base_call)
+                                         return std::ranges::any_of(step.receiver_embedding, [&](const auto& embedded) {
+                                             return embedded.first == *leaf && embedded.second;
+                                         });
                                      return step.leaf == *leaf;
                                  });
         entry.refinement_owed = initialized ? std::optional<std::uint32_t>(entry.version) : std::nullopt;
     }
-    const std::vector<ObjectLevel> levels = unowed_objects(given);
+    auto gathered = unowed_objects(given);
+    if (!gathered)
+        return gathered.error();
+    const auto& levels = *gathered;
     if (levels.empty()) {
         return std::nullopt;
     }

@@ -4,6 +4,7 @@
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/source/representation.hpp"
+#include "defaulted_members.hpp"
 #include "lowering.hpp"
 #include "places.hpp"
 #include "types.hpp"
@@ -54,6 +55,32 @@ bool has_default_member_initializer(CXCursor field) {
     }
     clang_disposeTokens(unit, tokens, count);
     return initialized;
+}
+
+std::optional<CXCursor> default_member_expression(CXCursor field) {
+    if (clang_getCursorKind(field) != CXCursor_FieldDecl || clang_Cursor_isBitField(field) ||
+        !has_default_member_initializer(field))
+        return std::nullopt;
+    const auto model = convert_type(clang_getCursorType(field));
+    if (model.kind != TypeKind::Int && model.kind != TypeKind::Bool)
+        return std::nullopt;
+    std::optional<CXCursor> initializer;
+    for (const auto child : children_of(field)) {
+        if (!clang_isExpression(clang_getCursorKind(child)))
+            continue;
+        if (initializer)
+            return std::nullopt;
+        initializer = child;
+    }
+    if (!initializer)
+        return std::nullopt;
+    if (clang_getCursorKind(*initializer) == CXCursor_InitListExpr) {
+        const auto elements = children_of(*initializer);
+        if (elements.size() != 1 || !clang_isExpression(clang_getCursorKind(elements.front())))
+            return std::nullopt;
+        initializer = elements.front();
+    }
+    return initializer;
 }
 
 // The value the default member initializer of `field` gives a scalar member of
@@ -387,9 +414,9 @@ std::optional<std::string> BodyLowering::left_out(CXType aggregate, const Type& 
         }
         const CXType canonical = clang_getCanonicalType(object);
         const bool record = model.representation.kind == source::RepresentationKind::Record;
-        if (record && declares_constructor(canonical)) {
+        if (record && (!memberwise_default(canonical) || effectful_base_construction(canonical))) {
             return refused + "a member of '" + spelled + "', whose class '" + model.spelling +
-                   "' declares a constructor, which its initialization would run";
+                   "' has no resolved memberwise default construction";
         }
         const std::vector<CXCursor> fields = record ? record_fields(canonical) : std::vector<CXCursor>{};
         for (std::size_t index = std::min(last, model.representation.components.size()); index > first; --index) {
@@ -468,10 +495,8 @@ std::optional<std::string> BodyLowering::default_initialized(CXType declared, co
                "members are not ones this implementation tracks";
     }
     if (type.representation.kind == source::RepresentationKind::Record &&
-        declares_constructor(clang_getCanonicalType(declared))) {
-        return "'" + written + "' of type '" + type.spelling +
-               "' is default-initialized by a constructor its class declares, whose effect this implementation "
-               "does not model";
+        !memberwise_default(clang_getCanonicalType(declared))) {
+        return "'" + written + "' of type '" + type.spelling + "' has no resolved memberwise default construction";
     }
     return left_out(declared, type, written, {}, 0, true,
                     "'" + written + "' of type '" + type.spelling + "' is default-initialized, and leaves ", leaves);
@@ -530,7 +555,7 @@ bool implicitly_value_initializes(CXCursor initializer) {
            clang_getCursorKind(constructor) == CXCursor_Constructor &&
            clang_CXXConstructor_isDefaultConstructor(constructor) != 0 &&
            clang_Cursor_getNumArguments(construction) == 0 && record.kind == CXType_Record &&
-           !declares_constructor(record);
+           memberwise_default(record) && (!declares_constructor(record) || first_defaulted(constructor));
 }
 
 std::optional<std::string> BodyLowering::value_initialized(CXType declared, const Type& type,

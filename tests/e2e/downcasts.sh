@@ -19,12 +19,12 @@ CLANG="$4"
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/downcasts.XXXXXX")
 
-expected='7 2 5 2 3 1'
+expected=$'7 2 5 2 3 1\n9'
 
 for standard in c++17 c++20 c++23; do
     "$CPPL" "-std=$standard" "$FIXTURES/downcasts.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
-    for line in 'Function contracts proven: +6' '  partial correctness only: +0' 'Call preconditions proven: +0' \
+    for line in 'Function contracts proven: +7' '  partial correctness only: +0' 'Call preconditions proven: +0' \
         'Unresolved obligations: +0' 'Trusted external axioms: +0' 'Unsafe regions: +0'; do
         if ! grep -Eq "^$line\$" "$run/report"; then
             echo "downcasts ($standard) does not report '$line'" >&2
@@ -32,7 +32,7 @@ for standard in c++17 c++20 c++23; do
             exit 1
         fi
     done
-    for claim in from_local from_parameter from_member from_reference c_style dynamic_up; do
+    for claim in from_local from_parameter from_member from_reference c_style dynamic_up dynamic_polymorphic; do
         if ! grep -q "contract of $claim (" "$run/report"; then
             echo "downcasts ($standard) does not prove the contract of $claim" >&2
             cat "$run/report" >&2

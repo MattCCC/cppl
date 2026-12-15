@@ -130,7 +130,10 @@ std::optional<Expr> BodyLowering::lower_statements(const Continuation& from, con
     // at a version its refinement was not owed of -- through a call, an
     // assignment of the whole or an unsafe block -- owes it here, before
     // anything after that statement runs (refined_objects.cpp).
-    if (!unowed_objects(locals).empty()) {
+    const auto pending = unowed_objects(locals);
+    if (!pending)
+        return reject(pending.error());
+    if (!pending->empty()) {
         return owing_objects(locals, current_statement,
                              [&](const Locals& settled) { return lower_statements(from, settled, depth); });
     }

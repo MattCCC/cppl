@@ -370,11 +370,13 @@ std::optional<Expr> BodyLowering::evaluate(CXCursor cursor, Locals& state, std::
     std::vector<Unassigned> unassigned;
     // The receiver and the object are resolved together, or neither is.
     if (callee_receiver.has_value() && object.has_value()) {
+        if (object->base_fields && unsafe_callee)
+            return reject("unsafe effects on a derived receiver cannot be confined to its base");
         for (std::size_t leaf = 0; leaf < callee_receiver->leaves.size(); ++leaf) {
-            std::vector<PlaceStep> path = object->path;
-            path.insert(path.end(), callee_receiver->leaves[leaf].path.begin(),
-                        callee_receiver->leaves[leaf].path.end());
-            const auto target = object_place(state, parameters, *object, path);
+            const auto path = receiver_path(*object, callee_receiver->leaves[leaf].path);
+            if (!path)
+                return reject("the callee's receiver leaf has no exact storage path");
+            const auto target = object_place(state, parameters, *object, *path);
             if (!target) {
                 // An object a parameter designates by reference is read as
                 // one value, never written member by member.

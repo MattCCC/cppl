@@ -7,10 +7,13 @@
 #include "cppl/clang/bridge.hpp"
 #include "cppl/source/representation.hpp"
 #include "cppl/source/storage.hpp"
+#include "defaulted_members.hpp"
+#include "lowering.hpp"
 #include "places.hpp"
 #include "signature.hpp"
 #include "types.hpp"
 
+#include <algorithm>
 #include <clang-c/CXSourceLocation.h>
 #include <clang-c/Index.h>
 #include <cstddef>
@@ -55,8 +58,7 @@ bool provides_constructor(CXType record) {
     const CXCursor definition = clang_getCursorDefinition(clang_getTypeDeclaration(clang_getCanonicalType(record)));
     for (const CXCursor member : children_of(definition)) {
         const CXCursorKind kind = clang_getCursorKind(member);
-        if (kind == CXCursor_Constructor && clang_CXXMethod_isDefaulted(member) == 0 &&
-            clang_CXXMethod_isDeleted(member) == 0) {
+        if (kind == CXCursor_Constructor && !first_defaulted(member) && clang_CXXMethod_isDeleted(member) == 0) {
             return true;
         }
         if (kind == CXCursor_FunctionTemplate && clang_getTemplateCursorKind(member) == CXCursor_Constructor) {
@@ -140,9 +142,14 @@ std::optional<std::string> untracked_members(CXType record, const std::string& o
         }
         if (has_default_member_initializer(field) &&
             !constant_member_initializer(field, convert_type(written)).has_value()) {
-            return "member '" + name +
-                   "' has a default member initializer that is not a constant of its scalar type, which is not "
-                   "modeled";
+            // Only a direct scalar field of the active constructor's class
+            // can use the expression path. A nested or inherited initializer
+            // would need its own implicit object and construction phase.
+            const auto declaring = clang_getCanonicalCursor(clang_getCursorSemanticParent(field));
+            const auto constructing = clang_getCanonicalCursor(clang_getTypeDeclaration(record));
+            if (depth != 0 || !clang_equalCursors(declaring, constructing) || !default_member_expression(field)) {
+                return "member '" + name + "' has an initializer outside the modeled construction phase";
+            }
         }
     }
     return std::nullopt;
@@ -223,13 +230,84 @@ std::expected<ConstructorParts, std::string> constructor_parts(CXCursor definiti
         }
         if (kind == CXCursor_TypeRef || kind == CXCursor_TemplateRef) {
             const CXCursor named = clang_getCursorReferenced(child);
-            if (kind == CXCursor_TypeRef && clang_equalCursors(clang_getCanonicalCursor(named), record) != 0) {
-                return std::unexpected("it delegates to another constructor of its class, and delegating "
-                                       "construction is not modeled (SPEC.md CONTRACT-011, CLASS-015)");
+            const CXType target = clang_getCanonicalType(clang_getCursorType(named));
+            if (clang_equalTypes(target, clang_getCanonicalType(clang_getCursorType(record)))) {
+                if (kind != CXCursor_TypeRef || parts.delegation || !parts.members.empty() || !parts.bases.empty() ||
+                    index + 1 >= children.size())
+                    return std::unexpected("a delegating initializer is not the unique resolved mem-initializer");
+                const auto construction = provided_construction(children[index + 1]);
+                if (!construction)
+                    return std::unexpected("the delegating initializer has no resolved provided constructor");
+                const auto callee = clang_getCursorReferenced(*construction);
+                if (!clang_equalCursors(enclosing_record(callee), record) ||
+                    clang_equalCursors(clang_getCanonicalCursor(callee), clang_getCanonicalCursor(definition)))
+                    return std::unexpected("the delegation does not select a different constructor of the same class");
+                parts.delegation = *construction;
+                ++index;
+                continue;
             }
-            return std::unexpected("it initializes base '" + take(clang_getCursorSpelling(named)) +
-                                   "' in its mem-initializers, and base construction is not modeled (SPEC.md "
-                                   "CONTRACT-011, CLASS-015)");
+            const auto bases = bases_of(clang_getCursorType(record));
+            const auto direct = std::ranges::find_if(bases, [&](CXCursor base) {
+                return clang_equalTypes(target, clang_getCanonicalType(clang_getCursorType(base))) != 0;
+            });
+            if (direct != bases.end() && clang_isVirtualBase(*direct))
+                return std::unexpected("it initializes virtual base '" + take(clang_getTypeSpelling(target)) +
+                                       "' in its mem-initializers, and the construction of a virtual base is not "
+                                       "modeled (SPEC.md CONTRACT-011, CLASS-015)");
+            if (kind != CXCursor_TypeRef || target.kind != CXType_Record || direct == bases.end() ||
+                polymorphic(target) || !bridge::base_positions(target, clang_getCursorType(record)) ||
+                index + 1 >= children.size() || clang_isExpression(clang_getCursorKind(children[index + 1])) == 0) {
+                return std::unexpected("its mem-initializers initialize what is not a direct, nonpolymorphic base "
+                                       "whose members the class holds as its own (SPEC.md CLASS-015, CLASS-019)");
+            }
+            const auto value = children[index + 1];
+            const auto construction = provided_construction(value);
+            const auto list = aggregates::braced_list(value);
+            const bool zero = !construction && clang_Cursor_isNull(list) != 0 && implicitly_value_initializes(value);
+            if (construction) {
+                const auto callee = clang_getCursorReferenced(*construction);
+                if (!clang_equalTypes(clang_getCanonicalType(clang_getCursorType(enclosing_record(callee))), target))
+                    return std::unexpected("the base initializer selects a constructor of another class");
+            } else if ((!zero && clang_Cursor_isNull(list)) ||
+                       !clang_equalTypes(clang_getCanonicalType(clang_getCursorType(zero ? value : list)), target)) {
+                return std::unexpected("the direct base initializer has no resolved construction or aggregate model");
+            }
+            if ((user_constructor(target) || effectful_base_construction(target)) && !construction)
+                return std::unexpected("an effectful base hierarchy cannot be replaced with scalar initialization");
+            if (record_has_base(target) && !construction && !zero && clang_Cursor_isNull(list))
+                return std::unexpected("a nested base initializer has no structural model");
+            // Before all direct bases are initialized, a member call on
+            // the object under construction can be undefined. In this slice
+            // base arguments cannot observe the constructing receiver at all.
+            const auto uses_receiver = [](CXCursor at) {
+                const auto expression_kind = clang_getCursorKind(at);
+                return expression_kind == CXCursor_CXXThisExpr ||
+                       (expression_kind == CXCursor_MemberRefExpr && children_of(at).empty());
+            };
+            bool receiver_used = uses_receiver(value);
+            struct Search {
+                bool* found;
+                decltype(uses_receiver)* predicate;
+            } search{&receiver_used, &uses_receiver};
+            clang_visitChildren(
+                value,
+                [](CXCursor at, CXCursor, CXClientData data) {
+                    auto& state = *static_cast<Search*>(data);
+                    if ((*state.predicate)(at)) {
+                        *state.found = true;
+                        return CXChildVisit_Break;
+                    }
+                    return CXChildVisit_Recurse;
+                },
+                &search);
+            if (receiver_used)
+                return std::unexpected("an explicit base initializer reads the constructing receiver");
+            if (std::ranges::any_of(
+                    parts.bases, [&](const BaseInitializer& base) { return clang_equalTypes(base.type, target) != 0; }))
+                return std::unexpected("a direct base initializer is listed more than once");
+            parts.bases.push_back(BaseInitializer{target, value, zero, construction});
+            ++index;
+            continue;
         }
         if (kind == CXCursor_CompoundStmt) {
             parts.body = child;
@@ -245,6 +323,8 @@ std::expected<ConstructorParts, std::string> constructor_parts(CXCursor definiti
     if (clang_Cursor_isNull(parts.body) != 0) {
         return std::unexpected("its definition has no body this implementation reads");
     }
+    if (parts.delegation && (!parts.members.empty() || !parts.bases.empty()))
+        return std::unexpected("a delegating constructor cannot also initialize members or bases");
     return parts;
 }
 
@@ -267,13 +347,8 @@ std::optional<std::string> constructor_refusal(CXCursor constructor, const Recei
         }
     }
     const CXType record = clang_getCanonicalType(clang_getCursorType(receiver.record));
-    for (const CXCursor base : bases_of(record)) {
-        if (provides_constructor(clang_getCursorType(base))) {
-            return "its class's base '" + take(clang_getTypeSpelling(clang_getCursorType(base))) +
-                   "' declares a constructor, which runs before this one and is not modeled (SPEC.md CONTRACT-011, "
-                   "CLASS-015)";
-        }
-    }
+    if (effectful_base_construction(record) && clang_Cursor_isNull(clang_getCursorDefinition(constructor)))
+        return "its base construction needs a local resolved definition";
     if (std::optional<std::string> untracked = untracked_members(record, "", 0)) {
         return "its class's " + *untracked;
     }
@@ -300,6 +375,16 @@ std::optional<std::string> constructor_refusal(CXCursor constructor, const Recei
     if (!parts) {
         return parts.error();
     }
+    if (!parts->delegation) {
+        for (const auto base : bases_of(record)) {
+            const auto type = clang_getCanonicalType(clang_getCursorType(base));
+            if ((user_constructor(type) || effectful_base_construction(type)) &&
+                std::ranges::none_of(parts->bases, [&](const BaseInitializer& init) {
+                    return init.provided && clang_equalTypes(init.type, type);
+                }))
+                return "a provided base constructor must be explicitly resolved and verified";
+        }
+    }
     // A member of class or array type is initialized by a braced list of its
     // members, leaf by leaf as a local of its type is (`plan_construction`);
     // any other mem-initializer of it, a copy or a constructor's call, is not
@@ -307,14 +392,33 @@ std::optional<std::string> constructor_refusal(CXCursor constructor, const Recei
     for (const MemberInitializer& member : parts->members) {
         const CXTypeKind kind = clang_getCanonicalType(clang_getCursorType(member.field)).kind;
         if ((kind == CXType_Record || kind == CXType_ConstantArray) &&
-            clang_Cursor_isNull(aggregates::braced_list(member.value)) != 0) {
+            clang_Cursor_isNull(aggregates::braced_list(member.value)) != 0 &&
+            (kind != CXType_Record || !implicitly_value_initializes(member.value))) {
             return "its mem-initializer of member '" + take(clang_getCursorSpelling(member.field)) +
-                   "', of class or array type, initializes it other than by a braced list of its members, which is "
-                   "not modeled";
+                   "', of class or array type, is neither a braced list nor implicit value-initialization";
         }
     }
     Refused refused{polymorphic(record), std::nullopt};
     clang_visitChildren(definition, refuse_inside, &refused);
+    // Default member expressions live in the class declaration, not the
+    // constructor cursor. Scan the ones actually selected by C++ as well;
+    // otherwise a polymorphic initializer could bypass the construction-phase
+    // dispatch restriction or run an unsupported lifetime transition.
+    for (const auto field : record_fields(record)) {
+        // Delegation runs the target's selected initializers exactly once;
+        // this constructor does not select its own defaults.
+        if (parts->delegation || refused.reason || !has_default_member_initializer(field) ||
+            constant_member_initializer(field, convert_type(clang_getCursorType(field))) ||
+            std::ranges::any_of(parts->members, [&](const MemberInitializer& member) {
+                return clang_equalCursors(member.field, field) != 0;
+            }))
+            continue;
+        const auto initializer = default_member_expression(field);
+        if (!initializer)
+            return "a selected default initializer has no resolved expression";
+        if (refuse_inside(*initializer, field, &refused) != CXChildVisit_Break)
+            clang_visitChildren(*initializer, refuse_inside, &refused);
+    }
     return refused.reason;
 }
 

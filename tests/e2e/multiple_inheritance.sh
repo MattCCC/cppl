@@ -24,12 +24,12 @@ CLANG="$4"
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/multiple_inheritance.XXXXXX")
 
-expected=$'9 4 7 10 6 13\n10 18 11\n9 9 9'
+expected=$'9 4 7 10 6 13\n10 18 11\n9 9 9\n11 4 14'
 
 for standard in c++17 c++20 c++23; do
     "$CPPL" "-std=$standard" "$FIXTURES/multiple_inheritance.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
-    for line in 'Function contracts proven: +17' '  partial correctness only: +0' 'Call preconditions proven: +3' \
+    for line in 'Function contracts proven: +22' '  partial correctness only: +0' 'Call preconditions proven: +3' \
         'Unresolved obligations: +0' 'Trusted external axioms: +0' 'Unsafe regions: +0'; do
         if ! grep -Eq "^$line\$" "$run/report"; then
             echo "multiple_inheritance ($standard) does not report '$line'" >&2
@@ -38,7 +38,8 @@ for standard in c++17 c++20 c++23; do
         fi
     done
     for claim in Both::get_right Both::set_left left_of right_of both_sides second_cast built partly written \
-        Meter::Meter metered Diamond::set_root root_up root_down shared_root fresh; do
+        Meter::Meter metered Diamond::set_root root_up root_down shared_root fresh \
+        Right::get_spare Started::Started started second_call dispatched; do
         if ! grep -q "contract of $claim (" "$run/report"; then
             echo "multiple_inheritance ($standard) does not prove the contract of $claim" >&2
             cat "$run/report" >&2
@@ -58,7 +59,7 @@ for standard in c++17 c++20 c++23; do
         echo "analysis scaffolding reached the runtime program ($standard)" >&2
         exit 1
     fi
-    for kept in '^struct Both : Left, Right \{$' '^struct Meter : Tagged, Right \{$' \
+    for kept in '^struct Both : Left, Right \{$' '^struct Dispatched : Left, Right \{$' '^struct Meter : Tagged, Right \{$' \
         '^struct Upper : virtual Root \{$' '^struct Lower : virtual Root \{$' '^struct Diamond : Upper, Lower \{$' \
         '^    const Diamond blank = Diamond\(\);$'; do
         if ! grep -Eq "$kept" "$run/runtime.cpp"; then

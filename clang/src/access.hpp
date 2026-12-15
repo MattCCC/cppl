@@ -46,10 +46,14 @@ std::optional<std::size_t> find_local(const Locals& locals, CXCursor declaration
                                       const std::vector<PlaceStep>& path = {}, const Expr* index_term = nullptr);
 
 CXCursor enclosing_record(CXCursor member);
+std::optional<CXCursor> implicit_object_class(CXCursor at);
 
 std::optional<std::uint32_t> constant_index_of(CXCursor subscript);
 
 std::optional<CXCursor> this_record(CXCursor cursor);
+// Strip only a resolved, uniquely embedded implicit base conversion.
+CXCursor original_base_object(CXCursor cursor);
+std::optional<CXCursor> original_this_record(CXCursor cursor);
 
 std::optional<ResolvedAccess> resolve_access(CXCursor cursor);
 

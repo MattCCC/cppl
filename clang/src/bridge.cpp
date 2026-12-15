@@ -736,7 +736,11 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
             // value, so the referent is what it means.
             const auto written = clang_getCursorType(parameter);
             const auto passing = passing_of(written);
-            Type parameter_type = convert_type(written, 0, ReferenceModel::Referent, &request.selection.refinements);
+            const auto lifetime = projected_expression && source::aliases_storage(passing)
+                                      ? detail::DestructorModel::ProofBinder
+                                      : detail::DestructorModel::Refused;
+            Type parameter_type =
+                convert_type(written, 0, ReferenceModel::Referent, &request.selection.refinements, lifetime);
             attach_refinements(parameter_type, parameter,
                                source::aliases_storage(passing) ? reference_value_type(written) : written);
             function.parameters.push_back(

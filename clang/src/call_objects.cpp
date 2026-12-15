@@ -432,7 +432,33 @@ std::expected<CallObject, std::string> call_object(CXCursor call, CXCursor calle
     const std::vector<CXCursor> children = children_of(call);
     const CXCursor callee_record = enclosing_record(callee);
     const std::string base_class =
-        "this call converts its object to a base class, and a base subobject is not modeled (SPEC.md CLASS-015)";
+        "this call converts its object to a base class, whose place in the object is not modeled";
+    const auto embed = [&](CallObject object, CXCursor record) -> std::expected<CallObject, std::string> {
+        if (clang_Cursor_isNull(record))
+            return std::unexpected(base_class + " (SPEC.md CLASS-015)");
+        if (clang_equalCursors(record, callee_record))
+            return object;
+        // The pointer's capability describes the declared pointee. Do not
+        // re-interpret a capability at another type using a layout map.
+        if (object.through_pointer)
+            return std::unexpected(base_class + ": the object is reached through a pointer, whose capability is stated "
+                                                "for its own type only (SPEC.md CLASS-015)");
+        // A base with no data member has no place for a receiver leaf to stand
+        // at, so it needs no embedding: `receiver_of` refuses one a base of
+        // whose own holds storage (CLASS-008).
+        if (record_fields(clang_getCursorType(callee_record)).empty()) {
+            object.base_fields.emplace();
+            return object;
+        }
+        auto positions = bridge::base_positions(clang_getCursorType(callee_record), clang_getCursorType(record));
+        if (!positions) {
+            const auto bases = bridge::base_decomposition(clang_getCursorType(record));
+            return std::unexpected(base_class + (bases ? std::string() : ": " + bases.error()) +
+                                   " (SPEC.md CLASS-015)");
+        }
+        object.base_fields = std::move(*positions);
+        return object;
+    };
     if (std::optional<std::string> refused = unmodeled_operator(call, callee)) {
         return std::unexpected(std::move(*refused));
     }
@@ -453,19 +479,21 @@ std::expected<CallObject, std::string> call_object(CXCursor call, CXCursor calle
         });
     }
     if (member.empty()) {
-        // `m()` alone is `this->m()`: the caller's own implicit object.
-        return CallObject{callee_record, {}, true};
+        // An inherited unqualified call is rooted in the calling class,
+        // not in the class of the member declaration Clang selected.
+        const auto record = implicit_object_class(call);
+        if (!record)
+            return std::unexpected("the implicit object of this call was not resolved");
+        return embed(CallObject{*record, {}, true}, *record);
     }
     if (member.size() != 1) {
         return std::unexpected("the object of this call was not resolved");
     }
-    if (const std::optional<CXCursor> record = this_record(member.front())) {
-        if (clang_equalCursors(*record, callee_record) == 0) {
-            return std::unexpected(base_class);
-        }
-        return CallObject{*record, {}, true};
+    if (const auto record = original_this_record(member.front())) {
+        return embed(CallObject{*record, {}, true}, *record);
     }
-    const CXCursor written = designated_object(member.front());
+    const CXCursor designated = designated_object(member.front());
+    const CXCursor written = original_base_object(designated);
     const auto access = resolve_access(written);
     if (!access.has_value()) {
         return std::unexpected("the object of this call is not storage this implementation can name, such as a "
@@ -492,10 +520,24 @@ std::expected<CallObject, std::string> call_object(CXCursor call, CXCursor calle
                                "parameter a capability is stated for");
     }
     const CXCursor object_record = clang_getCanonicalCursor(clang_getTypeDeclaration(object_type));
-    if (clang_equalCursors(object_record, callee_record) == 0) {
-        return std::unexpected(base_class);
+    return embed(CallObject{access->declaration, access->path, access->receiver, through_pointer}, object_record);
+}
+
+std::optional<std::vector<PlaceStep>> receiver_path(const CallObject& object, const std::vector<PlaceStep>& leaf) {
+    if (object.path.size() > kMaxPlaceDepth || leaf.size() > kMaxPlaceDepth - object.path.size())
+        return std::nullopt;
+    auto path = object.path;
+    path.insert(path.end(), leaf.begin(), leaf.end());
+    if (object.base_fields) {
+        if (leaf.empty() || leaf.front().kind != PlaceStep::Kind::Field ||
+            leaf.front().index >= object.base_fields->size())
+            return std::nullopt;
+        const auto field = (*object.base_fields)[leaf.front().index];
+        if (field >= kMaxTrackedLeaves)
+            return std::nullopt;
+        path[object.path.size()].index = static_cast<std::uint32_t>(field);
     }
-    return CallObject{access->declaration, access->path, access->receiver, through_pointer};
+    return path;
 }
 
 // The place of the object a member call is made on, at `path` within the

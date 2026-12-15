@@ -6,8 +6,8 @@
 // subobject of an object of any class deriving from its own; one of a
 // pointer; a dynamic_cast of such an object, of a pointer, and of an object
 // whose dynamic type is known and not the class cast to, which throws; one of
-// an object of a class with a polymorphic base, which is not decomposed; and a
-// typeid.
+// an object of a polymorphic class with a virtual base, which is not
+// decomposed; and a typeid.
 
 #include <typeinfo>
 
@@ -75,10 +75,18 @@ verified unsigned dynamic_throws(Circle circle)
     return dynamic_cast<const Square&>(static_cast<const Shape&>(circle)).side;
 }
 
-verified unsigned dynamic_polymorphic(Square square)
+struct Shared : virtual Shape {
+    unsigned side;
+
+    unsigned sides() const override {
+        return 4u;
+    }
+};
+
+verified unsigned dynamic_polymorphic(Shared shared)
     ensures (result == result)
 {
-    return dynamic_cast<const Square&>(static_cast<const Shape&>(square)).side;
+    return dynamic_cast<const Shared&>(static_cast<const Shape&>(shared)).side;
 }
 
 verified bool same_type(unsigned x, unsigned y)

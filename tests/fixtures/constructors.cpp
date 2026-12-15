@@ -161,6 +161,78 @@ verified unsigned reading_scaled(unsigned raw)
     return reading.value * reading.scale;
 }
 
+// SPEC: CLASS-019
+// A delegating constructor is a call on the object itself: it owes its target's
+// precondition and supposes its postcondition.
+struct Meter {
+    unsigned reading;
+    unsigned step;
+
+    verified Meter(unsigned value, unsigned by)
+        expects (by > 0u)
+        ensures (reading == value && step == by) : reading(value),
+          step(by) {}
+
+    verified explicit Meter(unsigned value)
+        ensures (reading == value + 1u && step == 1u) : Meter(value, 1u) {
+        reading += step;
+    }
+};
+
+// A base initializer that names a constructor is the same call on the base.
+struct Dial : Meter {
+    unsigned marks;
+
+    verified explicit Dial(unsigned value)
+        ensures (reading == value + 1u && marks == 12u) : Meter(value), marks(12u) {}
+};
+
+verified unsigned delegated(unsigned value)
+    ensures (result == value + 2u)
+{
+    const Meter meter(value);
+    return meter.reading + meter.step;
+}
+
+verified unsigned based(unsigned value)
+    ensures (result == value + 13u)
+{
+    const Dial dial(value);
+    return dial.reading + dial.marks;
+}
+
+// SPEC: CLASS-019, CONTRACTCOMP-002, EDGECASE-038
+// A default argument a delegating or a base initializer relies on is the
+// argument the call passes: its target's precondition and postcondition read
+// its value.
+struct Scale {
+    unsigned factor;
+    unsigned offset;
+
+    verified explicit Scale(unsigned by, unsigned from = 3u)
+        expects (from < 10u)
+        ensures (factor == by && offset == from) : factor(by),
+          offset(from) {}
+
+    verified Scale()
+        ensures (factor == 2u && offset == 3u) : Scale(2u) {}
+};
+
+struct Ruler : Scale {
+    unsigned marks;
+
+    verified explicit Ruler(unsigned by)
+        ensures (factor == by && offset == 3u && marks == 1u) : Scale(by), marks(1u) {}
+};
+
+verified unsigned defaulted(unsigned by)
+    ensures (result == by + 6u)
+{
+    const Scale scale;
+    const Ruler ruler(by);
+    return ruler.factor + ruler.offset + scale.offset;
+}
+
 verified unsigned segment_length(unsigned start)
     expects (start <= 100u)
     ensures (result == 12u)
@@ -174,5 +246,7 @@ int main() {
     std::printf("%u %u\n", span_width(3u), counted(4u));
     std::printf("%u %u\n", window_sum(5u), reading_scaled(21u));
     std::printf("%u\n", segment_length(3u));
+    std::printf("%u %u\n", delegated(5u), based(6u));
+    std::printf("%u\n", defaulted(4u));
     return 0;
 }

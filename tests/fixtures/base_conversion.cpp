@@ -1,6 +1,7 @@
 // SPEC: CLASS-015, CONSTRUCT-148, COVERAGE-053
-// Derived-to-base conversion. A class with one non-virtual base that holds only
-// data has the base's members first among its own, so a base member read or
+// Derived-to-base conversion. A class with one non-virtual base has the base's
+// members first among its own, whether or not the base declares a virtual
+// function, a constructor or a member function, so a base member read or
 // written through a derived object is that object's member, and the base
 // subobject a conversion to a reference to the base designates is the
 // object's first members, whether the conversion is implicit, at an argument,
@@ -110,11 +111,70 @@ verified unsigned totaled(const Quad& quad)
     return total;
 }
 
+// A base declaring a virtual function holds its members as any base does, and a
+// conversion to it reads them.
+struct Dynamic {
+    unsigned tag;
+
+    virtual unsigned get() const {
+        return tag;
+    }
+};
+
+struct FromDynamic : Dynamic {
+    unsigned extra;
+};
+
+verified unsigned dynamic(const FromDynamic& value)
+    expects (value.tag < 100u && value.extra < 100u)
+    ensures (result == value.tag + value.extra)
+{
+    return static_cast<const Dynamic&>(value).tag + value.extra;
+}
+
+// So does one whose constructor the program provides.
+struct Built {
+    unsigned tag;
+
+    Built() : tag(4u) {}
+
+    verified unsigned doubled() const
+        expects (tag < 100u)
+        ensures (result == 2u * tag)
+    {
+        return tag + tag;
+    }
+};
+
+struct FromBuilt : Built {
+    unsigned extra;
+};
+
+verified unsigned constructed(const FromBuilt& value)
+    ensures (result == value.extra)
+{
+    return value.extra;
+}
+
+// A base's member function runs on the derived object's base members.
+verified unsigned base_call(const FromBuilt& value)
+    expects (value.tag < 100u && value.extra < 100u)
+    ensures (result == 2u * value.tag + value.extra)
+{
+    return value.doubled() + value.extra;
+}
+
 int main() {
     Quad quad{{{1u, 7u}, 4u}, 9u};
     write_through(quad, 2u);
     std::printf("%u %u %u\n", quad.low, quad.high, quad.last);
     std::printf("%u %u %u\n", read_through(quad), cast_through(quad), spanned(quad));
     std::printf("%u %u %u %u\n", built(5u), defaulted(6u), assigned(3u), totaled(quad));
+    FromDynamic polymorphic{};
+    polymorphic.tag = 8u;
+    polymorphic.extra = 5u;
+    FromBuilt provided;
+    provided.extra = 3u;
+    std::printf("%u %u %u\n", dynamic(polymorphic), constructed(provided), base_call(provided));
     return 0;
 }

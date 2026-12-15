@@ -93,6 +93,7 @@ spelled() {
 claims=member_forms_adv_claims
 decltypes=member_forms_adv_decltype
 deduced='error [unsupported-semantics]: a verified member function whose explicit object parameter has a deduced type is not verified by this implementation'
+comma='the result of a comma operator inside an expression is used as an object, not read as a value, which is not modeled'
 standard=c++23
 
 # SPEC: CLASS-012, CLASS-015, CONSTRUCT-061
@@ -104,8 +105,8 @@ refuse member_forms_adv_objects "$standard" \
     "$(discarded 79:19 picked 'Twice::operator()')" \
     "$(discarded 88:19 tooled 'Tool::scale')" \
     "$(discarded 97:19 data_object 'Tool::scale')" \
-    "$(unmodeled 104:19 comma_object "local 't' has type 'Twice', which is not modeled")" \
-    "$(unmodeled 114:19 subscript_effect "local 's' has type 'Successor', which is not modeled")" \
+    "$(unmodeled 104:19 comma_object "$comma")" \
+    "$(unmodeled 114:19 subscript_effect "$comma")" \
     "$(unmodeled 124:19 indexed_object "local 'ts' of type 'Twice[2]' leaves out 'ts[0]', whose members are not ones this implementation initializes there")" \
     "$(unmodeled 134:19 through_null "reading 'p' requires 'readable(p)', which was not established; 'p != nullptr' does not imply it")" \
     "$(unmodeled 141:19 through_arrow 'dereferencing this expression requires a pointer whose storage this implementation can identify')" \

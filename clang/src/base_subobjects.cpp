@@ -1,4 +1,6 @@
+#include "defaulted_members.hpp"
 #include "places.hpp"
+#include "types.hpp"
 
 #include <algorithm>
 #include <clang-c/Index.h>
@@ -50,12 +52,11 @@ std::vector<CXCursor> bases_of(CXType record) {
     return bases;
 }
 
-// Why the class `definition`, the base `name`, does not hold only data a base
-// may hold as members of its derived class, or nothing when it does: it is no
-// template specialization, whose members a cursor walk does not see, and
-// declares no constructor, destructor or virtual function, so creating,
-// destroying and dispatching on an object of the derived class runs none of
-// its code.
+// Why the base's storage cannot be flattened without losing the semantics
+// of its construction or destruction. Ordinary virtual methods are not
+// lifetime transitions; their bodies and substitutability are checked by
+// the existing dispatch and contract rules. A base with an explicit special
+// member or a template still needs a separate lifetime model.
 std::optional<std::string> not_data_only(CXCursor definition, const std::string& name) {
     if (clang_Cursor_isNull(clang_getSpecializedCursorTemplate(definition)) == 0) {
         return "its base '" + name + "' is a template specialization, whose members are not followed through a base";
@@ -65,8 +66,22 @@ std::optional<std::string> not_data_only(CXCursor definition, const std::string&
         definition,
         [](CXCursor child, CXCursor, CXClientData data) {
             const CXCursorKind kind = clang_getCursorKind(child);
-            if (kind == CXCursor_Constructor || kind == CXCursor_Destructor || kind == CXCursor_FunctionTemplate ||
-                (kind == CXCursor_CXXMethod && clang_CXXMethod_isVirtual(child) != 0)) {
+            if (kind == CXCursor_Constructor && first_defaulted(child) &&
+                ((clang_CXXConstructor_isDefaultConstructor(child) && clang_Cursor_getNumArguments(child) == 0) ||
+                 clang_CXXConstructor_isCopyConstructor(child) || clang_CXXConstructor_isMoveConstructor(child)))
+                return CXChildVisit_Continue;
+            // The declaration's presence does not change the embedding of a
+            // nonvirtual base. Its effectful destruction is admitted only by
+            // the scope-exit plan, never by memberwise value conversion.
+            if (kind == CXCursor_Destructor && !clang_CXXMethod_isDeleted(child) && !clang_CXXMethod_isVirtual(child))
+                return CXChildVisit_Continue;
+            // Construction effects are modeled separately from storage. A
+            // noncopy/nonmove provided constructor may be used only through
+            // an explicit verified subobject call (constructions.cpp).
+            if (kind == CXCursor_Constructor && !clang_CXXMethod_isDeleted(child) &&
+                !clang_CXXConstructor_isCopyConstructor(child) && !clang_CXXConstructor_isMoveConstructor(child))
+                return CXChildVisit_Continue;
+            if (kind == CXCursor_Constructor || kind == CXCursor_Destructor || kind == CXCursor_FunctionTemplate) {
                 *static_cast<bool*>(data) = false;
                 return CXChildVisit_Break;
             }
@@ -75,8 +90,8 @@ std::optional<std::string> not_data_only(CXCursor definition, const std::string&
         &plain);
     if (!plain) {
         return "its base '" + name +
-               "' declares a constructor, a destructor, a member template or a virtual function, which creating, "
-               "destroying or dispatching on the object may run";
+               "' declares a constructor, destructor or member template whose lifetime or instantiation "
+               "semantics are not modeled through a base";
     }
     return std::nullopt;
 }
@@ -107,6 +122,9 @@ struct BaseWalk {
     std::vector<CXCursor> subobjects;
     std::vector<CXCursor> shared;
     std::vector<CXType> virtual_bases;
+    bool polymorphic = false;
+    bool effectful_construction = false;
+    bool effectful_destruction = false;
 };
 
 bool among(const std::vector<CXCursor>& cursors, CXCursor identity) {
@@ -135,6 +153,15 @@ std::optional<std::string> walk_bases(CXType record, unsigned depth, BaseWalk& w
         if (std::optional<std::string> refused = not_data_only(definition, name)) {
             return refused;
         }
+        const bool provided = user_constructor(base);
+        if (provided && (clang_isVirtualBase(specifier) || declares_virtual(definition)))
+            return "a provided base constructor requires a nonvirtual, nonpolymorphic base";
+        walk.effectful_construction = walk.effectful_construction || provided;
+        const bool destroys = requires_program_destruction(base);
+        if (destroys && declares_virtual(definition))
+            return "a provided base destructor requires a nonpolymorphic base";
+        walk.effectful_destruction = walk.effectful_destruction || destroys;
+        walk.polymorphic = walk.polymorphic || declares_virtual(definition);
         const CXCursor identity = clang_getCanonicalCursor(declaration);
         const bool shared = clang_isVirtualBase(specifier) != 0;
         if (shared && among(walk.shared, identity)) {
@@ -214,9 +241,20 @@ std::expected<std::vector<CXCursor>, std::string> unshared_fields(CXType record,
 // members it holds so (`walk_bases`).
 std::expected<std::vector<CXCursor>, std::string> decomposed_fields(CXType record) {
     BaseWalk walk;
+    walk.polymorphic = declares_virtual(clang_getCursorDefinition(clang_getTypeDeclaration(record)));
     if (std::optional<std::string> refused = walk_bases(record, kMaxBaseDepth, walk)) {
         return std::unexpected(std::move(*refused));
     }
+    // Shared virtual storage requires the most-derived construction phase,
+    // including the dispatch state during that phase. Do not infer it from
+    // a field layout or a non-virtual receiver substitution.
+    if (walk.polymorphic && !walk.virtual_bases.empty())
+        return std::unexpected("it has a virtual base and a virtual function, and the lifetime of such an object is "
+                               "not modeled");
+    if (walk.effectful_construction && (walk.polymorphic || !walk.virtual_bases.empty()))
+        return std::unexpected("effectful base construction with dynamic or shared base identity is not modeled");
+    if (walk.effectful_destruction && walk.polymorphic)
+        return std::unexpected("effectful base destruction with dynamic dispatch is not modeled");
     std::vector<CXCursor> fields;
     for (const CXType shared : walk.virtual_bases) {
         std::expected<std::vector<CXCursor>, std::string> members = unshared_fields(shared, kMaxBaseDepth);
@@ -247,16 +285,13 @@ bool derives_from(CXType record, CXCursor base, unsigned depth) {
 
 } // namespace
 
-// The direct bases of `record` whose members it holds as its own: every base
-// is a class that is no union and holds only data (`not_data_only`), itself
-// deriving from such bases or from none; those not virtual are laid out by
-// Clang in the order they are declared; a virtual base is one subobject
-// however many paths reach it, and no other class is a base subobject twice.
-// `record` is no template specialization and declares no virtual function, so
-// no dispatch reads the object, and no two of its members, its bases'
-// included, share a name, so a name selects one member. Anything else is why
-// `record` is refused where its bases are asked for (SPEC.md CLASS-015, C++
-// [class.mi]).
+// The direct bases of `record` whose members it holds as its own: bases
+// have modeled construction/destruction, unique subobject identities, and
+// resolved layouts. Polymorphic hierarchies with shared virtual bases are
+// still refused by `decomposed_fields`; other virtual methods are handled
+// by the independent dispatch and override-contract checks. The record is
+// no template specialization and member names cannot be ambiguous.
+// A missing semantic premise is a refusal (SPEC.md CLASS-015, [class.mi]).
 std::expected<std::vector<CXType>, std::string> base_decomposition(CXType record) {
     const CXType canonical = clang_getCanonicalType(record);
     const std::vector<CXCursor> specifiers = bases_of(canonical);
@@ -267,9 +302,6 @@ std::expected<std::vector<CXType>, std::string> base_decomposition(CXType record
     if (clang_Cursor_isNull(clang_getSpecializedCursorTemplate(definition)) == 0) {
         return std::unexpected(
             std::string("it is a template specialization, whose members are not followed through a base"));
-    }
-    if (declares_virtual(definition)) {
-        return std::unexpected(std::string("it declares a virtual function, so dispatch reads an object of it"));
     }
     const std::expected<std::vector<CXCursor>, std::string> fields = decomposed_fields(canonical);
     if (!fields.has_value()) {
@@ -338,12 +370,18 @@ std::optional<std::vector<std::size_t>> base_positions(CXType to, CXType from) {
     const std::vector<CXCursor> members = record_fields(derived);
     std::vector<std::size_t> positions;
     for (const CXCursor field : record_fields(base)) {
-        const auto found =
-            std::ranges::find_if(members, [&](CXCursor member) { return clang_equalCursors(member, field) != 0; });
-        if (found == members.end()) {
-            return std::nullopt;
+        const CXCursor identity = clang_getCanonicalCursor(field);
+        std::optional<std::size_t> found;
+        for (std::size_t i = 0; i < members.size(); ++i) {
+            if (!clang_equalCursors(clang_getCanonicalCursor(members[i]), identity))
+                continue;
+            if (found)
+                return std::nullopt;
+            found = i;
         }
-        positions.push_back(static_cast<std::size_t>(found - members.begin()));
+        if (!found || std::ranges::contains(positions, *found))
+            return std::nullopt;
+        positions.push_back(*found);
     }
     return positions;
 }

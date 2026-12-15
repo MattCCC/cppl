@@ -10,8 +10,9 @@
 # behavior is undefined, of an object reached through a reference, and of a
 # pointer; a dynamic_cast of an object reached through a reference, of a
 # pointer and of an object whose dynamic type is known and is not the class
-# cast to, which throws; one of an object of a class with a polymorphic base,
-# which is not decomposed; and a typeid, whose std::type_info is not modeled.
+# cast to, which throws; one of an object of a polymorphic class with a virtual
+# base, which is not decomposed; and a typeid, whose std::type_info is not
+# modeled.
 # Each must fail for its own reason, stated where it was written, with no
 # other error, and none may be described as proven. The accepted half is driven
 # by `e2e/downcasts.sh`.
@@ -73,7 +74,8 @@ refuse downcasts_claims \
     "$claims:40:5: error [kernel-rejection]: return path 'from_member path 1' does not satisfy its contract" \
     "$claims:46:5: error [kernel-rejection]: return path 'from_reference path 1' does not satisfy its contract" \
     "$claims:52:51: error [proof-failure]: verified function 'c_style' does not satisfy its contract" \
-    "$claims:58:5: error [kernel-rejection]: return path 'dynamic_up path 1' does not satisfy its contract"
+    "$claims:58:5: error [kernel-rejection]: return path 'dynamic_up path 1' does not satisfy its contract" \
+    "$claims:77:75: error [proof-failure]: verified function 'dynamic_polymorphic' does not satisfy its contract"
 
 # SPEC: CONSTRUCT-065, CONSTRUCT-074, CONSTRUCT-149, DEFINEDBEHAVIOR-017, EXCEPT-001, EXPR-025
 # Every downcast, dynamic_cast and typeid whose dynamic type is not modeled.
@@ -85,5 +87,5 @@ refuse downcasts_refused \
     "$refused:60:19: error [unsupported-semantics]: verified function 'dynamic_unknown' $body: a dynamic_cast at line 63: the object it converts may be a base subobject of an object of any class deriving from its own, so the dynamic type it tests is not known here (SPEC.md DEFINEDBEHAVIOR-017)" \
     "$refused:66:15: error [unsupported-semantics]: verified function 'dynamic_pointer' $body: a dynamic_cast at line 69 converts a pointer, whose result is null where the dynamic type it tests is not the one named: the dynamic type of an object pointed to is not modeled (SPEC.md DEFINEDBEHAVIOR-017)" \
     "$refused:72:19: error [unsupported-semantics]: verified function 'dynamic_throws' $body: a dynamic_cast at line 75 converts an object whose dynamic type is 'Circle', which is not the target class and does not derive from it, so it throws std::bad_cast, and an exception is not modeled (SPEC.md DEFINEDBEHAVIOR-017, EXCEPT-001)" \
-    "$refused:78:19: error [unsupported-semantics]: verified function 'dynamic_polymorphic' $body: 'Square' is not decomposed: its base subobject is not modeled: it declares a virtual function, so dispatch reads an object of it (SPEC.md CLASS-015)" \
-    "$refused:84:15: error [unsupported-semantics]: verified function 'same_type' $body: a typeid at line 87: the std::type_info object it yields, which identifies a type, the dynamic type of a polymorphic object's included, is not modeled (SPEC.md EXPR-025)"
+    "$refused:86:19: error [unsupported-semantics]: verified function 'dynamic_polymorphic' $body: 'Shared' is not decomposed: its base subobject is not modeled: it has a virtual base and a virtual function, and the lifetime of such an object is not modeled (SPEC.md CLASS-015)" \
+    "$refused:92:15: error [unsupported-semantics]: verified function 'same_type' $body: a typeid at line 95: the std::type_info object it yields, which identifies a type, the dynamic type of a polymorphic object's included, is not modeled (SPEC.md EXPR-025)"

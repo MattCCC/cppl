@@ -677,7 +677,7 @@ struct BodyLowering {
         Type type;
     };
     void register_refined_object(CXCursor declaration, Type type);
-    [[nodiscard]] std::vector<ObjectLevel> unowed_objects(const Locals& locals) const;
+    [[nodiscard]] std::expected<std::vector<ObjectLevel>, std::string> unowed_objects(const Locals& locals) const;
     std::optional<Expr> owing_objects(const Locals& locals, CXCursor at, const Branch& rest);
     std::optional<Expr> owing_in_turn(const Locals& before, const Locals& after, CXCursor at, const Branch& rest);
     std::optional<Expr> lower_declaration(const std::vector<CXCursor>& declared, std::size_t index,
@@ -709,12 +709,24 @@ struct BodyLowering {
         CXCursor written = clang_getNullCursor(); // the value a mem-initializer evaluates
         std::optional<std::int64_t> constant;     // or the constant it is given
         CXCursor at = clang_getNullCursor();      // where the initialization stands
+        // A base-constructor call runs exactly once at this position. Each
+        // pair maps its receiver parameter to a leaf of the enclosing object
+        // and records whether the target guarantees that leaf initialized.
+        std::optional<CXCursor> base_call = std::nullopt;
+        std::vector<std::pair<std::size_t, bool>> receiver_embedding = {};
     };
     struct ConstructionPlan {
         std::vector<ConstructionStep> steps;
         std::vector<bool> initialized; // by receiver leaf
+        std::optional<CXCursor> delegation;
+        std::vector<bool> delegated_initialized; // target's guaranteed initialized leaves, before this body
     };
-    std::expected<ConstructionPlan, std::string> plan_construction(CXCursor definition, const Receiver& receiver);
+    std::expected<ConstructionPlan, std::string> plan_construction(CXCursor definition, const Receiver& receiver,
+                                                                   unsigned delegation_depth = 0);
+    std::optional<Expr> lower_delegation(const ConstructionPlan& plan, const std::vector<CXCursor>& statements,
+                                         const Locals& locals);
+    std::optional<Expr> lower_base_construction(const ConstructionPlan& plan, std::size_t step,
+                                                const std::vector<CXCursor>& statements, const Locals& locals);
     [[nodiscard]] std::optional<std::string> default_initialized_member(const ConstructionPlan& plan,
                                                                         const Locals& locals) const;
     std::optional<Expr> lower_construction(const ConstructionPlan& plan, std::size_t step,
@@ -726,17 +738,28 @@ struct BodyLowering {
     // where its lifetime ends, at the end of the block declaring it and at
     // each jump out of that block, the latest declared first, after a
     // returned value is computed (SPEC.md CLASS-005, CONTRACT-012, STMT-008).
+    struct DestructionStep {
+        CXCursor destructor = clang_getNullCursor();
+        // Each leaf in the callee's receiver, mapped into the complete
+        // object's storage. No positional correspondence is assumed.
+        std::vector<ReceiverLeaf> embedded;
+    };
     struct Destruction {
         CXCursor declaration = clang_getNullCursor();
-        CXCursor destructor = clang_getNullCursor();
+        std::vector<DestructionStep> steps;
         const std::vector<CXCursor>* scope = nullptr; // the statement list that declares it
         std::string name;
     };
     std::vector<Destruction> destructions;
     std::vector<Function::ExposedCall> exposed_calls;
-    [[nodiscard]] std::optional<CXCursor> scheduled_destructor(CXType declared) const;
-    std::optional<std::string> schedule_destruction(CXCursor declaration, CXCursor destructor, const std::string& name,
-                                                    const Continuation& next);
+    [[nodiscard]] bool needs_destruction_plan(CXType declared) const;
+    [[nodiscard]] std::expected<std::vector<DestructionStep>, std::string> destruction_plan(
+        CXType declared, bool include_self = true) const;
+    std::optional<std::string> schedule_destruction(CXCursor declaration, std::vector<DestructionStep> steps,
+                                                    const std::string& name, const Continuation& next);
+    std::optional<Expr> run_destruction(const std::vector<DestructionStep>& steps, std::size_t index, CXCursor root,
+                                        const Locals& locals, CXCursor at, const Branch& then);
+    std::optional<Expr> finish_return(Expr value, const Locals& locals, CXCursor at);
     [[nodiscard]] std::optional<std::string> alive_destroyed(const Locals& locals) const;
     void expose_calls(CXCursor statement, const Continuation& next, const Locals& locals);
     static constexpr std::string_view kThrowSite = "a 'throw'";
@@ -748,8 +771,8 @@ struct BodyLowering {
                                                                      bool leaving) const;
     [[nodiscard]] std::vector<Function::ExposedCall> body_throwing_sites(CXCursor root) const;
     std::optional<Expr> leave_scopes(const Continuation* to, const Locals& locals, CXCursor at, const Branch& then);
-    std::optional<Expr> destroy_each(const std::vector<const Destruction*>& leaving, std::size_t index,
-                                     const Locals& locals, CXCursor at, const Branch& then);
+    std::optional<Expr> destroy_each(const std::vector<Destruction>& leaving, std::size_t index, const Locals& locals,
+                                     CXCursor at, const Branch& then);
     std::optional<Expr> returning(Expr value, const Locals& locals, CXCursor at);
 
     // Unwinding (unwinding.cpp): a statement that may end by an exception

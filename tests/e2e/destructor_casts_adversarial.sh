@@ -35,13 +35,13 @@ for standard in c++17 c++20 c++23; do
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.$standard.cpp" > "$report" \
         2> "$run/verify.$standard.log" || fail "the accepted program was refused in $standard" "$run/verify.$standard.log"
 
-    for line in '^Function contracts proven: +21$' '^  partial correctness only: +0$' '^Unresolved obligations: +0$' \
+    for line in '^Function contracts proven: +22$' '^  partial correctness only: +0$' '^Unresolved obligations: +0$' \
         '^Contracts holding vacuously: 0$' '^Trusted solvers: +0$' '^Trusted external axioms: +0$'; do
         grep -Eq "$line" "$report" || fail "the $standard report does not state: $line" "$report"
     done
 
     verified=$("$run/verified.$standard") || fail "a contract does not hold at runtime in $standard: $verified"
-    [ "$verified" = "0 failures, digest 3160552190912355205" ] ||
+    [ "$verified" = "0 failures, digest 17123258752623134878" ] ||
         fail "the program verified in $standard computed other values: $verified"
 
     # SPEC: ERASE-003

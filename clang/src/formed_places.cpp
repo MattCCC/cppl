@@ -525,16 +525,19 @@ std::optional<bool> BodyLowering::form_pointee_receiver(CXCursor call, Locals& s
             }
             owe_extent(*stated);
         }
-        std::vector<PlaceStep> path = object->path;
-        path.insert(path.end(), leaf.path.begin(), leaf.path.end());
-        if (find_deref(state, root->first, root->second, path, nullptr).has_value()) {
+        auto path = receiver_path(*object, leaf.path);
+        if (!path) {
+            rejection = "the callee's receiver leaf has no exact storage path";
+            return std::nullopt;
+        }
+        if (find_deref(state, root->first, root->second, *path, nullptr).has_value()) {
             continue;
         }
         Local entry;
         entry.declaration = object->declaration;
         entry.version = next_version++;
         entry.type = leaf.type;
-        entry.path = std::move(path);
+        entry.path = std::move(*path);
         entry.pointer = root->first;
         entry.pointer_version = root->second;
         constexpr std::string_view implicit = "this->";

@@ -215,6 +215,18 @@ ready:
     return x;
 }
 
+struct Outer {
+    Lock inner;
+    unsigned x;
+};
+
+verified unsigned outer(unsigned v)
+    ensures (result == v)
+{
+    Outer o = Outer{Lock{0u}, v};
+    return o.x;
+}
+
 unsigned failures = 0u;
 unsigned long long digest = 0u;
 
@@ -245,6 +257,7 @@ int main() {
         check("nested", v, nested(v), nested(v) == v);
         check("looped", v, looped(v), looped(v) <= v);
         check("cast_labelled", v, cast_labelled(v), cast_labelled(v) == v);
+        check("outer", v, outer(v), outer(v) == v);
         check("forward_to", v, forward_to(v), forward_to(v) == v);
     }
     check("auto_temp", 0, auto_temp(0u), auto_temp(0u) == 0u);
