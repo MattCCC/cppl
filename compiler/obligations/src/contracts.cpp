@@ -800,6 +800,7 @@ void generate_contracts(const vir::Module& module, const DefinitionMap& pure_def
             // relies on that function's contract, which only the conditions
             // walk records (SPEC.md SPECEXPR-006).
             const bool partial = !candidate.applies.empty() || candidate.library || candidate.validates ||
+                                 !function.contract->measures.empty() || !function.contract->capabilities.empty() ||
                                  candidate.dispatches || function.dispatch.has_value() ||
                                  requires_conditions(*candidate.returned_value) ||
                                  contains_aggregate(*candidate.returned_value) ||

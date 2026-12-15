@@ -164,7 +164,9 @@ inline std::size_t declared_preconditions(const vir::Function& function) {
     return result;
 }
 
-template <class Owe> void definedness(const vir::Expr& root, const Owe& owe) {
+// `applied` is told each call the walk passes: a body's calls owe their
+// preconditions by `calls`, a specification's as applications.
+template <class Owe, class Applied> void definedness(const vir::Expr& root, const Owe& owe, const Applied& applied) {
     std::vector<const vir::Expr*> pending{&root};
     while (!pending.empty()) {
         const auto* expression = pending.back();
@@ -187,6 +189,7 @@ template <class Owe> void definedness(const vir::Expr& root, const Owe& owe) {
             [&](const auto& node) {
                 using Node = std::decay_t<decltype(node)>;
                 if constexpr (std::is_same_v<Node, vir::Call>) {
+                    applied(node);
                     visit(node.arguments);
                 } else if constexpr (std::is_same_v<Node, vir::Binary> || std::is_same_v<Node, vir::Negation> ||
                                      std::is_same_v<Node, vir::Minus> || std::is_same_v<Node, vir::Conversion> ||
@@ -205,6 +208,9 @@ template <class Owe> void definedness(const vir::Expr& root, const Owe& owe) {
         for (std::size_t n = own_definedness(*expression); n != 0; --n)
             owe(Origin::DefinedBehavior, expression->provenance.range);
     }
+}
+template <class Owe> void definedness(const vir::Expr& root, const Owe& owe) {
+    definedness(root, owe, [](const vir::Call&) {});
 }
 
 struct Declarations {
@@ -227,37 +233,60 @@ struct Declarations {
     }
 };
 
-// A capability itself is contextual, not a kernel obligation. Its extent
-// comparison is one kernel obligation when either count is explicit or the
-// argument is a data pointer whose extent is the container's length.
-inline std::size_t capability_counts(const vir::Function& caller, const vir::Function& callee, const vir::Call& call) {
+// A specification combines its definedness conditions into one proposition. An
+// application owes the preconditions its function states there (SPEC.md
+// PURE-008), read from the declaration and not from what the generator
+// recorded of it.
+inline bool has_definedness(const vir::Expr& expr, const Declarations& declarations) {
+    bool found = false;
+    definedness(
+        expr, [&](Origin, const auto&) { found = true; },
+        [&](const vir::Call& call) {
+            const auto applied = declarations.functions.find(call.callee.usr);
+            found =
+                found || (applied != declarations.functions.end() && !applied->second->contract->preconditions.empty());
+        });
+    return found;
+}
+
+inline std::size_t count_conditions(const vir::Expr& expr, const Declarations& declarations) {
+    return (has_definedness(expr, declarations) ? 1U : 0U) + (membership_required(expr.type) ? 1U : 0U);
+}
+
+// Each declared capability and each actual storage region supplies its
+// own bound. The default count for an omitted extent is one.
+inline std::size_t capability_counts(const Declarations& declarations, const vir::Function& callee,
+                                     const vir::Call& call) {
+    const vir::Function& caller = declarations.caller;
     if (!callee.contract || !caller.contract)
         return 0;
     std::size_t count = 0;
     for (const auto& required : callee.contract->capabilities) {
         if (required.place.root.id >= call.arguments.size())
             continue; // malformed call is refused elsewhere
-        if (!required.extent.empty()) {
-            ++count;
-            continue;
-        }
+        if (!required.extent.empty())
+            count += count_conditions(required.extent.front(), declarations);
         const auto& actual = call.arguments[required.place.root.id];
-        if (const auto* handed = std::get_if<vir::Call>(&actual.node);
-            handed && handed->library && handed->arguments.size() == 1) {
-            if (handed->library->operation == source::LibraryOperation::DataOf) {
-                ++count;
-                continue;
-            }
-            if (handed->library->operation == source::LibraryOperation::ViewOf)
-                continue;
-        }
         const auto* passed = std::get_if<vir::ParameterRef>(&actual.node);
+        bool region = actual.type.representation.kind == source::RepresentationKind::Span;
+        if (region && required.extent.empty())
+            continue; // the view's own elements
+        if (const auto* handed = std::get_if<vir::Call>(&actual.node);
+            handed && handed->library && handed->arguments.size() == 1 &&
+            handed->library->operation == source::LibraryOperation::DataOf) {
+            region = true;
+            passed = std::get_if<vir::ParameterRef>(&handed->arguments.front().node);
+        }
+        if (region)
+            ++count;
         if (!passed)
             continue;
         for (const auto& held : caller.contract->capabilities) {
             if (held.kind == required.kind && held.place.root.kind == vir::PlaceRoot::Kind::Parameter &&
                 held.place.root.id == passed->parameter && (!held.nullable || required.nullable)) {
                 if (!held.extent.empty())
+                    count += 1 + count_conditions(held.extent.front(), declarations);
+                else if (!region)
                     ++count;
                 break; // the declared capability order is significant
             }
@@ -306,7 +335,7 @@ void calls(const vir::Expr& root, const Declarations& declarations, CallSet& see
                 // for how many preconditions that declaration states.
                 if (declared != declarations.functions.end())
                     preconditions = declared_preconditions(*declared->second) +
-                                    capability_counts(declarations.caller, *declared->second, *call);
+                                    capability_counts(declarations, *declared->second, *call);
                 else
                     preconditions = declarations.program.contracts[known->second].preconditions.size();
                 if (known != declarations.contracts.end() &&

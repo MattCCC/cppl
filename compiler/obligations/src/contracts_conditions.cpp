@@ -11,11 +11,13 @@
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/source/digest.hpp"
 #include "cppl/source/location.hpp"
+#include "cppl/vir/capability.hpp"
 #include "cppl/vir/expr.hpp"
 #include "cppl/vir/module.hpp"
 #include "cppl/vir/place.hpp"
 #include "cppl/vir/types.hpp"
 #include "definedness.hpp"
+#include "exact_counts.hpp"
 #include "lowering.hpp"
 #include "math_collections.hpp"
 
@@ -65,6 +67,65 @@ std::expected<void, Failure> Conditions::run() {
             precondition = open(std::move(precondition), plan_.precondition_applications[index], parameters, scope);
         }
         scope.events.emplace_back(std::move(precondition));
+    }
+    if (function_.contract.has_value()) {
+        for (const auto& capability : function_.contract->capabilities) {
+            if (capability.origin != vir::CapabilityOrigin::Contract ||
+                capability.place.root.kind != vir::PlaceRoot::Kind::Parameter ||
+                capability.place.root.id >= plan_.parameters.size() || capability.place.root.version != 0 ||
+                !capability.place.path.empty() || capability.extent.size() > 1)
+                return fail("malformed entry memory capability", capability.location);
+            if (capability.extent.empty())
+                continue;
+            const auto& count = capability.extent.front();
+            const auto type = core_type(count.type);
+            if (!type || !type->is_integer())
+                return fail("a capability extent is not an integer", capability.location);
+            const auto lower_count = [this, &scope](const vir::Expr& term) {
+                return specification_term(term, scope);
+            };
+            auto value = lower_count(count);
+            auto defined = owed_definedness(count, lower_count, &program_.guarded, &program_);
+            if (!value || !defined)
+                return std::unexpected(!value ? value.error() : defined.error());
+            auto member = membership(program_, count.type, *value);
+            if (!member)
+                return std::unexpected(member.error());
+            const auto subject = function_.qualified_name + " capability extent";
+            if (*defined)
+                emit(scope, Origin::DefinedBehavior, subject, count.provenance.range, std::move(**defined));
+            if (*member)
+                emit(scope, Origin::RefinementIntroduction,
+                     function_.qualified_name + " -> " + refinement_label(count.type), count.provenance.range,
+                     std::move(**member));
+            emit(scope, Origin::CallPrecondition, subject, count.provenance.range,
+                 exact_counts::nonnegative(exact_counts::value(type->integer_type(), std::move(*value))));
+        }
+        for (const auto& measure : function_.contract->measures) {
+            const auto domain = measure_domain(measure, "a function measure");
+            if (!domain)
+                return std::unexpected(domain.error());
+            auto value = specification_term(measure, scope);
+            if (!value)
+                return std::unexpected(value.error());
+            auto defined = owed_definedness(
+                measure, [this, &scope](const vir::Expr& term) { return specification_term(term, scope); },
+                &program_.guarded, &program_);
+            if (!defined)
+                return std::unexpected(defined.error());
+            if (*defined) {
+                emit(scope, Origin::DefinedBehavior, function_.qualified_name + " measure definedness",
+                     measure.provenance.range, std::move(**defined));
+            }
+            auto member = membership(program_, measure.type, *value);
+            if (!member)
+                return std::unexpected(member.error());
+            if (*member) {
+                emit(scope, Origin::RefinementIntroduction,
+                     function_.qualified_name + " -> " + refinement_label(measure.type), measure.provenance.range,
+                     std::move(**member));
+            }
+        }
     }
     std::vector<Active> loops;
     return walk(*function_.returned_value, std::move(scope), loops);
@@ -250,17 +311,10 @@ std::expected<void, Failure> Conditions::walk(const vir::Expr& expression, Scope
         if (!extent_type || !extent_type->is_integer()) {
             return fail("an element extent must be an integer this implementation models", location);
         }
-        // The comparison is between two terms of one type, as every other
-        // modeled comparison is. A differing index and extent type is a
-        // conversion this implementation does not model, and inventing one
-        // here would decide the bound by a rule C++ did not state
-        // (SPEC.md VERIFIED-043).
-        if (!(*extent_type == *type)) {
-            return fail("this subscript compares an index of type '" + vir::describe(bounded->operands[0].type) +
-                            "' against an extent of type '" + vir::describe(stated.type) +
-                            "', and the conversion between them is not modeled",
-                        location);
-        }
+        // This is a semantic array bound, not a C++ comparison expression.
+        // Compare exact values even when the index and extent have different
+        // signedness or width. The actual C++ computations of both operands
+        // retain their own types and definedness obligations.
         if (auto evaluated = evaluate(stated, scope); !evaluated) {
             return evaluated;
         }
@@ -268,23 +322,11 @@ std::expected<void, Failure> Conditions::walk(const vir::Expr& expression, Scope
         if (!extent) {
             return std::unexpected(extent.error());
         }
-        const kernel::IntType integer = type->integer_type();
-        // A constant index the bridge folded has no source of its own.
         const source::SourceRange& subscript = bounded->operands[0].provenance.range.begin.is_valid()
                                                    ? bounded->operands[0].provenance.range
                                                    : expression.provenance.range;
-        // A signed index names an element only where it is not negative as
-        // well: `a[-1]` is outside the array whatever its extent, so `i < n`
-        // alone is not the bound (C++ [expr.sub], SPEC.md STORAGE-005).
-        kernel::Proposition bound = kernel::predicate(
-            kernel::Term::primitive(kernel::PrimOp::Less, integer, {*index, std::move(*extent)}), true);
-        if (integer.signedness == kernel::Signedness::Signed) {
-            bound = kernel::Proposition::conjunction(
-                kernel::predicate(kernel::Term::primitive(kernel::PrimOp::LessEqual, integer,
-                                                          {kernel::Term::literal(integer, 0), *index}),
-                                  true),
-                std::move(bound));
-        }
+        auto bound = exact_counts::inside(exact_counts::value(type->integer_type(), std::move(*index)),
+                                          exact_counts::value(extent_type->integer_type(), std::move(*extent)));
         emit(scope, Origin::ElementBounds, function_.qualified_name + " element index", subscript, std::move(bound));
         return walk(bounded->operands[1], std::move(scope), loops);
     }
@@ -548,10 +590,9 @@ std::expected<void, Failure> Conditions::enter(const vir::Loop& loop, const vir:
         }
     }
     // Each measure component ranges over a well-founded domain (SPEC.md
-    // 22.5). An unsigned machine type ordered by its natural non-wrapping
-    // `<` is one; a signed one is not, because it has no least element the
-    // descent can stop at, and it is refused rather than given an assumed
-    // bound. A lexicographic product of such orders is well-founded too.
+    // 22.5): unsigned machine integers or @N. For the latter the descent
+    // obligations explicitly establish nonnegative membership at both
+    // readings; a mathematical integer without that range is not admitted.
     for (std::uint32_t position = 0; position < loop.measures; ++position) {
         const vir::Expr& measure = loop.operands[carried + loop.invariants + position];
         if (auto domain = measure_domain(measure, "a loop measure"); !domain) {
@@ -632,6 +673,26 @@ std::expected<void, Failure> Conditions::enter(const vir::Loop& loop, const vir:
         head.events.emplace_back(std::move(*invariant));
     }
 
+    // A ranking's domain was admitted above. Its two readings are defined
+    // and compared on each continuing edge in descends(), under the actual
+    // path facts, not on an abstract head that might exit immediately
+    // (TERMINATION-005, LOOP-006). Still resolve the term at the generic head
+    // so an unsupported ranking is never accepted merely because no edge
+    // happened to be generated for it.
+    for (std::uint32_t position = 0; position < loop.measures; ++position) {
+        const auto& written = loop.operands[carried + loop.invariants + position];
+        auto value = specification_term(written, head);
+        if (!value)
+            return std::unexpected(value.error());
+        auto defined = definedness_of(
+            written, [this, &head](const vir::Expr& term) { return specification_term(term, head); }, &program_.guarded,
+            &program_);
+        if (!defined)
+            return std::unexpected(defined.error());
+        auto member = membership(program_, written.type, *value);
+        if (!member)
+            return std::unexpected(member.error());
+    }
     loops.push_back(Active{&loop, types});
     auto walked = walk(loop.operands.back(), std::move(head), loops);
     loops.pop_back();

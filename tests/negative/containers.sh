@@ -119,7 +119,7 @@ done
 # and a capability over zero elements says nothing of its pointer.
 case_run refuse container_const_span_writable "'writable(s)' names elements declared const"
 case_run refuse container_const_pointer_writable "'writable(p)' names elements declared const"
-case_run refuse capability_non_null "verified function 'non_null' does not satisfy its contract"
+case_run refuse capability_non_null "return path 'non_null path 1' does not satisfy its contract"
 
 # --- Storage generations: no view or reference outlives its storage (STDMODEL-015)
 

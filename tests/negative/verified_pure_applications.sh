@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPEC: PURE-007, PURE-008, SPECEXPR-002, SPECEXPR-003, ARITH-010, ARITH-011, TERMINATION-005, RUNTIMECHECK-020
+# SPEC: PURE-007, PURE-008, SPECEXPR-002, SPECEXPR-003, ARITH-010, ARITH-011, PROOF-016, TERMINATION-008, RUNTIMECHECK-020
 #
 # Verified pure functions whose contracts state preconditions, applied in
 # other specifications, refused (SPEC.md PURE-008). An application owes the
@@ -14,10 +14,10 @@
 # the formal core may unfold is refused by name where it is applied: a
 # recursive one, which would not end (PURE-007); one whose precondition applies
 # itself; a pure function that is not verified applying a guarded one, which
-# would owe nothing; a measure applying one, which must be defined for every
-# argument (TERMINATION-005), and a proof's argument, a term owing nothing; one
-# whose body evaluates an operation C++ defines
-# only under a condition (ARITH-011). Member forms too: an application on the
+# would owe nothing; one whose body evaluates an operation C++ defines
+# only under a condition (ARITH-011). A measure applying one owes its
+# preconditions at each reading (TERMINATION-008), and so does an argument a
+# proof hands another (PROOF-016). Member forms too: an application on the
 # object a parameter passed by value holds owes the precondition of that
 # object, a call on a reference parameter in a clause is refused by name, and
 # so is one that writes a mutable member. The accepted twins are in
@@ -116,7 +116,6 @@ unstated() {
     echo "unsupported-semantics]: verified function '$1' cannot be stated to the formal core: '$2' is not available to the formal core as a definition"
 }
 
-guarded_note="'twice' states preconditions, so the formal core unfolds it only where a specification that applies it owes them: a contract clause, a law, a proof's proposition, a refinement's predicate or a loop invariant (SPEC.md PURE-008)"
 recursive_note="its definition is recursive, or depends on a definition that could not be admitted"
 
 # SPEC: PURE-008, SPECEXPR-003, ARITH-010
@@ -283,6 +282,26 @@ law false_law(unsigned x)
 
 CPP
 
+# SPEC: PURE-008, TERMINATION-008
+# Each reading of a measure owes the preconditions of what it applies: the
+# first component alone descends, and only the second is not shown defined.
+case_of outside_measure 'n - i' "kernel-rejection]: loop measure 'outside_measure loop at line @LINE@ measure' is not shown to decrease on every iteration" <<'CPP'
+verified unsigned outside_measure(unsigned n)
+    ensures (result == n)
+{
+    unsigned i = 0u;
+    while (i < n)
+        invariant (i <= n)
+        decreases (n - i, twice(n))
+    {
+        i = i + 1u;
+    }
+    return i;
+}
+
+CPP
+line_of 'while (i < n)'
+
 # SPEC: PURE-008, PROOF-016
 # So does an argument a proof hands another, though `same(2000u)` is 2000
 # whatever the argument is said to be.
@@ -314,7 +333,7 @@ noted 'exact same_general(twice' 'their application requires Eq<u1>(lt:u32(1000:
 
 check
 
-# SPEC: PURE-007, PURE-008, ARITH-011, TERMINATION-005
+# SPEC: PURE-007, PURE-008, ARITH-011
 # A definition the formal core may not unfold is refused by name where a
 # specification applies it.
 begin definitions
@@ -386,25 +405,6 @@ law quadrupled(unsigned x)
 
 CPP
 noted 'quad(x) ==' "it applies 'twice', whose preconditions only a verified caller owes, and a pure function that is not verified is a total definition, which owes nothing where it is applied (SPEC.md ARITH-011, PURE-008)"
-
-# A measure is defined for every argument.
-case_of measured 'twice(n) -' "$(unstated measured twice)" <<'CPP'
-verified unsigned measured(unsigned n)
-    expects (n < 100u)
-    ensures (result == n)
-{
-    unsigned i = 0u;
-    while (i < n)
-        invariant (i <= n)
-        decreases (twice(n) - twice(i))
-    {
-        i = i + 1u;
-    }
-    return i;
-}
-
-CPP
-noted 'twice(n) -' "$guarded_note"
 
 # A body whose operation C++ defines only under a condition is no definition,
 # precondition or not.

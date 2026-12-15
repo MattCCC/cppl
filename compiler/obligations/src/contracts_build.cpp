@@ -551,7 +551,9 @@ std::expected<void, Failure> state_contract(const vir::Function& function, const
         if (auto domain = measure_domain(measure, "a function measure"); !domain) {
             return std::unexpected(domain.error());
         }
-        if (auto lowered = lower_value(measure, pure_definitions, plan.parameters.size()); !lowered) {
+        if (auto lowered = lower_value(measure, pure_definitions, plan.parameters.size(), nullptr, nullptr, nullptr,
+                                       &program.guarded);
+            !lowered) {
             return std::unexpected(lowered.error());
         }
     }

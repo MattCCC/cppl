@@ -96,6 +96,51 @@ verified unsigned constant_index_kept(unsigned* p, std::size_t n)
     return 1u;
 }
 
+// SPEC: VERIFIED-038
+// A region the contract shows to hold an object is reached without a
+// subscript, read, written and called on. Twin of
+// `negative/memory_capability_empty_access.cpp`.
+struct Meter {
+    unsigned level;
+
+    verified void raise()
+        ensures (level == 4u)
+    {
+        level = 4u;
+    }
+};
+
+verified unsigned first_of(unsigned* p, unsigned n)
+    expects (readable(p, n) && writable(p, n) && n > 0u)
+    ensures (result == 9u)
+{
+    *p = 9u;
+    return *p;
+}
+
+verified unsigned raised(Meter* m, unsigned n)
+    expects (readable(m, n) && writable(m, n))
+    ensures (result == (n > 0u ? 4u : 0u))
+{
+    if (n > 0u) {
+        m->raise();
+        return m->level;
+    }
+    return 0u;
+}
+
+// SPEC: VERIFIED-038
+// A place one capability formed is reached again within the other's own
+// extent. Twin of `negative/memory_capability_reused_extent.cpp`.
+verified unsigned within_both(unsigned* p, unsigned i)
+    expects (readable(p, 5u) && writable(p, 3u) && i < 3u)
+    ensures (result == 6u)
+{
+    const unsigned held = p[i];
+    p[i] = 6u;
+    return p[i] + held - held;
+}
+
 int main() {
     unsigned cells[4] = {0u, 0u, 0u, 0u};
     Cell cell{0u};
@@ -108,6 +153,11 @@ int main() {
     }
     unsigned row[3] = {0u, 0u, 0u};
     if (constant_index_kept(&row[0], 3ul) != 1u) {
+        return 1;
+    }
+    unsigned five[5] = {1u, 2u, 3u, 4u, 5u};
+    Meter meter{0u};
+    if (first_of(&spare, 1u) != 9u || raised(&meter, 1u) != 4u || within_both(&five[0], 2u) != 6u) {
         return 1;
     }
     holds(&cells[0]);

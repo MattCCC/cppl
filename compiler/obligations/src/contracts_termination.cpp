@@ -15,6 +15,7 @@
 #include "cppl/vir/place.hpp"
 #include "cppl/vir/types.hpp"
 #include "definedness.hpp"
+#include "exact_counts.hpp"
 #include "lowering.hpp"
 #include "walks.hpp"
 
@@ -23,6 +24,7 @@
 #include <cstdint>
 #include <expected>
 #include <functional>
+#include <limits>
 #include <map>
 #include <optional>
 #include <string>
@@ -41,22 +43,37 @@ using contracts::specialize;
 
 namespace contracts {
 
-// The domain one measure component ranges over. An unsigned machine type,
-// ordered by its natural non-wrapping `<`, is well-founded; a signed one has no
-// least element a descent could stop at, and is refused rather than given an
-// assumed bound (SPEC.md 22.5).
+// SPEC.md 22.5 admits @N and unsigned machine integers. @N is represented
+// by the core's signed, unbounded integer type; membership in its nonnegative
+// part is owed at each reading of the measure, not inferred from that type.
 std::expected<kernel::IntType, Failure> measure_domain(const vir::Expr& measure, const std::string& what) {
     const std::optional<kernel::Type> type = core_type(measure.type);
     if (!type.has_value() || !type->is_integer()) {
         return std::unexpected(
             Failure{what + " must be an integer the formal core represents", measure.provenance.range.begin, {}});
     }
-    if (type->integer_type().signedness != kernel::Signedness::Unsigned) {
-        return std::unexpected(Failure{what + " must range over a well-founded domain, so its type must be unsigned",
-                                       measure.provenance.range.begin,
-                                       {}});
+    const auto& integer = type->integer_type();
+    const bool natural =
+        measure.type.is_domain() && !measure.type.integer_type().is_signed && kernel::is_unbounded(integer);
+    const bool unsigned_machine = kernel::is_machine(integer) && integer.signedness == kernel::Signedness::Unsigned;
+    if (!natural && !unsigned_machine) {
+        return std::unexpected(
+            Failure{what + " must range over a well-founded domain (@N or an unsigned machine integer)",
+                    measure.provenance.range.begin,
+                    {}});
     }
-    return type->integer_type();
+    return integer;
+}
+
+// The representation of @N alone is no evidence of its membership. This
+// proposition is checked as part of the ordinary descent obligation, at both
+// the old and new readings, including when a value comes from a call.
+void require_measure_membership(std::vector<kernel::Proposition>& conditions, const kernel::IntType& type,
+                                const kernel::Term& value) {
+    if (kernel::is_unbounded(type)) {
+        conditions.push_back(kernel::predicate(
+            kernel::Term::primitive(kernel::PrimOp::LessEqual, type, {kernel::Term::literal(type, 0), value}), true));
+    }
 }
 
 // `next` strictly below `here` in the lexicographic order of their components
@@ -66,9 +83,20 @@ std::expected<kernel::IntType, Failure> measure_domain(const vir::Expr& measure,
 kernel::Proposition lexicographically_below(const std::vector<kernel::Term>& next,
                                             const std::vector<kernel::Term>& here,
                                             const std::vector<kernel::IntType>& types) {
+    if (next.empty() || next.size() != here.size() || next.size() != types.size() || types.size() > 256 ||
+        std::ranges::any_of(types, [](const kernel::IntType& type) {
+            return !kernel::is_unbounded(type) &&
+                   (!kernel::is_machine(type) || type.signedness != kernel::Signedness::Unsigned);
+        }))
+        return kernel::Proposition::falsity();
     const auto compare = [&](kernel::PrimOp op, std::size_t index) {
         return kernel::predicate(kernel::Term::primitive(op, types[index], {next[index], here[index]}), true);
     };
+    // Malformed or empty tuples cannot establish descent. Do not index
+    // past an empty vector, or accidentally prove a decrease vacuously.
+    if (next.empty() || next.size() != here.size() || next.size() != types.size()) {
+        return kernel::Proposition::falsity();
+    }
     std::size_t index = next.size() - 1;
     kernel::Proposition below = compare(kernel::PrimOp::Less, index);
     while (index > 0) {
@@ -314,10 +342,10 @@ std::expected<void, Failure> Conditions::descends(const vir::Loop& loop, const v
         }
         const TermLowerer after_iteration = [&](const vir::Expr& term) {
             return lower_value(term, definitions_, scope.binders.size() + carried, &scope.calls, &scope.versions,
-                               &holes);
+                               &holes, &program_.guarded);
         };
         const TermLowerer at_head = [this, &scope](const vir::Expr& term) {
-            return lower(term, scope);
+            return specification_term(term, scope);
         };
         auto after = after_iteration(written);
         if (!after) {
@@ -327,8 +355,8 @@ std::expected<void, Failure> Conditions::descends(const vir::Loop& loop, const v
         if (!before) {
             return std::unexpected(before.error());
         }
-        auto defined_after = definedness_of(written, after_iteration);
-        auto defined_before = definedness_of(written, at_head);
+        auto defined_after = definedness_of(written, after_iteration, &program_.guarded, &program_);
+        auto defined_before = definedness_of(written, at_head, &program_.guarded, &program_);
         if (!defined_after || !defined_before) {
             return std::unexpected(!defined_after ? defined_after.error() : defined_before.error());
         }
@@ -343,6 +371,16 @@ std::expected<void, Failure> Conditions::descends(const vir::Loop& loop, const v
         // instantiates it at what this iteration produced; `here` is moved
         // past those binders to stand beside it.
         here.push_back(kernel::shift(*before, static_cast<std::uint32_t>(carried)));
+        auto after_member = membership(program_, written.type, next.back());
+        auto before_member = membership(program_, written.type, here.back());
+        if (!after_member || !before_member)
+            return std::unexpected(!after_member ? after_member.error() : before_member.error());
+        if (*after_member)
+            defined.push_back(std::move(**after_member));
+        if (*before_member)
+            defined.push_back(std::move(**before_member));
+        contracts::require_measure_membership(defined, *domain, next.back());
+        contracts::require_measure_membership(defined, *domain, here.back());
         types.push_back(*domain);
     }
     std::string measure;
@@ -400,18 +438,31 @@ std::expected<void, Failure> Conditions::descends_at_call(const vir::Call& call,
         if (!called) {
             return std::unexpected(called.error());
         }
-        if (!(*caller == *called)) {
-            return fail("component " + std::to_string(position + 1) + " of the measure of '" +
-                            function_.qualified_name + "' has type '" + vir::describe(mine[position].type) +
-                            "', and of '" + call.callee_name + "' type '" + vir::describe(theirs[position].type) +
-                            "': the two cannot be compared",
-                        location);
-        }
+        // Each domain has already been checked well-founded. A different
+        // unsigned width or @N representation is compared by exact embedding.
         const TermLowerer at_call = [this, &callee](const vir::Expr& term) {
-            return lower_value(term, definitions_, callee.parameters.size());
+            return lower_value(term, definitions_, callee.parameters.size(), nullptr, nullptr, nullptr,
+                               &program_.guarded);
         };
         const TermLowerer at_entry = [this, &scope](const vir::Expr& term) {
-            return lower(term, scope);
+            // The caller's ranking is the one at entry, not a reading of
+            // the current path's mutable versions or fresh call results.
+            // Resolve it in the declared entry telescope first, then weaken
+            // into the current path context. A malformed measure referring
+            // to a local version cannot borrow meaning from that context.
+            if (scope.binders.size() < plan_.parameters.size() ||
+                !std::equal(plan_.parameters.begin(), plan_.parameters.end(), scope.binders.begin()))
+                return std::expected<kernel::Term, Failure>{std::unexpected(
+                    Failure{"recursive call has an invalid entry telescope", term.provenance.range.begin, {}})};
+            auto entry =
+                lower_value(term, definitions_, plan_.parameters.size(), nullptr, nullptr, nullptr, &program_.guarded);
+            if (!entry)
+                return entry;
+            const auto fresh = scope.binders.size() - plan_.parameters.size();
+            if (fresh > std::numeric_limits<std::uint32_t>::max())
+                return std::expected<kernel::Term, Failure>{std::unexpected(
+                    Failure{"recursive ranking scope exceeds the binder limit", term.provenance.range.begin, {}})};
+            return std::expected<kernel::Term, Failure>{kernel::shift(*entry, static_cast<std::uint32_t>(fresh))};
         };
         auto after = at_call(theirs[position]);
         if (!after) {
@@ -423,8 +474,8 @@ std::expected<void, Failure> Conditions::descends_at_call(const vir::Call& call,
         }
         // Each measure is a specification, defined where it is read
         // (SPEC.md ARITH-010).
-        auto defined_after = definedness_of(theirs[position], at_call);
-        auto defined_before = definedness_of(mine[position], at_entry);
+        auto defined_after = definedness_of(theirs[position], at_call, &program_.guarded, &program_);
+        auto defined_before = definedness_of(mine[position], at_entry, &program_.guarded, &program_);
         if (!defined_after || !defined_before) {
             return std::unexpected(!defined_after ? defined_after.error() : defined_before.error());
         }
@@ -434,9 +485,20 @@ std::expected<void, Failure> Conditions::descends_at_call(const vir::Call& call,
         if (defined_before->has_value()) {
             defined.push_back(kernel::shift(**defined_before, static_cast<std::uint32_t>(callee.parameters.size())));
         }
-        next.push_back(std::move(*after));
-        here.push_back(kernel::shift(*before, static_cast<std::uint32_t>(callee.parameters.size())));
-        types.push_back(*caller);
+        const auto before_rank = kernel::shift(*before, static_cast<std::uint32_t>(callee.parameters.size()));
+        auto after_member = membership(program_, theirs[position].type, *after);
+        auto before_member = membership(program_, mine[position].type, before_rank);
+        if (!after_member || !before_member)
+            return std::unexpected(!after_member ? after_member.error() : before_member.error());
+        if (*after_member)
+            defined.push_back(std::move(**after_member));
+        if (*before_member)
+            defined.push_back(std::move(**before_member));
+        contracts::require_measure_membership(defined, *called, *after);
+        contracts::require_measure_membership(defined, *caller, before_rank);
+        next.push_back(*caller == *called ? std::move(*after) : exact_counts::value(*called, std::move(*after)));
+        here.push_back(*caller == *called ? before_rank : exact_counts::value(*caller, before_rank));
+        types.push_back(*caller == *called ? *caller : kernel::kMathInteger);
     }
     const auto described = [](const std::vector<vir::Expr>& expressions) {
         std::string text;
