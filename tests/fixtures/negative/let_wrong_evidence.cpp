@@ -1,4 +1,5 @@
-// The evidence proves an implication, not the proposition the let states (RFC 0024). Accepted twin: fixtures/proof_let.cpp.
+// The evidence proves an implication whose premise nothing here establishes, not
+// the proposition the let states (RFC 0024). Accepted twin: fixtures/proof_let.cpp.
 
 pure unsigned identity(unsigned x) {
     return x;
@@ -17,13 +18,13 @@ proof identity_at_zero_holds(unsigned x)
 }
 
 law twice_at_zero(unsigned x)
-    expects (x == 0u)
+    expects (x < 2u)
     proves (identity(identity(x)) == 0u);
 
 proof twice_at_zero_holds(unsigned x)
     proves (twice_at_zero(x))
 {
-    assume h : x == 0u;
+    assume h : x < 2u;
     let z : identity(x) == 0u = identity_at_zero_holds(x);
     rewrite z;
     refl;

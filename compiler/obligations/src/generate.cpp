@@ -571,7 +571,7 @@ Program generate(const vir::Module& module, const elaboration::Result& elaborate
     }
 
     detail::generation::lower_proofs(module, elaborated, definitions, program, engine, automation);
-    discharge_path_claims(program, engine);
+    discharge_path_claims(program, engine, automation);
     detail::report_obligation_coverage(module, program, definitions, engine);
     return program;
 }

@@ -28,9 +28,10 @@ proof absent_from_the_goal_holds(unsigned x)
     refl;
 }
 
-// Evidence that is not an equality has nothing to rewrite with.
+// Evidence that is not an equality, and whose premise nothing here proves, has
+// nothing to rewrite with.
 law conditional(unsigned x)
-    expects (identity(x) == x)
+    expects (x == 3u)
     proves (add_one(x) == add_one(x));
 
 proof conditional_holds(unsigned x)

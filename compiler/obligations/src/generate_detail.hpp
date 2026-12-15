@@ -26,6 +26,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <functional>
 #include <limits>
 #include <map>
 #include <optional>
@@ -164,13 +165,16 @@ struct Instantiation {
     // means something only underneath the binders it was stated in, so it
     // cannot stand where those binders have not been introduced.
     bool open = false;
+    // Definedness of the actual source arguments. An instantiation may be
+    // consumed only after this condition is proven in the chosen scope.
+    std::optional<kernel::Proposition> required = std::nullopt;
 };
 
 // Defined in generate_evidence.cpp.
 std::optional<Instantiation> instantiate_evidence(const vir::Proof& proof, const std::string& evidence,
                                                   Instantiation state, const std::vector<vir::Expr>& arguments,
                                                   std::size_t depth, const DefinitionMap& definitions,
-                                                  diagnostics::Engine& engine);
+                                                  const Program& program, diagnostics::Engine& engine);
 
 const kernel::Proposition* under_quantifiers(const kernel::Proposition& goal, std::vector<kernel::Type>& binders);
 
@@ -283,7 +287,56 @@ std::optional<kernel::ProofTerm> prove(Body& body, const kernel::Proposition& go
 std::optional<Instantiation> named_evidence(const Body& body, const vir::ProofStep& step,
                                             const vir::Reference& reference, diagnostics::Engine& engine);
 
-// Defined in generate_cases.cpp.
+// Defined in generate_cases.cpp. Close a required premise over the actual
+// scope, check the candidate in the ordinary kernel, and reopen it with the
+// original binders and hypothesis evidence. No trusted premise is added by
+// this operation. An implicated equality can be consumed only after all of
+// its premises have been established by this procedure.
+using ScopedCheckObserver = std::function<void(const kernel::Proposition&, const kernel::ProofTerm&, bool)>;
+std::optional<kernel::ProofTerm> scoped_evidence(const kernel::Context& context, const kernel::Proposition& goal,
+                                                 const std::vector<kernel::Type>& binders,
+                                                 const std::vector<Standing>& standing,
+                                                 const CaseAutomation* automation,
+                                                 const ScopedCheckObserver& observe = {});
+
+bool discharge_named_premises(const kernel::Context& context, kernel::Proposition& proposition,
+                              kernel::ProofTerm& evidence, const std::vector<kernel::Type>& binders,
+                              const std::vector<Standing>& standing, const CaseAutomation* automation);
+
+inline std::vector<Standing> standing_assumptions(const Body& body) {
+    std::vector<Standing> standing;
+    standing.reserve(body.assumptions.size());
+    for (std::size_t index = body.assumptions.size(); index > 0; --index) {
+        standing.push_back(Standing{body.assumptions[index - 1].second,
+                                    kernel::ProofTerm::hypothesis(kernel::HypothesisIndex{
+                                        static_cast<std::uint32_t>(body.assumptions.size() - index)})});
+    }
+    return standing;
+}
+
+// Carry the checked definedness evidence inside the final kernel proof. A
+// conjunction followed by elimination has the original conclusion, but both
+// of its evidence branches are independently checked and serialized. No
+// new assumption or term former is needed.
+inline bool certify_instantiation(const Body& body, Instantiation& state, const source::SourceLocation& location,
+                                  const std::string& name, diagnostics::Engine& engine) {
+    if (!state.required)
+        return true;
+    auto evidence =
+        scoped_evidence(body.context, *state.required, body.binders, standing_assumptions(body), body.automation);
+    if (!evidence) {
+        report(engine, diagnostics::Category::ProofFailure, location,
+               "the arguments of '" + name + "' are not shown to be defined",
+               "their application requires " + kernel::describe(*state.required));
+        return false;
+    }
+    auto both = kernel::Proposition::conjunction(*state.required, state.proposition);
+    auto joined = kernel::ProofTerm::conjunction_introduction(std::move(*evidence), std::move(state.term));
+    state.term = kernel::ProofTerm::conjunction_elimination(std::move(both), std::move(joined), true);
+    state.required.reset();
+    return true;
+}
+
 void record_omission(const Body& body, const vir::CaseArm& arm, const vir::Reference& named,
                      const kernel::ProofTerm& absurd);
 
@@ -322,16 +375,20 @@ inline std::optional<kernel::ProofTerm> prove_contradiction(Body& body, const vi
         return std::nullopt;
     }
 
-    std::optional<Instantiation> instantiated = instantiate_evidence(
-        body.proof, name, std::move(*evidence), contradiction.arguments, body.depth, body.definitions, engine);
-    if (!instantiated.has_value()) {
+    std::optional<Instantiation> instantiated =
+        instantiate_evidence(body.proof, name, std::move(*evidence), contradiction.arguments, body.depth,
+                             body.definitions, body.program, engine);
+    if (!instantiated.has_value() || !certify_instantiation(body, *instantiated, step.location, name, engine)) {
         return std::nullopt;
     }
 
-    if (!std::holds_alternative<kernel::Eq>(instantiated->proposition.node)) {
+    const auto standing = standing_assumptions(body);
+    if (!discharge_named_premises(body.context, instantiated->proposition, instantiated->term, body.binders, standing,
+                                  body.automation)) {
         report(engine, diagnostics::Category::ProofFailure, step.location,
                "'" + name + "' does not establish an equality, so it cannot state a contradiction",
-               "it establishes " + kernel::describe(instantiated->proposition));
+               "it establishes " + kernel::describe(instantiated->proposition) +
+                   "; every application premise, including refinement membership, must be proven in this scope");
         return std::nullopt;
     }
     if (!arithmetic_fact(body.context, instantiated->proposition, body.binders)) {
@@ -346,13 +403,6 @@ inline std::optional<kernel::ProofTerm> prove_contradiction(Body& body, const vi
     // Every standing premise, from the innermost out, so an omitted case's
     // discriminator is never the one left out.
     const kernel::Proposition established = instantiated->proposition;
-    std::vector<Standing> standing;
-    standing.reserve(body.assumptions.size());
-    for (std::size_t index = body.assumptions.size(); index > 0; --index) {
-        standing.push_back(Standing{body.assumptions[index - 1].second,
-                                    kernel::ProofTerm::hypothesis(kernel::HypothesisIndex{
-                                        static_cast<std::uint32_t>(body.assumptions.size() - index)})});
-    }
 
     std::expected<kernel::ProofTerm, Unestablished> absurd = detail::refute(
         body.context,
@@ -394,6 +444,6 @@ std::optional<kernel::ProofTerm> prove_induction(Body& body, const vir::ProofSte
                                                  const vir::InductionStep& induction, const kernel::Proposition& goal,
                                                  diagnostics::Engine& engine);
 
-void discharge_path_claims(Program& program, diagnostics::Engine& engine);
+void discharge_path_claims(Program& program, diagnostics::Engine& engine, const CaseAutomation& automation);
 
 } // namespace cppl::obligations::detail::generation

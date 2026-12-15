@@ -1,9 +1,11 @@
 // Proving a written proof body: its statements, the premises it supposes,
 // and the evidence it names and transports.
 
+#include "contradiction.hpp"
 #include "cppl/decomposition/decomposition.hpp"
 #include "cppl/diagnostics/diagnostic.hpp"
 #include "cppl/kernel/box.hpp"
+#include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/substitution.hpp"
@@ -200,6 +202,102 @@ namespace {
 // `rewrite e;` transforms the goal with an equality and leaves what it
 // transformed it into to prove.
 //
+// Gather only terms stated at the actual depth of the rewrite. Under a
+// nested quantifier, a subterm's free-variable indices would be different.
+// A goal's leading quantifiers have already been opened by transport.
+// Limit the walk before accumulating copies of large terms.
+void rewrite_arguments(const kernel::Term& term, std::vector<kernel::Term>& terms, std::size_t& remaining,
+                       unsigned depth) {
+    if (depth > 64 || remaining == 0)
+        return;
+    --remaining;
+    if (terms.size() < 128 && !std::ranges::contains(terms, term))
+        terms.push_back(term);
+    std::visit(
+        [&](const auto& node) {
+            if constexpr (requires { node.arguments; }) {
+                for (const auto& argument : node.arguments)
+                    rewrite_arguments(argument, terms, remaining, depth + 1);
+            }
+        },
+        term.node);
+}
+void rewrite_arguments(const kernel::Proposition& proposition, std::vector<kernel::Term>& terms, std::size_t& remaining,
+                       unsigned depth = 0) {
+    if (depth > 64 || remaining == 0)
+        return;
+    --remaining;
+    std::visit(
+        [&](const auto& node) {
+            if constexpr (requires {
+                              node.lhs;
+                              node.rhs;
+                          }) {
+                rewrite_arguments(node.lhs, terms, remaining, depth + 1);
+                rewrite_arguments(node.rhs, terms, remaining, depth + 1);
+            } else if constexpr (requires {
+                                     node.premise;
+                                     node.conclusion;
+                                 }) {
+                rewrite_arguments(*node.premise, terms, remaining, depth + 1);
+                rewrite_arguments(*node.conclusion, terms, remaining, depth + 1);
+            } else if constexpr (requires {
+                                     node.left;
+                                     node.right;
+                                 }) {
+                rewrite_arguments(*node.left, terms, remaining, depth + 1);
+                rewrite_arguments(*node.right, terms, remaining, depth + 1);
+            }
+        },
+        proposition.node);
+}
+
+std::optional<Instantiation> observation_equality(const Body& body, const kernel::Proposition& named,
+                                                  const kernel::ProofTerm& evidence, const kernel::Proposition& goal,
+                                                  const std::vector<kernel::Term>& candidates,
+                                                  const std::vector<detail::Standing>& standing, std::size_t& remaining,
+                                                  unsigned depth = 0) {
+    if (remaining == 0 || depth > 32)
+        return std::nullopt;
+    --remaining;
+    if (const auto* equality = std::get_if<kernel::Eq>(&named.node)) {
+        if (rewrite_context(goal, equality->lhs))
+            return Instantiation{named, evidence};
+        return std::nullopt;
+    }
+    if (const auto* conjunction = std::get_if<kernel::And>(&named.node)) {
+        for (const bool right : {false, true}) {
+            const auto& side = right ? *conjunction->right : *conjunction->left;
+            const auto used = kernel::ProofTerm::conjunction_elimination(named, evidence, right);
+            if (auto result = observation_equality(body, side, used, goal, candidates, standing, remaining, depth + 1))
+                return result;
+        }
+    } else if (const auto* universal = std::get_if<kernel::Forall>(&named.node)) {
+        for (const auto& candidate : candidates) {
+            if (remaining == 0)
+                break;
+            --remaining;
+            const auto type = kernel::type_of(body.context, body.binders, candidate);
+            if (!type || *type != universal->binder)
+                continue;
+            const auto stated = kernel::instantiate(*universal->body, candidate);
+            const auto used = kernel::ProofTerm::forall_elimination(named, evidence, candidate);
+            if (auto result =
+                    observation_equality(body, stated, used, goal, candidates, standing, remaining, depth + 1))
+                return result;
+        }
+    } else if (const auto* implication = std::get_if<kernel::Implies>(&named.node)) {
+        auto premise = detail::generation::scoped_evidence(body.context, *implication->premise, body.binders, standing,
+                                                           body.automation);
+        if (premise) {
+            auto used = kernel::ProofTerm::implication_elimination(named, evidence, std::move(*premise));
+            return observation_equality(body, *implication->conclusion, used, goal, candidates, standing, remaining,
+                                        depth + 1);
+        }
+    }
+    return std::nullopt;
+}
+
 // The quantifiers the goal leads with are introduced first, because evidence
 // stated of the proof's parameters only reaches the goal underneath them. The
 // equality is not asserted here: it is evidence like any other, and the kernel
@@ -208,7 +306,11 @@ std::optional<kernel::ProofTerm> transport(Body& body, const vir::ProofStep& ste
                                            const kernel::Proposition& goal, diagnostics::Engine& engine) {
     std::vector<kernel::Type> binders;
     const kernel::Proposition* inner = under_quantifiers(goal, binders);
-    const std::size_t depth = body.depth + binders.size();
+    // Both the named evidence and its application premises are resolved under
+    // the new binders, not merely its arguments. This also shifts a standing
+    // equality or implication before it is used beneath a nested quantifier.
+    const Underneath introduced(body, binders);
+    const std::size_t depth = body.depth;
 
     std::optional<Instantiation> evidence = named_evidence(body, step, rewritten.evidence, engine);
     if (!evidence.has_value()) {
@@ -217,11 +319,35 @@ std::optional<kernel::ProofTerm> transport(Body& body, const vir::ProofStep& ste
 
     std::optional<Instantiation> instantiated =
         instantiate_evidence(body.proof, rewritten.evidence.name, std::move(*evidence), rewritten.arguments, depth,
-                             body.definitions, engine);
-    if (!instantiated.has_value()) {
+                             body.definitions, body.program, engine);
+    if (!instantiated.has_value() ||
+        !certify_instantiation(body, *instantiated, step.location, rewritten.evidence.name, engine)) {
         return std::nullopt;
     }
 
+    const auto standing = standing_assumptions(body);
+    if (!std::holds_alternative<kernel::Eq>(instantiated->proposition.node)) {
+        std::vector<kernel::Term> candidates;
+        std::size_t walk_budget = 4096;
+        rewrite_arguments(*inner, candidates, walk_budget);
+        for (std::size_t index = 0; index < body.binders.size() && candidates.size() < 128; ++index) {
+            auto variable = kernel::Term::variable(kernel::VarIndex{static_cast<std::uint32_t>(index)});
+            if (!std::ranges::contains(candidates, variable))
+                candidates.push_back(std::move(variable));
+        }
+        std::size_t search_budget = 512;
+        auto observed = observation_equality(body, instantiated->proposition, instantiated->term, *inner, candidates,
+                                             standing, search_budget);
+        if (!observed) {
+            report(engine, diagnostics::Category::ProofFailure, step.location,
+                   "'" + rewritten.evidence.name +
+                       "' does not establish an equality, so there is nothing for it to rewrite",
+                   "every application premise must be proven here, and an observation equality must match the goal: " +
+                       kernel::describe(instantiated->proposition));
+            return std::nullopt;
+        }
+        instantiated = std::move(observed);
+    }
     const auto* equality = std::get_if<kernel::Eq>(&instantiated->proposition.node);
     if (equality == nullptr) {
         report(engine, diagnostics::Category::ProofFailure, step.location,
@@ -242,11 +368,7 @@ std::optional<kernel::ProofTerm> transport(Body& body, const vir::ProofStep& ste
     }
 
     const kernel::Proposition remaining = kernel::instantiate(*motive, equality->rhs);
-    std::optional<kernel::ProofTerm> rest;
-    {
-        const Underneath introduced(body, binders);
-        rest = prove(body, remaining, engine);
-    }
+    std::optional<kernel::ProofTerm> rest = prove(body, remaining, engine);
     if (!rest.has_value()) {
         return std::nullopt;
     }
@@ -287,10 +409,25 @@ std::optional<kernel::ProofTerm> establish(Body& body, const vir::ProofStep& ste
             if (!evidence.has_value()) {
                 return std::nullopt;
             }
-            std::optional<Instantiation> instantiated = instantiate_evidence(
-                body.proof, let.evidence->name, std::move(*evidence), let.arguments, depth, body.definitions, engine);
-            if (!instantiated.has_value()) {
+            std::optional<Instantiation> instantiated =
+                instantiate_evidence(body.proof, let.evidence->name, std::move(*evidence), let.arguments, depth,
+                                     body.definitions, body.program, engine);
+            if (!instantiated.has_value() ||
+                !certify_instantiation(body, *instantiated, step.location, let.evidence->name, engine)) {
                 return std::nullopt;
+            }
+            // A let of a concrete equality may consume an implication only
+            // when its premises hold here. An explicitly written implication
+            // remains an implication, and is never silently strengthened.
+            if (std::holds_alternative<kernel::Eq>(written->node) && instantiated->proposition != *written) {
+                if (!detail::generation::discharge_named_premises(body.context, instantiated->proposition,
+                                                                  instantiated->term, body.binders,
+                                                                  standing_assumptions(body), body.automation)) {
+                    report(engine, diagnostics::Category::ProofFailure, step.location,
+                           "'" + let.evidence->name + "' does not prove what '" + let.name + "' states",
+                           "every application premise must be proven here");
+                    return std::nullopt;
+                }
             }
             if (instantiated->proposition == *written) {
                 established = std::move(instantiated->term);
@@ -409,9 +546,14 @@ std::optional<kernel::ProofTerm> prove(Body& body, const kernel::Proposition& go
     if (!evidence.has_value()) {
         return std::nullopt;
     }
+    Instantiation inner_evidence = *evidence;
+    if (!binders.empty()) {
+        inner_evidence.proposition =
+            kernel::shift(inner_evidence.proposition, static_cast<std::uint32_t>(binders.size()));
+    }
 
-    std::optional<Instantiation> instantiated =
-        instantiate_evidence(proof, reference.name, std::move(*evidence), arguments, depth, body.definitions, engine);
+    std::optional<Instantiation> instantiated = instantiate_evidence(
+        proof, reference.name, std::move(inner_evidence), arguments, depth, body.definitions, body.program, engine);
     if (!instantiated.has_value()) {
         return std::nullopt;
     }
@@ -424,14 +566,27 @@ std::optional<kernel::ProofTerm> prove(Body& body, const kernel::Proposition& go
     // for is settled by comparing propositions, never by searching.
     std::string reason;
     std::optional<std::size_t> discharge;
-    if (!instantiated->open || binders.empty()) {
+    if (binders.empty()) {
         discharge = premises_before_the_goal(body.context, instantiated->proposition, goal, exact != nullptr, reason);
+    } else if (!instantiated->open) {
+        // Closed source arguments can be used without opening the goal's
+        // quantifiers. Rebuild that reading from the original evidence at its
+        // original depth; never reuse an already shifted open hypothesis.
+        auto outer = instantiate_evidence(proof, reference.name, std::move(*evidence), arguments, body.depth,
+                                          body.definitions, body.program, engine);
+        if (!outer)
+            return std::nullopt;
+        discharge = premises_before_the_goal(body.context, outer->proposition, goal, exact != nullptr, reason);
+        if (discharge)
+            instantiated = std::move(outer);
     }
     if (discharge.has_value()) {
         binders.clear();
     } else if (!binders.empty()) {
         std::string deeper;
         discharge = premises_before_the_goal(body.context, instantiated->proposition, *inner, exact != nullptr, deeper);
+        if (!discharge && reason.empty())
+            reason = std::move(deeper);
     }
 
     if (!discharge.has_value()) {
@@ -451,6 +606,13 @@ std::optional<kernel::ProofTerm> prove(Body& body, const kernel::Proposition& go
         return std::nullopt;
     }
 
+    // Discharge actual argument definedness in the reading selected above,
+    // before consuming any implication or closing any remaining goal.
+    {
+        const Underneath introduced(body, binders);
+        if (!certify_instantiation(body, *instantiated, step.location, reference.name, engine))
+            return std::nullopt;
+    }
     kernel::ProofTerm term = std::move(instantiated->term);
     kernel::Proposition current = std::move(instantiated->proposition);
     {

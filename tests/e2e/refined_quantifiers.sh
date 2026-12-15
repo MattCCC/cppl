@@ -22,4 +22,8 @@ for standard in c++17 c++20 c++23; do
     grep -Eq '^Trust-dependent claims: +1$' "$run/$standard.log"
     grep -Eq '^  proof use_trusted ' "$run/$standard.log"
     test "$("$run/$standard")" = '3 8'
+    "$CPPL" "-std=$standard" "$FIXTURES/refined_evidence_consumers.cpp" -o "$run/consumer-$standard" \
+        --cppl-trust-report > "$run/consumer-$standard.log"
+    grep -Eq '^Unresolved obligations: +0$' "$run/consumer-$standard.log"
+    "$run/consumer-$standard"
 done

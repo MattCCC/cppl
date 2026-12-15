@@ -283,6 +283,35 @@ law false_law(unsigned x)
 
 CPP
 
+# SPEC: PURE-008, PROOF-016
+# So does an argument a proof hands another, though `same(2000u)` is 2000
+# whatever the argument is said to be.
+case_of outside_argument 'exact same_general(twice' "proof-failure]: the arguments of 'same_general' are not shown to be defined" <<'CPP'
+pure unsigned same(unsigned x) {
+    return x;
+}
+
+law same_is(unsigned x)
+    proves (same(x) == x);
+
+proof same_general(unsigned x)
+    proves (same_is(x))
+{
+    refl;
+}
+
+law same_at_2000()
+    proves (same(2000u) == 2000u);
+
+proof at_twice()
+    proves (same_at_2000())
+{
+    exact same_general(twice(1000u));
+}
+
+CPP
+noted 'exact same_general(twice' 'their application requires Eq<u1>(lt:u32(1000:u32, 1000:u32), 1:u1)'
+
 check
 
 # SPEC: PURE-007, PURE-008, ARITH-011, TERMINATION-005
@@ -376,32 +405,6 @@ verified unsigned measured(unsigned n)
 
 CPP
 noted 'twice(n) -' "$guarded_note"
-
-# A proof's argument is a term, which owes nothing.
-case_of proof_argument 'twice(3u));' "unsupported-semantics]: proof 'at_twice' instantiates 'same_general' at a term the formal core cannot state: 'twice' is not available to the formal core as a definition" <<'CPP'
-pure unsigned same(unsigned x) {
-    return x;
-}
-
-law same_is(unsigned x)
-    proves (same(x) == x);
-
-proof same_general(unsigned x)
-    proves (same_is(x))
-{
-    refl;
-}
-
-law same_at_six()
-    proves (same(6u) == 6u);
-
-proof at_twice()
-    proves (same_at_six())
-{
-    exact same_general(twice(3u));
-}
-
-CPP
 
 # A body whose operation C++ defines only under a condition is no definition,
 # precondition or not.
