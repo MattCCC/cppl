@@ -112,6 +112,14 @@ struct Call {
     // whose target is statically determined.
     std::vector<SymbolId> dispatch = {};
 
+    // A proof-only application of a resolved refinement predicate to its
+    // actual index terms and its value. Never a runtime validation or a
+    // trusted library operation. Only proposition lowering consumes it.
+    std::optional<std::string> formal_membership = std::nullopt;
+    // With this flag the final two arguments are operands of Eq at the same
+    // family application, and membership of both is an owed requirement.
+    bool dependent_equality = false;
+
     friend bool operator==(const Call&, const Call&) = default;
 };
 

@@ -269,6 +269,29 @@ std::string canonical_lowering(const TokenStream& stream, const RefinementType& 
     return in_place_of(stream, refinement.range.span, text);
 }
 
+std::optional<RuntimeLowering> canonical_dependent_result(const TokenStream& stream, const Syntax& syntax,
+                                                          const VerifiedFunction& function) {
+    // The probe spelling is irrelevant to the runtime alias. Reconstruct the
+    // same candidate from the original declaration independently of options.
+    const auto result = detail::dependent_result(stream, function, {false, &syntax, "__cppl_", {}});
+    if (!result)
+        return std::nullopt;
+    return RuntimeLowering{result->type_span, in_place_of(stream, result->type_span, result->runtime_carrier)};
+}
+
+std::vector<RuntimeLowering> canonical_dependent_parameters(const TokenStream& stream, const Syntax& syntax,
+                                                            const VerifiedFunction& function) {
+    std::vector<RuntimeLowering> lowerings;
+    if (function.member || function.parameters.offset > stream.text().size() ||
+        function.parameters.length > stream.text().size() - function.parameters.offset)
+        return lowerings;
+    for (const auto& parameter :
+         detail::dependent_parameters(stream, function.parameters, {false, &syntax, "__cppl_", {}}, true)) {
+        lowerings.push_back({parameter.type_span, in_place_of(stream, parameter.type_span, parameter.runtime_carrier)});
+    }
+    return lowerings;
+}
+
 std::string lowered_validation(const TokenStream& stream, const Syntax& syntax,
                                const ValidationExpression& validation) {
     // A `validate<R>` written across lines keeps every line.
@@ -354,7 +377,8 @@ std::optional<std::size_t> Projection::declaration_offset(std::size_t original) 
 
 Generated Projector::emit(std::string_view name, const Generated& parameters, const source::ByteSpan& expression,
                           const source::SourceLocation& begin, std::uint32_t end_line, std::size_t* name_offset,
-                          std::string* proposition_name, bool contract_clause) {
+                          std::string* proposition_name, bool contract_clause,
+                          const detail::FormulaProjection* prepared) {
     const std::string prefix = declaration_prefix();
     const std::string qualifier = probe_qualifier();
     Generated replacement;
@@ -366,8 +390,12 @@ Generated Projector::emit(std::string_view name, const Generated& parameters, co
     replacement += name;
     replacement += "(";
     replacement += parameters;
-    const auto formula = detail::project_formula(
-        stream, expression, {contract_clause && options.profile != source::MemoryProfile::Ordinary});
+    const auto formula =
+        prepared != nullptr
+            ? *prepared
+            : detail::project_formula(stream, expression,
+                                      {contract_clause && options.profile != source::MemoryProfile::Ordinary, &syntax,
+                                       options.generated_prefix, options.unit_key});
     if (formula.failure) {
         diagnostics::Diagnostic diagnostic;
         diagnostic.severity = diagnostics::Severity::Error;

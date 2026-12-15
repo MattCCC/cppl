@@ -18,6 +18,10 @@ namespace cppl::obligations::detail {
 // was written, and is collected there.
 void collect_calls(const vir::Expr& expression, const Contracts& contracts, std::vector<const vir::Expr*>& calls) {
     if (const auto* call = std::get_if<vir::Call>(&expression.node)) {
+        // A proof-only refinement application is not evaluated on a runtime
+        // path, including any pure calls in its index tuple.
+        if (call->formal_membership)
+            return;
         for (const auto& argument : call->arguments) {
             collect_calls(argument, contracts, calls);
         }
@@ -172,7 +176,8 @@ bool requires_conditions(const vir::Expr& expression) {
 
 void collect_callees(const vir::Expr& expr, std::set<std::string>& callees) {
     if (const auto* call = std::get_if<vir::Call>(&expr.node)) {
-        callees.insert(call->callee.usr);
+        if (!call->formal_membership)
+            callees.insert(call->callee.usr);
         for (const vir::Expr& argument : call->arguments) {
             collect_callees(argument, callees);
         }

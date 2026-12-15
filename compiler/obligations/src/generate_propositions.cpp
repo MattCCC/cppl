@@ -172,6 +172,66 @@ std::expected<Specification, Failure> lowered(const vir::Expr& expression, const
                                               const DefinitionMap& definitions, std::size_t parameter_count,
                                               const Reach& reach) {
     const source::SourceLocation& location = expression.provenance.range.begin;
+    if (const auto* applied = std::get_if<vir::Call>(&expression.node); applied && applied->formal_membership) {
+        if (!expression.type.is_proposition() || applied->library || applied->validation || !applied->effects.empty() ||
+            !applied->dispatch.empty())
+            return fail("malformed proof-only indexed refinement application", location);
+        const auto* predicate = program.refinement(*applied->formal_membership);
+        if (!predicate || predicate->identity != *applied->formal_membership || predicate->parameters.size() < 2 ||
+            predicate->parameters.size() > 33 ||
+            predicate->parameters.size() + (applied->dependent_equality ? 1u : 0u) != applied->arguments.size())
+            return fail("dependent refinement has no exact resolved predicate telescope", location);
+        auto lower = specification_terms(definitions, parameter_count, reach);
+        std::vector<kernel::Term> arguments;
+        std::optional<kernel::Proposition> required;
+        for (std::size_t i = 0; i < applied->arguments.size(); ++i) {
+            const auto& argument = applied->arguments[i];
+            const auto type = lower_type(argument.type);
+            if (!type || *type != predicate->parameters[std::min(i, predicate->parameters.size() - 1)])
+                return fail("dependent refinement argument does not match its declared core type", location);
+            auto term = lower(argument);
+            if (!term)
+                return std::unexpected(term.error());
+            auto defined = detail::definedness_of(argument, lower, reach.guarded, &program);
+            if (!defined)
+                return std::unexpected(defined.error());
+            if (*defined)
+                required = required ? kernel::Proposition::conjunction(std::move(*required), std::move(**defined))
+                                    : std::move(**defined);
+            arguments.push_back(std::move(*term));
+        }
+        // The index tuple is shared by both equality operands. Remove the
+        // second operand before specializing, then replace only the value
+        // slot for the second membership. Substitution remains capture-safe.
+        std::optional<kernel::Term> right;
+        if (applied->dependent_equality) {
+            right = std::move(arguments.back());
+            arguments.pop_back();
+        }
+        if (predicate->index_requirements)
+            required =
+                detail::conjoined(std::move(required), detail::contracts::specialize(*predicate->index_requirements,
+                                                                                     predicate->parameters, arguments));
+        auto truth = detail::contracts::specialize(predicate->predicate, predicate->parameters, arguments);
+        if (right) {
+            const auto left = arguments.back();
+            required = detail::conjoined(std::move(required), std::move(truth));
+            arguments.back() = *right;
+            required =
+                detail::conjoined(std::move(required), detail::contracts::specialize(predicate->predicate,
+                                                                                     predicate->parameters, arguments));
+            if (!predicate->verification_carrier)
+                return fail("dependent equality has no verification carrier metadata", location);
+            const auto carrier = lower_type(*predicate->verification_carrier);
+            if (!carrier || *carrier != predicate->parameters.back())
+                return fail("dependent equality has an inconsistent verification carrier", location);
+            auto equality = math_collections::equivalent(*predicate->verification_carrier, left, *right);
+            if (!equality)
+                return std::unexpected(equality.error());
+            truth = std::move(*equality);
+        }
+        return Specification{detail::requiring(required, truth), std::move(required), std::move(truth)};
+    }
     const auto joined = [&](Combination combination, const vir::Expr& left,
                             const vir::Expr& right) -> std::expected<Specification, Failure> {
         auto first = lowered(left, program, definitions, parameter_count, reach);
@@ -358,6 +418,124 @@ std::expected<kernel::Proposition, Failure> lower_proposition(const vir::Expr& e
     if (!proposition)
         return std::unexpected(proposition.error());
     return std::move(proposition->stated);
+}
+
+std::expected<std::optional<kernel::Proposition>, Failure> lower_proposition_requirements(
+    const vir::Expr& expression, const Program& program, const DefinitionMap& definitions,
+    std::size_t parameter_count) {
+    std::size_t expansion_budget = 16384;
+    if (!fits_proposition(expression, 1, expansion_budget))
+        return fail("logical proposition expansion exceeds the supported limit", expression.provenance.range.begin);
+    const Reach reach{nullptr, &program.guarded};
+    auto proposition = lowered(expression, program, definitions, parameter_count, reach);
+    if (!proposition)
+        return std::unexpected(proposition.error());
+    return std::move(proposition->required);
+}
+
+std::expected<kernel::Proposition, Failure> range_dependent_parameters(const Program& program,
+                                                                       const DefinitionMap& definitions,
+                                                                       const std::vector<vir::Parameter>& parameters,
+                                                                       const std::vector<vir::Expr>& memberships,
+                                                                       kernel::Proposition body, bool reuse_existing) {
+    if (memberships.empty())
+        return body;
+    if (memberships.size() > parameters.size() || parameters.size() > 4096)
+        return fail("dependent signature exceeds its binder limit", {});
+    std::vector<Specification> guards;
+    std::optional<std::uint32_t> previous;
+    const Reach reach{nullptr, &program.guarded};
+    for (const auto& membership : memberships) {
+        const auto* call = std::get_if<vir::Call>(&membership.node);
+        const auto* self =
+            call && !call->arguments.empty() ? std::get_if<vir::ParameterRef>(&call->arguments.back().node) : nullptr;
+        if (!call || !call->formal_membership || call->dependent_equality || !self ||
+            self->parameter >= parameters.size() || (previous && self->parameter <= *previous))
+            return fail("dependent signature has an invalid membership telescope", membership.provenance.range.begin);
+        previous = self->parameter;
+        std::size_t scope_budget = 16384;
+        const auto scoped = [&](const auto& recurse, const vir::Expr& term, unsigned depth) -> bool {
+            if (depth > 128 || scope_budget == 0)
+                return false;
+            --scope_budget;
+            if (const auto* parameter = std::get_if<vir::ParameterRef>(&term.node))
+                return parameter->parameter < self->parameter && parameter->parameter < parameters.size() &&
+                       term.type.erased() == parameters[parameter->parameter].type.erased();
+            // No executable storage, runtime calls with effects, or new
+            // logical binders may enter a type index via malformed VIR.
+            if (std::holds_alternative<vir::PlaceRef>(term.node) ||
+                std::holds_alternative<vir::PlaceVersion>(term.node) ||
+                std::holds_alternative<vir::EntryValue>(term.node) ||
+                std::holds_alternative<vir::Universal>(term.node) ||
+                std::holds_alternative<vir::Existential>(term.node))
+                return false;
+            if (const auto* applied = std::get_if<vir::Call>(&term.node);
+                applied && (applied->formal_membership || !applied->effects.empty() || !applied->dispatch.empty()))
+                return false;
+            return std::visit(
+                [&](const auto& node) {
+                    if constexpr (requires { node.arguments; }) {
+                        for (const auto& argument : node.arguments)
+                            if (!recurse(recurse, argument, depth + 1))
+                                return false;
+                    }
+                    if constexpr (requires { node.operands; }) {
+                        for (const auto& operand : node.operands)
+                            if (!recurse(recurse, operand, depth + 1))
+                                return false;
+                    }
+                    return true;
+                },
+                term.node);
+        };
+        if (!(call->arguments.back().type.erased() == parameters[self->parameter].type.erased()))
+            return fail("dependent signature has an inconsistent self type", membership.provenance.range.begin);
+        for (std::size_t i = 0; i + 1 < call->arguments.size(); ++i)
+            if (!scoped(scoped, call->arguments[i], 0))
+                return fail("dependent signature index reads outside its preceding value parameters",
+                            membership.provenance.range.begin);
+        std::size_t budget = 16384;
+        if (!fits_proposition(membership, 1, budget))
+            return fail("dependent signature membership exceeds its expansion limit",
+                        membership.provenance.range.begin);
+        auto guard = lowered(membership, program, definitions, parameters.size(), reach);
+        if (!guard)
+            return std::unexpected(guard.error());
+        guards.push_back(std::move(*guard));
+    }
+    // A proof of its own law already receives precisely this telescope
+    // through instantiation. Reuse it only when every required conjunct and
+    // implication antecedent is structurally identical, in source order.
+    if (reuse_existing) {
+        const kernel::Proposition* inner = &body;
+        bool identical = true;
+        for (const auto& guard : guards) {
+            if (guard.required) {
+                const auto* and_ = std::get_if<kernel::And>(&inner->node);
+                if (!and_ || *and_->left != *guard.required) {
+                    identical = false;
+                    break;
+                }
+                inner = &*and_->right;
+            }
+            const auto* implies = std::get_if<kernel::Implies>(&inner->node);
+            if (!implies || *implies->premise != guard.truth) {
+                identical = false;
+                break;
+            }
+            inner = &*implies->conclusion;
+        }
+        if (identical)
+            return body;
+    }
+    for (auto& guard : std::views::reverse(guards)) {
+        body = kernel::Proposition::implication(std::move(guard.truth), std::move(body));
+        // Invalid indices are not an empty family that proves everything.
+        // Their requirements are owed before the membership is supposed.
+        if (guard.required)
+            body = kernel::Proposition::conjunction(std::move(*guard.required), std::move(body));
+    }
+    return body;
 }
 
 std::expected<kernel::Proposition, Failure> lower_applying(const vir::Expr& expression, const Program& program,

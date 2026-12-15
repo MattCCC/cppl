@@ -611,6 +611,8 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
             for (const auto& [projected, declaration] : candidate.redeclarations) {
                 vir::Function restated;
                 restated.qualified_name = converted.qualified_name;
+                restated.parameters = converted.parameters;
+                restated.result = converted.result;
                 restated.defined_elsewhere = converted.defined_elsewhere;
                 restated.returned_value = converted.returned_value;
                 restated.dispatch = converted.dispatch;
@@ -693,6 +695,11 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
             continue;
         }
         if (function != nullptr && !function->capabilities.empty()) {
+            if (!specification.dependent_parameters.empty()) {
+                report(engine, diagnostics::Category::UnsupportedSemantics, declaration.range.begin,
+                       "a report-only memory law cannot erase a dependent parameter domain");
+                continue;
+            }
             elaborate_memory_assumption(request, specification, declaration, *function, next_expression_id, result,
                                         engine);
             continue;
@@ -762,9 +769,14 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
             law.premise_range.begin = written->location;
         }
 
+        auto dependent = detail::elaborator::convert_dependent_parameters(request, specification.dependent_parameters,
+                                                                          *parameters, next_expression_id, engine);
+        if (!dependent)
+            continue;
         law.id = vir::LawId{static_cast<std::uint32_t>(result.module.laws.size())};
         law.name = declaration.name;
         law.parameters = *parameters;
+        law.dependent_parameters = std::move(*dependent);
         law.proposition = std::move(*proposition);
         law.range = declaration.range;
         law.trusted = declaration.trusted;

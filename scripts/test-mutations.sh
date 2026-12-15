@@ -129,7 +129,7 @@ rewrite-context-restates-the-goal-beneath-the-hole	compiler/obligations/src/gene
 linkage-transports-the-named-value	compiler/automation/src/composition.cpp	function.result, function.named_value, function.returned_value, function.postcondition,	function.result, function.returned_value, function.named_value, function.postcondition,	^unit_contracts_test$
 automation-cases-goal-shifted-past-the-hole	compiler/automation/src/disjunctions.cpp	k::Term::literal(k::kBoolean, 0), k::shift(goal, 1),	k::Term::literal(k::kBoolean, 0), goal,	^(unit_automation_compositions_test|unit_arithmetic_test)$
 premise-selection-goal-shifted-past-the-hole	compiler/automation/src/arithmetic.cpp	k::Proposition::implication(*stated, k::shift(goal, 1)), std::move(*when_true), std::move(*when_false));	k::Proposition::implication(*stated, goal), std::move(*when_true), std::move(*when_false));	^(unit_automation_compositions_test|e2e_conditions)$
-trusted-closure-outermost-first	compiler/obligations/src/generate.cpp	for (const TrustedPremise& premise : std::views::reverse(assumptions)) {	for (const TrustedPremise& premise : assumptions) {	^e2e_trust_closure$
+trusted-closure-outermost-first	compiler/obligations/src/generate_written_proofs.cpp	for (const TrustedPremise& premise : std::views::reverse(assumptions)) {	for (const TrustedPremise& premise : assumptions) {	^e2e_trust_closure$
 trusted-dependency-discharged-at-its-hypothesis	compiler/obligations/src/generate_proofs.cpp	kernel::ProofTerm::hypothesis(*index));	kernel::ProofTerm::hypothesis(kernel::HypothesisIndex{0}));	^e2e_trust_closure$
 omitted-case-closed-over-its-binders	compiler/obligations/src/generate_cases.cpp	: kernel::ProofTerm::forall_introduction(*introduced.binder, std::move(evidence));	: std::move(evidence);	^(e2e_omitted_case|e2e_trust_closure)$
 lexicographic-earlier-falls-strictly	compiler/obligations/src/contracts_termination.cpp	compare(kernel::PrimOp::Less, index),	compare(kernel::PrimOp::LessEqual, index),	^negative_termination$
@@ -406,7 +406,7 @@ validation-undefined-predicate	compiler/obligations/src/contracts_evaluation.cpp
 validation-loop-clause	compiler/frontend/src/recognizer_settle.cpp	if (in_loop_clause(keyword.span.offset)) {	if (false && in_loop_clause(keyword.span.offset)) {	^negative_runtime_validation$
 trust-proof-uses-reported	compiler/obligations/src/trust.cpp	proofs_used(written_uses(obligation), closure.claims.back().uses);	(void)written_uses(obligation);	^e2e_trust_report_json$|^unit_trust_closure_test$
 trust-contract-uses-reported	compiler/obligations/src/trust.cpp	std::ranges::move(called, std::back_inserter(closure.claims.back().uses));	(void)called;	^e2e_trust_report_json$|^unit_trust_closure_test$
-proof-uses-recorded	compiler/obligations/src/generate.cpp	written.uses = std::move(uses);	(void)uses;	^e2e_trust_report_json$
+proof-uses-recorded	compiler/obligations/src/generate_written_proofs.cpp	written.uses = std::move(uses);	(void)uses;	^e2e_trust_report_json$
 runtime-check-closure-through-calls	compiler/obligations/src/trust.cpp	changed = sites[index].emplace(where, std::move(reached)).second || changed;	changed = (false && sites[index].emplace(where, std::move(reached)).second) || changed;	^e2e_runtime_validation$|^unit_trust_closure_test$
 runtime-check-imported-closure	compiler/obligations/src/trust.cpp	recorded.runtime};	std::vector<artifact::RuntimeCheck>{}};	^e2e_runtime_validation$
 runtime-check-exported	compiler/obligations/src/interface.cpp	entry.runtime.push_back(artifact::RuntimeCheck{	(void)(artifact::RuntimeCheck{	^e2e_runtime_validation$
@@ -1103,6 +1103,12 @@ float-shift-primitive	kernel/src/substitution.cpp	if (const auto* primitive = st
 float-instantiate-primitive	kernel/src/substitution.cpp	if (const auto* primitive = std::get_if<FloatPrim>(&body.node)) {	if (const auto* primitive = std::get_if<FloatPrim>(&body.node); false && primitive != nullptr) {	^kernel_float
 pure-guard-owed	compiler/obligations/src/definedness.cpp	sites.push_back(DefinednessSite{&expression, Definedness::Precondition, guards, &*applied});	(void)applied;	^negative_verified_pure_applications$
 pure-guard-selected	compiler/obligations/src/definedness.cpp	auto condition = applied(site, lower);	auto condition = applied(site, lower); if (condition) { return condition; }	^e2e_verified_pure_applications$
+dependent-index-after-binder	clang/src/formal.cpp	                if (reads_declaration(arg, signature.parameters[j]))	                if (false)	^negative_dependent_signatures$
+dependent-index-modifiable	clang/src/formal.cpp	if ((!clang_isConstQualifiedType(type) || clang_isVolatileQualifiedType(type) ||	if ((	^negative_dependent_signatures$
+dependent-index-by-value	clang/src/formal.cpp	designates_storage(type)) &&	false) &&	^negative_dependent_signatures$
+dependent-restated-parameters	compiler/elaboration/src/elaborate.cpp	restated.parameters = converted.parameters;	(void)restated.parameters;	^e2e_dependent_signatures$
+coverage-dependent-premise	compiler/obligations/src/coverage_propositions.hpp	conclusion = std::move(ranged);	(void)ranged;	^e2e_dependent_signatures$
+coverage-scalar-dependent-requirement	compiler/obligations/src/coverage_scalar_lowering.hpp	required = conjoined(required, requirement(argument->conditions));	(void)required;	^e2e_dependent_signatures$
 bool-update-increment-refused	clang/src/writes.cpp	(boolean ? operands.size() != 2 : !integral(target.type))	(!boolean && !integral(target.type))	^negative_bool_integers$
 bool-update-converted-back	clang/src/writes.cpp	value = boolean ? boolean_conversion(std::move(value), std::move(storage), statement)	value = false ? boolean_conversion(std::move(value), std::move(storage), statement)	^(e2e|negative)_bool_integers$
 narrow-increment-computed-at-int	clang/src/writes.cpp	compute_at(signature.int_width, true);	(void)compute_at;	^negative_bit_operations_adversarial$
@@ -1467,7 +1473,7 @@ resource-certificate-meeting-objects	compiler/obligations/src/resource_certifica
 resource-certificate-meeting-facts	compiler/obligations/src/resource_certificate.cpp	            if (live(fact.region)) {	            if (true) {	^unit_resource_certificate_test$
 resource-certificate-forget	compiler/obligations/src/resource_certificate.cpp	                    wanted->state == resource::ObjectState::Indeterminate) {	                    wanted->state == resource::ObjectState::Absent) {	^unit_resource_certificate_test$
 resource-certificate-revise	compiler/obligations/src/resource_certificate.cpp	                } else if (chunks[index].version != wanted->version) {	                } else if (false) {	^unit_resource_certificate_test$
-resource-intrinsic-profile-gate	compiler/frontend/src/projection.cpp	contract_clause && options.profile != source::MemoryProfile::Ordinary}	contract_clause}	^(unit_resource_intrinsics_projection_test|negative_resource_intrinsics)$
+resource-intrinsic-profile-gate	compiler/frontend/src/projection.cpp	contract_clause && options.profile != source::MemoryProfile::Ordinary, &syntax,	contract_clause, &syntax,	^(unit_resource_intrinsics_projection_test|negative_resource_intrinsics)$
 resource-intrinsic-contract-only	compiler/frontend/src/projection.cpp	{contract_clause && options.profile	{(static_cast<void>(contract_clause), true) && options.profile	^(unit_resource_intrinsics_projection_test|negative_resource_intrinsics)$
 resource-intrinsic-unqualified	compiler/frontend/src/formal_projection.cpp	(tokens[at - 1].is_punctuator("::") || tokens[at - 1].is_punctuator(".") ||	(tokens[at - 1].is_punctuator(".") ||	^(unit_resource_intrinsics_projection_test|negative_resource_intrinsics)$
 resource-intrinsic-arity	compiler/frontend/src/formal_projection.cpp	if (!operands.has_value() || operands->size() != found->arity) {	if (!operands.has_value()) {	^(unit_resource_intrinsics_projection_test|negative_resource_intrinsics)$

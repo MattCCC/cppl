@@ -164,6 +164,7 @@ struct Law {
     // other law; what differs is that nothing discharges it, and its status is
     // TRUSTED rather than PROVEN.
     bool trusted = false;
+    std::vector<Expr> dependent_parameters = {};
 };
 
 // A trusted law whose conclusion is a memory proposition (SPEC.md TRUSTED-003,
@@ -380,6 +381,7 @@ struct Proof {
     Expr proposition; // the resolved `proves` clause
     std::vector<ProofStep> steps;
     source::SourceRange range;
+    std::vector<Expr> dependent_parameters = {};
 };
 
 // A refinement type: an ordinary C++ base type and a predicate its values

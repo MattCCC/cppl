@@ -6,7 +6,6 @@
 #include "cppl/elaboration/elaborate.hpp"
 #include "cppl/kernel/check.hpp"
 #include "cppl/kernel/context.hpp"
-#include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
@@ -32,10 +31,8 @@
 #include <cstdlib>
 #endif
 #include <expected>
-#include <iterator>
 #include <map>
 #include <optional>
-#include <ranges>
 #include <set>
 #include <string>
 #include <utility>
@@ -91,296 +88,6 @@ void every_callee(const vir::Expr& expression, std::set<std::string>& callees) {
 }
 
 using detail::DefinitionMap;
-
-// Lowers each written proof into a kernel proof term.
-//
-// A step is lowered only once the proof it names has been lowered, so the
-// dependency graph is traversed in order and anything left over is circular.
-// No step is admitted on the strength of what it is called: `exact` must offer
-// the claimed proposition itself, and `apply` must offer a conclusion that
-// proposition can accept. Both then go to the kernel like any other evidence.
-void lower_proofs(const vir::Module& module, const elaboration::Result& elaborated, const DefinitionMap& definitions,
-                  Program& program, diagnostics::Engine& engine, const CaseAutomation& automation) {
-    program.refused_proofs = elaborated.laws_with_refused_proofs;
-
-    std::map<std::uint32_t, const Obligation*> goals;
-    std::map<std::uint32_t, const Obligation*> direct_goals;
-    for (const Obligation& obligation : program.obligations) {
-        if (obligation.law.has_value()) {
-            goals.emplace(obligation.law->value, &obligation);
-        }
-        if (obligation.proof)
-            direct_goals.emplace(obligation.proof->value, &obligation);
-    }
-
-    std::set<std::uint32_t> declared;
-    std::vector<const vir::Proof*> pending;
-    for (const vir::Proof& proof : module.proofs) {
-        declared.insert(proof.id.value);
-        if (proof.law ? goals.contains(proof.law->value) : direct_goals.contains(proof.id.value)) {
-            pending.push_back(&proof);
-        }
-    }
-
-    std::map<std::uint32_t, std::size_t> lowered; // proof id -> index in program.proofs
-    std::set<std::uint32_t> refused;
-    // The omitted cases admitted proofs established. They join the program's
-    // obligations only after the loop, which holds pointers into that list.
-    std::vector<Obligation> established_omissions;
-
-    bool progress = true;
-    while (progress) {
-        progress = false;
-        for (auto candidate = pending.begin(); candidate != pending.end();) {
-            const vir::Proof& proof = **candidate;
-            const Obligation& obligation = proof.law ? *goals.at(proof.law->value) : *direct_goals.at(proof.id.value);
-
-            const auto refuse = [&] {
-                refused.insert(proof.id.value);
-                if (proof.law)
-                    program.refused_proofs.push_back(*proof.law);
-                candidate = pending.erase(candidate);
-                progress = true;
-            };
-
-            // Evidence is built in dependency order: a statement's proof must
-            // already have a term before this body can be lowered at all, which
-            // is what keeps circular evidence from ever producing one.
-            bool admitted = true;
-            bool ready = true;
-            // The trusted laws this proof rests on: those it names, and those
-            // every proof it uses rests on. Keyed by law, so they are supposed
-            // in declaration order whatever order they are met in.
-            std::map<vir::LawId, TrustedPremise> premises;
-            std::vector<ProofUse> uses;
-            const auto rests_on = [&premises](const TrustedPremise& premise, bool direct) {
-                auto [entry, added] = premises.emplace(premise.law, premise);
-                entry->second.direct = added ? direct : entry->second.direct || direct;
-            };
-            std::vector<const vir::ProofStep*> dependencies;
-            const auto collect = [&](auto&& self, const std::vector<vir::ProofStep>& steps) -> void {
-                for (const auto& step : steps) {
-                    dependencies.push_back(&step);
-                    if (const auto* product = std::get_if<vir::ProductStep>(&step.node))
-                        self(self, product->steps);
-                    if (const auto* cases = std::get_if<vir::CasesStep>(&step.node))
-                        for (const auto& arm : cases->arms)
-                            self(self, arm.steps);
-                    if (const auto* induction = std::get_if<vir::InductionStep>(&step.node)) {
-                        self(self, induction->zero);
-                        self(self, induction->successor);
-                    }
-                    if (const auto* let = std::get_if<vir::LetStep>(&step.node))
-                        self(self, let->body);
-                }
-            };
-            collect(collect, proof.steps);
-            for (const vir::ProofStep* dependency : dependencies) {
-                const vir::ProofStep& step = *dependency;
-                const vir::Reference* reference = nullptr;
-                if (const auto* used = std::get_if<vir::ExactStep>(&step.node)) {
-                    reference = &used->evidence;
-                } else if (const auto* applied = std::get_if<vir::ApplyStep>(&step.node)) {
-                    reference = &applied->evidence;
-                } else if (const auto* rewritten = std::get_if<vir::RewriteStep>(&step.node)) {
-                    reference = &rewritten->evidence;
-                } else if (const auto* refuted = std::get_if<vir::ContradictionStep>(&step.node)) {
-                    reference = &refuted->evidence;
-                } else if (const auto* let = std::get_if<vir::LetStep>(&step.node); let && let->evidence) {
-                    reference = &*let->evidence;
-                }
-                if (reference == nullptr) {
-                    continue;
-                }
-                if (const auto* trusted = std::get_if<vir::TrustedLawRef>(&reference->node)) {
-                    // Only a law that is itself an explicit assumption may be
-                    // one, and it is supposed as exactly the proposition it
-                    // states (TRUST.md TCB-TRUST-009). Anything else named here
-                    // would be reported as trust it is not, so it is refused.
-                    const auto law = goals.find(trusted->law.value);
-                    if (law == goals.end() || !law->second->trusted) {
-                        report(engine, diagnostics::Category::ProofFailure, step.location,
-                               "trusted law '" + reference->name + "' has no stated proposition, so proof '" +
-                                   proof.name + "' has no evidence",
-                               "the reason the law was not stated is reported above");
-                        admitted = false;
-                        break;
-                    }
-                    rests_on(TrustedPremise{trusted->law, law->second->subject, law->second->id,
-                                            law->second->range.begin, law->second->goal},
-                             true);
-                    continue;
-                }
-                const auto* named = std::get_if<vir::ProofRef>(&reference->node);
-                if (named == nullptr) {
-                    continue; // a premise, which needs nothing built
-                }
-                if (!declared.contains(named->proof.value) || refused.contains(named->proof.value)) {
-                    report(engine, diagnostics::Category::ProofFailure, step.location,
-                           "proof '" + reference->name + "' was not admitted, so proof '" + proof.name +
-                               "' has no evidence",
-                           "the reason it was not admitted is reported above");
-                    admitted = false;
-                    break;
-                }
-                if (!lowered.contains(named->proof.value)) {
-                    ready = false;
-                    break;
-                }
-                const WrittenProof& used = program.proofs[lowered.at(named->proof.value)];
-                for (const TrustedPremise& premise : used.assumptions) {
-                    rests_on(premise, false);
-                }
-                if (std::ranges::none_of(uses, [&used](const ProofUse& known) { return known.name == used.name; })) {
-                    uses.push_back(ProofUse{used.name, used.range.begin});
-                }
-            }
-
-            if (!admitted) {
-                refuse();
-                continue;
-            }
-            if (!ready) {
-                ++candidate; // its evidence is not built yet
-                continue;
-            }
-
-            const std::optional<kernel::Proposition> claimed =
-                claimed_proposition(proof, obligation, definitions, engine);
-            if (!claimed.has_value()) {
-                refuse();
-                continue;
-            }
-
-            std::vector<TrustedPremise> assumptions;
-            assumptions.reserve(premises.size());
-            for (auto& [law, premise] : premises) {
-                assumptions.push_back(std::move(premise));
-            }
-
-            std::vector<Obligation> omissions;
-            Body body{proof, program.context, program, definitions, program.proofs, lowered, {}, 0, 0};
-            body.omissions = &omissions;
-            body.trusted = &assumptions;
-            body.automation = &automation;
-            std::optional<kernel::ProofTerm> term = prove(body, *claimed, engine);
-            // The proof is closed over the trusted laws it rests on, so what the
-            // kernel checks is its claim relative to exactly those.
-            if (term.has_value()) {
-                for (const TrustedPremise& premise : std::views::reverse(assumptions)) {
-                    term = kernel::ProofTerm::implication_introduction(premise.proposition, std::move(*term));
-                }
-            }
-
-            if (term.has_value() && body.cursor < proof.steps.size()) {
-                report(engine, diagnostics::Category::ProofFailure, proof.steps[body.cursor].location,
-                       "proof '" + proof.name + "' has already closed every goal it states",
-                       "the statements before this one leave nothing to prove");
-                term.reset();
-            }
-            if (!term.has_value()) {
-                refuse();
-                continue;
-            }
-
-            WrittenProof written;
-            written.id = proof.id;
-            written.name = proof.name;
-            written.law = proof.law;
-            written.goal = *claimed;
-            written.closes_law = proof.law.has_value() && *claimed == obligation.goal;
-            written.assumptions = std::move(assumptions);
-            written.uses = std::move(uses);
-            written.term = std::move(*term);
-            written.range = proof.range;
-
-            // A proof that discharges its law is submitted as that law's
-            // evidence and is checked there. A proof of one instance has no
-            // obligation of its own, so it is checked here: an author's claim
-            // is never left standing without the kernel having seen it.
-            if (!written.closes_law) {
-                const kernel::CheckResult checked =
-                    kernel::check(program.context, relative_to(written.assumptions, written.goal), written.term,
-                                  kernel::CoreLimits{});
-#ifdef CPPL_CAPTURE_REPLAY
-                if (std::getenv("CPPL_REPLAY_CAPTURE_DIR") != nullptr) {
-                    program.replay_written_checks.push_back(
-                        {program.context.definitions(), written, checked.has_value()});
-                }
-#endif
-                if (!checked.has_value()) {
-                    diagnostics::Diagnostic diagnostic;
-                    diagnostic.severity = diagnostics::Severity::Error;
-                    diagnostic.category = diagnostics::Category::KernelRejection;
-                    diagnostic.message = "proof '" + proof.name + "' does not establish what it claims";
-                    diagnostic.location = proof.range.begin;
-                    diagnostic.notes.push_back(
-                        diagnostics::Note{"claim: " + kernel::describe(written.goal), proof.range.begin});
-                    diagnostic.notes.push_back(diagnostics::Note{
-                        "the kernel did not accept the evidence: " + checked.error().detail, proof.range.begin});
-                    engine.report(std::move(diagnostic));
-                    refuse();
-                    continue;
-                }
-            }
-
-            lowered.emplace(proof.id.value, program.proofs.size());
-            program.proofs.push_back(std::move(written));
-            std::ranges::move(omissions, std::back_inserter(established_omissions));
-
-            candidate = pending.erase(candidate);
-            progress = true;
-        }
-    }
-
-    for (const vir::Proof* proof : pending) {
-        report(engine, diagnostics::Category::ProofFailure, proof->steps.front().location,
-               "proof '" + proof->name + "' depends on itself through the proofs it uses",
-               "circular evidence is not evidence: an induction hypothesis comes only from 'induction' and its "
-               "principle, never from a proof naming itself (SPEC.md 21.4)");
-        if (proof->law)
-            program.refused_proofs.push_back(*proof->law);
-    }
-
-    std::map<std::uint32_t, std::string> closed_by;
-    for (const WrittenProof& written : program.proofs) {
-        if (!written.closes_law || !written.law.has_value()) {
-            continue;
-        }
-        const auto [owner, first] = closed_by.emplace(written.law->value, written.name);
-        if (!first) {
-            report(engine, diagnostics::Category::CpplSyntax, written.range.begin,
-                   "law '" + goals.at(written.law->value)->subject + "' already has a proof",
-                   "'" + owner->second +
-                       "' establishes it; a law is discharged by exactly one "
-                       "written proof, though others may prove instances of it");
-        }
-    }
-
-    // Writing a proof for a law is taking responsibility for it. If none of the
-    // proofs that name a law establishes the law itself, the law stays open:
-    // the compiler does not quietly close with its own strategy a goal the
-    // author has already said how to establish.
-    std::set<std::uint32_t> reported;
-    for (const vir::Proof& proof : module.proofs) {
-        if (!proof.law || !goals.contains(proof.law->value) || closed_by.contains(proof.law->value)) {
-            continue;
-        }
-        if (program.proof_refused(*proof.law) || !reported.insert(proof.law->value).second) {
-            continue;
-        }
-        report(engine, diagnostics::Category::ProofFailure, proof.range.begin,
-               "law '" + goals.at(proof.law->value)->subject +
-                   "' is named by a written proof, but nothing establishes the law itself",
-               "a proof of one instance does not discharge the law; write a proof that claims "
-               "it at its own parameters");
-        if (proof.law)
-            program.refused_proofs.push_back(*proof.law);
-    }
-
-    // Last, because `goals` and `direct_goals` point into this list.
-    std::ranges::move(established_omissions, std::back_inserter(program.obligations));
-}
 
 } // namespace
 
@@ -763,9 +470,16 @@ Program generate(const vir::Module& module, const elaboration::Result& elaborate
             goal = kernel::Proposition::implication(std::move(*premise), std::move(goal));
         }
 
+        auto ranged = detail::generation::range_dependent_parameters(program, definitions, law.parameters,
+                                                                     law.dependent_parameters, std::move(goal));
+        if (!ranged) {
+            report(engine, diagnostics::Category::UnsupportedSemantics, law.range.begin,
+                   "law '" + law.name + "' has an invalid dependent signature: " + ranged.error().reason);
+            continue;
+        }
         std::string unrepresented;
         std::optional<kernel::Proposition> quantified =
-            quantify_over(program, law.parameters, std::move(goal), unrepresented);
+            quantify_over(program, law.parameters, std::move(*ranged), unrepresented);
         if (!quantified.has_value()) {
             report(engine, diagnostics::Category::UnsupportedSemantics, law.range.begin,
                    "law '" + law.name + "' quantifies over '" + unrepresented +
@@ -829,8 +543,15 @@ Program generate(const vir::Module& module, const elaboration::Result& elaborate
                    explain(proposition.error()));
             continue;
         }
+        auto ranged = detail::generation::range_dependent_parameters(
+            program, definitions, proof.parameters, proof.dependent_parameters, std::move(*proposition));
+        if (!ranged) {
+            report(engine, diagnostics::Category::UnsupportedSemantics, proof.range.begin,
+                   "proof '" + proof.name + "' has an invalid dependent signature: " + ranged.error().reason);
+            continue;
+        }
         std::string unrepresented;
-        auto goal = quantify_over(program, proof.parameters, std::move(*proposition), unrepresented);
+        auto goal = quantify_over(program, proof.parameters, std::move(*ranged), unrepresented);
         if (!goal) {
             report(engine, diagnostics::Category::UnsupportedSemantics, proof.range.begin,
                    "proof '" + proof.name + "' quantifies over an unsupported type: " + unrepresented);
@@ -849,7 +570,7 @@ Program generate(const vir::Module& module, const elaboration::Result& elaborate
         program.obligations.push_back(std::move(obligation));
     }
 
-    lower_proofs(module, elaborated, definitions, program, engine, automation);
+    detail::generation::lower_proofs(module, elaborated, definitions, program, engine, automation);
     discharge_path_claims(program, engine);
     detail::report_obligation_coverage(module, program, definitions, engine);
     return program;

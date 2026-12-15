@@ -6,6 +6,7 @@
 
 #include "contradiction.hpp"
 #include "cppl/diagnostics/diagnostic.hpp"
+#include "cppl/elaboration/elaborate.hpp"
 #include "cppl/kernel/box.hpp"
 #include "cppl/kernel/check.hpp"
 #include "cppl/kernel/context.hpp"
@@ -30,7 +31,6 @@
 #include <optional>
 #include <string>
 #include <utility>
-#include <variant>
 #include <vector>
 
 namespace cppl::obligations::detail::generation {
@@ -44,6 +44,9 @@ using detail::Standing;
 using detail::Unestablished;
 
 using detail::DefinitionMap;
+
+void lower_proofs(const vir::Module& module, const elaboration::Result& elaborated, const DefinitionMap& definitions,
+                  Program& program, diagnostics::Engine& engine, const CaseAutomation& automation);
 
 // Defined in generate_terms.cpp.
 std::unexpected<Failure> fail(std::string reason, const source::SourceLocation& location);
@@ -108,6 +111,11 @@ class TermLowering {
 std::expected<kernel::Proposition, Failure> lower_proposition(const vir::Expr& expression, const Program& program,
                                                               const DefinitionMap& definitions,
                                                               std::size_t parameter_count);
+std::expected<std::optional<kernel::Proposition>, Failure> lower_proposition_requirements(
+    const vir::Expr& expression, const Program& program, const DefinitionMap& definitions, std::size_t parameter_count);
+std::expected<kernel::Proposition, Failure> range_dependent_parameters(
+    const Program& program, const DefinitionMap& definitions, const std::vector<vir::Parameter>& parameters,
+    const std::vector<vir::Expr>& memberships, kernel::Proposition body, bool reuse_existing = false);
 
 // The same for a contract clause that applies characterized functions (SPEC.md
 // SPECEXPR-006): `calls` binds each application to its binder, which
@@ -139,7 +147,8 @@ inline void report(diagnostics::Engine& engine, diagnostics::Category category, 
 
 // Defined in generate_evidence.cpp.
 std::optional<kernel::Proposition> claimed_proposition(const vir::Proof& proof, const Obligation& obligation,
-                                                       const DefinitionMap& definitions, diagnostics::Engine& engine);
+                                                       const Program& program, const DefinitionMap& definitions,
+                                                       diagnostics::Engine& engine);
 
 // The evidence a referenced proof supplies once it is instantiated.
 //

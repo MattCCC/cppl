@@ -92,9 +92,16 @@ void Projector::project_refinements() {
         }
         replacement += lowering.substr(0, lowering.find(';') + 1); // the alias alone
         replacement += "\n";
+        if (detail::symbolic_carrier(stream, refinement)) {
+            // Analysis-only declaration, in the family's original scope. Its
+            // name is reserved with the same prefix as the predicate probe.
+            // Runtime erasure still emits exactly the original alias.
+            replacement += "using " + probe.probe + "_carrier = " + spelled_tokens(stream, refinement.base) + ";\n";
+        }
         replacement += line_directive(refinement.predicate_location.line, refinement.keyword_location.file);
 
-        const auto formula = detail::project_formula(stream, refinement.predicate);
+        const auto formula = detail::project_formula(stream, refinement.predicate,
+                                                     {false, &syntax, options.generated_prefix, options.unit_key});
         // A formal predicate -- a quantifier, a formal equality, an implication
         // or an equivalence -- is a proposition, not a C++ value, and projects
         // to a form Clang resolves but that is no `bool`. Its probe is read as

@@ -279,6 +279,9 @@ std::expected<void, Failure> Conditions::evaluate_calls(const vir::Expr& express
             continue;
         }
         const auto& call = std::get<vir::Call>(site->node);
+        if (call.formal_membership)
+            return fail("a proof-only refinement application cannot be evaluated on a runtime path",
+                        site->provenance.range.begin);
         std::vector<kernel::Term> arguments;
         for (const vir::Expr& argument : call.arguments) {
             auto lowered = lower(argument, scope);

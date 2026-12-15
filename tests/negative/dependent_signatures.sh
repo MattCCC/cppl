@@ -1,0 +1,152 @@
+#!/usr/bin/env bash
+# SPEC: DEP-002, DEP-006, DEP-007
+# What a parameter or a result refined by an earlier parameter cannot let
+# through: a membership the caller does not establish, a claim the membership
+# does not imply, an index that is not an earlier parameter the body cannot
+# modify, and a definition that drops or changes what its declaration states.
+# The accepted counterpart is `fixtures/dependent_signatures.cpp`, driven by
+# `e2e/dependent_signatures.sh`.
+set -euo pipefail
+
+CPPL="$1"
+FIXTURES="$2/negative"
+WORK="$3"
+mkdir -p "$WORK"
+run=$(mktemp -d "$WORK/dependent-signatures.XXXXXX")
+
+fail() {
+    echo "$1" >&2
+    cat "$2" >&2
+    exit 1
+}
+
+# program: the families every case uses, then the case on standard input.
+program() {
+    printf '%s\n' 'type Index(unsigned n) = unsigned where (self < n);' \
+        'type Window(unsigned lo, unsigned hi) = unsigned where (lo <= self && self < hi);'
+    cat
+    printf 'int main() { return 0; }\n'
+}
+
+# refuse <name> <diagnostic>...: the case, refused in C++17 and C++23 with every
+# diagnostic, producing no program and no report, and never by an internal error.
+refuse() {
+    local name="$1"
+    shift
+    program > "$run/$name.cpp"
+    refused "$run/$name.cpp" "$@"
+}
+
+# refused <file> <diagnostic>...
+refused() {
+    local name
+    name=$(basename "$1" .cpp)
+    local file="$1"
+    shift
+    local standard status diagnostic log
+    for standard in c++17 c++23; do
+        log="$run/$name.$standard.log"
+        status=0
+        "$CPPL" "-std=$standard" --cppl-trust-report "$file" -o "$run/$name.$standard" > "$log" 2>&1 ||
+            status=$?
+        [ "$status" -ne 0 ] || fail "$name was accepted in $standard" "$log"
+        [ ! -e "$run/$name.$standard" ] || fail "a program was produced for $name in $standard" "$log"
+        if grep -qE "PROVEN|C\+\+L Trust Report|\[internal\]" "$log"; then
+            fail "$name was described as proven, or failed internally, in $standard" "$log"
+        fi
+        for diagnostic in "$@"; do
+            grep -qF -- "$diagnostic" "$log" || fail "$name was not refused in $standard with: $diagnostic" "$log"
+        done
+    done
+}
+
+refused "$FIXTURES/dependent_signatures_claims.cpp" \
+    "dependent_signatures_claims.cpp:8:5: error [kernel-rejection]: law 'beyond' is not proven" \
+    "dependent_signatures_claims.cpp:14:12: error [proof-failure]: verified function 'past' does not satisfy its contract" \
+    "dependent_signatures_claims.cpp:20:12: error [proof-failure]: verified function 'reaches' does not satisfy its contract" \
+    "dependent_signatures_claims.cpp:28:12: error [proof-failure]: verified function 'hides' does not satisfy its contract" \
+    "dependent_signatures_claims.cpp:40:12: error [proof-failure]: call-site precondition for 'outside_the_first -> upper' is not proven" \
+    "dependent_signatures_claims.cpp:46:12: error [proof-failure]: call-site precondition for 'outside_the_second -> upper' is not proven"
+
+# SPEC: DEP-006
+# The membership says what it says and no more.
+refuse proof_without_the_membership "does not establish law 'same'" <<'CPP'
+law same(unsigned n, Index<n> i) proves (i < n);
+proof same_holds(unsigned n, unsigned i) proves (same(n, i)) { refl; }
+CPP
+refuse another_parameter "verified function 'other' does not satisfy its contract" <<'CPP'
+verified unsigned other(const unsigned n, const Index<n> i, const unsigned m) ensures (result < m) { return i + 0u * n; }
+CPP
+
+# SPEC: DEP-006, DEP-007
+# A caller owes each membership for the arguments it passes.
+refuse recursive_caller "call-site precondition for 'down -> down' is not proven" <<'CPP'
+verified unsigned down(const unsigned n, const Index<n> i) ensures (result == 0u) decreases (i) {
+    if (i == 0u) { return 0u; }
+    return down(i, i);
+}
+CPP
+refuse template_caller "call-site precondition for 'caller -> within" <<'CPP'
+template <class T> verified unsigned within(const unsigned n, const Index<n> i, T) ensures (result < n) { return i; }
+verified unsigned caller() ensures (true) { return within(4u, 4u, 1); }
+CPP
+refuse template_argument_caller "call-site precondition for 'caller -> shifted" <<'CPP'
+template <unsigned Extra>
+verified unsigned shifted(const unsigned n, const Index<n + Extra> i) ensures (true) { return i + 0u * n; }
+verified unsigned held() ensures (true) { return shifted<3u>(4u, 6u); }
+verified unsigned caller() ensures (true) { return shifted<2u>(4u, 6u); }
+CPP
+
+# SPEC: DEP-002, DEP-006
+# An index reads a parameter before its own, one whose value the body cannot
+# change, and is defined wherever the parameter is.
+refuse later_parameter "reads itself or a later parameter" <<'CPP'
+verified unsigned early(const Index<n> i, const unsigned n) ensures (true) { return i + 0u * n; }
+CPP
+refuse itself "reads itself or a later parameter" <<'CPP'
+verified unsigned own(const Index<i> i) ensures (true) { return i; }
+CPP
+refuse law_later_parameter "reads itself or a later parameter" <<'CPP'
+law early(Index<n> i, unsigned n) proves (true);
+CPP
+by_value="a dependent signature index must read a by-value parameter the body cannot modify: declare it const"
+refuse modified_index "$by_value" <<'CPP'
+verified auto changed(unsigned n, const unsigned i) -> Index<n> expects (i < n) { n = 0u; return i; }
+CPP
+refuse pointer_index "$by_value" <<'CPP'
+verified auto pointed(const unsigned* const p, const unsigned i) -> Index<*p> expects (readable(p) && i < 1u) { return i; }
+CPP
+refuse reference_index "$by_value" <<'CPP'
+verified unsigned through(const unsigned& n, const Index<n> i) ensures (result < n) { return i; }
+CPP
+refuse undefined_index "law 'quotient' is not proven" "counterexample: the goal is false when n = 0, d = 0, i = 0" <<'CPP'
+law quotient(unsigned n, unsigned d, Index<(n / d)> i) proves (i <= n);
+CPP
+refuse undefined_result_index "verified function 'quotient' does not satisfy its contract" \
+    "counterexample: the goal is false when n = 1, d = 0" <<'CPP'
+verified auto quotient(const unsigned n, const unsigned d) -> Index<(n / d)> expects (n > 0u) { return 0u * d; }
+CPP
+
+# SPEC: DEP-006, TU-003
+# A definition states the memberships its declaration does.
+refuse definition_drops \
+    "this verified declaration of 'held' states a different contract from its earlier one" <<'CPP'
+verified unsigned held(const unsigned n, const Index<n> i) ensures (result < n);
+verified unsigned held(const unsigned n, const unsigned i) ensures (result < n) { return i + 0u * n; }
+CPP
+refuse definition_changes \
+    "this verified declaration of 'held' states a different contract from its earlier one" <<'CPP'
+verified unsigned held(const unsigned n, const Index<n + 1u> i) ensures (true);
+verified unsigned held(const unsigned n, const Index<n> i) ensures (true) { return i + 0u * n; }
+CPP
+
+# SPEC: DEP-006
+# The family is the declaration Clang resolves, never one of equal spelling.
+refuse hidden_family "dependent binder resolves to a different source refinement family" <<'CPP'
+namespace inner {
+template <unsigned n> using Index = unsigned;
+verified unsigned held(const unsigned n, const Index<n> i) ensures (true) { return i + 0u * n; }
+}
+CPP
+
+echo 'refused where a membership is not established, not implied, or read from what the body may change'
