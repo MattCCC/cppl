@@ -93,6 +93,13 @@ std::optional<std::string> BodyLowering::collect_leaves(const Type& type, CXCurs
             }
             const Type base_type = convert_type(base, 0, ReferenceModel::Opaque, refinements, DestructorModel::Scoped);
             const std::size_t members = base_type.representation.components.size();
+            // A member of the base the model leaves out would shift every one
+            // after it to another's place (SPEC.md CLASS-015).
+            if (!base_type.representation.rejection.empty() || members != bridge::record_fields(base).size()) {
+                return "'" + written + "' of type '" + type.spelling + "' initializes its base '" +
+                       take(clang_getTypeSpelling(base)) + "', whose members are not all modeled" +
+                       (base_type.representation.rejection.empty() ? "" : ": " + base_type.representation.rejection);
+            }
             offset += members;
             if (members != 0) {
                 const std::optional<std::vector<std::size_t>> positions = bridge::base_positions(base, record);

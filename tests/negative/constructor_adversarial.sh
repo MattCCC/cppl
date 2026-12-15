@@ -1152,6 +1152,87 @@ verified unsigned probe(unsigned x)
 }
 CPP
 
+# SPEC: CLASS-015, CONSTRUCT-112
+# A base whose destructor the program provides holds its members as any other:
+# an element of the list is the member C++ initializes with it, not the one
+# after the base's.
+refuse base_element_shifted \
+    "return path 'first path 1' does not satisfy its contract" \
+    "return path 'nested path 1' does not satisfy its contract" \
+    "return path 'element path 1' does not satisfy its contract" \
+    "return path 'left_out path 1' does not satisfy its contract" <<'CPP'
+struct Held {
+    unsigned held;
+
+    verified ~Held()
+        expects (held <= 9u)
+    {
+    }
+};
+
+struct Tagged : Held {
+    unsigned tag;
+};
+
+struct Wrapped {
+    Tagged inner;
+    unsigned outer;
+};
+
+verified unsigned first()
+    ensures (result == 0u)
+{
+    Tagged t{{5u}, 0u};
+    return t.held;
+}
+
+verified unsigned nested()
+    ensures (result == 3u)
+{
+    Wrapped w{{{5u}, 3u}, 4u};
+    return w.inner.held;
+}
+
+verified unsigned element()
+    ensures (result == 1u)
+{
+    Tagged t[2] = {{{5u}, 0u}, {{6u}, 1u}};
+    return t[1].held;
+}
+
+verified unsigned left_out()
+    ensures (result == 5u)
+{
+    Tagged t{{5u}};
+    return t.tag;
+}
+CPP
+
+# The destructor of such a base owes its precondition of the member it was
+# given.
+refuse base_element_destroyed \
+    "call-site precondition for 'destroyed -> Held::~Held' is not proven" <<'CPP'
+struct Held {
+    unsigned held;
+
+    verified ~Held()
+        expects (held == 0u)
+    {
+    }
+};
+
+struct Tagged : Held {
+    unsigned tag;
+};
+
+verified unsigned destroyed()
+    ensures (result == 0u)
+{
+    Tagged t{{5u}, 0u};
+    return 0u;
+}
+CPP
+
 # SPEC: CONTRACT-011, CLASS-004, DEFINEDBEHAVIOR-010
 # The true claims: members in declaration order, a mem-initializer over a
 # default member initializer, entry values, converted defaults, `b = a++` and
@@ -1302,6 +1383,27 @@ struct Converting {
     }
 };
 
+struct Held {
+    unsigned held;
+
+    verified ~Held()
+        expects (held <= 9u)
+    {
+    }
+};
+
+struct Tagged : Held {
+    unsigned tag;
+};
+
+verified unsigned construct_base_element(unsigned x)
+    expects (x < 10u)
+    ensures (result == x * 10u + 4u)
+{
+    Tagged t{{x}, 4u};
+    return t.held * 10u + t.tag;
+}
+
 verified unsigned construct_members(unsigned x)
     expects (x < 50u)
     ensures (result == x * 7u + 3u)
@@ -1368,16 +1470,17 @@ int main() {
     std::printf("%u %u %u %u\n", construct_members(3u), construct_converted(4u), construct_ordered(5u),
                 construct_out_of_line(6u));
     std::printf("%u %u %u\n", construct_forms(7u), construct_in_condition(8u), construct_in_condition(1u));
+    std::printf("%u\n", construct_base_element(7u));
     return 0;
 }
 CPP
-expected=$(printf '24 47 6566 767\n33 17 0')
+expected=$(printf '24 47 6566 767\n33 17 0\n74')
 for standard in c++17 c++20; do
     log="$run/accepted.$standard.log"
     "$CPPL" "-std=$standard" --cppl-trust-report "--cppl-emit-projection=$run/accepted.$standard.runtime.cpp" \
         "$run/accepted.cpp" -o "$run/accepted.$standard" > "$log" 2>&1 ||
         fail "the true claims were refused in $standard" "$log"
-    grep -Eq '^Function contracts proven: +18$' "$log" ||
+    grep -Eq '^Function contracts proven: +20$' "$log" ||
         fail "the true claims were not all proven in $standard" "$log"
     grep -Eq '^Unresolved obligations: +0$' "$log" ||
         fail "the true claims left obligations unresolved in $standard" "$log"
