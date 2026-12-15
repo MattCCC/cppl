@@ -708,6 +708,10 @@ struct Function {
         bool abstract = false;
         std::vector<std::string> overridden;
         std::size_t receiver = 0;
+        // One entry per directly overridden method, in the same order.
+        // Positions of its receiver leaves in this method's receiver. An
+        // absent entry means Clang's modeled subobject could not be embedded.
+        std::vector<std::optional<std::vector<std::size_t>>> receiver_maps = {};
     };
     std::optional<Dispatch> dispatch;
 

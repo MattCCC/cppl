@@ -726,6 +726,60 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
         }
         if (function.dispatch.has_value()) {
             function.dispatch->receiver = function.parameters.size();
+            const auto& derived = standing.receiver;
+            for (const std::string& base_usr : function.dispatch->overridden) {
+                std::optional<std::vector<std::size_t>> embedding;
+                const auto parents = overridden_of(clang_getCanonicalCursor(cursor));
+                const auto resolved = std::ranges::find_if(
+                    parents, [&](CXCursor method) { return take(clang_getCursorUSR(method)) == base_usr; });
+                if (resolved == parents.end()) {
+                    function.dispatch->receiver_maps.emplace_back(std::nullopt);
+                    continue;
+                }
+                const CXCursor overridden = *resolved;
+                const auto base = detail::receiver_of(overridden, &request.selection.refinements);
+                if (derived && base) {
+                    const auto from =
+                        detail::bridge::record_fields(clang_getCanonicalType(clang_getCursorType(base->record)));
+                    const auto to =
+                        detail::bridge::record_fields(clang_getCanonicalType(clang_getCursorType(derived->record)));
+                    std::vector<std::size_t> mapped;
+                    bool exact = true;
+                    for (const ReceiverLeaf& leaf : base->leaves) {
+                        if (leaf.path.empty() || leaf.path.front().kind != PlaceStep::Kind::Field ||
+                            leaf.path.front().index >= from.size()) {
+                            exact = false;
+                            break;
+                        }
+                        const CXCursor field = clang_getCanonicalCursor(from[leaf.path.front().index]);
+                        std::optional<std::size_t> position;
+                        for (std::size_t i = 0; i < to.size(); ++i) {
+                            if (clang_equalCursors(field, clang_getCanonicalCursor(to[i])) == 0)
+                                continue;
+                            if (position) {
+                                exact = false; // two subobjects of the same declaration
+                                break;
+                            }
+                            position = i;
+                        }
+                        if (!exact || !position) {
+                            exact = false;
+                            break;
+                        }
+                        auto path = leaf.path;
+                        path.front().index = static_cast<std::uint32_t>(*position);
+                        const auto found = derived->leaf_at(path);
+                        if (!found || std::ranges::find(mapped, *found) != mapped.end()) {
+                            exact = false;
+                            break;
+                        }
+                        mapped.push_back(*found);
+                    }
+                    if (exact)
+                        embedding = std::move(mapped);
+                }
+                function.dispatch->receiver_maps.push_back(std::move(embedding));
+            }
         }
 
         const std::vector<CXCursor> parameter_cursors = parameters_of(cursor);

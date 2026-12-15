@@ -877,6 +877,18 @@ std::expected<void, std::pair<const vir::Function*, Failure>> build_group(
     for (std::size_t position = 0; position < members.size(); ++position) {
         program.contracts[group[position]].identity = identities[position];
     }
+    // The recursive group must discharge substitution and ranking conditions
+    // too. In particular a reserved recursion hypothesis is not evidence that
+    // its override is substitutable. Commit the group only after all such
+    // obligations have been generated, with the same rollback on failure.
+    for (std::size_t position = 0; position < members.size(); ++position) {
+        if (auto checked = check_overrides(*members[position], program.contracts[group[position]], contracts,
+                                           pure_definitions, program);
+            !checked) {
+            withdraw();
+            return std::unexpected(std::pair{members[position], checked.error()});
+        }
+    }
     return {};
 }
 

@@ -7,7 +7,8 @@
 # override it may run was checked against that contract. Each program here
 # breaks that: an override that requires more or guarantees less, one that is
 # not verified, one another unit or a template specialization may declare, one
-# whose effects or termination the check does not compare. Each must fail for
+# that writes more or states a larger measure, and a recursion closed by a
+# dispatched call with no measure to compare. Each must fail for
 # its own reason, stated where it was written, and none may be described as
 # proven. The accepted half is `fixtures/virtual_functions.cpp`, driven by
 # `e2e/virtual_functions.sh`.
@@ -104,16 +105,27 @@ refuse virtual_pointer_unreadable \
 refuse virtual_base_with_members \
     "virtual_base_with_members.cpp:19:23: error [unsupported-semantics]: verified member function 'Derived::get' is not verified by this implementation: its implicit object is not one this implementation models: its class has a base subobject '(anonymous namespace)::Base' with data members, whose storage the receiver model does not follow: its base '(anonymous namespace)::Base' declares a constructor, destructor or member template whose lifetime or instantiation semantics are not modeled through a base (SPEC.md CLASS-015)"
 
-# SPEC: CONTRACT-015, CLASS-018, TERMINATION-006, INTERACT-036, INTERACT-037
+# SPEC: CONTRACT-015, CLASS-018, CLASS-021, TERMINATION-006, INTERACT-036, INTERACT-037
+# An override may write no more than the function it overrides may, and states a
+# measure no larger, one where that function states one; a dispatched call and a recursion give no more than those
+# contracts state.
+unchecked="cannot be stated to the formal core: its contract is not checked against that of"
 refuse virtual_effects \
-    "virtual_effects.cpp:13:27: error [unsupported-semantics]: verified member function 'Counter::bump' is not verified by this implementation: it is a virtual function that may write its object: an override could write storage of a derived class that a caller through the base contract does not know it may, and this implementation does not compare what overrides write (SPEC.md CONTRACT-015, CLASS-018)" \
-    "virtual_effects.cpp:24:31: error [unsupported-semantics]: verified member function 'Cached::get' is not verified by this implementation: it is a virtual function whose object has mutable member 'this->cache', which it may write though it is const; what overrides write is not compared (SPEC.md CONTRACT-015, CLASS-018)" \
-    "virtual_effects.cpp:36:9: error [unsupported-semantics]: a 'decreases' clause on virtual function 'Measured::down' is not verified by this implementation" \
-    "virtual_effects.cpp:36:9: note: a call through it may run any override, and termination is not checked across them; the requested termination obligation must not be accepted unchecked (SPEC.md TERMINATION-006, CLASS-018)" \
-    "virtual_effects.cpp:46:9: error [unsupported-semantics]: a memory capability in the contract of virtual function 'Reader::read' is not verified by this implementation" \
-    "virtual_effects.cpp:46:9: note: an override's precondition must be implied by the overridden function's, and this implementation does not compare capabilities between them (SPEC.md CONTRACT-014, CLASS-018)"
+    "virtual_effects.cpp:24:19: error [unsupported-semantics]: verified function 'Widened::bump' $unchecked 'Counter::bump', which it overrides: the override may write receiver storage not covered by the base contract" \
+    "virtual_effects.cpp:44:23: error [unsupported-semantics]: verified function 'Recorded::get' $unchecked 'Cached::get', which it overrides: the override may write receiver storage not covered by the base contract" \
+    "virtual_effects.cpp:65:23: error [unsupported-semantics]: verified function 'Longer::down' $unchecked 'Measured::down', which it overrides: ranked overrides must have the same number of measure components" \
+    "virtual_effects.cpp:77:9: error [kernel-rejection]: override 'Raised::down' does not state a measure at most that of 'Measured::down', which it overrides: under the overridden function's precondition, its measure is not shown to be defined and no greater" \
+    "virtual_effects.cpp:77:9: note: the override's entry measure is no greater than the named interface's measure (TERMINATION-007)" \
+    "virtual_effects.cpp:124:23: error [unsupported-semantics]: verified function 'Unmeasured::down' $unchecked 'Measured::down', which it overrides: it states no measure, and an override of a function that states 'decreases' states one of as many components (SPEC.md CLASS-021)" \
+    "virtual_effects.cpp:155:2: error [kernel-rejection]: return path 'settled path 1' does not satisfy its contract" \
+    "virtual_effects.cpp:111:2: error [kernel-rejection]: return path 'bumped path 1' does not satisfy its contract" \
+    "virtual_effects.cpp:118:31: error [kernel-rejection]: recursive call 'Stuck::stuck -> Stuck::stuck' is not shown to be made at a smaller measure than its caller was entered with" \
+    "virtual_effects.cpp:88:9: error [unsupported-semantics]: a memory capability in the contract of virtual function 'Reader::read' is not verified by this implementation" \
+    "virtual_effects.cpp:88:9: note: an override's precondition must be implied by the overridden function's, and this implementation does not compare capabilities between them (SPEC.md CONTRACT-014, CLASS-018)"
 
-# SPEC: CLASS-018, TERMINATION-007
+# SPEC: CLASS-018, CLASS-021, TERMINATION-007
 refuse virtual_dispatch_recursion \
-    "virtual_dispatch_recursion.cpp:33:12: error [proof-failure]: the termination of verified function 'walk' is not established: its call to 'Node::size' is dispatched on the object's dynamic type and may run a function that reaches it again" \
-    "virtual_dispatch_recursion.cpp:33:12: note: recursion through a virtual function is not verified: a recursive call is verified only at a smaller measure, and none is compared across the overrides a call through a virtual function may run (SPEC.md TERMINATION-007, CLASS-018)"
+    "virtual_dispatch_recursion.cpp:34:12: error [proof-failure]: the termination of verified function 'walk' is not established: its call to 'Node::size' is dispatched on the object's dynamic type and may run 'Pair::size', whose measure is not checked against one 'Node::size' states" \
+    "virtual_dispatch_recursion.cpp:34:12: note: a recursive call dispatched on the object's dynamic type is verified only where each override it may run states a measure checked to be at most that of the function it names (SPEC.md TERMINATION-007, CLASS-021)" \
+    "virtual_dispatch_recursion.cpp:34:12: error [proof-failure]: the termination of verified function 'walk' is not established: it calls 'Node::size', which reaches it again, and it states no measure" \
+    "virtual_dispatch_recursion.cpp:27:16: error [proof-failure]: the termination of verified function 'Pair::size' is not established: it calls 'walk', which reaches it again, and it states no measure"

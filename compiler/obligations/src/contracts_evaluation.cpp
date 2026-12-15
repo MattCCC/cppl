@@ -372,10 +372,17 @@ std::expected<void, Failure> Conditions::evaluate_calls(const vir::Expr& express
             continue;
         }
         const auto found = established_.find(call.callee.usr);
-        if (found == established_.end()) {
+        if (found == established_.end() || found->second >= program_.contracts.size()) {
             return fail("'" + call.callee_name + "' has no established contract", site->provenance.range.begin);
         }
         const ContractVerification& callee = program_.contracts[found->second];
+        if (callee.abstract && std::ranges::none_of(call.dispatch, [&](const vir::SymbolId& target) {
+                const auto implementation = established_.find(target.usr);
+                return implementation != established_.end() && implementation->second < program_.contracts.size() &&
+                       !program_.contracts[implementation->second].abstract;
+            })) {
+            return fail("an abstract dispatch has no established concrete target", site->provenance.range.begin);
+        }
         if (call.arguments.size() != callee.parameters.size()) {
             return fail("call argument count differs from the contract", site->provenance.range.begin);
         }
@@ -400,7 +407,14 @@ std::expected<void, Failure> Conditions::evaluate_calls(const vir::Expr& express
         // A call within the recursion group supposes the callee's contract
         // as the induction hypothesis, which holds only at a smaller
         // measure (SPEC.md TERMINATION-007).
-        if (std::ranges::find(recursion_, found->second) != recursion_.end()) {
+        const bool recursive_dispatch = std::ranges::any_of(call.dispatch, [&](const vir::SymbolId& target) {
+            const auto resolved = established_.find(target.usr);
+            return resolved != established_.end() &&
+                   std::ranges::find(recursion_, resolved->second) != recursion_.end();
+        });
+        if (std::ranges::find(recursion_, found->second) != recursion_.end() || recursive_dispatch) {
+            // The named ranking strictly descends; direct override ranking
+            // obligations compose to bound each actual recursive target.
             if (auto descent = descends_at_call(call, callee, arguments, scope, *site); !descent) {
                 return descent;
             }

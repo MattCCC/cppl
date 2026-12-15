@@ -12,7 +12,6 @@
 #include "refinements.hpp"
 #include "types.hpp"
 
-#include <algorithm>
 #include <cctype>
 #include <clang-c/Index.h>
 #include <cstddef>
@@ -553,22 +552,10 @@ MemberStanding member_standing(CXCursor cursor, const std::vector<Selection::Ref
             return standing;
         }
     }
-    // Checked on the declaration rather than read off its spelling: a function
-    // overriding a virtual one is virtual whether or not it says so. A virtual
-    // function is verified against its own contract like any member function,
-    // and each override is checked substitutable for what it overrides
-    // (CONTRACT-014). What an override may write is not compared with what the
-    // function it overrides may write, so only a function that writes none of
-    // its object is verified virtual: then no override can write storage a
-    // caller through the base believes untouched (CONTRACT-015).
-    const bool virtual_member = clang_CXXMethod_isVirtual(cursor) != 0;
-    if (virtual_member && clang_CXXMethod_isConst(cursor) == 0) {
-        standing.rejection = "it is a virtual function that may write its object: an override could write storage of "
-                             "a derived class that a caller through the base contract does not know it may, and "
-                             "this implementation does not compare what overrides write (SPEC.md CONTRACT-015, "
-                             "CLASS-018)";
-        return standing;
-    }
+    // Virtual receivers use the ordinary per-leaf write model. Every direct
+    // override must preserve the base contract and its write footprint through
+    // the injective receiver map in contracts_overrides.cpp (CONTRACT-014/015).
+    // Open dispatch and unsafe writes through an override remain refused.
     if (volatile_member_function(cursor)) {
         standing.rejection = "it is volatile-qualified: its object is volatile, whose value may change by means no "
                              "statement shows, and volatile object semantics are not modeled (SPEC.md CLASS-009, "
@@ -603,16 +590,6 @@ MemberStanding member_standing(CXCursor cursor, const std::vector<Selection::Ref
     if (constructor) {
         if (std::optional<std::string> refused = constructor_refusal(cursor, *receiver, known)) {
             standing.rejection = std::move(*refused);
-            return standing;
-        }
-    }
-    if (virtual_member) {
-        const auto written =
-            std::ranges::find_if(receiver->leaves, [](const ReceiverLeaf& leaf) { return leaf.mutable_member; });
-        if (written != receiver->leaves.end()) {
-            standing.rejection = "it is a virtual function whose object has mutable member '" + written->spelling +
-                                 "', which it may write though it is const; what overrides write is not compared "
-                                 "(SPEC.md CONTRACT-015, CLASS-018)";
             return standing;
         }
     }

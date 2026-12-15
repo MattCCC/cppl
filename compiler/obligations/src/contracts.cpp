@@ -403,35 +403,62 @@ void generate_contracts(const vir::Module& module, const DefinitionMap& pure_def
             pending.push_back(Unit{group, false});
             continue;
         }
-        // A call dispatched into the group may run any override, and the
-        // measures that make recursion sound are compared only along calls
-        // whose target is known (SPEC.md TERMINATION-007, CLASS-018).
-        const vir::Expr* dispatched = nullptr;
-        const vir::Function* through = nullptr;
-        for (const std::size_t member : group) {
-            for (const vir::Expr* site : candidates[member].calls) {
+        // Find an unbroken chain of ranked, verified overrides from each
+        // recursive target to the named interface. Each direct edge of this
+        // chain produces a nonincrease obligation in check_overrides.
+        const auto ranked_path = [&](const std::string& target, const std::string& named, std::size_t arity) {
+            if (arity == 0)
+                return false;
+            std::vector<std::string> pending_targets{target};
+            std::set<std::string> visited;
+            while (!pending_targets.empty()) {
+                const auto current = std::move(pending_targets.back());
+                pending_targets.pop_back();
+                if (!visited.insert(current).second)
+                    continue;
+                const auto declaration = contracts.find(current);
+                if (declaration == contracts.end() || !declaration->second->contract ||
+                    declaration->second->contract->measures.size() != arity)
+                    continue;
+                if (current == named)
+                    return true;
+                if (declaration->second->dispatch)
+                    for (const auto& parent : declaration->second->dispatch->overridden)
+                        pending_targets.push_back(parent.usr);
+            }
+            return false;
+        };
+        bool admitted = true;
+        for (const auto member : group) {
+            const auto& candidate = candidates[member];
+            if (candidate.unstated || candidate.undispatched) {
+                report(engine, *candidate.function, candidate.unstated ? *candidate.unstated : *candidate.undispatched,
+                       explain);
+                admitted = false;
+                continue;
+            }
+            for (const auto* site : candidate.calls) {
                 const auto& call = std::get<vir::Call>(site->node);
-                if (dispatched == nullptr && std::ranges::any_of(call.dispatch, [&](const vir::SymbolId& target) {
-                        const auto found = position_of.find(target.usr);
-                        return found != position_of.end() && std::ranges::find(group, found->second) != group.end();
-                    })) {
-                    dispatched = site;
-                    through = candidates[member].function;
+                for (const auto& target : call.dispatch) {
+                    const auto found = position_of.find(target.usr);
+                    if (found == position_of.end() || std::ranges::find(group, found->second) == group.end())
+                        continue;
+                    if (ranked_path(target.usr, call.callee.usr, candidate.function->contract->measures.size()))
+                        continue;
+                    report_termination(engine, *candidate.function,
+                                       "its call to '" + call.callee_name +
+                                           "' is dispatched on the object's dynamic type and may run '" +
+                                           candidates[found->second].function->qualified_name +
+                                           "', whose measure is not checked against one '" + call.callee_name +
+                                           "' states",
+                                       site->provenance.range.begin,
+                                       "a recursive call dispatched on the object's dynamic type is verified only "
+                                       "where each override it may run states a measure checked to be at most that of "
+                                       "the function it names (SPEC.md TERMINATION-007, CLASS-021)");
+                    admitted = false;
                 }
             }
         }
-        if (dispatched != nullptr) {
-            report_termination(engine, *through,
-                               "its call to '" + std::get<vir::Call>(dispatched->node).callee_name +
-                                   "' is dispatched on the object's dynamic type and may run a function that reaches "
-                                   "it again",
-                               dispatched->provenance.range.begin,
-                               "recursion through a virtual function is not verified: a recursive call is verified "
-                               "only at a smaller measure, and none is compared across the overrides a call through a "
-                               "virtual function may run (SPEC.md TERMINATION-007, CLASS-018)");
-            continue;
-        }
-        bool admitted = true;
         const std::size_t length = candidates[group.front()].function->contract->measures.size();
         for (const std::size_t member : group) {
             const vir::Function& function = *candidates[member].function;
@@ -439,14 +466,16 @@ void generate_contracts(const vir::Module& module, const DefinitionMap& pure_def
             source::SourceLocation at = function.range.begin;
             std::string partner;
             for (const vir::Expr* site : candidates[member].calls) {
-                const auto found = position_of.find(std::get<vir::Call>(site->node).callee.usr);
-                if (found == position_of.end()) {
-                    continue; // defined in another unit, so not in this group
-                }
-                const std::size_t callee = found->second;
-                if (std::ranges::find(group, callee) != group.end()) {
+                // A function defined in another unit is not in this group. A
+                // dispatched call enters it through an override it may run.
+                const auto& call = std::get<vir::Call>(site->node);
+                const auto within = [&](const vir::SymbolId& symbol) {
+                    const auto found = position_of.find(symbol.usr);
+                    return found != position_of.end() && std::ranges::find(group, found->second) != group.end();
+                };
+                if (within(call.callee) || std::ranges::any_of(call.dispatch, within)) {
                     at = site->provenance.range.begin;
-                    partner = std::get<vir::Call>(site->node).callee_name;
+                    partner = call.callee_name;
                     break;
                 }
             }
