@@ -336,6 +336,10 @@ Index declarations are typed; applications use `Index<4>`. Indices are in scope
 in the predicate. There is no alternate untyped index or call-style application.
 Dependent names and template substitution use Clang's ordinary C++ rules.
 
+An index that names a binder or a parameter is a symbolic index, `Index<n>`. It
+is written only where SPEC.md DEP-006 allows it. An index expression containing
+`<` or `>` outside brackets is parenthesized, as in a C++ template argument.
+
 ### 16.1 Validation expressions
 
 ```ebnf
@@ -443,9 +447,9 @@ cppl-while-statement ::= "while" "(" condition ")" loop-clauses compound-stateme
 One invariant must hold on entry and be preserved by every continuing iteration.
 `decreases` additionally requests termination evidence.
 
-An invariant is a condition, or an implication, an equivalence, a conjunction or
-a disjunction of conditions (§29, §30); a quantifier, formal equality and a
-memory capability are not read in an invariant by this implementation.
+An invariant is any value proposition: a condition, formal equality, a
+quantifier, or an implication, equivalence, conjunction, disjunction or negation
+of them (§28 to §32, SPEC.md LOOP-009). A memory capability is refused there.
 
 One clause whose parentheses hold a declarator, before braces that hold no
 statement and are followed by `;` or `,`, is the C++ declaration it also spells
@@ -487,6 +491,8 @@ exists-expression ::= "exists" "(" parameter-declaration-list ")"
 ```
 
 Quantifiers are specification-only. Binder types and names are Clang-resolved.
+A later binder may name an earlier one in a symbolic index:
+`forall (unsigned n, Index<n> i) { i < n }`.
 
 ## 29. Implication
 
