@@ -2644,9 +2644,43 @@ Print Assumptions ResourceTerms.owe_equal_sound.
 
 (* RFC 0031 permission/lifetime fragment.  This audits only the necessary
    conditions and split/drop trace theorem, NOT the complete resource checker. *)
+From CppL Require ResourcePermissionSound.
+Print Assumptions ResourcePermissionSound.is_whole_exact.
+Print Assumptions ResourcePermissionSound.whole_permission_canonical.
+Print Assumptions ResourcePermissionSound.read_requires_initialization.
+Print Assumptions ResourcePermissionSound.read_requires_canonical_permission.
+Print Assumptions ResourcePermissionSound.write_requires_live_object.
+Print Assumptions ResourcePermissionSound.write_requires_exclusive_permission.
+Print Assumptions ResourcePermissionSound.release_requires_absent_object.
+Print Assumptions ResourcePermissionSound.release_requires_exclusive_permission.
+Print Assumptions ResourcePermissionSound.half_has_successor_exponent.
+Print Assumptions ResourcePermissionSound.half_never_whole.
+Print Assumptions ResourcePermissionSound.split_revokes_write.
+Print Assumptions ResourcePermissionSound.split_preserves_footprint.
+Print Assumptions ResourcePermissionSound.split_preserves_state_and_version.
+Print Assumptions ResourcePermissionSound.permission_split_no_writer.
+Print Assumptions ResourcePermissionSound.permission_step_no_new_writer.
+Print Assumptions ResourcePermissionSound.permission_run_no_new_writer.
+Print Assumptions ResourcePermissionSound.max_exponent_cannot_split.
+Print Assumptions ResourcePermissionSound.split_whole_yields_two_non_writers.
+Print Assumptions ResourcePermissionSound.split_at_appends_halves.
+Print Assumptions ResourcePermissionSound.split_at_no_new_writer.
+Print Assumptions ResourcePermissionSound.split_at_appends_after_existing_chunks.
+Print Assumptions ResourcePermissionSound.split_at_refuses_missing_chunk.
+Print Assumptions ResourcePermissionSound.half_dyadic_exact.
+Print Assumptions ResourcePermissionSound.permission_split_conserves_dyadic.
 
 (* RFC 0031 ghost-step structural semantics: no new region identity is
    introduced by any modeled ghost transition or finite ghost trace. *)
+From CppL Require ResourceSound.
+Print Assumptions ResourceSound.region_origin_refl.
+Print Assumptions ResourceSound.single_replacement_origin.
+Print Assumptions ResourceSound.two_replacements_origin.
+Print Assumptions ResourceSound.ghost_transition_region_origin.
+Print Assumptions ResourceSound.region_origin_trans.
+Print Assumptions ResourceSound.ghost_trace_region_origin.
+Print Assumptions ResourceSound.split_whole_appends_two_halves.
+Print Assumptions ResourceSound.drop_chunk_removes_last_chunk.
 
 (* C++L 1.2.0 core: partial semantics, all new theorem statements must
    be audited for axioms. These do not replace front-end/source refinement. *)
@@ -2706,6 +2740,19 @@ Print Assumptions TrustClosure.rejected_if_unknown_dependency.
 Print Assumptions TrustClosure.no_missing_claim_is_checked.
 Print Assumptions TrustClosure.cycles_are_never_checked.
 Print Assumptions TrustClosure.a_baseline_only_claim_is_checked.
+From CppL Require ResourceCertificateCoverage.
+Print Assumptions ResourceCertificateCoverage.equal_edge_reflect.
+Print Assumptions ResourceCertificateCoverage.edge_list_equal_exact.
+Print Assumptions ResourceCertificateCoverage.complete_certificate_has_all_nodes.
+Print Assumptions ResourceCertificateCoverage.complete_certificate_has_exact_edges.
+Print Assumptions ResourceCertificateCoverage.complete_certificate_has_valid_targets.
+Print Assumptions ResourceCertificateCoverage.enumerate_from_length.
+Print Assumptions ResourceCertificateCoverage.enumerate_length.
+Print Assumptions ResourceCertificateCoverage.complete_certificate_edge_count.
+Print Assumptions ResourceCertificateCoverage.complete_certificate_never_skips_an_edge.
+Print Assumptions ResourceCertificateCoverage.complete_certificate_never_adds_an_edge.
+Print Assumptions ResourceCertificateCoverage.no_missing_node_proof.
+Print Assumptions ResourceCertificateCoverage.no_extra_node_proof.
 
 (* Audit the extended models in Audit.out itself. *)
 From CppL Require CoreFiniteDomains CoreMachineOperations CoreRecursion.
@@ -2895,6 +2942,24 @@ Print Assumptions NativeNaturalInduction.checked_natural_step_exact.
 Print Assumptions NativeNaturalInduction.checked_natural_cases_exact.
 Print Assumptions NativeNaturalInduction.missing_natural_guard_refused.
 Print Assumptions NativeNaturalInduction.natural_case_check_refines.
+From CppL Require NativeRefinementBridge.
+Print Assumptions NativeRefinementBridge.NativeBridgeRefinement.eval_step_preserves.
+Print Assumptions NativeRefinementBridge.NativeBridgeRefinement.evaluation_exact.
+Print Assumptions NativeRefinementBridge.NativeBridgeRefinement.finished_trace_empty.
+Print Assumptions NativeRefinementBridge.NativeBridgeRefinement.evaluation_observations_exact.
+Print Assumptions NativeRefinementBridge.NativeBridgeRefinement.evaluation_exists.
+Print Assumptions NativeRefinementBridge.NativeBridgeRefinement.native_acceptance_refines_from_simulation.
+Print Assumptions NativeRefinementBridge.NativeBridgeRefinement.native_acceptance_sound_from_simulation.
+Print Assumptions NativeRefinementBridge.NativeBridgeRefinement.statement_trace_exact.
+Print Assumptions NativeRefinementBridge.NativeBridgeRefinement.complete_read_preserves_heap.
+Print Assumptions NativeRefinementBridge.NativeBridgeRefinement.complete_write_then_read_preserves_heap.
+From CppL Require NativeScalarLeaves.
+Print Assumptions NativeScalarLeaves.NativeScalarLeavesRefinement.scalar_predicate_exact.
+Print Assumptions NativeScalarLeaves.NativeScalarLeavesRefinement.scalar_value_exact.
+Print Assumptions NativeScalarLeaves.NativeScalarLeavesRefinement.scalar_guard_exact.
+Print Assumptions NativeScalarLeaves.NativeScalarLeavesRefinement.scalar_guard_total.
+Print Assumptions NativeScalarLeaves.NativeScalarLeavesRefinement.scalar_program_covered.
+Print Assumptions NativeScalarLeaves.NativeScalarLeavesRefinement.scalar_program_refinement.
 From CppL Require NativeStatementLowering.
 Print Assumptions NativeStatementLowering.StatementLoweringRefinement.lowering_step_exact.
 Print Assumptions NativeStatementLowering.StatementLoweringRefinement.lowering_reaches.
@@ -3002,6 +3067,11 @@ Print Assumptions RefinementVersions.VersionsRefinement.extra_rules_conservative
 Print Assumptions RefinementVersions.VersionsRefinement.extra_unreachable_conservative.
 Print Assumptions RefinementVersions.VersionsRefinement.compatibility_chain.
 Print Assumptions RefinementVersions.VersionsRefinement.release_reuses_guarantee.
+From CppL Require ReplayPublication.
+Print Assumptions ReplayPublication.replay_proof_only_exact.
+Print Assumptions ReplayPublication.proof_only_excludes_trust.
+Print Assumptions ReplayPublication.replay_proof_only_claims.
+Print Assumptions ReplayPublication.replay_unconditional_publication.
 
 (* Path-sensitive obligations, function invocation and scope lifetime. *)
 From CppL Require NativeClangEffects.
@@ -3160,6 +3230,40 @@ Print Assumptions NativeScalarCallSafety.ScalarCallSafety.step_preserves_contrac
 Print Assumptions NativeScalarCallSafety.ScalarCallSafety.scalar_run_contract.
 Print Assumptions NativeScalarCallSafety.ScalarCallSafety.scalar_run_no_undefined.
 
+From CppL Require NativeSubobjectAccess.
+Print Assumptions NativeSubobjectAccess.SubobjectAccess.write_atom_domain.
+Print Assumptions NativeSubobjectAccess.SubobjectAccess.write_atom_read.
+Print Assumptions NativeSubobjectAccess.SubobjectAccess.write_atom_other.
+Print Assumptions NativeSubobjectAccess.SubobjectAccess.member_bounds_exact.
+Print Assumptions NativeSubobjectAccess.SubobjectAccess.table_member_bounds.
+Print Assumptions NativeSubobjectAccess.SubobjectAccess.member_disjoint_sym.
+Print Assumptions NativeSubobjectAccess.SubobjectAccess.table_distinct_ranges.
+Print Assumptions NativeSubobjectAccess.SubobjectAccess.lookup_member_exact.
+Print Assumptions NativeSubobjectAccess.SubobjectAccess.read_exact.
+Print Assumptions NativeSubobjectAccess.SubobjectAccess.store_exact.
+Print Assumptions NativeSubobjectAccess.SubobjectAccess.store_wf.
+Print Assumptions NativeSubobjectAccess.SubobjectAccess.store_read_same.
+Print Assumptions NativeSubobjectAccess.SubobjectAccess.store_read_other_root.
+Print Assumptions NativeSubobjectAccess.SubobjectAccess.store_read_sibling.
+Print Assumptions NativeSubobjectAccess.SubobjectAccess.dead_root_refused.
+From CppL Require NativeDispatchExecution.
+Print Assumptions NativeDispatchExecution.DispatchExecution.direct_override_sound.
+Print Assumptions NativeDispatchExecution.DispatchExecution.reaches_override_sound.
+Print Assumptions NativeDispatchExecution.DispatchExecution.selected_candidate.
+Print Assumptions NativeDispatchExecution.DispatchExecution.selected_unique_winner.
+Print Assumptions NativeDispatchExecution.DispatchExecution.no_candidates_refused.
+Print Assumptions NativeDispatchExecution.DispatchExecution.multiple_winners_refused.
+Print Assumptions NativeDispatchExecution.DispatchExecution.row_exact.
+Print Assumptions NativeDispatchExecution.DispatchExecution.coverage_complete.
+Print Assumptions NativeDispatchExecution.DispatchExecution.coverage_inventory_exact.
+Print Assumptions NativeDispatchExecution.DispatchExecution.resolve_exact.
+Print Assumptions NativeDispatchExecution.DispatchExecution.prepare_exact.
+Print Assumptions NativeDispatchExecution.DispatchExecution.dead_receiver_refused.
+Print Assumptions NativeDispatchExecution.DispatchExecution.invoke_resolves.
+From CppL Require NativeDispatchContracts.
+Print Assumptions NativeDispatchContracts.DispatchContracts.override_contract.
+Print Assumptions NativeDispatchContracts.DispatchContracts.execute_checked.
+Print Assumptions NativeDispatchContracts.DispatchContracts.checked_call_no_undefined.
 From CppL Require NativeObjectTransfer.
 Print Assumptions NativeObjectTransfer.ObjectTransfer.reowner_wf.
 Print Assumptions NativeObjectTransfer.ObjectTransfer.reowner_read.
@@ -3207,6 +3311,34 @@ Print Assumptions NativeConstructionSequence.ConstructionSequence.exceptional_cl
 Print Assumptions NativeConstructionSequence.ConstructionSequence.partial_construction_unwinds_prefix.
 Print Assumptions NativeConstructionSequence.ConstructionSequence.double_exception_terminates.
 Print Assumptions NativeConstructionSequence.ConstructionSequence.destructor_failure_after_return.
+From CppL Require NativeSubobjectLifetime.
+Print Assumptions NativeSubobjectLifetime.SubobjectLifetime.epoch_same.
+Print Assumptions NativeSubobjectLifetime.SubobjectLifetime.epoch_other.
+Print Assumptions NativeSubobjectLifetime.SubobjectLifetime.initial_wf.
+Print Assumptions NativeSubobjectLifetime.SubobjectLifetime.active_exact.
+Print Assumptions NativeSubobjectLifetime.SubobjectLifetime.begin_exact.
+Print Assumptions NativeSubobjectLifetime.SubobjectLifetime.begin_active.
+Print Assumptions NativeSubobjectLifetime.SubobjectLifetime.begin_other.
+Print Assumptions NativeSubobjectLifetime.SubobjectLifetime.begin_wf.
+Print Assumptions NativeSubobjectLifetime.SubobjectLifetime.end_exact.
+Print Assumptions NativeSubobjectLifetime.SubobjectLifetime.end_inactive.
+Print Assumptions NativeSubobjectLifetime.SubobjectLifetime.end_other.
+Print Assumptions NativeSubobjectLifetime.SubobjectLifetime.end_wf.
+Print Assumptions NativeSubobjectLifetime.SubobjectLifetime.inactive_read_refused.
+Print Assumptions NativeSubobjectLifetime.SubobjectLifetime.inactive_store_refused.
+Print Assumptions NativeSubobjectLifetime.SubobjectLifetime.read_requires_active_member.
+Print Assumptions NativeSubobjectLifetime.SubobjectLifetime.store_preserves_epochs.
+Print Assumptions NativeSubobjectLifetime.SubobjectLifetime.store_wf.
+Print Assumptions NativeSubobjectLifetime.SubobjectLifetime.store_read_same.
+Print Assumptions NativeSubobjectLifetime.SubobjectLifetime.step_preserves_wf.
+Print Assumptions NativeSubobjectLifetime.SubobjectLifetime.transitions_preserve_wf.
+Print Assumptions NativeSubobjectLifetime.SubobjectLifetime.step_epoch_monotone.
+Print Assumptions NativeSubobjectLifetime.SubobjectLifetime.epochs_monotone.
+Print Assumptions NativeSubobjectLifetime.SubobjectLifetime.step_no_old_epoch.
+Print Assumptions NativeSubobjectLifetime.SubobjectLifetime.old_epoch_never_reappears.
+Print Assumptions NativeSubobjectLifetime.SubobjectLifetime.ended_reference_never_revives.
+Print Assumptions NativeSubobjectLifetime.SubobjectLifetime.ended_reference_unreadable.
+Print Assumptions NativeSubobjectLifetime.SubobjectLifetime.ended_reference_unwritable.
 
 From CppL Require NativeIndirectCalls.
 Print Assumptions NativeIndirectCalls.IndirectCalls.at_site_exact.
