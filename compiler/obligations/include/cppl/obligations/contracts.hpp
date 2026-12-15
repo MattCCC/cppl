@@ -123,7 +123,8 @@ struct Applications {
     std::size_t premises = 0;
 };
 
-struct ContractVerification {
+// Fields stay beside the ones they document; there is one per contract.
+struct ContractVerification { // NOLINT(clang-analyzer-optin.performance.Padding)
     vir::FunctionId function;
     std::string name;
     // The function's resolved identity, Clang's USR, which separates overloads,

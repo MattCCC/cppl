@@ -5,7 +5,6 @@
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
 
-#include <cstdint>
 #include <limits>
 #include <optional>
 #include <string_view>

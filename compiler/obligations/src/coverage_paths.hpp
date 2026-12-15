@@ -4,11 +4,14 @@
 // partial contract. No calls to Conditions or obligation emission. Value
 // operations are enumerated by the separate coverage_values traversal.
 #include "coverage_values.hpp"
+#include "cppl/obligations/contracts.hpp"
 #include "cppl/obligations/obligation.hpp"
+#include "cppl/source/location.hpp"
 #include "cppl/vir/expr.hpp"
 #include "cppl/vir/module.hpp"
 
 #include <cstddef>
+#include <cstdint>
 #include <map>
 #include <optional>
 #include <string>

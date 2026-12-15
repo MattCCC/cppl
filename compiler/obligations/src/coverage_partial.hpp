@@ -9,15 +9,27 @@
 #include "characterized.hpp"
 #include "contracts_conditions.hpp"
 #include "coverage_paths.hpp"
+#include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/substitution.hpp"
+#include "cppl/kernel/term.hpp"
+#include "cppl/kernel/types.hpp"
+#include "cppl/obligations/contracts.hpp"
+#include "cppl/obligations/obligation.hpp"
+#include "cppl/source/location.hpp"
 #include "cppl/source/representation.hpp"
 #include "cppl/vir/capability.hpp"
+#include "cppl/vir/expr.hpp"
+#include "cppl/vir/module.hpp"
 #include "cppl/vir/place.hpp"
+#include "cppl/vir/types.hpp"
 #include "definedness.hpp"
+#include "lowering.hpp"
+#include "walks.hpp"
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <map>
 #include <optional>
 #include <ranges>
@@ -760,10 +772,11 @@ class Auditor {
         if (node.residual != residual.has_value() || (!node.residual && arm_of.empty()))
             return false;
         if (residual) {
+            const std::size_t residual_arm = *residual;
             State state = s;
             for (const auto& d : discriminators)
                 state.suppose(kernel::predicate(d, false));
-            pending.push_back({&node.operands[first + *residual], std::move(state), loops});
+            pending.push_back({&node.operands[first + residual_arm], std::move(state), loops});
         }
         for (std::size_t k = arm_of.size(); k > 0; --k) {
             const auto i = k - 1;

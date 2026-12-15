@@ -86,7 +86,7 @@ class Lowering {
         Maybe required;
         Formula truth;
     };
-    enum class Junction { And, Or, Implies, Equivalent };
+    enum class Junction : std::uint8_t { And, Or, Implies, Equivalent };
 
   public:
     std::optional<P> declaration(const vir::Expr& conclusion, const std::optional<vir::Expr>& premise,
@@ -182,7 +182,7 @@ class Lowering {
         }
         return body;
     }
-    static void append(std::vector<Formula>& into, std::vector<Formula>&& other) {
+    static void append(std::vector<Formula>& into, std::vector<Formula> other) {
         into.insert(into.end(), std::make_move_iterator(other.begin()), std::make_move_iterator(other.end()));
     }
     void guard(Value& arm, const Value& selector, bool selected) {
@@ -728,7 +728,7 @@ class Lowering {
             auto r = proposition(operands[1], scope, depth + 1);
             if (!l || !r)
                 return std::nullopt;
-            return combine(form, std::move(*l), std::move(*r));
+            return combine(form, *l, std::move(*r));
         };
         const auto quantifier = [&](const auto& q, bool universal) -> std::optional<Specification> {
             if (!expression.type.is_proposition() || q.body.size() != 1 || q.binders.empty() ||
@@ -795,7 +795,7 @@ class Lowering {
                 return std::nullopt;
             append(l->conditions, std::move(r->conditions));
             return leaf({P::equality(*type, std::move(l->tree), std::move(r->tree)), l->nodes + r->nodes + 1},
-                        std::move(l->conditions));
+                        l->conditions);
         }
         if (const auto* binary = std::get_if<vir::Binary>(&expression.node)) {
             if ((binary->op == Binary::And || binary->op == Binary::Or) && expression.type.is_boolean() &&
@@ -808,7 +808,7 @@ class Lowering {
         auto result = value(expression, scope, depth + 1);
         if (!result)
             return std::nullopt;
-        return leaf(predicate(result->tree, result->nodes, true), std::move(result->conditions));
+        return leaf(predicate(result->tree, result->nodes, true), result->conditions);
     }
 };
 

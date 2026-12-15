@@ -4,7 +4,6 @@
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/resource/certificate.hpp"
 #include "cppl/resource/program.hpp"
-#include "cppl/resource/state.hpp"
 
 #include <cstddef>
 #include <cstdint>

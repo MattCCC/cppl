@@ -6,7 +6,9 @@
 // resolved declarations and the path's call identities. It deliberately
 // compares sites and multiplicities, not the mathematical proposition that
 // lowering builds for each site.
+#include "cppl/obligations/contracts.hpp"
 #include "cppl/obligations/obligation.hpp"
+#include "cppl/source/representation.hpp"
 #include "cppl/vir/expr.hpp"
 #include "cppl/vir/module.hpp"
 #include "cppl/vir/types.hpp"
@@ -20,7 +22,6 @@
 #include <set>
 #include <string>
 #include <type_traits>
-#include <utility>
 #include <variant>
 #include <vector>
 

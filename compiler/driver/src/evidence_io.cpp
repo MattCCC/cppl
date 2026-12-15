@@ -216,8 +216,9 @@ std::expected<artifact::EvidenceDocument, std::string> record_evidence(
             !same_premises(*authority->premises, result.verdict.premises()))
             return std::unexpected("the evidence verdict differs from the generated proof authority");
         artifact::EvidenceObligation recorded;
-        if (result.verdict.is_proven() && accepted[index].has_value()) {
-            const kernel::ProofTerm& proof = accepted[index].value();
+        const std::optional<kernel::ProofTerm>& accepted_proof = accepted[index];
+        if (result.verdict.is_proven() && accepted_proof.has_value()) {
+            const kernel::ProofTerm& proof = *accepted_proof;
             if (authority->written && *authority->written != proof)
                 return std::unexpected("the emitted proof differs from the written evidence");
             // Recheck the exact proof that will be serialized in the final

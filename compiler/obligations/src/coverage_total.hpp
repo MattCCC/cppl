@@ -6,13 +6,17 @@
 // from the generated goal. It checks the stored route metadata as well as the
 // propositions that the verifier is actually asked to establish.
 #include "contracts_conditions.hpp"
-#include "coverage_values.hpp"
+#include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/substitution.hpp"
+#include "cppl/kernel/term.hpp"
+#include "cppl/obligations/contracts.hpp"
 #include "cppl/obligations/obligation.hpp"
+#include "cppl/source/location.hpp"
+#include "cppl/vir/expr.hpp"
 #include "cppl/vir/module.hpp"
+#include "lowering.hpp"
 #include "walks.hpp"
 
-#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <expected>

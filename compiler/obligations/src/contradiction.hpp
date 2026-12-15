@@ -3,6 +3,7 @@
 #include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
+#include "cppl/kernel/types.hpp"
 
 #include <cstdint>
 #include <expected>

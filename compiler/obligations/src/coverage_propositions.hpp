@@ -8,8 +8,11 @@
 // This is an executable consistency check, not a proof of lowering itself.
 #include "coverage_scalar_lowering.hpp"
 #include "cppl/obligations/obligation.hpp"
+#include "cppl/source/location.hpp"
+#include "cppl/vir/expr.hpp"
 #include "cppl/vir/module.hpp"
 #include "generate_detail.hpp"
+#include "lowering.hpp"
 
 #include <cstddef>
 #include <cstdint>

@@ -10,9 +10,12 @@
 #include "coverage_paths.hpp"
 #include "coverage_propositions.hpp"
 #include "coverage_total.hpp"
+#include "coverage_values.hpp"
 #include "cppl/diagnostics/diagnostic.hpp"
 #include "cppl/obligations/obligation.hpp"
+#include "cppl/source/location.hpp"
 #include "cppl/vir/module.hpp"
+#include "lowering.hpp"
 
 #include <cstddef>
 #include <cstdint>

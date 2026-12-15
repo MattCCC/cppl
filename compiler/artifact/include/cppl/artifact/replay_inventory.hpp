@@ -4,6 +4,7 @@
 // was asked to discharge. Keep the semantic fields, not just their hashes,
 // so the independently extracted checker can compare them directly.
 #include "cppl/artifact/evidence.hpp"
+#include "cppl/kernel/proof.hpp"
 
 #include <expected>
 #include <string>

@@ -8,7 +8,9 @@
 #include "coverage_propositions.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/vir/module.hpp"
+#include "lowering.hpp"
 
+#include <cstdint>
 #include <map>
 #include <string>
 #include <utility>
