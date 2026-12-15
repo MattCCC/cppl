@@ -20,7 +20,16 @@ Place place_of(const Locals& locals, std::size_t entry);
 
 CXType reference_value_type(CXType written);
 
+bool grants_write(CXType designated);
+
+bool may_write_object(CXCursor method);
+
 source::ParameterPassing passing_of(CXType written);
+
+bool reads_by_const_reference(CXType written);
+
+// Defined beside the effects of a call (effect_calls.cpp).
+source::ParameterPassing passing_at(CXCursor callee, CXCursor parameter);
 
 bool may_write_through(CXType written);
 

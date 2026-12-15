@@ -193,7 +193,7 @@ std::optional<Expr> BodyLowering::lower_range_for(CXCursor statement, const Cont
     const CXType written = clang_getCursorType(range.variable);
     const CXType canonical = clang_getCanonicalType(written);
     range.reference = canonical.kind == CXType_LValueReference || canonical.kind == CXType_RValueReference;
-    range.writable = range.reference && clang_isConstQualifiedType(clang_getPointeeType(canonical)) == 0;
+    range.writable = range.reference && grants_write(clang_getPointeeType(canonical));
     const CXType value_type = range.reference ? reference_value_type(written) : written;
     Type type = convert_type(value_type, 0, ReferenceModel::Opaque, refinements);
     if (type.kind != TypeKind::Int && type.kind != TypeKind::Bool) {

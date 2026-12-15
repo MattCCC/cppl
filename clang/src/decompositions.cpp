@@ -4,6 +4,7 @@
 #include "bit_fields.hpp"
 #include "call_objects.hpp"
 #include "cppl/clang/ast.hpp"
+#include "cppl/source/storage.hpp"
 #include "lowering.hpp"
 #include "places.hpp"
 #include "signature.hpp"
@@ -169,8 +170,8 @@ std::optional<ResolvedAccess> designated(CXCursor decomposition) {
 }
 
 // Whether evaluating `call` may write storage the caller names: through a
-// parameter that may write, through the object of a member function that is
-// not `const`, or through a callee this does not resolve. A constructor the
+// parameter that may write, through the object of a member function that may
+// write it, or through a callee this does not resolve. A constructor the
 // standard library declares, handed nothing the program names, writes nothing
 // of the program's: the literal 0 an ordering is compared with is one.
 bool call_may_write(CXCursor call) {
@@ -195,11 +196,14 @@ bool call_may_write(CXCursor call) {
         return true;
     }
     if ((kind == CXCursor_CXXMethod || kind == CXCursor_ConversionFunction) && clang_CXXMethod_isStatic(callee) == 0 &&
-        clang_CXXMethod_isConst(callee) == 0) {
+        may_write_object(callee)) {
         return true;
     }
-    return std::ranges::any_of(parameters_of(callee),
-                               [](CXCursor parameter) { return may_write_through(clang_getCursorType(parameter)); });
+    return std::ranges::any_of(parameters_of(callee), [&](CXCursor parameter) {
+        return source::may_write(passing_at(callee, parameter)) ||
+               (!source::aliases_storage(passing_of(clang_getCursorType(parameter))) &&
+                may_write_through(clang_getCursorType(parameter)));
+    });
 }
 
 // Whether `cursor` itself, not counting what it holds, writes storage.

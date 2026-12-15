@@ -137,9 +137,10 @@ std::optional<std::string> BodyLowering::view_arguments(CXCursor call, const std
         }
         library_models.insert(handed->family);
         // Whether the callee may write the elements through it: a span of
-        // non-const elements, or a pointer to non-const.
+        // non-const elements, or a pointer to non-const, or to elements with
+        // a `mutable` member.
         const CXType element = span ? clang_Type_getTemplateArgumentAsType(written, 0) : clang_getPointeeType(written);
-        const bool writes = clang_isConstQualifiedType(element) == 0;
+        const bool writes = grants_write(element);
         if (handed->root.has_value()) {
             const std::size_t root = *handed->root;
             for (const std::size_t other : reallocatable) {
@@ -334,8 +335,8 @@ std::optional<Expr> BodyLowering::evaluate(CXCursor cursor, Locals& state, std::
     const std::uint32_t offset =
         callee_receiver.has_value() ? static_cast<std::uint32_t>(callee_receiver->leaves.size()) : 0;
     const bool writes = (callee_receiver.has_value() && callee_receiver->writes()) ||
-                        std::ranges::any_of(params, [](CXCursor parameter) {
-                            return source::may_write(passing_of(clang_getCursorType(parameter)));
+                        std::ranges::any_of(params, [&](CXCursor parameter) {
+                            return source::may_write(passing_at(callee, parameter));
                         });
     if (!writes && !unsafe_callee) {
         havoc_pointees({});
@@ -391,7 +392,7 @@ std::optional<Expr> BodyLowering::evaluate(CXCursor cursor, Locals& state, std::
         }
     }
     for (std::size_t index = 0; index < params.size(); ++index) {
-        const source::ParameterPassing passing = passing_of(clang_getCursorType(params[index]));
+        const source::ParameterPassing passing = passing_at(callee, params[index]);
         if (!source::aliases_storage(passing))
             continue;
         // A reference parameter's default binds storage the call does not

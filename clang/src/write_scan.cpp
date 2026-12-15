@@ -118,9 +118,8 @@ void mark_write(CXCursor cursor, const WriteScan& scan, unsigned nesting) {
     if (kind == CXCursor_CallExpr) {
         const auto callee = clang_getCursorReferenced(cursor);
         const auto parameters = parameters_of(callee);
-        bool writes = std::ranges::any_of(parameters, [](CXCursor parameter) {
-            return source::may_write(passing_of(clang_getCursorType(parameter)));
-        });
+        bool writes = std::ranges::any_of(
+            parameters, [&](CXCursor parameter) { return source::may_write(passing_at(callee, parameter)); });
         // A member function may write its object through `this`, and a call
         // that writes anything may write the object through an alias
         // (SPEC.md CLASS-011).
