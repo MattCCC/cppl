@@ -457,6 +457,16 @@ UBSan would print its report and let the program carry on, so a test that hit
 undefined behavior would still pass, and it is built with
 `-fno-sanitize-recover=undefined` to stop the same way.
 
+The sanitizer presets build at `-O1` with assertions, debug information and frame
+pointers kept and tail calls left as calls, the configuration the sanitizers'
+documentation recommends. The whole suite runs as it would at `-O0`, only faster,
+but an access the optimizer removes is not checked. Under AddressSanitizer a
+test records four frames of each allocation's stack (`malloc_context_size`); run
+a command by hand for all of them. `asan-o0`, `ubsan-o0` and
+`tsan-o0` build the same without optimization, for that case and for a report
+whose frames or variables the optimizer merged: `make test PRESET=asan-o0
+TESTS=<regex>`. `ci-fuzz` is an optimized build already.
+
 Every build-and-test preset is three commands:
 
 ```sh

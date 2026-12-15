@@ -41,10 +41,22 @@
       }
     },
     {
+      "name": "sanitizer-build",
+      "hidden": true,
+      "description": "The build a sanitizer instruments: assertions and debug information, at the -O1 the sanitizers' documentation asks for. The *-o0 presets build the same without optimization.",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_CXX_FLAGS_DEBUG": "-O1 -g"
+      }
+    },
+    {
       "name": "asan",
       "displayName": "AddressSanitizer",
-      "description": "Debug build with AddressSanitizer enabled.",
-      "inherits": "base",
+      "description": "Optimized (-O1) debug build with AddressSanitizer enabled.",
+      "inherits": [
+        "sanitizer-build",
+        "base"
+      ],
       "binaryDir": "${sourceDir}/build/asan",
       "condition": {
         "type": "notEquals",
@@ -52,7 +64,6 @@
         "rhs": "Windows"
       },
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Debug",
         "CPPL_BUILD_TESTS": "ON",
         "CPPL_WARNINGS_AS_ERRORS": "ON",
         "CPPL_ENABLE_ASAN": "ON",
@@ -61,10 +72,23 @@
       }
     },
     {
+      "name": "asan-o0",
+      "displayName": "AddressSanitizer, unoptimized",
+      "description": "The asan preset built at -O0, for reports whose frames or variables the optimizer merged.",
+      "inherits": "asan",
+      "binaryDir": "${sourceDir}/build/asan-o0",
+      "cacheVariables": {
+        "CMAKE_CXX_FLAGS_DEBUG": "-O0 -g"
+      }
+    },
+    {
       "name": "ubsan",
       "displayName": "UndefinedBehaviorSanitizer",
-      "description": "Debug build with UndefinedBehaviorSanitizer enabled.",
-      "inherits": "base",
+      "description": "Optimized (-O1) debug build with UndefinedBehaviorSanitizer enabled.",
+      "inherits": [
+        "sanitizer-build",
+        "base"
+      ],
       "binaryDir": "${sourceDir}/build/ubsan",
       "condition": {
         "type": "notEquals",
@@ -72,7 +96,6 @@
         "rhs": "Windows"
       },
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Debug",
         "CPPL_BUILD_TESTS": "ON",
         "CPPL_WARNINGS_AS_ERRORS": "ON",
         "CPPL_ENABLE_ASAN": "OFF",
@@ -81,10 +104,23 @@
       }
     },
     {
+      "name": "ubsan-o0",
+      "displayName": "UndefinedBehaviorSanitizer, unoptimized",
+      "description": "The ubsan preset built at -O0, for reports whose frames or variables the optimizer merged.",
+      "inherits": "ubsan",
+      "binaryDir": "${sourceDir}/build/ubsan-o0",
+      "cacheVariables": {
+        "CMAKE_CXX_FLAGS_DEBUG": "-O0 -g"
+      }
+    },
+    {
       "name": "tsan",
       "displayName": "ThreadSanitizer",
-      "description": "Debug build with ThreadSanitizer enabled.",
-      "inherits": "base",
+      "description": "Optimized (-O1) debug build with ThreadSanitizer enabled.",
+      "inherits": [
+        "sanitizer-build",
+        "base"
+      ],
       "binaryDir": "${sourceDir}/build/tsan",
       "condition": {
         "type": "equals",
@@ -92,12 +128,21 @@
         "rhs": "Linux"
       },
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Debug",
         "CPPL_BUILD_TESTS": "ON",
         "CPPL_WARNINGS_AS_ERRORS": "ON",
         "CPPL_ENABLE_ASAN": "OFF",
         "CPPL_ENABLE_UBSAN": "OFF",
         "CPPL_ENABLE_TSAN": "ON"
+      }
+    },
+    {
+      "name": "tsan-o0",
+      "displayName": "ThreadSanitizer, unoptimized",
+      "description": "The tsan preset built at -O0, for reports whose frames or variables the optimizer merged.",
+      "inherits": "tsan",
+      "binaryDir": "${sourceDir}/build/tsan-o0",
+      "cacheVariables": {
+        "CMAKE_CXX_FLAGS_DEBUG": "-O0 -g"
       }
     },
     {
@@ -216,6 +261,7 @@
       "displayName": "CI / AddressSanitizer",
       "description": "AddressSanitizer configuration. Mirrors the GitHub 'AddressSanitizer' job.",
       "inherits": [
+        "sanitizer-build",
         "ci-llvm-root",
         "ci-base"
       ],
@@ -226,7 +272,6 @@
         "rhs": "Windows"
       },
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Debug",
         "CPPL_ENABLE_HARDENING": "OFF",
         "CPPL_ENABLE_ASAN": "ON",
         "CPPL_ENABLE_UBSAN": "OFF",
@@ -238,6 +283,7 @@
       "displayName": "CI / UndefinedBehaviorSanitizer",
       "description": "UndefinedBehaviorSanitizer configuration. Mirrors the GitHub 'UndefinedBehaviorSanitizer' job.",
       "inherits": [
+        "sanitizer-build",
         "ci-llvm-root",
         "ci-base"
       ],
@@ -248,7 +294,6 @@
         "rhs": "Windows"
       },
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Debug",
         "CPPL_ENABLE_HARDENING": "OFF",
         "CPPL_ENABLE_ASAN": "OFF",
         "CPPL_ENABLE_UBSAN": "ON",
@@ -260,6 +305,7 @@
       "displayName": "CI / ThreadSanitizer",
       "description": "ThreadSanitizer configuration. Mirrors the nightly GitHub 'ThreadSanitizer' job.",
       "inherits": [
+        "sanitizer-build",
         "ci-llvm-root",
         "ci-base"
       ],
@@ -270,7 +316,6 @@
         "rhs": "Linux"
       },
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Debug",
         "CPPL_ENABLE_HARDENING": "OFF",
         "CPPL_ENABLE_ASAN": "OFF",
         "CPPL_ENABLE_UBSAN": "OFF",
@@ -314,12 +359,24 @@
       "configurePreset": "asan"
     },
     {
+      "name": "asan-o0",
+      "configurePreset": "asan-o0"
+    },
+    {
       "name": "ubsan",
       "configurePreset": "ubsan"
     },
     {
+      "name": "ubsan-o0",
+      "configurePreset": "ubsan-o0"
+    },
+    {
       "name": "tsan",
       "configurePreset": "tsan"
+    },
+    {
+      "name": "tsan-o0",
+      "configurePreset": "tsan-o0"
     },
     {
       "name": "ci-linux-gcc",
@@ -402,8 +459,18 @@
       "inherits": "test-base"
     },
     {
+      "name": "asan-o0",
+      "configurePreset": "asan-o0",
+      "inherits": "test-base"
+    },
+    {
       "name": "ubsan",
       "configurePreset": "ubsan",
+      "inherits": "test-base"
+    },
+    {
+      "name": "ubsan-o0",
+      "configurePreset": "ubsan-o0",
       "inherits": "test-base"
     },
     {
@@ -412,6 +479,14 @@
       "inherits": "test-base",
       "execution": {
         "resourceSpecFile": "${sourceDir}/build/tsan/test-resources.json"
+      }
+    },
+    {
+      "name": "tsan-o0",
+      "configurePreset": "tsan-o0",
+      "inherits": "test-base",
+      "execution": {
+        "resourceSpecFile": "${sourceDir}/build/tsan-o0/test-resources.json"
       }
     },
     {

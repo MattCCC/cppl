@@ -149,6 +149,7 @@ help:
 		'  asan              Build and test with AddressSanitizer' \
 		'  ubsan             Build and test with UndefinedBehaviorSanitizer' \
 		'  tsan              Build and run the threaded tests with ThreadSanitizer' \
+		'  test PRESET=asan-o0   The same without optimization (also ubsan-o0, tsan-o0)' \
 		'' \
 		'Production:' \
 		'  release           Build the release preset' \

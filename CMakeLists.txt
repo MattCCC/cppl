@@ -241,6 +241,7 @@ if(CPPL_ENABLE_ASAN)
         INTERFACE
             -fsanitize=address
             -fno-omit-frame-pointer
+            -fno-optimize-sibling-calls
     )
 
     target_link_options(
@@ -267,6 +268,7 @@ if(CPPL_ENABLE_UBSAN)
             -fsanitize=undefined
             -fno-sanitize-recover=undefined
             -fno-omit-frame-pointer
+            -fno-optimize-sibling-calls
     )
 
     target_link_options(
@@ -289,6 +291,7 @@ if(CPPL_ENABLE_TSAN)
         INTERFACE
             -fsanitize=thread
             -fno-omit-frame-pointer
+            -fno-optimize-sibling-calls
     )
 
     target_link_options(
