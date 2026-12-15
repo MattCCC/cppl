@@ -11,6 +11,7 @@
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/obligations/status.hpp"
+#include "refuter.hpp"
 #include "selections.hpp"
 
 #ifdef CPPL_CAPTURE_REPLAY
@@ -22,6 +23,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace cppl::automation {
@@ -37,36 +39,60 @@ bool kernel_accepts(const kernel::Context& context, const kernel::Proposition& g
     return kernel::check(context, goal, proof, kernel::CoreLimits{}).has_value();
 }
 
+// Whether `goal` concludes, under its quantifiers, premises and conjunctions,
+// with a disjunction, the one shape whose candidates differ by the side they
+// introduce.
+bool concludes_with_disjunction(const kernel::Proposition& goal) {
+    if (const auto* quantified = std::get_if<kernel::Forall>(&goal.node)) {
+        return concludes_with_disjunction(*quantified->body);
+    }
+    if (const auto* implication = std::get_if<kernel::Implies>(&goal.node)) {
+        return concludes_with_disjunction(*implication->conclusion);
+    }
+    if (const auto* conjunction = std::get_if<kernel::And>(&goal.node)) {
+        return concludes_with_disjunction(*conjunction->left) || concludes_with_disjunction(*conjunction->right);
+    }
+    return std::holds_alternative<kernel::Or>(goal.node);
+}
+
 // The strategies after the first, in their fixed order: the first candidate the
 // kernel accepts, or nothing.
 std::optional<Evidence> search(const kernel::Context& context, const kernel::Proposition& goal,
                                const kernel::ProofTerm& rewritten) {
     // A disjunctive goal holds by one of its sides, and which one is not decided
     // here: the candidate for each side is offered in turn and the kernel accepts
-    // at most the ones that hold. A goal without a disjunction is unaffected,
-    // because the two candidates are then identical.
+    // at most the ones that hold. A goal without a disjunction has one candidate.
     if (kernel_accepts(context, goal, rewritten)) {
         return Evidence{rewritten, std::string(kRewriting)};
     }
-    for (const auto& proposed :
-         {obligations::definitional_evidence(goal, true), obligations::automatic_evidence(goal, true)}) {
-        if (kernel_accepts(context, goal, proposed)) {
-            return Evidence{proposed, std::string(kRewriting)};
+    if (concludes_with_disjunction(goal)) {
+        for (const auto& proposed :
+             {obligations::definitional_evidence(goal, true), obligations::automatic_evidence(goal, true)}) {
+            if (kernel_accepts(context, goal, proposed)) {
+                return Evidence{proposed, std::string(kRewriting)};
+            }
         }
     }
     // Then, where neither closed the goal, again directed as `decided_first`
     // says (arithmetic.hpp), the selections the premises decide taken cases
     // on first, so that a proof found as before is found exactly as before.
+    Refuter refuter(context);
     for (const bool decided_first : {false, true}) {
         if (decided_first && !concludes_with_selection(goal)) {
             break;
         }
         for (const bool rewriting : {false, true}) {
-            if (auto arithmetic = arithmetic_evidence(context, goal, rewriting, decided_first);
+            if (refuter.given_up()) {
+                return std::nullopt;
+            }
+            if (auto arithmetic = arithmetic_evidence(refuter, goal, rewriting, decided_first);
                 arithmetic.has_value() && kernel_accepts(context, goal, *arithmetic)) {
                 return Evidence{std::move(*arithmetic), std::string(rewriting ? kRewritingArithmetic : kArithmetic)};
             }
         }
+    }
+    if (auto induction = inductive_evidence(refuter, goal); induction && kernel_accepts(context, goal, *induction)) {
+        return Evidence{std::move(*induction), "automatic-induction"};
     }
     return std::nullopt;
 }
@@ -74,7 +100,8 @@ std::optional<Evidence> search(const kernel::Context& context, const kernel::Pro
 } // namespace
 
 bool recallable(std::string_view strategy) {
-    return strategy == kRewriting || strategy == kArithmetic || strategy == kRewritingArithmetic;
+    return strategy == kRewriting || strategy == kArithmetic || strategy == kRewritingArithmetic ||
+           strategy == "automatic-induction" || strategy == "automatic-unsigned-induction";
 }
 
 // Strategies are tried in a fixed order and each candidate is put to the

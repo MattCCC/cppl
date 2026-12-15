@@ -1,0 +1,293 @@
+#include "arithmetic_prover.hpp"
+#include "boolean_cases.hpp"
+#include "cppl/kernel/box.hpp"
+#include "cppl/kernel/context.hpp"
+#include "cppl/kernel/proof.hpp"
+#include "cppl/kernel/proposition.hpp"
+#include "cppl/kernel/substitution.hpp"
+#include "cppl/kernel/term.hpp"
+#include "cppl/kernel/types.hpp"
+#include "cppl/obligations/obligation.hpp"
+#include "disjunctions.hpp"
+#include "float_bounds.hpp"
+#include "float_rows.hpp"
+#include "nonlinear.hpp"
+#include "quotients.hpp"
+#include "relevance.hpp"
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <ranges>
+#include <set>
+#include <utility>
+#include <variant>
+#include <vector>
+
+namespace cppl::automation::detail {
+
+// A disjunctive goal by one of its sides, or by cases on them where a
+// decidability principle covers the sides (disjunctions.hpp).
+std::optional<k::ProofTerm> Prover::by_disjunction(const k::Proposition& goal) {
+    return disjunction_evidence(
+        goal, boolean_search(), [this] { return ++splits_.cases <= kMaxCaseSplits; }, decided_first_);
+}
+
+// A goal arithmetic cannot state, such as an equality of structured values,
+// still follows from premises that are contradictory on their own: they are
+// refuted into `False` with no goal taking part, and the goal is closed from
+// that by falsity elimination.
+std::optional<k::ProofTerm> Prover::by_arithmetic(const k::Proposition& goal) const {
+    return by_arithmetic(goal, *facts());
+}
+
+// The same from `known`, attempting first the facts connected to the goal
+// (relevance.hpp), whose evidence alone then enters the proof.
+std::optional<k::ProofTerm> Prover::by_arithmetic(const k::Proposition& goal,
+                                                  const std::vector<k::ArithmeticFact>& known) const {
+    const auto* equality = std::get_if<k::Eq>(&goal.node);
+    if (equality == nullptr && !std::holds_alternative<k::Falsity>(goal.node)) {
+        return std::nullopt;
+    }
+    const bool stated = equality == nullptr || equality->type.is_integer();
+    if (stated && equality != nullptr) {
+        const std::vector<bool> connected = connected_facts(known, goal);
+        if (std::ranges::contains(connected, false)) {
+            if (auto proof = refuted(known, connected, goal)) {
+                return proof;
+            }
+        }
+    }
+    auto proof = refuted(known, std::vector<bool>(known.size(), true), stated ? goal : k::Proposition::falsity());
+    if (!proof) {
+        return std::nullopt;
+    }
+    return stated ? proof : k::ProofTerm::falsity_elimination(std::move(*proof));
+}
+
+// Evidence for `goal` by linear arithmetic from the facts of `known` that
+// `chosen` marks.
+std::optional<k::ProofTerm> Prover::refuted(const std::vector<k::ArithmeticFact>& known,
+                                            const std::vector<bool>& chosen, const k::Proposition& goal) const {
+    std::vector<k::Proposition> propositions;
+    for (std::size_t index = 0; index < known.size(); ++index) {
+        if (chosen[index]) {
+            propositions.push_back(known[index].proposition);
+        }
+    }
+    auto certificate = refuter_.refute(binders_, propositions, goal);
+    if (!certificate) {
+        return std::nullopt;
+    }
+    std::vector<k::ArithmeticFact> used;
+    for (std::size_t index = 0; index < known.size(); ++index) {
+        if (chosen[index]) {
+            used.push_back(known[index]);
+        }
+    }
+    return k::ProofTerm::linear_arithmetic(std::move(used), std::move(*certificate));
+}
+
+bool Prover::definitional(const k::Proposition& goal) const {
+    const auto* equality = std::get_if<k::Eq>(&goal.node);
+    if (equality == nullptr)
+        return false;
+    const auto lhs = k::normalize(context_, equality->lhs, k::CoreLimits{});
+    const auto rhs = k::normalize(context_, equality->rhs, k::CoreLimits{});
+    return lhs && rhs && *lhs == *rhs;
+}
+
+k::Type Prover::type_of_variable(std::uint32_t index) const {
+    return binders_[binders_.size() - 1 - index];
+}
+
+// Rewrites with the premises' equalities, and with equalities between
+// variables that arithmetic establishes, until nothing applies; then closes
+// what is left definitionally or by arithmetic.
+std::optional<k::ProofTerm> Prover::rewrite_then_close(const k::Proposition& goal) {
+    std::vector<Equality> known;
+    const auto facts_in_scope = facts();
+    for (const auto& fact : *facts_in_scope) {
+        const auto& equality = std::get<k::Eq>(fact.proposition.node);
+        if (equality.type == k::Type{k::kBoolean})
+            continue;
+        known.push_back(Equality{equality.type, equality.lhs, equality.rhs, *fact.evidence});
+    }
+    // The float comparisons and classes literal bounds decide, each by
+    // rows of the kernel's table, rewritten first (float_bounds.hpp).
+    FloatDecisions floats = float_decisions(goal, float_search());
+    for (FloatDecision& decided : floats.decided) {
+        known.push_back(Equality{k::Type{k::kBoolean}, std::move(decided.atom), std::move(decided.value),
+                                 std::move(decided.evidence)});
+    }
+
+    std::vector<Rewrite> steps;
+    k::Proposition current = goal;
+    std::size_t derivations = 0;
+    for (int round = 0; round < 4; ++round) {
+        const bool changed = rewrite(current, known, steps);
+        std::vector<Equality> derived = derive(current, known, derivations);
+        if (derived.empty() && !changed)
+            break;
+        for (auto& equality : derived)
+            known.push_back(std::move(equality));
+    }
+
+    // A goal arithmetic does not close may be a row of the float lemma
+    // table once rewritten (float_rows.hpp).
+    std::optional<k::ProofTerm> proof =
+        definitional(current) ? k::ProofTerm::reflexivity() : by_arithmetic(current).or_else([&] {
+            return float_row_evidence(current, float_search(), float_budget_);
+        });
+    // Rewriting can expose a product or a quotient previously hidden
+    // behind a local, function result or refinement equality. Do not lose
+    // the nonlinear strategies merely because this is the rewriting pass.
+    if (!proof && !induction_at_ && current != goal) {
+        const auto rewritten_facts = facts();
+        proof = nonlinear_evidence(refuter_, binders_, *rewritten_facts, current);
+        if (!proof) {
+            proof = quotient_evidence(refuter_, binders_, *rewritten_facts, current);
+        }
+    }
+    if (!proof)
+        return float_cases(goal, floats.cases, float_search(), float_budget_);
+    for (auto& step : std::views::reverse(steps)) {
+        proof = k::ProofTerm::equality_elimination(step.equality.type, step.equality.lhs, step.equality.rhs,
+                                                   step.motive, step.equality.evidence, std::move(*proof));
+    }
+    return proof;
+}
+
+FloatSearch Prover::float_search() {
+    return {&context_, [this] { return premises_in_scope(); }, binders_,
+            [this](const k::Proposition& next) { return prove(next); }};
+}
+
+namespace {
+
+// Charge every copy of the argument *before* allocating the instance.
+// A bound on the number of rewrites alone permits exponential growth.
+struct Expansion {
+    const k::Term& argument;
+    std::size_t remaining;
+
+    bool term(const k::Term& value, std::size_t index, unsigned depth, bool replace = true) {
+        if (depth >= 256 || remaining == 0)
+            return false;
+        const auto* variable = std::get_if<k::Var>(&value.node);
+        if (replace && variable && variable->index.value == index) {
+            return term(argument, 0, depth, false);
+        }
+        --remaining;
+        return std::visit(
+            [&](const auto& node) {
+                if constexpr (requires { node.arguments; }) {
+                    for (const auto& child : node.arguments) {
+                        if (!term(child, index, depth + 1, replace))
+                            return false;
+                    }
+                }
+                return true;
+            },
+            value.node);
+    }
+
+    bool proposition(const k::Proposition& body, std::size_t index, unsigned depth) {
+        if (depth >= 256 || remaining == 0)
+            return false;
+        --remaining;
+        return std::visit(
+            [&](const auto& node) {
+                if constexpr (requires { node.lhs; }) {
+                    return term(node.lhs, index, depth + 1) && term(node.rhs, index, depth + 1);
+                } else if constexpr (requires { node.body; }) {
+                    return proposition(*node.body, index + 1, depth + 1);
+                } else if constexpr (requires { node.left; }) {
+                    return proposition(*node.left, index, depth + 1) && proposition(*node.right, index, depth + 1);
+                } else if constexpr (requires { node.premise; }) {
+                    return proposition(*node.premise, index, depth + 1) &&
+                           proposition(*node.conclusion, index, depth + 1);
+                } else {
+                    return std::holds_alternative<k::Falsity>(body.node);
+                }
+            },
+            body.node);
+    }
+};
+
+} // namespace
+
+bool Prover::can_instantiate(const k::Proposition& body, const k::Term& argument) {
+    const auto limit = std::min<std::size_t>(8192, substitution_nodes_left_);
+    Expansion expansion{argument, limit};
+    if (!expansion.proposition(body, 0, 0))
+        return false;
+    substitution_nodes_left_ -= limit - expansion.remaining;
+    return true;
+}
+
+// Rewrites left to right wherever a left side occurs, never with an
+// equality whose right side contains its left side.
+bool Prover::rewrite(k::Proposition& current, const std::vector<Equality>& known, std::vector<Rewrite>& steps) {
+    bool changed = false;
+    for (std::size_t budget = 0; budget < kMaxRewrites; ++budget) {
+        bool applied = false;
+        for (const auto& equality : std::views::reverse(known)) {
+            if (equality.lhs == equality.rhs || occurs(equality.rhs, equality.lhs))
+                continue;
+            // The context abstracts every occurrence. A repeated left side
+            // was reintroduced by another equality, possibly through a cycle.
+            if (std::ranges::any_of(steps, [&](const Rewrite& step) { return step.equality.lhs == equality.lhs; }))
+                continue;
+            auto motive = obligations::rewrite_context(current, equality.lhs);
+            if (!motive || !can_instantiate(*motive, equality.rhs))
+                continue;
+            current = k::instantiate(*motive, equality.rhs);
+            steps.push_back(Rewrite{equality, std::move(*motive)});
+            applied = true;
+            break;
+        }
+        if (!applied)
+            break;
+        changed = true;
+    }
+    return changed;
+}
+
+// Equalities between a variable of the goal and another variable of the
+// same type, where arithmetic over the premises proves them.
+std::vector<Equality> Prover::derive(const k::Proposition& current, const std::vector<Equality>& known,
+                                     std::size_t& derivations) const {
+    std::vector<Equality> derived;
+    const auto* equality = std::get_if<k::Eq>(&current.node);
+    if (equality == nullptr)
+        return derived;
+    std::set<std::uint32_t> mentioned;
+    variables_of(equality->lhs, mentioned);
+    variables_of(equality->rhs, mentioned);
+    for (const std::uint32_t variable : mentioned) {
+        if (variable >= binders_.size())
+            continue;
+        for (std::uint32_t other = 0; other < binders_.size(); ++other) {
+            if (other == variable || !(type_of_variable(other) == type_of_variable(variable))) {
+                continue;
+            }
+            const auto lhs = k::Term::variable(k::VarIndex{variable});
+            const auto rhs = k::Term::variable(k::VarIndex{other});
+            const bool already = std::ranges::any_of(known, [&](const Equality& e) {
+                return (e.lhs == lhs && e.rhs == rhs) || (e.lhs == rhs && e.rhs == lhs);
+            });
+            if (already || ++derivations > kMaxDerivations)
+                continue;
+            const k::Type type = type_of_variable(variable);
+            const auto proposition = k::Proposition::equality(type, lhs, rhs);
+            if (auto proof = by_arithmetic(proposition)) {
+                derived.push_back(Equality{type, lhs, rhs, std::move(*proof)});
+            }
+        }
+    }
+    return derived;
+}
+
+} // namespace cppl::automation::detail

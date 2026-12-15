@@ -1,0 +1,95 @@
+#pragma once
+
+#include "cppl/kernel/context.hpp"
+#include "cppl/kernel/proof.hpp"
+#include "cppl/kernel/proposition.hpp"
+#include "cppl/kernel/term.hpp"
+#include "cppl/kernel/types.hpp"
+
+#include <cstddef>
+#include <cstdint>
+#include <deque>
+#include <map>
+#include <optional>
+#include <span>
+#include <unordered_map>
+#include <vector>
+
+namespace cppl::automation {
+
+// Linear arithmetic as the strategies of one goal's search ask it. They meet
+// the same facts and goal many times over, in every pass and under every case
+// that adds nothing arithmetic reads, so each question is searched once and its
+// answer kept. Values of the binders that answered one question by making its
+// facts hold and its goal fail are tried on the next, which needs no search
+// where they do the same: neither does a goal of any other form that fails
+// where its premises hold, since it has no proof.
+class Refuter {
+  public:
+    explicit Refuter(const kernel::Context& context) : context_(context) {}
+
+    [[nodiscard]] const kernel::Context& context() const {
+        return context_;
+    }
+
+    // A certificate that `facts` and the negation of `goal`, stated under
+    // `binders`, have no integer solution, or nothing.
+    [[nodiscard]] std::optional<kernel::ArithmeticCertificate> refute(std::span<const kernel::Type> binders,
+                                                                      std::span<const kernel::Proposition> facts,
+                                                                      const kernel::Proposition& goal);
+
+    // Whether `goal` is false and every one of `premises` true at values met
+    // for `binders`, so that the kernel accepts no proof of it under them.
+    // False says nothing: few values are tried.
+    [[nodiscard]] bool fails(std::span<const kernel::Type> binders, std::span<const kernel::Proposition> premises,
+                             const kernel::Proposition& goal);
+
+    // Records that the goal the whole search is for fails at some values, which
+    // ends every strategy for it.
+    void give_up() {
+        given_up_ = true;
+    }
+    [[nodiscard]] bool given_up() const {
+        return given_up_;
+    }
+
+  private:
+    struct Hash {
+        std::size_t operator()(const kernel::Proposition& proposition) const;
+    };
+
+    // A value for each binder that is an integer, outermost first, and what
+    // propositions, by number, evaluate to at them; nothing for one that does
+    // not evaluate.
+    struct Valuation {
+        std::vector<std::optional<kernel::Term>> values;
+        std::unordered_map<std::uint32_t, std::optional<bool>> truths;
+    };
+
+    // A list of binders a question was stated under, and the latest valuations
+    // met there.
+    struct Scope {
+        std::vector<kernel::Type> binders;
+        std::deque<Valuation> valuations;
+    };
+
+    // Forgets everything kept once it reaches its bounds.
+    void bound();
+    // The number of `proposition`, one for all equal to it.
+    std::uint32_t numbered(const kernel::Proposition& proposition);
+    // The position of the scope of `binders` among those met.
+    std::size_t scope_of(std::span<const kernel::Type> binders);
+
+    std::optional<bool> truth(Valuation& valuation, const kernel::Proposition& proposition);
+    // Whether every fact holds and `goal` fails at a valuation met in `scope`.
+    bool falsified(Scope& scope, std::span<const kernel::Proposition> facts, const kernel::Proposition& goal);
+
+    const kernel::Context& context_;
+    std::unordered_map<kernel::Proposition, std::uint32_t, Hash> numbers_;
+    std::vector<Scope> scopes_;
+    // The answers given, by the scope, the goal and the facts in order.
+    std::map<std::vector<std::size_t>, std::optional<kernel::ArithmeticCertificate>> answered_;
+    bool given_up_ = false;
+};
+
+} // namespace cppl::automation

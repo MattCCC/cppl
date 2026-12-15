@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <optional>
 #include <vector>
 
 namespace cppl::automation {
@@ -39,6 +40,11 @@ using Scope = std::vector<InScope>;
 
 // The evidence for `scope[index]`.
 [[nodiscard]] kernel::ProofTerm evidence_of(const Scope& scope, std::size_t index);
+
+// A bounded elimination tree and an exact fact lookup for every proposition,
+// not only equality leaves. Direct hypotheses remain the cheapest evidence.
+[[nodiscard]] std::optional<kernel::ProofTerm> bounded_evidence_of(const Scope& scope, std::size_t index);
+[[nodiscard]] std::optional<kernel::ProofTerm> proof_in_scope(const Scope& scope, const kernel::Proposition& goal);
 
 // The equality leaves of `scope`, each once, by the evidence that reaches it
 // through the fewest eliminations, the first of those found.

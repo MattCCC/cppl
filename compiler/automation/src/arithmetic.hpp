@@ -1,8 +1,8 @@
 #pragma once
 
-#include "cppl/kernel/check.hpp"
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
+#include "refuter.hpp"
 
 #include <optional>
 
@@ -17,8 +17,11 @@ namespace cppl::automation {
 // only an implication concluding that two terms the goal names are equal is
 // tried; and distinct values of one machine term are taken cases on in either
 // association, each side tried by arithmetic alone (disjunctions.hpp).
-[[nodiscard]] std::optional<kernel::ProofTerm> arithmetic_evidence(const kernel::Context& context,
-                                                                   const kernel::Proposition& goal, bool rewriting,
-                                                                   bool decided_first);
+[[nodiscard]] std::optional<kernel::ProofTerm> arithmetic_evidence(Refuter& refuter, const kernel::Proposition& goal,
+                                                                   bool rewriting, bool decided_first);
+
+// A bounded fallback using finite unsigned or guarded natural induction.
+// A successful candidate is an ordinary proof term, independently checked.
+[[nodiscard]] std::optional<kernel::ProofTerm> inductive_evidence(Refuter& refuter, const kernel::Proposition& goal);
 
 } // namespace cppl::automation

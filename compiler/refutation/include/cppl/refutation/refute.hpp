@@ -2,8 +2,10 @@
 
 #include "cppl/kernel/linear.hpp"
 #include "cppl/kernel/proof.hpp"
+#include "cppl/kernel/types.hpp"
 
 #include <optional>
+#include <vector>
 
 namespace cppl::refutation {
 
@@ -20,5 +22,17 @@ namespace cppl::refutation {
 // running out of budget looks the same as finding no refutation. No caller may
 // read that absence as a fact about the system.
 [[nodiscard]] std::optional<kernel::ArithmeticCertificate> refute(const kernel::ArithmeticSystem& system);
+
+struct Outcome {
+    std::optional<kernel::ArithmeticCertificate> certificate;
+    // An integer for each variable of the system, checked against every row,
+    // where the search ended at one. Only this, never a missing certificate,
+    // says that no certificate exists, for the system or for one with fewer
+    // constraints.
+    std::optional<std::vector<kernel::Wide>> solution;
+};
+
+// What `refute` finds, and whether it found a solution instead.
+[[nodiscard]] Outcome examine(const kernel::ArithmeticSystem& system);
 
 } // namespace cppl::refutation

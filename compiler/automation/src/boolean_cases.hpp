@@ -3,13 +3,13 @@
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/term.hpp"
+#include "scope.hpp"
 
 #include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <optional>
 #include <set>
-#include <utility>
 #include <vector>
 
 namespace cppl::automation {
@@ -17,15 +17,20 @@ namespace cppl::automation {
 // Whether `target` is `inside` or occurs in it.
 [[nodiscard]] bool occurs(const kernel::Term& inside, const kernel::Term& target);
 
-// Adds `proposition`, with `evidence` for it, to `available`, then each side of
-// it by conjunction elimination, and so on down. A conjunction already there is
-// not taken apart again, its sides being there already: a side supposed on its
-// own, as a table's analysis does, costs one entry rather than its every part.
-void offer_sides(const kernel::Proposition& proposition, kernel::ProofTerm evidence,
-                 std::vector<std::pair<kernel::Proposition, kernel::ProofTerm>>& available);
+// Adds `entry` to `available`, then each side of it by conjunction elimination,
+// and so on down. A conjunction already there is not taken apart again, its
+// sides being there already: a side supposed on its own, as a table's analysis
+// does, costs one entry rather than its every part.
+void offer_sides(InScope entry, Scope& available);
 
 // Adds the index of every variable `term` mentions to `found`.
 void variables_of(const kernel::Term& term, std::set<std::uint32_t>& found);
+
+// Adds to `found` the booleans `term` computes from: the variables `boolean`
+// holds of, by index, and each innermost comparison of anything else. False
+// where `term` has another unknown.
+[[nodiscard]] bool booleans_of(const kernel::Term& term, const std::function<bool(std::uint32_t)>& boolean,
+                               std::vector<kernel::Term>& found);
 
 // What a case analysis on a comparison needs of the proof search it runs in:
 // the premises in scope, the oldest first, restated at the current depth; the

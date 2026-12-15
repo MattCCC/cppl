@@ -230,14 +230,7 @@ void offer(const k::Proposition& proposition, k::ProofTerm evidence, Available& 
 
 class RowSearch {
   public:
-    RowSearch(const FloatSearch& search, FloatBudget& budget) : search_(search), budget_(budget) {
-        const std::vector<k::Proposition> premises = search.premises();
-        for (std::size_t index = 0; index < premises.size(); ++index) {
-            offer(premises[index],
-                  k::ProofTerm::hypothesis(k::HypothesisIndex{static_cast<std::uint32_t>(premises.size() - 1 - index)}),
-                  available_);
-        }
-    }
+    RowSearch(const FloatSearch& search, FloatBudget& budget) : search_(search), budget_(budget) {}
 
     std::optional<k::ProofTerm> prove(const k::Proposition& goal) {
         std::vector<k::Type> floats;
@@ -245,6 +238,12 @@ class RowSearch {
         types_in(goal, search_.binders, floats, integers);
         if (floats.empty()) {
             return std::nullopt;
+        }
+        const std::vector<k::Proposition> premises = search_.premises();
+        for (std::size_t index = 0; index < premises.size(); ++index) {
+            offer(premises[index],
+                  k::ProofTerm::hypothesis(k::HypothesisIndex{static_cast<std::uint32_t>(premises.size() - 1 - index)}),
+                  available_);
         }
         for (std::uint32_t number = 0; number < kMaxRow; ++number) {
             for (const k::Type& format : floats) {

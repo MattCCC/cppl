@@ -47,13 +47,14 @@ CPP
 
 # A disjunction is not granted because one of its sides must be true. There is
 # no excluded middle in this core, and none is assumed to close a goal.
+# An unsigned value's cases come from induction, which a signed one has not.
 reject excluded_middle <<'CPP'
-law wrong(unsigned x) proves (x == 0u || x != 0u);
+law wrong(int x) proves (x == 0 || x != 0);
 CPP
 # Nor as a function's postcondition, whose sides state each comparison's truth:
 # a split on the equality the goal spells does not close it.
 reject excluded_middle_contract <<'CPP'
-verified void wrong(unsigned x) ensures (x == 0u || x != 0u) {}
+verified void wrong(int x) ensures (x == 0 || x != 0) {}
 CPP
 
 # Supposing a disjunction does not establish either of its sides.

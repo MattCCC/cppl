@@ -311,14 +311,32 @@ verified unsigned f(unsigned x, unsigned y)
 }
 CPP
 
-# Nor one inside a quantifier in a disjunct.
+# Nor one inside a quantifier in the operand `x < y ||` guards.
 refuse quantified_callee \
     "verified function 'f' does not satisfy its contract" <<'CPP'
+verified unsigned f(unsigned x, unsigned y)
+    expects (x < y || forall (@N k) { @N(x) - @N(y) + k >= 0 })
+    ensures (result >= y)
+{
+    return x;
+}
+CPP
+
+# A quantifier that `||` reads first owes its subtraction whatever the other
+# operand is, so the callee relies on it and each caller owes it.
+refuse quantified_caller \
+    "call-site precondition for 'g -> f' is not proven" <<'CPP'
 verified unsigned f(unsigned x, unsigned y)
     expects (forall (@N k) { @N(x) - @N(y) + k >= 0 } || x < y)
     ensures (result >= y)
 {
     return x;
+}
+
+verified unsigned g()
+    ensures (result >= 5u)
+{
+    return f(1u, 5u);
 }
 CPP
 

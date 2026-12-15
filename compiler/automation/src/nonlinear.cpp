@@ -3,6 +3,7 @@
 #include "bit_bounds.hpp"
 #include "cppl/kernel/arithmetic.hpp"
 #include "cppl/kernel/context.hpp"
+#include "cppl/kernel/integer_facts.hpp"
 #include "cppl/kernel/linear.hpp"
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
@@ -10,6 +11,7 @@
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
 #include "nonlinear_detail.hpp"
+#include "refuter.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -134,14 +136,6 @@ struct Bound {
     std::optional<Wide> high;
 };
 
-Wide floor_divide(Wide numerator, Wide denominator) {
-    Wide quotient = k::divide(numerator, denominator);
-    if (k::remainder(numerator, denominator) != 0 && ((numerator < 0) != (denominator < 0))) {
-        --quotient;
-    }
-    return quotient;
-}
-
 // Each constraint `sum(c * v) + c0 <= 0` bounds each of its variables by the
 // least the others can contribute, repeated until nothing tightens or a fixed
 // number of rounds has passed. Disjunctions are not consulted. Empty where the
@@ -165,11 +159,20 @@ std::vector<Bound> propagate(const k::ArithmeticSystem& system, bool unwrapped) 
         bool tightened = false;
         for (const k::LinearConstraint& constraint : system.constraints) {
             for (const auto& [variable, coefficient] : constraint.terms) {
-                // coefficient * variable <= -c0 - (the least the others contribute)
-                std::optional<Wide> rest = -constraint.constant;
+                if (variable >= bounds.size() || coefficient == 0) {
+                    continue;
+                }
+                // coefficient * variable <= -c0 - (the least the others contribute).
+                // A failed 128-bit intermediate gives no hint, never a wrapped
+                // guess that could influence subsequent proof-search choices.
+                std::optional<Wide> rest = detail::negated_bound(constraint.constant);
                 for (const auto& [other, factor] : constraint.terms) {
                     if (other == variable || !rest) {
                         continue;
+                    }
+                    if (other >= bounds.size()) {
+                        rest.reset();
+                        break;
                     }
                     const auto& end = factor > 0 ? bounds[other].low : bounds[other].high;
                     const auto least = end ? detail::product(factor, *end) : std::nullopt;
@@ -180,17 +183,19 @@ std::vector<Bound> propagate(const k::ArithmeticSystem& system, bool unwrapped) 
                 if (!rest) {
                     continue;
                 }
+                const auto limit = detail::constraint_bound(*rest, coefficient);
+                if (!limit) {
+                    continue;
+                }
                 Bound& bound = bounds[variable];
                 if (coefficient > 0) {
-                    const Wide high = floor_divide(*rest, coefficient);
-                    if (!bound.high || high < *bound.high) {
-                        bound.high = high;
+                    if (!bound.high || *limit < *bound.high) {
+                        bound.high = limit;
                         tightened = true;
                     }
                 } else {
-                    const Wide low = -floor_divide(*rest, -coefficient);
-                    if (!bound.low || low > *bound.low) {
-                        bound.low = low;
+                    if (!bound.low || *limit > *bound.low) {
+                        bound.low = limit;
                         tightened = true;
                     }
                 }
@@ -216,10 +221,10 @@ Wide centered(const k::IntType& type, Wide residue) {
 
 class Leaf {
   public:
-    Leaf(const k::Context& context, std::span<const k::Type> binders, std::span<const k::ArithmeticFact> facts)
-        : context_(context),
+    Leaf(Refuter& refuter, std::span<const k::Type> binders, std::span<const k::ArithmeticFact> facts)
+        : refuter_(refuter),
           binders_(binders),
-          lemmas_(context) {
+          lemmas_(refuter) {
         for (const auto& fact : facts) {
             facts_.push_back(Known{fact.proposition, *fact.evidence});
         }
@@ -286,6 +291,9 @@ class Leaf {
         const auto& equality = std::get<k::Eq>(goal.node);
         const auto& fits = std::get<k::Prim>(equality.lhs.node);
         const k::IntType& type = fits.type;
+        if (auto rectangular = rectangular_defined(goal, fits)) {
+            return rectangular;
+        }
         std::vector<k::Term> rewritten;
         std::vector<k::ProofTerm> equalities;
         for (const k::Term& operand : fits.arguments) {
@@ -296,7 +304,7 @@ class Leaf {
             }
             k::Term narrowed = detail::converted(type, detail::converted(*through, operand));
             auto equal =
-                detail::linear(context_, binders_, facts_, k::Proposition::equality(k::Type{type}, operand, narrowed));
+                detail::linear(refuter_, binders_, facts_, k::Proposition::equality(k::Type{type}, operand, narrowed));
             if (!equal) {
                 return std::nullopt;
             }
@@ -307,7 +315,7 @@ class Leaf {
             return k::Proposition::equality(equality.type, k::Term::primitive(k::PrimOp::MulFits, type, {lhs, rhs}),
                                             equality.rhs);
         };
-        auto decided = detail::linear(context_, binders_, {}, stated(rewritten[0], rewritten[1]));
+        auto decided = detail::linear(refuter_, binders_, {}, stated(rewritten[0], rewritten[1]));
         if (!decided) {
             return std::nullopt;
         }
@@ -326,18 +334,106 @@ class Leaf {
     [[nodiscard]] std::optional<k::ProofTerm> close(const k::Proposition& goal) const {
         const auto* equality = std::get_if<k::Eq>(&goal.node);
         if (equality != nullptr && !equality->type.is_integer()) {
-            auto refuted = detail::linear(context_, binders_, facts_, k::Proposition::falsity());
+            auto refuted = detail::linear(refuter_, binders_, facts_, k::Proposition::falsity());
             if (!refuted) {
                 return std::nullopt;
             }
             return k::ProofTerm::falsity_elimination(std::move(*refuted));
         }
-        return detail::linear(context_, binders_, facts_, goal);
+        return detail::linear(refuter_, binders_, facts_, goal);
     }
 
   private:
+    // Use the two existing checked integer rows (IntFacts.v 2 and 3) to
+    // shrink the factors of a fitting corner product toward zero, one at a
+    // time. This can prove asymmetric intervals which cannot fit into a pair
+    // of narrower binary integer types. It introduces no kernel rule.
+    std::optional<k::ProofTerm> rectangular_defined(const k::Proposition& goal, const k::Prim& fits) {
+        if (!k::is_machine(fits.type) || fits.type.signedness != k::Signedness::Signed || fits.arguments.size() != 2) {
+            return std::nullopt;
+        }
+        const auto& type = fits.type;
+        const auto first = range(fits.arguments[0], type);
+        const auto second = range(fits.arguments[1], type);
+        if (!first || !second) {
+            return std::nullopt;
+        }
+        const auto fit = [&](const k::Term& a, const k::Term& b) {
+            return k::predicate(k::Term::primitive(k::PrimOp::MulFits, type, {a, b}), true);
+        };
+        const auto zero = detail::literal(type, 0);
+        const auto endpoint = [&](const k::Term& value, const Range& bounds, bool positive) -> std::optional<k::Term> {
+            const auto sign = positive ? detail::at_most(type, zero, value) : detail::at_most(type, value, zero);
+            if (!detail::establish(refuter_, binders_, facts_, sign)) {
+                return std::nullopt;
+            }
+            return detail::literal(type, positive ? bounds.high : bounds.low);
+        };
+        const auto shrink = [&](std::vector<Known>& known, bool positive, const k::Term& value, const k::Term& bound,
+                                const k::Term& factor) {
+            const std::uint32_t row = positive ? 2 : 3;
+            std::vector<k::Type> types{k::Type{type}};
+            const auto statement = k::int_row(row, types);
+            if (!statement) {
+                return false;
+            }
+            const k::Term arguments[] = {value, bound, factor};
+            auto instance = detail::apply(refuter_, binders_, known, *statement,
+                                          k::ProofTerm::int_fact(row, std::move(types)), arguments);
+            if (!instance) {
+                return false;
+            }
+            known.push_back(std::move(*instance));
+            return true;
+        };
+        for (const bool a_positive : {true, false}) {
+            const auto a = endpoint(fits.arguments[0], *first, a_positive);
+            if (!a) {
+                continue;
+            }
+            for (const bool b_positive : {true, false}) {
+                const auto b = endpoint(fits.arguments[1], *second, b_positive);
+                if (!b) {
+                    continue;
+                }
+                const auto corner =
+                    detail::product(a_positive ? first->high : first->low, b_positive ? second->high : second->low);
+                if (!corner || !k::is_representable(type, *corner)) {
+                    continue;
+                }
+                std::vector<Known> known = facts_;
+                const auto corner_goal = fit(*b, *a);
+                auto established = detail::establish(refuter_, binders_, known, corner_goal);
+                if (!established) {
+                    continue;
+                }
+                known.push_back(Known{corner_goal, std::move(*established)});
+                if (!shrink(known, b_positive, fits.arguments[1], *b, *a)) {
+                    continue;
+                }
+                // The next instance takes the other factor as its first
+                // argument. Obtain the commuted fit from arithmetic, rather
+                // than treating product representability as syntactically
+                // interchangeable in the proof context.
+                const auto commuted = fit(*a, fits.arguments[1]);
+                auto symmetric = detail::establish(refuter_, binders_, known, commuted);
+                if (!symmetric) {
+                    continue;
+                }
+                known.push_back(Known{commuted, std::move(*symmetric)});
+                if (!shrink(known, a_positive, fits.arguments[0], *a, fits.arguments[1])) {
+                    continue;
+                }
+                if (auto proof = detail::establish(refuter_, binders_, known, goal)) {
+                    return proof;
+                }
+            }
+        }
+        return std::nullopt;
+    }
+
     void suppose(const k::Proposition& statement, const k::ProofTerm& proof, std::span<const k::Term> arguments) {
-        auto used = detail::apply(context_, binders_, facts_, statement, proof, arguments);
+        auto used = detail::apply(refuter_, binders_, facts_, statement, proof, arguments);
         if (!used) {
             return;
         }
@@ -365,7 +461,7 @@ class Leaf {
         for (const bool reversed : {false, true}) {
             const k::Term& lower = reversed ? rhs : lhs;
             const k::Term& upper = reversed ? lhs : rhs;
-            if (!detail::linear(context_, binders_, facts_, detail::at_most(type, lower, upper))) {
+            if (!detail::linear(refuter_, binders_, facts_, detail::at_most(type, lower, upper))) {
                 continue;
             }
             const auto below = range(lower, type);
@@ -396,8 +492,8 @@ class Leaf {
                     propositions.push_back(fact.proposition);
                 }
             }
-            auto built =
-                k::arithmetic_system(context_, propositions, k::Proposition::falsity(), k::CoreLimits{}, binders_);
+            auto built = k::arithmetic_system(refuter_.context(), propositions, k::Proposition::falsity(),
+                                              k::CoreLimits{}, binders_);
             system_ = built ? std::move(*built) : k::ArithmeticSystem{};
             system_built_ = true;
         }
@@ -451,7 +547,7 @@ class Leaf {
         if (!k::is_machine(type)) {
             return std::nullopt;
         }
-        const auto normal = k::normalize(context_, term, k::CoreLimits{});
+        const auto normal = k::normalize(refuter_.context(), term, k::CoreLimits{});
         if (!normal) {
             return std::nullopt;
         }
@@ -474,13 +570,13 @@ class Leaf {
                 const Wide low = std::max(candidate->first, k::minimum_value(type));
                 const Wide high = std::min(candidate->second, k::maximum_value(type));
                 if (!low_found && low > result.low &&
-                    detail::linear(context_, binders_, facts_,
+                    detail::linear(refuter_, binders_, facts_,
                                    detail::at_most(type, detail::literal(type, low), term))) {
                     result.low = low;
                     low_found = true;
                 }
                 if (!high_found && high < result.high &&
-                    detail::linear(context_, binders_, facts_,
+                    detail::linear(refuter_, binders_, facts_,
                                    detail::at_most(type, term, detail::literal(type, high)))) {
                     result.high = high;
                     high_found = true;
@@ -491,7 +587,7 @@ class Leaf {
         return result;
     }
 
-    const k::Context& context_;
+    Refuter& refuter_;
     std::span<const k::Type> binders_;
     std::vector<Known> facts_;
     detail::Lemmas lemmas_;
@@ -510,8 +606,7 @@ class Leaf {
 
 } // namespace
 
-std::optional<kernel::ProofTerm> nonlinear_evidence(const kernel::Context& context,
-                                                    std::span<const kernel::Type> binders,
+std::optional<kernel::ProofTerm> nonlinear_evidence(Refuter& refuter, std::span<const kernel::Type> binders,
                                                     std::span<const kernel::ArithmeticFact> facts,
                                                     const kernel::Proposition& goal) {
     const auto* equality = std::get_if<k::Eq>(&goal.node);
@@ -519,13 +614,13 @@ std::optional<kernel::ProofTerm> nonlinear_evidence(const kernel::Context& conte
         return std::nullopt;
     }
     // Products of two operands' bits, related to the operands (bit_bounds.hpp).
-    if (auto bits = bitwise_evidence(context, binders, facts, goal)) {
+    if (auto bits = bitwise_evidence(refuter, binders, facts, goal)) {
         return bits;
     }
     std::vector<Product> products;
-    collect(context, goal, products);
+    collect(refuter.context(), goal, products);
     for (const auto& fact : facts) {
-        collect(context, fact.proposition, products);
+        collect(refuter.context(), fact.proposition, products);
     }
     // A signed product's definedness, `mul_fits(p, q) == 1` with neither
     // operand a constant, which linear arithmetic already decides.
@@ -547,7 +642,7 @@ std::optional<kernel::ProofTerm> nonlinear_evidence(const kernel::Context& conte
     if (products.size() > kMaxProducts) {
         products.resize(kMaxProducts);
     }
-    Leaf leaf(context, binders, facts);
+    Leaf leaf(refuter, binders, facts);
     for (const Product& product : products) {
         leaf.relate(product);
     }

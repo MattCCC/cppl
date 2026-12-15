@@ -6,6 +6,7 @@
 #include "cppl/kernel/substitution.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
+#include "scope.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -34,17 +35,13 @@ constexpr std::size_t kMaxTableValues = 32;
 // stops at its first case not closed.
 constexpr std::size_t kMaxTableAnalyses = 32;
 
-using Available = std::vector<std::pair<k::Proposition, k::ProofTerm>>;
-
 // The premises in scope, the newest first, so a side `under_sides` supposed is
 // reached by its own hypothesis before the conjunction it was taken from.
-Available in_scope(const BooleanSearch& search) {
+Scope in_scope(const BooleanSearch& search) {
     const std::vector<k::Proposition> premises = search.premises();
-    Available available;
+    Scope available;
     for (std::size_t index = premises.size(); index > 0; --index) {
-        offer_sides(premises[index - 1],
-                    k::ProofTerm::hypothesis(k::HypothesisIndex{static_cast<std::uint32_t>(premises.size() - index)}),
-                    available);
+        offer_sides(InScope{premises[index - 1], static_cast<std::uint32_t>(premises.size() - index)}, available);
     }
     return available;
 }
@@ -52,22 +49,20 @@ Available in_scope(const BooleanSearch& search) {
 // `available` with the sides of the conclusion of each implication among its
 // entries whose premise is one of them as stated, as arithmetic concludes them
 // in its own scope.
-Available concluded(Available available) {
+Scope concluded(Scope available) {
     const std::size_t stated = available.size();
     for (std::size_t index = 0; index < stated; ++index) {
-        const auto* implication = std::get_if<k::Implies>(&available[index].first.node);
+        const auto* implication = std::get_if<k::Implies>(&available[index].proposition.node);
         if (implication == nullptr) {
             continue;
         }
-        const auto premise =
-            std::ranges::find_if(available, [&](const auto& entry) { return entry.first == *implication->premise; });
+        const auto premise = std::ranges::find(available, *implication->premise, &InScope::proposition);
         if (premise == available.end()) {
             continue;
         }
+        const auto proven = static_cast<std::size_t>(premise - available.begin());
         k::Proposition conclusion = *implication->conclusion;
-        k::ProofTerm evidence =
-            k::ProofTerm::implication_elimination(available[index].first, available[index].second, premise->second);
-        offer_sides(conclusion, std::move(evidence), available);
+        offer_sides(InScope{std::move(conclusion), 0, index, false, proven}, available);
     }
     return available;
 }
@@ -181,10 +176,10 @@ struct Table {
     std::set<std::uint32_t> read;
 };
 
-std::optional<Table> table_in(const Available& available) {
+std::optional<Table> table_in(const Scope& available) {
     std::vector<Table> tables;
     for (const auto& entry : available) {
-        const std::optional<Equated> found = equated(entry.first);
+        const std::optional<Equated> found = equated(entry.proposition);
         if (!found) {
             continue;
         }
@@ -204,9 +199,9 @@ std::optional<Table> table_in(const Available& available) {
         }
         std::ranges::sort(table.values);
         for (const auto& entry : available) {
-            const std::optional<Equated> found = equated(entry.first);
+            const std::optional<Equated> found = equated(entry.proposition);
             if (found && found->type == table.type && found->subject == table.subject) {
-                variables_in(*std::get<k::Implies>(entry.first.node).conclusion, 0, table.stated);
+                variables_in(*std::get<k::Implies>(entry.proposition.node).conclusion, 0, table.stated);
             }
         }
         variables_of(table.subject, table.read);
@@ -234,16 +229,15 @@ bool states_a_case(const k::Proposition& proposition, const Table& table) {
 // side (`under_sides`) and offers its cases to a chain.
 std::optional<k::ProofTerm> under_concluded(const BooleanSearch& search, const k::Proposition& goal, const Table& table,
                                             const std::function<std::optional<k::ProofTerm>()>& body) {
-    const Available available = in_scope(search);
-    for (const auto& [proposition, proof] : available) {
+    const Scope available = in_scope(search);
+    for (std::size_t index = 0; index < available.size(); ++index) {
+        const k::Proposition& proposition = available[index].proposition;
         const auto* implication = std::get_if<k::Implies>(&proposition.node);
         if (implication == nullptr || !states_a_case(*implication->conclusion, table) ||
-            std::ranges::any_of(available,
-                                [&](const auto& entry) { return entry.first == *implication->conclusion; })) {
+            std::ranges::contains(available, *implication->conclusion, &InScope::proposition)) {
             continue;
         }
-        const auto premise =
-            std::ranges::find_if(available, [&](const auto& entry) { return entry.first == *implication->premise; });
+        const auto premise = std::ranges::find(available, *implication->premise, &InScope::proposition);
         if (premise == available.end()) {
             continue;
         }
@@ -254,7 +248,9 @@ std::optional<k::ProofTerm> under_concluded(const BooleanSearch& search, const k
         }
         return k::ProofTerm::implication_elimination(
             k::Proposition::implication(*implication->conclusion, goal), std::move(*inner),
-            k::ProofTerm::implication_elimination(proposition, proof, premise->second));
+            k::ProofTerm::implication_elimination(
+                proposition, evidence_of(available, index),
+                evidence_of(available, static_cast<std::size_t>(premise - available.begin()))));
     }
     return body();
 }
@@ -309,8 +305,9 @@ class Chain {
         }
         std::vector<k::Proposition> conclusions;
         std::vector<k::ProofTerm> evidence;
-        const Available available = in_scope(search_);
-        for (const auto& [proposition, proof] : available) {
+        const Scope available = in_scope(search_);
+        for (std::size_t index = 0; index < available.size(); ++index) {
+            const k::Proposition& proposition = available[index].proposition;
             const std::optional<Equated> found = equated(proposition);
             if (!found || !(found->type == table_.type) || !(found->subject == table_.subject) ||
                 found->value != value) {
@@ -318,8 +315,7 @@ class Chain {
             }
             const auto& implication = std::get<k::Implies>(proposition.node);
             if (std::ranges::contains(conclusions, *implication.conclusion) ||
-                std::ranges::any_of(available,
-                                    [&](const auto& entry) { return entry.first == *implication.conclusion; })) {
+                std::ranges::contains(available, *implication.conclusion, &InScope::proposition)) {
                 continue;
             }
             std::optional<k::ProofTerm> premise = search_.arithmetic(*implication.premise);
@@ -327,7 +323,8 @@ class Chain {
                 continue;
             }
             conclusions.push_back(*implication.conclusion);
-            evidence.push_back(k::ProofTerm::implication_elimination(proposition, proof, std::move(*premise)));
+            evidence.push_back(
+                k::ProofTerm::implication_elimination(proposition, evidence_of(available, index), std::move(*premise)));
         }
         std::optional<k::ProofTerm> body = under(conclusions);
         if (!body) {

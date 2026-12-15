@@ -1,5 +1,6 @@
 #include "cppl/refutation/refute.hpp"
 
+#include "assignment.hpp"
 #include "cppl/kernel/box.hpp"
 #include "cppl/kernel/linear.hpp"
 #include "cppl/kernel/proof.hpp"
@@ -305,7 +306,7 @@ std::optional<std::vector<Wide>> eliminate(const std::vector<k::LinearConstraint
         std::vector<const Row*> negative;
         std::vector<Row> next;
         for (std::size_t index = 0; index < rows.size(); ++index) {
-            const Row& row = rows[index];
+            Row& row = rows[index];
             if (substituted && (index == substituted->positive || index == substituted->negative)) {
                 continue;
             }
@@ -314,7 +315,7 @@ std::optional<std::vector<Wide>> eliminate(const std::vector<k::LinearConstraint
             } else if (row.coefficients[variable] < 0) {
                 negative.push_back(&row);
             } else {
-                next.push_back(row);
+                next.push_back(std::move(row));
             }
         }
         // Substituting, each row is combined with the side of the equality
@@ -523,6 +524,14 @@ class Search {
         if (auto refuted = relaxation_refuted()) {
             return refuted;
         }
+        // An assignment satisfying the whole system leaves nothing to search
+        // for, which the cases below would each have to find for themselves.
+        if (nodes_ == 1) {
+            solution_ = solution(system_);
+            if (solution_) {
+                return std::nullopt;
+            }
+        }
         // Rows rounded over the integers that refute the rationals with the
         // standing constraints: a wrap whose bounds leave it no integer, or
         // a remainder by 4 of a multiple of 400 that is not 0. Each is taken
@@ -584,6 +593,11 @@ class Search {
             return result;
         }
         return std::nullopt;
+    }
+
+    // The assignment satisfying the system the search ended at, if it did.
+    std::optional<std::vector<Wide>>& found_solution() {
+        return solution_;
     }
 
   private:
@@ -808,23 +822,31 @@ class Search {
     std::vector<bool> pinned_;
     std::size_t nodes_ = 0;
     std::size_t roundings_ = 0;
+    std::optional<std::vector<Wide>> solution_;
 };
 
 } // namespace
 
 std::optional<kernel::ArithmeticCertificate> refute(const kernel::ArithmeticSystem& system) {
+    return examine(system).certificate;
+}
+
+Outcome examine(const kernel::ArithmeticSystem& system) {
     Search search(system);
     if (auto refuted = search.solve()) {
-        return refuted;
+        return {std::move(refuted), std::nullopt};
+    }
+    if (search.found_solution()) {
+        return {std::nullopt, std::move(search.found_solution())};
     }
     // Where splitting disjunctions in order, and pinning only after, refutes
     // nothing within its bound, the system is searched again, settled, with a
     // bound of its own. A refutation found before is found exactly as before.
     if (system.disjunctions.empty()) {
-        return std::nullopt;
+        return {};
     }
     Search settled(system);
-    return settled.settle();
+    return {settled.settle(), std::nullopt};
 }
 
 } // namespace cppl::refutation

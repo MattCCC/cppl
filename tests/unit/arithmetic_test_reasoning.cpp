@@ -10,6 +10,7 @@
 #include "cppl/kernel/term.hpp"
 #include "cppl/testing/test.hpp"
 
+#include <cstdint>
 #include <string>
 #include <utility>
 #include <vector>
@@ -23,6 +24,17 @@ using namespace arithmetic_test_detail;
 CPPL_TEST(reflexive_integer_equality_is_proven) {
     const auto x = var(0);
     CPPL_CHECK(proven(closed(kU32, 1, {}, equal(kU32, x, x))));
+}
+
+CPPL_TEST(mutually_expanding_equalities_do_not_exhaust_memory) {
+    const auto x = var(0);
+    const auto y = var(1);
+    const auto xy = equal(kU32, x, add(kU32, y, y));
+    const auto yx = equal(kU32, y, add(kU32, x, x));
+    // Both premises hold at x = y = 0.
+    CPPL_CHECK(not_accepted_from_automation(closed(kU32, 2, {xy, yx}, equal(kU32, x, lit(kU32, 1)))));
+    const auto three = equal(kU32, y, lit(kU32, 3));
+    CPPL_CHECK(proven(closed(kU32, 2, {xy, three}, equal(kU32, x, lit(kU32, 6)))));
 }
 
 CPPL_TEST(distinct_constants_are_not_proven_equal) {
@@ -442,6 +454,52 @@ CPPL_TEST(select_case_reasoning_preserves_common_upper_bound) {
         {holds(k::PrimOp::LessEqual, kU8, x, lit(kU8, 100)), holds(k::PrimOp::LessEqual, kU8, y, lit(kU8, 100))},
         holds(k::PrimOp::LessEqual, kU8, chosen, lit(kU8, 100)));
     CPPL_CHECK(proven(quantify({type(kU8), type(kU8), type(k::kBoolean)}, std::move(body))));
+}
+
+// `a <= 7 && a <= 7 -> z <= 3 && 3 <= z`: a fact about `z` an implication in
+// scope concludes, whose premise arithmetic proves of `a`. The pass that takes
+// the selections the premises decide first uses no such implication.
+k::Proposition concludes_three(const k::Term& a, const k::Term& z) {
+    const auto within = holds(k::PrimOp::LessEqual, kI32, a, lit(kI32, 7));
+    return k::Proposition::implication(k::Proposition::conjunction(within, within),
+                                       k::Proposition::conjunction(holds(k::PrimOp::LessEqual, kI32, z, lit(kI32, 3)),
+                                                                   holds(k::PrimOp::LessEqual, kI32, lit(kI32, 3), z)));
+}
+
+CPPL_TEST(a_selection_on_the_right_of_a_disjunctive_goal_is_taken_cases_on) {
+    // forall x w a z. a <= 3 -> (a <= 7 -> z == 3) -> (w <= x) == false || (x < w ? 9 : z) == 3
+    const auto x = var(3);
+    const auto w = var(2);
+    const auto a = var(1);
+    const auto z = var(0);
+    const auto chosen = select(kI32, compare(k::PrimOp::Less, kI32, x, w), lit(kI32, 9), z);
+    const auto goal = [&](std::int64_t value) {
+        return closed(kI32, 4, {holds(k::PrimOp::LessEqual, kI32, a, lit(kI32, 3)), concludes_three(a, z)},
+                      k::Proposition::disjunction(holds(k::PrimOp::LessEqual, kI32, w, x, false),
+                                                  equal(kI32, chosen, lit(kI32, value))));
+    };
+    CPPL_CHECK(proven(goal(3)));
+    CPPL_CHECK(not_accepted_from_automation(goal(9)));
+}
+
+CPPL_TEST(a_case_the_premises_exclude_is_closed_before_the_selections_inside_it) {
+    // forall z x y4..y0. 5 <= x -> (y0 <= 7 -> z == 3) -> y0 <= 5 -> ... -> y4 <= 5 ->
+    //     (x < y0 ? 9 : 0) + ... + (x < y4 ? 9 : 0) + z == 3
+    // Each condition fails. Taking the other selections apart under its other
+    // outcome would cost 2^5 cases, past what one search may take.
+    constexpr std::uint32_t kSelections = 5;
+    const auto x = var(kSelections);
+    const auto z = var(kSelections + 1);
+    std::vector<k::Proposition> premises{holds(k::PrimOp::LessEqual, kI32, lit(kI32, 5), x),
+                                         concludes_three(var(0), z)};
+    auto sum = z;
+    for (std::uint32_t index = 0; index < kSelections; ++index) {
+        premises.push_back(holds(k::PrimOp::LessEqual, kI32, var(index), lit(kI32, 5)));
+        const auto condition = compare(k::PrimOp::Less, kI32, x, var(index));
+        sum = add(kI32, select(kI32, condition, lit(kI32, 9), lit(kI32, 0)), sum);
+    }
+    CPPL_CHECK(proven(closed(kI32, kSelections + 2, premises, equal(kI32, sum, lit(kI32, 3)))));
+    CPPL_CHECK(not_accepted_from_automation(closed(kI32, kSelections + 2, premises, equal(kI32, sum, lit(kI32, 12)))));
 }
 
 // -----------------------------------------------------------------------------

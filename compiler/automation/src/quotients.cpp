@@ -7,12 +7,14 @@
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
 #include "nonlinear_detail.hpp"
+#include "refuter.hpp"
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <utility>
 #include <variant>
@@ -37,6 +39,8 @@ constexpr std::uint32_t kAntitoneNonpositive = 5;
 // Each quotient costs a few lemma instances and their linear steps, so a goal
 // mentioning many does not grow the search without end.
 constexpr std::size_t kMaxQuotients = 6;
+// Literal divisors one quotient is compared with.
+constexpr std::size_t kMaxDivisors = 12;
 
 // A truncated quotient by a divisor that is not a literal, at a signed machine
 // type, as a normal term mentions it.
@@ -122,8 +126,8 @@ std::optional<std::pair<k::IntType, std::pair<k::Term, k::Term>>> product_goal(c
 
 class Search {
   public:
-    Search(const k::Context& context, std::span<const k::Type> binders, std::span<const k::ArithmeticFact> facts)
-        : context_(context),
+    Search(Refuter& refuter, std::span<const k::Type> binders, std::span<const k::ArithmeticFact> facts)
+        : refuter_(refuter),
           binders_(binders) {
         for (const k::ArithmeticFact& fact : facts) {
             facts_.push_back(Known{fact.proposition, *fact.evidence});
@@ -141,7 +145,7 @@ class Search {
         }
         const std::vector<k::Term> at(arguments);
         auto used =
-            detail::apply(context_, binders_, facts_, *statement, k::ProofTerm::int_fact(row, std::move(types)), at);
+            detail::apply(refuter_, binders_, facts_, *statement, k::ProofTerm::int_fact(row, std::move(types)), at);
         if (!used) {
             return false;
         }
@@ -149,6 +153,17 @@ class Search {
             facts_.push_back(std::move(*used));
         }
         return true;
+    }
+
+    // Independently of the goal's syntactic shape, quotient-times-divisor
+    // fits under either native integer lemma's checked premise. Supplying this
+    // fact to subsequent arithmetic never trusts the search: `suppose` uses
+    // kernel-checked integer rows and proves each instance's premises before
+    // admitting the result. A false or unavailable premise adds nothing.
+    void quotient_product(const Quotient& quotient) {
+        if (!suppose(kProductUnlessLeast, quotient.type, {quotient.dividend, quotient.divisor})) {
+            suppose(kProductUnlessMinusOne, quotient.type, {quotient.dividend, quotient.divisor});
+        }
     }
 
     // `factor * divisor` fits because `factor` lies between zero and
@@ -163,12 +178,46 @@ class Search {
         }
     }
 
-    // A quotient by a divisor of at least 2 lies between zero and the quotient
-    // by 2, which linear arithmetic bounds.
-    void halved(const Quotient& quotient) {
-        const k::Term two = k::Term::literal(quotient.type, 2);
-        if (!suppose(kAntitoneNonnegative, quotient.type, {quotient.dividend, two, quotient.divisor})) {
-            suppose(kAntitoneNonpositive, quotient.type, {quotient.dividend, two, quotient.divisor});
+    // Compares `quotient` with the quotients of its dividend by other divisors,
+    // by the row for the dividend's sign, in both directions. Of the literal
+    // divisors only the greatest shown to be at most its own and the least
+    // shown to be at least it are used: linear arithmetic orders the quotients
+    // by two literals, so the rest follow from those. A signed one-bit type
+    // has no positive literal at all.
+    void compare_divisors(const Quotient& quotient, std::span<const Quotient> all) {
+        const k::IntType& type = quotient.type;
+        if (k::maximum_value(type) < 1) {
+            return;
+        }
+        const k::Term zero = k::Term::literal(type, 0);
+        const auto established = [&](const k::Term& lhs, const k::Term& rhs) {
+            return detail::linear(refuter_, binders_, facts_, detail::at_most(type, lhs, rhs)).has_value();
+        };
+        const bool nonnegative = established(zero, quotient.dividend);
+        if (!nonnegative && !established(quotient.dividend, zero)) {
+            return;
+        }
+        const std::uint32_t row = nonnegative ? kAntitoneNonnegative : kAntitoneNonpositive;
+        const auto ordered = [&](const k::Term& lesser, const k::Term& greater) {
+            return facts_.size() < k::CoreLimits{}.max_arithmetic_facts &&
+                   suppose(row, type, {quotient.dividend, lesser, greater});
+        };
+        const std::vector<k::Wide> literals = divisors(type);
+        for (const k::Wide value : std::views::reverse(literals)) {
+            if (ordered(k::Term::literal(type, value), quotient.divisor)) {
+                break;
+            }
+        }
+        for (const k::Wide value : literals) {
+            if (ordered(quotient.divisor, k::Term::literal(type, value))) {
+                break;
+            }
+        }
+        for (const Quotient& other : all) {
+            if (other.type == type && other.dividend == quotient.dividend && other.divisor != quotient.divisor) {
+                ordered(other.divisor, quotient.divisor);
+                ordered(quotient.divisor, other.divisor);
+            }
         }
     }
 
@@ -177,11 +226,50 @@ class Search {
     }
 
     [[nodiscard]] std::optional<k::ProofTerm> close(const k::Proposition& goal) const {
-        return detail::linear(context_, binders_, facts_, goal);
+        return detail::linear(refuter_, binders_, facts_, goal);
     }
 
   private:
-    const k::Context& context_;
+    // The literal divisors a quotient at `type` is compared with, the least
+    // first: small powers of two, and the positive literals the facts compare
+    // with, which can bound a divisor more tightly.
+    [[nodiscard]] std::vector<k::Wide> divisors(const k::IntType& type) const {
+        std::vector<k::Wide> found;
+        const auto offer = [&](k::Wide value) {
+            if (value > 0 && k::is_representable(type, value) && found.size() < kMaxDivisors &&
+                !std::ranges::contains(found, value)) {
+                found.push_back(value);
+            }
+        };
+        for (const int value : {1, 2, 3, 4, 8, 16, 32, 64}) {
+            offer(value);
+        }
+        for (const Known& known : facts_) {
+            const auto* equality = std::get_if<k::Eq>(&known.proposition.node);
+            if (equality == nullptr) {
+                continue;
+            }
+            for (const k::Term* side : {&equality->lhs, &equality->rhs}) {
+                const auto normalized = normal(refuter_.context(), *side);
+                if (!normalized) {
+                    continue;
+                }
+                if (const auto* literal = std::get_if<k::Literal>(&normalized->node)) {
+                    offer(literal->value);
+                } else if (const auto* primitive = std::get_if<k::Prim>(&normalized->node)) {
+                    for (const k::Term& operand : primitive->arguments) {
+                        if (const auto* compared = std::get_if<k::Literal>(&operand.node)) {
+                            offer(compared->value);
+                        }
+                    }
+                }
+            }
+        }
+        std::ranges::sort(found);
+        return found;
+    }
+
+    Refuter& refuter_;
     std::span<const k::Type> binders_;
     std::vector<Known> facts_;
     std::size_t given_ = 0;
@@ -189,8 +277,7 @@ class Search {
 
 } // namespace
 
-std::optional<kernel::ProofTerm> quotient_evidence(const kernel::Context& context,
-                                                   std::span<const kernel::Type> binders,
+std::optional<kernel::ProofTerm> quotient_evidence(Refuter& refuter, std::span<const kernel::Type> binders,
                                                    std::span<const kernel::ArithmeticFact> facts,
                                                    const kernel::Proposition& goal) {
     const auto* equality = std::get_if<k::Eq>(&goal.node);
@@ -198,9 +285,9 @@ std::optional<kernel::ProofTerm> quotient_evidence(const kernel::Context& contex
         return std::nullopt;
     }
     std::vector<Quotient> quotients;
-    collect(context, goal, quotients);
+    collect(refuter.context(), goal, quotients);
     for (const k::ArithmeticFact& fact : facts) {
-        collect(context, fact.proposition, quotients);
+        collect(refuter.context(), fact.proposition, quotients);
     }
     if (quotients.empty()) {
         return std::nullopt;
@@ -208,8 +295,11 @@ std::optional<kernel::ProofTerm> quotient_evidence(const kernel::Context& contex
     if (quotients.size() > kMaxQuotients) {
         quotients.resize(kMaxQuotients);
     }
-    Search search(context, binders, facts);
-    if (const auto product = product_goal(context, goal)) {
+    Search search(refuter, binders, facts);
+    for (const Quotient& quotient : quotients) {
+        search.quotient_product(quotient);
+    }
+    if (const auto product = product_goal(refuter.context(), goal)) {
         const auto& [type, operands] = *product;
         for (const Quotient& quotient : quotients) {
             if (!(quotient.type == type)) {
@@ -224,7 +314,7 @@ std::optional<kernel::ProofTerm> quotient_evidence(const kernel::Context& contex
         }
     }
     for (const Quotient& quotient : quotients) {
-        search.halved(quotient);
+        search.compare_divisors(quotient, quotients);
     }
     if (!search.grew()) {
         return std::nullopt;

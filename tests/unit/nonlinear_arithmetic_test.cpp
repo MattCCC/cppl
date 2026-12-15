@@ -13,6 +13,7 @@
 #include "cppl/kernel/types.hpp"
 #include "cppl/testing/test.hpp"
 #include "nonlinear_detail.hpp"
+#include "refuter.hpp"
 
 #include <cstdint>
 #include <optional>
@@ -117,7 +118,8 @@ CPPL_TEST(signed_product_of_bounded_values_fits) {
 
 CPPL_TEST(monotone_lemma_is_accepted_by_the_kernel) {
     const k::Context context;
-    d::Lemmas lemmas(context);
+    cppl::automation::Refuter refuter(context);
+    d::Lemmas lemmas(refuter);
     const d::Lemma* lemma = lemmas.monotone(d::Monotone{kI32, -100, 100, 200});
     CPPL_CHECK(lemma != nullptr);
     CPPL_CHECK(k::check(context, lemma->statement, lemma->proof, k::CoreLimits{}).has_value());
@@ -127,7 +129,8 @@ CPPL_TEST(monotone_lemma_is_accepted_by_the_kernel) {
 // 8-bit signed type; 2 * 100 is not, so no lemma is offered.
 CPPL_TEST(lemma_whose_products_could_wrap_is_not_built) {
     const k::Context context;
-    d::Lemmas lemmas(context);
+    cppl::automation::Refuter refuter(context);
+    d::Lemmas lemmas(refuter);
     CPPL_CHECK(lemmas.monotone(d::Monotone{kI8, 0, 100, 2}) == nullptr);
     CPPL_CHECK(lemmas.monotone(d::Monotone{kI8, 0, 60, 2}) != nullptr);
     CPPL_CHECK(lemmas.rectangle(d::Rectangle{kI8, 0, 12, 0, 12}) == nullptr);
@@ -135,7 +138,8 @@ CPPL_TEST(lemma_whose_products_could_wrap_is_not_built) {
 
 CPPL_TEST(lemma_statement_with_another_lemmas_proof_is_refused) {
     const k::Context context;
-    d::Lemmas lemmas(context);
+    cppl::automation::Refuter refuter(context);
+    d::Lemmas lemmas(refuter);
     const d::Lemma* narrow = lemmas.rectangle(d::Rectangle{kU32, 0, 9, 0, 9});
     const d::Lemma* wide = lemmas.rectangle(d::Rectangle{kU32, 0, 10, 0, 10});
     // A failed check ends the test, so neither is dereferenced when null.

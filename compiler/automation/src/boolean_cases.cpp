@@ -6,6 +6,7 @@
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
 #include "cppl/obligations/obligation.hpp"
+#include "scope.hpp"
 #include "tables.hpp"
 
 #include <algorithm>
@@ -34,16 +35,11 @@ constexpr std::size_t kMaxOpenBooleanSplits = 3;
 // its place.
 constexpr std::size_t kMaxRestatedPremises = 16;
 
-using Available = std::vector<std::pair<k::Proposition, k::ProofTerm>>;
-
-Available in_scope(const BooleanSearch& search) {
+Scope in_scope(const BooleanSearch& search) {
     const std::vector<k::Proposition> premises = search.premises();
-    Available available;
+    Scope available;
     for (std::size_t index = 0; index < premises.size(); ++index) {
-        offer_sides(
-            premises[index],
-            k::ProofTerm::hypothesis(k::HypothesisIndex{static_cast<std::uint32_t>(premises.size() - 1 - index)}),
-            available);
+        offer_sides(InScope{premises[index], static_cast<std::uint32_t>(premises.size() - 1 - index)}, available);
     }
     return available;
 }
@@ -179,10 +175,10 @@ std::optional<k::Term> premised_comparison(const k::Proposition& premise) {
 
 // The outcome of `condition` a premise in scope states, as a case analysis on
 // it would suppose it.
-std::optional<bool> decided(const k::Term& condition, const Available& available) {
+std::optional<bool> decided(const k::Term& condition, const Scope& available) {
     for (const bool holds : {true, false}) {
         const k::Proposition stated = k::predicate(condition, holds);
-        if (std::ranges::any_of(available, [&](const auto& entry) { return entry.first == stated; })) {
+        if (std::ranges::any_of(available, [&](const auto& entry) { return entry.proposition == stated; })) {
             return holds;
         }
     }
@@ -191,13 +187,13 @@ std::optional<bool> decided(const k::Term& condition, const Available& available
 
 // Evidence that `condition` has the value `holds`: a premise stating exactly
 // that, or arithmetic over the premise that decides it otherwise.
-std::optional<k::ProofTerm> valued(const k::Term& condition, bool holds, const Available& available,
+std::optional<k::ProofTerm> valued(const k::Term& condition, bool holds, const Scope& available,
                                    const BooleanSearch& search) {
     const k::Proposition stated =
         k::Proposition::equality(k::Type{k::kBoolean}, condition, k::Term::literal(k::kBoolean, holds ? 1 : 0));
-    const auto found = std::ranges::find_if(available, [&](const auto& entry) { return entry.first == stated; });
+    const auto found = std::ranges::find(available, stated, &InScope::proposition);
     if (found != available.end()) {
-        return found->second;
+        return evidence_of(available, static_cast<std::size_t>(found - available.begin()));
     }
     return search.arithmetic(stated);
 }
@@ -220,8 +216,9 @@ k::ProofTerm restated_evidence(const k::Proposition& motive, k::ProofTerm premis
 // premise in scope decides. Empty where no premise is left to restate; a
 // premise restated already is in scope and is not restated again.
 std::optional<std::optional<k::ProofTerm>> by_restated_premise(const k::Proposition& goal, const BooleanSearch& search,
-                                                               BooleanBudget& budget, const Available& available) {
-    for (const auto& [premise, evidence] : available) {
+                                                               BooleanBudget& budget, const Scope& available) {
+    for (std::size_t index = 0; index < available.size(); ++index) {
+        const k::Proposition& premise = available[index].proposition;
         for (const k::Term& condition : compared_values(premise)) {
             const std::optional<bool> holds = decided(condition, available);
             const auto motive = holds ? obligations::rewrite_context(premise, condition) : std::nullopt;
@@ -230,7 +227,7 @@ std::optional<std::optional<k::ProofTerm>> by_restated_premise(const k::Proposit
             }
             const k::Term value = k::Term::literal(k::kBoolean, *holds ? 1 : 0);
             k::Proposition restated = k::instantiate(*motive, value);
-            if (std::ranges::any_of(available, [&](const auto& entry) { return entry.first == restated; })) {
+            if (std::ranges::any_of(available, [&](const auto& entry) { return entry.proposition == restated; })) {
                 continue;
             }
             if (++budget.restated > kMaxRestatedPremises) {
@@ -246,7 +243,7 @@ std::optional<std::optional<k::ProofTerm>> by_restated_premise(const k::Proposit
             }
             return std::optional{k::ProofTerm::implication_elimination(
                 k::Proposition::implication(restated, goal), std::move(*body),
-                restated_evidence(*motive, evidence, condition, value, std::move(*equality)))};
+                restated_evidence(*motive, evidence_of(available, index), condition, value, std::move(*equality)))};
         }
     }
     return std::nullopt;
@@ -258,7 +255,7 @@ std::optional<std::optional<k::ProofTerm>> by_restated_premise(const k::Proposit
 // `condition == value` by the kernel's equality elimination. Empty where the
 // goal computes no comparison a premise decides.
 std::optional<std::optional<k::ProofTerm>> by_restated_goal(const k::Proposition& goal, const BooleanSearch& search,
-                                                            BooleanBudget& budget, const Available& available) {
+                                                            BooleanBudget& budget, const Scope& available) {
     for (const k::Term& condition : compared_values(goal)) {
         const std::optional<bool> holds = decided(condition, available);
         const auto motive = holds ? obligations::rewrite_context(goal, condition) : std::nullopt;
@@ -286,7 +283,7 @@ std::optional<std::optional<k::ProofTerm>> by_restated_goal(const k::Proposition
 // Cases on a comparison, as `boolean_case_split` describes.
 std::optional<k::ProofTerm> comparison_case_split(const k::Proposition& goal, const BooleanSearch& search,
                                                   BooleanBudget& budget) {
-    const Available available = in_scope(search);
+    const Scope available = in_scope(search);
     if (auto restated = by_restated_premise(goal, search, budget, available)) {
         return std::move(*restated);
     }
@@ -298,10 +295,10 @@ std::optional<k::ProofTerm> comparison_case_split(const k::Proposition& goal, co
         stated_in_sides(goal, conditions, 0);
     }
     for (const auto& entry : available) {
-        for (k::Term& condition : compared_values(entry.first)) {
+        for (k::Term& condition : compared_values(entry.proposition)) {
             conditions.push_back(std::move(condition));
         }
-        if (std::optional<k::Term> premised = premised_comparison(entry.first)) {
+        if (std::optional<k::Term> premised = premised_comparison(entry.proposition)) {
             conditions.push_back(std::move(*premised));
         }
     }
@@ -333,16 +330,17 @@ std::optional<k::ProofTerm> comparison_case_split(const k::Proposition& goal, co
 
 } // namespace
 
-void offer_sides(const k::Proposition& proposition, k::ProofTerm evidence, Available& available) {
-    const auto* conjunction = std::get_if<k::And>(&proposition.node);
-    const bool taken_apart = conjunction != nullptr && std::ranges::any_of(available, [&](const auto& entry) {
-                                 return entry.first == proposition;
-                             });
-    available.emplace_back(proposition, evidence);
-    if (conjunction != nullptr && !taken_apart) {
-        offer_sides(*conjunction->left, k::ProofTerm::conjunction_elimination(proposition, evidence, false), available);
-        offer_sides(*conjunction->right, k::ProofTerm::conjunction_elimination(proposition, std::move(evidence), true),
-                    available);
+void offer_sides(InScope entry, Scope& available) {
+    const bool taken_apart = std::holds_alternative<k::And>(entry.proposition.node) &&
+                             std::ranges::contains(available, entry.proposition, &InScope::proposition);
+    const std::size_t index = available.size();
+    available.push_back(std::move(entry));
+    if (const auto* conjunction = std::get_if<k::And>(&available[index].proposition.node);
+        conjunction != nullptr && !taken_apart) {
+        k::Proposition left = *conjunction->left;
+        k::Proposition right = *conjunction->right;
+        offer_sides(InScope{std::move(left), 0, index, false}, available);
+        offer_sides(InScope{std::move(right), 0, index, true}, available);
     }
 }
 
@@ -362,6 +360,33 @@ bool occurs(const k::Term& inside, const k::Term& target) {
                                    [&](const k::Term& argument) { return occurs(argument, target); });
     }
     return false;
+}
+
+bool booleans_of(const k::Term& term, const std::function<bool(std::uint32_t)>& boolean, std::vector<k::Term>& found) {
+    if (std::holds_alternative<k::Literal>(term.node)) {
+        return true;
+    }
+    const std::size_t known = found.size();
+    if (const auto* variable = std::get_if<k::Var>(&term.node)) {
+        if (!boolean(variable->index.value)) {
+            return false;
+        }
+    } else if (const auto* primitive = std::get_if<k::Prim>(&term.node)) {
+        if (std::ranges::all_of(primitive->arguments,
+                                [&](const k::Term& argument) { return booleans_of(argument, boolean, found); })) {
+            return true;
+        }
+        found.erase(found.begin() + static_cast<std::ptrdiff_t>(known), found.end());
+        if (!is_compared(term)) {
+            return false;
+        }
+    } else {
+        return false;
+    }
+    if (!std::ranges::contains(found, term)) {
+        found.push_back(term);
+    }
+    return true;
 }
 
 void variables_of(const k::Term& term, std::set<std::uint32_t>& found) {

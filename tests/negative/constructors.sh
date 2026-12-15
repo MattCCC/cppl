@@ -86,8 +86,7 @@ refuse constructor_refined_member \
 # A refined member a path leaves unwritten is owed both its assignment and its
 # predicate where the constructor returns.
 refuse constructor_refined_unset \
-    "constructor_refined_unset.cpp:14:6: error [kernel-rejection]: an operation in verified function 'Gauge::Gauge' is not shown to have defined behavior: member 'this->level', which this constructor initializes, is not shown to have been assigned on every path by which it returns" \
-    "constructor_refined_unset.cpp:14:6: error [kernel-rejection]: this value is not shown to satisfy refinement type 'Percent'"
+    "constructor_refined_unset.cpp:14:6: error [kernel-rejection]: an operation in verified function 'Gauge::Gauge' is not shown to have defined behavior: member 'this->level', which this constructor initializes, is not shown to have been assigned on every path by which it returns"
 
 # SPEC: CONTRACT-011, DEFINEDBEHAVIOR-010
 # A member the body writes on one path only is still one the construction

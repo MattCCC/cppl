@@ -9,6 +9,7 @@
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
 #include "nonlinear_detail.hpp"
+#include "refuter.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -364,7 +365,7 @@ struct Block {
 // sums only the sums of products, `a & b` and its parts, are large terms.
 class Bounds {
   public:
-    Bounds(const k::Context& context, const k::IntType& type) : context_(context), type_(type), lemmas_(context) {}
+    Bounds(Refuter& refuter, const k::IntType& type) : refuter_(refuter), type_(type), lemmas_(refuter) {}
 
     std::optional<detail::Lemma> build() {
         const auto top = static_cast<std::uint16_t>(type_.width - 1);
@@ -447,14 +448,14 @@ class Bounds {
         const k::Proposition conclusion = invariant(type_, detail::times(type_, u, v), u, v, one);
         const std::vector<k::Type> binders(2, k::Type{type_});
         const k::Term pair[] = {u, v};
-        auto bits = detail::apply(context_, binders, supposed(premises), rectangle->statement, rectangle->proof, pair);
+        auto bits = detail::apply(refuter_, binders, supposed(premises), rectangle->statement, rectangle->proof, pair);
         if (!bits) {
             return std::nullopt;
         }
         Scope scope(premises);
         scope.suppose(bits->proposition, std::move(bits->evidence));
         scope.destructure();
-        auto under = detail::establish(context_, binders, scope.facts(), conclusion);
+        auto under = detail::establish(refuter_, binders, scope.facts(), conclusion);
         return checked(binders.size(), premises, conclusion, std::move(scope).close(conclusion, std::move(under)));
     }
 
@@ -471,7 +472,7 @@ class Bounds {
         const k::Proposition conclusion = halved(value, divided(type_, value, 2),
                                                  k::Term::primitive(k::PrimOp::Remainder, type_, {value, literal(2)}));
         const k::Type binders[] = {k::Type{type_}};
-        auto body = detail::establish(context_, binders, {}, conclusion);
+        auto body = detail::establish(refuter_, binders, {}, conclusion);
         return body ? checked(1, {}, conclusion, std::move(*body)) : std::nullopt;
     }
 
@@ -533,13 +534,13 @@ class Bounds {
         // states: first <= capacity - second + both <= capacity.
         for (const auto& [first, bound] : {std::pair{first1, capacity(lower)}, std::pair{first2, capacity(upper)}}) {
             k::Proposition within = detail::at_most(type_, first, bound);
-            auto evidence = detail::linear(context_, binders, scope.facts(), within);
+            auto evidence = detail::linear(refuter_, binders, scope.facts(), within);
             if (!evidence) {
                 return std::nullopt;
             }
             scope.suppose(std::move(within), std::move(*evidence));
         }
-        auto under = detail::establish(context_, binders, scope.facts(), conclusion);
+        auto under = detail::establish(refuter_, binders, scope.facts(), conclusion);
         return checked(binders.size(), premises, conclusion, std::move(scope).close(conclusion, std::move(under)));
     }
 
@@ -567,13 +568,13 @@ class Bounds {
         const std::vector<k::Type> binders(3, k::Type{type_});
         Scope stating(premises);
         stating.destructure();
-        auto bounding = detail::establish(context_, binders, stating.facts(), bounded);
+        auto bounding = detail::establish(refuter_, binders, stating.facts(), bounded);
         auto stated = std::move(stating).close(bounded, std::move(bounding));
         std::vector<k::Proposition> fitting = premises;
         fitting.push_back(fits);
         Scope summing(fitting);
         summing.destructure();
-        auto adding = detail::establish(context_, binders, summing.facts(), summed);
+        auto adding = detail::establish(refuter_, binders, summing.facts(), summed);
         auto sum = std::move(summing).close(summed, std::move(adding));
         if (!stated || !sum) {
             return std::nullopt;
@@ -634,7 +635,7 @@ class Bounds {
         if (position > 0) {
             // Its half is the quotient by 2^(p+1).
             k::Proposition halved_is_next = equal(type_, half, next);
-            auto shown = detail::linear(context_, binders, {}, halved_is_next);
+            auto shown = detail::linear(refuter_, binders, {}, halved_is_next);
             if (!shown) {
                 return std::nullopt;
             }
@@ -711,7 +712,7 @@ class Bounds {
         // Each bit's bound by 1 the definition of its quotient or remainder
         // decides.
         const k::Term arguments[] = {first_bit, second_bit};
-        auto used = detail::apply(context_, binders, {}, leaf_->proposition, leaf_->evidence, arguments);
+        auto used = detail::apply(refuter_, binders, {}, leaf_->proposition, leaf_->evidence, arguments);
         if (!used) {
             return std::nullopt;
         }
@@ -756,7 +757,7 @@ class Bounds {
             statement = k::Proposition::for_all(k::Type{type_}, std::move(statement));
             body = k::ProofTerm::forall_introduction(k::Type{type_}, std::move(body));
         }
-        if (!k::check(context_, statement, body, k::CoreLimits{})) {
+        if (!k::check(refuter_.context(), statement, body, k::CoreLimits{})) {
             return std::nullopt;
         }
         return detail::Lemma{std::move(statement), std::move(body)};
@@ -767,7 +768,7 @@ class Bounds {
         return body ? checked(binders, premises, conclusion, std::move(*body)) : std::nullopt;
     }
 
-    const k::Context& context_;
+    Refuter& refuter_;
     k::IntType type_;
     detail::Lemmas lemmas_;
     using Merge = std::pair<std::pair<std::uint16_t, std::uint16_t>, const Known*>;
@@ -780,19 +781,19 @@ class Bounds {
 // is closed, so whether the kernel accepts it does not depend on the context
 // it was checked in, and every proof that uses it carries its evidence, which
 // the kernel checks again there.
-const detail::Lemma* bounds_lemma(const k::Context& context, const k::IntType& type) {
+const detail::Lemma* bounds_lemma(Refuter& refuter, const k::IntType& type) {
     thread_local std::map<std::pair<std::uint16_t, k::Signedness>, std::optional<detail::Lemma>> built;
     const auto key = std::pair{type.width, type.signedness};
     auto found = built.find(key);
     if (found == built.end()) {
-        found = built.emplace(key, Bounds(context, type).build()).first;
+        found = built.emplace(key, Bounds(refuter, type).build()).first;
     }
     return found->second ? &*found->second : nullptr;
 }
 
 } // namespace
 
-std::optional<kernel::ProofTerm> bitwise_evidence(const kernel::Context& context, std::span<const kernel::Type> binders,
+std::optional<kernel::ProofTerm> bitwise_evidence(Refuter& refuter, std::span<const kernel::Type> binders,
                                                   std::span<const kernel::ArithmeticFact> facts,
                                                   const kernel::Proposition& goal) {
     const auto* equality = std::get_if<k::Eq>(&goal.node);
@@ -801,7 +802,7 @@ std::optional<kernel::ProofTerm> bitwise_evidence(const kernel::Context& context
     }
     std::vector<Pair> pairs;
     for (const k::Term* side : {&equality->lhs, &equality->rhs}) {
-        if (const auto normal = k::normalize(context, *side, k::CoreLimits{})) {
+        if (const auto normal = k::normalize(refuter.context(), *side, k::CoreLimits{})) {
             collect(*normal, pairs);
         }
     }
@@ -821,7 +822,7 @@ std::optional<kernel::ProofTerm> bitwise_evidence(const kernel::Context& context
         if (std::ranges::find(lemmas, pair.type, &std::pair<k::IntType, std::size_t>::first) != lemmas.end()) {
             continue;
         }
-        const detail::Lemma* bounds = bounds_lemma(context, pair.type);
+        const detail::Lemma* bounds = bounds_lemma(refuter, pair.type);
         if (bounds == nullptr) {
             return std::nullopt;
         }
@@ -859,12 +860,12 @@ std::optional<kernel::ProofTerm> bitwise_evidence(const kernel::Context& context
         if (!std::ranges::contains(fitting, known[index].proposition)) {
             continue;
         }
-        if (auto fitted = detail::apply(context, binders, std::span{known}.first(drawn), known[index].proposition,
+        if (auto fitted = detail::apply(refuter, binders, std::span{known}.first(drawn), known[index].proposition,
                                         known[index].evidence, {})) {
             known.push_back(std::move(*fitted));
         }
     }
-    auto under = detail::linear(context, binders, known, goal);
+    auto under = detail::linear(refuter, binders, known, goal);
     if (!under) {
         return std::nullopt;
     }
