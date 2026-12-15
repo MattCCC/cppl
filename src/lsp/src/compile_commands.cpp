@@ -65,6 +65,8 @@ constexpr auto kIgnorableFlagPrefixes = std::to_array<std::string_view>({"-fPIC"
                                                                          "-fno-show-column",
                                                                          "-fomit-frame-pointer",
                                                                          "-fno-omit-frame-pointer",
+                                                                         "-foptimize-sibling-calls",
+                                                                         "-fno-optimize-sibling-calls",
                                                                          "-fstack-protector",
                                                                          "-fno-stack-protector",
                                                                          "-fstack-clash-protection",
