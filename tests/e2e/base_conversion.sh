@@ -20,12 +20,12 @@ CLANG="$4"
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/base_conversion.XXXXXX")
 
-expected=$'2 7 3\n76 144 5\n35 6 33 10'
+expected=$'2 7 3\n76 144 5\n35 6 33 10\n13 3 11'
 
 for standard in c++17 c++20 c++23; do
     "$CPPL" "-std=$standard" "$FIXTURES/base_conversion.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
-    for line in 'Function contracts proven: +11' '  partial correctness only: +0' 'Call preconditions proven: +7' \
+    for line in 'Function contracts proven: +15' '  partial correctness only: +0' 'Call preconditions proven: +8' \
         'Unresolved obligations: +0' 'Trusted external axioms: +0' 'Unsafe regions: +0'; do
         if ! grep -Eq "^$line\$" "$run/report"; then
             echo "base_conversion ($standard) does not report '$line'" >&2
@@ -34,7 +34,7 @@ for standard in c++17 c++20 c++23; do
         fi
     done
     for claim in weigh span read_through write_through cast_through spanned built defaulted assigned add_into \
-        totaled; do
+        totaled dynamic Built::doubled constructed base_call; do
         grep -q "contract of $claim (" "$run/report"
     done
 

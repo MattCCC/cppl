@@ -30,7 +30,9 @@ std::int64_t enumerator_value(CXCursor enumerator, bool underlying_is_signed);
 // not where an object of it is destroyed at a point no statement names, and
 // at the top of a local whose verified destructor the body runs where its
 // lifetime ends (SPEC.md CLASS-005, CLASS-015).
-enum class DestructorModel : std::uint8_t { Refused, Scoped };
+// A proof binder only observes an existing value. It creates no object
+// and cannot schedule any destructor.
+enum class DestructorModel : std::uint8_t { Refused, Scoped, ProofBinder };
 
 Type convert_type(CXType type, unsigned depth = 0, ReferenceModel references = ReferenceModel::Opaque,
                   const std::vector<Selection::Refinement>* known = nullptr,
@@ -38,7 +40,8 @@ Type convert_type(CXType type, unsigned depth = 0, ReferenceModel references = R
 
 std::optional<CXCursor> provided_destructor(CXCursor record);
 
-std::optional<std::string> destroyed_part(CXCursor record);
+bool requires_program_destruction(CXType type);
+std::optional<std::string> destroyed_part(CXCursor record, bool include_bases = true);
 
 // While one lives, `wchar_t` is converted as `wide` resolves it, on this
 // thread; before and after, it is not modeled. One parse sets it for the types

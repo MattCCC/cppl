@@ -14,8 +14,9 @@
 # `fixtures/negative/destructor_casts_adv_refused.cpp` puts the cast where a
 # temporary would be destroyed or copied -- a member read, a discarded
 # expression, an assignment, a comma, a conditional, a `const` reference, a
-# nested cast, a copy, an init-statement, an outer aggregate and a returned
-# list -- and each is refused by name. In C++14, where the local is copied
+# nested cast, a copy, an init-statement and a returned list -- and each is
+# refused by name; a member of an outer aggregate, destroyed with it while it
+# holds 1, is refused where the aggregate ends. In C++14, where the local is copied
 # from a temporary, `fixtures/negative/destructor_casts_adv_cxx14.cpp` is
 # refused by name, its true claims with its false ones. None writes a program
 # or is described as proven. The true counterparts are proven and run by
@@ -75,7 +76,7 @@ unmodeled() {
 }
 
 refused=destructor_casts_adv_refused
-undecomposed="'Lock' is not decomposed: it has a user-provided destructor, which runs where an object's lifetime ends and whose effects are not modeled (SPEC.md CLASS-015)"
+undecomposed="'Lock' is not decomposed: it or a base of it has a user-provided destructor, which runs where an object's lifetime ends and is modeled only where it is verified and the object is a local a block declares (SPEC.md CLASS-005, CLASS-015)"
 for standard in c++17 c++20; do
     # SPEC: CONTRACT-012, CLASS-005, STMT-008
     # Each destructor runs where its precondition is not established.
@@ -96,20 +97,21 @@ for standard in c++17 c++20; do
         "$(owed 181:5 cast_labelled Lock::~Lock)"
 
     # SPEC: CLASS-005, CLASS-015
-    # A cast anywhere but a local's initializer is refused by name.
+    # A cast anywhere but a local's initializer is refused by name, and one
+    # given to a member of a local leaves the member's destructor owed.
     refuse destructor_casts_adv_refused "$standard" \
-        "$(unmodeled "$refused" 26:19 temp_member "$undecomposed")" \
-        "$(unmodeled "$refused" 33:19 temp_statement "only if/else, while and for loops, blocks, local declarations, assignments, and return statements are modeled; found 'UnexposedExpr'")" \
-        "$(unmodeled "$refused" 40:19 assign_temp "'argument' has type 'Lock', which is not modeled: it has a user-provided destructor, which runs where an object's lifetime ends and whose effects are not modeled (SPEC.md CLASS-015)")" \
-        "$(unmodeled "$refused" 49:19 comma_temp "a comma operator inside an expression whose value is of a type other than an integer, 'bool' or an enumeration is not modeled")" \
-        "$(unmodeled "$refused" 56:19 cond_temp "initializing 'lock' from a conditional expression choosing between two values of type 'Lock' is not modeled")" \
-        "$(unmodeled "$refused" 63:19 const_ref "local 'r' has type 'const Lock', which is not modeled")" \
-        "$(unmodeled "$refused" 70:19 nested "$undecomposed")" \
-        "$(unmodeled "$refused" 78:19 copied "copying 'Lock' is not modeled: only a record or an array whose members are all modeled is copied or moved in a verified body")" \
-        "$(unmodeled "$refused" 87:19 in_init "local 'lock' is declared where its lifetime does not end with a block: the destructor 'Lock::~Lock' runs where it ends, which is modeled only for a local a statement of a block declares (SPEC.md CLASS-005)")" \
-        "$(unmodeled "$refused" 96:19 outer "local 'o.inner' has type 'Lock', which is not modeled: it has a user-provided destructor, which runs where an object's lifetime ends and whose effects are not modeled (SPEC.md CLASS-015)")" \
-        "$(unmodeled "$refused" 103:15 make "a braced list of 'Lock' forms an object of a type not modeled here: it has a user-provided destructor, which runs where an object's lifetime ends and whose effects are not modeled (SPEC.md CLASS-015)")" \
-        "$(unmodeled "$refused" 109:19 use_make "'lock.held' is not a member of the value initializing 'lock' this implementation can state")"
+        "$(unmodeled "$refused" 27:19 temp_member "$undecomposed")" \
+        "$(unmodeled "$refused" 34:19 temp_statement "only if/else, while and for loops, blocks, local declarations, assignments, and return statements are modeled; found 'UnexposedExpr'")" \
+        "$(unmodeled "$refused" 41:19 assign_temp "'argument' has type 'Lock', which is not modeled: it or a base of it has a user-provided destructor, which runs where an object's lifetime ends and is modeled only where it is verified and the object is a local a block declares (SPEC.md CLASS-005, CLASS-015)")" \
+        "$(unmodeled "$refused" 50:19 comma_temp "a comma operator inside an expression whose value is of a type other than an integer, 'bool' or an enumeration is not modeled")" \
+        "$(unmodeled "$refused" 57:19 cond_temp "initializing 'lock' from a conditional expression choosing between two values of type 'Lock' is not modeled")" \
+        "$(unmodeled "$refused" 64:19 const_ref "local 'r' has type 'const Lock', which is not modeled")" \
+        "$(unmodeled "$refused" 71:19 nested "$undecomposed")" \
+        "$(unmodeled "$refused" 79:19 copied "copying 'Lock' is not modeled: only a record or an array whose members are all modeled is copied or moved in a verified body")" \
+        "$(unmodeled "$refused" 88:19 in_init "local 'lock' is declared where its lifetime does not end with a block: the destructor 'Lock::~Lock' runs where it ends, which is modeled only for a local a statement of a block declares (SPEC.md CLASS-005)")" \
+        "$refused.cpp:101:5: error [kernel-rejection]: call-site precondition for 'outer -> Lock::~Lock' is not proven" \
+        "$(unmodeled "$refused" 104:15 make "a braced list of 'Lock' forms an object of a type not modeled here: it or a base of it has a user-provided destructor, which runs where an object's lifetime ends and is modeled only where it is verified and the object is a local a block declares (SPEC.md CLASS-005, CLASS-015)")" \
+        "$(unmodeled "$refused" 110:19 use_make "'lock.held' is not a member of the value initializing 'lock' this implementation can state")"
 done
 
 # SPEC: CLASS-005, CLASS-015

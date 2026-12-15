@@ -3,8 +3,10 @@
 // member of one base taken for another's, a base handed on or cast to taken
 // for the first, elements taken for other bases than C++ gives them to, a base
 // left out taken for anything but value-initialized, a base a constructor
-// leaves default-initialized read, and the shared base of a diamond taken for
-// two. `negative/multiple_inheritance.sh` refuses each where it is written.
+// leaves default-initialized read, the shared base of a diamond taken for
+// two, a base a mem-initializer gives braces taken for another, a second base's
+// member function taken to read the first, and a member of a class declaring a
+// virtual function taken for another base's. `negative/multiple_inheritance.sh` refuses each where it is written.
 
 struct Left {
     unsigned left;
@@ -124,6 +126,45 @@ verified unsigned by_value(Both both)
     ensures (result == both.left)
 {
     return right_first(both);
+}
+
+struct Counted {
+    unsigned count;
+
+    verified unsigned get_count() const
+        ensures (result == count)
+    {
+        return count;
+    }
+};
+
+struct Started : Left, Counted {
+    unsigned reading;
+
+    verified explicit Started(unsigned value)
+        ensures (left == value && count == value) : Left{value}, Counted{3u}, reading(value) {}
+};
+
+struct Paired : Left, Counted {
+    unsigned own;
+};
+
+verified unsigned second_call(const Paired& paired)
+    ensures (result == paired.left)
+{
+    return paired.get_count();
+}
+
+struct Dispatched : Left, Right {
+    virtual unsigned get() const {
+        return left;
+    }
+};
+
+verified unsigned dispatched(const Dispatched& value)
+    ensures (result == value.left)
+{
+    return value.right;
 }
 
 int main() {

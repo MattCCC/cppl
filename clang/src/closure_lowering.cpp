@@ -101,7 +101,7 @@ std::optional<CXCursor> destroyed_local(CXCursor cursor, const BodyLowering& low
         return std::nullopt;
     }
     if (clang_getCursorKind(cursor) == CXCursor_VarDecl &&
-        lowering.scheduled_destructor(clang_getCursorType(cursor)).has_value()) {
+        lowering.needs_destruction_plan(clang_getCursorType(cursor))) {
         return cursor;
     }
     for (const CXCursor child : children_of(cursor)) {

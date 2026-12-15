@@ -9,8 +9,11 @@
 // members are the object's own; an aggregate initializer gives each base
 // braces of its own, in the order the bases are declared, and value-initializes
 // a base it leaves out; and a virtual base reached along two paths is one
-// subobject, so what is written along one is read along the other. Every
-// claim here is proven; `negative/multiple_inheritance_claims.cpp` claims each
+// subobject, so what is written along one is read along the other. A member
+// function of any base is called on the derived object, a constructor
+// initializes a base from braces in its mem-initializers, and a class declaring
+// a virtual function holds its nonvirtual bases' members as any other does.
+// Every claim here is proven; `negative/multiple_inheritance_claims.cpp` claims each
 // of them wrongly, and `negative/multiple_inheritance.sh` refuses those claims
 // and every form this does not model.
 
@@ -23,6 +26,12 @@ struct Left {
 struct Right {
     unsigned right;
     unsigned spare;
+
+    verified unsigned get_spare() const
+        ensures (result == spare)
+    {
+        return spare;
+    }
 };
 
 struct Both : Left, Right {
@@ -129,6 +138,43 @@ verified unsigned metered(unsigned x)
     return meter.reading + meter.tag;
 }
 
+// Each base from its own braces in the mem-initializers.
+struct Started : Left, Right {
+    unsigned reading;
+
+    verified explicit Started(unsigned value)
+        ensures (reading == value && left == value && right == 3u && spare == 4u) : Left{value}, Right{3u, 4u}, reading(value) {}
+};
+
+verified unsigned started(unsigned x)
+    expects (x < 1000u)
+    ensures (result == x + x + 7u)
+{
+    const Started object(x);
+    return object.reading + object.left + object.right + object.spare;
+}
+
+// A second base's member function, run on that base's members.
+verified unsigned second_call(const Both& both)
+    ensures (result == both.spare)
+{
+    return both.get_spare();
+}
+
+// A virtual function adds no member of its own.
+struct Dispatched : Left, Right {
+    virtual unsigned get() const {
+        return left;
+    }
+};
+
+verified unsigned dispatched(const Dispatched& value)
+    expects (value.left < 1000u && value.right < 1000u)
+    ensures (result == value.left + value.right)
+{
+    return value.left + value.right;
+}
+
 // A virtual base reached along two paths is one subobject.
 struct Root {
     unsigned root;
@@ -196,5 +242,9 @@ int main() {
     diamond.lower = 2u;
     std::printf("%u %u %u\n", metered(3u), shared_root(diamond, 9u), fresh(11u));
     std::printf("%u %u %u\n", root_up(diamond), root_down(diamond), diamond.root);
+    Dispatched polymorphic{};
+    polymorphic.left = 6u;
+    polymorphic.right = 8u;
+    std::printf("%u %u %u\n", started(2u), second_call(both), dispatched(polymorphic));
     return 0;
 }

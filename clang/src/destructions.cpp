@@ -1,6 +1,8 @@
 #include "access.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/location.hpp"
+#include "cppl/source/representation.hpp"
+#include "defaulted_members.hpp"
 #include "dispatch.hpp"
 #include "lowering.hpp"
 #include "places.hpp"
@@ -15,6 +17,7 @@
 #include <cstdint>
 #include <expected>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <utility>
 #include <variant>
@@ -76,42 +79,283 @@ namespace {
 
 // Where the first entry of the live object `declaration` stands in `locals`.
 std::optional<std::size_t> live_entry(const Locals& locals, CXCursor declaration) {
-    for (std::size_t entry = 0; entry < locals.size(); ++entry) {
-        if (!locals[entry].tracks_initialization && !locals[entry].destroyed &&
-            clang_equalCursors(locals[entry].declaration, declaration) != 0) {
+    // Prefer a complete-object token. It is not consumed by an earlier base
+    // step of the same destruction and distinguishes successive executions
+    // of a declaration in loop lowering.
+    for (std::size_t end = locals.size(); end != 0; --end) {
+        const auto entry = end - 1;
+        if (locals[entry].lifetime_anchor && !locals[entry].destroyed &&
+            clang_equalCursors(locals[entry].declaration, declaration) != 0)
             return entry;
-        }
     }
+    // A field may have been established while construction is still in
+    // progress. It does not establish the lifetime of the complete object.
     return std::nullopt;
 }
 
 } // namespace
 
-// The destructor a local of type `declared` runs where its lifetime ends, when
-// that is one this implementation models: one the class provides and the unit
-// marks verified, run on an object of the class itself rather than through a
-// reference.
-std::optional<CXCursor> BodyLowering::scheduled_destructor(CXType declared) const {
-    const CXType canonical = clang_getCanonicalType(declared);
-    if (signature.verified == nullptr || canonical.kind != CXType_Record) {
-        return std::nullopt;
-    }
-    const std::optional<CXCursor> provided = provided_destructor(clang_getTypeDeclaration(canonical));
-    if (!provided ||
-        !std::ranges::contains(*signature.verified, physical_offset(clang_getCanonicalCursor(*provided)))) {
-        return std::nullopt;
-    }
-    return provided;
+bool BodyLowering::needs_destruction_plan(CXType declared) const {
+    const auto plan = destruction_plan(declared);
+    return !plan || !plan->empty();
 }
 
-// Records that `destructor` runs on the local `declaration` where its scope
-// ends, or why it cannot be: the local must be declared by a statement of the
-// list `next` continues, whose end is where its lifetime ends.
-std::optional<std::string> BodyLowering::schedule_destruction(CXCursor declaration, CXCursor destructor,
+std::expected<std::vector<BodyLowering::DestructionStep>, std::string> BodyLowering::destruction_plan(
+    CXType declared, bool include_self) const {
+    std::vector<DestructionStep> steps;
+    const CXType root = clang_getCanonicalType(declared);
+    if (root.kind != CXType_Record && root.kind != CXType_ConstantArray)
+        return steps;
+    // Top-level supported library objects retain their separate summaries.
+    // If such an object is a subobject of a user's destructor and actually
+    // runs code, the generic plan below refuses it instead of omitting it.
+    if (root.kind == CXType_Record &&
+        library_kind(clang_getTypeDeclaration(root)) != source::RepresentationKind::Record)
+        return steps;
+    if (!requires_program_destruction(root))
+        return steps;
+    if (signature.verified == nullptr || signature.unsafe_effects == nullptr)
+        return std::unexpected("effectful destruction has no verified callable inventory");
+    struct Identity {
+        CXCursor record;
+        std::vector<PlaceStep> prefix;
+    };
+    std::vector<Identity> visited;
+    std::vector<std::vector<PlaceStep>> used;
+    std::size_t budget = 4096;
+    // Virtual subobjects belong to one complete object. Gather their exact
+    // initialization order by depth-first, declaration-order traversal,
+    // recording a virtual base only after its own virtual prerequisites.
+    // This is a separate inventory from field layout, which cannot determine
+    // destruction order when bases are empty or shared.
+    const auto virtual_order = [&](CXType complete) -> std::expected<std::vector<CXType>, std::string> {
+        std::vector<CXType> ordered;
+        std::vector<CXCursor> seen_virtual;
+        std::vector<CXCursor> active;
+        std::size_t remaining = 4096;
+        const auto visit = [&](const auto& recurse, CXType current,
+                               unsigned depth) -> std::expected<void, std::string> {
+            current = clang_getCanonicalType(current);
+            if (current.kind != CXType_Record || depth > kMaxPlaceDepth || remaining == 0)
+                return std::unexpected("virtual destruction hierarchy exceeds its resolved bounds");
+            --remaining;
+            const auto identity = clang_getCanonicalCursor(clang_getTypeDeclaration(current));
+            if (clang_Cursor_isNull(clang_getCursorDefinition(identity)) ||
+                std::ranges::any_of(active, [&](CXCursor known) { return clang_equalCursors(known, identity); }))
+                return std::unexpected("virtual destruction has incomplete or cyclic base identity");
+            active.push_back(identity);
+            std::vector<CXCursor> bases;
+            clang_visitCXXBaseClasses(
+                current,
+                [](CXCursor base, CXClientData data) {
+                    auto& out = *static_cast<std::vector<CXCursor>*>(data);
+                    out.push_back(base);
+                    return out.size() >= 4096 ? CXVisit_Break : CXVisit_Continue;
+                },
+                &bases);
+            if (bases.size() >= 4096)
+                return std::unexpected("too many virtual base edges");
+            for (const auto specifier : bases) {
+                const auto type = clang_getCanonicalType(clang_getCursorType(specifier));
+                const auto target = clang_getCanonicalCursor(clang_getTypeDeclaration(type));
+                const bool shared = clang_isVirtualBase(specifier) != 0;
+                if (shared && std::ranges::any_of(seen_virtual,
+                                                  [&](CXCursor known) { return clang_equalCursors(known, target); }))
+                    continue;
+                if (auto result = recurse(recurse, type, depth + 1); !result)
+                    return result;
+                if (shared) {
+                    seen_virtual.push_back(target);
+                    ordered.push_back(type);
+                }
+            }
+            active.pop_back();
+            return {};
+        };
+        if (auto result = visit(visit, complete, 0); !result)
+            return std::unexpected(result.error());
+        return ordered;
+    };
+    const auto descend = [&](const auto& walk, CXType current, CXType owner, const std::vector<PlaceStep>& prefix,
+                             bool self, unsigned depth) -> std::expected<void, std::string> {
+        if (depth >= kMaxPlaceDepth || prefix.size() >= kMaxPlaceDepth || budget == 0)
+            return std::unexpected("destruction hierarchy exceeds its limit");
+        --budget;
+        current = clang_getCanonicalType(current);
+        if (!requires_program_destruction(current))
+            return {};
+        if (current.kind == CXType_ConstantArray) {
+            const auto count = clang_getArraySize(current);
+            if (count < 0 || count > 256)
+                return std::unexpected("array destruction has no bounded resolved extent");
+            const auto element = clang_getCanonicalType(clang_getArrayElementType(current));
+            for (auto i = count; i > 0; --i) {
+                auto path = prefix;
+                path.push_back(PlaceStep{PlaceStep::Kind::Element, static_cast<std::uint32_t>(i - 1)});
+                auto next = walk(walk, element, element, path, true, depth + 1);
+                if (!next)
+                    return next;
+            }
+            return {};
+        }
+        if (current.kind != CXType_Record ||
+            library_kind(clang_getTypeDeclaration(current)) != source::RepresentationKind::Record)
+            return std::unexpected("effectful library or non-record subobject destruction requires its own summary");
+        const auto record = clang_getCanonicalCursor(clang_getTypeDeclaration(current));
+        const auto definition = clang_getCursorDefinition(record);
+        if (clang_Cursor_isNull(definition) || clang_getCursorKind(definition) == CXCursor_UnionDecl ||
+            !clang_Cursor_isNull(clang_getSpecializedCursorTemplate(definition)))
+            return std::unexpected("destruction subobject is incomplete, a union or a template specialization");
+        if (std::ranges::any_of(visited, [&](const Identity& known) {
+                return known.prefix == prefix && clang_equalCursors(known.record, record) != 0;
+            }))
+            return std::unexpected("destruction has a repeated or shared subobject");
+        visited.push_back({record, prefix});
+        if (effectful_base_destruction(owner) && !bridge::base_decomposition(owner))
+            return std::unexpected("effectful base destruction has no unique subobject embedding");
+        const bool whole = clang_equalTypes(owner, current) != 0;
+        const auto fields = bridge::record_fields(current);
+        const auto owner_fields = bridge::record_fields(owner);
+        std::optional<std::vector<std::size_t>> embedding;
+        if (!whole)
+            embedding = bridge::base_positions(current, owner);
+        if (!whole && (!embedding || embedding->size() != fields.size()))
+            return std::unexpected("destructor receiver is not a unique base of the containing object");
+        const auto field_path = [&](std::size_t index) -> std::optional<std::vector<PlaceStep>> {
+            if (index >= fields.size())
+                return std::nullopt;
+            const auto slot = embedding ? (*embedding)[index] : index;
+            if (slot >= owner_fields.size() || !clang_equalCursors(clang_getCanonicalCursor(fields[index]),
+                                                                   clang_getCanonicalCursor(owner_fields[slot])))
+                return std::nullopt;
+            auto path = prefix;
+            path.push_back(PlaceStep{PlaceStep::Kind::Field, static_cast<std::uint32_t>(slot)});
+            return path;
+        };
+        const auto destructor = self ? provided_destructor(record) : std::nullopt;
+        if (self && user_destructor(current) && !destructor)
+            return std::unexpected("provided destructor has no resolved declaration");
+        if (destructor) {
+            if (!whole) {
+                auto virtuals = virtual_order(current);
+                if (!virtuals)
+                    return std::unexpected(virtuals.error());
+                // The verified destructor's normal return includes its
+                // complete-object cleanup. A base invocation has a different
+                // cleanup variant. Never substitute one for the other.
+                if (!virtuals->empty())
+                    return std::unexpected(
+                        "a provided intermediate destructor requires a distinct base-object contract");
+            }
+            const auto target = clang_getCanonicalCursor(*destructor);
+            const auto unmodeled = [&](const char* reason) {
+                return std::unexpected("destructor '" + qualified_name_of(target) +
+                                       "' runs where the object's lifetime ends, and its effects are not modeled: " +
+                                       reason + " (SPEC.md CLASS-020)");
+            };
+            if (clang_CXXMethod_isVirtual(target))
+                return unmodeled("it is virtual");
+            if (clang_CXXMethod_isDeleted(target))
+                return unmodeled("it is deleted");
+            if (clang_Cursor_isNull(clang_getCursorDefinition(target)))
+                return unmodeled("it is not defined in this translation unit");
+            if (!std::ranges::contains(*signature.verified, physical_offset(target)))
+                return unmodeled("it is not verified");
+            if (writes_unsafely(signature.unsafe_effects, target))
+                return unmodeled("its unsafe code may write storage its contract does not name");
+            auto receiver = receiver_of(target, refinements);
+            if (!receiver)
+                return std::unexpected(receiver.error());
+            DestructionStep step;
+            step.destructor = target;
+            for (auto leaf : receiver->leaves) {
+                if (leaf.path.empty() || leaf.path.front().kind != PlaceStep::Kind::Field)
+                    return std::unexpected("destructor receiver leaf does not name a field");
+                auto path = field_path(leaf.path.front().index);
+                if (!path)
+                    return std::unexpected("destructor receiver field is outside its embedding");
+                path->insert(path->end(), leaf.path.begin() + 1, leaf.path.end());
+                if (path->size() > kMaxPlaceDepth || std::ranges::contains(used, *path))
+                    return std::unexpected("destruction receiver leaves overlap or escape the complete object");
+                used.push_back(*path);
+                leaf.path = std::move(*path);
+                step.embedded.push_back(std::move(leaf));
+            }
+            if (steps.size() >= kMaxExpressionDepth)
+                return std::unexpected("destruction call sequence exceeds its lowering limit");
+            steps.push_back(std::move(step));
+            // Its contract is checked over its body AND its subobject calls
+            // at normal return. Scheduling those again would double-destroy.
+            return {};
+        }
+        // First the actual members declared by this class, in reverse order.
+        // Inherited fields are not members of this destruction phase: the
+        // corresponding base destructor will destroy them instead.
+        for (std::size_t i = fields.size(); i > 0; --i) {
+            const auto field = fields[i - 1];
+            if (!clang_equalCursors(clang_getCanonicalCursor(clang_getCursorSemanticParent(field)), record))
+                continue;
+            const auto type = clang_getCanonicalType(clang_getCursorType(field));
+            if (!requires_program_destruction(type))
+                continue;
+            auto path = field_path(i - 1);
+            if (!path)
+                return std::unexpected("member destruction has no exact receiver path");
+            auto next = walk(walk, type, type, *path, true, depth + 1);
+            if (!next)
+                return next;
+        }
+        std::vector<CXCursor> bases;
+        clang_visitCXXBaseClasses(
+            current,
+            [](CXCursor base, CXClientData data) {
+                static_cast<std::vector<CXCursor>*>(data)->push_back(base);
+                return CXVisit_Continue;
+            },
+            &bases);
+        // Then direct bases in reverse declaration order, not layout order.
+        for (const CXCursor base : std::ranges::reverse_view(bases)) {
+            const auto type = clang_getCanonicalType(clang_getCursorType(base));
+            if (clang_isVirtualBase(base) || !requires_program_destruction(type))
+                continue;
+            auto next = walk(walk, type, owner, prefix, true, depth + 1);
+            if (!next)
+                return next;
+        }
+        // Only a complete object (including a complete member/array element)
+        // owns virtual-base destruction. Intermediate implicit destructors
+        // skip those edges. Destroy virtual subobjects once, in the reverse
+        // of the independent initialization inventory above.
+        if (whole) {
+            auto virtuals = virtual_order(current);
+            if (!virtuals)
+                return std::unexpected(virtuals.error());
+            for (const CXType shared : std::ranges::reverse_view(*virtuals)) {
+                if (!requires_program_destruction(shared))
+                    continue;
+                auto next = walk(walk, shared, owner, prefix, true, depth + 1);
+                if (!next)
+                    return next;
+            }
+        }
+        return {};
+    };
+    if (auto planned = descend(descend, root, root, {}, include_self, 0); !planned)
+        return std::unexpected(planned.error());
+    if (include_self && steps.empty())
+        return std::unexpected("effectful destruction yielded no callable steps");
+    return steps;
+}
+
+// Records all destruction on the local where its scope ends. The same
+// schedule is consumed by every normal and exceptional scope transition.
+std::optional<std::string> BodyLowering::schedule_destruction(CXCursor declaration, std::vector<DestructionStep> steps,
                                                               const std::string& name, const Continuation& next) {
+    if (steps.empty())
+        return "empty effectful destruction plan";
     const auto refusal = [&] {
         return "local '" + name + "' is declared where its lifetime does not end with a block: the destructor '" +
-               qualified_name_of(destructor) +
+               qualified_name_of(steps.front().destructor) +
                "' runs where it ends, which is modeled only for a local a statement of a block declares (SPEC.md "
                "CLASS-005)";
     };
@@ -136,11 +380,26 @@ std::optional<std::string> BodyLowering::schedule_destruction(CXCursor declarati
                              [&](CXCursor declared) { return clang_equalCursors(declared, declaration) != 0; })) {
         return refusal();
     }
-    const bool known = std::ranges::any_of(destructions, [&](const Destruction& scheduled) {
+    const auto known = std::ranges::find_if(destructions, [&](const Destruction& scheduled) {
         return clang_equalCursors(scheduled.declaration, declaration) != 0;
     });
-    if (!known) {
-        destructions.push_back(Destruction{declaration, destructor, next.statements, name});
+    if (known == destructions.end()) {
+        destructions.push_back(Destruction{declaration, std::move(steps), next.statements, name});
+    } else {
+        if (known->scope != next.statements || known->steps.size() != steps.size())
+            return "a destruction schedule changed across control-flow paths";
+        for (std::size_t i = 0; i < steps.size(); ++i) {
+            const auto& a = known->steps[i];
+            const auto& b = steps[i];
+            if (!clang_equalCursors(a.destructor, b.destructor) || a.embedded.size() != b.embedded.size())
+                return "a destruction target changed across control-flow paths";
+            for (std::size_t j = 0; j < a.embedded.size(); ++j) {
+                if (a.embedded[j].path != b.embedded[j].path ||
+                    !bridge::same_modeled_value(a.embedded[j].type, b.embedded[j].type) ||
+                    a.embedded[j].type.refinements != b.embedded[j].type.refinements)
+                    return "a destruction receiver changed across control-flow paths";
+            }
+        }
     }
     return std::nullopt;
 }
@@ -182,59 +441,105 @@ std::optional<Expr> BodyLowering::leave_scopes(const Continuation* to, const Loc
         return then(locals);
     }
     std::ranges::sort(ending, [](const auto& lhs, const auto& rhs) { return lhs.first > rhs.first; });
-    std::vector<const Destruction*> leaving;
+    // The continuation may schedule another local and grow `destructions`.
+    // Copy plans before running it: no pointer into that vector survives a
+    // call which recursively lowers later statements.
+    std::vector<Destruction> leaving;
     leaving.reserve(ending.size());
     for (const auto& [entry, scheduled] : ending) {
-        leaving.push_back(scheduled);
+        leaving.push_back(*scheduled);
     }
     return destroy_each(leaving, 0, locals, at, then);
 }
 
-// The destructor of `leaving[index]` run on its object, then those after it,
-// then `then`.
-std::optional<Expr> BodyLowering::destroy_each(const std::vector<const Destruction*>& leaving, std::size_t index,
-                                               const Locals& locals, CXCursor at, const Branch& then) {
-    if (index == leaving.size()) {
+// Run exactly one call per planned subobject, in C++ destruction order.
+// Calls owe preconditions and carry trust/totality dependencies through the
+// existing contract machinery. Each embedded leaf is invalidated before the
+// next subobject is approached; no dead storage is handed to another call.
+std::optional<Expr> BodyLowering::run_destruction(const std::vector<DestructionStep>& steps, std::size_t index,
+                                                  CXCursor root, const Locals& locals, CXCursor at,
+                                                  const Branch& then) {
+    if (index == steps.size())
         return then(locals);
-    }
-    const Destruction& ending = *leaving[index];
-    const CXCursor where = clang_Cursor_isNull(at) != 0 ? ending.declaration : at;
-    const std::expected<Receiver, std::string> receiver = receiver_of(ending.destructor, refinements);
-    if (!receiver) {
-        return reject("the destructor of local '" + ending.name + "' is run on an object this implementation does " +
-                      "not model: " + receiver.error() + " (SPEC.md CLASS-005)");
-    }
+    if (index > steps.size() || clang_Cursor_isNull(root) || steps.size() > kMaxExpressionDepth)
+        return reject("malformed destruction plan");
+    const auto& step = steps[index];
+    const auto where = clang_Cursor_isNull(at) ? root : at;
+    const auto receiver = receiver_of(step.destructor, refinements);
+    if (!receiver || receiver->leaves.size() != step.embedded.size())
+        return reject("a destruction target's receiver changed after planning");
     Call call;
-    call.callee_usr = take(clang_getCursorUSR(ending.destructor));
-    call.callee_name = qualified_name_of(ending.destructor);
-    for (const ReceiverLeaf& leaf : receiver->leaves) {
-        const std::optional<std::size_t> entry = find_local(locals, ending.declaration, leaf.path);
-        if (!entry.has_value() || locals[*entry].destroyed) {
-            return reject("the destructor of local '" + ending.name + "' is handed '" + leaf.spelling +
-                          "', which this body does not track where the local's lifetime ends");
-        }
-        Expr read = read_place(locals, *entry, where);
-        if (auto* checked = std::get_if<InitializedRead>(&read.node)) {
-            checked->site = InitializedRead::Site::Destroyed;
-        }
-        call.arguments.push_back(std::move(read));
-    }
+    call.callee_usr = take(clang_getCursorUSR(step.destructor));
+    call.callee_name = qualified_name_of(step.destructor);
+    if (call.callee_usr.empty())
+        return reject("a destruction target has no callable identity");
     Locals after = locals;
-    for (Local& entry : after) {
-        if (clang_equalCursors(entry.declaration, ending.declaration) != 0) {
-            entry.destroyed = true;
-        }
+    std::vector<std::size_t> consumed;
+    for (std::size_t i = 0; i < step.embedded.size(); ++i) {
+        const auto& leaf = step.embedded[i];
+        const auto entry = find_local(locals, root, leaf.path);
+        if (!entry || *entry >= after.size() || after[*entry].destroyed || after[*entry].referent ||
+            std::ranges::contains(consumed, *entry) || !bridge::same_modeled_value(leaf.type, after[*entry].type) ||
+            leaf.type.refinements != after[*entry].type.refinements ||
+            !bridge::same_modeled_value(leaf.type, receiver->leaves[i].type) ||
+            leaf.type.refinements != receiver->leaves[i].type.refinements)
+            return reject("a destructor is handed an absent, dead, aliased or differently typed receiver leaf");
+        consumed.push_back(*entry);
+        Expr read = read_place(locals, *entry, where);
+        if (auto* checked = std::get_if<InitializedRead>(&read.node))
+            checked->site = InitializedRead::Site::Destroyed;
+        call.arguments.push_back(std::move(read));
+        after[*entry].destroyed = true;
     }
-    std::optional<Expr> rest = destroy_each(leaving, index + 1, after, at, then);
-    if (!rest) {
+    auto rest = run_destruction(steps, index + 1, root, after, at, then);
+    if (!rest)
         return std::nullopt;
-    }
     Expr value;
-    value.type = convert_type(clang_getCursorResultType(ending.destructor));
+    value.type = convert_type(clang_getCursorResultType(step.destructor));
     value.location = presumed_location(clang_getCursorLocation(where));
     value.node = std::move(call);
-    return bind(next_version++, anonymous_place("the destruction of '" + ending.name + "'"), std::move(value),
-                std::move(*rest), where);
+    return bind(next_version++, anonymous_place("subobject destruction"), std::move(value), std::move(*rest), where);
+}
+
+// Each local's plan is consumed at its existing block-exit transition. Even
+// fields whose type has trivial destruction are dead at the end of the plan.
+std::optional<Expr> BodyLowering::destroy_each(const std::vector<Destruction>& leaving, std::size_t index,
+                                               const Locals& locals, CXCursor at, const Branch& then) {
+    if (index == leaving.size())
+        return then(locals);
+    const Destruction& ending = leaving[index];
+    if (ending.steps.empty())
+        return reject("scheduled destruction has no steps");
+    return run_destruction(ending.steps, 0, ending.declaration, locals, at, [&](const Locals& state) {
+        Locals dead = state;
+        for (Local& entry : dead) {
+            if (clang_equalCursors(entry.declaration, ending.declaration) != 0)
+                entry.destroyed = true;
+        }
+        return destroy_each(leaving, index + 1, dead, at, then);
+    });
+}
+
+// A destructor's own body ends before destruction of its bases, which is
+// part of that destructor's verified normal return, not a second invocation
+// of its contract. The terminal ReturnState records the logical snapshot at
+// body end: the source postcondition is independently restricted to old(...)
+// for its receiver, and no subsequent C++ expression can read this snapshot.
+// All base obligations are checked before the terminal return is reached.
+std::optional<Expr> BodyLowering::finish_return(Expr value, const Locals& locals, CXCursor at) {
+    if (clang_getCursorKind(function) != CXCursor_Destructor)
+        return completed(std::move(value), locals, at);
+    if (!signature.receiver || value.type.kind != TypeKind::Void)
+        return reject("a destructor has no resolved receiver or has a nonvoid result");
+    const auto root = signature.receiver->record;
+    auto plan = destruction_plan(clang_getCursorType(root), false);
+    if (!plan)
+        return reject(plan.error());
+    if (plan->empty())
+        return completed(std::move(value), locals, at);
+    return run_destruction(*plan, 0, root, locals, at, [&](const Locals&) -> std::optional<Expr> {
+        return completed(std::move(value), locals, at);
+    });
 }
 
 // A normal return of `value`: the value is computed first, then every local
@@ -244,19 +549,21 @@ std::optional<Expr> BodyLowering::returning(Expr value, const Locals& locals, CX
     Paused paused;
     observe(nullptr, locals, paused);
     if (!alive_destroyed(locals).has_value()) {
-        return completed(std::move(value), locals, at);
+        return finish_return(std::move(value), locals, at);
     }
     if (value.type.kind == TypeKind::Void) {
-        return leave_scopes(nullptr, locals, at,
-                            [&](const Locals& state) -> std::optional<Expr> { return completed(value, state, at); });
+        return leave_scopes(nullptr, locals, at, [&](const Locals& state) -> std::optional<Expr> {
+            return finish_return(value, state, at);
+        });
     }
     const std::uint32_t version = next_version++;
     Expr read;
     read.type = value.type;
     read.location = value.location;
     read.node = PlaceRef{version, anonymous_place("return value")};
-    std::optional<Expr> body = leave_scopes(
-        nullptr, locals, at, [&](const Locals& state) -> std::optional<Expr> { return completed(read, state, at); });
+    std::optional<Expr> body = leave_scopes(nullptr, locals, at, [&](const Locals& state) -> std::optional<Expr> {
+        return finish_return(read, state, at);
+    });
     if (!body) {
         return std::nullopt;
     }

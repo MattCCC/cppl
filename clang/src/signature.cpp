@@ -379,7 +379,7 @@ bool on_implicit_object(CXCursor cursor) {
         if (children.size() != 1) {
             return false;
         }
-        if (this_record(children.front()).has_value()) {
+        if (original_this_record(children.front()).has_value()) {
             return true;
         }
         cursor = strip_parens(children.front());
@@ -543,9 +543,13 @@ MemberStanding member_standing(CXCursor cursor, const std::vector<Selection::Ref
         return standing;
     }
     if (destructor) {
-        if (std::optional<std::string> part = destroyed_part(clang_getCursorSemanticParent(cursor))) {
-            standing.rejection = "destroying its object runs the destructor of its " + *part +
-                                 " after its body, which is not modeled (SPEC.md CLASS-005)";
+        // Its own body and its implicit member/base destruction are one
+        // checked contract. The body lowerer resolves every normal return's
+        // destruction plan. Unsupported subobject storage is rejected there,
+        // rather than bypassed by a body-only verification.
+        const auto record = clang_getCursorType(clang_getCursorSemanticParent(cursor));
+        if (record_has_base(record) && !bridge::base_decomposition(record)) {
+            standing.rejection = "its base destruction has no unique modeled subobject identity (CLASS-005)";
             return standing;
         }
     }

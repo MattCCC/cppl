@@ -28,7 +28,13 @@ struct CallObject {
     // `(*p).f()`: its places are dereference places, reached only under the
     // capability the contract states for the pointer (SPEC.md VERIFIED-038).
     bool through_pointer = false;
+    // When the callee is declared in a base, maps its top-level fields to
+    // the original object's field positions. Absent is the identity map.
+    std::optional<std::vector<std::size_t>> base_fields = std::nullopt;
 };
+
+[[nodiscard]] std::optional<std::vector<PlaceStep>> receiver_path(const CallObject& object,
+                                                                  const std::vector<PlaceStep>& leaf);
 
 bool declared_in_std(CXCursor function);
 

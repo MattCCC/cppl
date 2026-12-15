@@ -58,6 +58,25 @@ verified unsigned dynamic_up(const Further& further)
     return dynamic_cast<const Base&>(further).tag;
 }
 
+struct Shape {
+    virtual unsigned sides() const = 0;
+};
+
+struct Square : Shape {
+    unsigned side;
+    unsigned other;
+
+    unsigned sides() const override {
+        return 4u;
+    }
+};
+
+verified unsigned dynamic_polymorphic(Square square)
+    ensures (result == square.other)
+{
+    return dynamic_cast<const Square&>(static_cast<const Shape&>(square)).side;
+}
+
 int main() {
     return 0;
 }

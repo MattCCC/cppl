@@ -147,15 +147,33 @@ refuse constructor_out_of_line \
 refuse constructor_unverified \
     "constructor_unverified.cpp:10:19: error [unsupported-semantics]: verified function 'measured' has a body this implementation cannot state as a value: it calls a function that is not declared pure, so its value is not a mathematical function of its arguments: 'Meter::Meter'"
 
-# SPEC: CONTRACT-011, CLASS-015
-# Delegating, inherited and base construction run constructors this one does
-# not summarize.
+# SPEC: CONTRACT-011, CLASS-015, CLASS-019
+# Delegating construction establishes its target's postcondition only. Inherited
+# construction, and a base constructor that states no contract, are refused.
 refuse constructor_delegating \
-    "constructor_delegating.cpp:13:14: $unmodeled: it delegates to another constructor of its class, and delegating construction is not modeled (SPEC.md CONTRACT-011, CLASS-015)"
+    "return path 'Meter::Meter path 1' does not satisfy its contract"
+
+# SPEC: CLASS-019, CONTRACTCOMP-002, EDGECASE-038
+# A default argument an initializer relies on is the argument it passes: the
+# target's contract is read at its value, and a default the constructing call
+# cannot state as a value of its parameters alone is refused.
+refuse constructor_default_argument \
+    "constructor_default_argument.cpp:12:48: error [kernel-rejection]: return path 'Claimed::Claimed path 1' does not satisfy its contract" \
+    "constructor_default_argument.cpp:23:26: error [kernel-rejection]: call-site precondition for 'Owed::Owed -> Owed::Owed' is not proven" \
+    "constructor_default_argument.cpp:28:48: error [kernel-rejection]: return path 'Derived::Derived path 1' does not satisfy its contract"
+delegated_argument() {
+    echo "constructor_default_argument_effects.cpp:$1: error [unsupported-semantics]: verified function '$2' has a body this implementation cannot state as a value: a delegated argument may read the constructing receiver or have an unmodeled effect"
+}
+refuse constructor_default_argument_effects \
+    "$(delegated_argument 13:14 Reads::Reads)" \
+    "$(delegated_argument 23:14 Counts::Counts)" \
+    "$(delegated_argument 33:14 Calls::Calls)"
+
+# SPEC: CONTRACT-011, CLASS-015
 refuse constructor_inherited \
     "constructor_inherited.cpp:15:19: error [unsupported-semantics]: verified function 'inherited' has a body this implementation cannot state as a value: local 'meter' is initialized by 'Meter::Base', a constructor its class inherits, and inherited construction is not modeled (SPEC.md CONTRACT-011, CLASS-015)"
 refuse constructor_base_initializer \
-    "constructor_base_initializer.cpp:11:23: $unmodeled: its class's base 'Base' declares a constructor, which runs before this one and is not modeled (SPEC.md CONTRACT-011, CLASS-015)"
+    "constructor_base_initializer.cpp:11:23: error [unsupported-semantics]: verified function 'Meter::Meter' has a body this implementation cannot state as a value: a provided empty base has no ordered receiver embedding"
 
 # SPEC: CLASS-008, CLASS-015
 # A base subobject with data members the class does not hold as its own is
@@ -170,9 +188,9 @@ refuse constructor_base_data \
 refuse constructor_member_constructor \
     "constructor_member_constructor.cpp:14:23: $unmodeled: its class's member 'inner' has class type 'Inner', which declares a constructor that constructing it runs, and which is not modeled"
 refuse constructor_nonconstant_default \
-    "constructor_nonconstant_default.cpp:11:23: $unmodeled: its class's member 'reading' has a default member initializer that is not a constant of its scalar type, which is not modeled"
+    "constructor_nonconstant_default.cpp:11:23: error [unsupported-semantics]: verified function 'Meter::Meter' has a body this implementation cannot state as a value: it calls a function that is not declared pure, so its value is not a mathematical function of its arguments: 'seed'"
 refuse constructor_aggregate_initializer \
-    "constructor_aggregate_initializer.cpp:14:23: $unmodeled: its mem-initializer of member 'pair', of class or array type, initializes it other than by a braced list of its members, which is not modeled"
+    "constructor_aggregate_initializer.cpp:14:23: $unmodeled: its mem-initializer of member 'pair', of class or array type, is neither a braced list nor implicit value-initialization"
 
 # SPEC: CLASS-015
 # Storage and parameters the model does not track.

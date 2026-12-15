@@ -3,9 +3,11 @@
 // cast, and its base members are read and written through it, by a member
 // function of the derived class too. A pointer to the base, a copy of the
 // base, a base initialized without braces of its own, a call of a base's
-// member function, a base its callee may write, through a mutable reference or
-// by unsafe code, and a base a write of the same call may reach are not
-// modeled: the callee's contract describes the base at the value it leaves.
+// member function on an object a pointer designates, a base its callee may
+// write, through a mutable reference or by unsafe code, and a base a write of
+// the same call may reach are not modeled: the callee's contract describes the
+// base at the value it leaves. A base's member function called on a named
+// object is, and `base_call` claims the wrong member of it.
 struct Plain {
     unsigned tag;
 
@@ -61,7 +63,7 @@ verified unsigned elided(unsigned value)
 }
 
 verified unsigned base_call(const Extended& extended)
-    ensures (result == extended.tag)
+    ensures (result == extended.extra)
 {
     return extended.get();
 }
@@ -101,6 +103,13 @@ verified unsigned unsafe_read(unsigned value)
 {
     Extended extended{{value}, 1u};
     return overwritten(extended);
+}
+
+verified unsigned pointer_call(const Extended* extended)
+    expects (readable(extended))
+    ensures (result == (*extended).tag)
+{
+    return (*extended).get();
 }
 
 int main() {

@@ -436,7 +436,7 @@ int main() { return 0; }
 CPP
 
 # A class with a constructor of its own runs it where it is value-initialized.
-refused left_out_constructor "declares a constructor" <<'CPP'
+refused left_out_constructor "whose class 'Cell' has no resolved memberwise default construction" <<'CPP'
 struct Cell {
     Cell() : v(7u) {}
     unsigned v;

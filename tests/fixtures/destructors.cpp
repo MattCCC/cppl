@@ -6,7 +6,9 @@
 // is destroyed where its lifetime ends, at the end of its block and at every
 // jump out of it, the latest declared first, after a returned value is
 // computed: each destruction owes the destructor's precondition at the values
-// the object's members hold there. Every function below is proven; its refused
+// the object's members hold there. The destructors of an object's members and
+// elements run with it, after the body of its own. Every function below is
+// proven; its refused
 // twin (`negative/twins/destructors.cpp`) leaves a lock held where its
 // destructor runs, and `negative/destructors.sh` refuses each exit leaving
 // the precondition unmet.
@@ -182,8 +184,51 @@ done:
     return start;
 }
 
+struct Holder {
+    Lock lock;
+    unsigned count;
+};
+
+// The elements are destroyed with the array, the last one first.
+verified unsigned arrayed(unsigned value)
+    ensures (result == value)
+{
+    Lock locks[2]{{0u}, {1u}};
+    locks[1].held = 0u;
+    return value;
+}
+
+// A member is destroyed with the object holding it.
+verified unsigned member(unsigned value)
+    ensures (result == value)
+{
+    Holder holder{{1u}, value};
+    holder.lock.held = 0u;
+    return holder.count;
+}
+
+// The body of an object's destructor runs before its members', so it may
+// establish what theirs require.
+struct Releasing {
+    Lock lock;
+
+    verified ~Releasing()
+        ensures (true)
+    {
+        lock.held = 0u;
+    }
+};
+
+verified unsigned releasing(unsigned value)
+    ensures (result == value)
+{
+    Releasing owner{{value}};
+    return owner.lock.held;
+}
+
 int main() {
     std::printf("%u %u %u %u %u\n", returned(3u), released(4u), nested(2u), listed(7u), labelled(9u));
     std::printf("%u %u %u %u\n", looped(8u), stopped(5u), switched(1u), jumped(6u));
+    std::printf("%u %u %u\n", arrayed(2u), member(3u), releasing(4u));
     return 0;
 }

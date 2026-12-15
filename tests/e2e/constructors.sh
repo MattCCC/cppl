@@ -19,12 +19,12 @@ CLANG="$4"
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/constructors.XXXXXX")
 
-expected=$'40 63\n7 4\n11 42\n12'
+expected=$'40 63\n7 4\n11 42\n12\n7 19\n10'
 
 for standard in c++17 c++20 c++23; do
     "$CPPL" "-std=$standard" "$FIXTURES/constructors.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
-    for line in 'Function contracts proven: +14' '  partial correctness only: +0' 'Call preconditions proven: +6' \
+    for line in 'Function contracts proven: +23' '  partial correctness only: +0' 'Call preconditions proven: +9' \
         'Unresolved obligations: +0' 'Trusted external axioms: +0' 'Unsafe regions: +0'; do
         if ! grep -Eq "^$line\$" "$run/report"; then
             echo "constructors ($standard) does not report '$line'" >&2
@@ -34,7 +34,7 @@ for standard in c++17 c++20 c++23; do
     done
     # Each constructor is a claim of its own, named by its class.
     for claim in Gauge::Gauge Span::Span Counter::Counter Window::Window Reading::Reading Segment::Segment \
-        Gauge::scaled gauge_level gauge_scaled span_width counted window_sum reading_scaled segment_length; do
+        Gauge::scaled gauge_level gauge_scaled span_width counted window_sum reading_scaled segment_length Scale::Scale Ruler::Ruler defaulted; do
         grep -q "contract of $claim (" "$run/report"
     done
 

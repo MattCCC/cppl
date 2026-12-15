@@ -21,6 +21,9 @@ namespace cppl::clangbridge::detail {
 // (value_initialization.cpp).
 bool has_default_member_initializer(CXCursor field);
 std::optional<std::int64_t> constant_member_initializer(CXCursor field, const Type& model);
+// Exact resolved expression for a direct, non-bit-field scalar initializer.
+// A braced single element is unwrapped, never confused with a bit-field width.
+std::optional<CXCursor> default_member_expression(CXCursor field);
 
 // A mem-initializer a constructor's definition writes for one of its class's
 // own data members: the member, and the expression that initializes it.
@@ -31,8 +34,19 @@ struct MemberInitializer {
 
 // What a constructor's definition consists of: its mem-initializers for data
 // members, in the order written, and its body.
+struct BaseInitializer {
+    CXType type{};
+    CXCursor value = clang_getNullCursor();
+    bool value_initialized = false;
+    std::optional<CXCursor> provided = std::nullopt;
+};
+
 struct ConstructorParts {
     std::vector<MemberInitializer> members;
+    std::vector<BaseInitializer> bases;
+    // A delegating initializer is a call on this exact object, not a local
+    // temporary or an additional member initialization.
+    std::optional<CXCursor> delegation;
     CXCursor body = clang_getNullCursor();
 };
 

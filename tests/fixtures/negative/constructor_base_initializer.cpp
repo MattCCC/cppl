@@ -1,6 +1,6 @@
 // SPEC: CONTRACT-011, CLASS-015
-// A base's constructor runs before the class's own, and base construction is
-// not modeled.
+// A base's constructor runs before the class's own, and one that states no
+// contract of its own is not modeled.
 struct Base {
     Base() {}
 };

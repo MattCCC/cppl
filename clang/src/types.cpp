@@ -5,6 +5,7 @@
 #include "cppl/clang/bridge.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/source/representation.hpp"
+#include "defaulted_members.hpp"
 #include "domains.hpp"
 #include "enumerations.hpp"
 #include "places.hpp"
@@ -12,6 +13,7 @@
 
 #include <algorithm>
 #include <clang-c/Index.h>
+#include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <limits>
@@ -73,7 +75,7 @@ bool has_user_provided_destructor(CXCursor definition) {
         clang_visitChildren(
             record,
             [](CXCursor child, CXCursor, CXClientData data) {
-                if (clang_getCursorKind(child) == CXCursor_Destructor && clang_CXXMethod_isDefaulted(child) == 0 &&
+                if (clang_getCursorKind(child) == CXCursor_Destructor && !first_defaulted(child) &&
                     clang_CXXMethod_isDeleted(child) == 0) {
                     *static_cast<bool*>(data) = true;
                     return CXChildVisit_Break;
@@ -94,31 +96,69 @@ bool has_user_provided_destructor(CXCursor definition) {
 // user-provided destructor of the class, of a base, or of a member's class, at
 // any depth.
 bool destruction_runs_user_code(CXCursor record, unsigned depth = 0) {
-    const CXCursor definition = clang_getCursorDefinition(record);
-    if (clang_Cursor_isNull(definition) != 0 || depth > kMaxExpressionDepth) {
-        return true;
-    }
-    if (has_user_provided_destructor(definition)) {
-        return true;
-    }
-    std::vector<CXCursor> parts;
-    clang_visitChildren(
-        definition,
-        [](CXCursor child, CXCursor, CXClientData data) {
-            const CXCursorKind kind = clang_getCursorKind(child);
-            if (kind == CXCursor_FieldDecl || kind == CXCursor_CXXBaseSpecifier) {
-                static_cast<std::vector<CXCursor>*>(data)->push_back(child);
-            }
-            return CXChildVisit_Continue;
-        },
-        &parts);
-    return std::ranges::any_of(parts, [&](CXCursor part) {
-        CXType type = clang_getCanonicalType(clang_getCursorType(part));
-        while (type.kind == CXType_ConstantArray) {
-            type = clang_getCanonicalType(clang_getArrayElementType(type));
+    std::size_t remaining = 4096;
+    const auto walk = [&](const auto& self, CXType written, unsigned level) -> bool {
+        if (remaining == 0 || level > kMaxExpressionDepth)
+            return true;
+        --remaining;
+        auto type = clang_getCanonicalType(written);
+        if (type.kind == CXType_ConstantArray) {
+            const auto count = clang_getArraySize(type);
+            return count < 0 || (count != 0 && self(self, clang_getArrayElementType(type), level + 1));
         }
-        return type.kind == CXType_Record && destruction_runs_user_code(clang_getTypeDeclaration(type), depth + 1);
-    });
+        if (type.kind == CXType_Invalid)
+            return true;
+        if (type.kind != CXType_Record)
+            return false;
+        const auto definition = clang_getCursorDefinition(clang_getTypeDeclaration(type));
+        if (clang_Cursor_isNull(definition) || has_user_provided_destructor(definition))
+            return true;
+        std::vector<CXCursor> parts;
+        clang_visitCXXBaseClasses(
+            type,
+            [](CXCursor base, CXClientData data) {
+                auto& out = *static_cast<std::vector<CXCursor>*>(data);
+                out.push_back(base);
+                return out.size() >= 4096 ? CXVisit_Break : CXVisit_Continue;
+            },
+            &parts);
+        if (parts.size() >= remaining)
+            return true;
+        clang_Type_visitFields(
+            type,
+            [](CXCursor field, CXClientData data) {
+                auto& out = *static_cast<std::vector<CXCursor>*>(data);
+                out.push_back(field);
+                return out.size() >= 4096 ? CXVisit_Break : CXVisit_Continue;
+            },
+            &parts);
+        if (parts.size() >= remaining)
+            return true;
+        return std::ranges::any_of(parts,
+                                   [&](CXCursor part) { return self(self, clang_getCursorType(part), level + 1); });
+    };
+    return walk(walk, clang_getCursorType(record), depth);
+}
+
+// Whether `record` or a base of it, at any depth, has a destructor the program
+// provides. An incomplete class or an unbounded hierarchy counts as one.
+bool hierarchy_provides_destructor(CXType record, unsigned depth = 0) {
+    const CXCursor definition = clang_getCursorDefinition(clang_getTypeDeclaration(clang_getCanonicalType(record)));
+    if (clang_Cursor_isNull(definition) != 0 || depth > kMaxExpressionDepth || has_user_provided_destructor(definition))
+        return true;
+    struct Scan {
+        bool provided;
+        unsigned depth;
+    } scan{.provided = false, .depth = depth};
+    clang_visitCXXBaseClasses(
+        clang_getCanonicalType(record),
+        [](CXCursor base, CXClientData data) {
+            auto& state = *static_cast<Scan*>(data);
+            state.provided = hierarchy_provides_destructor(clang_getCursorType(base), state.depth + 1);
+            return state.provided ? CXVisit_Break : CXVisit_Continue;
+        },
+        &scan);
+    return scan.provided;
 }
 
 // The width in bits of the target's `std::size_t`, which is every modeled
@@ -242,7 +282,7 @@ std::optional<CXCursor> provided_destructor(CXCursor record) {
     clang_visitChildren(
         definition,
         [](CXCursor child, CXCursor, CXClientData data) {
-            if (clang_getCursorKind(child) == CXCursor_Destructor && clang_CXXMethod_isDefaulted(child) == 0 &&
+            if (clang_getCursorKind(child) == CXCursor_Destructor && !first_defaulted(child) &&
                 clang_CXXMethod_isDeleted(child) == 0) {
                 *static_cast<std::optional<CXCursor>*>(data) = child;
                 return CXChildVisit_Break;
@@ -255,8 +295,19 @@ std::optional<CXCursor> provided_destructor(CXCursor record) {
 
 // The base or member of `record` whose destruction runs code of the program's,
 // which destroying an object of `record` runs after its own destructor's body
-// (C++ [class.dtor]), if there is one.
-std::optional<std::string> destroyed_part(CXCursor record) {
+// (C++ [class.dtor]), if there is one. When bases are planned independently,
+// inspect every member rather than stopping at the first nontrivial base.
+bool requires_program_destruction(CXType type) {
+    type = clang_getCanonicalType(type);
+    for (unsigned depth = 0; type.kind == CXType_ConstantArray; ++depth) {
+        if (depth >= kMaxPlaceDepth)
+            return true;
+        type = clang_getCanonicalType(clang_getArrayElementType(type));
+    }
+    return type.kind == CXType_Record && destruction_runs_user_code(clang_getTypeDeclaration(type));
+}
+
+std::optional<std::string> destroyed_part(CXCursor record, bool include_bases) {
     const CXCursor definition = clang_getCursorDefinition(record);
     if (clang_Cursor_isNull(definition) != 0) {
         return std::nullopt;
@@ -273,6 +324,8 @@ std::optional<std::string> destroyed_part(CXCursor record) {
         },
         &parts);
     for (const CXCursor part : parts) {
+        if (!include_bases && clang_getCursorKind(part) == CXCursor_CXXBaseSpecifier)
+            continue;
         CXType type = clang_getCanonicalType(clang_getCursorType(part));
         while (type.kind == CXType_ConstantArray) {
             type = clang_getCanonicalType(clang_getArrayElementType(type));
@@ -468,7 +521,9 @@ Type convert_type(CXType type, unsigned depth, ReferenceModel references,
                 break;
             }
             const auto component = [&](CXType child, std::string name, CXCursor origin, bool accessible = true) {
-                Type resolved = convert_type(child, depth + 1, ReferenceModel::Opaque, known);
+                const auto nested_lifetime =
+                    (array || model.kind == K::Record) ? destructors : DestructorModel::Refused;
+                Type resolved = convert_type(child, depth + 1, ReferenceModel::Opaque, known, nested_lifetime);
                 if (resolved.kind == TypeKind::Unsupported) {
                     model.rejection = "component '" + name + "' has an unmodeled type '" + resolved.spelling + "'";
                     return;
@@ -582,16 +637,17 @@ Type convert_type(CXType type, unsigned depth, ReferenceModel references,
                         break;
                     }
                 }
-                // A destructor runs where an object's lifetime ends, at a scope
-                // exit no statement names, and what it does is not modeled
-                // (SPEC.md CLASS-015). A local whose verified destructor the
-                // body runs at each of those exits is converted as its
-                // members, and its members' classes still may not run one
-                // (SPEC.md CLASS-005).
-                if ((destructors != DestructorModel::Scoped || depth != 0) &&
-                    has_user_provided_destructor(definition)) {
-                    model.rejection = "it has a user-provided destructor, which runs where an object's lifetime ends "
-                                      "and whose effects are not modeled (SPEC.md CLASS-015)";
+                // A value conversion, reference, copy or temporary must not
+                // bypass destruction of a base merely because its fields
+                // have a valid product representation. Scoped lowering may
+                // use that representation only when it schedules the entire
+                // destruction plan before introducing the local.
+                // A member whose class the program destroys is a component of
+                // its own, refused where it is converted.
+                if (destructors == DestructorModel::Refused && hierarchy_provides_destructor(canonical)) {
+                    model.rejection = "it or a base of it has a user-provided destructor, which runs where an object's "
+                                      "lifetime ends and is modeled only where it is verified and the object is a "
+                                      "local a block declares (SPEC.md CLASS-005, CLASS-015)";
                     break;
                 }
                 for (const auto& field : record_fields(canonical))

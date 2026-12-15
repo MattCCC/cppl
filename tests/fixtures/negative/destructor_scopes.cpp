@@ -2,9 +2,10 @@
 // A local's destructor is modeled where the block declaring it ends. A local an
 // init-statement declares lives until its statement ends, one with static
 // storage until the program ends, a temporary until its full-expression ends,
-// and an explicit destructor call ends a lifetime the block ends again. An
-// element or a member is destroyed with the object holding it. None of those
-// destructions is modeled.
+// and an explicit destructor call ends a lifetime the block ends again. None of
+// those destructions is modeled. An element or a member is destroyed with the
+// local holding it: `arrayed` and `held` each leave one its destructor may not
+// be run on.
 struct Lock {
     unsigned held;
 
@@ -63,14 +64,14 @@ struct Holder {
 verified unsigned arrayed(unsigned value)
     ensures (result == value)
 {
-    Lock locks[2]{{0u}, {0u}};
+    Lock locks[2]{{0u}, {1u}};
     return value;
 }
 
 verified unsigned held(unsigned value)
     ensures (result == value)
 {
-    Holder holder{{0u}, value};
+    Holder holder{{1u}, value};
     return holder.count;
 }
 

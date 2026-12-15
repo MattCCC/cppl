@@ -291,17 +291,30 @@ bool designates_storage(CXType written) {
 // storage may have changed forms a place of its own and owes its bound anew,
 // against the length current there.
 bool generation_current(const Locals& locals, const Local& entry) {
-    return !entry.formed_at.has_value() ||
-           (entry.formed_at->root < locals.size() && locals[entry.formed_at->root].version == entry.formed_at->version);
+    if (entry.destroyed)
+        return false;
+    if (!entry.formed_at)
+        return true;
+    const auto& generation = *entry.formed_at;
+    if (generation.root >= locals.size())
+        return false;
+    const auto& root = locals[generation.root];
+    return !root.destroyed && root.sequence.has_value() && root.version == generation.version;
 }
 
 std::optional<std::size_t> find_binding(const Locals& locals, CXCursor declaration, const std::vector<PlaceStep>& path,
                                         const Expr* index_term) {
     for (std::size_t index = locals.size(); index > 0; --index) {
-        if (locals[index - 1].same_place(declaration, path, index_term) &&
-            generation_current(locals, locals[index - 1])) {
+        const auto& candidate = locals[index - 1];
+        if (!candidate.same_place(declaration, path, index_term))
+            continue;
+        // Never skip a destroyed incarnation and find an older live one
+        // with the same declaration. Sequence elements of obsolete but
+        // still-live roots remain eligible for the generation check.
+        if (candidate.destroyed)
+            return std::nullopt;
+        if (generation_current(locals, candidate))
             return index - 1;
-        }
     }
     return std::nullopt;
 }
@@ -314,16 +327,25 @@ std::optional<std::size_t> find_binding(const Locals& locals, CXCursor declarati
 // sequence a new one, and the storage the name designates may be gone: using
 // it is undefined behavior, so it is refused rather than read as an unknown.
 std::optional<std::string> stale_borrow(const Locals& locals, std::size_t binding) {
+    if (binding >= locals.size())
+        return "the storage binding is no longer in scope";
     const Local& entry = locals[binding];
+    if (entry.destroyed)
+        return "'" + entry.spelling + "' has ended its lifetime";
+    const bool untracked =
+        entry.referent && (*entry.referent >= locals.size() || !generation_current(locals, locals[*entry.referent]));
+    const auto untracked_storage = [&] {
+        return "'" + entry.spelling + "' designates storage this body no longer tracks";
+    };
     if (!entry.borrows.has_value()) {
-        return std::nullopt;
+        return untracked ? std::optional{untracked_storage()} : std::nullopt;
     }
     if (entry.borrows->root >= locals.size()) {
-        return "'" + entry.spelling + "' designates storage this body no longer tracks";
+        return untracked_storage();
     }
     const Local& root = locals[entry.borrows->root];
-    if (root.version == entry.borrows->version) {
-        return std::nullopt;
+    if (!root.destroyed && root.sequence.has_value() && root.version == entry.borrows->version) {
+        return untracked ? std::optional{untracked_storage()} : std::nullopt;
     }
     const std::string what = entry.referent.has_value() ? "refers to an element of" : "views the storage of";
     const std::string since = root.sequence.has_value() && !root.sequence->invalidated.empty()
@@ -338,7 +360,12 @@ std::optional<std::string> stale_borrow(const Locals& locals, std::size_t bindin
 std::optional<std::size_t> find_local(const Locals& locals, CXCursor declaration, const std::vector<PlaceStep>& path,
                                       const Expr* index_term) {
     const auto binding = find_binding(locals, declaration, path, index_term);
-    return binding ? std::optional{locals[*binding].referent.value_or(*binding)} : std::nullopt;
+    if (!binding || stale_borrow(locals, *binding))
+        return std::nullopt;
+    const auto storage = locals[*binding].referent.value_or(*binding);
+    if (storage >= locals.size() || !generation_current(locals, locals[storage]))
+        return std::nullopt;
+    return storage;
 }
 
 // The canonical declaration of the class `member` is declared in: the identity
@@ -418,6 +445,35 @@ std::optional<CXCursor> enclosing_object_class(CXCursor at) {
     return search.found;
 }
 } // namespace
+
+std::optional<CXCursor> implicit_object_class(CXCursor at) {
+    return enclosing_object_class(at);
+}
+
+CXCursor original_base_object(CXCursor cursor) {
+    cursor = strip_parens(cursor);
+    for (unsigned depth = 0; depth < kMaxPlaceDepth; ++depth) {
+        if (clang_getCursorKind(cursor) != CXCursor_UnexposedExpr)
+            break;
+        const auto inner = children_of(cursor);
+        if (inner.size() != 1)
+            break;
+        const auto outer = clang_getCanonicalType(clang_getCursorType(cursor));
+        const auto nested = clang_getCanonicalType(clang_getCursorType(inner.front()));
+        // Never reinterpret a pointer conversion as an object conversion, or
+        // strip a user conversion/call. The identity map is obtained only
+        // from the actual base declarations and their unique subobjects.
+        if ((outer.kind == CXType_Pointer) != (nested.kind == CXType_Pointer) ||
+            !bridge::base_upcast(object_class_type(outer), object_class_type(nested)))
+            break;
+        cursor = strip_parens(inner.front());
+    }
+    return cursor;
+}
+
+std::optional<CXCursor> original_this_record(CXCursor cursor) {
+    return this_record(original_base_object(cursor));
+}
 
 // The constant element index a subscript selects, when Clang evaluated one.
 //
@@ -515,7 +571,8 @@ std::optional<ResolvedAccess> resolve_access(CXCursor cursor) {
             if (children.size() != 1 || dereferenced) {
                 return std::nullopt;
             }
-            // `*this` is the implicit object itself.
+            // Only a direct *this is the entire implicit object. A base
+            // subobject alone is not represented as the whole derived value.
             if (const std::optional<CXCursor> record = this_record(children[0])) {
                 return finish_receiver(cursor, record);
             }
@@ -553,7 +610,7 @@ std::optional<ResolvedAccess> resolve_access(CXCursor cursor) {
             // tree, so the member access has no child at all.
             const bool implicit_object = children.empty();
             const std::optional<CXCursor> explicit_object =
-                children.size() == 1 ? this_record(children[0]) : std::nullopt;
+                children.size() == 1 ? original_this_record(children[0]) : std::nullopt;
             if (implicit_object || explicit_object.has_value()) {
                 if (clang_getCursorKind(field) != CXCursor_FieldDecl || dereferenced) {
                     return std::nullopt;
@@ -605,7 +662,9 @@ std::optional<ResolvedAccess> resolve_access(CXCursor cursor) {
         } else {
             return std::nullopt;
         }
-        cursor = strip_parens(children[0]);
+        // Only a member selection already translated its field position to
+        // the original object. Other conversions cannot be discarded here.
+        cursor = kind == CXCursor_MemberRefExpr ? original_base_object(children[0]) : strip_parens(children[0]);
     }
     return std::nullopt;
 }

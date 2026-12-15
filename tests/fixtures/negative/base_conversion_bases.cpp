@@ -1,8 +1,11 @@
 // SPEC: CLASS-015, CONSTRUCT-148, CONSTRUCT-150
-// A base is modeled only as members of its derived class: a base of a class
-// declaring no virtual function, itself holding only data, a base subobject of
-// it once, whose members' names are no other member's of the class. Each class
-// below derives otherwise, so a member read through it is refused.
+// A base is modeled only as members of its derived class: a base subobject of
+// it once, whose members' names are no other member's of the class, and which
+// provides no copy constructor. Each of the first three classes and the last
+// derives otherwise, so a member read through it is refused. A base declaring
+// a virtual function or a constructor is followed: the claims of `dynamic`
+// and `built` take its member for the derived class's own, and are refused as
+// false.
 struct Plain {
     unsigned tag;
 };
@@ -60,7 +63,7 @@ struct FromDynamic : Dynamic {
 verified unsigned dynamic(const FromDynamic& value)
     ensures (result == value.extra)
 {
-    return value.extra;
+    return value.tag;
 }
 
 struct Built {
@@ -74,6 +77,22 @@ struct FromBuilt : Built {
 };
 
 verified unsigned built(const FromBuilt& value)
+    ensures (result == value.extra)
+{
+    return value.tag;
+}
+
+struct Copied {
+    unsigned tag;
+
+    Copied(const Copied& other) : tag(other.tag) {}
+};
+
+struct FromCopied : Copied {
+    unsigned extra;
+};
+
+verified unsigned copied(const FromCopied& value)
     ensures (result == value.extra)
 {
     return value.extra;

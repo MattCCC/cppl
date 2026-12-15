@@ -306,8 +306,8 @@ trust-translation-stated-json	compiler/driver/src/trust_report.cpp	json.key("ver
 trust-json-needs-a-compile	compiler/driver/src/driver.cpp	if (!options.emit_trust_report.empty() && (options.passthrough || options.inputs.empty())) {	if (false) {	^e2e_trust_report_json$
 xtu-unsafe-imported	compiler/obligations/src/contracts.cpp	recorded->entry.unsafe, recorded->entry.depends,	std::vector<artifact::UnsafeBlock>{}, recorded->entry.depends,	^e2e_cross_tu$|^unit_cross_unit_contracts_test$
 library-model-closure-through-calls	compiler/obligations/src/trust.cpp	changed = models[index].emplace(model, LibraryDependency{model, false}).second || changed;	changed = (models[index].contains(model) && false) || changed;	^e2e_containers$
-container-stale-view	clang/src/access.cpp	if (root.version == entry.borrows->version) {	if (true) {	^negative_containers$|^negative_integration_ledger$|^negative_cross_feature$|^negative_sequence_attacks$
-container-element-generation	clang/src/access.cpp	return !entry.formed_at.has_value() ||	return true ||	^negative_containers$|^negative_sequence_attacks$
+container-stale-view	clang/src/access.cpp	root.version == entry.borrows->version	true	^negative_containers$|^negative_integration_ledger$|^negative_cross_feature$|^negative_sequence_attacks$
+container-element-generation	clang/src/access.cpp	root.version == generation.version	true	^negative_containers$|^negative_sequence_attacks$
 sequence-mutator-new-generation	clang/src/sequence_statements.cpp	effects.push_back(new_generation(state[*root], where));	(void)where;	^negative_containers$|^negative_sequence_attacks$
 call-two-writable-views	clang/src/calls.cpp	for (const std::size_t other : written_roots) {	for (const std::size_t other : std::vector<std::size_t>{}) {	^negative_sequence_boundaries$
 call-span-parameter-written-twice	clang/src/calls.cpp	if (writes && std::ranges::any_of(written_span_parameters, [&](CXCursor written_parameter) {	if (false && writes && std::ranges::any_of(written_span_parameters, [&](CXCursor written_parameter) {	^negative_sequence_boundaries$
@@ -368,7 +368,7 @@ operator-parameters-after-operator	compiler/frontend/src/recognizer_declarators.
 operator-conversion-function-verified	compiler/frontend/src/recognizer_state.hpp	if (type_start >= *name && !constructor && !conversion) {	if (type_start >= *name && !constructor) {	^unit_recognizer_test$|^e2e_operator_calls$
 call-element-beside-reallocatable-container	clang/src/calls.cpp	(container.storage != owner && !may_alias(holder, state[owner]))) {	true || (container.storage != owner && !may_alias(holder, state[owner]))) {	^negative_sequence_boundaries$
 deref-symbolic-index-overlaps	clang/src/aliasing.cpp	if (other.has_symbolic_step() || target.has_symbolic_step()) {	if (false && (other.has_symbolic_step() || target.has_symbolic_step())) {	^negative_memory_capabilities$
-record-user-destructor-unmodeled	clang/src/types.cpp	                    has_user_provided_destructor(definition)) {	                    false && has_user_provided_destructor(definition)) {	^negative_verified_methods$
+record-user-destructor-unmodeled	clang/src/types.cpp	destructors == DestructorModel::Refused && hierarchy_provides_destructor(canonical)	false && destructors == DestructorModel::Refused && hierarchy_provides_destructor(canonical)	^negative_(destructors|destructor_casts_adversarial)$
 format-keeps-directives	compiler/formatter/src/format.cpp	return spans_overlap(edit.span, source::ByteSpan{begin, end - begin});	return false && spans_overlap(edit.span, source::ByteSpan{begin, end - begin});	^formatter_test$
 format-document-fixed-point	compiler/formatter/src/format.cpp	    if (!ranges.empty() || !first.ok || first.edits.empty()) {	    if (true) {	^formatter_test$
 lsp-meaning-option-unverified	src/lsp/src/compile_commands.cpp	if (argument.starts_with("-f") && !passed_on(argument) && !ignorable_flag(argument)) {	if (false && argument.starts_with("-f") && !passed_on(argument) && !ignorable_flag(argument)) {	^lsp_compile_commands_test$
@@ -587,7 +587,7 @@ unread-thread-local-member	clang/src/throwing_sites.cpp	    if (closed && (kind 
 unread-thread-local-definition	clang/src/throwing_sites.cpp	    const CXCursor definition = clang_getCursorDefinition(variable);	    const CXCursor definition = variable;	^negative_unsafe_exits_adversarial$
 destructor-postcondition-old-only	compiler/elaboration/src/elaborate_contracts.cpp	reads_parameter(*ensured, a_destroyed_member, Read::OutsideEntryState);	reads_parameter(*ensured, a_destroyed_member, Read::InEntryState);	^negative_verified_methods$
 destructor-virtual-refused	clang/src/signature.cpp	    if (destructor && clang_CXXMethod_isVirtual(cursor) != 0) {	    if (false && destructor && clang_CXXMethod_isVirtual(cursor) != 0) {	^negative_destructors$
-destructor-member-destructor-refused	clang/src/signature.cpp	        if (std::optional<std::string> part = destroyed_part(clang_getCursorSemanticParent(cursor))) {	        if (std::optional<std::string> part = std::optional<std::string>{}) {	^negative_destructors$
+destructor-member-destruction-owed	clang/src/destructions.cpp	if (!requires_program_destruction(type))	if (true || !requires_program_destruction(type))	^negative_destructors$
 destructor-scheduled-in-block-only	clang/src/destructions.cpp	        (next.outer != nullptr &&	        (false &&	^negative_destructors$
 base-decomposed-fields	clang/src/base_subobjects.cpp	    if (!decomposed_bases(record).empty()) {	    if (false) {	^e2e_base_conversion$|^e2e_multiple_inheritance$
 base-decomposed-names	clang/src/base_subobjects.cpp	        if (!name.empty() && std::ranges::contains(names, name)) {	        if (false) {	^negative_base_conversion$
@@ -886,7 +886,7 @@ goto-leaves-loops	clang/src/jumps.cpp	            level = frame.exit;	          
 goto-skipped-declaration	clang/src/jumps.cpp	            if (clang_getCursorKind(list[skipped]) == CXCursor_DeclStmt) {	            if (false) {	^negative_goto_statements$
 value-init-zero	clang/src/value_initialization.cpp	first.node = IntLiteral{leaf.member_initializer.value_or(0)};	first.node = IntLiteral{leaf.member_initializer.value_or(1)};	^negative_member_storage$
 value-init-default-member-initializer	clang/src/value_initialization.cpp	if (next.field.has_value() && has_default_member_initializer(*next.field)) {	if (next.field.has_value() && (false && has_default_member_initializer(*next.field))) {	^negative_member_storage$
-value-init-constructor	clang/src/value_initialization.cpp	if (record && declares_constructor(canonical)) {	if (false && record && declares_constructor(canonical)) {	^negative_member_storage$
+value-init-constructor	clang/src/value_initialization.cpp	if (record && (!memberwise_default(canonical) || effectful_base_construction(canonical))) {	if (record && effectful_base_construction(canonical)) {	^negative_member_storage$
 value-init-designated	clang/src/value_initialization.cpp	            if (auto refusal = left_out(clang_getCursorType(list), type, written, prefix, member, false, refused,	            if (auto refusal = left_out(clang_getCursorType(list), type, written, prefix, member, true, refused,	^negative_member_storage$
 value-init-scalar-braces	clang/src/expressions.cpp	        if (elements.size() != 1) {	        if (elements.size() != 2) {	^negative_member_storage$
 std-array-element-not-through-pointer	clang/src/formed_places.cpp	if (access && access->dereferenced && !access->symbolic_indices.empty()) {	if (false) {	^negative_member_storage$
@@ -914,7 +914,7 @@ binding-unsequenced	clang/src/decompositions.cpp	if (std::ranges::none_of(operan
 binding-call-may-write	clang/src/decompositions.cpp	            return call_may_write(cursor);	            return false && call_may_write(cursor);	^negative_structured_bindings$
 binding-written-storage	clang/src/write_scan.cpp	if (const auto bound = binding_access(declaration))	if (const auto bound = std::optional<ResolvedAccess>{})	^e2e_structured_bindings$
 binding-parameter-followed	clang/src/lowering.cpp	if (is_decomposition(child)) {	if (false) {	^e2e_structured_bindings$
-refined-object-boundary	clang/src/control.cpp	    if (!unowed_objects(locals).empty()) {	    if (unowed_objects(locals).empty() && false) {	^negative_refined_objects$
+refined-object-boundary	clang/src/control.cpp	if (!pending->empty()) {	if (false && !pending->empty()) {	^negative_refined_objects$
 refined-object-initialization	clang/src/declarations.cpp	        return owing_objects(declaring, declaration, rest);	        return rest(declaring);	^negative_refined_objects$
 refined-object-assignment	clang/src/writes.cpp	        return owing_in_turn(state, assigned, statement,	        return [&](const Branch& owed) { return owed(assigned); }(	^negative_refined_objects$
 refined-object-update	clang/src/writes.cpp	        return owing_objects(updated, statement,	        return [&](const Branch& owed) { return owed(updated); }(	^negative_refined_objects$
@@ -935,8 +935,8 @@ refined-object-exit-premise	compiler/obligations/src/contracts_build.cpp	plan.po
 refined-object-premise-leaves	compiler/obligations/src/contracts_build.cpp	path.push_back(static_cast<std::uint32_t>(index));	path.push_back(static_cast<std::uint32_t>(aggregate->operands.size() - 1 - index));	^e2e_refined_objects$
 refined-object-override	compiler/obligations/src/contracts_overrides.cpp	if (!function.object_premises.empty()) {	if (false) {	^negative_refined_objects$
 refined-object-premises	clang/src/bridge.cpp	function.object_premises = std::move(*premises);	static_cast<void>(premises);	^(e2e|negative)_refined_objects$
-constructor-member-list-left-out	clang/src/constructions.cpp	step.constant = inner.member_initializer.value_or(0);	step.constant = std::int64_t{0};	^e2e_constructors$
-constructor-member-copy	clang/src/constructors.cpp	clang_Cursor_isNull(aggregates::braced_list(member.value)) != 0) {	false) {	^negative_constructors$
+constructor-member-list-left-out	clang/src/constructions.cpp	                        step.constant = inner.member_initializer.value_or(0);	                        step.constant = std::int64_t{0};	^e2e_constructors$
+constructor-member-copy	clang/src/constructors.cpp	clang_Cursor_isNull(aggregates::braced_list(member.value)) != 0 &&	false &&	^negative_constructors$
 operator-call-object-first	clang/src/call_objects.cpp	const bool object_first = operator_form(call, callee) || static_operator_form(call, callee);	const bool object_first = (false && operator_form(call, callee)) || static_operator_form(call, callee);	^(e2e|negative)_operator_calls$
 operator-call-argument-count	clang/src/call_objects.cpp	return operator_form(call, callee) || static_operator_form(call, callee) ? count - 1 : count;	return (false && operator_form(call, callee)) || static_operator_form(call, callee) ? count - 1 : count;	^(e2e|negative)_operator_calls$
 operator-call-form	clang/src/call_objects.cpp	return !children.empty() && (clang_getCursorKind(children.front()) != CXCursor_MemberRefExpr ||	return false && !children.empty() && (clang_getCursorKind(children.front()) != CXCursor_MemberRefExpr ||	^(e2e|negative)_operator_calls$
@@ -1096,6 +1096,7 @@ bool-update-increment-refused	clang/src/writes.cpp	(boolean ? operands.size() !=
 bool-update-converted-back	clang/src/writes.cpp	value = boolean ? boolean_conversion(std::move(value), std::move(storage), statement)	value = false ? boolean_conversion(std::move(value), std::move(storage), statement)	^(e2e|negative)_bool_integers$
 narrow-increment-computed-at-int	clang/src/writes.cpp	compute_at(signature.int_width, true);	(void)compute_at;	^negative_bit_operations_adversarial$
 narrow-increment-target-int	compiler/driver/src/target.cpp	target.int_width = int_width_of(*macros);	target.int_width = 32;	^negative_bit_operations_adversarial$
+constructor-default-argument-pure	clang/src/constructions.cpp	return stated && delegation_argument(*stated, owner, remaining);	return stated.has_value();	^negative_constructors$
 pure-guard-unfolded	compiler/obligations/src/generate_terms.cpp	callee = guarded->definition;	(void)guarded;	^e2e_verified_pure_applications$
 pure-guard-not-total	compiler/obligations/src/generate.cpp	} else if (guard.has_value()) {	} else if (false && guard.has_value()) {	^negative_verified_pure_applications$
 pure-guard-unverified-applier	compiler/obligations/src/generate.cpp	if (guarded != applied.end()) {	if (false && guarded != applied.end()) {	^negative_verified_pure_applications$

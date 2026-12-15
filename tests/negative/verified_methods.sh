@@ -119,9 +119,9 @@ fi
 # destructor is verified, when it runs at each of those exits
 # (`fixtures/destructors.cpp`).
 refuse methods_destructor_effects \
-    "methods_destructor_effects.cpp:22:15: error [unsupported-semantics]: verified function 'set' has a body this implementation cannot state as a value: local 'guard' has type 'Guard', which is not modeled: it has a user-provided destructor" \
-    "methods_destructor_effects.cpp:29:14: error [unsupported-semantics]: verified function 'kept' has a body this implementation cannot state as a value: local 'guard' has type 'Guard', which is not modeled: it has a user-provided destructor" \
-    "methods_destructor_effects.cpp:39:15: error [unsupported-semantics]: verified function 'set_templated' has a body this implementation cannot state as a value: local 'holder' has type 'Holder<int>', which is not modeled: it has a user-provided destructor"
+    "methods_destructor_effects.cpp:22:15: error [unsupported-semantics]: verified function 'set' has a body this implementation cannot state as a value: local 'guard': destructor 'Guard::~Guard' runs where the object's lifetime ends, and its effects are not modeled: it is not verified (SPEC.md CLASS-020)" \
+    "methods_destructor_effects.cpp:29:14: error [unsupported-semantics]: verified function 'kept' has a body this implementation cannot state as a value: local 'guard': destructor 'Guard::~Guard' runs where the object's lifetime ends, and its effects are not modeled: it is not verified (SPEC.md CLASS-020)" \
+    "methods_destructor_effects.cpp:39:15: error [unsupported-semantics]: verified function 'set_templated' has a body this implementation cannot state as a value: local 'holder': destruction subobject is incomplete, a union or a template specialization"
 
 # SPEC: TEMPLATE-001, CLASS-015
 refuse methods_member_template \
@@ -207,7 +207,7 @@ refuse methods_unmodeled_receivers \
     "methods_unmodeled_receivers.cpp:23:23: error [unsupported-semantics]: verified member function 'Derived::get' is not verified by this implementation: its implicit object is not one this implementation models: its class has a base subobject 'Base' with data members, whose storage the receiver model does not follow: its member 'value' has the name of a member of its base, so the name selects no one member (SPEC.md CLASS-015)"
 refuse methods_unmodeled_uses \
     "methods_unmodeled_uses.cpp:21:23: error [unsupported-semantics]: verified function 'Cursor::same' has a body this implementation cannot state as a value: 'this' is not modeled" \
-    "methods_unmodeled_uses.cpp:33:23: error [unsupported-semantics]: verified function 'Cursor::origin_value' has a body this implementation cannot state as a value: 'const Derived' is not decomposed: its base subobject is not modeled: its base 'Base' declares a constructor, a destructor, a member template or a virtual function, which creating, destroying or dispatching on the object may run (SPEC.md CLASS-015)" \
+    "methods_unmodeled_uses.cpp:33:23: error [unsupported-semantics]: verified function 'Cursor::origin_value' has a body this implementation cannot state as a value: 'const Derived' is not decomposed: its base subobject is not modeled: its base 'Base' declares a constructor, destructor or member template whose lifetime or instantiation semantics are not modeled through a base (SPEC.md CLASS-015)" \
     "methods_unmodeled_uses.cpp:39:23: error [unsupported-semantics]: verified function 'Cursor::through' has a body this implementation cannot state as a value: a call through a pointer to member function is not modeled"
 
 # SPEC: CLASS-011, TUBOUND-003, TUBOUND-001

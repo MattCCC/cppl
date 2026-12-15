@@ -4,10 +4,11 @@
 // of a temporary, a discarded temporary, a temporary assigned to a local, the
 // left operand of a comma, the arms of a conditional, a `const` reference
 // extending a temporary, a cast whose member is another cast's member, a copy
-// of a local, an init-statement's local, a member of an outer aggregate, a
-// function returning a list and its caller, and a refinement of the class:
-// each destroys an object where nothing models the destructor running, and
-// each is refused by name, before any claim is weighed. The forms the
+// of a local, an init-statement's local, a function returning a list and its
+// caller, and a refinement of the class: each destroys an object where nothing
+// models the destructor running, and each is refused by name, before any claim
+// is weighed. A member of an outer aggregate is destroyed with it, and `outer`
+// is refused because it leaves that member held. The forms the
 // language does model are in `destructor_casts_adversarial.cpp`.
 
 struct Lock {

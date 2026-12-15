@@ -7,6 +7,7 @@
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/representation.hpp"
 #include "decompositions.hpp"
+#include "defaulted_members.hpp"
 #include "lowering.hpp"
 #include "places.hpp"
 #include "refinements.hpp"
@@ -63,6 +64,9 @@ std::optional<std::string> BodyLowering::collect_leaves(const Type& type, CXCurs
         return "'" + written + "' of type '" + type.spelling +
                "' is not initialized by an aggregate initializer, so this body cannot state what each member holds";
     }
+    const auto record_type = clang_getCanonicalType(clang_getCursorType(list));
+    if (!array && record_type.kind == CXType_Record && effectful_base_construction(record_type))
+        return "'" + written + "' needs explicit verified base construction, not memberwise aggregate initialization";
     const std::vector<CXCursor> elements = children_of(list);
     if (std::ranges::any_of(elements, designated_element)) {
         return designated_leaves(list, type, written, prefix, leaves);
@@ -87,7 +91,7 @@ std::optional<std::string> BodyLowering::collect_leaves(const Type& type, CXCurs
                        "' without braces of its own, and an initializer that leaves out a base's braces is not "
                        "modeled";
             }
-            const Type base_type = convert_type(base, 0, ReferenceModel::Opaque, refinements);
+            const Type base_type = convert_type(base, 0, ReferenceModel::Opaque, refinements, DestructorModel::Scoped);
             const std::size_t members = base_type.representation.components.size();
             offset += members;
             if (members != 0) {
@@ -277,8 +281,26 @@ std::optional<Expr> BodyLowering::lower_object(CXCursor declaration, const std::
         object.refinements = std::move(*resolved);
     }
     register_refined_object(declaration, object);
-    const Branch initialized = [&](const Locals& declaring) {
-        return owing_objects(declaring, declaration, rest);
+    const Branch initialized = [&](const Locals& declaring) -> std::optional<Expr> {
+        const bool scheduled = std::ranges::any_of(destructions, [&](const Destruction& item) {
+            return clang_equalCursors(item.declaration, declaration) != 0;
+        });
+        if (!scheduled)
+            return owing_objects(declaring, declaration, rest);
+        Locals live = declaring;
+        const auto version = next_version++;
+        Local anchor{.declaration = declaration,
+                     .version = version,
+                     .type = boolean_type(),
+                     .spelling = "lifetime of '" + name + "'"};
+        anchor.lifetime_anchor = true;
+        anchor.tracks_initialization = true;
+        live.push_back(std::move(anchor));
+        auto body = owing_objects(live, declaration, rest);
+        if (!body)
+            return std::nullopt;
+        return bind(version, anonymous_place("lifetime of '" + name + "'"), boolean_literal(true, declaration),
+                    std::move(*body), declaration, boolean_type());
     };
     // A local initialized from a whole value of its type -- a copy or a
     // move of another object, or a call's result -- takes each member from
@@ -289,6 +311,24 @@ std::optional<Expr> BodyLowering::lower_object(CXCursor declaration, const std::
     // (SPEC.md CONTRACT-011).
     if (const std::optional<CXCursor> construction = provided_construction(initializer)) {
         return lower_constructed(declaration, name, *construction, locals, initialized, depth);
+    }
+    // An empty class does not require an invented scalar field. Only a
+    // directly resolved effect-free initialization may enter this route;
+    // a provided constructor above still runs its actual verified contract.
+    const auto canonical = clang_getCanonicalType(clang_getCursorType(declaration));
+    if (object.kind == TypeKind::Value && object.representation.kind == source::RepresentationKind::Record &&
+        object.representation.rejection.empty() && object.representation.components.empty() &&
+        object.projections.empty() && canonical.kind == CXType_Record && bridge::record_fields(canonical).empty() &&
+        !bridge::record_has_base(canonical)) {
+        if (!object.refinements.empty())
+            return reject("an empty refined record has no modeled whole-value introduction");
+        if (!memberwise_default(canonical))
+            return reject("empty record initialization has an unresolved constructor");
+        const auto list = aggregates::braced_list(initializer);
+        const bool empty_list = !clang_Cursor_isNull(list) && children_of(list).empty();
+        if (!default_initializes(declaration, initializer) && !implicitly_value_initializes(initializer) && !empty_list)
+            return reject("empty record initialization may run an unmodeled conversion or copy");
+        return initialized(locals);
     }
     if (aggregates::initializes_whole(initializer)) {
         StructHooks hooks(*this);
@@ -453,16 +493,33 @@ std::optional<Expr> BodyLowering::lower_declaration(const std::vector<CXCursor>&
     const auto canonical = clang_getCanonicalType(written);
     const bool reference = canonical.kind == CXType_LValueReference || canonical.kind == CXType_RValueReference;
     const CXType value_type = reference ? reference_value_type(written) : written;
-    // A local of a class whose verified destructor runs where its lifetime
-    // ends is its members, and that destructor runs at each end (SPEC.md
-    // CLASS-005).
-    const std::optional<CXCursor> destructor = reference ? std::nullopt : scheduled_destructor(written);
+    // Resolve all destruction that C++ runs, including an implicit derived
+    // destructor which has no cursor/body of its own. An unresolved plan is
+    // not the empty plan: it cannot authorize a scoped value representation.
+    std::expected<std::vector<DestructionStep>, std::string> destruction = std::vector<DestructionStep>{};
+    if (!reference)
+        destruction = destruction_plan(written);
+    if (!destruction)
+        return reject("local '" + name + "': " + destruction.error());
     Type type = convert_type(value_type, 0, ReferenceModel::Opaque, refinements,
-                             destructor.has_value() ? DestructorModel::Scoped : DestructorModel::Refused);
-    if (destructor.has_value()) {
-        if (std::optional<std::string> refused = schedule_destruction(declaration, *destructor, name, next)) {
-            return reject(std::move(*refused));
+                             destruction->empty() ? DestructorModel::Refused : DestructorModel::Scoped);
+    if (!destruction->empty()) {
+        std::vector<std::vector<PlaceStep>> paths;
+        const bool empty_record =
+            type.kind == TypeKind::Value && type.representation.kind == source::RepresentationKind::Record &&
+            type.representation.rejection.empty() && type.representation.components.empty() &&
+            type.projections.empty() && bridge::record_fields(clang_getCanonicalType(value_type)).empty() &&
+            !bridge::record_has_base(clang_getCanonicalType(value_type));
+        if (!empty_record && (!aggregates::structural(type) || !aggregates::leaf_paths(type, {}, paths)))
+            return reject("local '" + name + "' has destruction but no tracked receiver representation");
+        for (const auto& step : *destruction) {
+            for (const auto& leaf : step.embedded) {
+                if (!std::ranges::contains(paths, leaf.path))
+                    return reject("local '" + name + "' does not contain a destructor's receiver leaf");
+            }
         }
+        if (auto refused = schedule_destruction(declaration, std::move(*destruction), name, next))
+            return reject(std::move(*refused));
     }
     // A vector, a string or a span local is the root of a modeled sequence,
     // whose versions carry its length (RFC 0020 §3).

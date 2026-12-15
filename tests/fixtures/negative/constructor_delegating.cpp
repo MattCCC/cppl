@@ -1,6 +1,6 @@
-// SPEC: CONTRACT-011, CLASS-015
-// Delegating construction is not modeled, so a constructor that delegates is
-// refused rather than verified as though its target had not run.
+// SPEC: CLASS-019
+// A delegating constructor has what its target establishes and no more: the
+// target leaves 1 in the member this one claims holds 2.
 struct Meter {
     unsigned reading;
 
@@ -11,7 +11,7 @@ struct Meter {
     }
 
     verified Meter()
-        ensures (reading == 1u)
+        ensures (reading == 2u)
         : Meter(1u)
     {
     }

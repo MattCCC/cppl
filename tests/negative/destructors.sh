@@ -81,13 +81,15 @@ refuse destructor_indeterminate \
     "destructor_indeterminate.cpp:18:5: note: a destructor runs on its object where the object's lifetime ends and is handed each of its members, as any member function is; a member holding an indeterminate value there is read undefined (SPEC.md CLASS-005, DEFINEDBEHAVIOR-010)"
 
 # SPEC: CLASS-005, CLASS-016
-# A virtual destructor may run in place of a base's, and a member's destructor
-# runs after the body of its object's, so a local of its class is refused at
-# that member.
+# A virtual destructor may run in place of a base's, which is not modeled. A
+# member's destructor runs after the body of its object's: one nothing verifies
+# refuses that destructor and each local of the class, and a verified one is
+# owed its precondition by the body.
 refuse destructor_dispatched \
-    "destructor_dispatched.cpp:9:22: error [unsupported-semantics]: verified destructor 'Virtual::~Virtual' is not verified by this implementation: it is virtual, so destroying an object through a base may run it in place of the base's destructor, and dispatched destruction is not modeled (SPEC.md CLASS-005, CLASS-016)" \
-    "destructor_dispatched.cpp:24:14: error [unsupported-semantics]: verified destructor 'Outer::~Outer' is not verified by this implementation: destroying its object runs the destructor of its member 'inner' after its body, which is not modeled (SPEC.md CLASS-005)" \
-    "destructor_dispatched.cpp:30:19: error [unsupported-semantics]: verified function 'outer_local' $body: local 'outer.inner' has type 'Inner', which is not modeled: it has a user-provided destructor, which runs where an object's lifetime ends and whose effects are not modeled (SPEC.md CLASS-015)"
+    "destructor_dispatched.cpp:10:22: error [unsupported-semantics]: verified destructor 'Virtual::~Virtual' is not verified by this implementation: it is virtual, so destroying an object through a base may run it in place of the base's destructor, and dispatched destruction is not modeled (SPEC.md CLASS-005, CLASS-016)" \
+    "destructor_dispatched.cpp:25:14: error [unsupported-semantics]: verified function 'Outer::~Outer' $body: destructor 'Inner::~Inner' runs where the object's lifetime ends, and its effects are not modeled: it is not verified (SPEC.md CLASS-020)" \
+    "destructor_dispatched.cpp:35:5: error [unsupported-semantics]: verified function 'outer_local' cannot be stated to the formal core: 'Outer::~Outer' is not available to the formal core as a definition" \
+    "destructor_dispatched.cpp:46:8: error [kernel-rejection]: call-site precondition for 'Kept::~Kept -> Lock::~Lock' is not proven"
 
 # SPEC: CLASS-005, EXCEPT-001
 # An exception leaving a local's scope runs its destructor at the values its
@@ -100,24 +102,24 @@ refuse destructor_exceptions \
     "destructor_exceptions.cpp:51:5: error [kernel-rejection]: call-site precondition for 'throwing_call -> Lock::~Lock' is not proven"
 
 # SPEC: CLASS-005, STMT-008
-# A lifetime that does not end with a block, that an explicit destructor call
-# ends early, or that ends with the array or the object holding it, is not one
-# whose destruction is modeled.
+# A lifetime that does not end with a block, or that an explicit destructor call
+# ends early, is not one whose destruction is modeled. One that ends with the
+# array or the object holding it is, and owes the destructor's precondition.
 scoped="is declared where its lifetime does not end with a block: the destructor 'Lock::~Lock' runs where it ends, which is modeled only for a local a statement of a block declares (SPEC.md CLASS-005)"
 refuse destructor_scopes \
-    "destructor_scopes.cpp:17:19: error [unsupported-semantics]: verified function 'selected' $body: local 'lock' $scoped" \
-    "destructor_scopes.cpp:26:19: error [unsupported-semantics]: verified function 'counted' $body: local 'lock' $scoped" \
-    "destructor_scopes.cpp:37:19: error [unsupported-semantics]: verified function 'kept' $body: local 'lock' has static storage and is not a constant: it keeps its value from one call to the next, and any code with access to it, another thread's included, may change it, so no value read from it is stable without a thread model, which is not modeled (SPEC.md E.19, CONCUR-002, CONSTRUCT-106)" \
-    "destructor_scopes.cpp:44:19: error [unsupported-semantics]: verified function 'temporary' $body: 'Lock' is not decomposed: it has a user-provided destructor, which runs where an object's lifetime ends and whose effects are not modeled (SPEC.md CLASS-015)" \
-    "destructor_scopes.cpp:50:19: error [unsupported-semantics]: verified function 'ended_twice' $body: call does not resolve to an ordinary function" \
-    "destructor_scopes.cpp:63:19: error [unsupported-semantics]: verified function 'arrayed' $body: local 'locks[0]' has type 'Lock', which is not modeled: it has a user-provided destructor, which runs where an object's lifetime ends and whose effects are not modeled (SPEC.md CLASS-015)" \
-    "destructor_scopes.cpp:70:19: error [unsupported-semantics]: verified function 'held' $body: local 'holder.lock' has type 'Lock', which is not modeled: it has a user-provided destructor, which runs where an object's lifetime ends and whose effects are not modeled (SPEC.md CLASS-015)"
+    "destructor_scopes.cpp:18:19: error [unsupported-semantics]: verified function 'selected' $body: local 'lock' $scoped" \
+    "destructor_scopes.cpp:27:19: error [unsupported-semantics]: verified function 'counted' $body: local 'lock' $scoped" \
+    "destructor_scopes.cpp:38:19: error [unsupported-semantics]: verified function 'kept' $body: local 'lock' has static storage and is not a constant: it keeps its value from one call to the next, and any code with access to it, another thread's included, may change it, so no value read from it is stable without a thread model, which is not modeled (SPEC.md E.19, CONCUR-002, CONSTRUCT-106)" \
+    "destructor_scopes.cpp:45:19: error [unsupported-semantics]: verified function 'temporary' $body: 'Lock' is not decomposed: it or a base of it has a user-provided destructor, which runs where an object's lifetime ends and is modeled only where it is verified and the object is a local a block declares (SPEC.md CLASS-005, CLASS-015)" \
+    "destructor_scopes.cpp:51:19: error [unsupported-semantics]: verified function 'ended_twice' $body: call does not resolve to an ordinary function" \
+    "destructor_scopes.cpp:68:5: error [kernel-rejection]: call-site precondition for 'arrayed -> Lock::~Lock' is not proven" \
+    "destructor_scopes.cpp:75:5: error [kernel-rejection]: call-site precondition for 'held -> Lock::~Lock' is not proven"
 
 # SPEC: CLASS-005, CLASS-015, DEFINEDBEHAVIOR-026
 # A destructor is declared not to throw, and one that is not verified runs code
 # whose effects are not modeled.
 refuse destructor_declarations \
-    "destructor_declarations.cpp:11:19: error [unsupported-semantics]: verified function 'unverified_local' $body: local 'local' has type 'Unverified', which is not modeled: it has a user-provided destructor, which runs where an object's lifetime ends and whose effects are not modeled (SPEC.md CLASS-015)" \
+    "destructor_declarations.cpp:11:19: error [unsupported-semantics]: verified function 'unverified_local' $body: local 'local': destructor 'Unverified::~Unverified' runs where the object's lifetime ends, and its effects are not modeled: it is not verified (SPEC.md CLASS-020)" \
     "destructor_declarations.cpp:25:14: error [unsupported-semantics]: verified function 'Calls::~Calls' $body: it calls 'plain' at line 28, which is not declared not to throw, and '~Calls' is declared not to throw" \
     "destructor_declarations.cpp:36:14: error [unsupported-semantics]: verified function 'Throws::~Throws' $body: it throws at line 40, and '~Throws' is declared not to throw"
 

@@ -7,7 +7,8 @@
 // member or an object a reference names: the cast designates that object, or
 // its subobject of the class cast to, read as the conversion to a base reads
 // it. A `dynamic_cast` to a reference to a base tests nothing and is that
-// conversion. Every claim here is proven; `negative/downcasts_claims.cpp`
+// conversion, and one down an object of a polymorphic class whose dynamic type
+// is the class cast to designates that object. Every claim here is proven; `negative/downcasts_claims.cpp`
 // claims each of them wrongly, and `negative/downcasts.sh` refuses those
 // claims and every downcast whose object's dynamic type is not known here to
 // be the class cast to.
@@ -75,10 +76,33 @@ verified unsigned dynamic_up(const Further& further)
     return dynamic_cast<const Base&>(further).tag;
 }
 
+// A parameter passed by value has its own class as its dynamic type, so the
+// dynamic_cast back to it succeeds.
+struct Shape {
+    virtual unsigned sides() const = 0;
+};
+
+struct Square : Shape {
+    unsigned side;
+
+    unsigned sides() const override {
+        return 4u;
+    }
+};
+
+verified unsigned dynamic_polymorphic(Square square)
+    ensures (result == square.side)
+{
+    return dynamic_cast<const Square&>(static_cast<const Shape&>(square)).side;
+}
+
 int main() {
     const Further further{{{1u}, 2u}, 3u};
     const Holder holder{{{4u}, 5u}, 6u};
     std::printf("%u %u %u %u %u %u\n", from_local(7u), from_parameter(further), from_member(holder),
                 from_reference(further), c_style(further), dynamic_up(further));
+    Square square;
+    square.side = 9u;
+    std::printf("%u\n", dynamic_polymorphic(square));
     return 0;
 }

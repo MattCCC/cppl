@@ -827,10 +827,14 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
         // The implicit object's arguments come first, in the order of the
         // callee's leaves, each the object's own storage at that path.
         if (callee_receiver.has_value() && object.has_value()) {
+            if (object->base_fields && writes_unsafely(signature.unsafe_effects, referenced))
+                return unsupported_expression(cursor,
+                                              "unsafe effects on a derived receiver cannot be confined to its base");
             for (const ReceiverLeaf& leaf : callee_receiver->leaves) {
-                std::vector<PlaceStep> path = object->path;
-                path.insert(path.end(), leaf.path.begin(), leaf.path.end());
-                Expr argument = receiver_argument(*object, path, leaf, signature, locals, cursor);
+                const auto path = receiver_path(*object, leaf.path);
+                if (!path)
+                    return unsupported_expression(cursor, "the callee's receiver leaf has no exact storage path");
+                Expr argument = receiver_argument(*object, *path, leaf, signature, locals, cursor);
                 if (std::holds_alternative<Unsupported>(argument.node)) {
                     return argument;
                 }
