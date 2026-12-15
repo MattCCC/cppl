@@ -123,7 +123,7 @@ struct Result {
     bool implementation_defined = false;
 };
 
-enum class Standard { Cxx17, Cxx20 };
+enum class Standard : std::uint8_t { Cxx17, Cxx20 };
 
 // C++'s verdict on `a op b` and its value, from the host.
 template <typename T> Result evaluate(char op, T a, T b) {

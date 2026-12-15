@@ -14,6 +14,7 @@
 // ordinary name, and nothing here touches it.
 
 #include "cppl/frontend/token.hpp"
+#include "cppl/source/location.hpp"
 #include "projector.hpp"
 
 #include <cstddef>

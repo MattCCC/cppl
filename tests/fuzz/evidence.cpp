@@ -60,9 +60,10 @@ void check(const std::string& text) {
                     std::ranges::none_of(obligation.premises,
                                          [](const artifact::EvidencePremise& premise) { return premise.name.empty(); }),
                     "never proven relative to a premise with no name");
-                require(cppl::kernel::check(context, artifact::checked_proposition(obligation), *obligation.proof,
-                                            cppl::kernel::CoreLimits{})
-                            .has_value(),
+                require(obligation.proof.has_value() &&
+                            cppl::kernel::check(context, artifact::checked_proposition(obligation), *obligation.proof,
+                                                cppl::kernel::CoreLimits{})
+                                .has_value(),
                         "PROVEN only when the kernel accepts the proof");
                 break;
             case artifact::RecheckStatus::Trusted:

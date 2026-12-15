@@ -1,6 +1,7 @@
 #include "cppl/artifact/evidence.hpp"
 #include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proposition.hpp"
+#include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
 #include "evidence_names.hpp"
 #include "evidence_reader.hpp"

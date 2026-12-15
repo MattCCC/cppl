@@ -15,6 +15,7 @@
 // leave the magnitude the kernel holds is refused rather than wrapped, and a
 // false claim has no small certificate the kernel accepts.
 
+#include "cppl/kernel/box.hpp"
 #include "cppl/kernel/check.hpp"
 #include "cppl/kernel/context.hpp"
 #include "cppl/kernel/linear.hpp"

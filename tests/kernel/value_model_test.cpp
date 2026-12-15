@@ -9,7 +9,6 @@
 #include "cppl/testing/test.hpp"
 
 #include <compare>
-#include <variant>
 
 namespace {
 namespace k = cppl::kernel;
