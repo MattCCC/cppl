@@ -1,12 +1,10 @@
 {
   "version": 6,
-
   "cmakeMinimumRequired": {
     "major": 3,
     "minor": 25,
     "patch": 0
   },
-
   "configurePresets": [
     {
       "name": "base",
@@ -16,7 +14,6 @@
         "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
       }
     },
-
     {
       "name": "dev",
       "displayName": "Development",
@@ -30,7 +27,6 @@
         "CPPL_ENABLE_HARDENING": "ON"
       }
     },
-
     {
       "name": "release",
       "displayName": "Release",
@@ -44,7 +40,6 @@
         "CPPL_ENABLE_HARDENING": "ON"
       }
     },
-
     {
       "name": "asan",
       "displayName": "AddressSanitizer",
@@ -65,7 +60,6 @@
         "CPPL_ENABLE_TSAN": "OFF"
       }
     },
-
     {
       "name": "ubsan",
       "displayName": "UndefinedBehaviorSanitizer",
@@ -86,7 +80,6 @@
         "CPPL_ENABLE_TSAN": "OFF"
       }
     },
-
     {
       "name": "tsan",
       "displayName": "ThreadSanitizer",
@@ -107,7 +100,6 @@
         "CPPL_ENABLE_TSAN": "ON"
       }
     },
-
     {
       "name": "ci-base",
       "hidden": true,
@@ -121,7 +113,6 @@
         "CPPL_CI": "ON"
       }
     },
-
     {
       "name": "ci-llvm-root",
       "hidden": true,
@@ -131,7 +122,6 @@
         "CMAKE_CXX_COMPILER": "$env{LLVM_ROOT}/bin/clang++"
       }
     },
-
     {
       "name": "ci-linux-gcc",
       "displayName": "CI / Linux GCC",
@@ -149,12 +139,14 @@
         "CPPL_WARNINGS_AS_ERRORS": "OFF"
       }
     },
-
     {
       "name": "ci-linux-clang",
       "displayName": "CI / Linux Clang",
       "description": "Linux Clang build. Mirrors the GitHub 'Linux Clang 22' matrix entry.",
-      "inherits": ["ci-llvm-root", "ci-base"],
+      "inherits": [
+        "ci-llvm-root",
+        "ci-base"
+      ],
       "binaryDir": "${sourceDir}/build/ci/linux-clang",
       "condition": {
         "type": "equals",
@@ -162,7 +154,6 @@
         "rhs": "Linux"
       }
     },
-
     {
       "name": "ci-formal",
       "displayName": "CI / Formal model and replay",
@@ -174,12 +165,14 @@
         "CPPL_BUILD_COQ_REPLAY": "ON"
       }
     },
-
     {
       "name": "ci-macos-llvm",
       "displayName": "CI / macOS Homebrew LLVM",
       "description": "macOS build using the Homebrew LLVM named by LLVM_ROOT. Mirrors the GitHub 'macOS Clang 22' matrix entry. Never falls back to AppleClang.",
-      "inherits": ["ci-llvm-root", "ci-base"],
+      "inherits": [
+        "ci-llvm-root",
+        "ci-base"
+      ],
       "binaryDir": "${sourceDir}/build/ci/macos-llvm",
       "condition": {
         "type": "equals",
@@ -187,7 +180,6 @@
         "rhs": "Darwin"
       }
     },
-
     {
       "name": "ci-windows-clang-cl",
       "displayName": "CI / Windows Clang-CL",
@@ -204,12 +196,14 @@
         "LibClang_ROOT": "$env{LLVM_ROOT}"
       }
     },
-
     {
       "name": "ci-quality",
       "displayName": "CI / Quality",
       "description": "Formatting and static-analysis configuration. Mirrors the GitHub 'Quality' job.",
-      "inherits": ["ci-llvm-root", "ci-base"],
+      "inherits": [
+        "ci-llvm-root",
+        "ci-base"
+      ],
       "binaryDir": "${sourceDir}/build/ci/quality",
       "condition": {
         "type": "notEquals",
@@ -217,12 +211,14 @@
         "rhs": "Windows"
       }
     },
-
     {
       "name": "ci-asan",
       "displayName": "CI / AddressSanitizer",
       "description": "AddressSanitizer configuration. Mirrors the GitHub 'AddressSanitizer' job.",
-      "inherits": ["ci-llvm-root", "ci-base"],
+      "inherits": [
+        "ci-llvm-root",
+        "ci-base"
+      ],
       "binaryDir": "${sourceDir}/build/ci/asan",
       "condition": {
         "type": "notEquals",
@@ -237,12 +233,14 @@
         "CPPL_ENABLE_TSAN": "OFF"
       }
     },
-
     {
       "name": "ci-ubsan",
       "displayName": "CI / UndefinedBehaviorSanitizer",
       "description": "UndefinedBehaviorSanitizer configuration. Mirrors the GitHub 'UndefinedBehaviorSanitizer' job.",
-      "inherits": ["ci-llvm-root", "ci-base"],
+      "inherits": [
+        "ci-llvm-root",
+        "ci-base"
+      ],
       "binaryDir": "${sourceDir}/build/ci/ubsan",
       "condition": {
         "type": "notEquals",
@@ -257,12 +255,14 @@
         "CPPL_ENABLE_TSAN": "OFF"
       }
     },
-
     {
       "name": "ci-tsan",
       "displayName": "CI / ThreadSanitizer",
       "description": "ThreadSanitizer configuration. Mirrors the nightly GitHub 'ThreadSanitizer' job.",
-      "inherits": ["ci-llvm-root", "ci-base"],
+      "inherits": [
+        "ci-llvm-root",
+        "ci-base"
+      ],
       "binaryDir": "${sourceDir}/build/ci/tsan",
       "condition": {
         "type": "equals",
@@ -277,12 +277,14 @@
         "CPPL_ENABLE_TSAN": "ON"
       }
     },
-
     {
       "name": "ci-fuzz",
       "displayName": "CI / Fuzzing",
       "description": "Fuzzing configuration: the fuzz targets only, under libFuzzer, AddressSanitizer and UndefinedBehaviorSanitizer. Mirrors the GitHub 'Fuzzing' job.",
-      "inherits": ["ci-llvm-root", "ci-base"],
+      "inherits": [
+        "ci-llvm-root",
+        "ci-base"
+      ],
       "binaryDir": "${sourceDir}/build/ci/fuzz",
       "condition": {
         "type": "notEquals",
@@ -298,7 +300,6 @@
       }
     }
   ],
-
   "buildPresets": [
     {
       "name": "dev",
@@ -320,7 +321,6 @@
       "name": "tsan",
       "configurePreset": "tsan"
     },
-
     {
       "name": "ci-linux-gcc",
       "configurePreset": "ci-linux-gcc"
@@ -360,10 +360,11 @@
     {
       "name": "ci-fuzz",
       "configurePreset": "ci-fuzz",
-      "targets": ["fuzzers"]
+      "targets": [
+        "fuzzers"
+      ]
     }
   ],
-
   "testPresets": [
     {
       "name": "test-base",
@@ -385,7 +386,6 @@
         "jobs": 4
       }
     },
-
     {
       "name": "dev",
       "configurePreset": "dev",
@@ -409,9 +409,11 @@
     {
       "name": "tsan",
       "configurePreset": "tsan",
-      "inherits": "test-base"
+      "inherits": "test-base",
+      "execution": {
+        "resourceSpecFile": "${sourceDir}/build/tsan/test-resources.json"
+      }
     },
-
     {
       "name": "ci-linux-gcc",
       "configurePreset": "ci-linux-gcc",
@@ -483,14 +485,12 @@
       }
     }
   ],
-
   "packagePresets": [
     {
       "name": "release",
       "configurePreset": "release"
     }
   ],
-
   "workflowPresets": [
     {
       "name": "dev",
@@ -510,7 +510,6 @@
         }
       ]
     },
-
     {
       "name": "release",
       "displayName": "Release workflow",
@@ -533,7 +532,6 @@
         }
       ]
     },
-
     {
       "name": "asan",
       "displayName": "AddressSanitizer workflow",
@@ -552,7 +550,6 @@
         }
       ]
     },
-
     {
       "name": "ubsan",
       "displayName": "UndefinedBehaviorSanitizer workflow",
@@ -571,7 +568,6 @@
         }
       ]
     },
-
     {
       "name": "tsan",
       "displayName": "ThreadSanitizer workflow",
@@ -590,7 +586,6 @@
         }
       ]
     },
-
     {
       "name": "ci-linux-gcc",
       "displayName": "CI / Linux GCC workflow",
@@ -609,7 +604,6 @@
         }
       ]
     },
-
     {
       "name": "ci-linux-clang",
       "displayName": "CI / Linux Clang workflow",
@@ -628,7 +622,6 @@
         }
       ]
     },
-
     {
       "name": "ci-macos-llvm",
       "displayName": "CI / macOS LLVM workflow",
@@ -647,7 +640,6 @@
         }
       ]
     },
-
     {
       "name": "ci-windows-clang-cl",
       "displayName": "CI / Windows Clang-CL workflow",
