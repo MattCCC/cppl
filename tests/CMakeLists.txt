@@ -124,6 +124,20 @@ function(cppl_claim_test_memory)
     endif()
 endfunction()
 
+# cppl_shorten_allocation_stacks(): under AddressSanitizer every allocation
+# records the stack it was made from, 30 frames unless told otherwise, and the
+# compiler allocates so often that this is a third of a compile. The tests of the
+# calling directory record four. Nothing is detected less: the faulting access is
+# still reported with its whole stack.
+function(cppl_shorten_allocation_stacks)
+    if(CPPL_ENABLE_ASAN)
+        get_property(tests DIRECTORY PROPERTY TESTS)
+        foreach(test IN LISTS tests)
+            set_property(TEST ${test} APPEND PROPERTY ENVIRONMENT "ASAN_OPTIONS=malloc_context_size=4")
+        endforeach()
+    endif()
+endfunction()
+
 # cppl_test_cases(<test> <script>): the test runs CPPL_TEST_JOBS cases at once
 # if its script runs cases side by side.
 function(cppl_test_cases name script)
@@ -1408,3 +1422,4 @@ endif()
 add_subdirectory(formal)
 
 cppl_claim_test_memory()
+cppl_shorten_allocation_stacks()
