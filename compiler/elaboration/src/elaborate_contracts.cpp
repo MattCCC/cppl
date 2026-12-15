@@ -353,7 +353,7 @@ void elaborate_contract(const Request& request, const frontend::VerifiedFunction
     // precondition it works under is a contract: its body may still owe
     // obligations, such as a write through a refined pointer.
     const frontend::Clause* postcondition = declaration.postcondition();
-    if (postcondition == nullptr && function.result.refinements.empty() &&
+    if (postcondition == nullptr && function.result.refinements.empty() && projected.dependent_result.name.empty() &&
         (function.result.kind != clangbridge::TypeKind::Void || declaration.preconditions().empty())) {
         const bool states_nothing = declaration.preconditions().empty();
         report(engine, diagnostics::Category::CpplSyntax, declaration.function_location,
@@ -492,6 +492,43 @@ void elaborate_contract(const Request& request, const frontend::VerifiedFunction
     vir::Contract contract;
     contract.postcondition = std::move(*ensured);
     contract.range.begin = postcondition_location;
+    if (!projected.dependent_result.name.empty()) {
+        if (converted.result.is_void() ||
+            !restates_parameters(projected.dependent_result.name, projected.dependent_result.location, true,
+                                 "dependent result membership"))
+            return;
+        auto membership =
+            convert_projected(request, projected.dependent_result.name, projected.dependent_result.location,
+                              next_expression_id, "dependent result membership", engine, arguments);
+        if (!membership)
+            return;
+        const auto* call = std::get_if<vir::Call>(&membership->node);
+        const auto* self =
+            call && !call->arguments.empty() ? std::get_if<vir::ParameterRef>(&call->arguments.back().node) : nullptr;
+        if (!call || !call->formal_membership || call->dependent_equality || !self ||
+            self->parameter != converted.parameters.size() ||
+            !(call->arguments.back().type.erased() == converted.result.erased())) {
+            report(engine, diagnostics::Category::Elaboration, declaration.function_location,
+                   "dependent result membership does not name this function's result carrier");
+            return;
+        }
+        vir::Expr both;
+        both.id = vir::ExprId{next_expression_id++};
+        both.type = vir::Type::proposition();
+        both.provenance = contract.postcondition.provenance;
+        both.node = vir::Connective{vir::Connective::Kind::Conjunction,
+                                    {std::move(*membership), std::move(contract.postcondition)}};
+        contract.postcondition = std::move(both);
+    }
+    for (const auto& [name, location] : projected.dependent_parameters) {
+        if (!restates_parameters(name, location, false, "dependent parameter membership"))
+            return;
+    }
+    auto dependent_inputs = convert_dependent_parameters(request, projected.dependent_parameters, converted.parameters,
+                                                         next_expression_id, engine, arguments);
+    if (!dependent_inputs)
+        return;
+    contract.preconditions = std::move(*dependent_inputs);
 
     const std::vector<const frontend::Clause*> preconditions = declaration.preconditions();
     if (preconditions.size() != projected.precondition_names.size()) {
@@ -744,6 +781,34 @@ void elaborate_refinements(const Request& request, std::uint32_t& next_expressio
     }
 }
 
+std::optional<std::vector<vir::Expr>> convert_dependent_parameters(
+    const Request& request, const std::vector<frontend::MembershipProbe>& probes,
+    const std::vector<vir::Parameter>& parameters, std::uint32_t& next_expression_id, diagnostics::Engine& engine,
+    const std::vector<clangbridge::TemplateArgument>* arguments) {
+    std::vector<vir::Expr> memberships;
+    std::optional<std::uint32_t> previous;
+    for (const auto& [name, location] : probes) {
+        auto membership = convert_projected(request, name, location, next_expression_id,
+                                            "dependent parameter membership", engine, arguments);
+        if (!membership)
+            return std::nullopt;
+        const auto* call = std::get_if<vir::Call>(&membership->node);
+        const auto* self =
+            call && !call->arguments.empty() ? std::get_if<vir::ParameterRef>(&call->arguments.back().node) : nullptr;
+        if (!call || !call->formal_membership || call->dependent_equality || !self ||
+            self->parameter >= parameters.size() || (previous && self->parameter <= *previous) ||
+            !membership->type.is_proposition() ||
+            !(call->arguments.back().type.erased() == parameters[self->parameter].type.erased())) {
+            report(engine, diagnostics::Category::UnsupportedSemantics, location,
+                   "dependent parameter probe does not resolve to an ordered signature member");
+            return std::nullopt;
+        }
+        previous = self->parameter;
+        memberships.push_back(std::move(*membership));
+    }
+    return memberships;
+}
+
 void elaborate_proofs(const Request& request, const std::map<std::string, vir::LawId>& admitted_laws,
                       const std::map<std::string, std::string>& law_names, std::uint32_t& next_expression_id,
                       Result& result, diagnostics::Engine& engine) {
@@ -877,12 +942,20 @@ void elaborate_proofs(const Request& request, const std::map<std::string, vir::L
                 result.laws_with_refused_proofs.push_back(*law);
             continue;
         }
+        auto dependent = convert_dependent_parameters(request, projected.dependent_parameters, *parameters,
+                                                      next_expression_id, engine);
+        if (!dependent) {
+            if (law)
+                result.laws_with_refused_proofs.push_back(*law);
+            continue;
+        }
 
         vir::Proof proof;
         proof.id = vir::ProofId{static_cast<std::uint32_t>(projected.proof_index)};
         proof.name = declaration.name;
         proof.law = law;
         proof.parameters = *parameters;
+        proof.dependent_parameters = std::move(*dependent);
         proof.proposition = std::move(*proposition);
         proof.steps = std::move(*steps);
         proof.range = declaration.range;

@@ -7,6 +7,7 @@
 // a goal substitution that preserves the source range/count is refused too.
 // This is an executable consistency check, not a proof of lowering itself.
 #include "coverage_scalar_lowering.hpp"
+#include "cppl/kernel/proposition.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/vir/expr.hpp"
@@ -16,10 +17,13 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <map>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace cppl::obligations::detail {
@@ -28,6 +32,28 @@ struct PropositionCoverageError {
     source::SourceLocation location;
     std::string message;
 };
+
+// `body` under the membership a dependent parameter's type states of it: what
+// the index owes to be defined is required, and the family's predicate is
+// supposed (SPEC.md DEP-006, DEP-007). What a membership states is exactly the
+// conjunction of the two.
+inline std::expected<kernel::Proposition, Failure> range_over(const vir::Expr& membership, kernel::Proposition body,
+                                                              const Program& program, const DefinitionMap& definitions,
+                                                              std::size_t parameter_count) {
+    auto stated = generation::lower_proposition(membership, program, definitions, parameter_count);
+    if (!stated)
+        return stated;
+    auto required = generation::lower_proposition_requirements(membership, program, definitions, parameter_count);
+    if (!required)
+        return std::unexpected(required.error());
+    if (!*required)
+        return kernel::Proposition::implication(std::move(*stated), std::move(body));
+    const auto* both = std::get_if<kernel::And>(&stated->node);
+    if (both == nullptr || !(*both->left == **required))
+        return std::unexpected(Failure{"its membership does not state what it requires", {}, {}});
+    return kernel::Proposition::conjunction(**required,
+                                            kernel::Proposition::implication(*both->right, std::move(body)));
+}
 
 inline std::vector<PropositionCoverageError> declaration_proposition_coverage(const vir::Module& module,
                                                                               const Program& program,
@@ -49,8 +75,8 @@ inline std::vector<PropositionCoverageError> declaration_proposition_coverage(co
         }
     }
     const auto restate = [&](const vir::Expr& expression, const std::optional<vir::Expr>& premise,
-                             const std::vector<vir::Parameter>& parameters, const Obligation& actual,
-                             const std::string& name) {
+                             const std::vector<vir::Parameter>& parameters, const std::vector<vir::Expr>& memberships,
+                             const Obligation& actual, const std::string& name) {
         auto conclusion = generation::lower_proposition(expression, program, definitions, parameters.size());
         if (!conclusion) {
             fail(actual.range.begin, "cannot independently restate '" + name + "': " + conclusion.error().reason);
@@ -65,6 +91,15 @@ inline std::vector<PropositionCoverageError> declaration_proposition_coverage(co
             }
             *conclusion = kernel::Proposition::implication(std::move(*assumed), std::move(*conclusion));
         }
+        for (const auto& membership : std::views::reverse(memberships)) {
+            auto ranged = range_over(membership, std::move(*conclusion), program, definitions, parameters.size());
+            if (!ranged) {
+                fail(actual.range.begin,
+                     "cannot independently restate a dependent parameter of '" + name + "': " + ranged.error().reason);
+                return;
+            }
+            conclusion = std::move(ranged);
+        }
         std::string unrepresented;
         auto expected = generation::quantify_over(program, parameters, std::move(*conclusion), unrepresented);
         if (!expected) {
@@ -73,7 +108,8 @@ inline std::vector<PropositionCoverageError> declaration_proposition_coverage(co
         }
         if (!(*expected == actual.goal))
             fail(actual.range.begin, "generated proposition differs from declaration '" + name + "'");
-        if (auto independent = coverage_scalar::Lowering{}.declaration(expression, premise, parameters);
+        if (auto independent =
+                coverage_scalar::Lowering{module.refinements}.declaration(expression, premise, parameters, memberships);
             independent && !(*independent == actual.goal))
             fail(actual.range.begin,
                  "independent scalar specification lowering differs from declaration '" + name + "'");
@@ -88,14 +124,15 @@ inline std::vector<PropositionCoverageError> declaration_proposition_coverage(co
     for (const auto& law : module.laws) {
         const auto found = laws.find(law.id.value);
         if (found != laws.end())
-            restate(law.proposition, law.premise, law.parameters, *found->second, law.name);
+            restate(law.proposition, law.premise, law.parameters, law.dependent_parameters, *found->second, law.name);
     }
     for (const auto& proof : module.proofs) {
         if (proof.law)
             continue;
         const auto found = proofs.find(proof.id.value);
         if (found != proofs.end())
-            restate(proof.proposition, std::nullopt, proof.parameters, *found->second, proof.name);
+            restate(proof.proposition, std::nullopt, proof.parameters, proof.dependent_parameters, *found->second,
+                    proof.name);
     }
     return errors;
 }

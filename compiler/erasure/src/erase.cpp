@@ -125,6 +125,13 @@ Erased erase(const frontend::TokenStream& stream, const frontend::Syntax& syntax
     for (const frontend::RefinementType& refinement : syntax.refinement_types) {
         lowerings.push_back(Lowering{refinement.range.span, frontend::canonical_lowering(stream, refinement)});
     }
+    for (const auto& function : syntax.verified_functions) {
+        const auto lowering = frontend::canonical_dependent_result(stream, syntax, function);
+        if (lowering)
+            lowerings.push_back(Lowering{lowering->span, lowering->text});
+        for (const auto& parameter : frontend::canonical_dependent_parameters(stream, syntax, function))
+            lowerings.push_back(Lowering{parameter.span, parameter.text});
+    }
     // A validation expression stays runtime code; only `validate<R>` becomes the
     // name of the validator its refinement lowers to (SPEC.md RUNTIMECHECK-021,
     // ERASE-012).

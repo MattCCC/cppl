@@ -379,6 +379,8 @@ std::expected<kernel::Term, Failure> TermLowering::lower(const vir::Expr& expr) 
     }
 
     if (const auto* call = std::get_if<vir::Call>(&expr.node)) {
+        if (call->formal_membership)
+            return fail("a proof-only refinement application is not a value term", location);
         if (calls_ != nullptr) {
             const auto binding = calls_->find(expr.id.value);
             if (binding != calls_->end()) {

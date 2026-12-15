@@ -1,13 +1,18 @@
 #include "formal.hpp"
 
+#include "access.hpp"
+#include "aggregate_values.hpp"
 #include "cppl/clang/ast.hpp"
+#include "cppl/clang/bridge.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/source/projection.hpp"
 #include "cppl/source/representation.hpp"
+#include "cppl/source/storage.hpp"
 #include "domains.hpp"
 #include "expressions.hpp"
 #include "intrinsics.hpp"
 #include "places.hpp"
+#include "refinement_indices.hpp"
 #include "refinements.hpp"
 #include "signature.hpp"
 #include "specification_effects.hpp"
@@ -21,6 +26,7 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <variant>
 #include <vector>
 
 // A contract clause as the projector emitted it (SPEC.md 12.10, ARCHITECTURE.md
@@ -35,6 +41,165 @@ using bridge::strip_parens;
 using bridge::take;
 
 namespace {
+
+// Remove only transparent implicit argument wrappers. Keep explicit source
+// casts, since they are part of the index expression the author wrote.
+CXCursor original_index(CXCursor cursor) {
+    for (unsigned depth = 0; depth < kMaxExpressionDepth; ++depth) {
+        const auto kind = clang_getCursorKind(cursor);
+        if (kind != CXCursor_UnexposedExpr && kind != CXCursor_ParenExpr)
+            return cursor;
+        const auto children = children_of(cursor);
+        if (children.size() != 1)
+            return clang_getNullCursor();
+        cursor = children[0];
+    }
+    return clang_getNullCursor();
+}
+
+bool reads_declaration(CXCursor expression, CXCursor declaration) {
+    struct Search {
+        CXCursor declaration;
+        bool found;
+        std::size_t remaining;
+    };
+    Search search{clang_getCanonicalCursor(declaration), false, 4096};
+    const auto visit = [](CXCursor at, CXCursor, CXClientData data) {
+        auto& state = *static_cast<Search*>(data);
+        if (state.remaining == 0) {
+            state.found = true;
+            return CXChildVisit_Break;
+        }
+        --state.remaining;
+        if (clang_getCursorKind(at) == CXCursor_DeclRefExpr &&
+            clang_equalCursors(clang_getCanonicalCursor(clang_getCursorReferenced(at)), state.declaration)) {
+            state.found = true;
+            return CXChildVisit_Break;
+        }
+        return CXChildVisit_Recurse;
+    };
+    if (visit(expression, clang_getNullCursor(), &search) == CXChildVisit_Recurse)
+        clang_visitChildren(expression, visit, &search);
+    return search.found;
+}
+
+std::expected<Expr, std::string> dependent_membership(const source::ProjectionShape& shape, CXCursor binder,
+                                                      CXCursor marker_statement, CXCursor application,
+                                                      const Signature& outer, const Signature& scope,
+                                                      const Locals& reading, bool equality = false) {
+    const auto known = std::ranges::find_if(outer.refinements, [&](const Selection::Refinement& entry) {
+        return entry.probe == shape.dependent_refinement;
+    });
+    if (known == outer.refinements.end() || known->index_count == 0 || known->index_count > 32)
+        return std::unexpected("dependent binder has no resolved indexed refinement declaration");
+    const auto declarations = children_of(marker_statement);
+    if (clang_getCursorKind(marker_statement) != CXCursor_DeclStmt || declarations.size() != 1 ||
+        clang_getCursorKind(declarations[0]) != CXCursor_VarDecl)
+        return std::unexpected("malformed dependent binder identity marker");
+    const auto marker = declarations[0];
+    const auto marker_type = clang_getCursorType(marker);
+    if (marker_type.kind != CXType_Pointer)
+        return std::unexpected("dependent family marker is not a pointer to its written alias");
+    const auto written_carrier = clang_getPointeeType(marker_type);
+    auto refined = refinements_of(marker, written_carrier, outer.refinements);
+    // In particular a shadowing ordinary alias, or another refinement with
+    // the same name, must not inherit the selected family's predicate.
+    if (!refined || refined->empty() || refined->front().identity != known->probe ||
+        refined->front().arguments.size() != known->index_count)
+        return std::unexpected("dependent binder resolves to a different source refinement family");
+    const auto carrier =
+        clang_getCanonicalType(clang_getUnqualifiedType(equality ? written_carrier : clang_getCursorType(binder)));
+    auto model = convert_type(carrier, 0, ReferenceModel::Opaque, &outer.refinements);
+    if (auto collection = collection_type(written_carrier, 0, &outer.refinements))
+        model = std::move(*collection);
+    if ((model.kind != TypeKind::Int && model.kind != TypeKind::Bool && model.kind != TypeKind::Value) ||
+        !model.representation.rejection.empty() || !clang_equalTypes(carrier, clang_getCanonicalType(written_carrier)))
+        return std::unexpected("dependent binder does not have the family's independent modeled carrier");
+    application = original_index(application);
+    const auto callee = clang_getCursorReferenced(application);
+    if (clang_getCursorKind(application) != CXCursor_CallExpr ||
+        (clang_getCursorKind(callee) != CXCursor_FunctionDecl && clang_getCursorKind(callee) != CXCursor_CXXMethod) ||
+        take(clang_getCursorSpelling(callee)) != known->probe)
+        return std::unexpected("dependent binder's predicate probe was not resolved");
+    const auto parameters = parameters_of(callee);
+    const int count = clang_Cursor_getNumArguments(application);
+    if (count < 0 || parameters.size() != known->index_count + 1 ||
+        static_cast<std::size_t>(count) != parameters.size() ||
+        !clang_equalTypes(carrier, clang_getCanonicalType(clang_getCursorType(parameters.back()))))
+        return std::unexpected("dependent refinement's predicate telescope differs from its resolved alias");
+    Call membership;
+    membership.callee_usr = take(clang_getCursorUSR(callee));
+    membership.callee_name = "membership in " + known->name;
+    membership.formal_membership = known->probe;
+    for (std::size_t index = 0; index < parameters.size(); ++index) {
+        const auto argument = clang_Cursor_getArgument(application, static_cast<unsigned>(index));
+        const auto original = original_index(argument);
+        if (clang_Cursor_isNull(original))
+            return std::unexpected("unresolved dependent refinement argument");
+        const bool self = index + 1 == parameters.size();
+        if (self && equality) {
+            // Equality's probe carries a dummy carrier expression, not a
+            // source operand. Confirm its type but never admit it as evidence.
+            if (!clang_equalTypes(carrier, clang_getCanonicalType(clang_getCursorType(argument))))
+                return std::unexpected("dependent equality marker has a different carrier");
+            continue;
+        }
+        if (self) {
+            // A structural carrier may have a transparent memberwise copy
+            // around the proof-only argument. Only the actual binder can
+            // denote self; never accept an arbitrary expression of its type.
+            const auto read = original_index(aggregates::copied_value(original));
+            if (clang_getCursorKind(read) != CXCursor_DeclRefExpr ||
+                !clang_equalCursors(clang_getCanonicalCursor(clang_getCursorReferenced(read)),
+                                    clang_getCanonicalCursor(binder)) ||
+                !clang_equalTypes(carrier, clang_getCanonicalType(clang_getUnqualifiedType(clang_getCursorType(read)))))
+                return std::unexpected("dependent membership does not test its own bound value");
+            Expr value = build_expression(read, scope, reading, 0);
+            if (std::holds_alternative<Unsupported>(value.node))
+                return std::unexpected("dependent carrier binder has no modeled value");
+            membership.arguments.push_back(std::move(value));
+            continue;
+        }
+        if (!equality && reads_declaration(original, binder)) {
+            // An index is stated before the binder's own name is introduced.
+            // Never capture that newly introduced name in its index expression.
+            return std::unexpected("a dependent index reads the value it is binding");
+        }
+        const auto expected = refinement_indices::type(parameters[index]);
+        const auto actual = refinement_indices::type(original);
+        if (!expected || !actual)
+            return std::unexpected("a dependent index is not a modeled integral value");
+        if (!refinement_indices::same(*actual, *expected)) {
+            // Admit an implicit conversion precisely when the entire source
+            // integer domain embeds in the target. For other conversions,
+            // only a checked constant (or a source-written explicit cast)
+            // can provide the exact index value, never a silently wrapped one.
+            const bool widening =
+                expected->boolean
+                    ? actual->boolean
+                    : actual->boolean ||
+                          (actual->signedness == expected->signedness && actual->width <= expected->width) ||
+                          (!actual->signedness && expected->signedness && actual->width < expected->width);
+            if (!widening) {
+                const auto before = refinement_indices::constant(original);
+                const auto after = refinement_indices::constant(argument);
+                if (!before || !after || *before != *after ||
+                    !refinement_indices::fits(*expected, refinement_indices::exact(*before)))
+                    return std::unexpected("a symbolic index needs an explicit conversion to its declared index type");
+            }
+        }
+        Expr value = build_expression(argument, self ? scope : outer, reading, 0);
+        if (std::holds_alternative<Unsupported>(value.node))
+            return std::unexpected("a dependent index or its bound value has no modeled expression");
+        membership.arguments.push_back(std::move(value));
+    }
+    Expr result;
+    result.type.kind = TypeKind::Proposition;
+    result.type.spelling = "Prop";
+    result.location = presumed_location(clang_getCursorLocation(application));
+    result.node = std::move(membership);
+    return result;
+}
 
 // The schema describes only syntax emitted by the projector. Every C++ leaf,
 // parameter type and declaration reference is resolved independently by Clang.
@@ -68,6 +233,124 @@ std::expected<Expr, std::string> build_formal(CXCursor cursor, const source::Pro
     result.type.kind = TypeKind::Proposition;
     result.type.spelling = "Prop";
     result.location = presumed_location(clang_getCursorLocation(cursor));
+
+    if (shape.kind == Kind::DependentMembership) {
+        if (!shape.children.empty() || shape.dependent_refinement.empty() || signature.parameters.empty() ||
+            signature.parameters.size() > 4096 ||
+            (!shape.dependent_result && shape.dependent_parameter >= signature.parameters.size()) ||
+            ((shape.dependent_result || shape.executable_parameter) && signature.receiver.has_value()) ||
+            (shape.dependent_result && shape.executable_parameter) ||
+            clang_getCursorKind(cursor) != CXCursor_LambdaExpr)
+            return std::unexpected("malformed dependent signature membership projection");
+        std::optional<CXCursor> body;
+        for (const auto child : children_of(cursor)) {
+            if (clang_getCursorKind(child) == CXCursor_ParmDecl)
+                return std::unexpected("a dependent signature probe cannot introduce an extra parameter");
+            if (clang_getCursorKind(child) != CXCursor_CompoundStmt)
+                continue;
+            if (body)
+                return std::unexpected("dependent signature probe has multiple bodies");
+            body = child;
+        }
+        if (!body)
+            return std::unexpected("dependent signature probe has no body");
+        const auto statements = children_of(*body);
+        if (statements.size() != 3 || clang_getCursorKind(statements[2]) != CXCursor_ReturnStmt)
+            return std::unexpected("dependent signature probe has a malformed application");
+        const auto ordinal = shape.dependent_result ? signature.parameters.size() - 1
+                                                    : static_cast<std::size_t>(shape.dependent_parameter);
+        if (shape.executable_parameter) {
+            const auto written = clang_getCursorType(signature.parameters[ordinal]);
+            const auto value = convert_type(written, 0, ReferenceModel::Opaque, &signature.refinements);
+            if (!clang_isConstQualifiedType(written) || clang_isVolatileQualifiedType(written) ||
+                passing_of(written) != source::ParameterPassing::Value ||
+                (value.kind != TypeKind::Int && value.kind != TypeKind::Bool))
+                return std::unexpected("an executable dependent parameter must be a const scalar value");
+        }
+        const auto application = original_index(statements[1]);
+        const int count = clang_Cursor_getNumArguments(application);
+        if (count < 2 || count > 33)
+            return std::unexpected("dependent signature index arity is invalid");
+        // All parameter names are in scope in the generated function body,
+        // but the source telescope permits only earlier binders. Compare
+        // declarations, not spelling, so shadowing cannot manufacture a
+        // stable index or capture a later parameter.
+        for (int i = 0; i + 1 < count; ++i) {
+            const auto arg = clang_Cursor_getArgument(application, static_cast<unsigned>(i));
+            for (std::size_t j = ordinal; j < signature.parameters.size(); ++j)
+                if (reads_declaration(arg, signature.parameters[j]))
+                    return std::unexpected("a dependent parameter index reads itself or a later parameter");
+            if (shape.dependent_result || shape.executable_parameter) {
+                for (std::size_t j = 0; j < ordinal; ++j) {
+                    const auto type = clang_getCursorType(signature.parameters[j]);
+                    // A parameter the body may write, or storage the caller
+                    // may reach, has no one value the signature can name
+                    // (SPEC.md DEP-002, DEP-006). A reference type is never
+                    // `const` itself ([dcl.ref]/1).
+                    if ((!clang_isConstQualifiedType(type) || clang_isVolatileQualifiedType(type) ||
+                         designates_storage(type)) &&
+                        reads_declaration(arg, signature.parameters[j]))
+                        return std::unexpected(
+                            "a dependent signature index must read a by-value parameter the body cannot modify: "
+                            "declare it const");
+                }
+            }
+        }
+        // Keep the full parameter frame for ParameterRef positions; the
+        // explicit declaration-identity check above establishes the prefix.
+        return dependent_membership(shape, signature.parameters[ordinal], statements[0], statements[1], signature,
+                                    signature, reading);
+    }
+    if (shape.kind == Kind::Equality && !shape.dependent_refinement.empty()) {
+        if (!shape.children.empty() || clang_getCursorKind(cursor) != CXCursor_LambdaExpr)
+            return std::unexpected("malformed dependent equality projection");
+        std::optional<CXCursor> body;
+        for (const auto child : children_of(cursor)) {
+            if (clang_getCursorKind(child) == CXCursor_ParmDecl)
+                return std::unexpected("dependent equality introduced an unexpected binder");
+            if (clang_getCursorKind(child) == CXCursor_CompoundStmt) {
+                if (body)
+                    return std::unexpected("dependent equality has multiple scopes");
+                body = child;
+            }
+        }
+        if (!body)
+            return std::unexpected("dependent equality has no scope");
+        const auto statements = children_of(*body);
+        if (statements.size() != 3 || clang_getCursorKind(statements[2]) != CXCursor_ReturnStmt)
+            return std::unexpected("dependent equality has no exact family/operand projection");
+        const auto values = children_of(statements[2]);
+        if (values.size() != 1)
+            return std::unexpected("dependent equality has no operand probe");
+        auto application = dependent_membership(shape, clang_getNullCursor(), statements[0], statements[1], signature,
+                                                signature, reading, true);
+        if (!application)
+            return application;
+        auto operands =
+            build_formal(values[0], source::ProjectionShape{Kind::Equality, {}}, signature, depth + 1, locals);
+        if (!operands)
+            return operands;
+        auto* eq = std::get_if<FormalEquality>(&operands->node);
+        auto* member = std::get_if<Call>(&application->node);
+        if (!eq || !member || eq->operands.size() != 2)
+            return std::unexpected("dependent equality has no exact carrier operands");
+        const auto declarations = children_of(statements[0]);
+        if (declarations.size() != 1)
+            return std::unexpected("dependent equality lost its family marker");
+        const auto marker_type = clang_getCursorType(declarations[0]);
+        if (marker_type.kind != CXType_Pointer)
+            return std::unexpected("dependent equality lost its carrier pointer");
+        const auto written = clang_getPointeeType(marker_type);
+        auto carrier = convert_type(clang_getCanonicalType(written), 0, ReferenceModel::Opaque, &signature.refinements);
+        if (auto collection = collection_type(written, 0, &signature.refinements))
+            carrier = std::move(*collection);
+        if (!bridge::same_modeled_value(carrier, eq->operand_type))
+            return std::unexpected("dependent equality operand carrier differs from its family");
+        member->dependent_equality = true;
+        for (auto& operand : eq->operands)
+            member->arguments.push_back(std::move(operand));
+        return application;
+    }
 
     if (shape.kind == Kind::Equality) {
         if (!shape.children.empty() || clang_getCursorKind(cursor) != CXCursor_CallExpr)
@@ -118,10 +401,11 @@ std::expected<Expr, std::string> build_formal(CXCursor cursor, const source::Pro
     if (shape.kind == Kind::Universal || shape.kind == Kind::Existential) {
         const bool existential = shape.kind == Kind::Existential;
         const std::string word = existential ? "exists" : "forall";
-        if (binders.empty() || shape.children.size() != 1 || statements.size() != 1 ||
-            clang_getCursorKind(statements[0]) != CXCursor_ReturnStmt)
+        const bool dependent = !shape.dependent_refinement.empty();
+        if (binders.empty() || shape.children.size() != 1 || statements.size() != (dependent ? 3u : 1u) ||
+            (dependent && binders.size() != 1) || clang_getCursorKind(statements.back()) != CXCursor_ReturnStmt)
             return std::unexpected(word + " requires binders and one proposition");
-        const auto values = children_of(statements[0]);
+        const auto values = children_of(statements.back());
         if (values.size() != 1)
             return std::unexpected(word + " has no proposition");
         Signature scope = signature;
@@ -143,6 +427,29 @@ std::expected<Expr, std::string> build_formal(CXCursor cursor, const source::Pro
                                        refined.error().message);
             binder_type.refinements = std::move(*refined);
             quantified.push_back(std::move(binder_type));
+        }
+        if (dependent) {
+            // The helper may be an alias of an already refined scalar. Its
+            // membership is part of the resolved family's predicate; keep
+            // the binder on the erased carrier so no zero-index restriction
+            // from the identity marker can leak into the proof.
+            quantified.front().refinements.clear();
+            auto guard =
+                dependent_membership(shape, binders.front(), statements[0], statements[1], signature, scope, reading);
+            if (!guard)
+                return guard;
+            // Dependent range restriction: universal quantification supposes
+            // the instantiated predicate, existential quantification states it
+            // of the witness. The usual definedness and connective rules apply.
+            Expr ranged;
+            ranged.type.kind = TypeKind::Proposition;
+            ranged.type.spelling = "Prop";
+            ranged.location = result.location;
+            if (existential)
+                ranged.node = Connective{Connective::Kind::Conjunction, {std::move(*guard), std::move(*body)}};
+            else
+                ranged.node = Implication{{std::move(*guard), std::move(*body)}};
+            *body = std::move(ranged);
         }
         std::vector<Expr> proposition;
         proposition.push_back(std::move(*body));

@@ -11,8 +11,10 @@
 #include <algorithm>
 #include <cctype>
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <set>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -237,6 +239,37 @@ std::optional<std::string> template_parameter_names(const TokenStream& stream, c
 
 } // namespace
 
+Generated Projector::formal_parameters(source::ByteSpan written,
+                                       const std::vector<detail::DependentParameterProjection>& dependent) const {
+    Generated result;
+    auto cursor = written.offset;
+    for (const auto& parameter : dependent) {
+        const auto span = parameter.type_span;
+        if (span.offset < cursor || span.offset > written.end() || span.length > written.end() - span.offset)
+            return {}; // malformed projection is not a usable C++ declaration
+        result.copy(stream, {cursor, span.offset - cursor});
+        result += parameter.carrier;
+        cursor = span.end();
+    }
+    result.copy(stream, {cursor, written.end() - cursor});
+    return result;
+}
+
+Generated Projector::dependent_parameter_probes(const Generated& parameters,
+                                                const std::vector<detail::DependentParameterProjection>& dependent,
+                                                std::string_view suffix, std::uint32_t end_line,
+                                                std::vector<MembershipProbe>& names) {
+    Generated probes;
+    for (const auto& parameter : dependent) {
+        auto name = options.generated_prefix + "dependent_parameter_" + std::string(suffix) + "_" +
+                    std::to_string(names.size());
+        probes +=
+            emit(name, parameters, {}, parameter.location, end_line, nullptr, nullptr, false, &parameter.membership);
+        names.push_back({std::move(name), parameter.location});
+    }
+    return probes;
+}
+
 void Projector::project_laws(const FormalScopes& formal) {
     for (std::size_t index = 0; index < syntax.laws.size(); ++index) {
         const LawDeclaration& law = syntax.laws[index];
@@ -248,10 +281,14 @@ void Projector::project_laws(const FormalScopes& formal) {
         }
 
         SpecificationFunction projected{law.name, index, {}};
-        Generated parameters;
-        parameters.copy(stream, law.parameters);
+        const auto dependent = detail::dependent_parameters(
+            stream, law.parameters, {false, &syntax, options.generated_prefix, options.unit_key});
+        const auto parameters = formal_parameters(law.parameters, dependent);
         Generated replacement = emit(law.name, parameters, proposition->expression, law.keyword_location, law.end_line,
                                      &projected.analysis_offset, &projected.proposition_probe);
+        const auto suffix = "law_" + std::to_string(index) + (options.unit_key.empty() ? "" : "_" + options.unit_key);
+        replacement +=
+            dependent_parameter_probes(parameters, dependent, suffix, law.end_line, projected.dependent_parameters);
 
         // A precondition is a specification expression of the Law's own
         // parameters, so it is projected exactly like the conclusion, under a
@@ -313,10 +350,13 @@ void Projector::project_proofs(const FormalScopes& formal) {
         replacement += " { static constexpr bool value = false; };\ntemplate<class R, class... A> struct ";
         replacement += completion_helper;
         replacement += "<R (*)(A...), decltype(void(sizeof(R)))> { static constexpr bool value = true; };\n";
-        Generated proof_parameters;
-        proof_parameters.copy(stream, proof.parameters);
+        const auto dependent = detail::dependent_parameters(
+            stream, proof.parameters, {false, &syntax, options.generated_prefix, options.unit_key});
+        const auto proof_parameters = formal_parameters(proof.parameters, dependent);
         replacement +=
             emit(projected.name, proof_parameters, proof.proposition, proof.keyword_location, proof.end_line);
+        replacement += dependent_parameter_probes(proof_parameters, dependent, "proof_" + suffix, proof.end_line,
+                                                  projected.dependent_parameters);
 
         const auto emit_steps = [&](auto&& self, const std::vector<ProofStatement>& statements,
                                     const Generated& parameters) -> void {
@@ -484,6 +524,45 @@ void Projector::project_contracts() {
             }
             parameter_list = std::move(probe_parameters.text);
         }
+        std::vector<detail::DependentParameterProjection> dependent_inputs;
+        if (!verified.member) {
+            dependent_inputs = detail::dependent_parameters(
+                stream, probe_span, {false, &syntax, options.generated_prefix, options.unit_key}, true);
+        }
+        if (!dependent_inputs.empty()) {
+            // The dependent signature is a fixed telescope. Default
+            // arguments must remain evaluated at their call sites; until
+            // their source copies can be relocated without losing identity,
+            // do not mix these two projection forms.
+            const bool defaults = std::ranges::any_of(stream.tokens(), [&](const Token& token) {
+                return token.span.offset >= probe_span.offset && token.span.end() <= probe_span.end() &&
+                       token.is_punctuator("=");
+            });
+            auto runtime = canonical_dependent_parameters(stream, syntax, verified);
+            bool exact = !defaults && runtime.size() == dependent_inputs.size();
+            for (std::size_t i = 0; exact && i < runtime.size(); ++i)
+                exact = runtime[i].span == dependent_inputs[i].type_span &&
+                        !detail::projector::lowering_moves_columns(stream, runtime[i].span, runtime[i].text);
+            if (!exact) {
+                diagnostics::Diagnostic diagnostic;
+                diagnostic.severity = diagnostics::Severity::Error;
+                diagnostic.category = diagnostics::Category::UnsupportedSemantics;
+                diagnostic.location = verified.function_location;
+                diagnostic.message =
+                    "dependent parameters require a canonical fixed signature without default arguments";
+                projection.diagnostics.push_back(std::move(diagnostic));
+                continue;
+            }
+            for (std::size_t i = 0; i < runtime.size(); ++i) {
+                projection.runtime_lowerings.push_back(std::move(runtime[i]));
+                // The carrier is spelled differently from the type it stands for,
+                // so what follows it is put back at its written position.
+                edits.push_back(
+                    Edit{dependent_inputs[i].type_span,
+                         dependent_inputs[i].carrier + resume_at(stream, dependent_inputs[i].type_span.end())});
+            }
+            parameter_list = formal_parameters(probe_span, dependent_inputs);
+        }
 
         Generated result_parameter;
         if (has_parameters) {
@@ -491,6 +570,29 @@ void Projector::project_contracts() {
             result_parameter += ", ";
         }
         ResultType declared_result = result_type(stream, verified);
+        const auto dependent =
+            detail::dependent_result(stream, verified, {false, &syntax, options.generated_prefix, options.unit_key});
+        if (dependent) {
+            const auto runtime = canonical_dependent_result(stream, syntax, verified);
+            if (!runtime || runtime->span != dependent->type_span ||
+                detail::projector::lowering_moves_columns(stream, runtime->span, runtime->text)) {
+                diagnostics::Diagnostic diagnostic;
+                diagnostic.severity = diagnostics::Severity::Error;
+                diagnostic.category = diagnostics::Category::UnsupportedSemantics;
+                diagnostic.location = dependent->location;
+                diagnostic.message = "dependent return type does not have a canonical column-preserving carrier";
+                projection.diagnostics.push_back(std::move(diagnostic));
+                continue;
+            }
+            projection.runtime_lowerings.push_back(*runtime);
+            // Analysis has the independent carrier declared at the family's
+            // own lexical site. Its use has no zero-index refinement attached.
+            edits.push_back(
+                Edit{dependent->type_span, dependent->carrier + resume_at(stream, dependent->type_span.end())});
+            declared_result = ResultType{};
+            declared_result.text += dependent->carrier;
+            declared_result.spelled = dependent->carrier;
+        }
         const bool void_result = verified.constructor || verified.destructor ||
                                  options.void_functions.contains(index) || declared_result.spelled == "void";
         if (void_result) {
@@ -534,6 +636,15 @@ void Projector::project_contracts() {
             replacement += result_parameter;
             replacement += ")" + probe_qualifier() + " { return true; }\n";
         }
+        const std::size_t first_membership = projection.proposition_probes.size();
+        replacement += dependent_parameter_probes(parameter_list, dependent_inputs, "contract_" + suffix,
+                                                  verified.body_end_line, projected.dependent_parameters);
+        if (dependent) {
+            projected.dependent_result = {options.generated_prefix + "dependent_result_" + suffix, dependent->location};
+            replacement += emit(projected.dependent_result.name, result_parameter, {}, dependent->location,
+                                verified.body_end_line, nullptr, nullptr, true, &dependent->membership);
+        }
+        const std::size_t last_membership = projection.proposition_probes.size();
         for (const Clause* precondition : verified.preconditions()) {
             std::string name = options.generated_prefix + "expects_" + suffix;
             if (!projected.precondition_names.empty()) {
@@ -611,6 +722,16 @@ void Projector::project_contracts() {
                     declared += parameter_list.text;
                     declared += ");";
                 }
+                // A membership is stated by its proposition probe, whose result
+                // type is deduced, so naming it instantiates its body.
+                const std::span<const PropositionProbe> memberships = std::span{projection.proposition_probes}.subspan(
+                    first_membership, specialization ? 0 : last_membership - first_membership);
+                for (const auto& membership : memberships) {
+                    declared += " " + probe_header + "auto " + membership.name + "(";
+                    declared += membership.owner == projected.dependent_result.name ? result_parameter.text
+                                                                                    : parameter_list.text;
+                    declared += ");";
+                }
                 const std::size_t before =
                     verified.template_header.length != 0 ? verified.template_header.offset : verified.keyword.offset;
                 declared += resume_at(stream, before);
@@ -625,6 +746,10 @@ void Projector::project_contracts() {
                         forced += " [[maybe_unused]] auto " + options.generated_prefix + "force_" + suffix + "_" +
                                   std::to_string(position) + " = &" + projected.precondition_names[position] + "<" +
                                   *names + ">;";
+                    }
+                    for (const auto& membership : memberships) {
+                        forced += " [[maybe_unused]] auto " + options.generated_prefix + "force_" + membership.name +
+                                  " = &" + membership.name + "<" + *names + ">;";
                     }
                     forced += resume_at(stream, verified.body_open);
                     edits.push_back(Edit{source::ByteSpan{verified.body_open, 0}, std::move(forced)});

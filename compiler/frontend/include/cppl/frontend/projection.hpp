@@ -17,6 +17,14 @@
 
 namespace cppl::frontend {
 
+// The declaration stating the membership of a value whose type has a symbolic
+// index (SPEC.md DEP-006), located where that type is written, which need not be
+// the line its declaration starts on.
+struct MembershipProbe {
+    std::string name;
+    source::SourceLocation location;
+};
+
 // The ordinary C++ function a Law is projected into so that Clang resolves its
 // specification expression: name lookup, overload resolution, conversions and
 // canonical types all come from Clang rather than from C++L (SPEC.md 7.3).
@@ -35,6 +43,7 @@ struct SpecificationFunction {
     std::string premise_name;
     std::size_t analysis_offset = 0;    // name token in the physical analysis buffer
     std::string proposition_probe = {}; // unique projection identity, independent of #line
+    std::vector<MembershipProbe> dependent_parameters = {};
 };
 
 // The ordinary C++ function a proof declaration's `proves` clause is projected
@@ -54,6 +63,7 @@ struct ProofFunction {
     std::vector<std::string> assumption_names;
     // Subjects and named labels of cases, in depth-first source order.
     std::vector<std::string> case_names;
+    std::vector<MembershipProbe> dependent_parameters = {};
 };
 
 // The ordinary C++ functions a verified function's contract is projected into.
@@ -68,6 +78,8 @@ struct ContractFunctions {
     // One per component of the function's `decreases` measure, in order, each a
     // function of the parameters returning that component (SPEC.md 22.3).
     std::vector<std::string> measure_names;
+    MembershipProbe dependent_result = {}; // unnamed where the result type is not dependent
+    std::vector<MembershipProbe> dependent_parameters = {};
 };
 
 // The declaration a loop invariant is projected into: a generated `bool` local
@@ -289,6 +301,13 @@ struct ProjectionOptions {
 // after it moves (SPEC.md ERASE-017, ERASE-018). An index written
 // without a type takes the base type.
 [[nodiscard]] std::string canonical_lowering(const TokenStream& stream, const RefinementType& refinement);
+// Recomputed by erasure from the written signature, never from projection
+// metadata. The alias's indices are proof-only; the carrier itself is fixed.
+[[nodiscard]] std::optional<RuntimeLowering> canonical_dependent_result(const TokenStream& stream, const Syntax& syntax,
+                                                                        const VerifiedFunction& function);
+[[nodiscard]] std::vector<RuntimeLowering> canonical_dependent_parameters(const TokenStream& stream,
+                                                                          const Syntax& syntax,
+                                                                          const VerifiedFunction& function);
 
 // The canonical C++ a validation expression's `validate<R>` lowers to: the name
 // of the validator R's declaration lowers to (SPEC.md RUNTIMECHECK-021), with a

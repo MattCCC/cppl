@@ -284,6 +284,11 @@ void elaborate_memory_assumption(const Request& request, const frontend::Specifi
 void elaborate_refinements(const Request& request, std::uint32_t& next_expression_id, Result& result,
                            diagnostics::Engine& engine);
 
+std::optional<std::vector<vir::Expr>> convert_dependent_parameters(
+    const Request& request, const std::vector<frontend::MembershipProbe>& probes,
+    const std::vector<vir::Parameter>& parameters, std::uint32_t& next_expression_id, diagnostics::Engine& engine,
+    const std::vector<clangbridge::TemplateArgument>* arguments = nullptr);
+
 void elaborate_proofs(const Request& request, const std::map<std::string, vir::LawId>& admitted_laws,
                       const std::map<std::string, std::string>& law_names, std::uint32_t& next_expression_id,
                       Result& result, diagnostics::Engine& engine);

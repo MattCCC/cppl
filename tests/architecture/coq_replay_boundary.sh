@@ -27,15 +27,15 @@ expected=$(cat <<'SITES'
 2 compiler/automation/src/composition.cpp
 2 compiler/automation/src/evidence.cpp
 2 compiler/driver/src/evidence_io.cpp
-1 compiler/obligations/src/generate.cpp
 1 compiler/obligations/src/generate_cases.cpp
+1 compiler/obligations/src/generate_written_proofs.cpp
 SITES
 )
 if [[ $sites != "$expected" ]]; then
     printf 'Unreviewed native checking sites:\n%s\n' "$sites" >&2; exit 1
 fi
 grep -Fq 'replay_capture.candidate(' "$root/compiler/automation/src/evidence.cpp"
-grep -Fq 'replay_written_checks.push_back(' "$root/compiler/obligations/src/generate.cpp"
+grep -Fq 'replay_written_checks.push_back(' "$root/compiler/obligations/src/generate_written_proofs.cpp"
 grep -Fq 'observe_auxiliary_check(' "$root/compiler/obligations/src/generate_cases.cpp"
 grep -Fq 'observe_auxiliary_check(' "$root/compiler/automation/src/composition.cpp"
 printf '%s\n' 'M5/M6 transport boundary verified'

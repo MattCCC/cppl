@@ -8,6 +8,7 @@
 #include "coverage_bit_values.hpp"
 #include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proposition.hpp"
+#include "cppl/kernel/substitution.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
 #include "cppl/vir/expr.hpp"
@@ -89,8 +90,13 @@ class Lowering {
     enum class Junction : std::uint8_t { And, Or, Implies, Equivalent };
 
   public:
+    explicit Lowering(const std::vector<vir::RefinementDeclaration>& families) : families_(families) {}
+
+    // `memberships` are the dependent parameters' own, in parameter order
+    // (SPEC.md DEP-006, DEP-007).
     std::optional<P> declaration(const vir::Expr& conclusion, const std::optional<vir::Expr>& premise,
-                                 const std::vector<vir::Parameter>& parameters) {
+                                 const std::vector<vir::Parameter>& parameters,
+                                 const std::vector<vir::Expr>& memberships) {
         Scope scope;
         if (parameters.size() > 512)
             return std::nullopt;
@@ -109,6 +115,14 @@ class Lowering {
                 return std::nullopt;
             body->stated = joined(before->stated, body->stated, P::implication);
         }
+        // Each membership is supposed before the declaration's own premise, and
+        // its index is required to be defined rather than supposed to be.
+        for (const auto& membership : std::views::reverse(memberships)) {
+            auto member = proposition(membership, scope, 0);
+            if (!member)
+                return std::nullopt;
+            body->stated = requiring(member->required, joined(member->truth, body->stated, P::implication));
+        }
         auto ranged = close_memberships(std::move(body->stated), scope, 0, true);
         if (!charge(scope.size()))
             return std::nullopt;
@@ -121,6 +135,8 @@ class Lowering {
     }
 
   private:
+    const std::vector<vir::RefinementDeclaration>& families_;
+
     // Account for copies caused by guards, short-circuit requirements and
     // equivalences as well as input nodes. Refuse before constructing an
     // over-budget expansion; the placeholder is never used as a claim.
@@ -718,9 +734,64 @@ class Lowering {
             return std::nullopt;
         return Specification{std::move(stated), std::move(required), std::move(truth)};
     }
+    // The predicate of an indexed family at its applied indices and value, read
+    // from the family's own declaration.
+    std::optional<Specification> family_membership(const vir::Call& applied, const Scope& scope, unsigned depth) {
+        const auto named = [&](const vir::RefinementDeclaration& family) {
+            return family.identity == *applied.formal_membership;
+        };
+        const auto family = std::ranges::find_if(families_, named);
+        if (applied.dependent_equality || family == families_.end() ||
+            std::find_if(std::next(family), families_.end(), named) != families_.end() ||
+            applied.arguments.size() != family->indices.size() + 1)
+            return std::nullopt;
+        Scope own;
+        for (std::size_t i = 0; i < applied.arguments.size(); ++i) {
+            const auto& declared = i < family->indices.size() ? family->indices[i].type : family->base;
+            const auto type = scalar_type(declared);
+            if (!type || scalar_type(applied.arguments[i].type) != type ||
+                natural_type(applied.arguments[i].type) != natural_type(declared))
+                return std::nullopt;
+            own.push_back({*type, natural_type(declared)});
+        }
+        Maybe required;
+        std::vector<Value> arguments;
+        std::size_t nodes = 1;
+        for (const auto& written : applied.arguments) {
+            auto argument = value(written, scope, depth + 1);
+            if (!argument)
+                return std::nullopt;
+            required = conjoined(required, requirement(argument->conditions));
+            nodes += argument->nodes;
+            arguments.push_back(std::move(*argument));
+        }
+        for (std::size_t i = 0; i < family->indices.size(); ++i)
+            if (own[i].natural)
+                required = conjoined(required, natural_member(arguments[i].tree, arguments[i].nodes));
+        auto predicate = proposition(family->predicate, own, depth + 1);
+        if (!predicate)
+            return std::nullopt;
+        Formula truth = std::move(predicate->stated);
+        if (own.back().natural)
+            truth = joined(natural_member(T::variable(kernel::VarIndex{0}), 1), truth, P::conjunction);
+        if (exhausted_ || truth.nodes > remaining_ / nodes || !charge(truth.nodes * nodes))
+            return std::nullopt;
+        for (const auto& binder : std::views::reverse(own))
+            truth.tree = P::for_all(binder.type, std::move(truth.tree));
+        for (const auto& argument : arguments)
+            truth.tree = kernel::instantiate(*std::get<kernel::Forall>(truth.tree.node).body, argument.tree);
+        truth.nodes *= nodes;
+        auto stated = requiring(required, truth);
+        if (exhausted_)
+            return std::nullopt;
+        return Specification{std::move(stated), std::move(required), std::move(truth)};
+    }
     std::optional<Specification> proposition(const vir::Expr& expression, const Scope& scope, unsigned depth) {
         if (!spend(depth))
             return std::nullopt;
+        if (const auto* applied = std::get_if<vir::Call>(&expression.node);
+            applied != nullptr && applied->formal_membership && expression.type.is_proposition())
+            return family_membership(*applied, scope, depth);
         const auto join = [&](const std::vector<vir::Expr>& operands, Junction form) -> std::optional<Specification> {
             if (operands.size() != 2)
                 return std::nullopt;

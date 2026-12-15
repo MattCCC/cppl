@@ -9,6 +9,7 @@
 #include "cppl/frontend/syntax.hpp"
 #include "cppl/frontend/token.hpp"
 #include "cppl/source/location.hpp"
+#include "formal_projection.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -229,7 +230,14 @@ struct Projector {
     // proposition, and every clause outside the profile, does not.
     Generated emit(std::string_view name, const Generated& parameters, const source::ByteSpan& expression,
                    const source::SourceLocation& begin, std::uint32_t end_line, std::size_t* name_offset = nullptr,
-                   std::string* proposition_name = nullptr, bool contract_clause = false);
+                   std::string* proposition_name = nullptr, bool contract_clause = false,
+                   const FormulaProjection* prepared = nullptr);
+    Generated formal_parameters(source::ByteSpan written,
+                                const std::vector<DependentParameterProjection>& dependent) const;
+    Generated dependent_parameter_probes(const Generated& parameters,
+                                         const std::vector<DependentParameterProjection>& dependent,
+                                         std::string_view suffix, std::uint32_t end_line,
+                                         std::vector<MembershipProbe>& names);
 
     // A directive written inside the declaration follows the namespace, in the
     // namespace the declaration stands in, as it does in the program.

@@ -184,6 +184,13 @@ struct Call {
     // because each was checked substitutable for the function it overrides.
     // Empty for a call whose target is statically determined.
     std::vector<std::string> dispatch = {};
+    // A proof-only membership test of a resolved indexed refinement. Its
+    // arguments are the actual indices, then the value; this is not a call
+    // to C++ or a RUNTIME-CHECKED validation.
+    std::optional<std::string> formal_membership = std::nullopt;
+    // With this flag the final two arguments are operands of Eq at the same
+    // family application, and membership of both is an owed requirement.
+    bool dependent_equality = false;
 };
 
 struct Binary {

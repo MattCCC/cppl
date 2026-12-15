@@ -164,7 +164,8 @@ namespace detail::generation {
 // the law does not refine is claimed of every value of its base type, which
 // claims more and never less.
 std::optional<kernel::Proposition> claimed_proposition(const vir::Proof& proof, const Obligation& obligation,
-                                                       const DefinitionMap& definitions, diagnostics::Engine& engine) {
+                                                       const Program& program, const DefinitionMap& definitions,
+                                                       diagnostics::Engine& engine) {
     if (!proof.law)
         return obligation.goal;
     const auto& claim = std::get<vir::Call>(proof.proposition.node);
@@ -204,6 +205,14 @@ std::optional<kernel::Proposition> claimed_proposition(const vir::Proof& proof, 
         instance = kernel::instantiate(*quantified->body, *term);
     }
 
+    auto ranged = range_dependent_parameters(program, definitions, proof.parameters, proof.dependent_parameters,
+                                             std::move(instance), true);
+    if (!ranged) {
+        report(engine, diagnostics::Category::UnsupportedSemantics, proof.range.begin,
+               "dependent proof signature cannot be stated: " + ranged.error().reason);
+        return std::nullopt;
+    }
+    instance = std::move(*ranged);
     for (auto parameter = proof.parameters.rbegin(); parameter != proof.parameters.rend(); ++parameter) {
         const std::optional<kernel::Type> binder = lower_type(parameter->type);
         if (!binder.has_value()) {

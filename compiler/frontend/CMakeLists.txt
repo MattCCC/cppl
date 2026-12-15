@@ -9,6 +9,7 @@ add_library(cppl_frontend STATIC
     src/domains.cpp
     src/entry_values.cpp
     src/formal_projection.cpp
+    src/formula_tokens.cpp
     src/lexer.cpp
     src/objective_c.cpp
     src/projection.cpp

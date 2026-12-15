@@ -7,6 +7,7 @@ add_library(cppl_obligations STATIC
     src/aggregates.cpp
     src/bits.cpp
     src/generate.cpp
+    src/generate_written_proofs.cpp
     src/generate_cases.cpp
     src/generate_evidence.cpp
     src/generate_identity.cpp

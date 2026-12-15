@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace cppl::source {
@@ -45,12 +46,23 @@ enum class ProjectionKind : std::uint8_t {
     Alive,
     Aliases,
     Disjoint,
-    Borrows
+    Borrows,
+    DependentMembership
 };
 
 struct ProjectionShape {
     ProjectionKind kind = ProjectionKind::Expression;
     std::vector<ProjectionShape> children;
+    // Nonempty only for a quantifier over an indexed scalar refinement.
+    // The bridge independently resolves the alias and the predicate probe;
+    // this name is a scaffold selector, never a proof or a type identity.
+    std::string dependent_refinement = {};
+    // Ordinal in the source parameter list, not in a receiver-flattened frame.
+    std::uint32_t dependent_parameter = 0;
+    // A dependent result is the final parameter of an ensures probe. It is
+    // separate from an ordinary parameter so entry-value stability is checked.
+    bool dependent_result = false;
+    bool executable_parameter = false;
 };
 
 } // namespace cppl::source

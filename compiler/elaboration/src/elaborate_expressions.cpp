@@ -439,6 +439,15 @@ std::optional<vir::Expr> ExpressionElaborator::convert(const clangbridge::Expr& 
         converted.callee_name = call->callee_name;
         converted.library = call->library;
         converted.validation = call->validation;
+        converted.formal_membership = call->formal_membership;
+        converted.dependent_equality = call->dependent_equality;
+        if ((call->dependent_equality && !call->formal_membership) ||
+            (call->formal_membership &&
+             (!type->is_proposition() || call->library || call->validation || !call->effects.empty() ||
+              !call->dispatch.empty() || call->arguments.size() < (call->dependent_equality ? 3u : 2u)))) {
+            failure_ = Failure{"malformed proof-only refinement application", expr.location};
+            return std::nullopt;
+        }
         for (const clangbridge::Expr& argument : call->arguments) {
             std::optional<vir::Expr> converted_argument = convert(argument);
             if (!converted_argument.has_value()) {
