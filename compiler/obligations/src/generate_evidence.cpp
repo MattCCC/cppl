@@ -231,16 +231,52 @@ std::optional<kernel::Proposition> claimed_proposition(const vir::Proof& proof, 
 
 namespace {
 
-bool mentions_variable(const kernel::Term& term) {
-    if (const auto* call = std::get_if<kernel::Call>(&term.node))
-        return std::ranges::any_of(call->arguments, [](const auto& argument) { return mentions_variable(argument); });
-    if (const auto* primitive = std::get_if<kernel::Prim>(&term.node))
-        return std::ranges::any_of(primitive->arguments,
-                                   [](const auto& argument) { return mentions_variable(argument); });
-    if (const auto* floating = std::get_if<kernel::FloatPrim>(&term.node))
-        return std::ranges::any_of(floating->arguments,
-                                   [](const auto& argument) { return mentions_variable(argument); });
-    return std::holds_alternative<kernel::Var>(term.node);
+// Inspect every observation and application, including projections and
+// indexed observations. A variable hidden in a collection access is no less
+// scope-dependent than one directly used in arithmetic.
+bool mentions_variable(const kernel::Term& term, std::size_t cutoff = 0) {
+    if (const auto* variable = std::get_if<kernel::Var>(&term.node))
+        return variable->index.value >= cutoff;
+    return std::visit(
+        [cutoff](const auto& node) {
+            if constexpr (requires { node.arguments; }) {
+                return std::ranges::any_of(
+                    node.arguments, [cutoff](const auto& argument) { return mentions_variable(argument, cutoff); });
+            } else {
+                return false;
+            }
+        },
+        term.node);
+}
+
+bool mentions_variable(const kernel::Proposition& proposition, std::size_t cutoff = 0) {
+    return std::visit(
+        [cutoff](const auto& node) {
+            if constexpr (requires {
+                              node.lhs;
+                              node.rhs;
+                          }) {
+                return mentions_variable(node.lhs, cutoff) || mentions_variable(node.rhs, cutoff);
+            } else if constexpr (requires {
+                                     node.binder;
+                                     node.body;
+                                 }) {
+                return mentions_variable(*node.body, cutoff + 1);
+            } else if constexpr (requires {
+                                     node.premise;
+                                     node.conclusion;
+                                 }) {
+                return mentions_variable(*node.premise, cutoff) || mentions_variable(*node.conclusion, cutoff);
+            } else if constexpr (requires {
+                                     node.left;
+                                     node.right;
+                                 }) {
+                return mentions_variable(*node.left, cutoff) || mentions_variable(*node.right, cutoff);
+            } else {
+                return false;
+            }
+        },
+        proposition.node);
 }
 
 } // namespace
@@ -253,8 +289,15 @@ namespace detail::generation {
 std::optional<Instantiation> instantiate_evidence(const vir::Proof& proof, const std::string& evidence,
                                                   Instantiation state, const std::vector<vir::Expr>& arguments,
                                                   std::size_t depth, const DefinitionMap& definitions,
-                                                  diagnostics::Engine& engine) {
-    TermLowering lowering(definitions, depth);
+                                                  const Program& program, diagnostics::Engine& engine) {
+    // Each argument is a specification expression evaluated in the current
+    // proof context. The core's primitives are total, but C++ source terms
+    // are not. Owe their definedness, including guarded pure calls,
+    // collection access and refinement conditions, before using their value.
+    const detail::TermLowerer lower = [&](const vir::Expr& expression) {
+        TermLowering lowering(definitions, depth);
+        return lowering.specifying(program.guarded).lower(expression);
+    };
 
     for (const vir::Expr& argument : arguments) {
         const source::SourceLocation& location = argument.provenance.range.begin;
@@ -278,12 +321,22 @@ std::optional<Instantiation> instantiate_evidence(const vir::Proof& proof, const
             return std::nullopt;
         }
 
-        std::expected<kernel::Term, Failure> term = lowering.lower(argument);
+        std::expected<kernel::Term, Failure> term = lower(argument);
         if (!term) {
             report(engine, diagnostics::Category::UnsupportedSemantics, term.error().location,
                    "proof '" + proof.name + "' instantiates '" + evidence +
                        "' at a term the formal core cannot state: " + term.error().reason);
             return std::nullopt;
+        }
+        auto required = detail::definedness_of(argument, lower, &program.guarded, &program);
+        if (!required) {
+            report(engine, diagnostics::Category::UnsupportedSemantics, required.error().location,
+                   "the arguments of '" + evidence + "' cannot be checked: " + required.error().reason);
+            return std::nullopt;
+        }
+        if (*required) {
+            state.open = state.open || mentions_variable(**required);
+            state.required = detail::conjoined(std::move(state.required), std::move(*required));
         }
 
         kernel::Proposition eliminated = kernel::instantiate(*quantified->body, *term);
@@ -372,6 +425,18 @@ kernel::Term abstract_occurrences(const kernel::Term& term, const kernel::Term& 
             arguments.push_back(abstract_occurrences(argument, target, depth, found));
         }
         return kernel::Term::float_primitive(floating->op, floating->type, std::move(arguments));
+    }
+    if (const auto* projected = std::get_if<kernel::Projection>(&term.node)) {
+        kernel::Projection changed = *projected;
+        for (auto& argument : changed.arguments)
+            argument = abstract_occurrences(argument, target, depth, found);
+        return kernel::Term{std::move(changed)};
+    }
+    if (const auto* element = std::get_if<kernel::Element>(&term.node)) {
+        kernel::Element changed = *element;
+        for (auto& argument : changed.arguments)
+            argument = abstract_occurrences(argument, target, depth, found);
+        return kernel::Term{std::move(changed)};
     }
     return term;
 }

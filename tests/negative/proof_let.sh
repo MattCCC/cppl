@@ -48,11 +48,11 @@ refuse() {
 kernel="error [kernel-rejection]: proof 'twice_at_zero_holds' does not establish law 'twice_at_zero'"
 
 # SPEC: PROOF-014
-# The evidence must prove exactly what the `let` states: an implication whose
-# premise still stands is not its conclusion.
+# The evidence must prove exactly what the `let` states: an implication is not
+# its conclusion where nothing in scope establishes its premise.
 refuse let_wrong_evidence \
-    "let_wrong_evidence.cpp:27:5: error [proof-failure]: 'identity_at_zero_holds' does not prove what 'z' states" \
-    "it establishes (Eq<u32>(#0, 0:u32) -> Eq<u32>(def#0(#0), 0:u32)), and 'z' states Eq<u32>(def#0(#0), 0:u32)"
+    "let_wrong_evidence.cpp:28:5: error [proof-failure]: 'identity_at_zero_holds' does not prove what 'z' states" \
+    "every application premise must be proven here"
 
 # A body closes its proposition, and ends with the statement that does.
 refuse let_open_body \

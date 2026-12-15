@@ -267,3 +267,4 @@ covered	trailing_zeros.cpp	negative/trailing_zeros_false_claims.cpp	negative/tra
 twin	characterized_applications.cpp	negative/twins/characterized_applications.cpp	error \[kernel-rejection\]: return path 'same_choice path [0-9]+' does not satisfy its contract	-	-
 twin	mathematical_collections.cpp	negative/twins/mathematical_collections.cpp	error \[kernel-rejection\]: law 'sequence_read_is_reflexive' is not proven	-	-
 twin	refinement_collection_membership.cpp	negative/twins/refinement_collection_membership.cpp	error \[kernel-rejection\]: law 'valid_mapped_value' is not proven	-	-
+twin	refined_evidence_consumers.cpp	negative/twins/refined_evidence_consumers.cpp	note: every application premise must be proven here, and an observation equality must match the goal: \(Eq<u1>\(lt:u32\(#0, 10:u32\), 1:u1\)	-	-

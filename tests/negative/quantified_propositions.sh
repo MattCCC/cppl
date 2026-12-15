@@ -420,3 +420,39 @@ for name in refined_formal_equality refined_formal_equality_of_an_unrestricted_p
 done
 grep -q "return path 'ignore path 1' does not satisfy its contract" "$run/void_result_binder.log"
 grep -q "return path 'bump path 1' does not satisfy its contract" "$run/void_result_binder_through_reference.log"
+
+reject rewrite_outside_refinement <<'CPP'
+type SmallEvidence = unsigned where (self < 10u);
+pure unsigned identity(unsigned x) { return x; }
+proof member_identity(SmallEvidence x) proves (Eq<unsigned>(identity(x), x)) {
+    assume member : x < 10u;
+    refl;
+}
+proof invalid_application() proves (Eq<unsigned>(identity(10u), 10u)) {
+    rewrite member_identity(10u);
+    refl;
+}
+CPP
+grep -q 'every application premise must be proven here' "$run/rewrite_outside_refinement.log"
+
+reject undefined_proof_argument <<'CPP'
+proof constant_claim(unsigned x) proves (1u == 1u) { refl; }
+proof invalid_application(unsigned d) proves (1u == 1u) {
+    exact constant_claim(1u / d);
+}
+CPP
+grep -q "arguments of 'constant_claim' are not shown to be defined" "$run/undefined_proof_argument.log"
+
+reject unproved_let_membership <<'CPP'
+type SmallEvidence = unsigned where (self < 10u);
+pure unsigned identity(unsigned x) { return x; }
+proof member_identity(SmallEvidence x) proves (Eq<unsigned>(identity(x), x)) {
+    assume member : x < 10u;
+    refl;
+}
+proof invalid_let() proves (Eq<unsigned>(identity(10u), 10u)) {
+    let h : Eq<unsigned>(identity(10u), 10u) = member_identity(10u);
+    exact h;
+}
+CPP
+grep -q 'every application premise must be proven here' "$run/unproved_let_membership.log"

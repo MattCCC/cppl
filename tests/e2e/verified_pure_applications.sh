@@ -7,7 +7,7 @@
 # as a static member, as a member reading its implicit object and as a member
 # taking its object as an explicit parameter, in postconditions,
 # preconditions, laws, a loop invariant, a refinement's predicate, a ghost's
-# initializer and under the `?:` that selects one. In each standard the forms exist in, every contract
+# initializer, an argument a proof hands another and under the `?:` that selects one. In each standard the forms exist in, every contract
 # and law is proven with nothing unresolved and no assumption, the program
 # prints what the contracts state, and the erased program, compiled by Clang
 # alone, prints the same. Refusals are in negative/verified_pure_applications.sh.
@@ -67,7 +67,7 @@ check() {
 # 9, metered of 7 = 14 + 70, counted_twice(6) = 12, small_half(9) = 4 and the
 # advanced 7 = 15.
 for standard in c++17 c++20 c++23; do
-    check verified_pure_applications.cpp "$standard" 15 3 '42 20 8 105 6 0 9 84 12 4 15' \
+    check verified_pure_applications.cpp "$standard" 15 5 '42 20 8 105 6 0 9 84 12 4 15' \
         ' unsigned twice\(unsigned x\)$' ' unsigned quadruple\(unsigned x\)$' 'return twice\(twice\(x\)\);' \
         ' static unsigned scaled\(unsigned x\)$' ' unsigned doubled\(\) const$' '^using Small = unsigned; *$'
 done

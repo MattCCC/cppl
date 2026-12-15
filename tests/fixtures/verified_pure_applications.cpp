@@ -5,8 +5,9 @@
 // the specification is stated: a postcondition owes them at every return, a
 // precondition at every call, a law and a refinement's predicate wherever
 // they are claimed, a loop invariant at entry and after each iteration, a
-// ghost's initializer as any call does, and an arm of `?:` under the outcome
-// that selects it. Nothing supposes them. Each definition is one return
+// ghost's initializer as any call does, an argument a proof hands another
+// (SPEC.md PROOF-016), and an arm of `?:` under the outcome that selects it.
+// Nothing supposes them. Each definition is one return
 // expression over definitions admitted before it, so unfolding it ends
 // (PURE-007).
 //
@@ -164,6 +165,29 @@ law quadruple_twice(unsigned x)
 
 law doubled_reading(Meter m)
     proves (m.reading < 100u -> m.doubled() < Meter::scaled(m.reading) + 1u);
+
+// In an argument of a proof, which owes that it is defined.
+pure unsigned same(unsigned x) {
+    return x;
+}
+
+law same_is(unsigned x)
+    proves (same(x) == x);
+
+proof same_general(unsigned x)
+    proves (same_is(x))
+{
+    refl;
+}
+
+law same_at_six()
+    proves (same(6u) == 6u);
+
+proof at_twice()
+    proves (same_at_six())
+{
+    exact same_general(twice(3u));
+}
 
 int main() {
     const Meter meter{7u};

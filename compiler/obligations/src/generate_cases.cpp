@@ -52,6 +52,105 @@ using detail::Unestablished;
 
 namespace detail::generation {
 
+std::optional<kernel::ProofTerm> scoped_evidence(const kernel::Context& context, const kernel::Proposition& goal,
+                                                 const std::vector<kernel::Type>& binders,
+                                                 const std::vector<Standing>& standing,
+                                                 const CaseAutomation* automation, const ScopedCheckObserver& observe) {
+    // Exact standing hypotheses require no search. They have already been
+    // shifted to the current binder depth by the scope owner. The enclosing
+    // proof still checks the supplied hypothesis index independently.
+    if (!observe) {
+        for (const auto& premise : standing) {
+            if (premise.proposition == goal)
+                return premise.evidence;
+        }
+    }
+    if (automation == nullptr || !*automation || binders.size() > 128 || standing.size() > 128)
+        return std::nullopt;
+
+    // `standing` is innermost first. Introduce in reverse order when closing
+    // the goal; the stored proof terms continue to name the original scope.
+    kernel::Proposition closed = goal;
+    for (const auto& premise : standing)
+        closed = kernel::Proposition::implication(premise.proposition, std::move(closed));
+    for (const auto& binder : std::views::reverse(binders))
+        closed = kernel::Proposition::for_all(binder, std::move(closed));
+
+    auto checked = (*automation)(context, closed);
+    const bool accepted = checked && kernel::check(context, closed, *checked, kernel::CoreLimits{}).has_value();
+    if (checked && observe)
+        observe(closed, *checked, accepted);
+    if (!accepted)
+        return std::nullopt;
+
+    // Eliminate only the freshly closed prefix. Verify the intermediate
+    // shapes as well as the final goal; never assume a successful producer
+    // described the right proposition or use a moved-from proof term.
+    kernel::ProofTerm term = std::move(*checked);
+    kernel::Proposition current = std::move(closed);
+    for (std::size_t position = 0; position < binders.size(); ++position) {
+        const auto* quantified = std::get_if<kernel::Forall>(&current.node);
+        if (quantified == nullptr || quantified->binder != binders[position])
+            return std::nullopt;
+        const auto argument = kernel::Term::variable(kernel::parameter_reference(binders.size(), position));
+        auto instance = kernel::instantiate(*quantified->body, argument);
+        term = kernel::ProofTerm::forall_elimination(std::move(current), std::move(term), argument);
+        current = std::move(instance);
+    }
+    for (const auto& premise : std::views::reverse(standing)) {
+        const auto* implication = std::get_if<kernel::Implies>(&current.node);
+        if (implication == nullptr || *implication->premise != premise.proposition)
+            return std::nullopt;
+        kernel::Proposition conclusion = *implication->conclusion;
+        term = kernel::ProofTerm::implication_elimination(std::move(current), std::move(term), premise.evidence);
+        current = std::move(conclusion);
+    }
+    if (current != goal)
+        return std::nullopt;
+    return term;
+}
+
+bool discharge_named_premises(const kernel::Context& context, kernel::Proposition& proposition,
+                              kernel::ProofTerm& evidence, const std::vector<kernel::Type>& binders,
+                              const std::vector<Standing>& standing, const CaseAutomation* automation) {
+    // This consumer expects an equality. Reject other terminal shapes before
+    // performing search. An implication or a theorem over a refinement does
+    // not by itself establish the consequent.
+    constexpr std::size_t max_premises = 32;
+    const auto* tail = &proposition;
+    std::size_t count = 0;
+    while (const auto* implication = std::get_if<kernel::Implies>(&tail->node)) {
+        if (++count > max_premises)
+            return false;
+        tail = &*implication->conclusion;
+    }
+    if (!std::holds_alternative<kernel::Eq>(tail->node))
+        return false;
+    if (count == 0)
+        return true;
+
+    // Transactional: on failure retain the original proposition and term so
+    // diagnostics and other proof consumers cannot observe partial evidence.
+    kernel::Proposition current = proposition;
+    kernel::ProofTerm term = evidence;
+    for (std::size_t i = 0; i < count; ++i) {
+        const auto* implication = std::get_if<kernel::Implies>(&current.node);
+        if (implication == nullptr)
+            return false;
+        auto premise = scoped_evidence(context, *implication->premise, binders, standing, automation);
+        if (!premise)
+            return false;
+        kernel::Proposition conclusion = *implication->conclusion;
+        term = kernel::ProofTerm::implication_elimination(std::move(current), std::move(term), std::move(*premise));
+        current = std::move(conclusion);
+    }
+    if (!std::holds_alternative<kernel::Eq>(current.node))
+        return false;
+    proposition = std::move(current);
+    evidence = std::move(term);
+    return true;
+}
+
 // Records an established omission as the obligation CASE-012 and CASE-016
 // require, with an origin, provenance and identity of its own and a goal that
 // stands apart from the proof it was written in: that the premises standing in
@@ -291,49 +390,21 @@ namespace {
 std::optional<kernel::ProofTerm> automatic_case(const Body& body, const kernel::Proposition& goal,
                                                 const std::string& label, const vir::InductionStep& induction,
                                                 const source::SourceLocation& location, diagnostics::Engine& engine) {
-    kernel::Proposition closed = goal;
-    for (std::size_t index = body.assumptions.size(); index > 0; --index) {
-        closed = kernel::Proposition::implication(body.assumptions[index - 1].second, std::move(closed));
-    }
-    for (const kernel::Type& binder : std::views::reverse(body.binders)) {
-        closed = kernel::Proposition::for_all(binder, std::move(closed));
-    }
-
-    std::optional<kernel::ProofTerm> candidate;
-    if (body.automation != nullptr && *body.automation) {
-        candidate = (*body.automation)(body.context, closed);
-    }
-    const bool accepted =
-        candidate.has_value() && kernel::check(body.context, closed, *candidate, kernel::CoreLimits{}).has_value();
+    detail::generation::ScopedCheckObserver observe;
 #ifdef CPPL_CAPTURE_REPLAY
-    if (candidate)
-        observe_auxiliary_check(body.program, "automatic induction " + label, body.context, closed, *candidate,
-                                location, accepted);
+    observe = [&](const kernel::Proposition& closed, const kernel::ProofTerm& evidence, bool accepted) {
+        observe_auxiliary_check(body.program, "automatic induction " + label, body.context, closed, evidence, location,
+                                accepted);
+    };
 #endif
-    if (!accepted) {
+    auto candidate = detail::generation::scoped_evidence(body.context, goal, body.binders, standing_assumptions(body),
+                                                         body.automation, observe);
+    if (!candidate) {
         report(engine, diagnostics::Category::ProofFailure, location,
                "automation does not establish the '" + label + "' case of induction over '" + induction.subject + "'",
                "the case to prove is " + kernel::describe(goal) + "; write the arms to prove it explicitly");
-        return std::nullopt;
     }
-
-    kernel::ProofTerm term = std::move(*candidate);
-    kernel::Proposition current = std::move(closed);
-    for (std::size_t position = 0; position < body.binders.size(); ++position) {
-        const kernel::Term argument = kernel::Term::variable(kernel::parameter_reference(body.depth, position));
-        kernel::Proposition instance = kernel::instantiate(*std::get<kernel::Forall>(current.node).body, argument);
-        term = kernel::ProofTerm::forall_elimination(std::move(current), std::move(term), argument);
-        current = std::move(instance);
-    }
-    for (std::size_t position = 0; position < body.assumptions.size(); ++position) {
-        kernel::Proposition conclusion = *std::get<kernel::Implies>(current.node).conclusion;
-        term = kernel::ProofTerm::implication_elimination(
-            std::move(current), std::move(term),
-            kernel::ProofTerm::hypothesis(
-                kernel::HypothesisIndex{static_cast<std::uint32_t>(body.assumptions.size() - 1 - position)}));
-        current = std::move(conclusion);
-    }
-    return term;
+    return candidate;
 }
 
 } // namespace
@@ -476,7 +547,7 @@ std::optional<kernel::ProofTerm> prove_induction(Body& body, const vir::ProofSte
 // the facts of a path rather than to the premises of a proof. A claim that
 // cannot be given evidence is reported once, here, and stands unproven; nothing
 // looks for other evidence for it (CASE-005, CASE-015).
-void discharge_path_claims(Program& program, diagnostics::Engine& engine) {
+void discharge_path_claims(Program& program, diagnostics::Engine& engine, const CaseAutomation& automation) {
     for (PathClaim& claim : program.path_claims) {
         Obligation& obligation = program.obligations[claim.obligation];
         const auto refuse = [&](std::string message, std::string note) {
@@ -551,11 +622,6 @@ void discharge_path_claims(Program& program, diagnostics::Engine& engine) {
         if (!instantiated) {
             continue;
         }
-        if (!std::holds_alternative<kernel::Eq>(named.node)) {
-            refuse("'" + claim.evidence + "' does not establish an equality, so it cannot state a contradiction",
-                   "it establishes " + kernel::describe(named));
-            continue;
-        }
         // The goal's introductions, outermost first, and the premises they put
         // in scope, each with the number of binders standing where it is.
         struct Introduction {
@@ -579,13 +645,6 @@ void discharge_path_claims(Program& program, diagnostics::Engine& engine) {
                 break;
             }
         }
-        if (!arithmetic_fact(program.context, named, local_types)) {
-            refuse("'" + claim.evidence +
-                       "' establishes an equality linear arithmetic cannot state, so it cannot state a contradiction",
-                   "it establishes " + kernel::describe(named));
-            continue;
-        }
-
         // Every fact of the path, innermost first, restated beneath all the
         // binders, where the refutation stands.
         std::vector<Standing> standing;
@@ -599,6 +658,22 @@ void discharge_path_claims(Program& program, diagnostics::Engine& engine) {
                          kernel::ProofTerm::hypothesis(kernel::HypothesisIndex{hypothesis++})});
         }
 
+        // Do not discharge the named proof's application premises with its
+        // own conclusion or with arbitrary trusted laws. Only path facts are
+        // available. The final refutation still has its original independent
+        // obligation and passes through normal evidence replay.
+        if (!discharge_named_premises(program.context, named, term, local_types, standing, &automation)) {
+            refuse("'" + claim.evidence + "' does not establish an equality, so it cannot state a contradiction",
+                   "it establishes " + kernel::describe(named) +
+                       "; every application premise, including refinement membership, must be proven on this path");
+            continue;
+        }
+        if (!arithmetic_fact(program.context, named, local_types)) {
+            refuse("'" + claim.evidence +
+                       "' establishes an equality linear arithmetic cannot state, so it cannot state a contradiction",
+                   "it establishes " + kernel::describe(named));
+            continue;
+        }
         std::expected<kernel::ProofTerm, Unestablished> absurd = detail::refute(
             program.context, kernel::ArithmeticFact{named, kernel::Box<kernel::ProofTerm>{std::move(term)}}, standing,
             local_types);
