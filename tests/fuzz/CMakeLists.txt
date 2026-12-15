@@ -61,6 +61,7 @@ function(cppl_add_fuzz_target name)
         set_tests_properties(${target}_replay PROPERTIES
             LABELS "unit;fuzz-replay"
             TIMEOUT ${CPPL_TEST_TIMEOUT})
+        cppl_label_threaded(${target}_replay ${name}.cpp)
         return()
     endif()
 

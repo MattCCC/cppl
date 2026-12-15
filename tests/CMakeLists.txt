@@ -123,6 +123,21 @@ else()
     set(CPPL_BOUNDED_PREFIX bash "${CPPL_BOUNDED}")
 endif()
 
+# ThreadSanitizer can find a race only where threads run, so `make tsan` runs
+# the tests labelled `threads`: those whose sources start threads or use the
+# language server, whose transport and workspace index start them. The label is
+# read when CMake configures; a source that comes to start threads needs one.
+function(cppl_label_threaded test)
+    foreach(source IN LISTS ARGN)
+        cmake_path(ABSOLUTE_PATH source BASE_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" OUTPUT_VARIABLE path)
+        file(READ "${path}" text)
+        if(text MATCHES "std::(j?thread|async)|condition_variable|for_each_index|cppl/lsp/")
+            set_property(TEST ${test} APPEND PROPERTY LABELS threads)
+            return()
+        endif()
+    endforeach()
+endfunction()
+
 function(cppl_add_unit_test name)
     add_executable(${name} ${ARGN})
     target_link_libraries(${name} PRIVATE cppl_testing cppl_project_options)
@@ -132,6 +147,7 @@ function(cppl_add_unit_test name)
     set_tests_properties(${name} PROPERTIES
         LABELS "${tier}"
         TIMEOUT ${CPPL_TEST_TIMEOUT})
+    cppl_label_threaded(${name} ${ARGN})
 endfunction()
 
 cppl_add_unit_test(kernel_value_model_test kernel/value_model_test.cpp)

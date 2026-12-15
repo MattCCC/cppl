@@ -20,6 +20,13 @@ BUILD_DIR ?= build/$(PRESET)
 # RUN_SERIAL or RESOURCE_LOCK and each script allocates its own `mktemp -d` work
 # directory, so they do not share state. `JOBS=1` restores serial execution.
 JOBS ?= $(shell getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)
+# Under ThreadSanitizer one compile of the largest fixtures takes up to 9 GB, so
+# as many of its tests run at once as the free memory holds. TEST_JOBS=n
+# overrides it.
+ifeq ($(PRESET),tsan)
+TEST_JOBS ?= $(shell awk '/^MemAvailable:/ { n = int($$2 / 9437184); print (n < 1 ? 1 : n) }' /proc/meminfo 2>/dev/null || echo 1)
+endif
+TEST_JOBS ?= $(JOBS)
 VERBOSE ?= 0
 FORMAL_SHARDS ?= 8
 # Coq development and optional local Docker proof cache. The normal formal CI
@@ -100,7 +107,7 @@ help:
 		'C++L development commands' \
 		'' \
 		'Usage:' \
-		'  make <target> [PRESET=name] [JOBS=n] [VERBOSE=1]' \
+		'  make <target> [PRESET=name] [JOBS=n] [TEST_JOBS=n] [VERBOSE=1]' \
 		'' \
 		'Core:' \
 		'  configure         Configure the selected CMake preset' \
@@ -146,7 +153,7 @@ help:
 		'Sanitizers:' \
 		'  asan              Build and test with AddressSanitizer' \
 		'  ubsan             Build and test with UndefinedBehaviorSanitizer' \
-		'  tsan              Build and test with ThreadSanitizer' \
+		'  tsan              Build and run the threaded tests with ThreadSanitizer' \
 		'' \
 		'Production:' \
 		'  release           Build the release preset' \
@@ -199,21 +206,22 @@ BOUNDED := bash tests/support/bounded.sh
 test: build
 	$(BOUNDED) $(CTEST) --test-dir $(BUILD_DIR) \
 		--output-on-failure \
-		$(if $(JOBS),--parallel $(JOBS),)
+		$(if $(TEST_LABEL),-L $(TEST_LABEL),) \
+		$(if $(TEST_JOBS),--parallel $(TEST_JOBS),)
 
 ## test-unit: Run unit tests
 test-unit: build
 	$(BOUNDED) $(CTEST) --test-dir $(BUILD_DIR) \
 		--output-on-failure \
 		-L unit \
-		$(if $(JOBS),--parallel $(JOBS),)
+		$(if $(TEST_JOBS),--parallel $(TEST_JOBS),)
 
 ## test-integration: Run integration tests
 test-integration: build
 	$(BOUNDED) $(CTEST) --test-dir $(BUILD_DIR) \
 		--output-on-failure \
 		-L integration \
-		$(if $(JOBS),--parallel $(JOBS),)
+		$(if $(TEST_JOBS),--parallel $(TEST_JOBS),)
 
 ## test-mutations: Disable one soundness check at a time and confirm a test fails
 #
@@ -270,9 +278,9 @@ asan:
 ubsan:
 	$(MAKE) test PRESET=ubsan
 
-## tsan: Run ThreadSanitizer configuration
+## tsan: Build and run the tests labelled threads with ThreadSanitizer
 tsan:
-	$(MAKE) test PRESET=tsan
+	$(MAKE) test PRESET=tsan TEST_LABEL=threads
 
 # -----------------------------------------------------------------------------
 # Local CI parity
