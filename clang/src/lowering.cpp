@@ -601,6 +601,22 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
             continue;
         }
         const auto& parameter = function.parameters[signature.position(index)];
+        // A parameter's lifetime ends where the function returns or where the
+        // caller's full-expression does, which C++ leaves to the implementation
+        // ([expr.call]), so its destructor runs at no point of this body (SPEC.md
+        // CLASS-015, CLASS-020). It runs whether or not the body names it.
+        // One written as an array is a pointer ([dcl.fct]).
+        const CXType passed = clang_getCursorType(parameters[index]);
+        if (clang_getArrayElementType(passed).kind == CXType_Invalid && destroys_program_object(passed)) {
+            const std::string name = take(clang_getCursorSpelling(parameters[index]));
+            function.body_rejection =
+                (name.empty() ? "unnamed parameter " + std::to_string(index + 1) : "parameter '" + name + "'") +
+                " is passed by value, and destroying its type '" + take(clang_getTypeSpelling(passed)) +
+                "' may run a destructor the program provides, which is not modeled for a parameter: C++ leaves it "
+                "to the implementation whether that runs at the return or after it; pass the object by reference "
+                "(SPEC.md CLASS-015, CLASS-020)";
+            return;
+        }
         // A vector or string parameter is the root of a modeled sequence: its
         // versions carry its length, and its element places are formed on
         // access. A span parameter is not tracked: it is a value the call

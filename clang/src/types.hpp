@@ -41,6 +41,7 @@ Type convert_type(CXType type, unsigned depth = 0, ReferenceModel references = R
 std::optional<CXCursor> provided_destructor(CXCursor record);
 
 bool requires_program_destruction(CXType type);
+bool destroys_program_object(CXType type, unsigned depth = 0);
 std::optional<std::string> destroyed_part(CXCursor record, bool include_bases = true);
 
 // While one lives, `wchar_t` is converted as `wide` resolves it, on this
