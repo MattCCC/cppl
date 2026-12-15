@@ -332,7 +332,10 @@ void mark_construct(const Reading& reading, const WrittenHeader& written, source
     const auto [first, last] = tokens_within(tokens, span);
     std::vector<std::size_t> own;
     bool elsewhere = false;
-    const auto& header = reading.header.value();
+    if (!reading.header) {
+        return;
+    }
+    const auto& header = *reading.header;
     for (std::size_t index = first; index < last; ++index) {
         if (tokens[index].file == header) {
             own.push_back(index);

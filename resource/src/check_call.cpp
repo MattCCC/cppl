@@ -194,6 +194,7 @@ class CallRule {
         if (auto good = shape(); !good) {
             return std::unexpected(std::move(good.error()));
         }
+        // NOLINTNEXTLINE(bugprone-unchecked-optional-access): shape() refuses a proof without one.
         const Instantiation& with = *proof_.instantiation;
         const ResourceState& input = proof_.input.resources;
         const auto& context = proof_.input.context;
@@ -398,6 +399,7 @@ class CallRule {
                 std::any_of(proof_.input.context.begin(), proof_.input.context.end(),
                             [&](const auto& member) { return mentions(member, saved.value); }) ||
                 std::any_of(call_.logical.begin(), call_.logical.end(), used) ||
+                // NOLINTNEXTLINE(bugprone-unchecked-optional-access): shape() refuses a proof without one.
                 std::any_of(proof_.instantiation->logical.begin(), proof_.instantiation->logical.end(), used);
             if (mentioned) {
                 return fail("saves a result's old value in a variable already mentioned");
@@ -597,7 +599,7 @@ Checked<NodeDerivation> derive_exit(const kernel::Context& definitions, const Fu
             }
             mapping.pointers.push_back(pointer);
         }
-    } else {
+    } else if (contract.exceptional) {
         outcome = &*contract.exceptional;
     }
     auto left = instantiate(outcome->state, mapping);

@@ -814,9 +814,9 @@ struct BodyLowering {
     std::optional<Expr> unwind(const Locals& locals, CXCursor at, const Continuation* from, const Thrown& thrown,
                                unsigned depth);
     std::optional<Expr> lower_try(CXCursor statement, const Continuation& next, const Locals& locals, unsigned depth);
-    std::optional<Expr> dispatch(TryFrame& frame, std::size_t handler, const Locals& locals, CXCursor at,
+    std::optional<Expr> dispatch(TryFrame& frame, std::size_t index, const Locals& locals, CXCursor at,
                                  const Thrown& thrown, unsigned depth);
-    std::optional<Expr> enter_handler(TryFrame& frame, std::size_t handler, const Locals& locals, const Thrown& thrown,
+    std::optional<Expr> enter_handler(TryFrame& frame, std::size_t index, const Locals& locals, const Thrown& thrown,
                                       unsigned depth);
     [[nodiscard]] std::expected<std::optional<Type>, std::string> caught_parameter(CXCursor handler,
                                                                                    CXCursor parameter) const;

@@ -188,6 +188,9 @@ struct Producer {
     bool produce_node(const resource::Function& function, std::size_t position, std::uint32_t node,
                       std::vector<std::optional<resource::NodeState>>& known, resource::NodeProof& slot,
                       std::vector<resource::EdgeProof>& edges) {
+        if (!known[node]) {
+            return false;
+        }
         {
             resource::NodeProof proof{*known[node], {}, std::nullopt, std::nullopt};
             if (const auto found = instantiations.find(node); found != instantiations.end()) {
@@ -210,10 +213,11 @@ struct Producer {
                     return refused(stepped.error());
                 }
                 const std::uint32_t target = function.nodes[node].edges[index].target;
-                if (!known[target]) {
-                    known[target] = stepped->state;
+                std::optional<resource::NodeState>& reached = known[target];
+                if (!reached) {
+                    reached = stepped->state;
                 }
-                auto arrival = resource::arrive(stepped->state, *known[target]);
+                auto arrival = resource::arrive(stepped->state, *reached);
                 if (!arrival) {
                     return refused(arrival.error());
                 }

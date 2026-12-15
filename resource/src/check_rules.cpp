@@ -202,6 +202,7 @@ class Rule {
 
     ResourceState without_taken() const {
         ResourceState state = state_;
+        // NOLINTNEXTLINE(bugprone-unchecked-optional-access): taken() refused a proof without one.
         erase_at(state.chunks, *proof_.chunk);
         return state;
     }
