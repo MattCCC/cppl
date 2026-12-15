@@ -324,6 +324,13 @@ ResourceLowering::Done ResourceLowering::lower_alias(CXCursor variable, const st
         if (!place) {
             return std::unexpected(place.error());
         }
+        // Copying a null or stale pointer is not evidence that a C++ reference
+        // may bind to its referent. The referenced object's lifetime must
+        // already have begun, even when the reference is never read later.
+        if (place->object == nullptr || place->object->object.state == resource::ObjectState::Absent) {
+            return std::unexpected(
+                resource_refusal(bound, std::string(kPointers), "a reference must bind to a live scalar object"));
+        }
         if (!(place->type == *designated)) {
             return std::unexpected(
                 resource_refusal(variable, std::string(kCorrespondence),

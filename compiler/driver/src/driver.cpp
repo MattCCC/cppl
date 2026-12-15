@@ -239,7 +239,7 @@ UnitOutcome compile_unit(const Options& options, const Input& input, const std::
     if (summary.memory_safety.has_value() && !outcome.failed) {
         const Stage scanning{"scanning the runtime domain"};
         detail::scan_unit(options, input, outcome.has_cppl ? outcome.runtime_path : preprocessed_path.string(),
-                          result.counters.unsafe_boundaries, summary.memory_safety->domain);
+                          result.counters.unsafe_boundaries, summary.memory_safety->domain, result.runtime_digest);
     }
 
     return outcome;

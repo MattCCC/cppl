@@ -82,8 +82,8 @@ enum class DefinitionKind : std::uint8_t {
 
 // How a definition's runtime operations are covered (MSP-002).
 enum class Coverage : std::uint8_t {
-    // The resource checker accepted every operation the definition evaluates,
-    // its implicit ones included. No definition is so covered yet.
+    // The resource checker accepted every operation of the admitted runtime
+    // definition, its implicit ones included, with no certificate assumption.
     Checked,
     // Not modeled: the profile does not check what the definition does, so its
     // memory safety cannot be established (MSP-003). This is not a finding

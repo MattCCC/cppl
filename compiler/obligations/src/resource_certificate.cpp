@@ -11,6 +11,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <limits>
 #include <optional>
 #include <span>
 #include <string>
@@ -81,6 +82,13 @@ class Producer {
     std::expected<ProducedCertificate, std::string> run() {
         const resource::Function& function = program();
         const std::size_t count = function.nodes.size();
+        // A zero-node function has no entry state and must be refused, rather
+        // than writing to known_[0] of an empty vector. This is a producer
+        // check, not an assumption the certificate checker may rely on.
+        if (count == 0) {
+            return std::unexpected("the resource program of function " + function.contract.symbol +
+                                   " has no entry node");
+        }
         if (plan_.size() != count) {
             return std::unexpected("the plan of function " + function.contract.symbol +
                                    " does not have one entry for each node");
@@ -141,14 +149,20 @@ class Producer {
 
     // Each proposition owed, met by the context where it is a member and
     // otherwise cited as an evidence obligation stating its closure.
-    std::vector<resource::Discharge> discharge(const std::vector<kernel::Proposition>& context,
-                                               const std::vector<kernel::Proposition>& owed) {
+    std::expected<std::vector<resource::Discharge>, std::string> discharge(
+        const std::vector<kernel::Proposition>& context, const std::vector<kernel::Proposition>& owed) {
         std::vector<resource::Discharge> discharges;
         for (const kernel::Proposition& proposition : owed) {
             const auto member = std::ranges::find(context, proposition);
             if (member != context.end()) {
                 discharges.emplace_back(resource::FromContext{static_cast<std::uint32_t>(member - context.begin())});
                 continue;
+            }
+            // Evidence positions are serialized in uint32_t. An overflowing
+            // producer index must refuse before creating a certificate: a
+            // wrapped index could otherwise cite an unrelated earlier proof.
+            if (produced_.obligations.size() >= std::numeric_limits<std::uint32_t>::max() - first_) {
+                return std::unexpected("the resource certificate exceeds representable evidence indices");
             }
             discharges.emplace_back(
                 resource::FromEvidence{first_ + static_cast<std::uint32_t>(produced_.obligations.size())});
@@ -279,7 +293,11 @@ class Producer {
         if (!derived) {
             return std::unexpected(std::move(derived.error()));
         }
-        proof.discharges = discharge(proof.input.context, derived->owed);
+        auto discharges = discharge(proof.input.context, derived->owed);
+        if (!discharges) {
+            return std::unexpected(std::move(discharges.error()));
+        }
+        proof.discharges = std::move(*discharges);
         nodes_[node] = proof;
         const auto& out = function.nodes[node].edges;
         for (std::uint32_t index = 0; index < out.size(); ++index) {
@@ -318,7 +336,11 @@ class Producer {
             }
             std::vector<kernel::Proposition> owed = std::move(stepped->owed);
             owed.insert(owed.end(), arrival->begin(), arrival->end());
-            edge.discharges = discharge(left.context, owed);
+            auto edge_discharges = discharge(left.context, owed);
+            if (!edge_discharges) {
+                return std::unexpected(std::move(edge_discharges.error()));
+            }
+            edge.discharges = std::move(*edge_discharges);
             edges_[node].push_back(std::move(edge));
         }
         return {};

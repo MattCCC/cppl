@@ -22,8 +22,8 @@ constexpr auto kBaseline = std::to_array<BaselineAssumption>({
      "the logical proof kernel and formal core this compiler reports, which checks every logical fact a claim "
      "uses (KERNEL.md)"},
     {"resource-checker",
-     "the resource certificate checker (RFC 0031 MSP-048); this compiler has none, so it accepts no resource "
-     "judgment and covers no runtime-bearing definition"},
+     "the resource certificate checker (RFC 0031 MSP-048), replaying the compile-local standalone resource "
+     "certificate against its bound logical evidence; constructs outside that slice are refused"},
     {"source-to-model",
      "the correspondence from C++ to what is checked: C++ semantics as Clang resolves them, the bridge, the scan "
      "of the runtime domain, elaboration and obligation construction (TRUST.md 7 to 17)"},

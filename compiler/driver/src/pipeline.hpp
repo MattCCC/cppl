@@ -153,6 +153,9 @@ struct PipelineOutcome {
     // The runtime program's scratch path, when one was produced (has_cppl
     // and not failed before erasure). Empty otherwise.
     std::string runtime_path;
+    // Content identity of the checked erased bytes, not of the source path.
+    // The runtime-domain scan compares its actual input against this digest.
+    std::string runtime_digest;
 
     // Every file the preprocessor read the unit from, as its line markers name
     // them, so a verification interface can record what the unit was verified

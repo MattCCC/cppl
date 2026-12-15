@@ -69,9 +69,24 @@ std::vector<resource::Summary> library_catalog(const resource::Certificate& cert
     return resource::models::library_summaries(certificate.binding.configuration, keys);
 }
 
+resource::Verdict check_certificate(const resource::Certificate& certificate, std::string_view text) {
+    const auto document = read_evidence(text);
+    if (!document) {
+        return {resource::Assurance::Rejected, {}, "MEM-021: invalid bound logical evidence: " + document.error()};
+    }
+    const auto rechecked = recheck(*document);
+    if (rechecked.refused || rechecked.obligations.size() != document->obligations.size()) {
+        return {resource::Assurance::Rejected,
+                {},
+                "MEM-021: the bound logical evidence could not be replayed: " +
+                    rechecked.refused.value_or("incomplete logical evidence inventory")};
+    }
+    return resource::check(certificate, certificate_evidence(text, *document, rechecked), library_catalog(certificate));
+}
+
 resource::Verdict check_certificate(const resource::Certificate& certificate, std::string_view text,
-                                    const EvidenceDocument& document, const Recheck& rechecked) {
-    return resource::check(certificate, certificate_evidence(text, document, rechecked), library_catalog(certificate));
+                                    const EvidenceDocument& /*document*/, const Recheck& /*rechecked*/) {
+    return check_certificate(certificate, text);
 }
 
 } // namespace cppl::artifact

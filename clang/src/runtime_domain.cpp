@@ -1,7 +1,9 @@
 #include "cppl/clang/runtime_domain.hpp"
 
+#include "cppl/source/digest.hpp"
 #include "cppl/source/location.hpp"
 #include "places.hpp"
+#include "resource_lowering.hpp"
 
 #include <algorithm>
 #include <array>
@@ -281,6 +283,7 @@ class Scan {
             if (definition.kind == RuntimeDefinitionKind::Function && !definition.symbol.empty() &&
                 unsafe_symbols_.contains(definition.symbol)) {
                 definition.unsafe = true;
+                definition.resource_program.reset();
             }
         }
         std::ranges::stable_sort(found_, {}, [](const RuntimeDefinition& definition) {
@@ -415,6 +418,15 @@ class Scan {
         for (const source::SourceLocation& block : request_.unsafe_blocks) {
             if (contains(extent, block)) {
                 definition.unsafe_blocks.push_back(block);
+            }
+        }
+        if (request_.certify_runtime && !system && definition.unsafe_blocks.empty() &&
+            !unsafe_symbols_.contains(definition.symbol)) {
+            auto modeled = detail::lower_certifiable_resource_program(cursor, definition.symbol);
+            if (modeled) {
+                definition.resource_program = std::move(*modeled);
+            } else {
+                definition.reason = std::move(modeled.error().message);
             }
         }
         found_.push_back(std::move(definition));
@@ -703,6 +715,19 @@ std::expected<RuntimeDomain, std::string> scan_runtime_domain(const RuntimeDomai
     } release_unit{unit};
 
     RuntimeDomain domain;
+    if (CXTargetInfo target = clang_getTranslationUnitTargetInfo(unit); target != nullptr) {
+        domain.target = take(clang_TargetInfo_getTriple(target));
+        clang_TargetInfo_dispose(target);
+    }
+    if (request.certify_runtime) {
+        CXFile file = clang_getFile(unit, request.path.c_str());
+        if (file != nullptr) {
+            std::size_t size = 0;
+            if (const char* bytes = clang_getFileContents(unit, file, &size); bytes != nullptr) {
+                domain.runtime_digest = source::hash_bytes(std::string_view(bytes, size)).to_hex();
+            }
+        }
+    }
     const unsigned diagnostic_count = clang_getNumDiagnostics(unit);
     for (unsigned position = 0; position < diagnostic_count; ++position) {
         CXDiagnostic diagnostic = clang_getDiagnostic(unit, position);

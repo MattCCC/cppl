@@ -141,12 +141,16 @@ struct Assign {
     LogicalVar target;
     kernel::Term value;
     LogicalVar saved;
+
+    friend bool operator==(const Assign&, const Assign&) = default;
 };
 
 // A two-way branch on a proposition over logical variables: edges `True` and
 // `False`, the condition, or its negation, a fact on each.
 struct Branch {
     kernel::Proposition condition;
+
+    friend bool operator==(const Branch&, const Branch&) = default;
 };
 
 // A test of a pointer against the null pointer: edges `NotNull` and `Null`.
@@ -154,6 +158,8 @@ struct Branch {
 // (MEM-014).
 struct TestNull {
     PointerVar pointer;
+
+    friend bool operator==(const TestNull&, const TestNull&) = default;
 };
 
 // Storage acquisition (MSP-017, MSP-019): a fresh region of `leaves` leaves,
@@ -171,6 +177,8 @@ struct Acquire {
     kernel::Term leaves;     // of @Z
     std::uint32_t stride = 1;
     bool may_return_null = false;
+
+    friend bool operator==(const Acquire&, const Acquire&) = default;
 };
 
 // Begin the lifetime of objects in `leaves` leaves of `Absent` storage at
@@ -185,6 +193,8 @@ struct Begin {
     std::uint32_t stride = 1;
     ObjectState established = ObjectState::Initialized;
     Version version;
+
+    friend bool operator==(const Begin&, const Begin&) = default;
 };
 
 // Read `leaves` leaves at `pointer`: a chunk at its region and generation
@@ -197,6 +207,8 @@ struct Read {
     PointerVar pointer;
     std::uint32_t leaves = 1;
     Version version;
+
+    friend bool operator==(const Read&, const Read&) = default;
 };
 
 // A pointer read from memory. Its value's provenance is not tracked through
@@ -206,6 +218,8 @@ struct ReadPointer {
     PointerVar target;
     PointerVar pointer;
     Version version;
+
+    friend bool operator==(const ReadPointer&, const ReadPointer&) = default;
 };
 
 // Write `leaves` leaves at `pointer`: a chunk at its region and generation
@@ -216,6 +230,8 @@ struct Write {
     PointerVar pointer;
     std::uint32_t leaves = 1;
     Version version;
+
+    friend bool operator==(const Write&, const Write&) = default;
 };
 
 // End the lifetime of the objects in `leaves` leaves at `pointer`: a chunk of
@@ -226,6 +242,8 @@ struct End {
     PointerVar pointer;
     std::uint32_t leaves = 1;
     Version version;
+
+    friend bool operator==(const End&, const End&) = default;
 };
 
 // Release a region's storage (MSP-011, MSP-019): its release authority by
@@ -236,6 +254,8 @@ struct Release {
     PointerVar pointer;
     ReleaseForm form = ReleaseForm::ScopeEnd;
     std::string deallocator; // for ReleaseForm::Custom
+
+    friend bool operator==(const Release&, const Release&) = default;
 };
 
 // `std::launder(pointer)`, and the C++ rules under which a pointer designates a
@@ -247,6 +267,8 @@ struct Launder {
     PointerVar pointer;
     std::uint32_t leaves = 1;
     std::uint32_t stride = 1;
+
+    friend bool operator==(const Launder&, const Launder&) = default;
 };
 
 // `result = pointer + index`, in elements of `pointer`'s stride: within the
@@ -256,6 +278,8 @@ struct Offset {
     PointerVar result;
     PointerVar pointer;
     kernel::Term index; // of @Z
+
+    friend bool operator==(const Offset&, const Offset&) = default;
 };
 
 // `result = &pointer->member`, or a subobject of an element: `leaf_offset`
@@ -267,17 +291,23 @@ struct Member {
     std::uint32_t leaf_offset = 0;
     std::uint32_t leaves = 1;
     std::uint32_t stride = 1;
+
+    friend bool operator==(const Member&, const Member&) = default;
 };
 
 // `result = source`: the same provenance, or the same nullness.
 struct Copy {
     PointerVar result;
     PointerVar source;
+
+    friend bool operator==(const Copy&, const Copy&) = default;
 };
 
 // `result = nullptr`.
 struct Null {
     PointerVar result;
+
+    friend bool operator==(const Null&, const Null&) = default;
 };
 
 // A call of `callee`, an index into `Function::callees`. `logical` and
@@ -294,6 +324,8 @@ struct Call {
     std::vector<LogicalVar> logical_results;
     std::vector<LogicalVar> saved; // one for each logical result
     std::vector<PointerVar> pointer_results;
+
+    friend bool operator==(const Call&, const Call&) = default;
 };
 
 // Resources admitted by an explicit trusted boundary: a `trusted law` that
@@ -305,6 +337,8 @@ struct Call {
 struct Assume {
     ResourceState granted;
     std::string boundary; // the law's or the block's name, for the report
+
+    friend bool operator==(const Assume&, const Assume&) = default;
 };
 
 // The function returns normally; what it holds must be its summary's normal
@@ -314,16 +348,22 @@ struct Assume {
 struct Return {
     std::vector<kernel::Term> logical_results;
     std::vector<PointerVar> pointer_results;
+
+    friend bool operator==(const Return&, const Return&) = default;
 };
 
 // The function exits by an exception; what it holds must be its summary's
 // exceptional outcome. Where the summary has none, the node owes `false`: it
 // must be unreachable.
-struct Unwind {};
+struct Unwind {
+    friend bool operator==(const Unwind&, const Unwind&) = default;
+};
 
 // Execution ends without leaving the function: `std::terminate`, `abort`, an
 // escaping exception from a `noexcept` function. It owes nothing.
-struct Terminate {};
+struct Terminate {
+    friend bool operator==(const Terminate&, const Terminate&) = default;
+};
 
 using Operation = std::variant<Assign, Branch, TestNull, Acquire, Begin, Read, ReadPointer, Write, End, Release,
                                Launder, Offset, Member, Copy, Null, Call, Assume, Return, Unwind, Terminate>;
@@ -335,6 +375,8 @@ static_assert(std::variant_size_v<Operation> == 20);
 struct Node {
     Operation operation;
     std::vector<Edge> edges;
+
+    friend bool operator==(const Node&, const Node&) = default;
 };
 
 // A callee a function calls, by identity. The summary the call is checked
@@ -362,6 +404,8 @@ struct Function {
     std::uint32_t versions = 0; // versions are below this
     std::vector<Callee> callees;
     std::vector<Node> nodes;
+
+    friend bool operator==(const Function&, const Function&) = default;
 };
 
 } // namespace cppl::resource

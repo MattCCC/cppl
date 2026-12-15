@@ -18,10 +18,12 @@
 // is emitted unless a listed definition brings it in. A checker that accepts a
 // listed definition takes on the definitions it brings in (MSP-002).
 
+#include "cppl/clang/resource_program.hpp"
 #include "cppl/source/location.hpp"
 
 #include <cstdint>
 #include <expected>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -65,6 +67,9 @@ struct RuntimeDefinition {
     // The unsafe blocks written within the definition, where each begins
     // (SPEC.md 26).
     std::vector<source::SourceLocation> unsafe_blocks;
+    // A proposed program lowered from this exact runtime definition, never a
+    // checked verdict. Only populated for the standalone certificate slice.
+    std::optional<ResourceProgram> resource_program = std::nullopt;
 };
 
 struct RuntimeDomainRequest {
@@ -80,6 +85,8 @@ struct RuntimeDomainRequest {
     // and where each outermost unsafe block begins, as recognition found them.
     std::vector<source::SourceLocation> unsafe_functions;
     std::vector<source::SourceLocation> unsafe_blocks;
+    // Only the driver that will compile these exact erased bytes enables this.
+    bool certify_runtime = false;
 };
 
 struct RuntimeDomain {
@@ -88,6 +95,10 @@ struct RuntimeDomain {
     // Clang's errors. Where there is one, the unit was not analyzed in full and
     // the list above is not complete.
     std::vector<std::string> errors;
+    // Target actually selected by libclang and content of its main file.
+    // Empty values cannot authenticate a compile-local resource judgment.
+    std::string target = {};
+    std::string runtime_digest = {};
 };
 
 // Lists the runtime-bearing definitions of a unit. An error result means the
