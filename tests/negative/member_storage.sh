@@ -554,17 +554,27 @@ CPP
 # --- compound updates of array elements -------------------------------------
 
 # SPEC: ARITH-013 -- an element of a promoted type is updated after promotion
-# and converted back, which is not the assignment at its own type.
-refused promoted_update_of_an_element "updating 'a\\[\\?\\]' of type 'unsigned char' is computed after promotion" <<'CPP'
+# and converted back, so it wraps at its own type and never holds 256.
+refused promoted_update_of_a_built_in_element "$false_claim" <<'CPP'
+verified int widened()
+    ensures (result == 256)
+{
+    unsigned char a[4] = {0, 0, 0, 0};
+    a[1] = 255;
+    a[1] += 1;
+    return a[1];
+}
+int main() { return 0; }
+CPP
+refused promoted_update_of_an_element "$false_claim" <<'CPP'
 #include <array>
-#include <cstddef>
-verified int narrow(std::size_t i)
-    expects (i < 4u)
-    ensures (true)
+verified int widened()
+    ensures (result == 256)
 {
     std::array<unsigned char, 4> a{};
-    a[i] += 1u;
-    return a[0];
+    a[1] = 255;
+    a[1] += 1;
+    return a[1];
 }
 int main() { return 0; }
 CPP

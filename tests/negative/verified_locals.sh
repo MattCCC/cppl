@@ -110,8 +110,8 @@ reject signed_increment 'signed type' \
     'verified int f(int x) ensures (result == x) { int y = x; ++y; return x; }'
 reject signed_compound 'signed type' \
     'verified int f(int x) ensures (result == x) { int y = x; y += 1; return x; }'
-reject narrow_increment 'after promotion' \
-    'verified unsigned f(unsigned char x) ensures (result == 0u) { unsigned char y = x; ++y; return 0u; }'
+reject narrow_increment 'does not satisfy its contract' \
+    'verified unsigned f(unsigned char x) ensures (result == x) { unsigned char y = x; ++y; return y; }'
 # The addition is computed in `long long`, which libclang does not expose as the
 # computation type, so the update is refused rather than derived (ARITH-013).
 reject converted_update 'not modeled' \

@@ -126,6 +126,9 @@ struct Signature {
     // before its left (C++17 [expr.ass]). False where the mode is earlier or
     // could not be read from the unit's arguments.
     bool ordered_assignment = false;
+    // The width of `int` on the target, or 0 where nothing establishes it
+    // (ParseRequest::int_width).
+    std::uint16_t int_width = 0;
     // The offsets of the declarations the unit marks verified, so a body that
     // runs a destructor where an object's lifetime ends runs only one whose
     // contract is checked (SPEC.md CONTRACT-012, CLASS-005). None for a clause,

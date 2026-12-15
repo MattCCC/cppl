@@ -122,6 +122,82 @@ verified unsigned tallied(unsigned n)
     return count;
 }
 
+// SPEC: ARITH-013, EXPR-018
+// A compound assignment on a `bool` computes at `int`, or at the type of its
+// other operand, and converts the value back: zero is false, any other true.
+verified bool either(unsigned x, unsigned y)
+    ensures (result == (x > 3u || y > 3u))
+{
+    bool f = false;
+    if (x > 3u) {
+        f = true;
+    }
+    f |= y > 3u;
+    return f;
+}
+
+verified bool narrowed(unsigned x)
+    ensures (result == (x > 3u))
+{
+    bool f = true;
+    f &= x > 3u;
+    return f;
+}
+
+verified bool flipped(unsigned x)
+    ensures (result == (x <= 3u))
+{
+    bool f = x > 3u;
+    f ^= true;
+    return f;
+}
+
+verified bool flagged(unsigned x)
+    ensures (result == (x != 0u))
+{
+    bool f = false;
+    f |= x;
+    return f;
+}
+
+verified bool summed(bool x)
+    ensures (result)
+{
+    bool f = true;
+    f += x;
+    return f;
+}
+
+// Two values neither of which is known.
+verified bool joined(bool x, bool y)
+    ensures (result == (x || y))
+{
+    x |= y;
+    return x;
+}
+
+verified bool common(bool x, bool y)
+    ensures (result == (x && y))
+{
+    x &= y;
+    return x;
+}
+
+verified bool differing(bool x, bool y)
+    ensures (result == (x != y))
+{
+    x ^= y;
+    return x;
+}
+
+verified bool ordered(int x, int y, int z)
+    ensures (result == (x < y && y < z))
+{
+    bool f = x < y;
+    f &= y < z;
+    return f;
+}
+
 int main() {
     std::printf("%u %u %u %u %u %u %u\n", direct(0u), direct(4u), held(0u), held(9u), converted(2u), converted(5u),
                 both(0u));
@@ -129,5 +205,9 @@ int main() {
                 assigned(2u), assigned(9u));
     std::printf("%u %u %u %u %u %d %u\n", from_parameter(false), from_parameter(true), called(0u), called(2u),
                 scaled(6u), counted(3, -3), tallied(5u));
+    std::printf("%d %d %d %d %d %d\n", either(1u, 4u), either(1u, 2u), narrowed(4u), flipped(4u), flagged(2u),
+                summed(true));
+    std::printf("%d %d %d %d %d\n", joined(false, true), common(true, false), differing(true, true), ordered(1, 2, 3),
+                ordered(1, 2, 2));
     return 0;
 }

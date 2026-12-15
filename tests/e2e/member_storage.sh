@@ -143,8 +143,7 @@ grep -Eq '^Assumption-free claims: +0$' "$run/writes.report" || {
 # SPEC: ARITH-013 -- a compound assignment, an increment and a decrement of an
 # element of an array, built in or std::array, a local's, a member's of the
 # implicit object or what a reference designates, are the assignments they
-# abbreviate at the element's type, which C++ guarantees where that type is not
-# promoted. Each was once refused as if the array's type were promoted.
+# abbreviate, at the element's type where that type is not promoted. Each was once refused as if the array's type were promoted.
 # Refused twins: `*_update_*` in negative/member_storage.sh.
 cat > "$run/updates.cpp" <<'CPP'
 #include <array>
@@ -198,22 +197,33 @@ verified unsigned at_a_term(std::size_t i)
     return a[0];
 }
 
+// An element narrower than `int` is updated at `int` and converted back.
+verified int wrapped()
+    ensures (result == 0)
+{
+    unsigned char a[4] = {0, 0, 0, 0};
+    a[1] = 255;
+    a[1] += 1;
+    return a[1];
+}
+
 int main() {
     Counts c{{}, {0u, 0u}};
     c.hit(1u);
     std::array<unsigned, 4> a{};
     bump_third(a);
-    std::printf("%u %u %u %u %d %u\n", c.hits[1], c.misses[0], added_twice(), a[2], lowered(), at_a_term(0u));
+    std::printf("%u %u %u %u %d %u %d\n", c.hits[1], c.misses[0], added_twice(), a[2], lowered(), at_a_term(0u),
+                wrapped());
     return 0;
 }
 CPP
 "$CPPL" -std=c++20 "$run/updates.cpp" -o "$run/updates" --cppl-trust-report > "$run/updates.report"
-grep -Eq '^Function contracts proven: +5$' "$run/updates.report" && grep -Eq '^Unresolved obligations: +0$' "$run/updates.report" || {
+grep -Eq '^Function contracts proven: +6$' "$run/updates.report" && grep -Eq '^Unresolved obligations: +0$' "$run/updates.report" || {
     cat "$run/updates.report" >&2
     echo "the updates of array elements were not all proven" >&2
     exit 1
 }
-[ "$("$run/updates")" = '1 1 3 1 -5 4294967295' ] || {
+[ "$("$run/updates")" = '1 1 3 1 -5 4294967295 0' ] || {
     echo "the updates of array elements printed '$("$run/updates")'" >&2
     exit 1
 }

@@ -403,6 +403,7 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
     parse_request.path = analysis_path.string();
     parse_request.arguments = analysis_arguments(request.clang_arguments, *target);
     parse_request.wide_character = target->wide_character;
+    parse_request.int_width = target->int_width;
     parse_request.floating = target->floating;
     parse_request.profile = request.profile;
     // A pragma changes how floating-point code after it is evaluated, or lets

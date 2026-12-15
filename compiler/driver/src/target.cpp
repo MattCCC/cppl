@@ -301,6 +301,11 @@ std::optional<clangbridge::WideCharacter> wide_character_of(std::string_view dum
     return wide;
 }
 
+std::uint16_t int_width_of(std::string_view dump) {
+    const std::optional<std::string> width = defined_value(dump, "__INT_WIDTH__");
+    return width == "16" ? 16 : width == "32" ? 32 : width == "64" ? 64 : 0;
+}
+
 std::expected<std::string, std::string> predefined_macros(const std::string& clang,
                                                           const std::vector<std::string>& arguments,
                                                           Language language) {
@@ -409,6 +414,7 @@ std::expected<CompileTarget, std::string> compile_target(const std::string& clan
     target.configuration_files = configuration_files(*version);
     target.language = *mode;
     target.wide_character = wide_character_of(*macros);
+    target.int_width = int_width_of(*macros);
     target.floating = floating_target(clang, arguments, *macros, target.configuration_files, language);
     return target;
 }

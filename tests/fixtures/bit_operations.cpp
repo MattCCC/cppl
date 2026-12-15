@@ -125,6 +125,49 @@ verified unsigned updated(unsigned x)
     return y;
 }
 
+// The shift is computed at `int` and converted back. False twin:
+// `bits_adv_promoted_update`.
+verified unsigned char doubled(unsigned char y)
+    expects (y < 128)
+    ensures (result == y * 2)
+{
+    y <<= 1;
+    return y;
+}
+
+// SPEC: ARITH-013
+// `++` and `--` on a type narrower than `int` add or subtract one at `int` and
+// convert back, so an unsigned one wraps and a signed one owes its range. False
+// twins: `bits_adv_promoted_increment`, `bits_adv_promoted_decrement`.
+verified unsigned char next(unsigned char y)
+    ensures (result == (y == 255 ? 0 : y + 1))
+{
+    ++y;
+    return y;
+}
+
+verified unsigned short previous(unsigned short y)
+    ensures (result == (y == 0 ? 65535 : y - 1))
+{
+    y--;
+    return y;
+}
+
+verified short stepped(short y)
+    expects (y < 32767)
+    ensures (result == y)
+{
+    const short held = y++;
+    return held;
+}
+
+verified signed char lowered(signed char y)
+    expects (y > -128)
+    ensures (result == y - 1)
+{
+    return --y;
+}
+
 int main() {
     if (times_eight(5) != 40u || sixteenth(320) != 20u || wide_shift(3) != 3072ull) {
         return 1;
@@ -143,6 +186,9 @@ int main() {
     }
     if (updated(0x81u) != 0x42u) {
         return 6;
+    }
+    if (next(255) != 0 || next(7) != 8 || previous(0) != 65535 || stepped(-3) != -3 || lowered(-127) != -128) {
+        return 7;
     }
     return 0;
 }

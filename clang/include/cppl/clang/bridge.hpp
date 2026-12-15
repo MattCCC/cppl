@@ -112,6 +112,10 @@ struct ParseRequest {
     // `wchar_t` value is modeled only where it is given and the analysis gives
     // the type the same width; otherwise it is refused.
     std::optional<WideCharacter> wide_character;
+    // The width of `int` for the same arguments, or 0 where the driver does not
+    // say; a computation in a promoted type no operand shows is modeled only
+    // where it is given (SPEC.md ARITH-013).
+    std::uint16_t int_width = 0;
     // What the driver compiles `float` and `double` as, for the same
     // arguments; a floating value is modeled only where it says they are
     // modeled exactly.
