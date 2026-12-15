@@ -106,10 +106,10 @@ reject existential <<'CPP'
 law wrong(unsigned x) proves (exists (unsigned y) { Eq<unsigned>(y + 1u, y) });
 CPP
 
-# Stated but not implemented, and refused rather than approximated.
+# A false quantified invariant is an entry obligation, not a syntax refusal.
 reject invariant <<'CPP'
 verified unsigned wrong(unsigned x) ensures (result == x) {
-    while (x == 1u) invariant (forall (unsigned y) { Eq<unsigned>(y, y) }) { }
+    while (x == 1u) invariant (forall (unsigned y) { Eq<unsigned>(y, x) }) { }
     return x;
 }
 CPP
@@ -134,7 +134,7 @@ reject deep_nesting < "$run/deep.in"
 reject deep_operands < "$run/deep_operands.in"
 
 grep -q "law 'wrong' is not proven" "$run/existential.log"
-grep -q 'a quantifier, formal equality and a memory capability are not supported in a loop invariant yet' "$run/invariant.log"
+grep -q 'does not hold on entry' "$run/invariant.log"
 grep -q 'unsupported-semantics' "$run/no_block.log"
 grep -q 'forall requires at least one binder' "$run/no_binders.log"
 grep -q 'nested or malformed formal syntax' "$run/nested_in_an_argument.log"

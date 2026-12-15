@@ -138,6 +138,9 @@ inline Inventory derive(const vir::Expr& root, const coverage_values::Declaratio
                 n - carried - loop_node->invariants - loop_node->measures != 1) {
                 malformed("invalid loop layout");
             } else {
+                for (std::size_t i = 0; i < carried; ++i)
+                    if (coverage_values::membership_required(loop_node->operands[i].type))
+                        owe(Origin::RefinementIntroduction, range);
                 for (std::size_t i = 0; i < loop_node->invariants; ++i)
                     owe(Origin::LoopEntry, loop_node->operands[carried + i].provenance.range);
                 scopes.push_back({loop_node, scope});
@@ -154,6 +157,9 @@ inline Inventory derive(const vir::Expr& root, const coverage_values::Declaratio
                 if (loop.heads.size() != iteration->operands.size())
                     malformed("invalid iteration arity");
                 else {
+                    for (std::size_t i = 0; i < loop.heads.size(); ++i)
+                        if (coverage_values::membership_required(loop.operands[i].type))
+                            owe(Origin::RefinementIntroduction, range);
                     for (std::size_t i = 0; i < loop.invariants; ++i)
                         owe(Origin::LoopPreservation, range);
                     if (loop.measures != 0)

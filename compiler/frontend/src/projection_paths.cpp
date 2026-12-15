@@ -36,34 +36,41 @@ namespace {
 
 using detail::line_directive;
 
-// Whether a formula's form is one a loop invariant states: a C++ condition, or
-// an implication, an equivalence, a conjunction or a disjunction of such.
+// Every value proposition may be a loop invariant. Capabilities are
+// deliberately not value propositions: their lifetime belongs to the resource
+// profile and must not be encoded as Boolean facts by this path.
 bool invariant_form(const source::ProjectionShape& shape) {
     using Kind = source::ProjectionKind;
-    if (shape.kind == Kind::Expression) {
-        return shape.children.empty();
+    switch (shape.kind) {
+        case Kind::Expression:
+        case Kind::Equality:
+            return shape.children.empty();
+        case Kind::Universal:
+        case Kind::Existential:
+            return shape.children.size() == 1 && invariant_form(shape.children.front());
+        case Kind::Implication:
+        case Kind::Equivalence:
+        case Kind::Conjunction:
+        case Kind::Disjunction:
+            return shape.children.size() == 2 && std::ranges::all_of(shape.children, invariant_form);
+        default:
+            return false;
     }
-    if (shape.kind != Kind::Implication && shape.kind != Kind::Equivalence && shape.kind != Kind::Conjunction &&
-        shape.kind != Kind::Disjunction) {
-        return false;
-    }
-    return shape.children.size() == 2 && std::ranges::all_of(shape.children, invariant_form);
 }
 
 // The formula a loop invariant states where it writes formal syntax, or
-// nothing for a C++ condition. A form a loop invariant does not state here -- a
-// quantifier, formal equality, a memory capability -- is refused with what it
-// is (GRAMMAR.md 25).
+// nothing for a C++ condition. Resource capabilities are not value invariants
+// (GRAMMAR.md 25).
 std::optional<detail::FormulaProjection> invariant_formula(const TokenStream& stream, const Clause& invariant,
-                                                           std::vector<diagnostics::Diagnostic>& diagnostics) {
-    if (!detail::contains_formal_syntax(stream, invariant.expression)) {
+                                                           std::vector<diagnostics::Diagnostic>& diagnostics,
+                                                           detail::FormulaContext context) {
+    if (!detail::contains_formal_syntax(stream, invariant.expression, context)) {
         return std::nullopt;
     }
-    detail::FormulaProjection formula = detail::project_formula(stream, invariant.expression);
+    detail::FormulaProjection formula = detail::project_formula(stream, invariant.expression, context);
     if (!formula.failure && !invariant_form(formula.shape)) {
-        formula.failure = "a loop invariant states a condition, or an implication, an equivalence, a conjunction or a "
-                          "disjunction of conditions; a quantifier, formal equality and a memory capability are not "
-                          "supported in a loop invariant yet";
+        formula.failure = "a loop invariant must be a value proposition; a memory capability is not a value "
+                          "proposition and cannot be used as a loop invariant";
     }
     if (formula.failure) {
         diagnostics::Diagnostic diagnostic;
@@ -105,7 +112,8 @@ void Projector::project_loops() {
             // projected as a contract clause's formula is, each C++ leaf in
             // the loop head's scope; the bridge reads it by its form.
             if (const std::optional<detail::FormulaProjection> formula =
-                    invariant_formula(stream, loop.invariants[position], projection.diagnostics);
+                    invariant_formula(stream, loop.invariants[position], projection.diagnostics,
+                                      {false, &syntax, options.generated_prefix, options.unit_key});
                 formula.has_value()) {
                 marker.shape = formula->shape;
                 replacement += "[[maybe_unused]] auto " + marker.name + " = (";

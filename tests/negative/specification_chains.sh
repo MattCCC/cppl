@@ -16,7 +16,7 @@
 #
 # An equivalence restates both of its operands, so nested equivalences still
 # double at every level. A specification whose connective would state more
-# than 1048576 nodes is refused by name before it is built
+# than 16384 expanded nodes is refused before it is built
 # (`kMaxSpecificationNodes`, compiler/obligations/src/definedness.hpp), never
 # by a crash. The programs are written here, so that the sweeps over every
 # refused fixture (negative/erasure.sh) stay as they were.
@@ -119,7 +119,7 @@ CPP
 # the one beneath it states, so the invariant is refused at the level that
 # passes the bound.
 refuse nested_equivalences \
-    "error [unsupported-semantics]: verified function 'nested' cannot be stated to the formal core: its '<->' is not stated: owing each operand's definedness where C++ evaluates it, the specification would state more than 1048576 nodes, and it is refused rather than built; state it as several smaller clauses" <<'CPP'
+    "error [unsupported-semantics]: verified function 'nested' cannot be stated to the formal core: path specification exceeds the expansion budget (16384 nodes, depth 128). Split nested connectives into smaller clauses" <<'CPP'
 verified int nested(int x)
     expects (x >= 0 && x < 100)
     ensures (result == 1)
