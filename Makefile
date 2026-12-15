@@ -200,7 +200,7 @@ test: build
 	$(BOUNDED) $(CTEST) --test-dir $(BUILD_DIR) \
 		--output-on-failure \
 		$(if $(TEST_LABEL),-L $(TEST_LABEL),) \
-		--resource-spec-file $(BUILD_DIR)/test-resources.json \
+		--resource-spec-file $(CURDIR)/$(BUILD_DIR)/test-resources.json \
 		$(if $(JOBS),--parallel $(JOBS),)
 
 ## test-unit: Run unit tests
@@ -208,7 +208,7 @@ test-unit: build
 	$(BOUNDED) $(CTEST) --test-dir $(BUILD_DIR) \
 		--output-on-failure \
 		-L unit \
-		--resource-spec-file $(BUILD_DIR)/test-resources.json \
+		--resource-spec-file $(CURDIR)/$(BUILD_DIR)/test-resources.json \
 		$(if $(JOBS),--parallel $(JOBS),)
 
 ## test-integration: Run integration tests
@@ -216,7 +216,7 @@ test-integration: build
 	$(BOUNDED) $(CTEST) --test-dir $(BUILD_DIR) \
 		--output-on-failure \
 		-L integration \
-		--resource-spec-file $(BUILD_DIR)/test-resources.json \
+		--resource-spec-file $(CURDIR)/$(BUILD_DIR)/test-resources.json \
 		$(if $(JOBS),--parallel $(JOBS),)
 
 ## test-mutations: Disable one soundness check at a time and confirm a test fails
