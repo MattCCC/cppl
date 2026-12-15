@@ -267,6 +267,7 @@ capability-first-object-bound	clang/src/lowering.cpp	void BodyLowering::owe_exte
 capability-reuse-bound	clang/src/formed_places.cpp	if (owed.empty() || stated->extent.empty() || !same_term(owed.front(), stated->extent.front())) {	if (false && (owed.empty() || stated->extent.empty() || !same_term(owed.front(), stated->extent.front()))) {	^negative_memory_capabilities$
 capability-receiver-bound	clang/src/formed_places.cpp	granted_capability(position, kind);	granted_capability(position, kind); if (stated != nullptr) { continue; }	^negative_memory_capabilities$
 capability-empty-receiver-bound	clang/src/formed_places.cpp	if (receiver->leaves.empty()) {	if (false && receiver->leaves.empty()) {	^negative_memory_capabilities$
+base-list-destroyed-base	clang/src/declarations.cpp	convert_type(base, 0, ReferenceModel::Opaque, refinements, DestructorModel::Scoped);	convert_type(base, 0, ReferenceModel::Opaque, refinements);	^negative_constructor_adversarial$
 asserting-attribute-type	clang/src/asserting_attributes.cpp	.ends_with("__attribute__((noreturn))")	.starts_with("__attribute__((noreturn))")	^negative_verified_functions$
 asserting-attribute-const	clang/src/asserting_attributes.cpp	result = "const";	result.reset();	^negative_verified_functions$
 asserting-attribute-pure	clang/src/asserting_attributes.cpp	result = "pure";	result.reset();	^negative_verified_functions$
