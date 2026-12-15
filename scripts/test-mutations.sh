@@ -263,6 +263,14 @@ unsafe-names-escape	clang/src/lowering.cpp	lowering.escaped.insert(named);	(void
 unsafe-revokes-capabilities	clang/src/unsafe.cpp	revoked_by = where;	(void)where;	^negative_unsafe_boundary$
 capability-rechecked-on-reuse	clang/src/formed_places.cpp	if (!held) {	if (false && !held) {	^negative_unsafe_boundary$|^negative_memory_capabilities$
 capability-reuse-callable-position	clang/src/formed_places.cpp	granted(signature.position(static_cast<std::size_t>(at - parameters.begin())), required);	granted(static_cast<std::uint32_t>(at - parameters.begin()), required);	^e2e_memory_capabilities$
+asserting-attribute-type	clang/src/asserting_attributes.cpp	.ends_with("__attribute__((noreturn))")	.starts_with("__attribute__((noreturn))")	^negative_verified_functions$
+asserting-attribute-const	clang/src/asserting_attributes.cpp	result = "const";	result.reset();	^negative_verified_functions$
+asserting-attribute-pure	clang/src/asserting_attributes.cpp	result = "pure";	result.reset();	^negative_verified_functions$
+asserting-attribute-named	clang/src/asserting_attributes.cpp	if (std::ranges::find(kAsserting, name) != kAsserting.end()) {	if (false && std::ranges::find(kAsserting, name) != kAsserting.end()) {	^negative_verified_functions$
+asserting-attribute-parameter	clang/src/asserting_attributes.cpp	if (kind == CXCursor_ParmDecl) {	if (false && kind == CXCursor_ParmDecl) {	^negative_verified_functions$
+asserting-attribute-redeclaration	clang/src/asserting_attributes.cpp	verified.push_back(clang_getCanonicalCursor(declaration));	verified.push_back(declaration);	^negative_verified_functions$
+asserting-attribute-closure	clang/src/asserting_attributes.cpp	const bool closure = 	const bool closure = false && 	^negative_verified_functions$
+attribute-cleanup	clang/src/asserting_attributes.cpp	if (kind == CXCursor_UnexposedAttr && attribute_name(cursor) == "cleanup") {	if (false && kind == CXCursor_UnexposedAttr && attribute_name(cursor) == "cleanup") {	^negative_verified_functions$
 unsafe-revokes-call-capabilities	compiler/obligations/src/contracts_conditions.cpp	scope.unsafe = location;	(void)location;	^negative_unsafe_boundary$
 unsafe-exit-paths	clang/src/unsafe.cpp	    for (const CXCursor exit : std::views::reverse(exits)) {	    for (const CXCursor exit : std::views::reverse(std::vector<CXCursor>{})) {	^negative_unsafe_boundary$|^negative_switch_statements$|^negative_control_effects_adversarial$
 unsafe-exit-inner-label-stays	clang/src/unsafe.cpp	    return clang_getCursorKind(label) == CXCursor_LabelStmt &&	    return false && clang_getCursorKind(label) == CXCursor_LabelStmt &&	^e2e_unsafe_exits$

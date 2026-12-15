@@ -1,6 +1,7 @@
 #include "cppl/clang/bridge.hpp"
 
 #include "access.hpp"
+#include "asserting_attributes.hpp"
 #include "call_objects.hpp"
 #include "collect.hpp"
 #include "conversions.hpp"
@@ -456,6 +457,10 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
             result.functions.push_back(std::move(function));
         }
         return result;
+    }
+    for (Diagnostic& refusal : detail::asserting_attribute_refusals(collector)) {
+        result.has_errors = true;
+        result.diagnostics.push_back(std::move(refusal));
     }
 
     // An erased return alias is not evidence. Check even ordinary declarations
