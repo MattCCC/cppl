@@ -69,7 +69,7 @@ done
 # SPEC: TRUSTED-003, VERIFIED-044
 # A memory proposition is assumed like any trusted law, and the report says what
 # it admits, since no proof statement can use it.
-expect '^  assumed: +device_window \(.*trust_closure\.cpp:[0-9]+\), identity [0-9a-f]{16}, admits readable\(registers, count\)$'
+expect '^  assumed: +device_window \(.*trust_closure\.cpp:[0-9]+\), identity [0-9a-f]{16}, admits \(\(count <= 64\)\) -> \(readable\(registers, count\)\)$'
 
 # Every proven claim carries the identity of what it states (TRUST.md 36.1).
 claim_lines=$(sed -n '/^Trust-dependent claims:/,/^Unused trusted laws:/p' "$report" | grep -E '^  [a-z]' || true)

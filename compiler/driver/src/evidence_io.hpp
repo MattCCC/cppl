@@ -21,6 +21,11 @@ namespace cppl::driver::detail {
     const obligations::Program& program, const std::vector<obligations::ObligationResult>& results,
     const std::vector<std::optional<kernel::ProofTerm>>& accepted);
 
+// Rebuild the logical context and independently check the complete evidence
+// document. Explicit assumptions remain assumptions, and a relative proof
+// cannot be promoted to an unconditional proof by serialization or replay.
+[[nodiscard]] std::expected<void, std::string> recheck_recorded_evidence(const artifact::EvidenceDocument& document);
+
 // An internal opt-in build capture, separate from the proof serializer.
 [[nodiscard]] bool replay_inventory_requested();
 [[nodiscard]] std::string empty_replay_inventory();

@@ -1,11 +1,13 @@
 #include "cppl/clang/bridge.hpp"
 
+#include "abi_snapshot.hpp"
 #include "access.hpp"
 #include "asserting_attributes.hpp"
 #include "call_objects.hpp"
 #include "collect.hpp"
 #include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
+#include "cppl/source/digest.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/source/profile.hpp"
 #include "cppl/source/projection.hpp"
@@ -26,8 +28,10 @@
 #include <array>
 #include <clang-c/CXDiagnostic.h>
 #include <clang-c/CXErrorCode.h>
+#include <clang-c/CXFile.h>
 #include <clang-c/Index.h>
 #include <cstddef>
+#include <cstdint>
 #include <expected>
 #include <optional>
 #include <string>
@@ -343,6 +347,54 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
     if (result.has_errors && !request.recover_bindings && !request.recover_contract_types)
         return result;
 
+    if (!request.abi_symbols.empty()) {
+        if (result.has_errors)
+            return result;
+        CXFile file = clang_getFile(unit, request.path.c_str());
+        std::size_t size = 0;
+        if (file != nullptr) {
+            if (const char* bytes = clang_getFileContents(unit, file, &size); bytes != nullptr)
+                result.abi_runtime_digest = source::hash_bytes(std::string_view(bytes, size)).to_hex();
+        }
+        struct AbiVisit {
+            const std::vector<std::string>* expected;
+            TranslationUnit* result;
+        } visit{&request.abi_symbols, &result};
+        clang_visitChildren(
+            clang_getTranslationUnitCursor(unit),
+            [](CXCursor cursor, CXCursor, CXClientData data) {
+                auto& state = *static_cast<AbiVisit*>(data);
+                const auto kind = clang_getCursorKind(cursor);
+                if (kind == CXCursor_FunctionDecl || kind == CXCursor_CXXMethod ||
+                    kind == CXCursor_ConversionFunction || kind == CXCursor_Constructor ||
+                    kind == CXCursor_Destructor) {
+                    if (!clang_isCursorDefinition(cursor) || clang_getCursorLinkage(cursor) != CXLinkage_External)
+                        return CXChildVisit_Continue;
+                    const auto usr = take(clang_getCursorUSR(cursor));
+                    if (std::ranges::find(*state.expected, usr) == state.expected->end())
+                        return CXChildVisit_Continue;
+                    Function found;
+                    found.usr = usr;
+                    found.has_body = true;
+                    found.external_linkage = true;
+                    found.linkage_name = take(clang_Cursor_getMangling(cursor));
+                    found.abi_snapshot = detail::abi_snapshot(cursor);
+                    state.result->functions.push_back(std::move(found));
+                    return CXChildVisit_Continue;
+                }
+                // Namespaces, linkage specifications and record declarations can
+                // hold external definitions. Do not walk every expression in a
+                // large preprocessed translation unit.
+                if (kind == CXCursor_Namespace || kind == CXCursor_LinkageSpec || kind == CXCursor_UnexposedDecl ||
+                    kind == CXCursor_StructDecl || kind == CXCursor_ClassDecl || kind == CXCursor_UnionDecl ||
+                    kind == CXCursor_ClassTemplate || kind == CXCursor_ClassTemplatePartialSpecialization)
+                    return CXChildVisit_Recurse;
+                return CXChildVisit_Continue;
+            },
+            &visit);
+        return result;
+    }
+
     Collector collector;
     collector.selection = &request.selection;
     clang_visitChildren(clang_getTranslationUnitCursor(unit), collect, &collector);
@@ -627,6 +679,11 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
                                        &request.selection.refinements);
         function.location = presumed_location(clang_getCursorLocation(cursor));
         function.analysis_offset = physical_offset(cursor);
+        if (function.external_linkage && !function.vague_linkage && !projected_expression && !result.has_errors) {
+            const auto definition = clang_getCursorDefinition(cursor);
+            if (!clang_Cursor_isNull(definition))
+                function.abi_snapshot = detail::abi_snapshot(definition);
+        }
         // A specialization records the template it came from and the arguments
         // it was instantiated at. Its `usr` already differs per specialization,
         // so this identifies which declaration's contract it carries without

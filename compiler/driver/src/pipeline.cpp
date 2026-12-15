@@ -27,6 +27,7 @@
 #include "cppl/obligations/trust.hpp"
 #include "cppl/source/digest.hpp"
 #include "cppl/source/location.hpp"
+#include "cppl/source/profile.hpp"
 #include "cppl/source/representation.hpp"
 #include "cppl/vir/module.hpp"
 #include "evidence_io.hpp"
@@ -380,22 +381,33 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
     if (!engine.has_errors() && program.proofs.size() != syntax.proofs.size()) {
         report(engine, diagnostics::Category::Internal, "not every written proof produced explicit evidence");
     }
+    // The proof returned by automation is needed for the compile gate, not
+    // only for an optional --cppl-emit-evidence sidecar. A successful verdict
+    // alone is not a certificate and cannot authorize erasure/code generation.
     std::vector<std::optional<kernel::ProofTerm>> accepted;
-    const std::vector<obligations::ObligationResult> results = automation::verify(
-        program, engine, nullptr, request.emit.evidence.empty() ? nullptr : &accepted, request.search_cache);
-    if (!request.emit.evidence.empty() && !engine.has_errors()) {
-        // Generate independently from the verified Program on every evidence
-        // publication, even when the caller does not request the sidecar.
-        if (auto expected = record_replay_inventory(program, results)) {
-            inventory = std::move(*expected);
+    const std::vector<obligations::ObligationResult> results =
+        automation::verify(program, engine, nullptr, &accepted, request.search_cache);
+    if (!engine.has_errors()) {
+        auto recorded = record_evidence(program, results, accepted);
+        if (!recorded) {
+            report(engine, diagnostics::Category::Internal, "compile proof gate refused: " + recorded.error());
+        } else if (auto replayed = recheck_recorded_evidence(*recorded); !replayed) {
+            report(engine, diagnostics::Category::Internal, "compile proof gate refused: " + replayed.error());
         } else {
-            report(engine, diagnostics::Category::Internal,
-                   "could not record the claim inventory: " + expected.error());
-        }
-        if (auto recorded = record_evidence(program, results, accepted)) {
-            evidence = artifact::write_evidence(*recorded);
-        } else {
-            report(engine, diagnostics::Category::Internal, "could not record the proof evidence: " + recorded.error());
+            // Reconstruct the expected ordered inventory from the generated
+            // program, separately from the evidence recorder, on every compile.
+            // Compare semantic fields using the existing canonical inventory
+            // encoding. It contains marker proofs only, never full payloads.
+            auto expected = record_replay_inventory(program, results);
+            if (!expected) {
+                report(engine, diagnostics::Category::Internal, "compile claim inventory refused: " + expected.error());
+            } else if (artifact::replay_inventory(*recorded) != *expected) {
+                report(engine, diagnostics::Category::Internal,
+                       "compile claim inventory does not match the independently generated claims");
+            } else if (!request.emit.evidence.empty()) {
+                inventory = std::move(*expected);
+                evidence = artifact::write_evidence(*recorded);
+            }
         }
     }
 
@@ -491,10 +503,11 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
     // its recursion group. It states total correctness only where its
     // termination is established too (SPEC.md CORRECT-006).
     const auto conditions_proven = [&](const obligations::ContractVerification& contract) {
-        return std::ranges::all_of(contract.conditions,
-                                   [&results](const obligations::VerificationCondition& condition) {
-                                       return results[condition.obligation].verdict.is_proven();
-                                   });
+        return !contract.conditions.empty() &&
+               std::ranges::all_of(contract.conditions, [&results](
+                                                            const obligations::VerificationCondition& condition) {
+                   return condition.obligation < results.size() && results[condition.obligation].verdict.is_proven();
+               });
     };
     for (const obligations::ContractVerification& contract : program.contracts) {
         if (!contract.partial) {
@@ -514,7 +527,7 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
             continue;
         }
         if (conditions_proven(contract) && std::ranges::all_of(contract.recursion, [&](std::size_t member) {
-                return conditions_proven(program.contracts[member]);
+                return member < program.contracts.size() && conditions_proven(program.contracts[member]);
             })) {
             ++outcome.counters.contracts_proven;
             if (!contract.total) {
@@ -701,6 +714,42 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
         return outcome;
     }
 
+    // Independently parse the erased bytes before publishing an external
+    // verified interface. The analysis projection has proof-only declarations;
+    // its ABI facts must agree with the actual runtime translation unit.
+    if (!outcome.exported.empty()) {
+        auto abi_request = parse_request;
+        abi_request.path = runtime_path.string();
+        abi_request.content.reset();
+        abi_request.selection = {};
+        abi_request.profile = source::MemoryProfile::Ordinary;
+        abi_request.recover_bindings = false;
+        abi_request.recover_contract_types = false;
+        for (const auto& entry : outcome.exported)
+            abi_request.abi_symbols.push_back(entry.symbol);
+        const auto observed = clangbridge::parse(abi_request);
+        const auto expected_digest = source::hash_bytes(erased.runtime).to_hex();
+        if (!observed || observed->has_errors || observed->target != unit.target ||
+            observed->abi_runtime_digest != expected_digest) {
+            report(engine, diagnostics::Category::Internal,
+                   "erased runtime ABI scan did not resolve the checked runtime bytes and target");
+            outcome.failed = true;
+            return outcome;
+        }
+        for (const auto& entry : outcome.exported) {
+            const auto* expected = unit.find_by_usr(entry.symbol);
+            const auto* actual = observed->find_by_usr(entry.symbol);
+            const auto count = std::ranges::count(observed->functions, entry.symbol, &clangbridge::Function::usr);
+            if (!expected || !actual || count != 1 || !expected->abi_snapshot || !actual->abi_snapshot ||
+                expected->linkage_name != actual->linkage_name || *expected->abi_snapshot != *actual->abi_snapshot) {
+                report(engine, diagnostics::Category::UnsupportedSemantics,
+                       "the erased runtime ABI of '" + entry.symbol + "' does not match the verified definition");
+                outcome.failed = true;
+                return outcome;
+            }
+        }
+    }
+
     if (!request.emit.projection.empty() && !write_scratch_file(request.emit.projection, erased.runtime)) {
         report(engine, diagnostics::Category::Internal,
                "could not write the runtime projection to '" + request.emit.projection + "'");
@@ -735,6 +784,12 @@ PipelineOutcome run_pipeline(const PipelineRequest& request, diagnostics::Engine
     const auto decoded = artifact::read_evidence(text);
     if (!decoded) {
         report(engine, diagnostics::Category::Internal, "the proof evidence is not representable: " + decoded.error());
+        outcome.failed = true;
+        return outcome;
+    }
+    if (auto replayed = recheck_recorded_evidence(*decoded); !replayed) {
+        report(engine, diagnostics::Category::Internal,
+               "the serialized proof evidence is refused: " + replayed.error());
         outcome.failed = true;
         return outcome;
     }

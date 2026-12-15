@@ -128,6 +128,9 @@ struct ParseRequest {
     // selected declaration is refused by name (RFC 0032 CLI-012, CLI-016,
     // CLI-017). A C++ unit has none of either to look for.
     bool objective_c = false;
+    // Independent erased-runtime ABI scan, not a verification or body-lowering
+    // request. Nonempty: enumerate exactly these concrete external symbols.
+    std::vector<std::string> abi_symbols = {};
 };
 
 // Parses with Clang and returns the resolved semantic facts.

@@ -276,6 +276,28 @@ std::expected<artifact::EvidenceDocument, std::string> record_evidence(
     return document;
 }
 
+std::expected<void, std::string> recheck_recorded_evidence(const artifact::EvidenceDocument& document) {
+    const auto replayed = artifact::recheck(document);
+    if (replayed.refused) {
+        return std::unexpected(*replayed.refused);
+    }
+    if (replayed.obligations.size() != document.obligations.size()) {
+        return std::unexpected("the independent logical recheck did not cover the complete evidence document");
+    }
+    for (std::size_t index = 0; index < document.obligations.size(); ++index) {
+        const auto& entry = document.obligations[index];
+        const auto& result = replayed.obligations[index];
+        const auto expected = !entry.proof             ? artifact::RecheckStatus::Trusted
+                              : entry.premises.empty() ? artifact::RecheckStatus::Proven
+                                                       : artifact::RecheckStatus::ProvenRelative;
+        if (result.status != expected) {
+            return std::unexpected("logical evidence " + entry.id +
+                                   " did not reproduce its expected judgment: " + result.detail);
+        }
+    }
+    return {};
+}
+
 void withdraw_evidence(const std::string& path) {
     std::error_code ignored;
     std::filesystem::remove(path, ignored);

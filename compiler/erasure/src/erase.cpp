@@ -17,8 +17,16 @@ namespace cppl::erasure {
 
 namespace {
 
+// Reject malformed spans before computing `end()`: offset + length itself
+// may overflow size_t. Untrusted projection metadata must not turn a wrapped
+// interval into permission to erase a different part of a program.
+bool within(source::ByteSpan span, std::size_t length) {
+    return span.offset <= length && span.length <= length - span.offset;
+}
+
 // The proof-only spans as disjoint intervals in source order, so the walk below
 // decides whether a byte was erased without searching every span for it.
+// Every span has already passed `within` before this operation.
 std::vector<source::ByteSpan> disjoint(std::vector<source::ByteSpan> spans) {
     std::ranges::sort(spans,
                       [](const source::ByteSpan& lhs, const source::ByteSpan& rhs) { return lhs.offset < rhs.offset; });
@@ -59,6 +67,7 @@ bool rest_of_line_blank(std::string_view text, std::size_t offset) {
 struct Lowering {
     source::ByteSpan span;
     std::string expected;
+    bool proof_split = false;
 };
 
 } // namespace
@@ -116,6 +125,51 @@ Erased erase(const frontend::TokenStream& stream, const frontend::Syntax& syntax
     const std::string_view runtime = projection.runtime;
 
     const std::vector<source::ByteSpan> spans = proof_only_spans(syntax);
+    // Validate all externally constructed intervals before asking a canonical
+    // lowering helper to read a substring. Validate directive ordering before
+    // the linear walk relies on it; a wrapped endpoint is never admissible.
+    const auto invalid = [&](source::ByteSpan span) {
+        return !within(span, original.size());
+    };
+    bool malformed = std::ranges::any_of(spans, invalid);
+    std::size_t directive_end = 0;
+    for (const auto& directive : stream.directives()) {
+        if (invalid(directive.span) || directive.span.offset < directive_end) {
+            malformed = true;
+            break;
+        }
+        directive_end = directive.span.end();
+    }
+    const auto inside = [&](source::ByteSpan outer, source::ByteSpan inner) {
+        return !invalid(outer) && !invalid(inner) && inner.offset >= outer.offset && inner.offset <= outer.end() &&
+               inner.length <= outer.end() - inner.offset;
+    };
+    malformed =
+        malformed ||
+        std::ranges::any_of(syntax.refinement_types,
+                            [&](const auto& item) {
+                                const auto whole = item.range.span;
+                                return invalid(whole) || whole.length == 0 || !inside(whole, item.name_span) ||
+                                       !inside(whole, item.base) || item.base.length == 0 ||
+                                       !inside(whole, item.predicate) || item.predicate.length == 0 ||
+                                       (item.indexed && (!inside(whole, item.indices) || item.indices.length == 0));
+                            }) ||
+        std::ranges::any_of(syntax.validations,
+                            [&](const auto& item) {
+                                return invalid(item.callee) || item.callee.length == 0 ||
+                                       item.refinement_index >= syntax.refinement_types.size() ||
+                                       syntax.refinement_types[item.refinement_index].validator.empty();
+                            }) ||
+        std::ranges::any_of(syntax.path_splits,
+                            [&](const auto& item) { return invalid(item.span) || item.span.length == 0; });
+    if (malformed) {
+        diagnostics::Diagnostic diagnostic;
+        diagnostic.severity = diagnostics::Severity::Error;
+        diagnostic.category = diagnostics::Category::Internal;
+        diagnostic.message = "erasure metadata has an invalid source interval or directive ordering";
+        engine.report(std::move(diagnostic));
+        return Erased{runtime, Report{}};
+    }
 
     // A refinement type is runtime-bearing: what must stand in its place is the
     // alias it means, recomputed here from the declaration so that nothing the
@@ -141,7 +195,7 @@ Erased erase(const frontend::TokenStream& stream, const frontend::Syntax& syntax
     // A case split on a runtime path becomes an empty statement, so whatever
     // statement it was the body of still has one (SPEC.md CASE-017, ERASE-016).
     for (const frontend::PathCaseSplit& split : syntax.path_splits) {
-        lowerings.push_back(Lowering{split.span, frontend::erased_split(stream, split)});
+        lowerings.push_back(Lowering{split.span, frontend::erased_split(stream, split), true});
     }
     std::ranges::sort(lowerings,
                       [](const Lowering& lhs, const Lowering& rhs) { return lhs.span.offset < rhs.span.offset; });
@@ -157,10 +211,13 @@ Erased erase(const frontend::TokenStream& stream, const frontend::Syntax& syntax
     // what changed lies inside one, is what stops proof syntax the projector
     // failed to remove from reaching Clang as runtime code (SPEC.md ERASE-005,
     // ERASE-007, ERASE-016; TRUST.md TCB-ERASE-006).
-    const std::vector<source::ByteSpan> erased = disjoint(spans);
+    // Validate the original intervals before sorting/merging them. The old
+    // `span.end() <= original.size()` test could accept an overflowed end,
+    // and `disjoint()` would then use the corrupted end during its merge.
+    bool spans_erased =
+        std::ranges::all_of(spans, [&original](const source::ByteSpan& span) { return within(span, original.size()); });
+    const std::vector<source::ByteSpan> erased = spans_erased ? disjoint(spans) : std::vector<source::ByteSpan>{};
     bool only_deletions = true;
-    bool spans_erased = std::ranges::all_of(
-        erased, [&original](const source::ByteSpan& span) { return span.end() <= original.size(); });
     bool directives_kept = true;
     bool columns_preserved = true;
     bool lowerings_canonical = true;
@@ -219,13 +276,99 @@ Erased erase(const frontend::TokenStream& stream, const frontend::Syntax& syntax
     };
 
     for (const Lowering& lowering : lowerings) {
-        if (lowering.span.offset < source_offset || lowering.span.end() > original.size()) {
-            lowerings_canonical = false; // overlapping or out of range
+        if (!within(lowering.span, original.size()) || lowering.span.offset < source_offset) {
+            lowerings_canonical = false; // overlapping, overflowed or out of range
             break;
         }
         compare_until(lowering.span.offset);
         if (!only_deletions || !directives_kept) {
             break;
+        }
+        // Independently check the complete byte relation for a proof-only
+        // split: blanks, original newlines/directives, and the one empty
+        // statement. Comparing with the projector's canonical string alone
+        // would not detect a shared bug in that string's construction.
+        const bool at_directive = directive_at(lowering.span.offset);
+        const bool intersects_directive =
+            at_directive ||
+            (next_directive < directives.size() && directives[next_directive].span.offset < lowering.span.end());
+        if (lowering.proof_split) {
+            if (lowering.span.length == 0 || lowering.expected.size() != lowering.span.length ||
+                lowering.expected.size() > runtime.size() - runtime_offset) {
+                lowerings_canonical = false;
+                break;
+            }
+            for (std::size_t i = next_directive;
+                 i < directives.size() && directives[i].span.offset < lowering.span.end(); ++i) {
+                const auto directive = directives[i].span;
+                if (directive.offset < lowering.span.offset || directive.end() > lowering.span.end()) {
+                    directives_kept = false;
+                    break;
+                }
+            }
+            if (!directives_kept)
+                break;
+            for (std::size_t i = 0; i < lowering.span.length; ++i) {
+                const auto offset = lowering.span.offset + i;
+                const bool directive = directive_at(offset);
+                const bool last = i + 1 == lowering.span.length;
+                const auto written = original[offset];
+                const auto actual = runtime[runtime_offset + i];
+                if (last && (directive || written == '\n' || written == '\r')) {
+                    lowerings_canonical = false;
+                    break;
+                }
+                const char required = directive ? written : last ? ';' : blanked(written);
+                if (actual != required) {
+                    if (directive)
+                        directives_kept = false;
+                    else
+                        lowerings_canonical = false;
+                    break;
+                }
+            }
+            if (!directives_kept || !lowerings_canonical)
+                break;
+        } else if (intersects_directive) {
+            // A directive inside a runtime-bearing lowering keeps its exact
+            // bytes on its exact relative line (SPEC.md ERASE-017).
+            const auto original_part = original.substr(lowering.span.offset, lowering.span.length);
+            if (at_directive || lowering.expected.size() > runtime.size() - runtime_offset) {
+                lowerings_canonical = false;
+                break;
+            }
+            const auto actual_part = runtime.substr(runtime_offset, lowering.expected.size());
+            std::size_t original_line = 0, actual_line = 0, directive_line = 0;
+            for (std::size_t i = next_directive;
+                 i < directives.size() && directives[i].span.offset < lowering.span.end(); ++i) {
+                const auto& directive = directives[i];
+                if (directive.span.offset < lowering.span.offset || directive.span.end() > lowering.span.end()) {
+                    lowerings_canonical = false;
+                    break;
+                }
+                const auto relative = directive.span.offset - lowering.span.offset;
+                while (original_line < relative) {
+                    const auto next = original_part.find('\n', original_line);
+                    const auto actual_next = actual_part.find('\n', actual_line);
+                    if (next == std::string_view::npos || actual_next == std::string_view::npos) {
+                        lowerings_canonical = false;
+                        break;
+                    }
+                    original_line = next + 1;
+                    actual_line = actual_next + 1;
+                    ++directive_line;
+                }
+                if (!lowerings_canonical || directive_line == 0 || original_line != relative ||
+                    actual_part.substr(actual_line, directive.span.length) !=
+                        original_part.substr(relative, directive.span.length) ||
+                    actual_line + directive.span.length >= actual_part.size() ||
+                    actual_part[actual_line + directive.span.length] != '\n') {
+                    lowerings_canonical = false;
+                    break;
+                }
+            }
+            if (!lowerings_canonical)
+                break;
         }
         // A runtime-bearing declaration is never also proof-only: its bytes are
         // replaced, not blanked, so a span reaching into it cannot be checked.
@@ -234,7 +377,13 @@ Erased erase(const frontend::TokenStream& stream, const frontend::Syntax& syntax
             lowerings_canonical = false;
             break;
         }
-        if (runtime.substr(runtime_offset, lowering.expected.size()) != lowering.expected) {
+        // Checking only the file's total newlines permits one lowering to
+        // steal a line and another to restore it. Runtime source locations in
+        // the interval between them would then change unnoticed.
+        const auto written = original.substr(lowering.span.offset, lowering.span.length);
+        if (std::ranges::count(written, '\n') != std::ranges::count(lowering.expected, '\n') ||
+            lowering.expected.size() > runtime.size() - runtime_offset ||
+            runtime.substr(runtime_offset, lowering.expected.size()) != lowering.expected) {
             lowerings_canonical = false;
             break;
         }
