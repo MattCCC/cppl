@@ -35,6 +35,19 @@ if(CPPL_BUILD_COQ_REPLAY)
                 "${CPPL_ROCQ_EXECUTABLE}" "${CPPL_ROCQ_OCAMLFIND}"
         VERBATIM USES_TERMINAL)
     add_custom_target(cppl-coq-checker-build ALL DEPENDS "${CPPL_REPLAY_CHECKER}")
+
+    # The refinement front end's checker, extracted after it from the same model.
+    set(CPPL_REFINEMENT_CHECKER "${CMAKE_BINARY_DIR}/bin/cppl-refinement-checker${CMAKE_EXECUTABLE_SUFFIX}"
+        CACHE INTERNAL "Path to the extracted checker of compiler observations" FORCE)
+    add_custom_command(OUTPUT "${CPPL_REFINEMENT_CHECKER}"
+        COMMAND ${CMAKE_COMMAND} -E env "ROCQ=${CPPL_ROCQ_EXECUTABLE}" "OCAMLFIND=${CPPL_ROCQ_OCAMLFIND}"
+                sh "${root}/tools/formal/build-refinement.sh" "${CMAKE_CURRENT_BINARY_DIR}/refinement"
+                "${CPPL_REFINEMENT_CHECKER}" "${CMAKE_CURRENT_BINARY_DIR}/extracted/model"
+        DEPENDS "${CPPL_REPLAY_CHECKER}" "${root}/tools/formal/build-refinement.sh"
+                "${root}/tools/formal/test-refinement-transport.sh" "${root}/tools/formal/ExtractRefinement.v"
+                "${root}/tools/formal/refinement_driver.ml"
+        VERBATIM USES_TERMINAL)
+    add_custom_target(cppl-refinement-checker-build DEPENDS "${CPPL_REFINEMENT_CHECKER}")
 else()
     # Keep header ownership and explicit builds, without work in normal builds.
     set_target_properties(cppl_replay_wire cppl-coq-replay PROPERTIES EXCLUDE_FROM_ALL TRUE)

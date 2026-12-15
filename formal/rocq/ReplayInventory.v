@@ -8,29 +8,63 @@ From CppL Require Import Syntax Semantics Linear Checker Certificate EvidenceRep
 Import ListNotations.
 Local Open Scope list_scope.
 
-Definition inventory_prop_dec : forall x y : prop, {x=y}+{x<>y}.
+(* Decide by the boolean comparison alone. A decision that carries a later one
+   along a proved equality is stuck wherever that proof is opaque, so the
+   inventory could be extracted but never evaluated in Rocq. *)
+Definition inventory_decision {A : Type} (eqb : A -> A -> bool) (exact : forall x y, eqb x y = true <-> x=y)
+    (x y : A) : {x=y}+{x<>y} :=
+  match Bool.bool_dec (eqb x y) true with
+  | left E => left (proj1 (exact x y) E)
+  | right N => right (fun Same => N (proj2 (exact x y) Same)) end.
+Fixpoint inventory_list_eqb {A : Type} (eqb : A -> A -> bool) (xs ys : list A) : bool :=
+  match xs,ys with
+  | [],[] => true
+  | x::xs,y::ys => eqb x y && inventory_list_eqb eqb xs ys
+  | _,_ => false end.
+Lemma inventory_list_eqb_exact : forall A (eqb : A -> A -> bool), (forall x y, eqb x y = true <-> x=y) ->
+  forall xs ys, inventory_list_eqb eqb xs ys = true <-> xs=ys.
 Proof.
-  intros x y. destruct (prop_eqb x y) eqn:E.
-  - left. now apply prop_eqb_exact.
-  - right. intro Same. apply <- prop_eqb_exact in Same. congruence.
-Defined.
-Definition inventory_premise_dec : forall x y : string * prop, {x=y}+{x<>y}.
-Proof. decide equality; [apply inventory_prop_dec|apply string_dec]. Defined.
+  intros A eqb H. induction xs as [|x xs IH]; intros [|y ys]; cbn [inventory_list_eqb]; split; intros E;
+    try reflexivity; try discriminate.
+  - apply andb_true_iff in E as [E F]. apply H in E. apply IH in F. congruence.
+  - inversion E; subst. apply andb_true_iff. split; [now apply H|now apply IH].
+Qed.
+Definition inventory_prop_dec : forall x y : prop, {x=y}+{x<>y} := inventory_decision prop_eqb prop_eqb_exact.
+Definition inventory_premise_eqb (x y : string * prop) : bool :=
+  String.eqb (fst x) (fst y) && prop_eqb (snd x) (snd y).
+Lemma inventory_premise_eqb_exact : forall x y, inventory_premise_eqb x y = true <-> x=y.
+Proof.
+  intros [a P] [b Q]. unfold inventory_premise_eqb. cbn [fst snd].
+  rewrite andb_true_iff,String.eqb_eq,prop_eqb_exact. split; [intros [-> ->]; reflexivity|intros E; inversion E; auto].
+Qed.
+Definition inventory_premise_dec : forall x y : string * prop, {x=y}+{x<>y} :=
+  inventory_decision inventory_premise_eqb inventory_premise_eqb_exact.
 Inductive inventory_claim := InventoryClaim : string -> list (string * prop) -> prop -> bool -> inventory_claim.
-Definition inventory_claim_dec : forall x y : inventory_claim, {x=y}+{x<>y}.
-Proof. decide equality; try apply Bool.bool_dec; try apply inventory_prop_dec;
-  try apply string_dec; apply list_eq_dec, inventory_premise_dec. Defined.
+Definition inventory_claim_eqb (x y : inventory_claim) : bool := match x,y with
+  | InventoryClaim a ps P s,InventoryClaim b qs Q t =>
+    String.eqb a b && inventory_list_eqb inventory_premise_eqb ps qs && prop_eqb P Q && Bool.eqb s t end.
+Lemma inventory_claim_eqb_exact : forall x y, inventory_claim_eqb x y = true <-> x=y.
+Proof.
+  intros [a ps P s] [b qs Q t]. cbn [inventory_claim_eqb].
+  rewrite !andb_true_iff,String.eqb_eq,prop_eqb_exact,Bool.eqb_true_iff,
+    (inventory_list_eqb_exact _ _ inventory_premise_eqb_exact).
+  split; [intros [[[-> ->] ->] ->]; reflexivity|intros E; inversion E; auto].
+Qed.
+Definition inventory_claim_dec : forall x y : inventory_claim, {x=y}+{x<>y} :=
+  inventory_decision inventory_claim_eqb inventory_claim_eqb_exact.
+Definition inventory_claims_dec : forall x y : list inventory_claim, {x=y}+{x<>y} :=
+  inventory_decision _ (inventory_list_eqb_exact _ _ inventory_claim_eqb_exact).
 Definition inventory_of_obligation (o : replay_obligation) : inventory_claim :=
   match o with ReplayObligation id premises goal evidence =>
     InventoryClaim id premises goal (match evidence with Some _ => false | None => true end) end.
 Definition inventory_of_document (doc : replay_document) : list inventory_claim :=
   match doc with ReplayDocument _ _ _ os => map inventory_of_obligation os end.
 Definition inventory_matches expected doc :=
-  if list_eq_dec inventory_claim_dec expected (inventory_of_document doc) then true else false.
+  if inventory_claims_dec expected (inventory_of_document doc) then true else false.
 Theorem inventory_matches_exact : forall expected doc,
   inventory_matches expected doc = true <-> expected = inventory_of_document doc.
 Proof.
-  intros. unfold inventory_matches. destruct (list_eq_dec inventory_claim_dec expected (inventory_of_document doc));
+  intros. unfold inventory_matches. destruct (inventory_claims_dec expected (inventory_of_document doc));
     split; intros; try reflexivity; try assumption; try discriminate; contradiction.
 Qed.
 Definition inventory_expected_status (claim : inventory_claim) : option replay_status :=
@@ -124,33 +158,32 @@ Qed.
 (* The independently recorded sidecar also binds the ordered definitions and
    both version strings. Matching claims alone would not bind their meaning
    when a definition can unfold differently in the two documents. *)
-Definition inventory_type_dec : forall x y : ty, {x=y}+{x<>y}.
+Definition inventory_type_dec : forall x y : ty, {x=y}+{x<>y} := inventory_decision ty_eqb type_eqb_exact.
+Definition inventory_term_dec : forall x y : term, {x=y}+{x<>y} := inventory_decision term_eqb term_eqb_exact.
+Definition inventory_definition_eqb (x y : replay_definition) : bool := match x,y with
+  | ReplayDefinition i ps T b,ReplayDefinition j qs U c =>
+    Nat.eqb i j && inventory_list_eqb ty_eqb ps qs && ty_eqb T U && term_eqb b c end.
+Lemma inventory_definition_eqb_exact : forall x y, inventory_definition_eqb x y = true <-> x=y.
 Proof.
-  intros x y. destruct (ty_eqb x y) eqn:E.
-  - left. now apply type_eqb_exact.
-  - right. intro Same. apply <- type_eqb_exact in Same. congruence.
-Defined.
-Definition inventory_term_dec : forall x y : term, {x=y}+{x<>y}.
-Proof.
-  intros x y. destruct (term_eqb x y) eqn:E.
-  - left. now apply term_eqb_exact.
-  - right. intro Same. apply <- term_eqb_exact in Same. congruence.
-Defined.
-Definition inventory_definition_dec : forall x y : replay_definition, {x=y}+{x<>y}.
-Proof.
-  decide equality; try apply Nat.eq_dec; try apply inventory_type_dec;
-    try apply inventory_term_dec; apply list_eq_dec, inventory_type_dec.
-Defined.
+  intros [i ps T b] [j qs U c]. cbn [inventory_definition_eqb].
+  rewrite !andb_true_iff,Nat.eqb_eq,type_eqb_exact,term_eqb_exact,(inventory_list_eqb_exact _ _ type_eqb_exact).
+  split; [intros [[[-> ->] ->] ->]; reflexivity|intros E; inversion E; auto].
+Qed.
+Definition inventory_definition_dec : forall x y : replay_definition, {x=y}+{x<>y} :=
+  inventory_decision inventory_definition_eqb inventory_definition_eqb_exact.
 Definition inventory_context (doc : replay_document) :=
   match doc with ReplayDocument k c ds _ => ((k,c),ds) end.
-Definition inventory_context_dec : forall x y : ((string * string) * list replay_definition)%type, {x=y}+{x<>y}.
+Definition inventory_context_eqb (x y : (string * string) * list replay_definition) : bool :=
+  String.eqb (fst (fst x)) (fst (fst y)) && String.eqb (snd (fst x)) (snd (fst y)) &&
+  inventory_list_eqb inventory_definition_eqb (snd x) (snd y).
+Lemma inventory_context_eqb_exact : forall x y, inventory_context_eqb x y = true <-> x=y.
 Proof.
-  intros [[k c] ds] [[k' c'] ds'].
-  destruct (string_dec k k') as [K|K]; [subst k'|right; congruence].
-  destruct (string_dec c c') as [C|C]; [subst c'|right; congruence].
-  destruct (list_eq_dec inventory_definition_dec ds ds') as [D|D];
-    [subst ds'; left; reflexivity|right; congruence].
-Defined.
+  intros [[k c] ds] [[k' c'] ds']. unfold inventory_context_eqb. cbn [fst snd].
+  rewrite !andb_true_iff,!String.eqb_eq,(inventory_list_eqb_exact _ _ inventory_definition_eqb_exact).
+  split; [intros [[-> ->] ->]; reflexivity|intros E; inversion E; auto].
+Qed.
+Definition inventory_context_dec : forall x y : ((string * string) * list replay_definition)%type, {x=y}+{x<>y} :=
+  inventory_decision inventory_context_eqb inventory_context_eqb_exact.
 Definition inventory_context_matches expected actual :=
   if inventory_context_dec (inventory_context expected) (inventory_context actual) then true else false.
 Theorem inventory_context_matches_exact : forall expected actual,
@@ -275,3 +308,11 @@ Example inventory_example_trust_mutation :
     (ReplayDocument replay_kernel_version core_version []
       [ReplayObligation "law"%string [] inventory_example_goal None]) = None.
 Proof. reflexivity. Qed.
+(* Acceptance evaluates too, not only the three refusals above. *)
+Example inventory_example_definition_accepted :
+  replay_bound_inventory
+    (ReplayDocument replay_kernel_version core_version [ReplayDefinition 0 [TInt 8 true] (TInt 8 true) (Var 0)]
+      [inventory_example_claim])
+    (ReplayDocument replay_kernel_version core_version [ReplayDefinition 0 [TInt 8 true] (TInt 8 true) (Var 0)]
+      [inventory_example_claim]) = Some [ReplayProven].
+Proof. lazy. reflexivity. Qed.

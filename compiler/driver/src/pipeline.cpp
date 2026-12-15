@@ -34,6 +34,7 @@
 #include "explain.hpp"
 #include "floating_target.hpp"
 #include "pipeline_diagnostics.hpp"
+#include "refinement_snapshot.hpp"
 #include "target.hpp"
 
 #include <algorithm>
@@ -48,6 +49,7 @@
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -84,7 +86,9 @@ std::optional<std::string> written_text(const std::string& path) {
 // Every stage of the unit. `evidence` receives the text of the proof evidence
 // once verification succeeds, when the request asks for it.
 PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& engine,
-                           std::optional<std::string>& evidence, std::optional<std::string>& inventory) {
+                           std::optional<std::string>& evidence, std::optional<std::string>& inventory,
+                           std::optional<std::string>& refinement) {
+    const bool capture_refinement = !request.emit.evidence.empty() && refinement_snapshot::requested();
     PipelineOutcome outcome;
 
     // Objective-C's `@` words are its own in a unit of either Objective-C
@@ -717,6 +721,7 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
     // Independently parse the erased bytes before publishing an external
     // verified interface. The analysis projection has proof-only declarations;
     // its ABI facts must agree with the actual runtime translation unit.
+    std::vector<refinement_snapshot::AbiPair> refinement_abi;
     if (!outcome.exported.empty()) {
         auto abi_request = parse_request;
         abi_request.path = runtime_path.string();
@@ -747,6 +752,10 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
                 outcome.failed = true;
                 return outcome;
             }
+            if (capture_refinement) {
+                refinement_abi.push_back({entry.symbol, expected->linkage_name, actual->linkage_name,
+                                          *expected->abi_snapshot, *actual->abi_snapshot});
+            }
         }
     }
 
@@ -757,6 +766,25 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
         return outcome;
     }
 
+    if (capture_refinement) {
+        if (!inventory || !evidence) {
+            report(engine, diagnostics::Category::Internal,
+                   "refinement capture requires a complete evidence inventory");
+            outcome.failed = true;
+            return outcome;
+        }
+        refinement = refinement_snapshot::capture(
+            request.original_path, unit.target, request.clang_arguments, stream.text(), projection.analysis,
+            erased.runtime, elaborated.module, program, results, accepted, outcome.counters.closure, outcome.exported,
+            refinement_abi, erased.report, *inventory, *evidence, clangbridge::clang_version(), parse_request.arguments,
+            static_cast<std::uint32_t>(request.language), static_cast<std::uint32_t>(request.profile),
+            refinement_snapshot::erasure_plan(stream, syntax), unit);
+        if (!refinement) {
+            report(engine, diagnostics::Category::Internal, "refinement capture exceeded its representation limits");
+            outcome.failed = true;
+            return outcome;
+        }
+    }
     outcome.runtime_path = runtime_path.string();
     outcome.runtime_digest = source::hash_bytes(erased.runtime).to_hex();
     return outcome;
@@ -766,11 +794,22 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
 
 PipelineOutcome run_pipeline(const PipelineRequest& request, diagnostics::Engine& engine) {
     if (request.emit.evidence.empty()) {
-        std::optional<std::string> unused, unused_inventory;
-        return run_stages(request, engine, unused, unused_inventory);
+        std::optional<std::string> unused, unused_inventory, unused_refinement;
+        return run_stages(request, engine, unused, unused_inventory, unused_refinement);
     }
-    std::optional<std::string> evidence, inventory;
-    PipelineOutcome outcome = run_stages(request, engine, evidence, inventory);
+    const std::string refinement_path = request.emit.evidence + ".refinement.wire";
+    if (refinement_snapshot::requested()) {
+        std::error_code error;
+        std::filesystem::remove(refinement_path, error);
+        if (error) {
+            report(engine, diagnostics::Category::Internal, "could not withdraw an earlier refinement capture");
+            PipelineOutcome failed;
+            failed.failed = true;
+            return failed;
+        }
+    }
+    std::optional<std::string> evidence, inventory, refinement;
+    PipelineOutcome outcome = run_stages(request, engine, evidence, inventory, refinement);
     if (outcome.failed) {
         return outcome;
     }
@@ -812,6 +851,13 @@ PipelineOutcome run_pipeline(const PipelineRequest& request, diagnostics::Engine
         withdraw_evidence(request.emit.evidence);
         report(engine, diagnostics::Category::Internal,
                "could not write the proof evidence to '" + request.emit.evidence + "'");
+        outcome.failed = true;
+    }
+    if (!outcome.failed && refinement && !write_scratch_file(refinement_path, *refinement)) {
+        withdraw_evidence(request.emit.evidence);
+        std::error_code error;
+        std::filesystem::remove(refinement_path, error);
+        report(engine, diagnostics::Category::Internal, "could not publish the refinement capture");
         outcome.failed = true;
     }
     return outcome;

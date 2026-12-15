@@ -1,0 +1,94 @@
+#!/bin/sh
+# The source is captured by the actual compiler pipeline; Rocq is the
+# independent consumer. Keep each invocation's artifacts separate.
+set -eu
+usage() {
+    echo 'usage: cppl-rocq WORK-DIR (--observe|--goals|--emit-rocq|--rocq-scalar) --wire FILE' >&2
+    echo '   or: cppl-rocq WORK-DIR (--observe|--goals|--emit-rocq|--rocq-scalar) --source CPPL -- CLANG-ARGS...' >&2
+    exit 2
+}
+[ "$#" -ge 4 ] || usage
+root=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
+work=$1
+mode=$2
+input=$3
+shift 3
+case "$mode" in --observe|--goals|--emit-rocq|--rocq-scalar) ;; *) usage ;; esac
+case "$input" in
+    --wire) [ "$#" -eq 1 ] && [ -f "$1" ] || usage ;;
+    --source) [ "$#" -ge 3 ] && [ "$2" = -- ] || usage ;;
+    *) usage ;;
+esac
+mkdir -p "$work"
+work=$(CDPATH= cd -- "$work" && pwd)
+run=$(mktemp -d "$work/run.XXXXXXXX")
+printf 'Refinement artifacts: %s\n' "$run" >&2
+trap 'exit 130' INT
+trap 'exit 143' HUP TERM
+# A missing or mismatched toolchain is a refusal, never a fallback to Coq 8.
+. "$root/tools/formal/rocq-env.sh"
+"$ROCQ" -v > "$run/rocq-version.txt"
+if git -C "$root" rev-parse HEAD > "$run/commit.txt" 2>/dev/null; then
+    git -C "$root" status --porcelain --untracked-files=normal > "$run/checkout-status.txt"
+else
+    printf '%s\n' unavailable > "$run/commit.txt"
+fi
+case "$input" in
+    --wire)
+        cp -- "$1" "$run/observation.wire"
+        ;;
+    --source)
+        compiler=$1
+        shift 2
+        # Keep the caller's working directory and argument boundaries. No
+        # parsing of shell command strings or second C++ parser is involved.
+        pwd > "$run/compile-directory.txt"
+        printf '%s\0' "$compiler" -fsyntax-only "--cppl-emit-evidence=$run/evidence" "$@" > "$run/compile-arguments.nul"
+        if ! CPPL_CAPTURE_REFINEMENT=1 "$compiler" -fsyntax-only \
+             "--cppl-emit-evidence=$run/evidence" "$@" > "$run/compiler.out" 2> "$run/compiler.err"; then
+            cat "$run/compiler.err" >&2
+            echo 'C++L capture refused' >&2
+            exit 1
+        fi
+        [ -s "$run/evidence.refinement.wire" ] || { echo 'C++L did not produce a refinement observation' >&2; exit 1; }
+        mv "$run/evidence.refinement.wire" "$run/observation.wire"
+        ;;
+esac
+# The exact captured bytes, not a later recompile, are passed to both checks.
+# Use a private model build; the existing content-addressed Rocq cache can
+# be shared through CPPL_COQ_CACHE_DIR without sharing a live .vo directory.
+"$root/tools/formal/build-refinement.sh" "$run/build" "$run/checker" > "$run/build.log" 2>&1 || {
+    cat "$run/build.log" >&2; exit 1;
+}
+case "$mode" in
+    --observe|--goals)
+        "$root/tools/formal/validate-refinement.sh" "$run/checker" "$mode" "$run/observation.wire" > "$run/result.tmp"
+        mv "$run/result.tmp" "$run/result.txt"
+        cat "$run/result.txt"
+        ;;
+    --emit-rocq|--rocq-scalar)
+        # The OCaml adapter emits only a datum and a fixed computation proof.
+        # A scalar certification is not reported until Rocq itself compiles
+        # that proof and its assumption audit is closed.
+        "$root/tools/formal/validate-refinement.sh" "$run/checker" "$mode" "$run/observation.wire" > "$run/Observed.tmp"
+        mv "$run/Observed.tmp" "$run/Observed.v"
+        (
+            cd "$run"
+            "$COQC" -q -Q "$run/build/model" CppL Observed.v
+        ) > "$run/observed-audit.txt" 2> "$run/observed.err" || {
+            cat "$run/observed.err" >&2; exit 1;
+        }
+        [ -s "$run/Observed.vo" ] || { echo 'Rocq did not produce the compiled observation' >&2; exit 1; }
+        if [ "$mode" = --emit-rocq ]; then
+            printf '%s\n' 'ROCQ-OBSERVATION-EXPORTED (data only; no verification verdict)'
+            exit 0
+        fi
+        [ "$(wc -l < "$run/observed-audit.txt")" -eq 1 ] &&
+            grep -Fxq 'Closed under the global context' "$run/observed-audit.txt" || {
+            cat "$run/observed-audit.txt" >&2; echo 'Rocq observation audit is not closed' >&2; exit 1;
+        }
+        printf '%s\n' 'ROCQ-SCALAR-OBSERVATION-CHECKED (model fragment only; not native C++ execution refinement)' > "$run/result.tmp"
+        mv "$run/result.tmp" "$run/result.txt"
+        cat "$run/result.txt"
+        ;;
+esac
