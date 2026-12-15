@@ -27,13 +27,13 @@ for standard in c++17 c++20 c++23; do
     "$CPPL" "-std=$standard" "$FIXTURES/bit_operations.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
     # SPEC: ARITH-005, DEFINEDBEHAVIOR-004, DEFINEDBEHAVIOR-005, EXPR-018, COVERAGE-015
-    expect '^Function contracts proven: +13$'
-    # From C++20 a signed shift owes its count alone: the three conditions
-    # `scaled` and `halved` owe of their operand earlier are not owed.
+    expect '^Function contracts proven: +18$'
+    # From C++20 a signed shift owes its count alone: the conditions
+    # `scaled`, `halved` and `doubled` owe of their operand earlier are not.
     if [ "$standard" = c++17 ]; then
-        expect '^Defined operations proven: +12$'
+        expect '^Defined operations proven: +21$'
     else
-        expect '^Defined operations proven: +9$'
+        expect '^Defined operations proven: +16$'
     fi
     expect '^Unresolved obligations: +0$'
     expect '^Trusted solvers: +0$'
@@ -43,7 +43,8 @@ for standard in c++17 c++20 c++23; do
     # SPEC: ERASE-003, CONSTRUCT-033, CONSTRUCT-034
     # The operators are the program's own, unchanged, and nothing checks them.
     for written in 'return x << 3;' 'return x >> 4;' 'return x << k;' 'return x & 0xFFu;' 'return ~x;' \
-        'return x | y;' 'return x ^ y;' 'y |= 4u;' 'y ^= 1u;' 'y &= 0xFFu;' 'y <<= 1;' 'y >>= 2;'; do
+        'return x | y;' 'return x ^ y;' 'y |= 4u;' 'y ^= 1u;' 'y &= 0xFFu;' 'y <<= 1;' 'y >>= 2;' \
+        '++y;' 'y--;' 'const short held = y++;' 'return --y;'; do
         if ! grep -Fq -e "$written" "$run/runtime.cpp"; then
             echo "the runtime program lost: $written" >&2
             exit 1

@@ -76,6 +76,10 @@ struct LanguageMode {
 // missing or no integer width.
 [[nodiscard]] std::optional<clangbridge::WideCharacter> wide_character_of(std::string_view dump);
 
+// The width of `int` as a `-dM` dump shows it (`__INT_WIDTH__`), or 0 when it
+// is missing or no width C++ lets `int` have.
+[[nodiscard]] std::uint16_t int_width_of(std::string_view dump);
+
 // What `clang` predefines for a unit of `language` under `arguments` (`-E -dM`), asked
 // without writing the dependency file or database entry they may ask for.
 // Fails, saying why, when it cannot be asked, or when anything the arguments
@@ -119,6 +123,8 @@ struct CompileTarget {
     LanguageMode language;
     // What the driver resolves `wchar_t` to, where it says.
     std::optional<clangbridge::WideCharacter> wide_character;
+    // The width of `int`, or 0 where the driver does not say.
+    std::uint16_t int_width = 0;
     // Whether the driver compiles `float` and `double` as the verifier models
     // them (SPEC.md FLOAT-004), before any pragma of the unit is read.
     clangbridge::FloatingTarget floating;

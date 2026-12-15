@@ -875,8 +875,8 @@ value-init-designated	clang/src/value_initialization.cpp	            if (auto re
 value-init-scalar-braces	clang/src/expressions.cpp	        if (elements.size() != 1) {	        if (elements.size() != 2) {	^negative_member_storage$
 std-array-element-not-through-pointer	clang/src/formed_places.cpp	if (access && access->dereferenced && !access->symbolic_indices.empty()) {	if (false) {	^negative_member_storage$
 std-array-write-rests-on-model	clang/src/writes.cpp	        library_models.insert(source::RepresentationKind::StdArray);	        (void)call;	^e2e_member_storage$
-array-element-update-type	clang/src/writes.cpp	        element || array_element	        element || (false && array_element)	^e2e_member_storage$
-array-element-update-promotion-checked	clang/src/writes.cpp	    if (target.type.kind != TypeKind::Float && promoted_before_arithmetic(updated_type)) {	    if (target.type.kind != TypeKind::Float && !array_element && promoted_before_arithmetic(updated_type)) {	^negative_member_storage$
+array-element-update-type	clang/src/writes.cpp	const CXType updated_type = clang_getCanonicalType(clang_getCursorType(updated));	const CXType updated_type = clang_getCanonicalType(clang_getCursorType(clang_getCursorReferenced(updated)));	^e2e_member_storage$
+array-element-update-promotion-checked	clang/src/writes.cpp	&& promoted_before_arithmetic(updated_type);	&& clang_getCursorKind(updated) != CXCursor_ArraySubscriptExpr && promoted_before_arithmetic(updated_type);	^(e2e|negative)_member_storage$
 proof-cache-recall-checked	compiler/automation/src/evidence.cpp	const bool holds = recallable(recalled->strategy) && kernel_accepts(context, goal, recalled->proof);	const bool holds = recallable(recalled->strategy);	^unit_proof_cache_test$|^e2e_proof_cache$
 proof-cache-recall-strategy	compiler/automation/src/evidence.cpp	const bool holds = recallable(recalled->strategy) && 	const bool holds = true && 	^unit_proof_cache_test$
 proof-cache-entry-rewritten	compiler/artifact/src/proof_cache.cpp	if (*expected != text) {	if (false) {	^unit_proof_cache_test$|^e2e_proof_cache$
@@ -1076,6 +1076,10 @@ float-instantiate-primitive	kernel/src/substitution.cpp	if (const auto* primitiv
 pure-guard-owed	compiler/obligations/src/definedness.cpp	sites.push_back(DefinednessSite{&expression, Definedness::Precondition, guards, &*applied});	(void)applied;	^negative_verified_pure_applications$
 pure-guard-selected	compiler/obligations/src/definedness.cpp	auto condition = applied(site, lower);	auto condition = applied(site, lower); if (condition) { return condition; }	^e2e_verified_pure_applications$
 pure-guard-invariant	compiler/obligations/src/specification_connectives.cpp	auto lowered = specification(condition, lower, guarded);	auto lowered = specification(condition, lower, ((void)guarded, nullptr));	^negative_verified_pure_applications$
+bool-update-increment-refused	clang/src/writes.cpp	(boolean ? operands.size() != 2 : !integral(target.type))	(!boolean && !integral(target.type))	^negative_bool_integers$
+bool-update-converted-back	clang/src/writes.cpp	value = boolean ? boolean_conversion(std::move(value), std::move(storage), statement)	value = false ? boolean_conversion(std::move(value), std::move(storage), statement)	^(e2e|negative)_bool_integers$
+narrow-increment-computed-at-int	clang/src/writes.cpp	compute_at(signature.int_width, true);	(void)compute_at;	^negative_bit_operations_adversarial$
+narrow-increment-target-int	compiler/driver/src/target.cpp	target.int_width = int_width_of(*macros);	target.int_width = 32;	^negative_bit_operations_adversarial$
 pure-guard-unfolded	compiler/obligations/src/generate_terms.cpp	callee = guarded->definition;	(void)guarded;	^e2e_verified_pure_applications$
 pure-guard-not-total	compiler/obligations/src/generate.cpp	} else if (guard.has_value()) {	} else if (false && guard.has_value()) {	^negative_verified_pure_applications$
 pure-guard-unverified-applier	compiler/obligations/src/generate.cpp	if (guarded != applied.end()) {	if (false && guarded != applied.end()) {	^negative_verified_pure_applications$

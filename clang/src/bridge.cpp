@@ -768,6 +768,7 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
                               request.selection.refinements, executable ? &unsafe_effects : nullptr};
             lowered.dispatch = executable ? &dispatch_index : nullptr;
             lowered.ordered_assignment = orders_assignment(request.arguments);
+            lowered.int_width = request.int_width;
             lowered.verified = executable ? &request.selection.verified_offsets : nullptr;
             extract_body(function, body_cursor, lowered,
                          request.selection.specification_prefix.empty() ? std::string()

@@ -53,6 +53,33 @@ verified unsigned called(unsigned x)
     return nonzero(x) + 7u;
 }
 
+// SPEC: ARITH-013, EXPR-018
+// A compound assignment converts its result back to `bool`: 2 is true, and
+// true plus one is still true.
+verified bool kept(bool f, unsigned x)
+    expects (x == 2u)
+    ensures (result == f)
+{
+    f |= x;
+    return f;
+}
+
+verified bool carried(bool x)
+    ensures (result == !x)
+{
+    bool f = true;
+    f += x;
+    return f;
+}
+
+verified bool unchanged(unsigned x)
+    ensures (result == (x > 3u))
+{
+    bool f = x > 3u;
+    f ^= true;
+    return f;
+}
+
 int main() {
     return 0;
 }

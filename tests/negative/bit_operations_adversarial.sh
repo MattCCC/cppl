@@ -154,10 +154,39 @@ refuse bits_adv_loop_doubles c++20 \
     "bits_adv_loop_doubles.cpp:7:5: error [kernel-rejection]: loop invariant 'loop_doubles loop at line 7 invariant 1' is not preserved by an iteration"
 
 # SPEC: ARITH-013, EXPR-018
-# A compound shift of a type promoted before the shift computes at a type the
-# update does not show.
+# A compound shift of a promoted type is converted back to that type, which a
+# value with its top bit set does not survive.
 refuse bits_adv_promoted_update c++20 \
-    "bits_adv_promoted_update.cpp:4:24: error [unsupported-semantics]: verified function 'doubled' has a body this implementation cannot state as a value: updating 'y' of type 'unsigned char' is computed after promotion to a wider type and converted back, which is not modeled"
+    "bits_adv_promoted_update.cpp:8:12: error [kernel-rejection]: return path 'doubled path 1' does not satisfy its contract"
+# So is `++` or `--` of one, which wraps an unsigned type and owes a signed
+# one its range.
+for standard in c++17 c++20; do
+    refuse bits_adv_promoted_increment "$standard" \
+        "bits_adv_promoted_increment.cpp:8:12: error [kernel-rejection]: return path 'next path 1' does not satisfy its contract"
+    refuse bits_adv_promoted_decrement "$standard" \
+        "bits_adv_promoted_decrement.cpp:7:12: error [kernel-rejection]: return path 'previous path 1' does not satisfy its contract"
+    refuse bits_adv_promoted_postfix "$standard" \
+        "bits_adv_promoted_postfix.cpp:8:12: error [kernel-rejection]: return path 'before path 1' does not satisfy its contract"
+    refuse bits_adv_promoted_range "$standard" \
+        "bits_adv_promoted_range.cpp:7:5: error [kernel-rejection]: an operation in verified function 'raised' is not shown to have defined behavior: unrepresentable conversion"
+done
+
+# SPEC: ARITH-013, ARITH-014
+# The promoted type is `int` as the compiled target has it.
+raised="bits_adv_promoted_int_width.cpp:7:5: error [kernel-rejection]: an operation in verified function 'raised' is not shown to have defined behavior"
+for selected in "avr|signed overflow" "x86_64-linux-gnu|unrepresentable conversion"; do
+    log="$run/int_width.${selected%%|*}.log"
+    if "$CPPL" -std=c++20 "--target=${selected%%|*}" -c "$FIXTURES/bits_adv_promoted_int_width.cpp" \
+        -o "$run/int_width.o" > "$log" 2>&1; then
+        echo "an update past 'short' was accepted for ${selected%%|*}" >&2
+        exit 1
+    fi
+    if ! grep -qF "$raised: ${selected#*|}" "$log"; then
+        echo "an update past 'short' was not refused for ${selected%%|*} by: ${selected#*|}" >&2
+        cat "$log" >&2
+        exit 1
+    fi
+done
 
 # ---- before C++20 -----------------------------------------------------------
 
