@@ -19,6 +19,15 @@ bounded_output() (
         *[!0-9]*|'') exit 2 ;;
         *) if [ "$current" -gt 262144 ]; then ulimit -f 262144 || exit 2; fi ;;
     esac
+    # The extracted checker recurses along the wire's lists: a 64 MiB wire
+    # overflows the usual 8 MiB stack. Allow up to 1 GiB, or the hard limit.
+    stack=$(ulimit -H -s) || exit 2
+    case "$stack" in
+        unlimited) stack=1048576 ;;
+        *[!0-9]*|'') exit 2 ;;
+        *) if [ "$stack" -gt 1048576 ]; then stack=1048576; fi ;;
+    esac
+    ulimit -s "$stack" || exit 2
     exec "$@"
 )
 status=0
