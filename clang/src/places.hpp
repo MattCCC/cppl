@@ -106,6 +106,10 @@ struct Local {
     // versions current there. A vector because `Expr` is incomplete here.
     std::vector<Expr> index_value;
 
+    // Not a place: `index_value < extent`, owed of a place formed earlier by an
+    // access whose capability states another extent (SPEC.md VERIFIED-038).
+    bool bound_only = false;
+
     // A binder of an arm of a case split on this path, rather than storage: a
     // name for the value the arm's case exposes. It has no version, is never
     // written, and a read of it is that value (SPEC.md CASE-017).

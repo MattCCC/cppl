@@ -72,6 +72,28 @@ refuse memory_capability_write_after_read \
 refuse memory_capability_read_after_write \
     "reading 'p' requires 'readable(p)', which was not established"
 
+# SPEC: VERIFIED-038
+# A count may be zero, so an access without a subscript, a member of the first
+# object, a copy of it, a reference to it and a call on it each owe that the
+# region holds one, whatever another path established.
+refuse memory_capability_empty_access "law 'reads element index' is not proven"
+for function in writes reads_member passes_const copies passes receives receives_written receives_empty \
+    after_branch; do
+    grep -qF "law '$function element index' is not proven" "$run/memory_capability_empty_access.log" ||
+        { echo "$function reached an object its capability may not hold" >&2
+          cat "$run/memory_capability_empty_access.log" >&2; exit 1; }
+done
+
+# SPEC: VERIFIED-038
+# A place reached again owes the extent of the capability this access needs,
+# not the one that formed it.
+refuse memory_capability_reused_extent "law 'read_then_write element index' is not proven"
+for function in write_then_read first_then_write; do
+    grep -qF "law '$function element index' is not proven" "$run/memory_capability_reused_extent.log" ||
+        { echo "$function was bounded by the wrong capability" >&2
+          cat "$run/memory_capability_reused_extent.log" >&2; exit 1; }
+done
+
 # SPEC: VERIFIED-039
 # A symbolic index through a pointer may select the element a constant index
 # selected: the write reaches it, in either order.
