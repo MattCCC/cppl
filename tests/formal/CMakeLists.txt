@@ -82,6 +82,27 @@ if(CPPL_BUILD_COQ_REPLAY)
     set_tests_properties(formal_coq_evidence_boundary PROPERTIES LABELS "formal;kernel;known-answer" TIMEOUT ${CPPL_TEST_TIMEOUT})
 endif()
 
+# The refinement front end (tools/formal/REFINEMENT.md), against this compiler.
+if(CPPL_BUILD_COQ_REPLAY)
+    file(GLOB refinement_writers CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/compiler/driver/src/refinement_snapshot_*.cpp")
+    add_custom_command(OUTPUT refinement_rows.inc
+        COMMAND awk -f "${CMAKE_CURRENT_SOURCE_DIR}/refinement_rows.awk" ${refinement_writers} > refinement_rows.inc
+        DEPENDS refinement_rows.awk ${refinement_writers}
+        VERBATIM)
+    add_executable(cppl-formal-refinement-schema refinement_schema.cpp refinement_rows.inc)
+    target_include_directories(cppl-formal-refinement-schema PRIVATE "${CMAKE_SOURCE_DIR}/compiler/driver/src"
+        "${CMAKE_CURRENT_BINARY_DIR}")
+    target_link_libraries(cppl-formal-refinement-schema PRIVATE cppl_driver cppl_project_options)
+    add_dependencies(coq-replay-tests cppl-formal-refinement-schema cppl_clang_snapshot cppl-refinement-checker-build)
+    add_test(NAME formal_coq_refinement
+        COMMAND ${CPPL_BOUNDED_PREFIX} bash "${CPPL_SCRATCH}" "${CPPL_TEST_WORK}/formal_coq_refinement"
+                ${CMAKE_COMMAND} -E env "ROCQ=${CPPL_ROCQ_EXECUTABLE}"
+                bash "${CMAKE_CURRENT_SOURCE_DIR}/refinement.sh" "${CMAKE_SOURCE_DIR}" $<TARGET_FILE:cppl>
+                $<TARGET_FILE:cppl-formal-refinement-schema> $<TARGET_FILE:cppl_clang_snapshot>
+                "${CPPL_REFINEMENT_CHECKER}" "${CPPL_REPLAY_MODEL_DIR}" "${CPPL_TEST_WORK}/formal_coq_refinement")
+    set_tests_properties(formal_coq_refinement PROPERTIES LABELS "formal;differential" TIMEOUT ${CPPL_TEST_TIMEOUT})
+endif()
+
 # Adapter process-boundary tests do not require a proof assistant.
 add_test(NAME formal_coq_adapter_protocol
     COMMAND ${CPPL_BOUNDED_PREFIX} bash "${CMAKE_CURRENT_SOURCE_DIR}/protocol-test.sh"

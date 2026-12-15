@@ -22,6 +22,9 @@ add_library(cppl_driver STATIC
     src/native_files.cpp
     src/options.cpp
     src/pipeline.cpp
+    src/refinement_snapshot_evidence.cpp
+    src/refinement_snapshot_vir.cpp
+    src/refinement_snapshot_clang.cpp
     src/pipeline_diagnostics.cpp
     src/process.cpp
     src/profile_artifacts.cpp

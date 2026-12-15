@@ -1,0 +1,181 @@
+(* Reconstruct replay inputs from actual Program, ObligationResult and
+   accepted proof objects. The authority is selected from the generated
+   obligation and written proof inventory, not from a verdict. *)
+From Stdlib Require Import List String Bool Arith NArith ZArith.
+From CppL Require Import RefinementWire RefinementWireEquality CompilationKernelDecode CompilationSnapshotSchema
+  Syntax Semantics Linear Checker Certificate EvidenceReplay ReplayInventory ReplayExecution ReplayPublication.
+Import ListNotations RefinementWire.
+Local Open Scope string_scope.
+Local Notation "x <- a ;; b" := (RefinementWire.bind a (fun x => b)) (at level 100, a at next level, right associativity).
+Module CompilationReplay.
+Module WireField := CompilationSnapshotSchema.Field.
+Import CompilationKernelDecode.
+Definition eqd := WireEquality.equal.
+Definition select {A} (p : A -> bool) (xs : list A) : option A :=
+  match filter p xs with [x] => Some x | _ => None end.
+Lemma select_sound : forall A (p : A -> bool) xs x,
+  select p xs = Some x -> In x xs /\ p x = true.
+Proof.
+  intros A p xs x E. unfold select in E. destruct (filter p xs) as [|y [|z ys]] eqn:F; try discriminate.
+  inversion E; subst. assert (I : In x (filter p xs)) by (rewrite F; simpl; auto).
+  now apply filter_In in I.
+Qed.
+Lemma select_unique : forall A (p : A -> bool) xs x y,
+  select p xs = Some x -> In y xs -> p y = true -> y = x.
+Proof.
+  intros A p xs x y E I P. unfold select in E. destruct (filter p xs) as [|z [|w zs]] eqn:F; try discriminate.
+  inversion E; subst. assert (M : In y (filter p xs)) by (apply filter_In; auto).
+  rewrite F in M. simpl in M. intuition congruence.
+Qed.
+Definition matches_field fuel tag i expected d :=
+  match field tag i d with Some x => eqd fuel expected x | None => false end.
+Definition trusted_declaration fuel (premise : datum) (goal : datum) : bool :=
+  match premise,goal with
+  | DRecord "OPremise" [law;name;identity;location;proposition;_],
+    DRecord "OObligation" [id;DNat 0%N;subject;DSome actual;DNone;DBool true;claim;
+      DRecord "Range" [begin;_];DNone;DList [];_;DNone;_;_] =>
+      eqd fuel law actual && eqd fuel name subject && eqd fuel identity id &&
+      eqd fuel location begin && eqd fuel proposition claim
+  | _,_ => false end.
+Definition premises_admitted fuel goals premises :=
+  forallb (fun p => match select (trusted_declaration fuel p) goals with Some _ => true | None => false end) premises.
+Theorem premise_admitted_has_declaration : forall fuel goals premises p,
+  premises_admitted fuel goals premises = true -> In p premises ->
+  exists goal, In goal goals /\ trusted_declaration fuel p goal = true.
+Proof.
+  intros fuel goals premises p E I. unfold premises_admitted in E. apply forallb_forall with (x:=p) in E; auto.
+  destruct (select (trusted_declaration fuel p) goals) as [g|] eqn:G; [|discriminate].
+  exists g. now apply select_sound in G.
+Qed.
+Definition written_matches fuel law proof (d : datum) :=
+  match d with DRecord "OWrittenProof" [id;_;owner;_;DBool closes;_;_;_;_] =>
+    match proof,law with
+    | DSome p,DNone => eqd fuel p id
+    | DNone,DSome l => closes && eqd fuel (DSome l) owner
+    | _,_ => false end
+  | _ => false end.
+Record authority := Authority { auth_proof : option datum; auth_premises : list datum }.
+Definition choose_authority fuel written goal : option authority :=
+  match goal with
+  | DRecord "OObligation" [_;origin;_;law;proof;DBool trusted;_;_;evidence;DList premises;_;refusal;_;_] =>
+    let candidates := filter (written_matches fuel law proof) written in
+    match refusal,candidates with
+    | DNone,[] =>
+        if trusted then match evidence,premises with DNone,[] => Some (Authority None []) | _,_ => None end
+        else match evidence with
+        | DSome e => Some (Authority (Some e) premises)
+        | DNone => match premises,origin with
+          | [],DNat 11%N | [],DNat 12%N => None
+          | [],_ => Some (Authority None []) | _,_ => None end
+        | _ => None end
+    | DNone,[DRecord "OWrittenProof" [_;_;_;_;_;DList ps;_;e;_]] =>
+        if trusted then None else
+        match evidence with DNone => Some (Authority (Some e) ps)
+        | DSome e => Some (Authority (Some e) premises) | _ => None end
+    | _,_ => None end
+  | _ => None end.
+Definition proof_matches fuel (a : authority) actual :=
+  match auth_proof a with None => true | Some written => eqd fuel written actual end.
+Definition nonempty_id (d : datum) := match bytes d with Some s => negb (String.eqb s EmptyString) | None => false end.
+Definition reconstruct_one fuel goals written goal result accepted : option (replay_obligation * replay_obligation) :=
+  match goal,result with
+  | DRecord "OObligation" [id;_;_;_;_;DBool trusted;claim;_;_;_;_;_;_;_],
+    DRecord "OResult" [observed;DRecord "OVerdict" [status;_;DList result_ps];_;_] =>
+    if eqd fuel goal observed && nonempty_id id then
+      a <- choose_authority fuel written goal ;;
+      if WireEquality.equal_list (eqd fuel) (auth_premises a) result_ps &&
+         premises_admitted fuel goals (auth_premises a) then
+        name <- bytes id ;; proposition <- decode_prop fuel claim ;;
+        ps <- decode_list (decode_premise fuel) (auth_premises a) ;;
+        match trusted,status,accepted with
+        | true,DNat 1%N,DNone => match ps,auth_proof a with
+          | [],None => let o := ReplayObligation name [] proposition None in Some (o,o)
+          | _,_ => None end
+        | false,DNat 0%N,DSome proof =>
+            if proof_matches fuel a proof then
+              e <- decode_evidence fuel proof ;;
+              Some (ReplayObligation name ps proposition (Some ERefl),
+                    ReplayObligation name ps proposition (Some e))
+            else None
+        | _,_,_ => None end
+      else None
+    else None
+  | _,_ => None end.
+Fixpoint reconstruct_rows fuel goals written pending results accepted : option (list (replay_obligation * replay_obligation)) :=
+  match pending,results,accepted with
+  | [],[],[] => Some []
+  | goal::gs,result::rs,proof::ps =>
+      o <- reconstruct_one fuel goals written goal result proof ;;
+      rest <- reconstruct_rows fuel goals written gs rs ps ;; Some (o::rest)
+  | _,_,_ => None end.
+Definition instance_row fuel goals d : option (option (replay_obligation * replay_obligation)) :=
+  match d with
+  | DRecord "OWrittenProof" [_;name;DSome _;claim;DBool false;DList ps;_;proof;_] =>
+      if premises_admitted fuel goals ps then
+        label <- bytes name ;; proposition <- decode_prop fuel claim ;;
+        premises <- decode_list (decode_premise fuel) ps ;; e <- decode_evidence fuel proof ;;
+        Some (Some (ReplayObligation ("proof:" ++ label) premises proposition (Some ERefl),
+                    ReplayObligation ("proof:" ++ label) premises proposition (Some e)))
+      else None
+  | DRecord "OWrittenProof" [_;_;_;_;DBool _;_;_;_;_] => Some None
+  | _ => None end.
+Fixpoint instances fuel goals xs : option (list (replay_obligation * replay_obligation)) :=
+  match xs with [] => Some [] | x::rest =>
+    r <- instance_row fuel goals x ;; rs <- instances fuel goals rest ;;
+    Some (match r with Some row => row::rs | None => rs end) end.
+Definition reconstruct fuel snapshot : option (replay_document * replay_document) :=
+  k <- field "Compilation" WireField.Compilation.kernel_version snapshot ;; kernel <- bytes k ;;
+  c <- field "Compilation" WireField.Compilation.formal_version snapshot ;; core <- bytes c ;;
+  program <- field "Compilation" WireField.Compilation.program snapshot ;;
+  defs <- field "OProgram" WireField.OProgram.context_definitions program ;; definitions <- list_of (decode_definition fuel) defs ;;
+  os <- field "OProgram" WireField.OProgram.obligations program ;; goals <- sequence os ;;
+  ws <- field "OProgram" WireField.OProgram.proofs program ;; written <- sequence ws ;;
+  rs <- field "Compilation" WireField.Compilation.results snapshot ;; results <- sequence rs ;;
+  ps <- field "Compilation" WireField.Compilation.accepted snapshot ;; proofs <- sequence ps ;;
+  rows <- reconstruct_rows fuel goals written goals results proofs ;;
+  extra <- instances fuel goals written ;;
+  Some (ReplayDocument kernel core definitions (map fst (rows ++ extra)),
+        ReplayDocument kernel core definitions (map snd (rows ++ extra))).
+Definition check fuel snapshot :=
+  docs <- reconstruct fuel snapshot ;; replay_bound_inventory (fst docs) (snd docs).
+Theorem reconstruct_rows_length : forall fuel goals written pending results proofs rows,
+  reconstruct_rows fuel goals written pending results proofs = Some rows ->
+  List.length pending = List.length results /\ List.length pending = List.length proofs /\ List.length rows = List.length pending.
+Proof.
+  intros fuel goals written pending. induction pending as [|g gs IH]; intros [|r rs] [|p ps] rows E;
+    cbn [reconstruct_rows RefinementWire.bind] in E; try discriminate.
+  - inversion E; auto.
+  - destruct (reconstruct_one fuel goals written g r p); try discriminate.
+    destruct (reconstruct_rows fuel goals written gs rs ps) eqn:R; try discriminate.
+    inversion E; subst. specialize (IH rs ps l R). simpl. intuition congruence.
+Qed.
+Theorem reconstruct_rows_at : forall fuel goals written pending results proofs rows i g,
+  reconstruct_rows fuel goals written pending results proofs = Some rows -> nth_error pending i = Some g ->
+  exists r p row, nth_error results i = Some r /\ nth_error proofs i = Some p /\
+  nth_error rows i = Some row /\ reconstruct_one fuel goals written g r p = Some row.
+Proof.
+  intros fuel goals written pending. induction pending as [|h hs IH]; intros [|r rs] [|p ps] rows [|i] g E N;
+    simpl in N; cbn [reconstruct_rows RefinementWire.bind] in E; try discriminate.
+  all: destruct (reconstruct_one fuel goals written h r p) as [row|] eqn:H; try discriminate;
+    destruct (reconstruct_rows fuel goals written hs rs ps) as [tail|] eqn:T; try discriminate; inversion E; subst rows.
+  - inversion N; subst h. exists r,p,row. simpl. auto.
+  - simpl. eapply IH; eauto.
+Qed.
+Theorem check_reconstructs : forall fuel snapshot results,
+  check fuel snapshot = Some results -> exists expected actual,
+  reconstruct fuel snapshot = Some (expected,actual) /\ replay_bound_inventory expected actual = Some results.
+Proof.
+  intros fuel snapshot results E. unfold check, RefinementWire.bind in E.
+  destruct (reconstruct fuel snapshot) as [[expected actual]|] eqn:R; [|discriminate]. eauto.
+Qed.
+Theorem captured_claim_valid : forall fuel snapshot results expected k c ds os C (M : model C) i name ps P,
+  reconstruct fuel snapshot = Some (expected,ReplayDocument k c ds os) ->
+  check fuel snapshot = Some results -> replay_execution_prepare k c ds = Some C ->
+  nth_error (inventory_of_document expected) i = Some (InventoryClaim name ps P false) ->
+  Forall (fun premise => holds (m_carrier C M) (m_interp C M) [] (snd premise)) ps ->
+  holds (m_carrier C M) (m_interp C M) [] P.
+Proof.
+  intros. unfold check, RefinementWire.bind in H0. rewrite H in H0. simpl in H0.
+  eapply replay_bound_inventory_claim_sound; eauto.
+Qed.
+End CompilationReplay.

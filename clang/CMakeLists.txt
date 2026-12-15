@@ -109,3 +109,12 @@ add_library(cppl::clang ALIAS cppl_clang)
 
 # Each header is analyzed on its own (cmake/HeaderChecks.cmake).
 cppl_check_headers(cppl_clang)
+
+# Read-only cursor and typed expression candidate exporter. Build explicitly
+# when inspecting the formal translation of a translation unit.
+add_executable(cppl_clang_snapshot EXCLUDE_FROM_ALL tools/refinement/snapshot.cpp)
+target_link_libraries(cppl_clang_snapshot PRIVATE LibClang::LibClang cppl_project_options)
+set_target_properties(cppl_clang_snapshot PROPERTIES
+    BUILD_RPATH "${LibClang_LIBRARY_DIR}"
+    INSTALL_RPATH "${LibClang_LIBRARY_DIR}")
+target_compile_features(cppl_clang_snapshot PRIVATE cxx_std_20)

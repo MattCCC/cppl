@@ -1,0 +1,60 @@
+From Stdlib Require Import List String Bool Arith NArith ZArith.
+From CppL Require Import RefinementWire CompilationTypedData CompilationTypedAdmission
+  CompilationValidationEntry CompilationGoalEncoding Syntax.
+Import ListNotations RefinementWire CompilationTypedData CompilationTypedAdmission.
+Local Open Scope string_scope.
+Local Open Scope list_scope.
+Module CompilationValidationExamples.
+Example missing_parameter_field_refused :
+  admit_VParameter 32 (DRecord "VParameter" [DBytes []]) = None.
+Proof. reflexivity. Qed.
+Example wrong_numeric_field_refused :
+  admit_VParameterRef 32 (DRecord "VParameterRef" [DInt 0%Z;DBytes []]) = None.
+Proof. reflexivity. Qed.
+Example valid_parameter_reference :
+  admit_VParameterRef 32 (DRecord "VParameterRef" [DNat 9%N;DBytes []]) =
+  Some (make_VParameterRef 9%N EmptyString).
+Proof. reflexivity. Qed.
+Example extra_field_refused :
+  admit_VParameterRef 32 (DRecord "VParameterRef" [DNat 9%N;DBytes [];DBool true]) = None.
+Proof. reflexivity. Qed.
+Example invalid_byte_refused :
+  admit_VParameterRef 32 (DRecord "VParameterRef" [DNat 9%N;DBytes [256%N]]) = None.
+Proof. reflexivity. Qed.
+Example out_of_fuel_refused : admit_VParameterRef 0 (DRecord "VParameterRef" [DNat 9%N;DBytes []]) = None.
+Proof. reflexivity. Qed.
+Example negative_natural_refused : CompilationValidationEntry.wire_natural (-1)%Z = None.
+Proof. reflexivity. Qed.
+Example natural_overflow_refused : CompilationValidationEntry.wire_natural (2^64)%Z = None.
+Proof. reflexivity. Qed.
+Example unknown_certificate_input_refused : CompilationValidationEntry.certify 32 (DRecord "Unknown" []) = None.
+Proof. reflexivity. Qed.
+Example exact_goal_transport :
+  CompilationGoalEncoding.checked_encode 32 (PAll (TInt 8 true) (PEq (TInt 8 true) (Var 0) (Var 0))) =
+  Some (CompilationGoalEncoding.encode_prop (PAll (TInt 8 true) (PEq (TInt 8 true) (Var 0) (Var 0)))).
+Proof. reflexivity. Qed.
+(* Wire v2 preserves the v33 distinction between a proof-only predicate
+   application and an ordinary runtime call. A legacy record is not silently
+   filled with defaults by the decoder. *)
+Definition dependent_call_fields :=
+  [DBytes [];DBytes [];DList [];DList [];DNone;DNone;DList [];
+   DSome (DBytes [65%N]);DBool true].
+Example v33_dependent_call_roundtrip :
+  option_map VCall_dependent_equality
+    (admit_VCall 64 (DRecord "VCall" dependent_call_fields)) = Some true.
+Proof. reflexivity. Qed.
+Example v33_dependent_call_identity :
+  option_map VCall_formal_membership
+    (admit_VCall 64 (DRecord "VCall" dependent_call_fields)) = Some (Some "A").
+Proof. reflexivity. Qed.
+Example v33_legacy_call_refused :
+  admit_VCall 64 (DRecord "VCall" (firstn 7 dependent_call_fields)) = None.
+Proof. reflexivity. Qed.
+Example malformed_goal_snapshot_refused :
+  CompilationValidationEntry.goals 32 (DRecord "Compilation" []) = None.
+Proof. reflexivity. Qed.
+Example malformed_goal_envelope_refused :
+  CompilationValidationEntry.goals 32
+    (DRecord "CertificationInput" [DRecord "Compilation" []; DNone]) = None.
+Proof. reflexivity. Qed.
+End CompilationValidationExamples.
