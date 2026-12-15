@@ -4,6 +4,7 @@
 
 #include "contracts_conditions.hpp"
 #include "cppl/kernel/proposition.hpp"
+#include "cppl/kernel/substitution.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
 #include "cppl/obligations/contracts.hpp"
@@ -11,16 +12,20 @@
 #include "cppl/source/digest.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/source/storage.hpp"
+#include "cppl/vir/expr.hpp"
 #include "cppl/vir/ids.hpp"
 #include "cppl/vir/module.hpp"
-#include "cppl/vir/types.hpp"
+#include "definedness.hpp"
+#include "exact_counts.hpp"
 #include "lowering.hpp"
 #include "walks.hpp"
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <expected>
 #include <iterator>
+#include <optional>
 #include <ranges>
 #include <string>
 #include <utility>
@@ -31,16 +36,17 @@ namespace cppl::obligations::detail::contracts {
 namespace {
 
 // One substitution obligation, identified by what it states and by the two
-// functions it compares, and named after the override, with the function it
-// overrides first among its explanation for the diagnostic to name.
+// functions it compares, and named after the override, with what a failure of
+// it says of the override first among its explanation for the diagnostic.
 Obligation substitution(const Program& program, Origin origin, const vir::Function& function, const vir::Function& base,
-                        const source::SourceRange& range, kernel::Proposition goal, std::string reason) {
+                        const source::SourceRange& range, kernel::Proposition goal, std::string failure,
+                        std::string reason) {
     Obligation obligation;
     obligation.origin = origin;
     obligation.subject = function.qualified_name;
     obligation.range = range;
     obligation.goal = std::move(goal);
-    obligation.explanation = {base.qualified_name, std::move(reason)};
+    obligation.explanation = {std::move(failure), std::move(reason)};
     source::Hasher hasher;
     hasher.update_field("override-substitution-v1");
     hasher.update_field(base.symbol.usr);
@@ -51,13 +57,11 @@ Obligation substitution(const Program& program, Origin origin, const vir::Functi
 
 // The obligations checking `function` against `base`, one function it
 // overrides, whose contract `stated` states. Each is closed over the
-// override's own parameters, the base's restated at the override's: the
-// written parameters correspond one to one, after the override's implicit
-// object, which the base's contract cannot read, since its class has no data
-// members (SPEC.md CLASS-008).
+// override's own parameters. Base receiver leaves use the resolved subobject
+// embedding; written parameters correspond one to one (SPEC.md CLASS-008).
 std::expected<std::vector<Obligation>, Failure> against(const vir::Function& function, const ContractVerification& plan,
                                                         const vir::Function& base, const ContractVerification& stated,
-                                                        const Program& program) {
+                                                        const DefinitionMap& definitions, const Program& program) {
     const auto refuse = [&](const std::string& reason) {
         return std::unexpected(Failure{"its contract is not checked against that of '" + base.qualified_name +
                                            "', which it overrides: " + reason,
@@ -67,49 +71,59 @@ std::expected<std::vector<Obligation>, Failure> against(const vir::Function& fun
     if (!function.dispatch.has_value() || !base.dispatch.has_value()) {
         return refuse("the two are not both virtual functions");
     }
-    if (base.dispatch->receiver != 0) {
-        return refuse("the overridden function reads members of its object, which the override's object need not "
-                      "have where it stores them");
-    }
     const std::size_t object = function.dispatch->receiver;
+    const std::size_t base_object = base.dispatch->receiver;
     const std::size_t count = plan.parameters.size();
-    if (object > count || count - object != stated.parameters.size() || function.parameters.size() != count ||
+    if (object > count || base_object > stated.parameters.size() ||
+        count - object != stated.parameters.size() - base_object || function.parameters.size() != count ||
         base.parameters.size() != stated.parameters.size() || !(plan.result == stated.result)) {
         return refuse("their parameters and results do not correspond");
     }
-    // A refined member of the override's object is supposed valid by its
-    // body, and a call through the base establishes nothing of it.
+    std::vector<std::size_t> positions;
+    const auto& overrides = function.dispatch->overridden;
+    const auto& maps = function.dispatch->receiver_maps;
+    const auto parent = std::ranges::find(overrides, base.symbol);
+    if (parent == overrides.end())
+        return refuse("the overridden declaration is not resolved");
+    const auto slot = static_cast<std::size_t>(parent - overrides.begin());
+    if (base_object != 0) {
+        const auto* embedding = slot < maps.size() ? &maps[slot] : nullptr;
+        if (embedding == nullptr || !embedding->has_value() || (*embedding)->size() != base_object)
+            return refuse("the receiver's base subobject has no exact modeled leaf embedding");
+        positions = **embedding;
+    }
+    std::vector<bool> reached(object, false);
+    for (const std::size_t index : positions) {
+        if (index >= object || reached[index])
+            return refuse("the receiver's base subobject embedding is not injective");
+        reached[index] = true;
+    }
     for (std::size_t index = 0; index < object; ++index) {
-        auto refined = membership(program, function.parameters[index].type,
-                                  kernel::Term::variable(kernel::parameter_reference(count, index)));
-        if (!refined) {
-            return std::unexpected(refined.error());
-        }
-        if (refined->has_value()) {
-            return refuse("its object has refined member '" + function.parameters[index].name +
-                          "', whose refinement a call through the overridden function does not establish");
-        }
+        if (!reached[index] && source::may_write(function.parameters[index].passing))
+            return refuse("the override may write receiver storage not covered by the base contract");
     }
-    if (!function.object_premises.empty()) {
-        const vir::Type& refined = function.object_premises.front().type;
-        return refuse("its object has a member of type '" +
-                      (refined.refinements.empty() ? std::string("a refinement") : refined.refinements.front().name) +
-                      "', whose refinement of the whole a call through the overridden function does not establish");
-    }
-    for (std::size_t index = 0; index < stated.parameters.size(); ++index) {
-        if (!(plan.parameters[object + index] == stated.parameters[index]) ||
-            function.parameters[object + index].passing != base.parameters[index].passing) {
-            return refuse("their parameters and results do not correspond");
+    for (std::size_t index = base_object; index < stated.parameters.size(); ++index)
+        positions.push_back(object + index - base_object);
+    for (std::size_t index = 0; index < positions.size(); ++index) {
+        const auto mapped = positions[index];
+        const auto actual = function.parameters[mapped].passing;
+        const auto allowed = base.parameters[index].passing;
+        // Explicit parameter modes must agree. For receiver leaves the override
+        // may narrow the frame (e.g. a read-only leaf), never widen it.
+        const bool same_effect = actual == allowed || (index < base_object && source::aliases_storage(actual) &&
+                                                       source::aliases_storage(allowed) && !source::may_write(actual) &&
+                                                       source::may_write(allowed));
+        if (!(plan.parameters[mapped] == stated.parameters[index]) || !same_effect) {
+            return refuse("their mapped parameter types or effects do not correspond");
         }
     }
-
-    // The base's preconditions, at the override's parameters, beneath their
-    // binders.
+    // Both plans already include their exact scalar and aggregate refinement
+    // memberships. The ordinary P_base -> P_override obligations below decide
+    // whether the extra predicates can actually be established.
     std::vector<kernel::Term> entry;
-    entry.reserve(stated.parameters.size());
-    for (std::size_t index = 0; index < stated.parameters.size(); ++index) {
-        entry.push_back(kernel::Term::variable(kernel::parameter_reference(count, object + index)));
-    }
+    entry.reserve(positions.size());
+    for (const std::size_t index : positions)
+        entry.push_back(kernel::Term::variable(kernel::parameter_reference(count, index)));
     std::vector<kernel::Proposition> required;
     required.reserve(stated.preconditions.size());
     for (const kernel::Proposition& precondition : stated.preconditions) {
@@ -123,6 +137,85 @@ std::expected<std::vector<Obligation>, Failure> against(const vir::Function& fun
     };
 
     std::vector<Obligation> owed;
+    // A recursive call through a ranked interface decreases the interface's
+    // measure. The actual override must enter at a measure no greater than
+    // that value. Check this in the base entry context, for every possible
+    // value of additional derived leaves. An override of a ranked interface
+    // states its rank whether or not it recurses (SPEC.md CLASS-021).
+    if (base.contract && function.contract && !base.contract->measures.empty()) {
+        const auto& original = base.contract->measures;
+        const auto& overriding = function.contract->measures;
+        if (overriding.empty())
+            return refuse("it states no measure, and an override of a function that states 'decreases' states one "
+                          "of as many components (SPEC.md CLASS-021)");
+        if (original.size() != overriding.size())
+            return refuse("ranked overrides must have the same number of measure components");
+        const TermLowerer lower_base = [&](const vir::Expr& term) {
+            return lower_value(term, definitions, stated.parameters.size(), nullptr, nullptr, nullptr,
+                               &program.guarded);
+        };
+        const TermLowerer lower_override = [&](const vir::Expr& term) {
+            return lower_value(term, definitions, count, nullptr, nullptr, nullptr, &program.guarded);
+        };
+        std::vector<kernel::Term> ranks_base, ranks_override;
+        std::vector<kernel::IntType> types;
+        std::vector<kernel::Proposition> defined;
+        std::optional<kernel::Proposition> equal;
+        for (std::size_t i = 0; i < original.size(); ++i) {
+            auto type_base = measure_domain(original[i], "a base interface measure");
+            auto type_override = measure_domain(overriding[i], "an override measure");
+            if (!type_base || !type_override)
+                return std::unexpected(!type_base ? type_base.error() : type_override.error());
+            auto a = lower_base(original[i]);
+            auto b = lower_override(overriding[i]);
+            if (!a || !b)
+                return std::unexpected(!a ? a.error() : b.error());
+            auto a_defined = definedness_of(original[i], lower_base, &program.guarded, &program);
+            auto b_defined = definedness_of(overriding[i], lower_override, &program.guarded, &program);
+            if (!a_defined || !b_defined)
+                return std::unexpected(!a_defined ? a_defined.error() : b_defined.error());
+            auto a_member = membership(program, original[i].type, *a);
+            auto b_member = membership(program, overriding[i].type, *b);
+            if (!a_member || !b_member)
+                return std::unexpected(!a_member ? a_member.error() : b_member.error());
+            if (*a_defined)
+                defined.push_back(specialize(**a_defined, stated.parameters, entry));
+            if (*a_member)
+                defined.push_back(specialize(**a_member, stated.parameters, entry));
+            if (*b_defined)
+                defined.push_back(std::move(**b_defined));
+            if (*b_member)
+                defined.push_back(std::move(**b_member));
+            // Same outermost-first substitution as specialize(): each
+            // argument is stated in the destination context; instantiate
+            // shifts it beneath the remaining original parameter binders.
+            auto mapped = *a;
+            for (std::size_t j = 0; j < entry.size(); ++j)
+                mapped = kernel::instantiate(mapped, entry[j], static_cast<std::uint32_t>(entry.size() - 1 - j));
+            if (kernel::is_unbounded(*type_base))
+                defined.push_back(exact_counts::nonnegative(mapped));
+            if (kernel::is_unbounded(*type_override))
+                defined.push_back(exact_counts::nonnegative(*b));
+            const bool homogeneous = *type_base == *type_override;
+            ranks_base.push_back(homogeneous ? std::move(mapped) : exact_counts::value(*type_base, std::move(mapped)));
+            ranks_override.push_back(homogeneous ? std::move(*b) : exact_counts::value(*type_override, std::move(*b)));
+            types.push_back(homogeneous ? *type_base : kernel::kMathInteger);
+            auto same =
+                kernel::Proposition::equality(kernel::Type{types.back()}, ranks_base.back(), ranks_override.back());
+            equal = equal ? kernel::Proposition::conjunction(std::move(*equal), std::move(same)) : std::move(same);
+        }
+        if (!equal)
+            return refuse("ranked overrides must have a measure component");
+        auto nonincrease = kernel::Proposition::disjunction(lexicographically_below(ranks_override, ranks_base, types),
+                                                            std::move(*equal));
+        owed.push_back(substitution(
+            program, Origin::OverridePrecondition, function, base, function.contract->range,
+            quantify(plan.parameters, supposing(defined_and(std::move(defined), std::move(nonincrease)))),
+            "does not state a measure at most that of '" + base.qualified_name +
+                "', which it overrides: under the overridden function's precondition, its measure is not shown to be "
+                "defined and no greater",
+            "the override's entry measure is no greater than the named interface's measure (TERMINATION-007)"));
+    }
     // P_base -> P_override, for each precondition the override states, its
     // refined parameters' membership included: a caller through the base
     // establishes only the base's.
@@ -133,6 +226,9 @@ std::expected<std::vector<Obligation>, Failure> against(const vir::Function& fun
                 : function.range;
         owed.push_back(substitution(program, Origin::OverridePrecondition, function, base, range,
                                     quantify(plan.parameters, supposing(plan.preconditions[index])),
+                                    "requires more than '" + base.qualified_name +
+                                        "', which it overrides: its precondition is not shown to follow from the "
+                                        "overridden function's",
                                     "a call through '" + base.qualified_name +
                                         "' establishes its precondition only, so the override may require no "
                                         "more (SPEC.md CONTRACT-014)"));
@@ -159,20 +255,29 @@ std::expected<std::vector<Obligation>, Failure> against(const vir::Function& fun
     // What each parameter was entered with, which `old(...)` reads in either
     // postcondition: the outermost binders (SPEC.md 11.4).
     std::vector<kernel::Term> before;
+    before.reserve(count);
     for (std::size_t index = 0; index < count; ++index) {
         before.push_back(kernel::Term::variable(kernel::parameter_reference(binders, index)));
     }
-    const std::vector<kernel::Term> base_before(before.begin() + static_cast<std::ptrdiff_t>(object), before.end());
-    std::vector<kernel::Term> base_arguments(after.begin() + static_cast<std::ptrdiff_t>(object), after.end());
+    std::vector<kernel::Term> base_before;
+    std::vector<kernel::Term> base_arguments;
+    base_before.reserve(positions.size());
+    base_arguments.reserve(positions.size());
+    for (const std::size_t index : positions) {
+        base_before.push_back(before[index]);
+        base_arguments.push_back(after[index]);
+    }
     kernel::Proposition ensured = kernel::Proposition::implication(
         postcondition_at(plan, before, after, result), postcondition_at(stated, base_before, base_arguments, result));
     ensured = kernel::Proposition::for_all(plan.result, std::move(ensured));
     for (const std::size_t index : std::views::reverse(written)) {
         ensured = kernel::Proposition::for_all(plan.parameters[index], std::move(ensured));
     }
+    const std::string failure =
+        "does not guarantee the postcondition of '" + base.qualified_name + "', which it overrides";
     owed.push_back(substitution(program, Origin::OverridePostcondition, function, base,
                                 function.contract.has_value() ? function.contract->range : function.range,
-                                quantify(plan.parameters, supposing(std::move(ensured))),
+                                quantify(plan.parameters, supposing(std::move(ensured))), failure,
                                 "a call through '" + base.qualified_name +
                                     "' supposes its postcondition, so under its precondition the override must "
                                     "guarantee it (SPEC.md CONTRACT-014)"));
@@ -202,7 +307,7 @@ std::expected<void, Failure> check_overrides(const vir::Function& function, Cont
                                            function.range.begin,
                                            {}});
         }
-        auto checked = against(function, plan, *base->second, stated, program);
+        auto checked = against(function, plan, *base->second, stated, pure_definitions, program);
         if (!checked) {
             return std::unexpected(checked.error());
         }
@@ -238,9 +343,59 @@ std::expected<ContractVerification, Failure> build_abstract(const vir::Function&
         hasher.update_field(kernel::describe(precondition));
     }
     hasher.update_field(kernel::describe(plan.postcondition));
+    // An abstract function has no body to execute, but every declared
+    // ranking must denote a well-founded value under the interface's entry
+    // contract. Stage these obligations before mutating Program.
+    std::vector<Obligation> ranking;
+    if (function.contract) {
+        const TermLowerer lower = [&](const vir::Expr& term) {
+            return lower_value(term, pure_definitions, plan.parameters.size(), nullptr, nullptr, nullptr,
+                               &program.guarded);
+        };
+        for (std::size_t i = 0; i < function.contract->measures.size(); ++i) {
+            const auto& measure = function.contract->measures[i];
+            auto domain = measure_domain(measure, "an abstract function measure");
+            if (!domain)
+                return std::unexpected(domain.error());
+            auto value = lower(measure);
+            if (!value)
+                return std::unexpected(value.error());
+            auto defined = definedness_of(measure, lower, &program.guarded, &program);
+            if (!defined)
+                return std::unexpected(defined.error());
+            auto member = membership(program, measure.type, *value);
+            if (!member)
+                return std::unexpected(member.error());
+            hasher.update_field(kernel::describe(*domain));
+            hasher.update_field(kernel::describe(*value));
+            const auto owe = [&](Origin origin, kernel::Proposition goal) {
+                for (const auto& premise : std::views::reverse(plan.preconditions))
+                    goal = kernel::Proposition::implication(premise, std::move(goal));
+                Obligation item;
+                item.origin = origin;
+                item.subject = origin == Origin::RefinementIntroduction
+                                   ? function.qualified_name + " -> " + refinement_label(measure.type)
+                                   : function.qualified_name + " measure " + std::to_string(i + 1);
+                item.range = measure.provenance.range;
+                item.goal = quantify(plan.parameters, std::move(goal));
+                item.id = identify_goal(program.context, item.subject, item.goal);
+                item.explanation = {"the abstract interface's measure must be defined and inhabit its declared domain"};
+                hasher.update_field(item.id.digest.to_hex());
+                ranking.push_back(std::move(item));
+            };
+            if (*defined)
+                owe(Origin::DefinedBehavior, std::move(**defined));
+            if (*member)
+                owe(Origin::RefinementIntroduction, std::move(**member));
+        }
+    }
     plan.identity = hasher.finish();
     if (auto checked = check_overrides(function, plan, contracts, pure_definitions, program); !checked) {
         return std::unexpected(checked.error());
+    }
+    for (auto& item : ranking) {
+        plan.conditions.push_back(VerificationCondition{program.obligations.size(), {}});
+        program.obligations.push_back(std::move(item));
     }
     return plan;
 }

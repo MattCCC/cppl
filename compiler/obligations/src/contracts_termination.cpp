@@ -234,6 +234,12 @@ void settle_totality(Program& program, const Contracts& contracts, diagnostics::
     std::vector<bool> total(count, false);
     for (std::size_t index = 0; index < count; ++index) {
         const ContractVerification& contract = program.contracts[index];
+        // An abstract declaration has no execution. A total dispatch must be
+        // established by the concrete targets, not by an empty body inventory.
+        // Keep the abstract declaration partial until dispatch-specific totality
+        // is supplied by the actual target graph.
+        if (contract.abstract)
+            continue;
         // Another unit decided whether its contract is total, and its interface
         // says which; nothing here can make it more so (SPEC.md TUBOUND-007).
         if (contract.imported.has_value()) {
@@ -245,7 +251,13 @@ void settle_totality(Program& program, const Contracts& contracts, diagnostics::
             for (const ReturnPath& path : contract.paths) {
                 for (const CallVerification& call : path.calls) {
                     if (const auto callee = index_of.find(call.callee.value); callee != index_of.end()) {
-                        calls(index, callee->second);
+                        if (program.contracts[callee->second].abstract)
+                            total[index] = false;
+                        else
+                            calls(index, callee->second);
+                    } else {
+                        // A missing contract cannot authorize a totality claim.
+                        total[index] = false;
                     }
                 }
             }
@@ -255,7 +267,13 @@ void settle_totality(Program& program, const Contracts& contracts, diagnostics::
         for (const VerificationCondition& condition : contract.conditions) {
             for (const std::size_t callee : condition.callees) {
                 if (callee < count) {
-                    calls(index, callee);
+                    // The dispatch walk records every concrete target as well
+                    // as the abstract contract used to justify substitution.
+                    // Only the former execute; retain both for trust closure.
+                    if (!program.contracts[callee].abstract)
+                        calls(index, callee);
+                } else {
+                    total[index] = false;
                 }
             }
         }
@@ -284,15 +302,51 @@ void settle_totality(Program& program, const Contracts& contracts, diagnostics::
         }
     }
 
+    // A totality requirement of a base interface is inherited by every
+    // direct and transitive verified override, even where an intermediate
+    // declaration is abstract or the overriding body has no explicit measure.
+    // This graph is distinct from the execution-call graph above.
+    std::vector<std::optional<std::size_t>> required(count);
     for (const auto& [usr, function] : contracts) {
         const auto found = index_of.find(function->id.value);
-        if (found == index_of.end() || !function->contract.has_value() || function->contract->measures.empty() ||
-            total[found->second] || program.contracts[found->second].imported.has_value()) {
-            continue;
+        if (found != index_of.end() && function->contract && !function->contract->measures.empty())
+            required[found->second] = found->second;
+    }
+    for (bool changed = true; changed;) {
+        changed = false;
+        for (const auto& [usr, function] : contracts) {
+            if (!function->dispatch)
+                continue;
+            const auto found = index_of.find(function->id.value);
+            if (found == index_of.end() || required[found->second])
+                continue;
+            for (const auto& parent : function->dispatch->overridden) {
+                const auto declaration = contracts.find(parent.usr);
+                if (declaration == contracts.end())
+                    continue;
+                const auto base = index_of.find(declaration->second->id.value);
+                if (base == index_of.end() || !required[base->second])
+                    continue;
+                required[found->second] = required[base->second];
+                changed = true;
+                break;
+            }
         }
+    }
+    for (const auto& [usr, function] : contracts) {
+        const auto found = index_of.find(function->id.value);
+        if (found == index_of.end() || !required[found->second] || total[found->second])
+            continue;
         const ContractVerification& contract = program.contracts[found->second];
+        // Abstract contracts are specifications, not successful executions.
+        // Their concrete implementations bear the propagated requirement.
+        if (contract.abstract)
+            continue;
+        const auto demand = *required[found->second];
+        const bool own = demand == found->second;
         std::string reason;
-        source::SourceLocation location = function->contract->measure_range.begin;
+        source::SourceLocation location =
+            own && function->contract ? function->contract->measure_range.begin : function->range.begin;
         if (!contract.unmeasured_loops.empty()) {
             location = contract.unmeasured_loops.front();
             reason = "the loop at " + written_at(location) + " states no measure";
@@ -306,10 +360,13 @@ void settle_totality(Program& program, const Contracts& contracts, diagnostics::
                          ? "a function it calls does not terminate"
                          : "it calls '" + program.contracts[*callee].name + "', whose termination is not established";
         }
+        if (!own)
+            reason.insert(0,
+                          "it overrides a total interface required by '" + program.contracts[demand].name + "', but ");
         report_termination(engine, *function, reason, location,
-                           "a 'decreases' clause makes termination part of what is verified, so every loop the "
-                           "function runs states a measure and every function it calls terminates (SPEC.md "
-                           "TERMINATION-006, CORRECT-004)");
+                           "a 'decreases' clause makes termination part of what is verified, including every "
+                           "reachable override, so each continuing loop and recursive edge needs descent and "
+                           "every call must terminate (SPEC.md CONTRACT-015, TERMINATION-006, CORRECT-004)");
     }
 }
 

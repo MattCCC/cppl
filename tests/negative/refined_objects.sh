@@ -97,14 +97,15 @@ for standard in c++17 c++20; do
         "local 'o' of type 'Ordered', which states a refinement of the whole object, is default-initialized, leaving members with no value its refinement could be owed of, which is not modeled"
     # A member of a class owes it at a member function's write and of what a
     # braced mem-initializer or its own default member initializers leave; a
-    # member a constructor default-initializes, and an override's object holding
-    # such a member, are refused by name.
+    # member a constructor default-initializes is refused by name, and an
+    # override whose object holds such a member requires more than the function
+    # it overrides.
     refuse refined_object_member "$standard" \
         "$(owed refined_object_member 31:9)" \
         "$(owed refined_object_member 50:29)" \
         "$(owed refined_object_member 63:18 WrongOrdered)" \
         "member 'this->p' of type 'Ordered', which states a refinement of the whole object, is default-initialized by this constructor, leaving members with no value its refinement could be owed of, which is not modeled" \
-        "its object has a member of type 'Ordered', whose refinement of the whole a call through the overridden function does not establish"
+        "override 'Boxed::sides' requires more than 'Shape::sides', which it overrides: its precondition is not shown to follow from the overridden function's"
 done
 
 echo 'objects whose type refines the whole are refused where an initialization or an update leaves a value outside it'

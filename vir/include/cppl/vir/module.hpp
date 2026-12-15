@@ -101,6 +101,9 @@ struct Function {
         bool abstract = false;
         std::vector<SymbolId> overridden;
         std::size_t receiver = 0;
+        // The Clang-resolved, injective embedding of each base receiver's
+        // leaves into this receiver. Never inferred from names or types.
+        std::vector<std::optional<std::vector<std::size_t>>> receiver_maps = {};
 
         friend bool operator==(const Dispatch&, const Dispatch&) = default;
     };

@@ -338,6 +338,7 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
             vir::Function::Dispatch dispatch;
             dispatch.abstract = abstract;
             dispatch.receiver = function->dispatch->receiver;
+            dispatch.receiver_maps = function->dispatch->receiver_maps;
             for (const std::string& overridden : function->dispatch->overridden) {
                 dispatch.overridden.push_back(vir::SymbolId{overridden});
             }

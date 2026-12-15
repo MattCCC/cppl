@@ -602,7 +602,15 @@ class Auditor {
                     if (!claim(s, Origin::CallPrecondition, site->provenance.range, std::move(owed)))
                         return false;
                 }
-                if (std::ranges::find(plan_.recursion, found->second) != plan_.recursion.end() &&
+                const auto recursive = [&](const std::string& symbol) {
+                    const auto target = plans_.find(symbol);
+                    return target != plans_.end() &&
+                           std::ranges::find(plan_.recursion, target->second) != plan_.recursion.end();
+                };
+                // A dispatched call recurses where any override it may run does,
+                // and descends against the measure of the function it names.
+                if ((recursive(call.callee.usr) ||
+                     std::ranges::any_of(call.dispatch, recursive, &vir::SymbolId::usr)) &&
                     !call_descent(s, *site, *declared->second, callee, args))
                     return false;
                 const std::size_t before = s.binders.size();

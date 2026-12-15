@@ -422,7 +422,7 @@ ghost-initializer-pure	compiler/elaboration/src/elaborate.cpp	            if (!p
 ghost-scalar-type	clang/src/ghost.cpp	    if (!ghost_scalar(type)) {	    if (false && !ghost_scalar(type)) {	^negative_ghost_state$
 ghost-erased-whole	compiler/erasure/src/erase.cpp	        spans.push_back(ghost.erased);	        spans.push_back(ghost.keyword);	^e2e_ghost_state$
 generated-prefix-reserved	compiler/driver/src/pipeline.cpp	token.text.starts_with(projection_options.generated_prefix)	false && token.text.starts_with(projection_options.generated_prefix)	^negative_ghost_state$
-recursive-call-descent-owed	compiler/obligations/src/contracts_evaluation.cpp	        if (std::ranges::find(recursion_, found->second) != recursion_.end()) {	        if (false && std::ranges::find(recursion_, found->second) != recursion_.end()) {	^negative_termination$
+recursive-call-descent-owed	compiler/obligations/src/contracts_evaluation.cpp	if (std::ranges::find(recursion_, found->second) != recursion_.end() || recursive_dispatch) {	if (false && (std::ranges::find(recursion_, found->second) != recursion_.end() || recursive_dispatch)) {	^negative_termination$
 recursion-needs-measure	compiler/obligations/src/contracts.cpp	            if (function.contract->measures.empty()) {	            if (false && function.contract->measures.empty()) {	^negative_termination$
 recursion-group-established-whole	compiler/automation/src/composition.cpp	} else if (std::ranges::all_of(group, proven_whole)) {	} else if (proven_whole(condition->second.contract)) {	^negative_termination$
 totality-unmeasured-loop	compiler/obligations/src/contracts_termination.cpp	total[index] = contract.unmeasured_loops.empty() && contract.unsafe_regions.empty();	total[index] = true;	^negative_termination$
@@ -503,7 +503,7 @@ xtu-dependencies-carried	compiler/obligations/src/interface.cpp	entry.depends.in
 xtu-laws-imported	compiler/obligations/src/contracts.cpp	recorded->identity,     recorded->entry.premises,	recorded->identity,     std::vector<artifact::Premise>{},	^e2e_cross_tu$|^unit_cross_unit_contracts_test$
 member-call-writes-object	clang/src/calls.cpp	const bool writes = (callee_receiver.has_value() && callee_receiver->writes()) ||	const bool writes = false ||	^negative_verified_methods$
 const-receiver-mutable-member	clang/src/signature.hpp	if (constant && !leaf.mutable_member) {	if (constant && (true || !leaf.mutable_member)) {	^negative_verified_methods$
-virtual-member-refused	clang/src/signature.cpp	if (virtual_member && clang_CXXMethod_isConst(cursor) == 0) {	if (false && virtual_member && clang_CXXMethod_isConst(cursor) == 0) {	^negative_virtual_functions$
+virtual-member-frame-checked	compiler/obligations/src/contracts_overrides.cpp	|| !same_effect) {	|| (false && !same_effect)) {	^unit_contracts_test$
 virtual-call-dispatched	clang/src/expressions.cpp	if (clang_CXXMethod_isVirtual(referenced) != 0) {	if (false && clang_CXXMethod_isVirtual(referenced) != 0) {	^negative_virtual_functions$|^negative_verified_methods$
 virtual-open-dispatch	clang/src/dispatch.cpp	if (linkage == CXLinkage_Internal || linkage == CXLinkage_UniqueExternal) {	if (true || linkage == CXLinkage_Internal || linkage == CXLinkage_UniqueExternal) {	^negative_virtual_functions$|^negative_verified_methods$
 virtual-templated-override	clang/src/dispatch.cpp	if (auto templated = signature.dispatch->templated_override(callee)) {	if (auto templated = signature.dispatch->templated_override(callee); false) {	^negative_virtual_functions$
@@ -512,8 +512,9 @@ virtual-qualified-abstract	clang/src/dispatch.cpp	if (abstract_member(callee)) {
 override-unverified-refused	compiler/elaboration/src/elaborate.cpp	if (verified_symbols.contains(override.usr)) {	if (true || verified_symbols.contains(override.usr)) {	^negative_virtual_functions$
 override-precondition-checked	compiler/obligations/src/contracts_overrides.cpp	owed.push_back(substitution(program, Origin::OverridePrecondition, function, base, range,	if (false) owed.push_back(substitution(program, Origin::OverridePrecondition, function, base, range,	^negative_virtual_functions$|^negative_verified_methods$
 override-postcondition-checked	compiler/obligations/src/contracts_overrides.cpp	owed.push_back(substitution(program, Origin::OverridePostcondition, function, base,	if (false) owed.push_back(substitution(program, Origin::OverridePostcondition, function, base,	^negative_virtual_functions$|^negative_verified_methods$
+override-measure-stated	compiler/obligations/src/contracts_overrides.cpp	if (overriding.empty())	if (false)	^negative_virtual_functions$
 dispatch-relies-on-overrides	compiler/obligations/src/contracts_evaluation.cpp	scope.relied_on.push_back(overriding->second);	(void)overriding;	^negative_virtual_functions$
-dispatch-recursion-refused	compiler/obligations/src/contracts.cpp	if (dispatched != nullptr) {	if (false && dispatched != nullptr) {	^negative_virtual_functions$
+dispatch-recursion-ranking	compiler/obligations/src/contracts.cpp	if (ranked_path(target.usr, call.callee.usr, candidate.function->contract->measures.size()))	if (true || ranked_path(target.usr, call.callee.usr, candidate.function->contract->measures.size()))	^negative_virtual_functions$
 constructor-declaration-order	clang/src/constructions.cpp	const ConstructionStep& initialization = plan.steps[step];	const ConstructionStep& initialization = plan.steps[plan.steps.size() - 1 - step];	^e2e_constructors$|^negative_constructors$
 constructor-summary-owed	clang/src/lowering.cpp	uninitialized.push_back(*local);	(void)local;	^negative_constructors$
 constructor-caller-flags	clang/src/constructions.cpp	        if (initialized[leaf]) {	        if (true) {	^negative_constructors$
@@ -945,7 +946,7 @@ refined-object-default-member	clang/src/constructions.cpp	if (std::optional<std:
 refined-object-entry-premise	compiler/obligations/src/contracts_build.cpp	if (!function.constructed.has_value()) {	if (false) {	^e2e_refined_objects$
 refined-object-exit-premise	compiler/obligations/src/contracts_build.cpp	plan.postcondition = conjoined(plan.postcondition, plan.postcondition_applications, std::move(*left));	static_cast<void>(left);	^e2e_refined_objects$
 refined-object-premise-leaves	compiler/obligations/src/contracts_build.cpp	path.push_back(static_cast<std::uint32_t>(index));	path.push_back(static_cast<std::uint32_t>(aggregate->operands.size() - 1 - index));	^e2e_refined_objects$
-refined-object-override	compiler/obligations/src/contracts_overrides.cpp	if (!function.object_premises.empty()) {	if (false) {	^negative_refined_objects$
+refined-object-override	compiler/obligations/src/contracts_overrides.cpp	index < plan.preconditions.size(); ++index	index < plan.preconditions.size() && function.object_premises.empty(); ++index	^negative_refined_objects$
 refined-object-premises	clang/src/bridge.cpp	function.object_premises = std::move(*premises);	static_cast<void>(premises);	^(e2e|negative)_refined_objects$
 constructor-member-list-left-out	clang/src/constructions.cpp	                        step.constant = inner.member_initializer.value_or(0);	                        step.constant = std::int64_t{0};	^e2e_constructors$
 constructor-member-copy	clang/src/constructors.cpp	clang_Cursor_isNull(aggregates::braced_list(member.value)) != 0 &&	false &&	^negative_constructors$
@@ -1103,6 +1104,8 @@ float-shift-primitive	kernel/src/substitution.cpp	if (const auto* primitive = st
 float-instantiate-primitive	kernel/src/substitution.cpp	if (const auto* primitive = std::get_if<FloatPrim>(&body.node)) {	if (const auto* primitive = std::get_if<FloatPrim>(&body.node); false && primitive != nullptr) {	^kernel_float
 pure-guard-owed	compiler/obligations/src/definedness.cpp	sites.push_back(DefinednessSite{&expression, Definedness::Precondition, guards, &*applied});	(void)applied;	^negative_verified_pure_applications$
 pure-guard-selected	compiler/obligations/src/definedness.cpp	auto condition = applied(site, lower);	auto condition = applied(site, lower); if (condition) { return condition; }	^e2e_verified_pure_applications$
+measure-decided-definedness	compiler/obligations/src/definedness.cpp	return owed.undecided ? std::move(owed.undecided) : std::move(owed.decided);	return std::move(owed.undecided);	^(e2e|negative)_termination_definedness$
+coverage-dispatched-descent	compiler/obligations/src/coverage_values.hpp	if (recursive(call->callee.usr) || std::ranges::any_of(call->dispatch, recursive, &vir::SymbolId::usr))	if (recursive(call->callee.usr))	^(e2e|negative)_termination_definedness$
 dependent-index-after-binder	clang/src/formal.cpp	                if (reads_declaration(arg, signature.parameters[j]))	                if (false)	^negative_dependent_signatures$
 dependent-index-modifiable	clang/src/formal.cpp	if ((!clang_isConstQualifiedType(type) || clang_isVolatileQualifiedType(type) ||	if ((	^negative_dependent_signatures$
 dependent-index-by-value	clang/src/formal.cpp	designates_storage(type)) &&	false) &&	^negative_dependent_signatures$

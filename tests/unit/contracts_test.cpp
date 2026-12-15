@@ -21,6 +21,7 @@
 #ifndef CPPL_THREAD_SANITIZER
 #define CPPL_THREAD_SANITIZER 0
 #endif
+#include "cppl/source/storage.hpp"
 #include "cppl/vir/expr.hpp"
 #include "cppl/vir/module.hpp"
 #include "cppl/vir/place.hpp"
@@ -251,6 +252,42 @@ bool every_obligation_proven(v::Function function) {
     const auto results = cppl::automation::verify(program, verified);
     return !results.empty() &&
            std::ranges::all_of(results, [](const auto& result) { return result.verdict.is_proven(); });
+}
+
+// A virtual function and an override of it, each on an object of one member,
+// and how the two may reach that member.
+bool override_checked(cppl::source::ParameterPassing base, cppl::source::ParameterPassing override,
+                      cppl::source::ParameterPassing base_argument, cppl::source::ParameterPassing argument) {
+    const auto member = [](const std::string& name, cppl::source::ParameterPassing object,
+                           cppl::source::ParameterPassing written) {
+        auto function = first();
+        function.symbol = v::SymbolId{name};
+        function.qualified_name = name;
+        function.parameters = {{"member", vUnsigned, object}, {"x", vUnsigned, written}};
+        function.dispatch = v::Function::Dispatch{.receiver = 1};
+        v::Expr state;
+        state.type = vUnsigned;
+        state.node = v::ReturnState{{parameter(0), parameter(0), parameter(1)}};
+        function.returned_value = std::move(state);
+        return function;
+    };
+    auto overridden = member("Base::f", base, base_argument);
+    auto overriding = member("Derived::f", override, argument);
+    overridden.id = v::FunctionId{0};
+    overriding.id = v::FunctionId{1};
+    CPPL_CHECK(overriding.dispatch.has_value());
+    overriding.dispatch->overridden = {overridden.symbol};
+    overriding.dispatch->receiver_maps = {std::vector<std::size_t>{0}};
+    cppl::elaboration::Result elaborated;
+    elaborated.module.functions = {std::move(overridden), std::move(overriding)};
+    cppl::diagnostics::Engine engine;
+    const auto program = o::generate(elaborated.module, elaborated, engine);
+    const bool refused = std::ranges::any_of(engine.diagnostics(), [](const auto& diagnostic) {
+        return diagnostic.message.find("their mapped parameter types or effects do not correspond") !=
+               std::string::npos;
+    });
+    CPPL_CHECK_EQ(engine.has_errors(), refused);
+    return !refused;
 }
 
 } // namespace
@@ -860,4 +897,20 @@ CPPL_TEST(an_unknown_version_cannot_rebind_a_previous_version) {
     const auto program = o::generate(elaborated.module, elaborated, engine);
     CPPL_CHECK(engine.has_errors());
     CPPL_CHECK(program.contracts.empty());
+}
+
+// SPEC: CONTRACT-014, CLASS-021
+// The frontend gives an override the qualifiers of what it overrides, so no
+// program reaches this: the check stands between this layer and whatever built
+// the module. An override may reach the object with less, never with more.
+CPPL_TEST(an_override_that_may_write_more_than_what_it_overrides_is_refused) {
+    using enum cppl::source::ParameterPassing;
+    CPPL_CHECK(override_checked(MutableReference, MutableReference, Value, Value));
+    CPPL_CHECK(override_checked(ConstReference, ConstReference, Value, Value));
+    CPPL_CHECK(override_checked(MutableReference, ConstReference, Value, Value));
+    CPPL_CHECK(!override_checked(ConstReference, MutableReference, Value, Value));
+    // A written parameter is passed as the overridden function passes it.
+    CPPL_CHECK(override_checked(ConstReference, ConstReference, ConstReference, ConstReference));
+    CPPL_CHECK(!override_checked(ConstReference, ConstReference, ConstReference, MutableReference));
+    CPPL_CHECK(!override_checked(ConstReference, ConstReference, MutableReference, ConstReference));
 }

@@ -1,7 +1,8 @@
-// SPEC: CLASS-018, TERMINATION-007
-// Recursion is verified only where every call within it descends a measure,
-// and none is compared across the overrides a dispatched call may run: a
-// recursion a call through a virtual function closes is refused.
+// SPEC: CLASS-018, CLASS-021, TERMINATION-007
+// Recursion is verified only where every call within it descends a measure. One
+// closed by a call through a virtual function needs a measure on each override
+// the call may run, checked against its base's: none here states any, so the
+// recursion is refused.
 namespace {
 
 struct Node;

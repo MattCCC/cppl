@@ -19,12 +19,13 @@ CLANG="$4"
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/virtual-functions.XXXXXX")
 
-expected=$'3 4 4\n5 6\n4 4\n4 4 5\n7 9'
+expected=$'3 4 4\n5 6\n4 4\n4 4 5\n7 9\n1 0 6 0\n7 0'
 
 for standard in c++17 c++20 c++23; do
     "$CPPL" "-std=$standard" "$FIXTURES/virtual_functions.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
-    for line in 'Function contracts proven: +16' '  partial correctness only: +0' 'Call preconditions proven: +2' \
+    for line in 'Function contracts proven: +28' '  partial correctness only: +0' 'Call preconditions proven: +4' \
+        'Recursive call measures proven: +1' \
         'Unresolved obligations: +0' 'Trusted external axioms: +0' 'Unsafe regions: +0'; do
         if ! grep -Eq "^$line\$" "$run/report"; then
             echo "virtual_functions ($standard) does not report '$line'" >&2
@@ -36,7 +37,9 @@ for standard in c++17 c++20 c++23; do
     # abstract function has no body, so its contract is a statement its
     # overrides are checked against and no claim.
     for claim in Triangle::sides Square::sides Cube::sides Meter::reading Exact::reading Polygon::corners \
-        through_reference through_pointer through_polygon qualified through_final Sealed::code Settled::code; do
+        through_reference through_pointer through_polygon qualified through_final Sealed::code Settled::code Counter::bump \
+        Stalled::bump bumped Cached::value Direct::value cached_value Measured::down Stepping::down counted_down Level::settle \
+        Sinking::settle level_after; do
         grep -q "contract of $claim (" "$run/report"
     done
     if grep -Eq 'contract of (Shape|Polygon)::sides' "$run/report"; then

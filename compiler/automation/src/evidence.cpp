@@ -337,17 +337,14 @@ std::vector<obligations::ObligationResult> verify(const obligations::Program& pr
                                      (obligation.explanation.empty() ? "" : ": " + obligation.explanation.front());
             } else if (obligation.origin == obligations::Origin::OverridePrecondition ||
                        obligation.origin == obligations::Origin::OverridePostcondition) {
-                // The function it overrides is the first line of the
-                // explanation (SPEC.md CONTRACT-014).
-                const std::string overridden =
-                    obligation.explanation.empty() ? std::string("the function") : obligation.explanation.front();
-                diagnostic.message =
-                    obligation.origin == obligations::Origin::OverridePrecondition
-                        ? "override '" + obligation.subject + "' requires more than '" + overridden +
-                              "', which it overrides: its precondition is not shown to follow from the overridden "
-                              "function's"
-                        : "override '" + obligation.subject + "' does not guarantee the postcondition of '" +
-                              overridden + "', which it overrides";
+                // What the override does not meet -- the precondition, the
+                // measure or the postcondition of the function it overrides --
+                // is the first line of the explanation (SPEC.md CONTRACT-014,
+                // CLASS-021).
+                diagnostic.message = "override '" + obligation.subject + "' " +
+                                     (obligation.explanation.empty()
+                                          ? std::string("does not meet the contract of the function it overrides")
+                                          : obligation.explanation.front());
             } else {
                 diagnostic.message = "law '" + obligation.subject + "' is not proven";
             }

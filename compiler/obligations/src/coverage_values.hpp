@@ -338,9 +338,13 @@ void calls(const vir::Expr& root, const Declarations& declarations, CallSet& see
                                     capability_counts(declarations, *declared->second, *call);
                 else
                     preconditions = declarations.program.contracts[known->second].preconditions.size();
-                if (known != declarations.contracts.end() &&
-                    std::ranges::find(declarations.contract.recursion, known->second) !=
-                        declarations.contract.recursion.end())
+                const auto recursive = [&](const std::string& symbol) {
+                    const auto target = declarations.contracts.find(symbol);
+                    return target != declarations.contracts.end() &&
+                           std::ranges::contains(declarations.contract.recursion, target->second);
+                };
+                // A dispatched call recurses where any override it may run does.
+                if (recursive(call->callee.usr) || std::ranges::any_of(call->dispatch, recursive, &vir::SymbolId::usr))
                     owe(Origin::CallDescent, expression->provenance.range);
             }
             for (; preconditions > 0; --preconditions)

@@ -6,7 +6,10 @@
 // under its capability, on the object a member function runs on, down an
 // abstract interface, an abstract override of it and an override written
 // without saying so. A call that names its target, by qualification or
-// through a final class or function, is the statically bound call it is.
+// through a final class or function, is the statically bound call it is. A
+// virtual function may write its object, a mutable member included, and state a
+// measure: its overrides write no more and state a measure no larger (SPEC.md
+// CLASS-021).
 #include <cstdio>
 
 namespace {
@@ -121,6 +124,118 @@ verified unsigned through_final(const Cube& cube)
     return cube.sides();
 }
 
+// A virtual function that writes its object, and an override that writes less.
+struct Counter {
+    unsigned count = 0u;
+
+    virtual verified void bump()
+        expects (count < 100u)
+        ensures (count >= old(count) && count <= old(count) + 1u)
+    {
+        count = count + 1u;
+    }
+};
+
+struct Stalled final : Counter {
+    verified void bump() override
+        expects (count < 100u)
+        ensures (count == old(count))
+    {}
+};
+
+// Whichever runs, the count is at most one more.
+verified unsigned bumped(Counter& counter)
+    expects (counter.count < 100u)
+    ensures (result <= old(counter.count) + 1u && result == counter.count)
+{
+    counter.bump();
+    return counter.count;
+}
+
+// A virtual function that writes nothing, and an override that writes a member
+// the overridden function may write (SPEC.md CLASS-009, CLASS-021).
+struct Level {
+    unsigned height = 7u;
+
+    virtual verified void settle()
+        expects (height <= 10u)
+        ensures (height <= 10u)
+    {}
+};
+
+struct Sinking final : Level {
+    verified void settle() override
+        ensures (height == 0u)
+    {
+        height = 0u;
+    }
+};
+
+// A caller knows of the member what the contract it called states.
+verified unsigned level_after(Level& level)
+    expects (level.height <= 10u)
+    ensures (result <= 10u && result == level.height)
+{
+    level.settle();
+    return level.height;
+}
+
+// A const virtual function writing a mutable member.
+struct Cached {
+    mutable unsigned calls = 0u;
+
+    virtual verified unsigned value() const
+        ensures (result == 6u && calls == 1u)
+    {
+        calls = 1u;
+        return 6u;
+    }
+};
+
+struct Direct final : Cached {
+    verified unsigned value() const override
+        ensures (result == 6u && calls == 1u)
+    {
+        calls = 1u;
+        return 6u;
+    }
+};
+
+verified unsigned cached_value(const Cached& cached)
+    ensures (result == 6u)
+{
+    return cached.value();
+}
+
+// A measure on a virtual function, and an override that recurses at one no
+// larger than its base's.
+struct Measured {
+    virtual ~Measured() = default;
+
+    virtual verified unsigned down(unsigned n) const
+        ensures (result == 0u)
+        decreases (n)
+    {
+        return 0u;
+    }
+};
+
+struct Stepping final : Measured {
+    verified unsigned down(unsigned n) const override
+        ensures (result == 0u)
+        decreases (n)
+    {
+        return n == 0u ? 0u : down(n - 1u);
+    }
+};
+
+verified unsigned counted_down(const Measured& measured, unsigned n)
+    ensures (result == 0u)
+    decreases (n)
+{
+    return measured.down(n);
+}
+
 } // namespace
 
 // A class of external linkage may be overridden by another unit, unless it,
@@ -170,5 +285,13 @@ int main() {
     std::printf("%u %u\n", through_polygon(square), through_polygon(cube));
     std::printf("%u %u %u\n", qualified(exact, 4u), through_final(cube), triangle.width());
     std::printf("%u %u\n", sealed_code(sealed), settled_code(settled));
+    Counter counter;
+    Stalled stalled;
+    const Direct direct;
+    const Stepping stepping;
+    std::printf("%u %u %u %u\n", bumped(counter), bumped(stalled), cached_value(direct), counted_down(stepping, 5u));
+    Level level;
+    Sinking sinking;
+    std::printf("%u %u\n", level_after(level), level_after(sinking));
     return 0;
 }

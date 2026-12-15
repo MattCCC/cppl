@@ -601,17 +601,9 @@ void elaborate_contract(const Request& request, const frontend::VerifiedFunction
     // at every specialization, which nothing forces yet, so it is refused rather
     // than dropped.
     if (const frontend::Clause* measure = declaration.measure(); measure != nullptr) {
-        // Termination through a virtual function would be owed by every
-        // override, across calls whose measures nothing compares here.
-        if (converted.dispatch.has_value()) {
-            report(engine, diagnostics::Category::UnsupportedSemantics, measure->location,
-                   "a 'decreases' clause on virtual function '" + function.qualified_name +
-                       "' is not verified by this implementation",
-                   "a call through it may run any override, and termination is not checked across them; the "
-                   "requested termination obligation must not be accepted unchecked (SPEC.md TERMINATION-006, "
-                   "CLASS-018)");
-            return;
-        }
+        // Virtual totality is closed over verified override declarations in
+        // settle_totality. Dynamic recursion still needs a common ranking
+        // across actual targets and is refused by the recursion-group gate.
         if (declaration.template_header.length != 0 && !declaration.explicit_specialization) {
             report(engine, diagnostics::Category::UnsupportedSemantics, measure->location,
                    "a 'decreases' clause on function template '" + function.qualified_name +
