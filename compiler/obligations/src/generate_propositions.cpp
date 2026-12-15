@@ -89,7 +89,50 @@ bool fits_proposition(const vir::Expr& expression, std::size_t copies, std::size
 struct Reach {
     const detail::CallBindings* calls = nullptr;
     const std::vector<GuardedDefinition>* guarded = nullptr;
+    const detail::VersionBindings* versions = nullptr;
+    const detail::OpaqueBindings* opaque = nullptr;
 };
+
+// Move only references to source quantifier binders past additional logical
+// path binders. Never shift function parameter positions, opaque loop-head
+// versions, call bindings or replayed values. The latter already have absolute
+// logical positions and are interpreted at the extended depth by TermLowering.
+// Check the source scope before shifting: malformed VIR may not turn a free
+// reference into one of the path's extra binders.
+bool relocate_quantifiers(vir::Expr& expression, std::size_t parameters, std::size_t extra, std::size_t quantified = 0,
+                          unsigned depth = 0) {
+    if (depth > 128 || parameters > 65536 || quantified > 65536 || extra > 65536 ||
+        parameters + quantified + extra > 65536)
+        return false;
+    if (auto* ref = std::get_if<vir::ParameterRef>(&expression.node)) {
+        if (ref->parameter >= parameters + quantified)
+            return false;
+        if (ref->parameter >= parameters)
+            ref->parameter += static_cast<std::uint32_t>(extra);
+        return true;
+    }
+    return std::visit(
+        [&](auto& node) {
+            using Node = std::decay_t<decltype(node)>;
+            const auto all = [&](auto& children, std::size_t nested) {
+                for (auto& child : children)
+                    if (!relocate_quantifiers(child, parameters, extra, nested, depth + 1))
+                        return false;
+                return true;
+            };
+            if constexpr (std::is_same_v<Node, vir::Universal> || std::is_same_v<Node, vir::Existential>) {
+                return node.body.size() == 1 && !node.binders.empty() && node.binders.size() <= 65536 - quantified &&
+                       all(node.body, quantified + node.binders.size());
+            } else if constexpr (requires { node.operands; }) {
+                return all(node.operands, quantified);
+            } else if constexpr (requires { node.arguments; }) {
+                return all(node.arguments, quantified);
+            } else {
+                return true;
+            }
+        },
+        expression.node);
+}
 
 // Lowers the terms of a specification one at a time, each afresh, so reading a
 // subterm again for its definedness conditions draws on no budget the term
@@ -98,7 +141,7 @@ struct Reach {
 detail::TermLowerer specification_terms(const DefinitionMap& definitions, std::size_t parameter_count,
                                         const Reach& reach) {
     return [&definitions, parameter_count, &reach](const vir::Expr& term) {
-        TermLowering lowering(definitions, parameter_count, reach.calls);
+        TermLowering lowering(definitions, parameter_count, reach.calls, reach.versions, reach.opaque);
         return lowering.specifying(*reach.guarded).lower(term);
     };
 }
@@ -376,7 +419,7 @@ std::expected<Specification, Failure> lowered(const vir::Expr& expression, const
         // separately owes both memberships at the exact verification type
         // written in Eq<R>; neither the premise nor an enclosing connective
         // may use the equality without those requirements.
-        TermLowering lowering(definitions, parameter_count, reach.calls);
+        TermLowering lowering(definitions, parameter_count, reach.calls, reach.versions, reach.opaque);
         lowering.specifying(*reach.guarded);
         auto lhs = lowering.lower(equality->operands[0]);
         if (!lhs)
@@ -579,6 +622,36 @@ std::optional<kernel::Proposition> quantify_over(const Program& program, const s
     return body;
 }
 
+std::expected<kernel::Proposition, Failure> lower_in_scope(const vir::Expr& expression, const Program& program,
+                                                           const DefinitionMap& definitions,
+                                                           std::size_t source_parameters, std::size_t logical_binders,
+                                                           const CallBindings& calls, const VersionBindings& versions,
+                                                           const OpaqueBindings& opaque) {
+    std::size_t expansion_budget = 16384;
+    if (logical_binders < source_parameters)
+        return fail("a path specification has too few binders", expression.provenance.range.begin);
+    if (!fits_proposition(expression, 1, expansion_budget))
+        return fail("path specification exceeds the expansion budget (16384 nodes, depth 128). "
+                    "Split nested connectives into smaller clauses",
+                    expression.provenance.range.begin);
+    vir::Expr relocated = expression;
+    if (!relocate_quantifiers(relocated, source_parameters, logical_binders - source_parameters))
+        return fail("a path specification reads outside its source binder scope", expression.provenance.range.begin);
+    const Reach reach{&calls, &program.guarded, &versions, &opaque};
+    auto proposition = lowered(relocated, program, definitions, logical_binders, reach);
+    if (!proposition)
+        return std::unexpected(proposition.error());
+    return std::move(proposition->stated);
+}
+
 } // namespace detail::generation
+
+std::expected<kernel::Proposition, detail::Failure> detail::lower_scoped_predicate(
+    const vir::Expr& expression, const Program& program, const DefinitionMap& definitions,
+    std::size_t source_parameters, std::size_t logical_binders, const CallBindings& calls,
+    const VersionBindings& versions, const OpaqueBindings& opaque) {
+    return generation::lower_in_scope(expression, program, definitions, source_parameters, logical_binders, calls,
+                                      versions, opaque);
+}
 
 } // namespace cppl::obligations

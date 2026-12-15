@@ -1114,6 +1114,7 @@ bool-update-converted-back	clang/src/writes.cpp	value = boolean ? boolean_conver
 narrow-increment-computed-at-int	clang/src/writes.cpp	compute_at(signature.int_width, true);	(void)compute_at;	^negative_bit_operations_adversarial$
 narrow-increment-target-int	compiler/driver/src/target.cpp	target.int_width = int_width_of(*macros);	target.int_width = 32;	^negative_bit_operations_adversarial$
 constructor-default-argument-pure	clang/src/constructions.cpp	return stated && delegation_argument(*stated, owner, remaining);	return stated.has_value();	^negative_constructors$
+pure-guard-invariant	compiler/obligations/src/generate_propositions.cpp	const Reach reach{&calls, &program.guarded, &versions, &opaque};	const std::vector<GuardedDefinition> empty; const Reach reach{&calls, &empty, &versions, &opaque};	^negative_verified_pure_applications$
 pure-guard-unfolded	compiler/obligations/src/generate_terms.cpp	callee = guarded->definition;	(void)guarded;	^e2e_verified_pure_applications$
 pure-guard-not-total	compiler/obligations/src/generate.cpp	} else if (guard.has_value()) {	} else if (false && guard.has_value()) {	^negative_verified_pure_applications$
 pure-guard-unverified-applier	compiler/obligations/src/generate.cpp	if (guarded != applied.end()) {	if (false && guarded != applied.end()) {	^negative_verified_pure_applications$

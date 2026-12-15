@@ -641,7 +641,14 @@ class Auditor {
         return claim(s, Origin::ElementBounds, range.begin.is_valid() ? range : expr.provenance.range, std::move(goal));
     }
 
-    bool enter(const vir::Loop& loop, State& s, std::vector<ActiveLoop>& loops) {
+    // An invariant is a proposition over the path's values, as a law's is.
+    std::expected<kernel::Proposition, Failure> stated(const vir::Expr& invariant, std::size_t binders, const State& s,
+                                                       const OpaqueBindings& opaque) const {
+        return lower_scoped_predicate(invariant, program_, definitions_, plan_.parameters.size(), binders, s.calls,
+                                      s.versions, opaque);
+    }
+
+    bool enter(const vir::Expr& expr, const vir::Loop& loop, State& s, std::vector<ActiveLoop>& loops) {
         const auto n = loop.heads.size();
         if (n > loop.operands.size() || loop.invariants > loop.operands.size() - n ||
             loop.measures >= loop.operands.size() - n - loop.invariants ||
@@ -655,11 +662,15 @@ class Auditor {
                 s.opaque.contains(loop.heads[i]))
                 return false;
             types.push_back(*type);
+            if (coverage_values::membership_required(loop.operands[i].type)) {
+                auto value = lower(loop.operands[i], s);
+                if (!value || !membership(s, loop.operands[i].type, *value, expr.provenance.range))
+                    return false;
+            }
         }
         for (std::size_t i = 0; i < loop.invariants; ++i) {
             const auto& invariant = loop.operands[n + i];
-            auto p = specified(
-                invariant, [&](const vir::Expr& e) { return lower(e, entry, &program_.guarded); }, &program_.guarded);
+            auto p = stated(invariant, entry.binders.size(), entry, entry.opaque);
             if (!p || !claim(s, Origin::LoopEntry, invariant.provenance.range, *p))
                 return false;
         }
@@ -667,10 +678,16 @@ class Auditor {
             s.opaque.emplace(loop.heads[i], s.binders.size());
             s.fresh(types[i]);
         }
+        for (std::size_t i = 0; i < n; ++i) {
+            auto member = contracts::membership(program_, loop.operands[i].type,
+                                                kernel::Term::variable(kernel::parameter_reference(n, i)));
+            if (!member)
+                return false;
+            if (*member)
+                s.suppose(std::move(**member));
+        }
         for (std::size_t i = 0; i < loop.invariants; ++i) {
-            auto p = specified(
-                loop.operands[n + i], [&](const vir::Expr& e) { return lower(e, s, &program_.guarded); },
-                &program_.guarded);
+            auto p = stated(loop.operands[n + i], s.binders.size(), s, s.opaque);
             if (!p)
                 return false;
             s.suppose(std::move(*p));
@@ -712,16 +729,19 @@ class Auditor {
         std::vector<kernel::Term> values;
         if (!lower_all(node.operands, s, values))
             return false;
+        for (std::size_t i = 0; i < n; ++i) {
+            if (loop.operands[i].type != node.operands[i].type ||
+                !membership(s, loop.operands[i].type, values[i], expr.provenance.range))
+                return false;
+        }
         OpaqueBindings holes = s.opaque;
         for (std::size_t i = 0; i < n; ++i)
             holes[loop.heads[i]] = s.binders.size() + i;
-        const auto next = [&](const vir::Expr& e, Guarded guarded = nullptr) {
-            return lower_value(e, definitions_, s.binders.size() + n, &s.calls, &s.versions, &holes, guarded);
+        const auto next = [&](const vir::Expr& e) {
+            return lower_value(e, definitions_, s.binders.size() + n, &s.calls, &s.versions, &holes, &program_.guarded);
         };
         for (std::size_t i = 0; i < loop.invariants; ++i) {
-            auto invariant = specified(
-                loop.operands[n + i], [&](const vir::Expr& e) { return next(e, &program_.guarded); },
-                &program_.guarded);
+            auto invariant = stated(loop.operands[n + i], s.binders.size() + n, s, holes);
             if (!invariant || !claim(s, Origin::LoopPreservation, expr.provenance.range,
                                      contracts::specialize(std::move(*invariant), active->carried, values)))
                 return false;
@@ -733,8 +753,7 @@ class Auditor {
                 measures.push_back(&loop.operands[n + loop.invariants + i]);
             return descent(
                 s, measures.front()->provenance.range, Origin::LoopDescent, measures, measures,
-                [&](const vir::Expr& e) { return lower(e, s); }, [&](const vir::Expr& e) { return next(e); },
-                active->carried, values);
+                [&](const vir::Expr& e) { return lower(e, s, &program_.guarded); }, next, active->carried, values);
         }
         return true;
     }
@@ -840,7 +859,7 @@ class Auditor {
             return descend(node->operands[1]);
         }
         if (const auto* node = std::get_if<vir::Loop>(&expr.node))
-            return enter(*node, s, loops) && descend(node->operands.back());
+            return enter(expr, *node, s, loops) && descend(node->operands.back());
         if (const auto* node = std::get_if<vir::Iterate>(&expr.node))
             return iterate(expr, *node, s, loops);
         if (const auto* node = std::get_if<vir::PathContradiction>(&expr.node)) {

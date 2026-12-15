@@ -26,4 +26,8 @@ for standard in c++17 c++20 c++23; do
         --cppl-trust-report > "$run/consumer-$standard.log"
     grep -Eq '^Unresolved obligations: +0$' "$run/consumer-$standard.log"
     "$run/consumer-$standard"
+    "$CPPL" "-std=$standard" "$FIXTURES/scoped_formal_invariants.cpp" -o "$run/scoped-$standard" \
+        --cppl-trust-report > "$run/scoped-$standard.log"
+    grep -Eq '^Unresolved obligations: +0$' "$run/scoped-$standard.log"
+    "$run/scoped-$standard"
 done

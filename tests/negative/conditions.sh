@@ -272,15 +272,15 @@ verified unsigned sign_of(unsigned x)
 int main() { return 0; }
 CPP
 
-# A quantifier in a loop invariant is not read yet.
-refused invariant_quantifier "a quantifier, formal equality and a memory capability are not supported in a loop invariant yet" <<'CPP'
+# A quantified loop invariant is owed on entry like any other.
+refused invariant_quantifier "loop invariant 'count_up loop at line 6 invariant 1' does not hold on entry" <<'CPP'
 verified unsigned count_up(unsigned n)
     expects (n < 100u)
     ensures (true)
 {
     unsigned i = 0u;
     while (i < n)
-        invariant (forall (unsigned k) { k < i -> k < n })
+        invariant (forall (unsigned k) { k < n })
         decreases (n - i)
     {
         ++i;

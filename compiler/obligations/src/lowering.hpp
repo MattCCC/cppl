@@ -54,6 +54,14 @@ std::expected<kernel::Term, Failure> lower_value(const vir::Expr& expression, co
                                                  const OpaqueBindings* opaque = nullptr, Guarded guarded = nullptr);
 std::expected<kernel::Proposition, Failure> lower_predicate(const vir::Expr& expression, const Program& program,
                                                             const DefinitionMap& definitions, std::size_t binders);
+// A source proposition in a path scope. Source quantifier indices are relative
+// to the function's parameters, not to the path's additional logical binders.
+// Local versions are replayed from the unmodified path, never from a renamed
+// copy of a value. Loop entry, head and preservation use this same operation.
+std::expected<kernel::Proposition, Failure> lower_scoped_predicate(
+    const vir::Expr& expression, const Program& program, const DefinitionMap& definitions,
+    std::size_t source_parameters, std::size_t logical_binders, const CallBindings& calls,
+    const VersionBindings& versions, const OpaqueBindings& opaque);
 // What `value` must satisfy to stand as a value of `type`: the predicate of
 // every refinement the type names, and of every refined component, or nothing
 // for a type that names none (SPEC.md 17.2, 17.6). A refinement `program` has

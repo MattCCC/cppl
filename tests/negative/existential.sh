@@ -90,10 +90,11 @@ struct P { unsigned a; };
 law structured(unsigned x) proves (exists (P p) { Eq<unsigned>(p.a, x) });
 CPP
 
-# An existential in a loop invariant is refused, as a universal is.
-reject in_an_invariant 'not supported in a loop invariant yet' <<'CPP'
+# SPEC: LOOP-005
+# An existential loop invariant that no value satisfies does not hold on entry.
+reject in_an_invariant 'does not hold on entry' <<'CPP'
 verified unsigned wrong(unsigned x) ensures (result == x) {
-    while (x == 1u) invariant (exists (unsigned y) { Eq<unsigned>(y, y) }) { }
+    while (x == 1u) invariant (exists (unsigned y) { Eq<unsigned>(y, y + 1u) }) { }
     return x;
 }
 CPP

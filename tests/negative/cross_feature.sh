@@ -90,9 +90,10 @@ charged() {
         "$NEGATIVE/cross_feature_$name.cpp" "$@"
 }
 case_run charged imported_unrefined_effect 15:9 Small --cppl-import-interface=effects.cppli
-# SPEC: CLASS-010, UNSAFE-005, LOOP-005, REFINE-061 -- the value leaving a loop
-# is the one at its head, and an unsafe write inside it is charged at return.
-case_run charged loop_unsafe_refined_member 24:6 Small
+# SPEC: CLASS-010, UNSAFE-005, LOOP-005, LOOP-008, REFINE-061 -- the value
+# leaving a loop is the one at its head, which an unsafe write inside it owes
+# the refinement where the path goes on to another iteration.
+case_run charged loop_unsafe_refined_member 16:9 Small
 # SPEC: LOOP-001, REFINE-061 -- a `break` leaves with what the block wrote.
 case_run charged loop_break_refined_member 28:6 Small
 # SPEC: REFINE-061 -- and so does a `return` inside the loop.

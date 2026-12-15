@@ -190,6 +190,9 @@ std::optional<Expr> BodyLowering::lower_loop(const LoopHeader& header, const Loc
             // whose writes owed the refinement of every object it lies in:
             // the head owes nothing more of it (refined_objects.cpp).
             frame.head[index].refinement_owed = frame.head[index].version;
+            // Entering the loop and each iteration owe the membership of every
+            // carried place, so the head holds it (SPEC.md LOOP-005).
+            valid_versions.insert(frame.head[index].version);
         }
     }
 

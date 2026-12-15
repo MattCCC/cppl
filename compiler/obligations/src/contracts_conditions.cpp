@@ -17,6 +17,7 @@
 #include "cppl/vir/types.hpp"
 #include "definedness.hpp"
 #include "lowering.hpp"
+#include "math_collections.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -561,6 +562,20 @@ std::expected<void, Failure> Conditions::enter(const vir::Loop& loop, const vir:
         unmeasured_loops.push_back(location);
     }
 
+    for (std::size_t i = 0; i < carried; ++i) {
+        if (!math_collections::requires_membership(loop.operands[i].type))
+            continue;
+        auto value = lower(loop.operands[i], scope);
+        if (!value)
+            return std::unexpected(value.error());
+        auto member = membership(program_, loop.operands[i].type, *value);
+        if (!member)
+            return std::unexpected(member.error());
+        if (*member)
+            emit(scope, Origin::RefinementIntroduction,
+                 function_.qualified_name + " -> " + refinement_label(loop.operands[i].type),
+                 expression.provenance.range, std::move(**member));
+    }
     for (std::uint32_t position = 0; position < loop.invariants; ++position) {
         Scope entry = scope;
         for (std::size_t index = 0; index < carried; ++index) {
@@ -570,9 +585,8 @@ std::expected<void, Failure> Conditions::enter(const vir::Loop& loop, const vir:
         // An invariant is a specification: it states that its operations
         // are defined as well as that it holds (SPEC.md ARITH-010), and the
         // preconditions of each guarded definition it applies (PURE-008).
-        auto invariant = specified(
-            written, [this, &entry](const vir::Expr& term) { return specification_term(term, entry); },
-            &program_.guarded);
+        auto invariant = lower_scoped_predicate(written, program_, definitions_, plan_.parameters.size(),
+                                                entry.binders.size(), entry.calls, entry.versions, entry.opaque);
         if (!invariant) {
             return std::unexpected(invariant.error());
         }
@@ -598,10 +612,20 @@ std::expected<void, Failure> Conditions::enter(const vir::Loop& loop, const vir:
         head.binders.push_back(types[index]);
         head.events.emplace_back(types[index]);
     }
+    for (std::size_t i = 0; i < carried; ++i) {
+        if (!math_collections::requires_membership(loop.operands[i].type))
+            continue;
+        const auto value = kernel::Term::variable(kernel::parameter_reference(carried, i));
+        auto member = membership(program_, loop.operands[i].type, value);
+        if (!member)
+            return std::unexpected(member.error());
+        if (*member)
+            head.events.emplace_back(std::move(**member));
+    }
     for (std::uint32_t position = 0; position < loop.invariants; ++position) {
-        auto invariant = specified(
-            loop.operands[carried + position],
-            [this, &head](const vir::Expr& term) { return specification_term(term, head); }, &program_.guarded);
+        auto invariant =
+            lower_scoped_predicate(loop.operands[carried + position], program_, definitions_, plan_.parameters.size(),
+                                   head.binders.size(), head.calls, head.versions, head.opaque);
         if (!invariant) {
             return std::unexpected(invariant.error());
         }
@@ -629,12 +653,26 @@ std::expected<void, Failure> Conditions::iterate(const vir::Iterate& next, const
     }
     std::vector<kernel::Term> values;
     for (std::size_t index = 0; index < carried; ++index) {
-        if (!(next.operands[index].type == loop.operands[index].type)) {
-            return fail("malformed iteration", location);
+        // The iteration may not change the type of the carried binder. Its
+        // declared verification membership is owed below, separately from
+        // the erased core type check (a refined value can be reintroduced).
+        const auto actual = core_type(next.operands[index].type);
+        if (!actual || index >= active->carried.size() || *actual != active->carried[index] ||
+            !(next.operands[index].type == loop.operands[index].type)) {
+            return fail("malformed iteration: carried binder type changed", location);
         }
         auto value = lower(next.operands[index], scope);
         if (!value) {
             return std::unexpected(value.error());
+        }
+        if (math_collections::requires_membership(loop.operands[index].type)) {
+            auto member = membership(program_, loop.operands[index].type, *value);
+            if (!member)
+                return std::unexpected(member.error());
+            if (*member)
+                emit(scope, Origin::RefinementIntroduction,
+                     function_.qualified_name + " -> " + refinement_label(loop.operands[index].type),
+                     expression.provenance.range, std::move(**member));
         }
         values.push_back(std::move(*value));
     }
@@ -643,13 +681,9 @@ std::expected<void, Failure> Conditions::iterate(const vir::Iterate& next, const
         for (std::size_t index = 0; index < carried; ++index) {
             holes[loop.heads[index]] = scope.binders.size() + index;
         }
-        auto invariant = specified(
-            loop.operands[carried + position],
-            [&](const vir::Expr& term) {
-                return lower_value(term, definitions_, scope.binders.size() + carried, &scope.calls, &scope.versions,
-                                   &holes, &program_.guarded);
-            },
-            &program_.guarded);
+        auto invariant =
+            lower_scoped_predicate(loop.operands[carried + position], program_, definitions_, plan_.parameters.size(),
+                                   scope.binders.size() + carried, scope.calls, scope.versions, holes);
         if (!invariant) {
             return std::unexpected(invariant.error());
         }
