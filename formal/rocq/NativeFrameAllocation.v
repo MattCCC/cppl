@@ -8,7 +8,7 @@ From CppL Require Import Syntax Semantics Typing Checker Certificate Linear
   NativeAllocatorBridge NativeFrameSafety NativeValidatorSource NativeDepthChecker
   NativeConfiguredCheck NativeAcceptance NativeRecursiveLifetime NativePublicLifecycle
   NativeRecursiveValue.
-From CppL Require Import NativeFrameProgram.
+From CppL Require Import NativeFrameProgram NativeRuleControl.
 Import ListNotations.
 Local Open Scope nat_scope.
 
@@ -160,7 +160,7 @@ Proof.
   - destruct Q; solve_bytes IH V.
   - solve_bytes IH V.
   - destruct P as [U a b|U Q|U Q|A B|A B|A B|]; try (solve [solve_bytes IH V]).
-    destruct U as [w s|id obs|U n|F]; try (solve [solve_bytes IH V]). destruct s; solve_bytes IH V.
+    destruct (checked_motive m U Q); solve_bytes IH V.
   - solve_bytes IH V.
   - destruct Q; solve_bytes IH V.
   - solve_bytes IH V.

@@ -41,6 +41,9 @@ Print Assumptions nat_of_defined.
 Print Assumptions z_embedding.
 Print Assumptions z_narrow.
 Print Assumptions z_no_induction.
+Print Assumptions strip_nat_guard_valid.
+Print Assumptions strip_nat_guard_restore.
+Print Assumptions strip_nat_guard_negative.
 
 (* Derived.v: the compositions of kernel rules proof statements and automation
    build, each accepted exactly when its parts are, and the order termination
@@ -399,6 +402,8 @@ Print Assumptions NativeOrderExamples.normalized_opaque_cast_commutation.
 From CppL Require NativeRuleControl.
 Print Assumptions NativeRuleControl.checked_ind_base_refines.
 Print Assumptions NativeRuleControl.checked_ind_step_refines.
+Print Assumptions NativeRuleControl.checked_motive_cases.
+Print Assumptions NativeRuleControl.unguarded_induction_underivable.
 Print Assumptions NativeRuleControl.native_control_refines_to.
 Print Assumptions NativeRuleControl.native_rule_refines_to.
 Print Assumptions NativeRuleControl.native_control_refines.
@@ -689,8 +694,16 @@ Print Assumptions NativeControlExecution.execute_kernel_model_sound.
 Print Assumptions NativeControlExecution.execute_kernel_model_never_false.
 
 From CppL Require NativeProofConstruction.
+Print Assumptions NativeProofConstruction.construct_natural_guard_at.
+Print Assumptions NativeProofConstruction.construct_motive_exact.
+Print Assumptions NativeProofConstruction.construct_cases_exact.
+Print Assumptions NativeProofConstruction.premise_motive_refines.
 Print Assumptions NativeProofConstruction.premise_base_refines.
 Print Assumptions NativeProofConstruction.premise_step_refines.
+Print Assumptions NativeProofConstruction.premise_unsigned_base_refines.
+Print Assumptions NativeProofConstruction.premise_unsigned_step_refines.
+Print Assumptions NativeProofConstruction.premise_natural_base_refines.
+Print Assumptions NativeProofConstruction.premise_natural_step_refines.
 Print Assumptions NativeProofConstruction.premise_exists_refines.
 
 From CppL Require NativeLayoutSource.
@@ -1495,8 +1508,14 @@ Print Assumptions NativeTypingValidation.float_case_count.
 Print Assumptions NativeTypingValidation.successful_integer_case_typed.
 Print Assumptions NativeTypingValidation.captured_integer_key_coverage.
 Print Assumptions NativeTypingValidation.captured_float_key_coverage.
+Print Assumptions NativeTypingValidation.element_case_count.
+Print Assumptions NativeTypingValidation.element_cases_accepted.
+Print Assumptions NativeTypingValidation.successful_element_case_typed.
+Print Assumptions NativeTypingValidation.captured_element_key_coverage.
 Print Assumptions NativeTypingSource.recognize_normalization_source_exact.
 Print Assumptions NativeTypingSource.source_normalization_refines.
+Print Assumptions NativeTypingSource.native_typing_keyed_observation.
+Print Assumptions NativeTypingSource.native_typing_rejects_other_keyed_domains.
 
 From CppL Require NativeLookupSemantics.
 Print Assumptions NativeLookupSemantics.lookup_borrow_in_bounds.
@@ -1752,6 +1771,13 @@ Print Assumptions NativeFrameSafety.safe_frame_motive_with.
 Print Assumptions NativeFrameSafety.safe_frame_dispatch.
 Print Assumptions NativeConfiguredCheck.configured_frame_fuel_depth.
 Print Assumptions NativeConfiguredCheck.configured_frame_fuel_model.
+Print Assumptions NativeDepthChecker.native_guarded_natural_accepted.
+Print Assumptions NativeDepthChecker.native_guard_after_premise_accepted.
+Print Assumptions NativeDepthChecker.native_guard_under_binder_accepted.
+Print Assumptions NativeDepthChecker.native_guard_index_exhaustion_refused.
+Print Assumptions NativeDepthChecker.native_unguarded_integer_refused.
+Print Assumptions NativeDepthChecker.native_foreign_guard_refused.
+Print Assumptions NativeDepthChecker.native_signed_induction_refused.
 Print Assumptions NativeDepthChecker.depth_under_refused.
 Print Assumptions NativeDepthChecker.depth_under_exhausted.
 Print Assumptions NativeDepthChecker.depth_under_contract.
@@ -1953,6 +1979,10 @@ Print Assumptions SpecificationComposition.composed_defined_truth_suffices.
 Print Assumptions SpecificationComposition.disjunction_skips_right_requirement.
 Print Assumptions SpecificationComposition.implication_cannot_hide_undefined_premise.
 Print Assumptions SpecificationComposition.equivalence_requires_both_operands.
+Print Assumptions SpecificationComposition.membership_equality_exact.
+Print Assumptions SpecificationComposition.membership_equality_cannot_be_hidden_by_disjunction.
+Print Assumptions SpecificationComposition.guarded_collection_membership_application.
+Print Assumptions SpecificationComposition.present_key_and_value_membership.
 
 Print Assumptions ReplayExecution.replay_execution_physical_checked.
 Print Assumptions ReplayExecution.replay_execution_publication_checked.
@@ -2612,255 +2642,14 @@ Print Assumptions ResourceTerms.owe_at_most_sound.
 Print Assumptions ResourceTerms.owe_below_sound.
 Print Assumptions ResourceTerms.owe_equal_sound.
 
-From CppL Require RefinementBoundaries.
-Print Assumptions RefinementBoundaries.BoundariesRefinement.strict_never_uses_external.
-Print Assumptions RefinementBoundaries.BoundariesRefinement.unsupported_refuses.
-Print Assumptions RefinementBoundaries.BoundariesRefinement.conditional_requires_checked_or_external.
-Print Assumptions RefinementBoundaries.BoundariesRefinement.strict_discharge.
-Print Assumptions RefinementBoundaries.BoundariesRefinement.conditional_discharge.
-Print Assumptions RefinementBoundaries.BoundariesRefinement.strict_has_no_external_dependency.
+(* RFC 0031 permission/lifetime fragment.  This audits only the necessary
+   conditions and split/drop trace theorem, NOT the complete resource checker. *)
 
-From CppL Require RefinementComputation.
-Print Assumptions RefinementComputation.ComputationRefinement.relation_mono.
-Print Assumptions RefinementComputation.ComputationRefinement.pure_contract.
-Print Assumptions RefinementComputation.ComputationRefinement.bind_contract.
-Print Assumptions RefinementComputation.ComputationRefinement.handle_contract.
-Print Assumptions RefinementComputation.ComputationRefinement.noexcept_contract.
-Print Assumptions RefinementComputation.ComputationRefinement.scoped_contract.
-Print Assumptions RefinementComputation.ComputationRefinement.choose_contract.
-Print Assumptions RefinementComputation.ComputationRefinement.outcome_rel_compose.
-Print Assumptions RefinementComputation.ComputationRefinement.contract_compose.
-Print Assumptions RefinementComputation.ComputationRefinement.defined_transfer.
-Print Assumptions RefinementComputation.ComputationRefinement.bind_safe.
-Print Assumptions RefinementComputation.ComputationRefinement.handle_safe.
-Print Assumptions RefinementComputation.ComputationRefinement.scoped_safe.
-Print Assumptions RefinementComputation.ComputationRefinement.while_refines.
+(* RFC 0031 ghost-step structural semantics: no new region identity is
+   introduced by any modeled ghost transition or finite ghost trace. *)
 
-From CppL Require RefinementControlFlow.
-Print Assumptions RefinementControlFlow.CFGRefinement.has_edge_exact.
-Print Assumptions RefinementControlFlow.CFGRefinement.check_walk_exact.
-Print Assumptions RefinementControlFlow.CFGRefinement.walk_append.
-Print Assumptions RefinementControlFlow.CFGRefinement.cfg_valid_edges.
-Print Assumptions RefinementControlFlow.CFGRefinement.cfg_missing_edge_rejected.
-Print Assumptions RefinementControlFlow.CFGRefinement.cfg_walk_preservation.
-
-From CppL Require RefinementCore.
-Print Assumptions RefinementCore.refinement_introduction_sound.
-Print Assumptions RefinementCore.refinement_erasure_identity.
-Print Assumptions RefinementCore.refinement_elimination_sound.
-Print Assumptions RefinementCore.conjunction_refinement_erasure.
-Print Assumptions RefinementCore.refine_twice_preserves_value.
-Print Assumptions RefinementCore.bounded_signed_erasure.
-Print Assumptions RefinementCore.strengthen_lower_erases.
-Print Assumptions RefinementCore.transport_predicate_refl.
-
-From CppL Require RefinementFrame.
-Print Assumptions RefinementFrame.FrameRefinement.frame_trace.
-Print Assumptions RefinementFrame.FrameRefinement.framed_observation_preserved.
-Print Assumptions RefinementFrame.FrameRefinement.joint_step_preserves.
-Print Assumptions RefinementFrame.FrameRefinement.interleaving_invariant.
-
-From CppL Require RefinementModules.
-Print Assumptions RefinementModules.ModulesRefinement.member_exact.
-Print Assumptions RefinementModules.ModulesRefinement.closedb_exact.
-Print Assumptions RefinementModules.ModulesRefinement.closed_actual.
-Print Assumptions RefinementModules.ModulesRefinement.reachable_closed.
-Print Assumptions RefinementModules.ModulesRefinement.recursive_contracts.
-Print Assumptions RefinementModules.ModulesRefinement.closed_recursive_bodies.
-Print Assumptions RefinementModules.ModulesRefinement.linking_sound.
-Print Assumptions RefinementModules.ModulesRefinement.linking_extension.
-
-From CppL Require RefinementPipeline.
-Print Assumptions RefinementPipeline.PipelineRefinement.audited_generation.
-Print Assumptions RefinementPipeline.PipelineRefinement.audited_checker.
-Print Assumptions RefinementPipeline.PipelineRefinement.checked_after_valid.
-Print Assumptions RefinementPipeline.PipelineRefinement.ready_obligations_valid.
-Print Assumptions RefinementPipeline.PipelineRefinement.report_sound.
-Print Assumptions RefinementPipeline.PipelineRefinement.erased_reported_sound.
-Print Assumptions RefinementPipeline.PipelineRefinement.audit_append.
-Print Assumptions RefinementPipeline.PipelineRefinement.execution_audited.
-Print Assumptions RefinementPipeline.PipelineRefinement.actual_proven_sound.
-Print Assumptions RefinementPipeline.PipelineRefinement.erasure_behavior_exact.
-Print Assumptions RefinementPipeline.PipelineRefinement.conditional_machine_sound.
-Print Assumptions RefinementPipeline.PipelineRefinement.conditional_machine_abi.
-
-From CppL Require RefinementTrace.
-Print Assumptions RefinementTrace.TraceRefinement.trace_one.
-Print Assumptions RefinementTrace.TraceRefinement.trace_append.
-Print Assumptions RefinementTrace.TraceRefinement.trace_invariant.
-Print Assumptions RefinementTrace.TraceRefinement.native_reaches_trace.
-Print Assumptions RefinementTrace.TraceRefinement.trace_native_reaches.
-Print Assumptions RefinementTrace.TraceRefinement.simulate_trace.
-Print Assumptions RefinementTrace.TraceRefinement.simulation_compose.
-Print Assumptions RefinementTrace.TraceRefinement.simulation_identity.
-Print Assumptions RefinementTrace.TraceRefinement.backward_trace.
-Print Assumptions RefinementTrace.TraceRefinement.refine_execution.
-Print Assumptions RefinementTrace.TraceRefinement.refine_compose.
-Print Assumptions RefinementTrace.TraceRefinement.ranked_completion.
-Print Assumptions RefinementTrace.TraceRefinement.terminal_safety.
-Print Assumptions RefinementTrace.TraceRefinement.rank_excludes_infinite.
-
-From CppL Require RefinementTranslation.
-Print Assumptions RefinementTranslation.TranslationRefinement.validate_translation_exact.
-Print Assumptions RefinementTranslation.TranslationRefinement.missing_site_refuses.
-Print Assumptions RefinementTranslation.TranslationRefinement.validated_site_sound.
-Print Assumptions RefinementTranslation.TranslationRefinement.validated_simulation.
-Print Assumptions RefinementTranslation.TranslationRefinement.proved_simulation.
-Print Assumptions RefinementTranslation.TranslationRefinement.validated_execution_refinement.
-Print Assumptions RefinementTranslation.TranslationRefinement.contains_exact.
-Print Assumptions RefinementTranslation.TranslationRefinement.uniqueb_exact.
-Print Assumptions RefinementTranslation.TranslationRefinement.subsetb_exact.
-Print Assumptions RefinementTranslation.TranslationRefinement.same_inventory_exact.
-Print Assumptions RefinementTranslation.TranslationRefinement.source_ast_ir.
-
-From CppL Require RefinementVersions.
-Print Assumptions RefinementVersions.VersionsRefinement.version_eqb_exact.
-Print Assumptions RefinementVersions.VersionsRefinement.conservative_behavior_exact.
-Print Assumptions RefinementVersions.VersionsRefinement.compatible_reuses_safety.
-Print Assumptions RefinementVersions.VersionsRefinement.restricted_upgrade_safety.
-Print Assumptions RefinementVersions.VersionsRefinement.base_embeds.
-Print Assumptions RefinementVersions.VersionsRefinement.extra_rules_conservative.
-Print Assumptions RefinementVersions.VersionsRefinement.extra_unreachable_conservative.
-Print Assumptions RefinementVersions.VersionsRefinement.compatibility_chain.
-Print Assumptions RefinementVersions.VersionsRefinement.release_reuses_guarantee.
-
-From CppL Require RefinementWire.
-Print Assumptions RefinementWire.RefinementWire.decode_bytes_encode.
-Print Assumptions RefinementWire.RefinementWire.decode_bytes_valid.
-Print Assumptions RefinementWire.RefinementWire.fields_exact.
-Print Assumptions RefinementWire.RefinementWire.field_exact.
-Print Assumptions RefinementWire.RefinementWire.decode_list_exact.
-Print Assumptions RefinementWire.RefinementWire.decode_list_length.
-Print Assumptions RefinementWire.RefinementWire.decode_list_lookup.
-Print Assumptions RefinementWire.RefinementWire.list_of_exact.
-Print Assumptions RefinementWire.RefinementWire.optional_exact.
-Print Assumptions RefinementWire.RefinementWire.all_fields_exact.
-Print Assumptions RefinementWire.RefinementWire.forall2_impl_local.
-Print Assumptions RefinementWire.RefinementWire.shape_bytes_exact.
-Print Assumptions RefinementWire.RefinementWire.shape_choice_member.
-Print Assumptions RefinementWire.RefinementWire.check_shape_sound.
-Print Assumptions RefinementWire.RefinementWire.all_fields_monotone.
-Print Assumptions RefinementWire.RefinementWire.check_shape_more_fuel.
-Print Assumptions RefinementWire.RefinementWire.check_shape_monotone.
-Print Assumptions RefinementWire.RefinementWire.shaped_record_field.
-
-From CppL Require RefinementWireEquality.
-Print Assumptions RefinementWireEquality.WireEquality.equal_list_sound.
-Print Assumptions RefinementWireEquality.WireEquality.equal_list_refl.
-Print Assumptions RefinementWireEquality.WireEquality.equal_sound.
-Print Assumptions RefinementWireEquality.WireEquality.equal_reflexive_bounded.
-Print Assumptions RefinementWireEquality.WireEquality.in_list_sound.
-Print Assumptions RefinementWireEquality.WireEquality.unique_sound_bounded.
-Print Assumptions RefinementWireEquality.WireEquality.same_keys_exact.
-
-From CppL Require CoreCertificateGate.
-Print Assumptions CoreCertificateGate.no_unchecked_publication.
-Print Assumptions CoreCertificateGate.no_missing_evidence.
-Print Assumptions CoreCertificateGate.admitted_entry_runs_checker.
-Print Assumptions CoreCertificateGate.no_checker_no_evidence.
-Print Assumptions CoreCertificateGate.accepted_entry_references_acyclic.
-Print Assumptions CoreCertificateGate.valid_entry_exact_statement.
-Print Assumptions CoreCertificateGate.validate_entry_at.
-Print Assumptions CoreCertificateGate.certificate_entry_at.
-Print Assumptions CoreCertificateGate.admitted_inventory_sound.
-
-From CppL Require CoreCompilationPipeline.
-Print Assumptions CoreCompilationPipeline.no_unchecked_compilation.
-Print Assumptions CoreCompilationPipeline.compiled_execution_matches_source.
-Print Assumptions CoreCompilationPipeline.publication_requires_certificate.
-
-From CppL Require CoreContracts.
-Print Assumptions CoreContracts.override_substitutable.
-Print Assumptions CoreContracts.dereference_only_live.
-Print Assumptions CoreContracts.stale_reference_rejected.
-Print Assumptions CoreContracts.write_requires_exclusivity.
-Print Assumptions CoreContracts.checked_trace_preserves.
-Print Assumptions CoreContracts.reference_identity_matches.
-Print Assumptions CoreContracts.reference_wrong_object_refused.
-Print Assumptions CoreContracts.dead_trace_terminal.
-Print Assumptions CoreContracts.object_step_generation_monotone.
-Print Assumptions CoreContracts.stale_reference_never_revives.
-Print Assumptions CoreContracts.stale_write_never_revives.
-Print Assumptions CoreContracts.projected_frame.
-Print Assumptions CoreContracts.unmapped_receiver_unchanged.
-Print Assumptions CoreContracts.projected_call_substitution.
-
-From CppL Require CoreDependentRefinements.
-Print Assumptions CoreDependentRefinements.admission_requires_proof.
-Print Assumptions CoreDependentRefinements.successful_refinement_sound.
-Print Assumptions CoreDependentRefinements.checked_function_preserves_invariant.
-Print Assumptions CoreDependentRefinements.transport_index_erases.
-Print Assumptions CoreDependentRefinements.transport_index_membership.
-Print Assumptions CoreDependentRefinements.weaken_index_erases.
-Print Assumptions CoreDependentRefinements.apply_predicate_family_definition.
-Print Assumptions CoreDependentRefinements.apply_predicate_family_typed.
-Print Assumptions CoreDependentRefinements.specialize_family_empty.
-Print Assumptions CoreDependentRefinements.specialize_family_single.
-Print Assumptions CoreDependentRefinements.specialize_family_typed.
-Print Assumptions CoreDependentRefinements.family_inst_prefix.
-Print Assumptions CoreDependentRefinements.specialize_family_semantics.
-Print Assumptions CoreDependentRefinements.close_family_semantics.
-
-From CppL Require CoreErasureABI.
-Print Assumptions CoreErasureABI.proof_parameter_erasure.
-Print Assumptions CoreErasureABI.dependent_proof_erasure.
-Print Assumptions CoreErasureABI.trace_erasure.
-Print Assumptions CoreErasureABI.signature_erasure_append.
-Print Assumptions CoreErasureABI.erased_arguments_typed.
-Print Assumptions CoreErasureABI.erased_arguments_arity.
-Print Assumptions CoreErasureABI.proof_argument_not_runtime.
-Print Assumptions CoreErasureABI.abi_gate_exact.
-Print Assumptions CoreErasureABI.abi_gate_export_exact.
-
-From CppL Require CoreFiniteDomains.
-Print Assumptions CoreFiniteDomains.Seq.update_length.
-Print Assumptions CoreFiniteDomains.Seq.update_at.
-Print Assumptions CoreFiniteDomains.FinSet.member_exact.
-Print Assumptions CoreFiniteDomains.Map.lookup_put_other.
-Print Assumptions CoreFiniteDomains.Observation.sequence_equiv_refl.
-Print Assumptions CoreFiniteDomains.Observation.sequence_equiv_sym.
-Print Assumptions CoreFiniteDomains.Observation.sequence_equiv_trans.
-Print Assumptions CoreFiniteDomains.Observation.sequence_equiv_observes.
-Print Assumptions CoreFiniteDomains.Observation.set_equiv_trans.
-Print Assumptions CoreFiniteDomains.Observation.set_equiv_duplicate.
-Print Assumptions CoreFiniteDomains.Observation.set_equiv_swap.
-Print Assumptions CoreFiniteDomains.Observation.finite_support_union.
-Print Assumptions CoreFiniteDomains.Observation.finite_support_congruent.
-Print Assumptions CoreFiniteDomains.Observation.map_equiv_trans.
-Print Assumptions CoreFiniteDomains.Observation.map_equiv_present.
-Print Assumptions CoreFiniteDomains.Observation.map_equiv_absent.
-Print Assumptions CoreFiniteDomains.Observation.map_equiv_put.
-Print Assumptions CoreFiniteDomains.Observation.map_equiv_erase.
-Print Assumptions CoreFiniteDomains.support_modulo_transport.
-Print Assumptions CoreFiniteDomains.support_modulo_union.
-Print Assumptions CoreFiniteDomains.support_modulo_replace.
-Print Assumptions CoreFiniteDomains.representative_membership.
-Print Assumptions CoreFiniteDomains.valid_support_implies_support.
-Print Assumptions CoreFiniteDomains.valid_support_union.
-Print Assumptions CoreFiniteDomains.valid_support_representative.
-
-From CppL Require CoreMachineOperations.
-Print Assumptions CoreMachineOperations.signed_op_exact.
-Print Assumptions CoreMachineOperations.signed_division_is_defined.
-Print Assumptions CoreMachineOperations.signed_shift_requires_nonnegative.
-Print Assumptions CoreMachineOperations.unsigned_wrap_result.
-
-From CppL Require CoreRecursion.
-Print Assumptions CoreRecursion.descent_well_founded.
-Print Assumptions CoreRecursion.total_correctness_from_step.
-Print Assumptions CoreRecursion.lex_decreases_irreflexive.
-Print Assumptions CoreRecursion.lex_decreases_transitive.
-
-From CppL Require CoreTrustEffects.
-Print Assumptions CoreTrustEffects.trusted_not_silent.
-Print Assumptions CoreTrustEffects.unsafe_invalidates_old_generation.
-
-From CppL Require ErasureCore.
-Print Assumptions ErasureCore.execute_erasure.
-Print Assumptions ErasureCore.erase_command_idempotent.
-Print Assumptions ErasureCore.erased_execution_same_return.
-Print Assumptions ErasureCore.erased_execution_same_refusal.
-
+(* C++L 1.2.0 core: partial semantics, all new theorem statements must
+   be audited for axioms. These do not replace front-end/source refinement. *)
 From CppL Require MachineDefined.
 Print Assumptions MachineDefined.signed_fits_width.
 Print Assumptions MachineDefined.signed_fits_bounds.
@@ -2879,7 +2668,20 @@ Print Assumptions MachineDefined.saturating_mul_bounds.
 Print Assumptions MachineDefined.saturating_add_bounds.
 Print Assumptions MachineDefined.saturating_sub_bounds.
 Print Assumptions MachineDefined.wrapping_unsigned_range.
-
+From CppL Require ErasureCore.
+Print Assumptions ErasureCore.execute_erasure.
+Print Assumptions ErasureCore.erase_command_idempotent.
+Print Assumptions ErasureCore.erased_execution_same_return.
+Print Assumptions ErasureCore.erased_execution_same_refusal.
+From CppL Require RefinementCore.
+Print Assumptions RefinementCore.refinement_introduction_sound.
+Print Assumptions RefinementCore.refinement_erasure_identity.
+Print Assumptions RefinementCore.refinement_elimination_sound.
+Print Assumptions RefinementCore.conjunction_refinement_erasure.
+Print Assumptions RefinementCore.refine_twice_preserves_value.
+Print Assumptions RefinementCore.bounded_signed_erasure.
+Print Assumptions RefinementCore.strengthen_lower_erases.
+Print Assumptions RefinementCore.transport_predicate_refl.
 From CppL Require TerminationCore.
 Print Assumptions TerminationCore.descending_measure_well_founded.
 Print Assumptions TerminationCore.no_infinite_repetition.
@@ -2890,10 +2692,6 @@ Print Assumptions TerminationCore.lex2_irreflexive.
 Print Assumptions TerminationCore.lex2_transitive.
 Print Assumptions TerminationCore.lex2_well_founded.
 Print Assumptions TerminationCore.lex2_not_both_directions.
-Print Assumptions TerminationCore.tuple_below_wf.
-Print Assumptions TerminationCore.tuple_below_irreflexive.
-Print Assumptions TerminationCore.tuple_below_transitive.
-
 From CppL Require TrustClosure.
 Print Assumptions TrustClosure.maximum_level_nonnegative.
 Print Assumptions TrustClosure.maximum_level_cons_lower.
@@ -2908,13 +2706,111 @@ Print Assumptions TrustClosure.rejected_if_unknown_dependency.
 Print Assumptions TrustClosure.no_missing_claim_is_checked.
 Print Assumptions TrustClosure.cycles_are_never_checked.
 Print Assumptions TrustClosure.a_baseline_only_claim_is_checked.
+
+(* Audit the extended models in Audit.out itself. *)
+From CppL Require CoreFiniteDomains CoreMachineOperations CoreRecursion.
+From CppL Require CoreDependentRefinements CoreContracts CoreErasureABI.
+From CppL Require CoreCertificateGate CoreTrustEffects CoreCompilationPipeline.
+
+Print Assumptions CoreFiniteDomains.Seq.update_length.
+Print Assumptions CoreFiniteDomains.Seq.update_at.
+Print Assumptions CoreFiniteDomains.FinSet.member_exact.
+Print Assumptions CoreFiniteDomains.Map.lookup_put_other.
+Print Assumptions CoreMachineOperations.signed_op_exact.
+Print Assumptions CoreMachineOperations.signed_division_is_defined.
+Print Assumptions CoreMachineOperations.signed_shift_requires_nonnegative.
+Print Assumptions CoreMachineOperations.unsigned_wrap_result.
+Print Assumptions CoreRecursion.descent_well_founded.
+Print Assumptions CoreRecursion.total_correctness_from_step.
+Print Assumptions CoreRecursion.lex_decreases_irreflexive.
+Print Assumptions CoreRecursion.lex_decreases_transitive.
+Print Assumptions CoreDependentRefinements.admission_requires_proof.
+Print Assumptions CoreDependentRefinements.successful_refinement_sound.
+Print Assumptions CoreDependentRefinements.checked_function_preserves_invariant.
+Print Assumptions CoreContracts.override_substitutable.
+Print Assumptions CoreContracts.dereference_only_live.
+Print Assumptions CoreContracts.stale_reference_rejected.
+Print Assumptions CoreContracts.write_requires_exclusivity.
+Print Assumptions CoreErasureABI.proof_parameter_erasure.
+Print Assumptions CoreErasureABI.dependent_proof_erasure.
+Print Assumptions CoreErasureABI.trace_erasure.
+Print Assumptions CoreErasureABI.signature_erasure_append.
+Print Assumptions CoreCertificateGate.no_unchecked_publication.
+Print Assumptions CoreCertificateGate.no_missing_evidence.
+Print Assumptions CoreCertificateGate.admitted_entry_runs_checker.
+Print Assumptions CoreCertificateGate.no_checker_no_evidence.
+Print Assumptions CoreCertificateGate.accepted_entry_references_acyclic.
+Print Assumptions CoreTrustEffects.trusted_not_silent.
+Print Assumptions CoreTrustEffects.unsafe_invalidates_old_generation.
+Print Assumptions CoreCompilationPipeline.no_unchecked_compilation.
+Print Assumptions CoreCompilationPipeline.compiled_execution_matches_source.
+Print Assumptions CoreCompilationPipeline.publication_requires_certificate.
+(* v15: extended finite observation, ranking, inventory and ABI laws. *)
+Print Assumptions CoreFiniteDomains.Observation.sequence_equiv_refl.
+Print Assumptions CoreFiniteDomains.Observation.sequence_equiv_sym.
+Print Assumptions CoreFiniteDomains.Observation.sequence_equiv_trans.
+Print Assumptions CoreFiniteDomains.Observation.sequence_equiv_observes.
+Print Assumptions CoreFiniteDomains.Observation.set_equiv_trans.
+Print Assumptions CoreFiniteDomains.Observation.set_equiv_duplicate.
+Print Assumptions CoreFiniteDomains.Observation.set_equiv_swap.
+Print Assumptions CoreFiniteDomains.Observation.finite_support_union.
+Print Assumptions CoreFiniteDomains.Observation.finite_support_congruent.
+Print Assumptions CoreFiniteDomains.Observation.map_equiv_trans.
+Print Assumptions CoreFiniteDomains.Observation.map_equiv_present.
+Print Assumptions CoreFiniteDomains.Observation.map_equiv_absent.
+Print Assumptions CoreFiniteDomains.Observation.map_equiv_put.
+Print Assumptions CoreFiniteDomains.Observation.map_equiv_erase.
+Print Assumptions TerminationCore.tuple_below_wf.
+Print Assumptions TerminationCore.tuple_below_irreflexive.
+Print Assumptions TerminationCore.tuple_below_transitive.
+Print Assumptions CoreCertificateGate.valid_entry_exact_statement.
+Print Assumptions CoreCertificateGate.validate_entry_at.
+Print Assumptions CoreCertificateGate.certificate_entry_at.
+Print Assumptions CoreCertificateGate.admitted_inventory_sound.
+Print Assumptions CoreErasureABI.erased_arguments_typed.
+Print Assumptions CoreErasureABI.erased_arguments_arity.
+Print Assumptions CoreErasureABI.proof_argument_not_runtime.
+Print Assumptions CoreDependentRefinements.transport_index_erases.
+Print Assumptions CoreDependentRefinements.transport_index_membership.
+Print Assumptions CoreDependentRefinements.weaken_index_erases.
+Print Assumptions CoreContracts.checked_trace_preserves.
+Print Assumptions CoreContracts.reference_identity_matches.
+Print Assumptions CoreContracts.reference_wrong_object_refused.
+Print Assumptions CoreContracts.dead_trace_terminal.
 Print Assumptions TrustClosure.duplicate_claim_rejected.
 Print Assumptions TrustClosure.closure_includes_local_origins.
 Print Assumptions TrustClosure.closure_includes_dependency_origins.
 Print Assumptions TrustClosure.checked_closure_dependency_baseline.
+Print Assumptions CoreFiniteDomains.support_modulo_transport.
+Print Assumptions CoreFiniteDomains.support_modulo_union.
+Print Assumptions CoreFiniteDomains.support_modulo_replace.
+Print Assumptions CoreFiniteDomains.representative_membership.
+Print Assumptions CoreFiniteDomains.valid_support_implies_support.
+Print Assumptions CoreFiniteDomains.valid_support_union.
+Print Assumptions CoreFiniteDomains.valid_support_representative.
 Print Assumptions TrustClosure.rejected_origin_in_closure.
 Print Assumptions TrustClosure.no_checked_dependency_with_unsafe.
+From CppL Require ReplayInventory.
+Print Assumptions ReplayInventory.inventory_pair_lookup.
+Print Assumptions ReplayInventory.replay_bound_inventory_claim_sound.
+Print Assumptions CoreContracts.object_step_generation_monotone.
+Print Assumptions CoreContracts.stale_reference_never_revives.
+Print Assumptions CoreContracts.stale_write_never_revives.
+Print Assumptions CoreDependentRefinements.apply_predicate_family_definition.
+Print Assumptions CoreDependentRefinements.apply_predicate_family_typed.
+Print Assumptions CoreDependentRefinements.specialize_family_empty.
+Print Assumptions CoreDependentRefinements.specialize_family_single.
+Print Assumptions CoreDependentRefinements.specialize_family_typed.
+Print Assumptions CoreErasureABI.abi_gate_exact.
+Print Assumptions CoreErasureABI.abi_gate_export_exact.
+Print Assumptions CoreDependentRefinements.family_inst_prefix.
+Print Assumptions CoreDependentRefinements.specialize_family_semantics.
+Print Assumptions CoreDependentRefinements.close_family_semantics.
+Print Assumptions CoreContracts.projected_frame.
+Print Assumptions CoreContracts.unmapped_receiver_unchanged.
+Print Assumptions CoreContracts.projected_call_substitution.
 
+(* Compositional refinement and typed native execution. *)
 From CppL Require NativeArithmeticExecution.
 Print Assumptions NativeArithmeticExecution.ArithmeticExecution.same_type_exact.
 Print Assumptions NativeArithmeticExecution.ArithmeticExecution.evaluation_complete.
@@ -2928,20 +2824,6 @@ Print Assumptions NativeArithmeticExecution.ArithmeticExecution.and_short_circui
 Print Assumptions NativeArithmeticExecution.ArithmeticExecution.or_short_circuit.
 Print Assumptions NativeArithmeticExecution.ArithmeticExecution.execute_exact.
 Print Assumptions NativeArithmeticExecution.ArithmeticExecution.execute_state_unchanged.
-
-From CppL Require NativeCallControlFlow.
-Print Assumptions NativeCallControlFlow.CallControlFlow.scalar_local_edge.
-Print Assumptions NativeCallControlFlow.CallControlFlow.scalar_call_edge.
-Print Assumptions NativeCallControlFlow.CallControlFlow.indirect_local_edge.
-Print Assumptions NativeCallControlFlow.CallControlFlow.indirect_call_edge.
-Print Assumptions NativeCallControlFlow.CallControlFlow.event_exists_for_step.
-Print Assumptions NativeCallControlFlow.CallControlFlow.labeled_step_exact.
-Print Assumptions NativeCallControlFlow.CallControlFlow.trace_projects.
-Print Assumptions NativeCallControlFlow.CallControlFlow.every_run_has_trace.
-Print Assumptions NativeCallControlFlow.CallControlFlow.event_local_covered.
-Print Assumptions NativeCallControlFlow.CallControlFlow.event_call_covered.
-Print Assumptions NativeCallControlFlow.CallControlFlow.trace_append.
-
 From CppL Require NativeCallMachine.
 Print Assumptions NativeCallMachine.CallMachineRefinement.call_enters.
 Print Assumptions NativeCallMachine.CallMachineRefinement.normal_resumes.
@@ -2959,7 +2841,268 @@ Print Assumptions NativeCallMachine.CallMachineRefinement.activate_projection.
 Print Assumptions NativeCallMachine.CallMachineRefinement.call_step_projection.
 Print Assumptions NativeCallMachine.CallMachineRefinement.call_trace_projection.
 Print Assumptions NativeCallMachine.CallMachineRefinement.call_terminal_projection.
+From CppL Require NativeClangExpressions.
+Print Assumptions NativeClangExpressions.ClangExpressionLowering.expression_coverage_exact.
+Print Assumptions NativeClangExpressions.ClangExpressionLowering.wrong_role_refused.
+Print Assumptions NativeClangExpressions.ClangExpressionLowering.missing_annotation_refused.
+Print Assumptions NativeClangExpressions.ClangExpressionLowering.binary_candidate_typed.
+Print Assumptions NativeClangExpressions.ClangExpressionLowering.translated_body_has_all_leaves.
+Print Assumptions NativeClangExpressions.ClangExpressionLowering.expression_leaf_exact.
+Print Assumptions NativeClangExpressions.ClangExpressionLowering.unsupported_leaf_never_returns.
+From CppL Require NativeClangFragment.
+Print Assumptions NativeClangFragment.ClangFragmentRefinement.combine_many_covered.
+Print Assumptions NativeClangFragment.ClangFragmentRefinement.translation_leaves_exist.
+Print Assumptions NativeClangFragment.ClangFragmentRefinement.unsupported_root_refused.
+Print Assumptions NativeClangFragment.ClangFragmentRefinement.missing_root_refused.
+Print Assumptions NativeClangFragment.ClangFragmentRefinement.forward_from_at.
+Print Assumptions NativeClangFragment.ClangFragmentRefinement.snapshot_child_bounds.
+From CppL Require NativeClangInventory.
+Print Assumptions NativeClangInventory.ClangInventoryRefinement.parents_exact.
+Print Assumptions NativeClangInventory.ClangInventoryRefinement.inventory_shape.
+Print Assumptions NativeClangInventory.ClangInventoryRefinement.inventory_nonempty.
+Print Assumptions NativeClangInventory.ClangInventoryRefinement.inventory_parent_count.
+Print Assumptions NativeClangInventory.ClangInventoryRefinement.inventory_nonroot_parent.
+Print Assumptions NativeClangInventory.ClangInventoryRefinement.inventory_all_reachable.
+Print Assumptions NativeClangInventory.ClangInventoryRefinement.inventory_root_has_no_parent.
+From CppL Require NativeClangValidation.
+Print Assumptions NativeClangValidation.ClangValidationRefinement.source_candidate_refinement.
+Print Assumptions NativeClangValidation.ClangValidationRefinement.source_candidate_no_undefined.
+From CppL Require NativeLeafCoverage.
+Print Assumptions NativeLeafCoverage.LeafCoverageRefinement.covered_step_preserved.
+Print Assumptions NativeLeafCoverage.LeafCoverageRefinement.checked_leaves_step.
+Print Assumptions NativeLeafCoverage.LeafCoverageRefinement.checked_leaves_trace.
+Print Assumptions NativeLeafCoverage.LeafCoverageRefinement.checked_leaves_terminal.
+From CppL Require NativeMemoryOperations.
+Print Assumptions NativeMemoryOperations.MemoryOperations.read_guard_exact.
+Print Assumptions NativeMemoryOperations.MemoryOperations.write_guard_exact.
+Print Assumptions NativeMemoryOperations.MemoryOperations.action_ready_exact.
+Print Assumptions NativeMemoryOperations.MemoryOperations.action_preserves_memory.
+Print Assumptions NativeMemoryOperations.MemoryOperations.ready_action_safe.
+Print Assumptions NativeMemoryOperations.MemoryOperations.read_safe.
+Print Assumptions NativeMemoryOperations.MemoryOperations.write_preserves_layout.
+Print Assumptions NativeMemoryOperations.MemoryOperations.store_read_same.
+Print Assumptions NativeMemoryOperations.MemoryOperations.store_read_other.
+Print Assumptions NativeMemoryOperations.MemoryOperations.cleanup_preserves_memory.
+Print Assumptions NativeMemoryOperations.MemoryOperations.cleanup_empty.
+Print Assumptions NativeMemoryOperations.MemoryOperations.cleanup_next.
+Print Assumptions NativeMemoryOperations.MemoryOperations.cleanup_unwind.
+Print Assumptions NativeMemoryOperations.MemoryOperations.cleanup_normal.
+From CppL Require NativeNaturalInduction.
+Print Assumptions NativeNaturalInduction.checked_strip_nat_guard_refines.
+Print Assumptions NativeNaturalInduction.checked_strip_nat_guard_in_range.
+Print Assumptions NativeNaturalInduction.checked_natural_base_exact.
+Print Assumptions NativeNaturalInduction.checked_natural_step_exact.
+Print Assumptions NativeNaturalInduction.checked_natural_cases_exact.
+Print Assumptions NativeNaturalInduction.missing_natural_guard_refused.
+Print Assumptions NativeNaturalInduction.natural_case_check_refines.
+From CppL Require NativeStatementLowering.
+Print Assumptions NativeStatementLowering.StatementLoweringRefinement.lowering_step_exact.
+Print Assumptions NativeStatementLowering.StatementLoweringRefinement.lowering_reaches.
+Print Assumptions NativeStatementLowering.StatementLoweringRefinement.lowering_terminal.
+Print Assumptions NativeStatementLowering.StatementLoweringRefinement.lowering_step_lift.
+Print Assumptions NativeStatementLowering.StatementLoweringRefinement.lowering_reaches_lift.
+Print Assumptions NativeStatementLowering.StatementLoweringRefinement.lowering_terminal_lift.
+From CppL Require NativeValidatedLowering.
+Print Assumptions NativeValidatedLowering.ValidatedLoweringRefinement.lookup_member.
+Print Assumptions NativeValidatedLowering.ValidatedLoweringRefinement.unique_lookup.
+Print Assumptions NativeValidatedLowering.ValidatedLoweringRefinement.admitted_checked.
+Print Assumptions NativeValidatedLowering.ValidatedLoweringRefinement.missing_mapping_refused.
+Print Assumptions NativeValidatedLowering.ValidatedLoweringRefinement.validated_lowering_terminal.
+Print Assumptions NativeValidatedLowering.ValidatedLoweringRefinement.validated_lowering_no_ub.
+From CppL Require RefinementBoundaries.
+Print Assumptions RefinementBoundaries.BoundariesRefinement.strict_never_uses_external.
+Print Assumptions RefinementBoundaries.BoundariesRefinement.unsupported_refuses.
+Print Assumptions RefinementBoundaries.BoundariesRefinement.conditional_requires_checked_or_external.
+Print Assumptions RefinementBoundaries.BoundariesRefinement.strict_discharge.
+Print Assumptions RefinementBoundaries.BoundariesRefinement.conditional_discharge.
+Print Assumptions RefinementBoundaries.BoundariesRefinement.strict_has_no_external_dependency.
+From CppL Require RefinementComputation.
+Print Assumptions RefinementComputation.ComputationRefinement.relation_mono.
+Print Assumptions RefinementComputation.ComputationRefinement.pure_contract.
+Print Assumptions RefinementComputation.ComputationRefinement.bind_contract.
+Print Assumptions RefinementComputation.ComputationRefinement.handle_contract.
+Print Assumptions RefinementComputation.ComputationRefinement.noexcept_contract.
+Print Assumptions RefinementComputation.ComputationRefinement.scoped_contract.
+Print Assumptions RefinementComputation.ComputationRefinement.choose_contract.
+Print Assumptions RefinementComputation.ComputationRefinement.outcome_rel_compose.
+Print Assumptions RefinementComputation.ComputationRefinement.contract_compose.
+Print Assumptions RefinementComputation.ComputationRefinement.defined_transfer.
+Print Assumptions RefinementComputation.ComputationRefinement.bind_safe.
+Print Assumptions RefinementComputation.ComputationRefinement.handle_safe.
+Print Assumptions RefinementComputation.ComputationRefinement.scoped_safe.
+Print Assumptions RefinementComputation.ComputationRefinement.while_refines.
+From CppL Require RefinementControlFlow.
+Print Assumptions RefinementControlFlow.CFGRefinement.has_edge_exact.
+Print Assumptions RefinementControlFlow.CFGRefinement.check_walk_exact.
+Print Assumptions RefinementControlFlow.CFGRefinement.walk_append.
+Print Assumptions RefinementControlFlow.CFGRefinement.cfg_valid_edges.
+Print Assumptions RefinementControlFlow.CFGRefinement.cfg_missing_edge_rejected.
+Print Assumptions RefinementControlFlow.CFGRefinement.cfg_walk_preservation.
+From CppL Require RefinementFrame.
+Print Assumptions RefinementFrame.FrameRefinement.frame_trace.
+Print Assumptions RefinementFrame.FrameRefinement.framed_observation_preserved.
+Print Assumptions RefinementFrame.FrameRefinement.joint_step_preserves.
+Print Assumptions RefinementFrame.FrameRefinement.interleaving_invariant.
+From CppL Require RefinementModules.
+Print Assumptions RefinementModules.ModulesRefinement.member_exact.
+Print Assumptions RefinementModules.ModulesRefinement.closedb_exact.
+Print Assumptions RefinementModules.ModulesRefinement.closed_actual.
+Print Assumptions RefinementModules.ModulesRefinement.reachable_closed.
+Print Assumptions RefinementModules.ModulesRefinement.recursive_contracts.
+Print Assumptions RefinementModules.ModulesRefinement.closed_recursive_bodies.
+Print Assumptions RefinementModules.ModulesRefinement.linking_sound.
+Print Assumptions RefinementModules.ModulesRefinement.linking_extension.
+From CppL Require RefinementPipeline.
+Print Assumptions RefinementPipeline.PipelineRefinement.audited_generation.
+Print Assumptions RefinementPipeline.PipelineRefinement.audited_checker.
+Print Assumptions RefinementPipeline.PipelineRefinement.checked_after_valid.
+Print Assumptions RefinementPipeline.PipelineRefinement.ready_obligations_valid.
+Print Assumptions RefinementPipeline.PipelineRefinement.report_sound.
+Print Assumptions RefinementPipeline.PipelineRefinement.erased_reported_sound.
+Print Assumptions RefinementPipeline.PipelineRefinement.audit_append.
+Print Assumptions RefinementPipeline.PipelineRefinement.execution_audited.
+Print Assumptions RefinementPipeline.PipelineRefinement.actual_proven_sound.
+Print Assumptions RefinementPipeline.PipelineRefinement.erasure_behavior_exact.
+Print Assumptions RefinementPipeline.PipelineRefinement.conditional_machine_sound.
+Print Assumptions RefinementPipeline.PipelineRefinement.conditional_machine_abi.
+From CppL Require RefinementTrace.
+Print Assumptions RefinementTrace.TraceRefinement.trace_one.
+Print Assumptions RefinementTrace.TraceRefinement.trace_append.
+Print Assumptions RefinementTrace.TraceRefinement.trace_invariant.
+Print Assumptions RefinementTrace.TraceRefinement.native_reaches_trace.
+Print Assumptions RefinementTrace.TraceRefinement.trace_native_reaches.
+Print Assumptions RefinementTrace.TraceRefinement.simulate_trace.
+Print Assumptions RefinementTrace.TraceRefinement.simulation_compose.
+Print Assumptions RefinementTrace.TraceRefinement.simulation_identity.
+Print Assumptions RefinementTrace.TraceRefinement.backward_trace.
+Print Assumptions RefinementTrace.TraceRefinement.refine_execution.
+Print Assumptions RefinementTrace.TraceRefinement.refine_compose.
+Print Assumptions RefinementTrace.TraceRefinement.ranked_completion.
+Print Assumptions RefinementTrace.TraceRefinement.terminal_safety.
+Print Assumptions RefinementTrace.TraceRefinement.rank_excludes_infinite.
+From CppL Require RefinementTranslation.
+Print Assumptions RefinementTranslation.TranslationRefinement.validate_translation_exact.
+Print Assumptions RefinementTranslation.TranslationRefinement.missing_site_refuses.
+Print Assumptions RefinementTranslation.TranslationRefinement.validated_site_sound.
+Print Assumptions RefinementTranslation.TranslationRefinement.validated_simulation.
+Print Assumptions RefinementTranslation.TranslationRefinement.proved_simulation.
+Print Assumptions RefinementTranslation.TranslationRefinement.validated_execution_refinement.
+Print Assumptions RefinementTranslation.TranslationRefinement.contains_exact.
+Print Assumptions RefinementTranslation.TranslationRefinement.uniqueb_exact.
+Print Assumptions RefinementTranslation.TranslationRefinement.subsetb_exact.
+Print Assumptions RefinementTranslation.TranslationRefinement.same_inventory_exact.
+Print Assumptions RefinementTranslation.TranslationRefinement.source_ast_ir.
+From CppL Require RefinementVersions.
+Print Assumptions RefinementVersions.VersionsRefinement.version_eqb_exact.
+Print Assumptions RefinementVersions.VersionsRefinement.conservative_behavior_exact.
+Print Assumptions RefinementVersions.VersionsRefinement.compatible_reuses_safety.
+Print Assumptions RefinementVersions.VersionsRefinement.restricted_upgrade_safety.
+Print Assumptions RefinementVersions.VersionsRefinement.base_embeds.
+Print Assumptions RefinementVersions.VersionsRefinement.extra_rules_conservative.
+Print Assumptions RefinementVersions.VersionsRefinement.extra_unreachable_conservative.
+Print Assumptions RefinementVersions.VersionsRefinement.compatibility_chain.
+Print Assumptions RefinementVersions.VersionsRefinement.release_reuses_guarantee.
 
+(* Path-sensitive obligations, function invocation and scope lifetime. *)
+From CppL Require NativeClangEffects.
+Print Assumptions NativeClangEffects.ClangEffects.action_coverage_exact.
+Print Assumptions NativeClangEffects.ClangEffects.assignment_not_pure.
+Print Assumptions NativeClangEffects.ClangEffects.set_slot_same.
+Print Assumptions NativeClangEffects.ClangEffects.set_slot_other.
+Print Assumptions NativeClangEffects.ClangEffects.assignment_exact.
+Print Assumptions NativeClangEffects.ClangEffects.assignment_missing_slot_undefined.
+Print Assumptions NativeClangEffects.ClangEffects.assignment_target_type.
+Print Assumptions NativeClangEffects.ClangEffects.assignment_frame.
+Print Assumptions NativeClangEffects.ClangEffects.assignment_wp.
+Print Assumptions NativeClangEffects.ClangEffects.effect_leaf_refused.
+Print Assumptions NativeClangEffects.ClangEffects.effect_leaf_exact.
+From CppL Require NativeClangFunction.
+Print Assumptions NativeClangFunction.ClangFunction.unique_ids_sound.
+Print Assumptions NativeClangFunction.ClangFunction.signature_unique_parameters.
+Print Assumptions NativeClangFunction.ClangFunction.local_matches_exact.
+Print Assumptions NativeClangFunction.ClangFunction.signature_binds_local.
+Print Assumptions NativeClangFunction.ClangFunction.bound_arguments_exact.
+Print Assumptions NativeClangFunction.ClangFunction.missing_binding.
+Print Assumptions NativeClangFunction.ClangFunction.lookup_unique.
+Print Assumptions NativeClangFunction.ClangFunction.bound_argument_at.
+Print Assumptions NativeClangFunction.ClangFunction.translated_signature_exact.
+Print Assumptions NativeClangFunction.ClangFunction.prepare_exact.
+Print Assumptions NativeClangFunction.ClangFunction.finish_return_type.
+Print Assumptions NativeClangFunction.ClangFunction.invocation_return_type.
+Print Assumptions NativeClangFunction.ClangFunction.refusal_is_not_execution.
+Print Assumptions NativeClangFunction.ClangFunction.verified_invocation.
+Print Assumptions NativeClangFunction.ClangFunction.total_verified_invocation.
+From CppL Require NativeExpressionObligations.
+Print Assumptions NativeExpressionObligations.ExpressionObligations.accepts_exact.
+Print Assumptions NativeExpressionObligations.ExpressionObligations.wp_exact.
+Print Assumptions NativeExpressionObligations.ExpressionObligations.wp_evaluates.
+Print Assumptions NativeExpressionObligations.ExpressionObligations.wp_consequence.
+Print Assumptions NativeExpressionObligations.ExpressionObligations.wp_conjunction.
+Print Assumptions NativeExpressionObligations.ExpressionObligations.defined_exact.
+Print Assumptions NativeExpressionObligations.ExpressionObligations.execute_wp.
+Print Assumptions NativeExpressionObligations.ExpressionObligations.wp_no_undefined.
+Print Assumptions NativeExpressionObligations.ExpressionObligations.wp_and_skipped.
+Print Assumptions NativeExpressionObligations.ExpressionObligations.wp_or_skipped.
+Print Assumptions NativeExpressionObligations.ExpressionObligations.wp_select_true.
+Print Assumptions NativeExpressionObligations.ExpressionObligations.wp_select_false.
+From CppL Require NativeScopeCleanup.
+Print Assumptions NativeScopeCleanup.ScopeCleanup.drop_same.
+Print Assumptions NativeScopeCleanup.ScopeCleanup.drop_other.
+Print Assumptions NativeScopeCleanup.ScopeCleanup.live_after_other_drop.
+Print Assumptions NativeScopeCleanup.ScopeCleanup.remaining_live.
+Print Assumptions NativeScopeCleanup.ScopeCleanup.cleanup_complete.
+Print Assumptions NativeScopeCleanup.ScopeCleanup.cleanup_slot_exact.
+Print Assumptions NativeScopeCleanup.ScopeCleanup.cleanup_removes_every_slot.
+Print Assumptions NativeScopeCleanup.ScopeCleanup.cleanup_preserves_unrelated_slot.
+Print Assumptions NativeScopeCleanup.ScopeCleanup.cleanup_success_wf.
+Print Assumptions NativeScopeCleanup.ScopeCleanup.cleanup_layout_old.
+Print Assumptions NativeScopeCleanup.ScopeCleanup.cleanup_dead_layout_stays_dead.
+Print Assumptions NativeScopeCleanup.ScopeCleanup.cleanup_invalidates_owned_pointer.
+Print Assumptions NativeScopeCleanup.ScopeCleanup.unwind_all_constructed.
+From CppL Require NativeStatementObligations.
+Print Assumptions NativeStatementObligations.StatementObligations.completed_mono.
+Print Assumptions NativeStatementObligations.StatementObligations.sequence_completed.
+Print Assumptions NativeStatementObligations.StatementObligations.branch_completed.
+Print Assumptions NativeStatementObligations.StatementObligations.loop_completed.
+Print Assumptions NativeStatementObligations.StatementObligations.catch_completed.
+Print Assumptions NativeStatementObligations.StatementObligations.scope_completed.
+Print Assumptions NativeStatementObligations.StatementObligations.noexcept_completed.
+Print Assumptions NativeStatementObligations.StatementObligations.verifies_sound.
+Print Assumptions NativeStatementObligations.StatementObligations.completed_postcondition.
+Print Assumptions NativeStatementObligations.StatementObligations.verified_no_undefined.
+Print Assumptions NativeStatementObligations.StatementObligations.ranked_body_descends.
+From CppL Require NativeStatementTermination.
+Print Assumptions NativeStatementTermination.StatementTermination.common_fuel.
+Print Assumptions NativeStatementTermination.StatementTermination.finite_sequence_next.
+Print Assumptions NativeStatementTermination.StatementTermination.finite_sequence_escape.
+Print Assumptions NativeStatementTermination.StatementTermination.sequence_terminates.
+Print Assumptions NativeStatementTermination.StatementTermination.branch_terminates.
+Print Assumptions NativeStatementTermination.StatementTermination.finite_while_continue.
+Print Assumptions NativeStatementTermination.StatementTermination.finite_while_exit.
+Print Assumptions NativeStatementTermination.StatementTermination.ranked_while_terminates.
+Print Assumptions NativeStatementTermination.StatementTermination.scope_terminates.
+Print Assumptions NativeStatementTermination.StatementTermination.noexcept_terminates.
+Print Assumptions NativeStatementTermination.StatementTermination.catch_terminates.
+Print Assumptions NativeStatementTermination.StatementTermination.total_correctness.
+From CppL Require NativeObjectScopes.
+Print Assumptions NativeObjectScopes.ObjectScopes.construct_returned_exact.
+Print Assumptions NativeObjectScopes.ObjectScopes.construct_raised_unchanged.
+Print Assumptions NativeObjectScopes.ObjectScopes.construct_owns.
+Print Assumptions NativeObjectScopes.ObjectScopes.construct_other_slot.
+Print Assumptions NativeObjectScopes.ObjectScopes.construct_other_value.
+Print Assumptions NativeObjectScopes.ObjectScopes.construct_wf.
+Print Assumptions NativeObjectScopes.ObjectScopes.destroy_slot_exact.
+Print Assumptions NativeObjectScopes.ObjectScopes.destroy_other_slot.
+Print Assumptions NativeObjectScopes.ObjectScopes.construct_refused_when_live.
+Print Assumptions NativeObjectScopes.ObjectScopes.scope_construct_failure.
+Print Assumptions NativeObjectScopes.ObjectScopes.scope_construct_undefined.
+Print Assumptions NativeObjectScopes.ObjectScopes.scope_construct_success.
+Print Assumptions NativeObjectScopes.ObjectScopes.untouched_slot_preserved.
+Print Assumptions NativeObjectScopes.ObjectScopes.scope_safe.
+Print Assumptions NativeObjectScopes.ObjectScopes.scope_releases_constructed.
+Print Assumptions NativeObjectScopes.ObjectScopes.inner_exception_unwinds_outer.
+Print Assumptions NativeObjectScopes.ObjectScopes.scope_normal_invalidates_pointer.
+Print Assumptions NativeObjectScopes.ObjectScopes.scope_exception_invalidates_pointer.
 From CppL Require NativeClangCallSites.
 Print Assumptions NativeClangCallSites.ClangCallSites.resolve_from_exact.
 Print Assumptions NativeClangCallSites.ClangCallSites.resolve_exact.
@@ -2980,67 +3123,73 @@ Print Assumptions NativeClangCallSites.ClangCallSites.compiled_call_inventory_co
 Print Assumptions NativeClangCallSites.ClangCallSites.compiled_return_trampoline.
 Print Assumptions NativeClangCallSites.ClangCallSites.write_slot_environment.
 Print Assumptions NativeClangCallSites.ClangCallSites.assignment_refines_effect.
+From CppL Require NativeScalarCallExecution.
+Print Assumptions NativeScalarCallExecution.ScalarCallExecution.replace_slot_length.
+Print Assumptions NativeScalarCallExecution.ScalarCallExecution.replace_slot_at.
+Print Assumptions NativeScalarCallExecution.ScalarCallExecution.replace_slot_other.
+Print Assumptions NativeScalarCallExecution.ScalarCallExecution.program_instruction_valid.
+Print Assumptions NativeScalarCallExecution.ScalarCallExecution.checked_entry_exists.
+Print Assumptions NativeScalarCallExecution.ScalarCallExecution.checked_call_resolves.
+Print Assumptions NativeScalarCallExecution.ScalarCallExecution.bind_parameters_length.
+Print Assumptions NativeScalarCallExecution.ScalarCallExecution.write_slot_exact.
+Print Assumptions NativeScalarCallExecution.ScalarCallExecution.enter_exact.
+Print Assumptions NativeScalarCallExecution.ScalarCallExecution.resume_exact.
+Print Assumptions NativeScalarCallExecution.ScalarCallExecution.unwind_noexcept.
+Print Assumptions NativeScalarCallExecution.ScalarCallExecution.unwind_preserves_locals.
+Print Assumptions NativeScalarCallExecution.ScalarCallExecution.run_unique.
+From CppL Require NativeScalarControlLowering.
+Print Assumptions NativeScalarControlLowering.ScalarControlLowering.instruction_count_positive.
+Print Assumptions NativeScalarControlLowering.ScalarControlLowering.lowering_with_exact_length.
+Print Assumptions NativeScalarControlLowering.ScalarControlLowering.lowering_exact_length.
+Print Assumptions NativeScalarControlLowering.ScalarControlLowering.loop_header_exact.
+Print Assumptions NativeScalarControlLowering.ScalarControlLowering.top_level_break_refused.
+Print Assumptions NativeScalarControlLowering.ScalarControlLowering.top_level_continue_refused.
+Print Assumptions NativeScalarControlLowering.ScalarControlLowering.candidate_program_valid.
+Print Assumptions NativeScalarControlLowering.ScalarControlLowering.candidate_exact_body.
+From CppL Require NativeScalarCallSafety.
+Print Assumptions NativeScalarCallSafety.ScalarCallSafety.valid_function_at.
+Print Assumptions NativeScalarCallSafety.ScalarCallSafety.target_has_instruction.
+Print Assumptions NativeScalarCallSafety.ScalarCallSafety.well_formed_frame_has_instruction.
+Print Assumptions NativeScalarCallSafety.ScalarCallSafety.enter_wf.
+Print Assumptions NativeScalarCallSafety.ScalarCallSafety.local_step_wf.
+Print Assumptions NativeScalarCallSafety.ScalarCallSafety.invoke_step_wf.
+Print Assumptions NativeScalarCallSafety.ScalarCallSafety.resume_wf.
+Print Assumptions NativeScalarCallSafety.ScalarCallSafety.unwind_wf.
+Print Assumptions NativeScalarCallSafety.ScalarCallSafety.activate_ok.
+Print Assumptions NativeScalarCallSafety.ScalarCallSafety.step_preserves_contract.
+Print Assumptions NativeScalarCallSafety.ScalarCallSafety.scalar_run_contract.
+Print Assumptions NativeScalarCallSafety.ScalarCallSafety.scalar_run_no_undefined.
 
-From CppL Require NativeClangEffects.
-Print Assumptions NativeClangEffects.ClangEffects.action_coverage_exact.
-Print Assumptions NativeClangEffects.ClangEffects.assignment_not_pure.
-Print Assumptions NativeClangEffects.ClangEffects.set_slot_same.
-Print Assumptions NativeClangEffects.ClangEffects.set_slot_other.
-Print Assumptions NativeClangEffects.ClangEffects.assignment_exact.
-Print Assumptions NativeClangEffects.ClangEffects.assignment_missing_slot_undefined.
-Print Assumptions NativeClangEffects.ClangEffects.assignment_target_type.
-Print Assumptions NativeClangEffects.ClangEffects.assignment_frame.
-Print Assumptions NativeClangEffects.ClangEffects.assignment_wp.
-Print Assumptions NativeClangEffects.ClangEffects.effect_leaf_refused.
-Print Assumptions NativeClangEffects.ClangEffects.effect_leaf_exact.
-
-From CppL Require NativeClangExpressions.
-Print Assumptions NativeClangExpressions.ClangExpressionLowering.expression_coverage_exact.
-Print Assumptions NativeClangExpressions.ClangExpressionLowering.wrong_role_refused.
-Print Assumptions NativeClangExpressions.ClangExpressionLowering.missing_annotation_refused.
-Print Assumptions NativeClangExpressions.ClangExpressionLowering.binary_candidate_typed.
-Print Assumptions NativeClangExpressions.ClangExpressionLowering.translated_body_has_all_leaves.
-Print Assumptions NativeClangExpressions.ClangExpressionLowering.expression_leaf_exact.
-Print Assumptions NativeClangExpressions.ClangExpressionLowering.unsupported_leaf_never_returns.
-
-From CppL Require NativeClangFragment.
-Print Assumptions NativeClangFragment.ClangFragmentRefinement.combine_many_covered.
-Print Assumptions NativeClangFragment.ClangFragmentRefinement.translation_leaves_exist.
-Print Assumptions NativeClangFragment.ClangFragmentRefinement.unsupported_root_refused.
-Print Assumptions NativeClangFragment.ClangFragmentRefinement.missing_root_refused.
-Print Assumptions NativeClangFragment.ClangFragmentRefinement.forward_from_at.
-Print Assumptions NativeClangFragment.ClangFragmentRefinement.snapshot_child_bounds.
-
-From CppL Require NativeClangFunction.
-Print Assumptions NativeClangFunction.ClangFunction.unique_ids_sound.
-Print Assumptions NativeClangFunction.ClangFunction.signature_unique_parameters.
-Print Assumptions NativeClangFunction.ClangFunction.local_matches_exact.
-Print Assumptions NativeClangFunction.ClangFunction.signature_binds_local.
-Print Assumptions NativeClangFunction.ClangFunction.bound_arguments_exact.
-Print Assumptions NativeClangFunction.ClangFunction.missing_binding.
-Print Assumptions NativeClangFunction.ClangFunction.lookup_unique.
-Print Assumptions NativeClangFunction.ClangFunction.bound_argument_at.
-Print Assumptions NativeClangFunction.ClangFunction.translated_signature_exact.
-Print Assumptions NativeClangFunction.ClangFunction.prepare_exact.
-Print Assumptions NativeClangFunction.ClangFunction.finish_return_type.
-Print Assumptions NativeClangFunction.ClangFunction.invocation_return_type.
-Print Assumptions NativeClangFunction.ClangFunction.refusal_is_not_execution.
-Print Assumptions NativeClangFunction.ClangFunction.verified_invocation.
-Print Assumptions NativeClangFunction.ClangFunction.total_verified_invocation.
-
-From CppL Require NativeClangInventory.
-Print Assumptions NativeClangInventory.ClangInventoryRefinement.parents_exact.
-Print Assumptions NativeClangInventory.ClangInventoryRefinement.inventory_shape.
-Print Assumptions NativeClangInventory.ClangInventoryRefinement.inventory_nonempty.
-Print Assumptions NativeClangInventory.ClangInventoryRefinement.inventory_parent_count.
-Print Assumptions NativeClangInventory.ClangInventoryRefinement.inventory_nonroot_parent.
-Print Assumptions NativeClangInventory.ClangInventoryRefinement.inventory_all_reachable.
-Print Assumptions NativeClangInventory.ClangInventoryRefinement.inventory_root_has_no_parent.
-
-From CppL Require NativeClangValidation.
-Print Assumptions NativeClangValidation.ClangValidationRefinement.source_candidate_refinement.
-Print Assumptions NativeClangValidation.ClangValidationRefinement.source_candidate_no_undefined.
-
+From CppL Require NativeObjectTransfer.
+Print Assumptions NativeObjectTransfer.ObjectTransfer.reowner_wf.
+Print Assumptions NativeObjectTransfer.ObjectTransfer.reowner_read.
+Print Assumptions NativeObjectTransfer.ObjectTransfer.move_construct_projection.
+Print Assumptions NativeObjectTransfer.ObjectTransfer.move_assign_projection.
+Print Assumptions NativeObjectTransfer.ObjectTransfer.move_construct_exact.
+Print Assumptions NativeObjectTransfer.ObjectTransfer.move_construct_wf.
+Print Assumptions NativeObjectTransfer.ObjectTransfer.move_construct_values.
+Print Assumptions NativeObjectTransfer.ObjectTransfer.move_construct_keeps_pointer.
+Print Assumptions NativeObjectTransfer.ObjectTransfer.move_assign_self.
+Print Assumptions NativeObjectTransfer.ObjectTransfer.move_assign_distinct_exact.
+Print Assumptions NativeObjectTransfer.ObjectTransfer.move_assign_wf.
+Print Assumptions NativeObjectTransfer.ObjectTransfer.move_assign_values.
+Print Assumptions NativeObjectTransfer.ObjectTransfer.move_assign_invalidates_old_destination.
+Print Assumptions NativeObjectTransfer.ObjectTransfer.copy_construct_exact.
+Print Assumptions NativeObjectTransfer.ObjectTransfer.copy_construct_wf.
+Print Assumptions NativeObjectTransfer.ObjectTransfer.copy_construct_values.
+Print Assumptions NativeObjectTransfer.ObjectTransfer.copy_construct_fresh_owner.
+Print Assumptions NativeObjectTransfer.ObjectTransfer.copy_construct_exception_unchanged.
+Print Assumptions NativeObjectTransfer.ObjectTransfer.copy_assign_distinct_exact.
+Print Assumptions NativeObjectTransfer.ObjectTransfer.copy_assign_self.
+Print Assumptions NativeObjectTransfer.ObjectTransfer.copy_assign_exception_unchanged.
+Print Assumptions NativeObjectTransfer.ObjectTransfer.copy_assign_wf.
+Print Assumptions NativeObjectTransfer.ObjectTransfer.copy_assign_values.
+Print Assumptions NativeObjectTransfer.ObjectTransfer.copy_assign_replaces_token.
+Print Assumptions NativeObjectTransfer.ObjectTransfer.copy_construct_success_projection.
+Print Assumptions NativeObjectTransfer.ObjectTransfer.copy_assign_success_projection.
+Print Assumptions NativeObjectTransfer.ObjectTransfer.execute_returned_wf.
+Print Assumptions NativeObjectTransfer.ObjectTransfer.execute_raised_wf.
+Print Assumptions NativeObjectTransfer.ObjectTransfer.execute_preserves_memory.
 From CppL Require NativeConstructionSequence.
 Print Assumptions NativeConstructionSequence.ConstructionSequence.initialization_exact.
 Print Assumptions NativeConstructionSequence.ConstructionSequence.finalization_exact.
@@ -3058,32 +3207,6 @@ Print Assumptions NativeConstructionSequence.ConstructionSequence.exceptional_cl
 Print Assumptions NativeConstructionSequence.ConstructionSequence.partial_construction_unwinds_prefix.
 Print Assumptions NativeConstructionSequence.ConstructionSequence.double_exception_terminates.
 Print Assumptions NativeConstructionSequence.ConstructionSequence.destructor_failure_after_return.
-
-From CppL Require NativeExpressionObligations.
-Print Assumptions NativeExpressionObligations.ExpressionObligations.accepts_exact.
-Print Assumptions NativeExpressionObligations.ExpressionObligations.wp_exact.
-Print Assumptions NativeExpressionObligations.ExpressionObligations.wp_evaluates.
-Print Assumptions NativeExpressionObligations.ExpressionObligations.wp_consequence.
-Print Assumptions NativeExpressionObligations.ExpressionObligations.wp_conjunction.
-Print Assumptions NativeExpressionObligations.ExpressionObligations.defined_exact.
-Print Assumptions NativeExpressionObligations.ExpressionObligations.execute_wp.
-Print Assumptions NativeExpressionObligations.ExpressionObligations.wp_no_undefined.
-Print Assumptions NativeExpressionObligations.ExpressionObligations.wp_and_skipped.
-Print Assumptions NativeExpressionObligations.ExpressionObligations.wp_or_skipped.
-Print Assumptions NativeExpressionObligations.ExpressionObligations.wp_select_true.
-Print Assumptions NativeExpressionObligations.ExpressionObligations.wp_select_false.
-
-From CppL Require NativeIndirectCallContracts.
-Print Assumptions NativeIndirectCallContracts.IndirectCallContracts.activate_closed.
-Print Assumptions NativeIndirectCallContracts.IndirectCallContracts.closed_enter.
-Print Assumptions NativeIndirectCallContracts.IndirectCallContracts.step_preserves_closure.
-Print Assumptions NativeIndirectCallContracts.IndirectCallContracts.reachable_frames_closed.
-Print Assumptions NativeIndirectCallContracts.IndirectCallContracts.indirect_instruction_contract.
-Print Assumptions NativeIndirectCallContracts.IndirectCallContracts.activate_ok.
-Print Assumptions NativeIndirectCallContracts.IndirectCallContracts.step_preserves_contract.
-Print Assumptions NativeIndirectCallContracts.IndirectCallContracts.run_contract.
-Print Assumptions NativeIndirectCallContracts.IndirectCallContracts.run_no_undefined.
-Print Assumptions NativeIndirectCallContracts.IndirectCallContracts.bound_run_contract.
 
 From CppL Require NativeIndirectCalls.
 Print Assumptions NativeIndirectCalls.IndirectCalls.at_site_exact.
@@ -3112,11 +3235,30 @@ Print Assumptions NativeIndirectCalls.IndirectCalls.bound_valid_exact.
 Print Assumptions NativeIndirectCalls.IndirectCalls.inventory_omission_refused.
 Print Assumptions NativeIndirectCalls.IndirectCalls.bound_run_refines.
 
-From CppL Require NativeLeafCoverage.
-Print Assumptions NativeLeafCoverage.LeafCoverageRefinement.covered_step_preserved.
-Print Assumptions NativeLeafCoverage.LeafCoverageRefinement.checked_leaves_step.
-Print Assumptions NativeLeafCoverage.LeafCoverageRefinement.checked_leaves_trace.
-Print Assumptions NativeLeafCoverage.LeafCoverageRefinement.checked_leaves_terminal.
+From CppL Require NativeIndirectCallContracts.
+Print Assumptions NativeIndirectCallContracts.IndirectCallContracts.activate_closed.
+Print Assumptions NativeIndirectCallContracts.IndirectCallContracts.closed_enter.
+Print Assumptions NativeIndirectCallContracts.IndirectCallContracts.step_preserves_closure.
+Print Assumptions NativeIndirectCallContracts.IndirectCallContracts.reachable_frames_closed.
+Print Assumptions NativeIndirectCallContracts.IndirectCallContracts.indirect_instruction_contract.
+Print Assumptions NativeIndirectCallContracts.IndirectCallContracts.activate_ok.
+Print Assumptions NativeIndirectCallContracts.IndirectCallContracts.step_preserves_contract.
+Print Assumptions NativeIndirectCallContracts.IndirectCallContracts.run_contract.
+Print Assumptions NativeIndirectCallContracts.IndirectCallContracts.run_no_undefined.
+Print Assumptions NativeIndirectCallContracts.IndirectCallContracts.bound_run_contract.
+
+From CppL Require NativeCallControlFlow.
+Print Assumptions NativeCallControlFlow.CallControlFlow.scalar_local_edge.
+Print Assumptions NativeCallControlFlow.CallControlFlow.scalar_call_edge.
+Print Assumptions NativeCallControlFlow.CallControlFlow.indirect_local_edge.
+Print Assumptions NativeCallControlFlow.CallControlFlow.indirect_call_edge.
+Print Assumptions NativeCallControlFlow.CallControlFlow.event_exists_for_step.
+Print Assumptions NativeCallControlFlow.CallControlFlow.labeled_step_exact.
+Print Assumptions NativeCallControlFlow.CallControlFlow.trace_projects.
+Print Assumptions NativeCallControlFlow.CallControlFlow.every_run_has_trace.
+Print Assumptions NativeCallControlFlow.CallControlFlow.event_local_covered.
+Print Assumptions NativeCallControlFlow.CallControlFlow.event_call_covered.
+Print Assumptions NativeCallControlFlow.CallControlFlow.trace_append.
 
 From CppL Require NativeLibraryComposition.
 Print Assumptions NativeLibraryComposition.NativeLibraryComposition.push_many_values.
@@ -3154,162 +3296,6 @@ Print Assumptions NativeLibraryComposition.NativeLibraryComposition.before_zero_
 Print Assumptions NativeLibraryComposition.NativeLibraryComposition.before_zero_nonzero.
 Print Assumptions NativeLibraryComposition.NativeLibraryComposition.c_string_without_embedded_zero.
 
-From CppL Require NativeMemoryOperations.
-Print Assumptions NativeMemoryOperations.MemoryOperations.read_guard_exact.
-Print Assumptions NativeMemoryOperations.MemoryOperations.write_guard_exact.
-Print Assumptions NativeMemoryOperations.MemoryOperations.action_ready_exact.
-Print Assumptions NativeMemoryOperations.MemoryOperations.action_preserves_memory.
-Print Assumptions NativeMemoryOperations.MemoryOperations.ready_action_safe.
-Print Assumptions NativeMemoryOperations.MemoryOperations.read_safe.
-Print Assumptions NativeMemoryOperations.MemoryOperations.write_preserves_layout.
-Print Assumptions NativeMemoryOperations.MemoryOperations.store_read_same.
-Print Assumptions NativeMemoryOperations.MemoryOperations.store_read_other.
-Print Assumptions NativeMemoryOperations.MemoryOperations.cleanup_preserves_memory.
-Print Assumptions NativeMemoryOperations.MemoryOperations.cleanup_empty.
-Print Assumptions NativeMemoryOperations.MemoryOperations.cleanup_next.
-Print Assumptions NativeMemoryOperations.MemoryOperations.cleanup_unwind.
-Print Assumptions NativeMemoryOperations.MemoryOperations.cleanup_normal.
-
-From CppL Require NativeObjectScopes.
-Print Assumptions NativeObjectScopes.ObjectScopes.construct_returned_exact.
-Print Assumptions NativeObjectScopes.ObjectScopes.construct_raised_unchanged.
-Print Assumptions NativeObjectScopes.ObjectScopes.construct_owns.
-Print Assumptions NativeObjectScopes.ObjectScopes.construct_other_slot.
-Print Assumptions NativeObjectScopes.ObjectScopes.construct_other_value.
-Print Assumptions NativeObjectScopes.ObjectScopes.construct_wf.
-Print Assumptions NativeObjectScopes.ObjectScopes.destroy_slot_exact.
-Print Assumptions NativeObjectScopes.ObjectScopes.destroy_other_slot.
-Print Assumptions NativeObjectScopes.ObjectScopes.construct_refused_when_live.
-Print Assumptions NativeObjectScopes.ObjectScopes.scope_construct_failure.
-Print Assumptions NativeObjectScopes.ObjectScopes.scope_construct_undefined.
-Print Assumptions NativeObjectScopes.ObjectScopes.scope_construct_success.
-Print Assumptions NativeObjectScopes.ObjectScopes.untouched_slot_preserved.
-Print Assumptions NativeObjectScopes.ObjectScopes.scope_safe.
-Print Assumptions NativeObjectScopes.ObjectScopes.scope_releases_constructed.
-Print Assumptions NativeObjectScopes.ObjectScopes.inner_exception_unwinds_outer.
-Print Assumptions NativeObjectScopes.ObjectScopes.scope_normal_invalidates_pointer.
-Print Assumptions NativeObjectScopes.ObjectScopes.scope_exception_invalidates_pointer.
-
-From CppL Require NativeObjectTransfer.
-Print Assumptions NativeObjectTransfer.ObjectTransfer.reowner_wf.
-Print Assumptions NativeObjectTransfer.ObjectTransfer.reowner_read.
-Print Assumptions NativeObjectTransfer.ObjectTransfer.move_construct_projection.
-Print Assumptions NativeObjectTransfer.ObjectTransfer.move_assign_projection.
-Print Assumptions NativeObjectTransfer.ObjectTransfer.move_construct_exact.
-Print Assumptions NativeObjectTransfer.ObjectTransfer.move_construct_wf.
-Print Assumptions NativeObjectTransfer.ObjectTransfer.move_construct_values.
-Print Assumptions NativeObjectTransfer.ObjectTransfer.move_construct_keeps_pointer.
-Print Assumptions NativeObjectTransfer.ObjectTransfer.move_assign_self.
-Print Assumptions NativeObjectTransfer.ObjectTransfer.move_assign_distinct_exact.
-Print Assumptions NativeObjectTransfer.ObjectTransfer.move_assign_wf.
-Print Assumptions NativeObjectTransfer.ObjectTransfer.move_assign_values.
-Print Assumptions NativeObjectTransfer.ObjectTransfer.move_assign_invalidates_old_destination.
-Print Assumptions NativeObjectTransfer.ObjectTransfer.copy_construct_exact.
-Print Assumptions NativeObjectTransfer.ObjectTransfer.copy_construct_wf.
-Print Assumptions NativeObjectTransfer.ObjectTransfer.copy_construct_values.
-Print Assumptions NativeObjectTransfer.ObjectTransfer.copy_construct_fresh_owner.
-Print Assumptions NativeObjectTransfer.ObjectTransfer.copy_construct_exception_unchanged.
-Print Assumptions NativeObjectTransfer.ObjectTransfer.copy_assign_distinct_exact.
-Print Assumptions NativeObjectTransfer.ObjectTransfer.copy_assign_self.
-Print Assumptions NativeObjectTransfer.ObjectTransfer.copy_assign_exception_unchanged.
-Print Assumptions NativeObjectTransfer.ObjectTransfer.copy_assign_wf.
-Print Assumptions NativeObjectTransfer.ObjectTransfer.copy_assign_values.
-Print Assumptions NativeObjectTransfer.ObjectTransfer.copy_assign_replaces_token.
-Print Assumptions NativeObjectTransfer.ObjectTransfer.copy_construct_success_projection.
-Print Assumptions NativeObjectTransfer.ObjectTransfer.copy_assign_success_projection.
-Print Assumptions NativeObjectTransfer.ObjectTransfer.execute_returned_wf.
-Print Assumptions NativeObjectTransfer.ObjectTransfer.execute_raised_wf.
-Print Assumptions NativeObjectTransfer.ObjectTransfer.execute_preserves_memory.
-
-From CppL Require NativeScalarCallExecution.
-Print Assumptions NativeScalarCallExecution.ScalarCallExecution.replace_slot_length.
-Print Assumptions NativeScalarCallExecution.ScalarCallExecution.replace_slot_at.
-Print Assumptions NativeScalarCallExecution.ScalarCallExecution.replace_slot_other.
-Print Assumptions NativeScalarCallExecution.ScalarCallExecution.program_instruction_valid.
-Print Assumptions NativeScalarCallExecution.ScalarCallExecution.checked_entry_exists.
-Print Assumptions NativeScalarCallExecution.ScalarCallExecution.checked_call_resolves.
-Print Assumptions NativeScalarCallExecution.ScalarCallExecution.bind_parameters_length.
-Print Assumptions NativeScalarCallExecution.ScalarCallExecution.write_slot_exact.
-Print Assumptions NativeScalarCallExecution.ScalarCallExecution.enter_exact.
-Print Assumptions NativeScalarCallExecution.ScalarCallExecution.resume_exact.
-Print Assumptions NativeScalarCallExecution.ScalarCallExecution.unwind_noexcept.
-Print Assumptions NativeScalarCallExecution.ScalarCallExecution.unwind_preserves_locals.
-Print Assumptions NativeScalarCallExecution.ScalarCallExecution.run_unique.
-
-From CppL Require NativeScalarCallSafety.
-Print Assumptions NativeScalarCallSafety.ScalarCallSafety.valid_function_at.
-Print Assumptions NativeScalarCallSafety.ScalarCallSafety.target_has_instruction.
-Print Assumptions NativeScalarCallSafety.ScalarCallSafety.well_formed_frame_has_instruction.
-Print Assumptions NativeScalarCallSafety.ScalarCallSafety.enter_wf.
-Print Assumptions NativeScalarCallSafety.ScalarCallSafety.local_step_wf.
-Print Assumptions NativeScalarCallSafety.ScalarCallSafety.invoke_step_wf.
-Print Assumptions NativeScalarCallSafety.ScalarCallSafety.resume_wf.
-Print Assumptions NativeScalarCallSafety.ScalarCallSafety.unwind_wf.
-Print Assumptions NativeScalarCallSafety.ScalarCallSafety.activate_ok.
-Print Assumptions NativeScalarCallSafety.ScalarCallSafety.step_preserves_contract.
-Print Assumptions NativeScalarCallSafety.ScalarCallSafety.scalar_run_contract.
-Print Assumptions NativeScalarCallSafety.ScalarCallSafety.scalar_run_no_undefined.
-
-From CppL Require NativeScalarControlLowering.
-Print Assumptions NativeScalarControlLowering.ScalarControlLowering.instruction_count_positive.
-Print Assumptions NativeScalarControlLowering.ScalarControlLowering.lowering_with_exact_length.
-Print Assumptions NativeScalarControlLowering.ScalarControlLowering.lowering_exact_length.
-Print Assumptions NativeScalarControlLowering.ScalarControlLowering.loop_header_exact.
-Print Assumptions NativeScalarControlLowering.ScalarControlLowering.top_level_break_refused.
-Print Assumptions NativeScalarControlLowering.ScalarControlLowering.top_level_continue_refused.
-Print Assumptions NativeScalarControlLowering.ScalarControlLowering.candidate_program_valid.
-Print Assumptions NativeScalarControlLowering.ScalarControlLowering.candidate_exact_body.
-
-From CppL Require NativeScopeCleanup.
-Print Assumptions NativeScopeCleanup.ScopeCleanup.drop_same.
-Print Assumptions NativeScopeCleanup.ScopeCleanup.drop_other.
-Print Assumptions NativeScopeCleanup.ScopeCleanup.live_after_other_drop.
-Print Assumptions NativeScopeCleanup.ScopeCleanup.remaining_live.
-Print Assumptions NativeScopeCleanup.ScopeCleanup.cleanup_complete.
-Print Assumptions NativeScopeCleanup.ScopeCleanup.cleanup_slot_exact.
-Print Assumptions NativeScopeCleanup.ScopeCleanup.cleanup_removes_every_slot.
-Print Assumptions NativeScopeCleanup.ScopeCleanup.cleanup_preserves_unrelated_slot.
-Print Assumptions NativeScopeCleanup.ScopeCleanup.cleanup_success_wf.
-Print Assumptions NativeScopeCleanup.ScopeCleanup.cleanup_layout_old.
-Print Assumptions NativeScopeCleanup.ScopeCleanup.cleanup_dead_layout_stays_dead.
-Print Assumptions NativeScopeCleanup.ScopeCleanup.cleanup_invalidates_owned_pointer.
-Print Assumptions NativeScopeCleanup.ScopeCleanup.unwind_all_constructed.
-
-From CppL Require NativeStatementLowering.
-Print Assumptions NativeStatementLowering.StatementLoweringRefinement.lowering_step_exact.
-Print Assumptions NativeStatementLowering.StatementLoweringRefinement.lowering_reaches.
-Print Assumptions NativeStatementLowering.StatementLoweringRefinement.lowering_terminal.
-Print Assumptions NativeStatementLowering.StatementLoweringRefinement.lowering_step_lift.
-Print Assumptions NativeStatementLowering.StatementLoweringRefinement.lowering_reaches_lift.
-Print Assumptions NativeStatementLowering.StatementLoweringRefinement.lowering_terminal_lift.
-
-From CppL Require NativeStatementObligations.
-Print Assumptions NativeStatementObligations.StatementObligations.completed_mono.
-Print Assumptions NativeStatementObligations.StatementObligations.sequence_completed.
-Print Assumptions NativeStatementObligations.StatementObligations.branch_completed.
-Print Assumptions NativeStatementObligations.StatementObligations.loop_completed.
-Print Assumptions NativeStatementObligations.StatementObligations.catch_completed.
-Print Assumptions NativeStatementObligations.StatementObligations.scope_completed.
-Print Assumptions NativeStatementObligations.StatementObligations.noexcept_completed.
-Print Assumptions NativeStatementObligations.StatementObligations.verifies_sound.
-Print Assumptions NativeStatementObligations.StatementObligations.completed_postcondition.
-Print Assumptions NativeStatementObligations.StatementObligations.verified_no_undefined.
-Print Assumptions NativeStatementObligations.StatementObligations.ranked_body_descends.
-
-From CppL Require NativeStatementTermination.
-Print Assumptions NativeStatementTermination.StatementTermination.common_fuel.
-Print Assumptions NativeStatementTermination.StatementTermination.finite_sequence_next.
-Print Assumptions NativeStatementTermination.StatementTermination.finite_sequence_escape.
-Print Assumptions NativeStatementTermination.StatementTermination.sequence_terminates.
-Print Assumptions NativeStatementTermination.StatementTermination.branch_terminates.
-Print Assumptions NativeStatementTermination.StatementTermination.finite_while_continue.
-Print Assumptions NativeStatementTermination.StatementTermination.finite_while_exit.
-Print Assumptions NativeStatementTermination.StatementTermination.ranked_while_terminates.
-Print Assumptions NativeStatementTermination.StatementTermination.scope_terminates.
-Print Assumptions NativeStatementTermination.StatementTermination.noexcept_terminates.
-Print Assumptions NativeStatementTermination.StatementTermination.catch_terminates.
-Print Assumptions NativeStatementTermination.StatementTermination.total_correctness.
-
 From CppL Require NativeSumLifetime.
 Print Assumptions NativeSumLifetime.NativeSumLifetime.has_value_exact.
 Print Assumptions NativeSumLifetime.NativeSumLifetime.active_value_exact.
@@ -3337,10 +3323,32 @@ Print Assumptions NativeSumLifetime.NativeSumLifetime.variant_emplace_checked.
 Print Assumptions NativeSumLifetime.NativeSumLifetime.variant_inplace_failure_wf.
 Print Assumptions NativeSumLifetime.NativeSumLifetime.variant_prepared_failure_wf.
 
-From CppL Require NativeValidatedLowering.
-Print Assumptions NativeValidatedLowering.ValidatedLoweringRefinement.lookup_member.
-Print Assumptions NativeValidatedLowering.ValidatedLoweringRefinement.unique_lookup.
-Print Assumptions NativeValidatedLowering.ValidatedLoweringRefinement.admitted_checked.
-Print Assumptions NativeValidatedLowering.ValidatedLoweringRefinement.missing_mapping_refused.
-Print Assumptions NativeValidatedLowering.ValidatedLoweringRefinement.validated_lowering_terminal.
-Print Assumptions NativeValidatedLowering.ValidatedLoweringRefinement.validated_lowering_no_ub.
+From CppL Require RefinementWire.
+Print Assumptions RefinementWire.RefinementWire.decode_bytes_encode.
+Print Assumptions RefinementWire.RefinementWire.decode_bytes_valid.
+Print Assumptions RefinementWire.RefinementWire.fields_exact.
+Print Assumptions RefinementWire.RefinementWire.field_exact.
+Print Assumptions RefinementWire.RefinementWire.decode_list_exact.
+Print Assumptions RefinementWire.RefinementWire.decode_list_length.
+Print Assumptions RefinementWire.RefinementWire.decode_list_lookup.
+Print Assumptions RefinementWire.RefinementWire.list_of_exact.
+Print Assumptions RefinementWire.RefinementWire.optional_exact.
+Print Assumptions RefinementWire.RefinementWire.all_fields_exact.
+Print Assumptions RefinementWire.RefinementWire.forall2_impl_local.
+Print Assumptions RefinementWire.RefinementWire.shape_bytes_exact.
+Print Assumptions RefinementWire.RefinementWire.shape_choice_member.
+Print Assumptions RefinementWire.RefinementWire.check_shape_sound.
+Print Assumptions RefinementWire.RefinementWire.all_fields_monotone.
+Print Assumptions RefinementWire.RefinementWire.check_shape_more_fuel.
+Print Assumptions RefinementWire.RefinementWire.check_shape_monotone.
+Print Assumptions RefinementWire.RefinementWire.shaped_record_field.
+
+From CppL Require RefinementWireEquality.
+Print Assumptions RefinementWireEquality.WireEquality.equal_list_sound.
+Print Assumptions RefinementWireEquality.WireEquality.equal_list_refl.
+Print Assumptions RefinementWireEquality.WireEquality.equal_sound.
+Print Assumptions RefinementWireEquality.WireEquality.equal_reflexive_bounded.
+Print Assumptions RefinementWireEquality.WireEquality.in_list_sound.
+Print Assumptions RefinementWireEquality.WireEquality.unique_sound_bounded.
+Print Assumptions RefinementWireEquality.WireEquality.same_keys_exact.
+

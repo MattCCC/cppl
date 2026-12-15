@@ -9,6 +9,7 @@
 #include "cppl/testing/test.hpp"
 
 #include <compare>
+#include <variant>
 
 namespace {
 namespace k = cppl::kernel;
@@ -70,6 +71,23 @@ const auto indexed = k::Type::indexed(u32, 4);
 const auto zero = k::Term::literal(u32.integer_type(), 0);
 const auto one = k::Term::literal(u32.integer_type(), 1);
 } // namespace
+
+CPPL_TEST(keyed_observations_require_the_nominal_signature_and_exact_key) {
+    const auto boolean = k::Type{k::kBoolean};
+    const auto lookup = k::Type::value("cppl:math:lookup", {u32, boolean});
+    const auto at = k::Term::element(lookup, variable, zero);
+    CPPL_CHECK(reflexive(lookup, boolean, at));
+    CPPL_CHECK_EQ(*k::normalize({}, at), at);
+    CPPL_CHECK(!reflexive(lookup, u32, at));
+    CPPL_CHECK(!reflexive(object, boolean, at));
+    CPPL_CHECK(!reflexive(lookup, boolean, k::Term::element(lookup, variable, k::Term::literal(k::kBoolean, 0))));
+    for (const auto& wrong : {k::Type::value("other", {u32, boolean}), k::Type::value("cppl:math:lookup", {u32}),
+                              k::Type::value("cppl:math:lookup", {u32, boolean, u32})}) {
+        CPPL_CHECK(!reflexive(wrong, boolean, k::Term::element(wrong, variable, zero)));
+    }
+    CPPL_CHECK(!k::check({}, k::Proposition::for_all(lookup, k::predicate(at, true)),
+                         k::ProofTerm::forall_introduction(lookup, k::ProofTerm::reflexivity()), {}));
+}
 
 CPPL_TEST(indexed_observations_have_checked_types) {
     CPPL_CHECK(reflexive(indexed, u32, k::Term::element(indexed, variable, zero)));

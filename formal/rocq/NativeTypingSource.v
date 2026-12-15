@@ -95,11 +95,17 @@ Definition typing_source_lines : list string := [
   "                return signature.projections[node.index];";
   "";
   "            } else if constexpr (std::is_same_v<Node, Element>) {";
-  "                // FOUNDATIONS.md 45. The index is typed but unconstrained: the";
-  "                // observation is total, and `index < extent` is a separate";
-  "                // obligation this rule deliberately does not require.";
-  "                if (!is_supported(node.domain) || !node.domain.is_indexed())";
-  "                    return fail(CoreErrorKind::MalformedType, ""element requires a valid indexed domain"");";
+  "                // A fixed array admits an integer index. A proof-only lookup";
+  "                // admits precisely the key type in its nominal signature.";
+  "                // Both observations are total in the core; source bounds and";
+  "                // map membership are independent verification obligations.";
+  "                if (!is_supported(node.domain))";
+  "                    return fail(CoreErrorKind::MalformedType, ""element requires a supported domain"");";
+  "                const auto* lookup = std::get_if<ValueType>(&node.domain.node);";
+  "                if (lookup != nullptr && (lookup->identity != ""cppl:math:lookup"" || lookup->projections.size() != 2))";
+  "                    lookup = nullptr;";
+  "                if (!node.domain.is_indexed() && lookup == nullptr)";
+  "                    return fail(CoreErrorKind::MalformedType, ""element requires an indexed or keyed domain"");";
   "                if (node.arguments.size() != 2)";
   "                    return fail(CoreErrorKind::ArityMismatch, ""element requires exactly one subject and one index"");";
   "                auto subject = type_of_impl(context, locals, node.arguments[0], limits, depth + 1);";
@@ -110,6 +116,11 @@ Definition typing_source_lines : list string := [
   "                auto index = type_of_impl(context, locals, node.arguments[1], limits, depth + 1);";
   "                if (!index)";
   "                    return index;";
+  "                if (lookup != nullptr) {";
+  "                    if (*index != lookup->projections[0])";
+  "                        return fail(CoreErrorKind::TypeMismatch, ""lookup key disagrees with its formal signature"");";
+  "                    return lookup->projections[1];";
+  "                }";
   "                if (!index->is_integer())";
   "                    return fail(CoreErrorKind::TypeMismatch, ""element index must be an integer"");";
   "                return std::get<IndexedType>(node.domain.node).element[0];";
@@ -656,11 +667,12 @@ Definition normalization_source_lines : list string := [
   "                        return fail(CoreErrorKind::MalformedPrimitive, ""malformed projection"");";
   "                    return Term{Projection{node.domain, node.index, std::move(arguments)}};";
   "                } else if constexpr (std::is_same_v<Node, Element>) {";
-  "                    // Normalizing the subject and index is all there is to do:";
-  "                    // the observation is uninterpreted, so it has no reduction";
-  "                    // rule and never selects a component of anything";
-  "                    // (FOUNDATIONS.md 45).";
-  "                    if (!is_supported(node.domain) || !node.domain.is_indexed() || arguments.size() != 2)";
+  "                    // Indexed and keyed observations remain uninterpreted.";
+  "                    // Normalize only the subject and key, not the observation.";
+  "                    const auto* lookup = std::get_if<ValueType>(&node.domain.node);";
+  "                    const bool keyed =";
+  "                        lookup != nullptr && lookup->identity == ""cppl:math:lookup"" && lookup->projections.size() == 2;";
+  "                    if (!is_supported(node.domain) || (!node.domain.is_indexed() && !keyed) || arguments.size() != 2)";
   "                        return fail(CoreErrorKind::MalformedPrimitive, ""malformed element"");";
   "                    return Term{Element{node.domain, std::move(arguments)}};";
   "                } else if constexpr (std::is_same_v<Node, FloatPrim>) {";
@@ -720,3 +732,16 @@ Proof.
   split; [now apply (proj1 (recognize_normalization_source_exact _))|].
   eapply normalize_public_refines; [exact L|apply extended_primitive_contract; exact L|exact E].
 Qed.
+
+(* The keyed branch of the Element rule: a lookup is typed by its exact nominal
+   signature and key type, and only then. Refinement alone would also hold of
+   a model that refused every lookup. *)
+Definition typing_lookup id obs := infer_native_public typing_empty_sig [TValue id obs] 1
+  (Elem (TValue id obs) (Var 0) (Lit 16 false 0%Z)).
+Example native_typing_keyed_observation :
+  typing_lookup "cppl:math:lookup" [typing_u16;typing_i8] = Some typing_i8.
+Proof. vm_compute. reflexivity. Qed.
+Example native_typing_rejects_other_keyed_domains : map (fun d => typing_lookup (fst d) (snd d))
+  [("cppl:math:lookup",[typing_i8;typing_i8]); ("other",[typing_u16;typing_i8]);
+   ("cppl:math:lookup",[typing_u16]); ("cppl:math:lookup",[typing_u16;typing_i8;typing_u16])] = [None;None;None;None].
+Proof. vm_compute. reflexivity. Qed.

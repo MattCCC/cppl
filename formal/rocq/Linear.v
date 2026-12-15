@@ -582,9 +582,9 @@ Variable I : interp Abs.
 Hypothesis proj_ok : forall id obs i v T,
   ty_ok (TValue id obs) = true -> dom Abs I (TValue id obs) v ->
   nth_error obs i = Some T -> dom Abs I T (i_proj Abs I (TValue id obs) i v).
-Hypothesis elem_ok : forall U k v X x,
-  ty_ok (TIndexed U k) = true -> dom Abs I (TIndexed U k) v ->
-  is_int X = true -> dom Abs I X x -> dom Abs I U (i_elem Abs I (TIndexed U k) v x).
+Hypothesis elem_ok : forall D X U v x,
+  ty_ok D = true -> element_result D X = Some U -> dom Abs I D v ->
+  dom Abs I X x -> dom Abs I U (i_elem Abs I D v x).
 Hypothesis call_ok : forall d ps R args,
   sig d = Some (ps, R) -> Forall2 (dom Abs I) ps args -> dom Abs I R (i_call Abs I d args).
 Hypothesis call_body : forall d ps R b args,
@@ -1748,9 +1748,9 @@ Variable I : interp Abs.
 Hypothesis proj_ok : forall id obs i v T,
   ty_ok (TValue id obs) = true -> dom Abs I (TValue id obs) v ->
   nth_error obs i = Some T -> dom Abs I T (i_proj Abs I (TValue id obs) i v).
-Hypothesis elem_ok : forall U k v X x,
-  ty_ok (TIndexed U k) = true -> dom Abs I (TIndexed U k) v ->
-  is_int X = true -> dom Abs I X x -> dom Abs I U (i_elem Abs I (TIndexed U k) v x).
+Hypothesis elem_ok : forall D X U v x,
+  ty_ok D = true -> element_result D X = Some U -> dom Abs I D v ->
+  dom Abs I X x -> dom Abs I U (i_elem Abs I D v x).
 Hypothesis call_ok : forall d ps R args,
   sig d = Some (ps, R) -> Forall2 (dom Abs I) ps args -> dom Abs I R (i_call Abs I d args).
 Hypothesis call_body : forall d ps R b args,
@@ -1798,10 +1798,9 @@ Record model (C : context) : Type := {
   m_proj_ok : forall id obs i v T,
     ty_ok (TValue id obs) = true -> dom m_carrier m_interp (TValue id obs) v ->
     nth_error obs i = Some T -> dom m_carrier m_interp T (i_proj m_carrier m_interp (TValue id obs) i v);
-  m_elem_ok : forall U k v X x,
-    ty_ok (TIndexed U k) = true -> dom m_carrier m_interp (TIndexed U k) v ->
-    is_int X = true -> dom m_carrier m_interp X x ->
-    dom m_carrier m_interp U (i_elem m_carrier m_interp (TIndexed U k) v x);
+  m_elem_ok : forall D X U v x,
+    ty_ok D = true -> element_result D X = Some U -> dom m_carrier m_interp D v ->
+    dom m_carrier m_interp X x -> dom m_carrier m_interp U (i_elem m_carrier m_interp D v x);
   m_call_ok : forall d ps R args,
     c_sig C d = Some (ps, R) -> Forall2 (dom m_carrier m_interp) ps args ->
     dom m_carrier m_interp R (i_call m_carrier m_interp d args);

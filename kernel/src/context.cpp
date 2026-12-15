@@ -107,11 +107,17 @@ std::unexpected<CoreError> fail(CoreErrorKind kind, std::string detail) {
                 return signature.projections[node.index];
 
             } else if constexpr (std::is_same_v<Node, Element>) {
-                // FOUNDATIONS.md 45. The index is typed but unconstrained: the
-                // observation is total, and `index < extent` is a separate
-                // obligation this rule deliberately does not require.
-                if (!is_supported(node.domain) || !node.domain.is_indexed())
-                    return fail(CoreErrorKind::MalformedType, "element requires a valid indexed domain");
+                // A fixed array admits an integer index. A proof-only lookup
+                // admits precisely the key type in its nominal signature.
+                // Both observations are total in the core; source bounds and
+                // map membership are independent verification obligations.
+                if (!is_supported(node.domain))
+                    return fail(CoreErrorKind::MalformedType, "element requires a supported domain");
+                const auto* lookup = std::get_if<ValueType>(&node.domain.node);
+                if (lookup != nullptr && (lookup->identity != "cppl:math:lookup" || lookup->projections.size() != 2))
+                    lookup = nullptr;
+                if (!node.domain.is_indexed() && lookup == nullptr)
+                    return fail(CoreErrorKind::MalformedType, "element requires an indexed or keyed domain");
                 if (node.arguments.size() != 2)
                     return fail(CoreErrorKind::ArityMismatch, "element requires exactly one subject and one index");
                 auto subject = type_of_impl(context, locals, node.arguments[0], limits, depth + 1);
@@ -122,6 +128,11 @@ std::unexpected<CoreError> fail(CoreErrorKind kind, std::string detail) {
                 auto index = type_of_impl(context, locals, node.arguments[1], limits, depth + 1);
                 if (!index)
                     return index;
+                if (lookup != nullptr) {
+                    if (*index != lookup->projections[0])
+                        return fail(CoreErrorKind::TypeMismatch, "lookup key disagrees with its formal signature");
+                    return lookup->projections[1];
+                }
                 if (!index->is_integer())
                     return fail(CoreErrorKind::TypeMismatch, "element index must be an integer");
                 return std::get<IndexedType>(node.domain.node).element[0];
@@ -310,11 +321,12 @@ std::unexpected<CoreError> fail(CoreErrorKind kind, std::string detail) {
                         return fail(CoreErrorKind::MalformedPrimitive, "malformed projection");
                     return Term{Projection{node.domain, node.index, std::move(arguments)}};
                 } else if constexpr (std::is_same_v<Node, Element>) {
-                    // Normalizing the subject and index is all there is to do:
-                    // the observation is uninterpreted, so it has no reduction
-                    // rule and never selects a component of anything
-                    // (FOUNDATIONS.md 45).
-                    if (!is_supported(node.domain) || !node.domain.is_indexed() || arguments.size() != 2)
+                    // Indexed and keyed observations remain uninterpreted.
+                    // Normalize only the subject and key, not the observation.
+                    const auto* lookup = std::get_if<ValueType>(&node.domain.node);
+                    const bool keyed =
+                        lookup != nullptr && lookup->identity == "cppl:math:lookup" && lookup->projections.size() == 2;
+                    if (!is_supported(node.domain) || (!node.domain.is_indexed() && !keyed) || arguments.size() != 2)
                         return fail(CoreErrorKind::MalformedPrimitive, "malformed element");
                     return Term{Element{node.domain, std::move(arguments)}};
                 } else if constexpr (std::is_same_v<Node, FloatPrim>) {

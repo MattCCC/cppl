@@ -9,7 +9,7 @@ From Stdlib Require Import List Bool Arith Lia ZArith.
 From CppL Require Import Syntax Typing Checker Certificate NativeExecution
   NativeContainers NativeStackExecution NativeCheckerFrames NativeConfiguredCheck
   NativeAcceptance NativeRecursiveLifetime NativePublicSource NativeRecursiveValue NativeLayoutInjectivity.
-From CppL Require Import NativeFrameProgram.
+From CppL Require Import NativeFrameProgram NativeRuleControl.
 Import ListNotations.
 Local Open Scope nat_scope.
 
@@ -201,7 +201,7 @@ Proof.
   - destruct Q; solve_dispatch_safe IH V.
   - solve_dispatch_safe IH V.
   - destruct P as [U a b|U Q|U Q|A B|A B|A B|]; try (solve [solve_dispatch_safe IH V]).
-    destruct U as [w s|id obs|U n|F]; try (solve [solve_dispatch_safe IH V]). destruct s; solve_dispatch_safe IH V.
+    destruct (checked_motive m U Q); solve_dispatch_safe IH V.
   - solve_dispatch_safe IH V.
   - destruct Q; solve_dispatch_safe IH V.
   - solve_dispatch_safe IH V.

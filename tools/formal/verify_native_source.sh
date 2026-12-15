@@ -26,6 +26,7 @@ bash tools/formal/verify_native_kernel_host.sh "$out/NativeFactRowsInput.v"
 bash tools/formal/capture_native_sources.sh source "$root" "$out/NativeSourceInput.v"
 bash tools/formal/capture_native_sources.sh storage "$root" "$out/NativeStorageInput.v"
 bash tools/formal/capture_native_sources.sh layout "$root" "$out/NativeLayoutInput.v"
+bash tools/formal/capture_native_sources.sh induction "$root" "$out/NativeInductionInput.v"
 bash tools/formal/capture_native_sources.sh builder "$root" "$out/NativeBuilderInput.v"
 bash tools/formal/capture_native_sources.sh certificate "$root" "$out/NativeCertificateInput.v"
 bash tools/formal/capture_native_sources.sh substitution "$root" "$out/NativeSubstitutionInput.v"
@@ -55,11 +56,12 @@ COQC="$coqc" bash tools/formal/check.sh "$out" --native-inputs
     audit_input NativeFactRowsInput 6
     audit_input NativeStorageInput 4
     audit_input NativeLayoutInput 17
+    audit_input NativeInductionInput 7
     audit_input NativeBuilderInput 69
     audit_input NativeCertificateInput 9
     audit_input NativeSubstitutionInput 6
     audit_input NativeCheckerFrameInput 47
-    audit_input NativeTypingRowsInput 2
+    audit_input NativeTypingRowsInput 3
     audit_input NativeTypingInput 16
     echo "Native Rocq assumption audit: $local_closed closed in $local_modules modules; details: $out/Native*Input.audit"
 )
@@ -72,6 +74,9 @@ bash tools/formal/capture_native_sources.sh storage "$root" "$out/NativeStorageI
 cmp "$out/NativeStorageInput.v" "$out/NativeStorageInput.after.v"
 bash tools/formal/capture_native_sources.sh layout "$root" "$out/NativeLayoutInput.after.v"
 cmp "$out/NativeLayoutInput.v" "$out/NativeLayoutInput.after.v"
+bash tools/formal/capture_native_sources.sh induction "$root" "$out/NativeInductionInput.after.v"
+cmp "$out/NativeInductionInput.v" "$out/NativeInductionInput.after.v"
+rm "$out/NativeInductionInput.after.v"
 bash tools/formal/capture_native_sources.sh builder "$root" "$out/NativeBuilderInput.after.v"
 cmp "$out/NativeBuilderInput.v" "$out/NativeBuilderInput.after.v"
 bash tools/formal/capture_native_sources.sh certificate "$root" "$out/NativeCertificateInput.after.v"

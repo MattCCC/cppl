@@ -3,7 +3,7 @@
 # No C++ parser or trusted semantic translator is implemented in shell.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/native_source_lib.sh"
-[[ $# == 3 ]] || { echo "usage: $0 {source|storage|layout|builder|certificate|substitution|frames|typing|probe} ROOT OUTPUT" >&2; exit 2; }
+[[ $# == 3 ]] || { echo "usage: $0 {source|storage|layout|induction|builder|certificate|substitution|frames|typing|probe} ROOT OUTPUT" >&2; exit 2; }
 mode=$1
 root=$(cd "$2" && pwd)
 output=$3
@@ -34,6 +34,9 @@ case $mode in
         for name in types term proposition proof; do pin "kernel/include/cppl/kernel/$name.hpp"; done
         pin kernel/src/proof.cpp
         template=NativeLayoutInput.v.in ;;
+    induction)
+        for path in kernel/src/proof.cpp kernel/include/cppl/kernel/{proof,proposition,substitution,term,types}.hpp; do pin "$path"; done
+        template=NativeInductionInput.v.in ;;
     substitution)
         for path in kernel/src/substitution.cpp kernel/include/cppl/kernel/{substitution,term,proposition,types,box,term_rebuild}.hpp; do pin "$path"; done
         template=NativeSubstitutionInput.v.in ;;
@@ -73,6 +76,11 @@ else
             @@layout_props@@) whole layout_props kernel/include/cppl/kernel/proposition.hpp ;;
             @@layout_proofs@@) whole layout_proofs kernel/include/cppl/kernel/proof.hpp ;;
             @@premise_file@@) whole premise_file kernel/src/proof.cpp ;;
+            @@induction_guard_fragment@@) fragment captured_guard kernel/src/proof.cpp 94 97 ;;
+            @@induction_strip_fragment@@) fragment captured_strip kernel/src/proof.cpp 100 119 ;;
+            @@induction_motive_fragment@@) fragment captured_motive kernel/src/proof.cpp 121 128 ;;
+            @@induction_base_fragment@@) fragment captured_base kernel/src/proof.cpp 129 132 ;;
+            @@induction_step_fragment@@) fragment captured_step kernel/src/proof.cpp 141 152 ;;
             @@substitution_source@@) whole substitution_source kernel/src/substitution.cpp ;;
             @@substitution_header_source@@) whole substitution_header_source kernel/include/cppl/kernel/substitution.hpp ;;
             @@term_rebuild_source@@) whole captured_term_rebuild_source kernel/include/cppl/kernel/term_rebuild.hpp ;;
@@ -98,19 +106,19 @@ else
                 grep -F "    explicit Acceptance(" "$root/kernel/include/cppl/kernel/check.hpp" > "$work/fragment"
                 [[ $(wc -l < "$work/fragment") -eq 1 ]]
                 native_coq_list acceptance_constructor "$work/fragment" ;;
-            @@typing_source@@) fragment captured_typing kernel/src/context.cpp 23 204 ;;
-            @@admission_source@@) fragment captured_admission kernel/src/context.cpp 398 448 ;;
+            @@typing_source@@) fragment captured_typing kernel/src/context.cpp 23 215 ;;
+            @@admission_source@@) fragment captured_admission kernel/src/context.cpp 410 460 ;;
             @@float_type_source@@) fragment captured_float_type kernel/src/float_terms.cpp 125 192 ;;
             @@term_dispatch_source@@) fragment captured_term_dispatch kernel/src/term.cpp 12 182 ;;
-            @@normalization_source@@) fragment captured_normalization kernel/src/context.cpp 204 330 ;;
-            @@normalization_entry@@) fragment captured_normalization_entry kernel/src/context.cpp 448 456 ;;
+            @@normalization_source@@) fragment captured_normalization kernel/src/context.cpp 215 342 ;;
+            @@normalization_entry@@) fragment captured_normalization_entry kernel/src/context.cpp 460 468 ;;
             @@captured_certificate_class@@) fragment captured_certificate_class kernel/src/certificate.cpp 25 140 ;;
             @@captured_certificate_entry@@) fragment captured_certificate_entry kernel/src/certificate.cpp 143 150 ;;
             @@captured_certificate_support@@)
                 {
                     slice kernel/src/linear.cpp 26 33
                     slice kernel/include/cppl/kernel/types.hpp 21 23
-                    slice kernel/include/cppl/kernel/proof.hpp 289 321
+                    slice kernel/include/cppl/kernel/proof.hpp 294 326
                     slice kernel/include/cppl/kernel/context.hpp 123 135
                     slice kernel/include/cppl/kernel/linear.hpp 20 54
                 } > "$work/support"

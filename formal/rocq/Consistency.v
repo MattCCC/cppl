@@ -29,7 +29,7 @@ Definition trivial_interp (sig : nat -> option (list ty * ty)) : interp unit := 
     | TValue _ obs => match nth_error obs i with Some T => inhabitant T | None => VZ 0%Z end
     | _ => VZ 0%Z
     end;
-  i_elem := fun D _ _ => match D with TIndexed U _ => inhabitant U | _ => VZ 0%Z end;
+  i_elem := fun D _ _ => match observation_output D with Some U => inhabitant U | None => VZ 0%Z end;
   i_dom := fun _ _ => True
 |}.
 
@@ -58,8 +58,8 @@ Proof.
   intros sig sig_ok cert e.
   apply (check_consistent sig sig_ok (fun t => t) cert (fun _ _ _ _ => false) unit (trivial_interp sig)).
   - intros id obs i v T O _ N. simpl. rewrite N. apply inhabits. eapply ty_ok_observation; eauto.
-  - intros U k v X x O _ _ _. simpl. apply inhabits.
-    simpl in O. apply andb_true_iff in O. tauto.
+  - intros D X U v x O E _ _. cbn [trivial_interp i_elem].
+    rewrite (element_result_output D X U E). apply inhabits. eapply element_result_ok; eauto.
   - intros d ps R args S _. simpl. rewrite S. apply inhabits. eapply sig_ok; eauto.
   - intros. reflexivity.
   - intros G Fs P k rho E. discriminate.
@@ -75,9 +75,9 @@ Theorem syntactic_soundness :
   (forall id obs i v T,
       ty_ok (TValue id obs) = true -> dom Abs I (TValue id obs) v ->
       nth_error obs i = Some T -> dom Abs I T (i_proj Abs I (TValue id obs) i v)) ->
-  (forall U k v X x,
-      ty_ok (TIndexed U k) = true -> dom Abs I (TIndexed U k) v ->
-      is_int X = true -> dom Abs I X x -> dom Abs I U (i_elem Abs I (TIndexed U k) v x)) ->
+  (forall D X U v x,
+      ty_ok D = true -> element_result D X = Some U -> dom Abs I D v ->
+      dom Abs I X x -> dom Abs I U (i_elem Abs I D v x)) ->
   (forall d ps R args,
       sig d = Some (ps, R) -> Forall2 (dom Abs I) ps args -> dom Abs I R (i_call Abs I d args)) ->
   forall P (e : evid cert),

@@ -1,0 +1,57 @@
+(* Generated exact slices of the functions in proof.cpp that recover an
+   induction motive and state its two cases. Source-fragment scope only. *)
+From Stdlib Require Import List String Bool.
+From CppL Require Import Syntax NativeBoxSource NativeRuleControl NativeProofConstruction.
+Import ListNotations.
+Open Scope string_scope.
+@@induction_guard_fragment@@
+
+@@induction_strip_fragment@@
+
+@@induction_motive_fragment@@
+
+@@induction_base_fragment@@
+
+@@induction_step_fragment@@
+
+Example captured_guard_exact : lines_eqb captured_guard natural_guard_source = true.
+Proof. vm_compute. reflexivity. Qed.
+Example captured_strip_exact : lines_eqb captured_strip strip_natural_guard_source = true.
+Proof. vm_compute. reflexivity. Qed.
+Example captured_motive_exact : lines_eqb captured_motive induction_motive_source = true.
+Proof. vm_compute. reflexivity. Qed.
+Example captured_base_exact : lines_eqb captured_base induction_base_source = true.
+Proof. vm_compute. reflexivity. Qed.
+Example captured_step_exact : lines_eqb captured_step induction_step_source = true.
+Proof. vm_compute. reflexivity. Qed.
+Fixpoint change_line n (xs : list string) : list string :=
+  match n,xs with O,_::rest => "changed source"::rest
+  | S k,x::rest => x::change_line k rest | _,[] => [] end.
+Definition changes_refused src reviewed :=
+  forallb (fun i => negb (lines_eqb (change_line i src) reviewed)) (seq 0 (List.length src)).
+Example captured_induction_mutations_refused :
+  forallb (fun p => changes_refused (fst p) (snd p))
+    [(captured_guard,natural_guard_source); (captured_strip,strip_natural_guard_source);
+     (captured_motive,induction_motive_source); (captured_base,induction_base_source);
+     (captured_step,induction_step_source)] = true.
+Proof. vm_compute. reflexivity. Qed.
+(* The captured functions compute what the checker's induction rule is modeled
+   with: the motive of every IntType and, when there is one, both cases. *)
+Theorem captured_induction_premises : forall m w s Q,
+  premise_motive captured_guard captured_strip captured_motive m w s Q = checked_motive m (TInt w s) Q /\
+  (forall B, checked_motive m (TInt w s) Q = Some B ->
+    premise_base captured_base m w s B = checked_motive_base m (TInt w s) B /\
+    premise_step captured_guard captured_step m w s B = checked_motive_step m (TInt w s) B).
+Proof.
+  intros m w s Q. unfold premise_motive, premise_base, premise_step.
+  rewrite captured_guard_exact, captured_strip_exact, captured_motive_exact, captured_base_exact, captured_step_exact.
+  cbn [andb]. split; [apply construct_motive_exact|].
+  intros B E. rewrite <- construct_motive_exact in E. exact (construct_cases_exact m w s Q B E B).
+Qed.
+Print Assumptions captured_guard_exact.
+Print Assumptions captured_strip_exact.
+Print Assumptions captured_motive_exact.
+Print Assumptions captured_base_exact.
+Print Assumptions captured_step_exact.
+Print Assumptions captured_induction_mutations_refused.
+Print Assumptions captured_induction_premises.

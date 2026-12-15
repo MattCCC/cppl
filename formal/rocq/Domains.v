@@ -11,8 +11,8 @@
    nothing of the kind. @Z(x) and @N(x) are the conversion into z, exact. The
    core can convert z back into a machine type, which wraps; it is the value
    exactly where the value is in the type's range, which a proof has to show.
-   The kernel has no induction over @N: its induction is over an unsigned
-   machine type.
+   The kernel admits induction for @N by checking a nonnegative guard of
+   the quantified variable, including underneath later universal binders.
 
    These are statements about the model's semantics and checker. That the
    generator states what these definitions name rests, as every lowering does,
@@ -125,9 +125,9 @@ Variable sig : nat -> option (list ty * ty).
 Hypothesis proj_ok : forall id obs i v T,
   ty_ok (TValue id obs) = true -> dom Abs I (TValue id obs) v ->
   nth_error obs i = Some T -> dom Abs I T (i_proj Abs I (TValue id obs) i v).
-Hypothesis elem_ok : forall U k v X x,
-  ty_ok (TIndexed U k) = true -> dom Abs I (TIndexed U k) v ->
-  is_int X = true -> dom Abs I X x -> dom Abs I U (i_elem Abs I (TIndexed U k) v x).
+Hypothesis elem_ok : forall D X U v x,
+  ty_ok D = true -> element_result D X = Some U -> dom Abs I D v ->
+  dom Abs I X x -> dom Abs I U (i_elem Abs I D v x).
 Hypothesis call_ok : forall d ps R args,
   sig d = Some (ps, R) -> Forall2 (dom Abs I) ps args -> dom Abs I R (i_call Abs I d args).
 
@@ -191,12 +191,13 @@ End Typed.
 
 End Domains.
 
-(* The kernel has no induction over @N, nor over z: unsigned_induction is
-   refused at z, whatever the goal and the evidence. *)
-Theorem z_no_induction : forall sig nf cert lin_ok G H P e1 e2,
-  chk sig nf cert lin_ok G H P (EInd cert z_ty e1 e2) = false.
+(* Induction over z is admitted only for a body guarded by nonnegative
+   membership of that very binder. A guard for any other variable is not
+   enough, nor one occurring in a position not traversed by strip_nat_guard. *)
+Theorem z_no_induction : forall sig nf cert lin_ok G H Q e1 e2,
+  strip_nat_guard 0 Q = None ->
+  chk sig nf cert lin_ok G H (PAll z_ty Q) (EInd cert z_ty e1 e2) = false.
 Proof.
-  intros sig nf cert lin_ok G H P e1 e2.
-  destruct P as [T a b|T Q|T Q|A B|A B|A B|]; try reflexivity.
-  destruct T as [[|w] [|]|id obs|U k|Ff]; reflexivity.
+  intros sig nf cert lin_ok G H Q e1 e2 N.
+  cbn [chk z_ty]. rewrite N. rewrite ?andb_false_r. reflexivity.
 Qed.

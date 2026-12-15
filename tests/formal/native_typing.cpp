@@ -27,6 +27,16 @@ const Type F64 = Type::floating(FloatFormat::Binary64);
 const Type A = Type::value("abstract", {I, F32});
 const Type D = Type::indexed(I, 4);
 
+// One operand per type of the universe; the variables are the innermost A and D.
+const std::array<Term, 8> values{Term::literal(i8, 1),
+                                 Term::literal(u16, 2),
+                                 Term::literal(kBoolean, 1),
+                                 Term::literal(kMathInteger, -1),
+                                 Term::float_literal(FloatFormat::Binary32, 0x3f800000),
+                                 Term::float_literal(FloatFormat::Binary64, 0x3ff0000000000000ULL),
+                                 Term::variable(VarIndex{1}),
+                                 Term::variable(VarIndex{0})};
+
 struct CapturedRow {
     unsigned tag, annotation;
     std::vector<unsigned> args;
@@ -42,7 +52,7 @@ unsigned type_index(const Type& t) {
 unsigned result_code(const std::expected<Type, CoreError>& result) {
     return result ? type_index(*result) + 1 : 0;
 }
-std::vector<CapturedRow> captured_float, captured_integer;
+std::vector<CapturedRow> captured_float, captured_integer, captured_element;
 void capture_float(unsigned tag, const Type& ann, std::span<const Type> args,
                    const std::expected<Type, CoreError>& result) {
     CapturedRow row{tag, type_index(ann), {}, result_code(result)};
@@ -157,14 +167,6 @@ std::size_t test_native_dispatch() {
     CoreLimits limits;
     limits.max_term_depth = 1;
     const std::array<Type, 8> universe{I, U, B, Z, F32, F64, A, D};
-    const std::array<Term, 8> values{Term::literal(i8, 1),
-                                     Term::literal(u16, 2),
-                                     Term::literal(kBoolean, 1),
-                                     Term::literal(kMathInteger, -1),
-                                     Term::float_literal(FloatFormat::Binary32, 0x3f800000),
-                                     Term::float_literal(FloatFormat::Binary64, 0x3ff0000000000000ULL),
-                                     Term::variable(VarIndex{1}),
-                                     Term::variable(VarIndex{0})};
     const std::array locals{A, D};
     std::size_t comparisons = 0;
     const auto test = [&](unsigned tag, const Type& ann, std::span<const unsigned> indices) {
@@ -241,6 +243,84 @@ std::size_t test_native_dispatch() {
     assert(!type_of(context, {}, values[0], limits));
     return comparisons;
 }
+
+// The element domains a row's form names, over the key and value type indices.
+// Only form 0 is the nominal lookup signature; 1 to 3 and 6 miss it in one place.
+Type element_domain(unsigned form, unsigned key, unsigned value) {
+    const Type &K = capture_universe[key], &V = capture_universe[value];
+    switch (form) {
+        case 0:
+            return Type::value("cppl:math:lookup", {K, V});
+        case 1:
+            return Type::value("cppl:math:lookups", {K, V});
+        case 2:
+            return Type::value("cppl:math:lookup", {K});
+        case 3:
+            return Type::value("cppl:math:lookup", {K, V, K});
+        case 4:
+            return Type::indexed(K, 4);
+        case 5:
+            return K;
+        default:
+            return Type::value("cppl:math:lookup", {K, Type::indexed(V, 0)});
+    }
+}
+// Subjects: 0 is of the row's domain, 1 of the domain with key and value
+// traded, 2 of A and 3 of D. An operand has the type its index names, so the
+// first four are the integers.
+std::optional<Type> expected_element(unsigned form, unsigned key, unsigned value, std::span<const unsigned> operands) {
+    if (operands.size() != 2)
+        return std::nullopt;
+    const unsigned subject = operands[0], index = operands[1];
+    const bool of_domain = subject == 0 || (subject == 1 && key == value);
+    if (form == 0)
+        return of_domain && index == key ? std::optional{capture_universe[value]} : std::nullopt;
+    if (form == 4)
+        return (of_domain || (subject == 3 && key == 0)) && index < 4 ? std::optional{capture_universe[key]}
+                                                                      : std::nullopt;
+    if (form == 5)
+        return key == 7 && (of_domain || subject == 3) && index < 4 ? std::optional{I} : std::nullopt;
+    return std::nullopt;
+}
+std::size_t test_elements() {
+    Context context;
+    CoreLimits limits;
+    limits.max_term_depth = 1;
+    const std::array<unsigned, 4> subjects{2, 3, 1, 0};
+    std::size_t comparisons = 0, accepted = 0;
+    const auto test = [&](unsigned form, unsigned key, unsigned value, const std::vector<unsigned>& operands) {
+        const Type domain = element_domain(form, key, value);
+        const std::array locals{element_domain(form, value, key), domain, A, D};
+        std::vector<Term> arguments;
+        for (std::size_t i = 0; i < operands.size(); ++i)
+            arguments.push_back(i == 0 ? Term::variable(VarIndex{subjects[operands[0]]}) : values[operands[i]]);
+        const auto actual = type_of(context, locals, Term{Element{domain, std::move(arguments)}}, limits);
+        CapturedRow row{form, key, {value}, result_code(actual)};
+        row.args.insert(row.args.end(), operands.begin(), operands.end());
+        captured_element.push_back(std::move(row));
+        const auto want = expected_element(form, key, value, operands);
+        assert(actual.has_value() == want.has_value());
+        if (want) {
+            assert(*actual == *want);
+            ++accepted;
+        }
+        ++comparisons;
+    };
+    for (unsigned form = 0; form < 7; ++form) {
+        for (unsigned value = 0; value < (form == 0 ? 8u : 1u); ++value) {
+            for (unsigned key = 0; key < 8; ++key) {
+                test(form, key, value, {});
+                test(form, key, value, {0});
+                for (unsigned subject = 0; subject < subjects.size(); ++subject)
+                    for (unsigned operand = 0; operand < values.size(); ++operand)
+                        test(form, key, value, {subject, operand});
+                test(form, key, value, {0, key, key});
+            }
+        }
+    }
+    assert(accepted == 120);
+    return comparisons;
+}
 } // namespace
 
 int main(int argc, char** argv) {
@@ -248,24 +328,30 @@ int main(int argc, char** argv) {
         return 2;
     const auto float_cases = test_float_leaf();
     const auto int_cases = test_native_dispatch();
+    const auto element_cases = test_elements();
     assert(captured_float.size() == float_cases && captured_integer.size() == int_cases);
+    assert(captured_element.size() == element_cases);
     if (argc == 2) {
         std::cout << "From Stdlib Require Import List Arith.\n"
                      "From CppL Require Import NativeTypingValidation.\n"
                      "Import ListNotations.\nLocal Open Scope nat_scope.\n";
         write_rows("captured_float_rows", captured_float);
         write_rows("captured_integer_rows", captured_integer);
+        write_rows("captured_element_rows", captured_element);
         std::cout << "Example captured_float_matches : captured_float_rows = float_reference_rows.\n"
                      "Proof. vm_compute. reflexivity. Qed.\n"
                      "Example captured_integer_matches : captured_integer_rows = integer_reference_rows.\n"
                      "Proof. vm_compute. reflexivity. Qed.\n"
+                     "Example captured_element_matches : captured_element_rows = element_reference_rows.\n"
+                     "Proof. vm_compute. reflexivity. Qed.\n"
                      "Print Assumptions captured_float_matches.\n"
-                     "Print Assumptions captured_integer_matches.\n";
+                     "Print Assumptions captured_integer_matches.\n"
+                     "Print Assumptions captured_element_matches.\n";
         if (!std::cout)
             return 1;
     } else {
-        std::cout << "native typing: " << float_cases << " float leaf and " << int_cases
-                  << " integer dispatch cases passed\n";
+        std::cout << "native typing: " << float_cases << " float leaf, " << int_cases << " integer dispatch and "
+                  << element_cases << " element cases passed\n";
     }
     return 0;
 }

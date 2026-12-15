@@ -233,9 +233,9 @@ Variable I : interp Abs.
 Hypothesis proj_ok : forall id obs i v T,
   ty_ok (TValue id obs) = true -> dom Abs I (TValue id obs) v ->
   nth_error obs i = Some T -> dom Abs I T (i_proj Abs I (TValue id obs) i v).
-Hypothesis elem_ok : forall U k v X x,
-  ty_ok (TIndexed U k) = true -> dom Abs I (TIndexed U k) v ->
-  is_int X = true -> dom Abs I X x -> dom Abs I U (i_elem Abs I (TIndexed U k) v x).
+Hypothesis elem_ok : forall D X U v x,
+  ty_ok D = true -> element_result D X = Some U -> dom Abs I D v ->
+  dom Abs I X x -> dom Abs I U (i_elem Abs I D v x).
 Hypothesis call_ok : forall d ps R args,
   sig d = Some (ps,R) -> Forall2 (dom Abs I) ps args -> dom Abs I R (i_call Abs I d args).
 Variable G : list ty.

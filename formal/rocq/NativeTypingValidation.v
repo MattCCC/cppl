@@ -3,7 +3,7 @@
    expected key sequence independently. This is not a universal proof of
    compiler execution or a substitute for source semantics. *)
 From Stdlib Require Import List String Bool Arith ZArith.
-From CppL Require Import Syntax Typing Normalize NativeTypingExecution.
+From CppL Require Import Syntax Typing Normalize NativeRawSubstitution NativeTypingExecution.
 Import ListNotations.
 Local Open Scope nat_scope.
 Definition typing_universe : list ty :=
@@ -81,3 +81,64 @@ Proof. intros rows ->. unfold integer_reference_rows. rewrite map_map. apply map
 Theorem captured_float_key_coverage : forall rows,
   rows = float_reference_rows -> map fst rows = float_case_keys.
 Proof. intros rows ->. unfold float_reference_rows. rewrite map_map. apply map_id. Qed.
+
+(* Element rows: a key is (form, key type, value type :: operands). Form 0 is
+   the nominal lookup signature; 1 to 3 and 6 miss it in one place, 4 is an
+   indexed domain and 5 the type itself. The first operand names the subject,
+   of the row's domain, of the domain with key and value traded, or of the two
+   aggregates of the universe. Operand lists of other lengths are raw vectors
+   no Elem represents. *)
+Definition element_domain (form k v : nat) : ty :=
+  let K := nth k typing_universe u1 in
+  let V := nth v typing_universe u1 in
+  match form with
+  | 0 => TValue "cppl:math:lookup"%string [K;V]
+  | 1 => TValue "cppl:math:lookups"%string [K;V]
+  | 2 => TValue "cppl:math:lookup"%string [K]
+  | 3 => TValue "cppl:math:lookup"%string [K;V;K]
+  | 4 => TIndexed K 4
+  | 5 => K
+  | _ => TValue "cppl:math:lookup"%string [K;TIndexed V 0]
+  end.
+Definition element_locals (form k v : nat) : list ty :=
+  element_domain form v k :: element_domain form k v :: typing_locals.
+Definition element_operands (operands : list nat) : list raw_term :=
+  match operands with
+  | [] => []
+  | s::rest => RawVar (nth s [2;3;1;0] 999) ::
+      map (fun i => encode_term (nth i typing_values (Var 999))) rest
+  end.
+Definition element_case_result (key : typing_key) : option ty :=
+  let '(form,k,args) := key in
+  match args with
+  | [] => None
+  | v::operands => infer_native_raw (fun _ => None) (element_locals form k v) 1
+      (RawElem (element_domain form k v) (element_operands operands))
+  end.
+Definition element_args (k : nat) : list (list nat) :=
+  [] :: [0] :: flat_map (fun s => map (fun x => [s;x]) typing_indices) (seq 0 4) ++ [[0;k;k]].
+Definition element_case_keys : list typing_key :=
+  flat_map (fun fv => flat_map (fun k => map (fun operands => (fst fv,k,snd fv::operands)) (element_args k))
+    typing_indices) (map (pair 0) typing_indices ++ map (fun form => (form,0)) (seq 1 6)).
+Definition element_reference_rows : list typing_row :=
+  map (fun key => (key,typing_result_code (element_case_result key))) element_case_keys.
+Example element_case_count : N.of_nat (List.length element_case_keys) = 3920%N.
+Proof. vm_compute. reflexivity. Qed.
+(* Each lookup accepts its exact key and nothing else: 64 signatures and the 8
+   that trading key and value leaves unchanged. The other 48 are indexed. *)
+Definition accepted_element_forms : list nat :=
+  map (fun row => fst (fst (fst row))) (filter (fun row => negb (snd row =? 0)) element_reference_rows).
+Example element_cases_accepted :
+  (count_occ Nat.eq_dec accepted_element_forms 0, List.length accepted_element_forms) = (72,120).
+Proof. vm_compute. reflexivity. Qed.
+Theorem successful_element_case_typed : forall form k v operands T,
+  element_case_result (form,k,v::operands) = Some T ->
+  exists t, decode_term (RawElem (element_domain form k v) (element_operands operands)) = Some t /\
+    type_of (fun _ => None) (rev (element_locals form k v)) t = Some T.
+Proof.
+  intros form k v operands T E. cbn [element_case_result] in E.
+  exact (infer_native_raw_refines _ _ _ _ _ E).
+Qed.
+Theorem captured_element_key_coverage : forall rows,
+  rows = element_reference_rows -> map fst rows = element_case_keys.
+Proof. intros rows ->. unfold element_reference_rows. rewrite map_map. apply map_id. Qed.

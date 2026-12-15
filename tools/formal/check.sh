@@ -441,7 +441,7 @@ modules="${modules} NormalizeEdges TranslationEdges CheckEdges FloatEdges"
 # M7's generated inputs are present only when the native capture gate asks
 # for them. The ordinary full model continues to compile the four edge tables.
 if [ "$mode" = --native-inputs ]; then
-    modules="$modules NativeSourceInput NativeFactRowsInput NativeStorageInput NativeLayoutInput NativeBuilderInput NativeCertificateInput NativeSubstitutionInput NativeCheckerFrameInput NativeTypingRowsInput NativeTypingInput"
+    modules="$modules NativeSourceInput NativeFactRowsInput NativeStorageInput NativeLayoutInput NativeInductionInput NativeBuilderInput NativeCertificateInput NativeSubstitutionInput NativeCheckerFrameInput NativeTypingRowsInput NativeTypingInput"
 fi
 # Retire old managed source/object files. In particular a deleted .v must not
 # remain available in the CppL loadpath under its former name.

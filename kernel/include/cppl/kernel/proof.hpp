@@ -6,6 +6,7 @@
 #include "cppl/kernel/types.hpp"
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <utility>
 #include <variant>
@@ -179,8 +180,12 @@ struct FalsityElimination {
     friend bool operator==(const FalsityElimination&, const FalsityElimination&) = default;
 };
 
-// Induction over an unsigned machine integer type (FOUNDATIONS.md 74, SPEC.md
-// INDUCT-002, INDUCT-003).
+// Induction over a finite unsigned machine type or the guarded mathematical
+// naturals (FOUNDATIONS.md 74, SPEC.md INDUCT-001 through INDUCT-003).
+// The legacy constructor name and serialization tag are retained. For @N,
+// the goal is forall n : z. (0 <= n) -> P(n), and the premises are P(0)
+// and forall n : z. (0 <= n) -> P(n) -> P(n+1). The checker recognizes
+// the guard itself; neither the proof producer nor the evidence can omit it.
 //
 //     base : P(0)      step : forall n : T. n < max(T) -> P(n) -> P(n + 1)
 //     ---------------------------------------------------------------------
@@ -197,9 +202,9 @@ struct FalsityElimination {
 // the base case by its own substitution of zero, and the step with its range
 // premise, under which `n + 1` wraps nothing (INDUCT-003, INTERACT-026). The
 // hypothesis `P(n)` exists only inside the step's evidence, where the
-// implication introduction that states it puts it. A signed type, an abstract
-// value and an indexed domain have no principle here (INDUCT-004), so the rule
-// refuses them.
+// implication introduction that states it puts it. Signed machine types,
+// unguarded mathematical integers, abstract values and indexed domains have
+// no principle here (INDUCT-004), so the rule refuses them.
 struct UnsignedInduction {
     Type binder;
     Box<ProofTerm> base;
@@ -502,15 +507,18 @@ static_assert(std::variant_size_v<decltype(ProofTerm::node)> == 19,
               "a kernel proof constructor was added or removed: review check_under in check.cpp, describe in "
               "proof.cpp, the rule lists in STATUS.md and TRUST.md, and tests/kernel/proof_fuzz_test.cpp");
 
-// The two premises unsigned induction owes for the motive `body`, which is
-// stated under one binder of the unsigned type `binder` (the goal's). The
-// checker derives them with these functions, and a producer building evidence
-// for either states it with the same ones, so the two cannot drift apart.
-//
-//     induction_base:  P(0)
-//     induction_step:  forall n : binder. n < max(binder) -> P(n) -> P(n + 1)
-//
-// Both require `binder` to be an unsigned integer type of a supported width.
+// Recover the induction motive from the body of the quantified goal. For a
+// finite unsigned binder the body itself is the motive. For @N, follow only
+// leading universal binders and implication conclusions, remove the exact
+// nonnegative guard for this binder at its shifted de Bruijn index, and
+// preserve every other binder and premise. A missing guard is a refusal.
+// The result owns the reconstructed proposition; no evidence supplies it.
+[[nodiscard]] std::optional<Proposition> induction_motive(const IntType& binder, const Proposition& body);
+
+// The kernel derives both premises from the recovered motive. The caller must
+// first obtain that motive from induction_motive, never from untrusted evidence.
+// Base: P(0). Step: forall n. range(n) -> P(n) -> P(n+1), with range(n)
+// n < max for machine unsigned, and 0 <= n for mathematical naturals.
 [[nodiscard]] Proposition induction_base(const IntType& binder, const Proposition& body);
 [[nodiscard]] Proposition induction_step(const IntType& binder, const Proposition& body);
 

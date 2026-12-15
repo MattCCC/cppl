@@ -138,6 +138,19 @@ Proof.
   now apply native_type_supported_sound.
 Qed.
 
+(* Only indexed domains and nominal lookup signatures have elements.
+   Inspect the outer constructor before running the bounded type decoder. *)
+Definition native_element_domain (D : ty) :=
+  match D with
+  | TIndexed _ _ | TValue _ _ => native_type_supported D
+  | _ => false
+  end.
+
+Lemma native_element_domain_sound : forall D, native_element_domain D = true -> ty_ok D = true.
+Proof.
+  destruct D; cbn [native_element_domain]; try discriminate; apply native_type_supported_sound.
+Qed.
+
 (* Each recursive call uses the same locals and one less depth allowance.
    Native type validation checks nominal identifiers and aggregate type
    bounds as well as the logical type rules. Wide values outside the native
@@ -171,11 +184,9 @@ Fixpoint infer_native_type (sig : nat -> option (list ty * ty))
           | None => None end
         else None
       | _ => None end
-    | Elem D u x => match D with
-      | TIndexed U _ => if native_type_supported D && teq (infer u) D then
-          match infer x with Some (TInt _ _) => Some U | _ => None end
-        else None
-      | _ => None end
+    | Elem D u x => if native_element_domain D && teq (infer u) D then
+        match infer x with Some X => element_result D X | None => None end
+      else None
     | FLit F b => when_type (FloatEncode.canonicalb (fformat F) b) (TFloat F)
     | FPrim o T ts => match infer_children infer ts with
       | Some As => if native_type_supported T then native_float_result o T As else None
@@ -219,14 +230,12 @@ Proof.
     inversion E; subst. cbn [type_of]. rewrite (native_type_supported_sound _ B).
     rewrite (inferred_teq _ (type_of sig (rev locals)) ltac:(intros; eapply IH; eauto) _ _ Q).
     exact N.
-  - destruct D as [w s|id obs|U n|F]; try discriminate.
-    destruct (native_type_supported (TIndexed U n) && teq (infer_native_type sig locals k u) (TIndexed U n)) eqn:B; [|discriminate].
+  - destruct (native_element_domain D && teq (infer_native_type sig locals k u) D) eqn:B; [|discriminate].
     apply andb_true_iff in B as [OK Q].
     destruct (infer_native_type sig locals k x) as [A|] eqn:X; [|discriminate].
-    destruct A; try discriminate. inversion E; subst.
-    cbn [type_of]. rewrite (native_type_supported_sound _ OK).
+    cbn [type_of]. rewrite (native_element_domain_sound _ OK).
     rewrite (inferred_teq _ (type_of sig (rev locals)) ltac:(intros; eapply IH; eauto) _ _ Q).
-    rewrite (IH _ _ _ _ X). reflexivity.
+    rewrite (IH _ _ _ _ X). exact E.
   - cbn [when_type] in E. exact E.
   - destruct (infer_children (infer_native_type sig locals k) ts) as [As|] eqn:A; [|discriminate].
     destruct (native_type_supported U); [|discriminate].
@@ -361,10 +370,9 @@ Proof.
     destruct (teq (infer_native_type sig locals k u) (TValue id obs)) eqn:Q;
       [|discriminate].
     rewrite (Eq _ _ Q). exact E.
-  - destruct D as [w s|id obs|U n|F]; try discriminate.
-    destruct (native_type_supported (TIndexed U n)) eqn:B; cbn [andb] in E |- *;
+  - destruct (native_element_domain D) eqn:B; cbn [andb] in E |- *;
       [|discriminate].
-    destruct (teq (infer_native_type sig locals k u) (TIndexed U n)) eqn:Q;
+    destruct (teq (infer_native_type sig locals k u) D) eqn:Q;
       [|discriminate].
     rewrite (Eq _ _ Q). cbn [andb].
     destruct (infer_native_type sig locals k x) as [A|] eqn:X; [|discriminate].

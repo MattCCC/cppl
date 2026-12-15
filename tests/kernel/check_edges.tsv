@@ -264,3 +264,31 @@ imp all u32 eq u32 AddWrap u32 v0 u32:0 v0 imp all u32 eq u32 MulWrap u32 v0 u32
 imp all u32 eq u32 AddWrap u32 v0 u32:0 v0 all z imp eq u1 LessEqual z z:0 v0 u1:1 imp eq u1 Less z v0 z:0 u1:1 eq z v0 z:7	impi all u32 eq u32 AddWrap u32 v0 u32:0 v0 alli z impi eq u1 LessEqual z z:0 v0 u1:1 impi eq u1 Less z v0 z:0 u1:1 falsee lin 2 eq u1 LessEqual z z:0 v0 u1:1 hyp 1 eq u1 Less z v0 z:0 u1:1 hyp 0 farkas 2 0:1 1:1	accept
 imp all u32 eq u32 AddWrap u32 v0 u32:0 v0 all z imp eq u1 LessEqual z z:0 v0 u1:1 imp eq u1 Less z v0 z:0 u1:1 false	impi all u32 eq u32 AddWrap u32 v0 u32:0 v0 alli z impi eq u1 LessEqual z z:0 v0 u1:1 impi eq u1 Less z v0 z:0 u1:1 falsee lin 2 eq u1 LessEqual z z:0 v0 u1:1 hyp 1 eq u1 Less z v0 z:0 u1:1 hyp 0 farkas 2 0:1 1:1	accept
 imp all u32 eq u32 AddWrap u32 v0 u32:0 v0 all z imp eq u1 LessEqual z z:0 v0 u1:1 imp eq u1 Less z v0 z:0 u1:1 eq z v0 z:7	alli z impi all u32 eq u32 AddWrap u32 v0 u32:0 v0 impi eq u1 LessEqual z z:0 v0 u1:1 impi eq u1 Less z v0 z:0 u1:1 falsee lin 2 eq u1 LessEqual z z:0 v0 u1:1 hyp 1 eq u1 Less z v0 z:0 u1:1 hyp 0 farkas 2 0:1 1:1	refuse
+
+# Induction over a guarded natural: forall n : @Z, 0 <= n -> P(n) takes P(0)
+# and a step supposing the same guard; refused with the guard missing from the
+# goal, the range missing from the step, and at another type.
+all z imp eq u1 LessEqual z z:0 v0 u1:1 eq z v0 v0	ind z refl alli z impi eq u1 LessEqual z z:0 v0 u1:1 impi eq z v0 v0 refl	accept
+all z eq z v0 v0	ind z refl alli z impi eq u1 LessEqual z z:0 v0 u1:1 impi eq z v0 v0 refl	refuse
+all z imp eq u1 LessEqual z z:0 v0 u1:1 eq z v0 v0	ind z refl alli z impi eq z v0 v0 refl	refuse
+all z imp eq u1 LessEqual z z:0 v0 u1:1 eq z v0 v0	ind u64 refl alli z impi eq u1 LessEqual z z:0 v0 u1:1 impi eq z v0 v0 refl	refuse
+
+# The guard under a further binder names the induction variable; refused where
+# it names that binder.
+all z all z imp eq u1 LessEqual z z:0 v1 u1:1 eq z v0 v0	ind z alli z refl alli z impi eq u1 LessEqual z z:0 v0 u1:1 impi all z eq z v0 v0 alli z refl	accept
+all z all z imp eq u1 LessEqual z z:0 v0 u1:1 eq z v0 v0	ind z alli z refl alli z impi eq u1 LessEqual z z:0 v0 u1:1 impi all z eq z v0 v0 alli z refl	refuse
+
+# A premise stated before the guard stays in the motive; refused where the
+# guard is inside a premise, under a conjunction or under an existential.
+all z imp false imp eq u1 LessEqual z z:0 v0 u1:1 false	ind z impi false hyp 0 alli z impi eq u1 LessEqual z z:0 v0 u1:1 impi imp false false impi false hyp 0	accept
+all z imp imp eq u1 LessEqual z z:0 v0 u1:1 false false	ind z impi false hyp 0 alli z impi eq u1 LessEqual z z:0 v0 u1:1 impi imp false false impi false hyp 0	refuse
+all z and imp eq u1 LessEqual z z:0 v0 u1:1 eq z v0 v0 eq z v0 v0	ind z andi refl refl alli z impi eq u1 LessEqual z z:0 v0 u1:1 impi and eq z v0 v0 eq z v0 v0 andi refl refl	refuse
+all z ex z imp eq u1 LessEqual z z:0 v1 u1:1 eq z v0 v0	ind z exi z z:0 eq z v0 v0 refl alli z impi eq u1 LessEqual z z:0 v0 u1:1 impi ex z eq z v0 v0 exi z z:0 eq z v0 v0 refl	refuse
+
+# A signed machine integer has no natural guard; a second guard stays in the
+# motive; refused where the step does not hold, and a step that needs the
+# guard takes it.
+all i64 imp eq u1 LessEqual i64 i64:0 v0 u1:1 eq i64 v0 v0	ind i64 refl alli i64 impi eq u1 LessEqual i64 i64:0 v0 u1:1 impi eq i64 v0 v0 refl	refuse
+all z imp eq u1 LessEqual z z:0 v0 u1:1 imp eq u1 LessEqual z z:0 v0 u1:1 eq z v0 v0	ind z impi eq u1 LessEqual z z:0 z:0 u1:1 refl alli z impi eq u1 LessEqual z z:0 v0 u1:1 impi imp eq u1 LessEqual z z:0 v0 u1:1 eq z v0 v0 impi eq u1 LessEqual z z:0 AddWrap z v0 z:1 u1:1 refl	accept
+all z imp eq u1 LessEqual z z:0 v0 u1:1 eq z v0 z:0	ind z refl alli z impi eq u1 LessEqual z z:0 v0 u1:1 impi eq z v0 z:0 refl	refuse
+all z imp eq u1 LessEqual z z:0 v0 u1:1 eq u1 LessEqual z z:0 AddWrap z v0 z:1 u1:1	ind z refl alli z impi eq u1 LessEqual z z:0 v0 u1:1 impi eq u1 LessEqual z z:0 AddWrap z v0 z:1 u1:1 lin 1 eq u1 LessEqual z z:0 AddWrap z v0 z:1 u1:1 hyp 0 farkas 2 0:1 1:1	accept

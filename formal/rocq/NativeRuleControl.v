@@ -1,4 +1,5 @@
-(* A compositional success relation for all 19 branches of check_under.
+(* A compositional success relation for all 19 evidence forms of check_under,
+   with induction's finite and natural motives as two derivation rules.
    This is a proof-facing operational interface, not a second executable
    checker. Successful native subcomputations must be connected to these
    premises by a C++ representation/execution refinement; that theorem is
@@ -7,7 +8,7 @@
 From Stdlib Require Import ZArith List Bool Lia.
 From CppL Require Import Syntax Semantics Typing Checker Certificate Linear
   Normalize FloatFacts IntFacts CheckedSubstitution NativeArithmeticCertificate BoundedKernel.
-From CppL Require Import EvidenceArguments.
+From CppL Require Import EvidenceArguments NativeNaturalInduction.
 Import ListNotations.
 Local Open Scope nat_scope.
 
@@ -37,6 +38,31 @@ Proof.
   destruct (checked_pinst m (Prim AddWrap w false [Var 0; Lit w false 1%Z]) 0
                          (pshift 1 1 Q)) as [p|] eqn:P; cbn [lift1] in E; [|discriminate].
   apply checked_pinst_refines in P. subst p. inversion E. reflexivity.
+Qed.
+
+(* induction_motive in kernel/src/proof.cpp: a finite unsigned binder takes the
+   goal's body itself, z takes it without its nonnegative guard, and every
+   other binder type has no principle. The two case builders are used only on
+   a binder that has a motive. *)
+Definition checked_motive m T Q : option prop :=
+  match T with TInt w s =>
+      if s then (if Nat.eqb w 0 then checked_strip_nat_guard m 0 Q else None)
+      else if int_ok w then Some Q else None
+  | _ => None end.
+Definition checked_motive_base m T B : option prop :=
+  match T with TInt w s => if s then checked_natural_base m B else checked_ind_base m w B
+  | _ => None end.
+Definition checked_motive_step m T B : option prop :=
+  match T with TInt w s => if s then checked_natural_step m B else checked_ind_step m w B
+  | _ => None end.
+Lemma checked_motive_cases : forall m T Q B, checked_motive m T Q = Some B ->
+  (exists w, T = TInt w false /\ int_ok w = true /\ B = Q) \/
+  (T = TInt 0 true /\ checked_strip_nat_guard m 0 Q = Some B).
+Proof.
+  intros m T Q B E. destruct T as [w s|id obs|U n|F]; try discriminate E.
+  destruct s; cbn [checked_motive] in E.
+  - destruct w; [|discriminate E]. right. split; [reflexivity|exact E].
+  - left. exists w. destruct (int_ok w) eqn:W; [|discriminate E]. injection E as <-. auto.
 Qed.
 
 Section Control.
@@ -105,6 +131,11 @@ Inductive native_rule_accept : list ty -> list (prop * nat) -> prop -> evid cert
     ty_eqb T (TInt w false) = true -> checked_ind_base m w Q = Some b ->
     native_rule_accept G H b e1 -> checked_ind_step m w Q = Some s -> native_rule_accept G H s e2 ->
     native_rule_accept G H (PAll (TInt w false) Q) (EInd T e1 e2)
+| NRNat : forall G H T Q B b s e1 e2,
+    ty_eqb T (TInt 0 true) = true -> checked_strip_nat_guard m 0 Q = Some B ->
+    checked_natural_base m B = Some b -> native_rule_accept G H b e1 ->
+    checked_natural_step m B = Some s -> native_rule_accept G H s e2 ->
+    native_rule_accept G H (PAll (TInt 0 true) Q) (EInd T e1 e2)
 | NRExI : forall G H T t B e R P,
     Typing.valid sig G (PEx T B) = true -> prop_eqb (PEx T B) P = true ->
     teq (type_of sig G t) T = true -> checked_pinst m t 0 B = Some R -> native_rule_accept G H R e ->
@@ -127,6 +158,15 @@ Scheme native_rule_ind := Induction for native_rule_accept Sort Prop
   with native_fact_ind := Induction for native_fact_accept Sort Prop.
 Combined Scheme native_rule_fact_ind from native_rule_ind, native_fact_ind.
 
+(* Without the guard no induction evidence derives a goal over z. *)
+Theorem unguarded_induction_underivable : forall G H Q T e1 e2,
+  strip_nat_guard 0 Q = None -> ~ native_rule_accept G H (PAll (TInt 0 true) Q) (EInd T e1 e2).
+Proof.
+  intros G H Q T e1 e2 N D. inversion D; subst.
+  match goal with X : checked_strip_nat_guard _ _ _ = Some _ |- _ =>
+    apply checked_strip_nat_guard_refines in X; congruence end.
+Qed.
+
 Definition facts_bool_with_normal (spec : term -> term) (decide : list ty -> list prop -> prop -> certificate -> bool) G H
     : list (prop * evid certificate) -> bool :=
   fix go (fs : list (prop * evid certificate)) : bool :=
@@ -147,6 +187,9 @@ Local Ltac substitute_success :=
   | H : checked_pshift _ _ _ _ = Some ?r |- _ => apply checked_pshift_refines in H; subst r
   | H : checked_ind_base _ _ _ = Some ?r |- _ => apply checked_ind_base_refines in H; subst r
   | H : checked_ind_step _ _ _ = Some ?r |- _ => apply checked_ind_step_refines in H; subst r
+  | H : checked_natural_base _ _ = Some ?r |- _ => apply checked_natural_base_exact in H; subst r
+  | H : checked_natural_step _ _ = Some ?r |- _ => apply checked_natural_step_exact in H; subst r
+  | H : checked_strip_nat_guard _ _ _ = Some _ |- _ => apply checked_strip_nat_guard_refines in H
   end.
 Local Ltac rewrite_success :=
   repeat match goal with
@@ -186,6 +229,7 @@ Proof.
   - rewrite_success. reflexivity.
   - rewrite_success. reflexivity.
   - rewrite_success. reflexivity.
+  - rewrite_success. destruct w; reflexivity.
   - rewrite_success. reflexivity.
   - rewrite_success. reflexivity.
   - rewrite_success. reflexivity.

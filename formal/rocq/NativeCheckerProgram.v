@@ -76,10 +76,12 @@ Definition source_rule_plan (validate : prop -> action)
   | EOrE Q e0 e1 e2 => match Q with POr A B => [validate Q; rec Q e0; rec (PImp A P) e1; rec (PImp B P) e2]
       | _ => [validate Q ;;! refuse] end
   | EFalseE e1 => [rec PFalse e1]
-  | EInd T e1 e2 => match P with PAll (TInt w false) B =>
-      [guard_constant ops (ty_eqb T (TInt w false));
-       guard_substitution ops (checked_ind_base m w B) (fun R => rec R e1);
-       guard_substitution ops (checked_ind_step m w B) (fun R => rec R e2)]
+  | EInd T e1 e2 => match P with PAll T' Q =>
+      match checked_motive m T' Q with
+      | Some B => [guard_constant ops (ty_eqb T T');
+          guard_substitution ops (checked_motive_base m T' B) (fun R => rec R e1);
+          guard_substitution ops (checked_motive_step m T' B) (fun R => rec R e2)]
+      | None => [guard_constant ops (ty_eqb T T') ;;! refuse] end
       | _ => [refuse] end
   | EExI T t B e1 => [validate (PEx T B); guard_constant ops (prop_eqb (PEx T B) P); guard_type ops t T;
       guard_substitution ops (checked_pinst m t 0 B) (fun R => rec R e1)]
@@ -140,7 +142,9 @@ Proof.
   - destruct P; reflexivity.
   - destruct Q; reflexivity.
   - destruct P as [U a b|U Q|U Q|A B|A B|A B|]; try reflexivity.
-    destruct U as [w s|id obs|U n|F]; try reflexivity. destruct s; reflexivity.
+    cbn [dispatch_from_code source_rule_plan rule_region dispatch_rules].
+    unfold dispatch_from_code. cbn [rule_region source_rule_plan].
+    destruct (checked_motive m U Q); reflexivity.
   - destruct Q; reflexivity.
 Qed.
 Theorem compiled_dispatch_refines : forall src code validate rec P e,
@@ -182,7 +186,7 @@ Proof.
   - destruct P; find_prefix.
   - destruct Q; find_prefix.
   - destruct P as [U a b|U Q|U Q|A B|A B|A B|]; try solve [find_prefix].
-    destruct U as [w s|id obs|U n|F]; try solve [find_prefix]. destruct s; find_prefix.
+    cbn [source_rule_plan]. destruct (checked_motive m U Q); find_prefix.
   - destruct Q; find_prefix.
 Qed.
 End Execute.

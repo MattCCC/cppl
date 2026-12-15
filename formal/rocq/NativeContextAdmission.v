@@ -70,8 +70,11 @@ Proof.
       lift_typed_children E S S' G X.
   - destruct D; cbn beta iota zeta in E |- *; try discriminate E;
       lift_typed_children E S S' G X.
-  - destruct D; cbn beta iota zeta in E |- *; try discriminate E;
-      lift_typed_children E S S' G X.
+  - destruct (ty_ok D) eqn:OK; cbn [andb] in E |- *; [|discriminate E].
+    destruct (teq (type_of S G u) D) eqn:Q; [|discriminate E].
+    apply teq_true in Q. rewrite (IHu G D S S' X Q), teq_some.
+    destruct (type_of S G x) as [A|] eqn:A0; [|discriminate E].
+    rewrite (IHx G A S S' X A0). exact E.
   - exact E.
   - rewrite Forall_forall in IH.
     destruct o, T0; destruct ts as [|a [|arg2 [|arg3 cs]]];
@@ -225,10 +228,9 @@ Proof.
     destruct (teq (infer_native_type S locals k u) (TValue id obs)) eqn:Q;
       [|discriminate E].
     rewrite (Teq _ _ Q). exact E.
-  - destruct D as [w s|id obs|U n|F]; try discriminate E.
-    destruct (native_type_supported (TIndexed U n)) eqn:OK;
+  - destruct (native_element_domain D) eqn:OK;
       cbn [andb] in E |- *; [|discriminate E].
-    destruct (teq (infer_native_type S locals k u) (TIndexed U n)) eqn:Q;
+    destruct (teq (infer_native_type S locals k u) D) eqn:Q;
       [|discriminate E].
     rewrite (Teq _ _ Q).
     destruct (infer_native_type S locals k x) as [A|] eqn:A0; [|discriminate E].
@@ -450,9 +452,10 @@ Proof.
   - destruct D; cbn beta iota zeta in E; try discriminate E;
       successful_children E S G;
       eapply IH; eassumption.
-  - destruct D; cbn beta iota zeta in E; try discriminate E;
-      successful_children E S G;
-      rewrite forallb_app; apply andb_true_iff; split;
+  - destruct (ty_ok D && teq (type_of S G u) D) eqn:B; [|discriminate E].
+    apply andb_true_iff in B as [_ Q]. apply teq_true in Q.
+    destruct (type_of S G x) eqn:A; [|discriminate E].
+    rewrite forallb_app. apply andb_true_iff. split;
       [eapply IHu; eassumption|eapply IHx; eassumption].
   - reflexivity.
   - rewrite Forall_forall in IH.

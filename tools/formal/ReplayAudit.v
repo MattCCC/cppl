@@ -64,6 +64,7 @@ Print Assumptions replay_bound_inventory_exact.
 Print Assumptions replay_bound_inventory_context_refusal.
 Print Assumptions replay_bound_inventory_claim_refusal.
 Print Assumptions replay_bound_inventory_valid.
+Print Assumptions replay_bound_inventory_claim_sound.
 Print Assumptions replay_bound_inventory_no_rejected.
 Print Assumptions replay_bound_inventory_length.
 Print Assumptions replay_execution_build_fact_budget.

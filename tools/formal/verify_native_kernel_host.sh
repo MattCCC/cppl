@@ -50,7 +50,7 @@ done
 "$work/native_builder_recursive_guard"
 
 "$work/native_typing" --capture > "$work/NativeTypingRowsInput.v"
-[ "$(grep -c '^  ((' "$work/NativeTypingRowsInput.v")" = 19360 ]
+[ "$(grep -c '^  ((' "$work/NativeTypingRowsInput.v")" = 23280 ]
 if [ -n "$capture" ]; then cp "$work/NativeTypingRowsInput.v" "$(dirname "$capture")/NativeTypingRowsInput.v"; fi
 "$cxx" "${flags[@]}" "$root/tools/formal/capture_native_fact_rows.cpp" "${objects[@]}" -o "$work/capture"
 "$work/capture" > "$work/NativeFactRowsInput.v"

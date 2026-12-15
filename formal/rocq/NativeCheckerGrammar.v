@@ -197,15 +197,16 @@ Definition checker_grammar : list (checker_region * list (list string)) := [
      "if (!(induction->binder == quantified->binder)) {";
      "return reject(RejectionKind::ProofShapeMismatch, ""induction is stated over "" + describe(induction->binder) +";
      """ but the goal quantifies over "" +"; "describe(quantified->binder));"; "}";
-     "if (!quantified->binder.is_integer() || quantified->binder.integer_type().signedness != Signedness::Unsigned) {";
+     "const auto motive = quantified->binder.is_integer()";
+     "? induction_motive(quantified->binder.integer_type(), *quantified->body)"; ": std::nullopt;"; "if (!motive) {";
      "return reject(RejectionKind::ProofShapeMismatch,";
-     """induction has a principle only for an unsigned machine integer type, and the goal """;
-     """quantifies over "" +"; "describe(quantified->binder));"; "}"];
+     """induction requires an unsigned machine integer or a guarded mathematical natural, """;
+     """and the goal quantifies over "" +"; "describe(quantified->binder));"; "}"];
     ["const IntType& type = quantified->binder.integer_type();";
-     "if (auto base = check_under(context, locals, assumptions, induction_base(type, *quantified->body),";
-     "*induction->base, limits, depth + 1);"; "!base) {"; "return base;"; "}"];
-    ["return check_under(context, locals, assumptions, induction_step(type, *quantified->body), *induction->step,";
-     "limits, depth + 1);"; "}"]]);
+     "if (auto base = check_under(context, locals, assumptions, induction_base(type, *motive), *induction->base,";
+     "limits, depth + 1);"; "!base) {"; "return base;"; "}"];
+    ["return check_under(context, locals, assumptions, induction_step(type, *motive), *induction->step, limits,";
+     "depth + 1);"; "}"]]);
   (RExI, [
     ["if (const auto* introduction = std::get_if<ExistentialIntroduction>(&proof.node)) {";
      "const Proposition existential = Proposition::exists(introduction->binder, *introduction->body);";

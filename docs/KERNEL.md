@@ -2,7 +2,7 @@
 
 **The core calculus the trusted proof kernel checks, as implemented**
 
-Formal core: `cppl-core-0.14.0` — Kernel: `cppl-kernel-0.14.0`
+Formal core: `cppl-core-0.17.0` — Kernel: `cppl-kernel-0.17.0`
 (`kernel/include/cppl/kernel/version.hpp`)
 
 **Status:** Active kernel reference. The kernel implementation, formal model
@@ -208,7 +208,7 @@ t ::= #i                     variable (de Bruijn index; #0 is the innermost bind
     | d(t1, ..., tn)         application of an admitted definition d
     | prim(op, T, t1..tn)    primitive operation op stated at integer type T
     | proj(D, i, t)          the i-th observation of t, a value of type D = value(...)
-    | elem(D, t, u)          the component of t : D = indexed(...) at index u
+    | elem(D, t, u)          indexed or keyed observation of t at u
     | flit(F, b)             float literal: F a format, b its IEEE 754 encoding
     | fprim(op, T, t1..tn)   float primitive operation op, annotated with T
 ```
@@ -338,6 +338,10 @@ D = value(id, [U0..Um-1]) supported    i < m    Σ; Γ ⊢ t : D
 
 D = indexed(U, k) supported    Σ; Γ ⊢ t : D    Σ; Γ ⊢ u : int(w, s)
 ---------------------------------------- elem
+Σ; Γ ⊢ elem(D, t, u) : U
+
+D = value("cppl:math:lookup", [K,U]) supported    Σ; Γ ⊢ t : D    Σ; Γ ⊢ u : K
+---------------------------------------- elem (keyed)
 Σ; Γ ⊢ elem(D, t, u) : U
 
 F a format    b canonical for F
@@ -706,8 +710,18 @@ Notes on the rules:
   range premise `n < max(T)` means `n + 1` wraps nothing. The rule is sound
   because `T` has exactly the values `0..max(T)`, each reached from 0 by
   finitely many successor steps below the maximum (`FOUNDATIONS.md` 74). A
-  signed type, an abstract value and an indexed domain have no principle and
+  signed machine type, an abstract value and an indexed domain have no principle and
   are refused (`SPEC.md` INDUCT-004).
+- **Natural induction (15, guarded form).** For `T = T' = int(0, signed)`,
+  the checker searches Q for the exact premise `pred(le(T, 0, #i), true)`,
+  starting at index zero. It crosses only universal quantifiers (incrementing
+  i) and implication conclusions (leaving i unchanged). Removing that one
+  premise and keeping the surrounding structure gives the motive M.
+  An absent guard rejects the evidence. The checker requires `M[0]` and
+  `Forall(T, 0 <= #0 -> M -> shift(M, 1, 1)[#0 + 1])`. Addition here is
+  mathematical. The premises establish M on the nonnegative integers by
+  induction. For negative inputs Q holds because the removed premise is
+  false on every path to it. See INDUCT-001 and RFC 0036.
 - **Existential introduction (16).** The evidence names a concrete witness `t`;
   there is no other way to establish `Exists(T, Q)` (`SPEC.md` EXISTS-003,
   EXISTS-004). The
@@ -1000,12 +1014,12 @@ to stay below 2^128, for `fof_int` of any value the kernel holds
 - **No solver and no search.** The kernel checks evidence; it never looks for
   it. The only procedures it runs are normalization, the arithmetic translation
   and certificate checking, each fully stated above.
-- **No witness search, and no induction over signed integers, `@Z`, `@N`,
-  structures or the other `@` domains.** An existential is established only
-  from a witness the evidence names (rule 16); the others are `SPECIFIED` or not
-  started (`STATUS.md`, Proof system status). `@Z` is a type (sections 2, 3);
-  `@N` is `@Z` with a nonnegativity the elaborator states, and `@Seq`, `@Set`
-  and `@Map` are not in the core.
+- **No witness search or unguarded integer induction.** Existentials need
+  explicit witnesses. The natural principle requires a guard on the exact
+  integer binder. Collections use typed observations. A keyed observation is
+  total and opaque. Normalization visits both operands without reducing the
+  lookup itself. Bounds, key membership, finite support and extensional
+  equality require separate propositions from the correspondence layer.
 - **No classical principle.** Nothing grants `P || not P`.
 - **No real numbers and no floating-point environment.** A float is a value of
   its format (section 3); no term denotes a real number, no rule reasons about
@@ -1084,7 +1098,7 @@ assistant is Rocq 9.3.0 (Stdlib 9.2.0), replacing Coq 8.18.0
 (`tools/formal/check.sh`, CTest `formal_kernel_model`, CI job *Formal model*).
 Earlier audit records apply to their original toolchain; a clean Rocq audit
 is required after the migration.
-The model states `cppl-core-0.14.0` (`core_version` in `Syntax.v`), and
+The model states `cppl-core-0.17.0` (`core_version` in `Syntax.v`), and
 `tests/architecture/formal_model.sh` fails if the kernel's core version or its
 number of term formers, primitives, float primitives, float lemma rows,
 integer lemma rows or evidence formers differs from the model's,
@@ -1142,8 +1156,10 @@ truncating quotient and remainder with their total definition at a zero
 divisor, and a conversion into `@Z`, while a conversion out of it wraps.
 `z_exact` states that, and `z_typing` that `@Z` is a type, width 0 unsigned is
 not, and `add_fits`, `sub_fits` and `mul_fits` are ill typed at `@Z`, since
-representability is asked of a machine type only. Induction stays at unsigned
-machine types. Every theorem below covers `@Z` with no new premise; the
+representability is asked of a machine type only. Induction at `@Z` is the
+guarded form of rule 15 (section 11): `strip_nat_guard` recovers the motive, and
+the model proves that the recovered motive with its guard restored is the goal and
+that the goal holds at a negative value. Every theorem below covers `@Z` with no new premise; the
 machine-only functions `Bits.v` reasons with are unchanged, and `prims_agree`
 states its agreement at the widths C++ shifts and bitwise operators have, 1
 and above.
@@ -1189,12 +1205,33 @@ integer is of `@Z` and has `x`'s value, and that converting it back into
 machine type and back is the same value exactly where it lies in the type's
 range, the two comparisons with its least and greatest values: the range proof
 a conversion out of `@Z` needs. `z_no_induction` shows that the checker
-refuses `unsigned_induction` at `@Z`, whatever the goal and the evidence, so
-there is no induction over `@N`: the kernel exposes none (RFC 0026). These are
+refuses `unsigned_induction` at `@Z` whenever `strip_nat_guard` fails. These are
 facts about the model's semantics and checker. That
 `compiler/obligations` states what `Domains.v` names (`membership` in
-`contracts_build.cpp`, `Definedness::Natural` in `definedness.cpp`) rests on
+`contracts_membership.cpp`, `Definedness::Natural` in `definedness.cpp`) rests on
 reading, as for `Bits.v`.
+
+The modules `MachineDefined.v`, `RefinementCore.v`, `TerminationCore.v`,
+`ErasureCore.v`, `TrustClosure.v` and `Core*.v` state principles the layers above
+the kernel rely on: guarded machine operations, finite collections with
+extensional equality, dependent refinement families, well-founded lexicographic
+descent, override substitutability, object generations, erasure of proof
+arguments, the order of the proof gate and erasure, and the propagation of trust.
+Each is a theorem about the model it defines. None states that the C++ code that
+builds obligations, erases text or reports trust computes that model, and nothing
+the kernel checks rests on them. `Audit.v` prints their assumptions as well.
+
+The `Compilation*.v` modules check one compilation unit as Rocq data. From the
+observations a compile records (`tools/formal/REFINEMENT.md`) they decode the
+resolved declarations, the VIR and the published claims, and `validate` accepts a
+unit only when every function, contract and Law of it lies in a scalar fragment
+they admit and every obligation is the one the model generates. For an accepted
+unit, the claims hold in the model's semantics of that fragment
+(`certified_all_claims`, `certified_contract_semantics`, `every_contract_covered`,
+`every_law_covered`). An unsupported construct refuses the unit. This certifies a
+unit against the model; it does not show that the C++ compiler or the machine code
+implements the model's semantics, which is section 17.1's subject for the kernel
+and is not formalized for the rest.
 
 `Derived.v` states the compositions of rules that proof statements elaborate
 to (`compiler/obligations/src/generate_proofs.cpp`, `generate_cases.cpp` and
@@ -1415,7 +1452,7 @@ kernel keeps it, its variables merged, in increasing order and with nonzero
 coefficients; either side disagreeing with a row fails.
 
 A third, `tests/kernel/check_edges.tsv`, ties the model's checker to the
-kernel's: 179 propositions, each with evidence and whether the checker accepts
+kernel's: 193 propositions, each with evidence and whether the checker accepts
 it. Every rule has an acceptance and its near misses: a binder, hypothesis,
 side, restatement, motive, premise, witness or certificate that is wrong in
 exactly one place, a hypothesis out of scope or shifted wrongly under a binder
@@ -1436,8 +1473,12 @@ instantiation of two steps each, refused with the premises' evidence and with
 the arguments traded; a conversion, refused where a side's normal form
 differs and where the kept side is not shifted past the hole; symmetry,
 refused with the kept side unshifted; definitional evidence, refused where
-the side of a disjunction it chooses is not definitional; and automation's
-case analysis on a boolean, refused with its cases traded.
+the side of a disjunction it chooses is not definitional; automation's
+case analysis on a boolean, refused with its cases traded; and induction over
+a guarded natural, also under a further binder and after a premise, refused
+where the guard is absent, names another variable, is inside a premise, a
+conjunction or an existential, or is stated at a signed machine integer, and
+where the step does not suppose it.
 `kernel_check_edges_test` checks each with
 the kernel, and `tools/formal/check.sh` states each verdict as an `Example` of
 the model's `check`, with its normalizer and its translation, proven by
@@ -1777,6 +1818,21 @@ normal return. A sibling receives the updated physical vector state; its
 logical stacks must not inherit temporary binders or hypotheses. Exceptions
 are separate outcomes and do not imply that a manual pop ran. Public
 validation clears locals before checking the proof.
+
+Rule 15 is modeled for both of its binders. `checked_strip_nat_guard`
+(`NativeNaturalInduction.v`) transcribes `strip_natural_guard` of `proof.cpp`
+with its uint32 binder index, whose exhaustion refuses instead of wrapping, and
+refines `strip_nat_guard` of `Checker.v`; on a goal whose leading binders fit the
+index the two agree exactly (`checked_strip_nat_guard_in_range`).
+`checked_motive` transcribes `induction_motive`, and `native_rule_accept` derives
+the finite and the guarded natural case by separate rules; without the guard no
+induction evidence derives a goal over `@Z` (`unguarded_induction_underivable`).
+The source gate captures `natural_guard`, `strip_natural_guard`,
+`induction_motive`, `induction_base` and `induction_step`, and its
+`captured_induction_premises` states that the captured functions compute, for
+every integer type, the motive and the two premises the modeled rule uses. The
+keyed observations of section 5 are covered by the typing and normalization
+fragments of `context.cpp`.
 
 `NativeAcceptance.v` models the final copy of the exact checked proposition.
 `owned_kernel_refines` and `owned_kernel_sound` connect successful live

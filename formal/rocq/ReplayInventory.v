@@ -220,6 +220,44 @@ Proof.
   induction V; simpl; congruence.
 Qed.
 
+(* Position-wise acceptance in the actual replay entry point. The expected
+   document is an independently retained inventory, not an evidence producer. *)
+Lemma inventory_pair_lookup : forall (A B : Type) (R : A -> B -> Prop) xs ys,
+  Forall2 R xs ys -> forall i x, nth_error xs i = Some x ->
+  exists y, nth_error ys i = Some y /\ R x y.
+Proof.
+  intros A B R xs ys H. induction H as [|a b xs ys Head Tail IH];
+    intros [|i] x X; simpl in X; try discriminate.
+  - inversion X; subst. exists b. split; [reflexivity|assumption].
+  - simpl. now apply IH in X.
+Qed.
+
+Theorem replay_bound_inventory_claim_sound :
+  forall expected k c ds os C (M : model C) results i name ps P,
+  replay_execution_prepare k c ds = Some C ->
+  replay_bound_inventory expected (ReplayDocument k c ds os) = Some results ->
+  nth_error (inventory_of_document expected) i = Some (InventoryClaim name ps P false) ->
+  Forall (fun premise => holds (m_carrier C M) (m_interp C M) [] (snd premise)) ps ->
+  holds (m_carrier C M) (m_interp C M) [] P.
+Proof.
+  intros expected k c ds os C M results i name ps P Prep Bound Claim Premises.
+  pose proof (replay_bound_inventory_valid expected k c ds os C M results Prep Bound) as Valid.
+  apply replay_bound_inventory_exact in Bound as [_ [Same [_ Status]]].
+  destruct (inventory_pair_lookup _ _ _ _ _ Status i _ Claim) as [r [R S]].
+  rewrite Same in Claim. cbn [inventory_of_document] in Claim.
+  rewrite nth_error_map in Claim.
+  destruct (nth_error os i) as [ob|] eqn:O; simpl in Claim; try discriminate.
+  destruct (inventory_pair_lookup _ _ _ _ _ Valid i _ O) as [r' [R' V]].
+  rewrite R in R'. inversion R'; subst r'.
+  destruct ob as [id qs Q payload]. destruct payload as [e|];
+    cbn [inventory_of_obligation] in Claim; try discriminate.
+  inversion Claim; subst id qs Q.
+  destruct ps as [|p ps]; cbn [inventory_expected_status] in S;
+    inversion S; subst r; cbn [replay_result_valid] in V.
+  - exact (proj2 V).
+  - exact ((proj2 (proj2 V)) Premises).
+Qed.
+
 (* Regression fixtures check the distinction between an obligation's proof
    presence marker and the proof it is actually discharged by. *)
 Definition inventory_example_goal := PEq (TInt 8 true) (Lit 8 true 0%Z) (Lit 8 true 0%Z).

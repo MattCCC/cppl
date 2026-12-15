@@ -115,10 +115,12 @@ Proof.
   - destruct D; try discriminate. destruct (native_type_supported _) eqn:S; [|discriminate].
     destruct (nth_error _ i); [|discriminate]. destruct (teq _ _) eqn:Q; [|discriminate].
     apply teq_true in Q. rewrite (supported_replay_budget _ S). eapply IH; exact Q.
-  - destruct D; try discriminate. destruct (native_type_supported _ && teq _ _) eqn:B; [|discriminate].
+  - destruct (native_element_domain D && teq _ _) eqn:B; [|discriminate].
     apply andb_true_iff in B as [S Q]. apply teq_true in Q.
+    assert (OK : native_type_supported D = true).
+    { destruct D; cbn [native_element_domain] in S; try discriminate; exact S. }
     destruct (infer_native_type sig locals k x) eqn:X; [|discriminate].
-    rewrite (supported_replay_budget _ S), (IH _ _ _ _ Q), (IH _ _ _ _ X). reflexivity.
+    rewrite (supported_replay_budget _ OK), (IH _ _ _ _ Q), (IH _ _ _ _ X). reflexivity.
   - destruct (infer_children _ ts) eqn:C; [|discriminate].
     destruct (native_type_supported U) eqn:S; [|discriminate].
     rewrite (supported_replay_budget _ S). eapply Children; exact C.

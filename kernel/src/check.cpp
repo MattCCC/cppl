@@ -441,13 +441,10 @@ struct Assumption {
         return {};
     }
 
-    // Unsigned induction establishes a universally quantified goal over an
-    // unsigned machine integer type from two premises the kernel states itself
-    // (FOUNDATIONS.md 74, SPEC.md INDUCT-002, INDUCT-003): the goal's body at
-    // zero, and the step from a value below the type's maximum to its
-    // successor. Neither premise is taken from the evidence, so evidence cannot
-    // weaken the step, drop its range premise or widen the hypothesis; each is
-    // checked here like any other goal, in the context standing here.
+    // Induction establishes a finite unsigned universal or a mathematical
+    // natural universal with the exact membership guard. Recover the motive
+    // from the goal and derive both cases ourselves. An unguarded universal
+    // over z must never be accepted using only nonnegative induction.
     if (const auto* induction = std::get_if<UnsignedInduction>(&proof.node)) {
         const auto* quantified = std::get_if<Forall>(&proposition.node);
         if (quantified == nullptr) {
@@ -460,20 +457,23 @@ struct Assumption {
                                                                  " but the goal quantifies over " +
                                                                  describe(quantified->binder));
         }
-        if (!quantified->binder.is_integer() || quantified->binder.integer_type().signedness != Signedness::Unsigned) {
+        const auto motive = quantified->binder.is_integer()
+                                ? induction_motive(quantified->binder.integer_type(), *quantified->body)
+                                : std::nullopt;
+        if (!motive) {
             return reject(RejectionKind::ProofShapeMismatch,
-                          "induction has a principle only for an unsigned machine integer type, and the goal "
-                          "quantifies over " +
+                          "induction requires an unsigned machine integer or a guarded mathematical natural, "
+                          "and the goal quantifies over " +
                               describe(quantified->binder));
         }
         const IntType& type = quantified->binder.integer_type();
-        if (auto base = check_under(context, locals, assumptions, induction_base(type, *quantified->body),
-                                    *induction->base, limits, depth + 1);
+        if (auto base = check_under(context, locals, assumptions, induction_base(type, *motive), *induction->base,
+                                    limits, depth + 1);
             !base) {
             return base;
         }
-        return check_under(context, locals, assumptions, induction_step(type, *quantified->body), *induction->step,
-                           limits, depth + 1);
+        return check_under(context, locals, assumptions, induction_step(type, *motive), *induction->step, limits,
+                           depth + 1);
     }
 
     // Existential introduction (SPEC.md 9, EXISTS-001, EXISTS-003) is decided on

@@ -122,6 +122,23 @@ Definition ind_step (w : nat) (Q : prop) : prop :=
     (PImp (pred (Prim OLt w false [Var 0; Lit w false (max_int w false)]) true)
           (PImp Q (pinst (Prim AddWrap w false [Var 0; Lit w false 1]) 0 (pshift 1 1 Q)))).
 
+(* @N has no separate core type: its quantifier is z with this exact guard.
+   The guard is checked structurally before the natural cases are derived. *)
+Definition nat_guard_at (i : nat) : prop :=
+  pred (Prim OLe 0 true [Lit 0 true 0; Var i]) true.
+Definition nat_guard : prop := nat_guard_at 0.
+Fixpoint strip_nat_guard (i : nat) (Q : prop) : option prop :=
+  match Q with
+  | PAll T B => option_map (PAll T) (strip_nat_guard (S i) B)
+  | PImp A B => if prop_eqb A (nat_guard_at i) then Some B
+                else option_map (PImp A) (strip_nat_guard i B)
+  | _ => None
+  end.
+Definition nat_ind_base (Q : prop) : prop := pinst (Lit 0 true 0) 0 Q.
+Definition nat_ind_step (Q : prop) : prop :=
+  PAll (TInt 0 true)
+    (PImp nat_guard (PImp Q (pinst (Prim AddWrap 0 true [Var 0; Lit 0 true 1]) 0 (pshift 1 1 Q)))).
+
 Definition is_eq (P : prop) : bool := match P with PEq _ _ _ => true | _ => false end.
 Definition is_eq_or_false (P : prop) : bool :=
   match P with PEq _ _ _ | PFalse => true | _ => false end.
@@ -201,6 +218,11 @@ Fixpoint chk (G : list ty) (H : list (prop * nat)) (P : prop) (e : evid) {struct
           ty_eqb T T' &&
           match T' with
           | TInt w false => chk G H (ind_base w Q) e1 && chk G H (ind_step w Q) e2
+          | TInt O true =>
+              match strip_nat_guard 0 Q with
+              | Some B => chk G H (nat_ind_base B) e1 && chk G H (nat_ind_step B) e2
+              | None => false
+              end
           | _ => false
           end
       | _ => false
@@ -254,9 +276,9 @@ Variable I : interp Abs.
 Hypothesis proj_ok : forall id obs i v T,
   ty_ok (TValue id obs) = true -> dom Abs I (TValue id obs) v ->
   nth_error obs i = Some T -> dom Abs I T (i_proj Abs I (TValue id obs) i v).
-Hypothesis elem_ok : forall U k v X x,
-  ty_ok (TIndexed U k) = true -> dom Abs I (TIndexed U k) v ->
-  is_int X = true -> dom Abs I X x -> dom Abs I U (i_elem Abs I (TIndexed U k) v x).
+Hypothesis elem_ok : forall D X U v x,
+  ty_ok D = true -> element_result D X = Some U -> dom Abs I D v ->
+  dom Abs I X x -> dom Abs I U (i_elem Abs I D v x).
 Hypothesis call_ok : forall d ps R args,
   sig d = Some (ps, R) -> Forall2 (dom Abs I) ps args -> dom Abs I R (i_call Abs I d args).
 
@@ -329,6 +351,14 @@ Proof.
   rewrite ty_eqb_refl. reflexivity.
 Qed.
 
+Lemma type_le : forall G w s a b, int_ty_ok w s = true ->
+  type_of sig G a = Some (TInt w s) -> type_of sig G b = Some (TInt w s) ->
+  type_of sig G (Prim OLe w s [a; b]) = Some u1.
+Proof.
+  intros G w s a b O Ta Tb. simpl. rewrite O. simpl. rewrite Ta, Tb. simpl.
+  rewrite ty_eqb_refl. reflexivity.
+Qed.
+
 Lemma type_add : forall G w s a b, int_ty_ok w s = true ->
   type_of sig G a = Some (TInt w s) -> type_of sig G b = Some (TInt w s) ->
   type_of sig G (Prim AddWrap w s [a; b]) = Some (TInt w s).
@@ -349,6 +379,89 @@ Proof.
   clear Hz. induction (Z.to_nat z) as [|n IH].
   - exact H0.
   - rewrite Nat2Z.inj_succ. unfold Z.succ. apply HS; [lia|]. apply IH. lia.
+Qed.
+
+(* No artificial finite maximum is imposed on the mathematical domain. *)
+Lemma natural_induction_principle : forall (Pz : Z -> Prop),
+  Pz 0 -> (forall z, 0 <= z -> Pz z -> Pz (z + 1)) ->
+  forall z, 0 <= z -> Pz z.
+Proof.
+  intros Pz H0 HS z Hz.
+  replace z with (Z.of_nat (Z.to_nat z)) by lia.
+  clear Hz. induction (Z.to_nat z) as [|n IH].
+  - exact H0.
+  - rewrite Nat2Z.inj_succ. unfold Z.succ. apply HS; [lia|exact IH].
+Qed.
+
+Lemma natural_guard_at_holds : forall rho i z,
+  nth_error rho i = Some (VZ z) ->
+  (holds Abs I rho (nat_guard_at i) <-> 0 <= z).
+Proof.
+  intros rho i z N.
+  assert (V : nth i rho dflt = VZ z) by (eapply nth_error_nth; exact N).
+  change (b2v Abs (0 <=? zv Abs (nth i rho dflt)) = VZ 1 <-> 0 <= z).
+  rewrite V. cbn [zv]. rewrite <- Z.leb_le.
+  unfold b2v. destruct (0 <=? z); split; congruence.
+Qed.
+
+Lemma natural_guard_holds : forall rho z,
+  holds Abs I (VZ z :: rho) nat_guard <-> 0 <= z.
+Proof. intros. apply natural_guard_at_holds. reflexivity. Qed.
+
+(* Removing a guard keeps the motive well formed in the very same context. *)
+Lemma strip_nat_guard_valid : forall Q i G B,
+  strip_nat_guard i Q = Some B -> valid sig G Q = true -> valid sig G B = true.
+Proof.
+  induction Q as [T a b|T Q IH|T Q IH|A IHA Q IH|A IHA Q IH|A IHA Q IH|];
+    intros i G B E V; cbn [strip_nat_guard] in E; try discriminate.
+  - destruct (strip_nat_guard (S i) Q) as [R|] eqn:Rq; [|discriminate].
+    inversion E; subst. cbn [valid] in V |- *.
+    apply andb_true_iff in V as [VT VQ]. apply andb_true_iff. split; [exact VT|].
+    eapply IH; eauto.
+  - cbn [valid] in V. apply andb_true_iff in V as [VA VQ].
+    destruct (prop_eqb A (nat_guard_at i)) eqn:Guard.
+    + inversion E; subst. exact VQ.
+    + destruct (strip_nat_guard i Q) as [R|] eqn:Rq; [|discriminate].
+      inversion E; subst. cbn [valid]. apply andb_true_iff. split; [exact VA|].
+      eapply IH; eauto.
+Qed.
+
+(* The recovered motive is stronger than the original body. No value-range
+   premise is needed for this implication: the removed premise is only used
+   to turn a proof of the conclusion into a proof of an implication. *)
+Lemma strip_nat_guard_restore : forall Q i B rho,
+  strip_nat_guard i Q = Some B -> holds Abs I rho B -> holds Abs I rho Q.
+Proof.
+  induction Q as [T a b|T Q IH|T Q IH|A IHA Q IH|A IHA Q IH|A IHA Q IH|];
+    intros i B rho E H; cbn [strip_nat_guard] in E; try discriminate.
+  - destruct (strip_nat_guard (S i) Q) as [R|] eqn:Rq; [|discriminate].
+    inversion E; subst. cbn [holds] in H |- *. intros v D.
+    eapply IH; [exact Rq|apply H; exact D].
+  - destruct (prop_eqb A (nat_guard_at i)) eqn:Guard.
+    + inversion E; subst. cbn [holds]. intros _. exact H.
+    + destruct (strip_nat_guard i Q) as [R|] eqn:Rq; [|discriminate].
+      inversion E; subst. cbn [holds] in H |- *. intros HA.
+      eapply IH; [exact Rq|apply H; exact HA].
+Qed.
+
+(* A negative value of the original binder makes the body vacuous, including
+   when later binders shift its de Bruijn index or earlier premises precede
+   its guard. This is the exact reason the rule cannot prove an unguarded Z
+   universal. The theorem depends only on the existing core semantics. *)
+Lemma strip_nat_guard_negative : forall Q i B rho z,
+  strip_nat_guard i Q = Some B -> nth_error rho i = Some (VZ z) -> z < 0 ->
+  holds Abs I rho Q.
+Proof.
+  induction Q as [T a b|T Q IH|T Q IH|A IHA Q IH|A IHA Q IH|A IHA Q IH|];
+    intros i B rho z E N Neg; cbn [strip_nat_guard] in E; try discriminate.
+  - destruct (strip_nat_guard (S i) Q) as [R|] eqn:Rq; [|discriminate].
+    inversion E; subst. cbn [holds]. intros v D.
+    eapply IH with (i := S i) (B := R) (z := z); [exact Rq|exact N|exact Neg].
+  - destruct (prop_eqb A (nat_guard_at i)) eqn:Guard.
+    + apply prop_eqb_eq in Guard. subst A. cbn [holds]. intros HA.
+      apply (proj1 (natural_guard_at_holds rho i z N)) in HA. lia.
+    + destruct (strip_nat_guard i Q) as [R|] eqn:Rq; [|discriminate].
+      cbn [holds]. intros _. eapply IH; eauto.
 Qed.
 
 Theorem chk_sound : forall e G H P,
@@ -467,10 +580,64 @@ Proof.
       exact (IHe3 G Hs _ E2 V rho Henv Hh HB).
   - (* false_elim *)
     exfalso. exact (IHe G Hs PFalse E eq_refl rho Henv Hh).
-  - (* unsigned_induction *)
+  - (* finite unsigned or guarded natural induction *)
     destruct P as [| T' Q| | | | |]; try discriminate.
     apply andb_true_iff in E as [ET E]. apply ty_eqb_eq in ET. subst T.
-    destruct T' as [w [|]| | |]; try discriminate.
+    destruct T' as [w s| | |]; try discriminate. destruct s.
+    { (* mathematical naturals *)
+      destruct w as [|w]; try discriminate.
+      destruct (strip_nat_guard 0 Q) as [B|] eqn:Guard; [|discriminate].
+      apply andb_true_iff in E as [E1 E2].
+      cbn [valid] in Hv. apply andb_true_iff in Hv as [O HQ].
+      set (Tn := TInt 0 true) in *.
+      assert (VQ : valid sig (Tn :: G) B = true) by (eapply strip_nat_guard_valid; eauto).
+      assert (On : int_ty_ok 0 true = true) by reflexivity.
+      assert (TL : forall G', type_of sig G' (Lit 0 true 0) = Some Tn).
+      { intros G'. apply type_lit; [exact On|constructor]. }
+      assert (VB : valid sig G (nat_ind_base B) = true).
+      { unfold nat_ind_base. eapply valid_pinst0; eauto. }
+      pose proof (IHe1 G Hs _ E1 VB rho Henv Hh) as HB.
+      unfold nat_ind_base in HB. apply holds_pinst0 in HB. simpl in HB.
+      assert (Tv0 : type_of sig (Tn :: G) (Var 0) = Some Tn).
+      { apply type_var0. exact O. }
+      assert (Tle : type_of sig (Tn :: G) (Prim OLe 0 true [Lit 0 true 0; Var 0]) = Some u1).
+      { apply type_le; [exact On|apply TL|exact Tv0]. }
+      assert (Tone : type_of sig (Tn :: G) (Lit 0 true 1) = Some Tn).
+      { apply type_lit; [exact On|constructor]. }
+      assert (Tsucc : type_of sig (Tn :: G) (Prim AddWrap 0 true [Var 0; Lit 0 true 1]) = Some Tn).
+      { apply type_add; [exact On|exact Tv0|exact Tone]. }
+      assert (Hd0 : dom Abs I Tn (VZ 0)) by (apply dom_int_intro; apply trange_has_zero).
+      assert (Henv0 : env_ok Abs I (Tn :: G) (VZ 0 :: rho)) by (constructor; assumption).
+      assert (VP : valid sig (Tn :: G) nat_guard = true).
+      { unfold nat_guard. destruct (pred_sound' _ true (Tn :: G) (VZ 0 :: rho) Henv0 Tle) as [VP _].
+        exact VP. }
+      assert (VN : valid sig (Tn :: G)
+                  (pinst (Prim AddWrap 0 true [Var 0; Lit 0 true 1]) 0 (pshift 1 1 B)) = true).
+      { eapply (valid_pinst0 sig sig_ok); [exact Tsucc|].
+        pose proof (valid_pshift sig B [Tn] [Tn] G) as Hsh. simpl in Hsh. rewrite Hsh. exact VQ. }
+      assert (VS : valid sig G (nat_ind_step B) = true).
+      { unfold nat_ind_step. cbn [valid]. fold Tn. rewrite VP, VQ, VN. change (ty_ok Tn) with (int_ty_ok 0 true). rewrite On. reflexivity. }
+      pose proof (IHe2 G Hs _ E2 VS rho Henv Hh) as HS.
+      unfold nat_ind_step in HS. cbn [holds] in HS.
+      assert (Positive : forall z, 0 <= z -> holds Abs I (VZ z :: rho) B).
+      { apply natural_induction_principle; [exact HB|].
+        intros z Hnonneg HPz.
+        assert (Hdz : dom Abs I Tn (VZ z)) by (apply dom_int_intro; constructor).
+        assert (Hprem : holds Abs I (VZ z :: rho) nat_guard).
+        { apply natural_guard_holds. exact Hnonneg. }
+        specialize (HS (VZ z) Hdz Hprem HPz).
+        apply holds_pinst0 in HS.
+        apply (holds_pshift Abs I B 1 1) in HS; [|simpl; lia].
+        simpl in HS. exact HS. }
+      intros v Hdv. destruct Hdv as [z [-> Hz]].
+      destruct (Z_le_gt_dec 0 z) as [Pos|Neg].
+      - eapply strip_nat_guard_restore; [exact Guard|apply Positive; exact Pos].
+      - eapply strip_nat_guard_negative with (i := 0%nat) (B := B) (z := z);
+          [exact Guard|reflexivity|lia]. }
+    (* finite unsigned: the existing range-bounded rule *)
+    assert (Cases : chk G Hs (ind_base w Q) e1 && chk G Hs (ind_step w Q) e2 = true)
+      by (destruct w; exact E).
+    clear E. rename Cases into E.
     apply andb_true_iff in E as [E1 E2].
     simpl in Hv. apply andb_true_iff in Hv as [O VQ]. simpl in O.
     (* z is signed, so the binder is a machine type. *)

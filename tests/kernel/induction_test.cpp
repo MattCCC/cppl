@@ -469,3 +469,55 @@ CPPL_TEST(accepted_inductions_hold_at_every_value) {
     CPPL_CHECK(acceptances > 100);
     CPPL_CHECK(false_motives > 100);
 }
+
+namespace {
+
+k::Proposition natural_guard_at(std::uint32_t index) {
+    return k::predicate(
+        k::Term::primitive(k::PrimOp::LessEqual, k::kMathInteger, {lit(k::kMathInteger, 0), var(index)}), true);
+}
+
+k::ProofTerm natural_step(const k::Proposition& motive, k::ProofTerm result) {
+    return k::ProofTerm::forall_introduction(
+        k::Type{k::kMathInteger},
+        k::ProofTerm::implication_introduction(natural_guard_at(0),
+                                               k::ProofTerm::implication_introduction(motive, std::move(result))));
+}
+
+} // namespace
+
+// SPEC: INDUCT-001, INDUCT-004. The guard of n is underneath another
+// quantifier and the membership of m. Removing m's guard instead of n's
+// would be a different proof and must not be accepted.
+CPPL_TEST(natural_induction_recovers_the_guard_of_the_correct_binder) {
+    const k::Type z{k::kMathInteger};
+    const auto truth = eq(k::kMathInteger, var(1), var(1));
+    const auto body = k::Proposition::for_all(
+        z, k::Proposition::implication(natural_guard_at(0), k::Proposition::implication(natural_guard_at(1), truth)));
+    const auto expected = k::Proposition::for_all(z, k::Proposition::implication(natural_guard_at(0), truth));
+    const auto motive = k::induction_motive(k::kMathInteger, body);
+    CPPL_CHECK(motive.has_value());
+    CPPL_CHECK(motive == expected);
+    const auto inner =
+        k::ProofTerm::forall_introduction(z, k::ProofTerm::implication_introduction(natural_guard_at(0), refl()));
+    const auto evidence = k::ProofTerm::unsigned_induction(z, inner, natural_step(expected, inner));
+    CPPL_CHECK(accepted(k::Proposition::for_all(z, body), evidence));
+
+    // The identical evidence cannot prove an unguarded outer integer
+    // quantifier merely because an inner natural membership occurs.
+    CPPL_CHECK(rejection(k::Proposition::for_all(z, expected), evidence) == k::RejectionKind::ProofShapeMismatch);
+}
+
+CPPL_TEST(natural_induction_does_not_find_guards_on_nonvacuous_paths) {
+    const k::Type z{k::kMathInteger};
+    const auto guard = natural_guard_at(0);
+    const auto truth = eq(k::kMathInteger, var(0), var(0));
+    const auto misplaced = k::Proposition::implication(k::Proposition::implication(guard, truth), truth);
+    const auto conjunction = k::Proposition::conjunction(k::Proposition::implication(guard, truth), truth);
+    const auto disjunction = k::Proposition::disjunction(k::Proposition::implication(guard, truth), truth);
+    for (const auto& q : {misplaced, conjunction, disjunction, truth}) {
+        CPPL_CHECK(!k::induction_motive(k::kMathInteger, q));
+        const auto evidence = k::ProofTerm::unsigned_induction(z, refl(), refl());
+        CPPL_CHECK(rejection(k::Proposition::for_all(z, q), evidence) == k::RejectionKind::ProofShapeMismatch);
+    }
+}

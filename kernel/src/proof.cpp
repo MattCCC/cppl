@@ -6,6 +6,7 @@
 #include "cppl/kernel/types.hpp"
 
 #include <cstddef>
+#include <limits>
 #include <string>
 #include <utility>
 #include <variant>
@@ -90,6 +91,42 @@ std::string describe(const ProofTerm& proof) {
     return "refl";
 }
 
+namespace {
+Proposition natural_guard(const Term& n) {
+    return predicate(Term::primitive(PrimOp::LessEqual, kMathInteger, {Term::literal(kMathInteger, 0), n}), true);
+}
+// Only these two connectives propagate vacuity of the natural guard.
+// In particular we never descend into an existential, conjunction,
+// disjunction, implication premise, or an arithmetic term.
+std::optional<Proposition> strip_natural_guard(const Proposition& body, std::uint32_t index) {
+    if (const auto* all = std::get_if<Forall>(&body.node)) {
+        if (index == std::numeric_limits<std::uint32_t>::max())
+            return std::nullopt;
+        auto rest = strip_natural_guard(*all->body, index + 1);
+        if (rest)
+            return Proposition::for_all(all->binder, std::move(*rest));
+        return std::nullopt;
+    }
+    if (const auto* implication = std::get_if<Implies>(&body.node)) {
+        if (*implication->premise == natural_guard(Term::variable(VarIndex{index}))) {
+            return *implication->conclusion;
+        }
+        auto rest = strip_natural_guard(*implication->conclusion, index);
+        if (rest)
+            return Proposition::implication(*implication->premise, std::move(*rest));
+    }
+    return std::nullopt;
+}
+} // namespace
+
+std::optional<Proposition> induction_motive(const IntType& binder, const Proposition& body) {
+    if (is_machine(binder) && binder.signedness == Signedness::Unsigned)
+        return body;
+    if (is_unbounded(binder))
+        return strip_natural_guard(body, 0);
+    return std::nullopt;
+}
+
 Proposition induction_base(const IntType& binder, const Proposition& body) {
     return instantiate(body, Term::literal(binder, 0));
 }
@@ -105,11 +142,13 @@ Proposition induction_base(const IntType& binder, const Proposition& body) {
 Proposition induction_step(const IntType& binder, const Proposition& body) {
     const Term n = Term::variable(VarIndex{0});
     const Term successor = Term::primitive(PrimOp::AddWrap, binder, {n, Term::literal(binder, 1)});
-    const Term below_maximum = Term::primitive(PrimOp::Less, binder, {n, Term::literal(binder, maximum_value(binder))});
+    Proposition range =
+        is_unbounded(binder)
+            ? natural_guard(n)
+            : predicate(Term::primitive(PrimOp::Less, binder, {n, Term::literal(binder, maximum_value(binder))}), true);
     Proposition next = instantiate(shift(body, 1, 1), successor);
     return Proposition::for_all(
-        Type{binder},
-        Proposition::implication(predicate(below_maximum, true), Proposition::implication(body, std::move(next))));
+        Type{binder}, Proposition::implication(std::move(range), Proposition::implication(body, std::move(next))));
 }
 
 Proposition existential_premise(const Exists& existential, const Proposition& goal) {

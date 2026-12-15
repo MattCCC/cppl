@@ -83,10 +83,13 @@ Fixpoint execute_under (fuel : nat) (locals : list ty) (assumptions : list (prop
     | EOrE Q e0 e1 e2 => match Q with POr A B =>
         valid sig G Q && rec Q e0 && rec (PImp A P) e1 && rec (PImp B P) e2 | _ => false end
     | EFalseE e1 => rec PFalse e1
-    | EInd T e1 e2 => match P with PAll (TInt w false) B =>
-        ty_eqb T (TInt w false) &&
-        success_then (checked_ind_base max_index w B) (fun R => rec R e1) &&
-        success_then (checked_ind_step max_index w B) (fun R => rec R e2) | _ => false end
+    | EInd T e1 e2 => match P with PAll T' Q =>
+        match checked_motive max_index T' Q with
+        | Some B => ty_eqb T T' &&
+            success_then (checked_motive_base max_index T' B) (fun R => rec R e1) &&
+            success_then (checked_motive_step max_index T' B) (fun R => rec R e2)
+        | None => false end
+        | _ => false end
     | EExI T t B e1 => valid sig G (PEx T B) && prop_eqb (PEx T B) P && teq (type_of sig G t) T &&
         success_then (checked_pinst max_index t 0 B) (fun R => rec R e1)
     | EExE Q e1 e2 => match Q with PEx T B => valid sig G Q && rec Q e1 &&
@@ -137,8 +140,11 @@ Proof.
   - destruct Q; try discriminate E. expose_success. eapply NROrE; eauto.
   - eapply NRFalseE; eauto.
   - destruct P as [U a b|U Q|U Q|A B|A B|A B|]; try discriminate E.
-    destruct U as [w s|id obs|U n|F]; try discriminate E. destruct s; try discriminate E.
-    expose_success. eapply NRInd; eauto.
+    destruct (checked_motive max_index U Q) as [B|] eqn:Motive; [|discriminate E].
+    apply checked_motive_cases in Motive as [[w [-> [_ ->]]]|[-> Motive]];
+      cbn [checked_motive_base checked_motive_step] in E; expose_success.
+    + eapply NRInd; eauto.
+    + eapply NRNat; eauto.
   - expose_success. eapply NRExI; eauto.
   - destruct Q; try discriminate E. expose_success. eapply NRExE; eauto.
   - expose_success. eapply NRFloat; eauto.

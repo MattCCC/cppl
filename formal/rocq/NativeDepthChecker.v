@@ -211,3 +211,41 @@ Example malformed_elimination_validates_before_rejecting :
   depth_under depth_fixture_sig 0 depth_fixture_normal depth_fixture_arithmetic 16 4 exact_growth
     1 0 PFalse (EAllE PFalse ERefl (Var 0)) empty_frames = Some (Returned empty_frames false).
 Proof. reflexivity. Qed.
+
+(* The refinement theorems constrain accepted runs only, so a dispatcher that
+   refused every natural induction would still satisfy them. These runs fix
+   the verdicts: acceptance with the exact guard, also after another premise
+   and under a later binder, and refusal of everything else. *)
+Definition depth_fixture_accepts index P e :=
+  match depth_under depth_fixture_sig 8 depth_fixture_normal depth_fixture_arithmetic index 4 exact_growth
+    16 0 P e empty_frames with Some (Returned _ ok) => Some ok | _ => None end.
+Definition natural_fixture_body i := PEq z_ty (Var i) (Var i).
+Definition natural_fixture_step premise : evid certificate := EAllI z_ty (EImpI nat_guard (EImpI premise ERefl)).
+Example native_guarded_natural_accepted : depth_fixture_accepts 16
+  (PAll z_ty (PImp nat_guard (natural_fixture_body 0)))
+  (EInd z_ty ERefl (natural_fixture_step (natural_fixture_body 0))) = Some true.
+Proof. vm_compute. reflexivity. Qed.
+Example native_guard_after_premise_accepted : depth_fixture_accepts 16
+  (PAll z_ty (PImp PFalse (PImp nat_guard PFalse)))
+  (EInd z_ty (EImpI PFalse (EHyp 0)) (EAllI z_ty (EImpI nat_guard (EImpI (PImp PFalse PFalse)
+    (EImpI PFalse (EHyp 0)))))) = Some true.
+Proof. vm_compute. reflexivity. Qed.
+Definition later_guard_goal := PAll z_ty (PAll z_ty (PImp (nat_guard_at 1) (natural_fixture_body 0))).
+Definition later_guard_evidence : evid certificate := EInd z_ty (EAllI z_ty ERefl)
+  (EAllI z_ty (EImpI nat_guard (EImpI (PAll z_ty (natural_fixture_body 0)) (EAllI z_ty ERefl)))).
+Example native_guard_under_binder_accepted : depth_fixture_accepts 16 later_guard_goal later_guard_evidence = Some true.
+Proof. vm_compute. reflexivity. Qed.
+(* The exhausted index is std::nullopt in the source: a refusal that returns
+   normally, not a SubstitutionOverflow. *)
+Example native_guard_index_exhaustion_refused : depth_fixture_accepts 1 later_guard_goal later_guard_evidence = Some false.
+Proof. vm_compute. reflexivity. Qed.
+Example native_unguarded_integer_refused : depth_fixture_accepts 16
+  (PAll z_ty (natural_fixture_body 0)) (EInd z_ty ERefl (natural_fixture_step (natural_fixture_body 0))) = Some false.
+Proof. vm_compute. reflexivity. Qed.
+Example native_foreign_guard_refused : depth_fixture_accepts 16
+  (PAll z_ty (PAll z_ty (PImp nat_guard (natural_fixture_body 0)))) later_guard_evidence = Some false.
+Proof. vm_compute. reflexivity. Qed.
+Example native_signed_induction_refused : depth_fixture_accepts 16
+  (PAll (TInt 8 true) (PImp nat_guard (natural_fixture_body 0)))
+  (EInd (TInt 8 true) ERefl (natural_fixture_step (natural_fixture_body 0))) = Some false.
+Proof. vm_compute. reflexivity. Qed.

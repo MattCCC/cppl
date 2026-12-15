@@ -4,6 +4,7 @@
    reaches it, type soundness, and the meaning of `predicate`. *)
 
 From Stdlib Require Import ZArith List Bool Lia.
+From Stdlib Require Import String List.
 Import ListNotations.
 From CppL Require Import Syntax Semantics.
 From CppL Require FloatRound FloatOps FloatEncode FloatKernel.
@@ -24,6 +25,45 @@ Definition teq (o : option ty) (T : ty) : bool :=
 
 Definition is_int (T : ty) : bool :=
   match T with TInt _ _ => true | _ => false end.
+
+(* The nominal lookup signature records exactly its key and result type.
+   A fixed array continues to accept any modeled integer index. The access
+   itself is total in the core; source-level definedness is stated separately. *)
+Definition observation_output (D : ty) : option ty :=
+  match D with
+  | TIndexed U _ => Some U
+  | TValue id [_; U] => if String.eqb id "cppl:math:lookup"%string then Some U else None
+  | _ => None
+  end.
+
+Definition element_result (D X : ty) : option ty :=
+  match D with
+  | TIndexed U _ => if is_int X then Some U else None
+  | TValue id [K; U] =>
+      if String.eqb id "cppl:math:lookup"%string && ty_eqb X K then Some U else None
+  | _ => None
+  end.
+
+Lemma element_result_output : forall D X U,
+  element_result D X = Some U -> observation_output D = Some U.
+Proof.
+  intros D X U E. destruct D as [w s|id obs|V k|F]; simpl in *; try discriminate.
+  - destruct obs as [|K [|V [|W rest]]]; try discriminate.
+    destruct (String.eqb id "cppl:math:lookup"%string); simpl in *; try discriminate.
+    destruct (ty_eqb X K); exact E || discriminate.
+  - destruct (is_int X); exact E || discriminate.
+Qed.
+
+Lemma element_result_ok : forall D X U,
+  ty_ok D = true -> element_result D X = Some U -> ty_ok U = true.
+Proof.
+  intros D X U HD E. destruct D as [w s|id obs|V k|F]; simpl in E; try discriminate.
+  - destruct obs as [|K [|V [|W rest]]]; try discriminate.
+    destruct (String.eqb id "cppl:math:lookup"%string && ty_eqb X K); try discriminate.
+    inversion E; subst. cbn [ty_ok] in HD. repeat rewrite andb_true_iff in HD. tauto.
+  - destruct (is_int X); try discriminate.
+    inversion E; subst. cbn [ty_ok] in HD. apply andb_true_iff in HD. tauto.
+Qed.
 
 Fixpoint type_of (G : list ty) (t : term) {struct t} : option ty :=
   match t with
@@ -73,13 +113,9 @@ Fixpoint type_of (G : list ty) (t : term) {struct t} : option ty :=
       | _ => None
       end
   | Elem D u x =>
-      match D with
-      | TIndexed U _ =>
-          if ty_ok D && teq (type_of G u) D &&
-             match type_of G x with Some X => is_int X | None => false end
-          then Some U else None
-      | _ => None
-      end
+      if ty_ok D && teq (type_of G u) D then
+        match type_of G x with Some X => element_result D X | None => None end
+      else None
   (* RFC 0030: a literal is its format's canonical encoding of a value, and a
      float primitive's annotation is its operands' type, or the target of a
      conversion. *)
@@ -261,9 +297,9 @@ Proof.
     revert i E. induction l as [|x xs IH]; intros i E; destruct i; simpl in E; try discriminate.
     + inversion E; subst. apply andb_true_iff in O. tauto.
     + apply andb_true_iff in O as [_ O]. eapply IH; eauto.
-  - destruct D; try discriminate.
-    match type of E with (if ?c then _ else _) = _ => destruct c eqn:O end; [|discriminate].
-    inversion E; subst. simpl in O. repeat rewrite andb_true_iff in O. tauto.
+  - destruct (ty_ok D && teq (type_of G t1) D) eqn:O; [|discriminate].
+    destruct (type_of G t2) as [X|] eqn:TX; [|discriminate].
+    apply andb_true_iff in O as [HD _]. eapply element_result_ok; eauto.
   - destruct (FloatEncode.canonicalb (fformat Fl) bl); inversion E; reflexivity.
   - destruct fo, Tf as [w s| | |F]; destruct tsf as [|a [|b [|c ts]]]; try discriminate;
       repeat match type of E with
@@ -339,9 +375,9 @@ Variable I : interp Abs.
 Hypothesis proj_ok : forall id obs i v T,
   ty_ok (TValue id obs) = true -> dom Abs I (TValue id obs) v ->
   nth_error obs i = Some T -> dom Abs I T (i_proj Abs I (TValue id obs) i v).
-Hypothesis elem_ok : forall U k v X x,
-  ty_ok (TIndexed U k) = true -> dom Abs I (TIndexed U k) v ->
-  is_int X = true -> dom Abs I X x -> dom Abs I U (i_elem Abs I (TIndexed U k) v x).
+Hypothesis elem_ok : forall D X U v x,
+  ty_ok D = true -> element_result D X = Some U -> dom Abs I D v ->
+  dom Abs I X x -> dom Abs I U (i_elem Abs I D v x).
 Hypothesis call_ok : forall d ps R args,
   sig d = Some (ps, R) -> Forall2 (dom Abs I) ps args -> dom Abs I R (i_call Abs I d args).
 
@@ -442,12 +478,10 @@ Proof.
     destruct (ty_ok (TValue s l) && teq (type_of G t) (TValue s l)) eqn:O; [|discriminate].
     apply andb_true_iff in O as [O1 O2]. apply teq_true in O2.
     eapply proj_ok; eauto.
-  - destruct D; try discriminate.
-    match type of E with (if ?c then _ else _) = _ => destruct c eqn:O end; [|discriminate].
-    inversion E; subst. repeat rewrite andb_true_iff in O. destruct O as [[O1 O2] O3].
-    apply teq_true in O2.
+  - destruct (ty_ok D && teq (type_of G t1) D) eqn:O; [|discriminate].
     destruct (type_of G t2) as [X|] eqn:TX; [|discriminate].
-    eapply elem_ok; eauto.
+    apply andb_true_iff in O as [OD OS]. apply teq_true in OS.
+    eapply elem_ok; [exact OD|exact E|eapply IHt1; eauto|eapply IHt2; eauto].
   - destruct (FloatEncode.canonicalb (fformat Fl) bl); inversion E; subst.
     exists (FloatEncode.decode (fformat Fl) bl). split; [reflexivity|].
     apply FloatEncode.decode_valid.

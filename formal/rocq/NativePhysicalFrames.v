@@ -6,7 +6,7 @@
    This is a refinement of represented executions, not a verification of
    the compiler or the linked C++ allocator implementation. *)
 From Stdlib Require Import List Bool Arith Lia ZArith.
-From CppL Require Import Syntax Semantics Typing Checker Certificate Linear Normalize
+From CppL Require Import Syntax Semantics Typing Checker Certificate Linear Normalize NativeRuleControl
   NativeExecution NativeOwnedStorage NativeMemoryAccess NativeAllocatorBridge
   NativeContainers NativeVectorAllocation NativeAllocatedVectorLifetime
   NativeFactStorage NativeFramePayloads NativeAcceptance NativeLayoutInjectivity NativeRecursiveValue NativeRecursiveLifetime NativeCheckerFrames NativeFrameProgram NativeCheckerGrammar NativeCheckerProgram NativeCheckerTrace NativeFrameSafety NativeFrameAllocation
@@ -598,7 +598,7 @@ Proof.
   - destruct Q; solve_physical R V.
   - solve_physical R V.
   - destruct P as [U a b|U Q|U Q|A B|A B|A B|]; try (solve [solve_physical R V]).
-    destruct U as [w0 s|id obs|U n|F]; try (solve [solve_physical R V]). destruct s; solve_physical R V.
+    destruct (checked_motive m U Q); solve_physical R V.
   - solve_physical R V.
   - destruct Q; solve_physical R V.
   - solve_physical R V.

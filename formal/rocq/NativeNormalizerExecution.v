@@ -166,7 +166,7 @@ Definition projection_admitted D i :=
   | TValue _ obs => ty_ok D && (i <? length obs)
   | _ => false end.
 Definition element_admitted D :=
-  match D with TIndexed _ _ => ty_ok D | _ => false end.
+  match observation_output D with Some _ => ty_ok D | None => false end.
 
 Section NormalizerExecution.
 Variable sig : nat -> option (list ty * ty).

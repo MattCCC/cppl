@@ -820,9 +820,9 @@ Variable I : interp Abs.
 Hypothesis proj_ok : forall id obs i v T,
   ty_ok (TValue id obs) = true -> dom Abs I (TValue id obs) v ->
   nth_error obs i = Some T -> dom Abs I T (i_proj Abs I (TValue id obs) i v).
-Hypothesis elem_ok : forall U k v X x,
-  ty_ok (TIndexed U k) = true -> dom Abs I (TIndexed U k) v ->
-  is_int X = true -> dom Abs I X x -> dom Abs I U (i_elem Abs I (TIndexed U k) v x).
+Hypothesis elem_ok : forall D X U v x,
+  ty_ok D = true -> element_result D X = Some U -> dom Abs I D v ->
+  dom Abs I X x -> dom Abs I U (i_elem Abs I D v x).
 Hypothesis call_ok : forall d ps R args,
   sig d = Some (ps, R) -> Forall2 (dom Abs I) ps args -> dom Abs I R (i_call Abs I d args).
 (* The interpretation gives each admitted definition the meaning of its
@@ -1805,12 +1805,12 @@ Proof.
     destruct (IH G rho u _ Henv O2) as [Tu Eu]. split.
     + cbn [type_of]. rewrite O1, Tu. cbn [teq andb]. rewrite ty_eqb_refl. exact Ht.
     + cbn [eval]. rewrite Eu. reflexivity.
-  - cbn [type_of] in Ht. destruct D as [| | U k|]; try discriminate.
-    match type of Ht with (if ?c then _ else _) = _ => destruct c eqn:O end; [|discriminate].
-    repeat rewrite andb_true_iff in O. destruct O as [[O1 O2] O3]. apply teq_true in O2.
+  - cbn [type_of] in Ht.
+    destruct (ty_ok D && teq (tyof G u) D) eqn:O; [|discriminate].
+    apply andb_true_iff in O as [O1 O2]. apply teq_true in O2.
     destruct (tyof G x) as [X|] eqn:TX; [|discriminate].
     destruct (IH G rho u _ Henv O2) as [Tu Eu]. destruct (IH G rho x _ Henv TX) as [Tx Ex]. split.
-    + cbn [type_of]. rewrite O1, Tu, Tx. cbn [teq andb]. rewrite ty_eqb_refl. cbn [andb]. rewrite O3. exact Ht.
+    + cbn [type_of]. rewrite O1, Tu, Tx. cbn [teq andb]. rewrite ty_eqb_refl. exact Ht.
     + cbn [eval]. rewrite Eu, Ex. reflexivity.
   - (* a float primitive is rebuilt from normalized operands *)
     pose proof (fprim_args_typed G o T0 ts T Ht) as A.
@@ -1841,9 +1841,9 @@ Theorem check_sound_normalized :
   (forall id obs i v T,
       ty_ok (TValue id obs) = true -> dom Abs I (TValue id obs) v ->
       nth_error obs i = Some T -> dom Abs I T (i_proj Abs I (TValue id obs) i v)) ->
-  (forall U k v X x,
-      ty_ok (TIndexed U k) = true -> dom Abs I (TIndexed U k) v ->
-      is_int X = true -> dom Abs I X x -> dom Abs I U (i_elem Abs I (TIndexed U k) v x)) ->
+  (forall D X U v x,
+      ty_ok D = true -> element_result D X = Some U -> dom Abs I D v ->
+      dom Abs I X x -> dom Abs I U (i_elem Abs I D v x)) ->
   (forall d ps R args,
       sig d = Some (ps, R) -> Forall2 (dom Abs I) ps args -> dom Abs I R (i_call Abs I d args)) ->
   (forall d ps R b args,

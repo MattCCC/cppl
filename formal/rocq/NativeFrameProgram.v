@@ -77,10 +77,15 @@ Definition dispatch_rules (validate : prop -> action)
     | EOrE Q e0 e1 e2 => match Q with POr A B =>
         validate Q ;;! rec Q e0 ;;! rec (PImp A P) e1 ;;! rec (PImp B P) e2 | _ => validate Q ;;! (guard_constant ops) false end
     | EFalseE e1 => rec PFalse e1
-    | EInd T e1 e2 => match P with PAll (TInt w false) B =>
-        (guard_constant ops) (ty_eqb T (TInt w false)) ;;!
-        (guard_substitution ops) (checked_ind_base m w B) (fun R => rec R e1) ;;!
-        (guard_substitution ops) (checked_ind_step m w B) (fun R => rec R e2) | _ => (guard_constant ops) false end
+    (* A missing motive, its index bound included, is a refusal after the
+       binder comparison. Only building the two cases can throw. *)
+    | EInd T e1 e2 => match P with PAll T' Q =>
+        match checked_motive m T' Q with
+        | Some B => (guard_constant ops) (ty_eqb T T') ;;!
+            (guard_substitution ops) (checked_motive_base m T' B) (fun R => rec R e1) ;;!
+            (guard_substitution ops) (checked_motive_step m T' B) (fun R => rec R e2)
+        | None => (guard_constant ops) (ty_eqb T T') ;;! (guard_constant ops) false end
+        | _ => (guard_constant ops) false end
     | EExI T t B e1 => validate (PEx T B) ;;! (guard_constant ops) (prop_eqb (PEx T B) P) ;;! (guard_type ops) t T ;;!
         (guard_substitution ops) (checked_pinst m t 0 B) (fun R => rec R e1)
     | EExE Q e1 e2 => match Q with PEx T B => validate Q ;;! rec Q e1 ;;!

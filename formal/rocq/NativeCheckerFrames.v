@@ -395,7 +395,8 @@ Proof.
   - destruct Q; solve_dispatch IH V.
   - solve_dispatch IH V.
   - destruct P as [U a b|U Q|U Q|A B|A B|A B|]; try (solve [solve_dispatch IH V]).
-    destruct U as [w s|id obs|U n|F]; try (solve [solve_dispatch IH V]). destruct s; solve_dispatch IH V.
+    destruct (checked_motive m U Q); [solve_dispatch IH V|].
+    eapply frame_reject_after_contract. apply frame_const_contract.
   - solve_dispatch IH V.
   - destruct Q; solve_dispatch IH V.
   - solve_dispatch IH V.
