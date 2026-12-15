@@ -298,6 +298,105 @@ verified unsigned f(const Config& a, const Config& b, bool first) ensures (true)
 }
 CPP
 
+# SPEC: CLASS-015, CLASS-020
+# --- A parameter whose destruction runs a destructor of the program's ----------
+# It runs whether or not the body names the parameter, at a point the body has
+# none of, so the parameter is refused: named or not, through a member, an array,
+# a base, a standard wrapper, a template or a member function, and whether the
+# destructor is verified, owes what nothing shows, or is ordinary C++.
+guard='struct Guard { unsigned held; verified ~Guard() expects (held == 0u) {} };'
+destroyed() {
+    echo "$1 is passed by value, and destroying its type '$2' may run a destructor the program provides, which is not modeled for a parameter"
+}
+
+refuse parameter_destroyed "$(destroyed "parameter 'g'" Guard)" <<CPP
+$guard
+verified unsigned f(Guard g) ensures (result == 1u) { return 1u; }
+CPP
+
+refuse parameter_destroyed_unnamed "$(destroyed 'unnamed parameter 2' Guard)" <<CPP
+$guard
+verified unsigned f(unsigned x, Guard) ensures (result == x) { return x; }
+CPP
+
+refuse parameter_destroyed_contradiction "$(destroyed "parameter 'n'" Never)" <<'CPP'
+struct Never { verified ~Never() expects (false) {} };
+verified unsigned f(Never n) ensures (result == 1u) { return 1u; }
+CPP
+
+refuse parameter_destroyed_unverified "$(destroyed "parameter 'l'" 'const Logged')" <<'CPP'
+extern unsigned* sink;
+struct Logged { unsigned held; ~Logged() { *sink = held; } };
+verified unsigned f(const Logged l) ensures (result == 1u) { return 1u; }
+CPP
+
+refuse parameter_destroyed_member "$(destroyed "parameter 'p'" Pair)" <<CPP
+$guard
+struct Pair { unsigned id; Guard guards[2]; };
+verified unsigned f(Pair p) ensures (result == p.id) { return p.id; }
+CPP
+
+refuse parameter_destroyed_base "$(destroyed "parameter 'd'" Derived)" <<CPP
+$guard
+struct Derived : Guard { unsigned id; };
+verified unsigned f(Derived d) ensures (result == 1u) { return 1u; }
+CPP
+
+refuse parameter_destroyed_optional "$(destroyed "parameter 'o'" 'std::optional<Guard>')" <<CPP
+#include <optional>
+$guard
+verified unsigned f(std::optional<Guard> o) ensures (result == 1u) { return 1u; }
+CPP
+
+refuse parameter_destroyed_vector "$(destroyed "parameter 'o'" 'std::pair<int, std::vector<Guard>>')" <<CPP
+#include <utility>
+#include <vector>
+$guard
+verified unsigned f(std::pair<int, std::vector<Guard>> o) ensures (result == 1u) { return 1u; }
+CPP
+
+refuse parameter_destroyed_template "$(destroyed "parameter 't'" Guard)" <<CPP
+$guard
+template <class T> verified unsigned f(T t) ensures (result == 1u) { return 1u; }
+void use(Guard& g) { f<Guard>(g); }
+CPP
+
+refuse parameter_destroyed_class_template "$(destroyed "parameter 't'" 'Box<Guard>')" <<CPP
+$guard
+template <class T> struct Box { T held; };
+verified unsigned f(Box<Guard> t) ensures (result == 1u) { return 1u; }
+CPP
+
+refuse parameter_destroyed_method "verified function 'Desk::take' has a body this implementation cannot state as a value: $(destroyed "parameter 'g'" Guard)" <<CPP
+$guard
+struct Desk { unsigned id; verified unsigned take(Guard g) const ensures (result == id) { return id; } };
+CPP
+
+# A call passing one, by copy, by move or from a temporary, is refused at the
+# call too, and so is a temporary bound to a reference parameter.
+refuse argument_destroyed_copy "verified function 'f' has a body this implementation cannot state as a value: copying 'Guard' is not modeled" <<CPP
+$guard
+verified unsigned take(Guard g) ensures (result == 1u);
+verified unsigned f(const Guard& g) ensures (result == 1u) { return take(g); }
+CPP
+
+refuse argument_destroyed_moved "verified function 'f' has a body this implementation cannot state as a value" <<CPP
+$guard
+verified unsigned take(Guard g) ensures (result == 1u);
+verified unsigned f(Guard& g) ensures (result == 1u) { return take(static_cast<Guard&&>(g)); }
+CPP
+
+refuse argument_destroyed_temporary "verified function 'f' has a body this implementation cannot state as a value" <<CPP
+$guard
+verified unsigned look(const Guard& g) ensures (result == 1u) { return 1u; }
+verified unsigned f() ensures (result == 1u) { return look(Guard{3u}); }
+CPP
+
+refuse closure_parameter_destroyed "the lambda at line" <<CPP
+$guard
+verified unsigned f(const Guard& g) ensures (result == 1u) { auto take = [](Guard) { return 1u; }; return take(g); }
+CPP
+
 # --- The twins: a struct whose copies C++ defines, proven ----------------------
 
 accept defaulted_copy_constructor <<'CPP'
@@ -320,6 +419,24 @@ CPP
 
 accept sibling_of_an_aliased_member_kept <<'CPP'
 verified unsigned f() ensures (result == 100u) { Config c{100u, 5u}; advance(c, c.step); return c.limit; }
+CPP
+
+# A parameter whose destruction runs no destructor of the program's: trivial,
+# defaulted, or a modeled standard class's, alone, as a member or as a base. An
+# array parameter is a pointer, and a reference ends no lifetime.
+accept parameter_destroyed_silently <<'CPP'
+#include <optional>
+#include <string>
+#include <variant>
+#include <vector>
+struct Meter { unsigned reading; ~Meter() = default; };
+struct Named : Meter { std::string name; std::optional<Meter> last; };
+struct Guard { unsigned held; verified ~Guard() expects (held == 0u) {} };
+verified unsigned f(Meter m, Meter) ensures (result == m.reading) { return m.reading; }
+verified unsigned g(std::vector<unsigned> v, std::string s, std::optional<std::vector<unsigned>> o, std::variant<int, Meter> w) ensures (result == 1u) { return 1u; }
+verified unsigned h(Named n) ensures (result == 1u) { return 1u; }
+verified unsigned k(const Guard& a, Guard* b, Guard c[2]) ensures (result == 1u) { return 1u; }
+verified unsigned scoped() ensures (result == 1u) { Guard g{0u}; return 1u; }
 CPP
 
 echo 'every false claim, unkept member, unestablished refinement and copy running program code is refused'

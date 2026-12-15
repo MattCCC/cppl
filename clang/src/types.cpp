@@ -307,6 +307,61 @@ bool requires_program_destruction(CXType type) {
     return type.kind == CXType_Record && destruction_runs_user_code(clang_getTypeDeclaration(type));
 }
 
+// Whether destroying an object of `type` may run a destructor the program
+// provides. A standard library class modeled runs only its payloads' or its
+// elements', whatever its own destructor does (TRUST.md TCB-LIB-002,
+// TCB-LIB-014); any other class whose destructor is provided counts as one.
+bool destroys_program_object(CXType type, unsigned depth) {
+    using K = source::RepresentationKind;
+    type = clang_getCanonicalType(type);
+    for (; type.kind == CXType_ConstantArray; type = clang_getCanonicalType(clang_getArrayElementType(type))) {
+        if (++depth > kMaxPlaceDepth) {
+            return true;
+        }
+    }
+    if (type.kind != CXType_Record || !requires_program_destruction(type)) {
+        return false;
+    }
+    if (depth > kMaxPlaceDepth) {
+        return true;
+    }
+    const CXCursor declaration = clang_getTypeDeclaration(type);
+    const K kind = library_kind(declaration);
+    if (source::is_sequence(kind)) {
+        return sequence_refusal(type, declaration, kind).has_value();
+    }
+    if (kind != K::Record) {
+        const int arguments = clang_Type_getNumTemplateArguments(type);
+        for (int at = 0; at < arguments; ++at) {
+            if (destroys_program_object(clang_Type_getTemplateArgumentAsType(type, static_cast<unsigned>(at)),
+                                        depth + 1)) {
+                return true;
+            }
+        }
+        return arguments < 1;
+    }
+    if (has_user_provided_destructor(clang_getCursorDefinition(declaration))) {
+        return true;
+    }
+    std::vector<CXType> parts;
+    clang_visitCXXBaseClasses(
+        type,
+        [](CXCursor base, CXClientData data) {
+            static_cast<std::vector<CXType>*>(data)->push_back(clang_getCursorType(base));
+            return CXVisit_Continue;
+        },
+        &parts);
+    clang_Type_visitFields(
+        type,
+        [](CXCursor field, CXClientData data) {
+            static_cast<std::vector<CXType>*>(data)->push_back(clang_getCursorType(field));
+            return CXVisit_Continue;
+        },
+        &parts);
+    return clang_Cursor_isNull(clang_getCursorDefinition(declaration)) != 0 ||
+           std::ranges::any_of(parts, [&](CXType part) { return destroys_program_object(part, depth + 1); });
+}
+
 std::optional<std::string> destroyed_part(CXCursor record, bool include_bases) {
     const CXCursor definition = clang_getCursorDefinition(record);
     if (clang_Cursor_isNull(definition) != 0) {
