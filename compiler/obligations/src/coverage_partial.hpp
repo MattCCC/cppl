@@ -780,14 +780,15 @@ class Auditor {
         }
         for (std::size_t k = arm_of.size(); k > 0; --k) {
             const auto i = k - 1;
-            if (!arm_of[i])
+            const std::optional<std::size_t> arm = arm_of[i];
+            if (!arm)
                 return false;
             State state = s;
             for (std::size_t j = 0; j < i; ++j)
                 state.suppose(kernel::predicate(discriminators[j], false));
             if (node.residual || i + 1 < arm_of.size())
                 state.suppose(kernel::predicate(discriminators[i], true));
-            pending.push_back({&node.operands[first + *arm_of[i]], std::move(state), loops});
+            pending.push_back({&node.operands[first + *arm], std::move(state), loops});
         }
         return true;
     }

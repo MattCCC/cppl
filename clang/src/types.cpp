@@ -716,11 +716,12 @@ Type convert_type(CXType type, unsigned depth, ReferenceModel references,
         // Whether `wchar_t` is signed is the target's, and only the driver
         // says it; the analysis must give it the width the driver does.
         case CXType_WChar:
-            if (wide_character().has_value() && integer_width(clang_Type_getSizeOf(canonical)) != 0 &&
-                integer_width(clang_Type_getSizeOf(canonical)) == wide_character()->width) {
+            if (const std::optional<WideCharacter>& wide = wide_character();
+                wide && integer_width(clang_Type_getSizeOf(canonical)) != 0 &&
+                integer_width(clang_Type_getSizeOf(canonical)) == wide->width) {
                 converted.kind = TypeKind::Int;
-                converted.is_signed = wide_character()->is_signed;
-                converted.width = wide_character()->width;
+                converted.is_signed = wide->is_signed;
+                converted.width = wide->width;
             }
             break;
 

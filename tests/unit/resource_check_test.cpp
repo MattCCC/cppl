@@ -188,11 +188,12 @@ struct Producer {
     bool produce_node(const resource::Function& function, std::size_t position, std::uint32_t node,
                       std::vector<std::optional<resource::NodeState>>& known, resource::NodeProof& slot,
                       std::vector<resource::EdgeProof>& edges) {
-        if (!known[node]) {
+        const std::optional<resource::NodeState>& entry = known[node];
+        if (!entry) {
             return false;
         }
         {
-            resource::NodeProof proof{*known[node], {}, std::nullopt, std::nullopt};
+            resource::NodeProof proof{*entry, {}, std::nullopt, std::nullopt};
             if (const auto found = instantiations.find(node); found != instantiations.end()) {
                 proof.instantiation = found->second;
             }

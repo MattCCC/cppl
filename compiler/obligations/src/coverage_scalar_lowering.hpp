@@ -12,12 +12,12 @@
 #include "cppl/kernel/types.hpp"
 #include "cppl/vir/expr.hpp"
 #include "cppl/vir/module.hpp"
+#include "cppl/vir/types.hpp"
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
-#include <limits>
 #include <optional>
 #include <ranges>
 #include <utility>
