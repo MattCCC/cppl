@@ -2752,3 +2752,165 @@ Print Assumptions RefinementWireEquality.WireEquality.equal_reflexive_bounded.
 Print Assumptions RefinementWireEquality.WireEquality.in_list_sound.
 Print Assumptions RefinementWireEquality.WireEquality.unique_sound_bounded.
 Print Assumptions RefinementWireEquality.WireEquality.same_keys_exact.
+
+From CppL Require CoreCertificateGate.
+Print Assumptions CoreCertificateGate.no_unchecked_publication.
+Print Assumptions CoreCertificateGate.no_missing_evidence.
+Print Assumptions CoreCertificateGate.admitted_entry_runs_checker.
+Print Assumptions CoreCertificateGate.no_checker_no_evidence.
+Print Assumptions CoreCertificateGate.accepted_entry_references_acyclic.
+Print Assumptions CoreCertificateGate.valid_entry_exact_statement.
+Print Assumptions CoreCertificateGate.validate_entry_at.
+Print Assumptions CoreCertificateGate.certificate_entry_at.
+Print Assumptions CoreCertificateGate.admitted_inventory_sound.
+
+From CppL Require CoreCompilationPipeline.
+Print Assumptions CoreCompilationPipeline.no_unchecked_compilation.
+Print Assumptions CoreCompilationPipeline.compiled_execution_matches_source.
+Print Assumptions CoreCompilationPipeline.publication_requires_certificate.
+
+From CppL Require CoreContracts.
+Print Assumptions CoreContracts.override_substitutable.
+Print Assumptions CoreContracts.dereference_only_live.
+Print Assumptions CoreContracts.stale_reference_rejected.
+Print Assumptions CoreContracts.write_requires_exclusivity.
+Print Assumptions CoreContracts.checked_trace_preserves.
+Print Assumptions CoreContracts.reference_identity_matches.
+Print Assumptions CoreContracts.reference_wrong_object_refused.
+Print Assumptions CoreContracts.dead_trace_terminal.
+Print Assumptions CoreContracts.object_step_generation_monotone.
+Print Assumptions CoreContracts.stale_reference_never_revives.
+Print Assumptions CoreContracts.stale_write_never_revives.
+Print Assumptions CoreContracts.projected_frame.
+Print Assumptions CoreContracts.unmapped_receiver_unchanged.
+Print Assumptions CoreContracts.projected_call_substitution.
+
+From CppL Require CoreDependentRefinements.
+Print Assumptions CoreDependentRefinements.admission_requires_proof.
+Print Assumptions CoreDependentRefinements.successful_refinement_sound.
+Print Assumptions CoreDependentRefinements.checked_function_preserves_invariant.
+Print Assumptions CoreDependentRefinements.transport_index_erases.
+Print Assumptions CoreDependentRefinements.transport_index_membership.
+Print Assumptions CoreDependentRefinements.weaken_index_erases.
+Print Assumptions CoreDependentRefinements.apply_predicate_family_definition.
+Print Assumptions CoreDependentRefinements.apply_predicate_family_typed.
+Print Assumptions CoreDependentRefinements.specialize_family_empty.
+Print Assumptions CoreDependentRefinements.specialize_family_single.
+Print Assumptions CoreDependentRefinements.specialize_family_typed.
+Print Assumptions CoreDependentRefinements.family_inst_prefix.
+Print Assumptions CoreDependentRefinements.specialize_family_semantics.
+Print Assumptions CoreDependentRefinements.close_family_semantics.
+
+From CppL Require CoreErasureABI.
+Print Assumptions CoreErasureABI.proof_parameter_erasure.
+Print Assumptions CoreErasureABI.dependent_proof_erasure.
+Print Assumptions CoreErasureABI.trace_erasure.
+Print Assumptions CoreErasureABI.signature_erasure_append.
+Print Assumptions CoreErasureABI.erased_arguments_typed.
+Print Assumptions CoreErasureABI.erased_arguments_arity.
+Print Assumptions CoreErasureABI.proof_argument_not_runtime.
+Print Assumptions CoreErasureABI.abi_gate_exact.
+Print Assumptions CoreErasureABI.abi_gate_export_exact.
+
+From CppL Require CoreFiniteDomains.
+Print Assumptions CoreFiniteDomains.Seq.update_length.
+Print Assumptions CoreFiniteDomains.Seq.update_at.
+Print Assumptions CoreFiniteDomains.FinSet.member_exact.
+Print Assumptions CoreFiniteDomains.Map.lookup_put_other.
+Print Assumptions CoreFiniteDomains.Observation.sequence_equiv_refl.
+Print Assumptions CoreFiniteDomains.Observation.sequence_equiv_sym.
+Print Assumptions CoreFiniteDomains.Observation.sequence_equiv_trans.
+Print Assumptions CoreFiniteDomains.Observation.sequence_equiv_observes.
+Print Assumptions CoreFiniteDomains.Observation.set_equiv_trans.
+Print Assumptions CoreFiniteDomains.Observation.set_equiv_duplicate.
+Print Assumptions CoreFiniteDomains.Observation.set_equiv_swap.
+Print Assumptions CoreFiniteDomains.Observation.finite_support_union.
+Print Assumptions CoreFiniteDomains.Observation.finite_support_congruent.
+Print Assumptions CoreFiniteDomains.Observation.map_equiv_trans.
+Print Assumptions CoreFiniteDomains.Observation.map_equiv_present.
+Print Assumptions CoreFiniteDomains.Observation.map_equiv_absent.
+Print Assumptions CoreFiniteDomains.Observation.map_equiv_put.
+Print Assumptions CoreFiniteDomains.Observation.map_equiv_erase.
+Print Assumptions CoreFiniteDomains.support_modulo_transport.
+Print Assumptions CoreFiniteDomains.support_modulo_union.
+Print Assumptions CoreFiniteDomains.support_modulo_replace.
+Print Assumptions CoreFiniteDomains.representative_membership.
+Print Assumptions CoreFiniteDomains.valid_support_implies_support.
+Print Assumptions CoreFiniteDomains.valid_support_union.
+Print Assumptions CoreFiniteDomains.valid_support_representative.
+
+From CppL Require CoreMachineOperations.
+Print Assumptions CoreMachineOperations.signed_op_exact.
+Print Assumptions CoreMachineOperations.signed_division_is_defined.
+Print Assumptions CoreMachineOperations.signed_shift_requires_nonnegative.
+Print Assumptions CoreMachineOperations.unsigned_wrap_result.
+
+From CppL Require CoreRecursion.
+Print Assumptions CoreRecursion.descent_well_founded.
+Print Assumptions CoreRecursion.total_correctness_from_step.
+Print Assumptions CoreRecursion.lex_decreases_irreflexive.
+Print Assumptions CoreRecursion.lex_decreases_transitive.
+
+From CppL Require CoreTrustEffects.
+Print Assumptions CoreTrustEffects.trusted_not_silent.
+Print Assumptions CoreTrustEffects.unsafe_invalidates_old_generation.
+
+From CppL Require ErasureCore.
+Print Assumptions ErasureCore.execute_erasure.
+Print Assumptions ErasureCore.erase_command_idempotent.
+Print Assumptions ErasureCore.erased_execution_same_return.
+Print Assumptions ErasureCore.erased_execution_same_refusal.
+
+From CppL Require MachineDefined.
+Print Assumptions MachineDefined.signed_fits_width.
+Print Assumptions MachineDefined.signed_fits_bounds.
+Print Assumptions MachineDefined.unsigned_fits_bounds.
+Print Assumptions MachineDefined.signed_limits_order.
+Print Assumptions MachineDefined.checked_signed_binary_exact.
+Print Assumptions MachineDefined.checked_unsigned_binary_exact.
+Print Assumptions MachineDefined.signed_division_no_zero.
+Print Assumptions MachineDefined.unsigned_division_no_zero.
+Print Assumptions MachineDefined.signed_division_no_min_over_minus_one.
+Print Assumptions MachineDefined.checked_signed_quot_exact.
+Print Assumptions MachineDefined.checked_signed_rem_exact.
+Print Assumptions MachineDefined.checked_machine_cast_preserves_value.
+Print Assumptions MachineDefined.clamp_signed_bounds.
+Print Assumptions MachineDefined.saturating_mul_bounds.
+Print Assumptions MachineDefined.saturating_add_bounds.
+Print Assumptions MachineDefined.saturating_sub_bounds.
+Print Assumptions MachineDefined.wrapping_unsigned_range.
+
+From CppL Require TerminationCore.
+Print Assumptions TerminationCore.descending_measure_well_founded.
+Print Assumptions TerminationCore.no_infinite_repetition.
+Print Assumptions TerminationCore.descent_transitive.
+Print Assumptions TerminationCore.componentwise_sum.
+Print Assumptions TerminationCore.strict_componentwise_wf.
+Print Assumptions TerminationCore.lex2_irreflexive.
+Print Assumptions TerminationCore.lex2_transitive.
+Print Assumptions TerminationCore.lex2_well_founded.
+Print Assumptions TerminationCore.lex2_not_both_directions.
+Print Assumptions TerminationCore.tuple_below_wf.
+Print Assumptions TerminationCore.tuple_below_irreflexive.
+Print Assumptions TerminationCore.tuple_below_transitive.
+
+From CppL Require TrustClosure.
+Print Assumptions TrustClosure.maximum_level_nonnegative.
+Print Assumptions TrustClosure.maximum_level_cons_lower.
+Print Assumptions TrustClosure.maximum_level_cons_tail.
+Print Assumptions TrustClosure.maximum_level_in.
+Print Assumptions TrustClosure.checked_has_only_baseline.
+Print Assumptions TrustClosure.checked_has_no_unsafe.
+Print Assumptions TrustClosure.checked_has_no_imported_contract.
+Print Assumptions TrustClosure.checked_has_no_missing_evidence.
+Print Assumptions TrustClosure.rejected_if_unproven.
+Print Assumptions TrustClosure.rejected_if_unknown_dependency.
+Print Assumptions TrustClosure.no_missing_claim_is_checked.
+Print Assumptions TrustClosure.cycles_are_never_checked.
+Print Assumptions TrustClosure.a_baseline_only_claim_is_checked.
+Print Assumptions TrustClosure.duplicate_claim_rejected.
+Print Assumptions TrustClosure.closure_includes_local_origins.
+Print Assumptions TrustClosure.closure_includes_dependency_origins.
+Print Assumptions TrustClosure.checked_closure_dependency_baseline.
+Print Assumptions TrustClosure.rejected_origin_in_closure.
+Print Assumptions TrustClosure.no_checked_dependency_with_unsafe.
