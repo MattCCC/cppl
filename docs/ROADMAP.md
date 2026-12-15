@@ -4,7 +4,11 @@ C++L is intended to become a genuine proof-aware C++ superset, not merely an ann
 
 The roadmap therefore prioritizes semantic correctness before language breadth.
 
-This document describes implementation order, not a reduction in the final language goal.
+This document states the order of work: what each release is for, what belongs to
+it and what must hold before it ships. It does not reduce the final language goal,
+and it does not state what is implemented. [STATUS.md](STATUS.md) states that, and
+keeps three things apart: what is implemented, what is verified mechanically, and
+what is planned. A goal or an exit criterion below is never evidence that it is met.
 
 ---
 
@@ -32,680 +36,350 @@ native binary
 
 V1 must demonstrate that this workflow is sound enough to build real software against.
 
----
-
-# Phase 0 - Formal core
-
-Define the mathematical and language core before optimizing tooling.
-
-Deliverables:
-
-- core proposition syntax
-- proof-term representation
-- equality
-- dependent function types
-- universal quantification
-- existential quantification
-- case analysis over C++ types
-- induction principles
-- proof-only mathematical domains
-- refinement propositions
-- normalization semantics
-- termination semantics
-- explicit trusted assumptions
-- proof erasure semantics
-
-Required documents:
-
-- `SPEC.md`
-- `FOUNDATIONS.md`
-- `TRUST.md`
-
-Exit criterion:
-
-> The core calculus can be described independently of the production compiler.
+V1 shipped as 1.0.0. Its gates are [below](#v1-release-criteria).
 
 ---
 
-# Phase 1 - Trusted kernel
+# Release sequence
 
-Implement the smallest useful proof checker.
+| Release | Name |
+| --- | --- |
+| 1.2.0 | [Production-Ready Mathematical Foundation](#120---production-ready-mathematical-foundation) |
+| 1.3.0 | [Memory Safety](#130---memory-safety) |
+| 1.4.0 | [Web & JavaScript](#140---web--javascript) |
+| 1.5.0 | [Cross-Language Verification](#150---cross-language-verification) |
+| 1.6.0 | [Safe Concurrency](#160---safe-concurrency) |
+| 1.7.0 | [Verified Standard Library](#170---verified-standard-library) |
+| 1.8.0 | [Scalable Verification](#180---scalable-verification) |
+| 1.9.0 | [Industrial Hardening](#190---industrial-hardening) |
+| 2.0.0 | [Industrial Verified C++](#200---industrial-verified-c) |
 
-Responsibilities:
-
-- validate core types
-- validate propositions
-- validate proof terms
-- validate equality
-- validate substitution
-- validate dependent application
-- validate quantification
-- validate induction
-- validate refinements
-- validate normalization evidence
-
-Non-responsibilities:
-
-- C++ parsing
-- optimization
-- AI integration
-- IDE features
-- full automation
-- code generation
-
-Exit criterion:
-
-```text
-valid proof     → accepted
-invalid proof   → rejected
-malformed proof → rejected
-```
-
-with extensive adversarial tests.
-
-## Native kernel refinement (M7)
-
-The native refinement milestone extends the mechanized kernel guarantee to
-production execution. Its current implementation and evidence are recorded
-in `STATUS.md`; the technical contracts are in `KERNEL.md` 17.1 and the
-assurance boundary in `TRUST.md` 5.5.
-
-Closure requires:
-
-1. Stabilize the checkpoint: compile and audit all Coq modules and generated
-   certificates; run the full native host gate and formal/replay regressions.
-2. Complete source-execution correspondence for every reachable operation,
-   including actual object representation, STL, allocation and unwinding,
-   native integer/float operations, typing/substitution/normalization,
-   Builder/certificate execution, checker control and Acceptance publication.
-3. Establish resource and representation invariants from real native
-   execution, including the configurable depth and translation-fuel
-   distinction, rather than assuming them at the public entry point.
-4. Compose the universal native acceptance theorem with the existing
-   mathematical soundness theorem; exclude reachable undefined behavior and
-   audit the theorem and all required dependencies. Record the verified
-   commit, configuration and remaining external trust explicitly.
-
-Source identity, passing tests and model-only refinement do not close M7.
+A release ships when its exit criteria hold, not on a date. Work that enters a
+release early is used as far as its evidence goes, and is never a reason to claim the
+release's goal. Every release keeps the criteria of the releases before it: a later
+release that breaks one does not ship.
 
 ---
 
-# Phase 2 - Verification IR
+# 1.2.0 - Production-Ready Mathematical Foundation
 
-Create a stable verification intermediate representation.
+**Goal.** The formal core, its kernel and the path from a Law to a native binary can
+be relied on for the admitted subset: the mathematics is complete as specified, the
+checker is mechanically verified as far as the milestones below state, and what stays
+trusted is named.
 
-The VIR should separate:
+**Scope.** The propositions, proof rules, mathematical domains, refinements, contracts,
+induction and termination `SPEC.md` specifies, over the subset
+[RFC 0022](rfcs/0022-v1-verified-subset.md) and its successors admit. The memory safety
+profile is in this release only as far as its reports claim coverage; its full scope is
+1.3.0. No construct is added to widen the subset.
 
-```text
-C++ syntax
-from
-logical meaning
-```
+## Release criteria
 
-The VIR should model:
+A box is ticked on the release candidate, the commit the release would tag, when the
+named command, job or document shows it. The mechanics of each command are in
+[CI.md](CI.md); the evidence is recorded in [STATUS.md](STATUS.md).
 
-- values
-- types
-- propositions
-- control flow
-- state
-- function contracts
-- proof obligations
-- trusted assumptions
-- unsafe boundaries
+**Production readiness**
 
-Exit criterion:
+- [ ] `make ci-full` passes from a clean tree, and the hosted job `Required CI` of the
+  workflow `CI` is green on the same commit.
+- [ ] No known case reports `PROVEN` for a claim that is false. Every one found has a
+  regression and a mutation entry (`STATUS.md`, "Security status"; `TRUST.md` 36.4).
+- [ ] Every refusal a user can meet names its construct and its rule, and every limit is
+  stated (`conformance_*` and `negative_*` tests; `KERNEL.md` 14).
+- [ ] `README.md`, "Status", and `INSTALL.md`, "What a release claims", state what may be
+  relied on and what may not, in agreement with `TRUST.md`.
 
-> Simple C++ functions can be represented as proof obligations without depending on surface syntax.
+**Semantic completeness of the core**
 
----
+- [ ] Every rule of `SPEC.md` 5 to 24 that the core owns is implemented or refused by
+  name, and its `STATUS.md` row says which. No row that the release claims is below
+  `IMPLEMENTED`.
+- [ ] `@N`, `@Z`, `@Seq`, `@Set` and `@Map` with their definedness, finiteness and
+  extensional equality; induction over `@N`; measures over `@N`; symbolic refinement
+  indices; propositions as loop invariants: each has accepted, refused and adversarial
+  tests that pass (`docs/agent/TEST_MATRIX.md` names them; `make test`).
+- [ ] The contract semantics of delegating and base construction, of destruction of
+  members and bases, and of dispatched calls with effects and measures pass their
+  positive and refused fixtures (`SPEC.md` CLASS-019 to CLASS-021; `make test`).
+- [ ] `SPEC.md` and `GRAMMAR.md` have no orphan or missing rule
+  (`make spec-rules-check`) and their frozen digests match (`ci_frozendocuments`).
 
-# Phase 3 - Clang bridge
+**M5, M6 and M7**
 
-Integrate with Clang rather than reimplementing C++.
+- [ ] **M5, an executable reference checker** ([KERNEL.md](KERNEL.md) 17): the closure
+  record of [CI.md](CI.md#m5-and-m6-exit-evidence) exists for the release commit, with
+  no unexplained disagreement between the native and the extracted checker
+  (`make ci-formal-full`).
+- [ ] **M6, re-checkable evidence** ([KERNEL.md](KERNEL.md) 17): the anchored multi-unit
+  bundle is verified independently and the tampered ones are refused
+  (`make ci-formal-full`).
+- [ ] **M7, native kernel refinement** ([KERNEL.md](KERNEL.md#171-native-execution-refinement-m7),
+  [TRUST.md](TRUST.md#55-native-kernel-correspondence-m7)): all four closure conditions
+  hold (`make ci-formal`, `make ci-m7`; `STATUS.md`,
+  [native kernel refinement](STATUS.md#native-kernel-refinement-m7)):
+  1. The checkpoint is stable: all modules and generated certificates compile and are
+     audited, and the native host gate and the formal and replay regressions pass.
+  2. Source-execution correspondence is complete for every reachable operation,
+     including object representation, the standard library, allocation and unwinding,
+     native integer and float operations, typing, substitution, normalization, Builder
+     and certificate execution, checker control and publication of an Acceptance.
+  3. Resource and representation invariants are established from the native execution,
+     including the distinction between configurable depth and translation fuel, rather
+     than assumed at the public entry point.
+  4. The universal native acceptance theorem is composed with the mathematical
+     soundness theorem, excludes reachable undefined behavior, and is audited with all
+     its dependencies. The verified commit, configuration and remaining external trust
+     are recorded.
 
-Required capabilities:
+  Source identity, passing tests and refinement between models do not close M7.
 
-- source locations
-- Clang AST access
-- resolved C++ types
-- overload resolution results
-- template instantiation information
-- constexpr results where soundly usable
-- object lifetime information where available
-- control-flow information
-- diagnostics mapping
+**Mechanical verification in Rocq**
 
-Exit criterion:
+- [ ] `tools/formal/check.sh` compiles every module of `formal/rocq` with no axiom and no
+  admitted proof, and every theorem `Audit.v` and `ReplayAudit.v` name is closed under the
+  global context (`make ci-formal`; hosted job `Formal model`).
+- [ ] The model states the kernel's own core version and formers
+  (`architecture_formal_model`).
+- [ ] What is proven and what remains trusted is stated without a gap between the two
+  (`TRUST.md` 41). The audit covers the soundness of the calculus, its normalizer,
+  arithmetic and replay, models of the surrounding layers, and the certification of a
+  unit in the admitted scalar fragment. What remains outside it is M7, the correspondence
+  from C++ source to propositions, and erasure (`TRUST.md` 7 to 29).
 
-> Ordinary supported C++ can be consumed using Clang semantics while C++L retains its own verification semantics.
+**Regression and adversarial tests**
 
----
+- [ ] The whole suite passes under `make test`, `make asan`, `make ubsan` and `make tsan`
+  (hosted jobs `Build & test`, the sanitizer jobs and `ThreadSanitizer`).
+- [ ] Every fuzz target passes for its set time and replays its corpus (`make ci-fuzz`;
+  hosted job `Fuzzing`).
+- [ ] The mutation suite kills every entry or classifies it equivalent under
+  `MUTATION_TESTING.md` 5 (`make test-mutations`), with an entry for every check the
+  release adds.
 
-# Phase 4 - C++L extension syntax
+**Compatibility, ABI and interoperability**
 
-Implement actual C++L syntax.
+- [ ] Ordinary C++ keeps its meaning in C++17, C++20 and C++23
+  (`conformance_contextual_identifiers`, the standard modes of the suite;
+  `COMPATIBILITY.md`).
+- [ ] A program 1.1.0 verified is verified by 1.2.0, or its refusal is recorded in
+  `CHANGELOG.md` with its reason. Interfaces, evidence and caches of another semantics
+  are refused, never reinterpreted (`e2e_cross_tu`, `negative_cross_tu`,
+  `TRUST.md` TCB-VERSION-002).
+- [ ] Erased code and symbols equal those of the handwritten C++
+  (`e2e_erasure_equivalence`), and the ABI statement of `COMPATIBILITY.md` holds for the
+  supported target.
+- [ ] The acceptance matrix of [RFC 0032](rfcs/0032-clang-language-interoperability.md)
+  passes for its initial delivery, or `STATUS.md` names each configuration not shown.
 
-Initial constructs:
+**Performance, diagnostics and delivery**
 
-```cpp
-law
-proves
-proof
-pure
-verified
-ghost
-unsafe
-trusted
-where
-expects
-ensures
-decreases
-invariant
-cases
-induction
-```
-
-`cases` and `induction` are proof statements only. C++L adds no data-type declarations or runtime pattern matching.
-
-Exit criterion:
-
-> C++L is syntactically a genuine C++ superset rather than an annotation convention.
-
----
-
-# Phase 5 - Laws and contracts
-
-Current sequence: single-return verified functions and verified-call contract
-composition, conditionals with path obligations and integer comparisons, and
-locals, assignments and their updates, unsigned machine arithmetic with
-kernel-checked linear order reasoning, and `while`/`for` loops with explicit
-invariants (partial correctness) are prototyped. The formal language is now
-under way: explicit equality, universal quantification, implication, conjunction,
-disjunction and equivalence are prototyped as propositions, and formal operands
-compose through them. Refinement and indexed refinement types are prototyped: they
-declare a verification-level type over an ordinary C++ base type, lower to the
-alias the program keeps, make membership an obligation wherever a value enters one -
-a declaration, an assignment, a verified call's argument, a return - and treat
-crossing between two of them as the implication between their predicates. Next in
-that core are existential quantification with its proof surface,
-induction and termination. Scalar reference storage, void functions, alias
-invalidation and verified call post-state are now prototyped together with their
-refinement crossings. Signed arithmetic, division and integral conversions are
-prototyped with their defined-behavior obligations (RFC 0019). General object
-and pointer memory reasoning, and SMT remain incomplete. Trust propagation
-is implemented within a translation unit: a proof may name a `trusted law`, is
-checked relative to it, and the trust report lists every proven claim with the
-trusted laws it rests on. Contracts, with that closure, now cross translation
-units through verification interfaces (RFC 0017, `SPEC.md` Annex L.2.1), which
-record what a unit proved without carrying evidence to re-check; transporting
-evidence, and authenticating interfaces, come later. Trusted memory propositions
-are not started. See `STATUS.md` for the supported fragment.
-
-Implement:
-
-- Laws
-- preconditions
-- postconditions
-- proof declarations
-- proof reuse
-- dependency tracking
-- trust propagation
-
-Example:
-
-```cpp
-law identity<T>(T x)
-    proves (id(x) == x);
-```
-
-Exit criterion:
-
-> A failing implementation cannot compile as fully verified when it violates a Law.
+- [ ] Verification time and memory of the fixture suite and of the validated projects are
+  recorded for the release commit next to those of 1.1.0, and no unexplained regression
+  remains. No gate measures this yet: `CI.md` has to define the measurement first.
+- [ ] Each obligation that fails names its source, its goal and what was assumed, and
+  internal names do not reach the user (`negative_*` tests; `DEVELOPER_GUIDE.md` 18).
+- [ ] The release archive builds reproducibly from the tagged commit, installs, passes its
+  tests and is attested (`make release`, `integration_installed_package`, the workflow
+  `Release`; `INSTALL.md`).
+- [ ] C++L has been applied to real projects it was not developed on, at least one of them
+  built by its own build system. The record in `STATUS.md` names for each what was
+  verified, what was refused and why, and every defect found is fixed or listed.
 
 ---
 
-# Phase 6 - Dependent and refinement types
+# 1.3.0 - Memory Safety
 
-Implement practical value-dependent typing.
+**Goal.** The memory safety profile of
+[RFC 0031](rfcs/0031-memory-safety-profile.md) can give its claim for real programs.
 
-Initial target:
+**Scope.** The normative scope of RFC 0031: object lifetime, ownership, borrowing,
+aliasing, provenance, nullability, bounds, initialization, moves, destruction and dynamic
+storage, as obligations checked by the independent resource checker; contracts that state
+resources; library summaries and interfaces that carry them; link closure over bound
+libraries. The undefined behavior that belongs to memory and casts is owed there. The
+lifetime work the class model leaves open belongs here too: dispatched destruction,
+polymorphic classes with virtual bases, and memory capabilities in the contract of a
+virtual function.
 
-```cpp
-Vector<T, n>
-Fin<n>
+**Exit criteria.**
 
-type Percentage = int where self >= 0 && self <= 100;
-```
-
-Required:
-
-- introduction rules
-- elimination rules
-- conversion
-- runtime validation boundaries
-- erased dependent information where applicable
-
-Exit criterion:
-
-> Value-dependent relationships participate in real type checking and proof checking.
+- Every requirement of RFC 0031 is met or its claim is withheld, as MSP-055 requires.
+- The soundness of the resource calculus and of its checking procedure is mechanized, and
+  the checker's correspondence to it is tested (MSP-035, MSP-036, MSP-049; `TRUST.md`
+  TCB-RES-005).
+- Verified memory safety claims correspond to actual C++ object and memory behavior, and
+  verified regions cannot silently depend on undefined behavior.
 
 ---
 
-# Phase 7 - Induction and recursive proofs
+# 1.4.0 - Web & JavaScript
 
-Case analysis is implemented as a representation-independent engine over
-decomposition providers (RFC 0013), and the formal value model that the
-providers needed — abstract nominal values with checked component projection —
-is implemented with it. Scoped enumerations, `std::variant`, `std::optional`,
-`std::expected`, pointers and every product form (records, `std::pair`,
-`std::tuple`, `std::array`, built-in arrays) each decompose, and nesting
-composes across them generically. `cases` and `decompose` also split a verified
-body's path over values that can change, with case facts bound to the version
-they were read at, so the storage model's own versions invalidate them
-(`SPEC.md` 20.7). `STATUS.md` records the details.
+**Goal.** Verified C++L code can be used from JavaScript, in the browser and on a server,
+with the boundary stated in the trust report.
 
-What decomposition still leaves at `PROTOTYPE`: omitted impossible cases and
-impossible runtime paths. `omit label by contradiction e;` (`GRAMMAR.md` 5.7)
-discharges a case through the ordinary proof system rather than letting a
-provider guess it, and `contradiction e;` in a verified body claims a runtime
-path cannot occur (`VERIFIED-045`). Each is an obligation of its own, under its
-own origin (`SPEC.md` `CASE-012`), discharged by one mechanism. A contradiction
-closes a goal of any shape, structured-value equalities included, by falsity
-elimination.
+**Scope.** WebAssembly as a compilation target and Node-API as a native interface, each
+under the target-exact semantics `SPEC.md` 29.7 requires and the foreign boundary rules of
+`SPEC.md`. What JavaScript hands in is unverified input and enters through runtime
+validation.
 
-The reach of a split grows with what verified bodies model, not with the case
-engine: writing a `std::optional` or `std::variant`, reassigning a pointer local,
-and reading a local aggregate as one value are storage-model work, and a split
-over them follows as soon as they exist.
+**Exit criteria.**
 
-Induction over an unsigned machine integer parameter is implemented, as the
-kernel's fifteenth rule (`STATUS.md`, Case analysis and induction status). None
-of this delivers induction over signed integers or structures, or recursive
-proof admission.
-
-Implement, over ordinary C++ types:
-
-- induction (`induction`) for machine integers and well-founded C++ structures
-- impossible runtime paths beyond the `PROTOTYPE` claim (`VERIFIED-045`), such as a claim over values a path learns through a pointer
-- recursive proofs
-- termination checking
-- proof-only mathematical domains `@N`, `@Z`, `@Seq<T>`, `@Set<T>`, `@Map<K, V>`, and explicit conversions into them from machine values
-
-Example:
-
-```cpp
-proof add_zero(unsigned x)
-    proves (add(x, 0u) == x)
-{
-    induction x;
-}
-```
-
-Exit criterion:
-
-> C++L can prove universal properties of C++ values without enumeration and without redeclaring C++ types.
+- A verified library builds for each admitted target, with the semantics of that target
+  and not those of the host.
+- Each call across the boundary has an explicit proof or trust status, and refused or
+  unvalidated input cannot establish a refinement.
+- Erasure and behavior are tested on the target itself.
 
 ---
 
-# Phase 8 - Imperative verification
+# 1.5.0 - Cross-Language Verification
 
-Add verification-condition generation for ordinary systems-style code.
+**Goal.** A contract proven on one side of a language boundary can be used on the other,
+with nothing assumed silently.
 
-Required:
+**Scope.** Contracts and evidence for interfaces to C, Objective-C++ and Swift beyond the
+initial delivery of [RFC 0032](rfcs/0032-clang-language-interoperability.md), to the JVM
+through JNI, and to operating-system interfaces. Each further language mode needs its own
+proposal, as RFC 0032 states.
 
-- assignments
-- branching
-- loops
-- function calls
-- mutable state
-- invariants
-- pre/postconditions
-- weakest-precondition or equivalent reasoning
+**Exit criteria.**
 
-Member functions: a statically bound member function is prototyped as a verified
-callable over its implicit object's storage, with member writes, aliasing and
-member calls on the common storage model (`docs/rfcs/0018-verified-member-functions.md`).
-`old(...)` over the implicit object and reference parameters is implemented
-(`docs/STATUS.md`). Next are override substitutability for virtual functions
-that may write their object, destructors, delegating and inherited constructors, member functions of class
-templates, members of container type, and the disjointness of an object from a
-reference argument where Clang resolves it, as between a local object and a
-reference parameter's referent (`tests/fixtures/cross_feature/client.cpp`,
-`first_copied`).
-
-Exit criterion:
-
-> Useful imperative C++ can be verified without rewriting it as a purely functional language.
+- Foreign calls have explicit proof or trust boundaries in every admitted language.
+- Evidence that crosses a boundary is bound to the implementation it speaks of, or the
+  claim names it as an assumption.
 
 ---
 
-# Phase 9 - Machine arithmetic
+# 1.6.0 - Safe Concurrency
 
-Implement correct reasoning for:
+**Goal.** Verified code can use threads and atomics without sequential reasoning being
+applied where it does not hold.
 
-- fixed-width integers
-- overflow
-- shifts
-- conversions
-- signedness
-- division
-- bitvectors
+**Scope.** Threads, atomics, memory ordering, synchronization, race freedom, transfer of
+ownership between threads and invariants of shared state, on the memory model of 1.3.0
+and the C++ memory model. Until then verified bodies refuse shared mutable state.
 
-Provide explicit semantics where useful:
+**Exit criteria.**
 
-```cpp
-Checked<T>
-Wrapping<T>
-Saturating<T>
-```
-
-Current sequence: unsigned `+ - *` as the ring modulo `2^width` with linear
-order reasoning (RFC 0006), and signed `+ - *` and unary `-`, `/`, `%` and
-integral conversions with their definedness obligations (RFC 0019), are
-prototyped. Products of bounded unknowns are prototyped without a nonlinear
-certificate step: automation proves lemmas relating a product to its factors by
-the kernel's unsigned induction, and the kernel checks each (`STATUS.md`,
-"Automation status"). Next are shifts and bitwise operators with their own
-obligations, then `Checked<T>`, `Wrapping<T>` and `Saturating<T>`.
-
-Exit criterion:
-
-> Mathematical proofs cannot silently assume arithmetic semantics different from runtime C++.
+- C++L does not apply unsound sequential reasoning to concurrent C++: each admitted
+  operation has a stated ordering and each claim names the interleavings it covers.
+- A data race in verified code is refused, and adversarial tests cover each admitted
+  pattern.
 
 ---
 
-# Phase 10 - Memory model
+# 1.7.0 - Verified Standard Library
 
-This is one of the most important systems milestones.
+**Goal.** Real applications can use common C++ facilities without dropping immediately
+into unverified code.
 
-Storage generations (RFC 0020) are the first lifetime rule in verified bodies:
-a standard container's views and element references end where its storage may
-be reallocated, shrunk, replaced or moved from, a use after is refused, and a
-view is formed only over a container that outlives it.
+**Scope.** Models of the rest of the members of `std::array`, `std::span`, `std::vector`
+and strings, of element types beyond scalars, iterators and algorithms, of writes to
+`std::optional` and `std::variant`, and of smart pointers; verified members of class
+templates, which such models need; explicit checked, wrapping and saturating arithmetic
+types. Trusted summaries are replaced by verified ones where the source allows it.
 
-Implement proof rules for:
+**Exit criteria.**
 
-- object lifetime
-- references
-- pointers
-- nullability
-- pointer provenance
-- ownership
-- borrowing or equivalent restrictions
-- aliasing
-- mutation
-- moves
-- destruction
-- arrays
-- bounds
-
-Exit criterion:
-
-> Verified memory safety claims correspond to actual C++ object and memory behavior.
+- Every admitted operation has a summary that is verified, or reviewed and named as
+  trusted in each report that rests on it.
+- The models hold for each supported library implementation, shown by tests against it.
 
 ---
 
-# Phase 11 - UB verification
+# 1.8.0 - Scalable Verification
 
-Create explicit obligations for relevant C++ undefined behavior.
+**Goal.** Verification stays practical for large code bases and for automated authors.
 
-At minimum:
+**Scope.** Incremental verification by semantic dependency, a content-addressed proof
+cache, parallel solving, transport of evidence between units so that a consumer rechecks
+rather than trusts, proof reuse, optional external solvers whose results are certified and
+checked, and the interfaces people and tools use to work on proofs: proof state, the
+dependency graph of proofs and structured goals for AI authors. The AI is never trusted.
 
-- signed overflow
-- invalid shifts
-- division by zero
-- null dereference
-- bounds
-- lifetime
-- use-after-free
-- invalid references
-- uninitialized reads
-- invalid pointer arithmetic
-- invalid casts
-- aliasing violations
+**Exit criteria.**
 
-Signed overflow, division by zero, the least value divided by -1 and
-unrepresentable conversions are obligations today, owed on the path that
-evaluates the operation (RFC 0019). So are bounds at every modeled subscript of
-an array, a capability region and a standard container (RFC 0014, RFC 0016,
-RFC 0020), and, for the container subset, the storage generation a view or an
-element reference was formed at (RFC 0020). So are shifts, in the language mode
-Clang compiles in, and a read of a local, or of a member or element of one,
-that was declared without an initializer, which owes that its path assigned it
-(`DEFINEDBEHAVIOR-010`). The rest of the list is not started or belongs to the
-memory model.
-
-Exit criterion:
-
-> Verified regions cannot silently depend on UB.
+- A change is verified again in proportion to what it affects, with the same verdicts a
+  full verification gives.
+- No solver, cache or tool enters the trust base: a claim still rests on checked evidence.
+- Time and memory on large projects are measured and bounded by a gate.
 
 ---
 
-# Phase 12 - Automation
+# 1.9.0 - Industrial Hardening
 
-Add proof automation after the formal core is stable.
+**Goal.** C++L can be operated by organizations with their own assurance and support
+requirements.
 
-Potential automation:
+**Scope.** More platforms, compilers and library implementations, each tested as the first
+one is; authenticated interfaces and evidence; long-term compatibility and deprecation
+policy; qualification material for the checker and the toolchain; independent review of the
+trusted components; maintenance of the editor and build integrations.
 
-```cpp
-proof auto;
-proof simplify;
-proof arithmetic;
-proof rewrite theorem;
-proof induction x;
-proof contradiction;
-```
+**Exit criteria.**
 
-Integrations MAY include:
-
-- cvc5
-- Z3
-- custom simplifier
-- congruence closure
-- arithmetic solvers
-- bitvector solvers
-
-Exit criterion:
-
-> Common proof obligations require minimal manual proof code without weakening the kernel model.
+- Each supported platform passes the release gates on itself.
+- An independent review of the trusted computing base is complete and its findings are
+  closed or published.
+- Upgrades between releases are tested, including the refusal of outdated artifacts.
 
 ---
 
-# Phase 13 - Proof certificates
+# 2.0.0 - Industrial Verified C++
 
-Reduce dependency on trusted automation.
+**Goal.** Industrial C++ software can be developed and maintained with C++L, with claims
+a third party can check.
 
-Preferred direction:
+**Scope.** The work of the releases before it, composed: the sequential and the concurrent
+language, the library, foreign boundaries and the toolchain under one assurance statement.
+2.0.0 is also the release in which an incompatible change of the language would be made, by
+an accepted RFC.
 
-```text
-solver
-    ↓
-proof/certificate
-    ↓
-independent checker
-```
+**Exit criteria.**
 
-Exit criterion:
-
-> Solver trust is minimized and clearly reported.
-
----
-
-# Phase 14 - Erasure
-
-Implement verified proof erasure.
-
-Erase:
-
-- proofs
-- ghost state
-- theorem-only values
-- compile-time-only indices where runtime representation does not require them
-
-Required properties:
-
-- no change in observable runtime behavior
-- no removed runtime validation
-- no new UB
-- stable ABI where promised
-
-Exit criterion:
-
-> Verified C++L produces clean ordinary C++ suitable for normal Clang/LLVM optimization.
+- The criteria of 1.2.0 to 1.9.0 hold together on one commit.
+- A complete build of a substantial project can be rechecked independently from source to
+  evidence, and what remains trusted is listed and reviewed.
+- The remaining trust in the correspondence, erasure and native toolchain is stated with
+  the evidence for each part (`TRUST.md`).
 
 ---
 
-# Phase 15 - Standard-library specifications
+# Implementation phases
 
-Current sequence: `std::array`, `std::vector`, `std::string` and
-dynamic-extent `std::span` are prototyped as the verified sequence subset
-(RFC 0020, `SPEC.md` J.17): a container is a length and element places at a
-storage generation, its operations are trusted library summaries over that
-length (`TRUST.md` 28.1), and every claim resting on one says so in the trust
-report. Iterators, range-`for`, algorithms, `std::string_view`, `subspan`,
-static-extent spans, the rest of each container's members and element types
-beyond integers and `bool` are next; `std::optional` and `std::variant` read
-through the case engine (Phase 7) but are not yet written.
+The phases are the order in which the layers of the implementation depend on each other.
+They are numbered for reference. The last column says which release carries the work that
+remains; what exists already is in `STATUS.md`.
 
-Provide verified models for common abstractions.
+| Phase | Exit criterion | Remaining work |
+| --- | --- | --- |
+| 0 Formal core | The core calculus can be described independently of the production compiler. | 1.2.0 |
+| 1 Trusted kernel | Valid proofs are accepted; invalid and malformed ones are rejected, with extensive adversarial tests. | 1.2.0 (M5, M6, M7) |
+| 2 Verification IR | C++ functions are represented as proof obligations without depending on surface syntax. | 1.2.0 |
+| 3 Clang bridge | Ordinary supported C++ is consumed using Clang semantics while C++L retains its own verification semantics. | 1.2.0 |
+| 4 Extension syntax | C++L is syntactically a genuine C++ superset rather than an annotation convention. | 1.2.0 |
+| 5 Laws and contracts | A failing implementation cannot compile as fully verified when it violates a Law. | 1.2.0; transported evidence 1.8.0 |
+| 6 Dependent and refinement types | Value-dependent relationships participate in real type checking and proof checking. | 1.2.0 |
+| 7 Induction and mathematical domains | C++L can prove universal properties of C++ values without enumeration and without redeclaring C++ types. | 1.2.0 |
+| 8 Imperative verification | Useful imperative C++ can be verified without rewriting it as a purely functional language. | 1.2.0; lifetime 1.3.0; class templates 1.7.0 |
+| 9 Machine arithmetic | Mathematical proofs cannot silently assume arithmetic semantics different from runtime C++. | 1.2.0; explicit arithmetic types 1.7.0 |
+| 10 Memory model | Verified memory safety claims correspond to actual C++ object and memory behavior. | 1.3.0 |
+| 11 UB verification | Verified regions cannot silently depend on UB. | 1.3.0 |
+| 12 Automation | Common proof obligations require minimal manual proof code without weakening the kernel model. | 1.2.0; external solvers 1.8.0 |
+| 13 Proof certificates | Solver trust is minimized and clearly reported. | 1.8.0 |
+| 14 Erasure | Verified C++L produces clean ordinary C++ suitable for normal Clang/LLVM optimization. | 1.2.0 |
+| 15 Standard-library specifications | Real applications can use common C++ facilities without dropping immediately into unverified code. | 1.7.0 |
+| 16 FFI | Foreign calls have explicit proof/trust boundaries. | 1.4.0, 1.5.0 |
+| 17 Concurrency | C++L does not apply unsound sequential reasoning to concurrent C++. | 1.6.0 |
+| 18 Developer tooling | Verification is practical during normal development. | 1.8.0, 1.9.0 |
+| 19 AI interface | An AI author repairs code and proofs from structured obligations, and the kernel verifies the result independently. | 1.8.0 |
+| 20 Performance | Verification performance does not change proof meaning. | 1.8.0 |
 
-Priority candidates:
-
-- primitive integer types
-- `std::array`
-- `std::span`
-- `std::optional`
-- `std::variant`
-- `std::vector`
-- strings
-- smart pointers
-- standard algorithms
-
-Exit criterion:
-
-> Real applications can use common C++ facilities without dropping immediately into unverified code.
-
----
-
-# Phase 16 - FFI
-
-Define verified interface specifications for:
-
-- C
-- Objective-C++
-- JNI
-- N-API
-- WASM
-- operating-system APIs
-
-Exit criterion:
-
-> Foreign calls have explicit proof/trust boundaries.
-
----
-
-# Phase 17 - Concurrency
-
-Only after the sequential memory model is solid.
-
-Required design areas:
-
-- threads
-- atomics
-- memory ordering
-- synchronization
-- race freedom
-- ownership transfer
-- concurrent invariants
-
-Exit criterion:
-
-> C++L does not apply unsound sequential reasoning to concurrent C++.
-
----
-
-# Phase 18 - Developer tooling
-
-Implement:
-
-```bash
-cppl build
-cppl check
-cppl prove
-cppl explain
-cppl trust-report
-```
-
-Also:
-
-- LSP semantic tokens for a range or as a delta, and interactive proof state
-  (incremental sync, diagnostics, formatting, code actions, hover, completion,
-  signature help, definition, declaration, type definition, implementation,
-  references and highlights, the document outline, folding and selection
-  ranges, inlay hints, navigation from proof statements to what they name,
-  verification status and each obligation's goal, background compiles, a
-  workspace index for workspace symbols and references in closed files, and
-  rename are implemented; see `STATUS.md`)
-- IDE diagnostics
-- proof goals
-- counterexamples
-- quick fixes
-- theorem navigation
-- proof dependency graph
-
-Exit criterion:
-
-> Verification is practical during normal development.
-
----
-
-# Phase 19 - AI interface
-
-Expose machine-readable proof obligations.
-
-Required:
-
-- structured goal representation
-- structured diagnostics
-- available theorem list
-- assumptions
-- proof state
-- counterexamples
-- safe patch loop
-
-Conceptually:
-
-```text
-AI writes implementation
-    ↓
-C++L returns proof obligations
-    ↓
-AI repairs implementation/proof
-    ↓
-kernel independently verifies
-```
-
-The AI itself is never trusted.
-
----
-
-# Phase 20 - Performance
-
-Optimize only after semantics are stable.
-
-Targets:
-
-- incremental verification
-- content-addressed proof cache
-- dependency-aware invalidation
-- parallel obligation solving
-- fast normalization
-- reusable theorem artifacts
-- minimal Clang reparsing
-- deterministic caching
-
-Verification performance must not change proof meaning.
+Not scheduled, because `SPEC.md` defines no semantics for them: induction over signed
+machine integers, pointer structures, recursive objects and collections (`SPEC.md`
+INDUCT-004), and type families in the kernel. Each needs an RFC first.
 
 ---
 
