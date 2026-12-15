@@ -81,14 +81,38 @@ std::string op(k::PrimOp x) {
 }
 std::string fop(k::FloatOp x) {
     switch (x) {
-#define CPPL_FOP(name)                                                                                                 \
-    case k::FloatOp::name:                                                                                             \
-        return #name;
-        CPPL_FOP(FAdd)
-        CPPL_FOP(FSub) CPPL_FOP(FMul) CPPL_FOP(FDiv) CPPL_FOP(FNeg) CPPL_FOP(FEq) CPPL_FOP(FLt) CPPL_FOP(FLe)
-            CPPL_FOP(FUnord) CPPL_FOP(IsNan) CPPL_FOP(IsInf) CPPL_FOP(IsFinite) CPPL_FOP(Signbit) CPPL_FOP(FOfInt)
-                CPPL_FOP(FTrunc) CPPL_FOP(FConvert)
-#undef CPPL_FOP
+        case k::FloatOp::FAdd:
+            return "FAdd";
+        case k::FloatOp::FSub:
+            return "FSub";
+        case k::FloatOp::FMul:
+            return "FMul";
+        case k::FloatOp::FDiv:
+            return "FDiv";
+        case k::FloatOp::FNeg:
+            return "FNeg";
+        case k::FloatOp::FEq:
+            return "FEq";
+        case k::FloatOp::FLt:
+            return "FLt";
+        case k::FloatOp::FLe:
+            return "FLe";
+        case k::FloatOp::FUnord:
+            return "FUnord";
+        case k::FloatOp::IsNan:
+            return "IsNan";
+        case k::FloatOp::IsInf:
+            return "IsInf";
+        case k::FloatOp::IsFinite:
+            return "IsFinite";
+        case k::FloatOp::Signbit:
+            return "Signbit";
+        case k::FloatOp::FOfInt:
+            return "FOfInt";
+        case k::FloatOp::FTrunc:
+            return "FTrunc";
+        case k::FloatOp::FConvert:
+            return "FConvert";
     }
     refuse();
 }
