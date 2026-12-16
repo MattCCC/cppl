@@ -20,7 +20,7 @@ namespace cppl::automation {
 // nothing (SPEC.md CEX-001, CEX-002; TRUST.md 6). It is outside the logical TCB
 // because nothing it returns is believed by anything that decides a claim.
 //
-// Only a goal whose leading quantifiers are over machine integers is searched.
+// Only goals quantified over integers or modeled floats are searched.
 // Each is given a fixed set of candidate values, the goal is instantiated at
 // every combination of them, outermost first, and the closed proposition is
 // evaluated with the kernel's own normalizer. A value is reported only where
@@ -52,8 +52,11 @@ struct Assignment {
     // The source name, or "binder N" (outermost is 1) when the obligation does
     // not carry one.
     std::string name;
-    kernel::IntType type;
+    kernel::Type type;
+    // An integer value, or the canonical IEEE interchange bits of a float.
     kernel::Wide value = 0;
+
+    [[nodiscard]] std::string displayed_value() const;
 };
 
 struct Counterexample {

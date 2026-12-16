@@ -508,7 +508,15 @@ int run_driver(int argc, const char* const* argv) {
     // What `cppl prove` and `cppl explain` report, whether or not every unit
     // was verified: the verdicts are the kernel's, copied after it decided.
     bool selected = true;
-    if (options.command == Command::Prove) {
+    if (options.json_diagnostics) {
+        selected = detail::print_json(records, engine, options, std::cout);
+        if (!selected) {
+            std::cerr << "cppl: error: no obligation '" << options.obligation << "' was verified by this command\n";
+        }
+        if (!std::cout) {
+            return fail_with(1);
+        }
+    } else if (options.command == Command::Prove) {
         detail::print_proof_status(records, std::cout);
         if (summary.memory_safety.has_value()) {
             detail::print_memory_safety_status(*summary.memory_safety, std::cout);

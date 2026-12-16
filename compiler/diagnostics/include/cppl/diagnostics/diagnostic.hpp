@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -48,12 +49,29 @@ struct Note {
     source::SourceLocation location;
 };
 
+// Diagnostic data only. Keep values as strings so neither a 64-bit
+// integer nor an IEEE encoding passes through a JSON double.
+struct Assignment {
+    std::string name;
+    std::string type;
+    std::string value;
+};
+
+struct ProofFailure {
+    std::string obligation;
+    std::string status;
+    std::string goal;
+    std::string reason;
+    std::optional<std::vector<Assignment>> counterexample;
+};
+
 struct Diagnostic {
     Severity severity = Severity::Error;
     Category category = Category::Internal;
     std::string message;
     source::SourceLocation location;
     std::vector<Note> notes;
+    std::optional<ProofFailure> proof = std::nullopt;
 };
 
 class Engine {

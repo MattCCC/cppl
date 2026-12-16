@@ -63,6 +63,11 @@ struct ImportedRecord {
     std::string origin;
 };
 
+struct GoalBinder {
+    std::string name;
+    std::string type;
+};
+
 // What became of one proof obligation, as an editor shows it. A copy of the
 // verdict's facts in words, taken after the kernel decided: nothing reads it
 // back, and it can say PROVEN only where the verdict does.
@@ -119,6 +124,9 @@ struct ObligationRecord {
     std::string conclusion;
     std::vector<std::string> explanation;
     std::string counterexample;
+    std::vector<GoalBinder> variables = {};
+    std::string memory_assumption_id = {};
+    bool floating_environment = false;
 };
 
 struct BufferCompileOutcome {

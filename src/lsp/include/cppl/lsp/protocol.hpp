@@ -1,5 +1,7 @@
 #pragma once
 
+#include "cppl/diagnostics/diagnostic.hpp"
+
 #include <cstdint>
 #include <map>
 #include <optional>
@@ -47,6 +49,7 @@ struct Diagnostic {
     std::string message;
     std::string source = "cppl";
     std::vector<DiagnosticRelatedInformation> relatedInformation;
+    std::optional<diagnostics::ProofFailure> proof = std::nullopt;
 };
 
 enum class TextDocumentSyncKind : std::uint8_t {

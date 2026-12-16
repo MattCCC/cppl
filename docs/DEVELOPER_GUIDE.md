@@ -4601,7 +4601,7 @@ ends with (`obligation 3062e81f3036206c, status UNRESOLVED`), and
 `--cppl-obligation=` takes it to explain that obligation alone, proven or not.
 
 A counterexample is values for the goal's variables that make it false. When an
-obligation is not proven and its goal is stated for machine integers, the
+obligation is not proven and its goal is stated for integer or floating values, the
 compiler tries edge values and the goal's own literals, and if one combination
 makes the goal false it adds the note to the diagnostic, to `cppl explain` and
 to editor hover:
@@ -4615,6 +4615,24 @@ precondition admits `y == 0`. It is not evidence and it changes no verdict. The
 obligation was already refused; a counterexample only shows one reason why.
 When none is reported, nothing is known either way (`SPEC.md` CEX-001,
 CEX-002; `TRUST.md` §6).
+
+### Reading verification results as JSON
+
+`cppl explain --cppl-json file.cpp` writes one `cppl-diagnostics-1` document
+to standard output. It includes the diagnostic category, location, notes
+and, for a failed proof, the obligation ID, goal, status and reason. A
+counterexample is an array of assignments in binder order. Values are
+strings to preserve large integers and exact floating encodings. An empty
+array refutes a closed goal. A null value means no witness was found.
+The same proof details accompany editor diagnostics in `data`.
+
+The `obligations` array separates binders, hypotheses, conclusion, context
+and dependencies. Use `--cppl-obligation=<id>` with `explain` to select one
+goal, or `cppl prove --cppl-json` or `cppl check --cppl-json` to include
+all verdicts. Strings use the trust report's percent encoding for nonprinting
+bytes, non-ASCII bytes and percent signs. Compiler and Clang messages still
+go to standard error. Check the process exit status even when a document
+was written, as later compilation steps can fail.
 
 ## 19. Practical recipes
 

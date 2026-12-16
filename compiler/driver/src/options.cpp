@@ -454,6 +454,8 @@ Options parse(int argc, const char* const* argv) {
         if (argument.starts_with("--cppl-")) {
             if (argument == "--cppl-trust-report") {
                 options.trust_report = true;
+            } else if (argument == "--cppl-json") {
+                options.json_diagnostics = true;
             } else if (argument == "--cppl-version") {
                 options.version = true;
             } else if (argument.starts_with("--cppl-clang=")) {
@@ -607,6 +609,11 @@ Options parse(int argc, const char* const* argv) {
         }
     }
 
+    if (options.json_diagnostics && (options.command == Command::Build || options.trust_report || options.passthrough ||
+                                     options.inputs.empty())) {
+        options.errors.emplace_back("'--cppl-json' needs check, prove or explain with source input and exclusive "
+                                    "use of stdout (omit --cppl-trust-report)");
+    }
     if (!options.obligation.empty() && options.command != Command::Explain) {
         options.errors.emplace_back("'--cppl-obligation' names the obligation 'cppl explain' explains, and this "
                                     "command is 'cppl " +

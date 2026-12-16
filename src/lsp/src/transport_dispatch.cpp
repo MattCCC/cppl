@@ -54,6 +54,26 @@ json::Value diagnostic_to_json(const Diagnostic& diagnostic) {
     out.set("code", json::Value(diagnostic.code));
     out.set("source", json::Value(diagnostic.source));
     out.set("message", json::Value(diagnostic.message));
+    if (diagnostic.proof) {
+        const auto& proof = *diagnostic.proof;
+        auto data = json::Value::object();
+        data.set("obligation", json::Value(proof.obligation));
+        data.set("status", json::Value(proof.status));
+        data.set("goal", json::Value(proof.goal));
+        data.set("reason", json::Value(proof.reason));
+        if (proof.counterexample) {
+            auto values = json::Value::array();
+            for (const auto& assignment : *proof.counterexample) {
+                auto item = json::Value::object();
+                item.set("name", json::Value(assignment.name));
+                item.set("type", json::Value(assignment.type));
+                item.set("value", json::Value(assignment.value));
+                values.push_back(std::move(item));
+            }
+            data.set("counterexample", std::move(values));
+        }
+        out.set("data", std::move(data));
+    }
 
     if (!diagnostic.relatedInformation.empty()) {
         json::Value related = json::Value::array();

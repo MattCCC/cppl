@@ -60,6 +60,23 @@ refuse negative/arith_division_by_zero.cpp "x = 0, y = 0"
 refuse false_law.cpp "x = 0"
 refuse negative/counterexample_none_for_a_true_law.cpp none
 
+for command in check prove explain; do
+    "$CPPL" "$command" --cppl-json -std=c++20 negative/counterexample_law_at_max.cpp \
+        > "$run/rejected.json" 2> "$run/rejected.err" && fail "JSON changed the verdict"
+    grep -Fq '"schema": "cppl-diagnostics-1"' "$run/rejected.json"
+    grep -Fq '"status": "UNRESOLVED"' "$run/rejected.json"
+    grep -Fq '"value": "4294967295"' "$run/rejected.json"
+    grep -Fq '"name": "x"' "$run/rejected.json"
+    grep -Fq '"hypotheses":' "$run/rejected.json"
+    grep -Fq '"conclusion":' "$run/rejected.json"
+done
+"$CPPL" explain --cppl-json -std=c++20 negative/counterexample_none_for_a_true_law.cpp \
+    > "$run/unknown.json" 2> "$run/unknown.err" && fail "missing witness changed the verdict"
+grep -Fq '"counterexample": null' "$run/unknown.json"
+"$CPPL" prove --cppl-json -std=c++20 counterexamples.cpp > "$run/accepted.json"
+grep -Fq '"status": "PROVEN"' "$run/accepted.json"
+grep -Fq '"selection_found": true' "$run/accepted.json"
+
 # unresolved_id <file>: the identity the diagnostic in <file> gives its one
 # unresolved obligation.
 unresolved_id() {
