@@ -2,10 +2,12 @@
 
 #include "places.hpp"
 
+#include <algorithm>
 #include <clang-c/Index.h>
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 // A specification is evaluated for its value alone (SPEC.md 4, DOMAIN-004,
 // Annex U). An assignment, a compound assignment, an increment or a decrement
@@ -17,6 +19,7 @@
 // is not pure is refused where the call is stated to the formal core.
 namespace cppl::clangbridge::detail {
 
+using bridge::children_of;
 using bridge::presumed_location;
 using bridge::strip_parens;
 using bridge::take;
@@ -96,6 +99,19 @@ std::optional<std::string> specification_effect(CXCursor body) {
     Scan scan;
     clang_visitChildren(body, visit, &scan);
     return std::move(scan.refusal);
+}
+
+std::vector<CXCursor> stated_statements(CXCursor body) {
+    std::vector<CXCursor> statements = children_of(body);
+    const auto directive = [](CXCursor statement) {
+        if (clang_getCursorKind(statement) != CXCursor_DeclStmt) {
+            return false;
+        }
+        const std::vector<CXCursor> declared = children_of(statement);
+        return declared.size() == 1 && clang_getCursorKind(declared.front()) == CXCursor_UsingDirective;
+    };
+    statements.erase(statements.begin(), std::ranges::find_if_not(statements, directive));
+    return statements;
 }
 
 std::optional<std::string> clause_effect(CXCursor body, const std::string& prefix) {

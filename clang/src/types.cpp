@@ -858,6 +858,12 @@ FloatingTargetScope::~FloatingTargetScope() {
 std::string qualified_name_of(CXCursor cursor) {
     std::vector<std::string> parts;
     parts.push_back(take(clang_getCursorSpelling(cursor)));
+    // A Law declared in a class is a member of it under a name ordinary C++
+    // cannot write, which only the projector declares: it is named as its
+    // author named it (compiler/frontend/src/class_laws.cpp).
+    if (constexpr std::string_view law = "__cppl_law_"; parts.front().starts_with(law)) {
+        parts.front().erase(0, law.size());
+    }
 
     CXCursor parent = clang_getCursorSemanticParent(cursor);
     while (!clang_Cursor_isNull(parent) && clang_getCursorKind(parent) != CXCursor_TranslationUnit &&

@@ -232,6 +232,14 @@ bool refuse_value_function(const vir::Expr& stated, const source::SourceLocation
 // Defined in elaborate_contracts.cpp.
 bool conjoins_capabilities(const clangbridge::Function& function);
 
+// Refuses a class-scope Law or proof whose object has a member refined as a
+// whole. Such a member's predicate relates several places of the object and
+// holds of every object there is, and a Law states no premise for it, so one
+// stated without it would claim more than its author wrote (SPEC.md LAW-006).
+// Defined in elaborate_contracts.cpp.
+bool refuse_refined_object(const clangbridge::Function& function, const source::SourceLocation& written,
+                           const std::string& subject, diagnostics::Engine& engine);
+
 void report_conjoined_capabilities(diagnostics::Engine& engine, const source::SourceLocation& written,
                                    const std::string& subject);
 

@@ -82,8 +82,9 @@ grep -q "a loop invariant outside a verified function would not be checked" \
 grep -q "mark the enclosing function 'verified' so its loop invariants become obligations" \
     "$run/unchecked_specifications.log"
 
-# Specification declarations are recognized at namespace scope only, so that the
-# trust report can name everything it covers.
+# Specification declarations are recognized at namespace scope, and Laws, proofs
+# and contracts in a class there too, so that the trust report can name
+# everything it covers.
 refuse misplaced_declarations
 grep -q "law 'inner' is declared outside namespace scope" "$run/misplaced_declarations.log"
 grep -q "proof 'outer_holds' is declared outside namespace scope" \

@@ -273,6 +273,10 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
         // looked for first, and the innermost one of its name wins.
         std::optional<vir::Reference> evidence;
         std::vector<vir::Type> expected_arguments;
+        // The places of the object a proof declared in a class is stated of.
+        // Another proof of that class names it of the same object, so they are
+        // its first arguments, written by no one (SPEC.md LAW-006).
+        std::vector<vir::Expr> object;
         for (std::size_t position = assumed.size(); position > 0; --position) {
             if (assumed[position - 1] == statement.reference) {
                 expected_arguments = assumed_types[position - 1];
@@ -345,6 +349,40 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
             evidence = vir::Reference{vir::ProofRef{vir::ProofId{static_cast<std::uint32_t>(target->second)}},
                                       statement.reference};
             note_resolution(ResolvedName::Kind::Proof, statement, request.syntax.proofs[target->second].name_location);
+            if (const std::optional<frontend::ClassScope>& owner = request.syntax.proofs[target->second].owner) {
+                const clangbridge::Function* receiver =
+                    declaration.owner.has_value() && declaration.owner->body == owner->body
+                        ? find_projected(request.unit, projected.object_probe, declaration.keyword_location)
+                        : nullptr;
+                if (receiver == nullptr || receiver->parameters.size() > parameter_count) {
+                    report(engine, diagnostics::Category::Elaboration, statement.location,
+                           "proof '" + statement.reference + "' is stated of an object of class '" + owner->name +
+                               "', and proof '" + declaration.name + "' is not",
+                           "a proof of a class is named by the proofs declared in that class, of the object they are "
+                           "stated of (SPEC.md LAW-006)");
+                    return std::nullopt;
+                }
+                for (std::uint32_t place = 0; place < receiver->parameters.size(); ++place) {
+                    vir::Expr member;
+                    member.id = vir::ExprId{next_expression_id++};
+                    member.type = parameters[place].type.erased();
+                    member.provenance.range.begin = statement.location;
+                    member.node = vir::ParameterRef{place, parameters[place].name};
+                    object.push_back(std::move(member));
+                }
+                out_of_scope.reset();
+                for (vir::Expr& member : object) {
+                    remap(remap, member);
+                    relevel(relevel, member);
+                }
+                if (out_of_scope.has_value()) {
+                    report(engine, diagnostics::Category::Elaboration, statement.location,
+                           "'" + *out_of_scope + "' is not in scope inside the arms of its own induction, and proof '" +
+                               statement.reference + "' is stated of the object holding it",
+                           "state it for every value of the member (SPEC.md 21.4)");
+                    return std::nullopt;
+                }
+            }
             const auto projected_target =
                 std::ranges::find_if(request.projection.proof_functions,
                                      [&](const auto& candidate) { return candidate.proof_index == target->second; });
@@ -367,7 +405,7 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
             }
         }
 
-        std::vector<vir::Expr> arguments;
+        std::vector<vir::Expr> arguments = std::move(object);
         for (const frontend::ProofArgument& written : statement.arguments) {
             auto argument = convert_probe(projected.argument_names, next_argument, written.location);
             if (!argument.has_value()) {

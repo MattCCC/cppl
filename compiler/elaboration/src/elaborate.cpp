@@ -41,6 +41,7 @@ using detail::elaborator::elaborate_refinements;
 using detail::elaborator::ExpressionElaborator;
 using detail::elaborator::find_projected;
 using detail::elaborator::first_unmodeled_call;
+using detail::elaborator::refuse_refined_object;
 using detail::elaborator::refuse_value_function;
 using detail::elaborator::report;
 using detail::elaborator::report_conjoined_capabilities;
@@ -248,6 +249,11 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
             report(engine, diagnostics::Category::Elaboration, written.statement.location,
                    "no proof named '" + written.statement.reference + "' is in scope here",
                    "a claim that a path cannot occur names a proof declaration as its evidence");
+        } else if (declared->owner.has_value()) {
+            report(engine, diagnostics::Category::UnsupportedSemantics, written.statement.location,
+                   "proof '" + declared->name + "' is stated of an object of class '" + declared->owner->name +
+                       "', and a claim that a path cannot occur names none",
+                   "declare the proof at namespace scope over the values the path holds (SPEC.md LAW-006)");
         } else {
             resolved.proof =
                 vir::ProofId{static_cast<std::uint32_t>(std::distance(request.syntax.proofs.begin(), declared))};
@@ -765,7 +771,8 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
 
         const std::optional<std::vector<vir::Parameter>> parameters =
             convert_parameters(*function, engine, "law '" + declaration.name + "'");
-        if (!parameters.has_value()) {
+        if (!parameters.has_value() || refuse_refined_object(*function, declaration.proposition()->location,
+                                                             "law '" + declaration.name + "'", engine)) {
             continue;
         }
 
