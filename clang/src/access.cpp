@@ -99,9 +99,6 @@ std::optional<std::uint32_t> field_index_of(CXCursor field, CXCursor object) {
     return static_cast<std::uint32_t>((*positions)[*own]);
 }
 
-namespace {
-
-// The number of elements of `array`, where its type states one.
 std::optional<std::uint64_t> element_count(CXType array) {
     array = clang_getCanonicalType(array);
     if (array.kind == CXType_ConstantArray) {
@@ -115,6 +112,8 @@ std::optional<std::uint64_t> element_count(CXType array) {
     }
     return clang_Cursor_getTemplateArgumentUnsignedValue(record, 1);
 }
+
+namespace {
 
 // The steps that select at a term, numbered in the order the path takes them,
 // so one storage selected at the same terms has one path however it is named.
@@ -773,6 +772,23 @@ std::optional<ResolvedAccess> resolve_through(CXCursor cursor, unsigned followed
         return std::optional<ResolvedAccess>{ResolvedAccess{at, std::move(path), false, std::move(symbolic), true, root,
                                                             false, library_array, selected, std::move(extents)}};
     };
+    // The access continued into the object `reached` names.
+    const auto within = [&](ResolvedAccess reached) -> std::optional<ResolvedAccess> {
+        if (dereferenced && (reached.receiver || reached.dereferenced)) {
+            return std::nullopt;
+        }
+        in_step_order();
+        reached.path.insert(reached.path.end(), path.begin(), path.end());
+        number_symbolic_steps(reached.path);
+        reached.dereferenced = reached.dereferenced || dereferenced;
+        reached.symbolic_indices.insert(reached.symbolic_indices.end(), symbolic.begin(), symbolic.end());
+        reached.extents.insert(reached.extents.end(), extents.begin(), extents.end());
+        reached.library_array = reached.library_array || library_array;
+        if (clang_Cursor_isNull(selected) == 0) {
+            reached.field = selected;
+        }
+        return reached;
+    };
     cursor = strip_parens(cursor);
     for (unsigned depth = 0; depth < kMaxExpressionDepth; ++depth) {
         const auto kind = clang_getCursorKind(cursor);
@@ -783,21 +799,25 @@ std::optional<ResolvedAccess> resolve_through(CXCursor cursor, unsigned followed
             if (!bound) {
                 return finish(cursor, dereferenced);
             }
-            if (dereferenced && (bound->access.receiver || bound->access.dereferenced)) {
+            return within(std::move(bound->access));
+        }
+        // The element a range-based `for` initializes its loop variable from is
+        // the one the hidden variable walking the array is at. C++ evaluates
+        // the range once, before the loop, so each index it is selected at has
+        // the value it had there, given as that variable as well.
+        if (const std::optional<IteratedArray> iterated = iterated_array(cursor)) {
+            std::optional<ResolvedAccess> element =
+                followed > kMaxPlaceDepth ? std::nullopt : resolve_through(iterated->range, followed + 1);
+            if (!element) {
                 return std::nullopt;
             }
-            in_step_order();
-            ResolvedAccess reached = std::move(bound->access);
-            reached.path.insert(reached.path.end(), path.begin(), path.end());
-            number_symbolic_steps(reached.path);
-            reached.dereferenced = reached.dereferenced || dereferenced;
-            reached.symbolic_indices.insert(reached.symbolic_indices.end(), symbolic.begin(), symbolic.end());
-            reached.extents.insert(reached.extents.end(), extents.begin(), extents.end());
-            reached.library_array = reached.library_array || library_array;
-            if (clang_Cursor_isNull(selected) == 0) {
-                reached.field = selected;
-            }
-            return reached;
+            element->path.push_back(PlaceStep{PlaceStep::Kind::SymbolicElement, 0, 0});
+            element->extents.push_back(iterated->extent);
+            element->symbolic_indices.push_back(iterated->iterator);
+            std::ranges::fill(element->symbolic_indices, iterated->iterator);
+            element->library_array = element->library_array ||
+                                     clang_getCanonicalType(clang_getCursorType(iterated->range)).kind == CXType_Record;
+            return within(std::move(*element));
         }
         // A dereference roots the access in the pointee. Nothing may stand
         // between it and the declaration holding the pointer: a pointer

@@ -142,6 +142,13 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
         if (const auto pointee = tracked_place(cursor, locals, signature)) {
             return read_place(locals, *pointee, cursor);
         }
+        // The record or the array a range-based `for` copies its loop variable
+        // from is read whole, as an element a subscript selects is.
+        if (iterated_array(cursor).has_value()) {
+            if (std::optional<Expr> whole = aggregates::member_value(cursor, locals, frame_of(signature))) {
+                return std::move(*whole);
+            }
+        }
     }
     // A member, through whichever route holds its object. A bit-field is read
     // from its storage and widened to its declared type (bit_fields.cpp).

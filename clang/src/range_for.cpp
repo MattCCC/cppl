@@ -3,7 +3,6 @@
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/source/representation.hpp"
-#include "cppl/source/storage.hpp"
 #include "lowering.hpp"
 #include "places.hpp"
 #include "refinements.hpp"
@@ -136,46 +135,9 @@ std::optional<Expr> BodyLowering::lower_range_for(CXCursor statement, const Cont
             range.watched.push_back(*region->accessed);
         }
     } else if (family == source::RepresentationKind::Array || family == source::RepresentationKind::StdArray) {
-        // An array's elements are the places a subscript of it forms, as
-        // `a[i]` forms them (`symbolic_element_at`): an array local is
-        // tracked as one place per element, which gives its extent and its
-        // element type as Clang resolved them, and a built-in array a
-        // parameter designates has the extent of its declared type. A local
-        // reference to an array is another name for storage the places are
-        // keyed by, so it is not ranged over.
-        if (clang_getCursorKind(declaration) == CXCursor_VarDecl &&
-            passing_of(clang_getCursorType(declaration)) != source::ParameterPassing::Value) {
-            return reject("the range of the range-based for at " + where + " is '" + range.range +
-                          "', a reference to an array; a range-based for is modeled over the array itself");
+        if (!iterate_array(named, locals, range)) {
+            return std::nullopt;
         }
-        const Type* element = nullptr;
-        for (const Local& candidate : locals) {
-            if (clang_equalCursors(candidate.declaration, declaration) == 0 || candidate.symbolic ||
-                candidate.tracks_initialization || candidate.referent.has_value() || candidate.path.size() != 1 ||
-                candidate.path.front().kind != PlaceStep::Kind::Element) {
-                continue;
-            }
-            range.extent = std::max<std::int64_t>(range.extent, candidate.path.front().index + 1);
-            element = &candidate.type;
-        }
-        const Type declared = element == nullptr ? declared_place_type(declaration, {}, locals) : Type{};
-        if (element == nullptr && declared.representation.kind == source::RepresentationKind::Array &&
-            !declared.projections.empty()) {
-            range.extent = static_cast<std::int64_t>(declared.projections.size());
-            element = &declared.projections.front();
-        }
-        if (element == nullptr) {
-            const CXType held = clang_getArrayElementType(clang_getCanonicalType(clang_getCursorType(named)));
-            if (const Type elements = convert_type(held); held.kind != CXType_Invalid && !scalar_type(elements)) {
-                return reject("the elements of '" + range.range + "' are '" + elements.spelling +
-                              "', which a range-based for does not bind: an integer, floating, enumeration or "
-                              "Boolean element is modeled");
-            }
-            return reject("array '" + range.range + "', the range of the range-based for at " + where +
-                          ", is not storage of this body whose elements a subscript forms places of");
-        }
-        range.array = declaration;
-        range.element = *element;
         range.position_type.kind = TypeKind::Int;
         range.position_type.width = 64;
         range.position_type.is_signed = false;
@@ -188,26 +150,29 @@ std::optional<Expr> BodyLowering::lower_range_for(CXCursor statement, const Cont
     }
 
     // The loop variable: a value initialized from the element, or a
-    // reference bound to it (SPEC.md STMT-005).
+    // reference bound to it (SPEC.md STMT-005). One that is declared as a local
+    // is has its type read there.
     const CXType written = clang_getCursorType(range.variable);
     const CXType canonical = clang_getCanonicalType(written);
     range.reference = canonical.kind == CXType_LValueReference || canonical.kind == CXType_RValueReference;
     range.writable = range.reference && grants_write(clang_getPointeeType(canonical));
     const CXType value_type = range.reference ? reference_value_type(written) : written;
-    Type type = convert_type(value_type, 0, ReferenceModel::Opaque, refinements);
-    if (!scalar_type(type)) {
-        return reject("loop variable '" + variable + "' has type '" + type.spelling + "', which is not modeled");
-    }
-    if (refinements != nullptr) {
-        auto resolved = refinements_of(range.variable, value_type, *refinements);
-        if (!resolved) {
-            return reject(resolved.error().message);
+    if (!range.declared) {
+        Type type = convert_type(value_type, 0, ReferenceModel::Opaque, refinements);
+        if (!scalar_type(type)) {
+            return reject("loop variable '" + variable + "' has type '" + type.spelling + "', which is not modeled");
         }
-        type.refinements = std::move(*resolved);
-    }
-    range.variable_type = std::move(type);
-    if (range.reference && !same_modeled_value(range.variable_type, range.element)) {
-        return reject("reference binding changes the modeled value type");
+        if (refinements != nullptr) {
+            auto resolved = refinements_of(range.variable, value_type, *refinements);
+            if (!resolved) {
+                return reject(resolved.error().message);
+            }
+            type.refinements = std::move(*resolved);
+        }
+        range.variable_type = std::move(type);
+        if (range.reference && !same_modeled_value(range.variable_type, range.element)) {
+            return reject("reference binding changes the modeled value type");
+        }
     }
     // An element of a span parameter is reached only under a capability an
     // unsafe block can revoke, which a reference could outlive.
@@ -288,13 +253,14 @@ Expr BodyLowering::range_measure(const RangeIteration& range, const Locals& loca
 // an element by mutable reference, whatever may be that element.
 void BodyLowering::mark_range_writes(const RangeIteration& range, const Locals& locals,
                                      std::vector<bool>& written) const {
+    // What the body writes of an object is found by the members it names.
     written[range.position] = true;
-    if (!range.writable) {
+    if (!range.writable || range.declared) {
         return;
     }
     Local element;
     element.declaration = range.sequence ? range.region.declaration : range.array;
-    element.path = {PlaceStep{PlaceStep::Kind::SymbolicElement, 0, 0}};
+    element.path = range.sequence ? std::vector{PlaceStep{PlaceStep::Kind::SymbolicElement, 0, 0}} : range.path;
     element.external =
         range.sequence ? range.region.external : std::ranges::any_of(locals, [&](const Local& candidate) {
             return candidate.external && clang_equalCursors(candidate.declaration, range.array) != 0;
@@ -315,7 +281,8 @@ std::optional<Expr> BodyLowering::lower_range_iteration(const RangeIteration& ra
                                                         const Locals& head, unsigned depth) {
     std::vector<Local> enclosing;
     enclosing.swap(formed_derefs);
-    std::optional<Expr> lowered = initialize_range_variable(range, body, head, depth);
+    std::optional<Expr> lowered = range.declared ? declare_range_variable(range, body, head, depth)
+                                                 : initialize_range_variable(range, body, head, depth);
     if (lowered) {
         lowered = bind_formed_derefs(std::move(*lowered), range.statement);
     }
@@ -328,9 +295,9 @@ std::optional<Expr> BodyLowering::initialize_range_variable(const RangeIteration
     Locals state = head;
     const std::size_t before = state.size();
     Expr index = read_place(state, range.position, range.statement);
-    const std::vector<PlaceStep> path{PlaceStep{PlaceStep::Kind::SymbolicElement, 0, 0}};
     std::optional<std::size_t> element;
     if (range.sequence) {
+        const std::vector<PlaceStep> path{PlaceStep{PlaceStep::Kind::SymbolicElement, 0, 0}};
         if (!element_capability(range.region,
                                 range.writable ? Capability::Kind::Writable : Capability::Kind::Readable)) {
             return std::nullopt;
@@ -339,7 +306,9 @@ std::optional<Expr> BodyLowering::initialize_range_variable(const RangeIteration
         element = sequence_element_at(state, range.region, path, std::move(index), range_length(range, state),
                                       range.range + "[...]");
     } else {
-        element = symbolic_element_at(state, range.array, path, {std::move(index)});
+        std::vector<Expr> terms = range.terms;
+        terms.push_back(std::move(index));
+        element = symbolic_element_at(state, range.array, range.path, std::move(terms));
     }
     if (!element) {
         return std::nullopt;

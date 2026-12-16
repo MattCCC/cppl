@@ -67,11 +67,19 @@ struct RangeIteration {
     std::size_t position = 0;                  // the hidden position's entry in the locals
     Type position_type;
     // A vector, a string or a span, whose elements a region names; otherwise an
-    // array local, tracked as one place per element.
+    // array, whose element at the position is the place `path` leads to in the
+    // object `array` declares, its steps before the last that select at a term
+    // selecting at `terms`.
     bool sequence = false;
     ElementRegion region;
     CXCursor array = clang_getNullCursor();
+    std::vector<PlaceStep> path;
+    std::vector<Expr> terms;
     std::int64_t extent = 0;
+    // The loop variable is declared as a local is, from the element the hidden
+    // variable walking the array is at: where the element is a record or an
+    // array, or storage a pointer designates (range_elements.cpp).
+    bool declared = false;
     Type element;       // with the refinements the element type names
     Type variable_type; // the loop variable's, or its referent's, with its refinements
     bool reference = false;
@@ -515,6 +523,8 @@ struct BodyLowering {
     std::optional<PointeeBounds> reach_pointee(const ResolvedAccess& access, Capability::Kind required,
                                                const std::vector<Expr>& terms);
     [[nodiscard]] std::optional<std::string> refined_pointee(CXCursor pointer) const;
+    [[nodiscard]] std::uint64_t tracked_extent(const Locals& state, CXCursor declaration,
+                                               const std::vector<PlaceStep>& path, std::size_t step) const;
     std::optional<std::size_t> resolve_symbolic_element(Locals& state, const ResolvedAccess& access);
     bool form_elements(CXCursor cursor, Locals& state, const ResolvedAccess& access);
     bool form_indices(const ResolvedAccess& access, Locals& state, unsigned depth);
@@ -620,6 +630,10 @@ struct BodyLowering {
                                               unsigned depth);
     std::optional<Expr> initialize_range_variable(const RangeIteration& range, const Continuation& body,
                                                   const Locals& head, unsigned depth);
+    // Arrays, and the elements of one that are objects (range_elements.cpp).
+    bool iterate_array(CXCursor named, const Locals& locals, RangeIteration& range);
+    std::optional<Expr> declare_range_variable(const RangeIteration& range, const Continuation& body,
+                                               const Locals& head, unsigned depth);
     std::optional<Expr> advance_range(const LoopFrame& frame, const Locals& locals, unsigned depth);
 
     // An unsafe block on the path (unsafe.cpp).

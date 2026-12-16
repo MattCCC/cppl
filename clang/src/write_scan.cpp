@@ -249,6 +249,40 @@ void mark_write(CXCursor cursor, const WriteScan& scan, unsigned nesting) {
 
 } // namespace
 
+// Records the locals and parameters `operand` may name a part of, in `found`.
+// A reference is another name for what it is bound to, and the loop variable of
+// a range-based `for` for an element of what the loop's hidden variables walk,
+// so whatever reaches storage through one reaches that storage. An expression no
+// access resolves may name a part of anything it names.
+void record_storage(CXCursor operand, std::unordered_set<unsigned>& found, unsigned depth) {
+    if (depth > kMaxExpressionDepth) {
+        return;
+    }
+    operand = strip_parens(operand);
+    const std::optional<ResolvedAccess> access = resolve_access(operand);
+    if (!access) {
+        for (const CXCursor child : children_of(operand)) {
+            record_storage(child, found, depth + 1);
+        }
+        return;
+    }
+    const CXCursor declaration = access->declaration;
+    const CXCursorKind kind = clang_getCursorKind(declaration);
+    if (kind != CXCursor_VarDecl && kind != CXCursor_ParmDecl) {
+        return;
+    }
+    found.insert(clang_hashCursor(declaration));
+    const CXCursor bound = clang_Cursor_getVarDeclInitializer(declaration);
+    if (kind != CXCursor_VarDecl || clang_Cursor_isNull(bound) != 0) {
+        return;
+    }
+    const CXTypeKind type = clang_getCanonicalType(clang_getCursorType(declaration)).kind;
+    const bool reference = type == CXType_LValueReference || type == CXType_RValueReference;
+    if (hidden_loop_variable(declaration) || (reference && !is_prvalue(bound))) {
+        record_storage(bound, found, depth + 1);
+    }
+}
+
 bool mark_named(CXCursor declaration, const WriteScan& scan) {
     if (const std::optional<std::size_t> local = written_storage(declaration, *scan.locals)) {
         (*scan.written)[*local] = true;
@@ -263,6 +297,24 @@ bool mark_named(CXCursor declaration, const WriteScan& scan) {
         mark_access(*selected, scan);
     }
     return selected.has_value();
+}
+
+// Marks the `std::array` the range-based `for` `loop` iterates by its name: its
+// elements are places a subscript at a term forms, whose array is followed
+// element by element even where the body only reads it.
+void mark_iterated(CXCursor loop, const WriteScan& scan) {
+    const std::vector<CXCursor> parts = children_of(loop);
+    if (clang_getCursorKind(loop) != CXCursor_CXXForRangeStmt || parts.size() != 3) {
+        return;
+    }
+    const CXCursor range = strip_parens(parts[1]);
+    const CXType type = clang_getCanonicalType(clang_getCursorType(range));
+    if (clang_getCursorKind(range) != CXCursor_DeclRefExpr || type.kind != CXType_Record || !element_count(type)) {
+        return;
+    }
+    if (const std::optional<ResolvedAccess> access = resolve_access(range)) {
+        mark_access(*access, scan);
+    }
 }
 
 // The locals whose address this body takes, by Clang's resolution of `&x` and
@@ -288,17 +340,10 @@ std::unordered_set<unsigned> escaped_locals(CXCursor body) {
             if (const std::optional<OverflowBuiltin> builtin = overflow_builtin(cursor)) {
                 state.written.push_back(strip_parens(builtin->address));
             }
+            // A member or element of an object puts the whole object at risk:
+            // the pointer reaches storage inside it.
             const auto record = [&](CXCursor operand) {
-                operand = strip_parens(operand);
-                // A member or element of an object puts the whole object at
-                // risk: the pointer reaches storage inside it.
-                if (const auto access = resolve_access(operand)) {
-                    const auto declaration = access->declaration;
-                    if (clang_getCursorKind(declaration) == CXCursor_VarDecl ||
-                        clang_getCursorKind(declaration) == CXCursor_ParmDecl) {
-                        found.insert(clang_hashCursor(declaration));
-                    }
-                }
+                record_storage(operand, found);
             };
             if (clang_getCursorKind(cursor) == CXCursor_UnaryOperator &&
                 clang_getCursorUnaryOperatorKind(cursor) == CXUnaryOperator_AddrOf &&
@@ -333,26 +378,32 @@ std::unordered_set<unsigned> escaped_locals(CXCursor body) {
 // The decay a subscript performs on its own base is not an escape: the pointer
 // selects one element, does not outlive the expression, and the access it
 // serves goes through the place machinery, which charges the element type's
-// refinement on every write. Every other appearance of an array is an escape --
-// a decay as a call argument, a decay into pointer arithmetic, binding the
-// array to a reference -- as is taking the address of the object or of anything
-// inside it (RFC 0014 §4, §6).
+// refinement on every write. Nor is the one a range-based `for` performs on its
+// range, whose pointers only the loop variable is initialized from. Every other
+// appearance of an array is an escape -- a decay as a call argument, a decay
+// into pointer arithmetic, binding the array to a reference -- as is taking the
+// address of the object or of anything inside it (RFC 0014 §4, §6).
 std::unordered_set<unsigned> unconfined_locals(CXCursor body) {
     std::unordered_set<unsigned> escaped;
     const auto record = [&escaped](CXCursor operand) {
-        operand = strip_parens(operand);
-        if (const auto access = resolve_access(operand)) {
-            const auto declaration = access->declaration;
-            if (clang_getCursorKind(declaration) == CXCursor_VarDecl ||
-                clang_getCursorKind(declaration) == CXCursor_ParmDecl) {
-                escaped.insert(clang_hashCursor(declaration));
-            }
-        }
+        record_storage(operand, escaped);
+    };
+    const auto names_array = [](CXCursor cursor) {
+        return clang_getCursorKind(cursor) == CXCursor_DeclRefExpr &&
+               clang_getCanonicalType(clang_getCursorType(cursor)).kind == CXType_ConstantArray;
     };
     // Recursive rather than `clang_visitChildren`: whether a decay escapes
     // depends on what consumes it, and only the parent knows that.
-    const auto walk = [&record](auto&& self, CXCursor cursor) -> void {
+    const auto walk = [&record, &names_array](auto&& self, CXCursor cursor) -> void {
         const auto kind = clang_getCursorKind(cursor);
+        if (kind == CXCursor_CXXForRangeStmt) {
+            for (const auto part : children_of(cursor)) {
+                if (!names_array(strip_parens(part))) {
+                    self(self, part);
+                }
+            }
+            return;
+        }
         // A checked arithmetic builtin's `&x` writes `x` and outlives the call
         // in no pointer: only its operands are walked (SPEC.md ARITH-016).
         if (const std::optional<OverflowBuiltin> builtin = overflow_builtin(cursor)) {
@@ -370,9 +421,7 @@ std::unordered_set<unsigned> unconfined_locals(CXCursor body) {
                 // The base's own decay is consumed here. Anything further
                 // inside it is not, so a base that is not a plain array name
                 // is walked as usual.
-                const auto base = strip_parens(children[0]);
-                if (clang_getCursorKind(base) != CXCursor_DeclRefExpr ||
-                    clang_getCanonicalType(clang_getCursorType(base)).kind != CXType_ConstantArray) {
+                if (!names_array(strip_parens(children[0]))) {
                     self(self, children[0]);
                 }
                 self(self, children[1]);
@@ -385,8 +434,7 @@ std::unordered_set<unsigned> unconfined_locals(CXCursor body) {
                 record(children[0]);
             }
         }
-        if (kind == CXCursor_DeclRefExpr &&
-            clang_getCanonicalType(clang_getCursorType(cursor)).kind == CXType_ConstantArray) {
+        if (names_array(cursor)) {
             record(cursor);
         }
         for (const auto child : children_of(cursor)) {

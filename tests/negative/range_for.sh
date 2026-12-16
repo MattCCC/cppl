@@ -307,15 +307,40 @@ verified unsigned total(const std::vector<unsigned>& v) ensures (result == 0u) {
 }
 int main() { return 0; }
 CPP
-refuse a_range_of_aggregates "which a range-based for does not bind" <<'CPP'
+# An aggregate element is bound as `points[i]` would be, so the member tested
+# says nothing of the one kept.
+accept a_range_of_aggregates <<'CPP'
 struct Point {
     unsigned x;
     unsigned y;
 };
-verified unsigned total() ensures (true) {
+verified unsigned within(unsigned limit) ensures (result <= limit) {
     Point points[2] = {{1u, 2u}, {3u, 4u}};
+    unsigned kept = 0u;
+    for (const Point& p : points) invariant (kept <= limit) { if (p.x <= limit) { kept = p.x; } }
+    return kept;
+}
+int main() { return within(2u) == 1u ? 0 : 1; }
+CPP
+refuse a_range_of_aggregates_by_another_member "is not preserved by an iteration" <<'CPP'
+struct Point {
+    unsigned x;
+    unsigned y;
+};
+verified unsigned within(unsigned limit) ensures (result <= limit) {
+    Point points[2] = {{1u, 2u}, {3u, 4u}};
+    unsigned kept = 0u;
+    for (const Point& p : points) invariant (kept <= limit) { if (p.x <= limit) { kept = p.y; } }
+    return kept;
+}
+int main() { return 0; }
+CPP
+# A row copied by value is the address of its first element, not a row.
+refuse a_range_of_rows_by_value "is a conversion that is not modeled" <<'CPP'
+verified unsigned total() ensures (true) {
+    unsigned table[2][2] = {{1u, 2u}, {3u, 4u}};
     unsigned sum = 0u;
-    for (const Point& p : points) { sum += p.x; }
+    for (auto row : table) { sum += row[0]; }
     return sum;
 }
 int main() { return 0; }
