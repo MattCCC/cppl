@@ -1,8 +1,10 @@
 #include "aggregate_values.hpp"
 #include "call_objects.hpp"
+#include "constant_values.hpp"
 #include "constructors.hpp"
 #include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
+#include "cppl/source/refinement_index.hpp"
 #include "cppl/source/representation.hpp"
 #include "defaulted_members.hpp"
 #include "floating.hpp"
@@ -90,11 +92,11 @@ std::optional<CXCursor> default_member_expression(CXCursor field) {
 }
 
 // The value the default member initializer of `field` gives a scalar member of
-// type `model`: a constant Clang evaluates, which the member's type holds, as
-// `scalar_constant` carries it. Anything else -- one that reads the object,
-// calls, or names a scalar the member's type cannot hold -- is not modeled; of a
-// floating member, only a literal or a checked constant is, since an operation
-// Clang folds owes its conditions (SPEC.md FLOAT-003).
+// type `model`: a constant it is decided to be (constant_values.cpp), which the
+// member's type holds, as `scalar_constant` carries it. Anything else -- one that
+// reads the object, calls, or names a scalar the member's type cannot hold -- is
+// not modeled; of a floating member, only a literal or a checked constant is,
+// since an operation Clang folds owes its conditions (SPEC.md FLOAT-003).
 std::optional<std::int64_t> constant_member_initializer(CXCursor field, const Type& model) {
     if (!scalar_type(model)) {
         return std::nullopt;
@@ -115,25 +117,14 @@ std::optional<std::int64_t> constant_member_initializer(CXCursor field, const Ty
         const std::expected<std::uint64_t, std::string> encoded = floating_constant(*initializer, model);
         return encoded ? std::optional{static_cast<std::int64_t>(*encoded)} : std::nullopt;
     }
-    CXEvalResult result = clang_Cursor_Evaluate(*initializer);
-    if (result == nullptr) {
+    const std::optional<source::RefinementIndex> decided = constant_value(*initializer);
+    if (!decided || (!decided->negative() &&
+                     decided->magnitude() > static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max()))) {
         return std::nullopt;
     }
-    std::optional<std::int64_t> value;
-    if (clang_EvalResult_getKind(result) == CXEval_Int) {
-        if (clang_EvalResult_isUnsignedInt(result) != 0) {
-            const unsigned long long raw = clang_EvalResult_getAsUnsigned(result);
-            if (raw <= static_cast<unsigned long long>(std::numeric_limits<std::int64_t>::max())) {
-                value = static_cast<std::int64_t>(raw);
-            }
-        } else {
-            value = clang_EvalResult_getAsLongLong(result);
-        }
-    }
-    clang_EvalResult_dispose(result);
-    if (!value.has_value()) {
-        return std::nullopt;
-    }
+    const std::optional<std::int64_t> value = decided->negative()
+                                                  ? -static_cast<std::int64_t>(decided->magnitude() - 1) - 1
+                                                  : static_cast<std::int64_t>(decided->magnitude());
     if (model.kind == TypeKind::Bool) {
         return *value == 0 || *value == 1 ? value : std::nullopt;
     }

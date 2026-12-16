@@ -1,9 +1,11 @@
 #include "access.hpp"
 
 #include "call_objects.hpp"
+#include "constant_values.hpp"
 #include "constructors.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/location.hpp"
+#include "cppl/source/refinement_index.hpp"
 #include "cppl/source/representation.hpp"
 #include "cppl/source/storage.hpp"
 #include "expressions.hpp"
@@ -537,22 +539,18 @@ std::optional<CXCursor> original_this_record(CXCursor cursor) {
     return this_record(original_base_object(cursor));
 }
 
-// The constant element index a subscript selects, when Clang evaluated one.
+// The constant element index a subscript selects, when it is decided to be one
+// (constant_values.cpp).
 //
 // A variable index selects no single element, so it becomes a symbolic element
 // step instead (RFC 0014 §17 step 7). The two are different place kinds
 // because a constant index is decided and a symbolic one is not: two symbolic
 // elements are disjoint only when their indices are proved unequal.
 std::optional<std::uint32_t> constant_index_of(CXCursor subscript) {
-    CXEvalResult evaluated = clang_Cursor_Evaluate(subscript);
-    if (evaluated == nullptr)
+    const std::optional<source::RefinementIndex> index = constant_value(subscript);
+    if (!index || index->negative() || index->magnitude() > std::numeric_limits<std::uint32_t>::max())
         return std::nullopt;
-    const bool integral = clang_EvalResult_getKind(evaluated) == CXEval_Int;
-    const long long index = integral ? clang_EvalResult_getAsLongLong(evaluated) : -1;
-    clang_EvalResult_dispose(evaluated);
-    if (index < 0 || index > std::numeric_limits<std::uint32_t>::max())
-        return std::nullopt;
-    return static_cast<std::uint32_t>(index);
+    return static_cast<std::uint32_t>(index->magnitude());
 }
 
 // The class `this` designates an object of, where `cursor` is `this` itself.

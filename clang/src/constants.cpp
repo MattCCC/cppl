@@ -63,15 +63,10 @@ std::optional<std::string> named_refusal(CXCursor named, std::optional<CXCursor>
         return "reads " + name + ", which is not a constant of static storage, so C++ does not check that it is a "
                                  "constant expression";
     }
-    // Name lookup found `named` where the initializer stands, so a declaration
-    // of it that is this one or an earlier one comes before the initializer; its
-    // definition may come after, and then the constant it names holds no value
-    // a constant expression reads.
-    const CXCursor first = clang_getCanonicalCursor(named);
-    if (!initialized(named) && !initialized(first)) {
+    if (!initialized_before(named)) {
         return "reads " + name + ", which is not initialized before it, so it is not a constant expression";
     }
-    const CXCursor declaration = initialized(named) ? named : first;
+    const CXCursor declaration = initialized(named) ? named : clang_getCanonicalCursor(named);
     if (declared_constexpr(declaration)) {
         return std::nullopt;
     }
@@ -192,21 +187,34 @@ std::optional<std::string> refusal(CXCursor expression, std::size_t& remaining, 
 
 } // namespace
 
+std::optional<CXCursor> shown_initializer(CXCursor variable) {
+    // A static member may be initialized in its class and defined outside it.
+    for (const CXCursor& declaration :
+         {clang_getCursorDefinition(variable), variable, clang_getCanonicalCursor(variable)}) {
+        if (initialized(declaration)) {
+            return clang_Cursor_getVarDeclInitializer(declaration);
+        }
+    }
+    return std::nullopt;
+}
+
+// Name lookup found `named` where the initializer stands, so a declaration of it
+// that is this one or an earlier one comes before the initializer; its definition
+// may come after, and then the constant it names holds no value a constant
+// expression reads.
+bool initialized_before(CXCursor named) {
+    return initialized(named) || initialized(clang_getCanonicalCursor(named));
+}
+
 Expr computed_constant(CXCursor read, CXCursor variable, const Type& type, const Signature& signature,
                        unsigned depth) {
     const std::string name = "'" + take(clang_getCursorSpelling(variable)) + "'";
-    // A static member may be initialized in its class and defined outside it.
-    CXCursor declaration = clang_getCursorDefinition(variable);
-    for (const CXCursor& other : {variable, clang_getCanonicalCursor(variable)}) {
-        if (!initialized(declaration)) {
-            declaration = other;
-        }
-    }
-    if (!initialized(declaration)) {
+    const std::optional<CXCursor> shown = shown_initializer(variable);
+    if (!shown) {
         return unsupported_expression(read, name + " is a constant whose initializer this translation unit does not "
                                                    "show");
     }
-    const CXCursor initializer = clang_Cursor_getVarDeclInitializer(declaration);
+    const CXCursor initializer = *shown;
     std::size_t remaining = kMaxInitializerNodes;
     if (const std::optional<std::string> refused = refusal(initializer, remaining, 0)) {
         return unsupported_expression(read, name + " is a constant whose initializer " + *refused +
