@@ -58,6 +58,28 @@ void mark_access(const ResolvedAccess& access, const WriteScan& scan) {
     }
 }
 
+// Marks the object `object` names whole. A payload of a std::optional, a
+// std::variant or a std::expected is part of the value holding it, so writing
+// one writes that value (payload_writes.cpp).
+void mark_object(CXCursor object, const WriteScan& scan) {
+    object = strip_parens(object);
+    for (std::size_t depth = 0; depth < kMaxPlaceDepth; ++depth) {
+        const std::optional<PayloadAccess> payload = payload_access(object);
+        if (!payload.has_value()) {
+            break;
+        }
+        object = strip_parens(payload->call.object);
+    }
+    if (clang_getCursorKind(object) == CXCursor_DeclRefExpr) {
+        if (const auto local = written_storage(clang_getCursorReferenced(object), *scan.locals)) {
+            (*scan.written)[*local] = true;
+        }
+    }
+    if (const auto access = resolve_access(object); access && !access->dereferenced) {
+        mark_access(*access, scan);
+    }
+}
+
 void mark_write(CXCursor cursor, const WriteScan& scan, unsigned nesting = 0);
 
 // Every write in `root`, and in the bodies of the lambdas its calls run.
@@ -95,16 +117,12 @@ void mark_write(CXCursor cursor, const WriteScan& scan, unsigned nesting) {
                   op == CXUnaryOperator_PostDec;
     }
     // A write of a std::optional, std::variant or std::expected writes its
-    // object whole (SPEC.md STDMODEL-003 to STDMODEL-005).
+    // object whole (SPEC.md STDMODEL-003 to STDMODEL-005), and `swap` the one
+    // it is given as well.
     if (const std::optional<SumCall> call = sum_call(cursor); call && is_sum_write(*call)) {
-        const CXCursor object = strip_parens(call->object);
-        if (clang_getCursorKind(object) == CXCursor_DeclRefExpr) {
-            if (const auto local = written_storage(clang_getCursorReferenced(object), *scan.locals)) {
-                (*scan.written)[*local] = true;
-            }
-        }
-        if (const auto access = resolve_access(object); access && !access->dereferenced) {
-            mark_access(*access, scan);
+        mark_object(call->object, scan);
+        if (call->name == "swap" && !call->arguments.empty()) {
+            mark_object(call->arguments.front(), scan);
         }
     }
     // A checked arithmetic builtin writes the object it takes the address of
@@ -129,8 +147,10 @@ void mark_write(CXCursor cursor, const WriteScan& scan, unsigned nesting) {
         if (clang_getCursorKind(callee) == CXCursor_CXXMethod && clang_Cursor_getNumArguments(cursor) == 2 &&
             (clang_CXXMethod_isCopyAssignmentOperator(callee) != 0 ||
              clang_CXXMethod_isMoveAssignmentOperator(callee) != 0)) {
-            if (const auto access = resolve_access(bridge::handed_object(clang_Cursor_getArgument(cursor, 0)));
-                access && !access->dereferenced) {
+            const CXCursor assigned = bridge::handed_object(clang_Cursor_getArgument(cursor, 0));
+            if (payload_access(assigned)) {
+                mark_object(assigned, scan);
+            } else if (const auto access = resolve_access(assigned); access && !access->dereferenced) {
                 mark_access(*access, scan);
             }
         }
@@ -179,6 +199,10 @@ void mark_write(CXCursor cursor, const WriteScan& scan, unsigned nesting) {
         // `mark_sequence_writes` (RFC 0020 §3).
         if (const std::optional<SequenceCall> element = sequence_call(target);
             element && !element->constructor && element->name == "operator[]" && source::is_sequence(element->family)) {
+            return;
+        }
+        if (payload_access(target)) {
+            mark_object(target, scan);
             return;
         }
         // Writing a member or an element writes the object it belongs to, so

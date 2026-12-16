@@ -29,11 +29,11 @@ verified int converted(float a)
     return 1;
 }
 
-verified int written_through(int a)
+verified int written_through(std::optional<std::optional<int>> o)
+    expects (o.has_value())
     ensures (result == 1)
 {
-    std::optional<int> o = a;
-    *o = 5;
+    **o = 5;
     return 1;
 }
 

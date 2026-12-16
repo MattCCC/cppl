@@ -105,16 +105,10 @@ std::optional<Expr> BodyLowering::lower_effects(const std::vector<EffectEvent>& 
         // An assignment, a compound assignment and `++x` yield the object they
         // wrote, read here as the value it now holds; `x++` yields the value
         // the object held before.
-        const AfterWrite then = [&](const Locals& after, std::size_t written,
-                                    const Expr& previous) -> std::optional<Expr> {
+        const AfterWrite then = [&](const Locals& after, const Expr& yielded) -> std::optional<Expr> {
             // A bit-field holds it at its width and yields it at its declared type.
             const CXCursor target = strip_parens(children_of(event.cursor).front());
-            if (effect_of(event.cursor) == Effect::Postfix) {
-                return yielding(after, widened_bit_field(previous, target, signature.refinements));
-            }
-            return yielding(
-                after, widened_bit_field(carried_value(after, after[written].referent.value_or(written), event.cursor),
-                                         target, signature.refinements));
+            return yielding(after, widened_bit_field(yielded, target, signature.refinements));
         };
         return forming(event.cursor, [&] {
             return effect_of(event.cursor) == Effect::Assignment ? assign_then(event.cursor, locals, then)

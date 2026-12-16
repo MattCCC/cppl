@@ -49,6 +49,22 @@ std::optional<CXCursor> payload_arrow(CXCursor member);
 // does.
 Expr arrow_payload(CXCursor arrow, const Signature& signature, const Locals& locals, unsigned depth);
 
+// The payload a write is made to: `*o`, `o.value()`, `e.error()` or
+// `std::get<i>(v)`, or the member or element at `path` of it, `o->m` included.
+struct PayloadAccess {
+    SumCall call; // the call naming the payload
+    std::uint32_t projection = 0;
+    std::vector<PlaceStep> path;
+};
+
+std::optional<PayloadAccess> payload_access(CXCursor cursor);
+
+// The payload `access` names of the value `holder`, which owes its state, and
+// `holder` with that payload holding `payload` instead, which owes it as well
+// and keeps it (TRUST.md TCB-LIB-012, TCB-LIB-014).
+Expr payload_held(const PayloadAccess& access, Expr holder, CXCursor cursor);
+Expr payload_stored(const PayloadAccess& access, Expr holder, Expr payload, CXCursor cursor);
+
 // A read: the state observed, or a payload, which owes its state, or a
 // comparison of the value with another or with a payload.
 Expr sum_expression(const SumCall& call, CXCursor cursor, const Signature& signature, const Locals& locals,

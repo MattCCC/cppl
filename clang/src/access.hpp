@@ -60,6 +60,16 @@ std::optional<CXCursor> original_this_record(CXCursor cursor);
 
 std::optional<ResolvedAccess> resolve_access(CXCursor cursor);
 
+// An access to the object a call returns a reference to, or a pointer to: the
+// call, and the members and elements selected of that object, outermost first.
+struct CallAccess {
+    CXCursor call = clang_getNullCursor();
+    std::vector<PlaceStep> path;
+    bool through_pointer = false; // the call returns a pointer, and `->` follows
+};
+
+std::optional<CallAccess> call_access(CXCursor cursor);
+
 // The object a reference local of class or array type is another name for: the
 // expression that names it, and the storage that expression resolves to.
 struct BoundObject {

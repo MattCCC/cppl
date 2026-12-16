@@ -9,10 +9,12 @@
 #include "expressions.hpp"
 #include "floating.hpp"
 #include "lowering.hpp"
+#include "nested_effects.hpp"
 #include "places.hpp"
 #include "sequences.hpp"
 #include "signature.hpp"
 #include "static_storage.hpp"
+#include "sum_types.hpp"
 #include "types.hpp"
 
 #include <algorithm>
@@ -267,7 +269,7 @@ std::optional<Expr> BodyLowering::write_then(std::size_t local, Expr value, CXCu
 
 std::optional<Expr> BodyLowering::lower_assignment(CXCursor statement, const Continuation& next, const Locals& locals,
                                                    unsigned depth) {
-    return assign_then(statement, locals, [&](const Locals& assigned, std::size_t, const Expr&) {
+    return assign_then(statement, locals, [&](const Locals& assigned, const Expr&) {
         return lower_statements(next, assigned, depth + 1);
     });
 }
@@ -276,6 +278,9 @@ std::optional<Expr> BodyLowering::assign_then(CXCursor statement, const Locals& 
     const std::vector<CXCursor> operands = children_of(statement);
     if (operands.size() != 2) {
         return reject("an assignment requires a target and a value");
+    }
+    if (const std::optional<PayloadAccess> payload = payload_access(operands[0])) {
+        return assign_payload(*payload, statement, operands[1], locals, rest);
     }
     Locals state = locals;
     const std::optional<std::size_t> local = written_local(operands[0], state);
@@ -306,13 +311,13 @@ std::optional<Expr> BodyLowering::assign_then(CXCursor statement, const Locals& 
                       type.spelling + "' is a conversion that is not modeled");
     }
     const std::size_t written = *local;
-    const Expr previous = carried_value(state, state[written].referent.value_or(written), statement);
     // An assignment is one update of every object the place lies in, which
     // owes its refinement of the value the update leaves, after what a call in
     // the assigned value left (refined_objects.cpp).
     return write_then(written, std::move(value), statement, state, [&](const Locals& assigned) {
-        return owing_in_turn(state, assigned, statement,
-                             [&](const Locals& settled) { return rest(settled, written, previous); });
+        return owing_in_turn(state, assigned, statement, [&](const Locals& settled) {
+            return rest(settled, carried_value(settled, settled[written].referent.value_or(written), statement));
+        });
     });
 }
 
@@ -325,12 +330,11 @@ std::optional<Expr> BodyLowering::assign_then(CXCursor statement, const Locals& 
 // refinement obligations (SPEC.md ARITH-013, EXPR-018, 12.8).
 std::optional<Expr> BodyLowering::lower_update(CXCursor statement, const Continuation& next, const Locals& locals,
                                                unsigned depth) {
-    return update_then(statement, locals, [&](const Locals& updated, std::size_t, const Expr&) {
-        return lower_statements(next, updated, depth + 1);
-    });
+    return update_then(statement, locals,
+                       [&](const Locals& updated, const Expr&) { return lower_statements(next, updated, depth + 1); });
 }
 
-std::optional<Expr> BodyLowering::update_then(CXCursor statement, const Locals& locals, const AfterWrite& rest) {
+std::optional<BinaryOp> BodyLowering::update_operation(CXCursor statement) {
     const CXCursorKind kind = clang_getCursorKind(statement);
     const std::vector<CXCursor> operands = children_of(statement);
     BinaryOp op = BinaryOp::Unsupported;
@@ -376,21 +380,21 @@ std::optional<Expr> BodyLowering::update_then(CXCursor statement, const Locals& 
             return reject("an increment or decrement requires one operand");
         }
     }
+    return op;
+}
 
-    Locals state = locals;
-    const bool element = is_sequence_subscript(operands[0]);
-    // A compound update reads the place and then writes it, so it owes both
-    // capabilities. Neither entails the other, so both are required
-    // explicitly (RFC 0014 §3). A container element read here is formed at
-    // the current generation and bound before the statement, like any
-    // element the statement reads (RFC 0020 §3).
+// The place an update reads and then writes, which owes both capabilities.
+// Neither entails the other, so both are required explicitly (RFC 0014 §3). A
+// container element read here is formed at the current generation and bound
+// before the statement, like any element the statement reads (RFC 0020 §3).
+std::optional<std::size_t> BodyLowering::updated_local(CXCursor target, Locals& state) {
     const std::size_t before = state.size();
-    if (element) {
-        if (!resolve_sequence_element(operands[0], state, Capability::Kind::Readable)) {
+    if (is_sequence_subscript(target)) {
+        if (!resolve_sequence_element(target, state, Capability::Kind::Readable)) {
             return std::nullopt;
         }
-    } else if (const auto access = resolve_access(strip_parens(operands[0])); access && access->dereferenced) {
-        if (!resolve_storage(strip_parens(operands[0]), state, Capability::Kind::Readable)) {
+    } else if (const auto access = resolve_access(strip_parens(target)); access && access->dereferenced) {
+        if (!resolve_storage(strip_parens(target), state, Capability::Kind::Readable)) {
             return rejection.empty() ? reject("updating through a pointer requires a readable capability")
                                      : std::nullopt;
         }
@@ -398,36 +402,67 @@ std::optional<Expr> BodyLowering::update_then(CXCursor statement, const Locals& 
     for (std::size_t formed = before; formed < state.size(); ++formed) {
         formed_derefs.push_back(state[formed]);
     }
-    const std::optional<std::size_t> local = written_local(operands[0], state);
+    return written_local(target, state);
+}
+
+std::optional<Expr> BodyLowering::update_then(CXCursor statement, const Locals& locals, const AfterWrite& rest) {
+    const std::optional<BinaryOp> op = update_operation(statement);
+    if (!op) {
+        return std::nullopt;
+    }
+    const std::vector<CXCursor> operands = children_of(statement);
+    if (const std::optional<PayloadAccess> payload = payload_access(operands[0])) {
+        return update_payload(*payload, statement, locals, rest);
+    }
+
+    Locals state = locals;
+    const std::optional<std::size_t> local = updated_local(operands[0], state);
     if (!local) {
         return std::nullopt;
     }
-    const Local target = state[*local];
-    const std::string name = target.spelling;
+    // The update reads the place it writes, through the one read path.
+    const std::size_t written = *local;
+    const Expr previous = read_place(state, state[written].referent.value_or(written), operands[0]);
+    const Type stored = state[written].type;
+    const std::string name = state[written].spelling;
+    std::optional<Expr> value = updated_value(statement, *op, stored, name, previous, state);
+    if (!value) {
+        return std::nullopt;
+    }
+    return write_then(written, std::move(*value), statement, state, [&](const Locals& updated) {
+        return owing_objects(updated, statement, [&](const Locals& settled) {
+            return rest(settled, effect_of(statement) == Effect::Postfix
+                                     ? previous
+                                     : carried_value(settled, settled[written].referent.value_or(written), statement));
+        });
+    });
+}
+
+std::optional<Expr> BodyLowering::updated_value(CXCursor statement, BinaryOp op, const Type& stored,
+                                                const std::string& name, const Expr& previous, Locals& state) {
+    const std::vector<CXCursor> operands = children_of(statement);
     const CXCursor updated = strip_parens(operands[0]);
     // The expression's resolved type is the element, member or referent
     // being updated, not the declaration of its containing object or pointer.
     const CXType updated_type = clang_getCanonicalType(clang_getCursorType(updated));
     const bool shift = op == BinaryOp::ShiftLeft || op == BinaryOp::ShiftRight;
     // No `bool` is incremented or decremented since C++17.
-    if (target.type.kind != TypeKind::Float && !integral(target.type) &&
-        (target.type.kind != TypeKind::Bool || operands.size() != 2)) {
+    if (stored.kind != TypeKind::Float && !integral(stored) &&
+        (stored.kind != TypeKind::Bool || operands.size() != 2)) {
         return reject("updating '" + name + "' requires an integral promotion whose computation type is not modeled");
     }
     // A bit-field is read, and its update converted back, at its declared type;
     // storing the result into its width is the write's own step (bit_fields.cpp).
-    Type declared = target.type.bit_width != 0 ? convert_type(updated_type) : target.type;
+    Type declared = stored.bit_width != 0 ? convert_type(updated_type) : stored;
     declared.refinements.clear();
 
-    // The update reads the place it writes, through the one read path.
-    const Expr previous = read_place(state, target.referent.value_or(*local), operands[0]);
     Expr current = widened_bit_field(previous, updated, signature.refinements);
 
     Type computation = declared;
-    if (target.type.kind != TypeKind::Float && (shift || operands.size() == 1)) {
+    if (stored.kind != TypeKind::Float && (shift || operands.size() == 1)) {
         // A shift computes at the promoted type of the place alone, and adding
         // one to it does not change that type, whose rank is at least `int`'s.
-        std::optional<Type> promoted = promoted_type(target.type, updated_type, signature.int_width);
+        std::optional<Type> promoted = promoted_type(stored, updated_type, signature.int_width);
         if (!promoted) {
             return reject("updating '" + name + "' has a promoted computation type that is not modeled");
         }
@@ -457,10 +492,10 @@ std::optional<Expr> BodyLowering::update_then(CXCursor statement, const Locals& 
             if (stated) {
                 const bool computes = common.kind == TypeKind::Float
                                           ? floating_pair(declared, common)
-                                          : target.type.kind != TypeKind::Float && integral(common) &&
+                                          : stored.kind != TypeKind::Float && integral(common) &&
                                                 !promoted_before_arithmetic(computed) && amount.type.bit_width == 0;
                 if (!computes || !same_modeled_value(common, amount.type)) {
-                    return reject("updating '" + name + "' of type '" + target.type.spelling + "' by '" +
+                    return reject("updating '" + name + "' of type '" + stored.spelling + "' by '" +
                                   amount.type.spelling + "' is a conversion that is not modeled");
                 }
                 computation = std::move(common);
@@ -497,25 +532,20 @@ std::optional<Expr> BodyLowering::update_then(CXCursor statement, const Locals& 
                                                         : op == BinaryOp::Div ? std::optional{FloatOperation::Div}
                                                                               : std::nullopt;
         if (!operation.has_value()) {
-            return reject("updating '" + name + "' of type '" + target.type.spelling +
+            return reject("updating '" + name + "' of type '" + stored.spelling +
                           "' is modeled only by '+=', '-=', '*=', '/=', '++' and '--'");
         }
         if (operands.size() == 1) {
             amount.node =
                 Floating{FloatOperation::Literal,
-                         target.type.width == 32 ? std::uint64_t{0x3F80'0000U} : std::uint64_t{0x3FF0'0000'0000'0000U},
+                         stored.width == 32 ? std::uint64_t{0x3F80'0000U} : std::uint64_t{0x3FF0'0000'0000'0000U},
                          {}};
         }
         value.node = Floating{*operation, 0, {std::move(current), std::move(amount)}};
     } else {
         value.node = Binary{op, {std::move(current), std::move(amount)}};
     }
-    value = converted(std::move(value), declared);
-    const std::size_t written = *local;
-    return write_then(written, std::move(value), statement, state, [&](const Locals& updated) {
-        return owing_objects(updated, statement,
-                             [&](const Locals& settled) { return rest(settled, written, previous); });
-    });
+    return converted(std::move(value), declared);
 }
 
 } // namespace cppl::clangbridge::detail

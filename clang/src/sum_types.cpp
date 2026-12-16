@@ -1,5 +1,6 @@
 #include "sum_types.hpp"
 
+#include "access.hpp"
 #include "aggregate_values.hpp"
 #include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
@@ -269,8 +270,8 @@ std::optional<Expr> compared_payload(Expr value, const Type& payload, std::uint1
     if (same_modeled_value(payload, value.type)) {
         return value;
     }
-    const bool enumeration = payload.representation.kind == K::ScopedEnum ||
-                             value.type.representation.kind == K::ScopedEnum;
+    const bool enumeration =
+        payload.representation.kind == K::ScopedEnum || value.type.representation.kind == K::ScopedEnum;
     if (!integral(payload) || !integral(value.type) || enumeration || int_width == 0 || payload.width < int_width) {
         return std::nullopt;
     }
@@ -326,8 +327,7 @@ bool parenthesized_aggregate(CXType type) {
     return std::ranges::none_of(members, [](CXCursor member) {
         const CXCursorKind kind = clang_getCursorKind(member);
         return kind == CXCursor_Constructor || kind == CXCursor_CXXBaseSpecifier ||
-               (kind == CXCursor_FunctionTemplate &&
-                clang_getTemplateCursorKind(member) == CXCursor_Constructor) ||
+               (kind == CXCursor_FunctionTemplate && clang_getTemplateCursorKind(member) == CXCursor_Constructor) ||
                (kind == CXCursor_FieldDecl && clang_getCXXAccessSpecifier(member) != CX_CXXPublic);
     });
 }
@@ -357,7 +357,7 @@ std::optional<std::uint32_t> named_in_place(CXType given, K family, CXType writt
         return 1;
     }
     return family == K::Expected && is_standard_class(given, "unexpect_t") ? std::optional<std::uint32_t>{2}
-                                                                          : std::nullopt;
+                                                                           : std::nullopt;
 }
 
 } // namespace
@@ -481,24 +481,44 @@ std::optional<CXCursor> payload_arrow(CXCursor member) {
 
 namespace {
 
-// Whether the program may compare values of the enumeration `type` with an
-// `operator==` of its own, which the library's comparison of two payloads would
-// then call: one taking that enumeration, or a template, declared anywhere but
-// in namespace `std`, which no program adds one to.
-bool overloads_equality(CXType type) {
+// The payload position an access of `call` names: `*o`, `o.value()` and, for the
+// `o->` of a member access, `arrow`, of an optional or an expected; `e.error()`
+// of an expected; and `std::get<i>` and `std::get<T>` of a variant.
+std::optional<std::uint32_t> named_payload(const SumCall& call, bool arrow) {
+    if (call.constructor || !call.arguments.empty()) {
+        return std::nullopt;
+    }
+    const K family = call.type.representation.kind;
+    if (family == K::Variant) {
+        return call.name == "get" ? named_alternative(call.callee, call.written) : std::nullopt;
+    }
+    if (call.name == "operator*" || call.name == "value" || (arrow && call.name == "operator->")) {
+        return 1;
+    }
+    return family == K::Expected && call.name == "error" ? std::optional<std::uint32_t>{2} : std::nullopt;
+}
+
+// Whether the program may apply a function `name` of its own, such as
+// `operator==` or `swap`, to values of the class or enumeration `type`, which
+// the library would then call for two payloads: one taking that type, or a
+// template, declared anywhere but in a namespace of the library's, which no
+// program adds one to.
+bool overloads(CXType type, std::string_view name) {
     struct Search {
         CXType type;
+        std::string_view name;
         bool found = false;
-    } search{value_type(type)};
+    } search{value_type(type), name};
     const CXCursor declaration = clang_getTypeDeclaration(search.type);
     clang_visitChildren(
         clang_getTranslationUnitCursor(clang_Cursor_getTranslationUnit(declaration)),
         [](CXCursor cursor, CXCursor, CXClientData data) {
             auto& state = *static_cast<Search*>(data);
             switch (clang_getCursorKind(cursor)) {
-                case CXCursor_Namespace:
-                    return take(clang_getCursorSpelling(cursor)) == "std" ? CXChildVisit_Continue
-                                                                          : CXChildVisit_Recurse;
+                case CXCursor_Namespace: {
+                    const std::string spelled = take(clang_getCursorSpelling(cursor));
+                    return spelled == "std" || spelled.starts_with("__") ? CXChildVisit_Continue : CXChildVisit_Recurse;
+                }
                 case CXCursor_LinkageSpec:
                 case CXCursor_UnexposedDecl:
                 case CXCursor_StructDecl:
@@ -507,14 +527,14 @@ bool overloads_equality(CXType type) {
                 case CXCursor_FriendDecl:
                     return CXChildVisit_Recurse;
                 case CXCursor_FunctionTemplate:
-                    state.found = take(clang_getCursorSpelling(cursor)) == "operator==";
+                    state.found = take(clang_getCursorSpelling(cursor)) == state.name;
                     break;
                 case CXCursor_FunctionDecl:
-                    if (take(clang_getCursorSpelling(cursor)) == "operator==") {
+                    if (take(clang_getCursorSpelling(cursor)) == state.name) {
                         for (int index = 0; index < clang_Cursor_getNumArguments(cursor); ++index) {
                             const CXCursor parameter = clang_Cursor_getArgument(cursor, static_cast<unsigned>(index));
-                            state.found = state.found || clang_equalTypes(value_type(clang_getCursorType(parameter)),
-                                                                          state.type) != 0;
+                            state.found = state.found ||
+                                          clang_equalTypes(value_type(clang_getCursorType(parameter)), state.type) != 0;
                         }
                     }
                     break;
@@ -527,13 +547,40 @@ bool overloads_equality(CXType type) {
     return search.found;
 }
 
+// Whether exchanging two values of `type` may call a `swap` the program
+// declares, which the library finds for a class or an enumeration it holds, at
+// any depth, before its own (C++ [swappable.requirements]).
+bool swaps_with_program(CXType type, unsigned depth = 0) {
+    const CXType value = value_type(type);
+    if (depth > kMaxPlaceDepth) {
+        return true;
+    }
+    if (value.kind == CXType_ConstantArray) {
+        return swaps_with_program(clang_getArrayElementType(value), depth + 1);
+    }
+    if (value.kind != CXType_Record && value.kind != CXType_Enum) {
+        return false;
+    }
+    const K family = value.kind == CXType_Record ? library_kind(clang_getTypeDeclaration(value)) : K::None;
+    if (!source::is_sum(family) && family != K::StdArray) {
+        return overloads(value, "swap");
+    }
+    for (int position = 0; position < clang_Type_getNumTemplateArguments(value); ++position) {
+        const CXType held = clang_Type_getTemplateArgumentAsType(value, static_cast<unsigned>(position));
+        if (held.kind != CXType_Invalid && swaps_with_program(held, depth + 1)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // `a == b` and `a != b`, where `a` is a case-analysis value and `b` is
 // `std::nullopt`, a payload, an error, or another value of its type (C++
 // [optional.relops], [optional.nullops], [optional.comp.with.t],
 // [variant.relops], [expected.object.eq]). A comparison owes nothing, and its
 // summary states what it answers for each state (TRUST.md TCB-LIB-013).
 Expr sum_comparison(const SumCall& call, Expr subject, CXCursor cursor, const Signature& signature,
-                           const Locals& locals, unsigned depth) {
+                    const Locals& locals, unsigned depth) {
     const K family = call.type.representation.kind;
     const std::string qualified = library_name(family, call.name);
     const source::SourceLocation location = presumed_location(clang_getCursorLocation(cursor));
@@ -560,7 +607,7 @@ Expr sum_comparison(const SumCall& call, Expr subject, CXCursor cursor, const Si
         const Type& payload = container.projections[position];
         return (payload.kind == TypeKind::Int || payload.kind == TypeKind::Bool) &&
                (payload.representation.kind != K::ScopedEnum ||
-                !overloads_equality(payload_type(call.written, static_cast<std::uint32_t>(position))));
+                !overloads(payload_type(call.written, static_cast<std::uint32_t>(position)), "operator=="));
     };
     const auto refused = [&](const Type& payload) {
         return unsupported_expression(cursor, "'" + qualified + "' compares a payload of type '" + payload.spelling +
@@ -579,8 +626,8 @@ Expr sum_comparison(const SumCall& call, Expr subject, CXCursor cursor, const Si
             return other;
         }
         if (!same_modeled_value(container, other.type)) {
-            return unsupported_expression(cursor, "the value '" + qualified +
-                                                      "' compares with is not one this body models");
+            return unsupported_expression(cursor,
+                                          "the value '" + qualified + "' compares with is not one this body models");
         }
         Expr same = library_call({family, Op::SameValue, 0}, container, qualified,
                                  {std::move(subject), std::move(other)}, answer, cursor);
@@ -684,8 +731,8 @@ Expr sum_read(const SumCall& call, CXCursor cursor, const Signature& signature, 
         if (const std::optional<std::string> refused = payload_refusal(payload, payload_type(call.written, either))) {
             return unsupported_expression(cursor, "'" + qualified + "' reads " + *refused + " (TRUST.md TCB-LIB-012)");
         }
-        Expr value = converted_payload(build_expression(call.arguments.front(), signature, locals, depth + 1), payload,
-                                       cursor);
+        Expr value =
+            converted_payload(build_expression(call.arguments.front(), signature, locals, depth + 1), payload, cursor);
         if (std::holds_alternative<Unsupported>(value.node)) {
             return value;
         }
@@ -742,19 +789,10 @@ Expr sum_read(const SumCall& call, CXCursor cursor, const Signature& signature, 
     // `e.error()` of an expected, `std::get<i>` and `std::get<T>` of a
     // variant. Each owes the payload's state where the path reads it
     // (TRUST.md TCB-LIB-012).
-    std::optional<std::uint32_t> projection;
-    if (optional_like && call.arguments.empty() && (call.name == "operator*" || call.name == "value" || (arrow && call.name == "operator->"))) {
-        projection = 1;
-    } else if (family == K::Expected && call.arguments.empty() && call.name == "error") {
-        projection = 2;
-    } else if (family == K::Variant && call.name == "get" && call.arguments.empty()) {
-        projection = named_alternative(call.callee, call.written);
-        if (!projection.has_value()) {
-            return unsupported_expression(cursor, "the alternative '" + qualified +
-                                                      "' names is not one alternative "
-                                                      "of '" +
-                                                      call.type.spelling + "'");
-        }
+    const std::optional<std::uint32_t> projection = named_payload(call, arrow);
+    if (!projection.has_value() && family == K::Variant && call.name == "get" && call.arguments.empty()) {
+        return unsupported_expression(cursor, "the alternative '" + qualified + "' names is not one alternative of '" +
+                                                  call.type.spelling + "'");
     }
     if (!projection.has_value()) {
         return unsupported_expression(cursor, "'" + qualified + "' is not a modeled operation of " + model +
@@ -794,6 +832,68 @@ Expr arrow_payload(CXCursor arrow, const Signature& signature, const Locals& loc
         return unsupported_expression(arrow, "the object this member is selected through is not resolved");
     }
     return sum_read(*call, arrow, signature, locals, depth, true);
+}
+
+std::optional<PayloadAccess> payload_access(CXCursor cursor) {
+    const std::optional<CallAccess> access = call_access(cursor);
+    if (!access.has_value()) {
+        return std::nullopt;
+    }
+    std::optional<SumCall> call = sum_call(access->call);
+    // `o->` is the pointer a member is selected through, and any other name of
+    // a payload is the payload itself.
+    if (!call.has_value() || access->through_pointer != (call->name == "operator->")) {
+        return std::nullopt;
+    }
+    const std::optional<std::uint32_t> projection = named_payload(*call, access->through_pointer);
+    if (!projection.has_value()) {
+        return std::nullopt;
+    }
+    return PayloadAccess{std::move(*call), *projection, access->path};
+}
+
+namespace {
+
+// Why the payload `access` names of the value `holder` is not one a body writes.
+std::optional<std::string> unwritten_payload(const PayloadAccess& access, const Type& holder) {
+    const SumCall& call = access.call;
+    if (!call.type.representation.rejection.empty()) {
+        return "'" + call.type.spelling + "' is not modeled: " + call.type.representation.rejection;
+    }
+    if (!same_modeled_value(call.type, holder) || access.projection >= holder.projections.size()) {
+        return "the value whose payload is written is not one this body models";
+    }
+    const Type& payload = holder.projections[access.projection];
+    if (std::optional<std::string> refused = payload_refusal(payload, payload_type(call.written, access.projection))) {
+        return "a write is made to " + *refused + " (TRUST.md TCB-LIB-014)";
+    }
+    if (empty_value(payload)) {
+        return "the value '" + holder.spelling + "' holds is empty, and has nothing to write";
+    }
+    return std::nullopt;
+}
+
+} // namespace
+
+Expr payload_held(const PayloadAccess& access, Expr holder, CXCursor cursor) {
+    if (std::optional<std::string> refused = unwritten_payload(access, holder.type)) {
+        return unsupported_expression(cursor, std::move(*refused));
+    }
+    const K family = access.call.type.representation.kind;
+    const Type container = holder.type;
+    const Type payload = container.projections[access.projection];
+    return library_call({family, Op::Get, access.projection}, container, library_name(family, access.call.name),
+                        {std::move(holder)}, payload, cursor);
+}
+
+Expr payload_stored(const PayloadAccess& access, Expr holder, Expr payload, CXCursor cursor) {
+    if (std::optional<std::string> refused = unwritten_payload(access, holder.type)) {
+        return unsupported_expression(cursor, std::move(*refused));
+    }
+    const K family = access.call.type.representation.kind;
+    const Type container = holder.type;
+    return library_call({family, Op::Store, access.projection}, container, library_name(family, access.call.name),
+                        {std::move(holder), std::move(payload)}, container, cursor);
 }
 
 Expr sum_value(const SumCall& call, CXCursor cursor, const Signature& signature, const Locals& locals, unsigned depth) {
@@ -851,18 +951,15 @@ Expr sum_value(const SumCall& call, CXCursor cursor, const Signature& signature,
         if (call.arguments.empty()) {
             return emplaced(projection, std::nullopt);
         }
-        const Type payload =
-            projection < call.type.projections.size() ? call.type.projections[projection] : Type{};
+        const Type payload = projection < call.type.projections.size() ? call.type.projections[projection] : Type{};
         const CXType class_type = payload_type(call.written, projection);
-        const bool whole =
-            call.arguments.size() == 1 &&
-            clang_equalTypes(value_type(clang_getCursorType(call.arguments.front())), class_type) != 0;
+        const bool whole = call.arguments.size() == 1 &&
+                           clang_equalTypes(value_type(clang_getCursorType(call.arguments.front())), class_type) != 0;
         if (whole || payload.representation.kind != K::Record || !aggregates::structural(payload)) {
             if (call.arguments.size() != 1) {
-                return unsupported_expression(cursor, "'" + qualified + "' constructs a payload of type '" +
-                                                          payload.spelling + "' from " +
-                                                          std::to_string(call.arguments.size()) +
-                                                          " arguments, which is not modeled");
+                return unsupported_expression(
+                    cursor, "'" + qualified + "' constructs a payload of type '" + payload.spelling + "' from " +
+                                std::to_string(call.arguments.size()) + " arguments, which is not modeled");
             }
             return emplaced(projection, call.arguments.front());
         }
@@ -1022,11 +1119,21 @@ void note_sum_models(const Expr& expr, std::set<source::RepresentationKind>& mod
 // element or reference into the payload is never formed to go stale.
 std::optional<Expr> BodyLowering::lower_sum_statement(const SumCall& call, CXCursor statement, const Continuation& next,
                                                       const Locals& locals, unsigned depth) {
+    if (call.name == "swap") {
+        return lower_sum_swap(call, statement, next, locals, depth);
+    }
     Locals state = locals;
     for (const CXCursor argument : call.arguments) {
         if (!materialize(argument, state)) {
             return std::nullopt;
         }
+    }
+    // The value written is itself the payload, or a member of it, of another.
+    if (const std::optional<PayloadAccess> held = payload_access(call.object)) {
+        library_models.insert(call.type.representation.kind);
+        return write_payload(
+            *held, statement, sum_value(call, statement, signature, state, 0), state,
+            [&](const Locals& assigned, const Expr&) { return lower_statements(next, assigned, depth + 1); });
     }
     const std::optional<std::size_t> local = written_local(call.object, state);
     if (!local) {
@@ -1042,6 +1149,58 @@ std::optional<Expr> BodyLowering::lower_sum_statement(const SumCall& call, CXCur
     }
     library_models.insert(call.type.representation.kind);
     return write(*local, std::move(value), statement, next, state, depth);
+}
+
+// `a.swap(b)` leaves in each the value the other held (C++ [optional.swap],
+// [variant.swap], [expected.object.swap]): each payload is moved, which copies
+// it, or exchanged by `std::swap`, which does as well, where no `swap` the
+// program declares is the one the library finds for it.
+std::optional<Expr> BodyLowering::lower_sum_swap(const SumCall& call, CXCursor statement, const Continuation& next,
+                                                 const Locals& locals, unsigned depth) {
+    const K family = call.type.representation.kind;
+    const std::string qualified = library_name(family, call.name);
+    if (!call.type.representation.rejection.empty()) {
+        return reject("'" + call.type.spelling + "' is not modeled: " + call.type.representation.rejection);
+    }
+    if (const std::optional<std::string> destroyed = destroyed_payload(call.type, call.written)) {
+        return reject("'" + qualified + "' destroys the payload held, and destroying '" + *destroyed +
+                      "' runs a destructor whose effects are not modeled there (SPEC.md CLASS-020)");
+    }
+    if (call.arguments.size() != 1 ||
+        clang_equalTypes(value_type(clang_getCursorType(call.arguments.front())), call.written) == 0) {
+        return reject("'" + qualified + "' is modeled only with another value of type '" + call.type.spelling + "'");
+    }
+    if (!copied_payloads(call.type, call.written)) {
+        return reject("exchanging two values of type '" + call.type.spelling +
+                      "' is modeled only with payloads that are scalars or structs of them copied memberwise "
+                      "(TRUST.md TCB-LIB-014)");
+    }
+    if (swaps_with_program(call.written)) {
+        return reject("exchanging two values of type '" + call.type.spelling +
+                      "' may call a 'swap' the program declares for a payload, whose effects are not modeled there");
+    }
+    Locals state = locals;
+    const std::optional<std::size_t> left = updated_local(call.object, state);
+    if (!left) {
+        return std::nullopt;
+    }
+    const std::optional<std::size_t> right = updated_local(call.arguments.front(), state);
+    if (!right) {
+        return std::nullopt;
+    }
+    const Expr first = read_place(state, state[*left].referent.value_or(*left), call.object);
+    const Expr second = read_place(state, state[*right].referent.value_or(*right), call.arguments.front());
+    for (const Expr* held : {&first, &second}) {
+        if (const auto* refused = std::get_if<Unsupported>(&held->node)) {
+            return reject(refused->reason);
+        }
+        if (!same_modeled_value(call.type, held->type)) {
+            return reject("a value '" + qualified + "' exchanges is not one this body models");
+        }
+    }
+    library_models.insert(family);
+    return write_then(*left, second, statement, state,
+                      [&](const Locals& half) { return write(*right, first, statement, next, half, depth); });
 }
 
 } // namespace cppl::clangbridge::detail

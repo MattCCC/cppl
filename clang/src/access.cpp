@@ -817,6 +817,63 @@ std::optional<ResolvedAccess> resolve_through(CXCursor cursor, unsigned followed
 
 } // namespace
 
+// Every step selects one member or one element at a constant index. A pointer
+// met on the way that the call itself does not return designates other storage.
+std::optional<CallAccess> call_access(CXCursor cursor) {
+    CallAccess access;
+    cursor = strip_parens(cursor);
+    const auto designates = [](CXCursor object) {
+        return clang_getCanonicalType(clang_getCursorType(strip_parens(object))).kind == CXType_Pointer;
+    };
+    for (unsigned depth = 0; depth < kMaxPlaceDepth; ++depth) {
+        const CXCursorKind kind = clang_getCursorKind(cursor);
+        const std::vector<CXCursor> children = children_of(cursor);
+        if (kind == CXCursor_CallExpr) {
+            const std::optional<SequenceCall> element = sequence_call(cursor);
+            if (!element || element->constructor || element->family != source::RepresentationKind::StdArray ||
+                element->name != "operator[]") {
+                std::ranges::reverse(access.path);
+                access.call = cursor;
+                return access;
+            }
+            const std::optional<std::uint32_t> index =
+                element->arguments.size() == 1 ? constant_index_of(element->arguments.front()) : std::nullopt;
+            if (!index || access.through_pointer) {
+                return std::nullopt;
+            }
+            access.path.push_back(PlaceStep{PlaceStep::Kind::Element, *index, 0});
+            cursor = strip_parens(element->object);
+            continue;
+        }
+        if (access.through_pointer || children.empty()) {
+            return std::nullopt;
+        }
+        if (kind == CXCursor_MemberRefExpr && children.size() == 1) {
+            const CXCursor field = clang_getCursorReferenced(cursor);
+            const std::optional<std::uint32_t> index =
+                clang_getCursorKind(field) == CXCursor_FieldDecl ? field_index_of(field, children[0]) : std::nullopt;
+            if (!index) {
+                return std::nullopt;
+            }
+            access.path.push_back(PlaceStep{PlaceStep::Kind::Field, *index, 0});
+            access.through_pointer = designates(children[0]);
+            cursor = original_base_object(children[0]);
+            continue;
+        }
+        if (kind == CXCursor_ArraySubscriptExpr && children.size() == 2 && !designates(children[0])) {
+            const std::optional<std::uint32_t> index = constant_index_of(children[1]);
+            if (!index) {
+                return std::nullopt;
+            }
+            access.path.push_back(PlaceStep{PlaceStep::Kind::Element, *index, 0});
+            cursor = strip_parens(children[0]);
+            continue;
+        }
+        return std::nullopt;
+    }
+    return std::nullopt;
+}
+
 // Whether two index terms are one term read at one set of versions.
 //
 // A symbolic element place is the storage its index selects, so two symbolic
