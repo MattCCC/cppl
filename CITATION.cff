@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+message: "If you use C++L in academic work, please cite this software and record the exact revision used."
+title: "C++L - C++ with Laws"
+type: software
+authors:
+  - family-names: Czapliński
+    given-names: Mateusz
+repository-code: "https://github.com/MattCCC/cppl"
+license: Apache-2.0
