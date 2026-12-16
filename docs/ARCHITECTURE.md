@@ -319,6 +319,7 @@ The production architecture is divided into explicit semantic components.
 | Compiler services       | reusable API for CLI/LSP/tools                             |
 | `cppl-lsp`              | C++L editor protocol surface                               |
 | `cppl-recheck`          | rechecking proof evidence and resource certificates        |
+| `cppl-dev`              | reading the compiler's reports, for developers             |
 | `cppl-coq-replay`       | translating canonical evidence for optional model replay   |
 | `cppl-coq-checker`      | executing the extracted Coq checker on that translation   |
 

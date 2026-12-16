@@ -1,0 +1,124 @@
+#include "cppl/devtools/report.hpp"
+#include "cppl/json/json.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <exception>
+#include <iostream>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace {
+
+namespace dev = cppl::devtools;
+
+constexpr int kReview = 1;
+constexpr int kError = 2;
+
+constexpr std::string_view kHelp =
+    R"(Usage: cppl-dev <command> [arguments]
+
+Utilities for projects that use C++L. Each writes JSON to standard output.
+
+Trust reports, as 'cppl --cppl-emit-trust-report=<file>' writes them:
+  summary <report>                       Summarize one report.
+  diff <before> <after>                  Compare two reports, record by record.
+  badge <report>                         Write an SVG badge of a report's counts.
+
+Options:
+  -h, --help                             Print this help.
+  --version                              Print the version.
+
+Exits 0 on success, 1 if a comparison found something to review, and 2 if the
+command line is wrong or the command could not be carried out.
+)";
+
+struct Request {
+    std::vector<std::string> arguments;
+};
+
+void print(const cppl::json::Value& value) {
+    std::cout << dev::indented(value) << "\n";
+}
+
+int summary(const Request& request) {
+    print(dev::summarize(dev::load_report(request.arguments[0])));
+    return 0;
+}
+
+int diff(const Request& request) {
+    const dev::Comparison comparison =
+        dev::compare(dev::load_report(request.arguments[0]), dev::load_report(request.arguments[1]));
+    print(comparison.details);
+    return comparison.review_required ? kReview : 0;
+}
+
+int badge(const Request& request) {
+    std::cout << dev::badge(dev::load_report(request.arguments[0]));
+    return 0;
+}
+
+struct Command {
+    std::string_view name;
+    std::size_t arguments;
+    int (*run)(const Request&);
+};
+
+constexpr std::array kCommands = {
+    Command{"summary", 1, summary},
+    Command{"diff", 2, diff},
+    Command{"badge", 1, badge},
+};
+
+int usage(const std::string& problem) {
+    std::cerr << "cppl-dev: " << problem << "\nTry 'cppl-dev --help'.\n";
+    return kError;
+}
+
+int run(int argc, char** argv) {
+    Request request;
+    for (int index = 1; index < argc; ++index) {
+        const std::string argument = argv[index];
+        if (argument == "-h" || argument == "--help") {
+            std::cout << kHelp;
+            return 0;
+        }
+        if (argument == "--version") {
+            std::cout << "cppl-dev " CPPL_VERSION "\n";
+            return 0;
+        }
+        if (argument.starts_with("-")) {
+            return usage("unknown option '" + argument + "'");
+        }
+        request.arguments.push_back(argument);
+    }
+    if (request.arguments.empty()) {
+        return usage("no command");
+    }
+    const std::string name = request.arguments.front();
+    request.arguments.erase(request.arguments.begin());
+    const auto* command = std::ranges::find(kCommands, name, &Command::name);
+    if (command == kCommands.end()) {
+        return usage("unknown command '" + name + "'");
+    }
+    if (request.arguments.size() != command->arguments) {
+        return usage("'" + name + "' takes " + std::to_string(command->arguments) + " argument" +
+                     (command->arguments == 1 ? "" : "s"));
+    }
+    return command->run(request);
+}
+
+} // namespace
+
+int main(int argc, char** argv) {
+    try {
+        return run(argc, argv);
+    } catch (const std::exception& error) {
+        std::cerr << "cppl-dev: " << error.what() << '\n';
+    } catch (...) {
+        std::cerr << "cppl-dev: unknown internal error\n";
+    }
+    return kError;
+}

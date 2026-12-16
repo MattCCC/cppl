@@ -9,6 +9,7 @@ CPPL_LSP="$3"
 CPPL_RECHECK="$4"
 VERSION="$5"
 WORK="$6"
+DEVELOPER_TOOLS=("${@:7}")
 
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/cli-help.XXXXXX")
@@ -39,6 +40,9 @@ for flag in --help -h; do
     answers "Usage: cppl-format *" "$CPPL_FORMAT" "$flag"
     answers "Usage: cppl-lsp *" "$CPPL_LSP" "$flag"
     answers "usage: cppl-recheck *" "$CPPL_RECHECK" "$flag"
+    for tool in ${DEVELOPER_TOOLS[@]+"${DEVELOPER_TOOLS[@]}"}; do
+        answers "Usage: $(basename "$tool") *" "$tool" "$flag"
+    done
 done
 
 # Help wins wherever it stands, and nothing is compiled.
@@ -55,6 +59,9 @@ answers "*clang version *" "$CPPL" check --version
 answers "cppl-format $VERSION" "$CPPL_FORMAT" --version
 answers "cppl-lsp $VERSION" "$CPPL_LSP" --version
 answers "cppl-recheck $VERSION (cppl-kernel-*" "$CPPL_RECHECK" --version
+for tool in ${DEVELOPER_TOOLS[@]+"${DEVELOPER_TOOLS[@]}"}; do
+    answers "$(basename "$tool") $VERSION" "$tool" --version
+done
 
 # Clang's own options stay listed.
 "$CPPL" --help-hidden > hidden 2> err || fail "'--help-hidden' failed: $(cat err)"

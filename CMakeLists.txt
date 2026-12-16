@@ -481,9 +481,11 @@ add_subdirectory(compiler)
 add_subdirectory(tools/cppl-lsp)
 add_subdirectory(tools/cppl-format)
 add_subdirectory(tools/cppl-recheck)
+add_subdirectory(tools/cppl-dev)
 add_subdirectory(tools/cppl-coq-replay)
 add_subdirectory(tools/cppl-spec-rules)
 add_subdirectory(src/json)
+add_subdirectory(src/devtools)
 add_subdirectory(src/lsp)
 
 # CpplFormatting depends on the cppl-format target above, so it is included
@@ -511,9 +513,9 @@ endif()
 # Installation
 # -----------------------------------------------------------------------------
 #
-# The four tools a user runs: the compiler, the language server, the formatter
-# and the rechecker, which checks a compilation's proof evidence again with the
-# kernel alone. Internal libraries, tests, VIR components and build-system
+# The tools a user runs: the compiler, the language server, the formatter, the
+# rechecker, which checks a compilation's proof evidence again with the kernel
+# alone, and the developer utilities, which are not built on Windows. Internal libraries, tests, VIR components and build-system
 # artifacts remain inside the build tree.
 #
 # An installed C++L is a client of the LLVM installation it was built against,
@@ -547,11 +549,17 @@ set_target_properties(
         INSTALL_RPATH "${CPPL_LIBCLANG_DIR}"
 )
 
-# cppl-recheck links neither libclang nor LLVM, so it records no search path.
+# The others link neither libclang nor LLVM, so they record no search path.
 install(
     TARGETS cppl cppl-lsp cppl-format cppl-recheck
     RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
 )
+if(NOT WIN32)
+    install(
+        TARGETS cppl-dev
+        RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
+    )
+endif()
 
 install(
     FILES

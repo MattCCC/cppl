@@ -65,6 +65,8 @@ set(CPPL_NON_SEMANTIC_COMPONENTS
     compiler/formatter
     # JSON values, for the tools that speak it; no verdict depends on it.
     src/json
+    # Clients of the compiler's command line and reports, for the developer tools.
+    src/devtools
     # The editor server; it never writes or reads an interface.
     src/lsp
     # Command-line tools (the formatter, the language server and the rule
