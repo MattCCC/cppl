@@ -97,6 +97,21 @@ refuse quotient_unhalved_divisor \
 refuse quotient_wide_share \
     "quotient_wide_share.cpp:10:12: error [kernel-rejection]: return path 'shared_among_more path 1' does not satisfy its contract"
 
+# SPEC: ARITH-006, DEFINEDBEHAVIOR-001
+# A part past its whole scales the share past int64.
+refuse quotient_past_divisor \
+    "quotient_past_divisor.cpp:11:12: error [kernel-rejection]: an operation in verified function 'part_past_share' is not shown to have defined behavior: signed overflow: '(value / whole) * part' on the signed type 'long' is not shown to stay within 'long'"
+
+# SPEC: ARITH-007
+# The order of two quotients of one dividend is not the order of their divisors.
+refuse quotient_reversed_shares \
+    "quotient_reversed_shares.cpp:10:12: error [kernel-rejection]: return path 'shared_among_fewer path 1' does not satisfy its contract"
+
+# SPEC: ARITH-006, DEFINEDBEHAVIOR-001
+# A divisor of 1 leaves the greatest value, whichever case its sign takes.
+refuse quotient_any_sign_unhalved \
+    "quotient_any_sign_unhalved.cpp:11:12: error [kernel-rejection]: an operation in verified function 'quotient_and_one_any' is not shown to have defined behavior: signed overflow: '(value / divisor) + (long)1' on the signed type 'long' is not shown to stay within 'long'"
+
 # SPEC: ARITH-006, LOOP-001
 # A table one row past int64: 10^18 * 10 does not fit.
 refuse power_of_ten_past_int64 \

@@ -28,11 +28,11 @@ for standard in c++17 c++20 c++23; do
     "$CPPL" "-std=$standard" "$FIXTURES/nonlinear_arithmetic.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
     # SPEC: ARITH-003, ARITH-006, ARITH-007
-    expect '^Function contracts proven: +21$'
+    expect '^Function contracts proven: +22$'
     expect '^  partial correctness only: +0$'
-    expect '^  assumption-free: +21$'
+    expect '^  assumption-free: +22$'
     expect '^Call preconditions proven: +1$'
-    expect '^Defined operations proven: +15$'
+    expect '^Defined operations proven: +16$'
     expect '^Loop invariants proven: +8$'
     expect '^Loop measures proven: +1$'
     expect '^Unresolved obligations: +0$'

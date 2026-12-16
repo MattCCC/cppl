@@ -1,12 +1,16 @@
 #pragma once
 
+#include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
+#include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
 #include "refuter.hpp"
 
 #include <optional>
 #include <span>
+#include <utility>
+#include <vector>
 
 namespace cppl::automation {
 
@@ -20,7 +24,8 @@ namespace cppl::automation {
 // kernel's integer lemma table (RFC 0033) instantiated at terms of the goal and
 // its facts, every premise established by a linear step: that a quotient times
 // its divisor fits, so that a factor between zero and that quotient times the
-// divisor fits too (the guard `a <= max / b` before `a * b`), and that of two
+// divisor fits too (the guard `a <= max / b` before `a * b`), as does that
+// quotient times a factor between zero and the divisor, and that of two
 // quotients of one dividend the one by the greater divisor is the nearer zero.
 //
 // Everything returned is a proposal: the kernel checks each row's instance and
@@ -29,5 +34,11 @@ namespace cppl::automation {
                                                                  std::span<const kernel::Type> binders,
                                                                  std::span<const kernel::ArithmeticFact> facts,
                                                                  const kernel::Proposition& goal);
+
+// The dividends, with their types, of the signed quotients by unknown divisors
+// `goal` mentions. The rows comparing two quotients of one dividend hold by its
+// sign, so a goal left open where the sign is unknown may hold in either case.
+[[nodiscard]] std::vector<std::pair<kernel::IntType, kernel::Term>> quotient_dividends(const kernel::Context& context,
+                                                                                       const kernel::Proposition& goal);
 
 } // namespace cppl::automation
