@@ -108,7 +108,7 @@ for standard in c++17 c++20; do
         "$(unmodeled "$refused" 64:19 const_ref "local 'r' has type 'const Lock', which is not modeled")" \
         "$(unmodeled "$refused" 71:19 nested "$undecomposed")" \
         "$(unmodeled "$refused" 79:19 copied "copying 'Lock' is not modeled: only a record or an array whose members are all modeled is copied or moved in a verified body")" \
-        "$(unmodeled "$refused" 88:19 in_init "local 'lock' is declared where its lifetime does not end with a block: the destructor 'Lock::~Lock' runs where it ends, which is modeled only for a local a statement of a block declares (SPEC.md CLASS-005)")" \
+        "call-site precondition for 'in_init -> Lock::~Lock' is not proven" \
         "$refused.cpp:101:5: error [kernel-rejection]: call-site precondition for 'outer -> Lock::~Lock' is not proven" \
         "$(unmodeled "$refused" 104:15 make "a braced list of 'Lock' forms an object of a type not modeled here: it or a base of it has a user-provided destructor, which runs where an object's lifetime ends and is modeled only where it is verified and the object is a local a block declares (SPEC.md CLASS-005, CLASS-015)")" \
         "$(unmodeled "$refused" 110:19 use_make "'lock.held' is not a member of the value initializing 'lock' this implementation can state")"

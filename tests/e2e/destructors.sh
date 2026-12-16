@@ -22,7 +22,53 @@ run=$(mktemp -d "$WORK/destructors.XXXXXX")
 
 expected=$'4 5 3 7 9\n8 3 1 6\n2 3 4'
 
+# The guard is still held when the condition is tested. Only the two
+# arms release it. A continue in the loop retains the initializer.
+cat > "$run/scopes.cpp" <<'CPP'
+struct Lock {
+    unsigned held;
+    verified ~Lock() expects (held == 0u) {}
+};
+
+verified unsigned choose(bool take)
+    ensures (result == 0u)
+{
+    if (Lock lock{1u}; take) {
+        lock.held = 0u;
+        return lock.held;
+    } else {
+        unsigned& alias = lock.held;
+        alias = 0u;
+    }
+    return 0u;
+}
+
+verified unsigned stop(unsigned n)
+    ensures (result <= n)
+{
+    unsigned i = 0u;
+    for (Lock lock{0u}; i < n; ++i)
+        invariant (i <= n)
+        decreases (n - i)
+    {
+        if (i == 1u) continue;
+        if (i == 2u) break;
+    }
+    return i;
+}
+
+int main() {
+    return choose(true) || choose(false) || stop(0u) != 0u || stop(3u) != 2u;
+}
+CPP
+
 for standard in c++17 c++20 c++23; do
+    "$CPPL" "-std=$standard" "$run/scopes.cpp" -o "$run/guards" \
+        --cppl-trust-report "--cppl-emit-projection=$run/guards.cpp" > "$run/guards.log"
+    grep -Eq '^Unresolved obligations: +0$' "$run/guards.log"
+    "$run/guards"
+    "$CLANG" "-std=$standard" -x c++-cpp-output "$run/guards.cpp" -o "$run/guards-erased"
+    "$run/guards-erased"
     "$CPPL" "-std=$standard" "$FIXTURES/destructors.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
     for line in 'Function contracts proven: +19' '  partial correctness only: +0' 'Call preconditions proven: +33' \
