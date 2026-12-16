@@ -1,4 +1,5 @@
 quick	llms.txt
+quick	docs/QUICKSTART.md
 quick	ai/README.md
 quick	skills/README.md
 quick	skills/cppl-write-code/SKILL.md
@@ -8,6 +9,8 @@ full	skills/cppl-migrate-code/SKILL.md
 full	skills/cppl-review-code/SKILL.md
 full	skills/cppl-build-code/SKILL.md
 full	skills/EVALS.md
+full	docs/COOKBOOK.md
+full	docs/TROUBLESHOOTING.md
 full	docs/STATUS.md
 full	docs/DEVELOPER_GUIDE.md
 full	docs/SPEC.md

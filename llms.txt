@@ -6,6 +6,7 @@ Read these files from the same release or source commit as the compiler. This in
 
 ## Start here
 
+- [Quickstart](docs/QUICKSTART.md): A first contract, proven and then broken.
 - [Developer guide](docs/DEVELOPER_GUIDE.md): Canonical source syntax, examples, diagnostics and build recipes.
 - [Implementation status](docs/STATUS.md): Actual implemented coverage and release limitations.
 - [Installation](docs/INSTALL.md): Supported toolchains and installation.
@@ -22,9 +23,15 @@ Read these files from the same release or source commit as the compiler. This in
 
 - [Developer skills](skills/README.md): Workflows for writing, proving, migrating, reviewing and building application code.
 - [AI toolkit](ai/README.md): Reproducible context, examples and a starter application.
+- [MCP server](tools/cppl-mcp/README.md): The compiler's checks and explanations as tools for an agent.
+- [CMake starter](ai/starter-cmake/README.md): A verified application built by CMake.
 - [Agent evaluation](skills/EVALS.md): Evaluation protocol for AI-assisted coding.
+- [Agent benchmark](ai/benchmark/README.md): A small automated comparison with and without the skills.
 
 ## Optional
 
+- [Cookbook](docs/COOKBOOK.md): Where the developer guide shows each common task.
+- [Troubleshooting](docs/TROUBLESHOOTING.md): What to do about a problem, by symptom.
+- [Developer utilities](tools/cppl-dev/README.md): Installation check, trust report comparison, bug reports, skill installation.
 - [Kernel reference](docs/KERNEL.md): Implemented core and checker semantics.
 - [Project overview](README.md): Motivation and architecture overview.

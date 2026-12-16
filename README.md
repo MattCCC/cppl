@@ -1486,6 +1486,12 @@ Not a theorem prover beside C++.
 
 # Documentation
 
+- [QUICKSTART.md](docs/QUICKSTART.md) — a first proof in a few minutes
+- [COOKBOOK.md](docs/COOKBOOK.md) — where to read how to do a common task
+- [TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) — what to do about a problem, by symptom
+- [FAQ.md](docs/FAQ.md) — short answers to frequent questions
+- [cppl-dev](tools/cppl-dev/README.md) — check an installation, compare trust reports, prepare a bug report
+- [cppl-mcp](tools/cppl-mcp/README.md) — the compiler as tools for coding agents
 - [INSTALL.md](docs/INSTALL.md) — building, installing and what a release claims
 - [SPEC.md](docs/SPEC.md) — normative C++L language semantics
 - [GRAMMAR.md](docs/GRAMMAR.md) — concrete C++L grammar
