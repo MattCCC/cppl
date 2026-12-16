@@ -99,7 +99,7 @@ CPP
 reject writes_the_object "evaluating a specification has no side effects" <<'CPP'
 struct Gauge {
     unsigned reading;
-    law wrong() proves (++const_cast<Gauge*>(this)->reading == 1u);
+    law wrong() proves (++(const_cast<Gauge*>(this)->reading) == 1u);
 };
 CPP
 reject found_by_ordinary_lookup "no member named 'own' in 'Gauge'" <<'CPP'
