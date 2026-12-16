@@ -1,6 +1,7 @@
 #pragma once
 
 #include <clang-c/Index.h>
+#include <cstddef>
 #include <optional>
 #include <string>
 #include <vector>
@@ -11,10 +12,14 @@ namespace cppl::clangbridge::detail {
 
 // Why the body `body` of the verified function `function` is refused, when
 // the function is declared not to throw and an exception may still reach its
-// end: the first `throw`, or call of a function not declared not to throw, that
-// no `catch (...)` around it catches, outside the unsafe blocks and the
-// declarations the projector marked with `prefix`.
-std::optional<std::string> noexcept_escape(CXCursor function, CXCursor body, const std::string& prefix);
+// end: the first `throw`, or call of a function neither declared not to throw nor
+// one of `verified`, the declarations marked verified, that no `catch (...)`
+// around it catches, outside the unsafe blocks and the declarations the
+// projector marked with `prefix`. Whether a verified callee's own body shows it
+// not to throw is decided where every body is known
+// (`BodyLowering::terminating_sites`).
+std::optional<std::string> noexcept_escape(CXCursor function, CXCursor body, const std::string& prefix,
+                                           const std::vector<std::size_t>* verified);
 
 // Visits with `visitor` what of `statement`, a `try` statement whose last
 // handler is `catch (...)`, an exception may still leave it by: its handlers,

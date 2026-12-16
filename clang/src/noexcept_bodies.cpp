@@ -1,8 +1,10 @@
 #include "noexcept_bodies.hpp"
 
 #include "places.hpp"
+#include "refinements.hpp"
 #include "unsafe.hpp"
 
+#include <algorithm>
 #include <clang-c/Index.h>
 #include <cstddef>
 #include <optional>
@@ -15,10 +17,11 @@
 // program ends through std::terminate. A path that throws owes no
 // postcondition, which is right for a function an exception leaves and wrong
 // for one it cannot, so the two are not mixed. A `throw` in such a body, and a
-// call of a function that is not declared not to throw, are refused by name,
-// reached or not, but inside a `try` block whose `catch (...)` catches each: no
-// exception freedom is proven here, and the normal postcondition does not show
-// it (SPEC.md EXCEPTCONCUR-002).
+// call of a function that is neither declared not to throw nor verified, are
+// refused by name, reached or not, but inside a `try` block whose `catch (...)`
+// catches each. A verified callee is called where its own body shows that no
+// exception leaves it: the normal postcondition does not show it (SPEC.md
+// EXCEPTCONCUR-002).
 namespace cppl::clangbridge::detail {
 
 using bridge::children_of;
@@ -52,6 +55,7 @@ bool is_function(CXCursorKind kind) {
 
 struct Scan {
     const std::string* prefix = nullptr;
+    const std::vector<std::size_t>* verified = nullptr;
     std::string function;
     std::optional<std::string> refusal;
 };
@@ -87,7 +91,9 @@ CXChildVisitResult visit(CXCursor cursor, CXCursor /*parent*/, CXClientData data
     if (kind == CXCursor_CallExpr) {
         const CXCursor callee = clang_getCursorReferenced(cursor);
         if (clang_Cursor_isNull(callee) == 0 && is_function(clang_getCursorKind(callee)) &&
-            !declared_non_throwing(callee, false)) {
+            !declared_non_throwing(callee, false) &&
+            (scan.verified == nullptr ||
+             !std::ranges::contains(*scan.verified, physical_offset(clang_getCanonicalCursor(callee))))) {
             scan.refusal = "it calls '" + take(clang_getCursorSpelling(callee)) + "' at line " + line_of(cursor) +
                            ", which is not declared not to throw, and '" + scan.function + ends;
             return CXChildVisit_Break;
@@ -152,11 +158,12 @@ std::vector<CXCursor> uncaught_unsafe_blocks(CXCursor body, const std::string& p
     return std::move(search.found);
 }
 
-std::optional<std::string> noexcept_escape(CXCursor function, CXCursor body, const std::string& prefix) {
+std::optional<std::string> noexcept_escape(CXCursor function, CXCursor body, const std::string& prefix,
+                                           const std::vector<std::size_t>* verified) {
     if (!declared_non_throwing(function, true)) {
         return std::nullopt;
     }
-    Scan scan{.prefix = &prefix, .function = take(clang_getCursorSpelling(function))};
+    Scan scan{.prefix = &prefix, .verified = verified, .function = take(clang_getCursorSpelling(function))};
     clang_visitChildren(body, visit, &scan);
     return std::move(scan.refusal);
 }

@@ -549,9 +549,11 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
         function.body_rejection = std::move(*cast);
         return;
     }
-    // A function declared not to throw neither throws nor calls what may
-    // (SPEC.md DEFINEDBEHAVIOR-026, EXCEPTCONCUR-002).
-    if (std::optional<std::string> escape = noexcept_escape(cursor, members[body_index], invariant_prefix)) {
+    // A function declared not to throw neither throws nor calls what may; a
+    // verified callee is shown not to once every body is known
+    // (`terminating_sites`; SPEC.md DEFINEDBEHAVIOR-026, EXCEPTCONCUR-002).
+    if (std::optional<std::string> escape =
+            noexcept_escape(cursor, members[body_index], invariant_prefix, signature.verified)) {
         function.body_rejection = std::move(*escape);
         return;
     }
@@ -973,6 +975,7 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
     function.unsafe_regions = std::move(lowering.consumed_unsafe);
     function.exposed_calls = lowering.uncovered(std::move(lowering.exposed_calls));
     std::ranges::move(lowering.construction_sites(construction), std::back_inserter(function.exposed_calls));
+    std::ranges::move(lowering.terminating_sites(scanned), std::back_inserter(function.exposed_calls));
     if (executable_state) {
         std::vector<Function::ExposedCall> passing = lowering.argument_sites(scanned);
         for (const CXCursor lambda_body : instantiated) {

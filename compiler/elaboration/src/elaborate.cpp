@@ -435,7 +435,7 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
                 rejection += "' where nothing shows what it is handed (SPEC.md CLASS-005, TRUST.md TCB-EXCEPT-003)";
             } else if (exposed->try_line == 0) {
                 rejection = what;
-                rejection += " in an initializer of a constructor declared not to throw, and ";
+                rejection += " in a function declared not to throw, and ";
                 rejection += that;
                 rejection += " is not shown not to end by an exception, which would end the program through "
                              "std::terminate, not an exit any path models (SPEC.md DEFINEDBEHAVIOR-026, "

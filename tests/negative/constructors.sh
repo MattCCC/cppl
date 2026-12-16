@@ -264,7 +264,7 @@ refuse constructor_exceptions_claims \
     "$(construction 90:23 MemberFirst 92 "where an earlier base or member of the object it constructs may already be initialized" "$unwound")" \
     "$(construction 99:23 BaseFirst 101 "where an earlier base or member of the object it constructs may already be initialized" "$unwound")" \
     "error [kernel-rejection]: call-site precondition for 'Conditioned::Conditioned -> Lock::~Lock' is not proven" \
-    "$(construction 121:23 Quiet 123 "in an initializer of a constructor declared not to throw" "end the program through std::terminate, not an exit any path models (SPEC.md DEFINEDBEHAVIOR-026, EXCEPTCONCUR-002)")"
+    "$(construction 121:23 Quiet 123 "in a function declared not to throw" "end the program through std::terminate, not an exit any path models (SPEC.md DEFINEDBEHAVIOR-026, EXCEPTCONCUR-002)")"
 
 # SPEC: EXCEPT-001, CLASS-015
 refuse constructor_try_block \
