@@ -121,6 +121,57 @@ Proof.
   destruct (k <? i); inversion F; reflexivity.
 Qed.
 
+(* A shift goes into the parts of a term, whatever the amount. *)
+Lemma collect_some : forall A (xs : list A), collect (map Some xs) = Some xs.
+Proof. induction xs as [|x xs IH]; cbn [map collect]; [|rewrite IH]; reflexivity. Qed.
+Ltac shift_parts := intros; unfold checked_shift; destruct (_ =? 0); [rewrite ?collect_some |]; reflexivity.
+Lemma checked_shift_none : forall m c t, checked_shift m 0 c t = Some t.
+Proof. reflexivity. Qed.
+Lemma checked_shift_lit : forall m n c w s v, checked_shift m n c (Lit w s v) = Some (Lit w s v).
+Proof. shift_parts. Qed.
+Lemma checked_shift_flit : forall m n c F b, checked_shift m n c (FLit F b) = Some (FLit F b).
+Proof. shift_parts. Qed.
+Lemma checked_shift_var : forall m n c i, n <> 0 ->
+  checked_shift m n c (Var i) = if i <? c then Some (Var i) else lift1 Var (checked_index_add m i n).
+Proof. intros m n c i H. unfold checked_shift. rewrite (proj2 (Nat.eqb_neq _ _) H). reflexivity. Qed.
+Lemma checked_shift_call : forall m n c d ts,
+  checked_shift m n c (Call d ts) = lift1 (Call d) (collect (map (checked_shift m n c) ts)).
+Proof. shift_parts. Qed.
+Lemma checked_shift_prim : forall m n c o w s ts,
+  checked_shift m n c (Prim o w s ts) = lift1 (Prim o w s) (collect (map (checked_shift m n c) ts)).
+Proof. shift_parts. Qed.
+Lemma checked_shift_fprim : forall m n c o T ts,
+  checked_shift m n c (FPrim o T ts) = lift1 (FPrim o T) (collect (map (checked_shift m n c) ts)).
+Proof. shift_parts. Qed.
+Lemma checked_shift_proj : forall m n c D i u, checked_shift m n c (Proj D i u) = lift1 (Proj D i) (checked_shift m n c u).
+Proof. shift_parts. Qed.
+Lemma checked_shift_elem : forall m n c D u x,
+  checked_shift m n c (Elem D u x) = lift2 (Elem D) (checked_shift m n c u) (checked_shift m n c x).
+Proof. shift_parts. Qed.
+
+(* The same for an instantiation. *)
+Lemma checked_inst_lit : forall m a k w s v, checked_inst m a k (Lit w s v) = Some (Lit w s v).
+Proof. reflexivity. Qed.
+Lemma checked_inst_flit : forall m a k F b, checked_inst m a k (FLit F b) = Some (FLit F b).
+Proof. reflexivity. Qed.
+Lemma checked_inst_var : forall m a k i, checked_inst m a k (Var i) =
+  if i =? k then checked_shift m k 0 a else if k <? i then Some (Var (i-1)) else Some (Var i).
+Proof. reflexivity. Qed.
+Lemma checked_inst_call : forall m a k d ts,
+  checked_inst m a k (Call d ts) = lift1 (Call d) (collect (map (checked_inst m a k) ts)).
+Proof. reflexivity. Qed.
+Lemma checked_inst_prim : forall m a k o w s ts,
+  checked_inst m a k (Prim o w s ts) = lift1 (Prim o w s) (collect (map (checked_inst m a k) ts)).
+Proof. reflexivity. Qed.
+Lemma checked_inst_fprim : forall m a k o T ts,
+  checked_inst m a k (FPrim o T ts) = lift1 (FPrim o T) (collect (map (checked_inst m a k) ts)).
+Proof. reflexivity. Qed.
+Lemma checked_inst_proj : forall m a k D i u, checked_inst m a k (Proj D i u) = lift1 (Proj D i) (checked_inst m a k u).
+Proof. reflexivity. Qed.
+Lemma checked_inst_elem : forall m a k D u x,
+  checked_inst m a k (Elem D u x) = lift2 (Elem D) (checked_inst m a k u) (checked_inst m a k x).
+Proof. reflexivity. Qed.
+
 (* Both proposition traversals increase the binder cutoff/depth with the
    same checked successor. This is separate from changing the term indices. *)
 Fixpoint checked_pwalk m (f : nat -> term -> option term) k (P : prop) : option prop :=
@@ -208,6 +259,9 @@ Proof.
   eapply checked_pwalk_refines; [|exact E].
   intros. eapply checked_inst_refines; eauto.
 Qed.
+
+Lemma checked_pshift_walk : forall m n c P, n <> 0 -> checked_pshift m n c P = checked_pwalk m (checked_shift m n) c P.
+Proof. intros m n c P H. unfold checked_pshift. rewrite (proj2 (Nat.eqb_neq _ _) H). reflexivity. Qed.
 
 (* Small exclusive bounds avoid evaluating unary 2^32 inside Coq. *)
 Example checked_shift_overflow_refused : checked_shift 4 1 0 (Var 3) = None.
