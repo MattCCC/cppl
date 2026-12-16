@@ -811,18 +811,18 @@ std::optional<ResolvedAccess> resolve_through(CXCursor cursor, unsigned followed
         // the range once, before the loop, so each index it is selected at has
         // the value it had there, given as that variable as well.
         if (const std::optional<IteratedArray> iterated = iterated_array(cursor)) {
-            std::optional<ResolvedAccess> element =
+            std::optional<ResolvedAccess> reached =
                 followed > kMaxPlaceDepth ? std::nullopt : resolve_through(iterated->range, followed + 1);
-            if (!element) {
+            if (!reached) {
                 return std::nullopt;
             }
-            element->path.push_back(PlaceStep{PlaceStep::Kind::SymbolicElement, 0, 0});
-            element->extents.push_back(iterated->extent);
-            element->symbolic_indices.push_back(iterated->iterator);
-            std::ranges::fill(element->symbolic_indices, iterated->iterator);
-            element->library_array = element->library_array ||
+            reached->path.push_back(PlaceStep{PlaceStep::Kind::SymbolicElement, 0, 0});
+            reached->extents.push_back(iterated->extent);
+            reached->symbolic_indices.push_back(iterated->iterator);
+            std::ranges::fill(reached->symbolic_indices, iterated->iterator);
+            reached->library_array = reached->library_array ||
                                      clang_getCanonicalType(clang_getCursorType(iterated->range)).kind == CXType_Record;
-            return within(std::move(*element));
+            return within(std::move(*reached));
         }
         // A dereference roots the access in the pointee. Nothing may stand
         // between it and the declaration holding the pointer: a pointer

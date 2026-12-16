@@ -216,7 +216,7 @@ std::optional<kernel::PrimOp> representability(vir::BinaryOp op) {
     }
 }
 
-std::string operation(vir::BinaryOp op) {
+std::string operation_name(vir::BinaryOp op) {
     switch (op) {
         case vir::BinaryOp::Sub:
             return "subtraction";
@@ -453,8 +453,9 @@ std::expected<kernel::Term, Failure> TermLowering::lower(const vir::Expr& expr) 
             // Each comparison repeats the choice made so far.
             constexpr std::size_t kMaxCompared = 4;
             if (!type || !type->is_integer() || call->arguments.empty() || call->arguments.size() > kMaxCompared ||
-                std::ranges::any_of(call->arguments,
-                                    [&](const vir::Expr& value) { return !(value.type.erased() == expr.type.erased()); }))
+                std::ranges::any_of(call->arguments, [&](const vir::Expr& value) {
+                    return !(value.type.erased() == expr.type.erased());
+                }))
                 return fail("malformed choice of the least or the greatest value", location);
             const kernel::IntType integer = type->integer_type();
             auto chosen = lower(call->arguments.front());
@@ -463,9 +464,9 @@ std::expected<kernel::Term, Failure> TermLowering::lower(const vir::Expr& expr) 
                 if (!value)
                     return value;
                 const bool least = call->library->operation == source::LibraryOperation::Min;
-                kernel::Term passes = kernel::Term::primitive(
-                    kernel::PrimOp::Less, integer,
-                    least ? std::vector<kernel::Term>{*value, *chosen} : std::vector<kernel::Term>{*chosen, *value});
+                kernel::Term passes = kernel::Term::primitive(kernel::PrimOp::Less, integer,
+                                                              least ? std::vector<kernel::Term>{*value, *chosen}
+                                                                    : std::vector<kernel::Term>{*chosen, *value});
                 chosen = kernel::Term::primitive(kernel::PrimOp::Select, integer,
                                                  {std::move(passes), std::move(*value), std::move(*chosen)});
             }
@@ -585,7 +586,7 @@ std::expected<kernel::Term, Failure> TermLowering::lower(const vir::Expr& expr) 
         if (const std::optional<detail::BitOperation> bits = bit_operation(binary->op)) {
             if (binary->operands.size() != 2 || !type || !type->is_integer() || expr.type.is_boolean() ||
                 !kernel::is_machine(type->integer_type())) {
-                return fail(operation(binary->op) + " at type '" + vir::describe(expr.type) + "' is not modeled",
+                return fail(operation_name(binary->op) + " at type '" + vir::describe(expr.type) + "' is not modeled",
                             location);
             }
             std::vector<kernel::Term> operands;
@@ -630,7 +631,8 @@ std::expected<kernel::Term, Failure> TermLowering::lower(const vir::Expr& expr) 
             return fail("'" + vir::describe(binary->op) + "' does not denote a value in the formal core", location);
         }
         if (!type.has_value() || !type->is_integer() || expr.type.is_boolean()) {
-            return fail(operation(binary->op) + " at type '" + vir::describe(expr.type) + "' is not modeled", location);
+            return fail(operation_name(binary->op) + " at type '" + vir::describe(expr.type) + "' is not modeled",
+                        location);
         }
 
         const kernel::IntType integer = type->integer_type();

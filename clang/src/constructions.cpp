@@ -443,22 +443,22 @@ std::expected<ConstructionPlan, std::string> BodyLowering::plan_construction(CXC
                     return std::unexpected("a subobject receiver leaf has no field embedding");
                 path.front().index = static_cast<std::uint32_t>(positions[path.front().index]);
             }
-            const auto at = receiver.leaf_at(path);
-            if (!at || mapped[*at] || plan.initialized[*at] ||
-                !same_modeled_value(receiver.leaves[*at].type, leaf.type) ||
-                receiver.leaves[*at].type.refinements != leaf.type.refinements)
+            const auto held = receiver.leaf_at(path);
+            if (!held || mapped[*held] || plan.initialized[*held] ||
+                !same_modeled_value(receiver.leaves[*held].type, leaf.type) ||
+                receiver.leaves[*held].type.refinements != leaf.type.refinements)
                 return std::unexpected("a subobject receiver leaf has no unique typed enclosing storage");
-            mapped[*at] = true;
+            mapped[*held] = true;
             const bool ready = target_plan->initialized[i];
-            call.receiver_embedding.emplace_back(*at, ready);
-            plan.initialized[*at] = ready;
+            call.receiver_embedding.emplace_back(*held, ready);
+            plan.initialized[*held] = ready;
         }
         for (std::size_t i = 0; i < receiver.leaves.size(); ++i) {
             const auto& path = receiver.leaves[i].path;
-            const bool inside = member ? path.size() >= prefix.size() &&
-                                             std::equal(prefix.begin(), prefix.end(), path.begin())
-                                       : !path.empty() && path.front().kind == PlaceStep::Kind::Field &&
-                                             std::ranges::contains(positions, path.front().index);
+            const bool inside =
+                member ? path.size() >= prefix.size() && std::equal(prefix.begin(), prefix.end(), path.begin())
+                       : !path.empty() && path.front().kind == PlaceStep::Kind::Field &&
+                             std::ranges::contains(positions, path.front().index);
             if (inside && !mapped[i])
                 return std::unexpected("the subobject constructor receiver omits a tracked leaf");
         }
@@ -539,8 +539,7 @@ std::expected<ConstructionPlan, std::string> BodyLowering::plan_construction(CXC
                 parts->bases, [&](const BaseInitializer& init) { return clang_equalTypes(init.type, base.type) != 0; });
             const bool called = named != parts->bases.end() && named->call.has_value();
             if (called && base.begin == base.end) {
-                if (auto added =
-                        append_call(*named->call, call_site(*named->call, base.specifier), base.type, {}, {});
+                if (auto added = append_call(*named->call, call_site(*named->call, base.specifier), base.type, {}, {});
                     !added)
                     return std::unexpected(added.error());
             }
@@ -749,9 +748,8 @@ std::expected<ConstructionPlan, std::string> BodyLowering::plan_construction(CXC
     }
     // Where the order of the bases is not resolved, which of them an exception
     // finds constructed is not known.
-    if (!in_order && std::ranges::any_of(ordered, [](const OrderedBase& base) {
-            return requires_program_destruction(base.type);
-        })) {
+    if (!in_order &&
+        std::ranges::any_of(ordered, [](const OrderedBase& base) { return requires_program_destruction(base.type); })) {
         for (ConstructionStep& step : plan.steps)
             step.partial = true;
     }

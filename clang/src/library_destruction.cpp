@@ -162,7 +162,6 @@ std::optional<bool> library_destruction(CXType type, const std::function<bool(CX
     if (type.kind != CXType_Record || !defined_by_library(clang_getTypeDeclaration(type))) {
         return std::nullopt;
     }
-    const CXCursor declaration = clang_getTypeDeclaration(type);
     const int arguments = clang_Type_getNumTemplateArguments(type);
     if (arguments < 1) {
         return library_exception(type) ? std::optional<bool>(false) : std::nullopt;

@@ -258,7 +258,7 @@ struct Projector {
     [[nodiscard]] std::vector<std::string_view> class_laws(const std::optional<ClassScope>& owner,
                                                            std::size_t offset) const;
     [[nodiscard]] std::string class_law_name(std::string_view name) const;
-    Generated naming_class_laws(const Generated& text, const std::vector<std::string_view>& names,
+    Generated naming_class_laws(const Generated& stated, const std::vector<std::string_view>& names,
                                 const source::SourceLocation& at);
     [[nodiscard]] Generated in_class_scope(const Generated& declarations, const source::ByteSpan& span) const;
 
