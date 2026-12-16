@@ -3,11 +3,17 @@
    undefined behavior. Undefined behavior is NOT a normal refusal, and must
    separately be proved unreachable along the admitted source executions.
    This is a source-fragment semantics, not an ISO C++ frontend. *)
-From Stdlib Require Import List Bool Arith Lia.
+From Stdlib Require Import List Bool ZArith Arith Lia.
 Import ListNotations.
 
+(* The allocator refused a request (std::bad_alloc), a container was asked to be
+   longer than any can be (std::length_error), and an array was asked for that is
+   larger than any object (std::bad_array_new_length, and std::bad_alloc where
+   only the allocator says so). The last two keep what was asked for and the
+   limit it was over, where a library made the check and not the program. *)
 Inductive exception_kind : Type := AllocationFailure | CopyFailure
-  | SubstitutionFailure | BadVariantAccess | OtherException | InvalidBoxFailure.
+  | SubstitutionFailure | BadVariantAccess | OtherException | InvalidBoxFailure
+  | LengthFailure (cause : option (Z * Z)) | ArrayLengthFailure (cause : option (Z * Z)).
 Inductive outcome (S A : Type) : Type :=
 | Returned : S -> A -> outcome S A
 | Raised : S -> exception_kind -> outcome S A

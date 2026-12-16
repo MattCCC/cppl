@@ -4189,3 +4189,16 @@ Print Assumptions NativeOrderedTable.tree_action_refines.
 Print Assumptions NativeStatementSimulation.evaluator_reaches_yield.
 Print Assumptions NativeTypedTables.typed_insert_ordered.
 Print Assumptions NativeTypedTables.typed_lookup_rows.
+
+From CppL Require NativeCxxPlatform.
+Print Assumptions NativeCxxPlatform.size_computation_exact.
+Print Assumptions NativeCxxPlatform.demand_sized.
+Print Assumptions NativeCxxPlatform.demand_invalid.
+Print Assumptions NativeCxxPlatform.serve_justified.
+Print Assumptions NativeCxxPlatform.serve_held.
+Print Assumptions NativeCxxPlatform.existing_length.
+Print Assumptions NativeCxxPlatform.existing_length_of.
+Print Assumptions NativeCxxPlatform.existing_copy.
+Print Assumptions NativeCxxPlatform.existing_reserve.
+Print Assumptions NativeCxxPlatform.existing_sum.
+Print Assumptions NativeCxxPlatform.existing_distance.
