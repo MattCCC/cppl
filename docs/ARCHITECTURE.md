@@ -3405,14 +3405,15 @@ Failure to produce a counterexample does not change proof status.
 
 The implementation is `compiler/automation/src/counterexample.cpp`, called by
 `automation::verify` only for an obligation whose verdict is decided and not
-`PROVEN`. It enumerates edge values and the goal's literals for the goal's
-leading integer quantifiers, instantiates and normalizes each instance with
-the kernel's own functions, and records the first assignment that makes the
-instance definitely false. The record is the obligation's diagnostic note and
+`PROVEN`. It tries edge values and the goal's literals for a goal over a few
+integers, then searches through what the goal's premises and conclusion read,
+led by integer solutions of their linear part, evaluates with the kernel's own
+normalizer (`compiler/automation/src/model.cpp`), and records the first values
+that make every premise true and the conclusion definitely false. The record is the obligation's diagnostic note and
 `ObligationResult::counterexample`, which the driver copies into
 `driver::ObligationRecord` for `cppl explain` and the editor; nothing that
-decides a verdict reads it. It has no solver provenance because no solver is
-involved; its limitation is that it finds only what edge values reveal.
+decides a verdict reads it. It has no solver provenance because no external
+solver is involved; its limitation is the bounds of the search.
 
 ---
 

@@ -1,21 +1,23 @@
 #include "counterexample.hpp"
 
+#include "candidates.hpp"
 #include "cppl/kernel/context.hpp"
-#include "cppl/kernel/floating.hpp"
+#include "cppl/kernel/linear.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/substitution.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
+#include "cppl/refutation/refute.hpp"
+#include "model.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <limits>
+#include <map>
 #include <optional>
-#include <ranges>
 #include <string>
-#include <type_traits>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -24,178 +26,67 @@ namespace cppl::automation {
 
 namespace {
 
-// Three-valued truth: what the evaluation of a closed proposition established.
-// Unknown is never read as either of the others.
-enum class Truth : std::uint8_t { False, True, Unknown };
+// Conclusions of one goal searched apart, at most.
+constexpr std::size_t kMaxConclusions = 16;
+// Facts of the linear part of a search. The kernel admits more; the rest only
+// misses a suggestion.
+constexpr std::size_t kMaxFacts = 192;
 
-// The leading quantifiers of a goal and the body beneath them, or nothing when
-// one of them has no scalar candidates.
-struct Prefix {
-    std::vector<kernel::Type> binders;
-    const kernel::Proposition* body = nullptr;
+// A premise on the way to a goal's conclusion, with the number of variables
+// quantified before it.
+struct Premise {
+    const kernel::Proposition* proposition = nullptr;
+    std::size_t scope = 0;
 };
 
-std::optional<Prefix> leading_binders(const kernel::Proposition& goal, std::size_t max_binders) {
-    Prefix prefix;
-    const kernel::Proposition* current = &goal;
-    while (const auto* quantified = std::get_if<kernel::Forall>(&current->node)) {
-        const auto& type = quantified->binder;
-        if (prefix.binders.size() == max_binders || !(type.is_float() || type.is_integer()) ||
-            !kernel::is_supported(type)) {
-            return std::nullopt;
-        }
-        prefix.binders.push_back(type);
-        current = &*quantified->body;
-    }
-    prefix.body = current;
-    return prefix;
-}
-
-// Every literal of the goal, wherever it stands, in the order met. Terms are
-// walked with an explicit stack, so a deep term costs memory, not stack.
-struct Literals {
-    std::vector<kernel::Literal> integers;
-    std::vector<kernel::FloatLiteral> floats;
+// The way from a goal to one conclusion: every variable quantified on it,
+// outermost first, and every premise supposed, each conjunct apart.
+struct Spine {
+    std::vector<const kernel::Type*> binders;
+    std::vector<Premise> premises;
+    const kernel::Proposition* conclusion = nullptr;
 };
 
-void collect_literals(const kernel::Term& root, Literals& literals) {
-    std::vector<const kernel::Term*> pending{&root};
+void suppose(Spine& spine, const kernel::Proposition& premise) {
+    std::vector<const kernel::Proposition*> pending{&premise};
     while (!pending.empty()) {
-        const kernel::Term* term = pending.back();
+        const kernel::Proposition* next = pending.back();
         pending.pop_back();
-        std::visit(
-            [&](const auto& node) {
-                using Node = std::decay_t<decltype(node)>;
-                if constexpr (std::is_same_v<Node, kernel::Literal>) {
-                    literals.integers.push_back(node);
-                } else if constexpr (std::is_same_v<Node, kernel::FloatLiteral>) {
-                    literals.floats.push_back(node);
-                } else if constexpr (!std::is_same_v<Node, kernel::Var>) {
-                    for (const kernel::Term& argument : std::views::reverse(node.arguments)) {
-                        pending.push_back(&argument);
-                    }
-                }
-            },
-            term->node);
-    }
-}
-
-void collect_literals(const kernel::Proposition& root, Literals& literals) {
-    std::vector<const kernel::Proposition*> pending{&root};
-    while (!pending.empty()) {
-        const kernel::Proposition* proposition = pending.back();
-        pending.pop_back();
-        if (const auto* equality = std::get_if<kernel::Eq>(&proposition->node)) {
-            collect_literals(equality->lhs, literals);
-            collect_literals(equality->rhs, literals);
-        } else if (const auto* quantified = std::get_if<kernel::Forall>(&proposition->node)) {
-            pending.push_back(&*quantified->body);
-        } else if (const auto* implication = std::get_if<kernel::Implies>(&proposition->node)) {
-            pending.push_back(&*implication->conclusion);
-            pending.push_back(&*implication->premise);
-        } else if (const auto* conjunction = std::get_if<kernel::And>(&proposition->node)) {
+        if (const auto* conjunction = std::get_if<kernel::And>(&next->node)) {
             pending.push_back(&*conjunction->right);
             pending.push_back(&*conjunction->left);
-        } else if (const auto* disjunction = std::get_if<kernel::Or>(&proposition->node)) {
-            pending.push_back(&*disjunction->right);
-            pending.push_back(&*disjunction->left);
+        } else {
+            spine.premises.push_back(Premise{next, spine.binders.size()});
         }
     }
 }
 
-void offer(std::vector<kernel::Wide>& candidates, const kernel::IntType& type, kernel::Wide value,
-           std::size_t max_candidates) {
-    if (candidates.size() < max_candidates && kernel::is_representable(type, value) &&
-        std::ranges::find(candidates, value) == candidates.end()) {
-        candidates.push_back(value);
+Spine extended(Spine spine, const kernel::Proposition& goal) {
+    const kernel::Proposition* current = &goal;
+    while (true) {
+        if (const auto* quantified = std::get_if<kernel::Forall>(&current->node)) {
+            spine.binders.push_back(&quantified->binder);
+            current = &*quantified->body;
+        } else if (const auto* implication = std::get_if<kernel::Implies>(&current->node)) {
+            suppose(spine, *implication->premise);
+            current = &*implication->conclusion;
+        } else {
+            spine.conclusion = current;
+            return spine;
+        }
     }
 }
 
-// The values one quantifier is tried at, the likeliest to refute a claim about
-// machine integers first: small values and the edges of the type, then every
-// literal of the type the goal mentions and its neighbours.
-std::vector<kernel::Wide> candidates_for(const kernel::IntType& type, const std::vector<kernel::Literal>& literals,
-                                         std::size_t max_candidates) {
-    std::vector<kernel::Wide> candidates;
-    for (const int value : {0, 1, 2, -1, -2}) {
-        offer(candidates, type, value, max_candidates);
+// The ways beneath `spine` that end at no conjunction: a conjunction is false
+// where either of its sides is.
+void collect_spines(Spine spine, std::vector<Spine>& found) {
+    const auto* conjunction = std::get_if<kernel::And>(&spine.conclusion->node);
+    if (conjunction == nullptr || found.size() >= kMaxConclusions) {
+        found.push_back(std::move(spine));
+        return;
     }
-    if (kernel::is_machine(type)) {
-        const auto least = kernel::minimum_value(type);
-        const auto greatest = kernel::maximum_value(type);
-        for (const auto value : {least, least + 1, greatest, greatest - 1}) {
-            offer(candidates, type, value, max_candidates);
-        }
-    }
-    for (const kernel::Literal& literal : literals) {
-        // A literal outside its type is malformed, and has no neighbours.
-        if (literal.type == type && kernel::is_representable(type, literal.value)) {
-            offer(candidates, type, literal.value, max_candidates);
-            if (literal.value > -kernel::kUnboundedMagnitude) {
-                offer(candidates, type, literal.value - 1, max_candidates);
-            }
-            if (literal.value < kernel::kUnboundedMagnitude) {
-                offer(candidates, type, literal.value + 1, max_candidates);
-            }
-        }
-    }
-    // Conversions often put the comparison's literal at a different
-    // width than the parameter. Try those after the original candidates.
-    for (const auto& literal : literals) {
-        if (literal.type != type && kernel::is_representable(literal.type, literal.value)) {
-            offer(candidates, type, literal.value, max_candidates);
-        }
-    }
-    return candidates;
-}
-
-// SPEC: FLOAT-001. Work entirely on encodings. Each proposed value,
-// including neighbours of source literals, must be a canonical core literal.
-std::vector<kernel::Wide> float_candidates(kernel::FloatFormat format, const Literals& literals, std::size_t limit) {
-    using Bits = std::uint64_t;
-    const bool single = format == kernel::FloatFormat::Binary32;
-    const Bits sign = Bits{1} << (single ? 31U : 63U);
-    const Bits infinity = single ? 0x7f800000ULL : 0x7ff0000000000000ULL;
-    const Bits one = single ? 0x3f800000ULL : 0x3ff0000000000000ULL;
-    const Bits normal = Bits{1} << (single ? 23U : 52U);
-    std::vector<kernel::Wide> candidates;
-    const auto add = [&](Bits bits) {
-        if (candidates.size() < limit && kernel::float_literal_type({format, bits}) &&
-            !std::ranges::contains(candidates, kernel::Wide{bits})) {
-            candidates.push_back(bits);
-        }
-    };
-    for (const auto magnitude : {Bits{0}, one, infinity, infinity - 1, Bits{1}, normal, normal - 1}) {
-        add(magnitude);
-        add(sign | magnitude);
-    }
-    add(infinity | (normal >> 1U));
-    for (const auto& literal : literals.floats) {
-        if (literal.format == format && kernel::float_literal_type(literal)) {
-            add(literal.bits);
-            if (literal.bits > 0) {
-                add(literal.bits - 1);
-            }
-            if (literal.bits < std::numeric_limits<Bits>::max()) {
-                add(literal.bits + 1);
-            }
-        }
-    }
-    return candidates;
-}
-
-std::optional<kernel::Term> scalar(const kernel::Type& type, kernel::Wide value) {
-    if (type.is_integer() && kernel::is_representable(type.integer_type(), value)) {
-        return kernel::Term::literal(type.integer_type(), value);
-    }
-    if (const auto* fp = std::get_if<kernel::FloatType>(&type.node);
-        fp && value >= 0 && value <= std::numeric_limits<std::uint64_t>::max()) {
-        const auto bits = static_cast<std::uint64_t>(value);
-        if (kernel::float_literal_type({fp->format, bits})) {
-            return kernel::Term::float_literal(fp->format, bits);
-        }
-    }
-    return std::nullopt;
+    collect_spines(extended(spine, *conjunction->left), found);
+    collect_spines(extended(std::move(spine), *conjunction->right), found);
 }
 
 // How many combinations the candidates make, saturating rather than wrapping.
@@ -224,211 +115,425 @@ void trim(std::vector<std::vector<kernel::Wide>>& candidates, std::size_t max_as
     }
 }
 
-// Whether each equality the evaluation may reach is well typed beneath the
-// leading quantifiers. A goal that is not is never evaluated: what the
-// normalizer makes of an ill-typed term says nothing about the goal.
-bool well_typed(const kernel::Context& context, const std::vector<kernel::Type>& locals,
-                const kernel::Proposition& root, const kernel::CoreLimits& limits) {
-    std::vector<const kernel::Proposition*> pending{&root};
-    while (!pending.empty()) {
-        const kernel::Proposition* proposition = pending.back();
-        pending.pop_back();
-        if (const auto* equality = std::get_if<kernel::Eq>(&proposition->node)) {
-            const auto left = kernel::type_of(context, locals, equality->lhs, limits);
-            const auto right = kernel::type_of(context, locals, equality->rhs, limits);
-            if (!left || !right || !(*left == equality->type) || !(*right == equality->type)) {
-                return false;
-            }
-        } else if (const auto* implication = std::get_if<kernel::Implies>(&proposition->node)) {
-            pending.push_back(&*implication->premise);
-            pending.push_back(&*implication->conclusion);
-        } else if (const auto* conjunction = std::get_if<kernel::And>(&proposition->node)) {
-            pending.push_back(&*conjunction->left);
-            pending.push_back(&*conjunction->right);
-        } else if (const auto* disjunction = std::get_if<kernel::Or>(&proposition->node)) {
-            pending.push_back(&*disjunction->left);
-            pending.push_back(&*disjunction->right);
+// Whether every term of the goal is well typed. A goal that is not is never
+// evaluated: what the normalizer makes of an ill-typed term says nothing about
+// the goal.
+bool well_typed(const kernel::Context& context, std::vector<kernel::Type>& locals, const kernel::Proposition& root,
+                const kernel::CoreLimits& limits, std::size_t depth) {
+    if (depth == 0) {
+        return false;
+    }
+    if (const auto* equality = std::get_if<kernel::Eq>(&root.node)) {
+        const auto left = kernel::type_of(context, locals, equality->lhs, limits);
+        const auto right = kernel::type_of(context, locals, equality->rhs, limits);
+        return left && right && *left == equality->type && *right == equality->type;
+    }
+    const auto both = [&](const kernel::Proposition& left, const kernel::Proposition& right) {
+        return well_typed(context, locals, left, limits, depth - 1) &&
+               well_typed(context, locals, right, limits, depth - 1);
+    };
+    const auto beneath = [&](const kernel::Type& binder, const kernel::Proposition& body) {
+        if (!kernel::is_supported(binder)) {
+            return false;
         }
-        // A nested quantifier is never evaluated, so what is under it is not
-        // checked here either.
+        locals.push_back(binder);
+        const bool typed = well_typed(context, locals, body, limits, depth - 1);
+        locals.pop_back();
+        return typed;
+    };
+    if (const auto* implication = std::get_if<kernel::Implies>(&root.node)) {
+        return both(*implication->premise, *implication->conclusion);
+    }
+    if (const auto* conjunction = std::get_if<kernel::And>(&root.node)) {
+        return both(*conjunction->left, *conjunction->right);
+    }
+    if (const auto* disjunction = std::get_if<kernel::Or>(&root.node)) {
+        return both(*disjunction->left, *disjunction->right);
+    }
+    if (const auto* universal = std::get_if<kernel::Forall>(&root.node)) {
+        return beneath(universal->binder, *universal->body);
+    }
+    if (const auto* existential = std::get_if<kernel::Exists>(&root.node)) {
+        return beneath(existential->binder, *existential->body);
     }
     return true;
 }
 
-class Search {
+// Every combination of the candidates of a goal's variables, outermost first.
+// What is already decided by the outer ones is not tried again with each
+// choice of the others.
+class Enumeration {
   public:
-    Search(const kernel::Context& context, const CounterexampleLimits& limits) : context_(context), limits_(limits) {
-        core_.max_normalization_steps = limits.steps_per_normalization;
+    Enumeration(const kernel::Context& context, const Spine& spine, const Literals& literals,
+                const CounterexampleLimits& limits)
+        : spine_(spine),
+          limits_(limits),
+          model_(context, spine.binders, literals, limits) {
+        candidates_.reserve(spine.binders.size());
+        for (const kernel::Type* binder : spine.binders) {
+            candidates_.push_back(candidates_for(*binder, literals, limits.max_candidates));
+        }
+        trim(candidates_, limits.max_assignments);
     }
 
-    // Whether the closed proposition is false, true or neither as far as this
-    // evaluation can tell.
-    Truth evaluate(const kernel::Proposition& proposition, std::size_t depth) {
-        if (depth > limits_.max_depth) {
-            return Truth::Unknown;
-        }
-        if (const auto* equality = std::get_if<kernel::Eq>(&proposition.node)) {
-            const auto left = value_of(equality->lhs, equality->type);
-            if (!left.has_value()) {
-                return Truth::Unknown;
-            }
-            const auto right = value_of(equality->rhs, equality->type);
-            if (!right.has_value()) {
-                return Truth::Unknown;
-            }
-            // Eq compares canonical values. A source C++ comparison has
-            // already used FEq, including its NaN and signed-zero rules.
-            return *left == *right ? Truth::True : Truth::False;
-        }
-        if (const auto* implication = std::get_if<kernel::Implies>(&proposition.node)) {
-            const Truth premise = evaluate(*implication->premise, depth + 1);
-            if (premise == Truth::False) {
-                return Truth::True;
-            }
-            const Truth conclusion = evaluate(*implication->conclusion, depth + 1);
-            if (conclusion == Truth::True) {
-                return Truth::True;
-            }
-            return premise == Truth::True && conclusion == Truth::False ? Truth::False : Truth::Unknown;
-        }
-        if (const auto* conjunction = std::get_if<kernel::And>(&proposition.node)) {
-            const Truth left = evaluate(*conjunction->left, depth + 1);
-            if (left == Truth::False) {
-                return Truth::False;
-            }
-            const Truth right = evaluate(*conjunction->right, depth + 1);
-            if (right == Truth::False) {
-                return Truth::False;
-            }
-            return left == Truth::True && right == Truth::True ? Truth::True : Truth::Unknown;
-        }
-        if (const auto* disjunction = std::get_if<kernel::Or>(&proposition.node)) {
-            const Truth left = evaluate(*disjunction->left, depth + 1);
-            if (left == Truth::True) {
-                return Truth::True;
-            }
-            const Truth right = evaluate(*disjunction->right, depth + 1);
-            if (right == Truth::True) {
-                return Truth::True;
-            }
-            return left == Truth::False && right == Truth::False ? Truth::False : Truth::Unknown;
-        }
-        if (std::holds_alternative<kernel::Falsity>(proposition.node)) {
-            return Truth::False;
-        }
-        // A nested quantifier: its instances are not enumerated.
-        return Truth::Unknown;
+    std::optional<std::vector<Reading>> search() {
+        return refute(0) ? std::optional(model_.readings()) : std::nullopt;
     }
 
-    // Instantiates the quantifier `binder` levels in at each of its candidates
-    // in turn, outermost first, and evaluates each closed instance.
-    bool refute(const kernel::Proposition& proposition, const std::vector<std::vector<kernel::Wide>>& candidates,
-                const std::vector<kernel::Type>& binders, std::size_t binder, std::vector<kernel::Wide>& chosen) {
-        if (binder == binders.size()) {
+  private:
+    // What the goal evaluates to where the variables are as they are supposed.
+    Truth verdict() {
+        bool supposed = true;
+        for (const Premise& premise : spine_.premises) {
+            const Truth holds = model_.evaluate(*premise.proposition, premise.scope);
+            if (holds == Truth::False) {
+                return Truth::True;
+            }
+            supposed = supposed && holds == Truth::True;
+        }
+        const Truth conclusion = model_.evaluate(*spine_.conclusion, spine_.binders.size());
+        return conclusion == Truth::False && !supposed ? Truth::Unknown : conclusion;
+    }
+
+    bool refute(std::size_t binder) {
+        const Truth goal = verdict();
+        const bool last = binder == spine_.binders.size();
+        if (last || goal != Truth::Unknown) {
             ++assignments_;
-            return evaluate(proposition, 0) == Truth::False;
         }
-        const auto& quantified = std::get<kernel::Forall>(proposition.node);
-        for (const kernel::Wide value : candidates[binder]) {
-            if (exhausted()) {
+        if (goal == Truth::False) {
+            for (; binder < spine_.binders.size(); ++binder) {
+                model_.assign(model_.variable(binder), candidates_[binder].front());
+            }
+            return true;
+        }
+        if (last || goal == Truth::True) {
+            return false;
+        }
+        for (const kernel::Wide value : candidates_[binder]) {
+            if (assignments_ >= limits_.max_assignments || model_.exhausted()) {
                 return false;
             }
-            chosen[binder] = value;
-            const auto candidate = scalar(binders[binder], value);
-            if (!candidate) {
-                continue;
-            }
-            const kernel::Proposition instance = kernel::instantiate(*quantified.body, *candidate);
-            if (refute(instance, candidates, binders, binder + 1, chosen)) {
+            const std::size_t mark = model_.mark();
+            if (model_.assign(model_.variable(binder), value) && refute(binder + 1)) {
                 return true;
             }
+            model_.undo(mark);
         }
         return false;
     }
 
-  private:
-    [[nodiscard]] bool exhausted() const {
-        return assignments_ >= limits_.max_assignments || normalizations_ >= limits_.max_normalizations;
+    const Spine& spine_;
+    const CounterexampleLimits& limits_;
+    Model model_;
+    std::vector<std::vector<kernel::Wide>> candidates_;
+    std::size_t assignments_ = 0;
+};
+
+// A search that chooses a value only where a premise or the conclusion needs
+// one, in that order. An equation that leaves one value gives it, a premise
+// that fails ends the choice that led to it, and a solution of the linear part
+// of the premises and the failed conclusion is tried before anything else.
+class Guided {
+  public:
+    Guided(const kernel::Context& context, const Spine& spine, const Literals& literals,
+           const CounterexampleLimits& limits)
+        : context_(context),
+          spine_(spine),
+          literals_(literals),
+          limits_(limits),
+          model_(context, spine.binders, literals, limits) {
+        binders_.reserve(spine.binders.size());
+        for (const kernel::Type* binder : spine.binders) {
+            binders_.push_back(*binder);
+        }
+        for (const Premise& premise : spine.premises) {
+            state(
+                kernel::shift(*premise.proposition, static_cast<std::uint32_t>(spine.binders.size() - premise.scope)));
+        }
+        refute_linearly(*spine.conclusion);
     }
 
-    std::optional<kernel::Term> value_of(const kernel::Term& term, const kernel::Type& type) {
-        if (normalizations_ >= limits_.max_normalizations) {
-            return std::nullopt;
+    std::optional<std::vector<Reading>> search() {
+        std::vector<const Premise*> open;
+        open.reserve(spine_.premises.size());
+        for (const Premise& premise : spine_.premises) {
+            open.push_back(&premise);
         }
-        ++normalizations_;
-        const std::expected<kernel::Term, kernel::CoreError> normal = kernel::normalize(context_, term, core_);
-        if (!normal) {
-            return std::nullopt;
-        }
-        if (const auto* integer = std::get_if<kernel::Literal>(&normal->node);
-            integer && type == kernel::Type{integer->type}) {
-            return scalar(type, integer->value);
-        }
-        if (const auto* fp = std::get_if<kernel::FloatLiteral>(&normal->node);
-            fp && type == kernel::Type::floating(fp->format)) {
-            return scalar(type, fp->bits);
+        // The fewer values are tried at each choice, the more choices are
+        // reached, so the search starts narrow and widens.
+        for (const std::size_t width : {std::size_t{3}, std::size_t{12}, limits_.max_candidates}) {
+            width_ = width;
+            nodes_ = 0;
+            narrowed_ = false;
+            if (solve(open, nullptr)) {
+                return model_.readings();
+            }
+            if (!narrowed_ || model_.exhausted()) {
+                break;
+            }
         }
         return std::nullopt;
     }
 
+  private:
+    using Solution = std::map<Observation, kernel::Wide>;
+
+    void state(kernel::Proposition fact) {
+        const auto* equality = std::get_if<kernel::Eq>(&fact.node);
+        if (equality == nullptr || !equality->type.is_integer() || facts_.size() >= kMaxFacts) {
+            return;
+        }
+        const std::array<kernel::Proposition, 1> alone{std::move(fact)};
+        if (kernel::arithmetic_system(context_, alone, kernel::Proposition::falsity(), kernel::CoreLimits{},
+                                      binders_)) {
+            facts_.push_back(alone.front());
+        }
+    }
+
+    // What fails where the conclusion does. A disjunction fails where each of
+    // its sides does; a test states the other answer.
+    void refute_linearly(const kernel::Proposition& conclusion) {
+        if (const auto* disjunction = std::get_if<kernel::Or>(&conclusion.node)) {
+            refute_linearly(*disjunction->left);
+            refute_linearly(*disjunction->right);
+            return;
+        }
+        const auto* equality = std::get_if<kernel::Eq>(&conclusion.node);
+        if (equality == nullptr || !equality->type.is_integer()) {
+            return;
+        }
+        const auto* answer = std::get_if<kernel::Literal>(&equality->rhs.node);
+        if (answer != nullptr && answer->type == kernel::kBoolean) {
+            state(kernel::Proposition::equality(equality->type, equality->lhs,
+                                                kernel::Term::literal(kernel::kBoolean, answer->value == 0 ? 1 : 0)));
+        } else if (kernel::arithmetic_system(context_, {}, conclusion, kernel::CoreLimits{}, binders_)) {
+            refuted_ = &conclusion;
+        }
+    }
+
+    // Values the linear part allows, nothing where none was found, and whether
+    // it allows none at all.
+    Solution solution(bool& impossible) {
+        Solution values;
+        if (solved_ >= limits_.max_solutions) {
+            return values;
+        }
+        ++solved_;
+        std::vector<kernel::Proposition> facts = facts_;
+        for (const Reading& reading : model_.readings()) {
+            if (reading.type->is_integer() && facts.size() < kMaxFacts) {
+                facts.push_back(kernel::Proposition::equality(
+                    *reading.type, model_.term_of(Place{reading.at, reading.type}), reading.value));
+            }
+        }
+        const auto system =
+            kernel::arithmetic_system(context_, facts, refuted_ != nullptr ? *refuted_ : kernel::Proposition::falsity(),
+                                      kernel::CoreLimits{}, binders_);
+        if (!system) {
+            return values;
+        }
+        const refutation::Outcome outcome = refutation::examine(*system);
+        impossible = outcome.certificate.has_value();
+        if (!outcome.solution || outcome.solution->size() != system->variables.size()) {
+            return values;
+        }
+        for (std::size_t index = 0; index < system->variables.size(); ++index) {
+            const kernel::ArithmeticVariable& variable = system->variables[index];
+            if (variable.role != kernel::VariableRole::Value) {
+                continue;
+            }
+            if (const auto place = model_.unsettled(variable.term)) {
+                values.emplace(place->at, (*outcome.solution)[index]);
+            }
+        }
+        return values;
+    }
+
+    bool solve(std::vector<const Premise*> open, const Solution* known) {
+        if (nodes_ >= limits_.max_nodes) {
+            return false;
+        }
+        ++nodes_;
+        const std::size_t entered = model_.mark();
+        const auto fail = [&] {
+            model_.undo(entered);
+            return false;
+        };
+        std::optional<Place> next;
+        for (bool moved = true; moved;) {
+            moved = false;
+            next.reset();
+            model_.forget_suggestions();
+            std::vector<const Premise*> remaining;
+            for (const Premise* premise : open) {
+                const Truth holds = model_.evaluate(*premise->proposition, premise->scope);
+                if (holds == Truth::False) {
+                    return fail();
+                }
+                if (holds == Truth::True) {
+                    continue;
+                }
+                remaining.push_back(premise);
+                const std::optional<Place> wanted = model_.wanted();
+                if (model_.settle(*premise->proposition, premise->scope)) {
+                    moved = true;
+                } else if (!wanted) {
+                    return fail(); // no choice decides it
+                } else if (!next) {
+                    next = wanted;
+                }
+            }
+            open = std::move(remaining);
+        }
+        const Truth conclusion = model_.evaluate(*spine_.conclusion, spine_.binders.size());
+        if (conclusion == Truth::False && open.empty()) {
+            return true;
+        }
+        if (conclusion == Truth::True || (conclusion == Truth::Unknown && !model_.wanted())) {
+            return fail();
+        }
+        if (!next) {
+            next = model_.wanted();
+        }
+        if (!next) {
+            return fail();
+        }
+
+        bool impossible = false;
+        const Solution found = known != nullptr ? *known : solution(impossible);
+        if (impossible) {
+            return fail();
+        }
+        const auto preferred = found.find(next->at);
+        for (const kernel::Wide value : choices(*next, preferred != found.end() ? &preferred->second : nullptr)) {
+            if (model_.exhausted()) {
+                break;
+            }
+            const std::size_t mark = model_.mark();
+            if (!model_.assign(*next, value)) {
+                continue;
+            }
+            const bool follows = preferred != found.end() && preferred->second == value;
+            if (solve(open, follows ? &found : nullptr)) {
+                return true;
+            }
+            model_.undo(mark);
+        }
+        return fail();
+    }
+
+    // The values tried at one observation: the solution's, those it was
+    // compared with, then those any is tried at.
+    std::vector<kernel::Wide> choices(const Place& place, const kernel::Wide* preferred) {
+        std::vector<kernel::Wide> values;
+        const std::size_t most = limits_.max_candidates;
+        if (preferred != nullptr) {
+            offer(values, *place.type, *preferred, most);
+        }
+        for (const kernel::Wide value : model_.suggested(place.at)) {
+            offer(values, *place.type, value, most);
+        }
+        for (const kernel::Wide value : candidates_for(*place.type, literals_, most)) {
+            offer(values, *place.type, value, most);
+        }
+        if (values.size() > width_) {
+            values.resize(width_);
+            narrowed_ = true;
+        }
+        return values;
+    }
+
     const kernel::Context& context_;
+    const Spine& spine_;
+    const Literals& literals_;
     const CounterexampleLimits& limits_;
-    kernel::CoreLimits core_;
-    std::size_t assignments_ = 0;
-    std::size_t normalizations_ = 0;
+    Model model_;
+    std::vector<kernel::Type> binders_;
+    std::vector<kernel::Proposition> facts_;
+    const kernel::Proposition* refuted_ = nullptr;
+    std::size_t width_ = 0;
+    std::size_t nodes_ = 0;
+    std::size_t solved_ = 0;
+    bool narrowed_ = false;
 };
+
+// `x`, `x.0` and `x.0[3]`: a variable, a projection of it and an element of
+// that one.
+std::string displayed(std::string name, const kernel::Type& type, const Observation& at) {
+    const kernel::Type* current = &type;
+    for (const std::uint64_t step : at.path) {
+        if (const auto* record = std::get_if<kernel::ValueType>(&current->node)) {
+            name += "." + std::to_string(step);
+            current = &record->projections[step];
+        } else {
+            name += "[" + std::to_string(step) + "]";
+            current = &std::get<kernel::IndexedType>(current->node).element.front();
+        }
+    }
+    return name;
+}
+
+Counterexample reported(const Spine& spine, const std::vector<Reading>& readings,
+                        const std::vector<std::string>& names) {
+    Counterexample counterexample;
+    for (const Reading& reading : readings) {
+        const std::size_t binder = reading.at.binder;
+        std::string name = binder < names.size() ? names[binder] : std::string{};
+        if (name.empty()) {
+            name = "binder " + std::to_string(binder + 1);
+        }
+        counterexample.assignments.push_back(Assignment{displayed(std::move(name), *spine.binders[binder], reading.at),
+                                                        *reading.type, value_of_literal(reading.value).value_or(0)});
+    }
+    return counterexample;
+}
 
 } // namespace
 
 std::optional<Counterexample> find_counterexample(const kernel::Context& context, const kernel::Proposition& goal,
                                                   const std::vector<std::string>& names,
                                                   const CounterexampleLimits& limits) {
-    const std::optional<Prefix> prefix = leading_binders(goal, limits.max_binders);
-    if (!prefix.has_value()) {
-        return std::nullopt;
-    }
-
+    const Spine spine = extended({}, goal);
     kernel::CoreLimits core;
     core.max_normalization_steps = limits.steps_per_normalization;
-    if (!well_typed(context, prefix->binders, *prefix->body, core)) {
+    std::vector<kernel::Type> locals;
+    if (spine.binders.size() > limits.max_binders || !well_typed(context, locals, goal, core, limits.max_depth)) {
         return std::nullopt;
     }
-
     Literals literals;
     collect_literals(goal, literals);
-    std::vector<std::vector<kernel::Wide>> candidates;
-    candidates.reserve(prefix->binders.size());
-    for (const auto& binder : prefix->binders) {
-        if (const auto* fp = std::get_if<kernel::FloatType>(&binder.node)) {
-            candidates.push_back(float_candidates(fp->format, literals, limits.max_candidates));
-        } else {
-            candidates.push_back(candidates_for(binder.integer_type(), literals.integers, limits.max_candidates));
+
+    const bool scalars = std::ranges::all_of(
+        spine.binders, [](const kernel::Type* binder) { return binder->is_integer() || binder->is_float(); });
+    if (scalars && spine.binders.size() <= limits.max_enumerated_binders) {
+        if (const auto found = Enumeration(context, spine, literals, limits).search()) {
+            return reported(spine, *found, names);
         }
     }
-    trim(candidates, limits.max_assignments);
-
-    Search search(context, limits);
-    std::vector<kernel::Wide> chosen(prefix->binders.size(), 0);
-    if (!search.refute(goal, candidates, prefix->binders, 0, chosen)) {
-        return std::nullopt;
-    }
-
-    Counterexample counterexample;
-    for (std::size_t index = 0; index < chosen.size(); ++index) {
-        std::string name = index < names.size() ? names[index] : std::string{};
-        if (name.empty()) {
-            name = "binder " + std::to_string(index + 1);
+    std::vector<Spine> conclusions;
+    collect_spines(spine, conclusions);
+    const auto shared = [&](std::size_t budget) {
+        return (budget + conclusions.size() - 1) / conclusions.size();
+    };
+    CounterexampleLimits share = limits;
+    share.max_nodes = shared(limits.max_nodes);
+    share.max_solutions = shared(limits.max_solutions);
+    share.max_normalizations = shared(limits.max_normalizations / 4);
+    share.max_steps = shared(limits.max_steps / 4);
+    for (const Spine& conclusion : conclusions) {
+        if (const auto found = Guided(context, conclusion, literals, share).search()) {
+            return reported(conclusion, *found, names);
         }
-        counterexample.assignments.push_back(Assignment{std::move(name), prefix->binders[index], chosen[index]});
     }
-    return counterexample;
+    return std::nullopt;
 }
 
 std::string Assignment::displayed_value() const {
     if (type.is_integer()) {
         return kernel::describe(value);
     }
-    const auto term = scalar(type, value);
+    const auto term = literal_at(type, value);
     return term ? kernel::describe(*term) : "unknown";
 }
 

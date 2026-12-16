@@ -28,6 +28,8 @@ add_library(cppl_automation STATIC
     src/disjunctions.cpp
     src/scope.cpp
     src/witnesses.cpp
+    src/candidates.cpp
+    src/model.cpp
     src/counterexample.cpp)
 
 target_include_directories(cppl_automation PUBLIC

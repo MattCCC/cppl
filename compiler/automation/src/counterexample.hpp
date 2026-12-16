@@ -20,37 +20,51 @@ namespace cppl::automation {
 // nothing (SPEC.md CEX-001, CEX-002; TRUST.md 6). It is outside the logical TCB
 // because nothing it returns is believed by anything that decides a claim.
 //
-// Only goals quantified over integers or modeled floats are searched.
-// Each is given a fixed set of candidate values, the goal is instantiated at
-// every combination of them, outermost first, and the closed proposition is
-// evaluated with the kernel's own normalizer. A value is reported only where
-// that evaluation is definitely false: a part it cannot evaluate - a nested
-// quantifier, a term that does not normalize to a literal, a normalization
-// that runs out of budget - makes the whole proposition unknown at that
-// combination, never false.
+// A goal over a few integers and modeled floats is first evaluated at every
+// combination of a fixed set of candidate values, outermost first. Any other
+// goal, and one that holds at all of those, is searched through what its
+// premises and its conclusion read: an observation of a variable - the variable
+// itself, a member, an element - is given a value only where one of them needs
+// it, and premises that state an equation give their own. Operations on values
+// are evaluated with the kernel's own normalizer. Values are reported only
+// where every premise evaluates to true and the conclusion to false: a part that
+// cannot be evaluated - a quantifier over too many values, an operation that
+// does not normalize to a literal, a search that runs out of budget - makes the
+// whole goal unknown, never false.
 
 // The work one search may do. Every bound is a count, so the same goal costs
 // the same on every machine and the result never depends on timing.
 struct CounterexampleLimits {
     // Combinations of candidate values evaluated, at most.
     std::size_t max_assignments = 50000;
-    // Leading quantifiers searched. A goal with more is not searched.
-    std::size_t max_binders = 32;
-    // Candidate values one quantifier is given before the combinations are
-    // trimmed to `max_assignments`.
+    // Variables quantified on the way to a conclusion. A goal with more is not
+    // searched, and one with more than the second is not searched by
+    // combinations.
+    std::size_t max_binders = 128;
+    std::size_t max_enumerated_binders = 32;
+    // Candidate values one variable or observation is given, at most. The
+    // combinations are trimmed further, to `max_assignments`.
     std::size_t max_candidates = 64;
-    // Normalizations of an equality's side, over the whole search.
-    std::size_t max_normalizations = 400000;
-    // Steps one normalization may take.
+    // Choices the search through premises makes each time it widens, and
+    // solutions of their linear part it asks for. A goal with several
+    // conclusions shares both among them.
+    std::size_t max_nodes = 768;
+    std::size_t max_solutions = 16;
+    // Operations normalized and terms visited by the combinations. The search
+    // through premises has a quarter of both.
+    std::size_t max_normalizations = 2000000;
+    std::size_t max_steps = 8000000;
+    // Steps one normalization of an operation on values may take.
     std::uint64_t steps_per_normalization = 4096;
-    // Nesting of connectives evaluated before the proposition is unknown.
+    // Nesting of connectives and terms evaluated before the goal is unknown.
     std::size_t max_depth = 1024;
 };
 
-// One quantified variable of a refuted goal and the value it was given.
+// One quantified variable of a refuted goal, or an observation of one, and the
+// value it was given.
 struct Assignment {
-    // The source name, or "binder N" (outermost is 1) when the obligation does
-    // not carry one.
+    // The variable's source name, or "binder N" (outermost is 1) when the
+    // obligation does not carry one, then what is observed of it.
     std::string name;
     kernel::Type type;
     // An integer value, or the canonical IEEE interchange bits of a float.
@@ -63,10 +77,10 @@ struct Counterexample {
     std::vector<Assignment> assignments; // outermost first
 };
 
-// Values of the goal's leading quantifiers at which it is definitely false, or
-// nothing. `names` are the source names of those quantifiers, outermost first,
-// as far as the obligation knows them; an empty or missing name is reported by
-// its position.
+// Values of the goal's variables at which it is definitely false, or nothing.
+// A variable the goal is false whatever the value of may be left out. `names`
+// are the source names of the variables, outermost first, as far as the
+// obligation knows them; an empty or missing name is reported by its position.
 [[nodiscard]] std::optional<Counterexample> find_counterexample(const kernel::Context& context,
                                                                 const kernel::Proposition& goal,
                                                                 const std::vector<std::string>& names,
