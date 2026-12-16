@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <map>
 #include <utility>
 
 namespace cppl::kernel::probe {
@@ -76,6 +77,21 @@ Wide conditional_common_type(Wide a, Wide b, Wide) {
 // The arm that is a literal has the type it has anywhere else.
 Wide conditional_literal_arm(Wide a, Wide b, Wide) {
     return static_cast<Wide>(a != 0 ? 7U : static_cast<std::uint32_t>(b));
+}
+
+// An arm whose type is deduced from the library.
+Wide conditional_deduced_arm(Wide a, Wide b, Wide) {
+    std::map<std::uint32_t, std::uint32_t> table;
+    const auto [entry, inserted] = table.emplace(1U, static_cast<std::uint32_t>(b));
+    return static_cast<Wide>(a != 0 ? 7U : entry->second);
+}
+
+// An object and a value of its type: the result is a value, apart from the object.
+Wide conditional_makes_value(Wide a, Wide b, Wide) {
+    auto object = static_cast<std::uint32_t>(b);
+    const std::uint32_t& chosen = a != 0 ? object : static_cast<std::uint32_t>(7);
+    object = 9U;
+    return static_cast<Wide>(chosen);
 }
 
 Wide assignment_order(Wide a, Wide, Wide) {

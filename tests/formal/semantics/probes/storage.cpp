@@ -185,7 +185,7 @@ Wide variant_script(Wide script, Wide length, Wide) {
                 break;
             case 5U: {
                 const auto* branch = std::get_if<Branch>(&shape);
-                note(log, branch == nullptr ? 15U : branch->left);
+                note(log, branch == nullptr ? 15U : static_cast<std::uint32_t>(branch->left));
                 break;
             }
             default:

@@ -91,6 +91,13 @@ void selected_operands(Rows& rows) {
     for (const std::int64_t a : {0, 1})
         for (const std::int64_t value : {0, 1, 255})
             rows.value("conditional_literal_arm", {a, value}, a != 0 ? 7 : value);
+    // [expr.cond]/4, /7: no conversion is needed for the first; an lvalue and a
+    // prvalue of one type make a prvalue, which the assignment after it leaves.
+    for (const std::int64_t a : {0, 1})
+        for (const std::int64_t value : {0, 1, 255}) {
+            rows.value("conditional_deduced_arm", {a, value}, a != 0 ? 7 : value);
+            rows.value("conditional_makes_value", {a, value}, a != 0 ? value : 7);
+        }
 }
 
 void initialization(Rows& rows) {

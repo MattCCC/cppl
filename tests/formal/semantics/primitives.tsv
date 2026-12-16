@@ -28,8 +28,10 @@ arithmetic	arithmetic_*	arithmetic	conv.prom conv.integral expr.arith.conv expr.
 arithmetic	unary_*	arithmetic	expr.unary.op expr.pre.incr conv.bool	value,undefined	exact	detected
 language	logical_short_circuit	evaluation-order	expr.log.and expr.log.or	value	exact	-
 language	conditional_one_arm	evaluation-order	expr.cond	value	exact	-
-language	conditional_common_type	arithmetic	expr.cond expr.arith.conv	value	defect	-
-language	conditional_literal_arm	arithmetic	expr.cond lex.icon	value	conservative	-
+language	conditional_common_type	arithmetic	expr.cond expr.arith.conv	value	exact	-
+language	conditional_literal_arm	arithmetic	expr.cond lex.icon	value	exact	-
+language	conditional_deduced_arm	arithmetic	expr.cond	value	conservative	-
+language	conditional_makes_value	copying	expr.cond class.temporary	value	defect	-
 language	assignment_order	evaluation-order	expr.ass	value	exact	-
 language	compound_assignment_order	evaluation-order	expr.ass	value	exact	-
 language	shift_operand_order	evaluation-order	expr.shift	value	exact	-
@@ -44,7 +46,7 @@ language	defaulted_equality	control-flow	class.eq	value	exact	-
 language	enumeration_conversion	object-representation	dcl.enum expr.static.cast	value	exact	-
 language	increment_and_decrement	arithmetic	expr.pre.incr expr.pre	value,undefined	exact	detected
 language	literal_types	object-representation	lex.icon lex.ccon	value	exact	-
-language	wide_literal	object-representation	lex.icon	value	refused	-
+language	wide_literal	object-representation	lex.icon	value	exact	-
 language	library_bit_width	arithmetic	bit.pow.two	value	exact	-
 language	library_extrema	arithmetic	alg.min.max utility.intcmp	value	exact	-
 language	library_limits	object-representation	numeric.limits.members	value	exact	-

@@ -164,7 +164,7 @@ Wide map_script(Wide script, Wide length, Wide descending) {
         if (descending != 0) {
             if (operation < 4U) {
                 const auto [entry, inserted] = descending_table.emplace(key, i + 1U);
-                note(log, inserted ? 1U : entry->second);
+                note(log, inserted ? 1U : static_cast<std::uint32_t>(entry->second));
             } else if (operation < 6U) {
                 descending_table[key] += 2U;
             } else {
@@ -173,7 +173,7 @@ Wide map_script(Wide script, Wide length, Wide descending) {
         } else {
             if (operation < 4U) {
                 const auto [entry, inserted] = ascending_table.emplace(key, i + 1U);
-                note(log, inserted ? 1U : entry->second);
+                note(log, inserted ? 1U : static_cast<std::uint32_t>(entry->second));
             } else if (operation < 6U) {
                 ascending_table[key] += 2U;
             } else {
