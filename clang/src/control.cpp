@@ -223,7 +223,7 @@ std::optional<Expr> BodyLowering::lower_statements(const Continuation& from, con
 // of its own (RFC 0014 §17 step 6).
 std::optional<Expr> BodyLowering::lower_statement(CXCursor statement, const Continuation& next, const Locals& locals,
                                                   unsigned depth) {
-    if (!destructions.empty() || !tries.empty()) {
+    if (!destructions.empty() || !tries.empty() || unwinds_object()) {
         expose_calls(statement, next, locals);
     }
     std::vector<Local> enclosing;

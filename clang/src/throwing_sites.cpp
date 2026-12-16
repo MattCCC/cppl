@@ -500,7 +500,8 @@ CXChildVisitResult BodyLowering::throwing_at(CXCursor cursor, bool throws, bool 
 }
 
 // Records each site `throwing_sites` finds in `statement` but a `throw`, while
-// a local whose destructor this body runs is alive or a `try` block is open:
+// a local whose destructor this body runs is alive, a `try` block is open or
+// the object under construction holds parts it destroys:
 // elaboration refuses any of them not shown not to end by an exception, which
 // would run that destructor where nothing is shown of what it is handed, or
 // enter a handler from a state nothing lowered (TRUST.md TCB-EXCEPT-003). A
@@ -508,7 +509,8 @@ CXChildVisitResult BodyLowering::throwing_at(CXCursor cursor, bool throws, bool 
 void BodyLowering::expose_calls(CXCursor statement, const Continuation& next, const Locals& locals) {
     const std::optional<std::string> alive = alive_destroyed(locals);
     const TryFrame* tried = catching(&next);
-    if (!alive.has_value() && tried == nullptr) {
+    const bool object = unwinds_object();
+    if (!alive.has_value() && tried == nullptr && !object) {
         return;
     }
     std::vector<Function::ExposedCall> found;
@@ -517,6 +519,8 @@ void BodyLowering::expose_calls(CXCursor statement, const Continuation& next, co
         call.local = alive.value_or(std::string());
         if (tried != nullptr) {
             call.try_line = presumed_location(clang_getCursorLocation(tried->statement)).line;
+        } else if (object && !alive.has_value()) {
+            call.initialized = "a base or a member of the object it constructs";
         }
         const bool repeated = std::ranges::any_of(exposed_calls, [&](const Function::ExposedCall& known) {
             return known.callee_usr == call.callee_usr && known.callee == call.callee &&
@@ -527,6 +531,35 @@ void BodyLowering::expose_calls(CXCursor statement, const Continuation& next, co
         }
     }
 }
+
+// The sites of the initializers of `plan` that may end the construction by an
+// exception no continuation lowers: one leaving where a base or a member
+// already constructed has a destructor of the program's, which C++ then runs
+// ([except.ctor]), and, where the constructor is declared not to throw, any,
+// which would end the program (SPEC.md CLASS-004, CLASS-005,
+// DEFINEDBEHAVIOR-026).
+std::vector<Function::ExposedCall> BodyLowering::construction_sites(const ConstructionPlan& plan) const {
+    const bool terminates =
+        declared_non_throwing(function) || clang_getCursorExceptionSpecificationType(function) ==
+                                               CXCursor_ExceptionSpecificationKind_ComputedNoexcept;
+    std::vector<Function::ExposedCall> exposed;
+    for (const ConstructionStep& step : plan.steps) {
+        const CXCursor evaluated = step.subobject_call.value_or(step.written);
+        if ((!step.unwinds && !terminates) || clang_Cursor_isNull(evaluated) != 0) {
+            continue;
+        }
+        std::vector<Function::ExposedCall> found;
+        throwing_sites(evaluated, true, false, found, 0);
+        for (Function::ExposedCall& site : found) {
+            if (step.unwinds) {
+                site.initialized = "an earlier base or member of the object it constructs";
+            }
+            exposed.push_back(std::move(site));
+        }
+    }
+    return exposed;
+}
+
 // What may end one of `blocks`, unsafe blocks of this body, by an exception:
 // each site `throwing_sites` finds in them, read closed, a `throw` included
 // (SPEC.md EXCEPT-001). Asked what may leave the function, none for one

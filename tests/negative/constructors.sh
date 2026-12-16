@@ -9,8 +9,8 @@
 # caller that reads a member the constructor left indeterminate or does not
 # establish its precondition, and every construction whose meaning the model
 # does not follow: delegating, inherited and base construction, member
-# constructors, copies, exceptions and virtual calls on the object under
-# construction. Each must fail for its own reason, stated where it was written,
+# constructors, copies, an exception leaving where nothing models what it
+# destroys, and virtual calls on the object under construction. Each must fail for its own reason, stated where it was written,
 # and none may be described as proven. The accepted half is
 # `fixtures/constructors.cpp`, driven by `e2e/constructors.sh`.
 set -euo pipefail
@@ -224,12 +224,34 @@ refuse constructor_copy \
     "constructor_copy.cpp:9:14: $unmodeled: it is a copy or move constructor, which C++ also runs wherever an object of its class is copied or moved, and a copy is modeled only as the value it copies (SPEC.md CLASS-015, TRUST.md TCB-AGGREGATE-002)"
 
 # SPEC: CLASS-004, EXCEPT-001
-# A throwing constructor has no normal post-state: neither a throw it makes nor
-# one a function it calls may make is modeled.
+# A postcondition describes the normal returns of a constructor that may throw,
+# and one of them leaves it false: a throw in its body, or a callee that may
+# throw in a mem-initializer.
 refuse constructor_throws \
-    "constructor_throws.cpp:9:23: $unmodeled: it may throw: an exception escaping a constructor ends construction before the object's lifetime begins, which is not modeled (SPEC.md CLASS-004, EXCEPT-001)"
+    "constructor_throws.cpp:16:6: error [" "return path 'Meter::Meter path"
 refuse constructor_throwing_callee \
-    "constructor_throwing_callee.cpp:17:23: error [unsupported-semantics]: verified function 'Meter::Meter' has a body this implementation cannot state as a value: it calls 'checked', which may end by an exception that would escape the construction; an exception escaping a constructor is not modeled (SPEC.md CLASS-004, EXCEPT-001)"
+    "constructor_throwing_callee.cpp:22:6: error [" "return path 'Meter::Meter path"
+
+# SPEC: CLASS-004, CLASS-005, CLASS-020, EXCEPT-001, DEFINEDBEHAVIOR-026
+# Where an exception leaves a constructor's body, each destructor C++ runs on
+# what it constructed owes its precondition there; a normal return still owes
+# the postcondition; and an exception leaving an initializer after another
+# subobject with a destructor, a condition, or a constructor declared not to
+# throw, is refused by name.
+construction() {
+    echo "constructor_exceptions_claims.cpp:$1: error [unsupported-semantics]: verified function '$2::$2' has a body this implementation cannot state as a value: it calls 'checked' at line $3 $4, and that call is not shown not to end by an exception, which would $5"
+}
+unwound="run that object's destructor where nothing shows what it is handed; evaluate it in an earlier statement (SPEC.md CLASS-005, CLASS-020, TRUST.md TCB-EXCEPT-003)"
+refuse constructor_exceptions_claims \
+    "constructor_exceptions_claims.cpp:30:13: error [kernel-rejection]: call-site precondition for 'ThrownHeld::ThrownHeld -> Lock::~Lock' is not proven" \
+    "constructor_exceptions_claims.cpp:44:9: error [kernel-rejection]: call-site precondition for 'CalledHeld::CalledHeld -> Lock::~Lock' is not proven" \
+    "constructor_exceptions_claims.cpp:59:6: error [" \
+    "return path 'Overclaimed::Overclaimed path" \
+    "constructor_exceptions_claims.cpp:76:13: error [kernel-rejection]: call-site precondition for 'Owner::Owner -> Owner::~Owner' is not proven" \
+    "$(construction 90:23 MemberFirst 92 "where an earlier base or member of the object it constructs may already be initialized" "$unwound")" \
+    "$(construction 99:23 BaseFirst 101 "where an earlier base or member of the object it constructs may already be initialized" "$unwound")" \
+    "$(construction 108:23 Conditioned 112 "where a base or a member of the object it constructs may already be initialized" "$unwound")" \
+    "$(construction 121:23 Quiet 123 "in an initializer of a constructor declared not to throw" "end the program through std::terminate, not an exit any path models (SPEC.md DEFINEDBEHAVIOR-026, EXCEPTCONCUR-002)")"
 
 # SPEC: EXCEPT-001, CLASS-015
 refuse constructor_try_block \

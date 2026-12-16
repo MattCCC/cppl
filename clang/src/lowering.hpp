@@ -715,6 +715,9 @@ struct BodyLowering {
         // and records whether the target guarantees that leaf initialized.
         std::optional<CXCursor> subobject_call = std::nullopt;
         std::vector<std::pair<std::size_t, bool>> receiver_embedding = {};
+        // Whether an exception leaving this step would run a destructor of
+        // the program's, that of a base or a member already constructed.
+        bool unwinds = false;
     };
     struct ConstructionPlan {
         std::vector<ConstructionStep> steps;
@@ -766,6 +769,15 @@ struct BodyLowering {
     std::optional<Expr> run_destruction(const std::vector<DestructionStep>& steps, std::size_t index, CXCursor root,
                                         const Locals& locals, CXCursor at, const Branch& then);
     std::optional<Expr> finish_return(Expr value, const Locals& locals, CXCursor at);
+    // What C++ destroys where an exception leaves a constructor's body: the
+    // bases and members it constructed or, where it delegated, the whole object
+    // ([except.ctor], SPEC.md CLASS-004, CLASS-020); or why that destruction is
+    // not modeled. Empty for any other body.
+    std::vector<DestructionStep> unwound_subobjects;
+    std::optional<std::string> unwound_refusal;
+    void plan_unwinding(const ConstructionPlan& plan);
+    [[nodiscard]] bool unwinds_object() const;
+    [[nodiscard]] std::vector<Function::ExposedCall> construction_sites(const ConstructionPlan& plan) const;
     [[nodiscard]] std::optional<std::string> alive_destroyed(const Locals& locals) const;
     void expose_calls(CXCursor statement, const Continuation& next, const Locals& locals);
     static constexpr std::string_view kThrowSite = "a 'throw'";

@@ -886,6 +886,7 @@ exceptions, virtual calls   on the object under construction are refused
 
 ```text
 tests/fixtures/constructors.cpp               every accepted form
+tests/fixtures/constructor_exceptions.cpp     exceptions leaving or caught in a constructor
 tests/e2e/constructors.sh                     counts, output, erasure in c++17/20/23
 tests/negative/constructors.sh                every refusal, tests/fixtures/negative/constructor_*.cpp
 tests/fixtures/equivalence/constructors.cpp   assembly and symbols against a hand-erased twin
@@ -894,7 +895,7 @@ tests/fixtures/subset/x062, x140              Annex X rows with their refused tw
 
 Not built: inherited constructors, virtual and polymorphic bases,
 members whose class constructs, copy and move
-constructors, exceptions escaping a constructor, construction of a temporary,
+constructors, function-try-blocks, construction of a temporary,
 an array element or a member in place, and the summary of a constructor
 defined in another unit.
 

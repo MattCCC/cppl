@@ -5,8 +5,8 @@
 // destructor as the exception leaves, handed a member nothing establishes;
 // a call to a function whose own block throws may end by an exception, as may
 // a `new`, which would run the lock's destructor while it holds 1 (Annex K.2);
-// and a constructor whose call or block may throw is not one it may escape. The accepted counterparts are in
-// `unsafe_exits_adversarial.cpp`.
+// and an exception leaving a constructor runs the destructor of a lock it
+// constructed. The accepted counterparts are in `unsafe_exits_adversarial.cpp`.
 struct Lock {
     unsigned held;
     unsigned spare;
@@ -73,20 +73,23 @@ verified unsigned allocated(unsigned v)
 }
 
 struct Made {
+    Lock lock;
     unsigned a;
 
     verified Made(unsigned x)
-        ensures (a == x) : a(x)
+        ensures (a == x) : lock{1u, 0u}, a(x)
     {
         risky(x);
+        lock.held = 0u;
     }
 };
 
 struct Blocked {
+    Lock lock;
     unsigned a;
 
     verified Blocked(unsigned x)
-        ensures (a == x) : a(x)
+        ensures (a == x) : lock{0u, 0u}, a(x)
     {
         unsafe {
             risky(x);

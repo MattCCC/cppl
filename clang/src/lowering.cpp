@@ -472,6 +472,7 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
         construction = std::move(*planned);
         function.initialized_members = construction.initialized;
         lowering.initialized_members = &construction.initialized;
+        lowering.plan_unwinding(construction);
     }
     const CXCursor scanned = constructing ? cursor : members[body_index];
     lowering.escaped = escaped_locals(scanned);
@@ -506,6 +507,13 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
     }
     function.unsafe_throwing = lowering.unsafe_throwing(unsafe_blocks, true);
     function.throwing_sites = lowering.body_throwing_sites(scanned);
+    // A selected default member initializer stands in the class, outside the
+    // constructor's definition.
+    for (const BodyLowering::ConstructionStep& step : construction.steps) {
+        if (clang_getCursorKind(step.at) == CXCursor_FieldDecl && clang_Cursor_isNull(step.written) == 0) {
+            lowering.throwing_sites(step.written, true, false, function.throwing_sites, 0);
+        }
+    }
     // Ghost state is decided for the whole body before any path is lowered: a
     // use by code that runs is an error wherever it stands, reached or not.
     if (!invariant_prefix.empty()) {
@@ -955,6 +963,7 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
     function.path_splits = std::move(lowering.consumed_splits);
     function.unsafe_regions = std::move(lowering.consumed_unsafe);
     function.exposed_calls = lowering.uncovered(std::move(lowering.exposed_calls));
+    std::ranges::move(lowering.construction_sites(construction), std::back_inserter(function.exposed_calls));
     if (executable_state) {
         std::vector<Function::ExposedCall> passing = lowering.argument_sites(scanned);
         for (const CXCursor lambda_body : instantiated) {

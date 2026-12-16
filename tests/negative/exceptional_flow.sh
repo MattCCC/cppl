@@ -59,12 +59,12 @@ body() {
 # `push_back` may throw, so neither `grow`, which runs it, nor `filled` is
 # shown not to end by an exception: calling `grow` while a lock holding 1 is
 # alive runs the lock's destructor where its precondition fails (Annex K.2),
-# and calling `filled` from a constructor, and running `push_back` in one, are
-# each refused.
+# and so does running `push_back` in a constructor whose lock holds 1; calling
+# `filled` in a mem-initializer after the lock's is refused by name.
 refuse throwing_library_callee \
     "throwing_library_callee.cpp:33:5: error [kernel-rejection]: call-site precondition for 'guarded -> Lock::~Lock' is not proven" \
-    "throwing_library_callee.cpp:49:23: $(body Counter::Counter "it calls 'filled', which may end by an exception that would escape the construction; an exception escaping a constructor is not modeled (SPEC.md CLASS-004, EXCEPT-001)")" \
-    "throwing_library_callee.cpp:59:23: $(body Direct::Direct "it calls 'std::vector::push_back' at line 64, which may end by an exception that would escape the construction; an exception escaping a constructor is not modeled (SPEC.md CLASS-004, EXCEPT-001)")"
+    "throwing_library_callee.cpp:50:23: $(body Counter::Counter "it calls 'filled' at line 52 where an earlier base or member of the object it constructs may already be initialized, and that call is not shown not to end by an exception, which would run that object's destructor where nothing shows what it is handed; evaluate it in an earlier statement (SPEC.md CLASS-005, CLASS-020, TRUST.md TCB-EXCEPT-003)")" \
+    "throwing_library_callee.cpp:66:9: error [kernel-rejection]: call-site precondition for 'Direct::Direct -> Lock::~Lock' is not proven"
 
 # SPEC: CLASS-005, EXCEPT-001
 # Each destructor an exception runs owes its precondition at what its object

@@ -54,7 +54,7 @@ naturally established there.
 
 - Inherited construction, and construction of virtual or polymorphic bases.
 - Members whose class declares a constructor, and copy and move constructors.
-- Exceptions escaping a constructor.
+- Exceptions escaping a constructor (modeled since 1.2.0, `docs/STATUS.md`).
 - Destructors and the end of an object's lifetime.
 - Construction of a temporary, an array element or a member in place.
 

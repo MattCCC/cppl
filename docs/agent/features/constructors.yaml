@@ -104,6 +104,7 @@ interactions:
 tests:
   positive:
     - tests/fixtures/constructors.cpp
+    - tests/fixtures/constructor_exceptions.cpp
     - tests/fixtures/constructor_argument_calls.cpp
     - tests/fixtures/equivalence/constructors.cpp
     - tests/fixtures/subset/x062_constructor_call.cpp
@@ -139,6 +140,7 @@ tests:
     - tests/fixtures/negative/constructor_copy.cpp
     - tests/fixtures/negative/constructor_throws.cpp
     - tests/fixtures/negative/constructor_throwing_callee.cpp
+    - tests/fixtures/negative/constructor_exceptions_claims.cpp
     - tests/fixtures/negative/constructor_try_block.cpp
     - tests/fixtures/negative/constructor_virtual_call.cpp
     - tests/fixtures/negative/constructor_polymorphic_member_call.cpp
@@ -165,7 +167,8 @@ required_test_categories:
   - inherited construction, and a base constructor that states no contract, refused
   - members whose class constructs and untracked members refused
   - copy and move constructors refused
-  - a throw, a throwing callee and a function-try-block refused
+  - a destructor an escaping exception runs where its precondition fails, refused
+  - an exception leaving an initializer after a destructor-bearing subobject, and a function-try-block, refused
   - a virtual call on the object under construction refused
   - erasure with constructors, mem-initializers and symbols unchanged
 
@@ -173,4 +176,4 @@ completion_requires:
   - every construction of a verified constructor is verified in C++ initialization order
   - no member is supposed initialized that the constructor was not checked to initialize
   - inherited construction is modeled before it is admitted
-  - exceptions escaping a constructor are modeled before one may throw
+  - every destructor an exception leaving a constructor runs is proven where it runs
