@@ -3,6 +3,7 @@
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/source/representation.hpp"
+#include "library_destruction.hpp"
 #include "lowering.hpp"
 #include "places.hpp"
 #include "types.hpp"
@@ -82,27 +83,54 @@ bool scalar_object(CXType type) {
     }
 }
 
+// Whether an object of class type `object` may hold one of class type `base` as
+// a base, at any depth; a class whose bases are not known here may.
+bool may_derive_from(CXType object, CXType base, unsigned depth = 0) {
+    const CXType derived = clang_getUnqualifiedType(clang_getCanonicalType(object));
+    if (depth > kMaxPlaceDepth || derived.kind != CXType_Record ||
+        clang_Cursor_isNull(clang_getCursorDefinition(clang_getTypeDeclaration(derived))) != 0 ||
+        clang_equalTypes(derived, base) != 0) {
+        return true;
+    }
+    std::vector<CXType> bases;
+    clang_visitCXXBaseClasses(
+        derived,
+        [](CXCursor inner, CXClientData data) {
+            static_cast<std::vector<CXType>*>(data)->push_back(clang_getCursorType(inner));
+            return CXVisit_Continue;
+        },
+        &bases);
+    return std::ranges::any_of(bases, [&](CXType inner) { return may_derive_from(inner, base, depth + 1); });
+}
+
 // Whether the handler whose parameter is `parameter`, null for `catch (...)`,
-// catches an exception object of type `thrown` ([except.handle]/3): one that
-// names that type, a reference to it included, does; one of an arithmetic, an
+// catches the exception `thrown` ([except.handle]/3): one that names the
+// object's type, a reference to it included, does; one of an arithmetic, an
 // enumeration, a class or a pointer type does not catch an arithmetic or an
-// enumeration object of another type; any other is not decided here, a base
-// class or a pointer conversion among them, nor is any where no type is known.
-Match matches(CXCursor parameter, const std::optional<CXType>& thrown) {
+// enumeration object of another type, and only one of a class it derives from
+// may catch a class object; any other is not decided here, a base class or a
+// pointer conversion among them, nor is any where no type is known. Where
+// `std::bad_alloc` may be thrown in the object's place, a handler naming the
+// object's type may be passed, and one of a standard exception class may catch.
+Match matches(CXCursor parameter, const BodyLowering::Thrown& thrown) {
     if (clang_Cursor_isNull(parameter) != 0) {
         return Match::Yes;
     }
-    if (!thrown.has_value()) {
+    if (!thrown.type.has_value()) {
         return Match::Maybe;
     }
     const CXType handler =
         clang_getUnqualifiedType(clang_getCanonicalType(clang_getNonReferenceType(clang_getCursorType(parameter))));
-    const CXType object = clang_getUnqualifiedType(clang_getCanonicalType(*thrown));
+    const CXType object = clang_getUnqualifiedType(clang_getCanonicalType(*thrown.type));
     if (clang_equalTypes(handler, object) != 0) {
-        return Match::Yes;
+        return thrown.allocates ? Match::Maybe : Match::Yes;
     }
-    if (scalar_object(object) && (scalar_object(handler) || handler.kind == CXType_Record ||
-                                  handler.kind == CXType_Pointer || handler.kind == CXType_MemberPointer)) {
+    const bool scalar =
+        scalar_object(handler) || handler.kind == CXType_Pointer || handler.kind == CXType_MemberPointer;
+    const bool classes = object.kind == CXType_Record && handler.kind == CXType_Record;
+    if ((scalar_object(object) && (scalar || handler.kind == CXType_Record)) ||
+        (object.kind == CXType_Record && scalar) ||
+        (classes && !may_derive_from(object, handler) && !(thrown.allocates && library_exception(handler)))) {
         return Match::No;
     }
     return Match::Maybe;
@@ -325,7 +353,7 @@ std::optional<Expr> BodyLowering::dispatch(TryFrame& frame, std::size_t index, c
     if (!parts.has_value()) {
         return std::nullopt;
     }
-    const Match match = matches(parts->parameter, thrown.type);
+    const Match match = matches(parts->parameter, thrown);
     if (match == Match::No) {
         return dispatch(frame, index + 1, locals, at, thrown, depth);
     }
@@ -408,7 +436,7 @@ std::optional<Expr> BodyLowering::enter_handler(TryFrame& frame, std::size_t ind
     if (!body.has_value() || !entry.has_value()) {
         return body;
     }
-    if (!thrown.value.empty() && matches(parts->parameter, thrown.type) == Match::Yes) {
+    if (!thrown.value.empty() && matches(parts->parameter, thrown) == Match::Yes) {
         return bind(state[*entry].version, place_of(state, *entry), thrown.value.front(), std::move(*body),
                     parts->parameter, state[*entry].type);
     }

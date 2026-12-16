@@ -14,4 +14,8 @@ namespace cppl::clangbridge::detail {
 // other class: what its destructor runs is not known here.
 [[nodiscard]] std::optional<bool> library_destruction(CXType type, const std::function<bool(CXType)>& runs);
 
+// Whether `type` is a standard exception class the library defines, whose
+// objects hold nothing of the program's.
+[[nodiscard]] bool library_exception(CXType type);
+
 } // namespace cppl::clangbridge::detail

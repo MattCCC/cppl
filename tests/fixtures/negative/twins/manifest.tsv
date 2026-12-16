@@ -264,6 +264,7 @@ covered	exceptional_unwinding.cpp	negative/exceptional_unwinding.cpp	negative/ex
 twin	constructed_temporaries.cpp	negative/twins/constructed_temporaries.cpp	error \[(kernel-rejection|proof-failure)\]: .*(called|called path [0-9]+)' does not satisfy its contract	-	-
 twin	whole_members.cpp	negative/twins/whole_members.cpp	error \[(kernel-rejection|proof-failure)\]: .*'(copies_apart|copies_apart path [0-9]+)' does not satisfy its contract	-	-
 twin	exception_conditions.cpp	negative/twins/exception_conditions.cpp	error \[(kernel-rejection|proof-failure)\]: return path 'written path [0-9]+' does not satisfy its contract	-	-
+twin	thrown_objects.cpp	negative/twins/thrown_objects.cpp	error \[(kernel-rejection|proof-failure)\]: .*'(handled|handled path [0-9]+)' does not satisfy its contract	-	-
 covered	exception_handlers.cpp	negative/exception_handlers.cpp	negative/exception_handlers.sh	-	-
 covered	function_try_blocks.cpp	negative/function_try_blocks_claims.cpp	negative/exception_handlers.sh	-	-
 covered	optional_struct_payloads.cpp	negative/optional_payload_unguarded.cpp	negative/sum_type_operations.sh	-	-

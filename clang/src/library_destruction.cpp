@@ -64,12 +64,13 @@ constexpr std::array kOwning{
     Owning{"priority_queue", std::nullopt},
 };
 
-// The exception classes, each of which owns the library's own message
-// ([std.exceptions], [bad.alloc]).
-constexpr std::array<std::string_view, 14> kExceptions{
-    "exception",     "bad_alloc",    "bad_cast",         "bad_typeid",     "bad_exception",
-    "logic_error",   "domain_error", "invalid_argument", "length_error",   "out_of_range",
-    "runtime_error", "range_error",  "overflow_error",   "underflow_error"};
+// The exception classes, each of which owns the library's own message, if it
+// holds anything ([std.exceptions], [bad.alloc], [bad.exception]).
+constexpr std::array<std::string_view, 20> kExceptions{
+    "exception",     "bad_alloc",    "bad_cast",          "bad_typeid",          "bad_exception",
+    "logic_error",   "domain_error", "invalid_argument",  "length_error",        "out_of_range",
+    "runtime_error", "range_error",  "overflow_error",    "underflow_error",     "bad_array_new_length",
+    "bad_weak_ptr",  "format_error", "bad_function_call", "bad_optional_access", "bad_variant_access"};
 
 // Whether `declaration` is the library's own rather than a specialization the
 // program gives ([namespace.std]). One nothing has instantiated yet has no
@@ -148,6 +149,14 @@ CXType element_of(CXType type) {
 
 } // namespace
 
+bool library_exception(CXType type) {
+    type = clang_getCanonicalType(type);
+    const CXCursor declaration = clang_getTypeDeclaration(type);
+    return type.kind == CXType_Record && clang_Type_getNumTemplateArguments(type) < 1 &&
+           defined_by_library(declaration) &&
+           std::ranges::contains(kExceptions, take(clang_getCursorSpelling(declaration)));
+}
+
 std::optional<bool> library_destruction(CXType type, const std::function<bool(CXType)>& runs) {
     type = clang_getCanonicalType(type);
     if (type.kind != CXType_Record || !defined_by_library(clang_getTypeDeclaration(type))) {
@@ -156,8 +165,7 @@ std::optional<bool> library_destruction(CXType type, const std::function<bool(CX
     const CXCursor declaration = clang_getTypeDeclaration(type);
     const int arguments = clang_Type_getNumTemplateArguments(type);
     if (arguments < 1) {
-        const std::string name = take(clang_getCursorSpelling(declaration));
-        return std::ranges::contains(kExceptions, name) ? std::optional<bool>(false) : std::nullopt;
+        return library_exception(type) ? std::optional<bool>(false) : std::nullopt;
     }
     if (is_standard_template(type, "unique_ptr")) {
         if (arguments != 2 || !library_template(clang_Type_getTemplateArgumentAsType(type, 1), "default_delete")) {

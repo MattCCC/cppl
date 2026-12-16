@@ -70,6 +70,7 @@ add_library(cppl_clang STATIC
     src/path_markers.cpp
     src/payload_writes.cpp
     src/exceptions.cpp
+    src/thrown_objects.cpp
     src/proof_instantiation.cpp
     src/proof_instantiation_cursors.cpp
     src/proof_instantiation_hazards.cpp
