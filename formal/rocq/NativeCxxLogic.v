@@ -54,6 +54,24 @@ Proof.
   intros m k Q E s H. apply wp_chain. eapply wp_mono; [exact H | | auto].
   intros t [ | | | r] Ht; exact Ht.
 Qed.
+(* The same rules with the rest of the program as a hypothesis: what remains to
+   be proven is about one operation, however long the function is. *)
+Lemma wp_chain_later : forall A B (m : exec A) (f : A -> exec B) Q E s,
+  (forall K : state -> A -> Prop, (forall t a, wp (f a) Q E t -> K t a) -> wp m K E s) -> wp (chain m f) Q E s.
+Proof. intros A B m f Q E s H. apply wp_chain, H. auto. Qed.
+Lemma wp_then_later : forall m k Q E s,
+  (forall K : state -> control -> Prop,
+     (forall t c, match c with CNext => wp k Q E t | _ => Q t c end -> K t c) -> wp m K E s) -> wp (then_ m k) Q E s.
+Proof. intros m k Q E s H. apply wp_then, H. auto. Qed.
+Lemma wp_branch : forall A (b : bool) (m k : exec A) Q E s,
+  (b = true -> wp m Q E s) -> (b = false -> wp k Q E s) -> wp (if b then m else k) Q E s.
+Proof. intros A [|] m k Q E s H1 H2; auto. Qed.
+Lemma wp_branch_not : forall A (b : bool) (m k : exec A) Q E s,
+  wp (if b then k else m) Q E s -> wp (if negb b then m else k) Q E s.
+Proof. intros A [|] m k Q E s H; exact H. Qed.
+Lemma wp_branch_both : forall A (b c d : bool) (m k : exec A) Q E s,
+  wp (if b then if c then m else k else if d then m else k) Q E s -> wp (if (if b then c else d) then m else k) Q E s.
+Proof. intros A [|] c d m k Q E s H; exact H. Qed.
 Lemma wp_destroying : forall A d (m : exec A) Q E s,
   wp m (fun t x => wp d (fun u _ => Q u x) (fun _ _ => False) t)
        (fun t e => wp d (fun u _ => E u e) (fun _ _ => False) t) s -> wp (destroying d m) Q E s.
