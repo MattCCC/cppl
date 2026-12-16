@@ -67,14 +67,28 @@ std::vector<CXCursor> children_of(CXCursor cursor) {
     return children;
 }
 
-// An implicit specialization of a class template shows no member as a child, so
-// its members are read from the pattern it was instantiated from, which declares
-// each of them. It stands where its pattern does; a specialization written out
-// stands where it was written, and shows its own.
+namespace {
+
+// Whether the class `definition` was instantiated from `pattern`, implicitly or
+// by `template struct S<T>;`, and not written out as a specialization of its own.
+// An implicit instantiation stands where its pattern does. An explicit one stands
+// where it was requested, and its body ends where the body of its pattern does.
+bool instantiated_from(CXCursor definition, CXCursor pattern) {
+    const CXCursor written = clang_getCursorDefinition(pattern);
+    const CXCursor body = clang_Cursor_isNull(written) != 0 ? pattern : written;
+    return clang_equalLocations(clang_getCursorLocation(definition), clang_getCursorLocation(pattern)) != 0 ||
+           clang_equalLocations(clang_getRangeEnd(clang_getCursorExtent(definition)),
+                                clang_getRangeEnd(clang_getCursorExtent(body))) != 0;
+}
+
+} // namespace
+
+// A specialization of a class template instantiated from a pattern shows no member
+// as a child, so its members are read from that pattern, which declares each of
+// them; a specialization written out shows its own.
 std::vector<CXCursor> class_members(CXCursor definition) {
     const CXCursor pattern = clang_getSpecializedCursorTemplate(definition);
-    if (clang_Cursor_isNull(pattern) != 0 ||
-        clang_equalLocations(clang_getCursorLocation(definition), clang_getCursorLocation(pattern)) == 0) {
+    if (clang_Cursor_isNull(pattern) != 0 || !instantiated_from(definition, pattern)) {
         return children_of(definition);
     }
     std::vector<CXCursor> members = children_of(definition);
