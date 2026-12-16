@@ -228,13 +228,6 @@ CPPL_TEST(a_closed_false_goal_is_reported_without_values) {
 
 // A part the search cannot evaluate makes the goal unknown, never false.
 CPPL_TEST(what_the_search_cannot_evaluate_is_never_reported_false) {
-    // A claim about a mathematical collection's observation at a key is not
-    // evaluated.
-    {
-        const k::Type lookup = k::Type::value("cppl:math:lookup", {k::Type{kI32}, k::Type{kI32}});
-        const k::Term observed = k::Term::element(lookup, var(0), lit(kI32, 0));
-        CPPL_CHECK(!search(k::Proposition::for_all(lookup, equal(kI32, observed, lit(kI32, 5)))).has_value());
-    }
     // Two values with no observation that differs are not called equal.
     {
         const k::Type opaque = k::Type::value("Opaque", {});
@@ -323,6 +316,52 @@ CPPL_TEST(a_nested_quantifier_is_evaluated_over_the_values_it_ranges_over) {
                                                   holds(k::PrimOp::Less, kU8, var(0), lit(kU8, 9))));
         CPPL_CHECK(search(goal).has_value());
     }
+}
+
+// A mathematical collection is read at keys. What a quantifier over every key
+// states of one is decided where it holds no key but those it was given.
+CPPL_TEST(a_goal_over_collections_is_refuted_by_the_keys_they_hold) {
+    const k::Type members = k::Type::value("cppl:math:lookup", {k::Type{kI32}, k::Type{k::kBoolean}});
+    const k::Type set = k::Type::value("cppl:math:set:int", {members});
+    const auto contains = [&](std::uint32_t collection, k::Term key, k::Wide answer) {
+        return equal(k::kBoolean, k::Term::element(members, k::Term::project(set, 0, var(collection)), std::move(key)),
+                     lit(k::kBoolean, answer));
+    };
+    // forall s. (forall k. contains(s, k) -> k >= 1) -> !contains(s, key)
+    const auto positive =
+        over(kI32, k::Proposition::implication(contains(1, var(0), 1),
+                                               holds(k::PrimOp::GreaterEqual, kI32, var(0), lit(kI32, 1))));
+    const auto excludes = [&](k::Wide key) {
+        return k::Proposition::for_all(set, k::Proposition::implication(positive, contains(0, lit(kI32, key), 0)));
+    };
+    const auto found = search(excludes(3), {"s"});
+    CPPL_CHECK(found.has_value());
+    CPPL_CHECK_EQ(a::describe(*found), std::string("the goal is false when contains(s, 3) = 1, where no set or map "
+                                                   "holds another key"));
+    CPPL_CHECK(!search(excludes(0), {"s"}).has_value());
+
+    const k::Type table = k::Type::value("cppl:math:lookup", {k::Type{kI32}, k::Type{kI32}});
+    const k::Term observed = k::Term::element(table, var(0), lit(kI32, 0));
+    CPPL_CHECK(search(k::Proposition::for_all(table, equal(kI32, observed, lit(kI32, 5)))).has_value());
+    CPPL_CHECK(!search(k::Proposition::for_all(table, equal(kI32, observed, observed))).has_value());
+}
+
+// A premise over every value of a type is decided between the values it is
+// tried at as well: forall n. (forall i. i < n -> i < 1000) -> n < 900.
+CPPL_TEST(a_quantifier_over_a_wide_range_is_decided_by_regions) {
+    const auto below = [](k::Term left, k::Term right) {
+        return holds(k::PrimOp::Less, kU32, std::move(left), std::move(right));
+    };
+    const auto bounded = [&](k::Wide claimed) {
+        return over(kU32,
+                    k::Proposition::implication(
+                        over(kU32, k::Proposition::implication(below(var(0), var(1)), below(var(0), lit(kU32, 1000)))),
+                        below(var(0), lit(kU32, claimed))));
+    };
+    const auto found = search(bounded(900), {"n"});
+    CPPL_CHECK(found.has_value());
+    CPPL_CHECK(found->assignments[0].value >= 900 && found->assignments[0].value <= 1000);
+    CPPL_CHECK(!search(bounded(1001), {"n"}).has_value());
 }
 
 // Members, elements and equations: the search reads what the goal reads.

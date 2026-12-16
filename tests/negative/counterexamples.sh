@@ -85,6 +85,9 @@ states negative/counterexample_loop_state.cpp "$false_when limit = ([0-9]+), i a
     "assuming: i at line 9 <= limit" "assuming: i at line 9 >= limit" "to prove: i at line 9 < limit"
 states negative/counterexample_call_result.cpp "$false_when limit = ([0-9]+), counted\(limit\) = \1" \
     "assuming: counted\(limit\) <= limit" "to prove: counted\(limit\) < limit"
+states negative/counterexample_sequence.cpp "$false_when size\(s\) = [1-9][0-9]*, at\(s, 0\) = (0|-[0-9]+)"
+states negative/counterexample_set.cpp \
+    "$false_when .*contains\(b, (-?[0-9]+)\) = 1, binder 3 = \1, where no set or map holds another key"
 
 for command in check prove explain; do
     "$CPPL" "$command" --cppl-json -std=c++20 negative/counterexample_law_at_max.cpp \

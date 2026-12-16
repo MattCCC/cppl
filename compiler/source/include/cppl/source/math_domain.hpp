@@ -10,6 +10,8 @@ inline constexpr std::string_view kMathSequence = "cppl:math:seq:";
 inline constexpr std::string_view kMathSet = "cppl:math:set:";
 inline constexpr std::string_view kMathMap = "cppl:math:map:";
 inline constexpr std::string_view kMathLookup = "cppl:math:lookup";
+// The witness that a set or a map is finite: a sequence of its keys.
+inline constexpr std::string_view kMathFiniteSupport = "cppl:math:finite-support";
 
 [[nodiscard]] constexpr MathDomain math_domain(std::string_view identity) noexcept {
     if (identity.starts_with(kMathSequence))

@@ -76,6 +76,9 @@ struct Assignment {
 
 struct Counterexample {
     std::vector<Assignment> assignments; // outermost first
+    // Whether the goal is false there only where no set or map holds a key that
+    // no assignment gives it.
+    bool closed = false;
 };
 
 // Values of the goal's variables at which it is definitely false, or nothing.
