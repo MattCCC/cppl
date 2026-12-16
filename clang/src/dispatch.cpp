@@ -137,8 +137,10 @@ std::optional<CXType> settled_class(CXCursor call, CXCursor callee, const Signat
         named.push_back(clang_Cursor_getArgument(call, 0));
     } else if (const std::vector<CXCursor> children = children_of(call);
                !children.empty() && clang_getCursorKind(children.front()) == CXCursor_MemberRefExpr) {
-        named = children_of(children.front());
-        std::erase_if(named, [](CXCursor child) { return clang_isExpression(clang_getCursorKind(child)) == 0; });
+        if (const std::optional<CXCursor> written = accessed_object(children.front());
+            written.has_value() && clang_Cursor_isNull(*written) == 0) {
+            named.push_back(*written);
+        }
     }
     if (named.size() != 1) {
         return std::nullopt;

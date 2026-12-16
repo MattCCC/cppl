@@ -539,8 +539,8 @@ bool rebinds(CXCursor root, CXCursor declaration, UnsafeEffects* effects, bool c
         }
         if (has_implicit_object(callee) && !children.empty() &&
             clang_getCursorKind(children.front()) == CXCursor_MemberRefExpr) {
-            const std::vector<CXCursor> object = children_of(children.front());
-            if (object.size() == 1 && rooted_in(object.front(), declaration)) {
+            const std::optional<CXCursor> object = accessed_object(children.front());
+            if (!object.has_value() || (clang_Cursor_isNull(*object) == 0 && rooted_in(*object, declaration))) {
                 return true;
             }
         }

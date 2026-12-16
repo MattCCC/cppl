@@ -48,8 +48,6 @@ bool declared_in_std(CXCursor function) {
     return outermost == "std" && clang_getCursorKind(parent) == CXCursor_TranslationUnit;
 }
 
-namespace {
-
 // Whether `record` is a class the library declares rather than the program:
 // one in namespace `std`, or one a system header declares.
 bool library_record(CXCursor record) {
@@ -65,6 +63,8 @@ bool library_record(CXCursor record) {
     }
     return declared_in_std(outer) || clang_Location_isInSystemHeader(clang_getCursorLocation(record)) != 0;
 }
+
+namespace {
 
 // Whether the cast `expression` converts to an rvalue reference type:
 // `static_cast<T&&>(o)`. Clang reports such a cast's type without the
@@ -108,13 +108,14 @@ bool inert_object(CXCursor expression, unsigned depth = 0) {
                     clang_getCursorTLSKind(declaration) == CXTLS_None);
         }
         case CXCursor_MemberRefExpr: {
-            if (children.empty()) {
-                return true; // a member of the implicit object, named alone
-            }
-            if (children.size() != 1) {
+            const std::optional<CXCursor> named = accessed_object(expression);
+            if (!named.has_value()) {
                 return false;
             }
-            const CXCursor object = strip_parens(children.front());
+            if (clang_Cursor_isNull(*named) != 0) {
+                return true; // a member of the implicit object, named alone
+            }
+            const CXCursor object = strip_parens(*named);
             if (clang_getCanonicalType(clang_getCursorType(object)).kind == CXType_Pointer) {
                 return clang_getCursorKind(object) == CXCursor_CXXThisExpr;
             }
@@ -243,6 +244,44 @@ bool calls_through_member_pointer(CXCursor call) {
     }
     const enum CXBinaryOperatorKind op = clang_getCursorBinaryOperatorKind(callee);
     return op == CXBinaryOperator_PtrMemD || op == CXBinaryOperator_PtrMemI;
+}
+
+// libclang lists the explicit template arguments of `o.f<a>()` as children of
+// the access, after the object, and those of `f<a>()` alone. The object is
+// written before the member's name and every argument after it, so where the
+// member may be a specialization of a function template only what stands before
+// the name is the object (SPEC.md CLASS-011).
+std::optional<CXCursor> accessed_object(CXCursor access) {
+    const CXSourceLocation name = clang_getCursorLocation(access);
+    const bool specialized =
+        clang_Cursor_isNull(clang_getSpecializedCursorTemplate(clang_getCursorReferenced(access))) == 0;
+    CXCursor object = clang_getNullCursor();
+    for (const CXCursor child : children_of(access)) {
+        // A qualifier, `Base::` in `b.Base::f()`, names the member, which Clang
+        // has resolved; it is no part of the object.
+        if (clang_isExpression(clang_getCursorKind(child)) == 0) {
+            continue;
+        }
+        if (specialized) {
+            const CXSourceLocation written = clang_getRangeStart(clang_getCursorExtent(child));
+            if (clang_isBeforeInTranslationUnit(name, written) != 0) {
+                continue;
+            }
+            if (clang_isBeforeInTranslationUnit(written, name) == 0) {
+                return std::nullopt;
+            }
+        }
+        if (clang_Cursor_isNull(object) == 0) {
+            return std::nullopt;
+        }
+        object = child;
+    }
+    return object;
+}
+
+bool names_no_object(CXCursor access) {
+    const std::optional<CXCursor> object = accessed_object(access);
+    return !object.has_value() || clang_Cursor_isNull(*object) != 0;
 }
 
 // Whether `call` runs member function `callee` written as an operator, `o[i]`
@@ -472,13 +511,13 @@ std::expected<CallObject, std::string> call_object(CXCursor call, CXCursor calle
         return std::unexpected("call does not resolve to an ordinary function or to a member function named on its "
                                "object");
     } else {
-        // A qualifier, `Base::` in `b.Base::f()`, names the function, which
-        // Clang has resolved as `callee`; it is no part of the object.
-        member = children_of(children.front());
-        std::erase_if(member, [](CXCursor child) {
-            const CXCursorKind kind = clang_getCursorKind(child);
-            return kind == CXCursor_TypeRef || kind == CXCursor_NamespaceRef || kind == CXCursor_TemplateRef;
-        });
+        const std::optional<CXCursor> object = accessed_object(children.front());
+        if (!object.has_value()) {
+            return std::unexpected("the object of this call was not resolved");
+        }
+        if (clang_Cursor_isNull(*object) == 0) {
+            member.push_back(*object);
+        }
     }
     if (member.empty()) {
         // An inherited unqualified call is rooted in the calling class,
@@ -487,9 +526,6 @@ std::expected<CallObject, std::string> call_object(CXCursor call, CXCursor calle
         if (!record)
             return std::unexpected("the implicit object of this call was not resolved");
         return embed(CallObject{*record, {}, true}, *record);
-    }
-    if (member.size() != 1) {
-        return std::unexpected("the object of this call was not resolved");
     }
     if (const auto record = original_this_record(member.front())) {
         return embed(CallObject{*record, {}, true}, *record);

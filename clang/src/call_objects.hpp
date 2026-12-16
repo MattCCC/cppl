@@ -40,11 +40,22 @@ struct CallObject {
 
 bool declared_in_std(CXCursor function);
 
+bool library_record(CXCursor record);
+
 // Whether `record` is the closure type of a lambda, which Clang names by
 // where the lambda stands rather than by a name of its own.
 bool closure_record(CXCursor record);
 
 bool calls_through_member_pointer(CXCursor call);
+
+// The expression naming the object of the member access `access`, null where it
+// is made on the implicit object without naming it; nothing where what names
+// the object is not told apart from an explicit template argument.
+std::optional<CXCursor> accessed_object(CXCursor access);
+
+// Whether the member access `access` is made on the implicit object without
+// naming it, `m` or `Base::m`, or is not shown to name another.
+bool names_no_object(CXCursor access);
 
 bool operator_form(CXCursor call, CXCursor callee);
 

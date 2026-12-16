@@ -2,6 +2,7 @@
 
 #include "access.hpp"
 #include "aggregate_values.hpp"
+#include "call_objects.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/clang/bridge.hpp"
 #include "cppl/source/location.hpp"
@@ -89,7 +90,7 @@ bool reads_implicit_object(CXCursor expression) {
     bool found = false;
     const auto visit = [](CXCursor at, CXCursor, CXClientData data) {
         const CXCursorKind kind = clang_getCursorKind(at);
-        if (kind == CXCursor_CXXThisExpr || (kind == CXCursor_MemberRefExpr && children_of(at).empty())) {
+        if (kind == CXCursor_CXXThisExpr || (kind == CXCursor_MemberRefExpr && names_no_object(at))) {
             *static_cast<bool*>(data) = true;
             return CXChildVisit_Break;
         }

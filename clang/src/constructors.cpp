@@ -109,8 +109,8 @@ CXType element_class(CXType type) {
 std::vector<bool> called_base_fields(CXType record, const ConstructorParts& parts, std::size_t count) {
     std::vector<bool> called(count, false);
     for (const BaseInitializer& base : parts.bases) {
-        const auto positions =
-            base.call.has_value() ? bridge::base_positions(base.type, record) : std::optional<std::vector<std::size_t>>{};
+        const auto positions = base.call.has_value() ? bridge::base_positions(base.type, record)
+                                                     : std::optional<std::vector<std::size_t>>{};
         for (const std::size_t position : positions.value_or(std::vector<std::size_t>{})) {
             if (position < count) {
                 called[position] = true;
@@ -170,8 +170,8 @@ std::optional<std::string> untracked_type(CXType written, const std::string& nam
 std::optional<std::string> untracked_members(CXType record, const std::string& owner, unsigned depth,
                                              const ConstructorParts* parts) {
     const std::vector<CXCursor> fields = record_fields(record);
-    const std::vector<bool> based = parts != nullptr ? called_base_fields(record, *parts, fields.size())
-                                                     : std::vector<bool>(fields.size(), false);
+    const std::vector<bool> based =
+        parts != nullptr ? called_base_fields(record, *parts, fields.size()) : std::vector<bool>(fields.size(), false);
     for (std::size_t index = 0; index < fields.size(); ++index) {
         const CXCursor field = fields[index];
         const std::string name = owner + take(clang_getCursorSpelling(field));
@@ -307,14 +307,13 @@ void add_implicit_calls(CXCursor record, ConstructorParts& parts) {
     for (const CXCursor specifier : bases_of(type)) {
         const CXType base = clang_getCanonicalType(clang_getCursorType(specifier));
         if (clang_isVirtualBase(specifier) != 0 || !user_constructor(base) ||
-            std::ranges::any_of(parts.bases, [&](const BaseInitializer& named) {
-                return clang_equalTypes(named.type, base) != 0;
-            })) {
+            std::ranges::any_of(
+                parts.bases, [&](const BaseInitializer& named) { return clang_equalTypes(named.type, base) != 0; })) {
             continue;
         }
         if (const std::optional<CXCursor> constructor = default_constructor_of(base)) {
-            parts.bases.push_back(BaseInitializer{
-                base, clang_getNullCursor(), false, SubobjectCall{*constructor, clang_getNullCursor()}, specifier});
+            parts.bases.push_back(BaseInitializer{base, clang_getNullCursor(), false,
+                                                  SubobjectCall{*constructor, clang_getNullCursor()}, specifier});
         }
     }
     for (const CXCursor field : record_fields(type)) {
@@ -340,8 +339,8 @@ void add_implicit_calls(CXCursor record, ConstructorParts& parts) {
             continue;
         }
         if (const std::optional<CXCursor> constructor = default_constructor_of(member)) {
-            parts.members.push_back(MemberInitializer{
-                field, clang_getNullCursor(), SubobjectCall{*constructor, clang_getNullCursor()}, false});
+            parts.members.push_back(MemberInitializer{field, clang_getNullCursor(),
+                                                      SubobjectCall{*constructor, clang_getNullCursor()}, false});
         }
     }
 }
@@ -507,7 +506,7 @@ std::expected<ConstructorParts, std::string> constructor_parts(CXCursor definiti
             const auto uses_receiver = [](CXCursor at) {
                 const auto expression_kind = clang_getCursorKind(at);
                 return expression_kind == CXCursor_CXXThisExpr ||
-                       (expression_kind == CXCursor_MemberRefExpr && children_of(at).empty());
+                       (expression_kind == CXCursor_MemberRefExpr && names_no_object(at));
             };
             bool receiver_used = uses_receiver(value);
             struct Search {
