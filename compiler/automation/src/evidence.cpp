@@ -34,9 +34,25 @@ constexpr std::string_view kRewriting = "premise-and-definitional-equality";
 constexpr std::string_view kArithmetic = "linear-arithmetic";
 constexpr std::string_view kRewritingArithmetic = "rewriting-and-linear-arithmetic";
 
+// What the kernel says of a candidate.
+kernel::CheckResult tried(const kernel::Context& context, const kernel::Proposition& goal,
+                          const kernel::ProofTerm& proof) {
+    return kernel::check(context, goal, proof, kernel::CoreLimits{});
+}
+
 // Whether the kernel accepts `proof` for `goal`.
 bool kernel_accepts(const kernel::Context& context, const kernel::Proposition& goal, const kernel::ProofTerm& proof) {
-    return kernel::check(context, goal, proof, kernel::CoreLimits{}).has_value();
+    return tried(context, goal, proof).has_value();
+}
+
+// `proof` as evidence for `goal` where the kernel accepts it.
+std::optional<Evidence> accepted(const kernel::Context& context, const kernel::Proposition& goal,
+                                 kernel::ProofTerm proof, std::string_view strategy) {
+    kernel::CheckResult checked = tried(context, goal, proof);
+    if (!checked) {
+        return std::nullopt;
+    }
+    return Evidence{std::move(proof), std::string(strategy), std::move(*checked)};
 }
 
 // Whether `goal` concludes, under its quantifiers, premises and conjunctions,
@@ -62,15 +78,15 @@ std::optional<Evidence> search(const kernel::Context& context, const kernel::Pro
     // A disjunctive goal holds by one of its sides, and which one is not decided
     // here: the candidate for each side is offered in turn and the kernel accepts
     // at most the ones that hold. A goal without a disjunction has one candidate.
-    if (kernel_accepts(context, goal, rewritten)) {
-        return Evidence{rewritten, std::string(kRewriting)};
+    if (auto found = accepted(context, goal, rewritten, kRewriting)) {
+        return found;
     }
     if (concludes_with_disjunction(goal)) {
-        for (const auto& proposed :
-             {obligations::definitional_evidence(goal, true), obligations::automatic_evidence(goal, true)}) {
-            if (kernel_accepts(context, goal, proposed)) {
-                return Evidence{proposed, std::string(kRewriting)};
-            }
+        if (auto found = accepted(context, goal, obligations::definitional_evidence(goal, true), kRewriting)) {
+            return found;
+        }
+        if (auto found = accepted(context, goal, obligations::automatic_evidence(context, goal, true), kRewriting)) {
+            return found;
         }
     }
     // Then, where neither closed the goal, again directed as `decided_first`
@@ -85,14 +101,16 @@ std::optional<Evidence> search(const kernel::Context& context, const kernel::Pro
             if (refuter.given_up()) {
                 return std::nullopt;
             }
-            if (auto arithmetic = arithmetic_evidence(refuter, goal, rewriting, decided_first);
-                arithmetic.has_value() && kernel_accepts(context, goal, *arithmetic)) {
-                return Evidence{std::move(*arithmetic), std::string(rewriting ? kRewritingArithmetic : kArithmetic)};
+            if (auto arithmetic = arithmetic_evidence(refuter, goal, rewriting, decided_first)) {
+                if (auto found = accepted(context, goal, std::move(*arithmetic),
+                                          rewriting ? kRewritingArithmetic : kArithmetic)) {
+                    return found;
+                }
             }
         }
     }
-    if (auto induction = inductive_evidence(refuter, goal); induction && kernel_accepts(context, goal, *induction)) {
-        return Evidence{std::move(*induction), "automatic-induction"};
+    if (auto induction = inductive_evidence(refuter, goal)) {
+        return accepted(context, goal, std::move(*induction), "automatic-induction");
     }
     return std::nullopt;
 }
@@ -108,11 +126,11 @@ bool recallable(std::string_view strategy) {
 // kernel. Trying one proves nothing: only the kernel's acceptance, obtained
 // again when the obligation is verified, does.
 std::optional<Evidence> propose(const kernel::Context& context, const kernel::Proposition& goal, SearchCache* cache) {
-    kernel::ProofTerm definitional = obligations::definitional_evidence(goal);
-    if (kernel_accepts(context, goal, definitional)) {
-        return Evidence{std::move(definitional), "definitional-equality"};
+    if (auto definitional =
+            accepted(context, goal, obligations::definitional_evidence(goal), "definitional-equality")) {
+        return definitional;
     }
-    kernel::ProofTerm rewritten = obligations::automatic_evidence(goal);
+    kernel::ProofTerm rewritten = obligations::automatic_evidence(context, goal);
     // The first strategy costs one check, so a cache is asked only for a goal
     // it does not close. What the cache recalls is checked like any candidate,
     // for this goal under this context; refused, it is searched for anew.
@@ -284,7 +302,7 @@ std::vector<obligations::ObligationResult> verify(const obligations::Program& pr
                 verdict = obligations::Verdict::unresolved(checked.error().detail);
             }
             if (accepted != nullptr && verdict.is_proven()) {
-                (*accepted)[index] = evidence->proof;
+                (*accepted)[index] = std::move(evidence->proof);
             }
         }
 

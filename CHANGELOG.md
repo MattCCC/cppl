@@ -705,6 +705,20 @@ Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses
   is refused sooner. It proves goals on an operator over two `bool` values or
   comparisons, such as `x |= y`, by each of their values (`e2e_bool_integers`,
   `unit_refuter_test`).
+- A value a premise states is used through a conversion at whatever type the goal reads
+  it: `byte.value == 178` decides `byte.value &= mask` where the operand is an `unsigned`
+  (`e2e_compound_integer_types`, `negative_compound_integer_types`).
+- The evidence of one goal is bounded while it is built. A goal that would need more is
+  refused as not proven; it used to take the memory of the machine
+  (`negative_bit_term_bound`).
+- Refused and accepted claims that need a long search are found in less time and memory.
+  The refutation search keeps only the nonzero terms of its rows, a candidate proof
+  ends at the first goal nothing closes rather than after every case of its premises,
+  a proof several facts come from stands in a step once, and what the kernel accepted
+  during the search is not checked a second time there. The checks before publication
+  and `cppl-recheck` are unchanged, and so is every claim's outcome over the fixture
+  suite (`unit_refutation_test`, `unit_nonlinear_arithmetic_test`,
+  `unit_automation_compositions_test`; STATUS "Compile time and memory").
 - Under a memory safety profile, the compile certifies functions of a standalone scalar
   slice with the resource checker. Every other definition stays refused as not modeled.
 

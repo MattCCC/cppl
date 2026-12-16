@@ -2406,6 +2406,11 @@ kernel states the constraint system itself and checks every certificate, and a
 search that runs out of budget returns no certificate, which is an unproven
 claim, never a finding that the facts are satisfiable (`CASE-015`).
 
+Its rows hold only their nonzero terms, sorted by unknown
+(`compiler/refutation/src/sparse_row.hpp`), and rows with the same terms are kept
+as the strongest of them (`elimination.cpp`). The rounding passes
+(`integer_rounding.cpp`) use the same rows.
+
 Products of unknowns are automation's own (`compiler/automation/src/nonlinear.cpp`,
 `nonlinear_lemmas.cpp`), behind one call in the prover. Where a goal mentions
 products, it builds lemmas relating them to their factors, from monotonicity of
@@ -2416,6 +2421,12 @@ facts of the step that closes the goal. Every bound in a lemma's constants is
 a guess, kept only where a linear step proves it, so a wrong guess costs a
 search and never a claim. A budget on products, orderings and degree bounds the
 work per goal (`TRUST.md` 6).
+
+Evidence is a tree, and a fact cited twice is in it twice. The facts split from
+one conjunction therefore share its proof until a step uses them, and a step that
+uses several puts that proof in once, as a premise it then discharges. The size
+of what a goal accumulates is counted as it is built (`evidence_size.cpp`), and a
+goal past the bound is left unproven.
 
 ---
 

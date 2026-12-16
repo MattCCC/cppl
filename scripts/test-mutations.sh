@@ -1225,7 +1225,7 @@ bit-bounds-capacity	compiler/automation/src/bit_bounds.cpp	return literal(power(
 shift-count-split-bound	compiler/automation/src/arithmetic_prover.hpp	constexpr std::size_t kMaxCountSplits = 128;	constexpr std::size_t kMaxCountSplits = 16;	^e2e_bit_bounds$
 shift-count-root	compiler/automation/src/selections.cpp	if (counting && counts_root(term, *counting)) {	if (counting && false && counts_root(term, *counting)) {	^e2e_bit_bounds$
 shift-count-excluded-case	compiler/automation/src/arithmetic_premises.cpp	auto excluded = by_arithmetic(k::Proposition::falsity());	std::optional<k::ProofTerm> excluded;	^unit_arithmetic_test$
-refutation-equality-substituted	compiler/refutation/src/refute.cpp	substituting ? substitution(rows, gone) : std::optional<Substitution>{};	(false && substituting) ? substitution(rows, gone) : std::optional<Substitution>{};	^(unit_refutation_test|e2e_linear_equalities)$
+refutation-equality-substituted	compiler/refutation/src/elimination.cpp	substituting ? substitution(rows, gone, table) : std::optional<Substitution>{};	(false && substituting) ? substitution(rows, gone, table) : std::optional<Substitution>{};	^(unit_refutation_test|e2e_linear_equalities)$
 refutation-abandoned-falls-back	compiler/refutation/src/refute.cpp	if (abandoned) {	if (false) {	^unit_refutation_test$
 refutation-settled-fallback	compiler/refutation/src/refute.cpp	return {settled.settle(), std::nullopt};	return {};	^unit_refutation_test$
 refutation-settled-wrap-fixed	compiler/refutation/src/refute.cpp	if (interval.lowest && interval.highest && *interval.lowest == *interval.highest) {	if (false) {	^unit_refutation_test$
@@ -1234,7 +1234,11 @@ refuter-fails-under-true-premises	compiler/automation/src/refuter.cpp	std::range
 refuter-answers-by-fact	compiler/automation/src/refuter.cpp	question.push_back(numbered(fact));	static_cast<void>(numbered(fact));	^unit_refuter_test$
 refuter-step-names-needed-facts	compiler/automation/src/refuter.cpp	                drawn_.push_back(first);	                static_cast<void>(first);	^unit_refuter_test$
 converted-value-rewritten	compiler/automation/src/arithmetic_rewriting.cpp	    std::vector<Equality> known = converted_values(*facts_in_scope);	    std::vector<Equality> known;	^e2e_compound_integer_types$
-evidence-size-bounded	compiler/automation/src/evidence_size.cpp	    if (size > each) {	    if (false && size > each) {	^negative_bit_term_bound$
+evidence-size-bounded	compiler/automation/src/evidence_size.cpp	    if (size > left_) {	    if (false && size > left_) {	^negative_bit_term_bound$
+shared-proof-held-once	compiler/automation/src/nonlinear_lemmas.cpp	const bool shared = proofs.size() < drawn.size() &&	const bool shared = false && proofs.size() < drawn.size() &&	^unit_nonlinear_arithmetic_test$
+candidate-ends-where-stuck	compiler/obligations/src/status.cpp	    if (shaping.stuck) {	    if (false && shaping.stuck) {	^unit_automation_compositions_test$
+candidate-stuck-only-unequal	compiler/obligations/src/status.cpp	shaping.stuck = !lhs || !rhs || !(*lhs == *rhs);	shaping.stuck = true;	^unit_automation_compositions_test$
+projection-strongest-row-kept	compiler/refutation/src/elimination.cpp	distinct[same].constant = std::max(distinct[same].constant, row.constant);	static_cast<void>(row.constant);	^unit_refutation_test$
 refutation-solution-checked	compiler/refutation/src/assignment.cpp	if (!holds(state)) {	if (false) {	^unit_refutation_test$
 boolean-values-settle	compiler/automation/src/arithmetic.cpp	if (auto settled = by_boolean_values(goal)) {	if (auto settled = std::optional<k::ProofTerm>{}) {	^(e2e_bool_integers|unit_arithmetic_test)$
 decided-first-pass-runs	compiler/automation/src/evidence.cpp	if (decided_first && !concludes_with_selection(goal)) {	if (decided_first) {	^e2e_decided_selections$
@@ -1247,9 +1251,9 @@ directed-disjunction-sides-by-arithmetic	compiler/automation/src/disjunctions.cp
 directed-remaining-side-by-arithmetic	compiler/automation/src/disjunctions.cpp	if (auto evidence = directed_ ? search_.arithmetic(side) : search_.prove(side)) {	if (auto evidence = search_.prove(side)) {	^e2e_called_implications$
 directed-values-decided	compiler/automation/src/disjunctions.cpp	if (!can_decide(goal, directed_)) {	if (!can_decide(goal)) {	^e2e_called_implications$
 decided-first-outermost-split	compiler/automation/src/decided_cases.cpp	const auto selection = outermost_selection(goal);	const std::optional<k::Term> selection;	^e2e_called_implications$
-rounding-cut-floor	compiler/refutation/src/integer_rounding.cpp	const Wide bound = k::remainder(-row.constant, divisor) < 0 ? quotient - 1 : quotient;	const Wide bound = k::remainder(-row.constant, divisor) < 0 ? quotient : quotient + 1;	^unit_refutation_test$
-rounding-normalised-rows	compiler/refutation/src/integer_rounding.cpp	            if (divisor >= 2) {	            if (false) {	^e2e_integer_divisibility$
-rounding-unit-substitution	compiler/refutation/src/integer_rounding.cpp	if (row.coefficients[variable] == 1) {	if (false) {	^unit_refutation_test$
+rounding-cut-floor	compiler/refutation/src/integer_rounding.cpp	const Wide bound = floor_divide(-row.constant, divisor);	const Wide bound = floor_divide(-row.constant, divisor) + 1;	^unit_refutation_test$
+rounding-normalised-rows	compiler/refutation/src/integer_rounding.cpp	            if (divisor >= 2) {	            if (false) {	^unit_refutation_test$
+rounding-unit-substitution	compiler/refutation/src/integer_rounding.cpp	if (partner != RowTable::kNone) {	if (false) {	^unit_refutation_test$
 rounding-at-each-node	compiler/refutation/src/refute.cpp	if (auto cuts = refuting_cuts()) {	if (auto cuts = false ? refuting_cuts() : std::nullopt) {	^unit_refutation_test$
 rounding-used-cuts	compiler/refutation/src/refute.cpp	if ((*multipliers)[standing + index] != 0) {	if (false) {	^unit_refutation_test$
 directive-spliced-lines	compiler/frontend/src/lexer.cpp	while (!is_marker && cursor < text_.size() && cursor > offset_ &&	while (false && cursor < text_.size() && cursor > offset_ &&	^unit_lexer_test$|^formatter_test$
@@ -1276,7 +1280,7 @@ table-concluded-found	compiler/automation/src/tables.cpp	offer_sides(InScope{std
 table-concluded-supposed	compiler/automation/src/tables.cpp	const Scope available = in_scope(search);	const Scope available{};	^e2e_trailing_zeros$
 table-concluded-cases	compiler/automation/src/tables.cpp	return states_a_case(*conjunction->left, table) || states_a_case(*conjunction->right, table);	return conjunction == nullptr;	^e2e_trailing_zeros$
 rounding-substituted-rows-offered	compiler/refutation/src/integer_rounding.cpp	changed.push_back(next.size());	static_cast<void>(next.size());	^unit_refutation_test$
-refutation-strongest-row-kept	compiler/refutation/src/refute.cpp	} else if (rows[index].constant > rows[kept[first[index]]].constant) {	} else if (false) {	^unit_refutation_test$
+refutation-strongest-row-kept	compiler/refutation/src/elimination.cpp	if (rows[index].constant > rows[kept[same]].constant) {	if (false) {	^unit_refutation_test$
 implied-premise-without-cases	compiler/automation/src/arithmetic.cpp	premise = without_cases(boolean_budget_, [&] { return prove(*implication->premise); });	premise = prove(*implication->premise);	^e2e_integer_divisibility$
 implied-premise-arithmetic-first	compiler/automation/src/arithmetic.cpp	for (const bool searched : {false, true}) {	for (const bool searched : {true}) {	^e2e_guarded_cases$
 restated-facts	compiler/automation/src/arithmetic.cpp	if (auto fact = restating()) {	if (auto fact = std::optional<k::ArithmeticFact>{}) {	^e2e_guarded_cases$

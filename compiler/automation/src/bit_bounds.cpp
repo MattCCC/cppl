@@ -332,15 +332,16 @@ std::optional<Known> exactly(const k::Proposition& statement, k::ProofTerm proof
             return std::nullopt;
         }
         k::Proposition conclusion = *premise->conclusion;
-        proof = k::ProofTerm::implication_elimination(current, std::move(proof), stated->evidence);
+        proof = k::ProofTerm::implication_elimination(current, std::move(proof), stated->evidence.proof());
         current = std::move(conclusion);
     }
     return Known{std::move(current), std::move(proof)};
 }
 
 Known conjoined(Known left, Known right) {
-    return Known{conjunction(std::move(left.proposition), std::move(right.proposition)),
-                 k::ProofTerm::conjunction_introduction(std::move(left.evidence), std::move(right.evidence))};
+    return Known{
+        conjunction(std::move(left.proposition), std::move(right.proposition)),
+        k::ProofTerm::conjunction_introduction(std::move(left.evidence).proof(), std::move(right.evidence).proof())};
 }
 
 // The invariant of a block of positions, where it is known, with `both` the
@@ -417,7 +418,7 @@ class Bounds {
         }
         // Each cut proves the same conclusion, the innermost first; a lemma's
         // evidence is closed, so it stands outside the hypotheses after it.
-        k::ProofTerm proof = std::move(stated->evidence);
+        k::ProofTerm proof = std::move(stated->evidence).proof();
         for (std::size_t index = used.size(); index-- > 0;) {
             proof = cut(statements[index], stated->proposition, std::move(proof), std::move(used[index].proof));
         }
@@ -453,7 +454,7 @@ class Bounds {
             return std::nullopt;
         }
         Scope scope(premises);
-        scope.suppose(bits->proposition, std::move(bits->evidence));
+        scope.suppose(bits->proposition, std::move(bits->evidence).proof());
         scope.destructure();
         auto under = detail::establish(refuter_, binders, scope.facts(), conclusion);
         return checked(binders.size(), premises, conclusion, std::move(scope).close(conclusion, std::move(under)));
@@ -615,12 +616,12 @@ class Bounds {
         const k::Term digit = bit(type_, value, position);
         const k::Term next = quotient(value, static_cast<std::uint16_t>(position + 1));
         const k::Term at[] = {whole};
-        auto halves = exactly(halving_->proposition, halving_->evidence, at, {});
+        auto halves = exactly(halving_->proposition, halving_->evidence.proof(), at, {});
         if (!halves) {
             return std::nullopt;
         }
         k::ProofTerm doubling =
-            k::ProofTerm::conjunction_elimination(halves->proposition, std::move(halves->evidence), false);
+            k::ProofTerm::conjunction_elimination(halves->proposition, std::move(halves->evidence).proof(), false);
         const k::Term two = literal(2);
         const k::Term doubled = plus(type_, detail::times(type_, two, half), digit);
         // The motive, with its hole the innermost bound variable: every other
@@ -676,7 +677,7 @@ class Bounds {
                                      lower->both,
                                      upper->both};
         const Known facts[] = {conjoined(std::move(lower->invariant), std::move(upper->invariant))};
-        auto merged = exactly(merge->second->proposition, merge->second->evidence, arguments, facts);
+        auto merged = exactly(merge->second->proposition, merge->second->evidence.proof(), arguments, facts);
         if (!merged) {
             return std::nullopt;
         }
@@ -696,7 +697,7 @@ class Bounds {
         const k::Term bound = capacity(length);
         k::ProofTerm restated = k::ProofTerm::equality_elimination(
             k::Type{type_}, first_sum, first_joined, invariant(type_, lifted(both), hole, lifted(second_joined), bound),
-            k::ProofTerm::reflexivity(), std::move(merged->evidence));
+            k::ProofTerm::reflexivity(), std::move(merged->evidence).proof());
         restated = k::ProofTerm::equality_elimination(k::Type{type_}, second_sum, second_joined,
                                                       invariant(type_, lifted(both), lifted(first_sum), hole, bound),
                                                       k::ProofTerm::reflexivity(), std::move(restated));
@@ -712,7 +713,7 @@ class Bounds {
         // Each bit's bound by 1 the definition of its quotient or remainder
         // decides.
         const k::Term arguments[] = {first_bit, second_bit};
-        auto used = detail::apply(refuter_, binders, {}, leaf_->proposition, leaf_->evidence, arguments);
+        auto used = detail::apply(refuter_, binders, {}, leaf_->proposition, leaf_->evidence.proof(), arguments);
         if (!used) {
             return std::nullopt;
         }
@@ -736,10 +737,11 @@ class Bounds {
         const k::Term one = literal(1);
         const k::Proposition first_motive = invariant(type_, lifted(both), hole, lifted(second_bit), one);
         const k::Proposition second_motive = invariant(type_, lifted(both), lifted(first_sum), hole, one);
-        k::ProofTerm restated = k::ProofTerm::equality_elimination(
-            k::Type{type_}, first_sum, first_bit, first_motive, std::move(first->evidence), std::move(used->evidence));
+        k::ProofTerm restated =
+            k::ProofTerm::equality_elimination(k::Type{type_}, first_sum, first_bit, first_motive,
+                                               std::move(first->evidence).proof(), std::move(used->evidence).proof());
         restated = k::ProofTerm::equality_elimination(k::Type{type_}, second_sum, second_bit, second_motive,
-                                                      std::move(second->evidence), std::move(restated));
+                                                      std::move(second->evidence).proof(), std::move(restated));
         return Block{Known{invariant(type_, both, first_sum, second_sum, one), std::move(restated)}, both, 1};
     }
 
@@ -846,7 +848,7 @@ std::optional<kernel::ProofTerm> bitwise_evidence(Refuter& refuter, std::span<co
             return std::nullopt;
         }
         fitting.push_back(*std::get<k::And>(stated->proposition.node).right);
-        scope.suppose(std::move(stated->proposition), std::move(stated->evidence));
+        scope.suppose(std::move(stated->proposition), std::move(stated->evidence).proof());
     }
     // Each fact drawn from a pair's bounds by the eliminations that reach it,
     // so that only the conjunctions above a fact the step uses are restated.
@@ -861,7 +863,7 @@ std::optional<kernel::ProofTerm> bitwise_evidence(Refuter& refuter, std::span<co
             continue;
         }
         if (auto fitted = detail::apply(refuter, binders, std::span{known}.first(drawn), known[index].proposition,
-                                        known[index].evidence, {})) {
+                                        known[index].evidence.proof(), {})) {
             known.push_back(std::move(*fitted));
         }
     }

@@ -22,6 +22,7 @@
 #include "cppl/testing/kernel_generator.hpp"
 #include "cppl/testing/test.hpp"
 
+#include <cstddef>
 #include <cstdint>
 #include <iostream>
 #include <optional>
@@ -67,6 +68,28 @@ bool accepts(const k::Proposition& goal, const k::ProofTerm& proof) {
     return accepts(context, goal, proof);
 }
 
+// The case analyses `proof` makes, beneath what it introduces.
+std::size_t case_analyses(const k::ProofTerm& proof) {
+    if (const auto* quantified = std::get_if<k::ForallIntroduction>(&proof.node)) {
+        return case_analyses(*quantified->body);
+    }
+    if (const auto* supposed = std::get_if<k::ImplicationIntroduction>(&proof.node)) {
+        return case_analyses(*supposed->body);
+    }
+    const auto* cases = std::get_if<k::DisjunctionElimination>(&proof.node);
+    return cases == nullptr ? 0 : 1 + case_analyses(*cases->left_case) + case_analyses(*cases->right_case);
+}
+
+// forall x. (x == 0 || x == 1) -> (x == 2 || x == 3) -> ... -> conclusion.
+k::Proposition under_disjunctions(std::int64_t premises, k::Proposition conclusion) {
+    while (premises-- > 0) {
+        conclusion = k::Proposition::implication(
+            k::Proposition::disjunction(equal(var(0), word(2 * premises)), equal(var(0), word((2 * premises) + 1))),
+            std::move(conclusion));
+    }
+    return for_word(std::move(conclusion));
+}
+
 // The equalities a proposition states outside any quantifier, through its
 // implications, conjunctions and disjunctions.
 void equalities_of(const k::Proposition& proposition, std::vector<const k::Eq*>& found) {
@@ -101,11 +124,11 @@ CPPL_TEST(a_rewrite_fills_a_context_the_goal_is_the_instance_of) {
 
     // forall y x. x == 3 -> x + y == 3 + y, by rewriting with the premise.
     const k::Proposition goal = for_word(for_word(k::Proposition::implication(equal(var(0), word(3)), body)));
-    CPPL_CHECK(accepts(goal, o::automatic_evidence(goal)));
+    CPPL_CHECK(accepts(goal, o::automatic_evidence(k::Context{}, goal)));
     // forall x. x == 3 -> x + 1 == 4: the rest is closed by definition.
     const k::Proposition successor =
         for_word(k::Proposition::implication(equal(var(0), word(3)), equal(add(var(0), word(1)), word(4))));
-    CPPL_CHECK(accepts(successor, o::automatic_evidence(successor)));
+    CPPL_CHECK(accepts(successor, o::automatic_evidence(k::Context{}, successor)));
 }
 
 // SPEC: PROOF-011
@@ -116,9 +139,23 @@ CPPL_TEST(a_rewrite_fills_a_context_the_goal_is_the_instance_of) {
 CPPL_TEST(a_rewrite_from_the_right_side_turns_the_equality_around) {
     const k::Proposition goal =
         for_word(k::Proposition::implication(equal(add(word(3), word(0)), var(0)), equal(var(0), word(3))));
-    CPPL_CHECK(accepts(goal, o::automatic_evidence(goal)));
+    CPPL_CHECK(accepts(goal, o::automatic_evidence(k::Context{}, goal)));
     // Not by definition alone.
     CPPL_CHECK(!accepts(goal, o::definitional_evidence(goal)));
+}
+
+// Twelve disjunctive premises have 4096 branches. Where none closes the goal the
+// kernel refuses the first, so no other is built; where each does, all are.
+CPPL_TEST(a_candidate_ends_at_the_first_branch_nothing_closes) {
+    const k::Proposition fails = under_disjunctions(12, equal(word(100), word(200)));
+    const k::ProofTerm refused = o::automatic_evidence(k::Context{}, fails);
+    CPPL_CHECK(!accepts(fails, refused));
+    CPPL_CHECK(case_analyses(refused) == 12);
+
+    const k::Proposition holds = under_disjunctions(3, equal(add(word(100), word(200)), word(300)));
+    const k::ProofTerm whole = o::automatic_evidence(k::Context{}, holds);
+    CPPL_CHECK(accepts(holds, whole));
+    CPPL_CHECK(case_analyses(whole) == 7);
 }
 
 // SPEC: PROOF-011

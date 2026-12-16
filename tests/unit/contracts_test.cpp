@@ -417,7 +417,8 @@ CPPL_TEST(result_substitution_closes_over_the_correct_parameter) {
     CPPL_CHECK(obligation.origin == o::Origin::FunctionContract);
     CPPL_CHECK(!obligation.law.has_value());
     CPPL_CHECK(program.proof_for(obligation) == nullptr);
-    CPPL_CHECK(k::check(program.context, obligation.goal, o::automatic_evidence(obligation.goal), {}).has_value());
+    CPPL_CHECK(k::check(program.context, obligation.goal, o::automatic_evidence(program.context, obligation.goal), {})
+                   .has_value());
 }
 
 CPPL_TEST(changing_the_return_changes_the_obligation_and_invalidates_the_proof) {
@@ -427,13 +428,13 @@ CPPL_TEST(changing_the_return_changes_the_obligation_and_invalidates_the_proof) 
     const auto changed = generate(std::move(wrong));
     CPPL_CHECK(correct.obligations.front().id.text() != changed.obligations.front().id.text());
     const auto& goal = changed.obligations.front().goal;
-    CPPL_CHECK(!k::check(changed.context, goal, o::automatic_evidence(goal), {}).has_value());
+    CPPL_CHECK(!k::check(changed.context, goal, o::automatic_evidence(changed.context, goal), {}).has_value());
 }
 
 CPPL_TEST(automatic_equality_rewrite_requires_kernel_checked_hypothesis_evidence) {
     const k::Context context;
     const auto goal = conditional(true);
-    auto evidence = o::automatic_evidence(goal);
+    auto evidence = o::automatic_evidence(context, goal);
     CPPL_CHECK(k::check(context, goal, evidence, {}).has_value());
     auto& forall = std::get<k::ForallIntroduction>(evidence.node);
     auto& implies = std::get<k::ImplicationIntroduction>(forall.body->node);
@@ -445,7 +446,7 @@ CPPL_TEST(automatic_equality_rewrite_requires_kernel_checked_hypothesis_evidence
                                                  k::ProofTerm::hypothesis(k::HypothesisIndex{1}), *rewrite.evidence)));
     CPPL_CHECK(!k::check(context, goal, forged, {}).has_value());
     const auto wrong = conditional(false);
-    CPPL_CHECK(!k::check(context, wrong, o::automatic_evidence(wrong), {}).has_value());
+    CPPL_CHECK(!k::check(context, wrong, o::automatic_evidence(context, wrong), {}).has_value());
     CPPL_CHECK(!k::check(context, goal, o::definitional_evidence(goal), {}).has_value());
 }
 
@@ -456,10 +457,10 @@ CPPL_TEST(automatic_hypotheses_are_shifted_under_later_quantifiers) {
     const auto outer = k::Proposition::equality(kUnsigned, k::Term::variable(k::VarIndex{1}), zero);
     const auto goal = k::Proposition::for_all(
         kUnsigned, k::Proposition::implication(premise, k::Proposition::for_all(kUnsigned, outer)));
-    CPPL_CHECK(k::check(context, goal, o::automatic_evidence(goal), {}).has_value());
+    CPPL_CHECK(k::check(context, goal, o::automatic_evidence(context, goal), {}).has_value());
     const auto captured = k::Proposition::for_all(
         kUnsigned, k::Proposition::implication(premise, k::Proposition::for_all(kUnsigned, premise)));
-    CPPL_CHECK(!k::check(context, captured, o::automatic_evidence(captured), {}).has_value());
+    CPPL_CHECK(!k::check(context, captured, o::automatic_evidence(context, captured), {}).has_value());
 }
 
 // A goal nesting thousands of quantifiers and implications, as an obligation over
@@ -493,9 +494,9 @@ int opened_levels(const k::ProofTerm& evidence) {
 CPPL_TEST(automatic_evidence_opens_a_deep_goal_without_a_frame_per_level) {
     const k::Context context;
     const auto shallow = nested_goal(100);
-    CPPL_CHECK(k::check(context, shallow, o::automatic_evidence(shallow), {}).has_value());
+    CPPL_CHECK(k::check(context, shallow, o::automatic_evidence(context, shallow), {}).has_value());
     auto deep = std::make_unique<k::Proposition>(nested_goal(3000));
-    auto evidence = std::make_unique<k::ProofTerm>(o::automatic_evidence(*deep));
+    auto evidence = std::make_unique<k::ProofTerm>(o::automatic_evidence(context, *deep));
     CPPL_CHECK(opened_levels(*evidence) == 6000);
     CPPL_CHECK(!k::check(context, *deep, *evidence, {}).has_value());
 #if CPPL_THREAD_SANITIZER
@@ -530,7 +531,7 @@ CPPL_TEST(call_composition_preserves_parameter_and_result_scope) {
 CPPL_TEST(caller_cannot_replace_missing_summary_evidence_with_body_unfolding) {
     auto program = composed();
     const auto& goal = program.obligations.back().goal;
-    CPPL_CHECK(k::check(program.context, goal, o::automatic_evidence(goal), {}).has_value());
+    CPPL_CHECK(k::check(program.context, goal, o::automatic_evidence(program.context, goal), {}).has_value());
     program.contracts.back().paths.front().reasoning_goal = abstract_caller(false);
     cppl::diagnostics::Engine engine;
     const auto results = cppl::automation::verify(program, engine);
@@ -542,7 +543,7 @@ CPPL_TEST(a_proved_abstract_goal_cannot_import_a_forged_callee_summary) {
     auto program = composed();
     program.contracts.back().paths.front().reasoning_goal = abstract_caller(true, true);
     const auto& goal = program.contracts.back().paths.front().reasoning_goal;
-    CPPL_CHECK(k::check(program.context, goal, o::automatic_evidence(goal), {}).has_value());
+    CPPL_CHECK(k::check(program.context, goal, o::automatic_evidence(program.context, goal), {}).has_value());
     cppl::diagnostics::Engine engine;
     const auto results = cppl::automation::verify(program, engine);
     CPPL_CHECK(!results.back().verdict.is_proven());

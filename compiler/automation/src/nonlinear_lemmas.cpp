@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <ranges>
 #include <span>
@@ -49,11 +50,41 @@ k::Proposition at_most(const k::IntType& type, k::Term lhs, k::Term rhs) {
     return k::predicate(k::Term::primitive(k::PrimOp::LessEqual, type, {std::move(lhs), std::move(rhs)}), true);
 }
 
-void split(const k::Proposition& proposition, k::ProofTerm evidence, std::vector<Known>& into) {
+Held Held::side(std::shared_ptr<const k::Proposition> whole, bool right) const {
+    Held drawn = *this;
+    drawn.sides_.push_back(Side{std::move(whole), right});
+    return drawn;
+}
+
+k::ProofTerm Held::reached(k::ProofTerm from) const {
+    for (const Side& side : sides_) {
+        from = k::ProofTerm::conjunction_elimination(*side.whole, std::move(from), side.right);
+    }
+    return from;
+}
+
+k::ProofTerm Held::proof() const& {
+    return reached(root_->proof);
+}
+
+k::ProofTerm Held::proof() && {
+    const std::shared_ptr<Root> root = std::move(root_);
+    return reached(root.use_count() == 1 ? std::move(root->proof) : root->proof);
+}
+
+std::size_t Held::size() const {
+    if (!root_->size) {
+        root_->size = evidence_size(root_->proof, std::max(kMaxStepEvidence, kMaxKeptEvidence) + 1);
+    }
+    return *root_->size;
+}
+
+void split(const k::Proposition& proposition, const Held& evidence, std::vector<Known>& into) {
     into.push_back(Known{proposition, evidence});
     if (const auto* conjunction = std::get_if<k::And>(&proposition.node)) {
-        split(*conjunction->left, k::ProofTerm::conjunction_elimination(proposition, evidence, false), into);
-        split(*conjunction->right, k::ProofTerm::conjunction_elimination(proposition, std::move(evidence), true), into);
+        const auto whole = std::make_shared<const k::Proposition>(proposition);
+        split(*conjunction->left, evidence.side(whole, false), into);
+        split(*conjunction->right, evidence.side(whole, true), into);
     }
 }
 
@@ -92,8 +123,11 @@ bool follows(Refuter& refuter, std::span<const k::Type> binders, std::span<const
 
 // Each fact carries its own evidence, a lemma's whole proof among them, so a
 // step that restated every fact in scope would copy every proof into every
-// step; `Refuter::step` names those its certificate draws on. A step whose
-// copies would pass its bound is not built.
+// step; `Refuter::step` names those its certificate draws on. Where it draws
+// several sides of one conjunction, the proof of that conjunction is in the
+// step once: the step is shown under what each proof proves, as premises, and
+// those are then discharged. A step whose copies would pass its bound is not
+// built.
 std::optional<k::ProofTerm> linear(Refuter& refuter, std::span<const k::Type> binders, std::span<const Known> facts,
                                    const k::Proposition& goal) {
     const auto offered = offered_of(facts);
@@ -104,18 +138,62 @@ std::optional<k::ProofTerm> linear(Refuter& refuter, std::span<const k::Type> bi
     if (!step) {
         return std::nullopt;
     }
+    std::vector<const Known*> drawn;
+    // The first fact drawn from each proof.
+    std::vector<const Known*> proofs;
     EvidenceBudget copied(kMaxStepEvidence);
-    if (!std::ranges::all_of(step->facts,
-                             [&](std::size_t index) { return copied.take(offered->facts[index]->evidence); })) {
-        return std::nullopt;
-    }
-    std::vector<k::ArithmeticFact> used;
-    used.reserve(step->facts.size());
     for (const std::size_t index : step->facts) {
-        const Known& fact = *offered->facts[index];
-        used.push_back(k::ArithmeticFact{fact.proposition, k::Box<k::ProofTerm>{fact.evidence}});
+        const Known* fact = offered->facts[index];
+        drawn.push_back(fact);
+        if (std::ranges::none_of(proofs, [&](const Known* other) { return other->evidence.shares(fact->evidence); })) {
+            if (!copied.take(fact->evidence.size())) {
+                return std::nullopt;
+            }
+            proofs.push_back(fact);
+        }
     }
-    return k::ProofTerm::linear_arithmetic(std::move(used), std::move(step->certificate));
+    // Stating a premise twice costs less than a second copy of any proof that
+    // is more than a few steps long.
+    constexpr std::size_t kWorthSharing = 256;
+    const bool shared = proofs.size() < drawn.size() && std::ranges::any_of(
+                                                            drawn,
+                                                            [&](const Known* fact) {
+                                                                return !std::ranges::contains(proofs, fact) &&
+                                                                       fact->evidence.size() >= kWorthSharing;
+                                                            });
+    const auto premise = [](const Known& fact) -> const k::Proposition& {
+        const k::Proposition* whole = fact.evidence.whole();
+        return whole == nullptr ? fact.proposition : *whole;
+    };
+    std::vector<k::ArithmeticFact> used;
+    used.reserve(drawn.size());
+    for (const Known* fact : drawn) {
+        if (!shared) {
+            used.push_back(k::ArithmeticFact{fact->proposition, k::Box<k::ProofTerm>{fact->evidence.proof()}});
+            continue;
+        }
+        const auto held =
+            std::ranges::find_if(proofs, [&](const Known* other) { return other->evidence.shares(fact->evidence); });
+        const auto innermost = static_cast<std::uint32_t>(proofs.end() - held - 1);
+        used.push_back(k::ArithmeticFact{
+            fact->proposition,
+            k::Box<k::ProofTerm>{fact->evidence.reached(k::ProofTerm::hypothesis(k::HypothesisIndex{innermost}))}});
+    }
+    k::ProofTerm proof = k::ProofTerm::linear_arithmetic(std::move(used), std::move(step->certificate));
+    if (!shared) {
+        return proof;
+    }
+    k::Proposition statement = goal;
+    for (const Known* fact : proofs | std::views::reverse) {
+        statement = k::Proposition::implication(premise(*fact), std::move(statement));
+        proof = k::ProofTerm::implication_introduction(premise(*fact), std::move(proof));
+    }
+    for (const Known* fact : proofs) {
+        k::Proposition conclusion = *std::get<k::Implies>(statement.node).conclusion;
+        proof = k::ProofTerm::implication_elimination(statement, std::move(proof), fact->evidence.held());
+        statement = std::move(conclusion);
+    }
+    return proof;
 }
 
 std::optional<k::ProofTerm> establish(Refuter& refuter, std::span<const k::Type> binders, std::span<const Known> facts,
@@ -133,7 +211,7 @@ std::optional<k::ProofTerm> establish(Refuter& refuter, std::span<const k::Type>
     }
     const auto stated = std::ranges::find_if(facts, [&](const Known& fact) { return fact.proposition == goal; });
     if (stated != facts.end()) {
-        return stated->evidence;
+        return stated->evidence.proof();
     }
     return linear(refuter, binders, facts, goal);
 }
@@ -475,7 +553,7 @@ std::optional<Known> monotone_at(const Frame& frame, const Monotone& lemma, cons
     }
     return Known{k::instantiate(motive, factor),
                  k::ProofTerm::equality_elimination(k::Type{type}, factor, back, motive, std::move(*equal),
-                                                    std::move(used->evidence))};
+                                                    std::move(used->evidence).proof())};
 }
 
 k::Proposition rectangle_statement(const Rectangle& lemma, const std::pair<Wide, Wide>& ends) {
@@ -568,7 +646,7 @@ const Lemma* Lemmas::rectangle(const Rectangle& lemma) {
                 complete = false;
                 break;
             }
-            split(at->proposition, std::move(at->evidence), facts);
+            split(at->proposition, at->evidence, facts);
         }
         std::optional<k::ProofTerm> body;
         if (complete) {
@@ -627,7 +705,7 @@ const Lemma* Lemmas::square(const k::IntType& type, Wide low, Wide high) {
                 auto at = apply(refuter_, frame.binders(), facts, range.statement, range.proof, arguments);
                 std::optional<k::ProofTerm> body;
                 if (at) {
-                    split(at->proposition, std::move(at->evidence), facts);
+                    split(at->proposition, at->evidence, facts);
                     body = establish(refuter_, frame.binders(), facts, peeled.conclusion);
                 }
                 frame.discharge();
@@ -693,7 +771,7 @@ const Lemma* Lemmas::ordered(const Monotone& lemma) {
         auto at = monotone_at(frame, lemma, monotonicity->statement, peeled.premises.size(), f, g, h);
         std::optional<k::ProofTerm> body;
         if (at) {
-            split(at->proposition, std::move(at->evidence), facts);
+            split(at->proposition, at->evidence, facts);
             body = establish(refuter_, frame.binders(), facts, peeled.conclusion);
         }
         frame.discharge();

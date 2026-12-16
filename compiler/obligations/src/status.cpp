@@ -1,6 +1,7 @@
 #include "cppl/obligations/status.hpp"
 
 #include "cppl/kernel/check.hpp"
+#include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/substitution.hpp"
@@ -12,6 +13,8 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <deque>
+#include <limits>
 #include <optional>
 #include <ranges>
 #include <string>
@@ -158,76 +161,140 @@ struct Supposed {
 // selects a shape; it never decides that a proposition holds, and every shape it
 // produces is put to the kernel.
 struct Shaping {
-    std::vector<Supposed>& supposed;
+    const kernel::Context& context;
     // Which side of a disjunctive goal to introduce.
     bool prefer_right = false;
+    // A deque, since what is available refers into it while more is supposed.
+    std::deque<Supposed> supposed = {};
     // Disjunctive premises already split on the way here, so each is split once
     // and the case analysis terminates.
-    std::vector<kernel::Proposition> split;
+    std::vector<kernel::Proposition> split = {};
+    // A goal was met that nothing here closes. The kernel checks a candidate in
+    // the order it is built and refuses this one there, so what would stand
+    // after that goal is not built: n disjunctive premises have 2^n branches.
+    bool stuck = false;
 };
 
-// What a premise standing in scope makes available, with the evidence that
-// reaches it. A conjunction offers itself and, by conjunction elimination, what
-// each of its sides offers in turn.
-//
-// A disjunction offers only itself: neither side follows from it. Using one is
-// the case analysis below.
-void reachable(const kernel::Proposition& premise, kernel::ProofTerm evidence,
-               std::vector<std::pair<kernel::Proposition, kernel::ProofTerm>>& available) {
-    available.emplace_back(premise, evidence);
-    if (const auto* conjunction = std::get_if<kernel::And>(&premise.node)) {
-        reachable(*conjunction->left, kernel::ProofTerm::conjunction_elimination(premise, evidence, false), available);
-        reachable(*conjunction->right, kernel::ProofTerm::conjunction_elimination(premise, std::move(evidence), true),
-                  available);
+// Everything the supposed premises make available at one depth, innermost
+// premise first, then what their implications offer. Each entry states how its
+// evidence is reached; only the evidence a candidate uses is built.
+class Available {
+  public:
+    Available(const std::deque<Supposed>& supposed, std::size_t binders) {
+        for (std::size_t position = supposed.size(); position > 0; --position) {
+            const Supposed& entry = supposed[position - 1];
+            const kernel::Proposition* proposition = &entry.proposition;
+            if (entry.binders != binders) {
+                proposition = &shifted_.emplace_back(
+                    kernel::shift(entry.proposition, static_cast<std::uint32_t>(binders - entry.binders)));
+            }
+            reachable({proposition, Reached::Supposed, supposed.size() - position, 0});
+        }
+        chain();
     }
-}
 
-// An implication available here offers its conclusion wherever its premise is
-// available too, by implication elimination: the postcondition of a verified
-// call or of a validation relating a Boolean result to a proposition, used with
-// the path's fact about that result (SPEC.md RUNTIMECHECK-006,
-// RUNTIMECHECK-011). The premise must be available exactly as stated; nothing
-// is searched for. Each implication is used at most once, so this terminates,
-// and the conclusions are offered after everything the premises offered.
-void chain(std::vector<std::pair<kernel::Proposition, kernel::ProofTerm>>& available) {
-    std::vector<bool> used(available.size(), false);
-    for (bool progress = true; progress;) {
-        progress = false;
-        for (std::size_t index = 0; index < available.size(); ++index) {
-            used.resize(available.size(), false);
-            const auto* implication = std::get_if<kernel::Implies>(&available[index].first.node);
-            if (used[index] || implication == nullptr) {
-                continue;
+    [[nodiscard]] std::size_t size() const {
+        return entries_.size();
+    }
+    [[nodiscard]] const kernel::Proposition& operator[](std::size_t index) const {
+        return *entries_[index].proposition;
+    }
+    [[nodiscard]] std::optional<std::size_t> find(const kernel::Proposition& proposition, std::size_t from = 0) const {
+        for (std::size_t index = from; index < entries_.size(); ++index) {
+            if (*entries_[index].proposition == proposition) {
+                return index;
             }
-            const auto premise = std::ranges::find_if(
-                available, [&](const auto& entry) { return entry.first == *implication->premise; });
-            if (premise == available.end()) {
-                continue;
-            }
-            used[index] = true;
-            kernel::Proposition conclusion = *implication->conclusion;
-            kernel::ProofTerm evidence = kernel::ProofTerm::implication_elimination(
-                available[index].first, available[index].second, premise->second);
-            reachable(conclusion, std::move(evidence), available);
-            progress = true;
+        }
+        return std::nullopt;
+    }
+    [[nodiscard]] kernel::ProofTerm evidence(std::size_t index) const {
+        const Entry& entry = entries_[index];
+        switch (entry.reached) {
+            case Reached::Supposed:
+                return kernel::ProofTerm::hypothesis(kernel::HypothesisIndex{static_cast<std::uint32_t>(entry.from)});
+            case Reached::Left:
+            case Reached::Right:
+                return kernel::ProofTerm::conjunction_elimination(
+                    *entries_[entry.from].proposition, evidence(entry.from), entry.reached == Reached::Right);
+            case Reached::Concluded:
+                break;
+        }
+        return kernel::ProofTerm::implication_elimination(*entries_[entry.from].proposition, evidence(entry.from),
+                                                          evidence(entry.premise));
+    }
+
+  private:
+    enum class Reached : std::uint8_t { Supposed, Left, Right, Concluded };
+    struct Entry {
+        const kernel::Proposition* proposition = nullptr;
+        Reached reached = Reached::Supposed;
+        // The hypothesis supposed, or the entry this one was reached from.
+        std::size_t from = 0;
+        std::size_t premise = 0;
+    };
+
+    // A conjunction offers itself and, by conjunction elimination, what each of
+    // its sides offers in turn.
+    //
+    // A disjunction offers only itself: neither side follows from it. Using one
+    // is the case analysis below.
+    void reachable(const Entry& entry) {
+        const std::size_t index = entries_.size();
+        entries_.push_back(entry);
+        if (const auto* conjunction = std::get_if<kernel::And>(&entry.proposition->node)) {
+            reachable({&*conjunction->left, Reached::Left, index, 0});
+            reachable({&*conjunction->right, Reached::Right, index, 0});
         }
     }
-}
 
-// Every proposition the supposed premises make available at this depth,
-// innermost premise first, then what their implications offer.
-std::vector<std::pair<kernel::Proposition, kernel::ProofTerm>> in_scope(const std::vector<Supposed>& supposed,
-                                                                        std::size_t binders) {
-    std::vector<std::pair<kernel::Proposition, kernel::ProofTerm>> available;
-    for (std::size_t position = supposed.size(); position > 0; --position) {
-        const Supposed& entry = supposed[position - 1];
-        reachable(kernel::shift(entry.proposition, static_cast<std::uint32_t>(binders - entry.binders)),
-                  kernel::ProofTerm::hypothesis(
-                      kernel::HypothesisIndex{static_cast<std::uint32_t>(supposed.size() - position)}),
-                  available);
+    // An implication available here offers its conclusion wherever its premise is
+    // available too, by implication elimination: the postcondition of a verified
+    // call or of a validation relating a Boolean result to a proposition, used with
+    // the path's fact about that result (SPEC.md RUNTIMECHECK-006,
+    // RUNTIMECHECK-011). The premise must be available exactly as stated; nothing
+    // is searched for. Each implication is used at most once, so this terminates,
+    // and the conclusions are offered after everything the premises offered.
+    void chain() {
+        // How many entries each implication has been looked for among, or all
+        // there will ever be once it is used.
+        constexpr std::size_t kUsed = std::numeric_limits<std::size_t>::max();
+        std::vector<std::size_t> searched(entries_.size(), 0);
+        for (bool progress = true; progress;) {
+            progress = false;
+            for (std::size_t index = 0; index < entries_.size(); ++index) {
+                searched.resize(entries_.size(), 0);
+                const auto* implication = std::get_if<kernel::Implies>(&entries_[index].proposition->node);
+                if (implication == nullptr || searched[index] == kUsed) {
+                    continue;
+                }
+                const auto premise = find(*implication->premise, searched[index]);
+                if (!premise) {
+                    searched[index] = entries_.size();
+                    continue;
+                }
+                searched[index] = kUsed;
+                reachable({&*implication->conclusion, Reached::Concluded, index, *premise});
+                progress = true;
+            }
+        }
     }
-    chain(available);
-    return available;
+
+    std::deque<kernel::Proposition> shifted_;
+    std::vector<Entry> entries_;
+};
+
+// Reflexivity, the evidence left for a goal nothing above closes, and whether
+// the kernel will refuse it there.
+kernel::ProofTerm by_reflexivity(const kernel::Proposition& goal, Shaping& shaping) {
+    const auto* equality = std::get_if<kernel::Eq>(&goal.node);
+    if (equality == nullptr) {
+        shaping.stuck = true;
+    } else {
+        const auto lhs = kernel::normalize(shaping.context, equality->lhs, kernel::CoreLimits{});
+        const auto rhs = kernel::normalize(shaping.context, equality->rhs, kernel::CoreLimits{});
+        shaping.stuck = !lhs || !rhs || !(*lhs == *rhs);
+    }
+    return kernel::ProofTerm::reflexivity();
 }
 
 kernel::ProofTerm shaped_evidence(const kernel::Proposition& goal, Shaping& shaping, std::size_t binders,
@@ -236,24 +303,22 @@ kernel::ProofTerm shaped_evidence(const kernel::Proposition& goal, Shaping& shap
 // Evidence for a goal that neither quantifies nor implies at its root.
 kernel::ProofTerm shaped_body(const kernel::Proposition& goal, Shaping& shaping, std::size_t binders,
                               std::size_t skip) {
-    const std::vector<std::pair<kernel::Proposition, kernel::ProofTerm>> available =
-        in_scope(shaping.supposed, binders);
+    const Available available(shaping.supposed, binders);
 
     // A goal that is exactly a premise supposed on the way in, or a side of one,
     // is closed by that premise, innermost first. This is a structural match
     // against what the goal itself introduced, not a search: no equality is used
     // to transform anything, and nothing outside the goal is consulted.
-    for (const auto& [proposition, evidence] : available) {
-        if (proposition == goal) {
-            return evidence;
-        }
+    if (const auto standing = available.find(goal)) {
+        return available.evidence(*standing);
     }
 
     // Each side of a conjunction is a goal in its own right, and the premises
     // standing here are available to both.
     if (const auto* conjunction = std::get_if<kernel::And>(&goal.node)) {
-        return kernel::ProofTerm::conjunction_introduction(shaped_evidence(*conjunction->left, shaping, binders),
-                                                           shaped_evidence(*conjunction->right, shaping, binders));
+        kernel::ProofTerm left = shaped_evidence(*conjunction->left, shaping, binders);
+        kernel::ProofTerm right = shaped_evidence(*conjunction->right, shaping, binders);
+        return kernel::ProofTerm::conjunction_introduction(std::move(left), std::move(right));
     }
 
     // A disjunctive goal is established by one of its sides. Which one is not
@@ -268,9 +333,10 @@ kernel::ProofTerm shaped_body(const kernel::Proposition& goal, Shaping& shaping,
     // A disjunctive premise is used by proving the goal again under each of its
     // sides. Nothing here resolves the disjunction: both branches are built, and
     // each side is supposed only inside its own branch.
-    for (const auto& [proposition, evidence] : available) {
+    for (std::size_t index = 0; index < available.size(); ++index) {
+        const kernel::Proposition& proposition = available[index];
         const auto* disjunction = std::get_if<kernel::Or>(&proposition.node);
-        if (disjunction == nullptr || std::ranges::find(shaping.split, proposition) != shaping.split.end()) {
+        if (disjunction == nullptr || std::ranges::contains(shaping.split, proposition)) {
             continue;
         }
         shaping.split.push_back(proposition);
@@ -283,12 +349,12 @@ kernel::ProofTerm shaped_body(const kernel::Proposition& goal, Shaping& shaping,
         kernel::ProofTerm left = under(*disjunction->left);
         kernel::ProofTerm right = under(*disjunction->right);
         shaping.split.pop_back();
-        return kernel::ProofTerm::disjunction_elimination(proposition, evidence, std::move(left), std::move(right));
+        return kernel::ProofTerm::disjunction_elimination(proposition, available.evidence(index), std::move(left),
+                                                          std::move(right));
     }
 
     for (std::size_t index = skip; index < available.size(); ++index) {
-        const auto& [proposition, evidence] = available[index];
-        const auto* equality = std::get_if<kernel::Eq>(&proposition.node);
+        const auto* equality = std::get_if<kernel::Eq>(&available[index].node);
         if (equality == nullptr) {
             continue;
         }
@@ -296,7 +362,7 @@ kernel::ProofTerm shaped_body(const kernel::Proposition& goal, Shaping& shaping,
         if (motive.has_value()) {
             const auto rewritten = kernel::instantiate(*motive, equality->rhs);
             return kernel::ProofTerm::equality_elimination(equality->type, equality->lhs, equality->rhs,
-                                                           std::move(*motive), evidence,
+                                                           std::move(*motive), available.evidence(index),
                                                            shaped_evidence(rewritten, shaping, binders, index + 1));
         }
         if (!(equality->type == kernel::Type{kernel::kBoolean})) {
@@ -306,7 +372,7 @@ kernel::ProofTerm shaped_body(const kernel::Proposition& goal, Shaping& shaping,
                     equality->type, equality->lhs, equality->rhs,
                     kernel::Proposition::equality(equality->type, kernel::shift(equality->rhs, 1),
                                                   kernel::Term::variable(kernel::VarIndex{0})),
-                    evidence, kernel::ProofTerm::reflexivity());
+                    available.evidence(index), kernel::ProofTerm::reflexivity());
                 const auto rewritten = kernel::instantiate(*motive, equality->lhs);
                 return kernel::ProofTerm::equality_elimination(equality->type, equality->rhs, equality->lhs,
                                                                std::move(*motive), std::move(symmetry),
@@ -315,7 +381,7 @@ kernel::ProofTerm shaped_body(const kernel::Proposition& goal, Shaping& shaping,
         }
     }
 
-    return kernel::ProofTerm::reflexivity();
+    return by_reflexivity(goal, shaping);
 }
 
 // `skip` is how many of the available propositions have already been rewritten
@@ -328,6 +394,9 @@ kernel::ProofTerm shaped_body(const kernel::Proposition& goal, Shaping& shaping,
 // stack, is what decides how many are too many.
 kernel::ProofTerm shaped_evidence(const kernel::Proposition& goal, Shaping& shaping, std::size_t binders,
                                   std::size_t skip) {
+    if (shaping.stuck) {
+        return kernel::ProofTerm::reflexivity();
+    }
     std::vector<const kernel::Proposition*> opened;
     const std::size_t supposed_before = shaping.supposed.size();
     const kernel::Proposition* inner = &goal;
@@ -380,9 +449,9 @@ kernel::ProofTerm definitional_evidence(const kernel::Proposition& goal, bool pr
     return kernel::ProofTerm::reflexivity();
 }
 
-kernel::ProofTerm automatic_evidence(const kernel::Proposition& goal, bool prefer_right) {
-    std::vector<Supposed> supposed;
-    Shaping shaping{supposed, prefer_right, {}};
+kernel::ProofTerm automatic_evidence(const kernel::Context& context, const kernel::Proposition& goal,
+                                     bool prefer_right) {
+    Shaping shaping{.context = context, .prefer_right = prefer_right};
     return shaped_evidence(goal, shaping, 0);
 }
 

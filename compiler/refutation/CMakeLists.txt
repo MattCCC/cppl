@@ -8,6 +8,7 @@
 # `contradiction` (GRAMMAR.md 5.6). It depends on nothing but the kernel's types.
 add_library(cppl_refutation STATIC
     src/assignment.cpp
+    src/elimination.cpp
     src/integer_rounding.cpp
     src/refute.cpp)
 

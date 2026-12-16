@@ -10,7 +10,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <vector>
 
 namespace cppl::refutation {
 
@@ -20,17 +19,6 @@ namespace cppl::refutation {
     mixed = (mixed ^ (mixed >> 30U)) * 0xbf58476d1ce4e5b9U;
     mixed = (mixed ^ (mixed >> 27U)) * 0x94d049bb133111ebU;
     return (mixed ^ (mixed >> 31U)) | 1U;
-}
-
-// The hash of a row's variable part.
-[[nodiscard]] inline std::uint64_t part_hash(const std::vector<kernel::Wide>& coefficients) {
-    std::uint64_t hash = 0;
-    for (std::size_t variable = 0; variable < coefficients.size(); ++variable) {
-        if (coefficients[variable] != 0) {
-            hash += static_cast<std::uint64_t>(coefficients[variable]) * row_weight(variable);
-        }
-    }
-    return hash;
 }
 
 // The hash of the row whose variable part hashes to `part`, with `constant`.

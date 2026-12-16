@@ -10,7 +10,7 @@ namespace cppl::automation {
 // restates, counted no further than `limit`.
 [[nodiscard]] std::size_t evidence_size(const kernel::ProofTerm& evidence, std::size_t limit);
 
-// Evidence owns what it restates, so a fact drawn from others holds a copy of
+// Evidence owns what it restates, so a fact shown from others holds a copy of
 // the evidence of each, and a chain of such facts grows by a factor at every
 // link. These bound what one linear step copies and what one search keeps;
 // past either the evidence is not built and the goal is left unproven. The
@@ -23,9 +23,8 @@ class EvidenceBudget {
   public:
     explicit EvidenceBudget(std::size_t nodes) : left_(nodes) {}
 
-    // Takes `copies` of `evidence` from what is left, or nothing where they do
-    // not fit.
-    [[nodiscard]] bool take(const kernel::ProofTerm& evidence, std::size_t copies = 1);
+    // Takes `size` nodes from what is left, or nothing where they do not fit.
+    [[nodiscard]] bool take(std::size_t size);
 
   private:
     std::size_t left_;

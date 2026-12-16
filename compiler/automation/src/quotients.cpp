@@ -154,7 +154,7 @@ class Search {
         if (std::ranges::any_of(facts_, [&](const Known& known) { return known.proposition == used->proposition; })) {
             return true;
         }
-        if (!kept_.take(used->evidence)) {
+        if (!kept_.take(used->evidence.size())) {
             return false;
         }
         facts_.push_back(std::move(*used));

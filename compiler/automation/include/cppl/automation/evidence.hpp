@@ -21,6 +21,9 @@ namespace cppl::automation {
 struct Evidence {
     kernel::ProofTerm proof;
     std::string strategy;
+    // The kernel's acceptance of `proof` for the goal it was proposed for, where
+    // it was put to the kernel and accepted.
+    std::optional<kernel::Acceptance> acceptance = std::nullopt;
 };
 
 class SearchCache;
