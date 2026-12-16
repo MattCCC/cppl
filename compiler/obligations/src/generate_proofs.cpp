@@ -42,8 +42,8 @@ using detail::generation::Body;
 using detail::generation::Candidate;
 using detail::generation::candidates_of;
 using detail::generation::certify_instantiation;
-using detail::generation::convert_equality;
-using detail::generation::convertible_equality;
+using detail::generation::converted;
+using detail::generation::convertible;
 using detail::generation::established_here;
 using detail::generation::instantiate_evidence;
 using detail::generation::Instantiation;
@@ -188,14 +188,18 @@ std::optional<kernel::ProofTerm> suppose(Body& body, const vir::ProofStep& step,
                 return suppose(body, step, assumed, rest, position, engine);
             });
         }
-        if (found != opened.memberships.end() || (behind != nullptr && states(*behind->premise))) {
+        const bool written_behind = behind != nullptr && states(*behind->premise);
+        if (found == opened.memberships.end() && !written_behind) {
+            if (const auto ranged = standing(kRange))
+                return named(*ranged);
+        }
+        if (found != opened.memberships.end() || written_behind ||
+            (behind != nullptr && convertible(body.context, *behind->premise, *written))) {
             passed.assign(opened.memberships.begin(), found);
             const kernel::Proposition* at = inner;
             for (std::size_t index = 0; index < passed.size(); ++index)
                 at = &*std::get<kernel::Implies>(at->node).conclusion;
             implication = std::get_if<kernel::Implies>(&at->node);
-        } else if (const auto ranged = standing(kRange)) {
-            return named(*ranged);
         }
     }
     if (implication == nullptr) {
@@ -205,7 +209,10 @@ std::optional<kernel::ProofTerm> suppose(Body& body, const vir::ProofStep& step,
         return std::nullopt;
     }
 
-    if (!states(*implication->premise)) {
+    // The goal may be an implication from what `P` converts to; `P` then stands by
+    // conversion of the premise the goal itself supposes (SPEC.md 15.6.4).
+    const bool stated = states(*implication->premise);
+    if (!stated && !convertible(body.context, *implication->premise, *written)) {
         report(engine, diagnostics::Category::ProofFailure, step.location,
                "'" + assumed.name + "' does not name the premise this goal supposes",
                "it states " + kernel::describe(*written) + ", and the premise is " +
@@ -221,11 +228,20 @@ std::optional<kernel::ProofTerm> suppose(Body& body, const vir::ProofStep& step,
         for (const kernel::Proposition& membership : passed) {
             body.assumptions.emplace_back(kRange, membership);
         }
-        body.assumptions.emplace_back(position, *implication->premise);
+        body.assumptions.emplace_back(stated ? position : kRange, *implication->premise);
+        if (!stated)
+            body.assumptions.emplace_back(position, written.value());
         rest = prove(body, *implication->conclusion, engine);
     }
     if (!rest.has_value()) {
         return std::nullopt;
+    }
+
+    if (!stated) {
+        rest = kernel::ProofTerm::implication_elimination(
+            kernel::Proposition::implication(*written, *implication->conclusion),
+            kernel::ProofTerm::implication_introduction(*written, std::move(*rest)),
+            converted(*implication->premise, *written, kernel::ProofTerm::hypothesis(kernel::HypothesisIndex{0})));
     }
 
     kernel::ProofTerm term = kernel::ProofTerm::implication_introduction(*implication->premise, std::move(*rest));
@@ -330,8 +346,8 @@ std::optional<kernel::ProofTerm> consume(Body& body, const vir::ProofStep& step,
                                                                 std::move(*discharged));
         state.proposition = std::move(conclusion);
     }
-    if (convertible_equality(body.context, state.proposition, target)) {
-        return convert_equality(state.proposition, target, std::move(state.term));
+    if (convertible(body.context, state.proposition, target)) {
+        return converted(state.proposition, target, std::move(state.term));
     }
     return std::move(state.term);
 }
@@ -786,7 +802,7 @@ std::optional<kernel::ProofTerm> establish(Body& body, const vir::ProofStep& ste
                 return std::nullopt;
             }
             const auto states = [&](const kernel::Proposition& stated) {
-                return stated == *written || convertible_equality(body.context, stated, *written);
+                return stated == *written || convertible(body.context, stated, *written);
             };
             if (std::optional<Instantiation> member =
                     at_members(body, candidates_of(body, let.arguments), *instantiated, states)) {
@@ -807,8 +823,8 @@ std::optional<kernel::ProofTerm> establish(Body& body, const vir::ProofStep& ste
             }
             if (instantiated->proposition == *written) {
                 established = std::move(instantiated->term);
-            } else if (convertible_equality(body.context, instantiated->proposition, *written)) {
-                established = convert_equality(instantiated->proposition, *written, std::move(instantiated->term));
+            } else if (convertible(body.context, instantiated->proposition, *written)) {
+                established = converted(instantiated->proposition, *written, std::move(instantiated->term));
             } else {
                 report(engine, diagnostics::Category::ProofFailure, step.location,
                        "'" + let.evidence->name + "' does not prove what '" + let.name + "' states",
