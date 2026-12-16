@@ -75,7 +75,7 @@ bool selects_element(CXCursor cursor) {
     for (unsigned depth = 0; depth < kMaxExpressionDepth; ++depth) {
         cursor = original_base_object(cursor);
         const CXCursorKind kind = clang_getCursorKind(cursor);
-        if (kind == CXCursor_ArraySubscriptExpr || kind == CXCursor_CallExpr) {
+        if (kind == CXCursor_ArraySubscriptExpr || kind == CXCursor_CallExpr || iterated_array(cursor).has_value()) {
             return true;
         }
         if (kind == CXCursor_DeclRefExpr) {
@@ -469,6 +469,27 @@ bool BodyLowering::form_elements(CXCursor cursor, Locals& state, const ResolvedA
     return true;
 }
 
+// How many elements the array that step `step` of `path` selects one of has, as
+// the places this body tracks the object `declaration` names by give it, or as
+// its declared type does where none is tracked; none where neither does.
+std::uint64_t BodyLowering::tracked_extent(const Locals& state, CXCursor declaration,
+                                           const std::vector<PlaceStep>& path, std::size_t step) const {
+    std::uint64_t extent = 0;
+    for (const Local& candidate : state) {
+        if (runs_along(candidate, declaration, path, step + 1)) {
+            extent = std::max<std::uint64_t>(extent, std::uint64_t{candidate.path[step].index} + 1);
+        }
+    }
+    if (extent == 0) {
+        const Type indexed =
+            declared_place_type(declaration, {path.begin(), path.begin() + static_cast<std::ptrdiff_t>(step)}, state);
+        if (indexed.representation.kind == source::RepresentationKind::Array) {
+            extent = indexed.projections.size();
+        }
+    }
+    return extent;
+}
+
 // The place `path` leads to in the object `declaration` names, whose steps that
 // select at a term select at `terms`: one this path formed already at those
 // terms, or a new one owing each of them below the extent of the array it
@@ -504,19 +525,7 @@ std::optional<std::size_t> BodyLowering::symbolic_element_at(Locals& state, CXCu
         if (path[step].kind != PlaceStep::Kind::SymbolicElement) {
             continue;
         }
-        std::uint64_t extent = 0;
-        for (const Local& candidate : state) {
-            if (runs_along(candidate, declaration, path, step + 1)) {
-                extent = std::max<std::uint64_t>(extent, std::uint64_t{candidate.path[step].index} + 1);
-            }
-        }
-        if (extent == 0) {
-            const Type indexed = declared_place_type(
-                declaration, {path.begin(), path.begin() + static_cast<std::ptrdiff_t>(step)}, state);
-            if (indexed.representation.kind == source::RepresentationKind::Array) {
-                extent = indexed.projections.size();
-            }
-        }
+        const std::uint64_t extent = tracked_extent(state, declaration, path, step);
         if (extent == 0) {
             rejection = "this subscript's array is not tracked storage of this body, so the extent its index must "
                         "lie within is unknown";
@@ -814,9 +823,10 @@ bool BodyLowering::materialize_derefs(CXCursor cursor, Locals& state, unsigned d
     // `std::array` is its element exactly as a built-in array's is. What a
     // pointer designates is a dereference place, formed under a capability
     // whichever element is selected, and an element of a `std::array` there
-    // forms none at a term. A reference to such an object names the same places.
+    // forms none at a term. A reference to such an object names the same places,
+    // and so does the element a range-based `for` is at.
     if (kind == CXCursor_MemberRefExpr || kind == CXCursor_ArraySubscriptExpr || kind == CXCursor_CallExpr ||
-        kind == CXCursor_DeclRefExpr) {
+        kind == CXCursor_DeclRefExpr || iterated_array(cursor).has_value()) {
         const auto access =
             selects_element(cursor) && !selects_sequence_element(cursor) ? resolve_access(cursor) : std::nullopt;
         const bool at_term = access && !access->symbolic_indices.empty();
@@ -831,8 +841,11 @@ bool BodyLowering::materialize_derefs(CXCursor cursor, Locals& state, unsigned d
         }
         if (at_term) {
             // A parameter's array no place of which this body tracks is one
-            // nothing in it writes, held by the value the parameter is.
-            const bool value = signature.position_of(access->declaration).has_value() &&
+            // nothing in it writes, held by the value the parameter is. The
+            // element a range-based `for` is at is selected by no index a
+            // reading of that value could be observed at, so it forms places.
+            const bool value = kind != CXCursor_UnaryOperator &&
+                               signature.position_of(access->declaration).has_value() &&
                                std::ranges::none_of(state, [&](const Local& entry) {
                                    return clang_equalCursors(entry.declaration, access->declaration) != 0 &&
                                           !entry.read_only && paths_overlap(entry.path, access->path);

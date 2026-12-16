@@ -23,6 +23,8 @@ struct WriteScan {
 
 bool paths_overlap(const std::vector<PlaceStep>& lhs, const std::vector<PlaceStep>& rhs);
 
+void record_storage(CXCursor operand, std::unordered_set<unsigned>& found, unsigned depth = 0);
+
 std::unordered_set<unsigned> escaped_locals(CXCursor body);
 
 std::unordered_set<unsigned> unconfined_locals(CXCursor body);
@@ -32,6 +34,9 @@ std::optional<std::size_t> written_storage(CXCursor declaration, const Locals& l
 // Marks the storage the variable, the reference or the structured binding
 // `declaration` names, and whether `scan` holds any of it.
 bool mark_named(CXCursor declaration, const WriteScan& scan);
+
+// Marks the array a range-based `for` iterates, where it is a `std::array`.
+void mark_iterated(CXCursor loop, const WriteScan& scan);
 
 void mark_writes(CXCursor root, const Locals& locals, std::vector<bool>& written);
 

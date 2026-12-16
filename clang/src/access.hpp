@@ -62,6 +62,24 @@ std::optional<CXCursor> original_this_record(CXCursor cursor);
 
 std::optional<ResolvedAccess> resolve_access(CXCursor cursor);
 
+// The number of elements of `array`, where its type states one.
+std::optional<std::uint64_t> element_count(CXType array);
+
+// The array a range-based `for` iterates, where `cursor` is the element it
+// initializes its loop variable from, `*__begin`: the hidden variable that
+// walks it, and the expression naming it (range_elements.cpp).
+struct IteratedArray {
+    CXCursor iterator = clang_getNullCursor();
+    CXCursor range = clang_getNullCursor();
+    std::uint64_t extent = 0;
+};
+
+std::optional<IteratedArray> iterated_array(CXCursor cursor);
+
+// Whether `variable` is one C++ declares for a range-based `for`, which holds
+// what the loop walks under a name no program may declare.
+bool hidden_loop_variable(CXCursor variable);
+
 // An access to the object a call returns a reference to, or a pointer to: the
 // call, and the members and elements selected of that object, outermost first.
 struct CallAccess {

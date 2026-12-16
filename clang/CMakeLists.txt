@@ -79,6 +79,7 @@ add_library(cppl_clang STATIC
     src/proof_instantiation.cpp
     src/proof_instantiation_cursors.cpp
     src/proof_instantiation_hazards.cpp
+    src/range_elements.cpp
     src/range_for.cpp
     src/refined_objects.cpp
     src/refinements.cpp

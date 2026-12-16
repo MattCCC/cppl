@@ -811,6 +811,7 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
                     source::aliases_storage(passing_of(clang_getCursorType(child)))) {
                     mark_named(child, scan);
                 }
+                mark_iterated(child, scan);
                 // A name a reference decomposition binds designates the member it
                 // names as a reference local does.
                 if (is_decomposition(child)) {
