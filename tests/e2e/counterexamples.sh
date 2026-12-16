@@ -47,4 +47,15 @@ done
 grep -qx "nothing to explain: 8 obligations were verified, and none is unproven" "$run/explain.out" ||
     fail "'cppl explain' found something to explain in claims that are proven"
 
+# The accepted halves of the claims about a member, a loop's state and a call.
+names="$FIXTURES/counterexample_names.cpp"
+"$CPPL" -std=c++20 "$names" -o "$run/names" > "$run/names.log" 2>&1 || {
+    cat "$run/names.log" >&2
+    fail "the claims about members, loops and calls were refused"
+}
+"$run/names" || fail "the named program does not compute what its contracts state"
+"$CPPL" prove -std=c++20 "$names" > "$run/names.out" 2> "$run/names.err" || fail "'cppl prove' refused $names"
+grep -Eqx "[0-9]+ obligations: [0-9]+ PROVEN, 0 TRUSTED, 0 UNRESOLVED" "$run/names.out" ||
+    fail "not every claim about members, loops and calls is proven"
+
 echo "claims at the edge of their types are proven, and no counterexample is reported for them"

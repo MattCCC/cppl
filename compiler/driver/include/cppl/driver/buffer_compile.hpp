@@ -137,6 +137,10 @@ struct ObligationRecord {
     std::string memory_assumption_id = {};
     std::vector<MemoryAccessRecord> memory_accesses = {};
     bool floating_environment = false;
+    // The goal as its author would write it: each fact it supposes, and what it
+    // claims under them.
+    std::vector<std::string> assumptions = {};
+    std::string claim = {};
 };
 
 struct BufferCompileOutcome {

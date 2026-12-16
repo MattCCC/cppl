@@ -11,6 +11,7 @@
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/types.hpp"
 #include "cppl/obligations/obligation.hpp"
+#include "cppl/obligations/readable.hpp"
 #include "cppl/obligations/status.hpp"
 #include "refuter.hpp"
 #include "selections.hpp"
@@ -34,6 +35,9 @@ namespace {
 constexpr std::string_view kRewriting = "premise-and-definitional-equality";
 constexpr std::string_view kArithmetic = "linear-arithmetic";
 constexpr std::string_view kRewritingArithmetic = "rewriting-and-linear-arithmetic";
+
+// Premises a diagnostic writes out, at most.
+constexpr std::size_t kMaxAssumptions = 12;
 
 // What the kernel says of a candidate.
 kernel::CheckResult tried(const kernel::Context& context, const kernel::Proposition& goal,
@@ -381,15 +385,30 @@ std::vector<obligations::ObligationResult> verify(const obligations::Program& pr
             detail.goal = kernel::describe(obligation.goal);
             detail.reason = verdict.reason();
             diagnostic.notes.push_back(diagnostics::Note{"goal: " + detail.goal, location});
+            const auto stated =
+                obligations::readable(program.context, obligation.goal, obligation.binder_names, program.observations);
+            // What was supposed last is what bears on the claim; `cppl explain`
+            // writes out every premise.
+            const std::size_t omitted =
+                stated.assumptions.size() > kMaxAssumptions ? stated.assumptions.size() - kMaxAssumptions : 0;
+            if (omitted != 0) {
+                diagnostic.notes.push_back(diagnostics::Note{
+                    "assuming: " + std::to_string(omitted) + " earlier facts, which 'cppl explain' lists", location});
+            }
+            for (std::size_t index = omitted; index < stated.assumptions.size(); ++index) {
+                diagnostic.notes.push_back(diagnostics::Note{"assuming: " + stated.assumptions[index], location});
+            }
+            diagnostic.notes.push_back(diagnostics::Note{"to prove: " + stated.claim, location});
             // Values that make the goal false, when a bounded search finds
             // them. A diagnostic only: the verdict above is already decided,
             // and finding none establishes nothing (SPEC.md CEX-001, CEX-002).
-            if (const std::optional<Counterexample> refuted =
-                    find_counterexample(program.context, obligation.goal, obligation.binder_names)) {
+            if (const std::optional<Counterexample> refuted = find_counterexample(
+                    program.context, obligation.goal, obligation.binder_names, {}, program.observations)) {
                 counterexample = describe(*refuted);
                 auto& values = detail.counterexample.emplace();
                 for (const auto& assignment : refuted->assignments) {
-                    values.push_back({assignment.name, kernel::describe(assignment.type), assignment.displayed_value()});
+                    values.push_back(
+                        {assignment.name, kernel::describe(assignment.type), assignment.displayed_value()});
                 }
                 diagnostic.notes.push_back(diagnostics::Note{"counterexample: " + counterexample, location});
             }

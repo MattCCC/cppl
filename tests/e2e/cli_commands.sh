@@ -131,12 +131,14 @@ obligation $false_id: UNRESOLVED
   for all:        x: u32 (#0)
   hypotheses:     none
   goal:           Eq<u32>(def#0(#0), #0)
+  to prove:       add_one(x) == x
   why:            reflexivity requires definitionally equal terms, but add_one(#0) reduces to add_wrap(#0, 1) while #0 reduces to #0
   counterexample: the goal is false when x = 0
 EOF
 same explain explain.expected
 
-# Hypotheses are the premises the goal is stated under, each binder named.
+# Hypotheses are the premises the goal is stated under, each binder named, and
+# the goal is stated again as its author would write it.
 expect 1 explain_division explain -std=c++20 "$division"
 cat > explain_division.expected <<EOF
 obligation $division_id: UNRESOLVED
@@ -146,6 +148,8 @@ obligation $division_id: UNRESOLVED
   for all:        y: i32 (#0)
   hypothesis 1:   Eq<u1>(ge:i32(#0, 0:i32), 1:u1)
   goal:           Eq<u1>(eq:i32(#0, 0:i32), 0:u1)
+  assuming:       y >= 0
+  to prove:       y != 0
   context:        division by zero: the divisor 'y' of 'x / y' ('int') is not shown to be nonzero
   context:        C++ leaves '/' and '%' by zero undefined, so every evaluation owes a nonzero divisor (SPEC.md ARITH-007, DEFINEDBEHAVIOR-002)
   why:            reflexivity requires definitionally equal terms, but eq(#0, 0) reduces to eq(#0, 0) while 0 reduces to 0
@@ -162,6 +166,7 @@ obligation $identity_id: PROVEN
   for all:        x: i32 (#0)
   hypotheses:     none
   goal:           Eq<i32>(def#0(#0), #0)
+  to prove:       identity(x) == x
   proven by:      definitional-equality
 EOF
 same explain_proven explain_proven.expected

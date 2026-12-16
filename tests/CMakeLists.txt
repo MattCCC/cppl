@@ -469,6 +469,9 @@ target_link_libraries(unit_bit_operations_test PRIVATE cppl_obligations)
 target_include_directories(unit_bit_operations_test PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/../compiler/obligations/src)
 
+cppl_add_unit_test(unit_readable_goal_test unit/readable_goal_test.cpp)
+target_link_libraries(unit_readable_goal_test PRIVATE cppl_obligations)
+
 cppl_add_unit_test(unit_bit_bounds_test unit/bit_bounds_test.cpp)
 target_link_libraries(unit_bit_bounds_test PRIVATE cppl_automation cppl_obligations)
 target_include_directories(unit_bit_bounds_test PRIVATE

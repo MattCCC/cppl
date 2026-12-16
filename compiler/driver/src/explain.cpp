@@ -6,6 +6,7 @@
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/types.hpp"
 #include "cppl/obligations/obligation.hpp"
+#include "cppl/obligations/readable.hpp"
 #include "cppl/obligations/status.hpp"
 #include "cppl/source/location.hpp"
 #include "report_json.hpp"
@@ -93,6 +94,12 @@ void explain(const ObligationRecord& record, std::ostream& out) {
         field(out, "hypothesis " + std::to_string(index + 1), record.hypotheses[index]);
     }
     field(out, record.memory_assumption_id.empty() ? "goal" : "admits", record.conclusion);
+    for (const std::string& assumption : record.assumptions) {
+        field(out, "assuming", assumption);
+    }
+    if (!record.claim.empty()) {
+        field(out, "to prove", record.claim);
+    }
     for (const std::string& line : record.explanation) {
         field(out, "context", line);
     }
@@ -115,7 +122,8 @@ void explain(const ObligationRecord& record, std::ostream& out) {
 
 } // namespace
 
-void describe_goal(const obligations::ObligationResult& result, ObligationRecord& record) {
+void describe_goal(const obligations::Program& program, const obligations::ObligationResult& result,
+                   ObligationRecord& record) {
     const obligations::Obligation& obligation = result.obligation;
     record.id = obligation.id.text();
     record.explanation = obligation.explanation;
@@ -130,8 +138,7 @@ void describe_goal(const obligations::ObligationResult& result, ObligationRecord
     // Each binder with the index the hypotheses and the goal beneath all of
     // them refer to it by, since that is how the goal is described.
     for (std::size_t index = 0; index < binders.size(); ++index) {
-        const bool named = index < obligation.binder_names.size() && !obligation.binder_names[index].empty();
-        const std::string name = named ? obligation.binder_names[index] : "binder " + std::to_string(index + 1);
+        const std::string name = obligations::binder_name(obligation.binder_names, index);
         record.variables.push_back({name, kernel::describe(*binders[index])});
         record.binders.push_back(name + ": " + kernel::describe(*binders[index]) + " (#" +
                                  std::to_string(binders.size() - 1 - index) + ")");
@@ -141,6 +148,11 @@ void describe_goal(const obligations::ObligationResult& result, ObligationRecord
         body = &*implication->conclusion;
     }
     record.conclusion = kernel::describe(*body);
+
+    obligations::ReadableGoal stated =
+        obligations::readable(program.context, obligation.goal, obligation.binder_names, program.observations);
+    record.assumptions = std::move(stated.assumptions);
+    record.claim = std::move(stated.claim);
 }
 
 bool print_json(const std::vector<ObligationRecord>& records, const diagnostics::Engine& engine, const Options& options,

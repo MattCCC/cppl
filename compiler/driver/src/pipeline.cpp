@@ -447,7 +447,7 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
             }
         }
         record.goal = kernel::describe(result.obligation.goal);
-        describe_goal(result, record);
+        describe_goal(program, result, record);
         outcome.obligations.push_back(std::move(record));
     }
     // A trusted law admitting a memory proposition has no obligation, but an

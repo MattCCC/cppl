@@ -6,6 +6,7 @@
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
 #include "cppl/obligations/contracts.hpp"
+#include "cppl/obligations/readable.hpp"
 #include "cppl/source/digest.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/vir/ids.hpp"
@@ -165,9 +166,10 @@ struct Obligation {
 
     // The source names of the goal's outermost quantifiers, outermost first,
     // as far as the obligation knows them: a law's or a proof's parameters, a
-    // verified function's. For a diagnostic only, such as a counterexample
-    // naming the values it gives them; never part of the obligation's identity
-    // and never read by anything that decides it.
+    // verified function's, then what its path binds, such as a call's result or
+    // a loop's state. For a diagnostic only, such as a counterexample naming
+    // the values it gives them; never part of the obligation's identity and
+    // never read by anything that decides it.
     std::vector<std::string> binder_names = {};
 };
 
@@ -294,6 +296,8 @@ struct Characterization {
 struct Program {
     kernel::Context context;
     std::vector<Obligation> obligations;
+    // How a diagnostic writes a part of a value of each type the unit names.
+    Observations observations;
     // Admitted definitions only an application owing their preconditions may
     // unfold. None is in the map of total definitions, so a lowering not told
     // of these refuses an application rather than owing nothing for it.

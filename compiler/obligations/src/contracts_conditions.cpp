@@ -20,6 +20,7 @@
 #include "exact_counts.hpp"
 #include "lowering.hpp"
 #include "math_collections.hpp"
+#include "value_names.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -174,6 +175,17 @@ void Conditions::emit(const Scope& scope, Origin origin, std::string subject, co
     for (const auto& parameter : function_.parameters) {
         obligation.binder_names.push_back(parameter.name);
     }
+    // Beneath them stand the values the path bound, in order.
+    for (std::size_t position = obligation.binder_names.size(); position < scope.binders.size(); ++position) {
+        const auto named = scope.names.find(position);
+        std::string name = named == scope.names.end() ? std::string{} : named->second;
+        if (const auto same = std::ranges::count_if(
+                scope.names, [&](const auto& other) { return other.first < position && other.second == name; });
+            !name.empty() && same != 0) {
+            name += " (" + std::to_string(same + 1) + ")";
+        }
+        obligation.binder_names.push_back(std::move(name));
+    }
     source::Hasher hasher;
     hasher.update_field("partial-correctness-v1");
     hasher.update_field(identify_goal(program_.context, obligation.subject, obligation.goal).digest.to_short_hex(64));
@@ -197,6 +209,7 @@ std::expected<void, Failure> Conditions::walk(const vir::Expr& expression, Scope
             scope.opaque.contains(unknown->version))
             return fail("malformed mutation version", location);
         scope.opaque.emplace(unknown->version, scope.binders.size());
+        scope.names.emplace(scope.binders.size(), names::of_place(unknown->place, location));
         scope.binders.push_back(*type);
         scope.events.emplace_back(*type);
         // A confined havoc keeps the one fact the place's type states: the
@@ -650,6 +663,7 @@ std::expected<void, Failure> Conditions::enter(const vir::Loop& loop, const vir:
     }
     for (std::size_t index = 0; index < carried; ++index) {
         head.opaque.emplace(loop.heads[index], head.binders.size());
+        head.names.emplace(head.binders.size(), names::of_place(loop.places[index], location));
         head.binders.push_back(types[index]);
         head.events.emplace_back(types[index]);
     }
