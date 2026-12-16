@@ -111,13 +111,13 @@ for standard in c++17 c++20 c++23; do
         "floating_claims.cpp:78:12: error [kernel-rejection]: return path 'kept path 1' does not satisfy its contract"
 
     refuse floating_constructs "$NEGATIVE/floating_constructs.cpp" "$standard" -ffp-contract=off \
-        "floating_constructs.cpp:15:17: error [unsupported-semantics]: verified function 'chosen' has a body this implementation cannot state as a value: a '?:' whose value is a floating value is not modeled" \
-        "floating_constructs.cpp:21:22: error [unsupported-semantics]: 'extended' returns 'long double', which is not modeled" \
+        "floating_constructs.cpp:15:17: error [unsupported-semantics]: verified function 'chosen' has a body this implementation cannot state as a value: a '?:' whose value is a floating value is modeled only where a floating operation reads it" \
+        "floating_constructs.cpp:22:22: error [unsupported-semantics]: 'extended' returns 'long double', which is not modeled" \
         "only 'float' and 'double' are modeled floating types, as IEC 559 binary32 and binary64 (SPEC.md FLOAT-004)" \
-        "floating_constructs.cpp:27:17: error [unsupported-semantics]: verified function 'root' has a body this implementation cannot state as a value: it calls a function that is not declared pure, so its value is not a mathematical function of its arguments: 'sqrt'" \
-        "floating_constructs.cpp:33:17: error [unsupported-semantics]: verified function 'fused' has a body this implementation cannot state as a value: it calls a function that is not declared pure, so its value is not a mathematical function of its arguments: 'fma'" \
-        "floating_constructs.cpp:39:14: error [unsupported-semantics]: verified function 'rounding' has a body this implementation cannot state as a value: it calls a function that is not declared pure, so its value is not a mathematical function of its arguments: 'fegetround'" \
-        "floating_constructs.cpp:45:17: error [unsupported-semantics]: verified function 'huge' has a body this implementation cannot state as a value: the value of this floating literal is not in the range of 'double', which makes the program ill-formed ([lex.fcon])"
+        "floating_constructs.cpp:28:17: error [unsupported-semantics]: verified function 'root' has a body this implementation cannot state as a value: it calls a function that is not declared pure, so its value is not a mathematical function of its arguments: 'sqrt'" \
+        "floating_constructs.cpp:34:17: error [unsupported-semantics]: verified function 'fused' has a body this implementation cannot state as a value: it calls a function that is not declared pure, so its value is not a mathematical function of its arguments: 'fma'" \
+        "floating_constructs.cpp:40:14: error [unsupported-semantics]: verified function 'rounding' has a body this implementation cannot state as a value: it calls a function that is not declared pure, so its value is not a mathematical function of its arguments: 'fegetround'" \
+        "floating_constructs.cpp:46:17: error [unsupported-semantics]: verified function 'huge' has a body this implementation cannot state as a value: the value of this floating literal is not in the range of 'double', which makes the program ill-formed ([lex.fcon])"
 done
 
 # --- The target --------------------------------------------------------------

@@ -315,7 +315,7 @@ std::optional<SelectedValue> selected_value(CXCursor value) {
     }
     const std::vector<CXCursor> parts = children_of(value);
     const Type type = bridge::convert_type(clang_getCursorType(value));
-    if (type.kind != TypeKind::Int && type.kind != TypeKind::Bool) {
+    if (type.kind != TypeKind::Int && type.kind != TypeKind::Bool && type.kind != TypeKind::Float) {
         return std::nullopt;
     }
     SelectedValue selected{parts.empty() ? value : parts.front(), std::nullopt, std::nullopt, {}, value};
@@ -344,25 +344,34 @@ std::optional<SelectedValue> selected_value(CXCursor value) {
 
 namespace {
 
-// Whether `cursor` reads storage through a subscript or a pointer anywhere.
-bool reads_through(CXCursor cursor, unsigned depth = 0) {
+// Whether `cursor` selects a floating value, which no term of the core states:
+// its selection is over integers.
+bool selects_floating(CXCursor cursor) {
+    return clang_getCursorKind(cursor) == CXCursor_ConditionalOperator &&
+           bridge::convert_type(clang_getCursorType(cursor)).kind == TypeKind::Float;
+}
+
+// Whether `cursor` reads storage through a subscript or a pointer, or selects a
+// floating value, anywhere: what is evaluated only on the route that reaches it.
+bool needs_route(CXCursor cursor, unsigned depth = 0) {
     const CXCursorKind kind = clang_getCursorKind(cursor);
-    if (depth > kMaxStatementDepth || kind == CXCursor_ArraySubscriptExpr ||
+    if (depth > kMaxStatementDepth || kind == CXCursor_ArraySubscriptExpr || selects_floating(cursor) ||
         (kind == CXCursor_UnaryOperator && clang_getCursorUnaryOperatorKind(cursor) == CXUnaryOperator_Deref) ||
         (kind == CXCursor_CallExpr && take(clang_getCursorSpelling(cursor)) == "operator[]")) {
         return true;
     }
-    return std::ranges::any_of(children_of(cursor),
-                               [depth](CXCursor child) { return reads_through(child, depth + 1); });
+    return std::ranges::any_of(children_of(cursor), [depth](CXCursor child) { return needs_route(child, depth + 1); });
 }
 
 // The first selection in `cursor` that the route having taken `chosen` has not
-// chosen an arm of and whose arm reads through a subscript or a pointer, walking
-// only what C++ evaluates whatever an unchosen selection does: a chosen
-// selection is its chosen arm, and a selection none of whose arms reads through
-// is its condition, the one part of it always evaluated.
+// chosen an arm of and that selects a floating value or whose arm needs a route
+// of its own, walking only what C++ evaluates whatever an unchosen selection
+// does: a chosen selection is its chosen arm, and a selection none of whose arms
+// needs a route is its condition, the one part of it always evaluated. A
+// lambda's body and the operand of `sizeof` are evaluated nowhere in it.
 std::optional<SelectedValue> first_reading(CXCursor cursor, const std::vector<ChosenArm>& chosen, unsigned depth) {
-    if (depth > kMaxStatementDepth) {
+    if (depth > kMaxStatementDepth || clang_getCursorKind(cursor) == CXCursor_LambdaExpr ||
+        clang_getCursorKind(cursor) == CXCursor_UnaryExpr) {
         return std::nullopt;
     }
     if (const ChosenArm* taken = chosen_for(chosen, cursor)) {
@@ -372,8 +381,8 @@ std::optional<SelectedValue> first_reading(CXCursor cursor, const std::vector<Ch
         if (chosen_for(chosen, selected->selection) != nullptr) {
             return first_reading(selected->selection, chosen, depth + 1);
         }
-        if ((selected->when_true && reads_through(*selected->when_true)) ||
-            (selected->when_false && reads_through(*selected->when_false))) {
+        if (selects_floating(selected->selection) || (selected->when_true && needs_route(*selected->when_true)) ||
+            (selected->when_false && needs_route(*selected->when_false))) {
             return selected;
         }
         return first_reading(selected->condition, chosen, depth + 1);

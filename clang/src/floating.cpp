@@ -28,6 +28,7 @@
 #include "expressions.hpp"
 #include "places.hpp"
 #include "signature.hpp"
+#include "statements.hpp"
 #include "types.hpp"
 
 #include <algorithm>
@@ -97,6 +98,57 @@ Expr floating(CXCursor at, Type type, Floating node) {
     expression.location = presumed_location(clang_getCursorLocation(at));
     expression.node = std::move(node);
     return expression;
+}
+
+// The most arms the selections one floating operation reads hold together.
+constexpr std::size_t kMaxSelectedArms = 64;
+
+// The floating `?:` that `value` is, or null.
+const Conditional* selection(const Expr& value) {
+    const auto* choice = std::get_if<Conditional>(&value.node);
+    return choice != nullptr && value.type.kind == TypeKind::Float && choice->operands.size() == 3 ? choice : nullptr;
+}
+
+std::size_t arms_of(const Expr& value) {
+    const Conditional* choice = selection(value);
+    return choice == nullptr ? 1 : arms_of(choice->operands[1]) + arms_of(choice->operands[2]);
+}
+
+// `op` on `operands`, of `type`. The core selects between integers only, so an
+// operation that reads a floating `?:` is the `?:` of the operation on each arm:
+// the condition is evaluated once and then exactly one arm, as C++ evaluates
+// them, and the operation and every other operand with it ([expr.cond]).
+Expr selected_operation(CXCursor at, const Type& type, FloatOperation op, std::vector<Expr> operands) {
+    for (std::size_t index = 0; index < operands.size(); ++index) {
+        const Conditional* choice = selection(operands[index]);
+        if (choice == nullptr) {
+            continue;
+        }
+        std::vector<Expr> arms = choice->operands;
+        std::vector<Expr> otherwise = operands;
+        operands[index] = std::move(arms[1]);
+        otherwise[index] = std::move(arms[2]);
+        Expr chosen;
+        chosen.type = type;
+        chosen.location = presumed_location(clang_getCursorLocation(at));
+        chosen.node = Conditional{{std::move(arms[0]), selected_operation(at, type, op, std::move(operands)),
+                                   selected_operation(at, type, op, std::move(otherwise))}};
+        return chosen;
+    }
+    return floating(at, type, Floating{op, 0, std::move(operands)});
+}
+
+// `op` on `operands`, where the selections they hold are few enough to state.
+Expr operation(CXCursor at, const Type& type, FloatOperation op, std::vector<Expr> operands) {
+    std::size_t arms = 1;
+    for (const Expr& operand : operands) {
+        arms *= arms_of(operand);
+        if (arms > kMaxSelectedArms) {
+            return unsupported_expression(at, "a floating operation over the values of more than " +
+                                                  std::to_string(kMaxSelectedArms) + " arms of '?:' is not modeled");
+        }
+    }
+    return selected_operation(at, type, op, std::move(operands));
 }
 
 // The binary32 encoding of the value binary64 `bits` encodes, where that
@@ -316,6 +368,28 @@ std::optional<FloatOperation> binary_operation(CXBinaryOperatorKind kind) {
     }
 }
 
+std::optional<Expr> read_floating(CXCursor cursor, const Signature& signature, const Locals& locals, unsigned depth);
+
+// The value of `cursor` as an operand of a floating operation, which a floating
+// `?:` may be: the operation is then taken on each of its arms.
+Expr operand_value(CXCursor cursor, const Signature& signature, const Locals& locals, unsigned depth) {
+    const std::vector<CXCursor> wrapped = children_of(cursor);
+    const CXCursorKind kind = clang_getCursorKind(cursor);
+    const bool chosen = signature.chosen != nullptr && chosen_for(*signature.chosen, cursor) != nullptr;
+    if (!chosen && depth <= kMaxExpressionDepth) {
+        if ((kind == CXCursor_ParenExpr || kind == CXCursor_UnexposedExpr) && wrapped.size() == 1 &&
+            floating_type(clang_getCursorType(cursor)) &&
+            same_modeled_value(convert_type(clang_getCursorType(cursor)),
+                               convert_type(clang_getCursorType(wrapped.front())))) {
+            return operand_value(wrapped.front(), signature, locals, depth + 1);
+        }
+        if (std::optional<Expr> read = read_floating(cursor, signature, locals, depth)) {
+            return std::move(*read);
+        }
+    }
+    return build_expression(cursor, signature, locals, depth);
+}
+
 // The conversion of the value `operand` denotes from `from` to `to`, at least
 // one of them floating, as Clang resolved it at `at`.
 Expr conversion(CXCursor at, CXCursor operand, const Type& from, const Type& to, const Signature& signature,
@@ -323,7 +397,7 @@ Expr conversion(CXCursor at, CXCursor operand, const Type& from, const Type& to,
     if (!floating_pair(from, to)) {
         return unmodeled_conversion(at, from, to);
     }
-    Expr value = build_expression(operand, signature, locals, depth + 1);
+    Expr value = operand_value(operand, signature, locals, depth + 1);
     if (std::holds_alternative<Unsupported>(value.node)) {
         return value;
     }
@@ -355,15 +429,14 @@ Expr floating_conversion(Expr operand, const Type& to, CXCursor at) {
         // Whether the value is other than a zero, +0 or -0, which a NaN and an
         // infinity are ([conv.bool]): `!=` with +0 holds of exactly those.
         Expr zero = scalar_constant(operand.type, 0, at);
-        return floating(at, std::move(target),
-                        Floating{FloatOperation::NotEqual, 0, {std::move(operand), std::move(zero)}});
+        return operation(at, target, FloatOperation::NotEqual, {std::move(operand), std::move(zero)});
     }
     // An integer of at most 64 bits, or a `bool`, converts to a value in either
     // format's range, rounded where it is not exact ([conv.fpint]).
     const FloatOperation op = to.kind != TypeKind::Float             ? FloatOperation::Truncate
                               : operand.type.kind == TypeKind::Float ? FloatOperation::Convert
                                                                      : FloatOperation::FromInteger;
-    return floating(at, std::move(target), Floating{op, 0, {std::move(operand)}});
+    return operation(at, target, op, {std::move(operand)});
 }
 
 std::expected<std::uint64_t, std::string> floating_constant(CXCursor expression, const Type& type) {
@@ -409,8 +482,9 @@ bool literal_floating_value(CXCursor expression) {
     return false;
 }
 
-std::optional<Expr> floating_expression(CXCursor cursor, const Signature& signature, const Locals& locals,
-                                        unsigned depth) {
+namespace {
+
+std::optional<Expr> read_floating(CXCursor cursor, const Signature& signature, const Locals& locals, unsigned depth) {
     const CXCursorKind kind = clang_getCursorKind(cursor);
     const CXType written = clang_getCursorType(cursor);
 
@@ -443,7 +517,7 @@ std::optional<Expr> floating_expression(CXCursor cursor, const Signature& signat
         if (elements.size() != 1) {
             return unsupported_expression(cursor, "a braced list of '" + type.spelling + "' has more than one element");
         }
-        Expr value = build_expression(elements.front(), signature, locals, depth + 1);
+        Expr value = operand_value(elements.front(), signature, locals, depth + 1);
         const Type given = value.type;
         std::optional<Expr> converted = scalar_conversion(std::move(value), type, cursor);
         return converted ? std::move(*converted) : unmodeled_conversion(cursor, given, type);
@@ -460,19 +534,17 @@ std::optional<Expr> floating_expression(CXCursor cursor, const Signature& signat
         }
         const CXUnaryOperatorKind op = clang_getCursorUnaryOperatorKind(cursor);
         if (op == CXUnaryOperator_Plus) {
-            return build_expression(inner[0], signature, locals, depth + 1);
+            return operand_value(inner[0], signature, locals, depth + 1);
         }
         if (op != CXUnaryOperator_Minus) {
             return unsupported_expression(cursor, "operator '" + take(clang_getUnaryOperatorKindSpelling(op)) +
                                                       "' on '" + type.spelling + "' is not modeled");
         }
-        Expr operand = build_expression(inner[0], signature, locals, depth + 1);
+        Expr operand = operand_value(inner[0], signature, locals, depth + 1);
         if (std::holds_alternative<Unsupported>(operand.node)) {
             return operand;
         }
-        std::vector<Expr> operands;
-        operands.push_back(std::move(operand));
-        return floating(cursor, type, Floating{FloatOperation::Neg, 0, std::move(operands)});
+        return operation(cursor, type, FloatOperation::Neg, {std::move(operand)});
     }
 
     if (kind == CXCursor_BinaryOperator || kind == CXCursor_CompoundAssignOperator) {
@@ -485,13 +557,13 @@ std::optional<Expr> floating_expression(CXCursor cursor, const Signature& signat
             return std::nullopt;
         }
         const CXBinaryOperatorKind op = clang_getCursorBinaryOperatorKind(cursor);
-        const std::optional<FloatOperation> operation = binary_operation(op);
+        const std::optional<FloatOperation> named = binary_operation(op);
         const Type left = convert_type(clang_getCursorType(inner[0]));
         const Type right = convert_type(clang_getCursorType(inner[1]));
         if (left.kind != TypeKind::Float || right.kind != TypeKind::Float) {
             return std::nullopt;
         }
-        if (!operation.has_value()) {
+        if (!named.has_value()) {
             return op == CXBinaryOperator_Assign
                        ? std::nullopt
                        : std::optional<Expr>{unsupported_expression(
@@ -502,25 +574,41 @@ std::optional<Expr> floating_expression(CXCursor cursor, const Signature& signat
             return unsupported_expression(cursor, "malformed floating operation: its operands have two types");
         }
         const Type type = convert_type(written);
-        const bool comparison = *operation >= FloatOperation::Equal && *operation <= FloatOperation::GreaterEqual;
+        const bool comparison = *named >= FloatOperation::Equal && *named <= FloatOperation::GreaterEqual;
         if (comparison ? type.kind != TypeKind::Bool : (type.kind != TypeKind::Float || type.width != left.width)) {
             return unsupported_expression(cursor, "malformed floating operation: its type is not its operands'");
         }
         std::vector<Expr> operands;
         for (const CXCursor& child : inner) {
-            Expr operand = build_expression(child, signature, locals, depth + 1);
+            Expr operand = operand_value(child, signature, locals, depth + 1);
             if (std::holds_alternative<Unsupported>(operand.node)) {
                 return operand;
             }
             operands.push_back(std::move(operand));
         }
-        return floating(cursor, type, Floating{*operation, 0, std::move(operands)});
+        return operation(cursor, type, *named, std::move(operands));
     }
 
-    // The selection C++ makes of two floating values is not one the core
-    // states: its `select` is over integers.
+    // The selection C++ makes of two floating values, which the operation
+    // reading it is taken on each arm of.
     if (kind == CXCursor_ConditionalOperator && convert_type(written).kind == TypeKind::Float) {
-        return unsupported_expression(cursor, "a '?:' whose value is a floating value is not modeled");
+        const std::vector<CXCursor> parts = children_of(cursor);
+        if (parts.size() != 3) {
+            return unsupported_expression(cursor, "malformed conditional expression");
+        }
+        Expr condition = build_expression(parts[0], signature, locals, depth + 1);
+        Expr first = operand_value(parts[1], signature, locals, depth + 1);
+        Expr second = operand_value(parts[2], signature, locals, depth + 1);
+        for (Expr* part : {&condition, &first, &second}) {
+            if (std::holds_alternative<Unsupported>(part->node)) {
+                return std::move(*part);
+            }
+        }
+        Expr chosen;
+        chosen.type = convert_type(written);
+        chosen.location = presumed_location(clang_getCursorLocation(cursor));
+        chosen.node = Conditional{{std::move(condition), std::move(first), std::move(second)}};
+        return chosen;
     }
 
     // An implicit conversion Clang put in the program: an integer or `bool`
@@ -560,11 +648,27 @@ std::optional<Expr> floating_expression(CXCursor cursor, const Signature& signat
             return std::nullopt;
         }
         if (clang_equalTypes(outer, nested) != 0) {
-            return build_expression(*operand, signature, locals, depth + 1);
+            return operand_value(*operand, signature, locals, depth + 1);
         }
         return conversion(cursor, *operand, convert_type(nested), convert_type(outer), signature, locals, depth);
     }
     return std::nullopt;
+}
+
+} // namespace
+
+std::optional<Expr> floating_expression(CXCursor cursor, const Signature& signature, const Locals& locals,
+                                        unsigned depth) {
+    std::optional<Expr> read = read_floating(cursor, signature, locals, depth);
+    // A statement that computes one is lowered once per arm before it is read
+    // (statements.hpp `selected_reading`); anywhere else no term states which of
+    // its two values it is.
+    if (read.has_value() && selection(*read) != nullptr) {
+        return unsupported_expression(cursor, "a '?:' whose value is a floating value is modeled only where a "
+                                              "floating operation reads it, or in a declaration of one local, an "
+                                              "assignment, a call or a return");
+    }
+    return read;
 }
 
 } // namespace cppl::clangbridge::detail

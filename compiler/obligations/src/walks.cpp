@@ -169,7 +169,10 @@ bool requires_conditions(const vir::Expr& expression) {
         return std::ranges::any_of(bound->operands, requires_conditions);
     }
     if (const auto* branch = std::get_if<vir::Conditional>(&expression.node)) {
-        return std::ranges::any_of(branch->operands, requires_conditions);
+        // The core selects between integers, so no term states which of two
+        // values of another type a body returns: each path returns its own.
+        return expression.type.is_float() || expression.type.is_value() ||
+               std::ranges::any_of(branch->operands, requires_conditions);
     }
     return false;
 }

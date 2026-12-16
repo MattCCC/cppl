@@ -549,11 +549,6 @@ std::optional<vir::Expr> ExpressionElaborator::convert(const clangbridge::Expr& 
         return result;
     }
     if (const auto* branch = std::get_if<clangbridge::Conditional>(&expr.node)) {
-        // The core selects between integers only.
-        if (type->is_float()) {
-            failure_ = Failure{"a '?:' whose value is a floating value is not modeled", expr.location};
-            return std::nullopt;
-        }
         vir::Conditional converted;
         for (const auto& operand : branch->operands) {
             auto value = convert(operand);
