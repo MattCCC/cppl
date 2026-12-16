@@ -695,12 +695,7 @@ std::vector<OperandRange> operand_ranges(Refuter& refuter, std::span<const kerne
         for (std::size_t i = 0; i < bounds.size(); ++i) {
             const auto& variable = system->variables[i];
             if (variable.role == kernel::VariableRole::Value && variable.type == integer && variable.term == operand) {
-                if (bounds[i].low) {
-                    range.low = bounds[i].low;
-                }
-                if (bounds[i].high) {
-                    range.high = bounds[i].high;
-                }
+                range = bounds[i];
                 break;
             }
         }
