@@ -160,7 +160,10 @@ clamp-arguments-scanned	clang/src/unmodeled_library.cpp	if (visit(argument, curs
 clamp-precondition-owed	compiler/obligations/src/library.cpp	summary.preconditions.push_back(kernel::predicate(less(pre.variable(2), pre.variable(1)), false));	(void)0;	^negative_clamped_values$
 clamp-returns-lower	compiler/obligations/src/library.cpp	both(kernel::predicate(below, true), returns(1)),	both(kernel::predicate(below, true), returns(2)),	^e2e_clamped_values$
 clamp-rests-on-model	clang/src/sum_types.cpp	(source::is_sum(call->library->container) || call->library->container == source::RepresentationKind::Clamp)) {	source::is_sum(call->library->container)) {	^e2e_clamped_values$
-switch-init-statement-refused	clang/src/switches.cpp	return reject("a 'switch' statement with an init-statement is not modeled");	(void)0;	^negative_switch_statements$
+switch-init-statement-refused	clang/src/switches.cpp	return reject("a 'switch' statement with an init-statement is modeled only where its body is a block");	(void)0;	^negative_head_initializers$
+head-initializer-projected	compiler/frontend/src/projection_paths.cpp	if (!head || head->separators.size() != 1) {	if (head) {	^unit_projection_test$|^e2e_head_initializers$
+head-initializer-body-delimited	compiler/frontend/src/projection_paths.cpp	if (at >= tokens.size() || holders.contains(tokens[at].text) ||	if (at >= tokens.size() ||	^unit_projection_test$|^negative_head_initializers$
+head-initializer-directive-skipped	clang/src/statements.cpp	if (spelled == "#") {	if (false) {	^e2e_head_initializers$
 switch-nested-label-refused	clang/src/switches.cpp	if (holds_switch_label(statement)) {	if (false && holds_switch_label(statement)) {	^negative_switch_statements$
 switch-unreachable-prefix-refused	clang/src/switches.cpp	if (entries.empty() && !is_switch_label(statement)) {	if (false && entries.empty() && !is_switch_label(statement)) {	^negative_switch_statements$
 switch-case-range-refused	clang/src/switches.cpp	if (!fallback && label.size() == 3) {	if (false && !fallback && label.size() == 3) {	^negative_switch_statements$
@@ -388,7 +391,7 @@ probe-parameters-without-defaults	compiler/frontend/src/formal_projection.cpp	} 
 probe-default-not-delimited	compiler/frontend/src/formal_projection.cpp	if (angles != 0 && !defaults.ambiguous.has_value()) {	if (false && angles != 0 && !defaults.ambiguous.has_value()) {	^unit_default_arguments_test$|^negative_default_arguments$
 contract-probe-parameter-count	compiler/elaboration/src/elaborate_contracts.cpp	restated == Restated::UpToOne	true || restated == Restated::UpToOne	^unit_default_arguments_test$
 contract-probe-parameter-types	compiler/elaboration/src/elaborate_contracts.cpp	const clangbridge::Type& stated = probe->parameters[index].type;	const clangbridge::Type& stated = function.parameters[index].type;	^unit_default_arguments_test$
-range-for-initialization-refused	clang/src/range_for.cpp	if (range_for_initializes(statement)) {	if (false && range_for_initializes(statement)) {	^negative_range_for$
+range-for-initialization-refused	clang/src/range_for.cpp	if (range_for_initializes(statement)) {	if (false && range_for_initializes(statement)) {	^negative_head_initializers$
 range-for-invariant-before-variable	clang/src/loops.cpp	named_declarations(initializer).contains(clang_hashCursor(header.range->variable))) {	false) {	^negative_range_for$
 range-for-range-is-a-name	clang/src/range_for.cpp	if (clang_getCursorKind(named) != CXCursor_DeclRefExpr) {	if (false) {	^negative_range_for$|^negative_sequence_boundaries$|^negative_verified_loops$
 range-for-unmodeled-range-refused	clang/src/range_for.cpp	return reject("the range of the range-based for at " + where + " is '" + range.range + "' of type '" +	(void)std::string("the range of the range-based for at " + where + " is '" + range.range + "' of type '" +	^negative_range_for$

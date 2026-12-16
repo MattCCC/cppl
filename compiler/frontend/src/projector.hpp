@@ -271,6 +271,8 @@ struct Projector {
 
     void project_loops();
 
+    void project_head_initializers();
+
     void project_path_claims();
 
     void project_path_splits();

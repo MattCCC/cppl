@@ -528,9 +528,9 @@ CPP
 # SPEC: EXPR-002, EXPR-020
 # A switch condition variable's initializer writes x before either arm reads
 # it, so a contract stated as if the increment were dropped fails on both
-# arms; a switch with an init-statement is not lowered.
+# arms; so does one stated as if an init-statement read x after its increment.
 refuse condition_forms "c++17 c++20" "$(path declared 1)" "$(path declared 2)" \
-    "$(body initialized "a 'switch' statement with an init-statement is not modeled")" <<'CPP'
+    "$(path initialized 1)" "$(path initialized 2)" <<'CPP'
 verified unsigned declared(unsigned x)
     expects (x < 10u)
     ensures (result == (x == 0u ? 0u : x * 101u + 1000u))
@@ -545,7 +545,7 @@ verified unsigned declared(unsigned x)
 
 verified unsigned initialized(unsigned x)
     expects (x < 10u)
-    ensures (result == x)
+    ensures (result == x + 1u)
 {
     switch (unsigned v = x++; v % 3u) {
         case 0u:

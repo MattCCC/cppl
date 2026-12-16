@@ -338,6 +338,7 @@ Projection project(const TokenStream& stream, const Syntax& syntax, const Projec
     projector.project_proofs(formal);
     projector.project_contracts();
     projector.project_loops();
+    projector.project_head_initializers();
     projector.project_path_claims();
     projector.project_path_splits();
     projector.project_explicit_instantiations();

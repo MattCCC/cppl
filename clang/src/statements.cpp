@@ -140,8 +140,21 @@ std::optional<SelectionHead> selection_head(CXCursor statement) {
     const auto spelling = [&](unsigned index) {
         return index < count ? take(clang_getTokenSpelling(unit, tokens[index])) : std::string{};
     };
+    const auto line_of = [&](unsigned index) {
+        unsigned line = 0;
+        clang_getFileLocation(clang_getTokenLocation(unit, tokens[index]), nullptr, &line, nullptr, nullptr);
+        return line;
+    };
     for (unsigned index = 0; index < count && !read; ++index) {
         const std::string spelled = take(clang_getTokenSpelling(unit, tokens[index]));
+        // A directive line standing inside the head is no part of it.
+        if (spelled == "#") {
+            const unsigned directive = line_of(index);
+            while (index + 1 < count && line_of(index + 1) == directive) {
+                ++index;
+            }
+            continue;
+        }
         if (nesting == 1 && head.file == nullptr && spelled == "(") {
             group = index;
         }

@@ -37,9 +37,10 @@ namespace {
 
 // Whether a range-based `for` states an initialization statement before its
 // loop variable, `for (init; x : range)`: a `;` in its header outside every
-// nested bracket. libclang exposes no cursor for that statement, so it is
-// found in the tokens, and a header that cannot be read there -- one a macro
-// writes, above all -- counts as stating one.
+// nested bracket. The analysis text writes one as a statement before the loop
+// (compiler/frontend, `project_head_initializers`). libclang exposes no cursor
+// for one left in the header, so it is found in the tokens, and a header that
+// cannot be read there counts as stating one.
 bool range_for_initializes(CXCursor statement) {
     CXTranslationUnit unit = clang_Cursor_getTranslationUnit(statement);
     CXToken* tokens = nullptr;
@@ -101,8 +102,8 @@ std::optional<Expr> BodyLowering::lower_range_for(CXCursor statement, const Cont
         return reject("a range-based for whose loop variable is a structured binding is not modeled");
     }
     if (range_for_initializes(statement)) {
-        return reject("a range-based for with an initialization statement before its loop variable is not "
-                      "modeled");
+        return reject("a range-based for with an initialization statement before its loop variable is modeled "
+                      "only where its body is a block or a simple statement");
     }
     RangeIteration range;
     range.statement = statement;

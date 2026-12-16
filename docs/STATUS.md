@@ -475,8 +475,8 @@ mutable reference or an unsafe block reaching it, and goes on to another
 iteration is refused naming the operation, since C++ leaves that undefined; one
 that leaves by `break` or `return` is verified. A range that is not a name, a
 range of any other type (an iterator pair, a user class with `begin`/`end`, a
-temporary), an initialization statement before the loop variable, a structured
-binding, and an element that is not a scalar are refused by name.
+temporary), a structured binding, and an element that is not a scalar are refused
+by name.
 
 A `switch` is verified with C++'s semantics (C++ [stmt.switch]). Its condition,
 a call in it with its effects included, is evaluated once and bound to one
@@ -488,11 +488,14 @@ end through every later label, so fall-through is a path like any other. A
 switch continues the loop around it. A condition variable is a local the
 condition initializes, lowered as a declaration is, so a side effect inside its
 initializer is a step before the dispatch, and `[[fallthrough]];` is an empty
-statement. Refused by
+statement. An init-statement, of a `switch` or of a range-based `for`, is one
+libclang does not expose at all (not as a child, nor at its position), so the
+analysis text writes it as the statement C++ defines it to be, before the
+statement whose head holds it and in a block with it, where its objects end
+(`PROTOTYPE`; `e2e_head_initializers`, `negative_head_initializers`). Refused by
 name: a `case` or `default` label anywhere but directly in its switch's body
 (Duff's device), a statement before the first label, a GNU case range, and an
-init-statement, which libclang does not expose as a part of the switch at all
-(not as a child, nor at its position) and which would otherwise be dropped. A
+init-statement of a switch whose body is no block. A
 comma operator as a statement, `a = 1, b = 2;`, or as a `for` increment,
 `++i, --j`, runs its operands in order as statements of their own
 (`e2e/switch_statements.sh`, `negative/switch_statements.sh`).

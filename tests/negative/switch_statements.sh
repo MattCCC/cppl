@@ -386,10 +386,10 @@ verified unsigned probe(unsigned x)
 int main() { return 0; }
 CPP
 
-# libclang does not list a switch's init-statement among its parts, so it is
-# found in the head and refused rather than dropped: this claim held only if
-# `y = 7u` were dropped.
-refused switch_init_statement "a 'switch' statement with an init-statement is not modeled" <<'CPP'
+# libclang does not list a switch's init-statement among its parts, so the
+# analysis writes it as a statement before the switch: this claim holds only if
+# `y = 7u` is dropped (negative/head_initializers.sh).
+refused switch_init_statement "$false_claim" <<'CPP'
 verified unsigned probe(unsigned x)
     ensures (x == 1u || result == 0u)
 {
