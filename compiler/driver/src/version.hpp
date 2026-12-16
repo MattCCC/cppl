@@ -6,6 +6,7 @@
 // This header is a private implementation detail of cppl_driver.
 
 #include "cppl/artifact/interface.hpp"
+#include "cppl/driver/options.hpp"
 #include "cppl/driver/trust_report.hpp"
 
 #include <expected>
@@ -28,6 +29,11 @@ namespace cppl::driver::detail {
 // which case the lines it would have answered say so.
 [[nodiscard]] int print_version(const std::string& clang, const std::vector<std::string>& arguments,
                                 const std::string& standard);
+
+// Adds C++L's version to what Clang answered `--version`, or `-v` without an
+// input, on the stream Clang answers each on. It comes last: build systems
+// take the first version printed for Clang's.
+void name_version(const Options& options);
 
 // What a machine-readable trust report records of the build (TRUST.md Annex
 // C.1): the configuration a verification interface would be bound to, the

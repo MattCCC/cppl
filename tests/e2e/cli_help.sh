@@ -51,11 +51,25 @@ answers "Usage: cppl check *" "$CPPL" check -std=c++20 main.cpp --help
 answers "Usage: cppl \[command\]*" "$CPPL" main.cpp -o main --help
 [ ! -e main ] || fail "'--help' compiled the program"
 
-# `--version` is Clang's, which build systems read; C++L's is `--cppl-version`.
+# `--version` names Clang first, which build systems read, and C++L last;
+# `--cppl-version` is C++L's whole record.
 "$CPPL" --cppl-version > release || fail "'--cppl-version' failed"
 grep -qE "^C\+\+L compiler: +$VERSION\$" release || fail "'--cppl-version' does not name $VERSION"
 answers "*clang version *" "$CPPL" --version
+[ "$(tail -n 1 out)" = "C++L version $VERSION" ] || fail "'--version' does not end with C++L's version"
 answers "*clang version *" "$CPPL" check --version
+[ "$(tail -n 1 out)" = "C++L version $VERSION" ] || fail "'check --version' does not end with C++L's version"
+
+# `-v` alone answers on standard error, as Clang's does; with an input it is
+# only Clang's verbose compile, whose output tools parse.
+"$CPPL" -v < /dev/null > out 2> err || fail "'-v' failed: $(cat err)"
+[ ! -s out ] || fail "'-v' wrote to standard output: $(cat out)"
+[[ "$(head -n 1 err)" == *"clang version "* ]] || fail "'-v' does not begin with Clang's version"
+[ "$(tail -n 1 err)" = "C++L version $VERSION" ] || fail "'-v' does not end with C++L's version"
+"$CPPL" -v -fsyntax-only main.cpp > out 2> err || fail "'-v' with an input failed: $(cat err)"
+if grep -q "^C++L version" out err; then
+    fail "'-v' with an input adds to Clang's output"
+fi
 answers "cppl-format $VERSION" "$CPPL_FORMAT" --version
 answers "cppl-lsp $VERSION" "$CPPL_LSP" --version
 answers "cppl-recheck $VERSION (cppl-kernel-*" "$CPPL_RECHECK" --version

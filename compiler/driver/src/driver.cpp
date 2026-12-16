@@ -277,7 +277,7 @@ int run_driver(int argc, const char* const* argv) {
     }
 
     // What this compiler's verification results are bound to (SPEC.md
-    // TUBOUND-005). `--version` stays Clang's.
+    // TUBOUND-005). `--version` is Clang's answer, and C++L's version after it.
     if (options.version) {
         return detail::print_version(options.clang, base_arguments(options), options.standard);
     }
@@ -380,6 +380,9 @@ int run_driver(int argc, const char* const* argv) {
         if (!result.started || result.signaled) {
             std::cerr << "cppl: error: " << result.error << "\n";
             return 1;
+        }
+        if (result.exit_code == 0) {
+            detail::name_version(options);
         }
         return result.exit_code;
     }
