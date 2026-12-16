@@ -1,0 +1,146 @@
+# Semantic primitive accounting. Every probe has one row and every row one
+# probe; the gate refuses a probe without a row, a row without a probe, an
+# area without a probe, and an outcome class stated but not witnessed or
+# witnessed but not stated (docs: tools/formal/NATIVE_VALIDATION.md).
+#
+# suite    which reference suite and probe program the probe belongs to
+# probe    its name; a trailing * stands for a generated family
+# area     the semantic area it witnesses
+# clauses  what the reference derives its expectation from
+# outcomes the outcome classes its states have
+# formal   what the Rocq semantics answers, as the theorems of the generated
+#          files check it:
+#            exact         the outcome the reference states
+#            unspecified   one of several outcomes the standard leaves open,
+#                          which the compiler may choose differently
+#            conservative  that, or Undefined where C++ is defined; some
+#                          state shows that it does
+#            refused       Undefined on every state C++ defines
+#            defect        for some state an outcome the standard excludes;
+#                          no refinement may rest on it, and the completion
+#                          gate stays closed while one is recorded
+#            unmodeled     it cannot express the probe, so no row is run and
+#                          nothing about it is a claim of the semantics
+# ub       detected: the compiled probe is caught on every undefined state;
+#          silent: on some it is not; -: the probe has no undefined state
+#suite	probe	area	clauses	outcomes	formal	ub
+arithmetic	arithmetic_*	arithmetic	conv.prom conv.integral expr.arith.conv expr.mul expr.add expr.shift expr.rel expr.eq expr.ass	value,undefined	exact	silent
+arithmetic	unary_*	arithmetic	expr.unary.op expr.pre.incr conv.bool	value,undefined	exact	detected
+language	logical_short_circuit	evaluation-order	expr.log.and expr.log.or	value	exact	-
+language	conditional_one_arm	evaluation-order	expr.cond	value	exact	-
+language	conditional_common_type	arithmetic	expr.cond expr.arith.conv	value	defect	-
+language	conditional_literal_arm	arithmetic	expr.cond lex.icon	value	conservative	-
+language	assignment_order	evaluation-order	expr.ass	value	exact	-
+language	compound_assignment_order	evaluation-order	expr.ass	value	exact	-
+language	shift_operand_order	evaluation-order	expr.shift	value	exact	-
+language	additive_operand_order	evaluation-order	intro.execution	value	unspecified	-
+language	argument_order	evaluation-order	expr.call	value	unspecified	-
+language	braced_order	evaluation-order	dcl.init.list	value	exact	-
+language	member_initialization_order	evaluation-order	class.base.init	value	exact	-
+language	default_member_initializer	evaluation-order	class.base.init dcl.init.aggr	value	exact	-
+language	default_argument	evaluation-order	dcl.fct.default	value	exact	-
+language	overload_resolution	control-flow	over.match	value	exact	-
+language	defaulted_equality	control-flow	class.eq	value	exact	-
+language	enumeration_conversion	object-representation	dcl.enum expr.static.cast	value	exact	-
+language	increment_and_decrement	arithmetic	expr.pre.incr expr.pre	value,undefined	exact	detected
+language	literal_types	object-representation	lex.icon lex.ccon	value	exact	-
+language	wide_literal	object-representation	lex.icon	value	refused	-
+language	library_bit_width	arithmetic	bit.pow.two	value	exact	-
+language	library_extrema	arithmetic	alg.min.max utility.intcmp	value	exact	-
+language	library_limits	object-representation	numeric.limits.members	value	exact	-
+language	library_swap	moves	utility.swap	value	exact	-
+language	three_way_comparison	control-flow	expr.spaceship	value	exact	-
+language	switch_groups	control-flow	stmt.switch	value	exact	-
+language	loop_jumps	control-flow	stmt.break stmt.cont	value	exact	-
+language	nested_loop_jumps	control-flow	stmt.break stmt.cont	value	exact	-
+language	switch_inside_loop	control-flow	stmt.switch stmt.cont	value	exact	-
+language	return_from_loop	control-flow	stmt.return	value	exact	-
+language	condition_declaration	control-flow	stmt.select	value	exact	-
+language	shadowed_names	control-flow	basic.scope.block	value	exact	-
+language	reference_aliasing	pointer-validity	dcl.ref	value	exact	-
+language	pointer_aliasing	pointer-validity	expr.unary.op	value	exact	-
+language	null_dereference	pointer-validity	expr.unary.op	value,undefined	exact	detected
+language	structured_binding	pointer-validity	dcl.struct.bind	value	exact	-
+language	lambda_captures	copying	expr.prim.lambda.capture	value	exact	-
+language	recursive_lambda	control-flow	expr.prim.lambda	value	exact	-
+language	range_over_vector	control-flow	stmt.ranged	value	exact	-
+language	range_over_span	control-flow	stmt.ranged span.iterators	value	exact	-
+language	destruction_order	destruction	stmt.dcl class.dtor	value	exact	-
+language	block_scopes	lifetime	basic.stc.auto stmt.dcl	value	exact	-
+language	unwinding_order	unwinding	except.ctor	value	exact	-
+language	rethrown_exception	exceptions	except.throw except.handle	value	exact	-
+language	exception_escapes	exceptions	except.handle	value,raise	exact	-
+language	noexcept_terminates	exceptions	except.spec except.terminate	value,terminate	exact	-
+language	return_before_destruction	destruction	stmt.return	value	exact	-
+language	dangling_local	lifetime	basic.life basic.stc	value,undefined	exact	detected
+language	uninitialized_read	lifetime	basic.indet	value,undefined	exact	silent
+language	temporary_lifetime	lifetime	class.temporary	value	unmodeled	-
+language	member_destruction	destruction	class.dtor	value	unmodeled	-
+language	copied_and_moved	moves	class.copy.ctor	value	unmodeled	-
+language	elided_return	moves	class.copy.elision	value	unmodeled	-
+language	element_destruction	destruction	vector.modifiers	value	unmodeled	-
+language	vector_script	containers	vector.modifiers sequence.reqmts	value,undefined	exact	detected
+language	vector_subscript	containers	sequence.reqmts	value,undefined	exact	detected
+language	vector_reference_validity	pointer-validity	vector.capacity vector.modifiers	value,undefined	conservative	silent
+language	map_iterator_validity	pointer-validity	associative.reqmts.general	value,undefined	defect	detected
+language	map_script	containers	map.modifiers associative.reqmts.general	value	exact	-
+language	map_lookup	containers	associative.reqmts.general	value	exact	-
+language	span_bounds	pointer-validity	span.elem	value,undefined	exact	detected
+language	span_after_growth	pointer-validity	vector.modifiers	value,undefined	exact	detected
+language	string_operations	containers	basic.string	value	exact	-
+language	decimal_string	containers	string.conversions	value	exact	-
+language	reversed_string	containers	string.iterators	value	exact	-
+language	box_script	copying	unique.ptr box.hpp	value	conservative	-
+language	box_copies_deeply	copying	box.hpp	value	exact	-
+language	direct_copy	copying	dcl.init.general	value	refused	-
+language	optional_script	lifetime	optional.assign optional.observe	value,undefined	exact	detected
+language	optional_comparison	containers	optional.relops optional.comp.with.t	value	exact	-
+language	expected_access	lifetime	expected.object.obs	value,undefined	exact	detected
+language	variant_script	lifetime	variant.assign variant.get	value,raise	exact	-
+language	variant_converting_assignment	lifetime	variant.assign	value	refused	-
+language	variant_wrong_alternative	exceptions	variant.get	value,raise	exact	-
+language	variant_reference_validity	pointer-validity	variant.assign basic.life	value,undefined	exact	silent
+language	variant_comparison	containers	variant.relops	value	exact	-
+language	unique_ownership	pointer-validity	unique.ptr.single.asgn	value,undefined	exact	detected
+language	shared_identity	pointer-validity	util.smartptr.shared.cmp	value	exact	-
+language	shared_null_comparison	pointer-validity	util.smartptr.shared.cmp	value	refused	-
+language	nested_copies	copying	class.copy.ctor vector.cons	value	exact	-
+language	vector_growth_refused	resource-exhaustion	vector.modifiers	value	exact	-
+language	vector_copy_refused	allocation	vector.cons except.ctor	value,raise	exact	-
+language	box_assignment_refused	resource-exhaustion	box.hpp	value,raise	exact	-
+language	map_insertion_refused	resource-exhaustion	associative.reqmts.except	value	exact	-
+language	failure_escapes	allocation	new.delete.single except.handle	value,raise	exact	-
+language	partial_copy_refused	resource-exhaustion	except.ctor vector.cons	value	exact	-
+language	unwinding_after_refusal	unwinding	except.ctor	value	exact	-
+language	merged_ranges	containers	alg.merge	value	exact	-
+language	reversed_range	containers	range.reverse	value	exact	-
+language	pair_emplacement	containers	vector.modifiers	value	exact	-
+language	array_elements	containers	array	value	exact	-
+language	view_of_characters	containers	string.view	value	exact	-
+language	captured_this	copying	expr.prim.lambda.capture	value	exact	-
+language	captured_by_name	copying	expr.prim.lambda.capture	value	exact	-
+language	rows_of_map	containers	vector.cons map.modifiers	value	exact	-
+language	address_of	pointer-validity	specialized.addressof	value	exact	-
+language	empty_braces_returned	lifetime	stmt.return	value	exact	-
+language	caught_variant_access	exceptions	variant.get except.handle	value	exact	-
+language	checked_statically	control-flow	dcl.pre	value	exact	-
+language	while_declaration	control-flow	stmt.while	value	refused	-
+kernel	kernel_divide	arithmetic	KERNEL.md-3	value,undefined	exact	detected
+kernel	kernel_remainder	arithmetic	KERNEL.md-3	value,undefined	exact	detected
+kernel	kernel_type_classes	object-representation	KERNEL.md-3	value	exact	-
+kernel	kernel_minimum	object-representation	KERNEL.md-3	value	exact	-
+kernel	kernel_maximum	object-representation	KERNEL.md-3	value	exact	-
+kernel	kernel_representable	object-representation	KERNEL.md-3	value	exact	-
+kernel	kernel_wrap	object-representation	KERNEL.md-3	value	exact	-
+kernel	kernel_decimal	arithmetic	KERNEL.md-2	value	exact	-
+kernel	frame_script	allocation	frame_buffer.hpp	value,raise	conservative	-
+kernel	frame_bounds	pointer-validity	frame_buffer.hpp	value,raise	conservative	-
+kernel	table_script	allocation	ordered_table.hpp	value	exact	-
+kernel	table_temporary_iterator	containers	ordered_table.hpp	value	exact	-
+kernel	builder_fuel	resource-exhaustion	builder_fuel.hpp	value	exact	-
+kernel	shift_variable	exceptions	KERNEL.md-5	value,raise	exact	-
+kernel	shift_under_binder	exceptions	KERNEL.md-5	value,raise	exact	-
+kernel	instantiate_variable	exceptions	KERNEL.md-5	value,raise	exact	-
+kernel	published_proposition	publication	KERNEL.md-13	value	exact	-
+kernel	admitted_definitions	publication	KERNEL.md-8	value	exact	-
+kernel	refused_resources	resource-exhaustion	KERNEL.md-14	value	exact	-
