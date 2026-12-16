@@ -4884,7 +4884,7 @@ candidate of 1.2.0 exists yet. This table says where the work stands.
 | M5 and M6 | `PARTIAL`; their [closure record](#mathematical-foundation-status) is open. |
 | M7 | `PARTIAL`; `make ci-m7` passes, and the universal native refinement is open ([record](#native-kernel-refinement-m7)). |
 | Mechanical verification in Rocq | `PARTIAL`. The soundness of the calculus, its normalizer, arithmetic and replay, models of the surrounding layers and the certification of the scalar fragment are stated and audited as theorems about models. `formal_*` passes on the development tree (26 tests); the audit of the release commit is open. |
-| Regression and adversarial tests | Open for the new features: full suite, sanitizers, fuzzing and mutation entries. |
+| Regression and adversarial tests | Open. The full suite, the sanitizers, the fuzz searches and the mutations of the code changed last [pass](#test-runs) on the development tree; the complete mutation suite was not run. |
 | Compatibility, ABI, interoperability | Erased declarations are compared with the analysed ones for each exported verified function (`TRUST.md` 30.1, `PROTOTYPE`). The [RFC 0032 matrix](#rfc-0032-acceptance-matrix) is shown on Linux except its macOS and iOS rows; the record for the release is open. |
 | Performance | Open. `CI.md` defines the method of a comparison with an earlier release. By the maintainer's decision it was not run; the compiler's own cost was [measured and its slowest searches were made faster](#compile-time-and-memory) instead, on the development tree. |
 | Diagnostics, reproducible release | Implemented as in earlier releases; the record for the release is open. |
@@ -4895,6 +4895,25 @@ candidate of 1.2.0 exists yet. This table says where the work stands.
 Recorded on the development tree, not on a release candidate, so no box of the roadmap
 is ticked by it. Host: Linux x86-64, Clang 22.1.8, Rocq in the pinned formal image.
 
+### Test runs
+
+On the commit `098c4af9`, except where a row says otherwise.
+
+| Run | Result |
+| --- | --- |
+| `make test`, on `6e729dc8`, which differs in one mutation entry | No failure in 519 tests; three need macOS and were skipped. |
+| `make asan-ubsan`, both sanitizers in one build | No failure in 518 tests, the same three skipped; no report. |
+| `make tsan`, the tests that use threads | 28 of 28 pass; no report. |
+| `make ci-fuzz`, 200000 inputs a target, on `30f534a7` | 13 of 13 searches end without a finding. |
+| `formal_*` in the pinned image | 26 of 26 pass. `make ci-m7`, run on `c1126ba7`, whose model and kernel are the same, checks 3768 theorems and reports `M7 PARTIAL`. |
+| Mutations of the newest code: updates, by-value parameters, constructor defaults, dependent indices, the refinement probes and the proof search | 78 entries of `scripts/test-mutations.sh`, each caught, on the trees that added them. The other entries, about 1450, were not run again. |
+
+An independent audit of compound updates and increments asks the compiler to prove the
+value a native program computed, and another value, for random types, forms, operators and
+operands. Over 1800 cases no false claim was accepted, and no update that is undefined was
+proven. In the last 900 it proved 757 of the 830 defined updates. The other 73 compute a
+value the object cannot hold, a conversion C++L refuses even where C++ defines it.
+
 ### Compile time and memory
 
 Each of the 1567 C++ sources under `tests/fixtures` and `examples` compiled once to an
@@ -4902,15 +4921,15 @@ object with `-std=c++20` by the release build, eight at a time, under a cap of 4
 process. Times are user and system CPU seconds of one compile, read from one sample, so
 differences of a tenth mean nothing.
 
-Before the work on it, all took 184 s together with a median of 0.06 s; 43 of them took
-more than half a second and 63 s of the total. Those 43 were measured again afterwards
-and took 35 s. No source changed its exit status.
+Before the work on it, at `c1126ba7`, all took 184 s together; at `098c4af9` they take
+146 s. The 43 that took more than half a second went from 63 s to 34 s. The median is 0.05
+to 0.06 s in both. No source changed its exit status.
 
 | Source | Before | After |
 | --- | --- | --- |
-| `bit_bounds.cpp` | 6.3 s, 1614 MiB | 4.7 s, 1584 MiB |
-| `negative/called_implications_claims.cpp` | 5.2 s, 137 MiB | 2.4 s, 133 MiB |
-| `negative/integer_divisibility_claims.cpp` | 4.2 s, 90 MiB | 1.1 s, 85 MiB |
+| `bit_bounds.cpp` | 6.3 s, 1614 MiB | 4.6 s, 1587 MiB |
+| `negative/called_implications_claims.cpp` | 5.2 s, 137 MiB | 2.4 s, 135 MiB |
+| `negative/integer_divisibility_claims.cpp` | 4.2 s, 90 MiB | 1.1 s, 87 MiB |
 | `negative/exponent_tables_claims.cpp` | 3.5 s, 639 MiB | 1.1 s, 232 MiB |
 | `exponent_tables.cpp` | 3.4 s, 713 MiB | 0.8 s, 307 MiB |
 | `called_implications.cpp` | 3.2 s, 144 MiB | 1.3 s, 143 MiB |
