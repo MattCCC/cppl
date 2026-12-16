@@ -2,6 +2,7 @@
 
 #include "access.hpp"
 #include "call_objects.hpp"
+#include "closures.hpp"
 #include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/math_domain.hpp"
@@ -272,6 +273,11 @@ void GhostScan::leaks(CXCursor cursor, bool proof_only, unsigned depth) {
         }
     }
     for (const CXCursor child : children_of(cursor)) {
+        // `[&r = g]` names `g` nowhere among the lambda's children.
+        if (const CXCursor bound = capture_initializer(child, cursor);
+            clang_getCursorKind(bound) == CXCursor_DeclRefExpr) {
+            leaks(bound, proof_only, depth + 1);
+        }
         leaks(child, proof_only, depth + 1);
     }
 }

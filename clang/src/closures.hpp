@@ -40,13 +40,16 @@ struct ClosureCall {
 // A variable a lambda captures by copy, and the expression in the lambda that
 // initializes the closure's copy of it, which is what tells the copy from the
 // variable: the body names both by one name (C++ [expr.prim.lambda.capture]).
+// For `*this`, the name is the class of the object `this` points to, which
+// roots every place of that object.
 struct CapturedCopy {
     CXCursor name = clang_getNullCursor();
     CXCursor copy = clang_getNullCursor();
 };
 
 // What a lambda captures by copy: variables named in its capture, or captured
-// by its `=` default, and the variables its init-captures declare.
+// by its `=` default, and the variables its init-captures declare, which hold a
+// value or, for `&r = e`, are references.
 struct Captures {
     std::vector<CapturedCopy> copied;
     std::vector<CXCursor> initialized;
@@ -55,6 +58,12 @@ struct Captures {
 // The variable the initializer of a closure's copy names; null for any other
 // expression.
 [[nodiscard]] CXCursor captured_name(CXCursor copy);
+
+// What initializes the variable `capture`, a child of `lambda`, declares, where
+// it is an init-capture; null otherwise. libclang lists what stands inside such
+// an initializer among the lambda's children, and not the initializer itself:
+// `[&r = x]` never shows `x`, so whoever asks what a lambda names asks here.
+[[nodiscard]] CXCursor capture_initializer(CXCursor capture, CXCursor lambda);
 
 [[nodiscard]] std::expected<Captures, std::string> captures_of(CXCursor lambda);
 
@@ -81,8 +90,9 @@ struct ClosureReach {
 // which is the variable itself and not the copy, if there is one.
 [[nodiscard]] std::optional<CXCursor> copied_by_another_name(const ClosureCall& call, const Captures& captures);
 
-// The parameters that calls of lambdas in `root` bind by reference, each with
-// the variable its argument lies in, both by the hash of their declarations.
+// The parameters that calls of lambdas in `root` bind by reference, and the
+// references lambdas' init-captures declare, each with the variable what it is
+// bound to lies in, both by the hash of their declarations.
 [[nodiscard]] std::vector<std::pair<unsigned, unsigned>> bound_parameters(CXCursor root);
 
 // Why closure local `closure` is named, within `scope`, other than as the

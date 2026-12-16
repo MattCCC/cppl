@@ -36,7 +36,8 @@
 // aliasing they reach are the caller's. What it captured by copy is a member of
 // the closure, holding the value the variable had where the closure was made:
 // a place of its own that no write reaches, which the body's names find while
-// it runs. `this`, captured, is the caller's implicit object.
+// it runs. `this`, captured, is the caller's implicit object, and the copy
+// `*this` makes of that object is such a copy, which the body's `this` finds.
 namespace cppl::clangbridge::detail {
 
 using bridge::children_of;
@@ -93,8 +94,25 @@ std::string untracked_binding_message(const std::string& lambda, const std::stri
            "', which must bind a tracked local object; this binding is not modeled";
 }
 
+std::string untracked_capture_message(const std::string& lambda, const std::string& name) {
+    return lambda + " declares init-capture '&" + name +
+           "', which must bind a tracked local object, or a member of one that no value selects; this binding is not "
+           "modeled (SPEC.md CONSTRUCT-078)";
+}
+
 std::string conversion_message(const std::string& from, const std::string& name, const std::string& lambda) {
     return "passing '" + from + "' to parameter '" + name + "' of " + lambda + " is a conversion that is not modeled";
+}
+
+// Whether `name`, of what a lambda copies, is the class of the object `this`
+// points to, which names that object here, and not a variable.
+bool names_object(CXCursor name) {
+    const CXCursorKind kind = clang_getCursorKind(name);
+    return kind == CXCursor_StructDecl || kind == CXCursor_ClassDecl;
+}
+
+std::string spelled_name(CXCursor name) {
+    return names_object(name) ? "*this" : take(clang_getCursorSpelling(name));
 }
 
 // Whether a local declared by `declaration` has an entry of its own.
@@ -218,17 +236,39 @@ std::optional<Expr> BodyLowering::lower_closure(const std::vector<CXCursor>& dec
 // The copies a lambda makes, as it is evaluated, of the variables it captures
 // by copy: each holds what its variable holds here, the version current here,
 // which no later write of the variable replaces. A copy of an object C++ copies
-// memberwise holds each member so. Why one is not made, where it is not.
+// memberwise holds each member so, and `*this` is the object as its class, and
+// no class derived from it, holds it. Why one is not made, where it is not.
 std::optional<std::string> BodyLowering::make_copies(CXCursor lambda, const Captures& captures, Locals& declaring) {
     for (const CapturedCopy& captured : captures.copied) {
-        const std::string spelled = take(clang_getCursorSpelling(captured.name));
+        const std::string spelled = spelled_name(captured.name);
         const CXType written = clang_getCursorType(captured.name);
+        const bool receiver = names_object(captured.name);
+        if (receiver) {
+            if (!signature.receiver.has_value() || initialized_members != nullptr ||
+                clang_equalCursors(signature.receiver->record, captured.name) == 0) {
+                return lambda_at(lambda) +
+                       " captures '*this' where this body does not track that object whole, as in a constructor, "
+                       "which is not modeled (SPEC.md CONSTRUCT-078)";
+            }
+            if (needs_destruction_plan(written)) {
+                return lambda_at(lambda) + " captures '*this', of type '" + take(clang_getTypeSpelling(written)) +
+                       "', whose destructor would run where the closure ends, which is not modeled (SPEC.md "
+                       "CLASS-005, CONSTRUCT-078)";
+            }
+        }
         const CXType value_type = binds_reference(written) ? reference_value_type(written) : written;
         const Type type = convert_type(value_type, 0, ReferenceModel::Opaque, refinements);
-        if (type.kind == TypeKind::Value && aggregates::structural(type)) {
+        if (receiver || (type.kind == TypeKind::Value && aggregates::structural(type))) {
             if (const std::optional<std::string> user = aggregates::user_provided_copy(value_type)) {
                 return lambda_at(lambda) + " captures '" + spelled + "' by copy, and " + *user +
                        " (SPEC.md CONSTRUCT-078)";
+            }
+            // A call may write such a member of the copy, and the next call
+            // reads what it wrote.
+            if (has_mutable_member(value_type)) {
+                return lambda_at(lambda) + " captures '" + spelled +
+                       "' by copy, which holds a 'mutable' member: what a call writes to it is kept for the next "
+                       "call, which is not modeled (SPEC.md CONSTRUCT-078)";
             }
         }
         forget(captured.copy, declaring);
@@ -251,8 +291,8 @@ std::optional<std::string> BodyLowering::make_copies(CXCursor lambda, const Capt
                 return unmodeled_copy_message(lambda_at(lambda), spelled, type.spelling);
             }
             const Local& stored = declaring[storage];
-            const bool member =
-                !entry.path.empty() && aggregates::structural(type) && stored.type.kind != TypeKind::Unsupported;
+            const bool member = !entry.path.empty() && (receiver || aggregates::structural(type)) &&
+                                stored.type.kind != TypeKind::Unsupported;
             if (stored.is_deref() || stored.sequence.has_value() || stored.binder.has_value() ||
                 entry.binder.has_value() || entry.borrows.has_value() ||
                 (!member && !(entry.path.empty() && modeled(stored.type)))) {
@@ -295,6 +335,11 @@ std::optional<std::string> BodyLowering::make_copies(CXCursor lambda, const Capt
         // what may reach it, and what it owes, is what it was.
         const unsigned name = clang_hashCursor(captured.name);
         const unsigned copy = clang_hashCursor(captured.copy);
+        if (receiver) {
+            // The caller may reach the object itself by any name it has for it.
+            escaped.insert({name, copy});
+            unconfined.insert({name, copy});
+        }
         if (escaped.contains(name)) {
             escaped.insert(copy);
         }
@@ -321,6 +366,12 @@ std::optional<Expr> BodyLowering::make_initialized(CXCursor lambda, const std::v
         return rest(locals);
     }
     const CXCursor variable = variables[index];
+    if (binds_reference(clang_getCursorType(variable))) {
+        return make_reference(
+            lambda, variable, locals,
+            [&](const Locals& made) { return make_initialized(lambda, variables, index + 1, made, rest, depth); },
+            depth);
+    }
     const std::string spelled = take(clang_getCursorSpelling(variable));
     const Type type = convert_type(clang_getCursorType(variable), 0, ReferenceModel::Opaque, refinements);
     if (!modeled(type)) {
@@ -358,6 +409,54 @@ std::optional<Expr> BodyLowering::make_initialized(CXCursor lambda, const std::v
         return std::nullopt;
     }
     return bind(version, place_of(declaring, entry), std::move(*value), std::move(*body), variable, type);
+}
+
+// The reference an init-capture `&r = e` declares, bound here to the storage
+// `e` names, as a reference local is, then `rest`: whatever a call writes
+// through it is written there, for its caller as for the body (C++
+// [expr.prim.lambda.capture], SPEC.md 12.9).
+std::optional<Expr> BodyLowering::make_reference(CXCursor lambda, CXCursor variable, const Locals& locals,
+                                                 const Branch& rest, unsigned depth) {
+    const std::string spelled = take(clang_getCursorSpelling(variable));
+    const CXType referred = reference_value_type(clang_getCursorType(variable));
+    Type type = convert_type(referred, 0, ReferenceModel::Opaque, refinements);
+    if (!modeled(type)) {
+        return reject(lambda_at(lambda) + " declares init-capture '&" + spelled + "', a reference to '" +
+                      type.spelling +
+                      "'; one is modeled to an integer, a floating value, 'bool', an enumeration or an object tracked "
+                      "member by member only (SPEC.md CONSTRUCT-078)");
+    }
+    Locals declaring = locals;
+    forget(variable, declaring);
+    if (!scalar(type)) {
+        const std::optional<BoundObject> bound = bound_object(variable);
+        if (!bound || bound->selected()) {
+            return reject(untracked_capture_message(lambda_at(lambda), spelled));
+        }
+        return lower_object_reference(variable, spelled, type, declaring, rest, depth);
+    }
+    if (refinements != nullptr) {
+        auto refined = refinements_of(variable, referred, *refinements);
+        if (!refined) {
+            return reject(std::move(refined.error().message));
+        }
+        type.refinements = std::move(*refined);
+    }
+    const std::optional<std::size_t> referent =
+        tracked_place(clang_Cursor_getVarDeclInitializer(variable), declaring, signature);
+    const auto followed = [](const Local& storage) {
+        return !storage.is_deref() && !storage.has_symbolic_step() && !storage.sequence.has_value() &&
+               !storage.formed_at.has_value() && !storage.borrows.has_value() && !storage.binder.has_value();
+    };
+    if (!referent || !followed(declaring[*referent])) {
+        return reject(untracked_capture_message(lambda_at(lambda), spelled));
+    }
+    if (!same_modeled_value(type, declaring[*referent].type)) {
+        return reject("reference binding changes the modeled value type");
+    }
+    declaring.push_back(Local{
+        .declaration = variable, .version = next_version++, .type = type, .referent = referent, .spelling = spelled});
+    return rest(declaring);
 }
 
 // A call of a lambda, its body lowered where the call stands (SPEC.md
@@ -425,9 +524,10 @@ std::optional<Expr> BodyLowering::lower_closure_call(CXCursor cursor, const Loca
         }
     }
     if (const std::optional<CXCursor> aliased = copied_by_another_name(*call, *captures)) {
-        return reject(called + " captures '" + take(clang_getCursorSpelling(*aliased)) +
-                      "' by copy and names the variable itself through a reference or a structured binding, which is "
-                      "not modeled (SPEC.md CONSTRUCT-078)");
+        return reject(called + " captures '" + spelled_name(*aliased) + "' by copy and names the " +
+                      (names_object(*aliased) ? "object" : "variable") +
+                      " itself through a reference or a structured binding, which is not modeled (SPEC.md "
+                      "CONSTRUCT-078)");
     }
     // The body runs with its parameters bound and its copies in view.
     const Branch run = [&](const Locals& bound) -> std::optional<Expr> {
@@ -447,7 +547,7 @@ std::optional<Expr> BodyLowering::lower_closure_call(CXCursor cursor, const Loca
                 frame.copies.push_back(captured);
             } else if (clang_getCursorKind(captured.name) != CXCursor_ParmDecl ||
                        !signature.position_of(captured.name).has_value() || holds(inner, captured.name)) {
-                return reject(called + " captures '" + take(clang_getCursorSpelling(captured.name)) +
+                return reject(called + " captures '" + spelled_name(captured.name) +
                               "' by copy, and its copy is not modeled here (SPEC.md CONSTRUCT-078)");
             }
         }

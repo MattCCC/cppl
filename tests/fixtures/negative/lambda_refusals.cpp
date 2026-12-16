@@ -103,14 +103,14 @@ verified int returned_closure(int x)
     return make()();
 }
 
-// Captures not modeled: an init-capture by reference, one whose initializer
-// calls a function, a copy of `*this`, a pack, and a copy of a class.
+// Captures not modeled: a reference to an element a value selects, an initializer
+// that calls a function, for one or a pack, and a copy of a `mutable` member.
 verified int reference_init_capture(int x)
     expects (x >= 0 && x < 100)
     ensures (result == x)
 {
-    int value = x;
-    auto read = [&r = value]() {
+    int cells[2]{x, x};
+    auto read = [&r = cells[x % 2]]() {
         return r;
     };
     return read();
@@ -127,7 +127,7 @@ verified int acting_init_capture(int x)
 }
 
 struct Counter {
-    int value;
+    mutable int value;
 
     verified int peek() const
         expects (value >= 0 && value < 100)
@@ -144,8 +144,8 @@ template <typename... Values>
 verified int pack_capture(Values... values)
     ensures (result >= 0)
 {
-    auto count = [values...]() {
-        return static_cast<int>(sizeof...(values));
+    auto count = [... held = observed(values)]() {
+        return static_cast<int>(sizeof...(held));
     };
     return count();
 }
@@ -452,6 +452,17 @@ verified std::size_t copied_container(int x)
         return cells.size();
     };
     return length();
+}
+
+// An object copied, and reached besides by an init-capture bound to it.
+verified int copied_and_bound(Pair pair)
+    expects (pair.a == 1)
+    ensures (result == 2)
+{
+    auto both = [pair, &whole = pair]() {
+        return pair.a + whole.a;
+    };
+    return both();
 }
 
 int main() {
