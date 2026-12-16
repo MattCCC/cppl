@@ -104,6 +104,8 @@ void bounds(Rows& rows) {
             const Tier tier = index < 0 ? Tier::Host : Tier::Formal;
             rows.state(tier, "vector_subscript", {size, index},
                        {inside ? Outcome::value(index + 10) : Outcome::undefined()});
+            rows.state(tier, "span_keeps_length", {size, index},
+                       {inside ? Outcome::value((index + 10) * 256 + size) : Outcome::undefined()});
             rows.state(size == 0 ? Tier::Formal : tier, "span_bounds", {size, index},
                        {size == 0 && index < 0 ? Outcome::value(-1)
                         : inside               ? Outcome::value((index + 10) * 256 + size)
