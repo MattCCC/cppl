@@ -1,6 +1,7 @@
 #include "types.hpp"
 
 #include "bit_fields.hpp"
+#include "call_objects.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/clang/bridge.hpp"
 #include "cppl/source/location.hpp"
@@ -710,6 +711,10 @@ Type convert_type(CXType type, unsigned depth, ReferenceModel references,
                 for (const auto& field : record_fields(canonical))
                     component(clang_getCursorType(field), take(clang_getCursorSpelling(field)), field,
                               clang_getCXXAccessSpecifier(field) == CX_CXXPublic);
+                if (model.rejection.empty() && library_record(definition) &&
+                    std::ranges::any_of(model.components, [](const auto& held) { return !held.accessible; })) {
+                    model.rejection = "it is a class of the library, whose private members are the library's own";
+                }
             }
             break;
         }
