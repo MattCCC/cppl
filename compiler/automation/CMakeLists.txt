@@ -9,6 +9,7 @@ add_library(cppl_automation STATIC
     src/arithmetic_premises.cpp
     src/ground_instances.cpp
     src/operand_cases.cpp
+    src/refuted_premises.cpp
     src/boolean_cases.cpp
     src/selections.cpp
     src/decided_cases.cpp

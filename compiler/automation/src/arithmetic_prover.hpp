@@ -172,6 +172,8 @@ class Prover {
 
     std::optional<k::ProofTerm> by_implied_premise(const k::Proposition& goal);
 
+    std::optional<k::ProofTerm> by_refuted_premise(const k::Proposition& goal);
+
     std::optional<k::ProofTerm> by_arithmetic_alone(const k::Proposition& goal,
                                                     const std::vector<k::ArithmeticFact>& known) const;
 
