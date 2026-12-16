@@ -348,21 +348,21 @@ Proof.
     rewrite ?(represent_in_kind _ _ (Hq eq_refl)); now apply represent_in_kind.
 Qed.
 (* An unsigned result wraps. *)
-Lemma arith_wraps : forall op k x l y b z,
-  both k l = Some (KU b) -> in_kind (KU b) x = true -> in_kind (KU b) y = true ->
-  exact_result op x y = Some z -> op <> BRem ->
-  arith op k x l y = Some (KU b, if in_kind (KU b) z then z else modular b z).
-Proof.
-  intros op k x l y b z Hc Hx Hy Hz Hn. unfold arith. rewrite Hc.
-  destruct op; cbn [exact_result] in Hz; try discriminate; try congruence; cbv zeta;
-    rewrite (convert_in_kind _ x Hx), (convert_in_kind _ y Hy);
-    try (destruct (Z.eqb y 0); [discriminate|]); injection Hz as <-; reflexivity.
-Qed.
 Lemma modular_wraps : forall b z, (0 <= b)%Z -> (if in_kind (KU b) z then z else modular b z) = (z mod 2 ^ b)%Z.
 Proof.
   intros b z Hb. destruct (in_kind (KU b) z) eqn:E; [|reflexivity].
   cbn [in_kind] in E. apply andb_prop in E as [E1 E2]. rewrite Z.leb_le in E1. rewrite Z.ltb_lt in E2.
   symmetry. apply Z.mod_small. lia.
+Qed.
+Lemma arith_wraps : forall op k x l y b z z',
+  both k l = Some (KU b) -> (0 <= b)%Z -> in_kind (KU b) x = true -> in_kind (KU b) y = true ->
+  exact_result op x y = Some z -> op <> BRem ->
+  (z mod 2 ^ b)%Z = z' -> arith op k x l y = Some (KU b, z').
+Proof.
+  intros op k x l y b z z' Hc Hb Hx Hy Hz Hn <-. rewrite <- modular_wraps by exact Hb. unfold arith. rewrite Hc.
+  destruct op; cbn [exact_result] in Hz; try discriminate; try congruence; cbv zeta;
+    rewrite (convert_in_kind _ x Hx), (convert_in_kind _ y Hy);
+    try (destruct (Z.eqb y 0); [discriminate|]); injection Hz as <-; reflexivity.
 Qed.
 Definition comparison_result (op : binop) (x y : Z) : option bool :=
   match op with BEq => Some (x =? y) | BNe => Some (negb (x =? y)) | BLt => Some (x <? y) | BLe => Some (x <=? y)
@@ -375,14 +375,87 @@ Proof.
   destruct op; cbn [comparison_result] in Hb; try discriminate; cbv zeta;
     rewrite (convert_in_kind _ x Hx), (convert_in_kind _ y Hy); injection Hb as <-; reflexivity.
 Qed.
+(* Masks and unions of unsigned words are words. *)
+Lemma bits_in_kind : forall b x y, (0 <= b)%Z -> in_kind (KU b) x = true -> in_kind (KU b) y = true ->
+  in_kind (KU b) (Z.land x y) = true /\ in_kind (KU b) (Z.lor x y) = true /\ in_kind (KU b) (Z.lxor x y) = true.
+Proof.
+  intros b x y Hb Hx Hy. apply in_kind_range in Hx, Hy. cbn [lowest highest] in Hx, Hy.
+  assert (T : forall z i, (0 <= z <= 2 ^ b - 1)%Z -> (b <= i)%Z -> Z.testbit z i = false).
+  { intros z i Hz Hi. destruct (Z.eq_dec z 0) as [->|]; [apply Z.testbit_0_l|]. apply Z.bits_above_log2; [lia|].
+    apply Z.lt_le_trans with b; [|exact Hi]. apply Z.log2_lt_pow2; lia. }
+  assert (R : forall z, (0 <= z)%Z -> (forall i, (b <= i)%Z -> Z.testbit z i = false) -> in_kind (KU b) z = true).
+  { intros z Hz Hi. apply in_range. cbn [lowest highest]. split; [exact Hz|].
+    destruct (Z.eq_dec z 0) as [->|]; [pose proof (Z.pow_pos_nonneg 2 b); lia|].
+    enough (z < 2 ^ b)%Z by lia. apply Z.log2_lt_pow2; [lia|]. destruct (Z.lt_ge_cases (Z.log2 z) b) as [|G]; [assumption|].
+    specialize (Hi _ G). rewrite Z.bit_log2 in Hi by lia. discriminate. }
+  repeat split; apply R;
+    try (apply Z.land_nonneg; lia); try (apply Z.lor_nonneg; lia); try (apply Z.lxor_nonneg; lia);
+    intros i Hi; rewrite ?Z.land_spec, ?Z.lor_spec, ?Z.lxor_spec, (T x i), (T y i) by lia; reflexivity.
+Qed.
+Lemma arith_bitwise : forall op k x l y b z,
+  both k l = Some (KU b) -> (0 <= b)%Z -> in_kind (KU b) x = true -> in_kind (KU b) y = true ->
+  match op with BAnd | BOr | BXor => True | _ => False end -> exact_result op x y = Some z ->
+  arith op k x l y = Some (KU b, z).
+Proof.
+  intros op k x l y b z Hc Hb Hx Hy Ho Hz. destruct (bits_in_kind b x y Hb Hx Hy) as [A [O X]].
+  destruct op; try contradiction; cbn [exact_result] in Hz; injection Hz as <-;
+    (eapply arith_exact; [exact Hc | exact Hx | exact Hy | reflexivity | assumption | discriminate]).
+Qed.
 Lemma arith_shift_left : forall k x l y a b z,
-  promote k = Some a -> promote l = Some b -> shift_count a y = true -> Z.shiftl x y = z -> in_kind a z = true ->
+  promote k = Some a -> promote l = Some b -> shift_count a y = true -> (x * 2 ^ y)%Z = z -> in_kind a z = true ->
   arith BShl k x l y = Some (a, z).
-Proof. intros k x l y a b z Ha Hb Hs Hz Hr. unfold arith. rewrite Ha, Hb, Hs. cbv zeta. rewrite Hz, convert_in_kind; auto. Qed.
+Proof.
+  intros k x l y a b z Ha Hb Hs Hz Hr. unfold arith. rewrite Ha, Hb, Hs. cbv zeta.
+  assert (0 <= y)%Z by (destruct a; try discriminate Hs; cbn in Hs; apply andb_prop in Hs as [Hs _]; lia).
+  rewrite Z.shiftl_mul_pow2, Hz, convert_in_kind; auto.
+Qed.
+Lemma arith_shift_left_wraps : forall k x l y c b z,
+  promote k = Some (KU c) -> promote l = Some b -> shift_count (KU c) y = true -> ((x * 2 ^ y) mod 2 ^ c)%Z = z ->
+  arith BShl k x l y = Some (KU c, z).
+Proof.
+  intros k x l y c b z Ha Hb Hs Hz. unfold arith. rewrite Ha, Hb, Hs. cbv zeta.
+  cbn [shift_count] in Hs. apply andb_prop in Hs as [H1 H2]. rewrite Z.leb_le in H1. rewrite Z.ltb_lt in H2.
+  rewrite Z.shiftl_mul_pow2 by lia. subst z. f_equal. f_equal. apply modular_wraps. lia.
+Qed.
+
+Lemma quotient_bounds : forall x y, (0 <= x)%Z -> (0 < y)%Z -> (0 <= x / y <= x)%Z.
+Proof. intros x y Hx Hy. split; [apply Z.div_pos; lia|]. apply Z.div_le_upper_bound; nia. Qed.
+Lemma arith_divides : forall op k x l y b,
+  both k l = Some (KU b) -> in_kind (KU b) x = true -> in_kind (KU b) y = true -> y <> 0%Z ->
+  match op with BDiv | BRem => True | _ => False end ->
+  arith op k x l y = Some (KU b, match op with BDiv => x / y | _ => x mod y end)%Z.
+Proof.
+  intros op k x l y b Hc Hx Hy N Ho. pose proof (in_kind_range _ _ Hx) as Rx. pose proof (in_kind_range _ _ Hy) as Ry.
+  cbn [lowest highest] in Rx, Ry.
+  assert (Q : in_kind (KU b) (x / y)%Z = true).
+  { apply in_range. cbn [lowest highest]. split; [apply Z.div_pos; lia|]. apply Z.le_trans with x; [|lia].
+    apply Z.div_le_upper_bound; nia. }
+  assert (R : in_kind (KU b) (x mod y)%Z = true).
+  { apply in_range. cbn [lowest highest]. pose proof (Z.mod_pos_bound x y). lia. }
+  assert (Ez : (y =? 0)%Z = false) by (apply Z.eqb_neq; exact N).
+  destruct op; try contradiction; (eapply arith_exact; [exact Hc | exact Hx | exact Hy | cbn [exact_result]; rewrite Ez | | ]).
+  - rewrite Z.quot_div_nonneg by lia. reflexivity.
+  - exact Q.
+  - discriminate.
+  - rewrite Z.rem_mod_nonneg by lia. reflexivity.
+  - exact R.
+  - intros _. rewrite Z.quot_div_nonneg by lia. exact Q.
+Qed.
+(* A digit above the ones that are zero. *)
+Lemma lor_low_power : forall n a, (0 <= n)%Z -> Z.lor (a * 2 ^ n * 2) (2 ^ n) = (a * 2 ^ n * 2 + 2 ^ n)%Z.
+Proof.
+  intros n a H. apply lor_disjoint. replace (a * 2 ^ n * 2)%Z with (a * 2 ^ (Z.succ n))%Z by (rewrite Z.pow_succ_r by exact H; lia).
+  apply Z.bits_inj'. intros i Hi. rewrite Z.land_spec, Z.bits_0, Z.pow2_bits_eqb by exact H.
+  destruct (Z.eqb_spec n i) as [<-|]; [|apply andb_false_r]. rewrite Z.mul_pow2_bits_low by lia. reflexivity.
+Qed.
 Lemma arith_shift_right : forall k x l y a b,
   promote k = Some a -> promote l = Some b -> shift_count a y = true ->
-  arith BShr k x l y = Some (a, Z.shiftr x y).
-Proof. intros k x l y a b Ha Hb Hs. unfold arith. rewrite Ha, Hb, Hs. reflexivity. Qed.
+  arith BShr k x l y = Some (a, (x / 2 ^ y)%Z).
+Proof.
+  intros k x l y a b Ha Hb Hs. unfold arith. rewrite Ha, Hb, Hs.
+  assert (0 <= y)%Z by (destruct a; try discriminate Hs; cbn in Hs; apply andb_prop in Hs as [Hs _]; lia).
+  rewrite Z.shiftr_div_pow2 by assumption. reflexivity.
+Qed.
 
 Lemma wp_compare_ints : forall refuse op k x l y c b (Q : state -> value -> Prop) E s,
   both k l = Some c -> in_kind c x = true -> in_kind c y = true ->
@@ -401,6 +474,16 @@ Lemma wp_arith_ints : forall refuse op k x l y c z (Q : state -> value -> Prop) 
   Q s (VInt c z) -> wp (binary refuse op (VInt k x) (VInt l y)) Q E s.
 Proof.
   intros refuse op k x l y c z Q E s A O H. destruct op; try contradiction; unfold binary, integer; rewrite A; exact H.
+Qed.
+Lemma wp_bitwise_ints : forall refuse op k x l y b z (Q : state -> value -> Prop) E s,
+  both k l = Some (KU b) -> (0 <= b)%Z -> in_kind (KU b) x = true -> in_kind (KU b) y = true ->
+  match op with BAnd | BOr | BXor => True | _ => False end -> exact_result op x y = Some z ->
+  (in_kind (KU b) z = true -> Q s (VInt (KU b) z)) -> wp (binary refuse op (VInt k x) (VInt l y)) Q E s.
+Proof.
+  intros refuse op k x l y b z Q E s Hc Hb Hx Hy Ho Hz H.
+  eapply wp_arith_ints; [eapply arith_bitwise; eassumption | destruct op; try contradiction; exact I |].
+  apply H. destruct (bits_in_kind b x y Hb Hx Hy) as [A [O X]].
+  destruct op; try contradiction; cbn [exact_result] in Hz; injection Hz as <-; assumption.
 Qed.
 (* Equality of values that is memberwise and by value. *)
 Definition memberwise (v : value) : bool :=
@@ -455,3 +538,29 @@ Proof.
 Qed.
 Lemma convert_wraps : forall b z, (0 <= b)%Z -> convert (KU b) z = (z mod 2 ^ b)%Z.
 Proof. intros b z H. unfold convert. apply modular_wraps. exact H. Qed.
+(* To a signed type: the value congruent to z in its range. *)
+Lemma convert_centers : forall b z, (0 < b)%Z ->
+  convert (KI b) z = ((z + 2 ^ (b - 1)) mod 2 ^ b - 2 ^ (b - 1))%Z.
+Proof.
+  intros b z H. assert (P : (2 ^ b = 2 * 2 ^ (b - 1))%Z) by (rewrite <- Z.pow_succ_r by lia; f_equal; lia).
+  assert (Q : (0 < 2 ^ (b - 1))%Z) by (apply Z.pow_pos_nonneg; lia).
+  unfold convert. destruct (in_kind (KI b) z) eqn:E.
+  - apply in_kind_range in E. cbn [lowest highest] in E. rewrite Z.mod_small; lia.
+  - unfold centered. cbv zeta. pose proof (Z.mod_pos_bound z (2 ^ b) ltac:(lia)) as B.
+    pose proof (Z.div_mod z (2 ^ b) ltac:(lia)) as D.
+    destruct (Z.ltb_spec (z mod 2 ^ b) (2 ^ (b - 1))).
+    + rewrite <- (Z.mod_unique (z + 2 ^ (b - 1)) (2 ^ b) (z / 2 ^ b) (z mod 2 ^ b + 2 ^ (b - 1)))%Z; lia.
+    + rewrite <- (Z.mod_unique (z + 2 ^ (b - 1)) (2 ^ b) (z / 2 ^ b + 1) (z mod 2 ^ b - 2 ^ (b - 1)))%Z; lia.
+Qed.
+Lemma wp_differ_bools : forall refuse a b (Q : state -> value -> Prop) E s,
+  Q s (VBool (xorb a b)) -> wp (binary refuse BNe (VBool a) (VBool b)) Q E s.
+Proof. intros refuse [|] [|] Q E s H; exact H. Qed.
+Lemma wp_equal_bools : forall refuse a b (Q : state -> value -> Prop) E s,
+  Q s (VBool (Bool.eqb a b)) -> wp (binary refuse BEq (VBool a) (VBool b)) Q E s.
+Proof. intros refuse [|] [|] Q E s H; exact H. Qed.
+Lemma mask_modulo : forall b w z, (0 <= w <= b)%Z -> Z.land (z mod 2 ^ b) (1 * 2 ^ w - 1) = (z mod 2 ^ w)%Z.
+Proof.
+  intros b w z H. replace (1 * 2 ^ w - 1)%Z with (Z.ones w) by (rewrite Z.ones_equiv; lia).
+  rewrite Z.land_ones by lia. apply Z.mod_mod_divide. exists (2 ^ (b - w))%Z.
+  rewrite <- Z.pow_add_r by lia. f_equal. lia.
+Qed.

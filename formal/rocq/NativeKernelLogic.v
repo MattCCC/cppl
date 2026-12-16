@@ -6,7 +6,7 @@
    the code makes on unknown data, and the facts the specification asks for. *)
 From Stdlib Require Import String List ZArith Bool Arith Lia.
 From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue NativeCxxInteger NativeCxxMachine
-  NativeCxxSemantics NativeCxxLogic NativeKernelProgram NativeKernelObjects NativeKernelEncoding.
+  NativeCxxSemantics NativeCxxLogic NativeKernelProgram NativeKernelObjects NativeKernelEncoding NativeKernelValues.
 Import ListNotations.
 Local Open Scope exec_scope.
 
@@ -24,6 +24,10 @@ Lemma pure_fuel : forall refuse fuel i args M n P X,
   (forall k, fuel = S k -> pure (kernel_body refuse k i args) M n P X) -> pure (kernel refuse fuel i args) M n P X.
 Proof. intros refuse [|k] i args M n P X H; [exact I | rewrite kernel_step; auto]. Qed.
 
+Lemma wp_fuel : forall refuse fuel i args Q E s,
+  (forall k, fuel = S k -> wp (kernel_body refuse k i args) Q E s) -> wp (kernel refuse fuel i args) Q E s.
+Proof. intros refuse [|k] i args Q E s H; [exact I | rewrite kernel_step; auto]. Qed.
+
 (* The machine operations stay; everything the compiler decides is computed. *)
 Declare Reduction residual := lazy -[
   kernel ret undefined diverge raise chain catching quiet with_cell destroying allocate load peek store part read located
@@ -39,6 +43,7 @@ Ltac residual_of i args refuse fuel :=
 Ltac enter :=
   lazymatch goal with
   | |- pure (kernel _ _ _ _) _ _ _ _ => apply pure_fuel; let k := fresh "fuel" in intros k ->
+  | |- wp (kernel _ _ _ _) _ _ _ => apply wp_fuel; let k := fresh "fuel" in intros k ->
   | _ => idtac
   end;
   lazymatch goal with
@@ -48,19 +53,22 @@ Ltac enter :=
       let r := residual_of i args refuse fuel in change (wp r Q E s)
   end.
 
+Ltac literal z := lazymatch z with Z0 => idtac | Zpos _ => idtac | Zneg _ => idtac | (?a - ?b)%Z => literal a; literal b end.
 (* Bounds of the kernel's objects as inequalities between numerals. *)
 Ltac numerals :=
   unfold fits_byte, fits_width, fits_index, fits_size, fits_wide, fits_long, fits_word in *;
   repeat match goal with
-  | H : context [(2 ^ ?e)%Z] |- _ => let r := eval vm_compute in (2 ^ e)%Z in change (2 ^ e)%Z with r in H
-  | |- context [(2 ^ ?e)%Z] => let r := eval vm_compute in (2 ^ e)%Z in change (2 ^ e)%Z with r
+  | H : context [(2 ^ ?e)%Z] |- _ => literal e; let r := eval vm_compute in (2 ^ e)%Z in change (2 ^ e)%Z with r in H
+  | |- context [(2 ^ ?e)%Z] => literal e; let r := eval vm_compute in (2 ^ e)%Z in change (2 ^ e)%Z with r
   end.
+(* Linear arithmetic, with quotients and remainders by constants. *)
+Ltac arithmetic := first [lia | Z.div_mod_to_equations; lia].
 (* Ranges of integer kinds. *)
 Ltac range :=
   lazymatch goal with
   | |- in_kind ?k ?z = true =>
       apply in_range; let l := eval vm_compute in (lowest k) in let h := eval vm_compute in (highest k) in
-      change (l <= z <= h)%Z; try lia
+      change (l <= z <= h)%Z; try solve [arithmetic]
   end.
 
 (* What a store reads at a place. *)
@@ -112,6 +120,36 @@ Lemma wp_into_bool : forall refuse layout b (Q : state -> value -> Prop) E s,
   Q s (VBool b) -> wp (into refuse layout (RInt KBool) (RVal (VBool b))) Q E s.
 Proof. intros refuse layout [|] Q E s H; exact H. Qed.
 
+Lemma wp_initialize_int : forall refuse layout k l z z' (Q : state -> value -> Prop) E s,
+  convert k z = z' -> Q s (VInt k z') -> wp (initialize refuse layout (RInt k) (VInt l z)) Q E s.
+Proof. intros. subst. assumption. Qed.
+Lemma wp_cast_int : forall k l z z' (Q : state -> value -> Prop) E s,
+  l <> KLiteral -> convert k z = z' -> Q s (VInt k z') -> wp (cast (RInt k) (VInt l z)) Q E s.
+Proof. intros k l z z' Q E s N C H. subst. destruct l; try exact H. congruence. Qed.
+Lemma wp_negate : forall k z a (Q : state -> value -> Prop) E s,
+  promote k = Some a -> in_kind a (- z) = true -> Q s (VInt a (- z)) -> wp (prefix_unary UNeg (VInt k z)) Q E s.
+Proof. intros k z a Q E s P R H. unfold prefix_unary, negate. rewrite P, represent_in_kind by exact R. exact H. Qed.
+Lemma wp_complement : forall b z (Q : state -> value -> Prop) E s,
+  promote (KU b) = Some (KU b) -> Q s (VInt (KU b) (2 ^ b - 1 - z)) -> wp (prefix_unary UCompl (VInt (KU b) z)) Q E s.
+Proof. intros b z Q E s P H. unfold prefix_unary, complement. rewrite P. exact H. Qed.
+
+(* == on the kernel's objects: the answer b is whether they are the same tree. *)
+Create HintDb comparisons discriminated.
+Lemma math_compares : forall w s,
+  decides (same_value (enc_int w s) (VObj C_IntType [(F_width, VInt (KU 16) 0); (F_signedness, VEnum E_Signedness 0)]))
+    (w = 0 /\ s = 0).
+Proof. intros. exact (int_compares w s 0 0). Qed.
+#[export] Hint Resolve math_compares int_compares type_compares term_compares prop_compares decides_string : comparisons.
+#[export] Hint Extern 4 => tauto : comparisons.
+Lemma wp_equal_decides : forall refuse x y P (Q : state -> value -> Prop) E s,
+  memberwise x = true -> decides (same_value x y) P -> (forall b, (b = true <-> P) -> Q s (VBool b)) ->
+  wp (binary refuse BEq x y) Q E s.
+Proof. intros refuse x y P Q E s H [r [Er R]] K. eapply wp_equal_values; eauto. Qed.
+Lemma wp_differ_decides : forall refuse x y P (Q : state -> value -> Prop) E s,
+  memberwise x = true -> decides (same_value x y) P -> (forall b, (b = true <-> P) -> Q s (VBool (negb b))) ->
+  wp (binary refuse BNe x y) Q E s.
+Proof. intros refuse x y P Q E s H [r [Er R]] K. eapply wp_differ_values; eauto. Qed.
+
 (* Specifications of kernel functions, found by the number of the function. *)
 Create HintDb kernel_specs discriminated.
 #[export] Hint Extern 1 (below _ _) => below_tac : kernel_specs.
@@ -123,37 +161,60 @@ Ltac fits_tac := first [assumption | unfold fits_byte, fits_width, fits_index, f
 Declare Reduction objects := lazy -[
   ret undefined diverge raise chain allocate load peek store part copy obtain located with_cell of_option
   enc_type_node enc_term_node enc_prop_node enc_certificate_node enc_evid_node enc_row
-  Z.of_nat Z.to_nat Z.add Z.mul Z.sub Z.opp Z.quot Z.rem Z.modulo Z.div Z.land Z.lor Z.lxor Z.shiftl Z.shiftr
+  Z.of_nat Z.to_nat Z.pow Z.leb Z.ltb Z.eqb Nat.leb Nat.ltb Nat.eqb negb andb orb Z.add Z.mul Z.sub Z.opp Z.quot Z.rem Z.modulo Z.div Z.land Z.lor Z.lxor Z.shiftl Z.shiftr
   convert in_kind map List.length List.app firstn skipn String.append String.length VBool VSize kernel].
 
-(* Objects in the shape the code looks at. *)
+(* The member of an encoded object, and the objects in it, when the case of the
+   tree is known. *)
 Ltac shapes :=
-  unfold yields, enc_type, enc_term, enc_prop, enc_certificate, enc_evid, enc_int, box in *;
-  cbn [enc_type_node enc_term_node enc_prop_node enc_certificate_node enc_evid_node] in *.
+  unfold yields in *;
+  cbn [enc_type_node enc_term_node enc_prop_node enc_certificate_node enc_evid_node] in *;
+  fold enc_type enc_term enc_prop enc_certificate enc_evid in *.
 
+Ltac power_numeral :=
+  repeat match goal with |- context [(2 ^ ?e)%Z] => literal e; let r := eval vm_compute in (2 ^ e)%Z in change (2 ^ e)%Z with r end.
+Ltac closed_number z :=
+  lazymatch z with
+  | Z0 => idtac | Zpos _ => idtac | Zneg _ => idtac
+  | Z.of_nat ?n => closed_nat n
+  | Z.add ?a ?b => closed_number a; closed_number b
+  | Z.sub ?a ?b => closed_number a; closed_number b
+  | Z.mul ?a ?b => closed_number a; closed_number b
+  | Z.opp ?a => closed_number a
+  end
+with closed_nat n := lazymatch n with O => idtac | S ?m => closed_nat m end.
 Ltac convert_tac :=
-  first [ reflexivity_of_numeral | apply convert_in_kind; solve [range] | apply convert_wraps; lia ]
-with reflexivity_of_numeral :=
-  lazymatch goal with |- convert ?k ?z = _ =>
-    let r := eval vm_compute in (convert k z) in
-    lazymatch r with 0%Z => idtac | Zpos _ => idtac | Zneg _ => idtac end; vm_compute; reflexivity end.
+  lazymatch goal with
+  | |- convert ?k ?z = _ =>
+      first [ closed_number z; vm_compute; reflexivity
+            | apply convert_in_kind; solve [range] | refine (eq_trans (convert_wraps _ _ _) _); [lia | power_numeral; reflexivity]
+            | refine (eq_trans (convert_centers _ _ _) _); [lia | power_numeral; reflexivity] | reflexivity ]
+  end.
 Ltac arith_tac :=
   lazymatch goal with
   | |- arith BShl _ _ _ _ = _ =>
-      eapply arith_shift_left; [reflexivity | reflexivity | cbn [shift_count]; booleans_of_range | reflexivity | range]
+      first [ eapply arith_shift_left; [reflexivity | reflexivity | cbn [shift_count]; booleans_of_range
+                                       | power_numeral; reflexivity | solve [range]]
+            | eapply arith_shift_left_wraps; [reflexivity | reflexivity | cbn [shift_count]; booleans_of_range
+                                             | power_numeral; reflexivity] ]
   | |- arith BShr _ _ _ _ = _ =>
-      eapply arith_shift_right; [reflexivity | reflexivity | cbn [shift_count]; booleans_of_range]
+      refine (eq_trans (arith_shift_right _ _ _ _ _ _ _ _ _) _);
+      [reflexivity | reflexivity | cbn [shift_count]; booleans_of_range | power_numeral; reflexivity]
   | |- arith ?op ?k _ ?l _ = _ =>
-      let c := eval vm_compute in (both k l) in
-      lazymatch c with
-      | Some (KU _) =>
-          first [ eapply arith_exact; [reflexivity | solve [range] | solve [range] | divisor_tac | solve [range]
+      let shared := eval vm_compute in (both k l) in
+      lazymatch shared with
+      | Some (KU ?wide) =>
+          first [ refine (eq_trans (arith_divides _ _ _ _ _ wide _ _ _ _ _) _);
+                  [reflexivity | range | range | nonzero_tac | exact I | cbv iota; reflexivity]
+                | eapply arith_bitwise with (b := wide); [reflexivity | lia | range | range | exact I | reflexivity]
+                | eapply arith_exact with (c := KU wide); [reflexivity | solve [range] | solve [range] | divisor_tac | solve [range]
                                       | first [discriminate | intros _; solve [range]]]
-                | eapply arith_wraps; [reflexivity | range | range | divisor_tac | discriminate] ]
-      | _ => eapply arith_exact; [reflexivity | range | range | divisor_tac | range
+                | eapply arith_wraps with (b := wide); [reflexivity | lia | range | range | divisor_tac | discriminate | power_numeral; reflexivity] ]
+      | Some ?kind => eapply arith_exact with (c := kind); [reflexivity | range | range | divisor_tac | range
                                   | first [discriminate | intros _; range]]
       end
   end
+with nonzero_tac := first [lia | assumption | Z.div_mod_to_equations; lia]
 with divisor_tac :=
   cbn [exact_result];
   lazymatch goal with
@@ -199,9 +260,45 @@ Ltac initialize_tac t v Q E s refuse :=
       match o with context [convert ?k ?z] => let H := fresh in
         eassert (H : convert k z = _) by convert_tac; rewrite H; clear H end
   end.
+(* A match on an encoded object, whose constructor is known. *)
+Ltac constructed y :=
+  lazymatch y with
+  | VInt _ _ => idtac | VEnum _ _ => idtac | VStr _ => idtac | VObj _ _ => idtac | VVec _ _ => idtac
+  | VOpt _ _ => idtac | VExp _ _ _ _ => idtac | VAlt _ _ => idtac | VUniq _ => idtac | VShared _ => idtac
+  | VMap _ _ _ _ => idtac | VPtr _ => idtac | VSpan _ _ _ => idtac | VIter _ _ => idtac | VOrder _ => idtac
+  | VUnit => idtac | VInit _ => idtac | Some _ => idtac | None => idtac | pair _ _ => idtac
+  | nil => idtac | cons _ _ => idtac | RVal _ => idtac | RLoc _ => idtac | RMove _ => idtac
+  | true => idtac | false => idtac | CNext => idtac | CBreak => idtac | CContinue => idtac | CReturn _ => idtac
+  end.
+Ltac look_at x m Q E s :=
+  let y := eval hnf in x in constructed y;
+  let m1 := eval pattern x in m in
+  lazymatch m1 with
+  | ?f _ => let m2 := eval cbv beta iota in (f y) in change (wp m2 Q E s)
+  end;
+  lazymatch x with VBool ?b => change (VInt KBool (Z.b2z b)) with (VBool b) | _ => idtac end.
+Ltac compute_test b m Q E s :=
+  lazymatch b with
+  | Z.leb _ _ => fail | Z.ltb _ _ => fail | Z.eqb _ _ => fail | negb _ => fail
+  | Nat.leb _ _ => fail | Nat.ltb _ _ => fail | Nat.eqb _ _ => fail | _ => idtac
+  end;
+  let c := eval lazy in b in
+  lazymatch c with true => idtac | false => idtac end;
+  let m1 := eval pattern b in m in
+  lazymatch m1 with ?f _ => let m2 := eval cbv beta iota in (f c) in change (wp m2 Q E s) end.
 Ltac result_tac :=
   let n := fresh "n" in let r := fresh "r" in let L := fresh "L" in let Y := fresh "Y" in
   intros n r L Y; cbv beta in Y; unfold yields in Y; try subst r; cbv beta iota.
+Ltac divided := eapply wp_arith_ints; [arith_tac | exact I | cbv beta iota].
+(* The bounds of a mask or a union stay known. *)
+Ltac masked :=
+  let wide := lazymatch goal with |- wp (binary _ _ (VInt ?k _) (VInt ?l _)) _ _ _ =>
+    lazymatch eval vm_compute in (both k l) with Some (KU ?b) => b end end in
+  eapply (wp_bitwise_ints) with (b := wide); [reflexivity | lia | range | range | exact I | reflexivity | ];
+  let R := fresh "R" in intros R; apply in_kind_range in R; cbn [lowest highest] in R;
+  repeat match type of R with context [(2 ^ ?e)%Z] => literal e; let r := eval vm_compute in (2 ^ e)%Z in change (2 ^ e)%Z with r in R end;
+  cbv beta iota.
+Ltac gives_here := match goal with H : gives _ ?r _ |- gives _ ?r _ => exact H end.
 Ltac step :=
   lazymatch goal with
   | |- wp ?m ?Q ?E ?s =>
@@ -217,29 +314,59 @@ Ltac step :=
     | quiet _ => apply wp_quiet
     | with_cell _ _ => apply wp_cell; cbv beta
     | allocate _ => apply wp_allocate; cbv beta
-    | load _ => eapply wp_load; [fetch_tac | reflexivity | cbv beta iota]
-    | peek _ => eapply wp_peek; [fetch_tac | cbv beta iota]
+    | load _ => eapply wp_load; [cbn [memory]; fetch_tac | reflexivity | cbv beta iota]
+    | peek _ => eapply wp_peek; [cbn [memory]; fetch_tac | cbv beta iota]
     | store _ _ _ => eapply wp_store; [assign_tac | cbv beta iota]
     | copy _ ?v =>
         lazymatch eval lazy in (is_scalar v) with
         | true => change (wp (ret v) Q E s); apply wp_ret; cbv beta iota
         | _ => apply wp_copy; [copying_tac | | |]; cbv beta iota
         end
+    | read (RVal _) => open m Q E s
+    | read (RLoc _) => open m Q E s
+    | read (RMove _) => open m Q E s
+    | obtain _ (RVal _) => open m Q E s
+    | obtain _ (RLoc _) => open m Q E s
+    | obtain _ (RMove _) => open m Q E s
+    | read ?r => is_var r; eapply wp_read; [gives_here | cbn [memory]; extends_tac | reflexivity | cbv beta iota]
+    | obtain _ ?r => is_var r;
+        first [ eapply wp_obtain_scalar; [gives_here | cbn [memory]; extends_tac | reflexivity | reflexivity | cbv beta iota]
+              | eapply wp_obtain; [gives_here | extends_tac | reflexivity | copying_tac | | |]; cbv beta iota ]
     | truth _ _ _ (RVal (VBool _)) => apply wp_truth_bool; cbv beta iota
     | truthy (VBool _) => apply wp_truthy_bool; cbv beta iota
+    | binary _ BNe (VBool _) (VBool _) => apply wp_differ_bools; cbv beta iota
+    | binary _ BEq (VBool _) (VBool _) => apply wp_equal_bools; cbv beta iota
+    | binary _ BDiv (VInt _ ?x) (VInt _ ?y) =>
+        try assert (0 <= x / y <= x)%Z by (apply quotient_bounds; [arithmetic | nonzero_tac]); divided
+    | binary _ BRem (VInt _ ?x) (VInt _ ?y) =>
+        try assert (0 <= x mod y < y)%Z by (apply Z.mod_pos_bound; nonzero_tac); divided
+    | binary _ BAnd (VInt _ _) (VInt _ _) => first [masked | divided]
+    | binary _ BOr (VInt _ _) (VInt _ _) => first [masked | divided]
+    | binary _ BXor (VInt _ _) (VInt _ _) => first [masked | divided]
     | binary _ ?op (VInt _ _) (VInt _ _) =>
         first [ comparing op; int_compare; cbv beta iota
               | eapply wp_arith_ints; [arith_tac | exact I | cbv beta iota] ]
     | binary _ BEq (VEnum _ _) (VEnum _ _) => apply (wp_equal_enums); cbv beta iota
     | binary _ BNe (VEnum _ _) (VEnum _ _) => apply (wp_differ_enums); cbv beta iota
+    | binary _ BEq _ _ =>
+        eapply wp_equal_decides; [reflexivity | solve [eauto with comparisons] |
+          let b := fresh "b" in let D := fresh "D" in intros b D; cbv beta iota]
+    | binary _ BNe _ _ =>
+        eapply wp_differ_decides; [reflexivity | solve [eauto with comparisons] |
+          let b := fresh "b" in let D := fresh "D" in intros b D; cbv beta iota]
     | into _ _ (RInt KBool) (RVal (VBool _)) => apply wp_into_bool; cbv beta iota
     | into _ _ RSpan _ => open m Q E s
     | into ?r ?L ?t ?a => change (wp (chain (obtain r a) (fun x => initialize r L t x)) Q E s)
     | store_converted _ _ (VInt _ _) =>
-        eapply wp_store_int; [fetch_tac | first [left; reflexivity | right; eexists; reflexivity] | convert_tac |]
-    | cast (RInt ?k) (VInt ?l ?z) =>
-        change (wp (ret (VInt k (convert k z))) Q E s); apply wp_ret; cbv beta iota;
-        let H := fresh in eassert (H : convert k z = _) by convert_tac; rewrite H; clear H
+        eapply wp_store_int; [cbn [memory]; fetch_tac | first [left; reflexivity | right; eexists; reflexivity] | convert_tac |]
+    | cast (RInt _) (VInt _ _) =>
+        eapply wp_cast_int; [discriminate | convert_tac | cbv beta iota]
+    | prefix_unary UNeg (VInt _ _) => eapply wp_negate; [reflexivity | range | cbv beta iota]
+    | prefix_unary UCompl (VInt (KU _) _) =>
+        apply wp_complement; [reflexivity | cbv beta iota;
+          lazymatch goal with |- context [(2 ^ ?b)%Z] => let r := eval vm_compute in (2 ^ b)%Z in change (2 ^ b)%Z with r | _ => idtac end]
+    | initialize _ _ RAny ?v => change (wp (ret v) Q E s); apply wp_ret; cbv beta iota
+    | initialize _ _ (RInt ?k) (VInt _ _) => eapply wp_initialize_int; [convert_tac | cbv beta iota]
     | initialize ?r _ ?t ?v => initialize_tac t v Q E s r
     | part ?p ?st =>
         first [ eapply wp_part_at; [cbn [root memory lookup at_cell]; rewrite ?Nat.eqb_refl; reflexivity
@@ -249,15 +376,16 @@ Ltac step :=
                 eapply wp_part; [eassumption | extends_tac | cbn [step_get nth_error Nat.eqb]; reflexivity
                                 | intros q F R; cbv beta iota] ]
     | kernel _ _ _ _ =>
-        eapply wp_pure; [solve [eauto with kernel_specs] | result_tac | cbv beta; intros]
-    | (if ?b then _ else _) => lazymatch b with true => cbv iota | false => cbv iota end
-    | (match ?x with _ => _ end) => fail
+        eapply wp_pure; [solve [eauto with kernel_specs] | result_tac; shapes | cbv beta; intros]
+    | (if ?b then _ else _) => compute_test b m Q E s
+    | (match ?x with _ => _ end) => look_at x m Q E s
     | repeat _ _ _ _ => fail
     | for_each _ _ => fail
     | _ _ => open m Q E s
     end
   | |- pure _ _ _ _ _ => unfold pure
   | |- popping _ _ _ _ => cbn [popping memory next]; split; [reflexivity|]
+  | |- ?a = ?a /\ _ => split; [reflexivity|]
   | |- returns _ _ only_allocation _ _ => solve [leave; first [reflexivity | assumption]]
   | H : ?r = RVal _ |- context [?r] => is_var r; subst r
   | |- _ => progress cbv beta iota
@@ -275,9 +403,9 @@ Ltac bind :=
       intros M' p n' B L X F
   | |- pure (chain (into _ _ _ ?r) _) ?M ?n _ _ =>
       unfold pure; apply wp_chain; apply wp_chain;
-      first [ eapply wp_obtain_scalar; [gives_tac | cbn [memory]; extends_tac | reflexivity | reflexivity |]
-            | eapply wp_obtain; [gives_tac | extends_tac | reflexivity | copying_tac | | |] ];
-      cbv beta; go;
+      first [ eapply wp_obtain_scalar; [gives_here | cbn [memory]; extends_tac | reflexivity | reflexivity |]
+            | eapply wp_obtain; [gives_here | extends_tac | reflexivity | copying_tac | | |] ];
+      cbv beta; repeat lazymatch goal with |- wp (with_cell _ _) _ _ _ => fail | |- _ => step end;
       lazymatch goal with
       | |- wp (with_cell _ _) (returns ?M ?n _) (returns ?M ?n _) (State ?M ?n') =>
           let M' := fresh "M" in let p := fresh "p" in let n'' := fresh "n" in
@@ -291,6 +419,9 @@ Ltac bind :=
 Ltac decide_comparison b :=
   lazymatch b with
   | negb ?c => decide_comparison c
+  | (if ?c then _ else _) => decide_comparison c
+  | andb ?c _ => decide_comparison c
+  | orb ?c _ => decide_comparison c
   | (?x <=? ?y)%Z => destruct (Z.leb_spec x y)
   | (?x <? ?y)%Z => destruct (Z.ltb_spec x y)
   | (?x =? ?y)%Z => destruct (Z.eqb_spec x y)
@@ -302,8 +433,9 @@ Ltac decide_comparison b :=
 Ltac split_if :=
   lazymatch goal with
   | |- wp (if ?b then _ else _) _ _ _ => decide_comparison b; cbn [negb]; cbv iota
+  | |- if ?b then _ else _ => decide_comparison b; cbn [negb]; cbv iota
   end.
-Ltac run := repeat (go; try split_if).
+Ltac run := repeat (go; try (split_if; try (exfalso; congruence))).
 Ltac booleans :=
   repeat match goal with
   | |- context [(?x <=? ?y)%Z] => destruct (Z.leb_spec x y)
@@ -318,3 +450,36 @@ Ltac booleans :=
    among the overloads there. *)
 Ltac function_number file name nth :=
   let r := eval vm_compute in (kernel_named file name nth) in exact r.
+
+Create Rewrite HintDb truths.
+(* Equalities of decisions, through what each side decides. *)
+#[export] Hint Rewrite Bool.andb_true_iff Bool.orb_true_iff Bool.negb_true_iff Bool.negb_false_iff Bool.andb_false_iff
+  Bool.orb_false_iff Nat.leb_le Nat.ltb_lt Nat.eqb_eq Nat.leb_gt Nat.ltb_ge Nat.eqb_neq
+  Z.leb_le Z.ltb_lt Z.eqb_eq Z.leb_gt Z.ltb_ge Z.eqb_neq : truths.
+Ltac truths :=
+  apply Bool.eq_true_iff_eq; autorewrite with truths in *; first [tauto | lia | intuition (first [lia | congruence])].
+(* The result is a decision f. *)
+Ltac leave_truth f := leave; f_equal; f_equal; unfold f; truths.
+Ltac leave_number := leave; f_equal; f_equal; arithmetic.
+(* Where the execution stands, for writing proofs. *)
+Ltac report_facts :=
+  try match goal with
+  | H : ?T |- _ =>
+      lazymatch type of T with Prop => idtac | _ => fail end;
+      lazymatch T with below _ _ => fail | extends _ _ => fail | gives _ _ _ => fail | _ => idtac H ":" T end; fail
+  end.
+Ltac report :=
+  lazymatch goal with
+  | |- wp (repeat _ ?c ?b _) _ _ _ => idtac "LOOP" c
+  | |- wp (for_each ?ps _) _ _ _ => idtac "EACH" ps
+  | |- wp ?m _ _ ?s => idtac "WP" m "AT" s; report_facts
+  | |- returns _ _ _ ?s ?r => idtac "RETURNS" r
+  | |- if ?b then _ else _ => idtac "IF" b
+  | |- ?G => idtac G
+  end.
+(* The result is an expression by cases on decisions already taken. *)
+Ltac decided :=
+  repeat match goal with
+  | |- context [if ?b then _ else _] => decide_comparison b; cbn [negb andb orb]; try (exfalso; first [lia | congruence])
+  end.
+Ltac leave_choice := leave; f_equal; f_equal; cbn [andb orb negb]; decided; first [reflexivity | arithmetic].

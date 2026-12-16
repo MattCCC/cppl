@@ -113,3 +113,28 @@ Proof. unfold convert. intros k z ->. reflexivity. Qed.
 
 Lemma represent_in_kind : forall k z, in_kind k z = true -> represent k z = Some (k, z).
 Proof. intros k z H. unfold represent. destruct k; rewrite H; reflexivity. Qed.
+
+(* Binary digits. *)
+Lemma land_low : forall x, Z.land x 1 = x mod 2.
+Proof. intros x. exact (Z.land_ones x 1 ltac:(lia)). Qed.
+Lemma lor_disjoint : forall x y, Z.land x y = 0 -> Z.lor x y = x + y.
+Proof. intros x y H. rewrite <- Z.lxor_lor, Z.add_nocarry_lxor by exact H. reflexivity. Qed.
+(* A number below 2^n under a multiple of 2^n. *)
+Lemma lor_low : forall n x y, 0 <= n -> 0 <= y < 2 ^ n -> Z.lor (x * 2 ^ n) y = x * 2 ^ n + y.
+Proof.
+  intros n x y Hn Hy. apply lor_disjoint. apply Z.bits_inj'. intros i Hi.
+  rewrite Z.land_spec, Z.bits_0. destruct (Z.lt_ge_cases i n) as [L|L].
+  - rewrite Z.mul_pow2_bits_low by exact L. reflexivity.
+  - destruct (Z.eq_dec y 0) as [->|N]; [rewrite Z.testbit_0_l; apply andb_false_r|].
+    rewrite (Z.bits_above_log2 y i); [apply andb_false_r | lia |]. apply Z.lt_le_trans with n; [|exact L].
+    apply Z.log2_lt_pow2; lia.
+Qed.
+Lemma lor_bit : forall x b, 0 <= b < 2 -> Z.lor (x * 2) b = x * 2 + b.
+Proof. intros x b H. exact (lor_low 1 x b ltac:(lia) H). Qed.
+(* The digit of x at k - 1. *)
+Lemma digit_below : forall x k, 0 < k -> x / 2 ^ (k - 1) = 2 * (x / 2 ^ k) + (x / 2 ^ (k - 1)) mod 2.
+Proof.
+  intros x k H. replace (2 ^ k) with (2 ^ (k - 1) * 2).
+  - rewrite <- Z.div_div by lia. apply Z.div_mod. lia.
+  - replace k with (Z.succ (k - 1)) at 2 by lia. rewrite Z.pow_succ_r by lia. lia.
+Qed.
