@@ -630,7 +630,8 @@ struct BodyLowering {
                                      unsigned depth);
     std::optional<Expr> case_value(CXCursor value, const Type& type);
     std::optional<Expr> lower_switch_dispatch(const SwitchHeader& header, const Locals& locals, unsigned depth);
-    std::optional<Expr> dispatch_switch(const SwitchHeader& header, const Locals& locals, unsigned depth);
+    std::optional<Expr> dispatch_switch(const SwitchHeader& header, const Locals& locals, unsigned depth,
+                                        const Continuation& decided);
     std::optional<Expr> leave_switch(const SwitchFrame& frame, const Locals& locals, unsigned depth);
 
     // Local declarations, aggregate ones included (declarations.cpp).
@@ -819,6 +820,8 @@ struct BodyLowering {
         bool active = true;
         bool observed = false;
         bool lost = false; // a state with fewer entries was seen
+        // The first unsafe block the statement runs: its marker, and where it stands.
+        std::optional<std::pair<std::string, source::SourceLocation>> unsafe = std::nullopt;
     };
     struct Paused {
         std::vector<Watch*> held;
@@ -835,7 +838,13 @@ struct BodyLowering {
     [[nodiscard]] std::vector<Function::ExposedCall> declarator_throwing_sites(CXCursor declaration) const;
     std::optional<Expr> lower_excepting(CXCursor at, const Continuation& next, const Locals& locals,
                                         const std::vector<Function::ExposedCall>& sites, unsigned depth,
-                                        const std::function<std::optional<Expr>()>& normal);
+                                        const std::function<std::optional<Expr>()>& normal,
+                                        const Continuation* completes = nullptr);
+    // The condition of an `if` or a loop, with the exception it may end by.
+    using Decide = std::function<std::optional<Expr>(const Branch&, const Branch&)>;
+    std::optional<Expr> lower_deciding(CXCursor condition, const Continuation& next, const Locals& locals,
+                                       unsigned depth, const Branch& when_true, const Branch& when_false,
+                                       const Decide& decide);
     [[nodiscard]] std::vector<Function::ExposedCall> uncovered(std::vector<Function::ExposedCall> exposed) const;
 
     // Handlers (handlers.cpp): an exception thrown where a `try` block is
@@ -937,9 +946,9 @@ struct BodyLowering {
     // value each yielded where it stands.
     std::optional<Expr> lower_effects(const std::vector<EffectEvent>& events, std::size_t index, const Locals& locals,
                                       unsigned depth, const Branch& finish);
-    // A `while` or `for` condition, its side effects lowered first.
-    std::optional<Expr> lower_loop_condition(CXCursor condition, const Branch& when_true, const Branch& when_false,
-                                             const Locals& locals, unsigned depth);
+    // A loop's condition, its side effects lowered first; `next` follows the loop.
+    std::optional<Expr> lower_loop_condition(CXCursor condition, const Continuation& next, const Branch& when_true,
+                                             const Branch& when_false, const Locals& locals, unsigned depth);
 };
 
 std::size_t return_paths(const Expr& expression);

@@ -174,7 +174,7 @@ verified unsigned conditioned(unsigned value)
             return value;
         }
     } catch (...) {
-        return value;
+        return 0u;
     }
     return value;
 }
@@ -189,7 +189,7 @@ verified unsigned unsafe_thrown(unsigned value)
             }
         }
     } catch (int) {
-        return value;
+        return 0u;
     }
     return value;
 }

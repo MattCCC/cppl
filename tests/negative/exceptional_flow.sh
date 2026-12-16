@@ -71,8 +71,8 @@ refuse throwing_library_callee \
 # holds where the exception is thrown (Annex K.2): a lock held across a call
 # that may throw or at a `throw`, written by a callee that may throw before it
 # writes it back, held by an earlier declarator of the same declaration, or
-# held in a loop; and a postcondition of the callee, which holds only where it
-# returns, is no fact there. A call in a condition stays refused by name.
+# held in a loop or across a condition; and a postcondition of the callee, which
+# holds only where it returns, is no fact there.
 unwound() {
     echo "exceptional_unwinding.cpp:$1: error [kernel-rejection]: call-site precondition for '$2 -> $3' is not proven"
 }
@@ -85,4 +85,4 @@ refuse exceptional_unwinding \
     "$(unwound 111:21 paired_held Lock::~Lock)" \
     "$(unwound 120:5 returned_held Lock::~Lock)" \
     "$(unwound 131:9 looped_held Lock::~Lock)" \
-    "exceptional_unwinding.cpp:136:19: $(body conditioned "it calls 'throwing' at line 140 while local 'lock' is alive, and that call is not shown not to end by an exception, which would run the destructor of 'lock' where nothing shows what it is handed (SPEC.md CLASS-005, TRUST.md TCB-EXCEPT-003)")"
+    "$(unwound 140:9 conditioned Lock::~Lock)"

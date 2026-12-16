@@ -301,7 +301,7 @@ std::optional<Expr> BodyLowering::lower_loop(const LoopHeader& header, const Loc
         deciding.decision = &decision;
         decided = lower_statements(Continuation{&deciding, &declared, 0}, frame.head, depth + 1);
     } else if (header.range == nullptr) {
-        decided = lower_loop_condition(header.condition, iterate, leave, frame.head, depth + 1);
+        decided = lower_loop_condition(header.condition, *header.exit, iterate, leave, frame.head, depth + 1);
     } else if (std::optional<Expr> once = iterate(frame.head); once) {
         if (std::optional<Expr> after = leave(frame.head); after) {
             decided.emplace();
@@ -402,7 +402,7 @@ std::optional<Expr> BodyLowering::end_iteration(const LoopFrame& frame, bool aft
         switch_frames = switches;
         return after;
     };
-    return lower_loop_condition(frame.condition, again, leave, locals, depth + 1);
+    return lower_loop_condition(frame.condition, *frame.exit, again, leave, locals, depth + 1);
 }
 
 // `break` continues with what follows the innermost loop or switch, under

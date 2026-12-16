@@ -98,11 +98,11 @@ void BodyLowering::observe(const Continuation* reached, const Locals& state, Pau
 // The sites of `statement` itself that may end it by an exception: those of
 // an expression statement, a `return`, and the first declarator of a
 // declaration, each of whose parts is lowered with it; a later declarator has
-// its own (`declarator_throwing_sites`). A statement holding others -- a
-// block, an `if`, a loop, a `switch`, a label, a comma -- has none here: each
-// statement it holds is lowered with its own sites, and a site of its
-// condition stays exposed (Function::exposed_calls), which elaboration
-// refuses unless it is shown not to throw.
+// its own (`declarator_throwing_sites`), and an unsafe block's are what its
+// code runs, a `throw` included. A statement holding others -- a block, an
+// `if`, a loop, a `switch`, a label, a comma -- has none here: each statement
+// it holds is lowered with its own sites, and so is its condition
+// (`lower_deciding`).
 std::vector<Function::ExposedCall> BodyLowering::statement_throwing_sites(CXCursor statement) const {
     const CXCursorKind kind = clang_getCursorKind(statement);
     if (kind == CXCursor_DeclStmt) {
@@ -112,11 +112,14 @@ std::vector<Function::ExposedCall> BodyLowering::statement_throwing_sites(CXCurs
         }
         return declarator_throwing_sites(declared.front());
     }
+    if (unsafe_marker_of(statement, invariant_prefix).has_value()) {
+        return unsafe_throwing({statement}, false);
+    }
     const bool comma =
         kind == CXCursor_BinaryOperator && clang_getCursorBinaryOperatorKind(statement) == CXBinaryOperator_Comma;
     const bool whole =
         kind == CXCursor_VarDecl || kind == CXCursor_ReturnStmt || (clang_isExpression(kind) != 0 && !comma);
-    if (!whole || unsafe_marker_of(statement, invariant_prefix).has_value()) {
+    if (!whole) {
         return {};
     }
     return declarator_throwing_sites(statement);
@@ -135,12 +138,17 @@ std::vector<Function::ExposedCall> BodyLowering::declarator_throwing_sites(CXCur
 // What `normal_arm` lowers, the statement or declarator at `at` completing and
 // what follows it, together with the exception `sites` may end it by
 // (ExceptionalEdge), of a type and a value no `throw` here states. `next` is
-// what follows the statement.
+// what follows the statement, and `completes` where what is at `at` ends when
+// that is before it, as a condition does. An unsafe block run there may have
+// ended a lifetime before the exception as after it, so the exceptional
+// continuation holds no capability either and passes through the same region
+// (SPEC.md UNSAFE-003).
 std::optional<Expr> BodyLowering::lower_excepting(CXCursor at, const Continuation& next, const Locals& locals,
                                                   const std::vector<Function::ExposedCall>& sites, unsigned depth,
-                                                  const std::function<std::optional<Expr>()>& normal_arm) {
+                                                  const std::function<std::optional<Expr>()>& normal_arm,
+                                                  const Continuation* completes) {
     Watch watch;
-    watch.next = &next;
+    watch.next = completes != nullptr ? completes : &next;
     watch.before.reserve(locals.size());
     for (const Local& entry : locals) {
         watch.before.push_back(entry.version);
@@ -169,12 +177,24 @@ std::optional<Expr> BodyLowering::lower_excepting(CXCursor at, const Continuatio
         }
         written.push_back(index);
     }
+    const std::optional<source::SourceLocation> enclosing = revoked_by;
+    if (watch.unsafe.has_value() && !revoked_by.has_value()) {
+        revoked_by = watch.unsafe->second;
+    }
     std::optional<Expr> exceptional = unwind(state, at, &next, Thrown{}, depth);
+    revoked_by = enclosing;
     if (!exceptional) {
         return std::nullopt;
     }
     for (const std::size_t index : std::views::reverse(written)) {
         *exceptional = unknown(state, index, std::move(*exceptional), at, false);
+    }
+    if (watch.unsafe.has_value()) {
+        Expr region;
+        region.type = exceptional->type;
+        region.location = watch.unsafe->second;
+        region.node = UnsafeRegion{watch.unsafe->first, {std::move(*exceptional)}};
+        *exceptional = std::move(region);
     }
     ExceptionalEdge edge;
     for (const Function::ExposedCall& site : sites) {
@@ -191,10 +211,37 @@ std::optional<Expr> BodyLowering::lower_excepting(CXCursor at, const Continuatio
     return result;
 }
 
+// The condition of an `if` or a loop, which `decide` lowers into the routes it
+// selects, together with the exception one of its sites may end it by. What a
+// route to either branch wrote is what the condition may have written before
+// the exception; nothing a branch does is (SPEC.md EXCEPTCONCUR-003).
+std::optional<Expr> BodyLowering::lower_deciding(CXCursor condition, const Continuation& next, const Locals& locals,
+                                                 unsigned depth, const Branch& when_true, const Branch& when_false,
+                                                 const Decide& decide) {
+    std::vector<Function::ExposedCall> sites;
+    if (excepting(next, locals)) {
+        sites = declarator_throwing_sites(condition);
+    }
+    if (sites.empty()) {
+        return decide(when_true, when_false);
+    }
+    const Continuation decided; // where the condition is evaluated; nothing is lowered from it
+    const auto past = [&](const Branch& branch) -> Branch {
+        return [&, selected = &branch](const Locals& state) {
+            Paused paused;
+            observe(&decided, state, paused);
+            return (*selected)(state);
+        };
+    };
+    const Branch taken = past(when_true);
+    const Branch untaken = past(when_false);
+    return lower_excepting(
+        condition, next, locals, sites, depth, [&] { return decide(taken, untaken); }, &decided);
+}
+
 // The exposed sites no exceptional continuation models: a site of a
-// statement lowered with one is modeled there, and any other, such as one of
-// a condition, stays for elaboration to refuse unless it is shown not to
-// throw.
+// statement or a condition lowered with one is modeled there, and any other
+// stays for elaboration to refuse unless it is shown not to throw.
 std::vector<Function::ExposedCall> BodyLowering::uncovered(std::vector<Function::ExposedCall> exposed) const {
     std::erase_if(exposed, [&](const Function::ExposedCall& site) {
         return std::ranges::any_of(covered_sites,

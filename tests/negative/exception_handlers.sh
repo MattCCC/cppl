@@ -4,8 +4,7 @@
 # was written before the exception, never with what the statement that threw
 # would have written, and only where its type may catch the exception; the
 # locals of the `try` block are destroyed before it runs. What a handler
-# reads that is not modeled, and an exception that would enter a handler from
-# a state nothing lowered, are refused by name. Each program here must fail
+# reads that is not modeled is refused by name. Each program here must fail
 # for its own reason, stated where it was written, in every supported
 # standard, and none may be described as proven. The accepted twins are
 # driven by `e2e/exception_handlers.sh`.
@@ -73,7 +72,8 @@ refuse function_try_blocks_claims \
 # throwing statement would have written holds no fact in the handler, a lock
 # released only on the normal route is destroyed held, one in the `try` block
 # is destroyed where the exception leaves the statement, before the handler
-# runs, and a `break` in a handler leaves the loop around the `try`.
+# runs, and a `break` in a handler leaves the loop around the `try`. A
+# condition and an unsafe block enter a handler as a statement does.
 refuse exception_handlers \
     "exception_handlers.cpp:35:16: error [proof-failure]: return path 'caught_wrong path 1' does not satisfy its contract" \
     "exception_handlers.cpp:49:16: error [proof-failure]: return path 'matched_first path 1' does not satisfy its contract" \
@@ -85,6 +85,6 @@ refuse exception_handlers \
     "exception_handlers.cpp:139:16: error [kernel-rejection]: return path 'paired_spoiled path 2' does not satisfy its contract" \
     "exception_handlers.cpp:143:19: $(body by_value "the handler at line 150 catches an object of type 'Lock' by value, which copies it by a constructor this implementation does not run; catch it by reference (SPEC.md EXCEPTCONCUR-008)")" \
     "exception_handlers.cpp:156:19: $(body read_reference "the handler at line 163 reads its parameter 'thrown' of type 'const unsigned int &', which is modeled only for an integer or a 'bool' caught by value, of a type stating no refinement (SPEC.md EXCEPTCONCUR-008)")" \
-    "exception_handlers.cpp:169:19: $(body conditioned "it calls 'throwing' at line 173 inside the 'try' block at line 172, and that call is not shown not to end by an exception, which would enter a handler from a state only a statement's own exceptional continuation models (SPEC.md EXCEPTCONCUR-007, TRUST.md TCB-EXCEPT-003)")" \
-    "exception_handlers.cpp:182:19: $(body unsafe_thrown "the unsafe block at $FIXTURES/exception_handlers.cpp:186 throws at line 188 inside the 'try' block at line 185, whose handlers it would enter from a state no statement lowered, which is not modeled (SPEC.md EXCEPTCONCUR-007)")" \
+    "return path 'conditioned path 3' does not satisfy its contract" \
+    "return path 'unsafe_thrown path 2' does not satisfy its contract" \
     "exception_handlers.cpp:197:19: $(body many_routes "more than 64 routes into the handlers of the 'try' statement at line 201 are not modeled")"

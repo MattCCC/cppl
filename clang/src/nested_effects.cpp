@@ -960,19 +960,6 @@ std::optional<std::vector<BodyLowering::EffectEvent>> BodyLowering::nested_effec
         // temporaries at the statement's end, which evaluates nothing else.
         walk.whole = strip_parens(statement);
         walk.visit(strip_parens(statement), Use::Other, Evaluation::Always, false, 0);
-    } else if (kind == CXCursor_IfStmt) {
-        // Only a condition standing alone in the parentheses: an
-        // init-statement is a statement of its own, lowered as one.
-        const std::optional<SelectionHead> head = selection_head(statement);
-        // A condition `&&` or `||` splits lowers each operand's effects on its route.
-        if (!head || head->constant || head->immediate || parts.empty() || splits_routes(parts.front()) ||
-            !stands_at(start_of(parts.front()), head->file, head->first) ||
-            (parts.size() > 1 && before(start_of(parts[1]), head->file, head->close)) ||
-            clang_isExpression(clang_getCursorKind(parts.front())) == 0) {
-            return std::vector<EffectEvent>{};
-        }
-        walk.whole = unwrapped(parts.front());
-        walk.visit(parts.front(), Use::Value, Evaluation::Always, false, 0);
     } else {
         return std::vector<EffectEvent>{};
     }
@@ -984,9 +971,10 @@ std::optional<std::vector<BodyLowering::EffectEvent>> BodyLowering::nested_effec
 }
 
 // A loop's condition is evaluated once each iteration, where the loop's head
-// stands or, in a `do` loop, where an iteration ends, and a `switch`'s once
-// before any comparison; its effects are lowered before it as a statement's
-// are. A loop counts what its condition writes among the places it carries.
+// stands or, in a `do` loop, where an iteration ends, and that of an `if` or a
+// `switch` once, before either branch or any comparison; its effects are
+// lowered before it as a statement's are. A loop counts what its condition
+// writes among the places it carries.
 std::optional<std::vector<BodyLowering::EffectEvent>> BodyLowering::condition_effects(CXCursor condition,
                                                                                       const Locals& locals) {
     if (clang_Cursor_isNull(condition) != 0 || clang_isExpression(clang_getCursorKind(condition)) == 0) {

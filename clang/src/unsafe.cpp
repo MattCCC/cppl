@@ -631,35 +631,24 @@ std::optional<Expr> BodyLowering::lower_unsafe(CXCursor block, CXCursor marker, 
     if (const std::optional<std::string> refused = collect_exits(block, block, 0, 0, 0, exits)) {
         return reject("control leaves the unsafe block at " + at + " through " + *refused + ", which is not modeled");
     }
-    // A `throw` there while a local whose destructor this body runs is alive
-    // would run that destructor as the exception leaves the local's scope, as
-    // a `throw` the body states would, and one inside a `try` block would
-    // enter its handlers, and one leaving a constructor destroys what it
-    // constructed; a call or `new` the block makes then is exposed with
-    // its statement (SPEC.md CLASS-005, EXCEPT-001, EXCEPTCONCUR-007).
-    const std::optional<std::string> alive = alive_destroyed(locals);
-    const TryFrame* tried = catching(&next);
-    if (alive.has_value() || tried != nullptr || unwinds_object()) {
+    // An exception leaving the block while a local whose destructor this body
+    // runs is alive, inside a `try` block or out of a constructor is the
+    // statement's exceptional continuation (unwinding.cpp). Where what the
+    // constructor destroys then is not modeled, a `throw` there is refused, as
+    // one the body states is (SPEC.md CLASS-004, CLASS-005, EXCEPT-001).
+    if (unwound_refusal.has_value()) {
         for (const Function::ExposedCall& site : unsafe_throwing({block}, false)) {
-            if (site.construct != kThrowSite) {
-                continue;
+            if (site.construct == kThrowSite) {
+                return reject("the unsafe block at " + at + " throws at line " + std::to_string(site.location.line) +
+                              " in a constructor, which would destroy the bases and members it constructed, which is "
+                              "not modeled: " +
+                              *unwound_refusal + " (SPEC.md CLASS-004, CLASS-020)");
             }
-            const std::string thrown =
-                "the unsafe block at " + at + " throws at line " + std::to_string(site.location.line);
-            if (alive.has_value()) {
-                return reject(thrown + " while local '" + *alive +
-                              "' is alive, which would run its destructor as the exception leaves its scope, which is "
-                              "not modeled (SPEC.md CLASS-005, EXCEPT-001)");
-            }
-            if (tried == nullptr) {
-                return reject(thrown + " in a constructor, which would run the destructors of the bases and members it "
-                                       "constructed as the exception leaves it, which is not modeled (SPEC.md "
-                                       "CLASS-004, CLASS-005, EXCEPT-001)");
-            }
-            return reject(thrown + " inside the 'try' block at line " +
-                          std::to_string(presumed_location(clang_getCursorLocation(tried->statement)).line) +
-                          ", whose handlers it would enter from a state no statement lowered, which is not modeled "
-                          "(SPEC.md EXCEPTCONCUR-007)");
+        }
+    }
+    for (Watch* watch : watches) {
+        if (watch->active && !watch->unsafe.has_value()) {
+            watch->unsafe = std::pair{name, where};
         }
     }
     // Proof syntax inside the block is refused where it is recognized; a

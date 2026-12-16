@@ -164,8 +164,8 @@ std::optional<Expr> BodyLowering::lower_statements(const Continuation& from, con
         return lower_branch(*from.branch, locals, depth + 1);
     }
     if (from.decision != nullptr) {
-        return lower_loop_condition(from.decision->condition, *from.decision->iterate, *from.decision->leave, locals,
-                                    depth + 1);
+        return lower_loop_condition(from.decision->condition, from, *from.decision->iterate, *from.decision->leave,
+                                    locals, depth + 1);
     }
     // The end of a lambda's body lowered where it was called: a lambda
     // returning nothing returns there (C++ [stmt.return]); flowing off the
@@ -235,9 +235,10 @@ std::optional<Expr> BodyLowering::lower_statement(CXCursor statement, const Cont
     current_statement = statement;
     // A statement that may end by an exception while a local whose
     // destructor this body runs is alive, or inside a `try` block, has a
-    // continuation for that exception (unwinding.cpp, handlers.cpp). Lowered
-    // again after its nested effects, it is still inside the one it already
-    // has.
+    // continuation for that exception (unwinding.cpp, handlers.cpp), and so
+    // has the condition of an `if`, a loop or a `switch` (`lower_deciding`).
+    // Lowered again after its nested effects, a statement is still inside the
+    // one it already has.
     std::vector<Function::ExposedCall> sites;
     if (clang_equalCursors(outer, statement) == 0 && excepting(next, locals)) {
         sites = statement_throwing_sites(statement);
@@ -755,8 +756,23 @@ std::optional<Expr> BodyLowering::lower_branch(CXCursor statement, const std::ve
         return parts.size() == 3 ? lower_statement(parts[2], next, state, depth + 1)
                                  : lower_statements(next, state, depth + 1);
     };
-    std::optional<Expr> result =
-        lower_condition(parts[0], when_true, when_false, locals, depth, true, splits_routes(parts[0]));
+    // A condition `&&` or `||` splits lowers each operand's effects on its
+    // route; any other's are lowered before it.
+    const Decide decide = [&](const Branch& taken, const Branch& untaken) -> std::optional<Expr> {
+        const bool routes = splits_routes(parts[0]);
+        const std::optional<std::vector<EffectEvent>> events =
+            routes ? std::vector<EffectEvent>{} : condition_effects(parts[0], locals);
+        if (!events) {
+            return std::nullopt;
+        }
+        if (events->empty()) {
+            return lower_condition(parts[0], taken, untaken, locals, depth, true, routes);
+        }
+        return lower_effects(*events, 0, locals, depth, [&](const Locals& state) {
+            return lower_condition(parts[0], taken, untaken, state, depth + 1, true);
+        });
+    };
+    std::optional<Expr> result = lower_deciding(parts[0], next, locals, depth, when_true, when_false, decide);
     if (!result)
         return std::nullopt;
     result->location = presumed_location(clang_getCursorLocation(statement));
