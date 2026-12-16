@@ -71,8 +71,13 @@ void field(std::ostream& out, std::string_view label, const std::string& value) 
     out << line << value << "\n";
 }
 
+const std::string& report_identity(const ObligationRecord& record) {
+    return record.memory_assumption_id.empty() ? record.id : record.memory_assumption_id;
+}
+
 void explain(const ObligationRecord& record, std::ostream& out) {
-    out << "obligation " << record.id << ": " << obligations::describe(record.status) << "\n";
+    out << (record.memory_assumption_id.empty() ? "obligation " : "memory assumption ") << report_identity(record)
+        << ": " << obligations::describe(record.status) << "\n";
     field(out, "claim", claim(record));
     field(out, "at", written_at(record.location));
     if (record.binders.empty()) {
@@ -87,7 +92,7 @@ void explain(const ObligationRecord& record, std::ostream& out) {
     for (std::size_t index = 0; index < record.hypotheses.size(); ++index) {
         field(out, "hypothesis " + std::to_string(index + 1), record.hypotheses[index]);
     }
-    field(out, "goal", record.conclusion);
+    field(out, record.memory_assumption_id.empty() ? "goal" : "admits", record.conclusion);
     for (const std::string& line : record.explanation) {
         field(out, "context", line);
     }
@@ -213,7 +218,7 @@ bool print_json(const std::vector<ObligationRecord>& records, const diagnostics:
     json.begin_array();
     for (const auto& record : records) {
         if (options.command == Command::Explain &&
-            (options.obligation.empty() ? !unproven(record) : record.id != options.obligation)) {
+            (options.obligation.empty() ? !unproven(record) : report_identity(record) != options.obligation)) {
             continue;
         }
         found = true;
@@ -222,6 +227,25 @@ bool print_json(const std::vector<ObligationRecord>& records, const diagnostics:
         optional_string(json, record.id);
         json.key("memory_assumption_id");
         optional_string(json, record.memory_assumption_id);
+        if (!record.memory_assumption_id.empty()) {
+            json.key("used");
+            json.boolean(false);
+            json.key("capabilities");
+            json.begin_array();
+            for (const auto& access : record.memory_accesses) {
+                json.begin_object();
+                json.key("kind");
+                json.string(access.kind);
+                json.key("parameter");
+                json.string(access.parameter);
+                json.key("extent");
+                optional_string(json, access.extent);
+                json.key("location");
+                location(json, access.location);
+                json.end_object();
+            }
+            json.end_array();
+        }
         json.key("origin");
         json.string(obligations::describe(record.origin));
         json.key("subject");
@@ -287,6 +311,8 @@ void print_proof_status(const std::vector<ObligationRecord>& records, std::ostre
         out << written_at(record.location) << ": " << obligations::describe(record.status) << " " << claim(record);
         if (!record.id.empty()) {
             out << " [obligation " << record.id << "]";
+        } else if (!record.memory_assumption_id.empty()) {
+            out << " [memory assumption " << record.memory_assumption_id << "]";
         }
         if (record.status == obligations::Status::Proven) {
             out << ": " << record.strategy;
@@ -319,7 +345,7 @@ void print_proof_status(const std::vector<ObligationRecord>& records, std::ostre
 
 bool print_explanations(const std::vector<ObligationRecord>& records, const std::string& selected, std::ostream& out) {
     if (!selected.empty()) {
-        const auto named = std::ranges::find(records, selected, &ObligationRecord::id);
+        const auto named = std::ranges::find(records, selected, report_identity);
         if (named == records.end()) {
             return false;
         }

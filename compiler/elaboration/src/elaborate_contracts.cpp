@@ -145,8 +145,18 @@ std::optional<std::vector<vir::Capability>> convert_stated_capabilities(
     ExpressionElaborator elaborator(next_expression_id, cplusplus);
     for (const clangbridge::Capability& stated : function.capabilities) {
         vir::Capability capability;
-        capability.kind = stated.kind == clangbridge::Capability::Kind::Readable ? vir::CapabilityKind::Readable
-                                                                                 : vir::CapabilityKind::Writable;
+        switch (stated.kind) {
+            case clangbridge::Capability::Kind::Readable:
+                capability.kind = vir::CapabilityKind::Readable;
+                break;
+            case clangbridge::Capability::Kind::Writable:
+                capability.kind = vir::CapabilityKind::Writable;
+                break;
+            default:
+                report(engine, diagnostics::Category::UnsupportedSemantics, written,
+                       subject + " has an unknown memory capability (SPEC.md VERIFIED-037)");
+                return std::nullopt;
+        }
         // A capability stated by a contract is owed by the caller; one a
         // trusted law states is admitted by it, and says so wherever it goes.
         capability.origin = origin;
