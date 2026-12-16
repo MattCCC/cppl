@@ -444,6 +444,15 @@ Program generate(const vir::Module& module, const elaboration::Result& elaborate
         program.refinements.push_back(std::move(stated));
     }
 
+    // A proposition may apply any law stated before it (SPEC.md LAW-003). Each
+    // is known by name from here on, and by what it states once that is set.
+    for (const auto& [symbol, identity] : elaborated.law_symbols) {
+        const auto law = std::ranges::find(module.laws, identity, &vir::Law::id);
+        if (law != module.laws.end())
+            program.law_statements.push_back(
+                LawStatement{identity, symbol, law->name, law->parameters.size(), std::nullopt, std::nullopt});
+    }
+
     for (const vir::Law& law : module.laws) {
         std::expected<kernel::Proposition, Failure> conclusion =
             lower_proposition(law.proposition, program, definitions, law.parameters.size());
@@ -491,6 +500,16 @@ Program generate(const vir::Module& module, const elaboration::Result& elaborate
             continue;
         }
         goal = std::move(*quantified);
+        // An application of this law from here on states this goal. A law
+        // whose requirement cannot be stated is left unstated to the laws
+        // after it: an application of it is refused by name.
+        if (const auto stated = std::ranges::find(program.law_statements, law.id, &LawStatement::law);
+            stated != program.law_statements.end()) {
+            if (auto required = detail::generation::law_requirements(law, program, definitions)) {
+                stated->required = std::move(*required);
+                stated->statement = goal;
+            }
+        }
 
         Obligation obligation;
         obligation.law = law.id;

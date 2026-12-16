@@ -11,6 +11,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -109,6 +110,10 @@ struct Result {
     // a refused proof is a failure of the law, not an invitation to try
     // something else.
     std::vector<vir::LawId> laws_with_refused_proofs;
+
+    // Each Law given formal meaning, by the C++ identity an application of it
+    // inside a proposition names (SPEC.md LAW-003).
+    std::map<std::string, vir::LawId> law_symbols;
 
     // Each function declared unsafe, once however often it is redeclared: the
     // index in `Syntax::unsafe_functions` of the first declaration that marks

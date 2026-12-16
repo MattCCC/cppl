@@ -191,6 +191,10 @@ enum class Combination : std::uint8_t { Conjunction, Disjunction, Implication, E
 // restates both operands twice; this bounds what such a chain allocates.
 inline constexpr std::uint64_t kMaxSpecificationNodes = std::uint64_t{1} << 20U;
 
+// The nodes of `proposition` and of every term it states, counted no further
+// than `cap`.
+[[nodiscard]] std::uint64_t proposition_nodes(const kernel::Proposition& proposition, std::uint64_t cap);
+
 // Two specifications joined by a connective. Its first operand's requirement
 // is owed whatever the outcome: a disjunction or implication owes it beside
 // what it states, so that a true second disjunct or a false premise never

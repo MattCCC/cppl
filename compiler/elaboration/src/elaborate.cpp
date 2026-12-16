@@ -820,6 +820,7 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
         result.module.laws.push_back(std::move(law));
     }
 
+    result.law_symbols = admitted_laws;
     elaborate_refinements(request, next_expression_id, result, engine);
     elaborate_proofs(request, admitted_laws, law_names, next_expression_id, result, engine);
     return result;
