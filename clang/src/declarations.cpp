@@ -721,7 +721,8 @@ std::optional<Expr> BodyLowering::lower_declaration(const std::vector<CXCursor>&
         return reject("local '" + name + "' has type '" + type.spelling +
                       "', which is not modeled: " + type.representation.rejection);
     }
-    if (type.kind == TypeKind::Value && !reference && !sum) {
+    if (type.kind == TypeKind::Value && !reference && !sum &&
+        type.representation.kind != source::RepresentationKind::Pointer) {
         return lower_aggregate(declaration, name, type, declared, index, next, locals, depth);
     }
     if (type.kind == TypeKind::Unsupported || (type.kind == TypeKind::Value && !sum)) {
