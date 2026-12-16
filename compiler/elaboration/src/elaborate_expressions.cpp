@@ -332,7 +332,8 @@ std::optional<vir::Expr> ExpressionElaborator::convert(const clangbridge::Expr& 
     if (const auto* equality = std::get_if<clangbridge::FormalEquality>(&expr.node)) {
         const auto operand_type = convert_type(equality->operand_type);
         if (!operand_type ||
-            (!operand_type->is_integer() && !operand_type->is_boolean() && !operand_type->is_value()) ||
+            (!operand_type->is_integer() && !operand_type->is_boolean() && !operand_type->is_float() &&
+             !operand_type->is_value()) ||
             equality->operands.size() != 2) {
             failure_ = Failure{"formal equality requires two operands of a modeled C++ type", expr.location};
             return std::nullopt;

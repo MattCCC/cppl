@@ -8,6 +8,8 @@
 #include "cppl/kernel/substitution.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
+#include "cppl/obligations/obligation.hpp"
+#include "evidence_size.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -26,6 +28,11 @@ namespace {
 // The rows one search instantiates. A cost threshold of the search, not a
 // statement about floating values.
 constexpr std::size_t kMaxRowUses = 512;
+
+// The premises formal equalities restate, and the nodes one may hold where each
+// is at most that of its premise times that of the equality. Cost thresholds.
+constexpr std::size_t kMaxRestated = 64;
+constexpr std::size_t kMaxRestatedNodes = std::size_t{1} << 13U;
 
 void offer(const k::Proposition& proposition, k::ProofTerm evidence, FloatPremises& available) {
     if (const auto* conjunction = std::get_if<k::And>(&proposition.node)) {
@@ -81,6 +88,47 @@ void relate(FloatPremises& available) {
     available.insert(available.end(), derived.begin(), derived.end());
 }
 
+// What each comparison or classification in scope states of `b` where a premise
+// states `Eq(float(F), a, b)`, the identity of two values: the goal is rewritten
+// the same way, from `a` to `b` (arithmetic_rewriting.cpp).
+void restate(FloatPremises& available) {
+    const std::size_t given = available.size();
+    for (std::size_t index = 0; index < given; ++index) {
+        const auto* equality = std::get_if<k::Eq>(&available[index].first.node);
+        if (equality == nullptr || !equality->type.is_float() || equality->lhs == equality->rhs) {
+            continue;
+        }
+        // Copied, as `available` grows below.
+        const k::Eq same = *equality;
+        const std::size_t size = proposition_size(available[index].first, kMaxRestatedNodes);
+        const k::ProofTerm reversed = k::ProofTerm::equality_elimination(
+            same.type, same.lhs, same.rhs,
+            k::Proposition::equality(same.type, k::shift(same.rhs, 1), k::Term::variable(k::VarIndex{0})),
+            available[index].second, k::ProofTerm::reflexivity());
+        for (std::size_t at = 0, count = available.size(); at < count; ++at) {
+            const auto* stated = std::get_if<k::Eq>(&available[at].first.node);
+            if (available.size() >= given + kMaxRestated) {
+                return;
+            }
+            if (stated == nullptr || !(stated->type == k::Type{k::kBoolean}) ||
+                proposition_size(available[at].first, kMaxRestatedNodes) > kMaxRestatedNodes / size) {
+                continue;
+            }
+            const std::optional<k::Proposition> motive = obligations::rewrite_context(available[at].first, same.lhs);
+            if (!motive) {
+                continue;
+            }
+            k::Proposition restated = k::instantiate(*motive, same.rhs);
+            if (std::ranges::any_of(available, [&](const auto& known) { return known.first == restated; })) {
+                continue;
+            }
+            k::ProofTerm evidence = k::ProofTerm::equality_elimination(same.type, same.rhs, same.lhs, *motive, reversed,
+                                                                       available[at].second);
+            available.emplace_back(std::move(restated), std::move(evidence));
+        }
+    }
+}
+
 } // namespace
 
 FloatPremises float_premises(const std::vector<k::Proposition>& premises) {
@@ -91,6 +139,7 @@ FloatPremises float_premises(const std::vector<k::Proposition>& premises) {
               available);
     }
     relate(available);
+    restate(available);
     return available;
 }
 
