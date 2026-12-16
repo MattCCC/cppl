@@ -48,13 +48,16 @@ struct BooleanSearch {
 
 // What one proof search has spent on such case analyses: those opened, the
 // premises restated, and the analyses open around the current goal; and on
-// analyses over tables (tables.hpp): those begun, and whether one is open.
+// analyses over tables and over connected premises (tables.hpp): those begun,
+// and whether one is open.
 struct BooleanBudget {
     std::size_t splits = 0;
     std::size_t restated = 0;
     std::size_t open = 0;
     std::size_t tables = 0;
     bool tabling = false;
+    std::size_t connected = 0;
+    bool connecting = false;
 };
 
 // Runs `attempt` with no case analysis on a comparison opened inside it. The
@@ -79,7 +82,8 @@ struct BooleanBudget {
 // integer ([conv.prom]), is restated and taken cases on the same way. A
 // comparison an implication in scope is premised on, `x < 10 -> r`, is taken
 // cases on as well. Where no comparison closes the goal, cases are taken on a
-// value a table of implications is premised on (`table_case_split`).
+// value a table of implications is premised on (`table_case_split`), then on the
+// parts of the premises `&&` and `||` connect (`connected_case_split`).
 // Nothing is assumed: each case supposes only what the kernel derives for it.
 // Bounded by `budget`.
 [[nodiscard]] std::optional<kernel::ProofTerm> boolean_case_split(const kernel::Proposition& goal,

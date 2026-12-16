@@ -417,7 +417,10 @@ std::optional<k::ProofTerm> boolean_case_split(const k::Proposition& goal, const
     if (auto split = comparison_case_split(goal, search, budget)) {
         return split;
     }
-    return table_case_split(goal, search, budget);
+    if (auto tabled = table_case_split(goal, search, budget)) {
+        return tabled;
+    }
+    return budget.open < kMaxOpenBooleanSplits ? connected_case_split(goal, search, budget) : std::nullopt;
 }
 
 } // namespace cppl::automation

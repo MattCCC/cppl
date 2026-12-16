@@ -1151,7 +1151,10 @@ quotient-part-first	compiler/automation/src/quotients.cpp	search.toward_divisor(
 quotient-part-second	compiler/automation/src/quotients.cpp	search.toward_divisor(quotient, operands.first);	static_cast<void>(operands);	^e2e_quotient_bounds$
 quotient-keeps-sign	compiler/automation/src/quotients.cpp	signs = search.keep_sign(quotient) || signs;	static_cast<void>(quotient);	^e2e_quotient_bounds$
 quotient-dividend-sign	compiler/automation/src/arithmetic_premises.cpp	    for (auto& dividend : quotient_dividends(context_, goal)) {	    for (auto& dividend : std::vector<std::pair<k::IntType, k::Term>>{}) {	^e2e_quotient_bounds$
-table-hook	compiler/automation/src/boolean_cases.cpp	return table_case_split(goal, search, budget);	return std::nullopt;	^e2e_quotient_bounds$
+table-hook	compiler/automation/src/boolean_cases.cpp	if (auto tabled = table_case_split(goal, search, budget)) {	if (auto tabled = std::optional<k::ProofTerm>{}) {	^e2e_quotient_bounds$
+table-ranges	compiler/automation/src/tables.cpp	if (std::optional<Table> ranges = table_in(concluding, true)) {	if (std::optional<Table> ranges = std::nullopt) {	^(e2e_ranged_cases|unit_table_cases_test)$
+table-range-cut	compiler/automation/src/tables.cpp	return subject_first ? states(Bound{false, value - 1, holds}) : states(Bound{false, value, !holds});	return subject_first ? states(Bound{false, value, holds}) : states(Bound{false, value, !holds});	^unit_table_cases_test$
+connected-parts	compiler/automation/src/boolean_cases.cpp	return budget.open < kMaxOpenBooleanSplits ? connected_case_split(goal, search, budget) : std::nullopt;	return std::nullopt;	^e2e_ranged_cases$
 table-relevant	compiler/automation/src/tables.cpp	if (!share_a_variable(mentioned, table->stated) &&	if (false && !share_a_variable(mentioned, table->stated) &&	^unit_table_cases_test$
 table-sides	compiler/automation/src/tables.cpp	under_sides(search, goal, std::move(conjunctions), [&] { return Chain(*table, goal, search).from(0); });	under_sides(search, goal, {}, [&] { return Chain(*table, goal, search).from(0); });	^unit_table_cases_test$
 facts-cite-hypothesis	compiler/automation/src/scope.cpp	} else if (costs[index] < costs[*known]) {	} else if (false && costs[index] < costs[*known]) {	^e2e_quotient_bounds$
