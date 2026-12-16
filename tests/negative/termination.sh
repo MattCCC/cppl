@@ -124,8 +124,19 @@ refuse termination_recursive_definition \
     "termination_recursive_definition.cpp:16:13: error [unsupported-semantics]: law 'unfolds' cannot be stated to the formal core: 'down' is not available to the formal core as a definition" \
     "'down' was not admitted because its body is not a single return expression"
 
-# SPEC: TERMINATION-006
+# SPEC: TERMINATION-006, TERMINATION-007, TEMPLATE-001
+# A template's measure is checked at each specialization: one that stands still
+# is refused beside one that descends, and so is a signed one.
 refuse termination_template_measure \
-    "termination_template_measure.cpp:9:5: error [unsupported-semantics]: a 'decreases' clause on function template 'bounded' is not verified by this implementation"
+    "termination_template_measure.cpp:13:12: error [kernel-rejection]: recursive call" \
+    "is not shown to be made at a smaller measure than its caller was entered with"
+if [ "$(grep -c "error \[kernel-rejection\]: recursive call" "$run/termination_template_measure.log")" != 1 ]; then
+    echo 'a specialization that descends was refused with the one that does not' >&2
+    cat "$run/termination_template_measure.log" >&2
+    exit 1
+fi
+
+refuse termination_template_signed_measure \
+    "cannot be stated to the formal core: a function measure must range over a well-founded domain (@N or an unsigned machine integer)"
 
 echo 'no termination claim is accepted without its descent, and none is dropped'

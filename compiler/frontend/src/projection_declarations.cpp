@@ -609,23 +609,26 @@ void Projector::project_contracts() {
         }
         // Each component of a `decreases` measure is a function of the
         // parameters returning it, at the type the expression already has
-        // (SPEC.md TERMINATION-004). A function template's probes would need
-        // forcing at each specialization; its measure is left unprojected, and
-        // elaboration refuses it.
-        if (const Clause* measure = verified.measure(); measure != nullptr && !templated()) {
+        // (SPEC.md TERMINATION-004). A function template's are templates too, so
+        // each specialization is owed its own descent at its own arguments.
+        if (const Clause* measure = verified.measure(); measure != nullptr) {
             if (detail::contains_formal_syntax(stream, measure->expression)) {
                 diagnostics::Diagnostic diagnostic;
                 diagnostic.severity = diagnostics::Severity::Error;
                 diagnostic.category = diagnostics::Category::UnsupportedSemantics;
                 diagnostic.location = measure->location;
-                diagnostic.message = "formal syntax in a function measure is not supported yet";
+                diagnostic.message =
+                    "a function measure is a value, and this one states a proposition: a quantifier, an "
+                    "implication and 'Eq<T>(...)' have no order to descend in (SPEC.md TERMINATION-005)";
                 projection.diagnostics.push_back(std::move(diagnostic));
             }
             for (const MeasureComponent& component : measure_components(stream, *measure)) {
                 std::string name = options.generated_prefix + "decreases_" + suffix + "_" +
                                    std::to_string(projected.measure_names.size());
                 replacement += "\n";
-                replacement += line_directive(component.location.line, component.location.file);
+                // The declaration stands on the clause's line, which is what it is
+                // found by; its expression is put back where it was written.
+                replacement += line_directive(measure->location.line, measure->location.file);
                 replacement += declaration_prefix() + "auto " + name + "(";
                 replacement += parameter_list;
                 replacement += ")" + probe_qualifier() + " { return (";
@@ -696,6 +699,12 @@ void Projector::project_contracts() {
                     declared += " " + probe_header + "auto " + memberships[position].name + "(" +
                                 membership_parameters[position] + ");";
                 }
+                // A measure's type is deduced the same way.
+                if (!specialization) {
+                    for (const std::string& measure : projected.measure_names) {
+                        declared += " " + probe_header + "auto " + measure + "(" + parameter_list.text + ");";
+                    }
+                }
                 const std::size_t before =
                     verified.template_header.length != 0 ? verified.template_header.offset : verified.keyword.offset;
                 declared += resume_at(stream, before);
@@ -714,6 +723,10 @@ void Projector::project_contracts() {
                     for (const auto& membership : memberships) {
                         forced += " [[maybe_unused]] auto " + options.generated_prefix + "force_" + membership.name +
                                   " = &" + membership.name + "<" + *names + ">;";
+                    }
+                    for (const std::string& measure : projected.measure_names) {
+                        forced += " [[maybe_unused]] auto " + options.generated_prefix + "force_" + measure + " = &" +
+                                  measure + "<" + *names + ">;";
                     }
                     entry += forced;
                 }

@@ -618,20 +618,11 @@ void elaborate_contract(const Request& request, const frontend::VerifiedFunction
 
     // A `decreases` clause asks that the function terminate (SPEC.md
     // TERMINATION-004, TERMINATION-006): each component is read back as a term
-    // over the parameters. A template's measure would have to be instantiated
-    // at every specialization, which nothing forces yet, so it is refused rather
-    // than dropped.
+    // over the parameters, of a specialization the one at its own arguments.
     if (const frontend::Clause* measure = declaration.measure(); measure != nullptr) {
         // Virtual totality is closed over verified override declarations in
         // settle_totality. Dynamic recursion still needs a common ranking
         // across actual targets and is refused by the recursion-group gate.
-        if (declaration.template_header.length != 0 && !declaration.explicit_specialization) {
-            report(engine, diagnostics::Category::UnsupportedSemantics, measure->location,
-                   "a 'decreases' clause on function template '" + function.qualified_name +
-                       "' is not verified by this implementation",
-                   "the requested termination obligation must not be accepted unchecked");
-            return;
-        }
         if (projected.measure_names.empty()) {
             report(engine, diagnostics::Category::Elaboration, measure->location,
                    "the measure of verified function '" + function.qualified_name + "' was not projected");
@@ -642,9 +633,9 @@ void elaborate_contract(const Request& request, const frontend::VerifiedFunction
                                      "the measure of verified function '" + function.qualified_name + "'")) {
                 return;
             }
-            std::optional<vir::Expr> component =
-                convert_projected(request, name, measure->location, next_expression_id,
-                                  "the measure of verified function '" + function.qualified_name + "'", engine);
+            std::optional<vir::Expr> component = convert_projected(
+                request, name, measure->location, next_expression_id,
+                "the measure of verified function '" + function.qualified_name + "'", engine, arguments);
             if (!component.has_value()) {
                 return;
             }
