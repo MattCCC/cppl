@@ -87,6 +87,9 @@ struct Edit {
     std::optional<std::size_t> specification_index = std::nullopt;
     std::optional<std::size_t> refinement_index = std::nullopt;
     std::vector<Projection::Copy> copies = {};
+    // Whether it opens the declaration that stands at its offset, so that any
+    // other text inserted there comes before it.
+    bool opens_declaration = false;
 };
 
 inline Edit generated_edit(const source::ByteSpan& span, Generated replacement,
@@ -95,6 +98,12 @@ inline Edit generated_edit(const source::ByteSpan& span, Generated replacement,
     return Edit{span, std::move(replacement.text), specification_index, refinement_index,
                 std::move(replacement.copies)};
 }
+
+// What stands in the analysis text for a placeholder written at `span`.
+struct PlaceholderName {
+    source::ByteSpan span;
+    std::string name;
+};
 
 // Defined in projection.cpp.
 Generated at_written_position(const TokenStream& stream, const source::ByteSpan& expression);
@@ -183,6 +192,11 @@ struct Projector {
     // specialization's probes are ordinary functions: its arguments are fixed,
     // so there is nothing to specialize and nothing to instantiate.
     bool template_parameters = false;
+
+    // The parameters of the declaration being projected whose types are written
+    // with a placeholder, and the type parameter each stands for in the analysis
+    // text, which names what C++ leaves unnamed.
+    std::vector<PlaceholderName> placeholders;
 
     // Whether the declaration being projected is a member function with an
     // implicit object. Its probes are then members of the same class, stated

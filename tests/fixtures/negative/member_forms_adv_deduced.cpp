@@ -1,10 +1,10 @@
 // SPEC: CLASS-003, CONSTRUCT-056
 // Explicit object parameters of a deduced type, attacked (SPEC.md CLASS-003,
 // CONSTRUCT-056). `this auto self` written inside and `this auto& self`
-// incremented are each refused by name where the parameter is declared,
-// before any claim is weighed: what the deduced object is, and whether the
-// caller's object is the one written, is not followed. The explicit objects
-// the language does verify are in `member_forms_adversarial.cpp`.
+// incremented each make the member a template, checked at every
+// specialization a call makes. None is called here, so each is refused as
+// never instantiated rather than described as proven. The ones called are in
+// `abbreviated_templates.cpp`.
 
 struct Counter {
     unsigned count;

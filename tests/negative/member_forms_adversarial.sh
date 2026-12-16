@@ -14,7 +14,7 @@
 # by-value, reference, `const` or implicit object, an unsafe block writing
 # through one, a static member and a trailing return type give, and each claim
 # is refused. `fixtures/negative/member_forms_adv_deduced.cpp` declares explicit
-# objects of deduced type, refused by name;
+# objects of deduced type nothing calls, refused as never instantiated;
 # `fixtures/negative/member_forms_adv_decltype.cpp` writes trailing `decltype`
 # types read as the `int` C++ gives, with claims past it refused, and
 # `fixtures/negative/member_forms_adv_refined.cpp` the same spellings in a unit
@@ -92,7 +92,8 @@ spelled() {
 
 claims=member_forms_adv_claims
 decltypes=member_forms_adv_decltype
-deduced='error [unsupported-semantics]: a verified member function whose explicit object parameter has a deduced type is not verified by this implementation'
+deduced='error [unsupported-semantics]: verified function template'
+unused='is not instantiated in this translation unit'
 comma='the result of a comma operator inside an expression is used as an object, not read as a value, which is not modeled'
 standard=c++23
 
@@ -136,10 +137,11 @@ refuse member_forms_adv_claims "$standard" \
     "$(claim 227:12 member_static)"
 
 # SPEC: CLASS-003
-# An explicit object of a deduced type is refused where it is declared.
+# An explicit object of a deduced type makes the member a template, and one no
+# call instantiates is not described as proven.
 refuse member_forms_adv_deduced "$standard" \
-    "member_forms_adv_deduced.cpp:12:34: $deduced" \
-    "member_forms_adv_deduced.cpp:19:29: $deduced"
+    "member_forms_adv_deduced.cpp:12:23: $deduced 'drain_auto' $unused" \
+    "member_forms_adv_deduced.cpp:19:19: $deduced 'bump_auto' $unused"
 
 # SPEC: CONSTRUCT-056, ARITH-006
 # A trailing `decltype` is the type C++ gives it.

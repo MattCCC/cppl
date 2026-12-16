@@ -52,7 +52,25 @@ struct Header {
     // list where it and every parameter after it may be left out, as one with a
     // default and a pack may. Nothing where an unnamed parameter cannot be.
     std::optional<std::string> arguments;
+    // Where the parameter list closes: what is added to it goes before this.
+    std::size_t list_close = 0;
 };
-Header read_header(const TokenStream& stream, const source::ByteSpan& header);
+
+// A type parameter a declaration states without writing it in its header, as
+// an `auto` parameter does: its name, its type-constraint where it has one, and
+// whether it is a pack.
+struct AddedParameter {
+    std::string name;
+    std::string constraint;
+    bool pack = false;
+};
+
+// `added` as a template parameter list writes it: `typename T, C U, D... Ts`.
+std::string parameter_list(const std::vector<AddedParameter>& added);
+
+// The header written at `header`, with `added` after the parameters it states;
+// where `header` is empty, one that states only those.
+Header read_header(const TokenStream& stream, const source::ByteSpan& header,
+                   const std::vector<AddedParameter>& added = {});
 
 } // namespace cppl::frontend::detail::templates

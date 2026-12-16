@@ -351,35 +351,108 @@ std::optional<std::vector<source::ByteSpan>> declaration_specifiers_among(const 
     return found;
 }
 
-// Whether the explicit object parameter opened by the `this` at `keyword`,
-// `this auto&& self`, has a deduced type, and if so the refusal has been
-// reported. Such a member is a function template whatever its declaration
-// says, and its contract would have to be checked at every specialization of
-// it, as a member function template's would (SPEC.md CLASS-015). The parameter
-// runs to the first `,` outside brackets, or to the list's `)` at `close`.
-bool deduced_explicit_object(const TokenStream& stream, std::size_t keyword, std::size_t close,
-                             diagnostics::Engine& engine) {
+// The parameters written between `from` and `to` whose types hold a
+// placeholder, `auto x` or `const C auto&... xs`, each of which makes the
+// function a template with a type parameter of its own (C++ [dcl.fct]). The
+// word stands among the parameter's decl-specifiers: one inside brackets or a
+// default argument belongs to something else, and one introducing a trailing
+// return type, `auto (*f)(int) -> int`, is no placeholder (C++
+// [dcl.spec.auto]).
+//
+// The analysis text names the type parameter, and its type-constraint with it,
+// before the parameter list. A constraint that may name a parameter written
+// before it would mean something else there, so it is refused, and nothing is
+// returned, where `refuse` says that a refusal is reported here.
+std::optional<std::vector<PlaceholderType>> placeholder_types(const TokenStream& stream, std::size_t from,
+                                                              std::size_t to, bool refuse,
+                                                              diagnostics::Engine& engine) {
     const std::vector<Token>& tokens = stream.tokens();
-    std::size_t nesting = 0;
-    for (std::size_t cursor = keyword + 1; cursor < close && cursor < tokens.size(); ++cursor) {
-        const Token& token = tokens[cursor];
-        if (token.is_punctuator("(") || token.is_punctuator("[") || token.is_punctuator("<")) {
-            ++nesting;
-        } else if (token.is_punctuator(")") || token.is_punctuator("]") || token.is_punctuator(">")) {
-            nesting = nesting > 0 ? nesting - 1 : 0;
-        } else if (nesting == 0 && token.is_punctuator(",")) {
-            return false;
-        } else if (token.is_identifier("auto")) {
-            report(engine, stream, tokens[keyword], diagnostics::Category::UnsupportedSemantics,
-                   "a verified member function whose explicit object parameter has a deduced type is not verified "
-                   "by this implementation",
-                   "'this auto' makes the member a function template, whose contract would have to be checked at "
-                   "every specialization of the member, which nothing forces here; name the class in the "
-                   "parameter's type, as in 'this C& self' (SPEC.md CLASS-015)");
-            return true;
+    const auto qualifies = [&](std::size_t index) {
+        return tokens[index].is_identifier("const") || tokens[index].is_identifier("volatile");
+    };
+    std::vector<PlaceholderType> found;
+    // Whatever stands where a parameter's name ends, earlier in the list.
+    std::vector<std::string_view> named;
+    std::size_t begin = from;
+    std::optional<std::size_t> placeholder;
+    const auto finish = [&](std::size_t end) -> bool {
+        if (placeholder.has_value()) {
+            std::size_t constraint = begin;
+            while (constraint < *placeholder && (qualifies(constraint) || tokens[constraint].is_identifier("this") ||
+                                                 tokens[constraint].is_punctuator("["))) {
+                constraint = tokens[constraint].is_punctuator("[")
+                                 ? templates::bracket_end(tokens, constraint).value_or(*placeholder)
+                                 : constraint + 1;
+            }
+            for (std::size_t index = constraint; index < *placeholder; ++index) {
+                if (refuse && tokens[index].kind == TokenKind::Identifier &&
+                    std::ranges::find(named, tokens[index].text) != named.end() &&
+                    !tokens[index - 1].is_punctuator("::")) {
+                    report(engine, stream, tokens[index], diagnostics::Category::UnsupportedSemantics,
+                           "the constraint of this parameter's 'auto' names '" + std::string(tokens[index].text) +
+                               "', which an earlier parameter declares",
+                           "the contract is stated over a type parameter named before the parameter list, where that "
+                           "parameter is not declared; write the type parameter in a template header (SPEC.md "
+                           "TEMPLATE-001)");
+                    return false;
+                }
+            }
+            PlaceholderType type;
+            type.span = source::ByteSpan{tokens[constraint].span.offset,
+                                         tokens[*placeholder].span.end() - tokens[constraint].span.offset};
+            if (constraint < *placeholder) {
+                type.constraint = source::ByteSpan{tokens[constraint].span.offset, tokens[*placeholder - 1].span.end() -
+                                                                                       tokens[constraint].span.offset};
+            }
+            for (std::size_t index = *placeholder + 1;
+                 index < end && (tokens[index].kind != TokenKind::Identifier || qualifies(index)); ++index) {
+                type.pack = type.pack || tokens[index].is_punctuator("...");
+            }
+            found.push_back(type);
+        }
+        for (std::size_t index = begin; index < end; ++index) {
+            if (tokens[index].kind == TokenKind::Identifier && !is_type_keyword(tokens[index]) &&
+                (tokens[index + 1].is_punctuator(",") || tokens[index + 1].is_punctuator(")") ||
+                 tokens[index + 1].is_punctuator("=") || tokens[index + 1].is_punctuator("["))) {
+                named.push_back(tokens[index].text);
+            }
+        }
+        begin = end + 1;
+        placeholder.reset();
+        return true;
+    };
+    std::size_t angles = 0;
+    bool specifiers = true; // whether a placeholder may still stand here
+    for (std::size_t index = from; index < to; ++index) {
+        const Token& token = tokens[index];
+        if (token.is_punctuator("(") || token.is_punctuator("[") || token.is_punctuator("{")) {
+            index = templates::bracket_end(tokens, index).value_or(to) - 1;
+        } else if (token.is_punctuator("<")) {
+            ++angles;
+        } else if (token.is_punctuator(">")) {
+            angles = angles > 0 ? angles - 1 : 0;
+        } else if (token.is_punctuator(">>")) {
+            angles = angles > 2 ? angles - 2 : 0;
+        } else if (angles != 0) {
+            continue;
+        } else if (token.is_punctuator(",")) {
+            if (!finish(index)) {
+                return std::nullopt;
+            }
+            specifiers = true;
+        } else if (token.is_punctuator("=")) {
+            specifiers = false;
+        } else if (token.is_punctuator("->")) {
+            specifiers = false;
+            placeholder.reset();
+        } else if (specifiers && token.is_identifier("auto")) {
+            placeholder = index;
         }
     }
-    return false;
+    if (!finish(to)) {
+        return std::nullopt;
+    }
+    return found;
 }
 
 // The trailing return type written after the `->` that follows the parameter

@@ -155,8 +155,8 @@ std::optional<std::vector<source::ByteSpan>> declaration_specifiers_among(const 
                                                                           std::size_t name,
                                                                           diagnostics::Engine& engine);
 
-bool deduced_explicit_object(const TokenStream& stream, std::size_t keyword, std::size_t close,
-                             diagnostics::Engine& engine);
+std::optional<std::vector<PlaceholderType>> placeholder_types(const TokenStream& stream, std::size_t from,
+                                                              std::size_t to, bool refuse, diagnostics::Engine& engine);
 
 std::optional<source::ByteSpan> trailing_return_type(const std::vector<Token>& tokens, std::size_t from,
                                                      std::size_t end);
@@ -294,7 +294,9 @@ inline bool try_verified(const TokenStream& stream, std::size_t index, diagnosti
     }
     // An explicit object parameter (C++23) is written first, after `this`.
     const bool explicit_object = open + 1 < close && tokens[open + 1].is_identifier("this");
-    if (explicit_object && refuse_unsupported && deduced_explicit_object(stream, open + 1, close, engine)) {
+    std::optional<std::vector<PlaceholderType>> placeholders =
+        placeholder_types(stream, open + 1, close, refuse_unsupported, engine);
+    if (!placeholders.has_value()) {
         return false;
     }
 
@@ -324,6 +326,16 @@ inline bool try_verified(const TokenStream& stream, std::size_t index, diagnosti
         terminator = cursor + 2;
     }
     const bool declaration_only = terminator < tokens.size() && tokens[terminator].is_punctuator(";");
+    // The body is where a template's contract is instantiated, and the one
+    // written apart has no name for the type parameter of an `auto`.
+    if (declaration_only && refuse_unsupported && !placeholders->empty()) {
+        report(engine, stream, tokens[*name], diagnostics::Category::UnsupportedSemantics,
+               "verified function '" + declarator_name_text(tokens, *name) +
+                   "' declares a parameter 'auto' and is not defined here",
+               "its contract is checked at each specialization of its body; define it where it is declared verified, "
+               "or write its type parameters in a template header (SPEC.md TEMPLATE-001)");
+        return false;
+    }
     // A constructor's clauses precede its `:`; the mem-initializers after it
     // are part of its definition, which they run before the body (GRAMMAR.md
     // 38, SPEC.md CLASS-004).
@@ -366,6 +378,7 @@ inline bool try_verified(const TokenStream& stream, std::size_t index, diagnosti
     // any `inline` or `static` between them into the generated probe, where
     // they do not belong.
     const std::size_t declaration_start = specifiers_start(tokens, index);
+    verified.declaration_offset = tokens[declaration_start].span.offset;
     if (const std::optional<std::size_t> header = template_header_start(tokens, declaration_start);
         header.has_value()) {
         verified.template_header = source::ByteSpan{tokens[*header].span.offset, tokens[declaration_start].span.offset -
@@ -375,6 +388,10 @@ inline bool try_verified(const TokenStream& stream, std::size_t index, diagnosti
         // template.
         verified.explicit_specialization = *header + 2 < tokens.size() && tokens[*header + 1].is_punctuator("<") &&
                                            tokens[*header + 2].is_punctuator(">");
+    }
+    // Under `template <>` an `auto` is C++'s error to report.
+    if (!verified.explicit_specialization) {
+        verified.placeholders = std::move(*placeholders);
     }
     verified.function_name = declarator_name_text(tokens, *name);
     verified.function_location = stream.location_of(tokens[*name]);
