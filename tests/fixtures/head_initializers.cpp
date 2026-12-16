@@ -1,14 +1,12 @@
-// SPEC: STMT-002, STMT-003, STMT-005, LOOP-001, LOOP-004, CLASS-020, CONSTRUCT-141
-// A `switch` and a range-based `for` whose head begins with an init-statement
-// (C++ [stmt.switch], [stmt.ranged]). The init-statement runs once, before the
-// condition or the range is evaluated; what it declares is in scope through the
-// whole statement, hides a name outside it, and is destroyed where the
-// statement is left, on every path. Every claim here is proven;
+// SPEC: STMT-002, STMT-003, CLASS-020, CONSTRUCT-141
+// A `switch` whose head begins with an init-statement (C++ [stmt.switch]). The
+// init-statement runs once, before the condition is evaluated; what it declares
+// is in scope through the whole statement, hides a name outside it, and is
+// destroyed where the statement is left, on every path. Every claim here is proven;
 // `negative/head_initializers_claims.cpp` claims the values these programs
 // would have were the init-statement dropped, run late or left out of scope,
 // and `negative/head_initializers.sh` refuses each.
 #include <cstdio>
-#include <vector>
 
 struct Gate {
     unsigned open;
@@ -112,53 +110,11 @@ verified unsigned nested(unsigned x)
     }
 }
 
-#if __cplusplus >= 202002L
-// A range-based for: the init-statement runs before the range is iterated, and
-// an invariant reads what it declares.
-verified unsigned limited(const std::vector<unsigned>& values)
-    ensures (result <= 10u)
-{
-    unsigned last = 0u;
-    for (const unsigned limit = 10u; unsigned value : values)
-        invariant (last <= limit)
-    {
-        if (value <= limit) {
-            last = value;
-        }
-    }
-    return last;
-}
-
-verified unsigned started(const std::vector<unsigned>& values)
-    ensures (result == 5u)
-{
-    unsigned sum = 0u;
-    unsigned last = 0u;
-    for (sum = 5u; unsigned value : values) {
-        last = value;
-    }
-    return sum;
-}
-
-// A body that is no block.
-verified unsigned simple(const std::vector<unsigned>& values)
-    ensures (true)
-{
-    unsigned last = 0u;
-    for (const unsigned step = 2u; unsigned value : values) last = value + step;
-    return last;
-}
-#endif
-
 int main() {
     std::printf("%u %u\n", assigned(1u), assigned(2u));
     std::printf("%u %u\n", declared(3u), declared(4u));
     std::printf("%u %u\n", hidden(0u), hidden(9u));
     std::printf("%u %u\n", guarded(0u), guarded(1u));
     std::printf("%u %u %u\n", nested(0u), nested(5u), nested(6u));
-#if __cplusplus >= 202002L
-    const std::vector<unsigned> values{4u, 20u, 6u};
-    std::printf("%u %u %u\n", limited(values), started(values), simple(values));
-#endif
     return 0;
 }

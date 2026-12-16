@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Init-statements in the heads of `switch` and range-based `for` (SPEC.md
-# STMT-002, STMT-003, STMT-005, LOOP-004, CLASS-020).
+# Init-statements in the heads of `switch` statements (SPEC.md STMT-002,
+# STMT-003, CLASS-020) and of range-based `for` statements (STDMODEL-019).
 #
-# libclang lists none of them among a statement's parts, so the analysis writes
-# each as the statement C++ defines it to be. Each claim of
+# libclang lists none of them among a statement's parts. The analysis writes that
+# of a `switch` as the statement C++ defines it to be. Each claim of
 # `fixtures/head_initializers.cpp`, made as if the statement were dropped, run
 # after the condition, hid no name or left its object undestroyed, is refused
 # where it is written, with no other error; a body the analysis cannot delimit
-# is refused by name; and none may be described as proven. The accepted half is
-# driven by `e2e/head_initializers.sh`.
+# and the head of a range-based `for` are refused by name; and none may be
+# described as proven. The accepted half is driven by `e2e/head_initializers.sh`.
 set -euo pipefail
 
 CPPL="$1"
@@ -56,20 +56,18 @@ refuse() {
     fi
 }
 
-# SPEC: STMT-002, STMT-003, STMT-005, LOOP-004, CLASS-020
+# SPEC: STMT-002, STMT-003, CLASS-020
 claims=head_initializers_claims.cpp
 unmet="does not satisfy its contract"
 refuse head_initializers_claims \
     "$claims:37:5: error [kernel-rejection]: return path 'dropped path 2' $unmet" \
     "$claims:49:13: error [kernel-rejection]: return path 'late path 2' $unmet" \
     "$claims:59:13: error [kernel-rejection]: return path 'hidden path 1' $unmet" \
-    "$claims:66:18: error [kernel-rejection]: call-site precondition for 'left_open -> Gate::~Gate' is not proven" \
-    "$claims:84:5: error [kernel-rejection]: return path 'dropped_from_range path 1' $unmet" \
-    "$claims:91:5: error [kernel-rejection]: loop invariant 'past_the_limit loop at line 91 invariant 1' is not preserved by an iteration"
+    "$claims:66:18: error [kernel-rejection]: call-site precondition for 'left_open -> Gate::~Gate' is not proven"
 
-# SPEC: STMT-003, STMT-005, LOOP-004
+# SPEC: STMT-003, STMT-005, STDMODEL-019
 refused=head_initializers_refused.cpp
 body="has a body this implementation cannot state as a value"
 refuse head_initializers_refused \
     "$refused:8:19: error [unsupported-semantics]: verified function 'labeled' $body: a 'switch' statement with an init-statement is modeled only where its body is a block" \
-    "$refused:17:19: error [unsupported-semantics]: verified function 'selected' $body: a range-based for with an initialization statement before its loop variable is modeled only where its body is a block or a simple statement"
+    "$refused:17:19: error [unsupported-semantics]: verified function 'selected' $body: a range-based for with an initialization statement before its loop variable is not modeled"

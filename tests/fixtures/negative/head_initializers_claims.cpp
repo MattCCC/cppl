@@ -1,9 +1,9 @@
-// SPEC: STMT-002, STMT-003, STMT-005, LOOP-004, CLASS-020
+// SPEC: STMT-002, STMT-003, CLASS-020
 // The claims of `fixtures/head_initializers.cpp`, each made as if the
-// init-statement of a `switch` or a range-based `for` were dropped, run after
-// the condition, declared nothing that hides a name outside it, or held an
-// object nothing destroys. `negative/head_initializers.sh` refuses each.
-#include <vector>
+// init-statement of a `switch` were dropped, run after the condition, declared
+// nothing that hides a name outside it, or held an object nothing destroys.
+// `negative/head_initializers.sh` refuses each, naming the path or the call
+// where the claim fails.
 
 struct Gate {
     unsigned open;
@@ -71,29 +71,6 @@ verified unsigned left_open(const unsigned& x)
             break;
     }
     return x;
-}
-
-verified unsigned dropped_from_range(const std::vector<unsigned>& values)
-    ensures (result == 0u)
-{
-    unsigned sum = 0u;
-    unsigned last = 0u;
-    for (sum = 5u; unsigned value : values) {
-        last = value;
-    }
-    return sum;
-}
-
-verified unsigned past_the_limit(const std::vector<unsigned>& values)
-    ensures (result <= 10u)
-{
-    unsigned last = 0u;
-    for (const unsigned limit = 10u; unsigned value : values)
-        invariant (last <= limit)
-    {
-        last = value;
-    }
-    return last;
 }
 
 int main() {
