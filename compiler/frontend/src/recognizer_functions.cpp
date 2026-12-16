@@ -1,6 +1,5 @@
-// Recognizing verified functions and their clauses, explicit
-// instantiations, and the definitions of templates written apart from their
-// verified declarations.
+// Recognizing verified functions and their clauses, and explicit
+// instantiations.
 
 #include "cppl/diagnostics/diagnostic.hpp"
 #include "cppl/frontend/syntax.hpp"
@@ -360,13 +359,10 @@ std::optional<std::vector<source::ByteSpan>> declaration_specifiers_among(const 
 // [dcl.spec.auto]).
 //
 // The analysis text names the type parameter, and its type-constraint with it,
-// before the parameter list. A constraint that may name a parameter written
-// before it would mean something else there, so it is refused, and nothing is
-// returned, where `refuse` says that a refusal is reported here.
-std::optional<std::vector<PlaceholderType>> placeholder_types(const TokenStream& stream, std::size_t from,
-                                                              std::size_t to, bool refuse,
-                                                              diagnostics::Engine& engine) {
-    const std::vector<Token>& tokens = stream.tokens();
+// before the parameter list. A constraint that names a parameter written before
+// it would mean something else there, so it is marked as one to state after the
+// list, where every parameter is declared.
+std::vector<PlaceholderType> placeholder_types(const std::vector<Token>& tokens, std::size_t from, std::size_t to) {
     const auto qualifies = [&](std::size_t index) {
         return tokens[index].is_identifier("const") || tokens[index].is_identifier("volatile");
     };
@@ -375,8 +371,9 @@ std::optional<std::vector<PlaceholderType>> placeholder_types(const TokenStream&
     std::vector<std::string_view> named;
     std::size_t begin = from;
     std::optional<std::size_t> placeholder;
-    const auto finish = [&](std::size_t end) -> bool {
+    const auto finish = [&](std::size_t end) {
         if (placeholder.has_value()) {
+            PlaceholderType type;
             std::size_t constraint = begin;
             while (constraint < *placeholder && (qualifies(constraint) || tokens[constraint].is_identifier("this") ||
                                                  tokens[constraint].is_punctuator("["))) {
@@ -385,19 +382,11 @@ std::optional<std::vector<PlaceholderType>> placeholder_types(const TokenStream&
                                  : constraint + 1;
             }
             for (std::size_t index = constraint; index < *placeholder; ++index) {
-                if (refuse && tokens[index].kind == TokenKind::Identifier &&
-                    std::ranges::find(named, tokens[index].text) != named.end() &&
-                    !tokens[index - 1].is_punctuator("::")) {
-                    report(engine, stream, tokens[index], diagnostics::Category::UnsupportedSemantics,
-                           "the constraint of this parameter's 'auto' names '" + std::string(tokens[index].text) +
-                               "', which an earlier parameter declares",
-                           "the contract is stated over a type parameter named before the parameter list, where that "
-                           "parameter is not declared; write the type parameter in a template header (SPEC.md "
-                           "TEMPLATE-001)");
-                    return false;
-                }
+                type.names_parameter =
+                    type.names_parameter || (tokens[index].kind == TokenKind::Identifier &&
+                                             std::ranges::find(named, tokens[index].text) != named.end() &&
+                                             !tokens[index - 1].is_punctuator("::"));
             }
-            PlaceholderType type;
             type.span = source::ByteSpan{tokens[constraint].span.offset,
                                          tokens[*placeholder].span.end() - tokens[constraint].span.offset};
             if (constraint < *placeholder) {
@@ -419,7 +408,6 @@ std::optional<std::vector<PlaceholderType>> placeholder_types(const TokenStream&
         }
         begin = end + 1;
         placeholder.reset();
-        return true;
     };
     std::size_t angles = 0;
     bool specifiers = true; // whether a placeholder may still stand here
@@ -436,9 +424,7 @@ std::optional<std::vector<PlaceholderType>> placeholder_types(const TokenStream&
         } else if (angles != 0) {
             continue;
         } else if (token.is_punctuator(",")) {
-            if (!finish(index)) {
-                return std::nullopt;
-            }
+            finish(index);
             specifiers = true;
         } else if (token.is_punctuator("=")) {
             specifiers = false;
@@ -449,9 +435,7 @@ std::optional<std::vector<PlaceholderType>> placeholder_types(const TokenStream&
             placeholder = index;
         }
     }
-    if (!finish(to)) {
-        return std::nullopt;
-    }
+    finish(to);
     return found;
 }
 
@@ -489,83 +473,6 @@ std::optional<source::ByteSpan> trailing_return_type(const std::vector<Token>& t
         return std::nullopt;
     }
     return source::ByteSpan{tokens[arrow + 1].span.offset, tokens[last - 1].span.end() - tokens[arrow + 1].span.offset};
-}
-
-// A template declared verified without a body has the probes of its contract
-// instantiated by the body that defines it, so each definition a template
-// header introduces is read here: its declarator's name, the class that name is
-// qualified by, and where its body opens. Reading it claims nothing. A
-// definition found for a declaration it does not define only names probes that
-// declaration has no use for, and one not found leaves the contract
-// uninstantiated, which elaboration refuses.
-void Recognizer::find_template_definitions() {
-    const bool needed = std::ranges::any_of(syntax.verified_functions, [](const VerifiedFunction& declared) {
-        return declared.body_open == 0 &&
-               (declared.class_template || (declared.template_header.length != 0 && !declared.explicit_specialization));
-    });
-    if (!needed) {
-        return;
-    }
-    std::size_t read = 0; // the tokens before it belong to headers already read
-    for (const std::size_t written : written_templates) {
-        if (written < read) {
-            continue;
-        }
-        // The last header is the function's own where it is itself a template;
-        // any before it is of a class the function is a member of.
-        std::size_t header = written;
-        std::optional<std::size_t> end = templates::header_end(tokens, header);
-        while (end.has_value() && *end < tokens.size() && tokens[*end].is_identifier("template")) {
-            header = *end;
-            end = templates::header_end(tokens, header);
-        }
-        // `template <>` introduces an explicit specialization, whose body is
-        // not the template's.
-        if (!end.has_value() || tokens[header + 2].is_punctuator(">")) {
-            continue;
-        }
-        read = *end;
-        const std::optional<std::size_t> name = find_declarator_name(tokens, *end - 1);
-        if (!name.has_value() || written_between(tokens, *end, *name, "verified")) {
-            continue;
-        }
-        std::size_t open = declarator_parameters(tokens, *name);
-        if (open >= tokens.size() || !tokens[open].is_punctuator("(")) {
-            continue;
-        }
-        const std::size_t close = matching_parenthesis(tokens, open);
-        if (close >= tokens.size()) {
-            continue;
-        }
-        std::size_t body = skip_ordinary_declarator_suffix(tokens, close + 1);
-        if (body < tokens.size() && tokens[body].is_punctuator(":")) {
-            body = mem_initializers_end(tokens, body + 1);
-        }
-        if (body >= tokens.size() || !tokens[body].is_punctuator("{")) {
-            continue;
-        }
-        TemplateDefinition definition;
-        definition.function_name = declarator_name_text(tokens, *name);
-        std::size_t first = *name;
-        if (first > 0 && tokens[first - 1].is_punctuator("~")) {
-            definition.function_name = "~" + definition.function_name;
-            --first;
-        }
-        if (const std::size_t qualified = qualified_name_start(tokens, first); qualified != first) {
-            // The component before the last `::` names the class.
-            for (std::size_t at = qualified; at < first; ++at) {
-                if (tokens[at].is_punctuator("<")) {
-                    at = templates::list_end(tokens, at).value_or(first) - 1;
-                } else if (tokens[at].kind == TokenKind::Identifier) {
-                    definition.class_name = tokens[at].text;
-                }
-            }
-        }
-        definition.template_header =
-            source::ByteSpan{tokens[header].span.offset, tokens[*end].span.offset - tokens[header].span.offset};
-        definition.body_open = tokens[body].span.end();
-        syntax.template_definitions.push_back(std::move(definition));
-    }
 }
 
 } // namespace detail::recognizer

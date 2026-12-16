@@ -281,6 +281,16 @@ struct PlaceholderType {
     source::ByteSpan constraint;
     // Whether the parameter is a pack.
     bool pack = false;
+    // Whether the type-constraint names a parameter written before this one,
+    // `C<decltype(x)> auto y`, which nothing before the list declares.
+    bool names_parameter = false;
+};
+
+// What follows a function's parameter list: its qualifiers, its exception
+// specification, its trailing return type and its trailing requires-clause.
+struct DeclaratorSuffix {
+    std::size_t end = 0;          // past its last token, the list's `)` where it has none
+    std::size_t requires_end = 0; // past the `requires` of its requires-clause, or 0
 };
 
 // verified [pure] T f(params) [expects (P)] ensures (Q) { body }  (GRAMMAR.md 6)
@@ -363,6 +373,11 @@ struct VerifiedFunction {
     // function a template whatever its declaration says, with a type parameter
     // after those of its header, if it has one (C++ [dcl.fct]).
     std::vector<PlaceholderType> placeholders;
+    // Where such a declaration has one, what follows its parameter list, and
+    // the types of its parameters and that, as their tokens, by which a
+    // definition written apart is found (recognizer_definitions.cpp).
+    DeclaratorSuffix suffix;
+    std::string signature;
 
     // Whether the declaration is a template's, or a specialization's of one.
     [[nodiscard]] bool templated() const {
@@ -611,6 +626,7 @@ struct ExplicitInstantiation {
 
 // template <...> T f(params) { ... }        of a template declared verified
 // template <...> T C<...>::f(params) { ... }           without its body
+// T f(auto x) { ... }
 //
 // The definition of a function template, or of a member of a class template,
 // written apart from the declaration that states its contract. The contract
@@ -622,10 +638,16 @@ struct TemplateDefinition {
     // The class its declarator names the function in, or nothing.
     std::string class_name;
     // The last header before the declaration, which is the function's own
-    // where the function is itself a template.
+    // where the function is itself a template, and empty where none is written.
     source::ByteSpan template_header;
+    // Where the declaration after its headers begins.
+    std::size_t declaration_offset = 0;
     // Just inside the body's opening brace.
     std::size_t body_open = 0;
+    // As a verified function's, where a parameter is declared `auto`.
+    std::vector<PlaceholderType> placeholders;
+    DeclaratorSuffix suffix;
+    std::string signature;
 };
 
 // One namespace of the path a declaration stands in: its name, or nothing for

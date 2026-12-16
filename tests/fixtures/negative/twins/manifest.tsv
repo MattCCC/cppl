@@ -325,3 +325,4 @@ covered	refinement_index_resolution.cpp	negative/refinement_index_wrong_static.c
 twin	memory_safety/covered_value.cpp	negative/twins/memory_safety_covered_value.cpp	error \[proof-failure\]: verified function .covered_value. does not satisfy its contract	-	--cppl-profile=memory-safe
 twin	implicit_construction.cpp	negative/twins/implicit_construction.cpp	error \[kernel-rejection\]: call-site precondition for 'Panel::Panel -> Gauge::Gauge' is not proven	-	-
 twin	initializer_exceptions.cpp	negative/twins/initializer_exceptions.cpp	error \[kernel-rejection\]: call-site precondition for 'MemberFirst::MemberFirst -> Lock::~Lock' is not proven	-	-
+twin	abbreviated_definitions.cpp	negative/twins/abbreviated_definitions.cpp	'reaches( path [0-9]+)?' does not satisfy its contract	-	-

@@ -28,6 +28,7 @@ using detail::projector::Edit;
 using detail::projector::FormalScopes;
 using detail::projector::Generated;
 using detail::projector::generated_edit;
+using detail::projector::PlaceholderName;
 using detail::projector::Projector;
 using detail::projector::resume_at;
 using detail::projector::spelled_tokens;
@@ -440,34 +441,17 @@ void Projector::project_contracts() {
         // of its class.
         const bool defines = verified.body_open != 0;
         const std::string suffix = std::to_string(index) + (options.unit_key.empty() ? "" : "_" + options.unit_key);
-        // C++ gives each placeholder of the parameter list an unnamed type
-        // parameter of the function, after those of its header. The analysis
-        // text declares the same template with that parameter written out, so
-        // that the probes and the body can name it (C++ [dcl.fct]). The program
-        // keeps what its author wrote.
+        const std::string placeholder_stem = options.generated_prefix + "auto_" + suffix;
         placeholders.clear();
-        std::vector<detail::templates::AddedParameter> added;
-        for (const PlaceholderType& placeholder : verified.placeholders) {
-            std::string name = options.generated_prefix + "auto_" + suffix + "_" + std::to_string(added.size());
-            added.push_back({name, spelled_tokens(stream, placeholder.constraint), placeholder.pack});
-            edits.push_back(Edit{placeholder.span, name + resume_at(stream, placeholder.span.end())});
-            placeholders.push_back({placeholder.span, std::move(name)});
-        }
         const detail::templates::Header header =
-            verified.templated() ? detail::templates::read_header(stream, verified.template_header, added)
-                                 : detail::templates::Header{};
+            verified.templated()
+                ? introduce_placeholders(verified.placeholders, verified.suffix, verified.template_header,
+                                         verified.declaration_offset, placeholder_stem, placeholders)
+                : detail::templates::Header{};
         // Where the declaration begins, its header included.
         const std::size_t opening =
             verified.template_header.length != 0 ? verified.template_header.offset : verified.declaration_offset;
-        if (!added.empty()) {
-            const std::size_t at = verified.template_header.length != 0 ? header.list_close : opening;
-            Edit introduced{source::ByteSpan{at, 0},
-                            verified.template_header.length != 0
-                                ? ", " + detail::templates::parameter_list(added) + resume_at(stream, at)
-                                : header.declared + resume_at(stream, at)};
-            introduced.opens_declaration = true;
-            edits.push_back(std::move(introduced));
-        }
+
         template_header = defines && !verified.member ? header.defined : header.declared;
         template_parameters = verified.templated() && !verified.explicit_specialization;
         // A member with an explicit object parameter has no implicit object:
@@ -753,15 +737,22 @@ void Projector::project_contracts() {
             }
             // A definition written apart from this declaration has the body that
             // names them. Its parameters may be spelled otherwise, and stand for
-            // this declaration's in their order.
-            for (const TemplateDefinition& definition : syntax.template_definitions) {
-                if (defines || definition.function_name != verified.function_name ||
-                    definition.class_name != verified.class_name) {
+            // this declaration's in their order. A header over a function whose
+            // declaration has none is its class's.
+            for (std::size_t at = 0; at < syntax.template_definitions.size(); ++at) {
+                const TemplateDefinition& definition = syntax.template_definitions[at];
+                if (defines || !defines_apart(definition, index)) {
                     continue;
                 }
+                std::vector<PlaceholderName> names;
                 const std::optional<std::string> arguments =
-                    templated() ? detail::templates::read_header(stream, definition.template_header).arguments
-                                : std::nullopt;
+                    templated()
+                        ? introduce_placeholders(
+                              definition.placeholders, definition.suffix,
+                              verified.template_header.length != 0 ? definition.template_header : source::ByteSpan{},
+                              definition.declaration_offset, placeholder_stem + "_" + std::to_string(at), names)
+                              .arguments
+                        : std::nullopt;
                 if (templated() && !arguments.has_value()) {
                     continue;
                 }
