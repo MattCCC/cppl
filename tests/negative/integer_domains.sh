@@ -131,6 +131,14 @@ refuse domain_sequence_unchecked_at "not proven"
 refuse domain_map_unchecked_at "not proven"
 refuse domain_collection_runtime "has no runtime representation"
 refuse domain_refined_key "law 'bad' is not proven"
+# SPEC: CXXTYPE-016
+# Containment one way, equality of a prefix and equality of the keys alone are
+# not equality, and a sequence is read at another index.
+refuse collection_laws_claims \
+    "law 'subset_is_equal' is not proven" \
+    "law 'prefix_is_equal' is not proven" \
+    "law 'same_keys_are_equal' is not proven" \
+    "law 'another_index' is not proven"
 refuse domain_refined_value "law 'bad' is not proven"
 
 echo 'every use of a mathematical domain past its boundary is refused'

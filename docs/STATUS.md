@@ -2796,6 +2796,7 @@ supposes; and extensional equality, through records, arrays, pairs, tuples and t
 active alternative of a sum. The propositions are expanded to a depth of 32 and a size of 4096 at
 most, and a type beyond either bound, or with no defined equality, is refused
 (`fixtures/mathematical_collections.cpp`,
+`fixtures/collection_laws.cpp`,
 `fixtures/refinement_collection_membership.cpp`, the negative fixtures `domain_*`).
 Not in place: a proof that the generated propositions describe a concrete finite
 collection, the protection from macros above, and any operation that builds or

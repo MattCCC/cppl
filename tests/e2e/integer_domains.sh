@@ -100,6 +100,14 @@ for standard in c++17 c++20 c++23; do
     "$CLANG" "-std=$standard" -x c++-cpp-output -pedantic-errors -Werror \
         "$run/collections.cpp" -o "$run/collections.erased"
     "$run/collections.erased"
+    "$CPPL" "-std=$standard" "$FIXTURES/collection_laws.cpp" -o "$run/laws" \
+        --cppl-trust-report "--cppl-emit-projection=$run/laws.cpp" > "$run/laws.report"
+    grep -Eq '^Laws proven: +10$' "$run/laws.report"
+    grep -Eq '^Unresolved obligations: +0$' "$run/laws.report"
+    grep -Eq '^Trusted external axioms: +0$' "$run/laws.report"
+    "$run/laws"
+    "$CLANG" "-std=$standard" -x c++-cpp-output -pedantic-errors -Werror "$run/laws.cpp" -o "$run/laws.erased"
+    "$run/laws.erased"
     "$CPPL" "-std=$standard" "$FIXTURES/refinement_collection_membership.cpp" -o "$run/membership" \
         --cppl-trust-report "--cppl-emit-projection=$run/membership.cpp" > "$run/membership.report"
     grep -Eq '^Laws proven: +6$' "$run/membership.report"
