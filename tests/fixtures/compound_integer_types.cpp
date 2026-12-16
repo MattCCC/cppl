@@ -166,6 +166,17 @@ verified void masked(Byte& byte, unsigned mask)
     byte.value &= mask;
 }
 
+// The same for a `bool` whose value the premise compares as an `int`.
+struct Flag {
+    bool set;
+};
+verified void kept(Flag& flag, unsigned mask)
+    expects (flag.set == 1 && mask == 3u)
+    ensures (flag.set == 1)
+{
+    flag.set &= mask;
+}
+
 int main() {
     short a = 3;
     a += 4LL;
@@ -223,5 +234,10 @@ int main() {
     }
     Byte byte{178};
     masked(byte, 7u);
-    return byte.value == 2 ? 0 : 7;
+    if (byte.value != 2) {
+        return 7;
+    }
+    Flag flag{true};
+    kept(flag, 3u);
+    return flag.set ? 0 : 8;
 }

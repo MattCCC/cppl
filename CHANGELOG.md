@@ -706,7 +706,8 @@ Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses
   comparisons, such as `x |= y`, by each of their values (`e2e_bool_integers`,
   `unit_refuter_test`).
 - A value a premise states is used through a conversion at whatever type the goal reads
-  it: `byte.value == 178` decides `byte.value &= mask` where the operand is an `unsigned`
+  it: `byte.value == 178` decides `byte.value &= mask` where the operand is an `unsigned`,
+  and `flag.set == 1` decides it for a `bool`
   (`e2e_compound_integer_types`, `negative_compound_integer_types`).
 - The evidence of one goal is bounded while it is built. A goal that would need more is
   refused as not proven; it used to take the memory of the machine

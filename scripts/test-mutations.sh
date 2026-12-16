@@ -1233,6 +1233,7 @@ refutation-settled-lowest-rounded	compiler/refutation/src/refute.cpp	const Wide 
 refuter-fails-under-true-premises	compiler/automation/src/refuter.cpp	std::ranges::all_of(facts, [&](const k::Proposition& fact) { return truth(valuation, fact) == true; });	std::ranges::all_of(facts, [&](const k::Proposition& fact) { return truth(valuation, fact) != false; });	^unit_refuter_test$
 refuter-answers-by-fact	compiler/automation/src/refuter.cpp	question.push_back(numbered(fact));	static_cast<void>(numbered(fact));	^unit_refuter_test$
 refuter-step-names-needed-facts	compiler/automation/src/refuter.cpp	                drawn_.push_back(first);	                static_cast<void>(first);	^unit_refuter_test$
+converted-truth-value-followed	compiler/automation/src/arithmetic_rewriting.cpp	if (equality.type == k::Type{k::kBoolean} && !truths)	if (equality.type == k::Type{k::kBoolean})	^e2e_compound_integer_types$
 converted-value-rewritten	compiler/automation/src/arithmetic_rewriting.cpp	    std::vector<Equality> known = converted_values(*facts_in_scope);	    std::vector<Equality> known;	^e2e_compound_integer_types$
 evidence-size-bounded	compiler/automation/src/evidence_size.cpp	    if (size > left_) {	    if (false && size > left_) {	^negative_bit_term_bound$
 shared-proof-held-once	compiler/automation/src/nonlinear_lemmas.cpp	const bool shared = proofs.size() < drawn.size() &&	const bool shared = false && proofs.size() < drawn.size() &&	^unit_nonlinear_arithmetic_test$

@@ -107,6 +107,16 @@ verified void masked(Byte& byte, unsigned mask)
     byte.value &= mask;
 }
 
+struct Flag {
+    bool set;
+};
+verified void kept(Flag& flag, unsigned mask)
+    expects (flag.set == 1 && mask == 2u)
+    ensures (flag.set == 1)
+{
+    flag.set &= mask;
+}
+
 int main() {
     return 0;
 }
