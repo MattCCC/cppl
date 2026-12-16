@@ -11,6 +11,7 @@ add_library(cppl_obligations STATIC
     src/generate_cases.cpp
     src/generate_evidence.cpp
     src/generate_identity.cpp
+    src/generate_inference.cpp
     src/generate_proofs.cpp
     src/generate_propositions.cpp
     src/generate_ranges.cpp
