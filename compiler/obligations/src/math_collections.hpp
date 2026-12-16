@@ -400,7 +400,7 @@ inline std::expected<k::Proposition, Failure> finite_support(const Shape& collec
     --remaining;
     const auto natural_type = k::Type{k::kMathInteger};
     const auto channel = k::Type::value(std::string(source::kMathLookup), {natural_type, collection.key});
-    const auto witness = k::Type::value("cppl:math:finite-support", {natural_type, channel});
+    const auto witness = k::Type::value(std::string(source::kMathFiniteSupport), {natural_type, channel});
     // exists witness. len >= 0 /\ forall key. contains(subject,key) ->
     // exists i. 0 <= i < len /\ equivalent(at(witness,i),key)
     const auto length_of = [&](std::uint32_t at) {

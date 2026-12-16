@@ -9,6 +9,7 @@
 #include "cppl/kernel/types.hpp"
 #include "cppl/obligations/readable.hpp"
 #include "cppl/refutation/refute.hpp"
+#include "cppl/source/math_domain.hpp"
 #include "model.hpp"
 
 #include <algorithm>
@@ -19,6 +20,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -277,6 +279,12 @@ class Guided {
         return std::nullopt;
     }
 
+    // Whether what was found holds only where no set or map holds a key that
+    // nothing is supposed of.
+    [[nodiscard]] bool closed() const {
+        return closed_;
+    }
+
   private:
     using Solution = std::map<Observation, kernel::Wide>;
 
@@ -351,6 +359,31 @@ class Guided {
         return values;
     }
 
+    // Whether every open premise holds and the conclusion fails where no
+    // collection holds a key nothing is supposed of. Otherwise `lacking` is an
+    // observation that could decide it, and the model stays open.
+    bool closes(const std::vector<const Premise*>& open, std::optional<Place>& lacking) {
+        model_.close(true);
+        bool refuted = true;
+        for (const Premise* premise : open) {
+            const Truth holds = model_.evaluate(*premise->proposition, premise->scope);
+            if (holds != Truth::True) {
+                refuted = false;
+            }
+            if (holds == Truth::Unknown && !lacking) {
+                lacking = model_.wanted();
+            }
+        }
+        const Truth conclusion = model_.evaluate(*spine_.conclusion, spine_.binders.size());
+        if (conclusion == Truth::Unknown && !lacking) {
+            lacking = model_.wanted();
+        }
+        refuted = refuted && conclusion == Truth::False;
+        closed_ = refuted;
+        model_.close(refuted);
+        return refuted;
+    }
+
     bool solve(std::vector<const Premise*> open, const Solution* known) {
         if (nodes_ >= limits_.max_nodes) {
             return false;
@@ -379,9 +412,9 @@ class Guided {
                 const std::optional<Place> wanted = model_.wanted();
                 if (model_.settle(*premise->proposition, premise->scope)) {
                     moved = true;
-                } else if (!wanted) {
+                } else if (!wanted && !model_.tabled()) {
                     return fail(); // no choice decides it
-                } else if (!next) {
+                } else if (wanted && (!next || (model_.is_membership(next->at) && !model_.is_membership(wanted->at)))) {
                     next = wanted;
                 }
             }
@@ -391,11 +424,25 @@ class Guided {
         if (conclusion == Truth::False && open.empty()) {
             return true;
         }
-        if (conclusion == Truth::True || (conclusion == Truth::Unknown && !model_.wanted())) {
+        const std::optional<Place> asked = conclusion == Truth::Unknown ? model_.wanted() : std::nullopt;
+        if (conclusion == Truth::True || (conclusion == Truth::Unknown && !asked && !model_.tabled())) {
             return fail();
         }
+        if (model_.tabled()) {
+            // What a collection holds is chosen last: closing the model
+            // settles every key that nothing needs to be held.
+            std::optional<Place> lacking;
+            if (closes(open, lacking)) {
+                return true;
+            }
+            if (lacking) {
+                next = lacking;
+            } else if (asked && (!next || model_.is_membership(next->at))) {
+                next = asked;
+            }
+        }
         if (!next) {
-            next = model_.wanted();
+            next = asked;
         }
         if (!next) {
             return fail();
@@ -427,6 +474,10 @@ class Guided {
     // The values tried at one observation: the solution's, those it was
     // compared with, then those any is tried at.
     std::vector<kernel::Wide> choices(const Place& place, const kernel::Wide* preferred) {
+        // A key no collection holds was tried when the model was closed.
+        if (model_.is_membership(place.at)) {
+            return {1, 0};
+        }
         std::vector<kernel::Wide> values;
         const std::size_t most = limits_.max_candidates;
         if (preferred != nullptr) {
@@ -457,20 +508,38 @@ class Guided {
     std::size_t nodes_ = 0;
     std::size_t solved_ = 0;
     bool narrowed_ = false;
+    bool closed_ = false;
 };
 
-// `x`, `x.count` and `x.cells[3]`: a variable, a part of it and an element of
-// that one.
-std::string displayed(std::string name, const kernel::Type& type, const Observation& at,
+// `x`, `x.count`, `x.cells[3]` and `at(x, 3)`: a variable, a part of it, an
+// element of that one and what a collection holds at a key.
+std::string displayed(std::string name, const kernel::Type& type, const Reading& reading,
                       const obligations::Observations& observations) {
     const kernel::Type* current = &type;
-    for (const std::uint64_t step : at.path) {
-        name = obligations::observed(observations, name, *current, step);
-        if (const auto* record = std::get_if<kernel::ValueType>(&current->node)) {
-            current = &record->projections[step];
-        } else {
+    std::string_view read_by;
+    for (std::size_t position = 0; position < reading.at.path.size(); ++position) {
+        const std::uint64_t step = reading.at.path[position];
+        const auto* record = std::get_if<kernel::ValueType>(&current->node);
+        if (record == nullptr) {
+            name = obligations::observed(observations, name, *current, step);
             current = &std::get<kernel::IndexedType>(current->node).element.front();
+            continue;
         }
+        const auto domain = source::math_domain(record->identity);
+        if (domain == source::MathDomain::Lookup) {
+            const std::string key = kernel::describe(reading.written[position]);
+            name = read_by.empty() ? name + "[" + key + "]" : std::string(read_by) + "(" + name + ", " + key + ")";
+            current = &record->projections.back();
+            continue;
+        }
+        if (!source::is_math_collection(record->identity)) {
+            name = obligations::observed(observations, name, *current, step);
+        } else if (domain == source::MathDomain::Sequence && step == 0) {
+            name = "size(" + name + ")";
+        } else {
+            read_by = domain != source::MathDomain::Sequence && step == 0 ? "contains" : "at";
+        }
+        current = &record->projections[step];
     }
     return name;
 }
@@ -481,7 +550,7 @@ Counterexample reported(const Spine& spine, const std::vector<Reading>& readings
     for (const Reading& reading : readings) {
         const std::size_t binder = reading.at.binder;
         counterexample.assignments.push_back(Assignment{
-            displayed(obligations::binder_name(names, binder), *spine.binders[binder], reading.at, observations),
+            displayed(obligations::binder_name(names, binder), *spine.binders[binder], reading, observations),
             *reading.type, value_of_literal(reading.value).value_or(0)});
     }
     return counterexample;
@@ -521,8 +590,11 @@ std::optional<Counterexample> find_counterexample(const kernel::Context& context
     share.max_normalizations = shared(limits.max_normalizations / 4);
     share.max_steps = shared(limits.max_steps / 4);
     for (const Spine& conclusion : conclusions) {
-        if (const auto found = Guided(context, conclusion, literals, share).search()) {
-            return reported(conclusion, *found, names, observations);
+        Guided guided(context, conclusion, literals, share);
+        if (const auto found = guided.search()) {
+            Counterexample counterexample = reported(conclusion, *found, names, observations);
+            counterexample.closed = guided.closed();
+            return counterexample;
         }
     }
     return std::nullopt;
@@ -542,6 +614,10 @@ std::string describe(const Counterexample& counterexample) {
         const Assignment& assignment = counterexample.assignments[index];
         text += index == 0 ? " when " : ", ";
         text += assignment.name + " = " + assignment.displayed_value();
+    }
+    if (counterexample.closed) {
+        text += counterexample.assignments.empty() ? " when no set or map holds a key"
+                                                   : ", where no set or map holds another key";
     }
     return text;
 }
