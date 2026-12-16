@@ -28,8 +28,6 @@ namespace cppl::clangbridge::detail {
 using bridge::children_of;
 using bridge::strip_parens;
 
-namespace {
-
 // Whether two paths into one object may name overlapping storage: one runs
 // through the other, or they part only at a step that decides nothing. A
 // symbolic element may be any element, so it overlaps every sibling element.
@@ -39,12 +37,18 @@ bool paths_overlap(const std::vector<PlaceStep>& lhs, const std::vector<PlaceSte
         if (lhs[step].kind == PlaceStep::Kind::SymbolicElement || rhs[step].kind == PlaceStep::Kind::SymbolicElement) {
             continue;
         }
-        if (lhs[step].kind != rhs[step].kind || lhs[step].index != rhs[step].index) {
+        // `p->x` and `p[0].x` name one member by paths of different shapes.
+        if (lhs[step].kind != rhs[step].kind) {
+            return true;
+        }
+        if (lhs[step].index != rhs[step].index) {
             return false;
         }
     }
     return true;
 }
+
+namespace {
 
 // Marks every entry a write to the storage `access` names may land on: the
 // entries of its object whose path runs through the storage written or into

@@ -58,6 +58,9 @@ bool same_modeled_value(const Type& outer, const Type& inner) {
 bool same_term(const Expr& lhs, const Expr& rhs) {
     return detail::same_term(lhs, rhs);
 }
+bool same_terms(const std::vector<Expr>& lhs, const std::vector<Expr>& rhs) {
+    return detail::same_terms(lhs, rhs);
+}
 std::string qualified_name_of(CXCursor cursor) {
     return detail::qualified_name_of(cursor);
 }
@@ -73,9 +76,12 @@ CXCursor designated_object(CXCursor expression) {
 std::optional<ResolvedAccess> resolve_access(CXCursor cursor) {
     return detail::resolve_access(cursor);
 }
+std::vector<Expr> index_terms(const ResolvedAccess& access, const Signature& signature, const Locals& locals) {
+    return detail::index_terms(access, signature, locals);
+}
 std::optional<std::size_t> find_binding(const Locals& locals, CXCursor declaration, const std::vector<PlaceStep>& path,
-                                        const Expr* index_term) {
-    return detail::find_binding(locals, declaration, path, index_term);
+                                        const std::vector<Expr>* index_terms) {
+    return detail::find_binding(locals, declaration, path, index_terms);
 }
 std::optional<std::string> stale_borrow(const Locals& locals, std::size_t binding) {
     return detail::stale_borrow(locals, binding);

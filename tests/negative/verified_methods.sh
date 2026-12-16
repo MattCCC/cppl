@@ -195,10 +195,11 @@ refuse methods_static_pure_false \
     "methods_static_pure_false.cpp:16:12: error [proof-failure]: verified function 'wrong' does not satisfy its contract"
 
 # SPEC: CLASS-011, CLASS-015
-# Receivers for which this implementation forms no sound place.
+# A receiver this implementation forms no sound place for, and the values the
+# calls on the others leave unknown.
 refuse methods_receiver_forms \
     "methods_receiver_forms.cpp:29:5: error [kernel-rejection]: return path 'through_reference path 1' does not satisfy its contract" \
-    "methods_receiver_forms.cpp:32:19: error [unsupported-semantics]: verified function 'at_index' has a body this implementation cannot state as a value: this subscript's array is not tracked storage of this body" \
+    "methods_receiver_forms.cpp:37:12: error [kernel-rejection]: return path 'at_index path 1' does not satisfy its contract" \
     "methods_receiver_forms.cpp:40:19: error [unsupported-semantics]: verified function 'temporary' has a body this implementation cannot state as a value: the object of this call is not storage this implementation can name"
 
 # SPEC: CLASS-015

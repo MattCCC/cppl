@@ -21,6 +21,8 @@ struct WriteScan {
     std::vector<bool>* written;
 };
 
+bool paths_overlap(const std::vector<PlaceStep>& lhs, const std::vector<PlaceStep>& rhs);
+
 std::unordered_set<unsigned> escaped_locals(CXCursor body);
 
 std::unordered_set<unsigned> unconfined_locals(CXCursor body);

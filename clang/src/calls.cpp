@@ -378,7 +378,7 @@ std::optional<Expr> BodyLowering::evaluate(CXCursor cursor, Locals& state, std::
             const auto path = receiver_path(*object, callee_receiver->leaves[leaf].path);
             if (!path)
                 return reject("the callee's receiver leaf has no exact storage path");
-            const auto target = object_place(state, parameters, *object, *path);
+            const auto target = object_place(state, signature, *object, *path);
             if (!target) {
                 // An object a parameter designates by reference is read as
                 // one value, never written member by member.

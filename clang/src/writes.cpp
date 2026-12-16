@@ -92,6 +92,10 @@ std::optional<std::size_t> BodyLowering::written_local(CXCursor target, Locals& 
     // element place at the current generation, owing its bound and the
     // element type's refinement (RFC 0020 §3, §6).
     if (is_sequence_subscript(target)) {
+        if (const std::optional<SequenceCall> subscript = sequence_call(target);
+            subscript && !subscript->arguments.empty() && !materialize(subscript->arguments.front(), locals)) {
+            return std::nullopt;
+        }
         const std::size_t before = locals.size();
         const auto element = resolve_sequence_element(target, locals, Capability::Kind::Writable);
         for (std::size_t index = before; index < locals.size(); ++index) {
@@ -100,6 +104,18 @@ std::optional<std::size_t> BodyLowering::written_local(CXCursor target, Locals& 
         return element;
     }
     const auto access = resolve_access(target);
+    if (access) {
+        if (access->library_array) {
+            library_models.insert(source::RepresentationKind::StdArray);
+        }
+        // What the indices read is formed first, so each is a term over places
+        // already formed.
+        for (const CXCursor index : access->symbolic_indices) {
+            if (!materialize(index, locals)) {
+                return std::nullopt;
+            }
+        }
+    }
     // A write through a pointer is a write to the pointee place, and owes
     // `writable` there. `readable` does not suffice: an output buffer may
     // be writable and not readable, and a readable one may not be written
@@ -212,16 +228,17 @@ std::optional<Expr> BodyLowering::write_then(std::size_t local, Expr value, CXCu
     // A write through a variable index assigns the element it selects: each
     // element's flag becomes whether it was that one or was already assigned.
     std::vector<std::pair<std::size_t, Expr>> selected;
-    for (const auto& [element, position] : selectable_elements(locals, locals[storage])) {
-        const Local& leaf = locals[element];
+    for (const Selectable& found : selectable_elements(locals, locals[storage])) {
+        const Local& leaf = locals[found.entry];
         if (leaf.assigned || !leaf.initialization.has_value()) {
             continue;
         }
         Expr updated;
         updated.type = boolean_type();
         updated.location = value.location;
-        updated.node = Conditional{{selects(locals[storage], position, statement), boolean_literal(true, statement),
-                                    carried_value(locals, *leaf.initialization, statement)}};
+        updated.node =
+            Conditional{{selects(locals[storage], found.positions, statement), boolean_literal(true, statement),
+                         carried_value(locals, *leaf.initialization, statement)}};
         assigned[*leaf.initialization].version = next_version++;
         selected.emplace_back(*leaf.initialization, std::move(updated));
     }

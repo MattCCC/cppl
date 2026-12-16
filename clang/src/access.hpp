@@ -38,12 +38,14 @@ bool designates_storage(CXType written);
 bool generation_current(const Locals& locals, const Local& entry);
 
 std::optional<std::size_t> find_binding(const Locals& locals, CXCursor declaration,
-                                        const std::vector<PlaceStep>& path = {}, const Expr* index_term = nullptr);
+                                        const std::vector<PlaceStep>& path = {},
+                                        const std::vector<Expr>* index_terms = nullptr);
 
 std::optional<std::string> stale_borrow(const Locals& locals, std::size_t binding);
 
 std::optional<std::size_t> find_local(const Locals& locals, CXCursor declaration,
-                                      const std::vector<PlaceStep>& path = {}, const Expr* index_term = nullptr);
+                                      const std::vector<PlaceStep>& path = {},
+                                      const std::vector<Expr>* index_terms = nullptr);
 
 CXCursor enclosing_record(CXCursor member);
 std::optional<CXCursor> implicit_object_class(CXCursor at);
@@ -83,10 +85,18 @@ std::optional<BoundObject> bound_object(CXCursor declaration);
 // of a reference local to an object; `cursor` itself otherwise.
 CXCursor referenced_object(CXCursor cursor);
 
+// Whether `cursor` selects an element of a vector, a string or a span on the
+// way to the object it names.
+bool selects_sequence_element(CXCursor cursor);
+
 bool same_term(const Expr& lhs, const Expr& rhs);
+bool same_terms(const std::vector<Expr>& lhs, const std::vector<Expr>& rhs);
+
+// The value each index of `access` that is a term has here, in step order.
+std::vector<Expr> index_terms(const ResolvedAccess& access, const Signature& signature, const Locals& locals);
 
 std::optional<std::size_t> find_deref(const Locals& locals, std::size_t pointer, std::uint32_t version,
-                                      const std::vector<PlaceStep>& path, const Expr* index_term);
+                                      const std::vector<PlaceStep>& path, const std::vector<Expr>& index_terms);
 
 std::optional<std::size_t> tracked_place(CXCursor cursor, const Locals& locals, const Signature& signature);
 
@@ -95,14 +105,22 @@ std::optional<std::pair<std::size_t, std::uint32_t>> pointer_root(const Locals& 
                                                                   CXCursor pointer);
 
 std::optional<std::size_t> pointee_place(const Locals& locals, const std::vector<CXCursor>& parameters,
-                                         CXCursor pointer, const std::vector<PlaceStep>& path);
+                                         CXCursor pointer, const std::vector<PlaceStep>& path,
+                                         const std::vector<Expr>& index_terms);
 
 Expr read_place(const Locals& locals, std::size_t entry, CXCursor at);
 Expr carried_value(const Locals& locals, std::size_t entry, CXCursor at);
 Type boolean_type();
-std::vector<std::pair<std::size_t, std::uint32_t>> selectable_elements(const Locals& locals, const Local& element);
+// A place a symbolic element place may be: its entry, and the position each
+// index that is a term has where it is that one.
+struct Selectable {
+    std::size_t entry = 0;
+    std::vector<std::uint32_t> positions;
+};
+
+std::vector<Selectable> selectable_elements(const Locals& locals, const Local& element);
 bool selects_unassigned(const Locals& locals, const Local& element);
-Expr selects(const Local& element, std::uint32_t position, CXCursor at);
+Expr selects(const Local& element, const std::vector<std::uint32_t>& positions, CXCursor at);
 Expr assigned_value(const Locals& locals, std::size_t entry, CXCursor at);
 Expr boolean_literal(bool value, CXCursor at);
 

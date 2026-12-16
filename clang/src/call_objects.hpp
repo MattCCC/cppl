@@ -31,6 +31,8 @@ struct CallObject {
     // When the callee is declared in a base, maps its top-level fields to
     // the original object's field positions. Absent is the identity map.
     std::optional<std::vector<std::size_t>> base_fields = std::nullopt;
+    // How the call names the object, where it names one: `path` is its path.
+    ResolvedAccess access = {};
 };
 
 [[nodiscard]] std::optional<std::vector<PlaceStep>> receiver_path(const CallObject& object,
@@ -60,8 +62,8 @@ CXCursor designated_object(CXCursor expression);
 
 std::expected<CallObject, std::string> call_object(CXCursor call, CXCursor callee);
 
-std::optional<std::size_t> object_place(const Locals& locals, const std::vector<CXCursor>& parameters,
-                                        const CallObject& object, const std::vector<PlaceStep>& path);
+std::optional<std::size_t> object_place(const Locals& locals, const Signature& signature, const CallObject& object,
+                                        const std::vector<PlaceStep>& path);
 
 Expr receiver_argument(const CallObject& object, const std::vector<PlaceStep>& path, const ReceiverLeaf& leaf,
                        const Signature& signature, const Locals& locals, CXCursor at);

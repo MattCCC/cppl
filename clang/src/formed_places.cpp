@@ -1,4 +1,5 @@
 #include "access.hpp"
+#include "aggregate_values.hpp"
 #include "bit_fields.hpp"
 #include "call_objects.hpp"
 #include "cppl/clang/ast.hpp"
@@ -12,8 +13,10 @@
 #include "sequences.hpp"
 #include "signature.hpp"
 #include "statements.hpp"
+#include "static_storage.hpp"
 #include "sum_types.hpp"
 #include "types.hpp"
+#include "write_scan.hpp"
 
 #include <algorithm>
 #include <clang-c/Index.h>
@@ -38,6 +41,171 @@ using bridge::children_of;
 using bridge::strip_parens;
 using bridge::take;
 
+namespace {
+
+Expr count_of(std::uint64_t extent, const Expr& index) {
+    Expr count;
+    count.type = index.type;
+    count.location = index.location;
+    count.node = IntLiteral{static_cast<std::int64_t>(extent)};
+    return count;
+}
+
+// The type of an element of `array`, a built-in array or a `std::array`, as its
+// type is written, so a refinement the element type names is kept (SPEC.md
+// 17.3). An invalid type where `array` is neither.
+CXType element_type(CXType array) {
+    const CXType canonical = clang_getCanonicalType(array);
+    if (canonical.kind == CXType_ConstantArray) {
+        const CXType element = clang_getArrayElementType(array);
+        return element.kind == CXType_Invalid ? clang_getArrayElementType(canonical) : element;
+    }
+    if (canonical.kind == CXType_Record &&
+        library_kind(clang_getTypeDeclaration(canonical)) == source::RepresentationKind::StdArray) {
+        const CXType element = written_element_type(array);
+        return element.kind == CXType_Invalid ? clang_Type_getTemplateArgumentAsType(canonical, 0) : element;
+    }
+    return CXType{CXType_Invalid, {nullptr, nullptr}};
+}
+
+// Whether `cursor` selects an element, by a subscript or the `operator[]` of a
+// library class, on the way to the object it names.
+bool selects_element(CXCursor cursor) {
+    for (unsigned depth = 0; depth < kMaxExpressionDepth; ++depth) {
+        cursor = strip_parens(cursor);
+        const CXCursorKind kind = clang_getCursorKind(cursor);
+        if (kind == CXCursor_ArraySubscriptExpr || kind == CXCursor_CallExpr) {
+            return true;
+        }
+        const std::vector<CXCursor> children = children_of(cursor);
+        if (kind != CXCursor_MemberRefExpr || children.empty()) {
+            return false;
+        }
+        cursor = children.front();
+    }
+    return false;
+}
+
+bool is_element(const PlaceStep& step) {
+    return step.kind != PlaceStep::Kind::Field;
+}
+
+// Whether the first `steps` steps of `path`, taken in the object `candidate`
+// is a leaf of, lead to or past that leaf at some value of the terms they
+// select at.
+bool runs_along(const Local& candidate, CXCursor declaration, const std::vector<PlaceStep>& path, std::size_t steps) {
+    if (candidate.symbolic || candidate.tracks_initialization || candidate.path.size() < steps ||
+        clang_equalCursors(candidate.declaration, declaration) == 0) {
+        return false;
+    }
+    for (std::size_t step = 0; step < steps; ++step) {
+        if (path[step].kind == PlaceStep::Kind::SymbolicElement ? candidate.path[step].kind != PlaceStep::Kind::Element
+                                                                : candidate.path[step] != path[step]) {
+            return false;
+        }
+    }
+    return true;
+}
+
+} // namespace
+
+// Why a write of part of the object `pointer` designates, or by a member
+// function called on it, could leave a refinement its type states of the whole
+// object unowed: nothing follows that object member by member, so nothing owes
+// it of what the write leaves (SPEC.md Annex I.6, REFINEOBL-002).
+std::optional<std::string> BodyLowering::refined_pointee(CXCursor pointer) const {
+    if (refinements == nullptr) {
+        return std::nullopt;
+    }
+    const CXType pointee = clang_getPointeeType(clang_getCursorType(pointer));
+    Type object = convert_type(pointee, 0, ReferenceModel::Opaque, refinements);
+    auto stated = refinements_of(pointer, pointee, *refinements);
+    const std::string spelled = take(clang_getCursorSpelling(pointer));
+    if (!stated) {
+        return "the pointee of '" + spelled + "' has " + stated.error().message;
+    }
+    object.refinements = std::move(*stated);
+    if (!refines_an_object(object)) {
+        return std::nullopt;
+    }
+    return "'" + spelled + "' designates an object of type '" + take(clang_getTypeSpelling(pointee)) +
+           "', which states a refinement of a whole object; writing a part of one through a pointer is not modeled, "
+           "since the refinement could not be owed of what the write leaves";
+}
+
+// What the subscripts of `access`, an access through a pointer under the
+// capability `stated`, select at and owe.
+//
+// A capability permits reaching the pointer's storage; it does not say
+// which element of that storage a subscript names. The two are separate
+// obligations and stay separate: the capability is tracked as a context
+// hypothesis, while `index < extent` is a proposition about values that
+// the kernel proves (RFC 0014 §10, §17 step 7, SPEC.md VERIFIED-038).
+//
+// Only the sized form states an extent. `readable(p)` describes one
+// object, so it reaches no element beyond the first and there is no
+// bound to compare against; the access fails closed rather than
+// treating an unstated extent as an unbounded one (VERIFIED-043).
+//
+// A subscript on the pointer owes `index < n` against the extent the
+// contract stated, whether the index is a term or a constant: nothing about
+// a literal makes it within the extent. Each further subscript selects an
+// element of an array inside the object, whose extent is its type's.
+std::optional<BodyLowering::PointeeBounds> BodyLowering::pointee_bounds(const ResolvedAccess& access,
+                                                                        const StatedCapability& stated,
+                                                                        Capability::Kind required,
+                                                                        const std::vector<Expr>& terms) {
+    const std::string spelled = take(clang_getCursorSpelling(access.declaration));
+    if (access.library_array && !access.symbolic_indices.empty()) {
+        return reject("an element of a std::array that a pointer designates, selected at a term, is not modeled; "
+                      "reach it through a member function of the object, or at a constant index");
+    }
+    if (access.indexes_region && stated.extent.empty()) {
+        return reject("subscripting '" + spelled + "' requires '" +
+                      (required == Capability::Kind::Writable ? "writable(" : "readable(") + spelled +
+                      ", n)' to state the extent its index must lie within; the one-object form bounds no "
+                      "element");
+    }
+    // `p[i]` of several arrays and `(*p)[i]` of one would be one path.
+    if (access.indexes_region &&
+        element_type(clang_getPointeeType(clang_getCursorType(access.declaration))).kind != CXType_Invalid) {
+        return reject("subscripting '" + spelled + "' selects one of several arrays, which is not modeled");
+    }
+    PointeeBounds bounds;
+    std::size_t term = 0;
+    for (std::size_t step = 0; step < access.path.size(); ++step) {
+        const PlaceStep& taken = access.path[step];
+        if (!is_element(taken)) {
+            continue;
+        }
+        const bool at_term = taken.kind == PlaceStep::Kind::SymbolicElement;
+        if (at_term && term >= terms.size()) {
+            return reject("this subscript has no index expression to bound");
+        }
+        if (step == 0 && access.indexes_region) {
+            Expr index;
+            index.type = stated.extent.front().type;
+            index.location = stated.extent.front().location;
+            index.node = IntLiteral{static_cast<std::int64_t>(taken.index)};
+            bounds.indices.push_back(at_term ? terms[term++] : std::move(index));
+            bounds.extents.push_back(stated.extent.front());
+            continue;
+        }
+        const std::optional<std::uint64_t> extent = access.extents[step];
+        if (!extent.has_value()) {
+            return reject("the extent of an array inside what '" + spelled + "' designates is unknown");
+        }
+        if (at_term) {
+            bounds.extents.push_back(count_of(*extent, terms[term]));
+            bounds.indices.push_back(terms[term++]);
+        } else if (taken.index >= *extent) {
+            return reject("element " + std::to_string(taken.index) + " of an array of " + std::to_string(*extent) +
+                          " inside what '" + spelled + "' designates is outside the array");
+        }
+    }
+    return bounds;
+}
+
 // Resolve an access to the entry holding the storage it names, forming a
 // dereference place when it goes through a pointer (RFC 0014 §1, §17
 // steps 5-6).
@@ -60,6 +228,7 @@ std::optional<std::size_t> BodyLowering::resolve_storage(CXCursor cursor, Locals
     if (!access->dereferenced) {
         return find_local(state, declaration, access->path);
     }
+    const std::string spelled = take(clang_getCursorSpelling(declaration));
     // The pointer must be a parameter the contract can name, because a
     // capability is stated about a parameter. A pointer that is a local has
     // no stated capability and no way to earn one yet, so it fails closed.
@@ -74,18 +243,14 @@ std::optional<std::size_t> BodyLowering::resolve_storage(CXCursor cursor, Locals
     const std::size_t root =
         pointer.value_or(at == parameters.end() ? std::size_t{0} : static_cast<std::size_t>(at - parameters.begin()));
     const std::uint32_t version = pointer ? state[*pointer].version : 0;
-    // A symbolic subscript is identified by its index term as well as by its
-    // path, so `p[i]` and `p[j]` are two places. The term is read here, at
+    // A symbolic subscript is identified by its index terms as well as by its
+    // path, so `p[i]` and `p[j]` are two places. The terms are read here, at
     // the versions current before this access forms anything, which is the
-    // same state it would be read in below.
-    std::optional<Expr> selected_index;
-    if (!access->path.empty() && access->path.back().kind == PlaceStep::Kind::SymbolicElement &&
-        !access->symbolic_indices.empty()) {
-        selected_index = build_expression(access->symbolic_indices.back(), signature, state, 0);
-    }
-    const auto existing = find_deref(state, root, version, access->path, selected_index ? &*selected_index : nullptr);
+    // same state they would be read in below.
+    const std::vector<Expr> terms = index_terms(*access, signature, state);
+    const auto existing = find_deref(state, root, version, access->path, terms);
     if (at == parameters.end() && !existing) {
-        rejection = "dereferencing '" + take(clang_getCursorSpelling(declaration)) +
+        rejection = "dereferencing '" + spelled +
                     "' requires a memory capability, and only a pointer parameter named by an expects clause "
                     "can carry one";
         return std::nullopt;
@@ -102,79 +267,60 @@ std::optional<std::size_t> BodyLowering::resolve_storage(CXCursor cursor, Locals
             ? nullptr
             : granted_capability(signature.position(static_cast<std::size_t>(at - parameters.begin())), required);
     if (stated == nullptr) {
-        rejection = capability_refusal(take(clang_getCursorSpelling(declaration)), required);
+        rejection = capability_refusal(spelled, required);
         return std::nullopt;
     }
-    // A capability permits reaching the pointer's storage; it does not say
-    // which element of that storage a subscript names. The two are separate
-    // obligations and stay separate: the capability is tracked as a context
-    // hypothesis, while `index < extent` is a proposition about values that
-    // the kernel proves (RFC 0014 §10, §17 step 7, SPEC.md VERIFIED-038).
-    //
-    // Only the sized form states an extent. `readable(p)` describes one
-    // object, so it reaches no element beyond the first and there is no
-    // bound to compare against; the access fails closed rather than
-    // treating an unstated extent as an unbounded one (VERIFIED-043).
-    const bool subscripted = std::ranges::any_of(access->path, [](const PlaceStep& step) {
-        return step.kind == PlaceStep::Kind::Element || step.kind == PlaceStep::Kind::SymbolicElement;
-    });
-    if (subscripted && stated->extent.empty()) {
-        rejection = "subscripting '" + take(clang_getCursorSpelling(declaration)) + "' requires '" +
-                    (required == Capability::Kind::Writable ? "writable(" : "readable(") +
-                    take(clang_getCursorSpelling(declaration)) +
-                    ", n)' to state the extent its index must lie within; the one-object form bounds no "
-                    "element";
+    std::optional<PointeeBounds> bounds = pointee_bounds(*access, *stated, required, terms);
+    if (!bounds) {
         return std::nullopt;
     }
-    // A subscript through a capability owes `index < n` against the extent the
-    // contract stated, whether the index is a term or a constant: nothing about
-    // a literal makes it within the extent. The index is lowered here, so it
-    // denotes the versions current at the access. An access without a subscript
-    // reaches the first object, and owes `0 < n`.
-    std::optional<Expr> selected;
-    if (subscripted) {
-        const PlaceStep& last = access->path.back();
-        if (last.kind == PlaceStep::Kind::SymbolicElement) {
-            if (!selected_index) {
-                rejection = "this subscript has no index expression to bound";
-                return std::nullopt;
-            }
-            selected = std::move(selected_index);
-        } else {
-            selected.emplace();
-            selected->type = stated->extent.front().type;
-            selected->location = stated->extent.front().location;
-            selected->node = IntLiteral{static_cast<std::int64_t>(last.index)};
+    const bool region = access->indexes_region;
+    if (required == Capability::Kind::Writable && access->path.size() > (region ? 1U : 0U)) {
+        if (std::optional<std::string> unowed = refined_pointee(declaration)) {
+            rejection = std::move(*unowed);
+            return std::nullopt;
         }
     }
+    // An access without a subscript on the pointer reaches the first object,
+    // and owes `0 < n`.
     if (existing) {
         // The statement that formed the place owed its bound against its extent.
         const std::vector<Expr>& owed = state[*existing].extent;
-        if (owed.empty() || stated->extent.empty() || !same_term(owed.front(), stated->extent.front())) {
-            owe_extent(*stated, std::move(selected));
+        if (!region) {
+            owe_extent(*stated);
+        } else if (owed.empty() || !same_term(owed.front(), stated->extent.front())) {
+            owe_extent(*stated, std::move(bounds->indices.front()));
         }
         return existing;
     }
     // The pointee type is what the pointer points to, with its sugar kept
     // so a refinement named on the pointee is still known.
     CXType pointee = clang_getPointeeType(clang_getCursorType(declaration));
-    // A member of the object the pointer designates, `p->m` or
+    // A member of the object the pointer designates, `p->m`, `p[i].m` or
     // `(*p).a.b`, is a place of that member's own type, with the
-    // refinement its declaration names (SPEC.md CLASS-011, 17.6).
+    // refinement its declaration names (SPEC.md CLASS-011, 17.6), and an
+    // element of a member array has the element type it is written with.
     CXCursor declared_by = declaration;
-    if (!access->path.empty() && !subscripted) {
-        const CXCursor field = clang_getCursorReferenced(strip_parens(cursor));
-        if (clang_getCursorKind(field) != CXCursor_FieldDecl) {
-            rejection = "this member of what '" + take(clang_getCursorSpelling(declaration)) +
-                        "' designates is not one this implementation models";
+    std::size_t into = region ? 1 : 0;
+    for (std::size_t step = access->path.size(); step > into; --step) {
+        if (access->path[step - 1].kind == PlaceStep::Kind::Field) {
+            pointee = clang_getCursorType(access->field);
+            declared_by = access->field;
+            into = step;
+        }
+    }
+    const bool member = into == access->path.size();
+    for (; into < access->path.size(); ++into) {
+        if (const Type array = convert_type(pointee, 0, ReferenceModel::Opaque, refinements);
+            !array.representation.rejection.empty()) {
+            rejection = "'" + array.spelling + "' is not modeled: " + array.representation.rejection;
             return std::nullopt;
         }
-        pointee = clang_getCursorType(field);
-        declared_by = field;
+        pointee = element_type(pointee);
     }
     Type type = convert_type(pointee, 0, ReferenceModel::Opaque, refinements);
     if (type.kind == TypeKind::Unsupported) {
-        rejection = "the pointee of '" + take(clang_getCursorSpelling(declaration)) + "' is not modeled";
+        rejection = "the pointee of '" + spelled + "' is not modeled";
         return std::nullopt;
     }
     // A refinement on the pointee is verification-level identity Clang
@@ -183,14 +329,13 @@ std::optional<std::size_t> BodyLowering::resolve_storage(CXCursor cursor, Locals
     if (refinements != nullptr) {
         auto resolved = refinements_of(declared_by, pointee, *refinements);
         if (!resolved) {
-            rejection =
-                "the pointee of '" + take(clang_getCursorSpelling(declaration)) + "' has " + resolved.error().message;
+            rejection = "the pointee of '" + spelled + "' has " + resolved.error().message;
             return std::nullopt;
         }
         type.refinements = std::move(*resolved);
     }
     // A bit-field member holds the values of its width (bit_fields.cpp).
-    if (clang_getCursorKind(declared_by) == CXCursor_FieldDecl) {
+    if (member && clang_getCursorKind(declared_by) == CXCursor_FieldDecl) {
         std::expected<Type, std::string> storage = bit_field_type(declared_by, type);
         if (!storage) {
             rejection = std::move(storage.error());
@@ -205,12 +350,11 @@ std::optional<std::size_t> BodyLowering::resolve_storage(CXCursor cursor, Locals
     entry.path = access->path;
     entry.pointer = root;
     entry.pointer_version = version;
-    entry.spelling = "*" + take(clang_getCursorSpelling(declaration));
-    if (selected) {
-        entry.symbolic = true;
-        entry.index_value.push_back(std::move(*selected));
-        entry.extent = stated->extent;
-    } else {
+    entry.spelling = "*" + spelled;
+    entry.symbolic = !bounds->indices.empty();
+    entry.index_value = std::move(bounds->indices);
+    entry.extent = std::move(bounds->extents);
+    if (!region) {
         owe_extent(*stated);
     }
     state.push_back(std::move(entry));
@@ -241,13 +385,16 @@ Type BodyLowering::declared_place_type(CXCursor declaration, const std::vector<P
 }
 
 // The type each step of `path` selects, by the resolved component order the
-// representation already records.
+// representation already records. The elements of an array have one type, the
+// one a step that selects at a term leads to.
 Type BodyLowering::walk_components(Type current, const std::vector<PlaceStep>& path) {
     for (const PlaceStep& step : path) {
-        if (step.kind == PlaceStep::Kind::SymbolicElement || step.index >= current.projections.size()) {
+        const std::size_t component = step.kind == PlaceStep::Kind::SymbolicElement ? 0 : step.index;
+        if (component >= current.projections.size()) {
             return {};
         }
-        current = current.projections[step.index];
+        Type next = std::move(current.projections[component]);
+        current = std::move(next);
     }
     return current;
 }
@@ -259,89 +406,119 @@ Type BodyLowering::walk_components(Type current, const std::vector<PlaceStep>& p
 // nothing here decides which element it is. The bounds obligation is a
 // proposition about values -- `index < extent` -- so it is proved by the
 // kernel rather than tracked as a capability (RFC 0014 §10).
+//
+// The index terms are read before anything is formed, so an existing place is
+// recognized by the values its indices have here rather than by the path alone,
+// which records only that some steps were symbolic.
 std::optional<std::size_t> BodyLowering::resolve_symbolic_element(Locals& state, const ResolvedAccess& access) {
-    const auto declaration = access.declaration;
-    if (access.symbolic_indices.empty()) {
+    return symbolic_element_at(state, access.declaration, access.path, index_terms(access, signature, state));
+}
+
+// The places an access that selects at a term names: the element or the member
+// itself, or, for one that is a record or an array, each place it is tracked as,
+// so it is read, handed on and assigned whole as any other object is. Each owes
+// the bounds of the same indices, which the first one formed owes for all.
+bool BodyLowering::form_elements(CXCursor cursor, Locals& state, const ResolvedAccess& access) {
+    const Type type = convert_type(clang_getCursorType(cursor));
+    std::vector<std::vector<PlaceStep>> paths;
+    if (!aggregates::structural(type) || !aggregates::leaf_paths(type, access.path, paths)) {
+        paths.assign(1, access.path);
+    }
+    const std::vector<Expr> terms = index_terms(access, signature, state);
+    bool owed = false;
+    for (const std::vector<PlaceStep>& path : paths) {
+        const std::size_t before = state.size();
+        const std::optional<std::size_t> formed = symbolic_element_at(state, access.declaration, path, terms);
+        if (!formed) {
+            return false;
+        }
+        if (owed && state.size() > before) {
+            state[*formed].extent.clear();
+        }
+        owed = true;
+    }
+    return true;
+}
+
+// The place `path` leads to in the object `declaration` names, whose steps that
+// select at a term select at `terms`: one this path formed already at those
+// terms, or a new one owing each of them below the extent of the array it
+// indexes.
+std::optional<std::size_t> BodyLowering::symbolic_element_at(Locals& state, CXCursor declaration,
+                                                             const std::vector<PlaceStep>& path,
+                                                             std::vector<Expr> terms) {
+    const auto steps = static_cast<std::size_t>(std::ranges::count_if(
+        path, [](const PlaceStep& step) { return step.kind == PlaceStep::Kind::SymbolicElement; }));
+    if (terms.empty() || terms.size() != steps) {
         rejection = "this subscript has no index expression to bound";
         return std::nullopt;
     }
-    // The index term is read before anything is formed, so an existing place
-    // is recognized by the value its index has here rather than by the path
-    // alone, which records only that some step was symbolic.
-    return symbolic_element_at(state, declaration, access.path,
-                               build_expression(access.symbolic_indices.front(), signature, state, 0), access.receiver);
-}
-
-// The element place of the array `declaration` holds at `path`, whose last
-// step is symbolic, selected by the index term `selected`: one this path
-// formed already at that term, or a new one owing `selected < extent`.
-std::optional<std::size_t> BodyLowering::symbolic_element_at(Locals& state, CXCursor declaration,
-                                                             const std::vector<PlaceStep>& path, Expr selected,
-                                                             bool receiver) {
-    if (const auto existing = find_symbolic(state, declaration, path, selected); existing.has_value()) {
+    if (std::optional<std::string> shared = shared_storage_refusal(declaration)) {
+        rejection = std::move(*shared);
+        return std::nullopt;
+    }
+    if (const auto existing = find_symbolic(state, declaration, path, terms); existing.has_value()) {
         return existing;
     }
-    // An array local is tracked as one entry per element, so the extent is
-    // how many element entries this array has and the element type is
-    // theirs. Both come from Clang's resolved layout rather than a separate
-    // claim (RFC 0014 §2).
+    // An array local is tracked as one entry per scalar it holds, so the
+    // extent is how many elements those entries stand in and the type of the
+    // place is theirs. Both come from Clang's resolved layout rather than a
+    // separate claim (RFC 0014 §2).
     //
-    // The prefix is the path up to the symbolic step; the elements of the
-    // array being indexed are the entries sharing it with one more step.
-    std::vector<PlaceStep> prefix(path.begin(), path.end() - 1);
-    std::uint32_t extent = 0;
-    const Type* element = nullptr;
-    for (const Local& candidate : state) {
-        if (clang_equalCursors(candidate.declaration, declaration) == 0 || candidate.path.size() != prefix.size() + 1 ||
-            candidate.symbolic || candidate.tracks_initialization ||
-            !std::equal(prefix.begin(), prefix.end(), candidate.path.begin()) ||
-            candidate.path.back().kind != PlaceStep::Kind::Element) {
-            continue;
-        }
-        extent = std::max(extent, candidate.path.back().index + 1);
-        element = &candidate.type;
-    }
     // The extent belongs to the array's resolved type, so it is known
     // before any element of it has been observed. Scanning tracked element
     // entries only ever finds the elements some earlier access happened to
     // form, which would make the array's shape depend on the order of the
     // proof rather than on its C++ type (ARCHITECTURE.md ARCH-ELEM-004).
-    Type indexed;
-    if (element == nullptr) {
-        indexed = declared_place_type(declaration, prefix, state);
-        if (indexed.representation.kind == source::RepresentationKind::Array && !indexed.projections.empty()) {
-            extent = static_cast<std::uint32_t>(indexed.projections.size());
-            element = &indexed.projections.front();
+    std::vector<std::uint64_t> extents;
+    for (std::size_t step = 0; step < path.size(); ++step) {
+        if (path[step].kind != PlaceStep::Kind::SymbolicElement) {
+            continue;
         }
+        std::uint64_t extent = 0;
+        for (const Local& candidate : state) {
+            if (runs_along(candidate, declaration, path, step + 1)) {
+                extent = std::max<std::uint64_t>(extent, std::uint64_t{candidate.path[step].index} + 1);
+            }
+        }
+        if (extent == 0) {
+            const Type indexed = declared_place_type(
+                declaration, {path.begin(), path.begin() + static_cast<std::ptrdiff_t>(step)}, state);
+            if (indexed.representation.kind == source::RepresentationKind::Array) {
+                extent = indexed.projections.size();
+            }
+        }
+        if (extent == 0) {
+            rejection = "this subscript's array is not tracked storage of this body, so the extent its index must "
+                        "lie within is unknown";
+            return std::nullopt;
+        }
+        extents.push_back(extent);
     }
-    if (element == nullptr) {
-        rejection = "this subscript's array is not tracked storage of this body, so the extent its index must "
-                    "lie within is unknown";
-        return std::nullopt;
-    }
+    const auto leaf = std::ranges::find_if(state, [&](const Local& candidate) {
+        return candidate.path.size() == path.size() && runs_along(candidate, declaration, path, path.size());
+    });
     Local entry;
     entry.declaration = declaration;
     entry.version = next_version++;
-    entry.type = *element;
+    entry.type = leaf != state.end() ? leaf->type : declared_place_type(declaration, path, state);
     entry.path = path;
-    entry.spelling = receiver ? "this->?[?]" : take(clang_getCursorSpelling(declaration)) + "[?]";
+    entry.spelling = aggregates::spelled_access(declaration, path);
     entry.symbolic = true;
-    entry.index_value.push_back(std::move(selected));
+    // The obligation compares an index against the extent, so the extent
+    // is stated at the index's own type: this array's extent is a count
+    // Clang resolved, and it enters the comparison as the literal it is
+    // rather than as a separately typed quantity (SPEC.md STORAGE-005).
+    for (std::size_t step = 0; step < terms.size(); ++step) {
+        entry.extent.push_back(count_of(extents[step], terms[step]));
+    }
+    entry.index_value = std::move(terms);
     // An element of caller storage -- the implicit object's, above all -- is
     // caller storage too: another reference may reach it, and nothing
     // closes the accounting of its writes here (SPEC.md CLASS-010).
     entry.external = std::ranges::any_of(state, [&](const Local& candidate) {
         return candidate.external && clang_equalCursors(candidate.declaration, declaration) != 0;
     });
-    // The obligation compares the index against the extent, so the extent
-    // is stated at the index's own type: this array's extent is a count
-    // Clang resolved, and it enters the comparison as the literal it is
-    // rather than as a separately typed quantity (SPEC.md STORAGE-005).
-    Expr count;
-    count.type = entry.index_value.front().type;
-    count.location = entry.index_value.front().location;
-    count.node = IntLiteral{static_cast<std::int64_t>(extent)};
-    entry.extent.push_back(std::move(count));
     // An element of an array some of whose elements are not yet assigned is
     // assigned exactly when the element its index selects is (SPEC.md
     // DEFINEDBEHAVIOR-010).
@@ -351,12 +528,13 @@ std::optional<std::size_t> BodyLowering::symbolic_element_at(Locals& state, CXCu
 }
 
 std::optional<std::size_t> BodyLowering::find_symbolic(const Locals& locals, CXCursor declaration,
-                                                       const std::vector<PlaceStep>& path, const Expr& index_value) {
+                                                       const std::vector<PlaceStep>& path,
+                                                       const std::vector<Expr>& terms) {
     for (std::size_t index = locals.size(); index > 0; --index) {
         const Local& candidate = locals[index - 1];
         if (candidate.symbolic && clang_equalCursors(candidate.declaration, declaration) != 0 &&
-            candidate.path == path && !candidate.index_value.empty() &&
-            same_term(candidate.index_value.front(), index_value) && generation_current(locals, candidate)) {
+            candidate.path == path && same_terms(candidate.index_value, terms) &&
+            generation_current(locals, candidate)) {
             return index - 1;
         }
     }
@@ -481,7 +659,7 @@ bool BodyLowering::is_sequence_subscript(CXCursor cursor) {
 // (VERIFIED-038). A place formed earlier is reached again under the same
 // capabilities. Answers whether `call` is such a call, or nothing, with the
 // reason in `rejection`, when a place cannot be formed.
-std::optional<bool> BodyLowering::form_pointee_receiver(CXCursor call, Locals& state) {
+std::optional<bool> BodyLowering::form_pointee_receiver(CXCursor call, Locals& state, unsigned depth) {
     const CXCursor callee = clang_getCursorReferenced(call);
     if (!has_implicit_object(callee)) {
         return false;
@@ -501,37 +679,57 @@ std::optional<bool> BodyLowering::form_pointee_receiver(CXCursor call, Locals& s
     const auto at = std::ranges::find_if(
         parameters, [&](CXCursor candidate) { return clang_equalCursors(candidate, object->declaration) != 0; });
     const std::uint32_t position = signature.position(static_cast<std::size_t>(at - parameters.begin()));
+    if (!form_indices(object->access, state, depth)) {
+        return std::nullopt;
+    }
+    const std::vector<Expr> terms = index_terms(object->access, signature, state);
+    // `p[i].f()` selects the object, and owes every subscript its bound.
+    const auto reached = [&](Capability::Kind kind) -> std::optional<PointeeBounds> {
+        const StatedCapability* stated = granted_capability(position, kind);
+        if (stated == nullptr) {
+            return reject(capability_refusal(pointer, kind));
+        }
+        std::optional<PointeeBounds> bounds = pointee_bounds(object->access, *stated, kind, terms);
+        if (!bounds) {
+            return std::nullopt;
+        }
+        if (!object->access.indexes_region) {
+            owe_extent(*stated);
+        }
+        for (std::size_t step = 0; step < bounds->indices.size(); ++step) {
+            owe_bound(bounds->indices[step], bounds->extents[step]);
+        }
+        return bounds;
+    };
     // A call made on what the pointer designates reads that object even when
     // the callee has no place of it to read: a virtual call reads what its
     // dispatch selects by, and C++ defines a member call only on a live
     // object (SPEC.md CLASS-011, CLASS-016).
-    if (receiver->leaves.empty()) {
-        const StatedCapability* stated = granted_capability(position, Capability::Kind::Readable);
-        if (stated == nullptr) {
-            rejection = capability_refusal(pointer, Capability::Kind::Readable);
-            return std::nullopt;
-        }
-        owe_extent(*stated);
+    if (receiver->leaves.empty() && !reached(Capability::Kind::Readable)) {
+        return std::nullopt;
     }
     for (const ReceiverLeaf& leaf : receiver->leaves) {
         std::vector<Capability::Kind> required{Capability::Kind::Readable};
         if (source::may_write(receiver->passing(leaf))) {
             required.push_back(Capability::Kind::Writable);
-        }
-        for (const Capability::Kind kind : required) {
-            const StatedCapability* stated = granted_capability(position, kind);
-            if (stated == nullptr) {
-                rejection = capability_refusal(pointer, kind);
+            if (std::optional<std::string> unowed = refined_pointee(object->declaration)) {
+                rejection = std::move(*unowed);
                 return std::nullopt;
             }
-            owe_extent(*stated);
+        }
+        std::optional<PointeeBounds> bounds;
+        for (const Capability::Kind kind : required) {
+            bounds = reached(kind);
+            if (!bounds) {
+                return std::nullopt;
+            }
         }
         auto path = receiver_path(*object, leaf.path);
         if (!path) {
             rejection = "the callee's receiver leaf has no exact storage path";
             return std::nullopt;
         }
-        if (find_deref(state, root->first, root->second, *path, nullptr).has_value()) {
+        if (find_deref(state, root->first, root->second, *path, terms).has_value()) {
             continue;
         }
         Local entry;
@@ -541,12 +739,21 @@ std::optional<bool> BodyLowering::form_pointee_receiver(CXCursor call, Locals& s
         entry.path = std::move(*path);
         entry.pointer = root->first;
         entry.pointer_version = root->second;
+        entry.symbolic = !bounds->indices.empty();
+        entry.index_value = std::move(bounds->indices);
         constexpr std::string_view implicit = "this->";
         entry.spelling = pointer + "->" +
                          (leaf.spelling.starts_with(implicit) ? leaf.spelling.substr(implicit.size()) : leaf.spelling);
         state.push_back(std::move(entry));
     }
     return true;
+}
+
+// Forms what the indices of `access` that are terms read, so each is a term
+// over places already formed.
+bool BodyLowering::form_indices(const ResolvedAccess& access, Locals& state, unsigned depth) {
+    return std::ranges::all_of(access.symbolic_indices,
+                               [&](CXCursor index) { return materialize_derefs(index, state, depth + 1); });
 }
 
 bool BodyLowering::materialize_derefs(CXCursor cursor, Locals& state, unsigned depth) {
@@ -561,48 +768,56 @@ bool BodyLowering::materialize_derefs(CXCursor cursor, Locals& state, unsigned d
     }
     const auto kind = clang_getCursorKind(cursor);
     // A subscript of a vector, a string or a span forms its element place
-    // at the current generation, owing its bound (RFC 0020 §3).
+    // at the current generation, owing its bound (RFC 0020 §3), after what its
+    // index reads, so the index is a term over places already formed.
     if (is_sequence_subscript(cursor)) {
-        if (!resolve_sequence_element(cursor, state, Capability::Kind::Readable)) {
+        const std::optional<SequenceCall> subscript = sequence_call(strip_parens(cursor));
+        if (subscript && !subscript->arguments.empty() &&
+            !materialize_derefs(subscript->arguments.front(), state, depth + 1)) {
             return false;
         }
-        const std::optional<SequenceCall> subscript = sequence_call(strip_parens(cursor));
-        return !subscript || subscript->arguments.empty() ||
-               materialize_derefs(subscript->arguments.front(), state, depth + 1);
+        return resolve_sequence_element(cursor, state, Capability::Kind::Readable).has_value();
     }
-    // A subscript of a tracked `std::array` is its element place, exactly as
-    // a built-in array's is; an untracked one is observed as a value.
-    if (kind == CXCursor_CallExpr) {
-        if (const std::optional<SequenceCall> call = sequence_call(cursor);
-            call && call->family == source::RepresentationKind::StdArray && !call->constructor) {
+    if (const std::optional<SequenceCall> call = sequence_call(cursor);
+        call && call->family == source::RepresentationKind::StdArray && !call->constructor) {
+        library_models.insert(source::RepresentationKind::StdArray);
+    }
+    // An access selecting an element at a term, `a[i]`, `a[i].x` or `t[i][j]`,
+    // forms the places it names, after what its indices read; an array a
+    // parameter holds as one value is observed at the index. A subscript of a
+    // `std::array` is its element exactly as a built-in array's is. What a
+    // pointer designates is a dereference place, formed under a capability
+    // whichever element is selected, and an element of a `std::array` there
+    // forms none at a term.
+    if (kind == CXCursor_MemberRefExpr || kind == CXCursor_ArraySubscriptExpr || kind == CXCursor_CallExpr) {
+        const auto access =
+            selects_element(cursor) && !selects_sequence_element(cursor) ? resolve_access(cursor) : std::nullopt;
+        const bool at_term = access && !access->symbolic_indices.empty();
+        if (access && access->library_array) {
             library_models.insert(source::RepresentationKind::StdArray);
-            if (call->name == "operator[]" && call->arguments.size() == 1) {
-                // The array is tracked when the declaration its access is
-                // rooted in is: a local's or a parameter's, or for a member of
-                // the implicit object, its class. What a pointer designates is
-                // a dereference place, formed under a capability, never here,
-                // and one selected at a term forms no such place.
-                const auto access = resolve_access(cursor);
-                if (access && access->dereferenced && !access->symbolic_indices.empty()) {
-                    rejection = "an element of a std::array that a pointer designates, selected at a term, is not "
-                                "modeled; read it through a member function of the object, or at a constant index";
-                    return false;
-                }
-                const bool tracked = access && std::ranges::any_of(state, [&](const Local& entry) {
-                                         return clang_equalCursors(entry.declaration, access->declaration) != 0;
-                                     });
-                if (tracked && !access->symbolic_indices.empty() && !resolve_symbolic_element(state, *access)) {
-                    return false;
-                }
-                return materialize_derefs(call->arguments.front(), state, depth + 1);
-            }
+        }
+        if (access && !form_indices(*access, state, depth)) {
+            return false;
+        }
+        if (access && access->dereferenced && std::ranges::any_of(access->path, is_element)) {
+            return resolve_storage(cursor, state, Capability::Kind::Readable).has_value();
+        }
+        if (at_term) {
+            // A parameter's array no place of which this body tracks is one
+            // nothing in it writes, held by the value the parameter is.
+            const bool value = signature.position_of(access->declaration).has_value() &&
+                               std::ranges::none_of(state, [&](const Local& entry) {
+                                   return clang_equalCursors(entry.declaration, access->declaration) != 0 &&
+                                          !entry.read_only && paths_overlap(entry.path, access->path);
+                               });
+            return value || form_elements(cursor, state, *access);
         }
     }
     // A member function called on the object a pointer designates forms
     // that object's places, under the pointer's capability (SPEC.md
     // CLASS-011). Its arguments form theirs as any expression's do.
     if (kind == CXCursor_CallExpr) {
-        const std::optional<bool> formed = form_pointee_receiver(cursor, state);
+        const std::optional<bool> formed = form_pointee_receiver(cursor, state, depth);
         if (!formed.has_value()) {
             return false;
         }
@@ -614,16 +829,6 @@ bool BodyLowering::materialize_derefs(CXCursor cursor, Locals& state, unsigned d
                 }
             }
             return true;
-        }
-    }
-    // A symbolic subscript of a tracked array forms its own place.
-    if (kind == CXCursor_ArraySubscriptExpr) {
-        if (const auto access = resolve_access(cursor);
-            access && !access->dereferenced && !access->symbolic_indices.empty()) {
-            if (!resolve_symbolic_element(state, *access)) {
-                return false;
-            }
-            return materialize_derefs(children_of(cursor)[1], state, depth + 1);
         }
     }
     // `this` is a pointer the body never dereferences as one: `this->x`,
