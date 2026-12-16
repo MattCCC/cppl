@@ -584,28 +584,17 @@ std::vector<Function::ExposedCall> BodyLowering::unwritten_sites(const Construct
     return sites;
 }
 
-// The sites of the initializers of `plan` that may end the construction by an
-// exception no continuation lowers: one leaving where a base or a member
-// already constructed has a destructor of the program's, which C++ then runs
-// ([except.ctor]), and, where the constructor is declared not to throw, any,
-// which would end the program (SPEC.md CLASS-004, CLASS-005,
-// DEFINEDBEHAVIOR-026).
-std::vector<Function::ExposedCall> BodyLowering::construction_sites(const ConstructionPlan& plan) const {
-    const bool terminates = ends_the_program(function);
-    std::vector<Function::ExposedCall> exposed;
-    for (const ConstructionStep& step : plan.steps) {
-        if (!step.unwinds && !terminates) {
-            continue;
-        }
-        std::vector<Function::ExposedCall> found = initializer_sites(step);
-        for (Function::ExposedCall& site : found) {
-            if (step.unwinds) {
-                site.initialized = "an earlier base or member of the object it constructs";
-            }
-            exposed.push_back(std::move(site));
+// The sites of the initializers of `plan` where the constructor is declared not
+// to throw, any of which would end the program by an exception (SPEC.md
+// CLASS-004, DEFINEDBEHAVIOR-026).
+std::vector<Function::ExposedCall> BodyLowering::terminating_initializers(const ConstructionPlan& plan) const {
+    std::vector<Function::ExposedCall> sites;
+    if (ends_the_program(function)) {
+        for (const ConstructionStep& step : plan.steps) {
+            std::ranges::move(initializer_sites(step), std::back_inserter(sites));
         }
     }
-    return exposed;
+    return sites;
 }
 
 // What may end one of `blocks`, unsafe blocks of this body, by an exception:

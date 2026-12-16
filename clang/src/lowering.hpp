@@ -765,14 +765,17 @@ struct BodyLowering {
     // gives its value (SPEC.md CONTRACT-011, CLASS-004).
     std::expected<ConstructionPlan, std::string> plan_construction(CXCursor definition, const Receiver& receiver,
                                                                    unsigned delegation_depth = 0);
-    std::optional<Expr> lower_subobject_construction(const ConstructionPlan& plan, std::size_t step,
-                                                     const std::vector<CXCursor>& statements, const Locals& locals);
-    std::optional<Expr> lower_whole_member(const ConstructionPlan& plan, std::size_t step,
-                                           const std::vector<CXCursor>& statements, const Locals& locals);
+    std::optional<Expr> lower_subobject_construction(const ConstructionStep& step, const Locals& locals,
+                                                     const Branch& rest);
+    std::optional<Expr> lower_whole_member(const ConstructionStep& member, const Locals& locals, const Branch& rest);
     [[nodiscard]] std::optional<std::string> default_initialized_member(const ConstructionPlan& plan,
                                                                         const Locals& locals) const;
-    std::optional<Expr> lower_construction(const ConstructionPlan& plan, std::size_t step,
-                                           const std::vector<CXCursor>& statements, const Locals& locals);
+    std::optional<Expr> lower_construction(const ConstructionPlan& plan, std::size_t step, const Continuation& body,
+                                           const Locals& locals);
+    std::optional<Expr> lower_construction_step(const ConstructionPlan& plan, std::size_t step,
+                                                const Continuation& body, const Locals& locals);
+    std::optional<Expr> lower_initialization(const ConstructionPlan& plan, std::size_t step, const Locals& locals,
+                                             const Branch& rest);
     std::optional<Expr> lower_constructed(CXCursor declaration, const std::string& name, CXCursor construction,
                                           const Locals& locals, const Branch& rest, unsigned depth);
     std::optional<Expr> lower_temporary(CXCursor construction, const Locals& locals, unsigned depth,
@@ -787,6 +790,11 @@ struct BodyLowering {
         // Each leaf in the callee's receiver, mapped into the complete
         // object's storage. No positional correspondence is assumed.
         std::vector<ReceiverLeaf> embedded;
+        // Where the plan destroys the bases and members of a class: the
+        // specifier or the field declaring the direct one this is or is part
+        // of, and the path of the member or element whose destructor runs.
+        CXCursor declared = clang_getNullCursor();
+        std::vector<PlaceStep> object;
     };
     struct Destruction {
         CXCursor declaration = clang_getNullCursor();
@@ -812,17 +820,26 @@ struct BodyLowering {
     std::optional<Expr> run_destruction(const std::vector<DestructionStep>& steps, std::size_t index, CXCursor root,
                                         const Locals& locals, CXCursor at, const Branch& then);
     std::optional<Expr> finish_return(Expr value, const Locals& locals, CXCursor at);
-    // What C++ destroys where an exception leaves a constructor's body: the
-    // bases and members it constructed or, where it delegated, the whole object
-    // ([except.ctor], SPEC.md CLASS-004, CLASS-020); or why that destruction is
-    // not modeled. Empty for any other body.
-    std::vector<DestructionStep> unwound_subobjects;
-    std::optional<std::string> unwound_refusal;
+    // What C++ destroys of the object a constructor constructs where an
+    // exception leaves the construction (construction_unwinding.cpp): the
+    // bases, members and elements constructed so far or, where it delegated
+    // and its target returned, the whole object ([except.ctor], SPEC.md
+    // CLASS-004, CLASS-020); or why that destruction is not modeled. Empty for
+    // any other function.
+    struct Unwinding {
+        std::vector<DestructionStep> subobjects;
+        std::optional<std::string> refusal;
+    };
+    Unwinding unwinding;      // from where lowering stands
+    Unwinding body_unwinding; // from the body, every initialization done
     void plan_unwinding(const ConstructionPlan& plan);
+    [[nodiscard]] Unwinding unwinding_at(const ConstructionPlan& plan, std::size_t step) const;
     [[nodiscard]] bool unwinds_object() const;
+    std::optional<Expr> unwind_object(const Locals& locals, CXCursor at, const Branch& then);
+    void expose_initializer(const ConstructionStep& step, const Continuation& body, const Locals& locals);
     [[nodiscard]] std::vector<Function::ExposedCall> initializer_sites(const ConstructionStep& step) const;
     [[nodiscard]] std::vector<Function::ExposedCall> unwritten_sites(const ConstructionPlan& plan) const;
-    [[nodiscard]] std::vector<Function::ExposedCall> construction_sites(const ConstructionPlan& plan) const;
+    [[nodiscard]] std::vector<Function::ExposedCall> terminating_initializers(const ConstructionPlan& plan) const;
     [[nodiscard]] std::optional<std::string> alive_destroyed(const Locals& locals) const;
     void expose_calls(CXCursor statement, const Continuation& next, const Locals& locals);
     static constexpr std::string_view kThrowSite = "a 'throw'";

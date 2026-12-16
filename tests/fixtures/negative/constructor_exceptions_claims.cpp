@@ -89,7 +89,7 @@ struct MemberFirst {
 
     verified explicit MemberFirst(unsigned value)
         ensures (kept == value)
-        : lock{0u}, kept(checked(value))
+        : lock{1u}, kept(checked(value))
     {}
 };
 
@@ -98,7 +98,7 @@ struct BaseFirst : Lock {
 
     verified explicit BaseFirst(unsigned value)
         ensures (kept == value)
-        : Lock{0u}, kept(checked(value))
+        : Lock{1u}, kept(checked(value))
     {}
 };
 
@@ -121,6 +121,20 @@ struct Quiet {
     verified explicit Quiet(unsigned value) noexcept
         ensures (kept == value)
         : kept(checked(value))
+    {}
+};
+
+struct Pair {
+    Lock first;
+    Lock second;
+};
+
+struct Parted {
+    Pair pair;
+
+    verified explicit Parted(unsigned value)
+        ensures (true)
+        : pair{{0u}, {checked(value)}}
     {}
 };
 

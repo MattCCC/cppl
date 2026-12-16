@@ -23,6 +23,7 @@ add_library(cppl_clang STATIC
     src/collect.cpp
     src/constants.cpp
     src/constructed_objects.cpp
+    src/construction_unwinding.cpp
     src/constructions.cpp
     src/destructions.cpp
     src/throwing_sites.cpp

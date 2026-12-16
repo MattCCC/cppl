@@ -53,7 +53,7 @@ std::optional<Expr> BodyLowering::lower_throw(CXCursor thrown, const Continuatio
         }
         exit.operands.push_back(std::move(value));
     }
-    if (excepting(next, locals) || unwound_refusal.has_value()) {
+    if (excepting(next, locals) || unwinding.refusal.has_value()) {
         Thrown object;
         object.type = clang_getCursorType(operand.front());
         object.allocates = unstated.has_value() && unstated->allocates;

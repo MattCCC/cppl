@@ -641,13 +641,13 @@ std::optional<Expr> BodyLowering::lower_unsafe(CXCursor block, CXCursor marker, 
     // statement's exceptional continuation (unwinding.cpp). Where what the
     // constructor destroys then is not modeled, a `throw` there is refused, as
     // one the body states is (SPEC.md CLASS-004, CLASS-005, EXCEPT-001).
-    if (unwound_refusal.has_value()) {
+    if (unwinding.refusal.has_value()) {
         for (const Function::ExposedCall& site : unsafe_throwing({block}, false)) {
             if (site.construct == kThrowSite) {
                 return reject("the unsafe block at " + at + " throws at line " + std::to_string(site.location.line) +
                               " in a constructor, which would destroy the bases and members it constructed, which is "
                               "not modeled: " +
-                              *unwound_refusal + " (SPEC.md CLASS-004, CLASS-020)");
+                              *unwinding.refusal + " (SPEC.md CLASS-004, CLASS-020)");
             }
         }
     }
