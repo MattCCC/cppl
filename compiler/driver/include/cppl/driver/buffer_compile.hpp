@@ -5,6 +5,7 @@
 #include "cppl/frontend/syntax.hpp"
 #include "cppl/frontend/token.hpp"
 #include "cppl/obligations/obligation.hpp"
+#include "cppl/obligations/proof_states.hpp"
 #include "cppl/obligations/status.hpp"
 #include "cppl/obligations/trust.hpp"
 #include "cppl/source/location.hpp"
@@ -147,6 +148,11 @@ struct ObligationRecord {
     // The counterexample as values, each variable's apart. Absent when none was
     // found; empty when the goal is false and has no variable.
     std::optional<std::vector<diagnostics::Assignment>> witness = std::nullopt;
+    // For a law's or a proof's obligation, where it was asked for: what each
+    // written proof that names it has left to prove at every statement. One is
+    // `accepted` only where the verdict says so, or the kernel checked it as a
+    // proof of an instance.
+    std::vector<obligations::ProofTrace> proofs = {};
 };
 
 // A claim the source makes -- a law, a proof with a proposition of its own, a

@@ -46,4 +46,9 @@ struct ReadableGoal {
 [[nodiscard]] ReadableGoal readable(const kernel::Context& context, const kernel::Proposition& goal,
                                     const std::vector<std::string>& names, const Observations& observations);
 
+// One proposition in the same words, whole, where `names` are the values in
+// scope, outermost first.
+[[nodiscard]] std::string readable_under(const kernel::Context& context, const kernel::Proposition& proposition,
+                                         const std::vector<std::string>& names, const Observations& observations);
+
 } // namespace cppl::obligations

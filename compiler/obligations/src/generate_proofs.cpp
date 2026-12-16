@@ -62,8 +62,16 @@ using detail::generation::report;
 using detail::generation::under_quantifiers;
 using detail::generation::Underneath;
 using detail::generation::unspelled_membership;
+using detail::generation::Watched;
 
 namespace {
+
+// Remembers what a statement called the premise numbered `position`.
+void call_premise(Watched& watched, std::uint32_t position, const std::string& name) {
+    if (watched.trace != nullptr) {
+        watched.premises[position] = name;
+    }
+}
 
 // Where a trusted premise stands among the hypotheses in scope. The trusted
 // premises are introduced before anything the body assumes, so each counts back
@@ -278,6 +286,7 @@ std::optional<kernel::ProofTerm> consume(Body& body, const vir::ProofStep& step,
         return std::nullopt;
     }
     const std::vector<Candidate> candidates = premises > 0 ? candidates_of(body, arguments) : std::vector<Candidate>{};
+    const std::size_t count = premises;
     for (; premises > 0; --premises) {
         if (const auto* owed = std::get_if<kernel::And>(&state.proposition.node)) {
             kernel::Proposition stated = *owed->right;
@@ -309,6 +318,9 @@ std::optional<kernel::ProofTerm> consume(Body& body, const vir::ProofStep& step,
                        "its membership requires " + kernel::describe(premise));
             }
         } else {
+            if (body.watched.trace != nullptr && count > 1) {
+                body.watched.branch = "premise " + std::to_string(count - premises + 1) + " of '" + name + "'";
+            }
             discharged = prove(body, premise, engine);
         }
         if (!discharged.has_value()) {
@@ -812,6 +824,9 @@ std::optional<kernel::ProofTerm> establish(Body& body, const vir::ProofStep& ste
             nested.cursor = 0;
             nested.body_location = step.location;
             nested.partial = owes_definedness(body.program, body.definitions, let.proposition, depth);
+            if (body.watched.trace != nullptr) {
+                nested.watched.branch = "to establish '" + let.name + "'";
+            }
             established = prove(nested, *written, engine);
             if (!established.has_value()) {
                 return std::nullopt;
@@ -825,6 +840,7 @@ std::optional<kernel::ProofTerm> establish(Body& body, const vir::ProofStep& ste
         }
 
         const std::uint32_t position = body.assumed++;
+        call_premise(body.watched, position, let.name);
         body.assumptions.emplace_back(position, *written);
         rest = prove(body, *inner, engine);
     }
@@ -840,9 +856,11 @@ std::optional<kernel::ProofTerm> establish(Body& body, const vir::ProofStep& ste
 
 } // namespace
 
-namespace detail::generation {
+namespace {
 
-std::optional<kernel::ProofTerm> prove(Body& body, const kernel::Proposition& goal, diagnostics::Engine& engine) {
+// Evidence for `goal` from the body's next statement, and from those that close
+// what it leaves.
+std::optional<kernel::ProofTerm> prove_next(Body& body, const kernel::Proposition& goal, diagnostics::Engine& engine) {
     const vir::Proof& proof = body.proof;
 
     if (body.cursor >= body.steps->size()) {
@@ -887,6 +905,7 @@ std::optional<kernel::ProofTerm> prove(Body& body, const kernel::Proposition& go
 
     if (const auto* assumed = std::get_if<vir::AssumeStep>(&step.node)) {
         const std::uint32_t position = body.assumed++;
+        call_premise(body.watched, position, assumed->name);
         return suppose(body, step, *assumed, goal, position, engine);
     }
 
@@ -999,6 +1018,11 @@ std::optional<kernel::ProofTerm> prove(Body& body, const kernel::Proposition& go
     return quantify(binders, std::move(*term));
 }
 
-} // namespace detail::generation
+} // namespace
+
+std::optional<kernel::ProofTerm> detail::generation::prove(Body& body, const kernel::Proposition& goal,
+                                                           diagnostics::Engine& engine) {
+    return watching(body, goal, [&] { return prove_next(body, goal, engine); });
+}
 
 } // namespace cppl::obligations

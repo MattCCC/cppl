@@ -6,6 +6,7 @@
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/obligations/generate.hpp"
 #include "cppl/obligations/obligation.hpp"
+#include "cppl/obligations/proof_states.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/vir/ids.hpp"
 #include "cppl/vir/module.hpp"
@@ -58,7 +59,7 @@ using detail::Failure;
 // proposition can accept. Both then go to the kernel like any other evidence.
 void detail::generation::lower_proofs(const vir::Module& module, const elaboration::Result& elaborated,
                                       const DefinitionMap& definitions, Program& program, diagnostics::Engine& engine,
-                                      const CaseAutomation& automation) {
+                                      const CaseAutomation& automation, std::vector<ProofTrace>* traces) {
     program.refused_proofs = elaborated.laws_with_refused_proofs;
 
     std::map<std::uint32_t, const Obligation*> goals;
@@ -231,6 +232,24 @@ void detail::generation::lower_proofs(const vir::Module& module, const elaborati
             body.automation = &automation;
             body.ranged = &ranged;
             body.partial = partial(proof);
+            ProofTrace trace;
+            if (traces != nullptr) {
+                trace.name = proof.name;
+                trace.proof = proof.id;
+                trace.law = proof.law;
+                trace.location = proof.range.begin;
+                trace.discharges = !proof.law.has_value() || *claimed == obligation.goal;
+                body.watched.trace = &trace;
+                for (const vir::Parameter& parameter : proof.parameters) {
+                    body.watched.names.push_back(parameter.name);
+                }
+            }
+            const auto described = [&](bool accepted) {
+                if (traces != nullptr) {
+                    trace.accepted = accepted;
+                    traces->push_back(std::move(trace));
+                }
+            };
             std::optional<kernel::ProofTerm> term = prove(body, *claimed, engine);
             // The proof is closed over the trusted laws it rests on, so what the
             // kernel checks is its claim relative to exactly those.
@@ -247,6 +266,7 @@ void detail::generation::lower_proofs(const vir::Module& module, const elaborati
                 term.reset();
             }
             if (!term.has_value()) {
+                described(false);
                 refuse();
                 continue;
             }
@@ -287,11 +307,15 @@ void detail::generation::lower_proofs(const vir::Module& module, const elaborati
                     diagnostic.notes.push_back(diagnostics::Note{
                         "the kernel did not accept the evidence: " + checked.error().detail, proof.range.begin});
                     engine.report(std::move(diagnostic));
+                    described(false);
                     refuse();
                     continue;
                 }
             }
 
+            // Only the check just made says the kernel accepted it; the
+            // evidence of a law is the law's obligation's to submit.
+            described(!written.closes_law);
             lowered.emplace(proof.id.value, program.proofs.size());
             program.proofs.push_back(std::move(written));
             std::ranges::move(omissions, std::back_inserter(established_omissions));

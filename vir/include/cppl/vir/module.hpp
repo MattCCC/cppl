@@ -332,6 +332,9 @@ struct InductionStep {
     std::vector<ProofStep> successor;
     source::SourceLocation zero_location;
     source::SourceLocation successor_location;
+    // The name the successor arm gives the predecessor, for a description of
+    // the proof's states only.
+    std::string predecessor = {};
 };
 
 // `let h : P = e;` or `let h : P = { ... }` - establishes `P`, then names it

@@ -299,6 +299,9 @@ std::optional<kernel::ProofTerm> prove_cases(Body& body, const vir::ProofStep& s
         context.steps = &arm.steps;
         context.cursor = 0;
         context.body_location = arm.location;
+        if (context.watched.trace != nullptr) {
+            context.watched.branch = (arm.omitted ? "omitted case '" : "case '") + arm.label + "'";
+        }
         // An omitted case is discharged by one contradiction and nothing else
         // (CASE-004 clause 2). The case's discriminator already stands in this
         // context, so the evidence is checked under it exactly as an arm's body
@@ -311,7 +314,9 @@ std::optional<kernel::ProofTerm> prove_cases(Body& body, const vir::ProofStep& s
                 report(engine, diagnostics::Category::ProofFailure, arm.location, "malformed omitted case");
                 return std::nullopt;
             }
-            return prove_contradiction(context, arm.steps[0], *discharge, *inner, engine, &arm);
+            return watching(context, *inner, [&] {
+                return prove_contradiction(context, arm.steps[0], *discharge, *inner, engine, &arm);
+            });
         }
         auto evidence = prove(context, *inner, engine);
         if (evidence && context.cursor != arm.steps.size()) {
@@ -614,7 +619,12 @@ std::optional<kernel::ProofTerm> prove_induction(Body& body, const vir::ProofSte
             }
             return evidence;
         };
-        zero = arm(scoped, induction.zero, induction.zero_location, base);
+        Body at_zero = scoped;
+        if (scoped.watched.trace != nullptr) {
+            at_zero.watched.branch = "case 'zero'";
+            subject_becomes(at_zero, induction.level, std::nullopt);
+        }
+        zero = arm(std::move(at_zero), induction.zero, induction.zero_location, base);
         if (!zero)
             return std::nullopt;
 
@@ -630,6 +640,10 @@ std::optional<kernel::ProofTerm> prove_induction(Body& body, const vir::ProofSte
             assumption.second = kernel::shift(assumption.second, 1);
         under.assumptions.emplace_back(kUnnamed, *range.premise);
         under.assumptions.emplace_back(kUnnamed, *hypothesis.premise);
+        if (scoped.watched.trace != nullptr) {
+            under.watched.branch = "case 'successor(" + induction.predecessor + ")'";
+            subject_becomes(under, induction.level, induction.predecessor);
+        }
         auto closed = arm(under, induction.successor, induction.successor_location, *hypothesis.conclusion);
         if (!closed)
             return std::nullopt;

@@ -120,6 +120,10 @@ struct PipelineRequest {
     // defined here is then refused, as it always was.
     const obligations::Imports* imports = nullptr;
 
+    // Describe what every written proof has left to prove at each statement
+    // (ObligationRecord::proofs). What is verified is the same either way.
+    bool record_proof_states = false;
+
     // Answers earlier proof searches found, offered to this unit's searches as
     // candidates the kernel checks again (TRUST.md 32.4). Null for none; it
     // changes how long verification takes and nothing it decides.

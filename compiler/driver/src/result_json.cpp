@@ -5,6 +5,7 @@
 #include "cppl/obligations/status.hpp"
 #include "cppl/obligations/trust.hpp"
 #include "explain.hpp"
+#include "explain_states.hpp"
 #include "report_json.hpp"
 
 #include <cstddef>
@@ -156,7 +157,7 @@ void memory_assumption(Writer& json, const ObligationRecord& record) {
     json.end_array();
 }
 
-void obligation_entry(Writer& json, const ObligationRecord& record, std::optional<std::size_t> claim) {
+void obligation_entry(Writer& json, const ObligationRecord& record, std::optional<std::size_t> claim, bool states) {
     json.begin_object();
     json.key("id");
     optional_string(json, record.id);
@@ -203,6 +204,10 @@ void obligation_entry(Writer& json, const ObligationRecord& record, std::optiona
     json.string(record.goal);
     json.key("conclusion");
     optional_string(json, record.conclusion);
+    if (states) {
+        json.key("proofs");
+        write_proof_states(json, record.proofs);
+    }
     strings(json, "context", record.explanation);
     strings(json, "trusted_laws", record.premises);
     strings(json, "library_models", record.models);
@@ -259,7 +264,7 @@ bool print_json(const Results& results, const diagnostics::Engine& engine, const
             continue;
         }
         found = true;
-        obligation_entry(json, record, claims[index]);
+        obligation_entry(json, record, claims[index], options.command == Command::Explain);
     }
     json.end_array();
     json.key("selection_found");

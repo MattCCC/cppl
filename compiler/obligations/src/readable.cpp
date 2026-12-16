@@ -486,4 +486,9 @@ ReadableGoal readable(const kernel::Context& context, const kernel::Proposition&
     return result;
 }
 
+std::string readable_under(const kernel::Context& context, const kernel::Proposition& proposition,
+                           const std::vector<std::string>& names, const Observations& observations) {
+    return Writer(context, observations, names).claim(proposition);
+}
+
 } // namespace cppl::obligations

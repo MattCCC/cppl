@@ -681,6 +681,8 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
                     assumed_at.resize(enclosing_assumed);
                     if (!nested)
                         return std::nullopt;
+                    if (!zero)
+                        induction.predecessor = arm.binders[0];
                     (zero ? induction.zero : induction.successor) = std::move(*nested);
                     (zero ? induction.zero_location : induction.successor_location) = arm.location;
                 }
