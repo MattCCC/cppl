@@ -260,22 +260,28 @@ std::vector<std::size_t> BodyLowering::invalidate_aliases(std::size_t storage, L
     return changed;
 }
 
-// Every place that may alias the pointee of a pointer nothing identifies,
-// other than those in `handed` or `invalidated`. Such a pointee may be any
-// place `may_alias` does not keep apart from a dereference, so the stand-in
-// names no pointer entry a real place carries, and is kept apart from none.
-std::vector<std::size_t> BodyLowering::invalidate_pointee_aliases(Locals& state, const std::vector<std::size_t>& handed,
-                                                                  const std::vector<std::size_t>& invalidated) {
+// Whether the pointee of a pointer nothing identifies may be `place`. Such a
+// pointee may be any place `may_alias` does not keep apart from a dereference,
+// so the stand-in names no pointer entry a real place carries, and is kept
+// apart from none.
+bool BodyLowering::may_be_pointee(const Local& place) const {
     Local pointee;
     pointee.pointer = std::numeric_limits<std::size_t>::max();
     pointee.spelling = "a pointee a callee may write";
+    return may_alias(pointee, place);
+}
+
+// Every place that may alias the pointee of a pointer nothing identifies,
+// other than those in `handed` or `invalidated`.
+std::vector<std::size_t> BodyLowering::invalidate_pointee_aliases(Locals& state, const std::vector<std::size_t>& handed,
+                                                                  const std::vector<std::size_t>& invalidated) {
     std::vector<std::size_t> changed;
     for (std::size_t index = 0; index < state.size(); ++index) {
         if (state[index].referent.has_value() || std::ranges::find(handed, index) != handed.end() ||
             std::ranges::find(invalidated, index) != invalidated.end()) {
             continue;
         }
-        if (Local& reached = state[index]; may_alias(pointee, reached)) {
+        if (Local& reached = state[index]; may_be_pointee(reached)) {
             const std::uint32_t before = reached.version;
             reached.version = next_version++;
             settle_reached({}, reached, before);

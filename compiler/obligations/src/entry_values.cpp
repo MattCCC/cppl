@@ -4,8 +4,8 @@
 // `old(e)` is `e` evaluated in the function's entry state. The postcondition is
 // stated over the parameters, which there denote their post-state values, and
 // `result` after them; an entry value reads the same parameters at entry. So
-// the postcondition of a function that may write its state is stated over one
-// more copy of the parameters, outermost: their entry values. The return path
+// the postcondition of a function that receives storage by reference is stated over
+// one more copy of the parameters, outermost: their entry values. The return path
 // instantiates them at the values the function was entered with and a caller at
 // the arguments it passed, each as it stood before the call, so `old(x)` is
 // never the post-state `x` (obligations/contracts_build.cpp, `postcondition_at`).

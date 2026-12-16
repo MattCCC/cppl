@@ -447,14 +447,17 @@ std::expected<void, Failure> state_contract(const vir::Function& function, const
     }
     const auto& contract = *function.contract;
     // `old(e)` reads the parameters' entry values (SPEC.md 11.4). Where the
-    // function may write one, the postcondition is stated over the entry
-    // values too; where it may write none, every entry value is the value the
-    // call leaves, and `old(e)` is `e` (entry_values.cpp).
+    // function receives storage by reference, the postcondition is stated over
+    // the entry values too, also where it receives it `const`: a write through
+    // a pointer, a view or unsafe code may reach it (VERIFIED-039). Where it
+    // receives none, every entry value is the value the call leaves, and
+    // `old(e)` is `e` (entry_values.cpp).
     const vir::Expr* ensured = &contract.postcondition;
     std::optional<vir::Expr> scoped;
     if (states_entry_values(contract.postcondition)) {
-        plan.entry_values = std::ranges::any_of(
-            function.parameters, [](const vir::Parameter& parameter) { return source::may_write(parameter.passing); });
+        plan.entry_values = std::ranges::any_of(function.parameters, [](const vir::Parameter& parameter) {
+            return source::aliases_storage(parameter.passing);
+        });
         auto rewritten = entry_scoped(contract.postcondition, plan.parameters.size(), plan.entry_values);
         if (!rewritten) {
             return std::unexpected(rewritten.error());

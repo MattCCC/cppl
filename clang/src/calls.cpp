@@ -300,6 +300,9 @@ std::optional<Expr> BodyLowering::evaluate(CXCursor cursor, Locals& state, std::
             return reject(std::move(*refused));
         }
     }
+    // What the callee may write through those views, which no longer holds the
+    // value the call was made with.
+    const std::vector<std::size_t> viewed = invalidated;
     // A callee that takes a pointer to non-const may write through it, and
     // the caller's facts about the pointee do not survive that. This is
     // separate from the reference case below: a pointer is passed by value,
@@ -352,7 +355,15 @@ std::optional<Expr> BodyLowering::evaluate(CXCursor cursor, Locals& state, std::
                         std::ranges::any_of(params, [&](CXCursor parameter) {
                             return source::may_write(passing_at(callee, parameter));
                         });
-    if (!writes && !unsafe_callee) {
+    // A callee that writes only through a pointer or a view it is handed may
+    // write what it reads by reference, its object or an argument, and its
+    // contract describes each at the value the call leaves there (SPEC.md
+    // VERIFIED-031, VERIFIED-039).
+    const bool reads_storage = (callee_receiver.has_value() && !callee_receiver->leaves.empty()) ||
+                               std::ranges::any_of(params, [&](CXCursor parameter) {
+                                   return source::aliases_storage(passing_of(clang_getCursorType(parameter)));
+                               });
+    if (!writes && !unsafe_callee && (!writes_through_pointer || !reads_storage || call->library.has_value())) {
         havoc_pointees({});
         return value;
     }
@@ -576,9 +587,12 @@ std::optional<Expr> BodyLowering::evaluate(CXCursor cursor, Locals& state, std::
     aggregates::reach_written(groups, unsafe_callee, written_storage);
     // Whether storage the callee only reads may be storage it writes: the
     // same place, or one the common alias model does not keep apart from a
-    // written one (SPEC.md CLASS-011, VERIFIED-031).
+    // written one (SPEC.md CLASS-011, VERIFIED-031). What a pointer handed to
+    // it designates is whatever `havoc_pointees` leaves unknown, and what a
+    // view does is whatever `view_arguments` did.
     const auto reached_by_a_write = [&](std::size_t storage) {
-        return through_pointer || std::ranges::any_of(written_storage, [&](std::size_t written) {
+        return std::ranges::contains(viewed, storage) || (through_pointer && may_be_pointee(state[storage])) ||
+               std::ranges::any_of(written_storage, [&](std::size_t written) {
                    return written == storage || may_alias(state[written], state[storage]);
                });
     };
@@ -609,6 +623,8 @@ std::optional<Expr> BodyLowering::evaluate(CXCursor cursor, Locals& state, std::
         if (std::ranges::find(targets, storage) == targets.end()) {
             targets.push_back(storage);
             state[storage].version = next_version++;
+            // The call states this version, so nothing else may introduce it.
+            std::erase(invalidated, storage);
             // The call's effect is a write to this storage: the caller owes
             // the place's refinement of the value the callee leaves there,
             // so the new version holds it (SPEC.md REFINE-060, CLASS-011).
@@ -702,8 +718,7 @@ std::optional<Expr> BodyLowering::evaluate(CXCursor cursor, Locals& state, std::
     // else the object holds -- an element formed at a term, a member the
     // callee does not track -- is unknown after the call rather than kept
     // (SPEC.md CLASS-011).
-    if (object.has_value() && callee_receiver.has_value() &&
-        (callee_receiver->writes() || through_pointer || unsafe_callee)) {
+    if (object.has_value() && callee_receiver.has_value() && (callee_receiver->writes() || unsafe_callee)) {
         for (std::size_t other = 0; other < state.size(); ++other) {
             const Local& entry = state[other];
             if (entry.referent || entry.is_deref() != object->through_pointer ||

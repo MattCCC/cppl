@@ -227,6 +227,73 @@ verified unsigned f(const unsigned& x, unsigned* p) expects (writable(p)) ensure
     return x - before;
 }
 CPP
+# A callee that writes only through a pointer still leaves what it reads by
+# reference, an argument or its object, at the value its postcondition
+# describes. That value was once taken to be the one the call was made with, so
+# `f(v, &v)` was proven to return 0 and returned `0 - v`.
+# SPEC: VERIFIED-031, VERIFIED-039, VERIFIED-040
+reject a_pointer_call_describes_a_reference_where_it_returns "'f( path [0-9]+)?' does not satisfy its contract" <<'CPP'
+verified unsigned clear(const unsigned& r, unsigned* p) expects (writable(p)) ensures (result == r) {
+    *p = 0u;
+    return r;
+}
+verified unsigned f(const unsigned& x, unsigned* p) expects (writable(p)) ensures (result == 0u) {
+    const unsigned before = x;
+    const unsigned after = clear(x, p);
+    return after - before;
+}
+CPP
+reject a_pointer_call_describes_its_object_where_it_returns "'f( path [0-9]+)?' does not satisfy its contract" <<'CPP'
+struct Gauge {
+    unsigned level;
+    verified unsigned clear(unsigned* p) const expects (writable(p)) ensures (result == level) {
+        *p = 0u;
+        return level;
+    }
+};
+verified unsigned f(const Gauge& gauge, unsigned* p) expects (writable(p)) ensures (result == 0u) {
+    const unsigned before = gauge.level;
+    const unsigned after = gauge.clear(p);
+    return after - before;
+}
+CPP
+# The entry value of what a `const` reference designates is not its value at the
+# return either: `f(v, &v)` returns 0, whatever `v` was.
+# SPEC: CONTRACT-009, VERIFIED-031
+reject a_const_reference_keeps_its_entry_value "'f( path [0-9]+)?' does not satisfy its contract" <<'CPP'
+verified unsigned f(const unsigned& r, unsigned* p) expects (writable(p)) ensures (result == old(r)) {
+    *p = 0u;
+    return r;
+}
+CPP
+# Inside a larger expression such a call is refused by name, for what it writes
+# would go unseen there; one that is the whole condition of an `if` is a step of
+# its own, whose writes both branches see.
+# SPEC: VERIFIED-040, EXPR-002
+reject a_pointer_call_inside_an_expression "'clear' may write through a pointer or a view it is handed" <<'CPP'
+verified unsigned clear(unsigned* p) expects (writable(p)) ensures (result == 0u) {
+    *p = 0u;
+    return 0u;
+}
+verified unsigned f(const unsigned& x, unsigned* p) expects (writable(p)) ensures (result == 0u) {
+    const unsigned before = x;
+    const unsigned cleared = clear(p) + 0u;
+    return x - before + cleared;
+}
+CPP
+reject a_pointer_call_as_a_condition "'f( path [0-9]+)?' does not satisfy its contract" <<'CPP'
+verified bool clear(unsigned* p) expects (writable(p)) ensures (true) {
+    *p = 0u;
+    return true;
+}
+verified unsigned f(const unsigned& x, unsigned* p) expects (writable(p)) ensures (result == 0u) {
+    const unsigned before = x;
+    if (clear(p)) {
+        return x - before;
+    }
+    return 0u;
+}
+CPP
 reject a_pointer_call_beside_a_reference_write_invalidates_what_it_may_reach 'does not satisfy its contract' <<'CPP'
 verified void poke(unsigned& w, unsigned* p) expects (writable(p)) ensures (true) { w = 1u; *p = 0u; }
 verified unsigned f(const unsigned& x, unsigned* p) expects (writable(p)) ensures (result == 0u) {

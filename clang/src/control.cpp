@@ -45,10 +45,10 @@ constexpr unsigned kMaxConditionDepth = 64;
 
 // Whether `leaf`, through parentheses and nodes that keep its value, is a
 // call of the program's own functions that writes what it is handed through
-// its reference parameters or its object. A call whose value a conversion
-// changes is not one: the conversion is built apart from its operand, which
-// is refused there if it writes. Nor is a call that may write through a
-// pointer it is handed or through unsafe code: what it writes is not named.
+// its reference parameters or its object, or may write through a pointer or a
+// view. A call whose value a conversion changes is not one: the conversion is
+// built apart from its operand, which is refused there if it writes. Nor is a
+// call whose unsafe code may write what it is handed.
 bool writing_call(CXCursor leaf, UnsafeEffects* unsafe) {
     CXCursor cursor = leaf;
     while (clang_getCursorKind(cursor) == CXCursor_UnexposedExpr || clang_getCursorKind(cursor) == CXCursor_ParenExpr) {
@@ -63,7 +63,7 @@ bool writing_call(CXCursor leaf, UnsafeEffects* unsafe) {
         return false;
     }
     const std::optional<CallWrites> writes = writes_of(cursor, unsafe);
-    return writes.has_value() && !writes->opaque;
+    return writes.has_value() && !(writes->opaque && writes_unsafely(unsafe, clang_getCursorReferenced(cursor)));
 }
 
 std::string statement_name(CXCursorKind kind) {
