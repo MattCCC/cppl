@@ -13,8 +13,15 @@
 namespace cppl::clangbridge::detail {
 
 // The functions `method` directly overrides, as Clang resolved them: declared
-// `override`, `final` or neither (SPEC.md CLASS-014).
+// `override`, `final` or neither (SPEC.md CLASS-014). A destructor overrides
+// `overridden_destructors` of its class.
 std::vector<CXCursor> overridden_of(CXCursor method);
+
+// The virtual destructors the program provides that the destructor of class
+// `record` overrides, whether or not the program provides it too: each direct
+// base's, or, where a base's is the one C++ generates, which runs those of its
+// own bases and members alone, the ones that one overrides in turn.
+std::vector<CXCursor> overridden_destructors(CXCursor record);
 
 // Every virtual member function of the unit, by USR, with the functions that
 // directly override it. Built once from every declaration the unit holds, a
@@ -29,6 +36,14 @@ class DispatchIndex {
     // declaration, in the order the unit declares them.
     [[nodiscard]] const std::vector<CXCursor>& methods() const {
         return methods_;
+    }
+
+    // Every class of the program whose destructor is the one C++ generates,
+    // overrides one the program provides and runs another beside it, a
+    // member's or another base's: no contract states what it requires (SPEC.md
+    // CLASS-017, CLASS-020).
+    [[nodiscard]] const std::vector<CXCursor>& widening_destructors() const {
+        return widening_destructors_;
     }
 
     // Every override of `method` in the unit, transitively, each once, in the
@@ -54,6 +69,7 @@ class DispatchIndex {
     };
 
     std::vector<CXCursor> methods_;
+    std::vector<CXCursor> widening_destructors_;
     std::unordered_map<std::string, std::vector<CXCursor>> overriders_;
     std::unordered_map<std::string, std::size_t> order_;
     std::vector<Template> templates_;

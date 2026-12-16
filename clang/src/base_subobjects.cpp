@@ -72,8 +72,10 @@ std::optional<std::string> not_data_only(CXCursor definition, const std::string&
                 return CXChildVisit_Continue;
             // The declaration's presence does not change the embedding of a
             // nonvirtual base. Its effectful destruction is admitted only by
-            // the scope-exit plan, never by memberwise value conversion.
-            if (kind == CXCursor_Destructor && !clang_CXXMethod_isDeleted(child) && !clang_CXXMethod_isVirtual(child))
+            // the scope-exit plan, never by memberwise value conversion. One
+            // that is virtual runs for this base as for any other: the object
+            // destroyed is complete, so nothing is dispatched ([class.dtor]).
+            if (kind == CXCursor_Destructor && !clang_CXXMethod_isDeleted(child))
                 return CXChildVisit_Continue;
             // Construction effects are modeled separately from storage. A
             // noncopy/nonmove provided constructor may be used only through
@@ -124,7 +126,6 @@ struct BaseWalk {
     std::vector<CXType> virtual_bases;
     bool polymorphic = false;
     bool effectful_construction = false;
-    bool effectful_destruction = false;
 };
 
 bool among(const std::vector<CXCursor>& cursors, CXCursor identity) {
@@ -154,13 +155,9 @@ std::optional<std::string> walk_bases(CXType record, unsigned depth, BaseWalk& w
             return refused;
         }
         const bool provided = user_constructor(base);
-        if (provided && (clang_isVirtualBase(specifier) || declares_virtual(definition)))
-            return "a provided base constructor requires a nonvirtual, nonpolymorphic base";
+        if (provided && clang_isVirtualBase(specifier))
+            return "a provided base constructor requires a nonvirtual base";
         walk.effectful_construction = walk.effectful_construction || provided;
-        const bool destroys = requires_program_destruction(base);
-        if (destroys && declares_virtual(definition))
-            return "a provided base destructor requires a nonpolymorphic base";
-        walk.effectful_destruction = walk.effectful_destruction || destroys;
         walk.polymorphic = walk.polymorphic || declares_virtual(definition);
         const CXCursor identity = clang_getCanonicalCursor(declaration);
         const bool shared = clang_isVirtualBase(specifier) != 0;
@@ -251,10 +248,8 @@ std::expected<std::vector<CXCursor>, std::string> decomposed_fields(CXType recor
     if (walk.polymorphic && !walk.virtual_bases.empty())
         return std::unexpected("it has a virtual base and a virtual function, and the lifetime of such an object is "
                                "not modeled");
-    if (walk.effectful_construction && (walk.polymorphic || !walk.virtual_bases.empty()))
-        return std::unexpected("effectful base construction with dynamic or shared base identity is not modeled");
-    if (walk.effectful_destruction && walk.polymorphic)
-        return std::unexpected("effectful base destruction with dynamic dispatch is not modeled");
+    if (walk.effectful_construction && !walk.virtual_bases.empty())
+        return std::unexpected("effectful base construction with shared base identity is not modeled");
     std::vector<CXCursor> fields;
     for (const CXType shared : walk.virtual_bases) {
         std::expected<std::vector<CXCursor>, std::string> members = unshared_fields(shared, kMaxBaseDepth);

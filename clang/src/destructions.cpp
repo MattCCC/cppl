@@ -253,8 +253,8 @@ std::expected<std::vector<BodyLowering::DestructionStep>, std::string> BodyLower
                                        "' runs where the object's lifetime ends, and its effects are not modeled: " +
                                        reason + " (SPEC.md CLASS-020)");
             };
-            if (clang_CXXMethod_isVirtual(target))
-                return unmodeled("it is virtual");
+            // Each object of the plan is complete, or the base one of its own
+            // class holds, so a virtual destructor is the one its class names.
             if (clang_CXXMethod_isDeleted(target))
                 return unmodeled("it is deleted");
             if (clang_Cursor_isNull(clang_getCursorDefinition(target)))

@@ -59,6 +59,11 @@ std::expected<ConstructorParts, std::string> constructor_parts(CXCursor definiti
 std::optional<std::string> constructor_refusal(CXCursor constructor, const Receiver& receiver,
                                                const std::vector<Selection::Refinement>& known);
 
+// Why the body of `destructor`, marked verified, is not one this implementation
+// verifies for what it runs on the object it destroys (SPEC.md CLASS-015), or
+// nothing when it is.
+std::optional<std::string> destructor_refusal(CXCursor destructor);
+
 // The construction `initializer` performs when it calls a constructor the
 // program provides: `T t(a)`, `T t{a}`, `T t;` and `T t = T(a)`. Nothing for
 // any other initializer, a copy or a move included.

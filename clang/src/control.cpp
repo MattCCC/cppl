@@ -80,6 +80,9 @@ std::string statement_name(CXCursorKind kind) {
         case CXCursor_GCCAsmStmt:
         case CXCursor_MSAsmStmt:
             return "inline assembly";
+        case CXCursor_CXXDeleteExpr:
+            return "a 'delete', which destroys an object no place of this body holds, through the destructor its "
+                   "dynamic type selects where that is virtual (SPEC.md EXPR-027, CLASS-015)";
         default:
             return "'" + take(clang_getCursorKindSpelling(kind)) + "'";
     }

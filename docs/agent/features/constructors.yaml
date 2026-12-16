@@ -18,7 +18,7 @@ summary: >
   member under `old(...)`, since none holds a value on entry. A
   construction in a verified body owes the precondition, supposes the
   postcondition and leaves every member outside the summary indeterminate.
-  A delegation and the construction of a nonvirtual, nonpolymorphic base are
+  A delegation and the construction of a nonvirtual base are
   calls on the matching places. Inherited constructors, members that construct,
   copies and moves, exceptions that may escape and virtual calls on the object
   under construction are refused. The program erases with every constructor
@@ -172,7 +172,7 @@ required_test_categories:
   - copy and move constructors refused
   - a destructor an escaping exception runs where its precondition fails, refused
   - an exception leaving an initializer after a destructor-bearing subobject, and a function-try-block, refused
-  - a virtual call on the object under construction refused
+  - a member call on the object under construction in an abstract class refused
   - erasure with constructors, mem-initializers and symbols unchanged
 
 completion_requires:

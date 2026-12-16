@@ -531,21 +531,20 @@ MemberStanding member_standing(CXCursor cursor, const std::vector<Selection::Ref
         standing.rejection = std::move(*refused);
         return standing;
     }
-    // A destructor runs on its object where the object's lifetime ends. One
-    // a delete through a base runs by dispatch, and the destructors of its
-    // bases and members that run after its body, are not modeled (SPEC.md
-    // CLASS-005, CLASS-016).
-    if (destructor && clang_CXXMethod_isVirtual(cursor) != 0) {
-        standing.rejection = "it is virtual, so destroying an object through a base may run it in place of the "
-                             "base's destructor, and dispatched destruction is not modeled (SPEC.md CLASS-005, "
-                             "CLASS-016)";
-        return standing;
-    }
+    // A destructor runs on its object where the object's lifetime ends. A
+    // virtual one is the destructor its class names wherever a complete object
+    // ends, and is checked against each it overrides; a `delete` through a base,
+    // which dispatches, is refused where it is written (SPEC.md CLASS-005,
+    // CLASS-016, CLASS-017).
     if (destructor) {
         // Its own body and its implicit member/base destruction are one
         // checked contract. The body lowerer resolves every normal return's
         // destruction plan. Unsupported subobject storage is rejected there,
         // rather than bypassed by a body-only verification.
+        if (std::optional<std::string> refused = destructor_refusal(cursor)) {
+            standing.rejection = std::move(*refused);
+            return standing;
+        }
         const auto record = clang_getCursorType(clang_getCursorSemanticParent(cursor));
         if (record_has_base(record) && !bridge::base_decomposition(record)) {
             standing.rejection = "its base destruction has no unique modeled subobject identity (CLASS-005)";

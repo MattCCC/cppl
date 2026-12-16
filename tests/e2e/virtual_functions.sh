@@ -61,6 +61,23 @@ for standard in c++17 c++20 c++23; do
     grep -Eq '^  partial correctness only: +0$' "$run/ranked.report"
     "$run/ranked"
     if grep -Eq 'decreases|@N' "$run/ranked.ii"; then exit 1; fi
+    # SPEC: CLASS-004, CLASS-005, CLASS-015, CLASS-016, CLASS-017, CLASS-019, CLASS-020, CLASS-021
+    # SPEC: CONTRACT-011, CONTRACT-012, CONTRACT-014
+    # Polymorphic bases with members, constructors and virtual destructors, and
+    # virtual calls on objects whose dynamic type is shown.
+    "$CPPL" "-std=$standard" "$FIXTURES/polymorphic_bases.cpp" -o "$run/bases" \
+        --cppl-trust-report "--cppl-emit-projection=$run/bases.ii" > "$run/bases.report"
+    for line in 'Function contracts proven: +22' '  partial correctness only: +0' 'Unresolved obligations: +0' \
+        'Trusted external axioms: +0' 'Unsafe regions: +0'; do
+        if ! grep -Eq "^$line\$" "$run/bases.report"; then
+            echo "polymorphic_bases ($standard) does not report '$line'" >&2
+            cat "$run/bases.report" >&2
+            exit 1
+        fi
+    done
+    test "$("$run/bases")" = $'16 4 7 10\n10 11'
+    "$CLANG" "-std=$standard" -x c++-cpp-output "$run/bases.ii" -o "$run/bases-erased"
+    test "$("$run/bases-erased")" = $'16 4 7 10\n10 11'
     "$CPPL" "-std=$standard" "$FIXTURES/virtual_functions.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
     for line in 'Function contracts proven: +28' '  partial correctness only: +0' 'Call preconditions proven: +4' \

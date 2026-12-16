@@ -1,14 +1,11 @@
 // SPEC: CLASS-006, CLASS-015
-// In a polymorphic class any member function may make a virtual call, which
-// during construction runs the constructor's own class's override.
-struct Meter final {
+// In an abstract class any member function may make a virtual call, which
+// during construction may reach a pure virtual function.
+struct Meter {
     unsigned reading;
 
     virtual verified unsigned scale() const
-        ensures (result == 1u)
-    {
-        return 1u;
-    }
+        ensures (result == 1u) = 0;
 
     verified unsigned doubled() const
         ensures (result == reading + reading)
@@ -26,6 +23,5 @@ struct Meter final {
 };
 
 int main() {
-    const Meter meter(1u);
-    return static_cast<int>(meter.reading) - 2;
+    return 0;
 }

@@ -5,8 +5,9 @@
 Accepted, implemented in a world closed at the translation unit. Virtual functions
 that may write their object, measures on virtual functions and recursion closed by a
 dispatched call were left out at first and are implemented by comparing effects and
-measures (`SPEC.md` CLASS-021; "Effects and termination" below). A memory capability
-in the contract of a virtual function, `pure` on one and virtual destructors remain
+measures (`SPEC.md` CLASS-021; "Effects and termination" below). A call on an object
+whose dynamic type is shown, and a verified virtual destructor, are implemented too. A
+memory capability in the contract of a virtual function and `pure` on one remain
 refused (`SPEC.md` CLASS-018, CLASS-015). The maturity is `docs/STATUS.md`,
 "Virtual function contracts".
 
@@ -197,8 +198,8 @@ error [unsupported-semantics]: 'Square::sides' overrides verified function 'Shap
 
 ## Drawbacks
 
-A class of external linkage needs `final` for a call through it to verify, and
-a polymorphic base with data members is not yet modeled.
+A class of external linkage needs `final` for a call through a reference or a
+pointer to it to verify.
 
 ## Testing strategy
 

@@ -6,9 +6,9 @@ Accepted, implemented for destructors of classes whose members are tracked
 places, run on a local a statement of a block declares. Members, array elements
 and bases whose verified destructors run code are destroyed in C++ order as part
 of the object (`SPEC.md` CLASS-020; "Destruction of members and bases" below).
-Virtual destructors, a local declared by an init-statement or a condition, static
-locals, temporaries, copies, explicit destructor calls and destruction during
-unwinding remain refused (`SPEC.md` CLASS-015). The maturity is `docs/STATUS.md`,
+A virtual destructor runs where an object of its class ends and is checked against
+each it overrides. A `delete`, a local declared by a condition, static locals,
+temporaries, copies and explicit destructor calls remain refused (`SPEC.md` CLASS-015). The maturity is `docs/STATUS.md`,
 "Verified destructors".
 
 ## Summary
@@ -46,8 +46,7 @@ should be held to at every exit.
 
 ## Non-goals
 
-- Dispatched destruction through a virtual destructor.
-- Destruction during unwinding.
+- Dispatched destruction through a virtual destructor, which a `delete` runs.
 - Destruction of temporaries and static locals.
 - Destructors run by `delete`.
 
@@ -103,7 +102,7 @@ step the storage it ended is never handed to another. The contract of a verified
 destructor includes its own implicit steps, so its postcondition holds after them.
 
 The sequence is planned before any step is lowered, so one step that cannot be
-modeled refuses the destruction of the whole object: a virtual, deleted or unverified
+modeled refuses the destruction of the whole object: a deleted or unverified
 destructor, one with unsafe code that may write, a library class, union or template
 specialization whose destruction has effects, an array of more than 256 elements, and
 a provided destructor of an intermediate base of a class with virtual bases.
@@ -146,8 +145,8 @@ function that may is refused. Unwinding would run the destructor of every
 local alive where an exception leaves its scope, where nothing shows its
 precondition holds or that its members hold values, so a `throw` while one is
 alive, and a call then to a function not shown not to end by an exception, are
-refused. A virtual destructor may run in place of a base's when an object is
-destroyed through the base, so it is refused. A local whose lifetime ends with its
+refused. A virtual destructor may run in place of a base's only where a `delete`
+dispatches, which is refused. A local whose lifetime ends with its
 statement rather than its block, a temporary and a static local are refused, since
 their destructions are not at a block transition.
 
@@ -166,7 +165,7 @@ signature and body, in its class or out of line (`e2e_destructors`).
 ## Diagnostics
 
 Each refusal names what it refuses, with the rule it cites: `verified
-destructor 'T::~T' is not verified by this implementation: it is virtual ...`,
+destructor 'T::~T' is not verified by this implementation: ...`,
 `... runs the destructor of its member 'm' after its body ...`, `local 'x' is
 declared where its lifetime does not end with a block ...`, `a throw while
 local 'x' is alive ...`, `it calls 'f' at line N while local 'x' is alive ...`

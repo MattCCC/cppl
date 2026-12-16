@@ -545,7 +545,8 @@ constructor-entry-unrefined	compiler/obligations/src/contracts_build.cpp	for (st
 constructor-exception-destroys	clang/src/handlers.cpp	        return run_destruction(unwound_subobjects, 0, object, state, at,	        return run_destruction({}, 0, object, state, at,	^negative_constructors$
 constructor-initializer-unwinds	clang/src/constructions.cpp	            plan.steps[marked].unwinds = earlier || (destroyed && !called);	            plan.steps[marked].unwinds = false;	^negative_constructors$
 constructor-noexcept-initializer	clang/src/throwing_sites.cpp	        if ((!step.unwinds && !terminates) ||	        if (!step.unwinds ||	^negative_constructors$
-constructor-virtual-call	clang/src/constructors.cpp	if (on_object && clang_CXXMethod_isVirtual(callee) != 0) {	if (false && on_object && clang_CXXMethod_isVirtual(callee) != 0) {	^negative_constructors$
+constructor-abstract-call	clang/src/constructors.cpp	if (!object.has_value() || (object->receiver && object->path.empty())) {	if (false) {	^negative_constructors$
+constructor-abstract-this	clang/src/constructors.cpp	    if (kind == CXCursor_CXXThisExpr) {	    if (false) {	^negative_virtual_functions$
 constructor-self-reference	clang/src/constructions.cpp	        if (names(argument, declaration)) {	        if (false && names(argument, declaration)) {	^negative_constructors$
 destructor-run-at-scope-exit	clang/src/destructions.cpp	        if (std::ranges::contains(open, scheduled.scope)) {	        if (true) {	^negative_destructors$
 destructor-run-at-return	clang/src/destructions.cpp	    if (!alive_destroyed(locals).has_value()) {	    if (true) {	^negative_destructors$
@@ -622,7 +623,12 @@ unread-thread-local-literal	clang/src/throwing_sites.cpp	    return clang_Cursor
 unread-thread-local-member	clang/src/throwing_sites.cpp	    if (closed && (kind == CXCursor_DeclRefExpr || kind == CXCursor_MemberRefExpr) && initialized_on_use(cursor)) {	    if (closed && (kind == CXCursor_DeclRefExpr) && initialized_on_use(cursor)) {	^negative_unsafe_exits_adversarial$
 unread-thread-local-definition	clang/src/throwing_sites.cpp	    const CXCursor definition = clang_getCursorDefinition(variable);	    const CXCursor definition = variable;	^negative_unsafe_exits_adversarial$
 destructor-postcondition-old-only	compiler/elaboration/src/elaborate_contracts.cpp	reads_parameter(*ensured, a_destroyed_member, Read::OutsideEntryState);	reads_parameter(*ensured, a_destroyed_member, Read::InEntryState);	^negative_verified_methods$
-destructor-virtual-refused	clang/src/signature.cpp	    if (destructor && clang_CXXMethod_isVirtual(cursor) != 0) {	    if (false && destructor && clang_CXXMethod_isVirtual(cursor) != 0) {	^negative_destructors$
+destructor-override-checked	clang/src/bridge.cpp	        if ((clang_getCursorKind(cursor) == CXCursor_CXXMethod || clang_getCursorKind(cursor) == CXCursor_Destructor) &&	        if (clang_getCursorKind(cursor) == CXCursor_CXXMethod &&	^negative_virtual_functions$
+destructor-override-past-generated	clang/src/dispatch.cpp	        collect_overridden_destructors(base, depth + 1, found);	        (void)depth;	^negative_virtual_functions$
+destructor-generated-widens	clang/src/dispatch.cpp	!overridden_destructors(cursor).empty() && generated_destructor_widens(cursor)) {	false) {	^negative_virtual_functions$
+destructor-abstract-call	clang/src/signature.cpp	if (std::optional<std::string> refused = destructor_refusal(cursor)) {	if (std::optional<std::string> refused; refused) {	^negative_virtual_functions$
+virtual-settled-receiver	clang/src/dispatch.cpp	if (!signature.own_dynamic_type || !signature.receiver.has_value() ||	if (!signature.receiver.has_value() ||	^negative_verified_methods$
+virtual-settled-object	clang/src/dispatch.cpp	    if (!bridge::most_derived_object(origin)) {	    if (false) {	^negative_virtual_functions$
 destructor-member-destruction-owed	clang/src/destructions.cpp	if (!requires_program_destruction(type))	if (true || !requires_program_destruction(type))	^negative_destructors$
 destructor-if-initializer-scope	clang/src/control.cpp	prefix.empty() ? &next : &end, head->constant};	prefix.empty() ? &end : &next, head->constant};	^(e2e_destructors|negative_destructors)$
 destructor-for-initializer-scope	clang/src/control.cpp	header.exit = &end;	(void)end; header.exit = &next;	^(e2e_destructors|negative_destructors)$

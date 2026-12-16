@@ -1,17 +1,17 @@
 // SPEC: CLASS-005, CLASS-016
-// A virtual destructor may run in place of a base's when an object is
-// destroyed through the base, which is not modeled. A member's destructor runs
+// A `delete` destroys an object no place of the body holds, and dispatches
+// where the destructor is virtual, so it is refused. A member's destructor runs
 // after the body of its object's, so an object whose member has a destructor
 // nothing verifies is refused there, and so is a local of its class. `Kept`
 // verifies its member's, whose precondition its own body must establish.
 struct Virtual {
     unsigned count;
 
-    verified virtual ~Virtual()
-        expects (count == 0u)
-    {
-    }
+    verified virtual ~Virtual() expects (count == 0u) {}
 };
+
+verified void deleted(Virtual* object)
+    ensures (true) { delete object; }
 
 struct Inner {
     unsigned count;

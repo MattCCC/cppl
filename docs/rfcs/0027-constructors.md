@@ -3,13 +3,11 @@
 ## Status
 
 Accepted, implemented for constructors of classes whose members are tracked
-scalars, arrays and classes of them, and whose direct bases are nonvirtual and
-not polymorphic. Delegation to another constructor of the class and initialization
+scalars, arrays and classes of them, and whose direct bases are nonvirtual. Delegation to another constructor of the class and initialization
 of a base by a constructor are implemented for verified constructors defined in the
 translation unit (`SPEC.md` CLASS-019; "Delegation and base construction" below).
 Inherited constructors, members whose class provides a constructor, copy and move
-constructors, construction of virtual or polymorphic bases and exceptions escaping a
-constructor remain refused (`SPEC.md` CLASS-015). Destructors are RFC 0028. The
+constructors and construction of virtual bases remain refused (`SPEC.md` CLASS-015). Destructors are RFC 0028. The
 maturity is `docs/STATUS.md`, "Verified constructors".
 
 ## Summary
@@ -52,7 +50,7 @@ naturally established there.
 
 ## Non-goals
 
-- Inherited construction, and construction of virtual or polymorphic bases.
+- Inherited construction, and construction of virtual bases.
 - Members whose class declares a constructor, and copy and move constructors.
 - Exceptions escaping a constructor (modeled since 1.2.0, `docs/STATUS.md`).
 - Destructors and the end of an object's lifetime.
@@ -116,8 +114,8 @@ effects or a read of the object under construction. A default argument is admitt
 it is such an expression. A chain of
 delegation has at most 32 steps.
 
-A direct base that is nonvirtual and not polymorphic is initialized before the
-members, in declaration order. Its initializer is a braced list for an aggregate, the
+A direct base that is nonvirtual is initialized before the members, in declaration
+order. Its initializer is a braced list for an aggregate, the
 value initialization `B()` or `B{}` of a class without a provided constructor, or such
 a call. A base whose class provides a constructor is named in the mem-initializer
 list; the implicit call of a provided default constructor is refused.
@@ -147,9 +145,9 @@ member outside it is indeterminate at the caller, and reading it owes a write
 first. An exception escaping a constructor would end construction with no
 normal post-state, so a `throw` or `try` in the definition, a function-try-block
 and a call to any function that may end by an exception are refused. During
-construction the object's dynamic type is the constructor's class, which the
-dispatch model does not follow, so a virtual call on the object under
-construction, and any member call on it in a polymorphic class, are refused.
+construction the object's dynamic type is the constructor's class, so a virtual
+call on it runs that class's function; where the class is abstract, any member
+call on it may reach a pure virtual function, which is undefined, and is refused.
 
 ## Trust impact
 
@@ -202,4 +200,4 @@ unverified function.
 ## Unresolved questions
 
 How a constructor's summary crosses a translation-unit boundary, and how virtual
-and polymorphic bases are constructed.
+bases are constructed.

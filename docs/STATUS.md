@@ -2129,8 +2129,10 @@ contract of every override the call may run, so the trust closure and the
 totality of the caller follow each of them. The override set is Clang's
 resolution of the whole translation unit, local classes included (`TRUST.md`
 TCB-DISPATCH-001). The world is closed only where the unit sees every override:
-a dispatched call is refused unless the function or its class is `final` or the
-class has internal linkage, and refused when a class template may override it in
+a dispatched call is refused unless the function or its class is `final`, the
+class has internal linkage, or the call shows the dynamic type of its object -- a
+variable, a parameter passed by value or a member holds it, or a constructor or a
+destructor of its class runs on it -- and refused when a class template may override it in
 a specialization, when an override is not verified, or when one has unsafe code
 that may write its object; a call naming its target by qualification is the
 statically bound call it is. A virtual function may write its object and have
@@ -2179,7 +2181,7 @@ and every other one holds an indeterminate value a read owes a write before. A
 constructor defined in another unit initializes nothing a caller may suppose.
 
 A constructor may delegate to a verified constructor of its class, and may
-initialize a direct base that is nonvirtual and not polymorphic by a braced list,
+initialize a direct base that is nonvirtual by a braced list,
 by value-initialization or by a verified constructor of the base, each defined in
 the unit (`SPEC.md` CLASS-019). The constructor called is a call on the matching
 places of the object; what it leaves uninitialized the caller still owes. The
@@ -2201,7 +2203,7 @@ of another object or of a call, and a reference parameter keeps its value throug
 writes of the members, since it designates no part of the object under construction
 (`fixtures/constructor_parameters.cpp`). This is `PROTOTYPE`.
 
-Refused by name: inherited constructors; a base that is virtual or polymorphic,
+Refused by name: inherited constructors; a base that is virtual,
 and one whose provided constructor no mem-initializer names; a delegation to a
 constructor that is not verified or not defined in the unit, and one beside other
 mem-initializers; a member whose class provides a
@@ -2210,9 +2212,9 @@ array member that is no braced list; a parameter that is neither a scalar, a rec
 array nor a library sum, taken by value or by reference to const; copy
 and move constructors; a function-try-block; an exception that may leave an
 initializer after a base or member whose destruction runs a destructor of the
-program's, or leave any initializer of a constructor declared not to throw; a
-virtual call on the object under construction, and any member call on it in a
-polymorphic class (CLASS-015); and a construction of a class whose constructor
+program's, or leave any initializer of a constructor declared not to throw; a member
+call on the object under construction, or a use of `this` as a value, in an abstract
+class, where it may reach a pure virtual function (CLASS-015); and a construction of a class whose constructor
 is not verified. A temporary, an array element and a member constructed in
 place stay refused. `fixtures/constructors.cpp` (`e2e_constructors`, in every
 supported standard) and `negative_constructors` pin each accepted form and each
@@ -2243,10 +2245,18 @@ last declared, its nonvirtual bases from the last declared and, for the complete
 object, each virtual base once (`SPEC.md` CLASS-020). Each is a call that owes its
 precondition, and a destructor's contract describes the state after its own members
 and bases are destroyed. The object is refused whole where one step cannot be
-modeled: a destructor that is virtual, deleted, not verified or whose unsafe code
+modeled: a destructor that is deleted, not verified or whose unsafe code
 may write, the destruction of a library class, a union or a template specialization
 that has effects, more than 256 elements of an array, and a provided destructor of
 an intermediate base of a class with virtual bases. This is `PROTOTYPE`.
+
+A virtual destructor runs, like any other, where an object of its class ends, and a base
+may have one, defaulted or verified. A verified one is checked against each verified
+destructor it overrides, through those C++ generates; one that is not verified is
+refused where it is declared, and so is a class whose generated destructor overrides a
+verified one and runs another beside it (CLASS-017). Nothing in verified code destroys an
+object by dispatch: a `delete` is refused. This is `PROTOTYPE` (`fixtures/polymorphic_bases.cpp`,
+`negative_virtual_functions`).
 
 A parameter passed by value whose class, or a member or base of it, has such a
 destructor is the function's own object, alive from entry: the function owes the
@@ -2267,7 +2277,7 @@ class that erases what it owns, and a program's allocator or deleter. This is
 `PROTOTYPE` (`e2e_passed_objects`, `negative_struct_values`).
 
 Refused by
-name: a virtual destructor (CLASS-015); a destructor that may throw
+name: a destructor that may throw
 or calls a function not declared not to throw, since it is declared not to
 throw (DEFINEDBEHAVIOR-026); a local of such a class declared by an
 init-statement or a condition, of static storage, a temporary, a local copied from

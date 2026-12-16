@@ -7,7 +7,7 @@
 # each destruction owes the destructor's precondition and hands it each member.
 # Each program here breaks that: an exit leaving the precondition unmet, a
 # member left indeterminate until the object's end, and every destruction whose
-# meaning the model does not follow: dispatched and member destructors, a
+# meaning the model does not follow: a `delete`, unverified member destructors, a
 # lifetime that does not end with a block, a destructor that may throw, one
 # that is not verified, and a destruction an exception runs where its
 # precondition fails. Each must fail for its own reason,
@@ -81,12 +81,12 @@ refuse destructor_indeterminate \
     "destructor_indeterminate.cpp:18:5: note: a destructor runs on its object where the object's lifetime ends and is handed each of its members, as any member function is; a member holding an indeterminate value there is read undefined (SPEC.md CLASS-005, DEFINEDBEHAVIOR-010)"
 
 # SPEC: CLASS-005, CLASS-016
-# A virtual destructor may run in place of a base's, which is not modeled. A
+# A `delete` destroys what no place of the body holds, by dispatch here. A
 # member's destructor runs after the body of its object's: one nothing verifies
 # refuses that destructor and each local of the class, and a verified one is
 # owed its precondition by the body.
 refuse destructor_dispatched \
-    "destructor_dispatched.cpp:10:22: error [unsupported-semantics]: verified destructor 'Virtual::~Virtual' is not verified by this implementation: it is virtual, so destroying an object through a base may run it in place of the base's destructor, and dispatched destruction is not modeled (SPEC.md CLASS-005, CLASS-016)" \
+    "destructor_dispatched.cpp:13:15: error [unsupported-semantics]: verified function 'deleted' $body: only if/else, while and for loops, blocks, local declarations, assignments, and return statements are modeled; found a 'delete', which destroys an object no place of this body holds, through the destructor its dynamic type selects where that is virtual (SPEC.md EXPR-027, CLASS-015)" \
     "destructor_dispatched.cpp:25:14: error [unsupported-semantics]: verified function 'Outer::~Outer' $body: destructor 'Inner::~Inner' runs where the object's lifetime ends, and its effects are not modeled: it is not verified (SPEC.md CLASS-020)" \
     "destructor_dispatched.cpp:35:5: error [unsupported-semantics]: verified function 'outer_local' cannot be stated to the formal core: 'Outer::~Outer' is not available to the formal core as a definition" \
     "destructor_dispatched.cpp:46:8: error [kernel-rejection]: call-site precondition for 'Kept::~Kept -> Lock::~Lock' is not proven"
