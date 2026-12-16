@@ -980,6 +980,10 @@ refined-object-override	compiler/obligations/src/contracts_overrides.cpp	index <
 refined-object-premises	clang/src/bridge.cpp	function.object_premises = std::move(*premises);	static_cast<void>(premises);	^(e2e|negative)_refined_objects$
 constructor-member-list-left-out	clang/src/constructions.cpp	                        step.constant = inner.member_initializer.value_or(0);	                        step.constant = std::int64_t{0};	^e2e_constructors$
 constructor-member-copy	clang/src/constructors.cpp	clang_Cursor_isNull(aggregates::braced_list(member.value)) != 0 &&	false &&	^negative_constructors$
+constructor-parameter-writes	clang/src/constructors.cpp	if (source::may_write(passing)) {	if (false) {	^negative_constructors$
+constructor-parameter-byte	clang/src/constructors.cpp	clang_Type_getSizeOf(designated) > 1 &&	clang_Type_getSizeOf(designated) > 0 &&	^negative_constructors$
+constructor-parameter-unsafe	clang/src/constructions.cpp	if (writes_read_only_parameter(unsafe_effects, constructor)) {	if (false) {	^negative_constructors$
+conditional-member-chosen	clang/src/aggregate_values.cpp	member_at(std::move(choice.operands[1]), path);	member_at(choice.operands[2], path);	^negative_constructors$
 operator-call-object-first	clang/src/call_objects.cpp	const bool object_first = operator_form(call, callee) || static_operator_form(call, callee);	const bool object_first = (false && operator_form(call, callee)) || static_operator_form(call, callee);	^(e2e|negative)_operator_calls$
 operator-call-argument-count	clang/src/call_objects.cpp	return operator_form(call, callee) || static_operator_form(call, callee) ? count - 1 : count;	return (false && operator_form(call, callee)) || static_operator_form(call, callee) ? count - 1 : count;	^(e2e|negative)_operator_calls$
 operator-call-form	clang/src/call_objects.cpp	return !children.empty() && (clang_getCursorKind(children.front()) != CXCursor_MemberRefExpr ||	return false && !children.empty() && (clang_getCursorKind(children.front()) != CXCursor_MemberRefExpr ||	^(e2e|negative)_operator_calls$

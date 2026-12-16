@@ -105,6 +105,7 @@ tests:
   positive:
     - tests/fixtures/constructors.cpp
     - tests/fixtures/constructor_exceptions.cpp
+    - tests/fixtures/constructor_parameters.cpp
     - tests/fixtures/constructor_argument_calls.cpp
     - tests/fixtures/equivalence/constructors.cpp
     - tests/fixtures/subset/x062_constructor_call.cpp
@@ -137,6 +138,8 @@ tests:
     - tests/fixtures/negative/constructor_aggregate_initializer.cpp
     - tests/fixtures/negative/constructor_pointer_member.cpp
     - tests/fixtures/negative/constructor_reference_parameter.cpp
+    - tests/fixtures/negative/constructor_unsafe_reference.cpp
+    - tests/fixtures/negative/constructor_parameters_claims.cpp
     - tests/fixtures/negative/constructor_copy.cpp
     - tests/fixtures/negative/constructor_throws.cpp
     - tests/fixtures/negative/constructor_throwing_callee.cpp

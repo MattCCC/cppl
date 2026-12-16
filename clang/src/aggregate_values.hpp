@@ -43,8 +43,13 @@ bool leaf_paths(const Type& type, const std::vector<PlaceStep>& prefix, std::vec
 
 // The member of the value `whole` at `path`: an assembled value's operand where
 // `whole` is one, its projection otherwise. Nothing when a step selects no
-// component of the value's type.
+// component of the value's type. The member of a value a condition chooses is the
+// one of the value it chooses, under the same condition.
 [[nodiscard]] std::optional<Expr> member_at(Expr whole, const std::vector<PlaceStep>& path);
+
+// Whether reading `value` once for each member of it reads one value: it makes
+// no call, and this body states all of it.
+[[nodiscard]] bool repeatable(const Expr& value);
 
 // The value the object `declaration` designates at `path`, of `type`, holds
 // where `at` stands, assembled from the places this body tracks it as; an
@@ -208,5 +213,13 @@ std::optional<Expr> lower_whole_assignment(Lowering& body, CXCursor statement, c
 std::optional<Expr> lower_initialization(Lowering& body, CXCursor declaration, const std::string& name,
                                          const Type& type, CXCursor initializer, const Locals& locals,
                                          const Rest& rest);
+
+// The member `name`, of `type`, of the object a constructor initializes, whose
+// places are `leaves`, each `depth` steps below the object it is a member of,
+// initialized from a whole value of its type where `at` stands, then `rest`.
+std::optional<Expr> lower_member_initialization(Lowering& body, const std::string& name, const Type& type,
+                                                const std::vector<std::size_t>& leaves, std::size_t depth,
+                                                CXCursor initializer, CXCursor at, const Locals& locals,
+                                                const Rest& rest);
 
 } // namespace cppl::clangbridge::detail::aggregates

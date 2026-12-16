@@ -46,6 +46,22 @@ for standard in c++17 c++20 c++23; do
     "$CLANG" "-std=$standard" -x c++-cpp-output "$run/exceptions.cpp" -o "$run/exceptions-erased"
     [ "$("$run/exceptions-erased")" = $'4 0 2 11\n9 1\n14' ]
 
+    # SPEC: CLASS-004, CLASS-015, CLASS-019
+    # Parameters of class type and by reference to const, and members that take
+    # a whole value.
+    "$CPPL" "-std=$standard" "$FIXTURES/constructor_parameters.cpp" -o "$run/parameters" \
+        --cppl-trust-report "--cppl-emit-projection=$run/parameters.cpp" > "$run/parameters.report"
+    for line in 'Function contracts proven: +17' 'Unresolved obligations: +0' 'Trusted external axioms: +0'; do
+        if ! grep -Eq "^$line\$" "$run/parameters.report"; then
+            echo "constructor_parameters ($standard) does not report '$line'" >&2
+            cat "$run/parameters.report" >&2
+            exit 1
+        fi
+    done
+    [ "$("$run/parameters")" = $'13 8 9\n1 3 12 8' ]
+    "$CLANG" "-std=$standard" -x c++-cpp-output "$run/parameters.cpp" -o "$run/parameters-erased"
+    [ "$("$run/parameters-erased")" = $'13 8 9\n1 3 12 8' ]
+
     "$CPPL" "-std=$standard" "$FIXTURES/constructors.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
     for line in 'Function contracts proven: +23' '  partial correctness only: +0' 'Call preconditions proven: +9' \

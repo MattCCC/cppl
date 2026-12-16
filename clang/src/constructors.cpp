@@ -52,6 +52,24 @@ std::vector<CXCursor> bases_of(CXType record) {
     return bases;
 }
 
+// Whether an object of type `outer` is one of class `record` or holds one as a
+// base, a member or an element, at any depth.
+bool holds_object_of(CXType outer, CXType record, unsigned depth) {
+    const CXType type = clang_getUnqualifiedType(clang_getCanonicalType(outer));
+    if (depth > kMaxPlaceDepth ||
+        clang_equalTypes(type, clang_getUnqualifiedType(clang_getCanonicalType(record))) != 0) {
+        return true;
+    }
+    if (type.kind == CXType_ConstantArray) {
+        return holds_object_of(clang_getArrayElementType(type), record, depth + 1);
+    }
+    if (type.kind != CXType_Record) {
+        return false;
+    }
+    const auto holds = [&](CXCursor part) { return holds_object_of(clang_getCursorType(part), record, depth + 1); };
+    return std::ranges::any_of(bases_of(type), holds) || std::ranges::any_of(record_fields(type), holds);
+}
+
 // Whether class type `record` declares a constructor the program provides,
 // which C++ runs where an object of it is constructed: one neither defaulted nor
 // deleted, or a constructor template.
@@ -171,6 +189,24 @@ unsigned offset_of(CXSourceLocation location) {
     unsigned offset = 0;
     clang_getFileLocation(location, nullptr, nullptr, nullptr, &offset);
     return offset;
+}
+
+// Whether a verified constructor takes a parameter written `written`: a value,
+// a scalar, a record or an array followed member by member or a library sum
+// followed whole, or a reference to one it only reads. A construction states no
+// value for storage of the caller's the constructor may write or reach through a
+// pointer or a view.
+bool takes_parameter(CXType written, const std::vector<Selection::Refinement>& known) {
+    const source::ParameterPassing passing = passing_of(written);
+    const bool reference = source::aliases_storage(passing);
+    if (source::may_write(passing)) {
+        return false;
+    }
+    const Type type = convert_type(reference ? reference_value_type(written) : written, 0, ReferenceModel::Opaque,
+                                   &known);
+    return type.kind == TypeKind::Int || type.kind == TypeKind::Bool || type.kind == TypeKind::Float ||
+           aggregates::structural(type) ||
+           (source::is_sum(type.representation.kind) && type.representation.rejection.empty());
 }
 
 // What a constructor's definition runs that this implementation refuses,
@@ -344,12 +380,11 @@ std::optional<std::string> constructor_refusal(CXCursor constructor, const Recei
     }
     for (const CXCursor parameter : parameters_of(constructor)) {
         const CXType written = clang_getCursorType(parameter);
-        const Type type = convert_type(written, 0, ReferenceModel::Opaque, &known);
-        if (passing_of(written) != source::ParameterPassing::Value ||
-            (type.kind != TypeKind::Int && type.kind != TypeKind::Bool)) {
+        if (!takes_parameter(written, known)) {
             return "its parameter '" + take(clang_getCursorSpelling(parameter)) + "' has type '" +
                    take(clang_getTypeSpelling(written)) +
-                   "', and a verified constructor takes integer and boolean parameters by value only";
+                   "', and a verified constructor takes scalars, records, arrays and library sums by value or by "
+                   "reference to const only (SPEC.md CLASS-015)";
         }
     }
     const CXType record = clang_getCanonicalType(clang_getCursorType(receiver.record));
@@ -397,9 +432,11 @@ std::optional<std::string> constructor_refusal(CXCursor constructor, const Recei
             continue;
         if ((kind == CXType_Record || kind == CXType_ConstantArray) &&
             clang_Cursor_isNull(aggregates::braced_list(member.value)) != 0 &&
-            (kind != CXType_Record || !implicitly_value_initializes(member.value))) {
+            (kind != CXType_Record ||
+             (!implicitly_value_initializes(member.value) && !aggregates::initializes_whole(member.value)))) {
             return "its mem-initializer of member '" + take(clang_getCursorSpelling(member.field)) +
-                   "', of class or array type, is neither a braced list nor implicit value-initialization";
+                   "', of class or array type, is neither a braced list, a value of its class nor implicit "
+                   "value-initialization";
         }
     }
     Refused refused{polymorphic(record), std::nullopt};
@@ -424,6 +461,12 @@ std::optional<std::string> constructor_refusal(CXCursor constructor, const Recei
             clang_visitChildren(*initializer, refuse_inside, &refused);
     }
     return refused.reason;
+}
+
+bool designates_apart(CXCursor parameter, CXType record) {
+    const CXType designated =
+        clang_getPointeeType(clang_getCanonicalType(clang_getCursorType(parameter)));
+    return clang_Type_getSizeOf(designated) > 1 && !holds_object_of(designated, record, 0);
 }
 
 std::optional<CXCursor> provided_construction(CXCursor initializer) {

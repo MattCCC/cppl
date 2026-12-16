@@ -4,6 +4,7 @@
 #include "aggregate_values.hpp"
 #include "bit_fields.hpp"
 #include "closures.hpp"
+#include "constructors.hpp"
 #include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/clang/bridge.hpp"
@@ -473,6 +474,13 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
         function.initialized_members = construction.initialized;
         lowering.initialized_members = &construction.initialized;
         lowering.plan_unwinding(construction);
+        const CXType constructed = clang_getCursorType(signature.receiver->record);
+        for (const CXCursor parameter : parameters) {
+            if (source::aliases_storage(passing_of(clang_getCursorType(parameter))) &&
+                designates_apart(parameter, constructed)) {
+                lowering.apart_parameters.insert(clang_hashCursor(parameter));
+            }
+        }
     }
     const CXCursor scanned = constructing ? cursor : members[body_index];
     lowering.escaped = escaped_locals(scanned);

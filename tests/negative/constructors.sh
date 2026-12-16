@@ -202,20 +202,33 @@ refuse constructor_base_data \
 # SPEC: CONTRACT-011, CLASS-015
 # A member whose initialization the model does not follow: one whose class
 # declares a constructor, one with a default member initializer that is not a
-# constant, and an aggregate a mem-initializer initializes whole by a copy.
+# constant, and an array a mem-initializer initializes from a string literal.
 refuse constructor_member_constructor \
     "constructor_member_constructor.cpp:14:23: $unmodeled: its class's member 'inner' has class type 'Inner', which declares a constructor that constructing it runs, and which is not modeled"
 refuse constructor_nonconstant_default \
     "constructor_nonconstant_default.cpp:11:23: error [unsupported-semantics]: verified function 'Meter::Meter' has a body this implementation cannot state as a value: it calls a function that is not declared pure, so its value is not a mathematical function of its arguments: 'seed'"
 refuse constructor_aggregate_initializer \
-    "constructor_aggregate_initializer.cpp:14:23: $unmodeled: its mem-initializer of member 'pair', of class or array type, is neither a braced list nor implicit value-initialization"
+    "constructor_aggregate_initializer.cpp:8:23: $unmodeled: its mem-initializer of member 'text', of class or array type, is neither a braced list, a value of its class nor implicit value-initialization"
 
 # SPEC: CLASS-015
 # Storage and parameters the model does not track.
 refuse constructor_pointer_member \
     "constructor_pointer_member.cpp:8:23: $unmodeled: its class's member 'source' has type 'unsigned int *', which a verified constructor does not initialize: only integer and boolean members, and arrays and classes of them, are tracked as storage of its object"
 refuse constructor_reference_parameter \
-    "constructor_reference_parameter.cpp:6:23: $unmodeled: its parameter 'value' has type 'const unsigned int &', and a verified constructor takes integer and boolean parameters by value only"
+    "constructor_reference_parameter.cpp:7:23: $unmodeled: its parameter 'value' has type 'unsigned int &', and a verified constructor takes scalars, records, arrays and library sums by value or by reference to const only (SPEC.md CLASS-015)"
+refuse constructor_unsafe_reference \
+    "constructor_unsafe_reference.cpp:18:19: error [unsupported-semantics]: verified function 'metered' has a body this implementation cannot state as a value: local 'meter' is initialized by 'Meter::Meter', whose unsafe code may write storage it is handed by reference to const, and what a construction leaves there is not modeled (TRUST.md TCB-UNSAFE-004)"
+
+# SPEC: CLASS-004, CLASS-015, CLASS-019, CONTRACT-011
+# A whole value a member takes, a value a condition chooses, the member of a
+# parameter a base initializer passes, a byte a reference may share with the
+# object, and what the caller supposes: each claim is false of it.
+refuse constructor_parameters_claims \
+    "return path 'Copied::Copied path 1' does not satisfy its contract" \
+    "return path 'Chosen::Chosen path 1' does not satisfy its contract" \
+    "return path 'Marker::Marker path 1' does not satisfy its contract" \
+    "return path 'Narrow::Narrow path 1' does not satisfy its contract" \
+    "return path 'read path 1' does not satisfy its contract"
 
 # SPEC: CLASS-015
 # C++ runs a copy or move constructor wherever an object is copied or moved,

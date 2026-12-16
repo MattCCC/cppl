@@ -2196,14 +2196,18 @@ A constructor may throw, hold a `try` statement and call what may throw. An
 exception leaving its body destroys the members and bases it constructed, or the
 whole object where it delegated, each destructor owed its precondition there; the
 postcondition is owed on normal returns only (CLASS-004, EXCEPT-001,
-`fixtures/constructor_exceptions.cpp`). This is `PROTOTYPE`.
+`fixtures/constructor_exceptions.cpp`). A member of class type may take the whole value
+of another object or of a call, and a reference parameter keeps its value through the
+writes of the members, since it designates no part of the object under construction
+(`fixtures/constructor_parameters.cpp`). This is `PROTOTYPE`.
 
 Refused by name: inherited constructors; a base that is virtual or polymorphic,
 and one whose provided constructor no mem-initializer names; a delegation to a
 constructor that is not verified or not defined in the unit, and one beside other
 mem-initializers; a member whose class provides a
-constructor, a member of pointer or other untracked type, and a mem-initializer of a class or array
-member that copies it; a parameter that is not an integer or `bool` taken by value; copy
+constructor, a member of pointer or other untracked type, and a mem-initializer of an
+array member that is no braced list; a parameter that is neither a scalar, a record, an
+array nor a library sum, taken by value or by reference to const; copy
 and move constructors; a function-try-block; an exception that may leave an
 initializer after a base or member whose destruction runs a destructor of the
 program's, or leave any initializer of a constructor declared not to throw; a

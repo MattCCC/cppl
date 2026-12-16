@@ -288,7 +288,8 @@ std::optional<std::string> BodyLowering::default_initialized_member(const Constr
                                          return std::ranges::any_of(step.receiver_embedding, [&](const auto& embedded) {
                                              return embedded.first == *leaf && embedded.second;
                                          });
-                                     return step.leaf == *leaf;
+                                     return step.whole.empty() ? step.leaf == *leaf
+                                                               : std::ranges::contains(step.whole, *leaf);
                                  });
         entry.refinement_owed = initialized ? std::optional<std::uint32_t>(entry.version) : std::nullopt;
     }

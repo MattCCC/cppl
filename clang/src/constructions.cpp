@@ -4,6 +4,7 @@
 #include "constructors.hpp"
 #include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
+#include "cppl/source/storage.hpp"
 #include "default_arguments.hpp"
 #include "defaulted_members.hpp"
 #include "expressions.hpp"
@@ -114,6 +115,15 @@ struct ArgumentScan {
 std::optional<std::string> argument_refusal(CXCursor construction, CXCursor target, unsigned index, ArgumentScan& scan,
                                             unsigned depth);
 
+// Whether `constructor` takes a parameter by reference to const that its unsafe
+// code may write through (TRUST.md TCB-UNSAFE-004).
+bool writes_read_only_parameter(UnsafeEffects* effects, CXCursor constructor) {
+    return writes_unsafely(effects, constructor) &&
+           std::ranges::any_of(parameters_of(constructor), [](CXCursor parameter) {
+               return source::aliases_storage(passing_of(clang_getCursorType(parameter)));
+           });
+}
+
 // Whether `record` has a direct base other than `constructed`, every one where
 // that is null, whose destruction runs a destructor of the program's.
 bool other_base_destroyed(CXType record, std::optional<CXType> constructed) {
@@ -169,7 +179,7 @@ std::optional<std::string> called_refusal(CXCursor cursor, ArgumentScan& scan, u
 // Why `cursor` is not a value the argument of a delegating or a base
 // initializer may be, where it is not. The argument is evaluated before any
 // member of this object is initialized, in an order C++ leaves open among the
-// arguments, so it may read the constructor's own scalar parameters and
+// arguments, so it may read the constructor's own parameters and
 // constants and call functions that write nothing: each order then yields the
 // same values. The ordinary expression lowering still owes all arithmetic
 // definedness and each called function's precondition.
@@ -191,7 +201,24 @@ std::optional<std::string> value_refusal(CXCursor cursor, ArgumentScan& scan, un
         case CXCursor_TemplateRef:
             break;
         case CXCursor_CallExpr:
+            // A copy C++ defines memberwise is the value it copies.
+            if (clang_getCursorKind(clang_getCursorReferenced(cursor)) == CXCursor_Constructor) {
+                if (const std::expected<CXCursor, std::string> copied = aggregates::copied_operand(cursor)) {
+                    return value_refusal(*copied, scan, depth + 1);
+                }
+            }
             return called_refusal(cursor, scan, depth);
+        // A member of a parameter's object; one named alone is the receiver's.
+        case CXCursor_MemberRefExpr: {
+            const std::vector<CXCursor> parts = children_of(cursor);
+            const auto object =
+                std::ranges::find_if(parts, [](CXCursor part) { return clang_isExpression(clang_getCursorKind(part)) != 0; });
+            if (clang_getCursorKind(clang_getCursorReferenced(cursor)) != CXCursor_FieldDecl || object == parts.end() ||
+                clang_getCanonicalType(clang_getCursorType(*object)).kind != CXType_Record) {
+                return other;
+            }
+            break;
+        }
         case CXCursor_DeclRefExpr: {
             const CXCursor declaration = clang_getCursorReferenced(cursor);
             if (clang_getCursorKind(declaration) == CXCursor_EnumConstantDecl) {
@@ -212,10 +239,12 @@ std::optional<std::string> value_refusal(CXCursor cursor, ArgumentScan& scan, un
                 return other;
             }
             const CXType type = clang_getCanonicalType(clang_getCursorType(declaration));
-            if (type.kind == CXType_LValueReference || type.kind == CXType_RValueReference ||
-                clang_isVolatileQualifiedType(type) != 0) {
+            const bool reference = type.kind == CXType_LValueReference || type.kind == CXType_RValueReference;
+            if (reference ? source::may_write(passing_of(type)) ||
+                                clang_isVolatileQualifiedType(clang_getPointeeType(type)) != 0
+                          : clang_isVolatileQualifiedType(type) != 0) {
                 return "it reads parameter '" + take(clang_getCursorSpelling(declaration)) +
-                       "', a reference to storage its caller holds";
+                       "', a reference to storage its caller holds and may change";
             }
             break;
         }
@@ -306,6 +335,9 @@ std::expected<BodyLowering::ConstructionPlan, std::string> BodyLowering::plan_co
         const int count = clang_Cursor_getNumArguments(construction);
         if (count < 0 || count != clang_Cursor_getNumArguments(target) || count > 256)
             return std::unexpected("the delegated constructor has unresolved arguments");
+        if (writes_read_only_parameter(unsafe_effects, target))
+            return std::unexpected("the target constructor's unsafe code may write storage it is handed by "
+                                   "reference to const (TRUST.md TCB-UNSAFE-004)");
         ArgumentScan scan{.owner = definition, .unsafe = unsafe_effects};
         for (int i = 0; i < count; ++i) {
             if (std::optional<std::string> refused =
@@ -405,6 +437,9 @@ std::expected<BodyLowering::ConstructionPlan, std::string> BodyLowering::plan_co
         const int count = clang_Cursor_getNumArguments(construction);
         if (count < 0 || count != clang_Cursor_getNumArguments(target) || count > 256)
             return std::unexpected("the subobject constructor's arguments are not resolved");
+        if (writes_read_only_parameter(unsafe_effects, target))
+            return std::unexpected("the subobject constructor's unsafe code may write storage it is handed by "
+                                   "reference to const (TRUST.md TCB-UNSAFE-004)");
         ArgumentScan scan{.owner = definition, .unsafe = unsafe_effects};
         for (int i = 0; i < count; ++i) {
             if (std::optional<std::string> refused =
@@ -576,6 +611,26 @@ std::expected<BodyLowering::ConstructionPlan, std::string> BodyLowering::plan_co
                     convert_type(field_type, 0, ReferenceModel::Opaque, refinements, DestructorModel::Scoped);
                 std::vector<AggregateLeaf> leaves;
                 const bool zero = implicitly_value_initializes(written->value);
+                if (type.kind == CXType_Record && !zero && aggregates::initializes_whole(written->value)) {
+                    if (!aggregates::structural(model)) {
+                        return std::unexpected("its mem-initializer of member '" + spelled + "' is of type '" +
+                                               model.spelling + "', whose members are not all modeled");
+                    }
+                    ConstructionStep step{0, written->value, std::nullopt, written->value};
+                    for (std::size_t at = 0; at < receiver.leaves.size(); ++at) {
+                        const std::vector<PlaceStep>& reached = receiver.leaves[at].path;
+                        if (!reached.empty() && reached.front() == path.front()) {
+                            step.whole.push_back(at);
+                            plan.initialized[at] = true;
+                        }
+                    }
+                    if (step.whole.empty()) {
+                        return std::unexpected("its member '" + spelled + "' has no place of its object");
+                    }
+                    plan.steps.push_back(std::move(step));
+                    constructed(type, false, false);
+                    continue;
+                }
                 auto refused = zero ? left_out(field_type, model, spelled, path, 0, false,
                                                "its value-initialized member leaves ", leaves)
                                     : collect_leaves(model, written->value, spelled, path, leaves);
@@ -739,6 +794,14 @@ std::optional<Expr> BodyLowering::lower_subobject_construction(const Constructio
             member.refinement_owed.reset();
         }
     }
+    // What the target wrote may be what a reference parameter designates.
+    std::vector<std::size_t> reached;
+    for (const std::size_t entry : entries) {
+        for (const std::size_t changed : invalidate_aliases(entry, after)) {
+            if (!std::ranges::contains(reached, changed))
+                reached.push_back(changed);
+        }
+    }
     const int count = clang_Cursor_getNumArguments(construction);
     if (count < 0 || count != clang_Cursor_getNumArguments(target))
         return reject("a subobject constructor's arguments differ from the resolved declaration");
@@ -760,12 +823,51 @@ std::optional<Expr> BodyLowering::lower_subobject_construction(const Constructio
     for (const auto flag : std::ranges::reverse_view(flags))
         body = bind(after[flag].version, place_of(after, flag), boolean_literal(true, construction), std::move(*body),
                     construction, boolean_type());
+    for (const auto changed : reached)
+        body = unknown(after, changed, std::move(*body), construction);
     Expr value;
     value.type = convert_type(clang_getCursorResultType(target));
     value.location = presumed_location(clang_getCursorLocation(construction));
     value.node = std::move(call);
     return bind(next_version++, anonymous_place("subobject construction"), std::move(value), std::move(*body),
                 construction);
+}
+
+// A member of class type initialized from another object of its type, or from a
+// call's result: the value is evaluated once, and each of the member's places
+// takes its member of it (SPEC.md CLASS-004, TRUST.md TCB-AGGREGATE-001).
+std::optional<Expr> BodyLowering::lower_whole_member(const ConstructionPlan& plan, std::size_t step,
+                                                     const std::vector<CXCursor>& statements, const Locals& locals) {
+    const ConstructionStep& member = plan.steps[step];
+    if (!signature.receiver.has_value()) {
+        return reject("a constructor's implicit object is not one this implementation models");
+    }
+    const Receiver& receiver = *signature.receiver;
+    std::vector<std::size_t> places;
+    for (const std::size_t leaf : member.whole) {
+        const std::optional<std::size_t> place =
+            leaf < receiver.leaves.size() ? find_local(locals, receiver.record, receiver.leaves[leaf].path)
+                                          : std::nullopt;
+        if (!place.has_value()) {
+            return reject("a member's place is not tracked where its constructor initializes it");
+        }
+        places.push_back(*place);
+    }
+    const std::vector<CXCursor> fields =
+        record_fields(clang_getCanonicalType(clang_getCursorType(receiver.record)));
+    const std::uint32_t index = receiver.leaves[member.whole.front()].path.front().index;
+    if (index >= fields.size()) {
+        return reject("a member's place names no member of its object");
+    }
+    const CXCursor field = fields[index];
+    StructHooks hooks(*this);
+    return aggregates::lower_member_initialization(
+        hooks, "this->" + take(clang_getCursorSpelling(field)), convert_type(clang_getCursorType(field)), places, 1,
+        member.written, member.at, locals, [&](const Locals& initialized) {
+            return owing_objects(initialized, member.at, [&](const Locals& owed) {
+                return lower_construction(plan, step + 1, statements, owed);
+            });
+        });
 }
 
 // Each initialization the plan makes, from `step` on, then the body.
@@ -784,6 +886,8 @@ std::optional<Expr> BodyLowering::lower_construction(const ConstructionPlan& pla
     const ConstructionStep& initialization = plan.steps[step];
     if (initialization.subobject_call)
         return lower_subobject_construction(plan, step, statements, locals);
+    if (!initialization.whole.empty())
+        return lower_whole_member(plan, step, statements, locals);
     if (!signature.receiver.has_value()) {
         return reject("a constructor's implicit object is not one this implementation models");
     }
@@ -887,6 +991,11 @@ std::optional<Expr> BodyLowering::lower_constructed(CXCursor declaration, const 
     const int count = clang_Cursor_getNumArguments(construction);
     if (count < 0) {
         return reject("the arguments of the construction of '" + name + "' could not be resolved");
+    }
+    if (writes_read_only_parameter(unsafe_effects, constructor)) {
+        return reject("local '" + name + "' is initialized by '" + qualified_name_of(constructor) +
+                      "', whose unsafe code may write storage it is handed by reference to const, and what a "
+                      "construction leaves there is not modeled (TRUST.md TCB-UNSAFE-004)");
     }
     for (int position = 0; position < count; ++position) {
         const CXCursor argument = clang_Cursor_getArgument(construction, static_cast<unsigned>(position));

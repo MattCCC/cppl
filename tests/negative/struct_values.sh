@@ -292,8 +292,16 @@ verified unsigned f() ensures (true) { Reading r = make_reading(); return r.raw;
 CPP
 
 refuse conditional_between_two_structs "from a conditional expression choosing between two values of type 'Config'" <<'CPP'
-verified unsigned f(const Config& a, const Config& b, bool first) ensures (true) {
-    Config d = first ? a : b;
+verified Config made(unsigned l) ensures (result.limit == l) { Config c{l, 1u}; return c; }
+verified unsigned f(const Config& a, bool first) ensures (true) {
+    Config d = first ? a : made(1u);
+    return d.limit;
+}
+CPP
+
+refuse conditional_member_of_the_other "return path 'f path" <<'CPP'
+verified unsigned f(const Config& a, const Config& b, bool first) ensures (result == a.limit) {
+    const Config d = first ? a : b;
     return d.limit;
 }
 CPP
