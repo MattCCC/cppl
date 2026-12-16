@@ -4,16 +4,16 @@
 // unsafe block that may change it is refused rather than followed by a stale
 // value. Writing a member changes the object it belongs to: `s.x = 5u` changes
 // `s` as surely as `s = t` would. The claim below is false after the block, and
-// must not be proven. The private member is what leaves `s` untracked.
+// must not be proven. The `float` member is what leaves `s` untracked.
 //
 // The accepted half of the pair, whose block only reads `s.x`, is in
 // `fixtures/untracked_members.cpp`.
 struct S {
     unsigned x;
-    S(unsigned a, unsigned b) : x(a), y(b) {}
+    S(unsigned a, unsigned b) : x(a), y(static_cast<float>(b)) {}
 
   private:
-    unsigned y;
+    float y;
 };
 
 verified unsigned keep(S s)

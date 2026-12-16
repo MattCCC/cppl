@@ -4,7 +4,7 @@
 // through a cast, a choice, a range `for`, a structured binding or a `const`
 // binding whose `const` it casts away, and by handing it to code no signature
 // confines. Each claim below is false after its block, and must not be proven.
-// The `float` member, or the private one, is what leaves `s` untracked.
+// The `float` member is what leaves `s` untracked.
 struct Gap {
     float weight;
     unsigned a;
@@ -13,10 +13,10 @@ struct Gap {
 
 struct Tagged {
     unsigned tag;
-    Tagged(unsigned given, unsigned kept) : tag(given), hidden(kept) {}
+    Tagged(unsigned given, unsigned kept) : tag(given), hidden(static_cast<float>(kept)) {}
 
   private:
-    unsigned hidden;
+    float hidden;
 };
 
 struct Wide : Tagged {
